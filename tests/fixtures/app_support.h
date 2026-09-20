@@ -95,6 +95,24 @@ static int app_all_bytes_are(const void *at, unsigned char byte, unsigned long c
     return 1;
 }
 
+static void app_dec(unsigned long value, char out[11])
+{
+    char reversed[11];
+    unsigned long length = 0;
+
+    do {
+        reversed[length] = (char) ('0' + value % 10);
+        length++;
+        value /= 10;
+    } while (value != 0);
+
+    for (unsigned long index = 0; index < length; index++) {
+        out[index] = reversed[length - 1 - index];
+    }
+
+    out[length] = '\0';
+}
+
 static void app_hex8(unsigned long value, char out[9])
 {
     static const char digits[] = "0123456789ABCDEF";

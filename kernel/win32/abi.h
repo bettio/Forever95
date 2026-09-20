@@ -113,6 +113,27 @@ _Static_assert(offsetof(STARTUPINFOA, hStdError) == 64, "hStdError is last");
 /* What makes the three handle members meaningful to a program. */
 #define STARTF_USESTDHANDLES 0x00000100
 
+/*
+ * Naturally aligned, not packed: the two default-character bytes and the twelve
+ * lead bytes are byte arrays, so the structure is 20 bytes with MaxCharSize
+ * first. A packed declaration would be the same size here and wrong for the
+ * wrong reason.
+ */
+typedef struct
+{
+    UINT MaxCharSize;
+    BYTE DefaultChar[2];
+    BYTE LeadByte[12];
+} CPINFO;
+
+_Static_assert(sizeof(CPINFO) == 20, "the Win32 i386 structure is 20 bytes");
+_Static_assert(offsetof(CPINFO, MaxCharSize) == 0, "MaxCharSize is first");
+_Static_assert(offsetof(CPINFO, DefaultChar) == 4, "DefaultChar follows MaxCharSize");
+_Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two default bytes");
+
+#define CP_ACP 0
+#define CP_OEMCP 1
+
 #ifdef __cplusplus
 }
 #endif

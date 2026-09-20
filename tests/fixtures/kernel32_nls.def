@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetACP@0
+GetOEMCP@0
+GetCPInfo@8
+GetLastError@0
+GetStdHandle@4
+WriteFile@20
+ExitProcess@4

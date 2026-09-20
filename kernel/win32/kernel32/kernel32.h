@@ -44,11 +44,8 @@ extern "C" {
     X(GetLastError)
 
 #define KERNEL32_STUBS(X)                                                                          \
-    X(GetCPInfo)                                                                                   \
     X(RtlUnwind)                                                                                   \
     X(UnhandledExceptionFilter)                                                                    \
-    X(GetACP)                                                                                      \
-    X(GetOEMCP)                                                                                    \
     X(VirtualFree)                                                                                 \
     X(VirtualAlloc)
 
@@ -85,6 +82,12 @@ void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
 DWORD WINAPI k32_GetVersion(void);
 
 DWORD WINAPI k32_GetLastError(void);
+
+UINT WINAPI k32_GetACP(void);
+
+UINT WINAPI k32_GetOEMCP(void);
+
+BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo);
 
 #ifdef __cplusplus
 }

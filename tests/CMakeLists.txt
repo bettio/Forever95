@@ -329,6 +329,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_FAULT_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_nls
+        SOURCE app_nls.c
+        DEF kernel32_nls.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_NLS_FIXTURE)
+
     # Imports one name that has no body yet and cannot terminate itself, so the
     # trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
@@ -534,6 +541,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "TEST_RESULT: PASS"
             "APP_EXIT:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # M10: the code page profile, judged by the program and reported the same
+    # way the metadata suite's is.
+    forever95_add_qemu_test(
+        NAME k32.nls
+        APP "${FOREVER95_APP_NLS_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.nls"
+            "APP: entered"
+            "APP_STDOUT: ACP=1252"
+            "APP_STDOUT: OEMCP=437"
+            "APP_STDOUT: CPINFO-ACP=MAX=1 DEF=3F"
+            "APP_STDOUT: CPINFO-OEM=MAX=1 DEF=3F"
+            "CHECK: acp_1252 PASS"
+            "CHECK: oemcp_437 PASS"
+            "CHECK: cpinfo_acp PASS"
+            "CHECK: cpinfo_oem PASS"
+            "CHECK: cpinfo_normalized PASS"
+            "CHECK: cpinfo_unsupported PASS"
+            "CHECK: cpinfo_null PASS"
+            "CHECK: nls_last_error PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

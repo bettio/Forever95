@@ -46,6 +46,8 @@
 
 #define K32_METADATA_SUITE "k32.metadata"
 
+#define K32_NLS_SUITE "k32.nls"
+
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
  * The count comes from the fixture's contract, not from the loader.
@@ -832,26 +834,14 @@ static void report_app_checks(const AppCheck *checks, size_t count, uint32_t sta
  * reports what it found; the harness separately asserts the values it printed,
  * so two independent channels have to agree before this suite passes.
  */
-static void run_metadata_checks(const SuiteContext *context)
+static void run_self_checking_application(const SuiteContext *context, const AppCheck *checks,
+                                          size_t checks_len)
 {
-    static const AppCheck metadata_checks[] = {
-        {"command_line", APP_META_COMMAND_LINE},
-        {"module_name", APP_META_MODULE_NAME},
-        {"environment", APP_META_ENVIRONMENT},
-        {"startup_info", APP_META_STARTUP_INFO},
-        {"getversion", APP_META_GETVERSION},
-        {"last_error", APP_META_LAST_ERROR},
-        {"module_truncated", APP_META_MODULE_TRUNCATED},
-        {"module_invalid", APP_META_MODULE_INVALID},
-        {"stack_balance", APP_META_STACK_BALANCE},
-    };
-    const size_t metadata_checks_len = sizeof(metadata_checks) / sizeof(metadata_checks[0]);
-
     const BootModule *application;
     PhysRange stack;
 
     if (!prepare_application(context, &application, &stack)) {
-        report_app_checks(metadata_checks, metadata_checks_len, 0);
+        report_app_checks(checks, checks_len, 0);
         return;
     }
 
@@ -860,7 +850,7 @@ static void run_metadata_checks(const SuiteContext *context)
 
     if (error != PeOk) {
         report_import_error(error);
-        report_app_checks(metadata_checks, metadata_checks_len, 0);
+        report_app_checks(checks, checks_len, 0);
         return;
     }
 
@@ -878,7 +868,7 @@ static void run_metadata_checks(const SuiteContext *context)
          * A program that was stopped rather than terminating left no status, so
          * there is nothing to decode and nothing to credit it with.
          */
-        report_app_checks(metadata_checks, metadata_checks_len, 0);
+        report_app_checks(checks, checks_len, 0);
         return;
     }
 
@@ -886,7 +876,48 @@ static void run_metadata_checks(const SuiteContext *context)
     serial_write_dec(process_exit_code());
     serial_putc('\n');
 
-    report_app_checks(metadata_checks, metadata_checks_len, process_exit_code());
+    report_app_checks(checks, checks_len, process_exit_code());
+}
+
+static void run_metadata_checks(const SuiteContext *context)
+{
+    static const AppCheck metadata_checks[] = {
+        {"command_line", APP_META_COMMAND_LINE},
+        {"module_name", APP_META_MODULE_NAME},
+        {"environment", APP_META_ENVIRONMENT},
+        {"startup_info", APP_META_STARTUP_INFO},
+        {"getversion", APP_META_GETVERSION},
+        {"last_error", APP_META_LAST_ERROR},
+        {"module_truncated", APP_META_MODULE_TRUNCATED},
+        {"module_invalid", APP_META_MODULE_INVALID},
+        {"stack_balance", APP_META_STACK_BALANCE},
+    };
+    const size_t metadata_checks_len = sizeof(metadata_checks) / sizeof(metadata_checks[0]);
+
+    run_self_checking_application(context, metadata_checks, metadata_checks_len);
+}
+
+/*
+ * M10: the code page answers the historical C runtime asks for while starting
+ * up. Same shape as the metadata suite, and for the same reason: the program is
+ * the only party that can see what it was handed.
+ */
+static void run_nls_checks(const SuiteContext *context)
+{
+    static const AppCheck nls_checks[] = {
+        {"acp_1252", APP_NLS_ACP},
+        {"oemcp_437", APP_NLS_OEMCP},
+        {"cpinfo_acp", APP_NLS_CPINFO_ACP},
+        {"cpinfo_oem", APP_NLS_CPINFO_OEM},
+        {"cpinfo_normalized", APP_NLS_CPINFO_NORMALIZED},
+        {"cpinfo_unsupported", APP_NLS_CPINFO_UNSUPPORTED},
+        {"cpinfo_null", APP_NLS_CPINFO_NULL},
+        {"nls_last_error", APP_NLS_LAST_ERROR},
+        {"stack_balance", APP_NLS_STACK_BALANCE},
+    };
+    const size_t nls_checks_len = sizeof(nls_checks) / sizeof(nls_checks[0]);
+
+    run_self_checking_application(context, nls_checks, nls_checks_len);
 }
 
 /*
@@ -962,5 +993,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_write_file_checks(context);
     } else if (strcmp(name, K32_METADATA_SUITE) == 0) {
         run_metadata_checks(context);
+    } else if (strcmp(name, K32_NLS_SUITE) == 0) {
+        run_nls_checks(context);
     }
 }
