@@ -19,6 +19,7 @@ static const Suite suites[] = {
     {"libk", test_libk},
     {"boot_info", test_boot_info},
     {"phys", test_phys},
+    {"pe", test_pe},
 };
 
 #define SUITES_LEN (sizeof(suites) / sizeof(suites[0]))

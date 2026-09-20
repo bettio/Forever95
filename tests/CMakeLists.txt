@@ -14,11 +14,13 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_libk.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_boot_info.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_phys.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_pe.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
-        "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c")
+        "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
+        "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c")
 
-    set(host_test_suites libk boot_info phys)
+    set(host_test_suites libk boot_info phys pe)
 
     add_custom_command(
         OUTPUT "${host_test_binary}"
@@ -26,6 +28,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
                 -I "${CMAKE_SOURCE_DIR}/kernel/boot"
                 -I "${CMAKE_SOURCE_DIR}/kernel/mm"
+                -I "${CMAKE_SOURCE_DIR}/kernel/pe"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources}
         COMMENT "Building host-native unit tests"

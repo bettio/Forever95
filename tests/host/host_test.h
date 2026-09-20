@@ -52,6 +52,8 @@ void test_boot_info(void);
 
 void test_phys(void);
 
+void test_pe(void);
+
 #ifdef __cplusplus
 }
 #endif
