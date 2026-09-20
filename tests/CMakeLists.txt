@@ -214,4 +214,69 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             REJECT
                 "TEST_RESULT: PASS")
     endforeach()
+
+    # Mapping the image the parser accepted, and the clipped-raw variant whose
+    # .data raw size overruns into the next section's bytes. Both must map to
+    # exactly the same result.
+    forever95_add_pe_defect("clipped_raw" "clipped-raw" clipped_raw_fixture)
+
+    forever95_add_qemu_test(
+        NAME pe.map
+        APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "pe"
+        EXPECT
+            "TEST_BEGIN: pe.map"
+            "CHECK: image_mapped PASS"
+            "CHECK: section_text PASS"
+            "CHECK: section_data PASS"
+            "CHECK: bss_zero PASS"
+            "CHECK: raw_clipped PASS"
+            "CHECK: entrypoint_in_image PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME pe.map_clipped_raw
+        SUITE pe.map
+        APP "${clipped_raw_fixture}"
+        LABELS "pe"
+        EXPECT
+            "CHECK: section_data PASS"
+            "CHECK: raw_clipped PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    set(pe_map_defects
+        "base_conflict|base-conflict|PREFERRED_BASE_UNAVAILABLE"
+        "raw_outside_file|raw-outside-file|SECTION_OUTSIDE_FILE"
+        "virtual_outside_image|virtual-outside-image|SECTION_OUTSIDE_IMAGE"
+        "rva_overflow|rva-overflow|RVA_OVERFLOW")
+
+    foreach(entry IN LISTS pe_map_defects)
+        string(REPLACE "|" ";" fields "${entry}")
+        list(GET fields 0 defect_name)
+        list(GET fields 1 defect_id)
+        list(GET fields 2 defect_error)
+
+        forever95_add_pe_defect("${defect_name}" "${defect_id}" defect_file)
+
+        forever95_add_qemu_test(
+            NAME pe.map_${defect_name}
+            SUITE pe.map
+            APP "${defect_file}"
+            LABELS "pe;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "PE_ERROR: ${defect_error}"
+                "CHECK: image_mapped FAIL"
+            REJECT
+                "TEST_RESULT: PASS"
+                "CHECK: section_text PASS")
+    endforeach()
 endif()

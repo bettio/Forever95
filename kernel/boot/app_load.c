@@ -1,0 +1,124 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "app_load.h"
+
+#include "libk.h"
+
+/* Enough for the file header and anything that follows it in the copy. */
+#define STAGING_ALIGNMENT 16
+
+static PhysRange module_range(const BootModule *module)
+{
+    PhysRange range;
+    range.base = module->start;
+    range.size = boot_module_size(module);
+
+    return range;
+}
+
+pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module, LoadedImage *out)
+{
+    PhysRange module_bytes = module_range(module);
+
+    if (module_bytes.size == 0) {
+        return PeTruncated;
+    }
+
+    LoadedImage loaded;
+    memset(&loaded, 0, sizeof(loaded));
+
+    /*
+     * Validated where the bootloader left it. Nothing is written and every
+     * read is bounds checked, so there is nothing to gain by moving it first.
+     */
+    pe_error_t error = pe_validate((const uint8_t *) (uintptr_t) module_bytes.base,
+                                   module_bytes.size, &loaded.headers);
+    if (error != PeOk) {
+        return error;
+    }
+
+    loaded.image.base = loaded.headers.image_base;
+    loaded.image.size = loaded.headers.size_of_image;
+
+    bool module_released = false;
+    bool image_reserved = false;
+    bool staging_reserved = false;
+
+    /*
+     * The module is released before the image range is reserved, and that
+     * ordering is the whole trick. If the bootloader placed the module inside
+     * the target range, releasing it first makes the reservation succeed and
+     * reclaim those bytes; without it, a module in the way and a kernel in the
+     * way would be indistinguishable, and only one of them is an error.
+     *
+     * Releasing does not touch the bytes, and nothing allocates between here
+     * and the copy, so the contents stay intact while the range is nominally
+     * free.
+     */
+    phys_error_t phys_error = phys_release_range(allocator, module_bytes);
+    if (phys_error != PhysOk && phys_error != PhysNotManaged) {
+        return PeOutOfMemory;
+    }
+    module_released = phys_error == PhysOk;
+
+    if (!phys_is_range_usable(allocator, loaded.image)) {
+        error = PeImageNotRam;
+        goto cleanup;
+    }
+
+    if (phys_reserve_range(allocator, loaded.image, PhysReserveExclusive) != PhysOk) {
+        error = PePreferredBaseUnavailable;
+        goto cleanup;
+    }
+    image_reserved = true;
+
+    /*
+     * Allocating after the image range is reserved is what guarantees the
+     * staging copy is not inside it: the range holds no free bytes at all by
+     * this point, so the allocator cannot return one.
+     */
+    if (phys_allocate_aligned_range(allocator, module_bytes.size, STAGING_ALIGNMENT,
+                                    &loaded.staging) != PhysOk) {
+        error = PeOutOfMemory;
+        goto cleanup;
+    }
+    staging_reserved = true;
+
+    /*
+     * memmove rather than memcpy: the module's bytes are free again, so the
+     * allocator is entitled to have handed part of them back as staging.
+     */
+    memmove((void *) (uintptr_t) loaded.staging.base, (const void *) (uintptr_t) module_bytes.base,
+            module_bytes.size);
+
+    error =
+        pe_map_image(&loaded.headers, (const uint8_t *) (uintptr_t) loaded.staging.base,
+                     module_bytes.size, (void *) (uintptr_t) loaded.image.base, loaded.image.size);
+    if (error != PeOk) {
+        goto cleanup;
+    }
+
+    loaded.entry_point = loaded.headers.image_base + loaded.headers.address_of_entry_point;
+
+    *out = loaded;
+
+    return PeOk;
+
+cleanup:
+    if (staging_reserved) {
+        phys_release_range(allocator, loaded.staging);
+    }
+    if (image_reserved) {
+        phys_release_range(allocator, loaded.image);
+    }
+    /* A failed load must not leave bootloader memory in the free set. */
+    if (module_released) {
+        phys_reserve_range(allocator, module_bytes, PhysReserveClaim);
+    }
+
+    return error;
+}
