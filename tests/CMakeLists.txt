@@ -63,6 +63,10 @@ set(FOREVER95_MODULE_EMPTY "${CMAKE_BINARY_DIR}/tests/fixtures/module_empty.bin"
 file(WRITE "${FOREVER95_MODULE_PROBE}" "Forever95 module discovery probe\n")
 file(WRITE "${FOREVER95_MODULE_EMPTY}" "")
 
+# The expected output carries the CR the program wrote, which is the proof that
+# nothing on the way to the log rewrites line endings.
+string(ASCII 13 FOREVER95_CR)
+
 forever95_add_qemu_test(
     NAME boot.serial
     APP "${FOREVER95_MODULE_PROBE}"
@@ -301,6 +305,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXIT_CODE 0
         OUT_VARIABLE FOREVER95_APP_RETURN_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_write
+        SOURCE app_write.c
+        DEF kernel32_write.def
+        PROFILE minimal
+        EXIT_CODE 0
+        OUTPUT "HELLO-WIN32"
+        OUT_VARIABLE FOREVER95_APP_WRITE_FIXTURE)
+
     # Imports one name that has no body yet and cannot terminate itself, so the
     # trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
@@ -414,6 +427,46 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "TEST_RESULT: PASS"
             "APP_EXIT:")
+
+    # M8: the program produces its output through Win32. The line is written in
+    # two calls and the tail in a third, so the log proves that a line is framed
+    # once however many calls built it, and that a line the program never
+    # finished still reaches the log.
+    #
+    # Rejecting a marker followed by nothing but the CR is what distinguishes
+    # framing per line from framing per call: the per-call device emits exactly
+    # that when the second write arrives.
+    forever95_add_qemu_test(
+        NAME k32.writefile
+        APP "${FOREVER95_APP_WRITE_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.writefile"
+            "CHECK: stdout_handle PASS"
+            "CHECK: stdout_type_char PASS"
+            "CHECK: stdhandle_bad_selector PASS"
+            "CHECK: filetype_bad_handle PASS"
+            "CHECK: write_overlapped_rejected PASS"
+            "CHECK: write_null_written PASS"
+            "CHECK: write_null_buffer PASS"
+            "CHECK: write_bad_handle PASS"
+            "CHECK: write_stdin_denied PASS"
+            "CHECK: write_zero_bytes PASS"
+            "CHECK: write_keeps_last_error PASS"
+            "APP: entered"
+            "APP_STDOUT: HELLO-WIN32${FOREVER95_CR}"
+            "APP_STDOUT: TAIL-NO-NEWLINE"
+            "APP_EXIT: 0"
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: app_write_result PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP_STDOUT: ${FOREVER95_CR}"
+            "APP_STDOUT: MUST-NOT-APPEAR"
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 
     set(pe_map_defects
         "base_conflict|base-conflict|PREFERRED_BASE_UNAVAILABLE"

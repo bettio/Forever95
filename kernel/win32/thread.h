@@ -43,6 +43,20 @@ _Static_assert(offsetof(Win32ThreadBlock, last_error) == 12, "FS:[12] is the las
 void thread_init(uint32_t stack_low, uint32_t stack_high);
 
 /**
+ * @brief Record the calling thread's last error code
+ *
+ * Only the entry points the API contract gives an error code for call this. A
+ * successful call never clears the field: a program is entitled to read an
+ * error it was told about earlier, after any number of calls that worked.
+ */
+void thread_set_last_error(uint32_t code);
+
+/**
+ * @brief The calling thread's last error code
+ */
+uint32_t thread_last_error(void);
+
+/**
  * @brief Address of the thread block, for diagnostics
  */
 uint32_t thread_block_address(void);

@@ -41,6 +41,8 @@
 
 #define K32_EXIT_PROCESS_SUITE "k32.exitprocess"
 
+#define K32_WRITE_FILE_SUITE "k32.writefile"
+
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
  * The count comes from the fixture's contract, not from the loader.
@@ -594,22 +596,40 @@ static void run_thread_checks(const SuiteContext *context)
 }
 
 /*
+ * Everything a program needs before it can be entered: its stack, the thread
+ * block it reaches through FS, and the process state it can observe.
+ */
+static bool prepare_application(const SuiteContext *context, const BootModule **application_out,
+                                PhysRange *stack_out)
+{
+    const BootModule *application = boot_info_find_application(context->boot_info);
+
+    if (application == NULL || app_reserve_stack(context->allocator, stack_out) != PeOk) {
+        return false;
+    }
+
+    thread_init(stack_out->base, stack_out->base + stack_out->size);
+    process_init();
+
+    *application_out = application;
+
+    return true;
+}
+
+/*
  * Setting up and running the application is the same sequence whichever
  * program is loaded, and the interesting differences are all in what comes
  * back, so they are reported rather than decided here.
  */
 static void run_exit_process_checks(const SuiteContext *context)
 {
-    const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootModule *application;
     PhysRange stack;
 
-    if (application == NULL || app_reserve_stack(context->allocator, &stack) != PeOk) {
+    if (!prepare_application(context, &application, &stack)) {
         qemu_test_check("exit_code", false);
         return;
     }
-
-    thread_init(stack.base, stack.base + stack.size);
-    process_init();
 
     pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
                                       &loaded_image, &import_summary);
@@ -651,6 +671,175 @@ static void run_exit_process_checks(const SuiteContext *context)
     qemu_test_check("exit_code", true);
 }
 
+/*
+ * Bytes no successful path may put in the log. Every write that has to be
+ * refused is given this text, so that "a refusal wrote nothing" is asserted on
+ * the log rather than taken on the word of the return value that refused it.
+ */
+static const char rejected_text[] = "MUST-NOT-APPEAR\n";
+
+/*
+ * A value no entry point ever sets. Seeding the field with it before a call
+ * means a check cannot pass because the error happened to be there already, and
+ * a call that sets no error is visibly distinguishable from one that sets zero.
+ */
+#define LAST_ERROR_SENTINEL 0x5A5A5A5A
+
+static bool write_is_refused(uint32_t handle, uint32_t expected_error)
+{
+    DWORD written = 0xFFFFFFFFU;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+
+    BOOL result = k32_WriteFile(handle, rejected_text, sizeof(rejected_text) - 1, &written, NULL);
+
+    return result == FALSE && thread_last_error() == expected_error;
+}
+
+static bool standard_handles_are_opaque(DWORD input, DWORD output, DWORD error)
+{
+    DWORD handles[] = {input, output, error};
+
+    for (size_t index = 0; index < sizeof(handles) / sizeof(handles[0]); index++) {
+        DWORD handle = handles[index];
+
+        if (handle == 0 || handle == 1 || handle == 2 || handle == INVALID_HANDLE_VALUE) {
+            return false;
+        }
+    }
+
+    /* Three streams, three values: a program is entitled to tell them apart. */
+    return input != output && output != error && input != error;
+}
+
+/*
+ * The error paths are exercised from here rather than from the program, because
+ * a call the kernel makes itself can be given arguments no compiler would emit.
+ * None of these writes anything: a successful kernel-issued write would put
+ * APP_STDOUT: lines in the log that no application produced.
+ */
+static void check_handle_and_write_errors(void)
+{
+    DWORD input = k32_GetStdHandle(STD_INPUT_HANDLE);
+    DWORD output = k32_GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD error = k32_GetStdHandle(STD_ERROR_HANDLE);
+
+    qemu_test_check("stdout_handle", standard_handles_are_opaque(input, output, error) &&
+                                         k32_GetStdHandle(STD_OUTPUT_HANDLE) == output);
+
+    qemu_test_check("stdout_type_char", k32_GetFileType(output) == FILE_TYPE_CHAR &&
+                                            k32_GetFileType(error) == FILE_TYPE_CHAR &&
+                                            k32_GetFileType(input) == FILE_TYPE_CHAR);
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    bool bad_selector = k32_GetStdHandle(0) == INVALID_HANDLE_VALUE &&
+                        thread_last_error() == ERROR_INVALID_PARAMETER;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    bad_selector = bad_selector && k32_GetStdHandle((DWORD) (-13)) == INVALID_HANDLE_VALUE &&
+                   thread_last_error() == ERROR_INVALID_PARAMETER;
+
+    qemu_test_check("stdhandle_bad_selector", bad_selector);
+
+    /* 2 is the value a C runtime would try if it mistook a handle for a file
+     * descriptor, so it is the one worth naming. */
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    bool bad_type =
+        k32_GetFileType(2) == FILE_TYPE_UNKNOWN && thread_last_error() == ERROR_INVALID_HANDLE;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    bad_type = bad_type && k32_GetFileType(output + 1) == FILE_TYPE_UNKNOWN &&
+               thread_last_error() == ERROR_INVALID_HANDLE;
+
+    qemu_test_check("filetype_bad_handle", bad_type);
+
+    DWORD written = 0xFFFFFFFFU;
+    DWORD overlapped = 0;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("write_overlapped_rejected",
+                    k32_WriteFile(output, rejected_text, sizeof(rejected_text) - 1, &written,
+                                  &overlapped) == FALSE &&
+                        thread_last_error() == ERROR_INVALID_PARAMETER);
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("write_null_written",
+                    k32_WriteFile(output, rejected_text, sizeof(rejected_text) - 1, NULL, NULL) ==
+                            FALSE &&
+                        thread_last_error() == ERROR_INVALID_PARAMETER);
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("write_null_buffer", k32_WriteFile(output, NULL, 4, &written, NULL) == FALSE &&
+                                             thread_last_error() == ERROR_INVALID_PARAMETER);
+
+    qemu_test_check("write_bad_handle", write_is_refused(2, ERROR_INVALID_HANDLE));
+    qemu_test_check("write_stdin_denied", write_is_refused(input, ERROR_ACCESS_DENIED));
+
+    written = 0xFFFFFFFFU;
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    bool zero_bytes =
+        k32_WriteFile(output, rejected_text, 0, &written, NULL) == TRUE && written == 0;
+
+    qemu_test_check("write_zero_bytes", zero_bytes);
+
+    /*
+     * The contract sets a last error where it says so and nowhere else, so a
+     * call that works has to leave an earlier error exactly as it found it.
+     */
+    qemu_test_check("write_keeps_last_error", thread_last_error() == LAST_ERROR_SENTINEL);
+}
+
+/*
+ * M8: output produced through Win32 rather than through kernel logging. What
+ * the program wrote is asserted by the harness against the log, and whether its
+ * own calls behaved is asserted by the program, which reports it as an exit
+ * code.
+ */
+static void run_write_file_checks(const SuiteContext *context)
+{
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("stdout_handle", false);
+        return;
+    }
+
+    check_handle_and_write_errors();
+
+    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
+                                      &loaded_image, &import_summary);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("app_write_result", false);
+        return;
+    }
+
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        qemu_test_check("app_write_result", false);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    /*
+     * The program exits zero only if every call it made returned what it should
+     * have and took the right number of argument bytes off the stack. Its own
+     * verdict is the only one that can see the stack it was standing on.
+     */
+    qemu_test_check("app_write_result", process_exit_code() == 0);
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -669,5 +858,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_checks(context);
     } else if (strcmp(name, K32_EXIT_PROCESS_SUITE) == 0) {
         run_exit_process_checks(context);
+    } else if (strcmp(name, K32_WRITE_FILE_SUITE) == 0) {
+        run_write_file_checks(context);
     }
 }

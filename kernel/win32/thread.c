@@ -29,6 +29,21 @@ void thread_init(uint32_t stack_low, uint32_t stack_high)
     gdt_load_thread_selector();
 }
 
+/*
+ * Written through the structure rather than through FS. The selector and the
+ * structure describe the same bytes, and a kernel that reached its own state
+ * through a segment register would be trusting the descriptor it just built.
+ */
+void thread_set_last_error(uint32_t code)
+{
+    thread_block.last_error = code;
+}
+
+uint32_t thread_last_error(void)
+{
+    return thread_block.last_error;
+}
+
 uint32_t thread_block_address(void)
 {
     return (uint32_t) (uintptr_t) &thread_block;

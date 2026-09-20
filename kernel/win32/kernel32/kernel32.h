@@ -53,12 +53,9 @@ extern "C" {
     X(GetACP)                                                                                      \
     X(GetOEMCP)                                                                                    \
     X(GetEnvironmentStrings)                                                                       \
-    X(GetStdHandle)                                                                                \
-    X(GetFileType)                                                                                 \
     X(GetStartupInfoA)                                                                             \
     X(VirtualFree)                                                                                 \
     X(VirtualAlloc)                                                                                \
-    X(WriteFile)                                                                                   \
     X(GetLastError)
 
 /*
@@ -70,9 +67,18 @@ extern "C" {
 
 KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 
-/* Implemented, so declared with the signature its callers were compiled
-   against rather than as one of the generated stubs. */
+/* Implemented, so declared with the signatures their callers were compiled
+   against rather than as generated stubs. The argument bytes each one removes
+   follow from the declaration, which is the whole reason the count is never
+   written out by hand: WriteFile removes 20, the other two 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
+
+DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
+
+DWORD WINAPI k32_GetFileType(DWORD hFile);
+
+BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
+                          DWORD *lpNumberOfBytesWritten, void *lpOverlapped);
 
 #ifdef __cplusplus
 }
