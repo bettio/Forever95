@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "abi.h"
+#include "app_checks.h"
 #include "app_load.h"
 #include "boot_memory.h"
 #include "cpu.h"
@@ -42,6 +43,8 @@
 #define K32_EXIT_PROCESS_SUITE "k32.exitprocess"
 
 #define K32_WRITE_FILE_SUITE "k32.writefile"
+
+#define K32_METADATA_SUITE "k32.metadata"
 
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
@@ -789,6 +792,103 @@ static void check_handle_and_write_errors(void)
     qemu_test_check("write_keeps_last_error", thread_last_error() == LAST_ERROR_SENTINEL);
 }
 
+typedef struct
+{
+    const char *name;
+    uint32_t bit;
+} AppCheck;
+
+/*
+ * Turns the status a program terminated with into the checks it stands for. The
+ * kernel cannot perform these checks itself -- they are about what the program
+ * saw -- and it must not be able to forge them either, which is why the only
+ * thing it does here is decode.
+ *
+ * A status without the signature is a program that did not reach its own end:
+ * the reason is reported once, and every check it was to have made fails.
+ */
+static void report_app_checks(const AppCheck *checks, size_t count, uint32_t status)
+{
+    serial_write("DEBUG: app_status=");
+    serial_write_hex8(status);
+    serial_putc('\n');
+
+    bool signed_off = APP_CHECKS_HAS_SIGNATURE(status);
+
+    if (!signed_off) {
+        qemu_test_fail("the application reported no verdict");
+    }
+
+    for (size_t index = 0; index < count; index++) {
+        bool passed = signed_off && (APP_CHECKS_BITS(status) & checks[index].bit) != 0;
+
+        qemu_test_check(checks[index].name, passed);
+    }
+}
+
+/*
+ * M9: the process metadata the historical C runtime reads while starting up.
+ * The program validates every answer against the contract's own literals and
+ * reports what it found; the harness separately asserts the values it printed,
+ * so two independent channels have to agree before this suite passes.
+ */
+static void run_metadata_checks(const SuiteContext *context)
+{
+    static const AppCheck metadata_checks[] = {
+        {"command_line", APP_META_COMMAND_LINE},
+        {"module_name", APP_META_MODULE_NAME},
+        {"environment", APP_META_ENVIRONMENT},
+        {"startup_info", APP_META_STARTUP_INFO},
+        {"getversion", APP_META_GETVERSION},
+        {"last_error", APP_META_LAST_ERROR},
+        {"module_truncated", APP_META_MODULE_TRUNCATED},
+        {"module_invalid", APP_META_MODULE_INVALID},
+        {"stack_balance", APP_META_STACK_BALANCE},
+    };
+    const size_t metadata_checks_len = sizeof(metadata_checks) / sizeof(metadata_checks[0]);
+
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        report_app_checks(metadata_checks, metadata_checks_len, 0);
+        return;
+    }
+
+    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
+                                      &loaded_image, &import_summary);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        report_app_checks(metadata_checks, metadata_checks_len, 0);
+        return;
+    }
+
+    process_set_image_base(loaded_image.image.base);
+
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        /*
+         * A program that was stopped rather than terminating left no status, so
+         * there is nothing to decode and nothing to credit it with.
+         */
+        report_app_checks(metadata_checks, metadata_checks_len, 0);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    report_app_checks(metadata_checks, metadata_checks_len, process_exit_code());
+}
+
 /*
  * M8: output produced through Win32 rather than through kernel logging. What
  * the program wrote is asserted by the harness against the log, and whether its
@@ -860,5 +960,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exit_process_checks(context);
     } else if (strcmp(name, K32_WRITE_FILE_SUITE) == 0) {
         run_write_file_checks(context);
+    } else if (strcmp(name, K32_METADATA_SUITE) == 0) {
+        run_metadata_checks(context);
     }
 }

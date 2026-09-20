@@ -53,6 +53,27 @@ static uint32_t process_input_handle;
 static uint32_t process_output_handle;
 static uint32_t process_error_handle;
 
+static uint32_t process_image_base_address;
+
+/*
+ * The path the contract fixes for the initial profile. The command line and the
+ * module path start out as the same text but are two arrays, not one: a program
+ * is entitled to parse the command line in place, and the executable's own path
+ * must not change when it does.
+ */
+#define PROCESS_IMAGE_PATH "C:\\APP.EXE"
+
+static char process_command_line_text[] = PROCESS_IMAGE_PATH;
+static char process_module_path_text[] = PROCESS_IMAGE_PATH;
+
+/*
+ * NAME=VALUE entries, ASCII, ending in the empty entry that terminates the
+ * block. The trailing NUL the compiler adds is that empty entry, so the block
+ * ends in two zero bytes without one being written here twice.
+ */
+static char process_environment_block[] = "PATH=C:\\\0"
+                                          "TEMP=C:\\TEMP\0";
+
 void process_enter(uint32_t entry, uint32_t stack_top, void (*return_stub)(void));
 
 __attribute__((noreturn)) void process_leave(void);
@@ -119,6 +140,49 @@ const Win32HandleEntry *process_find_handle(uint32_t handle)
     return win32_handle_lookup(&process_handles, handle);
 }
 
+void process_set_image_base(uint32_t base)
+{
+    process_image_base_address = base;
+}
+
+char *process_command_line(void)
+{
+    return process_command_line_text;
+}
+
+const char *process_module_path(void)
+{
+    return process_module_path_text;
+}
+
+char *process_environment(void)
+{
+    return process_environment_block;
+}
+
+uint32_t process_image_base(void)
+{
+    return process_image_base_address;
+}
+
+void process_startup_info(STARTUPINFOA *info)
+{
+    /*
+     * Everything the contract does not name is zero, and it is zeroed here
+     * rather than left alone: the caller's block is its own memory and may
+     * arrive holding anything at all.
+     */
+    for (size_t offset = 0; offset < sizeof(*info); offset++) {
+        ((uint8_t *) info)[offset] = 0;
+    }
+
+    info->cb = sizeof(*info);
+    info->dwFlags = STARTF_USESTDHANDLES;
+    info->hStdInput = process_input_handle;
+    info->hStdOutput = process_output_handle;
+    info->hStdError = process_error_handle;
+}
+
 void process_flush_output(void)
 {
     char_device_flush(&process_output);
@@ -157,6 +221,26 @@ __attribute__((noreturn)) void process_exit(uint32_t code)
      * observes it afterwards. Reaching QEMU's debug exit port from here would
      * make the Win32 layer part of the test harness.
      */
+    process_leave();
+}
+
+__attribute__((noreturn)) void process_abort(const char *reason)
+{
+    process_flush_output();
+
+    serial_write("APP: fault ");
+    serial_write_line(reason);
+
+    if (!process_state.running) {
+        panic("an application fault was reported outside a process");
+    }
+
+    /*
+     * No exit code, for the same reason an unimplemented entry point leaves
+     * none: the program did not terminate, it was stopped.
+     */
+    process_state.failed = true;
+
     process_leave();
 }
 

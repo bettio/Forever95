@@ -76,6 +76,7 @@ function(forever95_build_pe_fixture)
         OUTPUT "${object_file}"
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
                 -march=i386 -fno-stack-protector -O1
+                -I "${CMAKE_SOURCE_DIR}/kernel/test"
                 -c "${source_dir}/${FIXTURE_SOURCE}" -o "${object_file}"
         DEPENDS "${source_dir}/${FIXTURE_SOURCE}"
         COMMENT "Compiling PE fixture ${FIXTURE_NAME}"

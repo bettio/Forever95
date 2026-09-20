@@ -15,6 +15,7 @@
 extern "C" {
 #endif
 
+#include <stddef.h>
 #include <stdint.h>
 
 /*
@@ -43,6 +44,7 @@ typedef uint16_t WORD;
 #define ERROR_ACCESS_DENIED 5
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_INVALID_PARAMETER 87
+#define ERROR_INSUFFICIENT_BUFFER 122
 
 /*
  * The selectors are negative numbers passed as a DWORD, which is how a program
@@ -58,6 +60,58 @@ typedef uint16_t WORD;
 #define FILE_TYPE_DISK 0x0001
 #define FILE_TYPE_CHAR 0x0002
 #define FILE_TYPE_PIPE 0x0003
+
+/*
+ * The layout is the one a program compiled against the Windows headers will
+ * write into, so it is asserted field by field rather than trusted to the
+ * compiler agreeing with Microsoft by coincidence (kernel-abi.md section 19).
+ * The handle members are plain 32-bit values because that is what a handle is
+ * here; naming them HANDLE would suggest the kernel has a pointer to something.
+ */
+typedef struct
+{
+    DWORD cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    DWORD dwX;
+    DWORD dwY;
+    DWORD dwXSize;
+    DWORD dwYSize;
+    DWORD dwXCountChars;
+    DWORD dwYCountChars;
+    DWORD dwFillAttribute;
+    DWORD dwFlags;
+    WORD wShowWindow;
+    WORD cbReserved2;
+    BYTE *lpReserved2;
+    DWORD hStdInput;
+    DWORD hStdOutput;
+    DWORD hStdError;
+} STARTUPINFOA;
+
+_Static_assert(sizeof(STARTUPINFOA) == 68, "the Win32 i386 structure is 68 bytes");
+_Static_assert(offsetof(STARTUPINFOA, cb) == 0, "cb is first and is the size");
+_Static_assert(offsetof(STARTUPINFOA, lpReserved) == 4, "lpReserved follows cb");
+_Static_assert(offsetof(STARTUPINFOA, lpDesktop) == 8, "lpDesktop follows lpReserved");
+_Static_assert(offsetof(STARTUPINFOA, lpTitle) == 12, "lpTitle follows lpDesktop");
+_Static_assert(offsetof(STARTUPINFOA, dwX) == 16, "the placement fields begin at 16");
+_Static_assert(offsetof(STARTUPINFOA, dwY) == 20, "dwY follows dwX");
+_Static_assert(offsetof(STARTUPINFOA, dwXSize) == 24, "dwXSize follows dwY");
+_Static_assert(offsetof(STARTUPINFOA, dwYSize) == 28, "dwYSize follows dwXSize");
+_Static_assert(offsetof(STARTUPINFOA, dwXCountChars) == 32, "dwXCountChars follows dwYSize");
+_Static_assert(offsetof(STARTUPINFOA, dwYCountChars) == 36, "dwYCountChars follows dwXCountChars");
+_Static_assert(offsetof(STARTUPINFOA, dwFillAttribute) == 40, "dwFillAttribute follows the counts");
+_Static_assert(offsetof(STARTUPINFOA, dwFlags) == 44, "dwFlags follows dwFillAttribute");
+_Static_assert(offsetof(STARTUPINFOA, wShowWindow) == 48, "the two words share one dword");
+_Static_assert(offsetof(STARTUPINFOA, cbReserved2) == 50, "cbReserved2 follows wShowWindow");
+_Static_assert(offsetof(STARTUPINFOA, lpReserved2) == 52, "lpReserved2 is realigned to 52");
+_Static_assert(offsetof(STARTUPINFOA, hStdInput) == 56, "the three handles end the structure");
+_Static_assert(offsetof(STARTUPINFOA, hStdOutput) == 60, "hStdOutput follows hStdInput");
+_Static_assert(offsetof(STARTUPINFOA, hStdError) == 64, "hStdError is last");
+
+/* What makes the three handle members meaningful to a program. */
+#define STARTF_USESTDHANDLES 0x00000100
 
 #ifdef __cplusplus
 }

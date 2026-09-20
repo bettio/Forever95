@@ -45,18 +45,12 @@ extern "C" {
 
 #define KERNEL32_STUBS(X)                                                                          \
     X(GetCPInfo)                                                                                   \
-    X(GetCommandLineA)                                                                             \
-    X(GetVersion)                                                                                  \
     X(RtlUnwind)                                                                                   \
     X(UnhandledExceptionFilter)                                                                    \
-    X(GetModuleFileNameA)                                                                          \
     X(GetACP)                                                                                      \
     X(GetOEMCP)                                                                                    \
-    X(GetEnvironmentStrings)                                                                       \
-    X(GetStartupInfoA)                                                                             \
     X(VirtualFree)                                                                                 \
-    X(VirtualAlloc)                                                                                \
-    X(GetLastError)
+    X(VirtualAlloc)
 
 /*
  * A stub takes no arguments and never returns, so the byte count it would
@@ -79,6 +73,18 @@ DWORD WINAPI k32_GetFileType(DWORD hFile);
 
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped);
+
+char *WINAPI k32_GetCommandLineA(void);
+
+char *WINAPI k32_GetEnvironmentStrings(void);
+
+DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize);
+
+void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
+
+DWORD WINAPI k32_GetVersion(void);
+
+DWORD WINAPI k32_GetLastError(void);
 
 #ifdef __cplusplus
 }

@@ -66,6 +66,7 @@ file(WRITE "${FOREVER95_MODULE_EMPTY}" "")
 # The expected output carries the CR the program wrote, which is the proof that
 # nothing on the way to the log rewrites line endings.
 string(ASCII 13 FOREVER95_CR)
+set(FOREVER95_BACKSLASH "\\")
 
 forever95_add_qemu_test(
     NAME boot.serial
@@ -314,6 +315,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUTPUT "HELLO-WIN32"
         OUT_VARIABLE FOREVER95_APP_WRITE_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_meta
+        SOURCE app_meta.c
+        DEF kernel32_meta.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_META_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_fault
+        SOURCE app_fault.c
+        DEF kernel32_fault.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FAULT_FIXTURE)
+
     # Imports one name that has no body yet and cannot terminate itself, so the
     # trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
@@ -465,6 +480,60 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: MUST-NOT-APPEAR"
             "PE_ERROR:"
             "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # M9: the program calls every metadata entry point, validates each answer
+    # against the contract's own literals, and reports what it found as the
+    # status it exits with. The CHECK lines below are that report decoded; the
+    # APP_STDOUT lines are the values themselves, asserted independently.
+    forever95_add_qemu_test(
+        NAME k32.metadata
+        APP "${FOREVER95_APP_META_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.metadata"
+            "APP: entered"
+            "APP_STDOUT: ENV=PATH=C:${FOREVER95_BACKSLASH}"
+            "APP_STDOUT: ENV=TEMP=C:${FOREVER95_BACKSLASH}TEMP"
+            "APP_STDOUT: CMDLINE=C:${FOREVER95_BACKSLASH}APP.EXE"
+            "APP_STDOUT: MODULE=C:${FOREVER95_BACKSLASH}APP.EXE"
+            "APP_STDOUT: VERSION=C0000004"
+            "CHECK: command_line PASS"
+            "CHECK: module_name PASS"
+            "CHECK: environment PASS"
+            "CHECK: startup_info PASS"
+            "CHECK: getversion PASS"
+            "CHECK: last_error PASS"
+            "CHECK: module_truncated PASS"
+            "CHECK: module_invalid PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # A null startup information block is an application fault, and one the
+    # hardware cannot report while paging is off. Terminating normally would
+    # mean it had been accepted, so any APP_EXIT: at all fails this test.
+    forever95_add_qemu_test(
+        NAME k32.metadata_null_startupinfo
+        SUITE k32.metadata
+        APP "${FOREVER95_APP_FAULT_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP: fault GetStartupInfoA"
+            "CHECK: startup_info FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

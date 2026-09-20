@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "abi.h"
 #include "handles.h"
 
 typedef enum
@@ -48,6 +49,57 @@ bool process_std_handle(uint32_t selector, uint32_t *handle_out);
  * @return The entry, or NULL when the value names no live object
  */
 const Win32HandleEntry *process_find_handle(uint32_t handle);
+
+/**
+ * @brief Record where the image was mapped
+ *
+ * GetModuleFileNameA accepts the image base as a name for the running
+ * executable, so the process has to know what it was. It is not known until the
+ * image is mapped, which is after the rest of the process state exists.
+ */
+void process_set_image_base(uint32_t base);
+
+/**
+ * @brief The command line the program sees
+ *
+ * Process owned, stable, and never freed. Writable, because a program is
+ * entitled to parse it in place.
+ */
+char *process_command_line(void);
+
+/**
+ * @brief The path the running executable reports as its own
+ */
+const char *process_module_path(void);
+
+/**
+ * @brief The environment block, as NAME=VALUE entries ending in a second NUL
+ */
+char *process_environment(void);
+
+/**
+ * @brief The address the image was mapped at, or 0 before it was mapped
+ */
+uint32_t process_image_base(void);
+
+/**
+ * @brief Fill in a startup information block for the program
+ *
+ * @param info Block to fill, already known not to be NULL
+ */
+void process_startup_info(STARTUPINFOA *info);
+
+/**
+ * @brief End the process because the program did something it may not
+ *
+ * Emits "APP: fault <reason>" and ends the run as a failure. This exists
+ * because paging is off: a program that hands a Win32 entry point a null
+ * pointer would otherwise have it written to successfully, at address zero,
+ * and the run would carry on looking healthy.
+ *
+ * @param reason Name of the entry point that was misused
+ */
+__attribute__((noreturn)) void process_abort(const char *reason);
 
 /**
  * @brief Emit anything the application's output device is still holding

@@ -1,0 +1,44 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _APP_CHECKS_H_
+#define _APP_CHECKS_H_
+
+/*
+ * How a test program tells the kernel what it found. Some milestones ask for a
+ * PE that calls every API and validates the results internally, and a program
+ * cannot reach the test controller: it has one channel out that the kernel
+ * cannot write for it, which is the status it terminates with.
+ *
+ * The program sets one bit per check it performed and passed and exits with the
+ * signature above them. A program that faulted, was trapped or never finished
+ * produces no signature, so every check it was supposed to make reads as a
+ * failure rather than as a zero that might mean anything.
+ *
+ * Deliberately macros and nothing else. This file is compiled by the cross
+ * compiler as part of the kernel and by clang as part of a Windows program, and
+ * a declaration that suited one would break the other.
+ */
+#define APP_CHECKS_SIGNATURE 0xF95A
+
+#define APP_CHECKS_STATUS(bits) ((APP_CHECKS_SIGNATURE << 16) | ((bits) & 0xFFFF))
+
+#define APP_CHECKS_HAS_SIGNATURE(status) (((status) >> 16) == APP_CHECKS_SIGNATURE)
+
+#define APP_CHECKS_BITS(status) ((status) & 0xFFFF)
+
+/* k32.metadata, one bit per check the M9 program makes. */
+#define APP_META_COMMAND_LINE 0x0001
+#define APP_META_MODULE_NAME 0x0002
+#define APP_META_ENVIRONMENT 0x0004
+#define APP_META_STARTUP_INFO 0x0008
+#define APP_META_GETVERSION 0x0010
+#define APP_META_LAST_ERROR 0x0020
+#define APP_META_MODULE_TRUNCATED 0x0040
+#define APP_META_MODULE_INVALID 0x0080
+#define APP_META_STACK_BALANCE 0x0100
+
+#endif /* _APP_CHECKS_H_ */
