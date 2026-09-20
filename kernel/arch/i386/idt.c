@@ -1,0 +1,213 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "idt.h"
+
+#include "cpu.h"
+#include "gdt.h"
+#include "libk.h"
+#include "qemu_test.h"
+#include "serial.h"
+
+#define IDT_ENTRIES_LEN 256
+
+/* Present, ring 0, 32-bit interrupt gate. */
+#define GATE_INTERRUPT_RING0 0x8E
+
+typedef struct
+{
+    uint16_t offset_low;
+    uint16_t selector;
+    uint8_t reserved;
+    uint8_t type_and_attributes;
+    uint16_t offset_high;
+} IdtEntry;
+
+_Static_assert(sizeof(IdtEntry) == 8, "IDT gates are 8 bytes");
+
+typedef struct
+{
+    uint16_t limit;
+    uint32_t base;
+} __attribute__((packed)) IdtRegister;
+
+_Static_assert(sizeof(IdtRegister) == 6, "IDTR is a 6 byte operand");
+
+/*
+ * Register state as exception_common leaves it: the pusha block, then the
+ * vector and error code the stub pushed, then what the CPU itself pushed.
+ */
+typedef struct
+{
+    uint32_t edi;
+    uint32_t esi;
+    uint32_t ebp;
+    uint32_t esp_at_pusha;
+    uint32_t ebx;
+    uint32_t edx;
+    uint32_t ecx;
+    uint32_t eax;
+    uint32_t vector;
+    uint32_t error_code;
+    uint32_t eip;
+    uint32_t cs;
+    uint32_t eflags;
+} ExceptionFrame;
+
+static IdtEntry idt_entries[IDT_ENTRIES_LEN];
+
+static bool has_expected_vector = false;
+static uint32_t expected_vector = 0;
+
+static const char *const exception_mnemonics[IDT_CPU_EXCEPTION_VECTORS] = {
+    "#DE",  "#DB",  "#NMI", "#BP",  "#OF",  "#BR", "#UD", "#NM", "#DF",  "#CSO", "#TS",
+    "#NP",  "#SS",  "#GP",  "#PF",  "#RSV", "#MF", "#AC", "#MC", "#XM",  "#VE",  "#CP",
+    "#RSV", "#RSV", "#RSV", "#RSV", "#RSV", "#HV", "#VC", "#SX", "#RSV", "#RSV"};
+
+extern void exception_stub_0(void);
+
+/*
+ * The stubs are emitted by a macro in exceptions.S and are laid out
+ * consecutively, but their sizes differ, so each one is declared and taken
+ * individually rather than indexed from the first.
+ */
+#define DECLARE_STUB(vector) extern void exception_stub_##vector(void)
+
+DECLARE_STUB(1);
+DECLARE_STUB(2);
+DECLARE_STUB(3);
+DECLARE_STUB(4);
+DECLARE_STUB(5);
+DECLARE_STUB(6);
+DECLARE_STUB(7);
+DECLARE_STUB(8);
+DECLARE_STUB(9);
+DECLARE_STUB(10);
+DECLARE_STUB(11);
+DECLARE_STUB(12);
+DECLARE_STUB(13);
+DECLARE_STUB(14);
+DECLARE_STUB(15);
+DECLARE_STUB(16);
+DECLARE_STUB(17);
+DECLARE_STUB(18);
+DECLARE_STUB(19);
+DECLARE_STUB(20);
+DECLARE_STUB(21);
+DECLARE_STUB(22);
+DECLARE_STUB(23);
+DECLARE_STUB(24);
+DECLARE_STUB(25);
+DECLARE_STUB(26);
+DECLARE_STUB(27);
+DECLARE_STUB(28);
+DECLARE_STUB(29);
+DECLARE_STUB(30);
+DECLARE_STUB(31);
+
+#define STUB_ENTRY(vector) exception_stub_##vector
+
+static void (*const exception_stubs[IDT_CPU_EXCEPTION_VECTORS])(void) = {
+    STUB_ENTRY(0),  STUB_ENTRY(1),  STUB_ENTRY(2),  STUB_ENTRY(3),  STUB_ENTRY(4),  STUB_ENTRY(5),
+    STUB_ENTRY(6),  STUB_ENTRY(7),  STUB_ENTRY(8),  STUB_ENTRY(9),  STUB_ENTRY(10), STUB_ENTRY(11),
+    STUB_ENTRY(12), STUB_ENTRY(13), STUB_ENTRY(14), STUB_ENTRY(15), STUB_ENTRY(16), STUB_ENTRY(17),
+    STUB_ENTRY(18), STUB_ENTRY(19), STUB_ENTRY(20), STUB_ENTRY(21), STUB_ENTRY(22), STUB_ENTRY(23),
+    STUB_ENTRY(24), STUB_ENTRY(25), STUB_ENTRY(26), STUB_ENTRY(27), STUB_ENTRY(28), STUB_ENTRY(29),
+    STUB_ENTRY(30), STUB_ENTRY(31)};
+
+static uint32_t read_cr2(void)
+{
+    uint32_t value;
+    __asm__ __volatile__("mov %%cr2, %0" : "=r"(value));
+
+    return value;
+}
+
+static void set_gate(size_t vector, void (*handler)(void))
+{
+    uint32_t offset = (uint32_t) (uintptr_t) handler;
+
+    idt_entries[vector].offset_low = (uint16_t) (offset & 0xFFFFU);
+    idt_entries[vector].selector = GDT_SELECTOR_KERNEL_CODE;
+    idt_entries[vector].reserved = 0;
+    idt_entries[vector].type_and_attributes = GATE_INTERRUPT_RING0;
+    idt_entries[vector].offset_high = (uint16_t) ((offset >> 16) & 0xFFFFU);
+}
+
+static void report_fault(const ExceptionFrame *frame)
+{
+    const char *mnemonic = "#UNKNOWN";
+    if (frame->vector < IDT_CPU_EXCEPTION_VECTORS) {
+        mnemonic = exception_mnemonics[frame->vector];
+    }
+
+    serial_write("CPU_EXCEPTION: ");
+    serial_write_line(mnemonic);
+
+    serial_write("EIP: ");
+    serial_write_hex8(frame->eip);
+    serial_putc('\n');
+
+    serial_write("ERROR_CODE: ");
+    serial_write_hex8(frame->error_code);
+    serial_putc('\n');
+
+    if (frame->vector == 14) {
+        serial_write("CR2: ");
+        serial_write_hex8(read_cr2());
+        serial_putc('\n');
+    }
+}
+
+void exception_handle(const ExceptionFrame *frame);
+
+void exception_handle(const ExceptionFrame *frame)
+{
+    if (has_expected_vector && frame->vector == expected_vector) {
+        has_expected_vector = false;
+        qemu_test_check("idt_dispatch", true);
+
+        return;
+    }
+
+    report_fault(frame);
+
+#ifdef CONFIG_QEMU_TEST
+    qemu_test_exit(TEST_EXIT_FAILURE);
+#else
+    cpu_halt_forever();
+#endif
+}
+
+void idt_init(void)
+{
+    memset(idt_entries, 0, sizeof(idt_entries));
+
+    for (size_t vector = 0; vector < IDT_CPU_EXCEPTION_VECTORS; vector++) {
+        set_gate(vector, exception_stubs[vector]);
+    }
+
+    IdtRegister idtr;
+    idtr.limit = (uint16_t) (sizeof(idt_entries) - 1);
+    idtr.base = (uint32_t) (uintptr_t) idt_entries;
+
+    __asm__ __volatile__("lidt %0" : : "m"(idtr));
+}
+
+bool idt_is_installed(void)
+{
+    IdtRegister idtr;
+    __asm__ __volatile__("sidt %0" : "=m"(idtr));
+
+    return idtr.base == (uint32_t) (uintptr_t) idt_entries &&
+           idtr.limit == (uint16_t) (sizeof(idt_entries) - 1);
+}
+
+void idt_expect_exception(uint32_t vector)
+{
+    expected_vector = vector;
+    has_expected_vector = true;
+}

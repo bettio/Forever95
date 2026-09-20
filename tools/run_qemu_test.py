@@ -85,23 +85,29 @@ def run_guest(command, timeout):
     return b"".join(chunks).decode("utf-8", errors="replace"), timed_out
 
 
-def evaluate(output, timed_out, expect, reject):
-    """Return a list of failure reasons; empty means the test passed."""
+def evaluate(output, timed_out, expect, reject, expect_failure):
+    """Return a list of failure reasons; empty means the test passed.
+
+    A marker named in expect is never also treated as an automatic failure, so
+    a test can assert on the very diagnostics that normally end a run.
+    """
     failures = []
 
     if timed_out:
         failures.append("HOST_RESULT: TIMEOUT")
 
-    if FAIL_MARKER in output:
-        failures.append(f"guest reported {FAIL_MARKER}")
+    def asserted(marker):
+        return any(marker in wanted for wanted in expect)
 
-    if PANIC_MARKER in output:
-        failures.append(f"guest reported {PANIC_MARKER}")
+    for marker in (FAIL_MARKER, PANIC_MARKER, EXCEPTION_MARKER):
+        if marker in output and not asserted(marker) and not expect_failure:
+            failures.append(f"guest reported {marker}")
 
-    if EXCEPTION_MARKER in output:
-        failures.append(f"guest reported {EXCEPTION_MARKER}")
-
-    if PASS_MARKER not in output:
+    if expect_failure:
+        # The guest has to reach a conclusion; it just must not be success.
+        if PASS_MARKER in output:
+            failures.append(f"HOST_RESULT: unexpected {PASS_MARKER}")
+    elif PASS_MARKER not in output:
         failures.append(f"HOST_RESULT: missing {PASS_MARKER}")
 
     for wanted in expect:
@@ -129,6 +135,8 @@ def main():
                         help="substring that must appear (repeatable)")
     parser.add_argument("--reject", action="append", default=[],
                         help="substring that must not appear (repeatable)")
+    parser.add_argument("--expect-failure", action="store_true",
+                        help="the guest must terminate without reporting success")
     args = parser.parse_args()
 
     if not args.iso and not args.kernel:
@@ -141,7 +149,8 @@ def main():
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(output, encoding="utf-8")
 
-    failures = evaluate(output, timed_out, args.expect, args.reject)
+    failures = evaluate(output, timed_out, args.expect, args.reject,
+                        args.expect_failure)
     if not failures:
         return 0
 

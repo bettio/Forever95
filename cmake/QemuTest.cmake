@@ -6,7 +6,7 @@
 # image so that no test can observe state left behind by another.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "" "NAME;SUITE;APP" "EXPECT;REJECT;LABELS" ${ARGN})
+    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP" "EXPECT;REJECT;LABELS" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -21,6 +21,10 @@ function(forever95_add_qemu_test)
         --log "${log_file}"
         --timeout ${FOREVER95_TEST_TIMEOUT_SECONDS}
         --qemu "${FOREVER95_QEMU}")
+
+    if(TEST_EXPECT_FAILURE)
+        list(APPEND harness_args --expect-failure)
+    endif()
 
     foreach(marker IN LISTS TEST_EXPECT)
         list(APPEND harness_args --expect "${marker}")

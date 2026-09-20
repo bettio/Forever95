@@ -4,8 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
+#include "cpu.h"
+#include "gdt.h"
+#include "idt.h"
 #include "libk.h"
 #include "multiboot1.h"
 #include "qemu_test.h"
@@ -13,12 +17,20 @@
 
 /*
  * Which suite this boot reports is carried on the Multiboot command line, so a
- * single kernel image serves every test ISO. Without one, name the suite after
- * the only thing the kernel can prove unaided.
+ * single kernel image serves every test image. Without one, name the suite
+ * after the only thing the kernel can prove unaided.
  */
 #define DEFAULT_TEST_SUITE "boot.serial"
 
+#define EXCEPTION_SUITE "boot.exception"
+
+#define FAULT_SUITE "boot.fault"
+
 #define TEST_SUITE_NAME_SIZE 64
+
+/* Laid down by the linker at either end of the kernel stack in .bss. */
+extern uint8_t kernel_stack_bottom[];
+extern uint8_t kernel_stack_top[];
 
 static void resolve_test_suite(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                                char out[TEST_SUITE_NAME_SIZE])
@@ -28,6 +40,44 @@ static void resolve_test_suite(uint32_t multiboot_magic, uint32_t multiboot_info
 
     if (!usable || out[0] == '\0') {
         memcpy(out, DEFAULT_TEST_SUITE, sizeof(DEFAULT_TEST_SUITE));
+    }
+}
+
+static bool is_stack_in_bounds(void)
+{
+    uint32_t esp = cpu_stack_pointer();
+    uint32_t low = (uint32_t) (uintptr_t) kernel_stack_bottom;
+    uint32_t high = (uint32_t) (uintptr_t) kernel_stack_top;
+
+    return esp > low && esp <= high;
+}
+
+/*
+ * Raising an exception on purpose is the only way to show that the IDT
+ * actually dispatches, and a breakpoint is the one trap whose handler can
+ * return, so the rest of the boot proceeds normally afterwards.
+ */
+static void run_idt_dispatch_check(void)
+{
+    idt_expect_exception(IDT_VECTOR_BREAKPOINT);
+    __asm__ __volatile__("int3");
+}
+
+/*
+ * The fault path has to be exercised by something the kernel is not expecting,
+ * so this raises an invalid opcode and never returns.
+ */
+static void run_fault_report_check(void)
+{
+    __asm__ __volatile__("ud2");
+}
+
+static void run_suite_behaviour(const char *suite)
+{
+    if (strcmp(suite, EXCEPTION_SUITE) == 0) {
+        run_idt_dispatch_check();
+    } else if (strcmp(suite, FAULT_SUITE) == 0) {
+        run_fault_report_check();
     }
 }
 
@@ -42,6 +92,15 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
 
     qemu_test_begin(suite);
     serial_write_line("BOOT: entered");
+
+    gdt_init();
+    idt_init();
+
+    qemu_test_check("gdt", gdt_is_installed());
+    qemu_test_check("idt", idt_is_installed());
+    qemu_test_check("stack", is_stack_in_bounds());
+
+    run_suite_behaviour(suite);
 
     qemu_test_finish();
 }

@@ -46,6 +46,9 @@ set(FOREVER95_KERNEL_FLAGS
 
 add_executable(kernel.elf
     kernel/arch/i386/boot.S
+    kernel/arch/i386/exceptions.S
+    kernel/arch/i386/gdt.c
+    kernel/arch/i386/idt.c
     kernel/arch/i386/serial.c
     kernel/boot/multiboot1.c
     kernel/libk/memory.c

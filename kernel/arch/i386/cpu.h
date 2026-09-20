@@ -11,6 +11,19 @@
 extern "C" {
 #endif
 
+#include <stdint.h>
+
+/**
+ * @brief Read the current stack pointer
+ */
+static inline uint32_t cpu_stack_pointer(void)
+{
+    uint32_t esp;
+    __asm__ __volatile__("mov %%esp, %0" : "=r"(esp));
+
+    return esp;
+}
+
 /**
  * @brief Disable maskable interrupts on the current CPU
  */

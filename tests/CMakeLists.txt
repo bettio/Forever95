@@ -39,3 +39,39 @@ forever95_add_qemu_test(
     REJECT
         "PANIC:"
         "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.machine_state
+    LABELS "boot"
+    EXPECT
+        "CHECK: gdt PASS"
+        "CHECK: idt PASS"
+        "CHECK: stack PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+# Dispatching a deliberate breakpoint is the only way to show the IDT is wired
+# up, without making exceptions part of a normal boot.
+forever95_add_qemu_test(
+    NAME boot.exception
+    LABELS "boot"
+    EXPECT
+        "CHECK: idt_dispatch PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+# An unexpected fault must be reported in the documented format and end the
+# run, rather than hanging or being silently swallowed.
+forever95_add_qemu_test(
+    NAME boot.fault
+    LABELS "boot;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "CPU_EXCEPTION: #UD"
+        "ERROR_CODE: 00000000"
+    REJECT
+        "TEST_RESULT: PASS")

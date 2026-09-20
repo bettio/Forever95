@@ -1,0 +1,80 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * One stub per CPU exception vector. The CPU pushes an error code for some
+ * vectors and not for others, so the stubs that do not get one push a zero in
+ * its place; every stub then pushes its vector number, leaving one uniform
+ * frame for the C handler.
+ */
+
+.section .text
+
+.macro EXCEPTION_STUB_NO_ERROR vector
+.globl exception_stub_\vector
+.type exception_stub_\vector, @function
+exception_stub_\vector:
+    pushl $0
+    pushl $\vector
+    jmp exception_common
+.size exception_stub_\vector, . - exception_stub_\vector
+.endm
+
+.macro EXCEPTION_STUB_WITH_ERROR vector
+.globl exception_stub_\vector
+.type exception_stub_\vector, @function
+exception_stub_\vector:
+    pushl $\vector
+    jmp exception_common
+.size exception_stub_\vector, . - exception_stub_\vector
+.endm
+
+EXCEPTION_STUB_NO_ERROR 0
+EXCEPTION_STUB_NO_ERROR 1
+EXCEPTION_STUB_NO_ERROR 2
+EXCEPTION_STUB_NO_ERROR 3
+EXCEPTION_STUB_NO_ERROR 4
+EXCEPTION_STUB_NO_ERROR 5
+EXCEPTION_STUB_NO_ERROR 6
+EXCEPTION_STUB_NO_ERROR 7
+EXCEPTION_STUB_WITH_ERROR 8
+EXCEPTION_STUB_NO_ERROR 9
+EXCEPTION_STUB_WITH_ERROR 10
+EXCEPTION_STUB_WITH_ERROR 11
+EXCEPTION_STUB_WITH_ERROR 12
+EXCEPTION_STUB_WITH_ERROR 13
+EXCEPTION_STUB_WITH_ERROR 14
+EXCEPTION_STUB_NO_ERROR 15
+EXCEPTION_STUB_NO_ERROR 16
+EXCEPTION_STUB_WITH_ERROR 17
+EXCEPTION_STUB_NO_ERROR 18
+EXCEPTION_STUB_NO_ERROR 19
+EXCEPTION_STUB_NO_ERROR 20
+EXCEPTION_STUB_WITH_ERROR 21
+EXCEPTION_STUB_NO_ERROR 22
+EXCEPTION_STUB_NO_ERROR 23
+EXCEPTION_STUB_NO_ERROR 24
+EXCEPTION_STUB_NO_ERROR 25
+EXCEPTION_STUB_NO_ERROR 26
+EXCEPTION_STUB_NO_ERROR 27
+EXCEPTION_STUB_NO_ERROR 28
+EXCEPTION_STUB_WITH_ERROR 29
+EXCEPTION_STUB_WITH_ERROR 30
+EXCEPTION_STUB_NO_ERROR 31
+
+.type exception_common, @function
+exception_common:
+    pusha
+    cld
+    pushl %esp
+    call exception_handle
+    addl $4, %esp
+    popa
+
+    /* Drop the vector number and the error code the stub pushed. */
+    addl $8, %esp
+    iret
+.size exception_common, . - exception_common
