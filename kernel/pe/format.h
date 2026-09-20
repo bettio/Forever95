@@ -262,6 +262,25 @@ uint32_t pe_section_copy_size(const PeSection *section);
  */
 const PeSection *pe_find_section(const PeHeaders *headers, const char *name);
 
+/**
+ * @brief Build the in-memory image from the file
+ *
+ * The destination is zeroed for its whole length before anything is copied,
+ * so every byte the file does not account for reads as zero: the tails of
+ * sections whose virtual size exceeds their raw data, and uninitialised
+ * sections that have no raw data at all.
+ *
+ * @param headers Parsed headers describing file
+ * @param file Raw file bytes
+ * @param file_size Bytes available at file
+ * @param destination Start of the image, which the caller has reserved
+ * @param destination_size Bytes available there, which must be SizeOfImage
+ * @pre file and destination must not overlap
+ * @return PeOk, or the reason the image could not be built
+ */
+pe_error_t pe_map_image(const PeHeaders *headers, const uint8_t *file, uint32_t file_size,
+                        void *destination, uint32_t destination_size);
+
 #ifdef __cplusplus
 }
 #endif

@@ -298,6 +298,89 @@ static void test_data_directory_bounds(void)
     expect_error("empty directory ignored", &builder, PeOk);
 }
 
+static bool all_zero(const uint8_t *bytes, uint32_t size)
+{
+    for (uint32_t i = 0; i < size; i++) {
+        if (bytes[i] != 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void test_mapping(void)
+{
+    PeBuilder builder;
+    PeHeaders headers;
+    static uint8_t image[IMAGE_SIZE];
+
+    build_valid(&builder);
+    host_expect("headers parse", pe_validate(builder.bytes, builder.size, &headers) == PeOk);
+
+    memset(image, 0xAA, sizeof(image));
+    host_expect("image maps",
+                pe_map_image(&headers, builder.bytes, builder.size, image, IMAGE_SIZE) == PeOk);
+
+    host_expect("headers copied", memcmp(image, builder.bytes, HEADERS_SIZE) == 0);
+
+    /*
+     * ADR-009 in isolation: .text has 0x200 raw bytes of 0xCC but a virtual
+     * size of 0x10. Copying the raw size would write 0x1F0 bytes of 0xCC past
+     * the end of the section, which nothing else in the image would notice
+     * because the next section starts a page later.
+     */
+    host_expect("text copied up to its virtual size",
+                image[0x1000] == 0xCC && image[0x100F] == 0xCC);
+    host_expect("text tail zeroed", all_zero(image + 0x1010, 0x1000 - 0x10));
+
+    host_expect("data copied", image[0x2000] == 0xDD && image[0x201F] == 0xDD);
+    host_expect("data tail zeroed", all_zero(image + 0x2020, 0x1000 - 0x20));
+
+    /* .bss has no raw bytes at all and must still be present and zero. */
+    host_expect("bss zeroed", all_zero(image + 0x3000, 0x1000));
+
+    /* Nothing outside a section may be left holding the old contents. */
+    host_expect("gap after the headers zeroed",
+                all_zero(image + HEADERS_SIZE, 0x1000 - HEADERS_SIZE));
+}
+
+static void test_mapping_rejections(void)
+{
+    PeBuilder builder;
+    PeHeaders headers;
+    static uint8_t image[IMAGE_SIZE];
+
+    build_valid(&builder);
+    pe_validate(builder.bytes, builder.size, &headers);
+
+    host_expect("wrong destination size", pe_map_image(&headers, builder.bytes, builder.size, image,
+                                                       IMAGE_SIZE - 0x1000) == PeBadImageSize);
+
+    /* ADR-010 as a checked precondition rather than a convention. */
+    host_expect("source inside the destination",
+                pe_map_image(&headers, image + 0x100, builder.size, image, IMAGE_SIZE) ==
+                    PeSourceOverlapsImage);
+
+    /*
+     * The mapper writes through these numbers, so it checks them itself
+     * rather than trusting that a validated header reached it.
+     */
+    PeHeaders forged = headers;
+    forged.sections[1].pointer_to_raw_data = FILE_SIZE - 8;
+    forged.sections[1].size_of_raw_data = 0x100;
+    forged.sections[1].virtual_size = 0x100;
+    host_expect("raw data past the end of the file",
+                pe_map_image(&forged, builder.bytes, builder.size, image, IMAGE_SIZE) ==
+                    PeSectionOutsideFile);
+
+    forged = headers;
+    forged.sections[1].virtual_address = IMAGE_SIZE - 8;
+    host_expect("section past the end of the image",
+                pe_map_image(&forged, builder.bytes, builder.size, image, IMAGE_SIZE) ==
+                    PeSectionOutsideImage);
+}
+
 void test_pe(void)
 {
     test_valid_image();
@@ -306,4 +389,6 @@ void test_pe(void)
     test_section_rejections();
     test_entry_point_rejections();
     test_data_directory_bounds();
+    test_mapping();
+    test_mapping_rejections();
 }
