@@ -14,18 +14,117 @@
  * block is bootloader-owned external data, and nothing in the handover
  * guarantees it matches this compiler's idea of structure padding.
  */
-#define MULTIBOOT1_INFO_FLAGS_OFFSET 0
-#define MULTIBOOT1_INFO_CMDLINE_OFFSET 16
+#define INFO_FLAGS_OFFSET 0
+#define INFO_CMDLINE_OFFSET 16
+#define INFO_MODULES_COUNT_OFFSET 20
+#define INFO_MODULES_ADDR_OFFSET 24
+#define INFO_MMAP_LENGTH_OFFSET 44
+#define INFO_MMAP_ADDR_OFFSET 48
 
-#define MULTIBOOT1_FLAG_CMDLINE (1U << 2)
+#define FLAG_CMDLINE (1U << 2)
+#define FLAG_MODULES (1U << 3)
+#define FLAG_MEMORY_MAP (1U << 6)
+
+#define MODULE_START_OFFSET 0
+#define MODULE_END_OFFSET 4
+#define MODULE_STRING_OFFSET 8
+#define MODULE_RECORD_SIZE 16
+
+/*
+ * Each memory map entry starts with its own size, which counts the bytes that
+ * follow it, so the next entry sits size + 4 bytes further on.
+ */
+#define MMAP_ENTRY_SIZE_OFFSET 0
+#define MMAP_ENTRY_BASE_OFFSET 4
+#define MMAP_ENTRY_LENGTH_OFFSET 12
+#define MMAP_ENTRY_TYPE_OFFSET 20
+#define MMAP_ENTRY_MINIMUM_SIZE 20
+
+#define MMAP_TYPE_AVAILABLE 1
 
 static uint32_t read_u32(uint32_t address)
 {
     uint32_t value;
-
     memcpy(&value, (const void *) (uintptr_t) address, sizeof(value));
 
     return value;
+}
+
+static uint64_t read_u64(uint32_t address)
+{
+    uint64_t value;
+    memcpy(&value, (const void *) (uintptr_t) address, sizeof(value));
+
+    return value;
+}
+
+static void copy_string(uint32_t address, char out[], size_t out_size)
+{
+    out[0] = '\0';
+    if (address == 0) {
+        return;
+    }
+
+    const char *source = (const char *) (uintptr_t) address;
+    size_t i = 0;
+    while (i + 1 < out_size && source[i] != '\0') {
+        out[i] = source[i];
+        i++;
+    }
+    out[i] = '\0';
+}
+
+static void collect_modules(uint32_t info_addr, BootInfo *out)
+{
+    uint32_t count = read_u32(info_addr + INFO_MODULES_COUNT_OFFSET);
+    uint32_t table = read_u32(info_addr + INFO_MODULES_ADDR_OFFSET);
+
+    if (table == 0) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < count && out->modules_len < BOOT_INFO_MODULES_CAPACITY; i++) {
+        uint32_t record = table + (i * MODULE_RECORD_SIZE);
+        BootModule *module = &out->modules[out->modules_len];
+
+        module->start = read_u32(record + MODULE_START_OFFSET);
+        module->end = read_u32(record + MODULE_END_OFFSET);
+        copy_string(read_u32(record + MODULE_STRING_OFFSET), module->name, BOOT_MODULE_NAME_SIZE);
+
+        out->modules_len++;
+    }
+}
+
+static void collect_memory_map(uint32_t info_addr, BootInfo *out)
+{
+    uint32_t length = read_u32(info_addr + INFO_MMAP_LENGTH_OFFSET);
+    uint32_t table = read_u32(info_addr + INFO_MMAP_ADDR_OFFSET);
+
+    if (table == 0 || length == 0) {
+        return;
+    }
+
+    uint32_t offset = 0;
+    while (offset < length && out->memory_regions_len < BOOT_INFO_MEMORY_REGIONS_CAPACITY) {
+        uint32_t entry = table + offset;
+        uint32_t entry_size = read_u32(entry + MMAP_ENTRY_SIZE_OFFSET);
+
+        if (entry_size < MMAP_ENTRY_MINIMUM_SIZE) {
+            break;
+        }
+
+        MemoryRegion *region = &out->memory_regions[out->memory_regions_len];
+        region->base = read_u64(entry + MMAP_ENTRY_BASE_OFFSET);
+        region->length = read_u64(entry + MMAP_ENTRY_LENGTH_OFFSET);
+        region->type = (read_u32(entry + MMAP_ENTRY_TYPE_OFFSET) == MMAP_TYPE_AVAILABLE)
+                           ? MemoryRegionAvailable
+                           : MemoryRegionReserved;
+
+        out->memory_regions_len++;
+        offset += entry_size + sizeof(uint32_t);
+    }
+
+    out->has_memory_map = out->memory_regions_len > 0;
 }
 
 bool multiboot1_is_valid_magic(uint32_t magic)
@@ -45,23 +144,46 @@ bool multiboot1_copy_command_line(uint32_t info_addr, char out[], size_t out_siz
         return false;
     }
 
-    uint32_t flags = read_u32(info_addr + MULTIBOOT1_INFO_FLAGS_OFFSET);
-    if ((flags & MULTIBOOT1_FLAG_CMDLINE) == 0) {
+    uint32_t flags = read_u32(info_addr + INFO_FLAGS_OFFSET);
+    if ((flags & FLAG_CMDLINE) == 0) {
         return false;
     }
 
-    uint32_t cmdline_addr = read_u32(info_addr + MULTIBOOT1_INFO_CMDLINE_OFFSET);
+    uint32_t cmdline_addr = read_u32(info_addr + INFO_CMDLINE_OFFSET);
     if (cmdline_addr == 0) {
         return false;
     }
 
-    const char *cmdline = (const char *) (uintptr_t) cmdline_addr;
-    size_t i = 0;
-    while (i + 1 < out_size && cmdline[i] != '\0') {
-        out[i] = cmdline[i];
-        i++;
-    }
-    out[i] = '\0';
+    copy_string(cmdline_addr, out, out_size);
 
-    return cmdline[i] == '\0';
+    return out[0] != '\0';
+}
+
+multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr, BootInfo *out)
+{
+    memset(out, 0, sizeof(*out));
+
+    if (!multiboot1_is_valid_magic(magic)) {
+        return Multiboot1BadMagic;
+    }
+
+    if (info_addr == 0) {
+        return Multiboot1NoInformation;
+    }
+
+    uint32_t flags = read_u32(info_addr + INFO_FLAGS_OFFSET);
+
+    if ((flags & FLAG_MODULES) != 0) {
+        collect_modules(info_addr, out);
+    }
+
+    if ((flags & FLAG_MEMORY_MAP) != 0) {
+        collect_memory_map(info_addr, out);
+    }
+
+    if (!out->has_memory_map) {
+        return Multiboot1NoMemoryMap;
+    }
+
+    return Multiboot1Ok;
 }

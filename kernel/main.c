@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "boot_info.h"
 #include "cpu.h"
 #include "gdt.h"
 #include "idt.h"
@@ -31,6 +32,9 @@
 /* Laid down by the linker at either end of the kernel stack in .bss. */
 extern uint8_t kernel_stack_bottom[];
 extern uint8_t kernel_stack_top[];
+
+/* Too large for the kernel stack, and there is exactly one handover. */
+static BootInfo boot_info;
 
 static void resolve_test_suite(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                                char out[TEST_SUITE_NAME_SIZE])
@@ -81,6 +85,29 @@ static void run_suite_behaviour(const char *suite)
     }
 }
 
+static void report_boot_information(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
+{
+    multiboot1_result_t result =
+        multiboot1_read_boot_info(multiboot_magic, multiboot_info_addr, &boot_info);
+
+    qemu_test_check("memory_map", result == Multiboot1Ok);
+
+    serial_write("MODULE_COUNT: ");
+    serial_write_dec((uint32_t) boot_info.modules_len);
+    serial_putc('\n');
+
+    const BootModule *application = boot_info_find_application(&boot_info);
+
+    if (application != NULL) {
+        serial_write("MODULE_NAME: ");
+        serial_write_line(application->name);
+    }
+
+    qemu_test_check("app_module_found", application != NULL);
+    qemu_test_check("app_module_nonempty",
+                    application != NULL && boot_module_size(application) > 0);
+}
+
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr);
 
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
@@ -99,6 +126,8 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     qemu_test_check("gdt", gdt_is_installed());
     qemu_test_check("idt", idt_is_installed());
     qemu_test_check("stack", is_stack_in_bounds());
+
+    report_boot_information(multiboot_magic, multiboot_info_addr);
 
     run_suite_behaviour(suite);
 

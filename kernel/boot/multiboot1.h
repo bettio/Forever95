@@ -15,8 +15,18 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "boot_info.h"
+
 /** Value the bootloader leaves in EAX when it hands control to the kernel. */
 #define MULTIBOOT1_BOOTLOADER_MAGIC 0x2BADB002
+
+typedef enum
+{
+    Multiboot1Ok,
+    Multiboot1BadMagic,
+    Multiboot1NoInformation,
+    Multiboot1NoMemoryMap
+} multiboot1_result_t;
 
 /**
  * @brief Check the magic value passed in EAX against the Multiboot v1 contract
@@ -35,6 +45,19 @@ bool multiboot1_is_valid_magic(uint32_t magic);
  * @return true when a command line was present and fully copied
  */
 bool multiboot1_copy_command_line(uint32_t info_addr, char out[], size_t out_size);
+
+/**
+ * @brief Convert the Multiboot handover into kernel-owned boot information
+ *
+ * Regions and modules beyond the fixed capacities are dropped rather than
+ * treated as an error; the kernel needs far fewer than it reserves room for.
+ *
+ * @param magic Value the bootloader passed in EAX
+ * @param info_addr Physical address the bootloader passed in EBX
+ * @param[out] out Receives the collected information, zeroed first
+ * @return Multiboot1Ok, or the reason the handover was unusable
+ */
+multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr, BootInfo *out);
 
 #ifdef __cplusplus
 }

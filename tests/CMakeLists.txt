@@ -10,12 +10,14 @@ if(FOREVER95_HOST_CC)
     set(host_test_binary "${CMAKE_BINARY_DIR}/tests/host_tests_runner")
     set(host_test_sources
         "${CMAKE_SOURCE_DIR}/tests/host/test_main.c"
-        "${CMAKE_SOURCE_DIR}/kernel/libk/string.c")
+        "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
+        "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c")
 
     add_custom_command(
         OUTPUT "${host_test_binary}"
         COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -g
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
+                -I "${CMAKE_SOURCE_DIR}/kernel/boot"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources}
         COMMENT "Building host-native unit tests"
@@ -29,8 +31,16 @@ else()
     message(STATUS "no host C compiler found, host-native tests disabled")
 endif()
 
+# Module discovery does not look inside the file, so these stand in for a real
+# Windows executable until the PE loader needs one.
+set(FOREVER95_MODULE_PROBE "${CMAKE_BINARY_DIR}/tests/fixtures/module_probe.bin")
+set(FOREVER95_MODULE_EMPTY "${CMAKE_BINARY_DIR}/tests/fixtures/module_empty.bin")
+file(WRITE "${FOREVER95_MODULE_PROBE}" "Forever95 module discovery probe\n")
+file(WRITE "${FOREVER95_MODULE_EMPTY}" "")
+
 forever95_add_qemu_test(
     NAME boot.serial
+    APP "${FOREVER95_MODULE_PROBE}"
     LABELS "boot"
     EXPECT
         "TEST_BEGIN: boot.serial"
@@ -42,6 +52,7 @@ forever95_add_qemu_test(
 
 forever95_add_qemu_test(
     NAME boot.machine_state
+    APP "${FOREVER95_MODULE_PROBE}"
     LABELS "boot"
     EXPECT
         "CHECK: gdt PASS"
@@ -56,6 +67,7 @@ forever95_add_qemu_test(
 # up, without making exceptions part of a normal boot.
 forever95_add_qemu_test(
     NAME boot.exception
+    APP "${FOREVER95_MODULE_PROBE}"
     LABELS "boot"
     EXPECT
         "CHECK: idt_dispatch PASS"
@@ -68,6 +80,7 @@ forever95_add_qemu_test(
 # run, rather than hanging or being silently swallowed.
 forever95_add_qemu_test(
     NAME boot.fault
+    APP "${FOREVER95_MODULE_PROBE}"
     LABELS "boot;negative"
     EXPECT_FAILURE
     EXPECT
@@ -75,3 +88,40 @@ forever95_add_qemu_test(
         "ERROR_CODE: 00000000"
     REJECT
         "TEST_RESULT: PASS")
+
+forever95_add_qemu_test(
+    NAME boot.module
+    LABELS "boot"
+    APP "${FOREVER95_MODULE_PROBE}"
+    EXPECT
+        "CHECK: memory_map PASS"
+        "MODULE_COUNT: 1"
+        "MODULE_NAME: APP.EXE"
+        "CHECK: app_module_found PASS"
+        "CHECK: app_module_nonempty PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.module_missing
+    LABELS "boot;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "MODULE_COUNT: 0"
+        "CHECK: app_module_found FAIL"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.module_empty
+    LABELS "boot;negative"
+    APP "${FOREVER95_MODULE_EMPTY}"
+    EXPECT_FAILURE
+    EXPECT
+        "CHECK: app_module_nonempty FAIL"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")

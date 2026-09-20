@@ -50,6 +50,7 @@ add_executable(kernel.elf
     kernel/arch/i386/gdt.c
     kernel/arch/i386/idt.c
     kernel/arch/i386/serial.c
+    kernel/boot/boot_info.c
     kernel/boot/multiboot1.c
     kernel/libk/memory.c
     kernel/libk/string.c
