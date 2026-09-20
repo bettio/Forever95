@@ -3,6 +3,5 @@ set default=0
 
 menuentry "Forever95 kernel" {
     multiboot /boot/kernel.elf @FOREVER95_TEST_SUITE@
-    module /boot/APP.EXE APP.EXE
-    boot
+@FOREVER95_MODULE_LINE@    boot
 }

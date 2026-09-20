@@ -39,7 +39,7 @@ function(forever95_add_qemu_test)
 
         set(FOREVER95_TEST_SUITE "${TEST_SUITE}")
         if(TEST_APP)
-            set(FOREVER95_MODULE_LINE "module /boot/APP.EXE APP.EXE")
+            set(FOREVER95_MODULE_LINE "    module /boot/APP.EXE APP.EXE\n")
         else()
             set(FOREVER95_MODULE_LINE "")
         endif()
