@@ -112,6 +112,31 @@ static void expect_error(const char *what, PeBuilder *builder, pe_error_t expect
     }
 }
 
+/*
+ * The TLS directory is the one data directory whose mere presence is fatal:
+ * the loader has nowhere to put a thread local block and no way to run the
+ * callbacks, so it refuses rather than starting a program that would fail
+ * later for reasons that look unrelated.
+ */
+static void test_tls_directory_rejected(void)
+{
+    PeBuilder builder;
+    uint32_t opt = optional_header_offset();
+    uint32_t tls = opt + PE_OPT_DATA_DIRECTORY_OFFSET +
+                   (IMAGE_DIRECTORY_ENTRY_TLS * (uint32_t) sizeof(IMAGE_DATA_DIRECTORY));
+
+    build_valid(&builder);
+    put_u32(&builder, tls, 0x2000);
+    put_u32(&builder, tls + 4, 0x18);
+    expect_error("tls directory", &builder, PeTlsUnsupported);
+
+    /* An empty directory entry is not a TLS directory, whatever its RVA. */
+    build_valid(&builder);
+    put_u32(&builder, tls, 0x2000);
+    put_u32(&builder, tls + 4, 0);
+    expect_error("empty tls directory", &builder, PeOk);
+}
+
 static void test_valid_image(void)
 {
     PeBuilder builder;
@@ -383,6 +408,7 @@ static void test_mapping_rejections(void)
 
 void test_pe(void)
 {
+    test_tls_directory_rejected();
     test_valid_image();
     test_header_rejections();
     test_layout_rejections();

@@ -255,7 +255,8 @@ typedef enum
     PeUnterminatedDllName,
     PeUnterminatedImportName,
     PeTooManyImportDlls,
-    PeTooManyImports
+    PeTooManyImports,
+    PeTlsUnsupported
 } pe_error_t;
 
 /**

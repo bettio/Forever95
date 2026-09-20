@@ -225,6 +225,22 @@ static pe_error_t read_data_directories(const uint8_t *file, uint32_t file_size,
     return PeOk;
 }
 
+/*
+ * Thread local storage needs the loader to allocate a TLS block, run the
+ * callbacks and fill in the index before the entry point is reached. None of
+ * that exists, so an image that declares a TLS directory is refused rather
+ * than run with its thread local data silently absent, which would fail
+ * somewhere far from the cause (pe-loader-spec.md section 20).
+ */
+static pe_error_t check_unsupported_directories(const PeHeaders *headers)
+{
+    if (headers->data_directory[IMAGE_DIRECTORY_ENTRY_TLS].Size != 0) {
+        return PeTlsUnsupported;
+    }
+
+    return PeOk;
+}
+
 static pe_error_t read_sections(const uint8_t *file, uint32_t file_size, PeHeaders *out)
 {
     uint32_t base =
@@ -371,6 +387,8 @@ const char *pe_error_text(pe_error_t error)
         return "TOO_MANY_IMPORT_DLLS";
     case PeTooManyImports:
         return "TOO_MANY_IMPORTS";
+    case PeTlsUnsupported:
+        return "TLS_UNSUPPORTED";
     }
 
     return "UNKNOWN";
@@ -401,6 +419,11 @@ pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, PeHeaders *out)
     }
 
     error = read_data_directories(file, file_size, &headers);
+    if (error != PeOk) {
+        return error;
+    }
+
+    error = check_unsupported_directories(&headers);
     if (error != PeOk) {
         return error;
     }
