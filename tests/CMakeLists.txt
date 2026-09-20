@@ -294,6 +294,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXIT_CODE 0
         OUT_VARIABLE FOREVER95_APP_RETURN_FIXTURE)
 
+    # Imports one name that has no body yet and cannot terminate itself, so the
+    # trap is the only way this program can ever stop.
+    forever95_build_pe_fixture(
+        NAME app_unimpl
+        SOURCE app_unimpl.c
+        DEF kernel32_unimpl.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_UNIMPL_FIXTURE)
+
     forever95_add_qemu_test(
         NAME pe.imports
         APP "${FOREVER95_APP_FIXTURE}"
@@ -380,16 +389,19 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # The fixture whose imports resolve but whose first call has no body. This
-    # is what proves the registered names are more than a loader formality.
+    # is what proves the registered names are more than a loader formality. It
+    # names VirtualAlloc because that one stays unimplemented for milestones
+    # yet: a name this group gives a body to would leave the test passing on
+    # the strength of a program that simply ran.
     forever95_add_qemu_test(
         NAME k32.unimplemented
         SUITE k32.exitprocess
-        APP "${FOREVER95_APP_FIXTURE}"
+        APP "${FOREVER95_APP_UNIMPL_FIXTURE}"
         LABELS "win32;negative"
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "K32_UNIMPLEMENTED: GetStdHandle"
+            "K32_UNIMPLEMENTED: VirtualAlloc"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: exit_code FAIL"
         REJECT
