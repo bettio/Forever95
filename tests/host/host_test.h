@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _HOST_TEST_H_
+#define _HOST_TEST_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/**
+ * @brief Record the outcome of one check
+ *
+ * A failing check prints its name and keeps going, so one run reports every
+ * failure rather than only the first.
+ *
+ * @param what Name of the check, used only in the failure message
+ * @param passed Whether the check held
+ */
+void host_expect(const char *what, bool passed);
+
+void host_expect_string(const char *what, const char *actual, const char *expected);
+
+/**
+ * @brief Check the sign of a comparison result
+ *
+ * Comparison functions are only contracted to return a sign, so the tests
+ * must not depend on the magnitude.
+ *
+ * @param expected_sign -1, 0 or 1
+ */
+void host_expect_sign(const char *what, int actual, int expected_sign);
+
+void host_expect_u32(const char *what, uint32_t actual, uint32_t expected);
+
+void host_expect_u64(const char *what, uint64_t actual, uint64_t expected);
+
+/**
+ * @brief Number of checks that have failed so far
+ */
+int host_failures(void);
+
+void test_libk(void);
+
+void test_boot_info(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _HOST_TEST_H_ */

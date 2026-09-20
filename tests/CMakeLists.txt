@@ -9,9 +9,14 @@ find_program(FOREVER95_HOST_CC NAMES cc gcc clang)
 if(FOREVER95_HOST_CC)
     set(host_test_binary "${CMAKE_BINARY_DIR}/tests/host_tests_runner")
     set(host_test_sources
+        "${CMAKE_SOURCE_DIR}/tests/host/host_test.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_main.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_libk.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c")
+
+    set(host_test_suites libk boot_info)
 
     add_custom_command(
         OUTPUT "${host_test_binary}"
@@ -25,8 +30,12 @@ if(FOREVER95_HOST_CC)
 
     add_custom_target(host_tests ALL DEPENDS "${host_test_binary}")
 
-    add_test(NAME host.libk COMMAND "${host_test_binary}")
-    set_tests_properties(host.libk PROPERTIES LABELS "host")
+    # One CTest entry per suite, so a failure names the subject that broke
+    # rather than collapsing every suite into a single verdict.
+    foreach(suite IN LISTS host_test_suites)
+        add_test(NAME host.${suite} COMMAND "${host_test_binary}" "${suite}")
+        set_tests_properties(host.${suite} PROPERTIES LABELS "host")
+    endforeach()
 else()
     message(STATUS "no host C compiler found, host-native tests disabled")
 endif()

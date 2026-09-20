@@ -1,0 +1,92 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "boot_info.h"
+
+static void set_module(BootModule *module, const char *name, uint32_t start, uint32_t end)
+{
+    module->start = start;
+    module->end = end;
+    snprintf(module->name, BOOT_MODULE_NAME_SIZE, "%s", name);
+}
+
+static void test_boot_module_size(void)
+{
+    BootModule module;
+
+    set_module(&module, "APP.EXE", 0x200000, 0x200400);
+    host_expect("boot_module_size normal", boot_module_size(&module) == 0x400);
+
+    set_module(&module, "APP.EXE", 0x200000, 0x200000);
+    host_expect("boot_module_size empty", boot_module_size(&module) == 0);
+
+    /* A reversed range is corrupt input, not a huge module. */
+    set_module(&module, "APP.EXE", 0x200400, 0x200000);
+    host_expect("boot_module_size reversed", boot_module_size(&module) == 0);
+}
+
+static void expect_selected(const char *what, const BootInfo *info, const char *expected_name)
+{
+    const BootModule *found = boot_info_find_application(info);
+
+    if (expected_name == NULL) {
+        if (found != NULL) {
+            printf("FAIL %s: selected \"%s\", expected none\n", what, found->name);
+            host_expect(what, false);
+        }
+        return;
+    }
+
+    if (found == NULL) {
+        printf("FAIL %s: selected none, expected \"%s\"\n", what, expected_name);
+        host_expect(what, false);
+        return;
+    }
+
+    host_expect_string(what, found->name, expected_name);
+}
+
+static void test_find_application(void)
+{
+    BootInfo info;
+    memset(&info, 0, sizeof(info));
+
+    expect_selected("no modules", &info, NULL);
+
+    /* A lone module is the application whatever the bootloader called it. */
+    set_module(&info.modules[0], "/tmp/build/fixture.bin", 0x200000, 0x200400);
+    info.modules_len = 1;
+    expect_selected("single module", &info, "/tmp/build/fixture.bin");
+
+    set_module(&info.modules[0], "initrd.img", 0x200000, 0x200400);
+    set_module(&info.modules[1], "APP.EXE", 0x300000, 0x300400);
+    info.modules_len = 2;
+    expect_selected("named among several", &info, "APP.EXE");
+
+    set_module(&info.modules[1], "app.exe", 0x300000, 0x300400);
+    expect_selected("case insensitive", &info, "app.exe");
+
+    /* QEMU names a module after the host path it loaded it from. */
+    set_module(&info.modules[1], "/workspace/build/tests/APP.EXE", 0x300000, 0x300400);
+    expect_selected("path prefixed", &info, "/workspace/build/tests/APP.EXE");
+
+    set_module(&info.modules[1], "APP.EXE --verbose", 0x300000, 0x300400);
+    expect_selected("trailing arguments", &info, "APP.EXE --verbose");
+
+    set_module(&info.modules[1], "other.bin", 0x300000, 0x300400);
+    expect_selected("no match among several", &info, NULL);
+}
+
+void test_boot_info(void)
+{
+    test_boot_module_size();
+    test_find_application();
+}
