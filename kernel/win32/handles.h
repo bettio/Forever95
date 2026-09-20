@@ -1,0 +1,85 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _HANDLES_H_
+#define _HANDLES_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * Eight is what the initial profile can reach: three standard streams and room
+ * for the object types kernel-abi.md section 15 lists next. The table is a
+ * fixed array because nothing here can allocate yet, and because a handle
+ * namespace that cannot grow cannot leak.
+ */
+#define WIN32_HANDLE_CAPACITY 8
+
+/*
+ * Handle values are opaque and must never be 0, 1 or 2 (ADR-012): the
+ * historical C runtime would otherwise be able to mistake one for a file
+ * descriptor and get away with it. They start well clear of those, and 0 is
+ * left free deliberately so that it can mean "no handle" everywhere inside the
+ * kernel without ever colliding with a real one.
+ */
+#define WIN32_HANDLE_BASE 0x104
+#define WIN32_HANDLE_STRIDE 4
+#define WIN32_HANDLE_NONE 0
+
+typedef enum
+{
+    Win32HandleCharInput,
+    Win32HandleCharOutput
+} win32_handle_type_t;
+
+typedef struct
+{
+    win32_handle_type_t type;
+    void *object;
+    bool used;
+} Win32HandleEntry;
+
+typedef struct
+{
+    Win32HandleEntry entries[WIN32_HANDLE_CAPACITY];
+} Win32HandleTable;
+
+/**
+ * @brief Empty a handle table, invalidating every value it had issued
+ *
+ * @param table Table to reset
+ */
+void win32_handle_table_init(Win32HandleTable *table);
+
+/**
+ * @brief Insert an object and return the handle value naming it
+ *
+ * @param table Table to insert into
+ * @param type Object type the handle dispatches to
+ * @param object Object the handle names, kept by reference
+ * @return The handle value, or WIN32_HANDLE_NONE when the table is full
+ */
+uint32_t win32_handle_insert(Win32HandleTable *table, win32_handle_type_t type, void *object);
+
+/**
+ * @brief Resolve a handle value received from an application
+ *
+ * @param table Table to search
+ * @param handle Value as the application passed it, trusted for nothing
+ * @return The entry, or NULL when the value names no live object
+ */
+const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint32_t handle);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _HANDLES_H_ */

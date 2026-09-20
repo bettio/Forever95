@@ -17,7 +17,7 @@ typedef struct
 
 static const Suite suites[] = {
     {"libk", test_libk}, {"boot_info", test_boot_info}, {"phys", test_phys},
-    {"pe", test_pe},     {"imports", test_imports},
+    {"pe", test_pe},     {"imports", test_imports},     {"handles", test_handles},
 };
 
 #define SUITES_LEN (sizeof(suites) / sizeof(suites[0]))
