@@ -66,9 +66,11 @@ add_executable(kernel.elf
     kernel/test/qemu_test.c
     kernel/test/suites.c
     kernel/win32/exports.c
+    kernel/win32/kernel32/process.c
     kernel/win32/kernel32/stubs.c
     kernel/win32/process.c
-    kernel/win32/thread.c)
+    kernel/win32/thread.c
+    kernel/win32/transfer.S)
 
 target_include_directories(kernel.elf PRIVATE
     kernel

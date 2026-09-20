@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "app_load.h"
 #include "boot_memory.h"
+#include "cpu.h"
 #include "exports.h"
 #include "format.h"
 #include "gdt.h"
@@ -19,6 +20,7 @@
 #include "kernel32.h"
 #include "libk.h"
 #include "phys.h"
+#include "process.h"
 #include "qemu_test.h"
 #include "serial.h"
 #include "thread.h"
@@ -36,6 +38,8 @@
 #define PE_IMPORTS_SUITE "pe.imports"
 
 #define WIN32_THREAD_SUITE "win32.thread"
+
+#define K32_EXIT_PROCESS_SUITE "k32.exitprocess"
 
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
@@ -589,6 +593,63 @@ static void run_thread_checks(const SuiteContext *context)
     qemu_test_check("thread_last_error", read_thread_field(12) == ERROR_SUCCESS);
 }
 
+/*
+ * Setting up and running the application is the same sequence whichever
+ * program is loaded, and the interesting differences are all in what comes
+ * back, so they are reported rather than decided here.
+ */
+static void run_exit_process_checks(const SuiteContext *context)
+{
+    const BootModule *application = boot_info_find_application(context->boot_info);
+    PhysRange stack;
+
+    if (application == NULL || app_reserve_stack(context->allocator, &stack) != PeOk) {
+        qemu_test_check("exit_code", false);
+        return;
+    }
+
+    thread_init(stack.base, stack.base + stack.size);
+
+    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
+                                      &loaded_image, &import_summary);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("exit_code", false);
+        return;
+    }
+
+    write_debug_range("app_stack", stack);
+    serial_write("DEBUG: app_entry=");
+    serial_write_hex8(loaded_image.entry_point);
+    serial_putc('\n');
+
+    /*
+     * Coming back at all says the saved kernel context was restored well
+     * enough to return through. Landing on the same stack pointer is the part
+     * a wrong set of saved registers would get wrong quietly, so it is
+     * measured against where the stack actually was rather than against the
+     * bounds it has to be somewhere within.
+     */
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        qemu_test_check("exit_code", false);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    qemu_test_check("exit_code", true);
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -605,5 +666,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_pe_import_checks(context);
     } else if (strcmp(name, WIN32_THREAD_SUITE) == 0) {
         run_thread_checks(context);
+    } else if (strcmp(name, K32_EXIT_PROCESS_SUITE) == 0) {
+        run_exit_process_checks(context);
     }
 }

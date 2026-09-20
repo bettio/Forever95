@@ -278,6 +278,22 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_exit
+        SOURCE app_exit.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        EXIT_CODE 42
+        OUT_VARIABLE FOREVER95_APP_EXIT_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_return
+        SOURCE app_return.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        EXIT_CODE 0
+        OUT_VARIABLE FOREVER95_APP_RETURN_FIXTURE)
+
     forever95_add_qemu_test(
         NAME pe.imports
         APP "${FOREVER95_APP_FIXTURE}"
@@ -325,6 +341,60 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "TEST_RESULT: PASS"
                 "IMPORT: KERNEL32.DLL!ExitProcess")
     endforeach()
+
+    # M7: the whole chain end to end -- mapped, IAT patched, entered through the
+    # stdcall boundary, terminated. The exit code is asserted by the harness
+    # rather than by the kernel, so the two fixtures can share one suite.
+    forever95_add_qemu_test(
+        NAME k32.exitprocess
+        APP "${FOREVER95_APP_EXIT_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.exitprocess"
+            "APP: entered"
+            "APP_EXIT: 42"
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # An entry point that returns instead of exiting is an ExitProcess(0).
+    forever95_add_qemu_test(
+        NAME k32.exitprocess_return
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_RETURN_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP: entered"
+            "APP_EXIT: 0"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The fixture whose imports resolve but whose first call has no body. This
+    # is what proves the registered names are more than a loader formality.
+    forever95_add_qemu_test(
+        NAME k32.unimplemented
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: GetStdHandle"
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
 
     set(pe_map_defects
         "base_conflict|base-conflict|PREFERRED_BASE_UNAVAILABLE"

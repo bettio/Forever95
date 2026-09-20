@@ -47,7 +47,6 @@ extern "C" {
     X(GetCPInfo)                                                                                   \
     X(GetCommandLineA)                                                                             \
     X(GetVersion)                                                                                  \
-    X(ExitProcess)                                                                                 \
     X(RtlUnwind)                                                                                   \
     X(UnhandledExceptionFilter)                                                                    \
     X(GetModuleFileNameA)                                                                          \
@@ -70,6 +69,10 @@ extern "C" {
 #define KERNEL32_DECLARE_STUB(name) void WINAPI k32_##name(void);
 
 KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
+
+/* Implemented, so declared with the signature its callers were compiled
+   against rather than as one of the generated stubs. */
+__attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 #ifdef __cplusplus
 }
