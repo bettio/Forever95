@@ -68,10 +68,14 @@ function(forever95_build_pe_fixture)
         add_custom_target(pe_import_library_${def_stem} DEPENDS "${import_library}")
     endif()
 
+    # -march=i386 is not a preference. Left to itself clang assumes a modern
+    # x86 and will pass four arguments with one movaps, which faults as #UD on
+    # a kernel that enables no SSE -- and which no Visual C++ 2.0 binary could
+    # ever contain. The fixture has to be code the historical target could emit.
     add_custom_command(
         OUTPUT "${object_file}"
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
-                -fno-stack-protector -O1
+                -march=i386 -fno-stack-protector -O1
                 -c "${source_dir}/${FIXTURE_SOURCE}" -o "${object_file}"
         DEPENDS "${source_dir}/${FIXTURE_SOURCE}"
         COMMENT "Compiling PE fixture ${FIXTURE_NAME}"
