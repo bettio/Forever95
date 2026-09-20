@@ -62,7 +62,8 @@ add_executable(kernel.elf
     kernel/panic.c
     kernel/pe/map.c
     kernel/pe/validate.c
-    kernel/test/qemu_test.c)
+    kernel/test/qemu_test.c
+    kernel/test/suites.c)
 
 target_include_directories(kernel.elf PRIVATE
     kernel
