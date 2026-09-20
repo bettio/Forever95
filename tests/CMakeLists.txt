@@ -261,6 +261,54 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_add_qemu_test(
+        NAME pe.imports
+        APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "pe"
+        EXPECT
+            "TEST_BEGIN: pe.imports"
+            "IMPORT: KERNEL32.DLL!ExitProcess"
+            "CHECK: import_resolved PASS"
+            "CHECK: import_count PASS"
+            "CHECK: iat_patched PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # One malformed image per rejection the import walk is required to make.
+    set(pe_import_defects
+        "unknown_dll|unknown-dll|UNSUPPORTED_DLL"
+        "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA"
+        "ordinal_import|ordinal-import|ORDINAL_IMPORT_UNSUPPORTED"
+        "bad_import_rva|bad-import-rva|BAD_RVA"
+        "unterminated_dll_name|unterminated-dll-name|UNTERMINATED_DLL_NAME"
+        "unterminated_import_name|unterminated-import-name|UNTERMINATED_IMPORT_NAME"
+        "tls_directory|tls-directory|TLS_UNSUPPORTED")
+
+    foreach(entry IN LISTS pe_import_defects)
+        string(REPLACE "|" ";" fields "${entry}")
+        list(GET fields 0 defect_name)
+        list(GET fields 1 defect_id)
+        list(GET fields 2 defect_error)
+
+        forever95_add_pe_defect("${defect_name}" "${defect_id}" defect_file)
+
+        forever95_add_qemu_test(
+            NAME pe.imports_${defect_name}
+            SUITE pe.imports
+            APP "${defect_file}"
+            LABELS "pe;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "PE_ERROR: ${defect_error}"
+                "CHECK: import_resolved FAIL"
+            REJECT
+                "TEST_RESULT: PASS"
+                "IMPORT: KERNEL32.DLL!ExitProcess")
+    endforeach()
+
     set(pe_map_defects
         "base_conflict|base-conflict|PREFERRED_BASE_UNAVAILABLE"
         "raw_outside_file|raw-outside-file|SECTION_OUTSIDE_FILE"

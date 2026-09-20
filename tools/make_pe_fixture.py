@@ -30,6 +30,18 @@ SECTION_HEADER_SIZE = 40
 
 EXPECTED_IMAGE_BASE = 0x400000
 
+IMPORT_DIRECTORY = 1
+TLS_DIRECTORY = 9
+IMPORT_DESCRIPTOR_SIZE = 20
+IMPORT_NAME_FIELD = 12
+IMPORT_FIRST_THUNK_FIELD = 16
+IMPORT_HINT_SIZE = 2
+ORDINAL_FLAG = 0x80000000
+
+# 0xAA rather than zero: the mapper zeroes the image before copying, so only
+# bytes that are both present and non-zero can make a name run off the end.
+FILLER_BYTE = 0xAA
+
 
 class Pe:
     """The few header fields the fixtures are built and mutated through."""
@@ -110,6 +122,45 @@ class Pe:
             if entry["name"] == name:
                 return entry
         raise ValueError("no section named %s" % name)
+
+    def data_directory_offset(self, index):
+        return self.opt + 96 + (index * 8)
+
+    def put_data_directory(self, index, rva, size):
+        at = self.data_directory_offset(index)
+        self.put_u32(at, rva)
+        self.put_u32(at + 4, size)
+
+    def rva_to_offset(self, rva):
+        """Where an RVA's bytes live in the file, through the section table."""
+        for entry in self.sections():
+            span = max(entry["virtual_size"], entry["raw_size"])
+
+            if entry["virtual_address"] <= rva < entry["virtual_address"] + span:
+                return entry["raw_pointer"] + (rva - entry["virtual_address"])
+
+        raise ValueError("rva 0x%08X is not inside any section" % rva)
+
+    def import_descriptor_offset(self, index=0):
+        directory = self.u32(self.data_directory_offset(IMPORT_DIRECTORY))
+
+        return self.rva_to_offset(directory) + (index * IMPORT_DESCRIPTOR_SIZE)
+
+    def import_dll_name_offset(self, index=0):
+        at = self.import_descriptor_offset(index)
+
+        return self.rva_to_offset(self.u32(at + IMPORT_NAME_FIELD))
+
+    def import_lookup_offset(self, index=0, thunk=0):
+        at = self.import_descriptor_offset(index)
+        lookup = self.u32(at) or self.u32(at + IMPORT_FIRST_THUNK_FIELD)
+
+        return self.rva_to_offset(lookup) + (thunk * 4)
+
+    def import_symbol_name_offset(self, index=0, thunk=0):
+        entry = self.u32(self.import_lookup_offset(index, thunk))
+
+        return self.rva_to_offset(entry) + IMPORT_HINT_SIZE
 
 
 def verify(path, options):
@@ -252,6 +303,45 @@ def write_report(report_path, path, data, image, options):
     open(report_path, "w").write("\n".join(lines))
 
 
+def write_c_string(data, at, text, room):
+    """Overwrite a NUL terminated string in place, padding out the old one."""
+    if len(text) >= room + 1:
+        raise ValueError("%s does not fit in %d bytes" % (text, room + 1))
+
+    data[at:at + room + 1] = text.encode("ascii") + b"\0" * (room + 1 - len(text))
+
+
+def extend_last_section(image):
+    """Fill the image out to SizeOfImage and return the first filler RVA.
+
+    The mapper zeroes the whole image before copying anything into it, so a
+    string in the file is always followed by zeros and is always terminated.
+    An unterminated name can only exist where non-zero bytes reach the very
+    end of the image, which means the last section has to be grown to cover
+    it and backed by raw bytes the whole way.
+    """
+    last = None
+    for entry in image.sections():
+        if last is None or entry["virtual_address"] > last["virtual_address"]:
+            last = entry
+
+    virtual_size = image.size_of_image - last["virtual_address"]
+    alignment = image.u32(image.opt + 36)
+    raw_pointer = (len(image.data) + alignment - 1) // alignment * alignment
+
+    original = bytes(image.data[last["raw_pointer"]:last["raw_pointer"] + last["raw_size"]])
+    body = original + bytes([FILLER_BYTE]) * (virtual_size - len(original))
+
+    image.data[len(image.data):] = bytes(raw_pointer - len(image.data))
+    image.data[raw_pointer:] = body
+
+    image.put_u32(last["at"] + 8, virtual_size)
+    image.put_u32(last["at"] + 16, virtual_size)
+    image.put_u32(last["at"] + 20, raw_pointer)
+
+    return image.size_of_image - 16
+
+
 def mutate(input_path, defect, output_path):
     image = Pe(open(input_path, "rb").read())
     data = image.data
@@ -287,6 +377,30 @@ def mutate(input_path, defect, output_path):
         # bytes. A literal SizeOfRawData copy drags them into .data.
         at = image.section(".data")["at"]
         image.put_u32(at + 16, 0x400)
+    elif defect == "unknown-dll":
+        at = image.import_dll_name_offset()
+        write_c_string(data, at, "GDI32.dll", len("KERNEL32.dll"))
+    elif defect == "unknown-symbol":
+        # The specification's own example payload, and the same length as the
+        # name it replaces, so nothing else in the table has to move.
+        at = image.import_symbol_name_offset(thunk=2)
+        write_c_string(data, at, "CreateFileA", len("ExitProcess"))
+    elif defect == "ordinal-import":
+        image.put_u32(image.import_lookup_offset(), ORDINAL_FLAG | 1)
+    elif defect == "bad-import-rva":
+        # Inside the image, so the header check passes, but too close to the
+        # end for a descriptor to fit: the walk itself has to notice.
+        image.put_data_directory(IMPORT_DIRECTORY, image.size_of_image - 16, 16)
+    elif defect == "tls-directory":
+        image.put_data_directory(TLS_DIRECTORY, image.section(".idata")["virtual_address"], 0x18)
+    elif defect == "unterminated-dll-name":
+        filler = extend_last_section(image)
+        image.put_u32(image.import_descriptor_offset() + IMPORT_NAME_FIELD, filler)
+        data = image.data
+    elif defect == "unterminated-import-name":
+        filler = extend_last_section(image)
+        image.put_u32(image.import_lookup_offset(), filler - IMPORT_HINT_SIZE)
+        data = image.data
     else:
         sys.stderr.write("unknown defect %s\n" % defect)
         return 1

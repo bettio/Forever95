@@ -20,7 +20,8 @@ static PhysRange module_range(const BootModule *module)
     return range;
 }
 
-pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module, LoadedImage *out)
+pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
+                          pe_resolver_t resolver, LoadedImage *out, PeImportSummary *imports)
 {
     PhysRange module_bytes = module_range(module);
 
@@ -98,6 +99,18 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module, Lo
     error =
         pe_map_image(&loaded.headers, (const uint8_t *) (uintptr_t) loaded.staging.base,
                      module_bytes.size, (void *) (uintptr_t) loaded.image.base, loaded.image.size);
+    if (error != PeOk) {
+        goto cleanup;
+    }
+
+    /*
+     * Imports are resolved against the mapped image and before the entry point
+     * is handed out, inside the same unwind, so a program whose imports cannot
+     * be satisfied leaves no reserved range behind and no address a caller
+     * could mistake for a runnable one.
+     */
+    error = pe_resolve_imports(&loaded.headers, (void *) (uintptr_t) loaded.image.base,
+                               loaded.image.size, resolver, imports);
     if (error != PeOk) {
         goto cleanup;
     }

@@ -37,12 +37,19 @@ typedef struct
  * written to the image, so that where the bootloader happened to place them
  * cannot collide with where the image has to go (ADR-010).
  *
+ * The import resolver is passed in rather than reached for, so that this
+ * layer joins mm and pe without either of them, or itself, having to know
+ * what the Win32 entry points do (ADR-022).
+ *
  * @param allocator Physical ranges, updated to hold the image and the staging copy
  * @param module Boot module holding the executable
+ * @param resolver Supplies the address for each imported name
  * @param[out] out Receives the loaded image, untouched on failure
+ * @param[out] imports Receives the import counts, and the name that failed if one did
  * @return PeOk, or the reason the application could not be loaded
  */
-pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module, LoadedImage *out);
+pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
+                          pe_resolver_t resolver, LoadedImage *out, PeImportSummary *imports);
 
 #ifdef __cplusplus
 }

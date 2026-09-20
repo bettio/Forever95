@@ -11,8 +11,10 @@
 
 #include "app_load.h"
 #include "boot_memory.h"
+#include "exports.h"
 #include "format.h"
 #include "idt.h"
+#include "kernel32.h"
 #include "libk.h"
 #include "phys.h"
 #include "qemu_test.h"
@@ -28,11 +30,22 @@
 
 #define PE_MAP_SUITE "pe.map"
 
+#define PE_IMPORTS_SUITE "pe.imports"
+
+/*
+ * What tests/fixtures/app.c imports, recorded in the fixture's own report.
+ * The count comes from the fixture's contract, not from the loader.
+ */
+#define FIXTURE_IMPORT_SYMBOLS 3
+
 /* Over a kilobyte of section table and data directories. */
 static PeHeaders pe_headers;
 
 /* Carries the headers as well, so it is far too large for the stack. */
 static LoadedImage loaded_image;
+
+/* Half a kilobyte of recorded names, so likewise not a local. */
+static PeImportSummary import_summary;
 
 /*
  * Raising an exception on purpose is the only way to show that the IDT
@@ -365,7 +378,8 @@ static void run_pe_map_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = app_load_image(context->allocator, application, &loaded_image);
+    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
+                                      &loaded_image, &import_summary);
 
     if (error != PeOk) {
         report_pe_error(error);
@@ -392,6 +406,142 @@ static void run_pe_map_checks(const SuiteContext *context)
     qemu_test_check("entrypoint_in_image", entry_point_is_in_image());
 }
 
+/*
+ * The IAT entry is compared against the address of the function itself, taken
+ * here rather than read back out of the export table. Asking the registry
+ * what it registered would be a check written in terms of the value under
+ * test: a registry that resolved every name to the same wrong address would
+ * still agree with itself.
+ */
+static bool exit_process_is_patched(void)
+{
+    const PeSection *idata = pe_find_section(&loaded_image.headers, ".idata");
+
+    if (idata == NULL) {
+        return false;
+    }
+
+    uint32_t expected = (uint32_t) (uintptr_t) k32_ExitProcess;
+
+    for (uint32_t offset = 0; offset + sizeof(uint32_t) <= idata->virtual_size;
+         offset += sizeof(uint32_t)) {
+        uint32_t entry;
+        const uint8_t *at = (const uint8_t *) (uintptr_t) (loaded_image.image.base +
+                                                           idata->virtual_address + offset);
+
+        memcpy(&entry, at, sizeof(entry));
+
+        if (entry == expected) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * Every patched slot has to hold a kernel address now. An entry still holding
+ * its name descriptor would be an RVA, which is far below where the kernel is
+ * loaded, so the two cannot be confused.
+ */
+static bool iat_holds_kernel_addresses(void)
+{
+    PhysRange kernel = boot_memory_kernel_range();
+    const PeHeaders *headers = &loaded_image.headers;
+    IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    uint32_t patched = 0;
+
+    if (directory.VirtualAddress == 0) {
+        return false;
+    }
+
+    for (uint32_t dll = 0; dll < PE_MAX_IMPORT_DLLS; dll++) {
+        uint32_t descriptor =
+            loaded_image.image.base + directory.VirtualAddress + dll * PE_IMPORT_DESCRIPTOR_SIZE;
+        uint32_t first_thunk;
+
+        memcpy(&first_thunk, (const void *) (uintptr_t) (descriptor + PE_IMPORT_FIRST_THUNK_OFFSET),
+               sizeof(first_thunk));
+
+        if (first_thunk == 0) {
+            break;
+        }
+
+        for (uint32_t index = 0;; index++) {
+            uint32_t entry;
+            const void *at = (const void *) (uintptr_t) (loaded_image.image.base + first_thunk +
+                                                         index * PE_THUNK_SIZE);
+
+            memcpy(&entry, at, sizeof(entry));
+
+            if (entry == 0) {
+                break;
+            }
+
+            if (entry < kernel.base || entry >= kernel.base + kernel.size) {
+                return false;
+            }
+
+            patched++;
+        }
+    }
+
+    return patched == import_summary.symbol_count;
+}
+
+static void report_import_error(pe_error_t error)
+{
+    serial_write("PE_ERROR: ");
+    serial_write(pe_error_text(error));
+
+    /*
+     * Only the unknown import case carries a payload, and the specification
+     * spells it DLL!Symbol. The DLL is named canonically rather than as the
+     * image spelled it: this point is only reached once the name has matched
+     * KERNEL32, and the marker text is specification text.
+     */
+    if (error == PeUnknownImport) {
+        serial_putc(' ');
+        serial_write(PE_SUPPORTED_DLL_NAME);
+        serial_putc('!');
+        serial_write(import_summary.symbol_name);
+    }
+
+    serial_putc('\n');
+}
+
+static void run_pe_import_checks(const SuiteContext *context)
+{
+    const BootModule *application = boot_info_find_application(context->boot_info);
+
+    if (application == NULL) {
+        qemu_test_check("import_resolved", false);
+        return;
+    }
+
+    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
+                                      &loaded_image, &import_summary);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("import_resolved", false);
+        return;
+    }
+
+    serial_write("IMPORT: KERNEL32.DLL!ExitProcess\n");
+    serial_write("DEBUG: import_dlls=");
+    serial_write_dec(import_summary.dll_count);
+    serial_putc('\n');
+    serial_write("DEBUG: import_symbols=");
+    serial_write_dec(import_summary.symbol_count);
+    serial_putc('\n');
+
+    qemu_test_check("import_resolved", exit_process_is_patched());
+    qemu_test_check("import_count", import_summary.dll_count == 1 &&
+                                        import_summary.symbol_count == FIXTURE_IMPORT_SYMBOLS);
+    qemu_test_check("iat_patched", iat_holds_kernel_addresses());
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -404,5 +554,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_pe_parse_checks(context);
     } else if (strcmp(name, PE_MAP_SUITE) == 0) {
         run_pe_map_checks(context);
+    } else if (strcmp(name, PE_IMPORTS_SUITE) == 0) {
+        run_pe_import_checks(context);
     }
 }
