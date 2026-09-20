@@ -64,7 +64,10 @@ add_executable(kernel.elf
     kernel/pe/map.c
     kernel/pe/validate.c
     kernel/test/qemu_test.c
-    kernel/test/suites.c)
+    kernel/test/suites.c
+    kernel/win32/exports.c
+    kernel/win32/kernel32/stubs.c
+    kernel/win32/process.c)
 
 target_include_directories(kernel.elf PRIVATE
     kernel
@@ -73,7 +76,9 @@ target_include_directories(kernel.elf PRIVATE
     kernel/libk
     kernel/mm
     kernel/pe
-    kernel/test)
+    kernel/test
+    kernel/win32
+    kernel/win32/kernel32)
 
 target_compile_options(kernel.elf PRIVATE ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
 target_compile_definitions(kernel.elf PRIVATE CONFIG_QEMU_TEST=1)

@@ -1,0 +1,34 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _EXPORTS_H_
+#define _EXPORTS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/**
+ * @brief Look up an address for an imported name
+ *
+ * Matches the resolver the PE loader asks for, so the loader never learns
+ * what any of these entry points do.
+ *
+ * @param dll_name NUL-terminated DLL name taken from the image
+ * @param symbol_name NUL-terminated undecorated symbol name
+ * @param[out] address_out Receives the address on success
+ * @return true when KERNEL32 provides the symbol
+ */
+bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_t *address_out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _EXPORTS_H_ */
