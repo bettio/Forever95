@@ -116,6 +116,24 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# The physical range manager has to agree with both boot paths: through GRUB
+# every bootloader structure sits below 1 MiB and is outside managed memory,
+# while QEMU's own loader puts the module table above 1 MiB behind the kernel.
+forever95_add_qemu_test(
+    NAME mm.phys
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "mm"
+    EXPECT
+        "TEST_BEGIN: mm.phys"
+        "CHECK: physical_memory PASS"
+        "CHECK: kernel_reserved PASS"
+        "CHECK: module_reserved PASS"
+        "CHECK: allocator_region PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 forever95_add_qemu_test(
     NAME boot.module_missing
     LABELS "boot;negative"

@@ -8,11 +8,13 @@
 #include <stdint.h>
 
 #include "boot_info.h"
+#include "boot_memory.h"
 #include "cpu.h"
 #include "gdt.h"
 #include "idt.h"
 #include "libk.h"
 #include "multiboot1.h"
+#include "phys.h"
 #include "qemu_test.h"
 #include "serial.h"
 
@@ -27,6 +29,8 @@
 
 #define FAULT_SUITE "boot.fault"
 
+#define PHYS_SUITE "mm.phys"
+
 #define TEST_SUITE_NAME_SIZE 64
 
 /* Laid down by the linker at either end of the kernel stack in .bss. */
@@ -35,6 +39,9 @@ extern uint8_t kernel_stack_top[];
 
 /* Too large for the kernel stack, and there is exactly one handover. */
 static BootInfo boot_info;
+
+/* Likewise too large for the stack, and there is exactly one address space. */
+static PhysAllocator phys_allocator;
 
 /*
  * The two boot paths disagree about the command line: GRUB passes only what
@@ -108,12 +115,171 @@ static void run_fault_report_check(void)
     __asm__ __volatile__("ud2");
 }
 
+static void write_debug_range(const char *name, PhysRange range)
+{
+    serial_write("DEBUG: ");
+    serial_write(name);
+    serial_putc('=');
+    serial_write_hex8(range.base);
+    serial_putc('-');
+    serial_write_hex8((uint32_t) (range.base + range.size));
+    serial_putc('\n');
+}
+
+static PhysRange allocator_metadata_range(void)
+{
+    PhysRange range;
+    range.base = (uint32_t) (uintptr_t) &phys_allocator;
+    range.size = (uint32_t) sizeof(phys_allocator);
+
+    return range;
+}
+
+static bool ranges_overlap(PhysRange a, PhysRange b)
+{
+    return a.base < b.base + b.size && b.base < a.base + a.size;
+}
+
+static bool is_range_inside(PhysRange inner, PhysRange outer)
+{
+    return inner.base >= outer.base &&
+           (uint64_t) inner.base + inner.size <= (uint64_t) outer.base + outer.size;
+}
+
+/*
+ * The kernel image covers the stack and the allocator's own state, so proving
+ * it is reserved proves all three. Both ends are checked as well as the whole,
+ * because a reservation that was clipped would still contain its own middle.
+ */
+static bool is_kernel_reserved(PhysRange kernel)
+{
+    PhysRange first = {kernel.base, 1};
+    PhysRange last = {kernel.base + kernel.size - 1, 1};
+
+    return phys_is_range_usable(&phys_allocator, kernel) &&
+           !phys_is_range_available(&phys_allocator, kernel) &&
+           !phys_is_range_available(&phys_allocator, first) &&
+           !phys_is_range_available(&phys_allocator, last) &&
+           !phys_is_range_available(&phys_allocator, boot_memory_stack_range());
+}
+
+/*
+ * Being unavailable is not enough on its own, since memory the allocator does
+ * not manage is also unavailable. Releasing the module and taking it back
+ * exclusively is what shows it was genuinely held.
+ */
+static bool is_module_reserved(const BootModule *module)
+{
+    PhysRange range;
+    range.base = module->start;
+    range.size = boot_module_size(module);
+
+    if (phys_is_range_available(&phys_allocator, range)) {
+        return false;
+    }
+
+    if (!phys_is_range_usable(&phys_allocator, range)) {
+        return true;
+    }
+
+    if (phys_release_range(&phys_allocator, range) != PhysOk) {
+        return false;
+    }
+
+    if (!phys_is_range_available(&phys_allocator, range)) {
+        return false;
+    }
+
+    return phys_reserve_range(&phys_allocator, range, PhysReserveExclusive) == PhysOk &&
+           !phys_is_range_available(&phys_allocator, range);
+}
+
+/*
+ * The allocator's state lives in .bss and so is already covered by the kernel
+ * reservation. What has to be shown is that it cannot be handed out, and that
+ * an allocation lands on memory nothing else owns and gives it all back.
+ */
+static bool is_allocator_region_sound(const BootInfo *info, PhysRange kernel)
+{
+    PhysRange metadata = allocator_metadata_range();
+
+    if (!is_range_inside(metadata, kernel)) {
+        return false;
+    }
+
+    if (phys_is_range_available(&phys_allocator, metadata)) {
+        return false;
+    }
+
+    size_t count_before = phys_available_count(&phys_allocator);
+    uint64_t bytes_before = phys_available_bytes(&phys_allocator);
+
+    PhysRange probe;
+    if (phys_allocate_aligned_range(&phys_allocator, 0x1000, 0x1000, &probe) != PhysOk) {
+        return false;
+    }
+
+    write_debug_range("phys_probe", probe);
+
+    bool sound = (probe.base & 0xFFF) == 0 && phys_is_range_usable(&phys_allocator, probe) &&
+                 !phys_is_range_available(&phys_allocator, probe) &&
+                 !ranges_overlap(probe, kernel) && !ranges_overlap(probe, metadata);
+
+    for (size_t i = 0; i < info->bootloader_ranges_len; i++) {
+        sound = sound && !ranges_overlap(probe, info->bootloader_ranges[i]);
+    }
+
+    for (size_t i = 0; i < info->modules_len; i++) {
+        PhysRange module;
+        module.base = info->modules[i].start;
+        module.size = boot_module_size(&info->modules[i]);
+
+        sound = sound && (module.size == 0 || !ranges_overlap(probe, module));
+    }
+
+    sound = sound && phys_release_range(&phys_allocator, probe) == PhysOk;
+
+    /* Releasing must merge the range back, not leave the set fragmented. */
+    sound = sound && phys_available_count(&phys_allocator) == count_before &&
+            phys_available_bytes(&phys_allocator) == bytes_before;
+
+    return sound;
+}
+
+static void run_phys_checks(void)
+{
+    PhysRange kernel = boot_memory_kernel_range();
+
+    serial_write("DEBUG: phys_usable_ranges=");
+    serial_write_dec((uint32_t) phys_available_count(&phys_allocator));
+    serial_putc('\n');
+    serial_write("DEBUG: phys_available_bytes=");
+    serial_write_dec((uint32_t) phys_available_bytes(&phys_allocator));
+    serial_putc('\n');
+    write_debug_range("phys_kernel", kernel);
+
+    qemu_test_check("kernel_reserved", is_kernel_reserved(kernel));
+
+    const BootModule *application = boot_info_find_application(&boot_info);
+    if (application != NULL) {
+        PhysRange module;
+        module.base = application->start;
+        module.size = boot_module_size(application);
+        write_debug_range("phys_module", module);
+    }
+
+    qemu_test_check("module_reserved", application != NULL && is_module_reserved(application));
+    qemu_test_check("allocator_region", is_allocator_region_sound(&boot_info, kernel));
+}
+
 static void run_suite_behaviour(const char *suite)
 {
     if (strcmp(suite, EXCEPTION_SUITE) == 0) {
         run_idt_dispatch_check();
     } else if (strcmp(suite, FAULT_SUITE) == 0) {
         run_fault_report_check();
+    } else if (strcmp(suite, PHYS_SUITE) == 0) {
+        run_phys_checks();
     }
 }
 
@@ -160,6 +326,8 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     qemu_test_check("stack", is_stack_in_bounds());
 
     report_boot_information(multiboot_magic, multiboot_info_addr);
+
+    qemu_test_check("physical_memory", boot_memory_init(&phys_allocator, &boot_info) == PhysOk);
 
     run_suite_behaviour(suite);
 
