@@ -468,6 +468,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # The M5 mapping fixture writes its marker and exits 42, and now that
+    # GetStdHandle and WriteFile have bodies it can do so. It is a second,
+    # independently written program reaching the log the same way, and its
+    # marker has no newline, so the flush at termination is proven twice over.
+    forever95_add_qemu_test(
+        NAME k32.exitprocess_app
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: FOREVER95-DATA-MARKER"
+            "APP_EXIT: 42"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     set(pe_map_defects
         "base_conflict|base-conflict|PREFERRED_BASE_UNAVAILABLE"
         "raw_outside_file|raw-outside-file|SECTION_OUTSIDE_FILE"
