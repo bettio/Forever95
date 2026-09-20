@@ -1,0 +1,113 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+cmake_minimum_required(VERSION 3.21)
+
+project(forever95 LANGUAGES C ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS ON)
+
+include(CTest)
+include(cmake/Forever95Tools.cmake)
+include(cmake/QemuTest.cmake)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# The harness gives up first so that a hung guest is reported as a timeout with
+# its partial serial log, rather than being killed anonymously by CTest.
+set(FOREVER95_TEST_TIMEOUT_SECONDS 10 CACHE STRING "Per-test QEMU timeout, seconds")
+set(FOREVER95_CTEST_TIMEOUT_SECONDS 15 CACHE STRING "Outer CTest timeout, seconds")
+
+forever95_report_tools()
+
+# -march=i386 keeps the generated code inside the 80386 instruction set, and
+# the stack boundary options restore the 4-byte alignment of the pre-SSE ABI
+# that Windows 95 era binaries were built against.
+set(FOREVER95_KERNEL_FLAGS
+    -ffreestanding
+    -fno-stack-protector
+    -fno-pic
+    -fno-pie
+    -march=i386
+    -m32
+    -mno-mmx
+    -mno-sse
+    -mno-sse2
+    -mpreferred-stack-boundary=2
+    -mincoming-stack-boundary=2
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror=implicit-function-declaration
+    -g)
+
+add_executable(kernel.elf
+    kernel/arch/i386/boot.S
+    kernel/arch/i386/serial.c
+    kernel/boot/multiboot1.c
+    kernel/libk/memory.c
+    kernel/libk/string.c
+    kernel/main.c
+    kernel/panic.c
+    kernel/test/qemu_test.c)
+
+target_include_directories(kernel.elf PRIVATE
+    kernel
+    kernel/arch/i386
+    kernel/boot
+    kernel/libk
+    kernel/test)
+
+target_compile_options(kernel.elf PRIVATE ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
+target_compile_definitions(kernel.elf PRIVATE CONFIG_QEMU_TEST=1)
+
+target_link_options(kernel.elf PRIVATE
+    -nostdlib
+    -static
+    ${FOREVER95_KERNEL_FLAGS}
+    -T "${CMAKE_SOURCE_DIR}/linker/kernel.ld"
+    -Wl,-Map,kernel.map)
+
+set_target_properties(kernel.elf PROPERTIES LINK_DEPENDS "${CMAKE_SOURCE_DIR}/linker/kernel.ld")
+
+# A misplaced Multiboot header only shows up as a silent boot failure, so the
+# image is checked before anything tries to run it.
+if(FOREVER95_GRUB_FILE)
+    add_custom_target(check-multiboot
+        COMMAND "${FOREVER95_GRUB_FILE}" --is-x86-multiboot $<TARGET_FILE:kernel.elf>
+        DEPENDS kernel.elf
+        COMMENT "Checking Multiboot v1 header"
+        VERBATIM)
+else()
+    add_custom_target(check-multiboot
+        COMMAND ${CMAKE_COMMAND} -E echo "grub-file not available, skipping"
+        VERBATIM)
+endif()
+
+# Any compiler helper routine the kernel pulls in has to be a deliberate
+# decision, so unresolved symbols are surfaced rather than silently linked.
+add_custom_target(check-undefined
+    COMMAND "${CMAKE_NM}" -u $<TARGET_FILE:kernel.elf>
+    DEPENDS kernel.elf
+    COMMENT "Listing undefined symbols in kernel.elf"
+    VERBATIM)
+
+add_custom_target(images ALL)
+add_dependencies(images kernel.elf)
+
+if(FOREVER95_CLANG_FORMAT)
+    file(GLOB_RECURSE FOREVER95_FORMAT_SOURCES
+        "${CMAKE_SOURCE_DIR}/kernel/*.c"
+        "${CMAKE_SOURCE_DIR}/kernel/*.h"
+        "${CMAKE_SOURCE_DIR}/tests/host/*.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/*.h")
+    add_custom_target(format-check
+        COMMAND "${FOREVER95_CLANG_FORMAT}" --dry-run --Werror ${FOREVER95_FORMAT_SOURCES}
+        COMMENT "Checking formatting against .clang-format"
+        VERBATIM)
+endif()
+
+add_subdirectory(tests)
