@@ -36,11 +36,43 @@ extern uint8_t kernel_stack_top[];
 /* Too large for the kernel stack, and there is exactly one handover. */
 static BootInfo boot_info;
 
+/*
+ * The two boot paths disagree about the command line: GRUB passes only what
+ * was written after the image name, while QEMU's direct Multiboot loader
+ * follows the specification and puts the image name first. A suite name never
+ * contains a space, so taking the last token reads both correctly.
+ */
+static void keep_last_token(char text[])
+{
+    size_t start = 0;
+
+    for (size_t i = 0; text[i] != '\0'; i++) {
+        if (text[i] == ' ' || text[i] == '\t') {
+            start = i + 1;
+        }
+    }
+
+    if (start == 0) {
+        return;
+    }
+
+    size_t i = 0;
+    while (text[start + i] != '\0') {
+        text[i] = text[start + i];
+        i++;
+    }
+    text[i] = '\0';
+}
+
 static void resolve_test_suite(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                                char out[TEST_SUITE_NAME_SIZE])
 {
     bool usable = multiboot1_is_valid_magic(multiboot_magic) &&
                   multiboot1_copy_command_line(multiboot_info_addr, out, TEST_SUITE_NAME_SIZE);
+
+    if (usable) {
+        keep_last_token(out);
+    }
 
     if (!usable || out[0] == '\0') {
         memcpy(out, DEFAULT_TEST_SUITE, sizeof(DEFAULT_TEST_SUITE));
