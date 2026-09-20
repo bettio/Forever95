@@ -60,6 +60,7 @@ add_executable(kernel.elf
     kernel/main.c
     kernel/mm/phys.c
     kernel/panic.c
+    kernel/pe/imports.c
     kernel/pe/map.c
     kernel/pe/validate.c
     kernel/test/qemu_test.c

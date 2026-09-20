@@ -54,6 +54,8 @@ void test_phys(void);
 
 void test_pe(void);
 
+void test_imports(void);
+
 #ifdef __cplusplus
 }
 #endif

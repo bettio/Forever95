@@ -15,13 +15,15 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_boot_info.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_phys.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_pe.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_imports.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c"
+        "${CMAKE_SOURCE_DIR}/kernel/pe/imports.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/map.c")
 
-    set(host_test_suites libk boot_info phys pe)
+    set(host_test_suites libk boot_info phys pe imports)
 
     add_custom_command(
         OUTPUT "${host_test_binary}"

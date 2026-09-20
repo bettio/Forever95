@@ -357,6 +357,20 @@ const char *pe_error_text(pe_error_t error)
         return "SOURCE_OVERLAPS_IMAGE";
     case PeOutOfMemory:
         return "OUT_OF_MEMORY";
+    case PeUnsupportedDll:
+        return "UNSUPPORTED_DLL";
+    case PeUnknownImport:
+        return "UNKNOWN_IMPORT";
+    case PeOrdinalImportUnsupported:
+        return "ORDINAL_IMPORT_UNSUPPORTED";
+    case PeUnterminatedDllName:
+        return "UNTERMINATED_DLL_NAME";
+    case PeUnterminatedImportName:
+        return "UNTERMINATED_IMPORT_NAME";
+    case PeTooManyImportDlls:
+        return "TOO_MANY_IMPORT_DLLS";
+    case PeTooManyImports:
+        return "TOO_MANY_IMPORTS";
     }
 
     return "UNKNOWN";

@@ -33,6 +33,7 @@ extern "C" {
 #define IMAGE_SCN_MEM_EXECUTE 0x20000000U
 #define IMAGE_SCN_MEM_READ 0x40000000U
 #define IMAGE_SCN_MEM_WRITE 0x80000000U
+#define IMAGE_ORDINAL_FLAG32 0x80000000U
 
 /* Offsets read out of the file, tied to the layouts below by static assert. */
 #define PE_DOS_LFANEW_OFFSET 0x3C
@@ -64,10 +65,24 @@ extern "C" {
 #define PE_SECTION_POINTER_TO_RAW_DATA_OFFSET 20
 #define PE_SECTION_CHARACTERISTICS_OFFSET 36
 
+#define PE_IMPORT_DESCRIPTOR_SIZE 20
+#define PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET 0
+#define PE_IMPORT_NAME_OFFSET 12
+#define PE_IMPORT_FIRST_THUNK_OFFSET 16
+
+#define PE_THUNK_SIZE 4
+#define PE_IMPORT_BY_NAME_NAME_OFFSET 2
+
 /* Limits from pe-loader-spec.md; anything larger is refused, not truncated. */
 #define PE_MAX_SECTIONS 32
 #define PE_MAX_IMAGE_SIZE (64U * 1024U * 1024U)
 #define PE_MAX_FILE_SIZE (64U * 1024U * 1024U)
+#define PE_MAX_IMPORT_DLLS 16
+#define PE_MAX_IMPORT_SYMBOLS 1024
+#define PE_MAX_IMPORT_NAME_LENGTH 255
+
+/** The only DLL the synthetic provider answers for. */
+#define PE_SUPPORTED_DLL_NAME "KERNEL32.DLL"
 
 typedef struct
 {
@@ -123,6 +138,34 @@ typedef struct
 
 typedef struct
 {
+    uint32_t OriginalFirstThunk;
+    uint32_t TimeDateStamp;
+    uint32_t ForwarderChain;
+    uint32_t Name;
+    uint32_t FirstThunk;
+} IMAGE_IMPORT_DESCRIPTOR;
+
+/*
+ * One 32-bit slot that means different things depending on where it is read
+ * from and whether the ordinal flag is set; the union names the readings the
+ * loader has to tell apart.
+ */
+typedef union
+{
+    uint32_t ForwarderString;
+    uint32_t Function;
+    uint32_t Ordinal;
+    uint32_t AddressOfData;
+} IMAGE_THUNK_DATA32;
+
+typedef struct
+{
+    uint16_t Hint;
+    uint8_t Name[1];
+} IMAGE_IMPORT_BY_NAME;
+
+typedef struct
+{
     uint8_t Name[IMAGE_SIZEOF_SHORT_NAME];
     uint32_t VirtualSize;
     uint32_t VirtualAddress;
@@ -147,6 +190,9 @@ _Static_assert(sizeof(IMAGE_OPTIONAL_HEADER32) == PE_OPTIONAL_HEADER32_SIZE,
                "IMAGE_OPTIONAL_HEADER32 is 224 bytes on disk");
 _Static_assert(sizeof(IMAGE_SECTION_HEADER) == PE_SECTION_HEADER_SIZE,
                "IMAGE_SECTION_HEADER is 40 bytes on disk");
+_Static_assert(sizeof(IMAGE_IMPORT_DESCRIPTOR) == PE_IMPORT_DESCRIPTOR_SIZE,
+               "IMAGE_IMPORT_DESCRIPTOR is 20 bytes on disk");
+_Static_assert(sizeof(IMAGE_THUNK_DATA32) == PE_THUNK_SIZE, "a PE32 thunk is 4 bytes on disk");
 
 _Static_assert(offsetof(IMAGE_FILE_HEADER, Machine) == PE_FILE_MACHINE_OFFSET, "Machine offset");
 _Static_assert(offsetof(IMAGE_FILE_HEADER, NumberOfSections) == PE_FILE_NUMBER_OF_SECTIONS_OFFSET,
@@ -172,6 +218,14 @@ _Static_assert(offsetof(IMAGE_SECTION_HEADER, VirtualSize) == PE_SECTION_VIRTUAL
                "VirtualSize offset");
 _Static_assert(offsetof(IMAGE_SECTION_HEADER, Characteristics) == PE_SECTION_CHARACTERISTICS_OFFSET,
                "Characteristics offset");
+_Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, OriginalFirstThunk) ==
+                   PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET,
+               "OriginalFirstThunk offset");
+_Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, Name) == PE_IMPORT_NAME_OFFSET, "Name offset");
+_Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, FirstThunk) == PE_IMPORT_FIRST_THUNK_OFFSET,
+               "FirstThunk offset");
+_Static_assert(offsetof(IMAGE_IMPORT_BY_NAME, Name) == PE_IMPORT_BY_NAME_NAME_OFFSET,
+               "the imported name follows the hint");
 
 typedef enum
 {
@@ -194,8 +248,42 @@ typedef enum
     PeImageNotRam,
     PePreferredBaseUnavailable,
     PeSourceOverlapsImage,
-    PeOutOfMemory
+    PeOutOfMemory,
+    PeUnsupportedDll,
+    PeUnknownImport,
+    PeOrdinalImportUnsupported,
+    PeUnterminatedDllName,
+    PeUnterminatedImportName,
+    PeTooManyImportDlls,
+    PeTooManyImports
 } pe_error_t;
+
+/**
+ * @brief Supplies the address a named import resolves to
+ *
+ * The loader does not own the export table; the Win32 layer does, and passes
+ * one of these in (pe-loader-spec.md section 13).
+ *
+ * @param dll_name NUL-terminated DLL name taken from the image
+ * @param symbol_name NUL-terminated undecorated symbol name
+ * @param[out] address_out Receives the address to write into the IAT
+ * @return true when the symbol is provided
+ */
+typedef bool (*pe_resolver_t)(const char *dll_name, const char *symbol_name, uint32_t *address_out);
+
+/*
+ * What resolution leaves behind. The two names are the ones most recently
+ * read out of the image, so on a rejection they are the ones it refers to --
+ * which is what PE_ERROR: UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA carries.
+ * Too large for the kernel stack, so callers keep one in .bss.
+ */
+typedef struct
+{
+    uint32_t dll_count;
+    uint32_t symbol_count;
+    char dll_name[PE_MAX_IMPORT_NAME_LENGTH + 1];
+    char symbol_name[PE_MAX_IMPORT_NAME_LENGTH + 1];
+} PeImportSummary;
 
 typedef struct
 {
@@ -280,6 +368,25 @@ const PeSection *pe_find_section(const PeHeaders *headers, const char *name);
  */
 pe_error_t pe_map_image(const PeHeaders *headers, const uint8_t *file, uint32_t file_size,
                         void *destination, uint32_t destination_size);
+
+/**
+ * @brief Walk the import directory and patch the IAT in place
+ *
+ * Operates on the mapped image rather than the file, because that is the only
+ * place the import structures are contiguous at the RVAs that refer to them.
+ * Nothing is dereferenced that has not first been shown to lie inside the
+ * image, and a name that is not terminated inside the image is a rejection
+ * rather than a read past the end.
+ *
+ * @param headers Parsed headers describing the image
+ * @param image Start of the mapped image
+ * @param image_size Bytes available there, which must be SizeOfImage
+ * @param resolver Supplies the address for each imported name
+ * @param[out] out Receives the counts, and the name that failed if one did
+ * @return PeOk, or the reason the imports could not be resolved
+ */
+pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t image_size,
+                              pe_resolver_t resolver, PeImportSummary *out);
 
 #ifdef __cplusplus
 }
