@@ -1,0 +1,163 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _PHYS_H_
+#define _PHYS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/** Available regions kept from the boot memory map. */
+#define PHYS_USABLE_CAPACITY 16
+
+/*
+ * Every exclusive reservation can split one entry in two. Boot reserves far
+ * fewer than a dozen disjoint ranges, so this leaves the free set room to
+ * fragment well beyond what startup needs before the metadata is the limit.
+ */
+#define PHYS_AVAILABLE_CAPACITY 64
+
+/*
+ * ADR-007: the kernel links at 1 MiB because everything below it belongs to
+ * the BIOS, the extended BIOS data area, video memory and option ROMs. None
+ * of that is ours to hand out, whatever the memory map calls it.
+ */
+#define PHYS_MINIMUM_ADDRESS 0x00100000U
+
+/*
+ * Ranges are stored as a base and a size, so the end of the highest usable
+ * range has to stay inside 32 bits. QEMU reports a region at 0xFFFC0000 whose
+ * base plus length is exactly 2^32, which would otherwise wrap to zero.
+ */
+#define PHYS_MAXIMUM_ADDRESS 0xFFF00000U
+
+typedef struct
+{
+    uint32_t base;
+    uint32_t size;
+} PhysRange;
+
+typedef enum
+{
+    PhysOk,
+    PhysNotManaged,
+    PhysConflict,
+    PhysNotReserved,
+    PhysInvalidRange,
+    PhysNoMetadataSpace,
+    PhysNoMemory
+} phys_error_t;
+
+typedef enum
+{
+    PhysReserveExclusive,
+    PhysReserveClaim
+} phys_reserve_mode_t;
+
+/*
+ * Two sets rather than a list of reservations: usable is fixed once the boot
+ * memory map has been read, available starts as its copy, and what is
+ * reserved is the difference. Nothing has to keep a third set consistent, and
+ * the reservation state cannot disagree with itself.
+ */
+typedef struct
+{
+    PhysRange usable[PHYS_USABLE_CAPACITY];
+    PhysRange available[PHYS_AVAILABLE_CAPACITY];
+    size_t usable_len;
+    size_t available_len;
+} PhysAllocator;
+
+/**
+ * @brief Empty the allocator, owning no memory at all
+ */
+void phys_init(PhysAllocator *allocator);
+
+/**
+ * @brief Declare a range of physical memory usable
+ *
+ * The range is clipped to [PHYS_MINIMUM_ADDRESS, PHYS_MAXIMUM_ADDRESS) and
+ * merged with anything it touches, so overlapping and adjacent regions from
+ * the boot memory map collapse into one entry.
+ *
+ * @param range Range to add, in bytes
+ * @return PhysOk, PhysNotManaged when nothing survives clipping, or
+ *         PhysNoMetadataSpace
+ */
+phys_error_t phys_add_usable_range(PhysAllocator *allocator, PhysRange range);
+
+/**
+ * @brief Take a range out of the available set
+ *
+ * PhysReserveExclusive fails with PhysConflict unless every usable byte of
+ * the range is still free, which is how a double reservation of kernel-owned
+ * memory is caught. PhysReserveClaim takes whatever is still free and is for
+ * ranges that legitimately overlap an existing reservation, such as the
+ * kernel stack inside the kernel image.
+ *
+ * @param range Range to reserve, in bytes
+ * @param mode Whether an existing reservation is an error
+ * @return PhysOk, PhysNotManaged when the range is not usable memory at all,
+ *         PhysConflict, PhysInvalidRange or PhysNoMetadataSpace
+ */
+phys_error_t phys_reserve_range(PhysAllocator *allocator, PhysRange range,
+                                phys_reserve_mode_t mode);
+
+/**
+ * @brief Return a reserved range to the available set
+ *
+ * Only the part of the range that is usable memory comes back, and it is
+ * merged with any neighbour it now touches.
+ *
+ * @return PhysOk, PhysNotManaged, PhysNotReserved when the range is already
+ *         free, PhysInvalidRange or PhysNoMetadataSpace
+ */
+phys_error_t phys_release_range(PhysAllocator *allocator, PhysRange range);
+
+/**
+ * @brief Whether every byte of the range is usable memory and still free
+ */
+bool phys_is_range_available(const PhysAllocator *allocator, PhysRange range);
+
+/**
+ * @brief Whether every byte of the range is usable memory, reserved or not
+ */
+bool phys_is_range_usable(const PhysAllocator *allocator, PhysRange range);
+
+/**
+ * @brief Reserve an aligned range of free memory
+ *
+ * Allocation takes the highest range that fits, which keeps allocations away
+ * from the low addresses where PE images want to load.
+ *
+ * @param size Bytes required, must be non-zero
+ * @param alignment Required alignment in bytes, must be a power of two
+ * @param[out] out Receives the reserved range on success
+ * @return PhysOk, PhysInvalidRange, PhysNoMemory or PhysNoMetadataSpace
+ */
+phys_error_t phys_allocate_aligned_range(PhysAllocator *allocator, uint32_t size,
+                                         uint32_t alignment, PhysRange *out);
+
+/**
+ * @brief Total free bytes
+ */
+uint64_t phys_available_bytes(const PhysAllocator *allocator);
+
+/**
+ * @brief Number of disjoint free ranges, which is how fragmented the set is
+ */
+size_t phys_available_count(const PhysAllocator *allocator);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _PHYS_H_ */

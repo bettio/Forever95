@@ -50,6 +50,8 @@ void test_libk(void);
 
 void test_boot_info(void);
 
+void test_phys(void);
+
 #ifdef __cplusplus
 }
 #endif

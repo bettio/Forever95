@@ -55,6 +55,7 @@ add_executable(kernel.elf
     kernel/libk/memory.c
     kernel/libk/string.c
     kernel/main.c
+    kernel/mm/phys.c
     kernel/panic.c
     kernel/test/qemu_test.c)
 
@@ -63,6 +64,7 @@ target_include_directories(kernel.elf PRIVATE
     kernel/arch/i386
     kernel/boot
     kernel/libk
+    kernel/mm
     kernel/test)
 
 target_compile_options(kernel.elf PRIVATE ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
