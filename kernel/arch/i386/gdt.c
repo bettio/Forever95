@@ -109,6 +109,11 @@ void gdt_set_thread_data(uint32_t base, uint32_t size)
     load();
 }
 
+void gdt_load_thread_selector(void)
+{
+    __asm__ __volatile__("mov %0, %%fs" : : "r"((uint16_t) GDT_SELECTOR_THREAD_DATA));
+}
+
 bool gdt_is_installed(void)
 {
     GdtRegister gdtr;

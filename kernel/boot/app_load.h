@@ -30,6 +30,26 @@ typedef struct
     uint32_t entry_point;
 } LoadedImage;
 
+/*
+ * kernel-abi.md requires at least 64 KiB, four byte aligned. This is the
+ * figure ADR-007 picked; page alignment costs nothing and keeps the range
+ * readable in a log.
+ */
+#define APP_STACK_SIZE (256U * 1024U)
+#define APP_STACK_ALIGNMENT 4096U
+
+/**
+ * @brief Set aside the stack the application will run on
+ *
+ * Allocation is highest fit, so the stack lands far from the low addresses a
+ * PE image wants, without that having to be arranged.
+ *
+ * @param allocator Physical ranges, updated to hold the stack
+ * @param[out] out Receives the stack range
+ * @return PeOk, or PeOutOfMemory
+ */
+pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out);
+
 /**
  * @brief Validate a boot module and build its image at the preferred base
  *

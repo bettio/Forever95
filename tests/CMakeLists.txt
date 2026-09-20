@@ -162,6 +162,23 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# The thread block is reached only through FS, so the checks read it back that
+# way: assigning to the structure would prove nothing about the descriptor.
+forever95_add_qemu_test(
+    NAME win32.thread
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "win32"
+    EXPECT
+        "TEST_BEGIN: win32.thread"
+        "CHECK: app_stack PASS"
+        "CHECK: seh_chain_head PASS"
+        "CHECK: thread_stack_bounds PASS"
+        "CHECK: thread_last_error PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 # The PE suites need a real Windows executable, which needs a clang that can
 # target windows-gnu and a linker with the i386pe emulation. Where those are
 # missing the kernel and every boot suite still build and run.

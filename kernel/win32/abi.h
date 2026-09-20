@@ -27,6 +27,8 @@ extern "C" {
 typedef uint32_t DWORD;
 typedef uint32_t UINT;
 
+#define ERROR_SUCCESS 0
+
 #ifdef __cplusplus
 }
 #endif

@@ -9,16 +9,19 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "abi.h"
 #include "app_load.h"
 #include "boot_memory.h"
 #include "exports.h"
 #include "format.h"
+#include "gdt.h"
 #include "idt.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "phys.h"
 #include "qemu_test.h"
 #include "serial.h"
+#include "thread.h"
 
 #define EXCEPTION_SUITE "boot.exception"
 
@@ -31,6 +34,8 @@
 #define PE_MAP_SUITE "pe.map"
 
 #define PE_IMPORTS_SUITE "pe.imports"
+
+#define WIN32_THREAD_SUITE "win32.thread"
 
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
@@ -542,6 +547,48 @@ static void run_pe_import_checks(const SuiteContext *context)
     qemu_test_check("iat_patched", iat_holds_kernel_addresses());
 }
 
+/*
+ * Read back through FS rather than through the structure. Reading the
+ * structure would prove only that thread_init assigned to it; going through
+ * the selector is what shows the descriptor's base is right and that an
+ * application, which has no other way to reach the block, will find it.
+ */
+static uint32_t read_thread_field(uint32_t offset)
+{
+    uint32_t value;
+
+    __asm__ __volatile__("movl %%fs:(%1), %0" : "=r"(value) : "r"(offset));
+
+    return value;
+}
+
+static void run_thread_checks(const SuiteContext *context)
+{
+    PhysRange stack;
+
+    if (app_reserve_stack(context->allocator, &stack) != PeOk) {
+        qemu_test_check("app_stack", false);
+        return;
+    }
+
+    write_debug_range("app_stack", stack);
+    qemu_test_check("app_stack", stack.size == APP_STACK_SIZE &&
+                                     (stack.base % APP_STACK_ALIGNMENT) == 0 &&
+                                     phys_is_range_usable(context->allocator, stack) &&
+                                     !phys_is_range_available(context->allocator, stack));
+
+    thread_init(stack.base, stack.base + stack.size);
+
+    serial_write("DEBUG: thread_block=");
+    serial_write_hex8(thread_block_address());
+    serial_putc('\n');
+
+    qemu_test_check("seh_chain_head", read_thread_field(0) == 0xFFFFFFFFU);
+    qemu_test_check("thread_stack_bounds", read_thread_field(4) == stack.base + stack.size &&
+                                               read_thread_field(8) == stack.base);
+    qemu_test_check("thread_last_error", read_thread_field(12) == ERROR_SUCCESS);
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -556,5 +603,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_pe_map_checks(context);
     } else if (strcmp(name, PE_IMPORTS_SUITE) == 0) {
         run_pe_import_checks(context);
+    } else if (strcmp(name, WIN32_THREAD_SUITE) == 0) {
+        run_thread_checks(context);
     }
 }

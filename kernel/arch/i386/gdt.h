@@ -43,6 +43,15 @@ void gdt_init(void);
 void gdt_set_thread_data(uint32_t base, uint32_t size);
 
 /**
+ * @brief Load FS with the thread-data selector
+ *
+ * Separate from installing the descriptor because the two happen at different
+ * times: the descriptor is written when a thread block exists, and FS is
+ * loaded when execution is about to depend on it.
+ */
+void gdt_load_thread_selector(void);
+
+/**
  * @brief Check that the CPU is using the descriptor table this kernel built
  *
  * Reads the table register back rather than trusting the write, which is what

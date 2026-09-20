@@ -67,7 +67,8 @@ add_executable(kernel.elf
     kernel/test/suites.c
     kernel/win32/exports.c
     kernel/win32/kernel32/stubs.c
-    kernel/win32/process.c)
+    kernel/win32/process.c
+    kernel/win32/thread.c)
 
 target_include_directories(kernel.elf PRIVATE
     kernel

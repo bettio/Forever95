@@ -20,6 +20,16 @@ static PhysRange module_range(const BootModule *module)
     return range;
 }
 
+pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out)
+{
+    if (phys_allocate_aligned_range(allocator, APP_STACK_SIZE, APP_STACK_ALIGNMENT, out) !=
+        PhysOk) {
+        return PeOutOfMemory;
+    }
+
+    return PeOk;
+}
+
 pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
                           pe_resolver_t resolver, LoadedImage *out, PeImportSummary *imports)
 {
