@@ -112,7 +112,7 @@ class Pe:
         raise ValueError("no section named %s" % name)
 
 
-def verify(path, report_path):
+def verify(path, options):
     data = open(path, "rb").read()
     image = Pe(data)
     problems = []
@@ -129,54 +129,96 @@ def verify(path, report_path):
     require(image.entry_point != 0, "entry point is zero")
     require(image.section_count <= 32, "%d sections, the loader accepts 32" % image.section_count)
 
+    executable = [entry for entry in image.sections()
+                  if entry["characteristics"] & 0x20000000 != 0
+                  and entry["virtual_address"] <= image.entry_point <
+                  entry["virtual_address"] + entry["virtual_size"]]
+    require(executable, "entry point is not inside an executable section")
+
     names = [entry["name"] for entry in image.sections()]
-    for required in (".text", ".data", ".bss"):
-        require(required in names, "no %s section; the mapping tests need one" % required)
 
-    if ".bss" in names:
-        bss = image.section(".bss")
-        # Without this the virtual tail zeroing test asserts nothing.
-        require(bss["raw_size"] == 0, ".bss has raw data, so it is not really .bss")
-        require(bss["virtual_size"] >= 4096,
-                ".bss is %d bytes, too small to prove zeroing" % bss["virtual_size"])
+    # The mapping suites read specific sections out of the image; without them
+    # every check they make would pass against anything.
+    if options.profile == "mapping":
+        for required in (".text", ".data", ".bss"):
+            require(required in names, "no %s section; the mapping tests need one" % required)
 
-    if ".data" in names:
-        data_section = image.section(".data")
-        # ADR-009 only bites when the raw size overruns the virtual size.
-        require(0 < data_section["virtual_size"] < data_section["raw_size"],
-                ".data has virtual size %d and raw size %d, so nothing tests ADR-009" %
-                (data_section["virtual_size"], data_section["raw_size"]))
+        if ".bss" in names:
+            bss = image.section(".bss")
+            # Without this the virtual tail zeroing test asserts nothing.
+            require(bss["raw_size"] == 0, ".bss has raw data, so it is not really .bss")
+            require(bss["virtual_size"] >= 4096,
+                    ".bss is %d bytes, too small to prove zeroing" % bss["virtual_size"])
 
-    if ".text" in names:
-        text = image.section(".text")
-        require(text["characteristics"] & 0x20000000 != 0, ".text is not executable")
-        require(text["virtual_address"] <= image.entry_point <
-                text["virtual_address"] + text["virtual_size"],
-                "entry point is not inside .text")
+        if ".data" in names:
+            data_section = image.section(".data")
+            # ADR-009 only bites when the raw size overruns the virtual size.
+            require(0 < data_section["virtual_size"] < data_section["raw_size"],
+                    ".data has virtual size %d and raw size %d, so nothing tests ADR-009" %
+                    (data_section["virtual_size"], data_section["raw_size"]))
+
+        if ".text" in names:
+            text = image.section(".text")
+            require(text["characteristics"] & 0x20000000 != 0, ".text is not executable")
+            require(text["virtual_address"] <= image.entry_point <
+                    text["virtual_address"] + text["virtual_size"],
+                    "entry point is not inside .text")
 
     if problems:
         for problem in problems:
             sys.stderr.write("fixture check failed: %s\n" % problem)
         return 1
 
-    if report_path:
-        write_report(report_path, path, data, image)
+    if options.report:
+        write_report(options.report, path, data, image, options)
 
     return 0
 
 
-def write_report(report_path, path, data, image):
+def def_file_exports(path):
+    """The undecorated names a .def file publishes, in the order it lists them."""
+    if not path:
+        return []
+
+    names = []
+    exporting = False
+
+    for line in open(path):
+        token = line.strip()
+
+        if not token or token.startswith(";"):
+            continue
+
+        if token.upper().startswith("EXPORTS"):
+            exporting = True
+            continue
+
+        if token.upper().startswith("LIBRARY"):
+            continue
+
+        if exporting:
+            names.append(token.split("@")[0])
+
+    return names
+
+
+def write_report(report_path, path, data, image, options):
+    source = options.source or "?"
+    def_name = options.definition or "?"
+    def_stem = def_name.rsplit(".", 1)[0]
+
     lines = [
         "file: %s" % path.rsplit("/", 1)[-1],
         "sha256: %s" % hashlib.sha256(data).hexdigest(),
         "size: %d" % len(data),
         "",
         "built with:",
-        "  llvm-dlltool -m i386 -k -d kernel32.def -l libkernel32.a",
+        "  llvm-dlltool -m i386 -k -d %s -l lib%s.a" % (def_name, def_stem),
         "  clang --target=i386-pc-windows-gnu -ffreestanding -fno-stack-protector -O1"
-        " -c app.c -o app.o",
+        " -c %s -o %s.o" % (source, source.rsplit(".", 1)[0]),
         "  ld -m i386pe --subsystem console:4.0 -e mainCRTStartup --image-base 0x400000"
-        " --disable-reloc-section app.o libkernel32.a -o app.exe",
+        " --disable-reloc-section %s.o lib%s.a -o %s"
+        % (source.rsplit(".", 1)[0], def_stem, path.rsplit("/", 1)[-1]),
         "",
         "machine: 0x%04X (i386)" % image.machine,
         "magic: 0x%04X (PE32)" % image.magic,
@@ -193,13 +235,19 @@ def write_report(report_path, path, data, image):
                      (entry["name"], entry["virtual_address"], entry["virtual_size"],
                       entry["raw_pointer"], entry["raw_size"], entry["characteristics"]))
 
+    exports = def_file_exports(options.def_path)
     lines += [
         "",
-        "imports: KERNEL32.DLL GetStdHandle WriteFile ExitProcess (undecorated)",
-        "expected exit code: 42",
-        "expected output: FOREVER95-DATA-MARKER",
-        "",
+        "imports: KERNEL32.DLL %s (undecorated)" % " ".join(exports),
     ]
+
+    if options.exit_code is not None:
+        lines.append("expected exit code: %d" % options.exit_code)
+
+    if options.output_text:
+        lines.append("expected output: %s" % options.output_text)
+
+    lines.append("")
 
     open(report_path, "w").write("\n".join(lines))
 
@@ -254,7 +302,13 @@ def main():
 
     check = commands.add_parser("verify", help="fail unless the fixture has the expected shape")
     check.add_argument("file")
+    check.add_argument("--profile", choices=("mapping", "minimal"), default="mapping")
     check.add_argument("--report")
+    check.add_argument("--source", help="fixture source file name, for the record")
+    check.add_argument("--def", dest="definition", help="import .def file name, for the record")
+    check.add_argument("--def-path", help="path to the .def file, read for the import list")
+    check.add_argument("--exit-code", type=int)
+    check.add_argument("--output-text")
 
     change = commands.add_parser("mutate", help="write a copy with one defect applied")
     change.add_argument("--input", required=True)
@@ -264,7 +318,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "verify":
-        return verify(args.file, args.report)
+        return verify(args.file, args)
 
     return mutate(args.input, args.defect, args.output)
 

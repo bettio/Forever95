@@ -164,7 +164,14 @@ forever95_add_qemu_test(
 # target windows-gnu and a linker with the i386pe emulation. Where those are
 # missing the kernel and every boot suite still build and run.
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
-    forever95_build_pe_fixture()
+    forever95_build_pe_fixture(
+        NAME app
+        SOURCE app.c
+        DEF kernel32.def
+        PROFILE mapping
+        EXIT_CODE 42
+        OUTPUT "FOREVER95-DATA-MARKER"
+        OUT_VARIABLE FOREVER95_APP_FIXTURE)
 
     forever95_add_qemu_test(
         NAME pe.parse

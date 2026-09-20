@@ -36,49 +36,76 @@ if(FOREVER95_FIXTURE_CLANG AND FOREVER95_FIXTURE_DLLTOOL AND FOREVER95_FIXTURE_L
     endif()
 endif()
 
-# forever95_build_pe_fixture builds the one real binary every other fixture is
-# derived from, and verifies that it still has the shape the tests rely on.
+# forever95_build_pe_fixture links one real binary from source and checks that
+# it still has the shape its tests rely on. Every milestone from M7 onwards
+# needs a differently shaped program, so the recipe is parameterised rather
+# than describing the first fixture that happened to be needed.
+#
+# PROFILE names the shape verify enforces: "mapping" for the section layout the
+# M5 tests depend on, "minimal" for a program that only has to load and run.
 function(forever95_build_pe_fixture)
+    cmake_parse_arguments(FIXTURE "" "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE" ""
+        ${ARGN})
+
     set(fixture_dir "${CMAKE_BINARY_DIR}/tests/fixtures")
-    set(import_library "${fixture_dir}/libkernel32.a")
-    set(object_file "${fixture_dir}/app.o")
+    set(source_dir "${CMAKE_SOURCE_DIR}/tests/fixtures")
 
-    set(FOREVER95_APP_FIXTURE "${fixture_dir}/app.exe" PARENT_SCOPE)
-    set(app_fixture "${fixture_dir}/app.exe")
+    get_filename_component(def_stem "${FIXTURE_DEF}" NAME_WE)
+    set(import_library "${fixture_dir}/lib${def_stem}.a")
+    set(object_file "${fixture_dir}/${FIXTURE_NAME}.o")
+    set(fixture_file "${fixture_dir}/${FIXTURE_NAME}.exe")
 
-    add_custom_command(
-        OUTPUT "${import_library}"
-        COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
-                -d "${CMAKE_SOURCE_DIR}/tests/fixtures/kernel32.def"
-                -l "${import_library}"
-        DEPENDS "${CMAKE_SOURCE_DIR}/tests/fixtures/kernel32.def"
-        COMMENT "Building KERNEL32 import library for the PE fixture"
-        VERBATIM)
+    # Several fixtures may share one .def, so the import library is built once.
+    if(NOT TARGET pe_import_library_${def_stem})
+        add_custom_command(
+            OUTPUT "${import_library}"
+            COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
+                    -d "${source_dir}/${FIXTURE_DEF}" -l "${import_library}"
+            DEPENDS "${source_dir}/${FIXTURE_DEF}"
+            COMMENT "Building ${def_stem} import library"
+            VERBATIM)
+
+        add_custom_target(pe_import_library_${def_stem} DEPENDS "${import_library}")
+    endif()
 
     add_custom_command(
         OUTPUT "${object_file}"
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
                 -fno-stack-protector -O1
-                -c "${CMAKE_SOURCE_DIR}/tests/fixtures/app.c" -o "${object_file}"
-        DEPENDS "${CMAKE_SOURCE_DIR}/tests/fixtures/app.c"
-        COMMENT "Compiling the PE fixture"
+                -c "${source_dir}/${FIXTURE_SOURCE}" -o "${object_file}"
+        DEPENDS "${source_dir}/${FIXTURE_SOURCE}"
+        COMMENT "Compiling PE fixture ${FIXTURE_NAME}"
         VERBATIM)
+
+    set(verify_arguments verify "${fixture_file}" --profile "${FIXTURE_PROFILE}"
+        --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}" --def "${FIXTURE_DEF}"
+        --def-path "${source_dir}/${FIXTURE_DEF}")
+
+    if(DEFINED FIXTURE_EXIT_CODE)
+        list(APPEND verify_arguments --exit-code "${FIXTURE_EXIT_CODE}")
+    endif()
+
+    if(DEFINED FIXTURE_OUTPUT)
+        list(APPEND verify_arguments --output-text "${FIXTURE_OUTPUT}")
+    endif()
 
     # --disable-reloc-section matters: the image is mapped at its preferred
     # base only, and relocations do not arrive until M17.
     add_custom_command(
-        OUTPUT "${app_fixture}"
+        OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
                 -e mainCRTStartup --image-base 0x400000 --disable-reloc-section
-                "${object_file}" "${import_library}" -o "${app_fixture}"
+                "${object_file}" "${import_library}" -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
-                verify "${app_fixture}" --report "${app_fixture}.txt"
+                ${verify_arguments}
         DEPENDS "${object_file}" "${import_library}"
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
-        COMMENT "Linking and checking the PE fixture"
+        COMMENT "Linking and checking PE fixture ${FIXTURE_NAME}"
         VERBATIM)
 
-    add_custom_target(pe_fixture ALL DEPENDS "${app_fixture}")
+    add_custom_target(pe_fixture_build_${FIXTURE_NAME} ALL DEPENDS "${fixture_file}")
+
+    set(${FIXTURE_OUT_VARIABLE} "${fixture_file}" PARENT_SCOPE)
 endfunction()
 
 # forever95_add_pe_defect derives one malformed image from the linked fixture.
