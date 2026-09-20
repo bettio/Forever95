@@ -609,6 +609,7 @@ static void run_exit_process_checks(const SuiteContext *context)
     }
 
     thread_init(stack.base, stack.base + stack.size);
+    process_init();
 
     pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
                                       &loaded_image, &import_summary);

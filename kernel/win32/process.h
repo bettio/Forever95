@@ -14,11 +14,49 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "handles.h"
+
 typedef enum
 {
     ProcessExited,
     ProcessFailed
 } process_outcome_t;
+
+/**
+ * @brief Build the process state a program can observe
+ *
+ * Creates the three standard handles over their character devices. Must run
+ * before the image is entered; nothing in the boot path does this, because
+ * there is nothing per-process about booting.
+ */
+void process_init(void);
+
+/**
+ * @brief Resolve one of the standard handle selectors
+ *
+ * @param selector STD_INPUT_HANDLE, STD_OUTPUT_HANDLE or STD_ERROR_HANDLE, as
+ *        an application passed it and so trusted for nothing
+ * @param handle_out Receives the handle value
+ * @return Whether the selector named a standard stream
+ */
+bool process_std_handle(uint32_t selector, uint32_t *handle_out);
+
+/**
+ * @brief Resolve a handle value an application passed in
+ *
+ * @param handle Value as received, trusted for nothing
+ * @return The entry, or NULL when the value names no live object
+ */
+const Win32HandleEntry *process_find_handle(uint32_t handle);
+
+/**
+ * @brief Emit anything the application's output device is still holding
+ *
+ * Called on every path that ends the process, before the marker that reports
+ * how it ended, so that a program's last unterminated line cannot appear in
+ * the log after the report of its own termination.
+ */
+void process_flush_output(void);
 
 /**
  * @brief Run the mapped image and come back when it has terminated

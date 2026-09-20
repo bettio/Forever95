@@ -6,6 +6,9 @@
 
 #include "process.h"
 
+#include "abi.h"
+#include "char_device.h"
+#include "handles.h"
 #include "kernel32.h"
 #include "panic.h"
 #include "serial.h"
@@ -24,6 +27,32 @@ typedef struct
 
 static ProcessState process_state;
 
+/*
+ * The handle namespace and its encoding belong to win32/handles; the one table
+ * and the three slots that name the standard streams are process state
+ * (architecture.md sections 5.5 and 5.7, ADR-030).
+ */
+static Win32HandleTable process_handles;
+
+/*
+ * stdin exists so that GetStdHandle can answer for it and GetFileType can call
+ * it a character device. Nothing reads from it yet, and a handle that refuses
+ * writes is what makes WriteFile on stdin a refusal rather than a mistake
+ * (ADR-015).
+ */
+static CharDevice process_input;
+
+/*
+ * One device behind both output streams. A console gives stdout and stderr the
+ * same screen, and two independently buffered devices over one UART could
+ * interleave halves of two lines.
+ */
+static CharDevice process_output;
+
+static uint32_t process_input_handle;
+static uint32_t process_output_handle;
+static uint32_t process_error_handle;
+
 void process_enter(uint32_t entry, uint32_t stack_top, void (*return_stub)(void));
 
 __attribute__((noreturn)) void process_leave(void);
@@ -37,6 +66,62 @@ __attribute__((noreturn)) void process_leave(void);
 static void entry_returned(void)
 {
     process_exit(0);
+}
+
+void process_init(void)
+{
+    win32_handle_table_init(&process_handles);
+
+    char_device_init(&process_input, false);
+    char_device_init(&process_output, true);
+
+    process_input_handle =
+        win32_handle_insert(&process_handles, Win32HandleCharInput, &process_input);
+    process_output_handle =
+        win32_handle_insert(&process_handles, Win32HandleCharOutput, &process_output);
+
+    /*
+     * stderr is a second handle over the same device rather than the same
+     * value twice: a program is entitled to tell them apart, and only the
+     * device behind them is shared.
+     */
+    process_error_handle =
+        win32_handle_insert(&process_handles, Win32HandleCharOutput, &process_output);
+
+    if (process_input_handle == WIN32_HANDLE_NONE || process_output_handle == WIN32_HANDLE_NONE ||
+        process_error_handle == WIN32_HANDLE_NONE) {
+        panic("the standard handles do not fit in the handle table");
+    }
+}
+
+bool process_std_handle(uint32_t selector, uint32_t *handle_out)
+{
+    switch (selector) {
+    case STD_INPUT_HANDLE:
+        *handle_out = process_input_handle;
+        return true;
+
+    case STD_OUTPUT_HANDLE:
+        *handle_out = process_output_handle;
+        return true;
+
+    case STD_ERROR_HANDLE:
+        *handle_out = process_error_handle;
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+const Win32HandleEntry *process_find_handle(uint32_t handle)
+{
+    return win32_handle_lookup(&process_handles, handle);
+}
+
+void process_flush_output(void)
+{
+    char_device_flush(&process_output);
 }
 
 process_outcome_t process_run_image(uint32_t entry, uint32_t stack_top)
@@ -65,6 +150,8 @@ __attribute__((noreturn)) void process_exit(uint32_t code)
 
     process_state.exit_code = code;
 
+    process_flush_output();
+
     /*
      * The process controller decides what termination means; the test layer
      * observes it afterwards. Reaching QEMU's debug exit port from here would
@@ -75,6 +162,8 @@ __attribute__((noreturn)) void process_exit(uint32_t code)
 
 __attribute__((noreturn)) void process_unimplemented(const char *name)
 {
+    process_flush_output();
+
     serial_write("K32_UNIMPLEMENTED: ");
     serial_write_line(name);
 

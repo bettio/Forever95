@@ -26,8 +26,38 @@ extern "C" {
 
 typedef uint32_t DWORD;
 typedef uint32_t UINT;
+typedef int32_t BOOL;
+typedef uint8_t BYTE;
+typedef uint16_t WORD;
 
+#define TRUE 1
+#define FALSE 0
+
+/*
+ * The error codes kernel32-api-contract.md gives numbers for, as they are
+ * needed. ERROR_ACCESS_DENIED is the contract's gap: a write to the stdin
+ * handle is a valid handle in the wrong direction, which the contract leaves
+ * unclassified and real Win32 calls access denied (ADR-015).
+ */
 #define ERROR_SUCCESS 0
+#define ERROR_ACCESS_DENIED 5
+#define ERROR_INVALID_HANDLE 6
+#define ERROR_INVALID_PARAMETER 87
+
+/*
+ * The selectors are negative numbers passed as a DWORD, which is how a program
+ * compiled against the Windows headers spells them.
+ */
+#define STD_INPUT_HANDLE ((DWORD) (-10))
+#define STD_OUTPUT_HANDLE ((DWORD) (-11))
+#define STD_ERROR_HANDLE ((DWORD) (-12))
+
+#define INVALID_HANDLE_VALUE ((DWORD) 0xFFFFFFFF)
+
+#define FILE_TYPE_UNKNOWN 0x0000
+#define FILE_TYPE_DISK 0x0001
+#define FILE_TYPE_CHAR 0x0002
+#define FILE_TYPE_PIPE 0x0003
 
 #ifdef __cplusplus
 }
