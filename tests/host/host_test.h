@@ -58,6 +58,8 @@ void test_imports(void);
 
 void test_handles(void);
 
+void test_char_device(void);
+
 #ifdef __cplusplus
 }
 #endif

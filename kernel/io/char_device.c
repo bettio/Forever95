@@ -1,0 +1,83 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "char_device.h"
+
+#include "serial.h"
+
+/*
+ * Specification text, not a message of ours (ADR-003), and the reason the
+ * framing lives here: WriteFile must contain no knowledge of the log format and
+ * no knowledge of the UART (architecture.md section 5.9).
+ */
+#define CHAR_DEVICE_OUTPUT_MARKER "APP_STDOUT: "
+
+/*
+ * Held bytes go out one at a time rather than through serial_write, which stops
+ * at a NUL. An application is entitled to write one, and a line that vanished
+ * from the log at its first zero byte would be a translation of the output.
+ *
+ * A line the application finished itself already ends in the newline it wrote,
+ * so framing adds nothing. The only newline this device ever adds is the one
+ * that closes a line it had to break early, because the log needs the next
+ * marker to start where it can be read.
+ */
+static void emit_line(CharDevice *device, bool terminated)
+{
+    serial_write(CHAR_DEVICE_OUTPUT_MARKER);
+
+    for (uint32_t index = 0; index < device->pending; index++) {
+        serial_putc(device->line[index]);
+    }
+
+    if (!terminated) {
+        serial_putc('\n');
+    }
+
+    device->pending = 0;
+}
+
+void char_device_init(CharDevice *device, bool writable)
+{
+    device->writable = writable;
+    device->pending = 0;
+}
+
+char_device_result_t char_device_write(CharDevice *device, const uint8_t *bytes, uint32_t count,
+                                       uint32_t *written_out)
+{
+    *written_out = 0;
+
+    if (!device->writable) {
+        return CharDeviceNotWritable;
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        char byte = (char) bytes[index];
+
+        device->line[device->pending] = byte;
+        device->pending++;
+
+        if (byte == '\n') {
+            emit_line(device, true);
+        } else if (device->pending == CHAR_DEVICE_LINE_CAPACITY) {
+            emit_line(device, false);
+        }
+    }
+
+    *written_out = count;
+
+    return CharDeviceOk;
+}
+
+void char_device_flush(CharDevice *device)
+{
+    if (device->pending == 0) {
+        return;
+    }
+
+    emit_line(device, false);
+}

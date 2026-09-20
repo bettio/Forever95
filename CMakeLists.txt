@@ -55,6 +55,7 @@ add_executable(kernel.elf
     kernel/boot/boot_info.c
     kernel/boot/boot_memory.c
     kernel/boot/multiboot1.c
+    kernel/io/char_device.c
     kernel/libk/memory.c
     kernel/libk/string.c
     kernel/main.c
@@ -77,6 +78,7 @@ target_include_directories(kernel.elf PRIVATE
     kernel
     kernel/arch/i386
     kernel/boot
+    kernel/io
     kernel/libk
     kernel/mm
     kernel/pe
