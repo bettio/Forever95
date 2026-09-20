@@ -10,6 +10,7 @@
 #include "boot_info.h"
 #include "boot_memory.h"
 #include "cpu.h"
+#include "format.h"
 #include "gdt.h"
 #include "idt.h"
 #include "libk.h"
@@ -31,6 +32,8 @@
 
 #define PHYS_SUITE "mm.phys"
 
+#define PE_PARSE_SUITE "pe.parse"
+
 #define TEST_SUITE_NAME_SIZE 64
 
 /* Laid down by the linker at either end of the kernel stack in .bss. */
@@ -42,6 +45,9 @@ static BootInfo boot_info;
 
 /* Likewise too large for the stack, and there is exactly one address space. */
 static PhysAllocator phys_allocator;
+
+/* Over a kilobyte of section table and data directories. */
+static PeHeaders pe_headers;
 
 /*
  * The two boot paths disagree about the command line: GRUB passes only what
@@ -272,6 +278,51 @@ static void run_phys_checks(void)
     qemu_test_check("allocator_region", is_allocator_region_sound(&boot_info, kernel));
 }
 
+static void report_pe_error(pe_error_t error)
+{
+    serial_write("PE_ERROR: ");
+    serial_write_line(pe_error_text(error));
+}
+
+/*
+ * The module is parsed where the bootloader left it. Nothing is written back
+ * and every read is bounds checked, so there is no reason to move it first.
+ */
+static void run_pe_parse_checks(void)
+{
+    const BootModule *application = boot_info_find_application(&boot_info);
+
+    if (application == NULL) {
+        qemu_test_check("pe_headers", false);
+        return;
+    }
+
+    const uint8_t *bytes = (const uint8_t *) (uintptr_t) application->start;
+    pe_error_t error = pe_validate(bytes, boot_module_size(application), &pe_headers);
+
+    if (error != PeOk) {
+        report_pe_error(error);
+        qemu_test_check("pe_headers", false);
+        return;
+    }
+
+    serial_write_line("PE: machine=i386");
+    serial_write_line("PE: format=PE32");
+    serial_write_line("PE: subsystem=CUI");
+
+    serial_write("DEBUG: pe_sections=");
+    serial_write_dec((uint32_t) pe_headers.sections_len);
+    serial_putc('\n');
+    serial_write("DEBUG: pe_image_base=");
+    serial_write_hex8(pe_headers.image_base);
+    serial_putc('\n');
+    serial_write("DEBUG: pe_entry_rva=");
+    serial_write_hex8(pe_headers.address_of_entry_point);
+    serial_putc('\n');
+
+    qemu_test_check("pe_headers", true);
+}
+
 static void run_suite_behaviour(const char *suite)
 {
     if (strcmp(suite, EXCEPTION_SUITE) == 0) {
@@ -280,6 +331,8 @@ static void run_suite_behaviour(const char *suite)
         run_fault_report_check();
     } else if (strcmp(suite, PHYS_SUITE) == 0) {
         run_phys_checks();
+    } else if (strcmp(suite, PE_PARSE_SUITE) == 0) {
+        run_pe_parse_checks();
     }
 }
 

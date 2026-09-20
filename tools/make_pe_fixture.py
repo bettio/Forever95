@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+"""Verify and mutate the linked PE32 test fixture.
+
+The positive fixture is a real binary produced by clang and GNU ld. Negative
+fixtures are copies of it with exactly one field changed or one truncation
+applied, so a rejection test can only fail for the reason it names.
+"""
+
+import argparse
+import hashlib
+import struct
+import sys
+
+DOS_SIGNATURE = 0x5A4D
+NT_SIGNATURE = 0x00004550
+MACHINE_I386 = 0x014C
+PE32_MAGIC = 0x010B
+PE32PLUS_MAGIC = 0x020B
+SUBSYSTEM_CUI = 3
+
+LFANEW_OFFSET = 0x3C
+SIGNATURE_SIZE = 4
+FILE_HEADER_SIZE = 20
+OPTIONAL_HEADER_SIZE = 224
+SECTION_HEADER_SIZE = 40
+
+EXPECTED_IMAGE_BASE = 0x400000
+
+
+class Pe:
+    """The few header fields the fixtures are built and mutated through."""
+
+    def __init__(self, data):
+        self.data = bytearray(data)
+
+        if self.u16(0) != DOS_SIGNATURE:
+            raise ValueError("not an MZ image")
+
+        self.pe = self.u32(LFANEW_OFFSET)
+        if self.u32(self.pe) != NT_SIGNATURE:
+            raise ValueError("not a PE image")
+
+        self.coff = self.pe + SIGNATURE_SIZE
+        self.opt = self.coff + FILE_HEADER_SIZE
+        self.sections_at = self.opt + self.u16(self.coff + 16)
+
+    def u16(self, offset):
+        return struct.unpack_from("<H", self.data, offset)[0]
+
+    def u32(self, offset):
+        return struct.unpack_from("<I", self.data, offset)[0]
+
+    def put_u16(self, offset, value):
+        struct.pack_into("<H", self.data, offset, value)
+
+    def put_u32(self, offset, value):
+        struct.pack_into("<I", self.data, offset, value)
+
+    @property
+    def section_count(self):
+        return self.u16(self.coff + 2)
+
+    @property
+    def machine(self):
+        return self.u16(self.coff)
+
+    @property
+    def magic(self):
+        return self.u16(self.opt)
+
+    @property
+    def entry_point(self):
+        return self.u32(self.opt + 16)
+
+    @property
+    def image_base(self):
+        return self.u32(self.opt + 28)
+
+    @property
+    def size_of_image(self):
+        return self.u32(self.opt + 56)
+
+    @property
+    def subsystem(self):
+        return self.u16(self.opt + 68)
+
+    def section_offset(self, index):
+        return self.sections_at + (index * SECTION_HEADER_SIZE)
+
+    def sections(self):
+        for i in range(self.section_count):
+            at = self.section_offset(i)
+            yield {
+                "index": i,
+                "at": at,
+                "name": self.data[at:at + 8].rstrip(b"\0").decode("ascii", "replace"),
+                "virtual_size": self.u32(at + 8),
+                "virtual_address": self.u32(at + 12),
+                "raw_size": self.u32(at + 16),
+                "raw_pointer": self.u32(at + 20),
+                "characteristics": self.u32(at + 36),
+            }
+
+    def section(self, name):
+        for entry in self.sections():
+            if entry["name"] == name:
+                return entry
+        raise ValueError("no section named %s" % name)
+
+
+def verify(path, report_path):
+    data = open(path, "rb").read()
+    image = Pe(data)
+    problems = []
+
+    def require(condition, message):
+        if not condition:
+            problems.append(message)
+
+    require(image.machine == MACHINE_I386, "machine is 0x%04X, expected i386" % image.machine)
+    require(image.magic == PE32_MAGIC, "magic is 0x%04X, expected PE32" % image.magic)
+    require(image.subsystem == SUBSYSTEM_CUI, "subsystem is %d, expected CUI" % image.subsystem)
+    require(image.image_base == EXPECTED_IMAGE_BASE,
+            "image base is 0x%08X, expected 0x%08X" % (image.image_base, EXPECTED_IMAGE_BASE))
+    require(image.entry_point != 0, "entry point is zero")
+    require(image.section_count <= 32, "%d sections, the loader accepts 32" % image.section_count)
+
+    names = [entry["name"] for entry in image.sections()]
+    for required in (".text", ".data", ".bss"):
+        require(required in names, "no %s section; the mapping tests need one" % required)
+
+    if ".bss" in names:
+        bss = image.section(".bss")
+        # Without this the virtual tail zeroing test asserts nothing.
+        require(bss["raw_size"] == 0, ".bss has raw data, so it is not really .bss")
+        require(bss["virtual_size"] >= 4096,
+                ".bss is %d bytes, too small to prove zeroing" % bss["virtual_size"])
+
+    if ".data" in names:
+        data_section = image.section(".data")
+        # ADR-009 only bites when the raw size overruns the virtual size.
+        require(0 < data_section["virtual_size"] < data_section["raw_size"],
+                ".data has virtual size %d and raw size %d, so nothing tests ADR-009" %
+                (data_section["virtual_size"], data_section["raw_size"]))
+
+    if ".text" in names:
+        text = image.section(".text")
+        require(text["characteristics"] & 0x20000000 != 0, ".text is not executable")
+        require(text["virtual_address"] <= image.entry_point <
+                text["virtual_address"] + text["virtual_size"],
+                "entry point is not inside .text")
+
+    if problems:
+        for problem in problems:
+            sys.stderr.write("fixture check failed: %s\n" % problem)
+        return 1
+
+    if report_path:
+        write_report(report_path, path, data, image)
+
+    return 0
+
+
+def write_report(report_path, path, data, image):
+    lines = [
+        "file: %s" % path.rsplit("/", 1)[-1],
+        "sha256: %s" % hashlib.sha256(data).hexdigest(),
+        "size: %d" % len(data),
+        "",
+        "built with:",
+        "  llvm-dlltool -m i386 -k -d kernel32.def -l libkernel32.a",
+        "  clang --target=i386-pc-windows-gnu -ffreestanding -fno-stack-protector -O1"
+        " -c app.c -o app.o",
+        "  ld -m i386pe --subsystem console:4.0 -e mainCRTStartup --image-base 0x400000"
+        " --disable-reloc-section app.o libkernel32.a -o app.exe",
+        "",
+        "machine: 0x%04X (i386)" % image.machine,
+        "magic: 0x%04X (PE32)" % image.magic,
+        "subsystem: %d (CUI)" % image.subsystem,
+        "image base: 0x%08X" % image.image_base,
+        "size of image: 0x%08X" % image.size_of_image,
+        "entry point rva: 0x%08X" % image.entry_point,
+        "",
+        "sections:",
+    ]
+
+    for entry in image.sections():
+        lines.append("  %-8s va=0x%08X vsize=0x%08X raw=0x%08X rsize=0x%08X flags=0x%08X" %
+                     (entry["name"], entry["virtual_address"], entry["virtual_size"],
+                      entry["raw_pointer"], entry["raw_size"], entry["characteristics"]))
+
+    lines += [
+        "",
+        "imports: KERNEL32.DLL GetStdHandle WriteFile ExitProcess (undecorated)",
+        "expected exit code: 42",
+        "expected output: FOREVER95-DATA-MARKER",
+        "",
+    ]
+
+    open(report_path, "w").write("\n".join(lines))
+
+
+def mutate(input_path, defect, output_path):
+    image = Pe(open(input_path, "rb").read())
+    data = image.data
+
+    if defect == "bad-mz":
+        data[0] = ord("X")
+    elif defect == "truncated-lfanew":
+        data = data[:LFANEW_OFFSET + 2]
+    elif defect == "bad-signature":
+        data[image.pe + 1] = ord("X")
+    elif defect == "wrong-machine":
+        image.put_u16(image.coff, 0x8664)
+    elif defect == "pe32plus":
+        image.put_u16(image.opt, PE32PLUS_MAGIC)
+    elif defect == "truncated-optional":
+        data = data[:image.opt + 64]
+    elif defect == "many-sections":
+        image.put_u16(image.coff + 2, 64)
+    elif defect == "base-conflict":
+        # Where the kernel itself is loaded, so the range cannot be granted.
+        image.put_u32(image.opt + 28, 0x00100000)
+    elif defect == "raw-outside-file":
+        at = image.section(".data")["at"]
+        image.put_u32(at + 20, len(image.data) - 16)
+    elif defect == "virtual-outside-image":
+        at = image.section(".data")["at"]
+        image.put_u32(at + 12, image.size_of_image - 16)
+    elif defect == "rva-overflow":
+        at = image.section(".data")["at"]
+        image.put_u32(at + 12, 0xFFFFFFF0)
+    elif defect == "clipped-raw":
+        # Still inside the file, but now spanning the next section's raw
+        # bytes. A literal SizeOfRawData copy drags them into .data.
+        at = image.section(".data")["at"]
+        image.put_u32(at + 16, 0x400)
+    else:
+        sys.stderr.write("unknown defect %s\n" % defect)
+        return 1
+
+    open(output_path, "wb").write(bytes(data))
+
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    check = commands.add_parser("verify", help="fail unless the fixture has the expected shape")
+    check.add_argument("file")
+    check.add_argument("--report")
+
+    change = commands.add_parser("mutate", help="write a copy with one defect applied")
+    change.add_argument("--input", required=True)
+    change.add_argument("--defect", required=True)
+    change.add_argument("--output", required=True)
+
+    args = parser.parse_args()
+
+    if args.command == "verify":
+        return verify(args.file, args.report)
+
+    return mutate(args.input, args.defect, args.output)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

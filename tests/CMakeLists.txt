@@ -158,3 +158,59 @@ forever95_add_qemu_test(
     REJECT
         "PANIC:"
         "CPU_EXCEPTION:")
+
+# The PE suites need a real Windows executable, which needs a clang that can
+# target windows-gnu and a linker with the i386pe emulation. Where those are
+# missing the kernel and every boot suite still build and run.
+if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+    forever95_build_pe_fixture()
+
+    forever95_add_qemu_test(
+        NAME pe.parse
+        APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "pe"
+        EXPECT
+            "TEST_BEGIN: pe.parse"
+            "PE: machine=i386"
+            "PE: format=PE32"
+            "PE: subsystem=CUI"
+            "CHECK: pe_headers PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # One malformed image per rejection the parser is required to make, each
+    # differing from the accepted fixture in exactly one field.
+    # Separated by | rather than ; because a list of lists flattens.
+    set(pe_parse_defects
+        "bad_mz|bad-mz|BAD_MZ"
+        "truncated_lfanew|truncated-lfanew|TRUNCATED"
+        "bad_signature|bad-signature|BAD_PE_SIGNATURE"
+        "wrong_machine|wrong-machine|WRONG_MACHINE"
+        "pe32plus|pe32plus|NOT_PE32"
+        "truncated_optional|truncated-optional|TRUNCATED"
+        "many_sections|many-sections|TOO_MANY_SECTIONS")
+
+    foreach(entry IN LISTS pe_parse_defects)
+        string(REPLACE "|" ";" fields "${entry}")
+        list(GET fields 0 defect_name)
+        list(GET fields 1 defect_id)
+        list(GET fields 2 defect_error)
+
+        forever95_add_pe_defect("${defect_name}" "${defect_id}" defect_file)
+
+        forever95_add_qemu_test(
+            NAME pe.parse_${defect_name}
+            SUITE pe.parse
+            APP "${defect_file}"
+            LABELS "pe;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "PE_ERROR: ${defect_error}"
+                "CHECK: pe_headers FAIL"
+            REJECT
+                "TEST_RESULT: PASS")
+    endforeach()
+endif()
