@@ -21,6 +21,13 @@
 #define INFO_MMAP_LENGTH_OFFSET 44
 #define INFO_MMAP_ADDR_OFFSET 48
 
+/*
+ * The information block is 116 bytes through the framebuffer fields, which is
+ * everything a Multiboot v1 loader may write. Its exact length is not carried
+ * anywhere in the handover, so the whole of it is recorded.
+ */
+#define INFO_BLOCK_SIZE 116
+
 #define FLAG_CMDLINE (1U << 2)
 #define FLAG_MODULES (1U << 3)
 #define FLAG_MEMORY_MAP (1U << 6)
@@ -74,6 +81,33 @@ static void copy_string(uint32_t address, char out[], size_t out_size)
     out[i] = '\0';
 }
 
+/*
+ * Where the handover was read from, as opposed to what it said. The bytes
+ * stay live until the kernel has finished with the modules, and QEMU's direct
+ * Multiboot path puts the module table above 1 MiB immediately behind the
+ * kernel, where the allocator would otherwise be free to hand it out.
+ *
+ * The command line and the module name strings are not recorded, because they
+ * are copied into kernel storage during this same walk and nothing allocates
+ * before it finishes.
+ */
+static void record_bootloader_range(BootInfo *out, uint32_t base, uint32_t size)
+{
+    if (base == 0 || size == 0) {
+        return;
+    }
+
+    if (out->bootloader_ranges_len >= BOOT_INFO_BOOTLOADER_RANGES_CAPACITY) {
+        return;
+    }
+
+    PhysRange *range = &out->bootloader_ranges[out->bootloader_ranges_len];
+    range->base = base;
+    range->size = size;
+
+    out->bootloader_ranges_len++;
+}
+
 static void collect_modules(uint32_t info_addr, BootInfo *out)
 {
     uint32_t count = read_u32(info_addr + INFO_MODULES_COUNT_OFFSET);
@@ -82,6 +116,8 @@ static void collect_modules(uint32_t info_addr, BootInfo *out)
     if (table == 0) {
         return;
     }
+
+    record_bootloader_range(out, table, count * MODULE_RECORD_SIZE);
 
     for (uint32_t i = 0; i < count && out->modules_len < BOOT_INFO_MODULES_CAPACITY; i++) {
         uint32_t record = table + (i * MODULE_RECORD_SIZE);
@@ -103,6 +139,8 @@ static void collect_memory_map(uint32_t info_addr, BootInfo *out)
     if (table == 0 || length == 0) {
         return;
     }
+
+    record_bootloader_range(out, table, length);
 
     uint32_t offset = 0;
     while (offset < length && out->memory_regions_len < BOOT_INFO_MEMORY_REGIONS_CAPACITY) {
@@ -170,6 +208,8 @@ multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr
     if (info_addr == 0) {
         return Multiboot1NoInformation;
     }
+
+    record_bootloader_range(out, info_addr, INFO_BLOCK_SIZE);
 
     uint32_t flags = read_u32(info_addr + INFO_FLAGS_OFFSET);
 

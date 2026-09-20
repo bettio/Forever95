@@ -15,9 +15,14 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "phys.h"
+
 #define BOOT_INFO_MEMORY_REGIONS_CAPACITY 32
 #define BOOT_INFO_MODULES_CAPACITY 8
 #define BOOT_MODULE_NAME_SIZE 64
+
+/* The information block, the memory map buffer and the module table. */
+#define BOOT_INFO_BOOTLOADER_RANGES_CAPACITY 4
 
 /** File name the application module is expected to carry. */
 #define BOOT_APPLICATION_MODULE_NAME "APP.EXE"
@@ -46,13 +51,19 @@ typedef struct
  * Everything the kernel keeps from the handover, in a form that outlives the
  * bootloader's own structures. Nothing here points into bootloader memory,
  * because that memory may be reclaimed.
+ *
+ * bootloader_ranges is the exception in spirit: it does not point at that
+ * memory, it records where it was, so the physical range manager can keep the
+ * allocator away from storage the bootloader still owns.
  */
 typedef struct
 {
     MemoryRegion memory_regions[BOOT_INFO_MEMORY_REGIONS_CAPACITY];
     BootModule modules[BOOT_INFO_MODULES_CAPACITY];
+    PhysRange bootloader_ranges[BOOT_INFO_BOOTLOADER_RANGES_CAPACITY];
     size_t memory_regions_len;
     size_t modules_len;
+    size_t bootloader_ranges_len;
     bool has_memory_map;
 } BootInfo;
 

@@ -85,8 +85,32 @@ static void test_find_application(void)
     expect_selected("no match among several", &info, NULL);
 }
 
+/*
+ * The parser fills these from live bootloader storage, so the test covers the
+ * shape the physical range manager consumes rather than the parsing itself,
+ * which needs a Multiboot block at a real address.
+ */
+static void test_bootloader_ranges(void)
+{
+    BootInfo info;
+    memset(&info, 0, sizeof(info));
+
+    host_expect("no bootloader ranges by default", info.bootloader_ranges_len == 0);
+
+    info.bootloader_ranges[0].base = 0x00009500;
+    info.bootloader_ranges[0].size = 116;
+    info.bootloader_ranges[1].base = 0x00109000;
+    info.bootloader_ranges[1].size = 16;
+    info.bootloader_ranges_len = 2;
+
+    host_expect("capacity holds the three ranges the parser records",
+                BOOT_INFO_BOOTLOADER_RANGES_CAPACITY >= 3);
+    host_expect_u32("module table range survives", info.bootloader_ranges[1].base, 0x00109000);
+}
+
 void test_boot_info(void)
 {
     test_boot_module_size();
     test_find_application();
+    test_bootloader_ranges();
 }
