@@ -1,0 +1,60 @@
+# AtomVM C Coding Style Guide - clang-format configuration
+# Place this in .clang-format at your project root
+
+BasedOnStyle: LLVM
+
+# Indentation (rules: AVMCCS-F003)
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+# Line length (rules: AVMCCS-F006)
+ColumnLimit: 100
+
+# Brace placement (rules: AVMCCS-F001, AVMCCS-F002)
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterStruct: true
+  AfterEnum: true
+  AfterUnion: true
+  AfterControlStatement: false
+  BeforeElse: false
+  BeforeWhile: false
+
+# Use braces for single-statement blocks (rule: AVMCCS-F002)
+InsertBraces: true
+
+# Spacing (rules: AVMCCS-F004, AVMCCS-F015, AVMCCS-F016, AVMCCS-F018, AVMCCS-F020)
+PointerAlignment: Right                     # AVMCCS-F004: * with variable
+SpaceAfterCStyleCast: true                  # AVMCCS-F018: Space after cast
+SpacesInCStyleCastParentheses: false
+SpaceBeforeParens: ControlStatements        # AVMCCS-F015: Space after keywords
+SpaceBeforeAssignmentOperators: true       # AVMCCS-F020: Spaces around operators
+SpaceInEmptyParentheses: false              # AVMCCS-F016: No space in function calls
+
+# Line breaking (rules: AVMCCS-F002)
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AlwaysBreakAfterReturnType: None
+BreakBeforeBinaryOperators: None
+
+# Other formatting (rules: AVMCCS-F008, AVMCCS-F017)
+MaxEmptyLinesToKeep: 1                      # AVMCCS-F008: One empty line between functions
+SpacesBeforeTrailingComments: 1             # AVMCCS-F017: Space after //
+
+# Include ordering (rules: AVMCCS-S005)
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+IncludeCategories:
+  - Regex:           '^".*\.h"'              # Own headers
+    Priority:        1
+  - Regex:           '^<(assert|ctype|errno|float|limits|locale|math|setjmp|signal|stdarg|stddef|stdio|stdlib|string|time)\.h>'
+    Priority:        2                       # C standard library
+  - Regex:           '^<(aio|arpa/|cpio|dirent|dlfcn|fcntl|fmtmsg|fnmatch|ftw|glob|grp|iconv|langinfo|libgen|monetary|mqueue|ndbm|net/|netdb|netinet/|nl_types|poll|pthread|pwd|regex|sched|search|semaphore|spawn|strings|stropts|sys/|syslog|tar|termios|trace|ulimit|unistd|utime|utmpx|wordexp)\.h>'
+    Priority:        3                       # POSIX headers
+  - Regex:           '^<.*>'
+    Priority:        4                       # Third-party libraries
+  - Regex:           '.*'
+    Priority:        5                       # Project headers

@@ -1,0 +1,7 @@
+# Specification bundle supplied out of band, not part of the source tree.
+/documents/
+
+# Build outputs and locally bootstrapped toolchains.
+/build/
+/opt/
+*.iso

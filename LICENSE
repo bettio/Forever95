@@ -1,0 +1,17 @@
+Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+Forever95 is dual licensed. You may use it under the terms of either:
+
+  - the Apache License, Version 2.0, or
+  - the GNU Lesser General Public License, version 2.1 or (at your
+    option) any later version.
+
+Full texts are in the LICENSES directory:
+
+  LICENSES/Apache-2.0.txt
+  LICENSES/LGPL-2.1-or-later.txt
+
+Each source file carries an SPDX-License-Identifier tag recording the
+terms that apply to it.
