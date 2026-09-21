@@ -41,6 +41,9 @@ extern "C" {
  */
 #define PHYS_MAXIMUM_ADDRESS 0xFFF00000U
 
+/* The i386 page, and so the unit memory is counted in for paging. */
+#define PHYS_FRAME_SIZE 0x1000U
+
 typedef enum
 {
     PhysOk,
@@ -146,6 +149,16 @@ phys_error_t phys_allocate_aligned_range(PhysAllocator *allocator, uint32_t size
  * @brief Total free bytes
  */
 uint64_t phys_available_bytes(const PhysAllocator *allocator);
+
+/**
+ * @brief Number of whole 4 KiB frames inside the free ranges
+ *
+ * Byte-granular reservations (ADR-021) leave free ranges that start or end
+ * part way through a page, so this can be smaller than the free bytes divided
+ * by the page size. It is the count a page-frame allocator could hand out,
+ * which makes it the figure a leak check compares.
+ */
+size_t phys_free_frames(const PhysAllocator *allocator);
 
 /**
  * @brief Number of disjoint free ranges, which is how fragmented the set is

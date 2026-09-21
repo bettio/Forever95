@@ -146,6 +146,47 @@ static void write_debug_range(const char *name, PhysRange range)
     serial_putc('\n');
 }
 
+/*
+ * What the physical allocator has free, taken three ways. Equal bytes alone
+ * would pass a leak that happened to be matched by an unrelated release, and
+ * equal frames alone would miss a few stray bytes; the range count catches
+ * memory given back in a place that no longer merges with its neighbours.
+ */
+typedef struct
+{
+    uint64_t bytes;
+    size_t frames;
+    size_t ranges;
+} PhysSnapshot;
+
+static PhysSnapshot phys_snapshot(const PhysAllocator *allocator)
+{
+    PhysSnapshot snapshot;
+    snapshot.bytes = phys_available_bytes(allocator);
+    snapshot.frames = phys_free_frames(allocator);
+    snapshot.ranges = phys_available_count(allocator);
+
+    return snapshot;
+}
+
+static bool phys_snapshot_equal(PhysSnapshot a, PhysSnapshot b)
+{
+    return a.bytes == b.bytes && a.frames == b.frames && a.ranges == b.ranges;
+}
+
+static void report_phys(const char *label, PhysSnapshot snapshot)
+{
+    serial_write("PHYS_FREE: ");
+    serial_write(label);
+    serial_write(" bytes=");
+    serial_write_dec((uint32_t) snapshot.bytes);
+    serial_write(" frames=");
+    serial_write_dec((uint32_t) snapshot.frames);
+    serial_write(" ranges=");
+    serial_write_dec((uint32_t) snapshot.ranges);
+    serial_putc('\n');
+}
+
 static PhysRange allocator_metadata_range(const PhysAllocator *allocator)
 {
     PhysRange range;
@@ -877,6 +918,9 @@ static pe_error_t load_application(const SuiteContext *context, const BootModule
  * The whole of getting a program ready to enter. A program that cannot be
  * loaded has its reason named here, once, whichever suite asked.
  */
+/* Free memory at the moment the last program was ready to be entered. */
+static PhysSnapshot program_ready_memory;
+
 static bool start_program(const SuiteContext *context, PhysRange *stack_out)
 {
     const BootModule *application;
@@ -892,7 +936,24 @@ static bool start_program(const SuiteContext *context, PhysRange *stack_out)
         return false;
     }
 
+    program_ready_memory = phys_snapshot(context->allocator);
+
     return true;
+}
+
+/*
+ * For a program that allocates nothing that outlives it: everything it loaded
+ * while running has to have been given back, to the byte, by the time it has
+ * exited. The statically loaded DLLs were mapped before the snapshot and stay.
+ */
+static void check_memory_returned(const SuiteContext *context)
+{
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("before_entry", program_ready_memory);
+    report_phys("after_exit", after);
+
+    qemu_test_check("memory_returned", phys_snapshot_equal(after, program_ready_memory));
 }
 
 /*
@@ -1186,6 +1247,8 @@ static void run_load_library_checks(const SuiteContext *context)
 
     run_self_checking_application(context, load_library_checks,
                                   sizeof(load_library_checks) / sizeof(load_library_checks[0]));
+
+    check_memory_returned(context);
 
     const ModuleRegistry *registry = process_modules();
     const Module *remaining = modules_in_order(registry, 0);
@@ -2394,6 +2457,8 @@ static const ImportName vc2_explicit_imports[] = {
 static void run_vc2_explicit_checks(const SuiteContext *context)
 {
     run_vc2_dll_checks(context, vc2_explicit_imports, IMPORTS_LEN(vc2_explicit_imports), NULL);
+
+    check_memory_returned(context);
 
     PhysRange preferred = {DLL_PREFERRED_BASE, ALLOCATION_GRANULARITY};
 

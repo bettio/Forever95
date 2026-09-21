@@ -239,6 +239,29 @@ static void test_metadata_exhaustion(void)
                 phys_available_count(&allocator) <= PHYS_AVAILABLE_CAPACITY);
 }
 
+/*
+ * A reservation that starts and ends mid-page leaves partial pages free on
+ * either side of it, and those are bytes but not frames.
+ */
+static void test_free_frames(void)
+{
+    PhysAllocator allocator;
+    phys_init(&allocator);
+    phys_add_usable_range(&allocator, range_of(0x100800, 0x3000));
+
+    host_expect_u64("only whole frames count", phys_free_frames(&allocator), 2);
+
+    with_one_region(&allocator);
+    host_expect_u64("a whole region", phys_free_frames(&allocator), 63 * MIB / 0x1000);
+
+    host_expect("reserve mid-page", phys_reserve_range(&allocator, range_of(0x200800, 0x1000),
+                                                       PhysReserveExclusive) == PhysOk);
+    host_expect_u64("two frames touched", phys_free_frames(&allocator), 63 * MIB / 0x1000 - 2);
+
+    host_expect("release", phys_release_range(&allocator, range_of(0x200800, 0x1000)) == PhysOk);
+    host_expect_u64("all frames back", phys_free_frames(&allocator), 63 * MIB / 0x1000);
+}
+
 void test_phys(void)
 {
     test_clipping();
@@ -249,4 +272,5 @@ void test_phys(void)
     test_unmanaged_and_invalid();
     test_allocation();
     test_metadata_exhaustion();
+    test_free_frames();
 }

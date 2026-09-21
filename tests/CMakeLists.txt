@@ -643,6 +643,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: FREE=cd"
             "APP_STDOUT: AGAIN=cd"
             "CHECK: dll_unmapped PASS"
+            "CHECK: memory_returned PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -1581,6 +1582,7 @@ forever95_add_qemu_test(
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: dll_unloaded PASS"
+        "CHECK: memory_returned PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 
@@ -1603,6 +1605,7 @@ forever95_add_qemu_test(
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: dll_unloaded PASS"
+        "CHECK: memory_returned PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 

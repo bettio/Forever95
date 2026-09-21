@@ -199,6 +199,23 @@ uint64_t phys_available_bytes(const PhysAllocator *allocator)
     return total;
 }
 
+size_t phys_free_frames(const PhysAllocator *allocator)
+{
+    size_t frames = 0;
+
+    for (size_t i = 0; i < allocator->available_len; i++) {
+        uint64_t base = allocator->available[i].base;
+        uint64_t first = (base + PHYS_FRAME_SIZE - 1) / PHYS_FRAME_SIZE;
+        uint64_t end = (base + allocator->available[i].size) / PHYS_FRAME_SIZE;
+
+        if (end > first) {
+            frames += (size_t) (end - first);
+        }
+    }
+
+    return frames;
+}
+
 size_t phys_available_count(const PhysAllocator *allocator)
 {
     return allocator->available_len;
