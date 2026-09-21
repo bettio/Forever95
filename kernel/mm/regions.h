@@ -85,6 +85,27 @@ typedef struct
     size_t committed_len;
 } RegionMap;
 
+typedef enum
+{
+    RegionPageFree,
+    RegionPageReserved,
+    RegionPageCommitted
+} region_page_state_t;
+
+/*
+ * What one page is, and how far from it the same answer holds: the run of
+ * pages with the same state and protection, never past the region's end.
+ */
+typedef struct
+{
+    PhysRange run;
+    region_page_state_t state;
+    /* The page's protection when committed, and 0 otherwise. */
+    uint32_t protection;
+    /* The region the page belongs to; NULL for a free page. */
+    const Region *region;
+} RegionsQuery;
+
 /**
  * @brief Called with each range whose pages are about to become committed
  *
@@ -170,6 +191,26 @@ regions_error_t regions_decommit(RegionMap *map, uint32_t address, uint32_t size
  */
 regions_error_t regions_release(RegionMap *map, uint32_t base, regions_decommit_fn on_decommit,
                                 void *context);
+
+/**
+ * @brief Change the protection of pages that are all committed, in one region
+ *
+ * @param size Bytes requested, non-zero
+ * @param[out] old_out Receives the protection the first page had
+ * @return RegionsOk, RegionsInvalidAddress when a page is not committed or the
+ *         pages are not all inside one region, or RegionsNoMemory when the
+ *         committed runs are full; nothing changes on failure
+ */
+regions_error_t regions_protect(RegionMap *map, uint32_t address, uint32_t size,
+                                uint32_t protection, uint32_t *old_out);
+
+/**
+ * @brief Describe the page holding address, and the run of pages like it
+ *
+ * @param[out] out Receives the description
+ * @return false when the address is outside the arena, which has no answer
+ */
+bool regions_query(const RegionMap *map, uint32_t address, RegionsQuery *out);
 
 /**
  * @brief The region containing address, or NULL

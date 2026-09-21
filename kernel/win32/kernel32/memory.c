@@ -163,3 +163,79 @@ BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType)
 
     return TRUE;
 }
+
+BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtect,
+                               DWORD *lpflOldProtect)
+{
+    uint32_t flags;
+    uint32_t old = 0;
+
+    /* Windows NT refuses a missing old-protection pointer too (ADR-055). */
+    if (dwSize == 0 || lpflOldProtect == NULL || !page_flags_for(flNewProtect, &flags)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    regions_error_t error =
+        address_space_protect(process_address_space(), (uint32_t) (uintptr_t) lpAddress, dwSize,
+                              flNewProtect, flags, &old);
+    if (error != RegionsOk) {
+        thread_set_last_error(error_code(error));
+        return FALSE;
+    }
+
+    *lpflOldProtect = old;
+
+    return TRUE;
+}
+
+/*
+ * The region map answers, never the page tables: a committed PAGE_NOACCESS
+ * page is not present in hardware and is still committed (protected-runtime
+ * specification section 6.8, ADR-055).
+ */
+SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *lpBuffer,
+                               SIZE_T dwLength)
+{
+    RegionsQuery query;
+
+    if (dwLength < sizeof(MEMORY_BASIC_INFORMATION)) {
+        thread_set_last_error(ERROR_BAD_LENGTH);
+        return 0;
+    }
+
+    if (lpBuffer == NULL ||
+        !regions_query(process_memory(), (uint32_t) (uintptr_t) lpAddress, &query)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    const Region *region = query.region;
+
+    lpBuffer->BaseAddress = (void *) (uintptr_t) query.run.base;
+    lpBuffer->AllocationBase = region != NULL ? (void *) (uintptr_t) region->range.base : NULL;
+    lpBuffer->AllocationProtect = region != NULL ? region->protection : 0;
+    lpBuffer->RegionSize = query.run.size;
+    lpBuffer->Protect = query.protection;
+
+    switch (query.state) {
+    case RegionPageCommitted:
+        lpBuffer->State = MEM_COMMIT;
+        break;
+    case RegionPageReserved:
+        lpBuffer->State = MEM_RESERVE;
+        break;
+    case RegionPageFree:
+    default:
+        lpBuffer->State = MEM_FREE;
+        break;
+    }
+
+    if (region == NULL) {
+        lpBuffer->Type = 0;
+    } else {
+        lpBuffer->Type = region->kind == RegionImage ? MEM_IMAGE : MEM_PRIVATE;
+    }
+
+    return sizeof(MEMORY_BASIC_INFORMATION);
+}

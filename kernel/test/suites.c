@@ -87,6 +87,8 @@
 
 #define K32_VIRTUAL_ALLOC_SUITE "k32.virtualalloc"
 
+#define K32_VPROTECT_SUITE "k32.vprotect"
+
 #define K32_SEH_SUITE "k32.seh"
 
 #define PE_RELOC_SUITE "pe.reloc"
@@ -2031,6 +2033,64 @@ static void run_virtual_alloc_checks(const SuiteContext *context)
 }
 
 /*
+ * What a page left behind by the TG11 program is in the page tables: present
+ * or not, writable or not, and the program's own either way (ADR-055).
+ */
+static bool is_left_behind_page(uint32_t page, uint32_t expected_flags)
+{
+    uint32_t flags;
+
+    return vm_lookup(process_space(), APP_VPROT_LEFT_BEHIND + page * VM_PAGE_SIZE, NULL, &flags) &&
+           flags == expected_flags;
+}
+
+/*
+ * A page with no access is not present, and still holds the frame with what
+ * the program wrote in it, read here through the direct map.
+ */
+static bool is_no_access_page_held(void)
+{
+    uint32_t pa;
+    uint32_t pattern;
+
+    if (!is_left_behind_page(1, VmPageNoAccess | VmPageUser) ||
+        !vm_lookup(process_space(), APP_VPROT_LEFT_BEHIND + VM_PAGE_SIZE, &pa, NULL)) {
+        return false;
+    }
+
+    memcpy(&pattern, phys_to_virt(pa), sizeof(pattern));
+
+    return pattern == APP_VPROT_PATTERN;
+}
+
+static void run_vprotect_checks(const SuiteContext *context)
+{
+    static const AppCheck vprotect_checks[] = {
+        {"protect_readonly", APP_VPROT_READONLY},
+        {"protect_restore", APP_VPROT_RESTORE},
+        {"protect_noaccess_keeps", APP_VPROT_NOACCESS_KEEPS},
+        {"protect_refusals", APP_VPROT_REFUSALS},
+        {"query_committed", APP_VQ_COMMITTED},
+        {"query_split", APP_VQ_SPLIT},
+        {"query_reserved", APP_VQ_RESERVED},
+        {"query_free", APP_VQ_FREE},
+        {"query_image", APP_VQ_IMAGE},
+        {"query_noaccess", APP_VQ_NOACCESS},
+        {"query_refusals", APP_VQ_REFUSALS},
+        {"vprotect_last_error", APP_VPROT_LAST_ERROR},
+        {"stack_balance", APP_VPROT_STACK_BALANCE},
+    };
+    const size_t vprotect_checks_len = sizeof(vprotect_checks) / sizeof(vprotect_checks[0]);
+
+    run_self_checking_application(context, vprotect_checks, vprotect_checks_len);
+
+    qemu_test_check("readonly_pte", is_left_behind_page(0, VmPagePresent | VmPageUser));
+    qemu_test_check("noaccess_pte", is_no_access_page_held());
+    qemu_test_check("readwrite_pte",
+                    is_left_behind_page(2, VmPagePresent | VmPageWritable | VmPageUser));
+}
+
+/*
  * M12: the registration code a compiler emits around every __try, run by a real
  * program against the real FS selector. Only the program can see FS as it sees
  * it, so the checks are its own.
@@ -3005,6 +3065,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_widechar_checks(context);
     } else if (strcmp(name, K32_VIRTUAL_ALLOC_SUITE) == 0) {
         run_virtual_alloc_checks(context);
+    } else if (strcmp(name, K32_VPROTECT_SUITE) == 0) {
+        run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {
         run_seh_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

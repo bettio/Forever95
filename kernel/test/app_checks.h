@@ -164,4 +164,28 @@
 #define APP_WCTMB_LAST_ERROR 0x1000
 #define APP_WCTMB_STACK_BALANCE 0x2000
 
+/* k32.vprotect, one bit per check the VirtualProtect and VirtualQuery program makes. */
+#define APP_VPROT_READONLY 0x0001
+#define APP_VPROT_RESTORE 0x0002
+#define APP_VPROT_NOACCESS_KEEPS 0x0004
+#define APP_VPROT_REFUSALS 0x0008
+#define APP_VQ_COMMITTED 0x0010
+#define APP_VQ_SPLIT 0x0020
+#define APP_VQ_RESERVED 0x0040
+#define APP_VQ_FREE 0x0080
+#define APP_VQ_IMAGE 0x0100
+#define APP_VQ_NOACCESS 0x0200
+#define APP_VQ_REFUSALS 0x0400
+#define APP_VPROT_LAST_ERROR 0x0800
+#define APP_VPROT_STACK_BALANCE 0x1000
+
+/*
+ * Three pages the program leaves behind for the kernel to inspect after it has
+ * exited: read-only, no access and read-write, in that order, the second one
+ * holding the pattern. Only the page tables can show what protection is
+ * enforced while the program still runs at ring 0 (ADR-055).
+ */
+#define APP_VPROT_LEFT_BEHIND 0x01000000
+#define APP_VPROT_PATTERN 0x5A17C0DE
+
 #endif /* _APP_CHECKS_H_ */

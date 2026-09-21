@@ -340,6 +340,91 @@ regions_error_t regions_release(RegionMap *map, uint32_t base, regions_decommit_
     return RegionsOk;
 }
 
+regions_error_t regions_protect(RegionMap *map, uint32_t address, uint32_t size,
+                                uint32_t protection, uint32_t *old_out)
+{
+    PhysRange span;
+    if (!page_span(address, size, &span) || region_containing(map, span) == NULL ||
+        !regions_is_committed(map, span)) {
+        return RegionsInvalidAddress;
+    }
+
+    if (!runs_have_room(map, 2)) {
+        return RegionsNoMemory;
+    }
+
+    for (size_t i = 0; i < map->committed_len; i++) {
+        if (range_set_contains(&map->committed[i].range, 1, range_make(span.base, span.base + 1))) {
+            *old_out = map->committed[i].protection;
+            break;
+        }
+    }
+
+    remove_runs(map, span);
+    insert_run(map, span, protection);
+
+    return RegionsOk;
+}
+
+/* The first address at or above from where something else begins. */
+static uint64_t next_region_base(const RegionMap *map, uint64_t from)
+{
+    uint64_t next = map->arena_limit;
+
+    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+        const Region *region = &map->regions[i];
+
+        if (region->used && region->range.base >= from && region->range.base < next) {
+            next = region->range.base;
+        }
+    }
+
+    return next;
+}
+
+bool regions_query(const RegionMap *map, uint32_t address, RegionsQuery *out)
+{
+    if (address < map->arena_base || address >= map->arena_limit) {
+        return false;
+    }
+
+    uint64_t page = round_down(address, REGIONS_PAGE_SIZE);
+    const Region *region = regions_lookup(map, (uint32_t) page);
+
+    out->region = region;
+    out->protection = 0;
+
+    if (region == NULL) {
+        out->state = RegionPageFree;
+        out->run = range_make(page, next_region_base(map, page));
+        return true;
+    }
+
+    uint64_t end = range_end(region->range);
+
+    out->state = RegionPageReserved;
+
+    for (size_t i = 0; i < map->committed_len; i++) {
+        const RegionRun *run = &map->committed[i];
+
+        if (run->range.base > page) {
+            end = run->range.base < end ? run->range.base : end;
+            break;
+        }
+
+        if (range_end(run->range) > page) {
+            out->state = RegionPageCommitted;
+            out->protection = run->protection;
+            end = range_end(run->range) < end ? range_end(run->range) : end;
+            break;
+        }
+    }
+
+    out->run = range_make(page, end);
+
+    return true;
+}
+
 const Region *regions_lookup(const RegionMap *map, uint32_t address)
 {
     PhysRange byte = {address, 1};

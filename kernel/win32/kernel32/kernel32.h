@@ -45,10 +45,11 @@ extern "C" {
     X(GetLastError)
 
 /*
- * Names beyond the historical set, each added with its own milestone and
- * never as a stub: kernel32-api-contract.md section 25 lists them as the
- * first extensions, and a program built only against the seventeen never
- * imports them.
+ * Names beyond the historical set, each added with its own milestone or task
+ * group and never as a stub: kernel32-api-contract.md section 25 lists the
+ * first extensions and the protected-runtime specification's section 21 the
+ * later ones, and a program built only against the seventeen never imports
+ * them.
  */
 #define KERNEL32_EXTENSIONS(X)                                                                     \
     X(ReadFile)                                                                                    \
@@ -60,7 +61,9 @@ extern "C" {
     X(GetModuleHandleA)                                                                            \
     X(GetProcAddress)                                                                              \
     X(LoadLibraryA)                                                                                \
-    X(FreeLibrary)
+    X(FreeLibrary)                                                                                 \
+    X(VirtualProtect)                                                                              \
+    X(VirtualQuery)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
@@ -84,10 +87,10 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
    against rather than as generated stubs. The argument bytes each one removes
    follow from the declaration, which is the whole reason the count is never
    written out by hand: WideCharToMultiByte removes 32, WriteFile and
-   ReadFile 20, VirtualAlloc and
-   SetFilePointer 16, VirtualFree 12, SetStdHandle and GetProcAddress 8,
-   CloseHandle, FlushFileBuffers, GetModuleHandleA, LoadLibraryA and
-   FreeLibrary 4. */
+   ReadFile 20, VirtualAlloc, VirtualProtect and
+   SetFilePointer 16, VirtualFree and VirtualQuery 12, SetStdHandle and
+   GetProcAddress 8, CloseHandle, FlushFileBuffers, GetModuleHandleA,
+   LoadLibraryA and FreeLibrary 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -143,6 +146,12 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
                               DWORD flProtect);
 
 BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType);
+
+BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtect,
+                               DWORD *lpflOldProtect);
+
+SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *lpBuffer,
+                               SIZE_T dwLength);
 
 LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo);
 

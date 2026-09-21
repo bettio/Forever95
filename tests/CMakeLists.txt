@@ -870,6 +870,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_MEM_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_vprotect
+        SOURCE app_vprotect.c
+        DEF kernel32_vprotect.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VPROTECT_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_seh
         SOURCE app_seh.c
         DEF kernel32_seh.def
@@ -1420,6 +1427,46 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # TG11: VirtualProtect and VirtualQuery, judged by the program, and the page
+    # tables of the three pages it leaves behind, judged by the kernel, since
+    # only they show what is enforced while the program runs at ring 0
+    # (ADR-055). The two values it prints are what VirtualQuery said about its
+    # own headers and about a committed page with no access.
+    forever95_add_qemu_test(
+        NAME k32.vprotect
+        APP "${FOREVER95_APP_VPROTECT_FIXTURE}"
+        LABELS "win32;mm"
+        EXPECT
+            "TEST_BEGIN: k32.vprotect"
+            "APP: entered"
+            "APP_STDOUT: IMAGE_PROTECT=00000002"
+            "APP_STDOUT: NOACCESS_STATE=00001000"
+            "CHECK: protect_readonly PASS"
+            "CHECK: protect_restore PASS"
+            "CHECK: protect_noaccess_keeps PASS"
+            "CHECK: protect_refusals PASS"
+            "CHECK: query_committed PASS"
+            "CHECK: query_split PASS"
+            "CHECK: query_reserved PASS"
+            "CHECK: query_free PASS"
+            "CHECK: query_image PASS"
+            "CHECK: query_noaccess PASS"
+            "CHECK: query_refusals PASS"
+            "CHECK: vprotect_last_error PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: readonly_pte PASS"
+            "CHECK: noaccess_pte PASS"
+            "CHECK: readwrite_pte PASS"
+            "CHECK: process_space PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # M12: SEH registration as compiled code does it, through FS. The chain head
     # is printed before and after, and the filter's two diagnostics are matched
     # separately, so a filter that ignored its argument cannot pass. A CPU
@@ -1788,6 +1835,11 @@ forever95_add_w95t_test(M01VALL
 
 forever95_add_w95t_test(M02VFREE
     "4cf3667d4d15b33388d85c1b1fc128d1f7693d370fbcc5f00603f9f3ffd8086d")
+forever95_add_w95t_test(M03VPROT
+    "f71043dad63fd85356559a966f4cb0b044dc76b62148d63e4ef561a2dfa6c021")
+forever95_add_w95t_test(M04VQRY
+    "489060a58d1a3f8a8347ee6b3e6a7915f7b3210a6cfc201a3ddb7ba38233620f"
+    ALSO_CPU 486)
 forever95_add_w95t_test(M20WORK
     "eec4f3917946f99e2ead352fa76d7259c3ad240da453ad945f85427201d3217f")
 forever95_add_w95t_test(C01ML

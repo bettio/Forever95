@@ -71,6 +71,17 @@ regions_error_t address_space_commit(AddressSpace *space, uint32_t address, uint
                                      uint32_t protection, uint32_t page_flags);
 
 /**
+ * @brief Change the protection of committed pages, keeping their frames
+ *
+ * @param protection The Win32 protection, recorded for the pages
+ * @param page_flags The vm_page_flag_t bits that enforce it
+ * @param[out] old_out Receives the protection the first page had
+ * @return RegionsOk, or as regions_protect; nothing changes on failure
+ */
+regions_error_t address_space_protect(AddressSpace *space, uint32_t address, uint32_t size,
+                                      uint32_t protection, uint32_t page_flags, uint32_t *old_out);
+
+/**
  * @brief Decommit pages, unmapping them and freeing their frames
  */
 regions_error_t address_space_decommit(AddressSpace *space, uint32_t address, uint32_t size);

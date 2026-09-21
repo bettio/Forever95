@@ -444,6 +444,94 @@ static void test_images(void)
     host_expect("no longer a region", regions_lookup(&map, ARENA_BASE) == NULL);
 }
 
+static void test_protect(void)
+{
+    RegionMap map;
+    Recorded recorded = {0};
+    uint32_t old = 0;
+    with_arena(&map);
+
+    uint32_t base = reserve(&map, 0, 16 * KIB);
+    regions_commit(&map, base, 8 * KIB, PROTECT_A, record, &recorded);
+
+    host_expect("protect the second page",
+                regions_protect(&map, base + 0x1000, 0x10, PROTECT_B, &old) == RegionsOk);
+    host_expect_u32("the old protection", old, PROTECT_A);
+    host_expect("the page changed, its neighbour did not",
+                map.committed_len == 2 && map.committed[1].protection == PROTECT_B &&
+                    map.committed[1].range.base == base + 0x1000);
+
+    host_expect("both pages, the first one's reported",
+                regions_protect(&map, base, 8 * KIB, PROTECT_A, &old) == RegionsOk &&
+                    old == PROTECT_A && map.committed_len == 1);
+
+    old = 0x55;
+    host_expect("a reserved page cannot be protected",
+                regions_protect(&map, base + 0x2000, 0x1000, PROTECT_B, &old) ==
+                    RegionsInvalidAddress);
+    host_expect("nor a span reaching one",
+                regions_protect(&map, base, 12 * KIB, PROTECT_B, &old) == RegionsInvalidAddress);
+    host_expect("nor a free page", regions_protect(&map, 0x01000000, 0x1000, PROTECT_B, &old) ==
+                                       RegionsInvalidAddress);
+    host_expect("nor nothing",
+                regions_protect(&map, base, 0, PROTECT_B, &old) == RegionsInvalidAddress);
+    host_expect("a refusal changes nothing",
+                old == 0x55 && map.committed_len == 1 && map.committed[0].protection == PROTECT_A);
+}
+
+static void test_query(void)
+{
+    RegionMap map;
+    Recorded recorded = {0};
+    RegionsQuery query;
+    with_arena(&map);
+
+    uint32_t base = reserve(&map, 0, 16 * KIB);
+    uint32_t other = reserve(&map, 0x00500000, 64 * KIB);
+    regions_commit(&map, base, 4 * KIB, PROTECT_A, record, &recorded);
+    regions_commit(&map, base + 0x1000, 4 * KIB, PROTECT_B, record, &recorded);
+
+    host_expect("a committed page", regions_query(&map, base + 0x123, &query));
+    host_expect("rounded to its page, one page long",
+                query.run.base == base && query.run.size == 0x1000 &&
+                    query.state == RegionPageCommitted && query.protection == PROTECT_A &&
+                    query.region != NULL && query.region->range.base == base);
+
+    regions_query(&map, base + 0x1000, &query);
+    host_expect("the next run", query.run.size == 0x1000 && query.protection == PROTECT_B);
+
+    regions_query(&map, base + 0x2000, &query);
+    host_expect("reserved to the region's end",
+                query.state == RegionPageReserved && query.run.base == base + 0x2000 &&
+                    query.run.size == 0x2000 && query.protection == 0);
+
+    regions_query(&map, base + 0x4000, &query);
+    host_expect("free up to the next region",
+                query.state == RegionPageFree && query.region == NULL &&
+                    query.run.base == base + 0x4000 && range_end(query.run) == other);
+
+    regions_query(&map, other + 0x10000, &query);
+    host_expect("free up to the arena's end",
+                query.state == RegionPageFree && range_end(query.run) == ARENA_LIMIT);
+
+    regions_commit(&map, other + 0x1000, 0x1000, PROTECT_A, record, &recorded);
+    regions_query(&map, other, &query);
+    host_expect("reserved up to the first run",
+                query.state == RegionPageReserved && query.run.size == 0x1000);
+
+    /* Neighbours committed alike share a run; an answer never leaves its region. */
+    uint32_t left = reserve(&map, 0x00600000, 64 * KIB);
+    uint32_t right = reserve(&map, 0x00610000, 64 * KIB);
+    regions_commit(&map, left, 64 * KIB, PROTECT_A, record, &recorded);
+    regions_commit(&map, right, 64 * KIB, PROTECT_A, record, &recorded);
+    regions_query(&map, left + 0x1000, &query);
+    host_expect("clipped at its region's end",
+                range_end(query.run) == right && query.region->range.base == left);
+
+    host_expect("below the arena has no answer", !regions_query(&map, 0x1000, &query));
+    host_expect("nor above it", !regions_query(&map, ARENA_LIMIT, &query));
+}
+
 void test_regions(void)
 {
     test_reserve_placement();
@@ -458,4 +546,6 @@ void test_regions(void)
     test_table_exhaustion();
     test_runs_exhaustion();
     test_images();
+    test_protect();
+    test_query();
 }

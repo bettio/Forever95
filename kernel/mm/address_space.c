@@ -105,6 +105,21 @@ regions_error_t address_space_reserve(AddressSpace *space, uint32_t address, uin
     return regions_reserve(&space->regions, address, size, kind, protection, base_out);
 }
 
+/* Only the pages that differ are touched, since every change reloads CR3. */
+static void protect_pages(AddressSpace *space, uint32_t address, uint32_t size, uint32_t page_flags)
+{
+    uint64_t end = (uint64_t) address + size;
+
+    for (uint64_t page = address & ~(VM_PAGE_SIZE - 1); page < end; page += VM_PAGE_SIZE) {
+        uint32_t flags = 0;
+
+        vm_lookup(&space->vm, (uint32_t) page, NULL, &flags);
+        if ((flags & ~(uint32_t) VmPagePresent) != (page_flags & ~(uint32_t) VmPagePresent)) {
+            vm_protect_page(&space->vm, (uint32_t) page, page_flags);
+        }
+    }
+}
+
 regions_error_t address_space_commit(AddressSpace *space, uint32_t address, uint32_t size,
                                      uint32_t protection, uint32_t page_flags)
 {
@@ -120,22 +135,22 @@ regions_error_t address_space_commit(AddressSpace *space, uint32_t address, uint
         return error;
     }
 
-    /*
-     * Pages that were committed already take the new protection too. Only the
-     * ones that differ are touched, since every change reloads CR3.
-     */
-    uint64_t end = (uint64_t) address + size;
-
-    for (uint64_t page = address & ~(VM_PAGE_SIZE - 1); page < end; page += VM_PAGE_SIZE) {
-        uint32_t flags = 0;
-
-        vm_lookup(&space->vm, (uint32_t) page, NULL, &flags);
-        if ((flags & ~(uint32_t) VmPagePresent) != (page_flags & ~(uint32_t) VmPagePresent)) {
-            vm_protect_page(&space->vm, (uint32_t) page, page_flags);
-        }
-    }
+    /* Pages that were committed already take the new protection too. */
+    protect_pages(space, address, size, page_flags);
 
     return RegionsOk;
+}
+
+regions_error_t address_space_protect(AddressSpace *space, uint32_t address, uint32_t size,
+                                      uint32_t protection, uint32_t page_flags, uint32_t *old_out)
+{
+    regions_error_t error = regions_protect(&space->regions, address, size, protection, old_out);
+
+    if (error == RegionsOk) {
+        protect_pages(space, address, size, page_flags);
+    }
+
+    return error;
 }
 
 regions_error_t address_space_decommit(AddressSpace *space, uint32_t address, uint32_t size)

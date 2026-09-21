@@ -133,6 +133,48 @@ static void test_no_access_commit(void)
     physmap_set_offset(0);
 }
 
+static void test_protect(void)
+{
+    AddressSpace space;
+    uint32_t before;
+    uint32_t after;
+    uint32_t flags;
+    uint32_t old = 0;
+
+    with_kernel();
+    address_space_create(&space, &allocator, &kernel);
+
+    uint32_t base = reserve(&space, 3 * PAGE);
+    address_space_commit(&space, base, 2 * PAGE, PROTECT_RW, USER_RW);
+    vm_lookup(&space.vm, base, &before, NULL);
+    uint32_t frames = free_frames();
+
+    host_expect("made no-access",
+                address_space_protect(&space, base, PAGE, 0x01U, VmPageNoAccess | VmPageUser,
+                                      &old) == RegionsOk &&
+                    old == PROTECT_RW);
+    host_expect("not present, frame kept", vm_lookup(&space.vm, base, &after, &flags) &&
+                                               after == before && (flags & VmPagePresent) == 0);
+    host_expect("made read-only", address_space_protect(&space, base, PAGE, PROTECT_RO, VmPageUser,
+                                                        &old) == RegionsOk &&
+                                      old == 0x01U);
+    host_expect("present, not writable, the same frame",
+                vm_lookup(&space.vm, base, &after, &flags) && after == before &&
+                    flags == (VmPagePresent | VmPageUser));
+    host_expect("the neighbour untouched", vm_lookup(&space.vm, base + PAGE, NULL, &flags) &&
+                                               flags == (VmPagePresent | USER_RW));
+    host_expect_u32("no frame taken or given", free_frames(), frames);
+
+    old = 0x55;
+    host_expect("a reserved page refused",
+                address_space_protect(&space, base + 2 * PAGE, PAGE, PROTECT_RO, VmPageUser,
+                                      &old) == RegionsInvalidAddress &&
+                    old == 0x55);
+
+    address_space_destroy(&space);
+    physmap_set_offset(0);
+}
+
 /*
  * The frames run out part way through: the commit fails, and none of the pages
  * it had already mapped stays mapped or keeps its frame.
@@ -198,6 +240,7 @@ void test_address_space(void)
 {
     test_commit_backs_each_page();
     test_no_access_commit();
+    test_protect();
     test_refused_commit();
     test_destroy_frees_everything();
 }

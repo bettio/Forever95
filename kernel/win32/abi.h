@@ -48,6 +48,7 @@ typedef uint16_t WCHAR;
 #define ERROR_ACCESS_DENIED 5
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_NOT_ENOUGH_MEMORY 8
+#define ERROR_BAD_LENGTH 24
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_MOD_NOT_FOUND 126
@@ -161,6 +162,25 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 #define MEM_RESERVE 0x00002000
 #define MEM_DECOMMIT 0x00004000
 #define MEM_RELEASE 0x00008000
+#define MEM_FREE 0x00010000
+#define MEM_PRIVATE 0x00020000
+#define MEM_IMAGE 0x01000000
+
+/* What VirtualQuery fills in, for the page asked about and the run like it. */
+typedef struct
+{
+    void *BaseAddress;
+    void *AllocationBase;
+    DWORD AllocationProtect;
+    SIZE_T RegionSize;
+    DWORD State;
+    DWORD Protect;
+    DWORD Type;
+} MEMORY_BASIC_INFORMATION;
+
+_Static_assert(sizeof(MEMORY_BASIC_INFORMATION) == 28, "the Win32 i386 structure is 28 bytes");
+_Static_assert(offsetof(MEMORY_BASIC_INFORMATION, RegionSize) == 12, "the size follows the base");
+_Static_assert(offsetof(MEMORY_BASIC_INFORMATION, Type) == 24, "the type is last");
 
 /*
  * Only ExceptionCode is ever read, but the layout is the one a program builds
