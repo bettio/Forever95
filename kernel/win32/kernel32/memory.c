@@ -29,6 +29,19 @@ static void zero_committed(PhysRange range, void *context)
     memset((void *) (uintptr_t) range.base, 0, range.size);
 }
 
+/*
+ * Windows 95 reserves with PAGE_NOACCESS and commits read-write inside it, and
+ * the W95T memory programs do exactly that. A reservation's protection is never
+ * observable, since every commit names its own, so accepting it there costs
+ * nothing. A committed page is always read-write until page tables exist
+ * (ADR-032).
+ */
+static bool is_supported_protection(DWORD flAllocationType, DWORD flProtect)
+{
+    return flProtect == PAGE_READWRITE ||
+           (flProtect == PAGE_NOACCESS && flAllocationType == MEM_RESERVE);
+}
+
 static DWORD error_code(regions_error_t error)
 {
     return error == RegionsNoMemory ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_ADDRESS;
@@ -37,8 +50,8 @@ static DWORD error_code(regions_error_t error)
 void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocationType,
                               DWORD flProtect)
 {
-    if (dwSize == 0 || flProtect != PAGE_READWRITE || flAllocationType == 0 ||
-        (flAllocationType & ~MEM_ALLOCATION_TYPES) != 0) {
+    if (dwSize == 0 || !is_supported_protection(flAllocationType, flProtect) ||
+        flAllocationType == 0 || (flAllocationType & ~MEM_ALLOCATION_TYPES) != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return NULL;
     }

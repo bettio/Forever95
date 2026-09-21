@@ -196,10 +196,12 @@ _Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
 #define EXCEPTION_EXECUTE_HANDLER 1
 
 /*
- * The only protection accepted. With paging off it could not be enforced
- * anyway, and accepting others would promise something nothing checks
- * (kernel-abi.md section 16).
+ * The only protections accepted. With paging off a committed page can only be
+ * read-write, and accepting other commit protections would promise something
+ * nothing checks (kernel-abi.md section 16). No access is accepted on a bare
+ * reservation, where nothing can observe it (ADR-032).
  */
+#define PAGE_NOACCESS 0x01
 #define PAGE_READWRITE 0x04
 
 #ifdef __cplusplus

@@ -1631,6 +1631,7 @@ static void run_virtual_alloc_checks(const SuiteContext *context)
         {"commit_incompatible", APP_MEM_COMMIT_INCOMPATIBLE},
         {"out_of_memory", APP_MEM_OUT_OF_MEMORY},
         {"stack_balance", APP_MEM_STACK_BALANCE},
+        {"noaccess_reserve", APP_MEM_NOACCESS_RESERVE},
     };
     const size_t memory_checks_len = sizeof(memory_checks) / sizeof(memory_checks[0]);
 

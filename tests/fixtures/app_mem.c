@@ -35,6 +35,7 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 #define MEM_RESERVE 0x00002000
 #define MEM_DECOMMIT 0x00004000
 #define MEM_RELEASE 0x00008000
+#define PAGE_NOACCESS 0x01
 #define PAGE_READONLY 0x02
 #define PAGE_READWRITE 0x04
 #define PAGE_EXECUTE_READWRITE 0x40
@@ -292,6 +293,55 @@ static int check_zero_fill(void)
     return page == first_base && app_all_bytes_are(page, 0, RESERVATION);
 }
 
+/*
+ * Reserving with no access and committing read-write inside it is what Windows
+ * 95 programs do. The reservation is usable once committed, and a commit that
+ * asks for no access is still refused, because a committed page here is always
+ * read-write.
+ */
+static int check_noaccess_reserve(void)
+{
+    unsigned char *reserved;
+    unsigned char *page;
+    int freed;
+
+    CALL(reserved = (unsigned char *) VirtualAlloc(0, GRANULARITY, MEM_RESERVE, PAGE_NOACCESS));
+
+    if (reserved == 0) {
+        return 0;
+    }
+
+    CALL(page = (unsigned char *) VirtualAlloc(reserved, PAGE, MEM_COMMIT, PAGE_READWRITE));
+
+    if (page != reserved) {
+        return 0;
+    }
+
+    app_fill(page, DIRTY, PAGE);
+
+    if (!app_all_bytes_are(page, DIRTY, PAGE)) {
+        return 0;
+    }
+
+    seed_error(ERROR_INVALID_PARAMETER);
+    CALL(page = (unsigned char *) VirtualAlloc(reserved + PAGE, PAGE, MEM_COMMIT, PAGE_NOACCESS));
+
+    if (page != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
+        return 0;
+    }
+
+    seed_error(ERROR_INVALID_PARAMETER);
+    CALL(page = (unsigned char *) VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_NOACCESS));
+
+    if (page != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
+        return 0;
+    }
+
+    CALL(freed = VirtualFree(reserved, 0, MEM_RELEASE));
+
+    return freed;
+}
+
 /* OR of every byte, so a single byte left dirty shows in what is printed. */
 static unsigned long residue(const unsigned char *at, unsigned long count)
 {
@@ -351,6 +401,10 @@ void mainCRTStartup(void)
                 }
             }
         }
+    }
+
+    if (check_noaccess_reserve()) {
+        checks |= APP_MEM_NOACCESS_RESERVE;
     }
 
     /*

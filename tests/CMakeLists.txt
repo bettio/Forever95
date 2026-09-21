@@ -1272,6 +1272,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: commit_incompatible PASS"
             "CHECK: out_of_memory PASS"
             "CHECK: stack_balance PASS"
+            "CHECK: noaccess_reserve PASS"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: image_registered PASS"
             "TEST_RESULT: PASS"
