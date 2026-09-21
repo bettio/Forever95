@@ -68,4 +68,13 @@
 #define APP_MEM_OUT_OF_MEMORY 0x1000
 #define APP_MEM_STACK_BALANCE 0x2000
 
+/* k32.seh, one bit per check the M12 program makes. */
+#define APP_SEH_FS_INITIAL 0x0001
+#define APP_SEH_PUSH 0x0002
+#define APP_SEH_RESTORE 0x0004
+#define APP_SEH_STACK_BOUNDS 0x0008
+#define APP_SEH_LAST_ERROR_SLOT 0x0010
+#define APP_SEH_UNHANDLED_FILTER 0x0020
+#define APP_SEH_STACK_BALANCE 0x0040
+
 #endif /* _APP_CHECKS_H_ */

@@ -51,6 +51,8 @@
 
 #define K32_VIRTUAL_ALLOC_SUITE "k32.virtualalloc"
 
+#define K32_SEH_SUITE "k32.seh"
+
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
  * The count comes from the fixture's contract, not from the loader.
@@ -972,6 +974,27 @@ static void run_virtual_alloc_checks(const SuiteContext *context)
 }
 
 /*
+ * M12: the registration code a compiler emits around every __try, run by a real
+ * program against the real FS selector. Only the program can see FS as it sees
+ * it, so the checks are its own.
+ */
+static void run_seh_checks(const SuiteContext *context)
+{
+    static const AppCheck seh_checks[] = {
+        {"fs_initial", APP_SEH_FS_INITIAL},
+        {"seh_push", APP_SEH_PUSH},
+        {"seh_restore", APP_SEH_RESTORE},
+        {"stack_bounds", APP_SEH_STACK_BOUNDS},
+        {"last_error_slot", APP_SEH_LAST_ERROR_SLOT},
+        {"unhandled_filter", APP_SEH_UNHANDLED_FILTER},
+        {"stack_balance", APP_SEH_STACK_BALANCE},
+    };
+    const size_t seh_checks_len = sizeof(seh_checks) / sizeof(seh_checks[0]);
+
+    run_self_checking_application(context, seh_checks, seh_checks_len);
+}
+
+/*
  * M8: output produced through Win32 rather than through kernel logging. What
  * the program wrote is asserted by the harness against the log, and whether its
  * own calls behaved is asserted by the program, which reports it as an exit
@@ -1047,5 +1070,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_nls_checks(context);
     } else if (strcmp(name, K32_VIRTUAL_ALLOC_SUITE) == 0) {
         run_virtual_alloc_checks(context);
+    } else if (strcmp(name, K32_SEH_SUITE) == 0) {
+        run_seh_checks(context);
     }
 }

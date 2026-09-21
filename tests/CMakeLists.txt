@@ -345,6 +345,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_MEM_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_seh
+        SOURCE app_seh.c
+        DEF kernel32_seh.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SEH_FIXTURE)
+
     # Imports one name that never has a body and cannot terminate itself, so
     # the trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
@@ -615,6 +622,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: stack_balance PASS"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: image_registered PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # M12: SEH registration as compiled code does it, through FS. The chain head
+    # is printed before and after, and the filter's two diagnostics are matched
+    # separately, so a filter that ignored its argument cannot pass. A CPU
+    # exception here would mean the registration itself had faulted.
+    forever95_add_qemu_test(
+        NAME k32.seh
+        APP "${FOREVER95_APP_SEH_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.seh"
+            "APP: entered"
+            "APP: unhandled_exception code=C0000005"
+            "APP: unhandled_exception no_record"
+            "APP_STDOUT: SEH=FFFFFFFF"
+            "APP_STDOUT: SEH-AFTER=FFFFFFFF"
+            "CHECK: fs_initial PASS"
+            "CHECK: seh_push PASS"
+            "CHECK: seh_restore PASS"
+            "CHECK: stack_bounds PASS"
+            "CHECK: last_error_slot PASS"
+            "CHECK: unhandled_filter PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

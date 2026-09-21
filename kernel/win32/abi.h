@@ -31,6 +31,7 @@ typedef int32_t BOOL;
 typedef uint8_t BYTE;
 typedef uint16_t WORD;
 typedef uint32_t SIZE_T;
+typedef int32_t LONG;
 
 #define TRUE 1
 #define FALSE 0
@@ -141,6 +142,39 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 #define MEM_RESERVE 0x00002000
 #define MEM_DECOMMIT 0x00004000
 #define MEM_RELEASE 0x00008000
+
+/*
+ * Only ExceptionCode is ever read, but the layout is the one a program builds
+ * on its own stack, so it is declared and asserted whole rather than as the one
+ * field that happens to be needed.
+ */
+#define EXCEPTION_MAXIMUM_PARAMETERS 15
+
+typedef struct EXCEPTION_RECORD
+{
+    DWORD ExceptionCode;
+    DWORD ExceptionFlags;
+    struct EXCEPTION_RECORD *ExceptionRecord;
+    void *ExceptionAddress;
+    DWORD NumberParameters;
+    DWORD ExceptionInformation[EXCEPTION_MAXIMUM_PARAMETERS];
+} EXCEPTION_RECORD;
+
+_Static_assert(sizeof(EXCEPTION_RECORD) == 80, "the Win32 i386 structure is 80 bytes");
+_Static_assert(offsetof(EXCEPTION_RECORD, ExceptionCode) == 0, "the code is first");
+_Static_assert(offsetof(EXCEPTION_RECORD, ExceptionAddress) == 12, "the address follows the chain");
+_Static_assert(offsetof(EXCEPTION_RECORD, ExceptionInformation) == 20,
+               "the parameters follow their count");
+
+typedef struct
+{
+    EXCEPTION_RECORD *ExceptionRecord;
+    void *ContextRecord;
+} EXCEPTION_POINTERS;
+
+_Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
+
+#define EXCEPTION_EXECUTE_HANDLER 1
 
 /*
  * The only protection accepted. With paging off it could not be enforced

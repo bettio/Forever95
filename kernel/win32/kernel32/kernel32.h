@@ -43,9 +43,12 @@ extern "C" {
     X(WriteFile)                                                                                   \
     X(GetLastError)
 
-#define KERNEL32_STUBS(X)                                                                          \
-    X(RtlUnwind)                                                                                   \
-    X(UnhandledExceptionFilter)
+/*
+ * RtlUnwind stays here for good. Pretending an unwind succeeded would corrupt
+ * the caller's control flow, so a program that reaches it is stopped rather
+ * than answered (kernel32-api-contract.md section 23).
+ */
+#define KERNEL32_STUBS(X) X(RtlUnwind)
 
 /*
  * A stub takes no arguments and never returns, so the byte count it would
@@ -91,6 +94,8 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
                               DWORD flProtect);
 
 BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType);
+
+LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo);
 
 #ifdef __cplusplus
 }
