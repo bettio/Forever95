@@ -58,24 +58,6 @@ bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE])
     return true;
 }
 
-bool modules_add_file(ModuleRegistry *registry, const char *name, PhysRange file)
-{
-    if (registry->files_len >= MODULES_CAPACITY) {
-        return false;
-    }
-
-    ModuleFile *entry = &registry->files[registry->files_len];
-
-    if (!modules_canonical_name(name, entry->name)) {
-        return false;
-    }
-
-    entry->file = file;
-    registry->files_len++;
-
-    return true;
-}
-
 static int find_loaded(const ModuleRegistry *registry, const char *canonical)
 {
     for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
@@ -87,17 +69,6 @@ static int find_loaded(const ModuleRegistry *registry, const char *canonical)
     }
 
     return -1;
-}
-
-static const ModuleFile *find_file(const ModuleRegistry *registry, const char *canonical)
-{
-    for (size_t i = 0; i < registry->files_len; i++) {
-        if (strcmp(registry->files[i].name, canonical) == 0) {
-            return &registry->files[i];
-        }
-    }
-
-    return NULL;
 }
 
 static void record_failure(ModuleRegistry *registry, const char *dll_name, const char *symbol_name,
@@ -191,9 +162,9 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
         return PeOk;
     }
 
-    const ModuleFile *file = find_file(registry, canonical);
+    PhysRange file;
 
-    if (file == NULL) {
+    if (!registry->loader.source(registry->loader.context, canonical, &file)) {
         return PeDllNotFound;
     }
 
@@ -207,11 +178,11 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
     Module *module = &registry->modules[slot];
 
     memset(module, 0, sizeof(*module));
-    memcpy(module->name, file->name, sizeof(module->name));
-    module->file = file->file;
+    memcpy(module->name, canonical, sizeof(module->name));
+    module->file = file;
 
-    pe_error_t error = registry->loader.map(registry->loader.context, file->file, &module->headers,
-                                            &module->image);
+    pe_error_t error =
+        registry->loader.map(registry->loader.context, file, &module->headers, &module->image);
 
     if (error != PeOk) {
         return error;

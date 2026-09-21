@@ -40,19 +40,18 @@ extern "C" {
  */
 typedef struct
 {
+    /*
+     * The bytes of the DLL file called canonical, which the registry reads and
+     * never writes. They outlive every module mapped from them, so a DLL that
+     * is freed can be loaded again (ADR-048).
+     */
+    bool (*source)(void *context, const char *canonical, PhysRange *file_out);
     pe_error_t (*map)(void *context, PhysRange file, PeHeaders *headers, PhysRange *image);
     void (*unmap)(void *context, PhysRange image);
     /* The synthetic KERNEL32, which has names and no image. */
     bool (*kernel32)(const char *symbol_name, uint32_t *address_out);
     void *context;
 } ModuleLoader;
-
-/* A DLL that can be loaded: a staged copy of the boot module that carried it. */
-typedef struct
-{
-    char name[MODULES_NAME_SIZE];
-    PhysRange file;
-} ModuleFile;
 
 typedef struct
 {
@@ -84,8 +83,6 @@ typedef struct
 typedef struct
 {
     ModuleLoader loader;
-    ModuleFile files[MODULES_CAPACITY];
-    size_t files_len;
     Module modules[MODULES_CAPACITY];
     /* Slots of ready modules, in the order they became ready. */
     uint8_t order[MODULES_CAPACITY];
@@ -107,7 +104,7 @@ typedef struct
 #define MODULES_PROGRAM (-1)
 
 /**
- * @brief Start with no files and nothing loaded
+ * @brief Start with nothing loaded
  *
  * @param registry Registry to reset
  * @param loader How images are placed, copied in
@@ -126,16 +123,6 @@ void modules_init(ModuleRegistry *registry, const ModuleLoader *loader);
  * @return false when the result would not fit, or name is empty
  */
 bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE]);
-
-/**
- * @brief Make a staged DLL file available to load
- *
- * @param registry Registry to add to
- * @param name File name the DLL was packaged under
- * @param file Kernel-owned copy of the file's bytes
- * @return false when the table is full or the name cannot be canonical
- */
-bool modules_add_file(ModuleRegistry *registry, const char *name, PhysRange file);
 
 /**
  * @brief The pe_resolver_t for every image in the process

@@ -581,6 +581,43 @@ static bool entry_point_is_in_image(void)
     return false;
 }
 
+/* What the module registry's callbacks reach: memory, and the DLL files. */
+typedef struct
+{
+    PhysAllocator *allocator;
+    const BootObjectCatalog *catalog;
+} LoaderContext;
+
+static LoaderContext loader_context;
+
+/*
+ * Every boot object other than the program and its input is a DLL file,
+ * called by its module's file name (ADR-042, ADR-048).
+ */
+static bool find_library(void *context, const char *canonical, PhysRange *file_out)
+{
+    const BootObjectCatalog *catalog = ((const LoaderContext *) context)->catalog;
+
+    for (size_t i = 0; i < catalog->objects_len; i++) {
+        const BootObject *object = &catalog->objects[i];
+        char name[BOOT_MODULE_NAME_SIZE];
+        char library[MODULES_NAME_SIZE];
+
+        if ((object->flags & (BOOT_OBJECT_APPLICATION | BOOT_OBJECT_INPUT)) != 0 ||
+            !boot_object_file_name(object, name, sizeof(name)) ||
+            !modules_canonical_name(name, library)) {
+            continue;
+        }
+
+        if (strcmp(library, canonical) == 0) {
+            *file_out = object->bytes;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /*
  * A DLL is placed like the program and joins the address space the moment it
  * is mapped, since the program's imports load DLLs before the program itself
@@ -588,7 +625,7 @@ static bool entry_point_is_in_image(void)
  */
 static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers, PhysRange *image)
 {
-    PhysAllocator *allocator = context;
+    PhysAllocator *allocator = ((LoaderContext *) context)->allocator;
     pe_error_t error = app_map_library(allocator, file, headers, image);
 
     if (error == PeOk && !process_add_image(*image)) {
@@ -602,7 +639,7 @@ static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers,
 static void unmap_library(void *context, PhysRange image)
 {
     process_remove_image(image);
-    app_unmap_library(context, image);
+    app_unmap_library(((LoaderContext *) context)->allocator, image);
 }
 
 static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
@@ -610,51 +647,25 @@ static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
     return win32_resolve_export(PE_SUPPORTED_DLL_NAME, symbol_name, address_out);
 }
 
-static bool is_library_file(const SuiteContext *context, const BootModule *module)
-{
-    const BootModule *application = boot_info_find_application(context->boot_info);
-    const BootModule *input = boot_info_find_module(context->boot_info, BOOT_INPUT_MODULE_NAME);
-
-    return module != application && module != input;
-}
-
 /*
- * The address space, and the DLLs the program may load, both exist before
- * the program is placed. Every library file is staged here, as stdin is, so
- * none of them can be in the program's way (ADR-042).
+ * The address space exists before the program is placed, since DLLs join it
+ * while the program's imports are resolved.
  */
-static bool prepare_modules(const SuiteContext *context)
+static void prepare_modules(const SuiteContext *context)
 {
-    const ModuleLoader loader = {map_library, unmap_library, resolve_kernel32, context->allocator};
-    ModuleRegistry *registry = process_modules();
+    loader_context.allocator = context->allocator;
+    loader_context.catalog = context->catalog;
+
+    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
+                                 &loader_context};
 
     process_init_memory(context->allocator);
-    modules_init(registry, &loader);
-
-    for (size_t i = 0; i < context->boot_info->modules_len; i++) {
-        const BootModule *module = &context->boot_info->modules[i];
-        char name[BOOT_MODULE_NAME_SIZE];
-        PhysRange staged;
-
-        if (!is_library_file(context, module)) {
-            continue;
-        }
-
-        if (!boot_module_file_name(module, name, sizeof(name)) ||
-            app_load_input(context->allocator, module, &staged) != PeOk ||
-            !modules_add_file(registry, name, staged)) {
-            return false;
-        }
-    }
-
-    return true;
+    modules_init(process_modules(), &loader);
 }
 
 static pe_error_t load_image(const SuiteContext *context, const BootModule *application)
 {
-    if (!prepare_modules(context)) {
-        return PeOutOfMemory;
-    }
+    prepare_modules(context);
 
     return app_load_image(context->allocator, application, modules_resolve_import,
                           process_modules(), &loaded_image, &import_summary);
