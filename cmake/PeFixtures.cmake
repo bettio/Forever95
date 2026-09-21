@@ -47,9 +47,12 @@ endif()
 # IMAGE_BASE defaults to 0x400000, the base Visual C++ uses. RELOCATABLE keeps
 # the base relocation table; without it the table is stripped, and verify holds
 # each fixture to whichever of the two it was built as.
+#
+# LIBRARIES names the export .def of each fixture DLL the program imports from,
+# on top of the KERNEL32 one in DEF.
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE"
-        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE" "" ${ARGN})
+        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE" "LIBRARIES" ${ARGN})
 
     if(NOT FIXTURE_IMAGE_BASE)
         set(FIXTURE_IMAGE_BASE 0x400000)
@@ -72,25 +75,17 @@ function(forever95_build_pe_fixture)
     # DEF is optional: a program that calls nothing has nothing to import, and
     # linking it against a library it never uses would put a name in its report
     # that its import table does not contain.
-    set(import_library "")
+    set(import_libraries "")
+    set(definitions "")
     if(DEFINED FIXTURE_DEF)
-        get_filename_component(def_stem "${FIXTURE_DEF}" NAME_WE)
-        set(import_library "${fixture_dir}/lib${def_stem}.a")
-
-        # Several fixtures may share one .def, so the import library is built
-        # once.
-        if(NOT TARGET pe_import_library_${def_stem})
-            add_custom_command(
-                OUTPUT "${import_library}"
-                COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
-                        -d "${source_dir}/${FIXTURE_DEF}" -l "${import_library}"
-                DEPENDS "${source_dir}/${FIXTURE_DEF}"
-                COMMENT "Building ${def_stem} import library"
-                VERBATIM)
-
-            add_custom_target(pe_import_library_${def_stem} DEPENDS "${import_library}")
-        endif()
+        list(APPEND definitions "${FIXTURE_DEF}")
     endif()
+    list(APPEND definitions ${FIXTURE_LIBRARIES})
+
+    foreach(definition IN LISTS definitions)
+        forever95_pe_import_library("${definition}" import_library)
+        list(APPEND import_libraries "${import_library}")
+    endforeach()
 
     # -march=i386 is not a preference. Left to itself clang assumes a modern
     # x86 and will pass four arguments with one movaps, which faults as #UD on
@@ -114,10 +109,10 @@ function(forever95_build_pe_fixture)
         list(APPEND verify_arguments --relocatable)
     endif()
 
-    if(DEFINED FIXTURE_DEF)
+    foreach(definition IN LISTS definitions)
         list(APPEND verify_arguments
-            --def "${FIXTURE_DEF}" --def-path "${source_dir}/${FIXTURE_DEF}")
-    endif()
+            --def "${definition}" --def-path "${source_dir}/${definition}")
+    endforeach()
 
     if(DEFINED FIXTURE_EXIT_CODE)
         list(APPEND verify_arguments --exit-code "${FIXTURE_EXIT_CODE}")
@@ -131,10 +126,10 @@ function(forever95_build_pe_fixture)
         OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
                 -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
-                "${object_file}" ${import_library} -o "${fixture_file}"
+                "${object_file}" ${import_libraries} -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
-        DEPENDS "${object_file}" ${import_library}
+        DEPENDS "${object_file}" ${import_libraries}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Linking and checking PE fixture ${FIXTURE_NAME}"
         VERBATIM)
@@ -142,6 +137,118 @@ function(forever95_build_pe_fixture)
     add_custom_target(pe_fixture_build_${FIXTURE_NAME} ALL DEPENDS "${fixture_file}")
 
     set(${FIXTURE_OUT_VARIABLE} "${fixture_file}" PARENT_SCOPE)
+endfunction()
+
+# forever95_pe_import_library builds the import library for one .def, once,
+# however many fixtures link against it. -k keeps the @N decoration on the
+# symbols a program links to while importing the undecorated name, which is
+# what a __stdcall export is called in the DLL.
+function(forever95_pe_import_library definition out_variable)
+    set(fixture_dir "${CMAKE_BINARY_DIR}/tests/fixtures")
+    set(source_dir "${CMAKE_SOURCE_DIR}/tests/fixtures")
+
+    get_filename_component(def_stem "${definition}" NAME_WE)
+    set(import_library "${fixture_dir}/lib${def_stem}.a")
+
+    if(NOT TARGET pe_import_library_${def_stem})
+        add_custom_command(
+            OUTPUT "${import_library}"
+            COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
+                    -d "${source_dir}/${definition}" -l "${import_library}"
+            DEPENDS "${source_dir}/${definition}"
+            COMMENT "Building ${def_stem} import library"
+            VERBATIM)
+
+        add_custom_target(pe_import_library_${def_stem} DEPENDS "${import_library}")
+    endif()
+
+    set(${out_variable} "${import_library}" PARENT_SCOPE)
+endfunction()
+
+# forever95_build_pe_library links a fixture DLL the way Visual C++ 2.0 links
+# one: /DLL, /SUBSYSTEM:WINDOWS, based at 0x10000000 and keeping its
+# relocations, with undecorated __stdcall exports. NAME is the file name the
+# program imports, such as LIBA.DLL, because it doubles as the boot module name
+# (ADR-042). EXPORTS is the .def that both writes the export table and, through
+# forever95_pe_import_library, gives programs something to link against.
+#
+# ENTRY is the entry symbol, _DllMain@12 for a DLL with one; without it the DLL
+# has no entry point. DEF and LIBRARIES are what the DLL itself imports, as for
+# a program.
+function(forever95_build_pe_library)
+    cmake_parse_arguments(LIBRARY ""
+        "NAME;SOURCE;EXPORTS;DEF;ENTRY;IMAGE_BASE;OUT_VARIABLE" "LIBRARIES" ${ARGN})
+
+    if(NOT LIBRARY_IMAGE_BASE)
+        set(LIBRARY_IMAGE_BASE 0x10000000)
+    endif()
+    if(LIBRARY_ENTRY)
+        set(entry "${LIBRARY_ENTRY}")
+    else()
+        set(entry 0)
+    endif()
+
+    set(fixture_dir "${CMAKE_BINARY_DIR}/tests/fixtures")
+    set(source_dir "${CMAKE_SOURCE_DIR}/tests/fixtures")
+
+    get_filename_component(source_stem "${LIBRARY_SOURCE}" NAME_WE)
+    set(object_file "${fixture_dir}/${source_stem}.o")
+    set(library_file "${fixture_dir}/lib/${LIBRARY_NAME}")
+
+    set(import_libraries "")
+    set(definitions "")
+    if(DEFINED LIBRARY_DEF)
+        list(APPEND definitions "${LIBRARY_DEF}")
+    endif()
+    list(APPEND definitions ${LIBRARY_LIBRARIES})
+
+    foreach(definition IN LISTS definitions)
+        forever95_pe_import_library("${definition}" import_library)
+        list(APPEND import_libraries "${import_library}")
+    endforeach()
+
+    add_custom_command(
+        OUTPUT "${object_file}"
+        COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
+                -march=i386 -fno-stack-protector -O1
+                -I "${CMAKE_SOURCE_DIR}/kernel/test"
+                -c "${source_dir}/${LIBRARY_SOURCE}" -o "${object_file}"
+        DEPENDS "${source_dir}/${LIBRARY_SOURCE}"
+        COMMENT "Compiling PE fixture library ${LIBRARY_NAME}"
+        VERBATIM)
+
+    set(verify_arguments verify "${library_file}" --profile minimal --library
+        --report "${library_file}.txt" --source "${LIBRARY_SOURCE}"
+        --image-base "${LIBRARY_IMAGE_BASE}"
+        --exports-path "${source_dir}/${LIBRARY_EXPORTS}")
+    if(LIBRARY_ENTRY)
+        list(APPEND verify_arguments --entry "${LIBRARY_ENTRY}")
+    endif()
+    foreach(definition IN LISTS definitions)
+        list(APPEND verify_arguments
+            --def "${definition}" --def-path "${source_dir}/${definition}")
+    endforeach()
+
+    # --kill-at makes the export names undecorated, as a Visual C++ .def does.
+    add_custom_command(
+        OUTPUT "${library_file}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${fixture_dir}/lib"
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --dll --kill-at --subsystem windows:4.0
+                -e ${entry} --image-base "${LIBRARY_IMAGE_BASE}"
+                --enable-reloc-section --disable-dynamicbase
+                "${object_file}" "${source_dir}/${LIBRARY_EXPORTS}" ${import_libraries}
+                -o "${library_file}"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+                ${verify_arguments}
+        DEPENDS "${object_file}" "${source_dir}/${LIBRARY_EXPORTS}" ${import_libraries}
+                "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+        COMMENT "Linking and checking PE fixture library ${LIBRARY_NAME}"
+        VERBATIM)
+
+    string(MAKE_C_IDENTIFIER "${LIBRARY_NAME}" target_stem)
+    add_custom_target(pe_library_build_${target_stem} ALL DEPENDS "${library_file}")
+
+    set(${LIBRARY_OUT_VARIABLE} "${library_file}" PARENT_SCOPE)
 endfunction()
 
 # forever95_add_pe_defect derives one malformed image from a linked fixture:

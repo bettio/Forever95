@@ -382,6 +382,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # M18. The DLL at the end of the chain, which is also a DLL where the program
+    # belongs: the loader has to tell the two kinds apart (ADR-043).
+    forever95_build_pe_library(
+        NAME LIBB.DLL
+        SOURCE lib_b.c
+        EXPORTS lib_b.def
+        DEF kernel32_libb.def
+        OUT_VARIABLE FOREVER95_LIBB_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME pe.not_executable
+        SUITE pe.parse
+        APP "${FOREVER95_LIBB_FIXTURE}"
+        LABELS "pe;dll;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "PE_ERROR: NOT_EXECUTABLE"
+            "CHECK: pe_headers FAIL"
+        REJECT
+            "TEST_RESULT: PASS")
+
     forever95_build_pe_fixture(
         NAME app_exit
         SOURCE app_exit.c

@@ -20,6 +20,7 @@ NT_SIGNATURE = 0x00004550
 MACHINE_I386 = 0x014C
 PE32_MAGIC = 0x010B
 PE32PLUS_MAGIC = 0x020B
+SUBSYSTEM_GUI = 2
 SUBSYSTEM_CUI = 3
 
 LFANEW_OFFSET = 0x3C
@@ -28,10 +29,12 @@ FILE_HEADER_SIZE = 20
 OPTIONAL_HEADER_SIZE = 224
 SECTION_HEADER_SIZE = 40
 
+EXPORT_DIRECTORY = 0
 IMPORT_DIRECTORY = 1
 BASERELOC_DIRECTORY = 5
 TLS_DIRECTORY = 9
 RELOCS_STRIPPED = 0x0001
+FILE_DLL = 0x2000
 DYNAMIC_BASE = 0x0040
 REL_BASED_ABSOLUTE = 0
 REL_BASED_HIGH = 1
@@ -209,6 +212,25 @@ class Pe:
 
         return self.data[offset:end].decode("ascii", "replace")
 
+    def exports(self):
+        """The export table as (ordinal base, function RVAs, {name: ordinal})."""
+        rva = self.u32(self.data_directory_offset(EXPORT_DIRECTORY))
+        if rva == 0:
+            return 0, [], {}
+
+        at = self.rva_to_offset(rva)
+        base, functions_len, names_len, functions, names, ordinals = \
+            struct.unpack_from("<IIIIII", self.data, at + 16)
+
+        rvas = [self.u32(self.rva_to_offset(functions) + 4 * i) for i in range(functions_len)]
+        named = {}
+
+        for i in range(names_len):
+            name = self.c_string(self.rva_to_offset(self.u32(self.rva_to_offset(names) + 4 * i)))
+            named[name] = base + self.u16(self.rva_to_offset(ordinals) + 2 * i)
+
+        return base, rvas, named
+
     def imports(self):
         """Every (dll, symbol) the import table names, in table order.
 
@@ -254,17 +276,27 @@ def verify(path, options):
 
     require(image.machine == MACHINE_I386, "machine is 0x%04X, expected i386" % image.machine)
     require(image.magic == PE32_MAGIC, "magic is 0x%04X, expected PE32" % image.magic)
-    require(image.subsystem == SUBSYSTEM_CUI, "subsystem is %d, expected CUI" % image.subsystem)
     require(image.image_base == options.image_base,
             "image base is 0x%08X, expected 0x%08X" % (image.image_base, options.image_base))
-    require(image.entry_point != 0, "entry point is zero")
     require(image.section_count <= 32, "%d sections, the loader accepts 32" % image.section_count)
 
-    executable = [entry for entry in image.sections()
-                  if entry["characteristics"] & 0x20000000 != 0
-                  and entry["virtual_address"] <= image.entry_point <
-                  entry["virtual_address"] + entry["virtual_size"]]
-    require(executable, "entry point is not inside an executable section")
+    # A library is held to what Visual C++ 2.0 links: /DLL with
+    # /SUBSYSTEM:WINDOWS, as every preserved DLL is. It may have no entry
+    # point at all, which is how a DLL without DllMain is built.
+    if options.library:
+        require(image.characteristics & FILE_DLL != 0, "the DLL flag is clear")
+        require(image.subsystem == SUBSYSTEM_GUI, "subsystem is %d, expected GUI" % image.subsystem)
+    else:
+        require(image.characteristics & FILE_DLL == 0, "the DLL flag is set on a program")
+        require(image.subsystem == SUBSYSTEM_CUI, "subsystem is %d, expected CUI" % image.subsystem)
+        require(image.entry_point != 0, "entry point is zero")
+
+    if image.entry_point != 0 or not options.library:
+        executable = [entry for entry in image.sections()
+                      if entry["characteristics"] & 0x20000000 != 0
+                      and entry["virtual_address"] <= image.entry_point <
+                      entry["virtual_address"] + entry["virtual_size"]]
+        require(executable, "entry point is not inside an executable section")
 
     names = [entry["name"] for entry in image.sections()]
 
@@ -299,14 +331,16 @@ def verify(path, options):
     # to move, and a relocatable one is only worth running if its table has the
     # entries the loader has to get right: HIGHLOW sites and an ABSOLUTE pad.
     relocation_rva, relocation_size = image.relocation_directory()
-    if options.relocatable:
+    if options.relocatable or options.library:
         require(image.characteristics & RELOCS_STRIPPED == 0,
                 "relocations are marked stripped")
         require(relocation_size != 0, "no base relocation table")
         require(image.dll_characteristics & DYNAMIC_BASE == 0,
                 "the image asks to be moved, which no Windows 95 era binary does")
 
-        if relocation_size != 0:
+        # A library only has to be movable; how many sites it has is up to its
+        # code, as with D01LIB, whose table has none at all.
+        if relocation_size != 0 and not options.library:
             types = [kind for _, _, entries in image.relocation_blocks() for kind, _ in entries]
             unexpected = sorted(set(types) - {REL_BASED_ABSOLUTE, REL_BASED_HIGHLOW})
             require(not unexpected, "relocation types %s beyond ABSOLUTE and HIGHLOW" % unexpected)
@@ -322,13 +356,35 @@ def verify(path, options):
 
     # A name the .def publishes but the program never calls is dropped by the
     # linker, so the .def alone overstates what the image imports.
+    # Pairs, because a program linked against several import libraries has to
+    # take each name from the DLL that publishes it.
     if options.def_path:
-        imported = sorted(symbol for _, symbol in image.imports())
-        published = sorted(def_file_exports(options.def_path))
+        imported = sorted((dll.upper(), symbol) for dll, symbol in image.imports())
+        published = sorted(pair for path in options.def_path for pair in def_file_imports(path))
         require(imported == published,
-                "the image imports %s but %s publishes %s" %
-                (" ".join(imported) or "nothing", options.definition or options.def_path,
-                 " ".join(published) or "nothing"))
+                "the image imports %s but the .def files publish %s" %
+                (" ".join("%s!%s" % pair for pair in imported) or "nothing",
+                 " ".join("%s!%s" % pair for pair in published) or "nothing"))
+
+    # The linker writes the export table from the .def, but an entry can still
+    # go missing or come out decorated, and the loader only sees the image.
+    if options.exports_path:
+        base, functions, named = image.exports()
+        _, entries = parse_def(options.exports_path)
+        expected = sorted(name for name, _, noname in entries if not noname)
+        require(sorted(named) == expected,
+                "the image exports %s but %s publishes %s" %
+                (" ".join(sorted(named)) or "nothing", options.exports_path,
+                 " ".join(expected) or "nothing"))
+
+        for name, ordinal, noname in entries:
+            if ordinal is None:
+                continue
+            present = base <= ordinal < base + len(functions) and functions[ordinal - base] != 0
+            require(present, "ordinal %d (%s) is not exported" % (ordinal, name))
+            if not noname and name in named:
+                require(named[name] == ordinal,
+                        "%s is ordinal %d, the .def says %d" % (name, named[name], ordinal))
 
     if problems:
         for problem in problems:
@@ -341,39 +397,64 @@ def verify(path, options):
     return 0
 
 
-def def_file_exports(path):
-    """The undecorated names a .def file publishes, in the order it lists them."""
-    if not path:
-        return []
+def parse_def(path):
+    """A .def file as (library, [(name, ordinal or None, noname)]).
 
-    names = []
+    An entry is "Name@N [@ordinal] [NONAME] [DATA]": the @N byte count is
+    decoration the import library keeps and the export drops.
+    """
+    library = ""
+    entries = []
     exporting = False
 
     for line in open(path):
-        token = line.strip()
+        words = line.split(";")[0].split()
 
-        if not token or token.startswith(";"):
+        if not words:
             continue
 
-        if token.upper().startswith("EXPORTS"):
+        if words[0].upper() == "LIBRARY":
+            library = words[1] if len(words) > 1 else ""
+            continue
+
+        if words[0].upper() == "EXPORTS":
             exporting = True
             continue
 
-        if token.upper().startswith("LIBRARY"):
+        if not exporting:
             continue
 
-        if exporting:
-            names.append(token.split("@")[0])
+        name = words[0].split("@")[0]
+        ordinal = None
+        noname = False
 
-    return names
+        for word in words[1:]:
+            if word.startswith("@"):
+                ordinal = int(word[1:])
+            elif word.upper() == "NONAME":
+                noname = True
+
+        entries.append((name, ordinal, noname))
+
+    return library, entries
+
+
+def def_file_imports(path):
+    """What an image linked against the .def's import library would name.
+
+    (DLL, symbol) pairs, with a NONAME entry spelled as the "#ordinal" the
+    import walk reports for it.
+    """
+    library, entries = parse_def(path)
+
+    return [(library.upper(), "#%d" % ordinal if noname else name)
+            for name, ordinal, noname in entries]
 
 
 def write_report(report_path, path, data, image, options):
     source = options.source or "?"
-    def_name = options.definition or "?"
-    def_stem = def_name.rsplit(".", 1)[0]
-
-    library = " lib%s.a" % def_stem if options.definition else ""
+    definitions = options.definition or []
+    libraries = "".join(" lib%s.a" % name.rsplit(".", 1)[0] for name in definitions)
 
     lines = [
         "file: %s" % path.rsplit("/", 1)[-1],
@@ -383,25 +464,31 @@ def write_report(report_path, path, data, image, options):
         "built with:",
     ]
 
-    if options.definition:
-        lines.append("  llvm-dlltool -m i386 -k -d %s -l lib%s.a" % (def_name, def_stem))
+    for name in definitions:
+        lines.append("  llvm-dlltool -m i386 -k -d %s -l lib%s.a" % (name, name.rsplit(".", 1)[0]))
 
-    if options.relocatable:
+    if options.relocatable or options.library:
         relocation_options = "--enable-reloc-section --disable-dynamicbase"
     else:
         relocation_options = "--disable-reloc-section"
 
+    if options.library:
+        link = "--dll --kill-at --subsystem windows:4.0 -e %s" % (options.entry or "0")
+        exports = " " + options.exports_path.rsplit("/", 1)[-1]
+    else:
+        link = "--subsystem console:4.0 -e mainCRTStartup"
+        exports = ""
+
     lines += [
         "  clang --target=i386-pc-windows-gnu -ffreestanding -march=i386 -fno-stack-protector -O1"
         " -c %s -o %s.o" % (source, source.rsplit(".", 1)[0]),
-        "  ld -m i386pe --subsystem console:4.0 -e mainCRTStartup --image-base 0x%X"
-        " %s %s.o%s -o %s"
-        % (options.image_base, relocation_options, source.rsplit(".", 1)[0], library,
-           path.rsplit("/", 1)[-1]),
+        "  ld -m i386pe %s --image-base 0x%X %s %s.o%s%s -o %s"
+        % (link, options.image_base, relocation_options, source.rsplit(".", 1)[0], exports,
+           libraries, path.rsplit("/", 1)[-1]),
         "",
         "machine: 0x%04X (i386)" % image.machine,
         "magic: 0x%04X (PE32)" % image.magic,
-        "subsystem: %d (CUI)" % image.subsystem,
+        "subsystem: %d (%s)" % (image.subsystem, "GUI" if options.library else "CUI"),
         "image base: 0x%08X" % image.image_base,
         "size of image: 0x%08X" % image.size_of_image,
         "entry point rva: 0x%08X" % image.entry_point,
@@ -425,6 +512,13 @@ def write_report(report_path, path, data, image, options):
     imports = image.imports()
     lines += ["", "imports:" if imports else "imports: none"]
     lines += ["  %s!%s" % entry for entry in imports]
+
+    if options.library:
+        base, functions, named = image.exports()
+        by_ordinal = {ordinal: name for name, ordinal in named.items()}
+        lines += ["", "exports (ordinal base %d):" % base]
+        lines += ["  @%d %s rva=0x%08X" % (base + i, by_ordinal.get(base + i, "(no name)"), rva)
+                  for i, rva in enumerate(functions) if rva != 0]
 
     if options.exit_code is not None:
         lines.append("expected exit code: %d" % options.exit_code)
@@ -574,8 +668,13 @@ def main():
     check.add_argument("--profile", choices=("mapping", "minimal"), default="mapping")
     check.add_argument("--report")
     check.add_argument("--source", help="fixture source file name, for the record")
-    check.add_argument("--def", dest="definition", help="import .def file name, for the record")
-    check.add_argument("--def-path", help="path to the .def file, checked against the image's imports")
+    check.add_argument("--def", dest="definition", action="append",
+                       help="import .def file name, for the record; once per import library")
+    check.add_argument("--def-path", action="append",
+                       help="path to an import .def file; together they must equal the imports")
+    check.add_argument("--library", action="store_true", help="the fixture is a DLL")
+    check.add_argument("--exports-path", help="the DLL's .def, checked against its export table")
+    check.add_argument("--entry", help="the DLL's entry symbol, for the record")
     check.add_argument("--exit-code", type=int)
     check.add_argument("--output-text")
     check.add_argument("--image-base", type=lambda text: int(text, 0), default=0x400000)

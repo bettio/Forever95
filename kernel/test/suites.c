@@ -340,7 +340,8 @@ static void run_pe_parse_checks(const SuiteContext *context)
     }
 
     const uint8_t *bytes = (const uint8_t *) (uintptr_t) application->start;
-    pe_error_t error = pe_validate(bytes, boot_module_size(application), &pe_headers);
+    pe_error_t error =
+        pe_validate(bytes, boot_module_size(application), PeImageExecutable, &pe_headers);
 
     if (error != PeOk) {
         report_pe_error(error);

@@ -24,6 +24,7 @@ extern "C" {
 #define IMAGE_FILE_MACHINE_I386 0x014C
 #define IMAGE_NT_OPTIONAL_HDR32_MAGIC 0x010B
 #define IMAGE_NT_OPTIONAL_HDR64_MAGIC 0x020B
+#define IMAGE_SUBSYSTEM_WINDOWS_GUI 2
 #define IMAGE_SUBSYSTEM_WINDOWS_CUI 3
 #define IMAGE_NUMBEROF_DIRECTORY_ENTRIES 16
 #define IMAGE_DIRECTORY_ENTRY_EXPORT 0
@@ -37,6 +38,7 @@ extern "C" {
 #define IMAGE_SCN_MEM_WRITE 0x80000000U
 #define IMAGE_ORDINAL_FLAG32 0x80000000U
 #define IMAGE_FILE_RELOCS_STRIPPED 0x0001
+#define IMAGE_FILE_DLL 0x2000
 #define IMAGE_REL_BASED_ABSOLUTE 0
 #define IMAGE_REL_BASED_HIGHLOW 3
 
@@ -317,8 +319,22 @@ typedef enum
     PeBadRelocBlock,
     PeRelocOutsideImage,
     PeUnsupportedRelocType,
-    PeBadExportDirectory
+    PeBadExportDirectory,
+    PeNotDll,
+    PeNotExecutable
 } pe_error_t;
+
+/*
+ * What the caller is loading. The two are held to different rules: a program
+ * has to be a console application with an entry point, while a library has to
+ * say it is one, may be linked for the GUI subsystem as every Visual C++ 2.0
+ * DLL is, and may have no entry point at all (ADR-043).
+ */
+typedef enum
+{
+    PeImageExecutable,
+    PeImageLibrary
+} pe_image_kind_t;
 
 /**
  * @brief Supplies the address a named import resolves to
@@ -387,10 +403,12 @@ typedef struct
  *
  * @param file Raw file bytes, not retained
  * @param file_size Bytes available at file
+ * @param kind Whether a program or a DLL is expected
  * @param[out] out Receives the parsed headers, untouched on failure
  * @return PeOk, or the reason the image was refused
  */
-pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, PeHeaders *out);
+pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, pe_image_kind_t kind,
+                       PeHeaders *out);
 
 /**
  * @brief The specification's serial payload for an error

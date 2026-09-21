@@ -1,0 +1,4 @@
+LIBRARY LIBB.DLL
+EXPORTS
+LibBTwice@4
+LibBVersion@0

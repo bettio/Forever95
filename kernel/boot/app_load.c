@@ -50,7 +50,7 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
      * read is bounds checked, so there is nothing to gain by moving it first.
      */
     pe_error_t error = pe_validate((const uint8_t *) (uintptr_t) module_bytes.base,
-                                   module_bytes.size, &loaded.headers);
+                                   module_bytes.size, PeImageExecutable, &loaded.headers);
     if (error != PeOk) {
         return error;
     }

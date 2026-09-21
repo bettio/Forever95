@@ -105,7 +105,7 @@ static void build_valid(PeBuilder *builder)
 static void expect_error(const char *what, PeBuilder *builder, pe_error_t expected)
 {
     PeHeaders headers;
-    pe_error_t error = pe_validate(builder->bytes, builder->size, &headers);
+    pe_error_t error = pe_validate(builder->bytes, builder->size, PeImageExecutable, &headers);
 
     if (error != expected) {
         host_expect_string(what, pe_error_text(error), pe_error_text(expected));
@@ -144,7 +144,8 @@ static void test_valid_image(void)
 
     build_valid(&builder);
 
-    host_expect("valid image accepted", pe_validate(builder.bytes, builder.size, &headers) == PeOk);
+    host_expect("valid image accepted",
+                pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers) == PeOk);
     host_expect_u32("machine", headers.machine, IMAGE_FILE_MACHINE_I386);
     host_expect_u32("magic", headers.magic, IMAGE_NT_OPTIONAL_HDR32_MAGIC);
     host_expect_u32("subsystem", headers.subsystem, IMAGE_SUBSYSTEM_WINDOWS_CUI);
@@ -341,7 +342,8 @@ static void test_mapping(void)
     static uint8_t image[IMAGE_SIZE];
 
     build_valid(&builder);
-    host_expect("headers parse", pe_validate(builder.bytes, builder.size, &headers) == PeOk);
+    host_expect("headers parse",
+                pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers) == PeOk);
 
     memset(image, 0xAA, sizeof(image));
     host_expect("image maps",
@@ -377,7 +379,7 @@ static void test_mapping_rejections(void)
     static uint8_t image[IMAGE_SIZE];
 
     build_valid(&builder);
-    pe_validate(builder.bytes, builder.size, &headers);
+    pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers);
 
     host_expect("wrong destination size", pe_map_image(&headers, builder.bytes, builder.size, image,
                                                        IMAGE_SIZE - 0x1000) == PeBadImageSize);
@@ -406,9 +408,69 @@ static void test_mapping_rejections(void)
                     PeSectionOutsideImage);
 }
 
+static void expect_kind(const char *what, PeBuilder *builder, pe_image_kind_t kind,
+                        pe_error_t expected)
+{
+    PeHeaders headers;
+    pe_error_t error = pe_validate(builder->bytes, builder->size, kind, &headers);
+
+    host_expect_string(what, pe_error_text(error), pe_error_text(expected));
+}
+
+static void put_characteristics(PeBuilder *builder, uint16_t characteristics)
+{
+    put_u16(builder, PE_OFFSET + PE_SIGNATURE_SIZE + PE_FILE_CHARACTERISTICS_OFFSET,
+            characteristics);
+}
+
+static void put_subsystem(PeBuilder *builder, uint16_t subsystem)
+{
+    put_u16(builder, optional_header_offset() + PE_OPT_SUBSYSTEM_OFFSET, subsystem);
+}
+
+/* ADR-043: each kind is held to its own rules, and neither passes for the other. */
+static void test_image_kinds(void)
+{
+    PeBuilder builder;
+
+    build_valid(&builder);
+    expect_kind("a program is a program", &builder, PeImageExecutable, PeOk);
+    expect_kind("a program is not a library", &builder, PeImageLibrary, PeNotDll);
+
+    build_valid(&builder);
+    put_characteristics(&builder, IMAGE_FILE_DLL);
+    expect_kind("a DLL is not a program", &builder, PeImageExecutable, PeNotExecutable);
+    expect_kind("a console DLL is a library", &builder, PeImageLibrary, PeOk);
+
+    put_subsystem(&builder, IMAGE_SUBSYSTEM_WINDOWS_GUI);
+    expect_kind("a GUI DLL is a library", &builder, PeImageLibrary, PeOk);
+
+    put_subsystem(&builder, 1);
+    expect_kind("a native DLL is not", &builder, PeImageLibrary, PeNotCui);
+
+    build_valid(&builder);
+    put_subsystem(&builder, IMAGE_SUBSYSTEM_WINDOWS_GUI);
+    expect_kind("a GUI program is not a console program", &builder, PeImageExecutable, PeNotCui);
+
+    uint32_t entry = optional_header_offset() + PE_OPT_ADDRESS_OF_ENTRY_POINT_OFFSET;
+
+    build_valid(&builder);
+    put_characteristics(&builder, IMAGE_FILE_DLL);
+    put_u32(&builder, entry, 0);
+    expect_kind("a DLL without DllMain", &builder, PeImageLibrary, PeOk);
+
+    put_u32(&builder, entry, IMAGE_SIZE);
+    expect_kind("a DLL entry past the image", &builder, PeImageLibrary, PeBadEntryPoint);
+
+    build_valid(&builder);
+    put_u32(&builder, entry, 0);
+    expect_kind("a program without an entry point", &builder, PeImageExecutable, PeBadEntryPoint);
+}
+
 void test_pe(void)
 {
     test_tls_directory_rejected();
+    test_image_kinds();
     test_valid_image();
     test_header_rejections();
     test_layout_rejections();

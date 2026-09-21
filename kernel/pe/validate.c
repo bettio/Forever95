@@ -84,7 +84,8 @@ static pe_error_t read_dos_header(const uint8_t *file, uint32_t file_size, PeHea
     return PeOk;
 }
 
-static pe_error_t read_file_header(const uint8_t *file, uint32_t file_size, PeHeaders *out)
+static pe_error_t read_file_header(const uint8_t *file, uint32_t file_size, pe_image_kind_t kind,
+                                   PeHeaders *out)
 {
     uint32_t base = out->pe_header_offset + PE_SIGNATURE_SIZE;
 
@@ -104,6 +105,16 @@ static pe_error_t read_file_header(const uint8_t *file, uint32_t file_size, PeHe
         return PeTruncated;
     }
 
+    bool is_dll = (out->characteristics & IMAGE_FILE_DLL) != 0;
+
+    if (kind == PeImageExecutable && is_dll) {
+        return PeNotExecutable;
+    }
+
+    if (kind == PeImageLibrary && !is_dll) {
+        return PeNotDll;
+    }
+
     if (out->number_of_sections == 0) {
         return PeBadSection;
     }
@@ -115,7 +126,8 @@ static pe_error_t read_file_header(const uint8_t *file, uint32_t file_size, PeHe
     return PeOk;
 }
 
-static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size, PeHeaders *out)
+static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size,
+                                       pe_image_kind_t kind, PeHeaders *out)
 {
     uint32_t base = out->pe_header_offset + PE_SIGNATURE_SIZE + PE_FILE_HEADER_SIZE;
 
@@ -144,7 +156,14 @@ static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size, 
         return PeTruncated;
     }
 
-    if (out->subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI) {
+    /*
+     * A DLL's subsystem is only what its linker was told; Windows never acts
+     * on it. The program's is what makes it a console application.
+     */
+    bool library_subsystem =
+        kind == PeImageLibrary && out->subsystem == IMAGE_SUBSYSTEM_WINDOWS_GUI;
+
+    if (out->subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI && !library_subsystem) {
         return PeNotCui;
     }
 
@@ -300,8 +319,13 @@ static pe_error_t read_sections(const uint8_t *file, uint32_t file_size, PeHeade
     return PeOk;
 }
 
-static pe_error_t check_entry_point(const PeHeaders *headers)
+/* A DLL without DllMain is linked with no entry point, and that is valid. */
+static pe_error_t check_entry_point(const PeHeaders *headers, pe_image_kind_t kind)
 {
+    if (kind == PeImageLibrary && headers->address_of_entry_point == 0) {
+        return PeOk;
+    }
+
     if (headers->address_of_entry_point == 0 ||
         headers->address_of_entry_point < headers->size_of_headers ||
         headers->address_of_entry_point >= headers->size_of_image) {
@@ -398,12 +422,17 @@ const char *pe_error_text(pe_error_t error)
         return "UNSUPPORTED_RELOC_TYPE";
     case PeBadExportDirectory:
         return "BAD_EXPORT_DIRECTORY";
+    case PeNotDll:
+        return "NOT_DLL";
+    case PeNotExecutable:
+        return "NOT_EXECUTABLE";
     }
 
     return "UNKNOWN";
 }
 
-pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, PeHeaders *out)
+pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, pe_image_kind_t kind,
+                       PeHeaders *out)
 {
     if (file_size > PE_MAX_FILE_SIZE) {
         return PeBadImageSize;
@@ -417,12 +446,12 @@ pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, PeHeaders *out)
         return error;
     }
 
-    error = read_file_header(file, file_size, &headers);
+    error = read_file_header(file, file_size, kind, &headers);
     if (error != PeOk) {
         return error;
     }
 
-    error = read_optional_header(file, file_size, &headers);
+    error = read_optional_header(file, file_size, kind, &headers);
     if (error != PeOk) {
         return error;
     }
@@ -442,7 +471,7 @@ pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, PeHeaders *out)
         return error;
     }
 
-    error = check_entry_point(&headers);
+    error = check_entry_point(&headers, kind);
     if (error != PeOk) {
         return error;
     }
