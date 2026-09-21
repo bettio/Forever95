@@ -929,3 +929,54 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: section_text PASS")
     endforeach()
 endif()
+
+# M14 and M15 run what Visual C++ 2.0 itself linked inside Windows 95, so
+# nothing here is compiled and nothing needs the fixture toolchain. The bytes
+# are pinned by hash (ADR-038); tests/historical/README.md records where they
+# came from and what they do.
+forever95_local_binary(FOREVER95_VC2_EMPTY_MAIN
+    "apps/w95t/C13EMPTY.EXE"
+    "a39c69538155e06b1e9ff6b4f1d66e8a46edb46908a86cde53dbdc234c7ee28e")
+
+# M14: an empty main() through the whole CRT and out through ExitProcess. The
+# import lines are asserted from this file's own copy of the list, as for M13.
+if(FOREVER95_VC2_EMPTY_MAIN)
+    forever95_add_qemu_test(
+        NAME crt.vc2.empty_main
+        APP "${FOREVER95_VC2_EMPTY_MAIN}"
+        LABELS "crt;historical;local"
+        EXPECT
+            "TEST_BEGIN: crt.vc2.empty_main"
+            "IMPORT: KERNEL32.DLL!GetCPInfo"
+            "IMPORT: KERNEL32.DLL!GetCommandLineA"
+            "IMPORT: KERNEL32.DLL!GetVersion"
+            "IMPORT: KERNEL32.DLL!ExitProcess"
+            "IMPORT: KERNEL32.DLL!RtlUnwind"
+            "IMPORT: KERNEL32.DLL!UnhandledExceptionFilter"
+            "IMPORT: KERNEL32.DLL!GetModuleFileNameA"
+            "IMPORT: KERNEL32.DLL!GetACP"
+            "IMPORT: KERNEL32.DLL!GetOEMCP"
+            "IMPORT: KERNEL32.DLL!GetEnvironmentStrings"
+            "IMPORT: KERNEL32.DLL!GetStdHandle"
+            "IMPORT: KERNEL32.DLL!GetFileType"
+            "IMPORT: KERNEL32.DLL!GetStartupInfoA"
+            "IMPORT: KERNEL32.DLL!VirtualFree"
+            "IMPORT: KERNEL32.DLL!VirtualAlloc"
+            "IMPORT: KERNEL32.DLL!WriteFile"
+            "IMPORT: KERNEL32.DLL!GetLastError"
+            "CHECK: crt_import_set PASS"
+            "APP: entered"
+            "CHECK: kernel_stack_restored PASS"
+            "APP_EXIT: 0"
+            "CHECK: exit_code PASS"
+            "CHECK: crt_heap_reserved PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP_STDOUT:"
+            "PE_ERROR:"
+            "IMPORT_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+endif()

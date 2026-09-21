@@ -14,6 +14,7 @@ include(CTest)
 include(cmake/Forever95Tools.cmake)
 include(cmake/PeFixtures.cmake)
 include(cmake/QemuTest.cmake)
+include(cmake/HistoricalBinaries.cmake)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 

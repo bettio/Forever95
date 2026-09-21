@@ -61,6 +61,8 @@
 
 #define PE_RELOC_SUITE "pe.reloc"
 
+#define CRT_VC2_EMPTY_MAIN_SUITE "crt.vc2.empty_main"
+
 /* More than the M17 program has, and a table with more is a failed check. */
 #define RELOC_SITES_CAPACITY 128
 
@@ -1034,15 +1036,21 @@ static const char *const historical_imports[] = {
 
 #define HISTORICAL_IMPORTS_LEN (sizeof(historical_imports) / sizeof(historical_imports[0]))
 
-static size_t historical_import_index(const char *name)
+/* The longest list any suite holds an image to; M15 needs twenty-two. */
+#define IMPORT_SET_CAPACITY 32
+
+_Static_assert(HISTORICAL_IMPORTS_LEN <= IMPORT_SET_CAPACITY,
+               "the historical import list does not fit an import set");
+
+static size_t import_set_index(const char *const *names, size_t count, const char *name)
 {
-    for (size_t index = 0; index < HISTORICAL_IMPORTS_LEN; index++) {
-        if (strcmp(historical_imports[index], name) == 0) {
+    for (size_t index = 0; index < count; index++) {
+        if (strcmp(names[index], name) == 0) {
             return index;
         }
     }
 
-    return HISTORICAL_IMPORTS_LEN;
+    return count;
 }
 
 static uint32_t image_u32(uint32_t rva)
@@ -1066,15 +1074,19 @@ static const char *image_text(uint32_t rva)
  * DLL, every name on the list exactly once, and each IAT slot patched with a
  * kernel address no other slot shares.
  */
-static bool historical_import_set_matches(void)
+static bool import_set_matches(const char *const *names, size_t count)
 {
     const PeHeaders *headers = &loaded_image.headers;
     IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     PhysRange kernel = boot_memory_kernel_range();
-    uint32_t addresses[HISTORICAL_IMPORTS_LEN];
-    bool seen[HISTORICAL_IMPORTS_LEN] = {false};
+    uint32_t addresses[IMPORT_SET_CAPACITY];
+    bool seen[IMPORT_SET_CAPACITY] = {false};
     size_t found = 0;
     bool matches = true;
+
+    if (count > IMPORT_SET_CAPACITY) {
+        return false;
+    }
 
     if (directory.VirtualAddress == 0) {
         return false;
@@ -1116,16 +1128,16 @@ static bool historical_import_set_matches(void)
         serial_write("IMPORT: " PE_SUPPORTED_DLL_NAME "!");
         serial_write_line(name);
 
-        size_t index = historical_import_index(name);
+        size_t index = import_set_index(names, count, name);
         uint32_t address = image_u32(iat + slot * PE_THUNK_SIZE);
 
-        if (index == HISTORICAL_IMPORTS_LEN || seen[index] || address < kernel.base ||
+        if (index == count || seen[index] || address < kernel.base ||
             address >= kernel.base + kernel.size) {
             matches = false;
             continue;
         }
 
-        for (size_t other = 0; other < HISTORICAL_IMPORTS_LEN; other++) {
+        for (size_t other = 0; other < count; other++) {
             if (seen[other] && addresses[other] == address) {
                 matches = false;
             }
@@ -1136,7 +1148,7 @@ static bool historical_import_set_matches(void)
         found++;
     }
 
-    return matches && found == HISTORICAL_IMPORTS_LEN;
+    return matches && found == count;
 }
 
 /*
@@ -1162,7 +1174,8 @@ static void run_historical_import_checks(const SuiteContext *context)
         return;
     }
 
-    qemu_test_check("historical_import_set", historical_import_set_matches());
+    qemu_test_check("historical_import_set",
+                    import_set_matches(historical_imports, HISTORICAL_IMPORTS_LEN));
 
     process_outcome_t outcome =
         process_run_image(loaded_image.entry_point, stack.base + stack.size);
@@ -1178,6 +1191,94 @@ static void run_historical_import_checks(const SuiteContext *context)
 
     /* The program exits zero only if all seventeen slots were distinct. */
     qemu_test_check("exit_code", process_exit_code() == 0);
+}
+
+/*
+ * What the preserved programs' CRT does before main() that the kernel can see
+ * afterwards. An empty main() leaves no other trace but its exit status, and
+ * the memory that its runtime reserves for a heap before it. Nothing releases
+ * a reservation at exit (ADR-032), so it is still there to count.
+ */
+static size_t program_reservation_count(void)
+{
+    const RegionMap *map = process_memory();
+    size_t count = 0;
+
+    for (size_t index = 0; index < REGIONS_CAPACITY; index++) {
+        if (map->regions[index].used && map->regions[index].kind == RegionReservation) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/*
+ * M14 and M15: a program exactly as Visual C++ 2.0 linked it (ADR-038). The
+ * import table is held to the suite's own list before entry, so a program that
+ * would need something the kernel lacks is named before it runs rather than
+ * found out part way through its CRT.
+ */
+static void run_crt_checks(const SuiteContext *context, const char *const *imports,
+                           size_t imports_len)
+{
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("crt_import_set", false);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("crt_import_set", false);
+        return;
+    }
+
+    qemu_test_check("crt_import_set", import_set_matches(imports, imports_len));
+
+    serial_write("DEBUG: app_entry=");
+    serial_write_hex8(loaded_image.entry_point);
+    serial_putc('\n');
+
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        qemu_test_check("exit_code", false);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    /* Both programs return 0 from main(), and exit() hands that to ExitProcess. */
+    qemu_test_check("exit_code", process_exit_code() == 0);
+
+    size_t reservations = program_reservation_count();
+
+    serial_write("DEBUG: crt_reservations=");
+    serial_write_dec(reservations);
+    serial_putc('\n');
+
+    qemu_test_check("crt_heap_reserved", reservations > 0);
+}
+
+/*
+ * The empty program imports exactly what Pietrek lists for main(){}, which is
+ * what M13 already holds the registry to, so it is held to the same list.
+ */
+static void run_crt_empty_main_checks(const SuiteContext *context)
+{
+    run_crt_checks(context, historical_imports, HISTORICAL_IMPORTS_LEN);
 }
 
 /*
@@ -1668,5 +1769,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {
         run_reloc_checks(context);
+    } else if (strcmp(name, CRT_VC2_EMPTY_MAIN_SUITE) == 0) {
+        run_crt_empty_main_checks(context);
     }
 }
