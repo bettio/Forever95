@@ -93,6 +93,13 @@
 #define APP_DLL_DEPENDENCY 0x0010
 #define APP_DLL_STACK_BALANCE 0x0020
 
+/* pe.dll_attach, one bit per check the M18 attach program makes. */
+#define APP_ATTACH_ONCE 0x0001
+#define APP_ATTACH_ORDER 0x0002
+#define APP_ATTACH_RESERVED 0x0004
+#define APP_ATTACH_INSTANCE 0x0008
+#define APP_ATTACH_STACK_BALANCE 0x0010
+
 /* k32.handles, one bit per check the handle lifetime program makes. */
 #define APP_HANDLES_CLOSE_BAD 0x0001
 #define APP_HANDLES_CLOSE_STD_STALE 0x0002

@@ -1,0 +1,4 @@
+LIBRARY LIBC.DLL
+EXPORTS
+LibCImageBase@0
+LibCInstance DATA

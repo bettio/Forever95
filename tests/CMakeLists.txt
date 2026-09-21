@@ -483,6 +483,89 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "TEST_RESULT: PASS")
     endforeach()
 
+    # M18 DllMain. LIBC imports LIBD, so LIBD attaches first and detaches last.
+    forever95_build_pe_library(
+        NAME LIBD.DLL
+        SOURCE lib_d.c
+        EXPORTS lib_d.def
+        DEF kernel32_attach_dll.def
+        ENTRY _DllMain@12
+        IMAGE_BASE 0x10100000
+        OUT_VARIABLE FOREVER95_LIBD_FIXTURE)
+
+    forever95_build_pe_library(
+        NAME LIBC.DLL
+        SOURCE lib_c.c
+        EXPORTS lib_c.def
+        DEF kernel32_attach_dll.def
+        LIBRARIES lib_d_libc.def
+        ENTRY _DllMain@12
+        OUT_VARIABLE FOREVER95_LIBC_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_attach
+        SOURCE app_attach.c
+        DEF kernel32_attach.def
+        LIBRARIES lib_c.def lib_d_app.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_ATTACH_FIXTURE)
+
+    # The detaches finish the line the program started, in reverse attach order
+    # and each told the process is ending.
+    forever95_add_qemu_test(
+        NAME pe.dll_attach
+        APP "${FOREVER95_APP_ATTACH_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBC_FIXTURE}" "${FOREVER95_LIBD_FIXTURE}"
+        MEMORY 512
+        LABELS "pe;dll"
+        EXPECT
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: attach_once PASS"
+            "CHECK: attach_order PASS"
+            "CHECK: attach_reserved PASS"
+            "CHECK: attach_instance PASS"
+            "CHECK: stack_balance PASS"
+            "APP_STDOUT: DETACH=CD"
+            "CHECK: dll_detached PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_build_pe_library(
+        NAME LIBF.DLL
+        SOURCE lib_f.c
+        EXPORTS lib_f.def
+        ENTRY _DllMain@12
+        OUT_VARIABLE FOREVER95_LIBF_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_refused
+        SOURCE app_refused.c
+        DEF kernel32_attach.def
+        LIBRARIES lib_f.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_REFUSED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME pe.dll_init_failed
+        SUITE pe.dll_attach
+        APP "${FOREVER95_APP_REFUSED_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBF_FIXTURE}"
+        MEMORY 512
+        LABELS "pe;dll;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP: fault DllMain LIBF.DLL"
+        REJECT
+            "APP_STDOUT:"
+            "APP_EXIT:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME pe.not_executable
         SUITE pe.parse

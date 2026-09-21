@@ -1,0 +1,7 @@
+LIBRARY LIBD.DLL
+EXPORTS
+LibDRecord@4
+LibDImageBase@0
+LibDSequence DATA
+LibDSequenceLen DATA
+LibDInstance DATA

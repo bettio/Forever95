@@ -126,6 +126,16 @@ bool process_add_image(PhysRange image);
 ModuleRegistry *process_modules(void);
 
 /**
+ * @brief Send DLL_PROCESS_ATTACH to every DLL loaded with the program
+ *
+ * Called by process_enter on the program's stack, after the switch and before
+ * the program's entry point, so the entry point starts with exactly the state
+ * it always had. A DllMain that refuses stops the process before the program
+ * runs (ADR-044).
+ */
+void process_attach_static(void);
+
+/**
  * @brief The program's reservations and commitments
  */
 RegionMap *process_memory(void);

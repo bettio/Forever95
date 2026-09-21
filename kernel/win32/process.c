@@ -10,6 +10,7 @@
 #include "char_device.h"
 #include "handles.h"
 #include "kernel32.h"
+#include "libk.h"
 #include "panic.h"
 #include "serial.h"
 
@@ -23,6 +24,7 @@ typedef struct
     uint32_t exit_code;
     bool running;
     bool failed;
+    bool detaching;
 } ProcessState;
 
 static ProcessState process_state;
@@ -92,6 +94,41 @@ __attribute__((noreturn)) void process_leave(void);
 static void entry_returned(void)
 {
     process_exit(0);
+}
+
+typedef BOOL(WINAPI *DllEntryPoint)(uint32_t hinstDLL, DWORD fdwReason, void *lpvReserved);
+
+/*
+ * lpvReserved is non-NULL for a DLL loaded with the process and for the
+ * detach at process exit, which is how a DllMain tells those apart from
+ * LoadLibraryA and FreeLibrary (ADR-044). The call is an ordinary one: this
+ * runs on the program's stack with its FS loaded, and the DLL's __stdcall
+ * entry point takes its own arguments off that stack.
+ */
+static bool call_entry_for_process(const Module *module, uint32_t reason)
+{
+    DllEntryPoint entry =
+        (DllEntryPoint) (uintptr_t) (module->image.base + module->headers.address_of_entry_point);
+
+    return entry(module->image.base, reason, (void *) 1) != 0;
+}
+
+void process_attach_static(void)
+{
+    /* "DllMain " and the module name, which ADR-031's fault line carries. */
+    static char reason[sizeof("DllMain ") + MODULES_NAME_SIZE];
+
+    const Module *refused = modules_attach(&process_module_registry, call_entry_for_process);
+
+    if (refused == NULL) {
+        return;
+    }
+
+    memcpy(reason, "DllMain ", sizeof("DllMain ") - 1);
+    memcpy(&reason[sizeof("DllMain ") - 1], refused->name, sizeof(refused->name));
+
+    /* Windows 95 does not start a process one of whose DLLs refused to. */
+    process_abort(reason);
 }
 
 void process_init(void)
@@ -255,6 +292,7 @@ process_outcome_t process_run_image(uint32_t entry, uint32_t stack_top)
 {
     process_state.exit_code = 0;
     process_state.failed = false;
+    process_state.detaching = false;
     process_state.running = true;
 
     process_enter(entry, stack_top, entry_returned);
@@ -276,6 +314,16 @@ __attribute__((noreturn)) void process_exit(uint32_t code)
     }
 
     process_state.exit_code = code;
+
+    /*
+     * Every DLL hears the process end before its output is flushed, since a
+     * detach may still write. One that calls ExitProcess itself ends the
+     * process there, without starting the detach again (ADR-044).
+     */
+    if (!process_state.detaching) {
+        process_state.detaching = true;
+        modules_detach(&process_module_registry, call_entry_for_process);
+    }
 
     process_flush_output();
 

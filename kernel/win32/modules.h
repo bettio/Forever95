@@ -63,6 +63,8 @@ typedef struct
      */
     bool pinned;
     bool in_use;
+    /* DllMain has accepted DLL_PROCESS_ATTACH and not yet seen the detach. */
+    bool attached;
     uint32_t references;
     /* Registry slots this module holds a reference on through its imports. */
     uint8_t dependencies[MODULES_CAPACITY];
@@ -166,6 +168,33 @@ pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_
  * @return The index-th module, or NULL past the end
  */
 const Module *modules_in_order(const ModuleRegistry *registry, size_t index);
+
+/*
+ * Calls a module's entry point with one DLL_PROCESS_* reason. The registry
+ * decides who is called and in what order; how a call into the program's
+ * address space is made is the caller's business.
+ */
+typedef bool (*module_entry_call_t)(const Module *module, uint32_t reason);
+
+/**
+ * @brief Attach every ready module that has not been, dependencies first
+ *
+ * A module with no entry point has nothing to call and counts as attached.
+ *
+ * @param registry Registry whose modules to attach
+ * @param call Makes the DLL_PROCESS_ATTACH call; false is a refusal
+ * @return NULL, or the first module that refused, which stays unattached and
+ * leaves every module after it unattached as well
+ */
+const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call);
+
+/**
+ * @brief Detach every attached module, in the reverse of the attach order
+ *
+ * Each module is marked detached before it is called, so a detach that ends
+ * the process part way through never calls the same module twice.
+ */
+void modules_detach(ModuleRegistry *registry, module_entry_call_t call);
 
 /**
  * @brief Name the innermost import that failed since modules_init

@@ -77,6 +77,8 @@
 
 #define PE_DLL_IMPORTS_SUITE "pe.dll_imports"
 
+#define PE_DLL_ATTACH_SUITE "pe.dll_attach"
+
 #define CRT_VC2_EMPTY_MAIN_SUITE "crt.vc2.empty_main"
 
 #define CRT_VC2_HELLO_SUITE "crt.vc2.hello"
@@ -2160,6 +2162,52 @@ static void run_dll_import_checks(const SuiteContext *context)
     run_loaded_application(stack, dll_checks, checks_len);
 }
 
+/*
+ * The program sees the attaches; only the kernel can see that every DLL was
+ * detached again once the process ended, the ones without a letter to write
+ * included.
+ */
+static void run_dll_attach_checks(const SuiteContext *context)
+{
+    static const AppCheck attach_checks[] = {
+        {"attach_once", APP_ATTACH_ONCE},
+        {"attach_order", APP_ATTACH_ORDER},
+        {"attach_reserved", APP_ATTACH_RESERVED},
+        {"attach_instance", APP_ATTACH_INSTANCE},
+        {"stack_balance", APP_ATTACH_STACK_BALANCE},
+    };
+    const size_t checks_len = sizeof(attach_checks) / sizeof(attach_checks[0]);
+
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        report_app_checks(attach_checks, checks_len, 0);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        report_app_checks(attach_checks, checks_len, 0);
+        return;
+    }
+
+    run_loaded_application(stack, attach_checks, checks_len);
+
+    const ModuleRegistry *registry = process_modules();
+    size_t modules_len = 0;
+    bool detached = true;
+
+    for (const Module *module; (module = modules_in_order(registry, modules_len)) != NULL;
+         modules_len++) {
+        detached = detached && !module->attached;
+    }
+
+    qemu_test_check("dll_detached", detached && modules_len == 2);
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -2206,6 +2254,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_reloc_checks(context);
     } else if (strcmp(name, PE_DLL_IMPORTS_SUITE) == 0) {
         run_dll_import_checks(context);
+    } else if (strcmp(name, PE_DLL_ATTACH_SUITE) == 0) {
+        run_dll_attach_checks(context);
     } else if (strcmp(name, CRT_VC2_EMPTY_MAIN_SUITE) == 0) {
         run_crt_empty_main_checks(context);
     } else if (strcmp(name, CRT_VC2_HELLO_SUITE) == 0) {

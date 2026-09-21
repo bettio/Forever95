@@ -10,6 +10,10 @@
 
 #define DEFAULT_EXTENSION ".DLL"
 
+/* winnt.h's values, which DllMain receives as fdwReason. */
+#define DLL_PROCESS_DETACH 0
+#define DLL_PROCESS_ATTACH 1
+
 void modules_init(ModuleRegistry *registry, const ModuleLoader *loader)
 {
     memset(registry, 0, sizeof(*registry));
@@ -381,6 +385,42 @@ const Module *modules_in_order(const ModuleRegistry *registry, size_t index)
     }
 
     return &registry->modules[registry->order[index]];
+}
+
+const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call)
+{
+    for (size_t i = 0; i < registry->order_len; i++) {
+        Module *module = &registry->modules[registry->order[i]];
+
+        if (module->attached) {
+            continue;
+        }
+
+        if (module->headers.address_of_entry_point != 0 && !call(module, DLL_PROCESS_ATTACH)) {
+            return module;
+        }
+
+        module->attached = true;
+    }
+
+    return NULL;
+}
+
+void modules_detach(ModuleRegistry *registry, module_entry_call_t call)
+{
+    for (size_t i = registry->order_len; i > 0; i--) {
+        Module *module = &registry->modules[registry->order[i - 1]];
+
+        if (!module->attached) {
+            continue;
+        }
+
+        module->attached = false;
+
+        if (module->headers.address_of_entry_point != 0) {
+            call(module, DLL_PROCESS_DETACH);
+        }
+    }
 }
 
 bool modules_failure(const ModuleRegistry *registry, const char **dll_out, const char **symbol_out)

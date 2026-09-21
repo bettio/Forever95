@@ -67,6 +67,15 @@ process_enter:
     call serial_write_line
     addl $4, %esp
 
+    /*
+     * The DLLs loaded with the program are attached here, on its stack and
+     * with its FS, because a DllMain is the program's code. The entry point
+     * and the return stub are in callee-saved registers, and the call leaves
+     * ESP back at the stack top, so the program starts exactly as it would
+     * without them. ADR-044.
+     */
+    call process_attach_static
+
     /* Where the entry point goes if it returns instead of exiting. */
     pushl %edi
     cld
