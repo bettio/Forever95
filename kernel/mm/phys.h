@@ -15,6 +15,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "range.h"
+
 /** Available regions kept from the boot memory map. */
 #define PHYS_USABLE_CAPACITY 16
 
@@ -38,12 +40,6 @@ extern "C" {
  * base plus length is exactly 2^32, which would otherwise wrap to zero.
  */
 #define PHYS_MAXIMUM_ADDRESS 0xFFF00000U
-
-typedef struct
-{
-    uint32_t base;
-    uint32_t size;
-} PhysRange;
 
 typedef enum
 {

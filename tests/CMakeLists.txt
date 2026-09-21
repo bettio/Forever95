@@ -21,6 +21,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
+        "${CMAKE_SOURCE_DIR}/kernel/mm/range.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/imports.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/map.c"
