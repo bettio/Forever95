@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+WideCharToMultiByte@32
+GetLastError@0
+GetStdHandle@4
+WriteFile@20
+ExitProcess@4

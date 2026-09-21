@@ -382,6 +382,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_HANDLES_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_wctomb
+        SOURCE app_wctomb.c
+        DEF kernel32_wctomb.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WCTMB_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_mem
         SOURCE app_mem.c
         DEF kernel32_mem.def
@@ -810,6 +817,44 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "APP_STDOUT: FLUSH=AB${FOREVER95_LF}"
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # WideCharToMultiByte over both code pages. The bytes the program got back
+    # are printed as well as judged: E-ACUTE-OEM=82 beside E-ACUTE-ANSI=E9 is
+    # CP_OEMCP and CP_ACP resolving to different pages, which GetCPInfo alone
+    # never could show.
+    forever95_add_qemu_test(
+        NAME k32.widechar
+        APP "${FOREVER95_APP_WCTMB_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.widechar"
+            "APP: entered"
+            "APP_STDOUT: WCTMB=HELLO${FOREVER95_LF}"
+            "APP_STDOUT: E-ACUTE-OEM=82${FOREVER95_LF}"
+            "APP_STDOUT: E-ACUTE-ANSI=E9${FOREVER95_LF}"
+            "CHECK: wctomb_ascii PASS"
+            "CHECK: wctomb_size_query PASS"
+            "CHECK: wctomb_terminator PASS"
+            "CHECK: wctomb_insufficient PASS"
+            "CHECK: wctomb_default_char PASS"
+            "CHECK: wctomb_custom_default PASS"
+            "CHECK: wctomb_cp1252 PASS"
+            "CHECK: wctomb_cp437 PASS"
+            "CHECK: wctomb_bad_codepage PASS"
+            "CHECK: wctomb_bad_flags PASS"
+            "CHECK: wctomb_accepted_flags PASS"
+            "CHECK: wctomb_bad_buffers PASS"
+            "CHECK: wctomb_last_error PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "PE_ERROR:"
             "K32_UNIMPLEMENTED:"
             "APP: fault"

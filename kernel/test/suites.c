@@ -57,6 +57,8 @@
 
 #define K32_HANDLES_SUITE "k32.handles"
 
+#define K32_WIDECHAR_SUITE "k32.widechar"
+
 #define K32_VIRTUAL_ALLOC_SUITE "k32.virtualalloc"
 
 #define K32_SEH_SUITE "k32.seh"
@@ -1223,6 +1225,34 @@ static void run_handles_checks(const SuiteContext *context)
 }
 
 /*
+ * WideCharToMultiByte, which the Visual C++ 2.0 printf program imports for
+ * wctomb (ADR-041). Whether anything was written past where it should stop is
+ * only visible from the program's own buffers.
+ */
+static void run_widechar_checks(const SuiteContext *context)
+{
+    static const AppCheck widechar_checks[] = {
+        {"wctomb_ascii", APP_WCTMB_ASCII},
+        {"wctomb_size_query", APP_WCTMB_SIZE_QUERY},
+        {"wctomb_terminator", APP_WCTMB_TERMINATOR},
+        {"wctomb_insufficient", APP_WCTMB_INSUFFICIENT},
+        {"wctomb_default_char", APP_WCTMB_DEFAULT_CHAR},
+        {"wctomb_custom_default", APP_WCTMB_CUSTOM_DEFAULT},
+        {"wctomb_cp1252", APP_WCTMB_CP1252},
+        {"wctomb_cp437", APP_WCTMB_CP437},
+        {"wctomb_bad_codepage", APP_WCTMB_BAD_CODEPAGE},
+        {"wctomb_bad_flags", APP_WCTMB_BAD_FLAGS},
+        {"wctomb_accepted_flags", APP_WCTMB_ACCEPTED_FLAGS},
+        {"wctomb_bad_buffers", APP_WCTMB_BAD_BUFFERS},
+        {"wctomb_last_error", APP_WCTMB_LAST_ERROR},
+        {"stack_balance", APP_WCTMB_STACK_BALANCE},
+    };
+    const size_t widechar_checks_len = sizeof(widechar_checks) / sizeof(widechar_checks[0]);
+
+    run_self_checking_application(context, widechar_checks, widechar_checks_len);
+}
+
+/*
  * What the preserved programs' CRT does before main() that the kernel can see
  * afterwards. An empty main() leaves no other trace but its exit status, and
  * the memory that its runtime reserves for a heap before it. Nothing releases
@@ -1794,6 +1824,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_nls_checks(context);
     } else if (strcmp(name, K32_HANDLES_SUITE) == 0) {
         run_handles_checks(context);
+    } else if (strcmp(name, K32_WIDECHAR_SUITE) == 0) {
+        run_widechar_checks(context);
     } else if (strcmp(name, K32_VIRTUAL_ALLOC_SUITE) == 0) {
         run_virtual_alloc_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {

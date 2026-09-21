@@ -32,6 +32,7 @@ typedef uint8_t BYTE;
 typedef uint16_t WORD;
 typedef uint32_t SIZE_T;
 typedef int32_t LONG;
+typedef uint16_t WCHAR;
 
 #define TRUE 1
 #define FALSE 0
@@ -50,6 +51,7 @@ typedef int32_t LONG;
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_INVALID_ADDRESS 487
+#define ERROR_INVALID_FLAGS 1004
 
 /*
  * The selectors are negative numbers passed as a DWORD, which is how a program
@@ -141,6 +143,15 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 
 #define CP_ACP 0
 #define CP_OEMCP 1
+
+/*
+ * The WideCharToMultiByte flags a Windows 95 program can pass. All four are
+ * about composed characters, and nothing here decomposes (ADR-041).
+ */
+#define WC_DISCARDNS 0x00000010
+#define WC_SEPCHARS 0x00000020
+#define WC_DEFAULTCHAR 0x00000040
+#define WC_COMPOSITECHECK 0x00000200
 
 #define MEM_COMMIT 0x00001000
 #define MEM_RESERVE 0x00002000

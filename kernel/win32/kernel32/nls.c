@@ -71,3 +71,77 @@ BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo)
 
     return TRUE;
 }
+
+#define WC_ACCEPTED_FLAGS (WC_COMPOSITECHECK | WC_DISCARDNS | WC_SEPCHARS | WC_DEFAULTCHAR)
+
+int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lpWideCharStr,
+                                   int cchWideChar, char *lpMultiByteStr, int cbMultiByte,
+                                   const char *lpDefaultChar, BOOL *lpUsedDefaultChar)
+{
+    UINT code_page = resolve_code_page(CodePage);
+
+    if (!codepage_is_supported(code_page)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    if ((dwFlags & ~WC_ACCEPTED_FLAGS) != 0) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return 0;
+    }
+
+    if (lpWideCharStr == NULL || cchWideChar == 0 || cchWideChar < -1 || cbMultiByte < 0 ||
+        (cbMultiByte > 0 && lpMultiByteStr == NULL)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    /* -1 means through the terminator, which is converted like any other unit. */
+    uint32_t length = (uint32_t) cchWideChar;
+
+    if (cchWideChar == -1) {
+        length = 0;
+
+        while (lpWideCharStr[length] != 0) {
+            length++;
+        }
+
+        length++;
+    }
+
+    /*
+     * Every unit becomes one byte, so the length is known before anything is
+     * converted, and a result that does not fit is refused before a byte of the
+     * caller's buffer is touched (ADR-041).
+     */
+    if (cbMultiByte != 0 && length > (uint32_t) cbMultiByte) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
+    }
+
+    char default_char = lpDefaultChar != NULL ? *lpDefaultChar : '?';
+    bool used_default = false;
+
+    for (uint32_t index = 0; index < length; index++) {
+        uint8_t byte;
+
+        if (!codepage_from_unicode(code_page, lpWideCharStr[index], &byte)) {
+            byte = (uint8_t) default_char;
+            used_default = true;
+        }
+
+        if (cbMultiByte != 0) {
+            lpMultiByteStr[index] = (char) byte;
+        }
+    }
+
+    if (lpUsedDefaultChar != NULL) {
+        *lpUsedDefaultChar = used_default ? TRUE : FALSE;
+    }
+
+    return (int) length;
+}

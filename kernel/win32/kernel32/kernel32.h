@@ -55,7 +55,8 @@ extern "C" {
     X(SetStdHandle)                                                                                \
     X(CloseHandle)                                                                                 \
     X(FlushFileBuffers)                                                                            \
-    X(SetFilePointer)
+    X(SetFilePointer)                                                                              \
+    X(WideCharToMultiByte)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
@@ -78,7 +79,8 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 /* Implemented, so declared with the signatures their callers were compiled
    against rather than as generated stubs. The argument bytes each one removes
    follow from the declaration, which is the whole reason the count is never
-   written out by hand: WriteFile and ReadFile remove 20, VirtualAlloc and
+   written out by hand: WideCharToMultiByte removes 32, WriteFile and
+   ReadFile 20, VirtualAlloc and
    SetFilePointer 16, VirtualFree 12, SetStdHandle 8, CloseHandle and
    FlushFileBuffers 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
@@ -119,6 +121,10 @@ UINT WINAPI k32_GetACP(void);
 UINT WINAPI k32_GetOEMCP(void);
 
 BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo);
+
+int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lpWideCharStr,
+                                   int cchWideChar, char *lpMultiByteStr, int cbMultiByte,
+                                   const char *lpDefaultChar, BOOL *lpUsedDefaultChar);
 
 void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocationType,
                               DWORD flProtect);
