@@ -5,3 +5,6 @@
 /build/
 /opt/
 *.iso
+
+# Raw Windows 95 disk images (supplied out of band, never committed).
+*.img
