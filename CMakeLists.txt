@@ -52,6 +52,7 @@ add_executable(kernel.elf
     kernel/arch/i386/exceptions.S
     kernel/arch/i386/gdt.c
     kernel/arch/i386/idt.c
+    kernel/arch/i386/paging.c
     kernel/arch/i386/serial.c
     kernel/boot/app_load.c
     kernel/boot/boot_info.c

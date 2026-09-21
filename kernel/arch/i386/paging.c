@@ -1,0 +1,63 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "paging.h"
+
+#include "physmap.h"
+
+static VmSpace kernel_space;
+
+static uint32_t page_down(uint32_t address)
+{
+    return address & ~(VM_PAGE_SIZE - 1);
+}
+
+static uint32_t page_up(uint64_t address)
+{
+    return (uint32_t) ((address + VM_PAGE_SIZE - 1) & ~(uint64_t) (VM_PAGE_SIZE - 1));
+}
+
+static uint32_t top_of_ram(const PhysAllocator *allocator)
+{
+    uint64_t top = 0;
+
+    for (size_t i = 0; i < allocator->usable_len; i++) {
+        uint64_t end = range_end(allocator->usable[i]);
+
+        if (end > top) {
+            top = end;
+        }
+    }
+
+    return top > PHYSMAP_SIZE ? PHYSMAP_SIZE : page_up(top);
+}
+
+bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
+{
+    if (vm_space_init(&kernel_space, allocator) != VmOk) {
+        return false;
+    }
+
+    uint32_t start = page_down(kernel_image.base);
+    uint32_t end = page_up(range_end(kernel_image));
+
+    if (vm_map_range(&kernel_space, start, start, end - start, VmPageWritable) != VmOk) {
+        return false;
+    }
+
+    /*
+     * Everything below the top of RAM, the legacy holes under 1 MiB included:
+     * the map is supervisor only, and a hole the kernel never reads through
+     * costs a few page entries and no frame.
+     */
+    return vm_map_range(&kernel_space, PHYSMAP_BASE, 0, top_of_ram(allocator), VmPageWritable) ==
+           VmOk;
+}
+
+VmSpace *paging_kernel_space(void)
+{
+    return &kernel_space;
+}

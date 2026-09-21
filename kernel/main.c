@@ -15,8 +15,10 @@
 #include "idt.h"
 #include "libk.h"
 #include "multiboot1.h"
+#include "paging.h"
 #include "panic.h"
 #include "phys.h"
+#include "physmap.h"
 #include "qemu_test.h"
 #include "serial.h"
 #include "suites.h"
@@ -122,6 +124,26 @@ static void report_boot_information(uint32_t multiboot_magic, uint32_t multiboot
                     application != NULL && boot_module_size(application) > 0);
 }
 
+/*
+ * The kernel runs where it was loaded, reaches RAM through the direct map,
+ * and nothing else is mapped: not page 0, and not the reserved kernel space
+ * above the direct map (ADR-051).
+ */
+static bool is_kernel_space_sound(PhysRange kernel_image)
+{
+    const VmSpace *space = paging_kernel_space();
+    uint32_t pa;
+    uint32_t flags;
+
+    bool kernel = vm_lookup(space, kernel_image.base, &pa, &flags) && pa == kernel_image.base &&
+                  (flags & VmPageUser) == 0;
+    bool physmap = vm_lookup(space, PHYSMAP_BASE + kernel_image.base, &pa, &flags) &&
+                   pa == kernel_image.base && (flags & VmPageUser) == 0;
+
+    return kernel && physmap && !vm_lookup(space, 0, NULL, NULL) &&
+           !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
+}
+
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr);
 
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
@@ -154,6 +176,10 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     qemu_test_check("boot_objects",
                     boot_objects_build(&boot_objects, &boot_info, &phys_allocator,
                                        boot_memory_kernel_range()) == BootObjectsOk);
+
+    PhysRange kernel_image = boot_memory_kernel_range();
+    qemu_test_check("kernel_space", paging_build_kernel_space(&phys_allocator, kernel_image) &&
+                                        is_kernel_space_sound(kernel_image));
 
     SuiteContext context = {&boot_info, &phys_allocator, &boot_objects};
     suites_run(suite, &context);

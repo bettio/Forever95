@@ -117,6 +117,7 @@ forever95_add_qemu_test(
         "CHECK: gdt PASS"
         "CHECK: idt PASS"
         "CHECK: stack PASS"
+        "CHECK: kernel_space PASS"
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"

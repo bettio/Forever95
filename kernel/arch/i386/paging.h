@@ -1,0 +1,46 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _PAGING_H_
+#define _PAGING_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "phys.h"
+#include "vm.h"
+
+/**
+ * @brief Build the kernel's page directory
+ *
+ * The kernel image is mapped where it runs, page by page, and physical memory
+ * up to the top of usable RAM is mapped at PHYSMAP_BASE, both supervisor only
+ * (ADR-051). Nothing else: page 0 stays unmapped so a null pointer faults,
+ * and no other RAM is reachable at its own address.
+ *
+ * @param allocator Where the directory and its tables come from
+ * @param kernel_image The kernel image's physical range
+ * @return Whether every mapping could be made
+ */
+bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image);
+
+/**
+ * @brief The kernel's address space, the only one until processes get their own
+ *
+ * A single global: until TG11 gives each process a directory, every layer
+ * that maps something maps it here.
+ */
+VmSpace *paging_kernel_space(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _PAGING_H_ */
