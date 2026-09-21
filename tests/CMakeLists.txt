@@ -1605,3 +1605,47 @@ forever95_add_qemu_test(
         "CHECK: dll_unloaded PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
+
+# ADR-050: nothing the kernel or a test program contains may need a CPU later
+# than the 80386. QEMU cannot show it, so the disassembly is read instead. The
+# preserved binaries are left out: they are not ours to change, and Visual C++
+# 2.0 could not emit any of these.
+get_property(FOREVER95_AUDIT_PE_FILES GLOBAL PROPERTY FOREVER95_AUDIT_PE_FILES)
+set(FOREVER95_AUDIT_ARGUMENTS
+    "${CMAKE_SOURCE_DIR}/tools/audit_i386.py"
+    --objdump "${CMAKE_OBJDUMP}" --elf $<TARGET_FILE:kernel.elf>)
+if(FOREVER95_AUDIT_PE_FILES AND FOREVER95_FIXTURE_OBJDUMP)
+    list(APPEND FOREVER95_AUDIT_ARGUMENTS
+        --pe-objdump "${FOREVER95_FIXTURE_OBJDUMP}" --pe ${FOREVER95_AUDIT_PE_FILES})
+endif()
+
+add_custom_target(check-i386
+    COMMAND ${Python3_EXECUTABLE} ${FOREVER95_AUDIT_ARGUMENTS}
+    DEPENDS kernel.elf
+    COMMENT "Auditing for instructions later than the 80386"
+    VERBATIM)
+
+add_test(NAME build.i386_audit COMMAND ${Python3_EXECUTABLE} ${FOREVER95_AUDIT_ARGUMENTS})
+set_tests_properties(build.i386_audit PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "I386_AUDIT: PASS")
+
+# The audit is only worth something if it can refuse, so it is also run over
+# an object made of nothing but what it must refuse.
+set(FOREVER95_AUDIT_FORBIDDEN "${CMAKE_CURRENT_BINARY_DIR}/audit/forbidden.o")
+add_custom_command(
+    OUTPUT "${FOREVER95_AUDIT_FORBIDDEN}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/audit"
+    COMMAND "${CMAKE_ASM_COMPILER}" -c "${CMAKE_CURRENT_SOURCE_DIR}/audit/forbidden.S"
+            -o "${FOREVER95_AUDIT_FORBIDDEN}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/audit/forbidden.S"
+    COMMENT "Assembling the i386 audit's forbidden sample"
+    VERBATIM)
+add_custom_target(audit_forbidden ALL DEPENDS "${FOREVER95_AUDIT_FORBIDDEN}")
+
+add_test(NAME build.i386_audit_rejects
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/audit_i386.py"
+            --objdump "${CMAKE_OBJDUMP}" --elf "${FOREVER95_AUDIT_FORBIDDEN}")
+set_tests_properties(build.i386_audit_rejects PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "I386_AUDIT: FAIL forbidden=bswap,cmov,cmpxchg,cpuid,xmm\n")

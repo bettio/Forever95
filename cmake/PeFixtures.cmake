@@ -14,6 +14,11 @@ find_program(FOREVER95_FIXTURE_DLLTOOL
     NAMES llvm-dlltool-21 llvm-dlltool-20 llvm-dlltool-19 llvm-dlltool)
 find_program(FOREVER95_FIXTURE_LD NAMES ld.bfd ld)
 
+# The cross binutils read ELF only, so the i386 audit (ADR-050) disassembles
+# the fixtures with llvm's objdump instead.
+find_program(FOREVER95_FIXTURE_OBJDUMP
+    NAMES llvm-objdump-21 llvm-objdump-20 llvm-objdump-19 llvm-objdump)
+
 set(FOREVER95_CAN_BUILD_PE_FIXTURES FALSE)
 
 if(FOREVER95_FIXTURE_CLANG AND FOREVER95_FIXTURE_DLLTOOL AND FOREVER95_FIXTURE_LD)
@@ -136,6 +141,9 @@ function(forever95_build_pe_fixture)
 
     add_custom_target(pe_fixture_build_${FIXTURE_NAME} ALL DEPENDS "${fixture_file}")
 
+    # Only well-formed images are audited: a malformed copy decodes as junk.
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${fixture_file}")
+
     set(${FIXTURE_OUT_VARIABLE} "${fixture_file}" PARENT_SCOPE)
 endfunction()
 
@@ -247,6 +255,8 @@ function(forever95_build_pe_library)
 
     string(MAKE_C_IDENTIFIER "${LIBRARY_NAME}" target_stem)
     add_custom_target(pe_library_build_${target_stem} ALL DEPENDS "${library_file}")
+
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${library_file}")
 
     set(${LIBRARY_OUT_VARIABLE} "${library_file}" PARENT_SCOPE)
 endfunction()
