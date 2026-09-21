@@ -16,6 +16,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_boot_objects.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_phys.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_frames.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vm.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_regions.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_pe.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_imports.c"
@@ -32,6 +33,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/mm/physmap.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/range.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/regions.c"
+        "${CMAKE_SOURCE_DIR}/kernel/mm/vm.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/imports.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/map.c"
@@ -41,7 +43,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames regions pe imports handles char_device reloc codepage exports)
+    set(host_test_suites libk boot_info boot_objects phys frames vm regions pe imports handles char_device reloc codepage exports)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

@@ -67,6 +67,7 @@ add_executable(kernel.elf
     kernel/mm/physmap.c
     kernel/mm/range.c
     kernel/mm/regions.c
+    kernel/mm/vm.c
     kernel/panic.c
     kernel/pe/imports.c
     kernel/pe/map.c

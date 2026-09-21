@@ -1,0 +1,236 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "vm.h"
+
+#include "frames.h"
+#include "physmap.h"
+
+#define ENTRIES_PER_TABLE 1024U
+#define ENTRY_FLAGS_MASK 0xFFFU
+#define ENTRY_FRAME_MASK (~ENTRY_FLAGS_MASK)
+#define PAGE_FLAGS_MASK (VmPagePresent | VmPageWritable | VmPageUser)
+
+static uint32_t directory_index(uint32_t va)
+{
+    return va >> 22;
+}
+
+static uint32_t table_index(uint32_t va)
+{
+    return (va >> 12) & (ENTRIES_PER_TABLE - 1);
+}
+
+static uint32_t *entries(uint32_t frame)
+{
+    return phys_to_virt(frame & ENTRY_FRAME_MASK);
+}
+
+static bool is_page_aligned(uint32_t address)
+{
+    return (address & (VM_PAGE_SIZE - 1)) == 0;
+}
+
+/*
+ * The hardware takes the stricter of the directory and table entry, so a
+ * table below the system arena is writable and user in its directory entry
+ * and every page decides for itself. One at or above it never carries the user
+ * bit, which keeps every system-arena page supervisor whatever its own entry
+ * says (protected-runtime spec §23, invariant 3).
+ */
+static uint32_t directory_entry_flags(uint32_t va)
+{
+    uint32_t flags = VmPagePresent | VmPageWritable;
+
+    return va < VM_USER_LIMIT ? flags | VmPageUser : flags;
+}
+
+static bool is_table_empty(const uint32_t *table)
+{
+    for (uint32_t i = 0; i < ENTRIES_PER_TABLE; i++) {
+        if (table[i] != 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void invalidate(const VmSpace *space)
+{
+    if (space->invalidate != NULL) {
+        space->invalidate();
+    }
+}
+
+static uint32_t *find_entry(const VmSpace *space, uint32_t va)
+{
+    uint32_t directory_entry = entries(space->directory)[directory_index(va)];
+
+    if ((directory_entry & VmPagePresent) == 0) {
+        return NULL;
+    }
+
+    return &entries(directory_entry)[table_index(va)];
+}
+
+/* Without invalidating, so a range pays for one flush rather than one per page. */
+static vm_error_t unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa)
+{
+    uint32_t *entry = find_entry(space, va);
+
+    if (entry == NULL || (*entry & VmPagePresent) == 0) {
+        return VmNotMapped;
+    }
+
+    if (old_pa != NULL) {
+        *old_pa = *entry & ENTRY_FRAME_MASK;
+    }
+    *entry = 0;
+
+    uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
+    if (is_table_empty(entries(*directory_entry))) {
+        frame_free(space->allocator, *directory_entry & ENTRY_FRAME_MASK);
+        *directory_entry = 0;
+    }
+
+    return VmOk;
+}
+
+vm_error_t vm_space_init(VmSpace *space, PhysAllocator *allocator)
+{
+    uint32_t directory;
+
+    if (frame_alloc(allocator, &directory) != PhysOk) {
+        return VmNoMemory;
+    }
+
+    space->allocator = allocator;
+    space->directory = directory;
+    space->invalidate = NULL;
+
+    return VmOk;
+}
+
+vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags)
+{
+    if (!is_page_aligned(va) || !is_page_aligned(pa)) {
+        return VmMisaligned;
+    }
+
+    if ((flags & VmPageUser) != 0 && (va < VM_USER_BASE || va >= VM_USER_LIMIT)) {
+        return VmOutsideUserArena;
+    }
+
+    uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
+
+    if ((*directory_entry & VmPagePresent) == 0) {
+        uint32_t table;
+
+        if (frame_alloc(space->allocator, &table) != PhysOk) {
+            return VmNoMemory;
+        }
+
+        *directory_entry = table | directory_entry_flags(va);
+    }
+
+    uint32_t *entry = &entries(*directory_entry)[table_index(va)];
+
+    if ((*entry & VmPagePresent) != 0) {
+        return VmAlreadyMapped;
+    }
+
+    /* A non-present entry is never cached, so adding one needs no flush. */
+    *entry = pa | (flags & PAGE_FLAGS_MASK) | VmPagePresent;
+
+    return VmOk;
+}
+
+vm_error_t vm_unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa)
+{
+    if (!is_page_aligned(va)) {
+        return VmMisaligned;
+    }
+
+    vm_error_t error = unmap_page(space, va, old_pa);
+    if (error == VmOk) {
+        invalidate(space);
+    }
+
+    return error;
+}
+
+vm_error_t vm_protect_page(VmSpace *space, uint32_t va, uint32_t flags)
+{
+    if (!is_page_aligned(va)) {
+        return VmMisaligned;
+    }
+
+    if ((flags & VmPageUser) != 0 && (va < VM_USER_BASE || va >= VM_USER_LIMIT)) {
+        return VmOutsideUserArena;
+    }
+
+    uint32_t *entry = find_entry(space, va);
+
+    if (entry == NULL || (*entry & VmPagePresent) == 0) {
+        return VmNotMapped;
+    }
+
+    *entry = (*entry & ENTRY_FRAME_MASK) | (flags & PAGE_FLAGS_MASK) | VmPagePresent;
+    invalidate(space);
+
+    return VmOk;
+}
+
+bool vm_lookup(const VmSpace *space, uint32_t va, uint32_t *pa, uint32_t *flags)
+{
+    const uint32_t *entry = find_entry(space, va);
+
+    if (entry == NULL || (*entry & VmPagePresent) == 0) {
+        return false;
+    }
+
+    if (pa != NULL) {
+        *pa = (*entry & ENTRY_FRAME_MASK) | (va & (VM_PAGE_SIZE - 1));
+    }
+    if (flags != NULL) {
+        *flags = *entry & PAGE_FLAGS_MASK;
+    }
+
+    return true;
+}
+
+uint32_t vm_directory_flags(const VmSpace *space, uint32_t va)
+{
+    return entries(space->directory)[directory_index(va)] & PAGE_FLAGS_MASK;
+}
+
+vm_error_t vm_map_range(VmSpace *space, uint32_t va, uint32_t pa, uint32_t size, uint32_t flags)
+{
+    for (uint32_t offset = 0; offset < size; offset += VM_PAGE_SIZE) {
+        vm_error_t error = vm_map_page(space, va + offset, pa + offset, flags);
+
+        if (error != VmOk) {
+            for (uint32_t undo = 0; undo < offset; undo += VM_PAGE_SIZE) {
+                unmap_page(space, va + undo, NULL);
+            }
+            invalidate(space);
+
+            return error;
+        }
+    }
+
+    return VmOk;
+}
+
+void vm_unmap_range(VmSpace *space, uint32_t va, uint32_t size)
+{
+    for (uint32_t offset = 0; offset < size; offset += VM_PAGE_SIZE) {
+        unmap_page(space, va + offset, NULL);
+    }
+
+    invalidate(space);
+}

@@ -26,6 +26,7 @@ static const Suite suites[] = {
     {"boot_objects", test_boot_objects},
     {"phys", test_phys},
     {"frames", test_frames},
+    {"vm", test_vm},
     {"regions", test_regions},
     {"pe", test_pe},
     {"imports", test_imports},
