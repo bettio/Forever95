@@ -14,6 +14,7 @@
 #include "idt.h"
 #include "libk.h"
 #include "multiboot1.h"
+#include "panic.h"
 #include "phys.h"
 #include "qemu_test.h"
 #include "serial.h"
@@ -94,6 +95,10 @@ static void report_boot_information(uint32_t multiboot_magic, uint32_t multiboot
 {
     multiboot1_result_t result =
         multiboot1_read_boot_info(multiboot_magic, multiboot_info_addr, &boot_info);
+
+    if (result == Multiboot1TooManyModules) {
+        panic("more boot modules than the kernel can hold");
+    }
 
     qemu_test_check("memory_map", result == Multiboot1Ok);
 

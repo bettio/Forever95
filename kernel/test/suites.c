@@ -35,6 +35,15 @@
 
 #define PHYS_SUITE "mm.phys"
 
+#define PHYS_HIGH_SUITE "mm.phys_high"
+
+#define MANY_MODULES_SUITE "boot.many_modules"
+
+/* Where every VC++ 2.0 DLL is linked, and so where the DLL tests need RAM. */
+#define DLL_PREFERRED_BASE 0x10000000U
+
+#define ALLOCATION_GRANULARITY 0x10000U
+
 #define PE_PARSE_SUITE "pe.parse"
 
 #define PE_MAP_SUITE "pe.map"
@@ -265,6 +274,50 @@ static void run_phys_checks(const SuiteContext *context)
     qemu_test_check("module_reserved",
                     application != NULL && is_module_reserved(allocator, application));
     qemu_test_check("allocator_region", is_allocator_region_sound(context, kernel));
+}
+
+/*
+ * The DLL tests boot with enough memory that DLL_PREFERRED_BASE is RAM
+ * (ADR-007). This is the proof that such a boot hands that address to the
+ * allocator as free memory, and that highest-fit placement then lands above it.
+ */
+static void run_phys_high_checks(const SuiteContext *context)
+{
+    run_phys_checks(context);
+
+    PhysRange dll_base = {DLL_PREFERRED_BASE, ALLOCATION_GRANULARITY};
+    qemu_test_check("dll_base_available", phys_is_range_available(context->allocator, dll_base));
+
+    PhysRange probe;
+    bool allocated = phys_allocate_aligned_range(context->allocator, ALLOCATION_GRANULARITY,
+                                                 ALLOCATION_GRANULARITY, &probe) == PhysOk;
+
+    if (allocated) {
+        write_debug_range("phys_high_probe", probe);
+    }
+
+    qemu_test_check("highest_fit_above_dll_base",
+                    allocated && probe.base > DLL_PREFERRED_BASE &&
+                        phys_release_range(context->allocator, probe) == PhysOk);
+}
+
+/*
+ * Every module the bootloader passed has to be held until something takes it,
+ * the last one included: before ADR-042 anything past the eighth was dropped
+ * without a word.
+ */
+static void run_many_modules_checks(const SuiteContext *context)
+{
+    const BootInfo *info = context->boot_info;
+    bool reserved = info->modules_len == BOOT_INFO_MODULES_CAPACITY;
+
+    for (size_t i = 0; i < info->modules_len; i++) {
+        reserved = reserved && is_module_reserved(context->allocator, &info->modules[i]);
+    }
+
+    qemu_test_check("modules_reserved", reserved);
+    qemu_test_check("last_module_named", boot_info_find_module(info, "LIB15.DLL") ==
+                                             &info->modules[BOOT_INFO_MODULES_CAPACITY - 1]);
 }
 
 static void report_pe_error(pe_error_t error)
@@ -1849,6 +1902,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_input_module_checks(context);
     } else if (strcmp(name, PHYS_SUITE) == 0) {
         run_phys_checks(context);
+    } else if (strcmp(name, PHYS_HIGH_SUITE) == 0) {
+        run_phys_high_checks(context);
+    } else if (strcmp(name, MANY_MODULES_SUITE) == 0) {
+        run_many_modules_checks(context);
     } else if (strcmp(name, PE_PARSE_SUITE) == 0) {
         run_pe_parse_checks(context);
     } else if (strcmp(name, PE_MAP_SUITE) == 0) {

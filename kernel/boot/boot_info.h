@@ -18,8 +18,13 @@ extern "C" {
 #include "phys.h"
 
 #define BOOT_INFO_MEMORY_REGIONS_CAPACITY 32
-#define BOOT_INFO_MODULES_CAPACITY 8
-#define BOOT_MODULE_NAME_SIZE 64
+/*
+ * The program, its input, and up to PE_MAX_IMPORT_DLLS libraries with room to
+ * spare. The name is the whole module command line, which on QEMU's direct
+ * path starts with a host path that can be long (ADR-042).
+ */
+#define BOOT_INFO_MODULES_CAPACITY 16
+#define BOOT_MODULE_NAME_SIZE 256
 
 /* The information block, the memory map buffer and the module table. */
 #define BOOT_INFO_BOOTLOADER_RANGES_CAPACITY 4

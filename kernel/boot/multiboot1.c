@@ -108,13 +108,18 @@ static void record_bootloader_range(BootInfo *out, uint32_t base, uint32_t size)
     out->bootloader_ranges_len++;
 }
 
-static void collect_modules(uint32_t info_addr, BootInfo *out)
+/*
+ * Returns false when the bootloader passed more modules than fit. The ones that
+ * fit are still collected, but a module left out would surface much later as
+ * a library that was never packaged, so the caller refuses the boot instead.
+ */
+static bool collect_modules(uint32_t info_addr, BootInfo *out)
 {
     uint32_t count = read_u32(info_addr + INFO_MODULES_COUNT_OFFSET);
     uint32_t table = read_u32(info_addr + INFO_MODULES_ADDR_OFFSET);
 
     if (table == 0) {
-        return;
+        return true;
     }
 
     record_bootloader_range(out, table, count * MODULE_RECORD_SIZE);
@@ -129,6 +134,8 @@ static void collect_modules(uint32_t info_addr, BootInfo *out)
 
         out->modules_len++;
     }
+
+    return count <= BOOT_INFO_MODULES_CAPACITY;
 }
 
 static void collect_memory_map(uint32_t info_addr, BootInfo *out)
@@ -213,8 +220,10 @@ multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr
 
     uint32_t flags = read_u32(info_addr + INFO_FLAGS_OFFSET);
 
+    bool modules_fit = true;
+
     if ((flags & FLAG_MODULES) != 0) {
-        collect_modules(info_addr, out);
+        modules_fit = collect_modules(info_addr, out);
     }
 
     if ((flags & FLAG_MEMORY_MAP) != 0) {
@@ -223,6 +232,10 @@ multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr
 
     if (!out->has_memory_map) {
         return Multiboot1NoMemoryMap;
+    }
+
+    if (!modules_fit) {
+        return Multiboot1TooManyModules;
     }
 
     return Multiboot1Ok;

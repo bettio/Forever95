@@ -165,6 +165,65 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# 0x10000000 is where every VC++ 2.0 DLL is linked. At 512 MiB it is RAM, which
+# is what lets the DLL tests load one where it asked to be (ADR-007).
+forever95_add_qemu_test(
+    NAME mm.phys_high
+    APP "${FOREVER95_MODULE_PROBE}"
+    MEMORY 512
+    LABELS "mm"
+    EXPECT
+        "CHECK: physical_memory PASS"
+        "CHECK: allocator_region PASS"
+        "CHECK: dll_base_available PASS"
+        "CHECK: highest_fit_above_dll_base PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+# Stand-in library files: the boot tests only count and name modules, so what
+# is in them does not matter. Sixteen modules fill the table exactly, and a
+# seventeenth must stop the boot rather than vanish (ADR-042).
+set(module_filler "")
+foreach(i RANGE 1 16)
+    string(LENGTH "${i}" digits)
+    if(digits EQUAL 1)
+        set(i "0${i}")
+    endif()
+    set(filler "${CMAKE_BINARY_DIR}/tests/modules/LIB${i}.DLL")
+    file(WRITE "${filler}" "Forever95 module filler ${i}\n")
+    list(APPEND module_filler "${filler}")
+endforeach()
+list(SUBLIST module_filler 0 15 module_filler_fits)
+
+forever95_add_qemu_test(
+    NAME boot.many_modules
+    APP "${FOREVER95_MODULE_PROBE}"
+    LIBRARIES ${module_filler_fits}
+    LABELS "boot"
+    EXPECT
+        "MODULE_COUNT: 16"
+        "MODULE_NAME: APP.EXE"
+        "CHECK: modules_reserved PASS"
+        "CHECK: last_module_named PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.too_many_modules
+    APP "${FOREVER95_MODULE_PROBE}"
+    LIBRARIES ${module_filler}
+    LABELS "boot;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "PANIC: more boot modules than the kernel can hold"
+    REJECT
+        "MODULE_COUNT:"
+        "CPU_EXCEPTION:")
+
 forever95_add_qemu_test(
     NAME boot.module_missing
     LABELS "boot;negative"

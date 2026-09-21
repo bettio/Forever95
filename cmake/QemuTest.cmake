@@ -9,9 +9,15 @@
 # in as a second module called STDIN.TXT, and the application module is called
 # APP.EXE, on both boot paths: the kernel finds modules by those names once
 # there is more than one.
+#
+# LIBRARIES lists DLL files, each packaged as a further module named after its
+# own file name (ADR-042), which is why those names must be the ones the
+# program imports. MEMORY is the guest RAM in MiB; the default is the
+# harness's 64.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;INPUT" "EXPECT;REJECT;LABELS" ${ARGN})
+    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;INPUT;MEMORY"
+        "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -30,6 +36,15 @@ function(forever95_add_qemu_test)
     if(TEST_EXPECT_FAILURE)
         list(APPEND harness_args --expect-failure)
     endif()
+    if(TEST_MEMORY)
+        list(APPEND harness_args --memory ${TEST_MEMORY})
+    endif()
+
+    set(library_names "")
+    foreach(library IN LISTS TEST_LIBRARIES)
+        get_filename_component(library_name "${library}" NAME)
+        list(APPEND library_names "${library_name}")
+    endforeach()
 
     foreach(marker IN LISTS TEST_EXPECT)
         list(APPEND harness_args --expect "${marker}")
@@ -50,6 +65,10 @@ function(forever95_add_qemu_test)
         if(TEST_INPUT)
             string(APPEND FOREVER95_MODULE_LINE "    module /boot/STDIN.TXT STDIN.TXT\n")
         endif()
+        foreach(library_name IN LISTS library_names)
+            string(APPEND FOREVER95_MODULE_LINE
+                "    module /boot/${library_name} ${library_name}\n")
+        endforeach()
         configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
             "${iso_root}/boot/grub/grub.cfg" @ONLY)
 
@@ -66,6 +85,12 @@ function(forever95_add_qemu_test)
                 ${CMAKE_COMMAND} -E copy "${TEST_INPUT}" "${iso_root}/boot/STDIN.TXT")
             list(APPEND iso_inputs "${TEST_INPUT}")
         endif()
+        set(copy_library_commands "")
+        foreach(library library_name IN ZIP_LISTS TEST_LIBRARIES library_names)
+            list(APPEND copy_library_commands
+                COMMAND ${CMAKE_COMMAND} -E copy "${library}" "${iso_root}/boot/${library_name}")
+            list(APPEND iso_inputs "${library}")
+        endforeach()
 
         add_custom_command(
             OUTPUT "${iso_file}"
@@ -73,6 +98,7 @@ function(forever95_add_qemu_test)
                     $<TARGET_FILE:kernel.elf> "${iso_root}/boot/kernel.elf"
             COMMAND ${copy_app_command}
             COMMAND ${copy_input_command}
+            ${copy_library_commands}
             COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
                     "${FOREVER95_GRUB_MKRESCUE}" -d "${FOREVER95_GRUB_MODULE_DIR}"
                     -o "${iso_file}" "${iso_root}"
@@ -92,11 +118,22 @@ function(forever95_add_qemu_test)
             --append "${TEST_SUITE}")
         # QEMU takes several modules as one comma separated list, and passes
         # whatever follows a path as that module's command line.
-        if(TEST_APP AND TEST_INPUT)
-            list(APPEND harness_args
-                --initrd "${TEST_APP} APP.EXE,${TEST_INPUT} STDIN.TXT")
+        # A lone application keeps its bare path, the way it always has been
+        # passed, since the kernel takes a single module as the program.
+        set(initrd "")
+        if(TEST_APP AND (TEST_INPUT OR TEST_LIBRARIES))
+            set(initrd "${TEST_APP} APP.EXE")
         elseif(TEST_APP)
-            list(APPEND harness_args --initrd "${TEST_APP}")
+            set(initrd "${TEST_APP}")
+        endif()
+        if(TEST_INPUT)
+            string(APPEND initrd ",${TEST_INPUT} STDIN.TXT")
+        endif()
+        foreach(library library_name IN ZIP_LISTS TEST_LIBRARIES library_names)
+            string(APPEND initrd ",${library} ${library_name}")
+        endforeach()
+        if(initrd)
+            list(APPEND harness_args --initrd "${initrd}")
         endif()
     endif()
 

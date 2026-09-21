@@ -25,7 +25,8 @@ typedef enum
     Multiboot1Ok,
     Multiboot1BadMagic,
     Multiboot1NoInformation,
-    Multiboot1NoMemoryMap
+    Multiboot1NoMemoryMap,
+    Multiboot1TooManyModules
 } multiboot1_result_t;
 
 /**
