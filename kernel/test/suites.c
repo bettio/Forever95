@@ -874,24 +874,67 @@ static pe_error_t load_application(const SuiteContext *context, const BootModule
 }
 
 /*
- * Setting up and running the application is the same sequence whichever
- * program is loaded, and the interesting differences are all in what comes
- * back, so they are reported rather than decided here.
+ * The whole of getting a program ready to enter. A program that cannot be
+ * loaded has its reason named here, once, whichever suite asked.
  */
-static void run_exit_process_checks(const SuiteContext *context)
+static bool start_program(const SuiteContext *context, PhysRange *stack_out)
 {
     const BootModule *application;
-    PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        qemu_test_check("exit_code", false);
-        return;
+    if (!prepare_application(context, &application, stack_out)) {
+        return false;
     }
 
     pe_error_t error = load_application(context, application);
 
     if (error != PeOk) {
         report_import_error(error);
+        return false;
+    }
+
+    return true;
+}
+
+/*
+ * Coming back at all says the saved kernel context was restored well enough to
+ * return through. Landing on the same stack pointer is the part a wrong set of
+ * saved registers would get wrong quietly, so it is measured against where the
+ * stack actually was rather than against the bounds it has to be somewhere
+ * within.
+ *
+ * Returns false for a program that was stopped rather than terminating: it left
+ * no exit status to report.
+ */
+static bool run_program(PhysRange stack)
+{
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        return false;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    return true;
+}
+
+/*
+ * Setting up and running the application is the same sequence whichever
+ * program is loaded, and the interesting differences are all in what comes
+ * back, so they are reported rather than decided here.
+ */
+static void run_exit_process_checks(const SuiteContext *context)
+{
+    PhysRange stack;
+
+    if (!start_program(context, &stack)) {
         qemu_test_check("exit_code", false);
         return;
     }
@@ -901,28 +944,10 @@ static void run_exit_process_checks(const SuiteContext *context)
     serial_write_hex8(loaded_image.entry_point);
     serial_putc('\n');
 
-    /*
-     * Coming back at all says the saved kernel context was restored well
-     * enough to return through. Landing on the same stack pointer is the part
-     * a wrong set of saved registers would get wrong quietly, so it is
-     * measured against where the stack actually was rather than against the
-     * bounds it has to be somewhere within.
-     */
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         qemu_test_check("exit_code", false);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     qemu_test_check("exit_code", true);
 }
@@ -1087,14 +1112,7 @@ static void report_app_checks(const AppCheck *checks, size_t count, uint32_t sta
  */
 static void run_loaded_application(PhysRange stack, const AppCheck *checks, size_t checks_len)
 {
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         /*
          * A program that was stopped rather than terminating left no status, so
          * there is nothing to decode and nothing to credit it with.
@@ -1103,28 +1121,15 @@ static void run_loaded_application(PhysRange stack, const AppCheck *checks, size
         return;
     }
 
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
-
     report_app_checks(checks, checks_len, process_exit_code());
 }
 
 static void run_self_checking_application(const SuiteContext *context, const AppCheck *checks,
                                           size_t checks_len)
 {
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        report_app_checks(checks, checks_len, 0);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         report_app_checks(checks, checks_len, 0);
         return;
     }
@@ -1387,18 +1392,9 @@ static bool import_set_matches(const char *const *names, size_t count)
  */
 static void run_historical_import_checks(const SuiteContext *context)
 {
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        qemu_test_check("historical_import_set", false);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         qemu_test_check("historical_import_set", false);
         return;
     }
@@ -1506,18 +1502,9 @@ static size_t program_reservation_count(void)
 static void run_crt_checks(const SuiteContext *context, const char *const *imports,
                            size_t imports_len)
 {
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        qemu_test_check("crt_import_set", false);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         qemu_test_check("crt_import_set", false);
         return;
     }
@@ -1528,21 +1515,10 @@ static void run_crt_checks(const SuiteContext *context, const char *const *impor
     serial_write_hex8(loaded_image.entry_point);
     serial_putc('\n');
 
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         qemu_test_check("exit_code", false);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     /* Both programs return 0 from main(), and exit() hands that to ExitProcess. */
     qemu_test_check("exit_code", process_exit_code() == 0);
@@ -1691,21 +1667,10 @@ static void run_write_file_checks(const SuiteContext *context)
         return;
     }
 
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         qemu_test_check("app_write_result", false);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     /*
      * The program exits zero only if every call it made returned what it should
@@ -1802,21 +1767,10 @@ static void run_read_file_checks(const SuiteContext *context)
         return;
     }
 
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         qemu_test_check("app_read_result", false);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     qemu_test_check("app_read_result", process_exit_code() == 0);
 
@@ -1997,18 +1951,9 @@ static void run_reloc_checks(const SuiteContext *context)
     };
     const size_t checks_len = sizeof(reloc_checks) / sizeof(reloc_checks[0]);
 
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        qemu_test_check("image_mapped", false);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         qemu_test_check("image_mapped", false);
         return;
     }
@@ -2044,21 +1989,10 @@ static void run_reloc_checks(const SuiteContext *context)
                         loaded_image.entry_point ==
                             loaded_image.image.base + loaded_image.headers.address_of_entry_point);
 
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         report_app_checks(reloc_checks, checks_len, 0);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     report_app_checks(reloc_checks, checks_len, process_exit_code());
 }
@@ -2190,18 +2124,9 @@ static void run_dll_import_checks(const SuiteContext *context)
     };
     const size_t checks_len = sizeof(dll_checks) / sizeof(dll_checks[0]);
 
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        qemu_test_check("dll_loaded", false);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         qemu_test_check("dll_loaded", false);
         return;
     }
@@ -2255,18 +2180,9 @@ static void run_dll_attach_checks(const SuiteContext *context)
     };
     const size_t checks_len = sizeof(attach_checks) / sizeof(attach_checks[0]);
 
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        report_app_checks(attach_checks, checks_len, 0);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         report_app_checks(attach_checks, checks_len, 0);
         return;
     }
@@ -2406,18 +2322,9 @@ static bool second_dll_relocated(void)
 static void run_vc2_dll_checks(const SuiteContext *context, const ImportName *imports,
                                size_t imports_len, bool (*before_entry)(void))
 {
-    const BootModule *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
-        qemu_test_check("dll_import_set", false);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
+    if (!start_program(context, &stack)) {
         qemu_test_check("dll_import_set", false);
         return;
     }
@@ -2428,21 +2335,10 @@ static void run_vc2_dll_checks(const SuiteContext *context, const ImportName *im
         qemu_test_check("dll_relocated", before_entry());
     }
 
-    uint32_t esp_before = cpu_stack_pointer();
-
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         qemu_test_check("exit_code", false);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     qemu_test_check("exit_code", process_exit_code() == 0);
 }
