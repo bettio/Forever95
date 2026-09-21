@@ -1,0 +1,1 @@
+W95T|C11CPP|PASS|result=42

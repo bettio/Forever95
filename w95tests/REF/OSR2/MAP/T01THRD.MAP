@@ -1,0 +1,52 @@
+ T01THRD
+
+ Timestamp is 6ab147eb (Mon Sep 21 16:06:19 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000819H .text                   CODE
+ 0002:00000000 0000041cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 00000095H .data                   DATA
+ 0005:00000000 00000014H .idata$2                DATA
+ 0005:00000014 00000014H .idata$3                DATA
+ 0005:00000028 00000020H .idata$4                DATA
+ 0005:00000048 00000020H .idata$5                DATA
+ 0005:00000068 00000080H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000020       _w95t_entry                00401020 f T01THRD.OBJ
+ 0001:000002b0       _rawtest_begin             004012b0 f RAWTEST.OBJ
+ 0001:00000310       _rawtest_check             00401310 f RAWTEST.OBJ
+ 0001:0000034a       _rawtest_check_u32         0040134a f RAWTEST.OBJ
+ 0001:0000036f       _rawtest_note_u32          0040136f f RAWTEST.OBJ
+ 0001:000003a6       _rawtest_note_hex          004013a6 f RAWTEST.OBJ
+ 0001:000003dd       _rawtest_note_str          004013dd f RAWTEST.OBJ
+ 0001:0000079c       _rawtest_finish            0040179c f RAWTEST.OBJ
+ 0001:000007e9       _rawtest_skip              004017e9 f RAWTEST.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       NULL_IMPORT_DESCRIPTOR     00405014   kernel32:KERNEL32.dll
+ 0005:00000048       __imp__GetExitCodeThread@8 00405048   kernel32:KERNEL32.dll
+ 0005:0000004c       __imp__WaitForSingleObject@8 0040504c   kernel32:KERNEL32.dll
+ 0005:00000050       __imp__CreateThread@24     00405050   kernel32:KERNEL32.dll
+ 0005:00000054       __imp__ExitProcess@4       00405054   kernel32:KERNEL32.dll
+ 0005:00000058       __imp__WriteFile@20        00405058   kernel32:KERNEL32.dll
+ 0005:0000005c       __imp__GetStdHandle@4      0040505c   kernel32:KERNEL32.dll
+ 0005:00000060       __imp__CloseHandle@4       00405060   kernel32:KERNEL32.dll
+ 0005:00000064       \177KERNEL32_NULL_THUNK_DATA 00405064   kernel32:KERNEL32.dll
+
+ entry point at        0001:00000020
+
+ Static symbols
+
+ 0001:00000150       _rawtest_putc              00401150 f RAWTEST.OBJ
+ 0001:0000018f       _rawtest_puts              0040118f f RAWTEST.OBJ
+ 0001:000001d5       _rawtest_put_u32           004011d5 f RAWTEST.OBJ
+ 0001:0000025c       _rawtest_put_hex           0040125c f RAWTEST.OBJ
+ 0001:00000414       _rawtest_emit              00401414 f RAWTEST.OBJ
+ 0001:00000000       _worker@4                  00401000 f T01THRD.OBJ
+
+FIXUPS: 1122 11 8 89 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15 c a c 3aa
+FIXUPS: 17ce f 26 a fffff837 31 2f 22 13 16 1e

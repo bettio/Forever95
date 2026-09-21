@@ -1,0 +1,4 @@
+arg 0 = C:\W95T\OUT\BIN\C04ARGV.EXE
+arg 1 = one
+arg 2 = two
+W95T|C04ARGV|PASS|argc=3|a1=one|a2=two

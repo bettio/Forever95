@@ -1,0 +1,17 @@
+U01EMPTY exit=0 seen=YES
+U02PAINT exit=0 seen=YES
+U03TITLE exit=0 seen=YES
+U04GEOM exit=0 seen=YES
+U05CHILD exit=0 seen=YES
+U06BUTN exit=0 seen=YES
+U07BCMD exit=0 seen=YES
+U08MSG exit=0 seen=YES
+U09TIME exit=0 seen=YES
+G01LINE exit=0 seen=YES
+G02RECT exit=0 seen=YES
+G03ELPS exit=0 seen=YES
+G04TEXT exit=0 seen=YES
+G05PEN exit=0 seen=YES
+G06BRSH exit=0 seen=YES
+G08TCOL exit=0 seen=YES
+G15OBJ exit=0 seen=YES

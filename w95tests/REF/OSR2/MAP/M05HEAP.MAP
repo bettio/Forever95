@@ -1,0 +1,51 @@
+ M05HEAP
+
+ Timestamp is 6ab147e7 (Mon Sep 21 16:06:15 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000849H .text                   CODE
+ 0002:00000000 0000041cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 00000081H .data                   DATA
+ 0005:00000000 00000014H .idata$2                DATA
+ 0005:00000014 00000014H .idata$3                DATA
+ 0005:00000028 00000020H .idata$4                DATA
+ 0005:00000048 00000020H .idata$5                DATA
+ 0005:00000068 00000070H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _w95t_entry                00401000 f M05HEAP.OBJ
+ 0001:000002e0       _rawtest_begin             004012e0 f RAWTEST.OBJ
+ 0001:00000340       _rawtest_check             00401340 f RAWTEST.OBJ
+ 0001:0000037a       _rawtest_check_u32         0040137a f RAWTEST.OBJ
+ 0001:0000039f       _rawtest_note_u32          0040139f f RAWTEST.OBJ
+ 0001:000003d6       _rawtest_note_hex          004013d6 f RAWTEST.OBJ
+ 0001:0000040d       _rawtest_note_str          0040140d f RAWTEST.OBJ
+ 0001:000007cc       _rawtest_finish            004017cc f RAWTEST.OBJ
+ 0001:00000819       _rawtest_skip              00401819 f RAWTEST.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       NULL_IMPORT_DESCRIPTOR     00405014   kernel32:KERNEL32.dll
+ 0005:00000048       __imp__HeapReAlloc@16      00405048   kernel32:KERNEL32.dll
+ 0005:0000004c       __imp__HeapAlloc@12        0040504c   kernel32:KERNEL32.dll
+ 0005:00000050       __imp__GetProcessHeap@0    00405050   kernel32:KERNEL32.dll
+ 0005:00000054       __imp__ExitProcess@4       00405054   kernel32:KERNEL32.dll
+ 0005:00000058       __imp__WriteFile@20        00405058   kernel32:KERNEL32.dll
+ 0005:0000005c       __imp__GetStdHandle@4      0040505c   kernel32:KERNEL32.dll
+ 0005:00000060       __imp__HeapFree@12         00405060   kernel32:KERNEL32.dll
+ 0005:00000064       \177KERNEL32_NULL_THUNK_DATA 00405064   kernel32:KERNEL32.dll
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+ 0001:00000180       _rawtest_putc              00401180 f RAWTEST.OBJ
+ 0001:000001bf       _rawtest_puts              004011bf f RAWTEST.OBJ
+ 0001:00000205       _rawtest_put_u32           00401205 f RAWTEST.OBJ
+ 0001:0000028c       _rawtest_put_hex           0040128c f RAWTEST.OBJ
+ 0001:00000444       _rawtest_emit              00401444 f RAWTEST.OBJ
+
+FIXUPS: 1171 83 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15 c a c 3aa 1c f
+FIXUPS: 1833 a fffff7e2 15 26 61 5f 2b 24

@@ -1,0 +1,47 @@
+ P03DATA
+
+ Timestamp is 6ab147dc (Mon Sep 21 16:06:04 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000809H .text                   CODE
+ 0002:00000000 0000041cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 000000adH .data                   DATA
+ 0005:00000000 00000014H .idata$2                DATA
+ 0005:00000014 00000014H .idata$3                DATA
+ 0005:00000028 00000010H .idata$4                DATA
+ 0005:00000038 00000010H .idata$5                DATA
+ 0005:00000048 00000038H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _w95t_entry                00401000 f P03DATA.OBJ
+ 0001:000002a0       _rawtest_begin             004012a0 f RAWTEST.OBJ
+ 0001:00000300       _rawtest_check             00401300 f RAWTEST.OBJ
+ 0001:0000033a       _rawtest_check_u32         0040133a f RAWTEST.OBJ
+ 0001:0000035f       _rawtest_note_u32          0040135f f RAWTEST.OBJ
+ 0001:00000396       _rawtest_note_hex          00401396 f RAWTEST.OBJ
+ 0001:000003cd       _rawtest_note_str          004013cd f RAWTEST.OBJ
+ 0001:0000078c       _rawtest_finish            0040178c f RAWTEST.OBJ
+ 0001:000007d9       _rawtest_skip              004017d9 f RAWTEST.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       NULL_IMPORT_DESCRIPTOR     00405014   kernel32:KERNEL32.dll
+ 0005:00000038       __imp__WriteFile@20        00405038   kernel32:KERNEL32.dll
+ 0005:0000003c       __imp__GetStdHandle@4      0040503c   kernel32:KERNEL32.dll
+ 0005:00000040       __imp__ExitProcess@4       00405040   kernel32:KERNEL32.dll
+ 0005:00000044       \177KERNEL32_NULL_THUNK_DATA 00405044   kernel32:KERNEL32.dll
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+ 0001:00000140       _rawtest_putc              00401140 f RAWTEST.OBJ
+ 0001:0000017f       _rawtest_puts              0040117f f RAWTEST.OBJ
+ 0001:000001c5       _rawtest_put_u32           004011c5 f RAWTEST.OBJ
+ 0001:0000024c       _rawtest_put_hex           0040124c f RAWTEST.OBJ
+ 0001:00000404       _rawtest_emit              00401404 f RAWTEST.OBJ
+
+FIXUPS: 112a 8a 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15 c a c 3aa 1c f
+FIXUPS: 17f3 a fffff82c 18 53 13 45 24 12

@@ -1,0 +1,1 @@
+W95T|P11INFO|PASS|gran=65536|cpus=1|proc_mask=0x00000001

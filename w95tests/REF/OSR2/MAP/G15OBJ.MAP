@@ -1,0 +1,77 @@
+ G15OBJ
+
+ Timestamp is 6ab14805 (Mon Sep 21 16:06:45 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000b90H .text                   CODE
+ 0002:00000000 0000042cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 0000006dH .data                   DATA
+ 0005:00000000 0000003cH .idata$2                DATA
+ 0005:0000003c 00000014H .idata$3                DATA
+ 0005:00000050 0000006cH .idata$4                DATA
+ 0005:000000bc 0000006cH .idata$5                DATA
+ 0005:00000128 0000019eH .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:0000008e       _w95t_entry                0040108e f G15OBJ.OBJ
+ 0001:00000280       _rawtest_begin             00401280 f RAWTEST.OBJ
+ 0001:000002e0       _rawtest_check             004012e0 f RAWTEST.OBJ
+ 0001:0000031a       _rawtest_check_u32         0040131a f RAWTEST.OBJ
+ 0001:0000033f       _rawtest_note_u32          0040133f f RAWTEST.OBJ
+ 0001:00000376       _rawtest_note_hex          00401376 f RAWTEST.OBJ
+ 0001:000003ad       _rawtest_note_str          004013ad f RAWTEST.OBJ
+ 0001:0000076c       _rawtest_finish            0040176c f RAWTEST.OBJ
+ 0001:000007b9       _rawtest_skip              004017b9 f RAWTEST.OBJ
+ 0001:000008b2       _winutil_is_auto           004018b2 f WINUTIL.OBJ
+ 0001:00000a5d       _winutil_run               00401a5d f WINUTIL.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00405014   user32:USER32.dll
+ 0005:00000028       GDI32_IMPORT_DESCRIPTOR    00405028   gdi32:GDI32.dll
+ 0005:0000003c       NULL_IMPORT_DESCRIPTOR     0040503c   kernel32:KERNEL32.dll
+ 0005:000000bc       __imp__Rectangle@20        004050bc   gdi32:GDI32.dll
+ 0005:000000c0       __imp__GetStockObject@4    004050c0   gdi32:GDI32.dll
+ 0005:000000c4       __imp__SelectObject@8      004050c4   gdi32:GDI32.dll
+ 0005:000000c8       \177GDI32_NULL_THUNK_DATA  004050c8   gdi32:GDI32.dll
+ 0005:000000cc       __imp__GetCommandLineA@0   004050cc   kernel32:KERNEL32.dll
+ 0005:000000d0       __imp__GetStdHandle@4      004050d0   kernel32:KERNEL32.dll
+ 0005:000000d4       __imp__WriteFile@20        004050d4   kernel32:KERNEL32.dll
+ 0005:000000d8       __imp__GetModuleHandleA@4  004050d8   kernel32:KERNEL32.dll
+ 0005:000000dc       __imp__ExitProcess@4       004050dc   kernel32:KERNEL32.dll
+ 0005:000000e0       \177KERNEL32_NULL_THUNK_DATA 004050e0   kernel32:KERNEL32.dll
+ 0005:000000e4       __imp__ShowWindow@8        004050e4   user32:USER32.dll
+ 0005:000000e8       __imp__DestroyWindow@4     004050e8   user32:USER32.dll
+ 0005:000000ec       __imp__KillTimer@8         004050ec   user32:USER32.dll
+ 0005:000000f0       __imp__GetClientRect@8     004050f0   user32:USER32.dll
+ 0005:000000f4       __imp__DispatchMessageA@4  004050f4   user32:USER32.dll
+ 0005:000000f8       __imp__TranslateMessage@4  004050f8   user32:USER32.dll
+ 0005:000000fc       __imp__GetMessageA@16      004050fc   user32:USER32.dll
+ 0005:00000100       __imp__UpdateWindow@4      00405100   user32:USER32.dll
+ 0005:00000104       __imp__BeginPaint@8        00405104   user32:USER32.dll
+ 0005:00000108       __imp__CreateWindowExA@48  00405108   user32:USER32.dll
+ 0005:0000010c       __imp__RegisterClassA@4    0040510c   user32:USER32.dll
+ 0005:00000110       __imp__LoadCursorA@8       00405110   user32:USER32.dll
+ 0005:00000114       __imp__EndPaint@8          00405114   user32:USER32.dll
+ 0005:00000118       __imp__PostQuitMessage@4   00405118   user32:USER32.dll
+ 0005:0000011c       __imp__DefWindowProcA@16   0040511c   user32:USER32.dll
+ 0005:00000120       __imp__SetTimer@16         00405120   user32:USER32.dll
+ 0005:00000124       \177USER32_NULL_THUNK_DATA 00405124   user32:USER32.dll
+
+ entry point at        0001:0000008e
+
+ Static symbols
+
+ 0001:000007f0       _winutil_scan_auto         004017f0 f WINUTIL.OBJ
+ 0001:000008c7       _winutil_proc@16           004018c7 f WINUTIL.OBJ
+ 0001:00000120       _rawtest_putc              00401120 f RAWTEST.OBJ
+ 0001:0000015f       _rawtest_puts              0040115f f RAWTEST.OBJ
+ 0001:000001a5       _rawtest_put_u32           004011a5 f RAWTEST.OBJ
+ 0001:0000022c       _rawtest_put_hex           0040122c f RAWTEST.OBJ
+ 0001:000003e4       _rawtest_emit              004013e4 f RAWTEST.OBJ
+ 0001:00000000       _g_paint                   00401000 f G15OBJ.OBJ
+
+FIXUPS: 1a7a fffff71a 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15 c a c 3aa
+FIXUPS: 179e f 26 a fffff8db b 12 17 13 8

@@ -1,0 +1,21 @@
+ D01LIB
+
+ Timestamp is 6ab147ec (Mon Sep 21 16:06:20 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 0000002fH .text                   CODE
+ 0002:00000000 00000044H .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _DllMain@12                10001000 f D01LIB.OBJ
+ 0001:00000017       _D01Add@8                  10001017 f D01LIB.OBJ
+ 0002:00000000       D01LIB_EXPORTS             10002000   D01LIB.exp
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+

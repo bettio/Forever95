@@ -1,0 +1,72 @@
+ U05CHILD
+
+ Timestamp is 6ab147fd (Mon Sep 21 16:06:37 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000b80H .text                   CODE
+ 0002:00000000 0000042cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 0000008dH .data                   DATA
+ 0005:00000000 00000028H .idata$2                DATA
+ 0005:00000028 00000014H .idata$3                DATA
+ 0005:0000003c 0000005cH .idata$4                DATA
+ 0005:00000098 0000005cH .idata$5                DATA
+ 0005:000000f4 00000166H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000075       _w95t_entry                00401075 f U05CHILD.OBJ
+ 0001:00000270       _rawtest_begin             00401270 f RAWTEST.OBJ
+ 0001:000002d0       _rawtest_check             004012d0 f RAWTEST.OBJ
+ 0001:0000030a       _rawtest_check_u32         0040130a f RAWTEST.OBJ
+ 0001:0000032f       _rawtest_note_u32          0040132f f RAWTEST.OBJ
+ 0001:00000366       _rawtest_note_hex          00401366 f RAWTEST.OBJ
+ 0001:0000039d       _rawtest_note_str          0040139d f RAWTEST.OBJ
+ 0001:0000075c       _rawtest_finish            0040175c f RAWTEST.OBJ
+ 0001:000007a9       _rawtest_skip              004017a9 f RAWTEST.OBJ
+ 0001:000008a2       _winutil_is_auto           004018a2 f WINUTIL.OBJ
+ 0001:00000a4d       _winutil_run               00401a4d f WINUTIL.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00405014   user32:USER32.dll
+ 0005:00000028       NULL_IMPORT_DESCRIPTOR     00405028   kernel32:KERNEL32.dll
+ 0005:00000098       __imp__ExitProcess@4       00405098   kernel32:KERNEL32.dll
+ 0005:0000009c       __imp__WriteFile@20        0040509c   kernel32:KERNEL32.dll
+ 0005:000000a0       __imp__GetStdHandle@4      004050a0   kernel32:KERNEL32.dll
+ 0005:000000a4       __imp__GetCommandLineA@0   004050a4   kernel32:KERNEL32.dll
+ 0005:000000a8       __imp__GetModuleHandleA@4  004050a8   kernel32:KERNEL32.dll
+ 0005:000000ac       \177KERNEL32_NULL_THUNK_DATA 004050ac   kernel32:KERNEL32.dll
+ 0005:000000b0       __imp__DefWindowProcA@16   004050b0   user32:USER32.dll
+ 0005:000000b4       __imp__PostQuitMessage@4   004050b4   user32:USER32.dll
+ 0005:000000b8       __imp__EndPaint@8          004050b8   user32:USER32.dll
+ 0005:000000bc       __imp__GetClientRect@8     004050bc   user32:USER32.dll
+ 0005:000000c0       __imp__CreateWindowExA@48  004050c0   user32:USER32.dll
+ 0005:000000c4       __imp__BeginPaint@8        004050c4   user32:USER32.dll
+ 0005:000000c8       __imp__DestroyWindow@4     004050c8   user32:USER32.dll
+ 0005:000000cc       __imp__KillTimer@8         004050cc   user32:USER32.dll
+ 0005:000000d0       __imp__SetTimer@16         004050d0   user32:USER32.dll
+ 0005:000000d4       __imp__DispatchMessageA@4  004050d4   user32:USER32.dll
+ 0005:000000d8       __imp__TranslateMessage@4  004050d8   user32:USER32.dll
+ 0005:000000dc       __imp__GetMessageA@16      004050dc   user32:USER32.dll
+ 0005:000000e0       __imp__UpdateWindow@4      004050e0   user32:USER32.dll
+ 0005:000000e4       __imp__ShowWindow@8        004050e4   user32:USER32.dll
+ 0005:000000e8       __imp__RegisterClassA@4    004050e8   user32:USER32.dll
+ 0005:000000ec       __imp__LoadCursorA@8       004050ec   user32:USER32.dll
+ 0005:000000f0       \177USER32_NULL_THUNK_DATA 004050f0   user32:USER32.dll
+
+ entry point at        0001:00000075
+
+ Static symbols
+
+ 0001:000007e0       _winutil_scan_auto         004017e0 f WINUTIL.OBJ
+ 0001:000008b7       _winutil_proc@16           004018b7 f WINUTIL.OBJ
+ 0001:00000110       _rawtest_putc              00401110 f RAWTEST.OBJ
+ 0001:0000014f       _rawtest_puts              0040114f f RAWTEST.OBJ
+ 0001:00000195       _rawtest_put_u32           00401195 f RAWTEST.OBJ
+ 0001:0000021c       _rawtest_put_hex           0040121c f RAWTEST.OBJ
+ 0001:000003d4       _rawtest_emit              004013d4 f RAWTEST.OBJ
+ 0001:00000000       _u05_message               00401000 f U05CHILD.OBJ
+
+FIXUPS: 1a6a fffff71a 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15 c a c 3aa
+FIXUPS: 178e f 26 a fffff8d2 b 12 17 13 8

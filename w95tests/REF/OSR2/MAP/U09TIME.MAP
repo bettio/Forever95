@@ -1,0 +1,66 @@
+ U09TIME
+
+ Timestamp is 6ab147ff (Mon Sep 21 16:06:39 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000969H .text                   CODE
+ 0002:00000000 00000424H .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 0000006dH .data                   DATA
+ 0005:00000000 00000028H .idata$2                DATA
+ 0005:00000028 00000014H .idata$3                DATA
+ 0005:0000003c 00000050H .idata$4                DATA
+ 0005:0000008c 00000050H .idata$5                DATA
+ 0005:000000dc 0000013cH .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:0000016e       _w95t_entry                0040116e f U09TIME.OBJ
+ 0001:00000400       _rawtest_begin             00401400 f RAWTEST.OBJ
+ 0001:00000460       _rawtest_check             00401460 f RAWTEST.OBJ
+ 0001:0000049a       _rawtest_check_u32         0040149a f RAWTEST.OBJ
+ 0001:000004bf       _rawtest_note_u32          004014bf f RAWTEST.OBJ
+ 0001:000004f6       _rawtest_note_hex          004014f6 f RAWTEST.OBJ
+ 0001:0000052d       _rawtest_note_str          0040152d f RAWTEST.OBJ
+ 0001:000008ec       _rawtest_finish            004018ec f RAWTEST.OBJ
+ 0001:00000939       _rawtest_skip              00401939 f RAWTEST.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00405014   user32:USER32.dll
+ 0005:00000028       NULL_IMPORT_DESCRIPTOR     00405028   kernel32:KERNEL32.dll
+ 0005:0000008c       __imp__ExitProcess@4       0040508c   kernel32:KERNEL32.dll
+ 0005:00000090       __imp__GetModuleHandleA@4  00405090   kernel32:KERNEL32.dll
+ 0005:00000094       __imp__WriteFile@20        00405094   kernel32:KERNEL32.dll
+ 0005:00000098       __imp__GetStdHandle@4      00405098   kernel32:KERNEL32.dll
+ 0005:0000009c       __imp__GetCommandLineA@0   0040509c   kernel32:KERNEL32.dll
+ 0005:000000a0       \177KERNEL32_NULL_THUNK_DATA 004050a0   kernel32:KERNEL32.dll
+ 0005:000000a4       __imp__PostQuitMessage@4   004050a4   user32:USER32.dll
+ 0005:000000a8       __imp__DestroyWindow@4     004050a8   user32:USER32.dll
+ 0005:000000ac       __imp__KillTimer@8         004050ac   user32:USER32.dll
+ 0005:000000b0       __imp__DefWindowProcA@16   004050b0   user32:USER32.dll
+ 0005:000000b4       __imp__SetTimer@16         004050b4   user32:USER32.dll
+ 0005:000000b8       __imp__DispatchMessageA@4  004050b8   user32:USER32.dll
+ 0005:000000bc       __imp__TranslateMessage@4  004050bc   user32:USER32.dll
+ 0005:000000c0       __imp__GetMessageA@16      004050c0   user32:USER32.dll
+ 0005:000000c4       __imp__UpdateWindow@4      004050c4   user32:USER32.dll
+ 0005:000000c8       __imp__ShowWindow@8        004050c8   user32:USER32.dll
+ 0005:000000cc       __imp__CreateWindowExA@48  004050cc   user32:USER32.dll
+ 0005:000000d0       __imp__RegisterClassA@4    004050d0   user32:USER32.dll
+ 0005:000000d4       __imp__LoadCursorA@8       004050d4   user32:USER32.dll
+ 0005:000000d8       \177USER32_NULL_THUNK_DATA 004050d8   user32:USER32.dll
+
+ entry point at        0001:0000016e
+
+ Static symbols
+
+ 0001:000002a0       _rawtest_putc              004012a0 f RAWTEST.OBJ
+ 0001:000002df       _rawtest_puts              004012df f RAWTEST.OBJ
+ 0001:00000325       _rawtest_put_u32           00401325 f RAWTEST.OBJ
+ 0001:000003ac       _rawtest_put_hex           004013ac f RAWTEST.OBJ
+ 0001:00000564       _rawtest_emit              00401564 f RAWTEST.OBJ
+ 0001:00000000       _u09_is_auto               00401000 f U09TIME.OBJ
+ 0001:000000c2       _u09_proc@16               004010c2 f U09TIME.OBJ
+
+FIXUPS: 1314 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15 c a c 3aa 1c f 26
+FIXUPS: 195d fffff8f7 12 15 8

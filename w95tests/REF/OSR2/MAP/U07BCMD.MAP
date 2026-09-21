@@ -1,0 +1,74 @@
+ U07BCMD
+
+ Timestamp is 6ab147fe (Mon Sep 21 16:06:38 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000cc0H .text                   CODE
+ 0002:00000000 0000042cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 00000099H .data                   DATA
+ 0005:00000000 00000028H .idata$2                DATA
+ 0005:00000028 00000014H .idata$3                DATA
+ 0005:0000003c 00000060H .idata$4                DATA
+ 0005:0000009c 00000060H .idata$5                DATA
+ 0005:000000fc 00000178H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:000001ad       _w95t_entry                004011ad f U07BCMD.OBJ
+ 0001:000003b0       _rawtest_begin             004013b0 f RAWTEST.OBJ
+ 0001:00000410       _rawtest_check             00401410 f RAWTEST.OBJ
+ 0001:0000044a       _rawtest_check_u32         0040144a f RAWTEST.OBJ
+ 0001:0000046f       _rawtest_note_u32          0040146f f RAWTEST.OBJ
+ 0001:000004a6       _rawtest_note_hex          004014a6 f RAWTEST.OBJ
+ 0001:000004dd       _rawtest_note_str          004014dd f RAWTEST.OBJ
+ 0001:0000089c       _rawtest_finish            0040189c f RAWTEST.OBJ
+ 0001:000008e9       _rawtest_skip              004018e9 f RAWTEST.OBJ
+ 0001:000009e2       _winutil_is_auto           004019e2 f WINUTIL.OBJ
+ 0001:00000b8d       _winutil_run               00401b8d f WINUTIL.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00405014   user32:USER32.dll
+ 0005:00000028       NULL_IMPORT_DESCRIPTOR     00405028   kernel32:KERNEL32.dll
+ 0005:0000009c       __imp__ExitProcess@4       0040509c   kernel32:KERNEL32.dll
+ 0005:000000a0       __imp__WriteFile@20        004050a0   kernel32:KERNEL32.dll
+ 0005:000000a4       __imp__GetStdHandle@4      004050a4   kernel32:KERNEL32.dll
+ 0005:000000a8       __imp__GetCommandLineA@0   004050a8   kernel32:KERNEL32.dll
+ 0005:000000ac       __imp__GetModuleHandleA@4  004050ac   kernel32:KERNEL32.dll
+ 0005:000000b0       \177KERNEL32_NULL_THUNK_DATA 004050b0   kernel32:KERNEL32.dll
+ 0005:000000b4       __imp__SetWindowTextA@8    004050b4   user32:USER32.dll
+ 0005:000000b8       __imp__CreateWindowExA@48  004050b8   user32:USER32.dll
+ 0005:000000bc       __imp__DefWindowProcA@16   004050bc   user32:USER32.dll
+ 0005:000000c0       __imp__PostQuitMessage@4   004050c0   user32:USER32.dll
+ 0005:000000c4       __imp__EndPaint@8          004050c4   user32:USER32.dll
+ 0005:000000c8       __imp__GetClientRect@8     004050c8   user32:USER32.dll
+ 0005:000000cc       __imp__BeginPaint@8        004050cc   user32:USER32.dll
+ 0005:000000d0       __imp__DestroyWindow@4     004050d0   user32:USER32.dll
+ 0005:000000d4       __imp__KillTimer@8         004050d4   user32:USER32.dll
+ 0005:000000d8       __imp__SetTimer@16         004050d8   user32:USER32.dll
+ 0005:000000dc       __imp__DispatchMessageA@4  004050dc   user32:USER32.dll
+ 0005:000000e0       __imp__TranslateMessage@4  004050e0   user32:USER32.dll
+ 0005:000000e4       __imp__GetMessageA@16      004050e4   user32:USER32.dll
+ 0005:000000e8       __imp__UpdateWindow@4      004050e8   user32:USER32.dll
+ 0005:000000ec       __imp__ShowWindow@8        004050ec   user32:USER32.dll
+ 0005:000000f0       __imp__RegisterClassA@4    004050f0   user32:USER32.dll
+ 0005:000000f4       __imp__LoadCursorA@8       004050f4   user32:USER32.dll
+ 0005:000000f8       \177USER32_NULL_THUNK_DATA 004050f8   user32:USER32.dll
+
+ entry point at        0001:000001ad
+
+ Static symbols
+
+ 0001:00000920       _winutil_scan_auto         00401920 f WINUTIL.OBJ
+ 0001:000009f7       _winutil_proc@16           004019f7 f WINUTIL.OBJ
+ 0001:00000250       _rawtest_putc              00401250 f RAWTEST.OBJ
+ 0001:0000028f       _rawtest_puts              0040128f f RAWTEST.OBJ
+ 0001:000002d5       _rawtest_put_u32           004012d5 f RAWTEST.OBJ
+ 0001:0000035c       _rawtest_put_hex           0040135c f RAWTEST.OBJ
+ 0001:00000514       _rawtest_emit              00401514 f RAWTEST.OBJ
+ 0001:00000000       _u07_set_title             00401000 f U07BCMD.OBJ
+ 0001:000000db       _u07_message               004010db f U07BCMD.OBJ
+
+FIXUPS: 121e 13 8 971 fffff71a 2e 59 20 34 59 c 5f 15 c a c 15 c a c 15
+FIXUPS: 14f2 a c 3aa 1c f 26 a fffff841 4c 3d b 12 17

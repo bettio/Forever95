@@ -1,0 +1,1 @@
+W95T|P03DATA|PASS|word_addr=0x00404000

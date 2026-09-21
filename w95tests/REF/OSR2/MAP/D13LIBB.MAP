@@ -1,0 +1,26 @@
+ D13LIBB
+
+ Timestamp is 6ab147f2 (Mon Sep 21 16:06:26 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000068H .text                   CODE
+ 0002:00000000 00000008H .bss                    DATA
+ 0003:00000000 00000005H .rdata                  DATA
+ 0004:00000000 00000004H .data                   DATA
+ 0005:00000000 0000006fH .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _DllMain@12                10001000 f D13LIBB.OBJ
+ 0001:00000029       _D13BTag@0                 10001029 f D13LIBB.OBJ
+ 0001:0000003e       _D13BCounter@0             1000103e f D13LIBB.OBJ
+ 0001:00000053       _D13BBase@0                10001053 f D13LIBB.OBJ
+ 0005:00000000       D13LIBB_EXPORTS            10005000   D13LIBB.exp
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+

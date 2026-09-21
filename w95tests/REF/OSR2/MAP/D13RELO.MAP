@@ -1,0 +1,68 @@
+ D13RELO
+
+ Timestamp is 6ab147f3 (Mon Sep 21 16:06:27 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 000009deH .text                   CODE
+ 0002:00000000 0000041cH .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 000000e9H .data                   DATA
+ 0005:00000000 0000003cH .idata$2                DATA
+ 0005:0000003c 00000014H .idata$3                DATA
+ 0005:00000050 00000030H .idata$4                DATA
+ 0005:00000080 00000030H .idata$5                DATA
+ 0005:000000b0 00000098H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:0000011c       _w95t_entry                0040111c f D13RELO.OBJ
+ 0001:00000450       _rawtest_begin             00401450 f RAWTEST.OBJ
+ 0001:000004b0       _rawtest_check             004014b0 f RAWTEST.OBJ
+ 0001:000004ea       _rawtest_check_u32         004014ea f RAWTEST.OBJ
+ 0001:0000050f       _rawtest_note_u32          0040150f f RAWTEST.OBJ
+ 0001:00000546       _rawtest_note_hex          00401546 f RAWTEST.OBJ
+ 0001:0000057d       _rawtest_note_str          0040157d f RAWTEST.OBJ
+ 0001:0000093c       _rawtest_finish            0040193c f RAWTEST.OBJ
+ 0001:00000989       _rawtest_skip              00401989 f RAWTEST.OBJ
+ 0001:000009ba       _D13ACounter@0             004019ba   D13LIBA:D13LIBA.DLL
+ 0001:000009c0       _D13ATag@0                 004019c0   D13LIBA:D13LIBA.DLL
+ 0001:000009c6       _D13ABase@0                004019c6   D13LIBA:D13LIBA.DLL
+ 0001:000009cc       _D13BCounter@0             004019cc   D13LIBB:D13LIBB.DLL
+ 0001:000009d2       _D13BTag@0                 004019d2   D13LIBB:D13LIBB.DLL
+ 0001:000009d8       _D13BBase@0                004019d8   D13LIBB:D13LIBB.DLL
+ 0005:00000000       D13LIBA_IMPORT_DESCRIPTOR  00405000   D13LIBA:D13LIBA.DLL
+ 0005:00000014       D13LIBB_IMPORT_DESCRIPTOR  00405014   D13LIBB:D13LIBB.DLL
+ 0005:00000028       KERNEL32_IMPORT_DESCRIPTOR 00405028   kernel32:KERNEL32.dll
+ 0005:0000003c       NULL_IMPORT_DESCRIPTOR     0040503c   D13LIBA:D13LIBA.DLL
+ 0005:00000080       __imp__D13ATag@0           00405080   D13LIBA:D13LIBA.DLL
+ 0005:00000084       __imp__D13ABase@0          00405084   D13LIBA:D13LIBA.DLL
+ 0005:00000088       __imp__D13ACounter@0       00405088   D13LIBA:D13LIBA.DLL
+ 0005:0000008c       \177D13LIBA_NULL_THUNK_DATA 0040508c   D13LIBA:D13LIBA.DLL
+ 0005:00000090       __imp__D13BTag@0           00405090   D13LIBB:D13LIBB.DLL
+ 0005:00000094       __imp__D13BCounter@0       00405094   D13LIBB:D13LIBB.DLL
+ 0005:00000098       __imp__D13BBase@0          00405098   D13LIBB:D13LIBB.DLL
+ 0005:0000009c       \177D13LIBB_NULL_THUNK_DATA 0040509c   D13LIBB:D13LIBB.DLL
+ 0005:000000a0       __imp__WriteFile@20        004050a0   kernel32:KERNEL32.dll
+ 0005:000000a4       __imp__GetStdHandle@4      004050a4   kernel32:KERNEL32.dll
+ 0005:000000a8       __imp__ExitProcess@4       004050a8   kernel32:KERNEL32.dll
+ 0005:000000ac       \177KERNEL32_NULL_THUNK_DATA 004050ac   kernel32:KERNEL32.dll
+
+ entry point at        0001:0000011c
+
+ Static symbols
+
+ 0001:000002f0       _rawtest_putc              004012f0 f RAWTEST.OBJ
+ 0001:0000032f       _rawtest_puts              0040132f f RAWTEST.OBJ
+ 0001:00000375       _rawtest_put_u32           00401375 f RAWTEST.OBJ
+ 0001:000003fc       _rawtest_put_hex           004013fc f RAWTEST.OBJ
+ 0001:000005b4       _rawtest_emit              004015b4 f RAWTEST.OBJ
+ 0001:00000000       _image_size                00401000 f D13RELO.OBJ
+ 0001:0000002b       _header_base               0040102b f D13RELO.OBJ
+ 0001:00000056       _within                    00401056 f D13RELO.OBJ
+ 0001:000000a7       _tag_is                    004010a7 f D13RELO.OBJ
+
+FIXUPS: 11a5 9 12 6 9 11 6 9 11 6 9 3e 2f 11 11 c 18 c e 8 80 2e 59 20
+FIXUPS: 143f 59 c 5f 15 c a c 15 c a c 15 c a c 3aa 1c f 26 a fffff6cf
+FIXUPS: 112b 8 8 38 1a 12
