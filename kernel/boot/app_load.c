@@ -11,6 +11,9 @@
 /* Enough for the file header and anything that follows it in the copy. */
 #define STAGING_ALIGNMENT 16
 
+/* The Win32 allocation granularity, which every image base keeps to. */
+#define IMAGE_ALIGNMENT 0x10000U
+
 static PhysRange module_range(const BootModule *module)
 {
     PhysRange range;
@@ -76,14 +79,25 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
     }
     module_released = phys_error == PhysOk;
 
-    if (!phys_is_range_usable(allocator, loaded.image)) {
-        error = PeImageNotRam;
-        goto cleanup;
-    }
+    bool usable = phys_is_range_usable(allocator, loaded.image);
 
-    if (phys_reserve_range(allocator, loaded.image, PhysReserveExclusive) != PhysOk) {
-        error = PePreferredBaseUnavailable;
-        goto cleanup;
+    if (!usable || phys_reserve_range(allocator, loaded.image, PhysReserveExclusive) != PhysOk) {
+        /*
+         * The preferred base is always tried first, and an image that cannot
+         * be moved is refused exactly as it was before relocation existed
+         * (ADR-036). One that can goes wherever there is room, on the same
+         * 64 KiB granularity its preferred base had to keep to.
+         */
+        if (!pe_is_relocatable(&loaded.headers)) {
+            error = usable ? PePreferredBaseUnavailable : PeImageNotRam;
+            goto cleanup;
+        }
+
+        if (phys_allocate_aligned_range(allocator, loaded.headers.size_of_image, IMAGE_ALIGNMENT,
+                                        &loaded.image) != PhysOk) {
+            error = PeOutOfMemory;
+            goto cleanup;
+        }
     }
     image_reserved = true;
 
@@ -114,6 +128,17 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
     }
 
     /*
+     * Before the imports, so the only absolute addresses the image holds when
+     * this runs are the ones the linker put there. The resolver writes kernel
+     * addresses into the IAT, and those must not be moved.
+     */
+    error = pe_relocate_image(&loaded.headers, (void *) (uintptr_t) loaded.image.base,
+                              loaded.image.size, loaded.image.base);
+    if (error != PeOk) {
+        goto cleanup;
+    }
+
+    /*
      * Imports are resolved against the mapped image and before the entry point
      * is handed out, inside the same unwind, so a program whose imports cannot
      * be satisfied leaves no reserved range behind and no address a caller
@@ -125,7 +150,7 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
         goto cleanup;
     }
 
-    loaded.entry_point = loaded.headers.image_base + loaded.headers.address_of_entry_point;
+    loaded.entry_point = loaded.image.base + loaded.headers.address_of_entry_point;
 
     *out = loaded;
 

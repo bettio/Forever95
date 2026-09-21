@@ -59,6 +59,11 @@
 
 #define K32_SEH_SUITE "k32.seh"
 
+#define PE_RELOC_SUITE "pe.reloc"
+
+/* More than the M17 program has, and a table with more is a failed check. */
+#define RELOC_SITES_CAPACITY 128
+
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
  * The count comes from the fixture's contract, not from the loader.
@@ -1389,6 +1394,244 @@ static void run_read_file_checks(const SuiteContext *context)
     check_read_after_program();
 }
 
+/*
+ * Every HIGHLOW site, read out of the staged file rather than the image, so
+ * the suite learns them without going through anything the loader produced.
+ */
+static uint32_t reloc_sites[RELOC_SITES_CAPACITY];
+static size_t reloc_sites_len;
+
+static const uint8_t *file_bytes_at_rva(uint32_t rva, uint32_t length)
+{
+    const PeHeaders *headers = &loaded_image.headers;
+
+    for (size_t i = 0; i < headers->sections_len; i++) {
+        const PeSection *section = &headers->sections[i];
+        uint32_t copied = pe_section_copy_size(section);
+
+        if (rva >= section->virtual_address &&
+            (uint64_t) rva + length <= (uint64_t) section->virtual_address + copied) {
+            return (const uint8_t *) (uintptr_t) (loaded_image.staging.base +
+                                                  section->pointer_to_raw_data +
+                                                  (rva - section->virtual_address));
+        }
+    }
+
+    return NULL;
+}
+
+static bool collect_reloc_sites(void)
+{
+    IMAGE_DATA_DIRECTORY table =
+        loaded_image.headers.data_directory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+    const uint8_t *bytes = file_bytes_at_rva(table.VirtualAddress, table.Size);
+
+    reloc_sites_len = 0;
+
+    if (bytes == NULL || table.Size == 0) {
+        return false;
+    }
+
+    for (uint32_t offset = 0; offset + 8 <= table.Size;) {
+        uint32_t page;
+        uint32_t block_size;
+
+        memcpy(&page, bytes + offset, sizeof(page));
+        memcpy(&block_size, bytes + offset + 4, sizeof(block_size));
+
+        if (block_size < 8 || block_size > table.Size - offset) {
+            return false;
+        }
+
+        for (uint32_t entry = 8; entry + 2 <= block_size; entry += 2) {
+            uint16_t value;
+            memcpy(&value, bytes + offset + entry, sizeof(value));
+
+            if ((value >> 12) != IMAGE_REL_BASED_HIGHLOW) {
+                continue;
+            }
+
+            if (reloc_sites_len == RELOC_SITES_CAPACITY) {
+                return false;
+            }
+
+            reloc_sites[reloc_sites_len] = page + (value & 0x0FFFU);
+            reloc_sites_len++;
+        }
+
+        offset += block_size;
+    }
+
+    return reloc_sites_len != 0;
+}
+
+static bool is_reloc_site(uint32_t rva)
+{
+    for (size_t i = 0; i < reloc_sites_len; i++) {
+        if (rva >= reloc_sites[i] && rva < reloc_sites[i] + 4) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * The delta is taken from the file's own ImageBase and from where the image
+ * ended up, never from the mapped header, which the loader rewrote.
+ */
+static bool reloc_sites_moved(uint32_t delta)
+{
+    for (size_t i = 0; i < reloc_sites_len; i++) {
+        const uint8_t *file = file_bytes_at_rva(reloc_sites[i], 4);
+        uint32_t original;
+        uint32_t mapped;
+
+        if (file == NULL) {
+            return false;
+        }
+
+        memcpy(&original, file, sizeof(original));
+        memcpy(&mapped, (const void *) (uintptr_t) (loaded_image.image.base + reloc_sites[i]),
+               sizeof(mapped));
+
+        if (mapped != original + delta) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
+ * The IAT is left out: the resolver rewrote it after relocation, and what it
+ * holds is pe.imports' business. Every other byte a section copied from the
+ * file must still be the file's unless it is a site. An ABSOLUTE entry taken
+ * for a HIGHLOW would change the page start it names, and this is where that
+ * shows.
+ */
+static bool only_reloc_sites_changed(void)
+{
+    const PeHeaders *headers = &loaded_image.headers;
+    IMAGE_DATA_DIRECTORY iat = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IAT];
+
+    for (size_t i = 0; i < headers->sections_len; i++) {
+        const PeSection *section = &headers->sections[i];
+        uint32_t copied = pe_section_copy_size(section);
+        const uint8_t *file = file_bytes_at_rva(section->virtual_address, copied);
+        const uint8_t *mapped =
+            (const uint8_t *) (uintptr_t) (loaded_image.image.base + section->virtual_address);
+
+        if (copied != 0 && file == NULL) {
+            return false;
+        }
+
+        for (uint32_t offset = 0; offset < copied; offset++) {
+            uint32_t rva = section->virtual_address + offset;
+
+            if (is_reloc_site(rva) ||
+                (rva >= iat.VirtualAddress && rva < iat.VirtualAddress + iat.Size)) {
+                continue;
+            }
+
+            if (mapped[offset] != file[offset]) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+static bool header_names_load_base(void)
+{
+    uint32_t field = loaded_image.headers.pe_header_offset + PE_SIGNATURE_SIZE +
+                     PE_FILE_HEADER_SIZE + PE_OPT_IMAGE_BASE_OFFSET;
+    uint32_t value;
+
+    memcpy(&value, (const void *) (uintptr_t) (loaded_image.image.base + field), sizeof(value));
+
+    return value == loaded_image.image.base;
+}
+
+static void run_reloc_checks(const SuiteContext *context)
+{
+    static const AppCheck reloc_checks[] = {
+        {"reloc_code", APP_RELOC_CODE},
+        {"reloc_data", APP_RELOC_DATA},
+        {"reloc_image_base", APP_RELOC_IMAGE_BASE},
+        {"reloc_header", APP_RELOC_HEADER},
+        {"reloc_module_handle", APP_RELOC_MODULE_HANDLE},
+        {"stack_balance", APP_RELOC_STACK_BALANCE},
+    };
+    const size_t checks_len = sizeof(reloc_checks) / sizeof(reloc_checks[0]);
+
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("image_mapped", false);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("image_mapped", false);
+        return;
+    }
+
+    qemu_test_check("image_mapped", true);
+
+    uint32_t preferred = loaded_image.headers.image_base;
+    PhysRange preferred_range = {preferred, loaded_image.headers.size_of_image};
+    PhysRange kernel = boot_memory_kernel_range();
+
+    serial_write("DEBUG: pe_preferred_base=");
+    serial_write_hex8(preferred);
+    serial_putc('\n');
+    write_debug_range("pe_image", loaded_image.image);
+
+    qemu_test_check("image_relocated", loaded_image.image.base != preferred &&
+                                           (loaded_image.image.base & 0xFFFFU) == 0 &&
+                                           range_set_intersects(&kernel, 1, preferred_range) &&
+                                           !range_set_intersects(&kernel, 1, loaded_image.image));
+
+    bool sites = collect_reloc_sites();
+
+    serial_write("DEBUG: reloc_sites=");
+    serial_write_dec((uint32_t) reloc_sites_len);
+    serial_putc('\n');
+
+    qemu_test_check("reloc_applied",
+                    sites && reloc_sites_moved(loaded_image.image.base - preferred));
+    qemu_test_check("reloc_only_sites", sites && only_reloc_sites_changed());
+    qemu_test_check("header_rebased", header_names_load_base());
+    qemu_test_check("entrypoint_in_image",
+                    entry_point_is_in_image() &&
+                        loaded_image.entry_point ==
+                            loaded_image.image.base + loaded_image.headers.address_of_entry_point);
+
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        report_app_checks(reloc_checks, checks_len, 0);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    report_app_checks(reloc_checks, checks_len, process_exit_code());
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -1423,5 +1666,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_virtual_alloc_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {
         run_seh_checks(context);
+    } else if (strcmp(name, PE_RELOC_SUITE) == 0) {
+        run_reloc_checks(context);
     }
 }

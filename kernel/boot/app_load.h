@@ -22,6 +22,11 @@ extern "C" {
  * it at M11, or VirtualAlloc could hand back addresses inside the running
  * program (ADR-011).
  */
+/*
+ * headers.image_base stays the preferred base the file asked for, and image is
+ * where the image actually is. The two differ only for an image that was
+ * relocated.
+ */
 typedef struct
 {
     PeHeaders headers;
@@ -51,7 +56,11 @@ typedef struct
 pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out);
 
 /**
- * @brief Validate a boot module and build its image at the preferred base
+ * @brief Validate a boot module and build its image, relocated if it has to be
+ *
+ * The image goes at its preferred base when that range is free. Otherwise an
+ * image with a relocation table goes wherever there is room and is rebased
+ * there, and one without is refused (ADR-036).
  *
  * The module bytes are copied into memory the kernel owns before anything is
  * written to the image, so that where the bootloader happened to place them

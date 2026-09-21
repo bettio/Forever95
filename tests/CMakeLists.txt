@@ -422,9 +422,56 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         list(GET fields 0 defect_name)
         list(GET fields 1 defect_id)
 
+        list(GET fields 2 defect_error)
+
         forever95_add_pe_defect("${defect_name}" "${defect_id}" defect_file
             "${FOREVER95_APP_RELOC_FIXTURE}")
+
+        forever95_add_qemu_test(
+            NAME pe.${defect_name}
+            SUITE pe.reloc
+            APP "${defect_file}"
+            LABELS "pe;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "PE_ERROR: ${defect_error}"
+                "CHECK: image_mapped FAIL"
+            REJECT
+                "TEST_RESULT: PASS"
+                "APP: entered")
     endforeach()
+
+    # M17: the program is linked for where the kernel is, so the loader has to
+    # move it. The suite checks the image against the file before the program
+    # runs, and the program then checks itself from the inside.
+    forever95_add_qemu_test(
+        NAME pe.reloc
+        APP "${FOREVER95_APP_RELOC_FIXTURE}"
+        LABELS "pe"
+        EXPECT
+            "TEST_BEGIN: pe.reloc"
+            "CHECK: image_mapped PASS"
+            "DEBUG: pe_preferred_base=00100000"
+            "CHECK: image_relocated PASS"
+            "CHECK: reloc_applied PASS"
+            "CHECK: reloc_only_sites PASS"
+            "CHECK: header_rebased PASS"
+            "CHECK: entrypoint_in_image PASS"
+            "APP: entered"
+            "APP_STDOUT: RELOCATED${FOREVER95_CR}"
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: reloc_code PASS"
+            "CHECK: reloc_data PASS"
+            "CHECK: reloc_image_base PASS"
+            "CHECK: reloc_header PASS"
+            "CHECK: reloc_module_handle PASS"
+            "CHECK: stack_balance PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 
     # Imports one name that never has a body and cannot terminate itself, so
     # the trap is the only way this program can ever stop.
