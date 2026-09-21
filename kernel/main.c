@@ -144,8 +144,9 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     report_boot_information(multiboot_magic, multiboot_info_addr);
 
     qemu_test_check("physical_memory", boot_memory_init(&phys_allocator, &boot_info) == PhysOk);
-    qemu_test_check("boot_objects", boot_objects_build(&boot_objects, &boot_info,
-                                                       &phys_allocator) == BootObjectsOk);
+    qemu_test_check("boot_objects",
+                    boot_objects_build(&boot_objects, &boot_info, &phys_allocator,
+                                       boot_memory_kernel_range()) == BootObjectsOk);
 
     SuiteContext context = {&boot_info, &phys_allocator, &boot_objects};
     suites_run(suite, &context);

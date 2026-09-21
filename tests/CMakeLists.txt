@@ -162,7 +162,8 @@ forever95_add_qemu_test(
         "TEST_BEGIN: mm.phys"
         "CHECK: physical_memory PASS"
         "CHECK: kernel_reserved PASS"
-        "CHECK: module_reserved PASS"
+        "CHECK: object_reserved PASS"
+        "CHECK: module_released PASS"
         "CHECK: allocator_region PASS"
         "TEST_RESULT: PASS"
     REJECT
@@ -213,7 +214,8 @@ forever95_add_qemu_test(
     EXPECT
         "MODULE_COUNT: 128"
         "MODULE_NAME: APP.EXE"
-        "CHECK: modules_reserved PASS"
+        "CHECK: objects_reserved PASS"
+        "CHECK: modules_released PASS"
         "CHECK: last_module_named PASS"
         "TEST_RESULT: PASS"
     REJECT
@@ -232,6 +234,7 @@ forever95_add_qemu_test(
         "CHECK: objects_catalogued PASS"
         "CHECK: objects_reserved PASS"
         "CHECK: objects_disjoint PASS"
+        "CHECK: modules_released PASS"
         "CHECK: object_lookup PASS"
         "CHECK: boot_objects_intact PASS"
         "TEST_RESULT: PASS"
@@ -284,7 +287,7 @@ forever95_add_qemu_test(
         "CHECK: app_module_found PASS"
         "CHECK: input_module_found PASS"
         "DEBUG: input_length=3"
-        "CHECK: input_staged PASS"
+        "CHECK: input_catalogued PASS"
         "CHECK: input_module_released PASS"
         "TEST_RESULT: PASS"
     REJECT

@@ -11,13 +11,12 @@
 extern "C" {
 #endif
 
-#include "boot_info.h"
 #include "format.h"
 #include "phys.h"
 
 /*
- * What the loader leaves behind: the parsed headers, the staging copy of the
- * file, the image range it now holds, and where execution will start. The
+ * What the loader leaves behind: the parsed headers, the file it was mapped
+ * from, the image range it now holds, and where execution will start. The
  * image range is kept because the Win32 region allocator has to be told about
  * it at M11, or VirtualAlloc could hand back addresses inside the running
  * program (ADR-011).
@@ -30,7 +29,8 @@ extern "C" {
 typedef struct
 {
     PeHeaders headers;
-    PhysRange staging;
+    /* The boot object's bytes, which the loader reads and never writes. */
+    PhysRange file;
     PhysRange image;
     uint32_t entry_point;
 } LoadedImage;
@@ -62,36 +62,35 @@ pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out);
  * image with a relocation table goes wherever there is room and is rebased
  * there, and one without is refused (ADR-036).
  *
- * The module bytes are copied into memory the kernel owns before anything is
- * written to the image, so that where the bootloader happened to place them
- * cannot collide with where the image has to go (ADR-010).
+ * The file is a boot object, already in memory the kernel owns and holds, so
+ * where the bootloader happened to place the module cannot collide with where
+ * the image has to go (ADR-048).
  *
  * The import resolver is passed in rather than reached for, so that this
  * layer joins mm and pe without either of them, or itself, having to know
  * what the Win32 entry points do (ADR-022).
  *
- * @param allocator Physical ranges, updated to hold the image and the staging copy
- * @param module Boot module holding the executable
+ * @param allocator Physical ranges, updated to hold the image
+ * @param file The executable's bytes, which stay the caller's
  * @param resolver Supplies the address for each import
  * @param context Passed to the resolver
  * @param[out] out Receives the loaded image, untouched on failure
  * @param[out] imports Receives the import counts, and the name that failed if one did
  * @return PeOk, or the reason the application could not be loaded
  */
-pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
-                          pe_resolver_t resolver, void *context, LoadedImage *out,
-                          PeImportSummary *imports);
+pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_t resolver,
+                          void *context, LoadedImage *out, PeImportSummary *imports);
 
 /**
  * @brief Place a DLL's image, mapped and relocated, with its imports untouched
  *
  * The same placement as the program's, preferred base first (ADR-036), from a
- * file that is already a kernel-owned copy (ADR-042). Its imports are left to
+ * file that is a boot object (ADR-048). Its imports are left to
  * the caller, which has to register the DLL before resolving them so that
  * DLLs that import each other load once each.
  *
  * @param allocator Physical ranges, updated to hold the image
- * @param file The staged DLL file, which stays the caller's
+ * @param file The DLL file's bytes, which stay the caller's
  * @param[out] headers Receives the DLL's headers
  * @param[out] image Receives the range the image was placed in
  * @return PeOk, or the reason the DLL could not be placed; nothing is held
@@ -104,21 +103,6 @@ pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *
  * @brief Give back what app_map_library placed
  */
 void app_unmap_library(PhysAllocator *allocator, PhysRange image);
-
-/**
- * @brief Move the standard input module into memory the kernel owns
- *
- * The module is copied out and its range released before the image is placed,
- * so an input the bootloader happened to put where the image wants to go
- * cannot keep it from going there (ADR-035). The copy is exclusive, which
- * makes it impossible for anything allocated later to land on top of it.
- *
- * @param allocator Physical ranges, updated to hold the copy
- * @param module Boot module holding the input bytes
- * @param[out] out Receives the copy; an empty module gives an empty range
- * @return PeOk, or PeOutOfMemory
- */
-pe_error_t app_load_input(PhysAllocator *allocator, const BootModule *module, PhysRange *out);
 
 #ifdef __cplusplus
 }

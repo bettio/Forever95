@@ -253,15 +253,6 @@ static bool is_range_held(PhysAllocator *allocator, PhysRange range)
            !phys_is_range_available(allocator, range);
 }
 
-static bool is_module_reserved(PhysAllocator *allocator, const BootModule *module)
-{
-    PhysRange range;
-    range.base = module->start;
-    range.size = boot_module_size(module);
-
-    return is_range_held(allocator, range);
-}
-
 /*
  * The allocator's state lives in .bss and so is already covered by the kernel
  * reservation. What has to be shown is that it cannot be handed out, and that
@@ -332,15 +323,23 @@ static void run_phys_checks(const SuiteContext *context)
     qemu_test_check("kernel_reserved", is_kernel_reserved(allocator, kernel));
 
     const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootObject *object = boot_objects_application(context->catalog);
+    PhysRange module = {0, 0};
+
     if (application != NULL) {
-        PhysRange module;
         module.base = application->start;
         module.size = boot_module_size(application);
         write_debug_range("phys_module", module);
     }
 
-    qemu_test_check("module_reserved",
-                    application != NULL && is_module_reserved(allocator, application));
+    if (object != NULL) {
+        write_debug_range("phys_object", object->bytes);
+    }
+
+    /* The program's bytes are held where the catalog put them, and only there. */
+    qemu_test_check("object_reserved", object != NULL && is_range_held(allocator, object->bytes));
+    qemu_test_check("module_released",
+                    application != NULL && phys_is_range_available(allocator, module));
     qemu_test_check("allocator_region", is_allocator_region_sound(context, kernel));
 }
 
@@ -370,20 +369,25 @@ static void run_phys_high_checks(const SuiteContext *context)
 }
 
 /*
- * Every module the bootloader passed has to be held until something takes it,
- * the last one included: before ADR-042 anything past the eighth was dropped
- * without a word.
+ * Every module the bootloader passed has to be kept, the last one included:
+ * before ADR-042 anything past the eighth was dropped without a word. Kept
+ * means catalogued, and the bootloader's copies are given back (ADR-048).
  */
 static void run_many_modules_checks(const SuiteContext *context)
 {
     const BootInfo *info = context->boot_info;
-    bool reserved = info->modules_len == BOOT_INFO_MODULES_CAPACITY;
+    const BootObjectCatalog *catalog = context->catalog;
+    bool released = info->modules_len == BOOT_INFO_MODULES_CAPACITY;
 
     for (size_t i = 0; i < info->modules_len; i++) {
-        reserved = reserved && is_module_reserved(context->allocator, &info->modules[i]);
+        PhysRange module = {info->modules[i].start, boot_module_size(&info->modules[i])};
+
+        released = released && phys_is_range_available(context->allocator, module);
     }
 
-    qemu_test_check("modules_reserved", reserved);
+    qemu_test_check("objects_reserved", catalog->objects_len == BOOT_INFO_MODULES_CAPACITY &&
+                                            is_range_held(context->allocator, catalog->storage));
+    qemu_test_check("modules_released", released);
     qemu_test_check("last_module_named", boot_info_find_module(info, "LIB127.DLL") ==
                                              &info->modules[BOOT_INFO_MODULES_CAPACITY - 1]);
 }
@@ -400,6 +404,7 @@ static void run_boot_objects_checks(const SuiteContext *context)
     PhysRange storage = catalog->storage;
     bool catalogued = catalog->objects_len == info->modules_len && info->modules_len > 0;
     bool disjoint = !ranges_overlap(storage, boot_memory_kernel_range());
+    bool released = true;
 
     write_debug_range("boot_objects", storage);
 
@@ -414,6 +419,7 @@ static void run_boot_objects_checks(const SuiteContext *context)
                             module_range.size) == 0;
         disjoint = disjoint && is_range_inside(object->bytes, storage) &&
                    !ranges_overlap(storage, module_range);
+        released = released && phys_is_range_available(context->allocator, module_range);
     }
 
     for (size_t i = 0; i < info->bootloader_ranges_len; i++) {
@@ -424,6 +430,7 @@ static void run_boot_objects_checks(const SuiteContext *context)
     qemu_test_check("objects_reserved",
                     storage.size != 0 && is_range_held(context->allocator, storage));
     qemu_test_check("objects_disjoint", disjoint);
+    qemu_test_check("modules_released", released);
 
     const BootObject *input = boot_objects_find(catalog, BOOT_INPUT_MODULE_NAME);
     const BootObject *application = boot_objects_application(catalog);
@@ -445,21 +452,20 @@ static void report_pe_error(pe_error_t error)
 }
 
 /*
- * The module is parsed where the bootloader left it. Nothing is written back
- * and every read is bounds checked, so there is no reason to move it first.
+ * The program is parsed where the catalog keeps it. Nothing is written back and
+ * every read is bounds checked.
  */
 static void run_pe_parse_checks(const SuiteContext *context)
 {
-    const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootObject *application = boot_objects_application(context->catalog);
 
     if (application == NULL) {
         qemu_test_check("pe_headers", false);
         return;
     }
 
-    const uint8_t *bytes = (const uint8_t *) (uintptr_t) application->start;
-    pe_error_t error =
-        pe_validate(bytes, boot_module_size(application), PeImageExecutable, &pe_headers);
+    pe_error_t error = pe_validate(boot_object_data(application), application->bytes.size,
+                                   PeImageExecutable, &pe_headers);
 
     if (error != PeOk) {
         report_pe_error(error);
@@ -485,7 +491,7 @@ static void run_pe_parse_checks(const SuiteContext *context)
 }
 
 /*
- * Every mapped section is compared against the staging copy it came from,
+ * Every mapped section is compared against the file it came from,
  * so the check needs no constant from the fixture and stays true whatever
  * the linker decides to emit.
  */
@@ -499,10 +505,10 @@ static bool section_matches_file(const PeSection *section)
 
     const uint8_t *mapped =
         (const uint8_t *) (uintptr_t) (loaded_image.image.base + section->virtual_address);
-    const uint8_t *staged =
-        (const uint8_t *) (uintptr_t) (loaded_image.staging.base + section->pointer_to_raw_data);
+    const uint8_t *file =
+        (const uint8_t *) (uintptr_t) (loaded_image.file.base + section->pointer_to_raw_data);
 
-    return memcmp(mapped, staged, copy_size) == 0;
+    return memcmp(mapped, file, copy_size) == 0;
 }
 
 static bool section_is_zero(const PeSection *section)
@@ -663,17 +669,17 @@ static void prepare_modules(const SuiteContext *context)
     modules_init(process_modules(), &loader);
 }
 
-static pe_error_t load_image(const SuiteContext *context, const BootModule *application)
+static pe_error_t load_image(const SuiteContext *context, const BootObject *application)
 {
     prepare_modules(context);
 
-    return app_load_image(context->allocator, application, modules_resolve_import,
+    return app_load_image(context->allocator, application->bytes, modules_resolve_import,
                           process_modules(), &loaded_image, &import_summary);
 }
 
 static void run_pe_map_checks(const SuiteContext *context)
 {
-    const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootObject *application = boot_objects_application(context->catalog);
 
     if (application == NULL) {
         qemu_test_check("image_mapped", false);
@@ -689,7 +695,7 @@ static void run_pe_map_checks(const SuiteContext *context)
     }
 
     write_debug_range("pe_image", loaded_image.image);
-    write_debug_range("pe_staging", loaded_image.staging);
+    write_debug_range("pe_source", loaded_image.file);
     serial_write("DEBUG: pe_entry=");
     serial_write_hex8(loaded_image.entry_point);
     serial_putc('\n');
@@ -821,7 +827,7 @@ static void report_import_error(pe_error_t error)
 
 static void run_pe_import_checks(const SuiteContext *context)
 {
-    const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootObject *application = boot_objects_application(context->catalog);
 
     if (application == NULL) {
         qemu_test_check("import_resolved", false);
@@ -893,54 +899,49 @@ static void run_thread_checks(const SuiteContext *context)
 }
 
 /*
- * The copy is compared with the module's own bytes, which releasing the range
- * leaves in place, rather than with what the copy was meant to contain: the
+ * The object is compared with the module's own bytes, which releasing the range
+ * leaves in place, rather than with what the object was meant to contain: the
  * length the build wrote is asserted from the log, separately.
  */
 static void run_input_module_checks(const SuiteContext *context)
 {
     const BootModule *input = boot_info_find_module(context->boot_info, BOOT_INPUT_MODULE_NAME);
+    const BootObject *object = boot_objects_find(context->catalog, BOOT_INPUT_MODULE_NAME);
 
     qemu_test_check("input_module_found", input != NULL);
 
-    if (input == NULL) {
-        qemu_test_check("input_staged", false);
+    if (input == NULL || object == NULL) {
+        qemu_test_check("input_catalogued", false);
         qemu_test_check("input_module_released", false);
         return;
     }
 
     PhysRange module = {input->start, boot_module_size(input)};
-    PhysRange staged;
-    bool loaded = app_load_input(context->allocator, input, &staged) == PeOk;
 
     write_debug_range("input_module", module);
-
-    if (loaded) {
-        write_debug_range("input_staged", staged);
-    }
+    write_debug_range("input_object", object->bytes);
 
     serial_write("DEBUG: input_length=");
     serial_write_dec(module.size);
     serial_putc('\n');
 
-    qemu_test_check("input_staged",
-                    loaded && staged.size == module.size &&
-                        !range_set_intersects(&module, 1, staged) &&
-                        !phys_is_range_available(context->allocator, staged) &&
-                        memcmp((const void *) (uintptr_t) staged.base,
-                               (const void *) (uintptr_t) module.base, module.size) == 0);
-    qemu_test_check("input_module_released",
-                    loaded && phys_is_range_available(context->allocator, module));
+    qemu_test_check("input_catalogued",
+                    (object->flags & BOOT_OBJECT_INPUT) != 0 && object->bytes.size == module.size &&
+                        !range_set_intersects(&module, 1, object->bytes) &&
+                        is_range_held(context->allocator, object->bytes) &&
+                        memcmp(boot_object_data(object), (const void *) (uintptr_t) module.base,
+                               module.size) == 0);
+    qemu_test_check("input_module_released", phys_is_range_available(context->allocator, module));
 }
 
 /*
  * Everything a program needs before it can be entered: its stack, the thread
  * block it reaches through FS, and the process state it can observe.
  */
-static bool prepare_application(const SuiteContext *context, const BootModule **application_out,
+static bool prepare_application(const SuiteContext *context, const BootObject **application_out,
                                 PhysRange *stack_out)
 {
-    const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootObject *application = boot_objects_application(context->catalog);
 
     if (application == NULL || app_reserve_stack(context->allocator, stack_out) != PeOk) {
         return false;
@@ -949,17 +950,11 @@ static bool prepare_application(const SuiteContext *context, const BootModule **
     thread_init(stack_out->base, stack_out->base + stack_out->size);
     process_init();
 
-    /* Staged before the image is placed, so it can never be in the image's way. */
-    const BootModule *input = boot_info_find_module(context->boot_info, BOOT_INPUT_MODULE_NAME);
+    /* Read in place: nothing writes to standard input (ADR-048). */
+    const BootObject *input = boot_objects_find(context->catalog, BOOT_INPUT_MODULE_NAME);
 
     if (input != NULL) {
-        PhysRange staged;
-
-        if (app_load_input(context->allocator, input, &staged) != PeOk) {
-            return false;
-        }
-
-        process_set_input((const uint8_t *) (uintptr_t) staged.base, staged.size);
+        process_set_input(boot_object_data(input), input->bytes.size);
     }
 
     *application_out = application;
@@ -972,7 +967,7 @@ static bool prepare_application(const SuiteContext *context, const BootModule **
  * program entered before its image was registered could be handed its own
  * memory by VirtualAlloc (ADR-011).
  */
-static pe_error_t load_application(const SuiteContext *context, const BootModule *application)
+static pe_error_t load_application(const SuiteContext *context, const BootObject *application)
 {
     pe_error_t error = load_image(context, application);
 
@@ -992,7 +987,7 @@ static PhysSnapshot program_ready_memory;
 
 static bool start_program(const SuiteContext *context, PhysRange *stack_out)
 {
-    const BootModule *application;
+    const BootObject *application;
 
     if (!prepare_application(context, &application, stack_out)) {
         return false;
@@ -1781,7 +1776,7 @@ static void run_seh_checks(const SuiteContext *context)
  */
 static void run_write_file_checks(const SuiteContext *context)
 {
-    const BootModule *application;
+    const BootObject *application;
     PhysRange stack;
 
     if (!prepare_application(context, &application, &stack)) {
@@ -1881,7 +1876,7 @@ static void check_read_after_program(void)
 
 static void run_read_file_checks(const SuiteContext *context)
 {
-    const BootModule *application;
+    const BootObject *application;
     PhysRange stack;
 
     if (!prepare_application(context, &application, &stack)) {
@@ -1910,7 +1905,7 @@ static void run_read_file_checks(const SuiteContext *context)
 }
 
 /*
- * Every HIGHLOW site, read out of the staged file rather than the image, so
+ * Every HIGHLOW site, read out of the file rather than the image, so
  * the suite learns them without going through anything the loader produced.
  */
 static uint32_t reloc_sites[RELOC_SITES_CAPACITY];
@@ -1926,7 +1921,7 @@ static const uint8_t *file_bytes_at_rva(uint32_t rva, uint32_t length)
 
         if (rva >= section->virtual_address &&
             (uint64_t) rva + length <= (uint64_t) section->virtual_address + copied) {
-            return (const uint8_t *) (uintptr_t) (loaded_image.staging.base +
+            return (const uint8_t *) (uintptr_t) (loaded_image.file.base +
                                                   section->pointer_to_raw_data +
                                                   (rva - section->virtual_address));
         }
@@ -2066,7 +2061,7 @@ static bool only_reloc_sites_changed(void)
 static bool header_matches_file(void)
 {
     const void *mapped = (const void *) (uintptr_t) loaded_image.image.base;
-    const void *file = (const void *) (uintptr_t) loaded_image.staging.base;
+    const void *file = (const void *) (uintptr_t) loaded_image.file.base;
 
     return memcmp(mapped, file, loaded_image.headers.size_of_headers) == 0;
 }

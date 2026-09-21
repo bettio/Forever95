@@ -25,15 +25,35 @@ static uint32_t align_up(uint32_t value, uint32_t alignment)
     return (value + alignment - 1) & ~(alignment - 1);
 }
 
+static PhysRange module_range(const BootModule *module)
+{
+    PhysRange range;
+    range.base = module->start;
+    range.size = boot_module_size(module);
+
+    return range;
+}
+
+static bool ranges_overlap(PhysRange a, PhysRange b)
+{
+    return a.size != 0 && b.size != 0 && a.base < b.base + b.size && b.base < a.base + a.size;
+}
+
 boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootInfo *info,
-                                        PhysAllocator *allocator)
+                                        PhysAllocator *allocator, PhysRange kernel)
 {
     memset(catalog, 0, sizeof(*catalog));
 
     uint32_t total = 0;
 
     for (size_t i = 0; i < info->modules_len; i++) {
-        total += align_up(boot_module_size(&info->modules[i]), BOOT_OBJECT_ALIGNMENT);
+        PhysRange module = module_range(&info->modules[i]);
+
+        if (ranges_overlap(module, kernel)) {
+            return BootObjectsKernelOverlap;
+        }
+
+        total += align_up(module.size, BOOT_OBJECT_ALIGNMENT);
     }
 
     if (total != 0 && phys_allocate_aligned_range(allocator, total, STORAGE_ALIGNMENT,
@@ -68,6 +88,19 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
     }
 
     catalog->objects_len = info->modules_len;
+
+    /*
+     * Only now, with every byte copied. A module the bootloader happened to put
+     * where a program wants to go is then no obstacle to it (ADR-010's
+     * argument, moved to boot).
+     */
+    for (size_t i = 0; i < info->modules_len; i++) {
+        PhysRange module = module_range(&info->modules[i]);
+
+        if (module.size != 0) {
+            phys_release_range(allocator, module);
+        }
+    }
 
     return BootObjectsOk;
 }

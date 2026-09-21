@@ -34,7 +34,8 @@ _Static_assert(BOOT_OBJECTS_CAPACITY >= 128, "the protected runtime asks for 128
 typedef enum
 {
     BootObjectsOk,
-    BootObjectsNoMemory
+    BootObjectsNoMemory,
+    BootObjectsKernelOverlap
 } boot_objects_error_t;
 
 /*
@@ -63,15 +64,20 @@ typedef struct
  *
  * All objects share one highest-fit allocation, so that the catalog costs the
  * physical allocator one range however many modules there are. The modules
- * stay reserved while they are copied, so the copy cannot land on them.
+ * stay reserved while they are copied, so the copy cannot land on them, and
+ * are released afterwards: the bootloader's placement then never stands in the
+ * way of anything placed later (ADR-048).
  *
  * @param[out] catalog Receives one object per module, in module order
  * @param info Boot information holding the modules
- * @param allocator Physical ranges, updated to hold the catalog's storage
- * @return BootObjectsOk, or BootObjectsNoMemory
+ * @param allocator Physical ranges, updated to hold the catalog's storage and
+ * to free the modules
+ * @param kernel The kernel image; a module overlapping it is refused, since
+ * releasing that module would release part of the kernel
+ * @return BootObjectsOk, BootObjectsNoMemory or BootObjectsKernelOverlap
  */
 boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootInfo *info,
-                                        PhysAllocator *allocator);
+                                        PhysAllocator *allocator, PhysRange kernel);
 
 /**
  * @brief Locate an object by the file name its module was given
