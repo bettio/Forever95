@@ -258,18 +258,25 @@ def write_report(report_path, path, data, image, options):
     def_name = options.definition or "?"
     def_stem = def_name.rsplit(".", 1)[0]
 
+    library = " lib%s.a" % def_stem if options.definition else ""
+
     lines = [
         "file: %s" % path.rsplit("/", 1)[-1],
         "sha256: %s" % hashlib.sha256(data).hexdigest(),
         "size: %d" % len(data),
         "",
         "built with:",
-        "  llvm-dlltool -m i386 -k -d %s -l lib%s.a" % (def_name, def_stem),
-        "  clang --target=i386-pc-windows-gnu -ffreestanding -fno-stack-protector -O1"
+    ]
+
+    if options.definition:
+        lines.append("  llvm-dlltool -m i386 -k -d %s -l lib%s.a" % (def_name, def_stem))
+
+    lines += [
+        "  clang --target=i386-pc-windows-gnu -ffreestanding -march=i386 -fno-stack-protector -O1"
         " -c %s -o %s.o" % (source, source.rsplit(".", 1)[0]),
         "  ld -m i386pe --subsystem console:4.0 -e mainCRTStartup --image-base 0x400000"
-        " --disable-reloc-section %s.o lib%s.a -o %s"
-        % (source.rsplit(".", 1)[0], def_stem, path.rsplit("/", 1)[-1]),
+        " --disable-reloc-section %s.o%s -o %s"
+        % (source.rsplit(".", 1)[0], library, path.rsplit("/", 1)[-1]),
         "",
         "machine: 0x%04X (i386)" % image.machine,
         "magic: 0x%04X (PE32)" % image.magic,
@@ -289,7 +296,8 @@ def write_report(report_path, path, data, image, options):
     exports = def_file_exports(options.def_path)
     lines += [
         "",
-        "imports: KERNEL32.DLL %s (undecorated)" % " ".join(exports),
+        "imports: KERNEL32.DLL %s (undecorated)" % " ".join(exports) if exports else
+        "imports: none",
     ]
 
     if options.exit_code is not None:

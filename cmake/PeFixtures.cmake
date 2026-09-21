@@ -50,22 +50,30 @@ function(forever95_build_pe_fixture)
     set(fixture_dir "${CMAKE_BINARY_DIR}/tests/fixtures")
     set(source_dir "${CMAKE_SOURCE_DIR}/tests/fixtures")
 
-    get_filename_component(def_stem "${FIXTURE_DEF}" NAME_WE)
-    set(import_library "${fixture_dir}/lib${def_stem}.a")
     set(object_file "${fixture_dir}/${FIXTURE_NAME}.o")
     set(fixture_file "${fixture_dir}/${FIXTURE_NAME}.exe")
 
-    # Several fixtures may share one .def, so the import library is built once.
-    if(NOT TARGET pe_import_library_${def_stem})
-        add_custom_command(
-            OUTPUT "${import_library}"
-            COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
-                    -d "${source_dir}/${FIXTURE_DEF}" -l "${import_library}"
-            DEPENDS "${source_dir}/${FIXTURE_DEF}"
-            COMMENT "Building ${def_stem} import library"
-            VERBATIM)
+    # DEF is optional: a program that calls nothing has nothing to import, and
+    # linking it against a library it never uses would put a name in its report
+    # that its import table does not contain.
+    set(import_library "")
+    if(DEFINED FIXTURE_DEF)
+        get_filename_component(def_stem "${FIXTURE_DEF}" NAME_WE)
+        set(import_library "${fixture_dir}/lib${def_stem}.a")
 
-        add_custom_target(pe_import_library_${def_stem} DEPENDS "${import_library}")
+        # Several fixtures may share one .def, so the import library is built
+        # once.
+        if(NOT TARGET pe_import_library_${def_stem})
+            add_custom_command(
+                OUTPUT "${import_library}"
+                COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
+                        -d "${source_dir}/${FIXTURE_DEF}" -l "${import_library}"
+                DEPENDS "${source_dir}/${FIXTURE_DEF}"
+                COMMENT "Building ${def_stem} import library"
+                VERBATIM)
+
+            add_custom_target(pe_import_library_${def_stem} DEPENDS "${import_library}")
+        endif()
     endif()
 
     # -march=i386 is not a preference. Left to itself clang assumes a modern
@@ -83,8 +91,12 @@ function(forever95_build_pe_fixture)
         VERBATIM)
 
     set(verify_arguments verify "${fixture_file}" --profile "${FIXTURE_PROFILE}"
-        --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}" --def "${FIXTURE_DEF}"
-        --def-path "${source_dir}/${FIXTURE_DEF}")
+        --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}")
+
+    if(DEFINED FIXTURE_DEF)
+        list(APPEND verify_arguments
+            --def "${FIXTURE_DEF}" --def-path "${source_dir}/${FIXTURE_DEF}")
+    endif()
 
     if(DEFINED FIXTURE_EXIT_CODE)
         list(APPEND verify_arguments --exit-code "${FIXTURE_EXIT_CODE}")
@@ -100,10 +112,10 @@ function(forever95_build_pe_fixture)
         OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
                 -e mainCRTStartup --image-base 0x400000 --disable-reloc-section
-                "${object_file}" "${import_library}" -o "${fixture_file}"
+                "${object_file}" ${import_library} -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
-        DEPENDS "${object_file}" "${import_library}"
+        DEPENDS "${object_file}" ${import_library}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Linking and checking PE fixture ${FIXTURE_NAME}"
         VERBATIM)

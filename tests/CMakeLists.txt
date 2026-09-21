@@ -301,7 +301,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_build_pe_fixture(
         NAME app_return
         SOURCE app_return.c
-        DEF kernel32_exit.def
         PROFILE minimal
         EXIT_CODE 0
         OUT_VARIABLE FOREVER95_APP_RETURN_FIXTURE)
