@@ -1425,6 +1425,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: kernel_stack_restored PASS"
             "CHECK: image_registered PASS"
             "CHECK: process_space PASS"
+            "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -1465,6 +1466,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: noaccess_pte PASS"
             "CHECK: readwrite_pte PASS"
             "CHECK: process_space PASS"
+            "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -1497,6 +1499,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: memstatus_avail PASS"
             "CHECK: memstatus_virtual PASS"
             "CHECK: process_space PASS"
+            "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -1629,6 +1632,7 @@ if(FOREVER95_VC2_EMPTY_MAIN)
             "CHECK: exit_code PASS"
             "CHECK: crt_heap_reserved PASS"
             "CHECK: process_space PASS"
+            "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP_STDOUT:"
@@ -1688,6 +1692,7 @@ if(FOREVER95_VC2_HELLO)
             "CHECK: exit_code PASS"
             "CHECK: crt_heap_reserved PASS"
             "CHECK: process_space PASS"
+            "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -1731,6 +1736,8 @@ forever95_add_qemu_test(
         "CHECK: kernel_stack_restored PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
+        "CHECK: process_space PASS"
+        "CHECK: space_destroyed PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 
@@ -1752,6 +1759,8 @@ forever95_add_qemu_test(
         "APP_STDOUT: W95T|D05DATA|PASS|addr=0x10002000"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
+        "CHECK: process_space PASS"
+        "CHECK: space_destroyed PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 
@@ -1779,6 +1788,8 @@ forever95_add_qemu_test(
         "APP_STDOUT: W95T|D13RELO|PASS|base_a=0x10000000|base_b=0x00410000|moved=0x00410000|hdr_rebased=0|moved_hdr_base=0x10000000"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
+        "CHECK: process_space PASS"
+        "CHECK: space_destroyed PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 
@@ -1801,6 +1812,8 @@ forever95_add_qemu_test(
         "APP_STDOUT: W95T|D02LOAD|PASS|handle=0x10000000"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
+        "CHECK: process_space PASS"
+        "CHECK: space_destroyed PASS"
         "CHECK: dll_unloaded PASS"
         "CHECK: memory_returned PASS"
         "TEST_RESULT: PASS"
@@ -1823,6 +1836,8 @@ forever95_add_qemu_test(
         "APP_STDOUT: W95T|D06ATCH|PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
+        "CHECK: process_space PASS"
+        "CHECK: space_destroyed PASS"
         "CHECK: dll_unloaded PASS"
         "CHECK: memory_returned PASS"
         "TEST_RESULT: PASS"

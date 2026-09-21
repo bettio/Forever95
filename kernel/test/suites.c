@@ -859,6 +859,12 @@ static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
 }
 
 /*
+ * Free memory just before the program's address space was created, which is
+ * what giving the space back has to restore, to the byte (ADR-054).
+ */
+static PhysSnapshot space_baseline;
+
+/*
  * The address space exists before the program is placed, since DLLs join it
  * while the program's imports are resolved.
  */
@@ -868,6 +874,8 @@ static bool prepare_modules(const SuiteContext *context)
 
     const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
                                  &loader_context};
+
+    space_baseline = phys_snapshot(context->allocator);
 
     if (!process_create_space(context->allocator)) {
         return false;
@@ -1084,8 +1092,7 @@ static void run_thread_checks(const SuiteContext *context)
 {
     PhysRange stack;
 
-    if (!process_create_space(context->allocator) ||
-        app_reserve_stack(process_address_space(), &stack) != PeOk) {
+    if (!prepare_modules(context) || app_reserve_stack(process_address_space(), &stack) != PeOk) {
         qemu_test_check("app_stack", false);
         return;
     }
@@ -3042,9 +3049,9 @@ static void run_object_reuse_checks(const SuiteContext *context)
 /*
  * The only verdicts here are the ones the program cannot give: that it ended by
  * exiting rather than being stopped, and that running it left every boot
- * object as it was. Free memory is reported either side of the run but not
- * judged, because a C runtime keeps its heap until the process is torn down,
- * and nothing tears one down yet.
+ * object as it was. Free memory is reported either side of the run; a C
+ * runtime keeps its heap until the process is torn down, so the verdict on it
+ * comes once the address space is gone (finish_program).
  */
 static void run_w95t_checks(const SuiteContext *context)
 {
@@ -3067,19 +3074,31 @@ static void run_w95t_checks(const SuiteContext *context)
  * Whatever a suite left of the program's address space goes when the suite
  * ends, with the kernel's directory loaded again. A program that was entered
  * has to have run under a directory of its own (ADR-054).
+ *
+ * Every region is released and every table freed, and the free memory has to
+ * be exactly what it was before the space was created: the program's image,
+ * its DLLs, its stack, its heap and whatever it forgot to free included. No
+ * page may be left mapped that the region map did not know about.
  */
-static void finish_program(void)
+static void finish_program(const SuiteContext *context)
 {
     if (process_space() == NULL) {
         return;
     }
 
-    process_destroy_space();
+    size_t left_mapped = process_destroy_space();
+    PhysSnapshot after = phys_snapshot(context->allocator);
 
     if (program_entered) {
         qemu_test_check("process_space",
                         program_space_loaded && cpu_read_cr3() == paging_kernel_space()->directory);
     }
+
+    report_phys("space_created", space_baseline);
+    report_phys("space_destroyed", after);
+
+    qemu_test_check("space_destroyed",
+                    left_mapped == 0 && phys_snapshot_equal(after, space_baseline));
 }
 
 void suites_run(const char *name, const SuiteContext *context)
@@ -3168,5 +3187,5 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w95t_checks(context);
     }
 
-    finish_program();
+    finish_program(context);
 }

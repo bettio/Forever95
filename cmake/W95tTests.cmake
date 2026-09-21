@@ -119,6 +119,7 @@ function(forever95_add_w95t_test id expected_sha256)
         "CHECK: process_exited PASS"
         "CHECK: boot_objects_intact PASS"
         "CHECK: process_space PASS"
+        "CHECK: space_destroyed PASS"
         "TEST_RESULT: PASS")
 
     set(reject ${FOREVER95_W95T_REJECT})
