@@ -22,6 +22,7 @@
 #include "libk.h"
 #include "modules.h"
 #include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "qemu_test.h"
 #include "regions.h"
@@ -425,10 +426,9 @@ static void run_boot_objects_checks(const SuiteContext *context)
         const BootObject *object = &catalog->objects[i];
         PhysRange module_range = {module->start, boot_module_size(module)};
 
-        catalogued = object->bytes.size == module_range.size &&
-                     strcmp(object->name, module->name) == 0 &&
-                     memcmp(boot_object_data(object), (const void *) (uintptr_t) module->start,
-                            module_range.size) == 0;
+        catalogued =
+            object->bytes.size == module_range.size && strcmp(object->name, module->name) == 0 &&
+            memcmp(boot_object_data(object), phys_to_virt(module->start), module_range.size) == 0;
         disjoint = disjoint && is_range_inside(object->bytes, storage) &&
                    !ranges_overlap(storage, module_range);
         released = released && phys_is_range_available(context->allocator, module_range);
@@ -515,18 +515,15 @@ static bool section_matches_file(const PeSection *section)
         return false;
     }
 
-    const uint8_t *mapped =
-        (const uint8_t *) (uintptr_t) (loaded_image.image.base + section->virtual_address);
-    const uint8_t *file =
-        (const uint8_t *) (uintptr_t) (loaded_image.file.base + section->pointer_to_raw_data);
+    const uint8_t *mapped = phys_to_virt(loaded_image.image.base + section->virtual_address);
+    const uint8_t *file = phys_to_virt(loaded_image.file.base + section->pointer_to_raw_data);
 
     return memcmp(mapped, file, copy_size) == 0;
 }
 
 static bool section_is_zero(const PeSection *section)
 {
-    const uint8_t *mapped =
-        (const uint8_t *) (uintptr_t) (loaded_image.image.base + section->virtual_address);
+    const uint8_t *mapped = phys_to_virt(loaded_image.image.base + section->virtual_address);
 
     for (uint32_t i = 0; i < section->virtual_size; i++) {
         if (mapped[i] != 0) {
@@ -562,7 +559,7 @@ static bool image_gaps_are_zero(void)
             }
         }
 
-        const uint8_t *gap = (const uint8_t *) (uintptr_t) (loaded_image.image.base + gap_start);
+        const uint8_t *gap = phys_to_virt(loaded_image.image.base + gap_start);
 
         for (uint32_t offset = 0; offset < gap_end - gap_start; offset++) {
             if (gap[offset] != 0) {
@@ -745,8 +742,7 @@ static bool exit_process_is_patched(void)
     for (uint32_t offset = 0; offset + sizeof(uint32_t) <= idata->virtual_size;
          offset += sizeof(uint32_t)) {
         uint32_t entry;
-        const uint8_t *at = (const uint8_t *) (uintptr_t) (loaded_image.image.base +
-                                                           idata->virtual_address + offset);
+        const uint8_t *at = phys_to_virt(loaded_image.image.base + idata->virtual_address + offset);
 
         memcpy(&entry, at, sizeof(entry));
 
@@ -779,7 +775,7 @@ static bool iat_holds_kernel_addresses(void)
             loaded_image.image.base + directory.VirtualAddress + dll * PE_IMPORT_DESCRIPTOR_SIZE;
         uint32_t first_thunk;
 
-        memcpy(&first_thunk, (const void *) (uintptr_t) (descriptor + PE_IMPORT_FIRST_THUNK_OFFSET),
+        memcpy(&first_thunk, phys_to_virt(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET),
                sizeof(first_thunk));
 
         if (first_thunk == 0) {
@@ -788,8 +784,8 @@ static bool iat_holds_kernel_addresses(void)
 
         for (uint32_t index = 0;; index++) {
             uint32_t entry;
-            const void *at = (const void *) (uintptr_t) (loaded_image.image.base + first_thunk +
-                                                         index * PE_THUNK_SIZE);
+            const void *at =
+                phys_to_virt(loaded_image.image.base + first_thunk + index * PE_THUNK_SIZE);
 
             memcpy(&entry, at, sizeof(entry));
 
@@ -941,8 +937,8 @@ static void run_input_module_checks(const SuiteContext *context)
                     (object->flags & BOOT_OBJECT_INPUT) != 0 && object->bytes.size == module.size &&
                         !range_set_intersects(&module, 1, object->bytes) &&
                         is_range_held(context->allocator, object->bytes) &&
-                        memcmp(boot_object_data(object), (const void *) (uintptr_t) module.base,
-                               module.size) == 0);
+                        memcmp(boot_object_data(object), phys_to_virt(module.base), module.size) ==
+                            0);
     qemu_test_check("input_module_released", phys_is_range_available(context->allocator, module));
 }
 
@@ -1430,14 +1426,14 @@ static uint32_t image_u32(uint32_t rva)
 {
     uint32_t value;
 
-    memcpy(&value, (const void *) (uintptr_t) (loaded_image.image.base + rva), sizeof(value));
+    memcpy(&value, phys_to_virt(loaded_image.image.base + rva), sizeof(value));
 
     return value;
 }
 
 static const char *image_text(uint32_t rva)
 {
-    return (const char *) (uintptr_t) (loaded_image.image.base + rva);
+    return phys_to_virt(loaded_image.image.base + rva);
 }
 
 /*
@@ -1933,9 +1929,8 @@ static const uint8_t *file_bytes_at_rva(uint32_t rva, uint32_t length)
 
         if (rva >= section->virtual_address &&
             (uint64_t) rva + length <= (uint64_t) section->virtual_address + copied) {
-            return (const uint8_t *) (uintptr_t) (loaded_image.file.base +
-                                                  section->pointer_to_raw_data +
-                                                  (rva - section->virtual_address));
+            return phys_to_virt(loaded_image.file.base + section->pointer_to_raw_data +
+                                (rva - section->virtual_address));
         }
     }
 
@@ -2014,8 +2009,7 @@ static bool reloc_sites_moved(uint32_t delta)
         }
 
         memcpy(&original, file, sizeof(original));
-        memcpy(&mapped, (const void *) (uintptr_t) (loaded_image.image.base + reloc_sites[i]),
-               sizeof(mapped));
+        memcpy(&mapped, phys_to_virt(loaded_image.image.base + reloc_sites[i]), sizeof(mapped));
 
         if (mapped != original + delta) {
             return false;
@@ -2041,8 +2035,7 @@ static bool only_reloc_sites_changed(void)
         const PeSection *section = &headers->sections[i];
         uint32_t copied = pe_section_copy_size(section);
         const uint8_t *file = file_bytes_at_rva(section->virtual_address, copied);
-        const uint8_t *mapped =
-            (const uint8_t *) (uintptr_t) (loaded_image.image.base + section->virtual_address);
+        const uint8_t *mapped = phys_to_virt(loaded_image.image.base + section->virtual_address);
 
         if (copied != 0 && file == NULL) {
             return false;
@@ -2072,8 +2065,8 @@ static bool only_reloc_sites_changed(void)
  */
 static bool header_matches_file(void)
 {
-    const void *mapped = (const void *) (uintptr_t) loaded_image.image.base;
-    const void *file = (const void *) (uintptr_t) loaded_image.file.base;
+    const void *mapped = phys_to_virt(loaded_image.image.base);
+    const void *file = phys_to_virt(loaded_image.file.base);
 
     return memcmp(mapped, file, loaded_image.headers.size_of_headers) == 0;
 }
@@ -2139,7 +2132,7 @@ static void run_reloc_checks(const SuiteContext *context)
 static uint32_t read_mapped_u32(uint32_t address)
 {
     uint32_t value;
-    memcpy(&value, (const void *) (uintptr_t) address, sizeof(value));
+    memcpy(&value, phys_to_virt(address), sizeof(value));
     return value;
 }
 
@@ -2165,8 +2158,7 @@ static bool export_by_scan(const Module *module, const char *name, uint32_t ordi
         uint32_t i = 0;
 
         while (i < names_len &&
-               strcmp((const char *) (uintptr_t) (base + read_mapped_u32(names + 4 * i)), name) !=
-                   0) {
+               strcmp(phys_to_virt(base + read_mapped_u32(names + 4 * i)), name) != 0) {
             i++;
         }
 
@@ -2175,7 +2167,7 @@ static bool export_by_scan(const Module *module, const char *name, uint32_t ordi
         }
 
         uint16_t named;
-        memcpy(&named, (const void *) (uintptr_t) (ordinals + 2 * i), sizeof(named));
+        memcpy(&named, phys_to_virt(ordinals + 2 * i), sizeof(named));
         index = named;
     }
 
@@ -2197,8 +2189,7 @@ static bool dll_imports_match(uint32_t base, const PeHeaders *headers)
     for (uint32_t descriptor = base + directory.VirtualAddress;
          read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET) != 0;
          descriptor += PE_IMPORT_DESCRIPTOR_SIZE) {
-        const char *dll =
-            (const char *) (uintptr_t) (base + read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET));
+        const char *dll = phys_to_virt(base + read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET));
         const Module *module = modules_find(process_modules(), dll);
         uint32_t lookup =
             base + read_mapped_u32(descriptor + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET);
@@ -2215,9 +2206,7 @@ static bool dll_imports_match(uint32_t base, const PeHeaders *headers)
         for (uint32_t entry; (entry = read_mapped_u32(lookup)) != 0; lookup += 4, iat += 4) {
             bool by_ordinal = (entry & IMAGE_ORDINAL_FLAG32) != 0;
             const char *name =
-                by_ordinal
-                    ? NULL
-                    : (const char *) (uintptr_t) (base + entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
+                by_ordinal ? NULL : phys_to_virt(base + entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
             uint32_t expected;
 
             if (!export_by_scan(module, name, entry & 0xFFFFU, &expected) ||
