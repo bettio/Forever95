@@ -125,6 +125,8 @@ static void test_system_arena(void)
 
     host_expect("supervisor page below 4 MiB",
                 vm_map_page(&space, 0x00100000U, 0x00100000U, VmPageWritable) == VmOk);
+    host_expect("the kernel image's table is never user",
+                (vm_directory_flags(&space, 0x00100000U) & VmPageUser) == 0);
 
     physmap_set_offset(0);
 }

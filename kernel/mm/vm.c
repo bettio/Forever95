@@ -36,16 +36,16 @@ static bool is_page_aligned(uint32_t address)
 
 /*
  * The hardware takes the stricter of the directory and table entry, so a
- * table below the system arena is writable and user in its directory entry
- * and every page decides for itself. One at or above it never carries the user
- * bit, which keeps every system-arena page supervisor whatever its own entry
- * says (protected-runtime spec §23, invariant 3).
+ * table inside the user arena is writable and user in its directory entry and
+ * every page decides for itself. One outside it never carries the user bit,
+ * which keeps every page there supervisor whatever its own entry says
+ * (protected-runtime spec §23, invariant 3).
  */
 static uint32_t directory_entry_flags(uint32_t va)
 {
     uint32_t flags = VmPagePresent | VmPageWritable;
 
-    return va < VM_USER_LIMIT ? flags | VmPageUser : flags;
+    return va >= VM_USER_BASE && va < VM_USER_LIMIT ? flags | VmPageUser : flags;
 }
 
 static bool is_table_empty(const uint32_t *table)
