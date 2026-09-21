@@ -34,6 +34,8 @@
 #define EXCEPTION_SUITE "boot.exception"
 
 #define FAULT_SUITE "boot.fault"
+#define PAGE_FAULT_NULL_SUITE "mm.page_fault_null"
+#define PAGE_FAULT_RESERVED_SUITE "mm.page_fault_reserved"
 
 #define INPUT_MODULE_SUITE "boot.input_module"
 
@@ -152,6 +154,22 @@ static void run_idt_dispatch_check(void)
 static void run_fault_report_check(void)
 {
     __asm__ __volatile__("ud2");
+}
+
+/*
+ * A kernel page fault has to be diagnosable from the log (TG10). Written in
+ * assembly because a null dereference in C is undefined, and the compiler is
+ * free to turn it into a trap that never touches memory.
+ */
+static void run_page_fault_null_check(void)
+{
+    __asm__ __volatile__("movl 0x0, %%eax" : : : "eax", "memory");
+}
+
+/* A write, above the direct map, where nothing is ever mapped (ADR-051). */
+static void run_page_fault_reserved_check(void)
+{
+    __asm__ __volatile__("movl $0, 0xE0000000" : : : "memory");
 }
 
 static void write_debug_range(const char *name, PhysRange range)
@@ -2727,6 +2745,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_idt_dispatch_check();
     } else if (strcmp(name, FAULT_SUITE) == 0) {
         run_fault_report_check();
+    } else if (strcmp(name, PAGE_FAULT_NULL_SUITE) == 0) {
+        run_page_fault_null_check();
+    } else if (strcmp(name, PAGE_FAULT_RESERVED_SUITE) == 0) {
+        run_page_fault_reserved_check();
     } else if (strcmp(name, INPUT_MODULE_SUITE) == 0) {
         run_input_module_checks(context);
     } else if (strcmp(name, PHYS_SUITE) == 0) {

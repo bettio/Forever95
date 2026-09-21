@@ -189,6 +189,37 @@ forever95_add_qemu_test(
 # is what lets the DLL tests load one where it asked to be (ADR-007).
 # 1 GiB, of which SeaBIOS reserves the top 128 KiB, so 512 MiB less 128 KiB
 # of available RAM lies above the cap.
+# With paging on, the kernel touching memory that is not mapped must stop the
+# run with a report that says where and why: a read of page 0, and a write to
+# the reserved kernel space above the direct map.
+forever95_add_qemu_test(
+    NAME mm.page_fault_null
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "mm;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "CHECK: paging PASS"
+        "CPU_EXCEPTION: #PF"
+        "ERROR_CODE: 00000000"
+        "CR2: 00000000"
+        "PAGE_FAULT: cr2=00000000 access=read present=0 cpl=0 region=null"
+    REJECT
+        "TEST_RESULT: PASS")
+
+forever95_add_qemu_test(
+    NAME mm.page_fault_reserved
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "mm;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "CHECK: paging PASS"
+        "CPU_EXCEPTION: #PF"
+        "ERROR_CODE: 00000002"
+        "CR2: E0000000"
+        "PAGE_FAULT: cr2=E0000000 access=write present=0 cpl=0 region=reserved"
+    REJECT
+        "TEST_RESULT: PASS")
+
 forever95_add_qemu_test(
     NAME mm.ram_cap
     APP "${FOREVER95_MODULE_PROBE}"
