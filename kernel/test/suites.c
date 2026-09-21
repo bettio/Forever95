@@ -747,6 +747,29 @@ static bool image_gaps_are_zero(void)
     return true;
 }
 
+/*
+ * Code and headers read-only and data writable, all of it the program's own
+ * (ADR-055). Ring 0 writes a read-only page on an 80386 anyway, so the entries
+ * are read rather than a write tried.
+ */
+static bool image_page_flags_are(uint32_t rva, uint32_t expected)
+{
+    uint32_t flags;
+
+    return vm_lookup(process_space(), loaded_image.image.base + rva, NULL, &flags) &&
+           flags == expected;
+}
+
+static bool image_is_protected(const PeSection *text, const PeSection *data)
+{
+    const uint32_t read_only = VmPagePresent | VmPageUser;
+    const uint32_t writable = read_only | VmPageWritable;
+
+    return text != NULL && data != NULL && image_page_flags_are(0, read_only) &&
+           image_page_flags_are(text->virtual_address, read_only) &&
+           image_page_flags_are(data->virtual_address, writable);
+}
+
 static bool entry_point_is_in_image(void)
 {
     const PeHeaders *headers = &loaded_image.headers;
@@ -893,6 +916,7 @@ static void run_pe_map_checks(const SuiteContext *context)
     qemu_test_check("bss_zero", bss != NULL && bss->size_of_raw_data == 0 && section_is_zero(bss));
     qemu_test_check("raw_clipped", image_gaps_are_zero());
     qemu_test_check("entrypoint_in_image", entry_point_is_in_image());
+    qemu_test_check("image_protection", image_is_protected(text, data));
 }
 
 /*

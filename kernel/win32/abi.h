@@ -196,13 +196,21 @@ _Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
 #define EXCEPTION_EXECUTE_HANDLER 1
 
 /*
- * The only protections accepted. With paging off a committed page can only be
- * read-write, and accepting other commit protections would promise something
- * nothing checks (kernel-abi.md section 16). No access is accepted on a bare
- * reservation, where nothing can observe it (ADR-032).
+ * Every protection a Win32 program can name. The page tables enforce what an
+ * 80386 can: no access, read-only and read-write, with no execute bit, so the
+ * execute variants take the nearest of those. Copy-on-write and the two
+ * modifiers are refused (ADR-055).
  */
 #define PAGE_NOACCESS 0x01
+#define PAGE_READONLY 0x02
 #define PAGE_READWRITE 0x04
+#define PAGE_WRITECOPY 0x08
+#define PAGE_EXECUTE 0x10
+#define PAGE_EXECUTE_READ 0x20
+#define PAGE_EXECUTE_READWRITE 0x40
+#define PAGE_EXECUTE_WRITECOPY 0x80
+#define PAGE_GUARD 0x100
+#define PAGE_NOCACHE 0x200
 
 #ifdef __cplusplus
 }

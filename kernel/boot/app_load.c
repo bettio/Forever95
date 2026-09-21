@@ -99,12 +99,61 @@ static void *image_pointer(PhysRange image)
     return (void *) (uintptr_t) image.base;
 }
 
+static uint32_t page_down(uint64_t address)
+{
+    return (uint32_t) (address & ~(uint64_t) (VM_PAGE_SIZE - 1));
+}
+
+static uint32_t page_up(uint64_t address)
+{
+    return (uint32_t) ((address + VM_PAGE_SIZE - 1) & ~(uint64_t) (VM_PAGE_SIZE - 1));
+}
+
+/*
+ * Every page read-only unless a section that is written to covers it, which
+ * also settles a page two sections share. The headers and the padding between
+ * sections stay read-only. Pages are recommitted with the new protection, which
+ * keeps their frames (ADR-055).
+ */
+static bool protect_image(AddressSpace *space, const PeHeaders *headers, PhysRange image)
+{
+    if (address_space_commit(space, image.base, image.size, PAGE_READONLY, VmPageUser) !=
+        RegionsOk) {
+        return false;
+    }
+
+    for (size_t i = 0; i < headers->sections_len; i++) {
+        const PeSection *section = &headers->sections[i];
+        uint32_t copied = pe_section_copy_size(section);
+        uint32_t extent = section->virtual_size > copied ? section->virtual_size : copied;
+
+        if ((section->characteristics & IMAGE_SCN_MEM_WRITE) == 0 || extent == 0) {
+            continue;
+        }
+
+        uint32_t start = page_down((uint64_t) image.base + section->virtual_address);
+        uint32_t end = page_up((uint64_t) image.base + section->virtual_address + extent);
+
+        if (address_space_commit(space, start, end - start, PAGE_READWRITE,
+                                 VmPageWritable | VmPageUser) != RegionsOk) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /*
  * Before the imports, so the only absolute addresses the image holds when
  * relocation runs are the ones the linker put there. The resolver writes
  * kernel addresses into the IAT, and those must not be moved.
+ *
+ * The protection is final before the imports are written. The IAT is written
+ * by the kernel, and ring 0 writes a read-only page on an 80386 whatever it
+ * says, because CR0.WP is never set (ADR-053).
  */
-static pe_error_t build_image(const PeHeaders *headers, PhysRange file, PhysRange image)
+static pe_error_t build_image(AddressSpace *space, const PeHeaders *headers, PhysRange file,
+                              PhysRange image)
 {
     pe_error_t error =
         pe_map_image(headers, phys_to_virt(file.base), file.size, image_pointer(image), image.size);
@@ -112,7 +161,12 @@ static pe_error_t build_image(const PeHeaders *headers, PhysRange file, PhysRang
         return error;
     }
 
-    return pe_relocate_image(headers, image_pointer(image), image.size, image.base);
+    error = pe_relocate_image(headers, image_pointer(image), image.size, image.base);
+    if (error != PeOk) {
+        return error;
+    }
+
+    return protect_image(space, headers, image) ? PeOk : PeOutOfMemory;
 }
 
 pe_error_t app_load_image(AddressSpace *space, PhysRange file, pe_resolver_t resolver,
@@ -142,7 +196,7 @@ pe_error_t app_load_image(AddressSpace *space, PhysRange file, pe_resolver_t res
         return error;
     }
 
-    error = build_image(&loaded.headers, file, loaded.image);
+    error = build_image(space, &loaded.headers, file, loaded.image);
     if (error != PeOk) {
         goto cleanup;
     }
@@ -184,7 +238,7 @@ pe_error_t app_map_library(AddressSpace *space, PhysRange file, PeHeaders *heade
         return error;
     }
 
-    error = build_image(headers, file, *image);
+    error = build_image(space, headers, file, *image);
     if (error != PeOk) {
         address_space_release(space, image->base);
     }

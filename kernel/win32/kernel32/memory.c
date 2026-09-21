@@ -9,7 +9,7 @@
  *
  * The region map decides what is possible; these only check arguments and turn
  * its answers into last errors. The contract leaves several of those codes open,
- * and ADR-032 is where each one was settled.
+ * and ADR-032 and ADR-055 are where each one was settled.
  */
 
 #include "kernel32.h"
@@ -22,19 +22,28 @@
 
 #define MEM_ALLOCATION_TYPES (MEM_RESERVE | MEM_COMMIT)
 
-/* Every committed page is the program's, and read-write (ADR-032). */
-#define COMMITTED_PAGE_FLAGS (VmPageWritable | VmPageUser)
-
 /*
- * Windows 95 reserves with PAGE_NOACCESS and commits read-write inside it, and
- * the W95T memory programs do exactly that. A reservation's protection is never
- * observable, since every commit names its own, so accepting it there costs
- * nothing. A committed page is always read-write for now (ADR-032).
+ * The page table bits that enforce a protection, or false for one that is
+ * refused. Every committed page is the program's own (ADR-055).
  */
-static bool is_supported_protection(DWORD flAllocationType, DWORD flProtect)
+static bool page_flags_for(DWORD protection, uint32_t *flags_out)
 {
-    return flProtect == PAGE_READWRITE ||
-           (flProtect == PAGE_NOACCESS && flAllocationType == MEM_RESERVE);
+    switch (protection) {
+    case PAGE_NOACCESS:
+        *flags_out = VmPageNoAccess | VmPageUser;
+        return true;
+    case PAGE_READONLY:
+    case PAGE_EXECUTE:
+    case PAGE_EXECUTE_READ:
+        *flags_out = VmPageUser;
+        return true;
+    case PAGE_READWRITE:
+    case PAGE_EXECUTE_READWRITE:
+        *flags_out = VmPageWritable | VmPageUser;
+        return true;
+    default:
+        return false;
+    }
 }
 
 static DWORD error_code(regions_error_t error)
@@ -54,20 +63,22 @@ static bool is_reservation(const RegionMap *map, uint32_t address)
 }
 
 static regions_error_t commit_span(AddressSpace *space, uint32_t address, uint32_t size,
-                                   DWORD protection)
+                                   DWORD protection, uint32_t flags)
 {
     if (!is_reservation(&space->regions, address)) {
         return RegionsInvalidAddress;
     }
 
-    return address_space_commit(space, address, size, protection, COMMITTED_PAGE_FLAGS);
+    return address_space_commit(space, address, size, protection, flags);
 }
 
 void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocationType,
                               DWORD flProtect)
 {
-    if (dwSize == 0 || !is_supported_protection(flAllocationType, flProtect) ||
-        flAllocationType == 0 || (flAllocationType & ~MEM_ALLOCATION_TYPES) != 0) {
+    uint32_t flags;
+
+    if (dwSize == 0 || !page_flags_for(flProtect, &flags) || flAllocationType == 0 ||
+        (flAllocationType & ~MEM_ALLOCATION_TYPES) != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return NULL;
     }
@@ -84,7 +95,7 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     bool reserve = (flAllocationType & MEM_RESERVE) != 0 || address == 0;
 
     if (!reserve) {
-        regions_error_t error = commit_span(space, address, dwSize, flProtect);
+        regions_error_t error = commit_span(space, address, dwSize, flProtect, flags);
         if (error != RegionsOk) {
             thread_set_last_error(error_code(error));
             return NULL;
@@ -104,7 +115,7 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     if (commit) {
         uint32_t from = address == 0 ? base : address;
 
-        error = commit_span(space, from, dwSize, flProtect);
+        error = commit_span(space, from, dwSize, flProtect, flags);
         if (error != RegionsOk) {
             /* Half an allocation is not one the caller can ever free. */
             address_space_release(space, base);

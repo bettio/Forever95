@@ -479,6 +479,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bss_zero PASS"
             "CHECK: raw_clipped PASS"
             "CHECK: entrypoint_in_image PASS"
+            "CHECK: image_protection PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

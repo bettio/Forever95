@@ -15,10 +15,8 @@
  * first commit proves nothing about the allocator. Every zero-fill claim below is
  * made about a page this program has itself filled with 0xA5 first.
  *
- * What it cannot check is that its own image was registered with the allocator:
- * the physical allocator holds the image anyway, so asking for it is refused
- * whether or not the registration happened. The kernel checks that one itself,
- * and host.regions shows the registration is what does the refusing.
+ * What it cannot check is that its own image is a region of its address space:
+ * committing into it is refused either way. The kernel checks that one itself.
  */
 
 #include "app_checks.h"
@@ -38,7 +36,9 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 #define PAGE_NOACCESS 0x01
 #define PAGE_READONLY 0x02
 #define PAGE_READWRITE 0x04
+#define PAGE_WRITECOPY 0x08
 #define PAGE_EXECUTE_READWRITE 0x40
+#define PAGE_GUARD 0x100
 
 #define ERROR_NOT_ENOUGH_MEMORY 8
 #define ERROR_INVALID_PARAMETER 87
@@ -51,7 +51,7 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
  * decommit can leave committed pages on either side of it. */
 #define RESERVATION (4 * PAGE)
 
-/* More than a 64 MiB machine has, and still a size Win32 would accept. */
+/* More than the private arena holds, and still a size Win32 would accept. */
 #define TOO_MUCH 0x7FFF0000UL
 
 /* The base this fixture is linked at, where its own code is running. */
@@ -219,6 +219,22 @@ static int check_commit_incompatible(void)
     return result == 0 && refused_with(ERROR_INVALID_ADDRESS);
 }
 
+static int accepted(unsigned long protection)
+{
+    unsigned char *page;
+    int freed;
+
+    CALL(page = (unsigned char *) VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, protection));
+
+    if (page == 0 || !app_all_bytes_are(page, 0, PAGE)) {
+        return 0;
+    }
+
+    CALL(freed = VirtualFree(page, 0, MEM_RELEASE));
+
+    return freed;
+}
+
 static int check_argument_refusals(void)
 {
     void *result;
@@ -230,17 +246,30 @@ static int check_argument_refusals(void)
         checks |= APP_MEM_ZERO_SIZE;
     }
 
+    /* No copy-on-write, and no guard pages (ADR-055). */
     seed_error(ERROR_INVALID_PARAMETER);
-    CALL(result = VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    CALL(result = VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_WRITECOPY));
 
     if (result != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
         return 0;
     }
 
     seed_error(ERROR_INVALID_PARAMETER);
-    CALL(result = VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_READONLY));
+    CALL(result = VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE | PAGE_GUARD));
 
     if (result != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
+        return 0;
+    }
+
+    seed_error(ERROR_INVALID_PARAMETER);
+    CALL(result = VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, 0));
+
+    if (result != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
+        return 0;
+    }
+
+    /* What a 386 can only approximate is still accepted, and still zero. */
+    if (!accepted(PAGE_READONLY) || !accepted(PAGE_EXECUTE_READWRITE)) {
         return 0;
     }
 
@@ -295,9 +324,9 @@ static int check_zero_fill(void)
 
 /*
  * Reserving with no access and committing read-write inside it is what Windows
- * 95 programs do. The reservation is usable once committed, and a commit that
- * asks for no access is still refused, because a committed page here is always
- * read-write.
+ * 95 programs do. The reservation is usable once committed. A page committed
+ * with no access is committed too, and touching it would fault, so it is only
+ * allocated here (ADR-055).
  */
 static int check_noaccess_reserve(void)
 {
@@ -323,17 +352,9 @@ static int check_noaccess_reserve(void)
         return 0;
     }
 
-    seed_error(ERROR_INVALID_PARAMETER);
     CALL(page = (unsigned char *) VirtualAlloc(reserved + PAGE, PAGE, MEM_COMMIT, PAGE_NOACCESS));
 
-    if (page != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
-        return 0;
-    }
-
-    seed_error(ERROR_INVALID_PARAMETER);
-    CALL(page = (unsigned char *) VirtualAlloc(0, PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_NOACCESS));
-
-    if (page != 0 || !refused_with(ERROR_INVALID_PARAMETER)) {
+    if (page != reserved + PAGE) {
         return 0;
     }
 
