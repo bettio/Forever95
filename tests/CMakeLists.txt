@@ -394,6 +394,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXIT_CODE 0
         OUT_VARIABLE FOREVER95_APP_HIST_FIXTURE)
 
+    # Linked for 1 MiB, which is where the kernel is, so it collides with its
+    # preferred base on every boot and can only run if it is moved.
+    forever95_build_pe_fixture(
+        NAME app_reloc
+        SOURCE app_reloc.c
+        DEF kernel32_reloc.def
+        PROFILE minimal
+        IMAGE_BASE 0x100000
+        RELOCATABLE
+        OUTPUT "RELOCATED"
+        OUT_VARIABLE FOREVER95_APP_RELOC_FIXTURE)
+
+    # Each is the relocatable program with one thing wrong, and each has to be
+    # refused before a byte of it runs. The first two are sound tables the
+    # image is not allowed to use.
+    set(pe_reloc_defects
+        "reloc_stripped|reloc-stripped|PREFERRED_BASE_UNAVAILABLE"
+        "reloc_no_directory|reloc-no-directory|PREFERRED_BASE_UNAVAILABLE"
+        "reloc_bad_type|reloc-bad-type|UNSUPPORTED_RELOC_TYPE"
+        "reloc_block_empty|reloc-block-empty|BAD_RELOC_BLOCK"
+        "reloc_block_overrun|reloc-block-overrun|BAD_RELOC_BLOCK"
+        "reloc_target_outside|reloc-target-outside|RELOC_OUTSIDE_IMAGE")
+
+    foreach(entry IN LISTS pe_reloc_defects)
+        string(REPLACE "|" ";" fields "${entry}")
+        list(GET fields 0 defect_name)
+        list(GET fields 1 defect_id)
+
+        forever95_add_pe_defect("${defect_name}" "${defect_id}" defect_file
+            "${FOREVER95_APP_RELOC_FIXTURE}")
+    endforeach()
+
     # Imports one name that never has a body and cannot terminate itself, so
     # the trap is the only way this program can ever stop.
     forever95_build_pe_fixture(

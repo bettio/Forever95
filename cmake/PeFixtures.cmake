@@ -43,9 +43,25 @@ endif()
 #
 # PROFILE names the shape verify enforces: "mapping" for the section layout the
 # M5 tests depend on, "minimal" for a program that only has to load and run.
+#
+# IMAGE_BASE defaults to 0x400000, the base Visual C++ uses. RELOCATABLE keeps
+# the base relocation table; without it the table is stripped, and verify holds
+# each fixture to whichever of the two it was built as.
 function(forever95_build_pe_fixture)
-    cmake_parse_arguments(FIXTURE "" "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE" ""
-        ${ARGN})
+    cmake_parse_arguments(FIXTURE "RELOCATABLE"
+        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE" "" ${ARGN})
+
+    if(NOT FIXTURE_IMAGE_BASE)
+        set(FIXTURE_IMAGE_BASE 0x400000)
+    endif()
+
+    # --disable-dynamicbase because a Windows 95 era binary predates the flag,
+    # and a relocatable image is not thereby one that asks to be moved.
+    if(FIXTURE_RELOCATABLE)
+        set(relocation_options --enable-reloc-section --disable-dynamicbase)
+    else()
+        set(relocation_options --disable-reloc-section)
+    endif()
 
     set(fixture_dir "${CMAKE_BINARY_DIR}/tests/fixtures")
     set(source_dir "${CMAKE_SOURCE_DIR}/tests/fixtures")
@@ -91,7 +107,12 @@ function(forever95_build_pe_fixture)
         VERBATIM)
 
     set(verify_arguments verify "${fixture_file}" --profile "${FIXTURE_PROFILE}"
-        --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}")
+        --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}"
+        --image-base "${FIXTURE_IMAGE_BASE}")
+
+    if(FIXTURE_RELOCATABLE)
+        list(APPEND verify_arguments --relocatable)
+    endif()
 
     if(DEFINED FIXTURE_DEF)
         list(APPEND verify_arguments
@@ -106,12 +127,10 @@ function(forever95_build_pe_fixture)
         list(APPEND verify_arguments --output-text "${FIXTURE_OUTPUT}")
     endif()
 
-    # --disable-reloc-section matters: the image is mapped at its preferred
-    # base only, and relocations do not arrive until M17.
     add_custom_command(
         OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
-                -e mainCRTStartup --image-base 0x400000 --disable-reloc-section
+                -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
                 "${object_file}" ${import_library} -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
@@ -125,16 +144,22 @@ function(forever95_build_pe_fixture)
     set(${FIXTURE_OUT_VARIABLE} "${fixture_file}" PARENT_SCOPE)
 endfunction()
 
-# forever95_add_pe_defect derives one malformed image from the linked fixture.
+# forever95_add_pe_defect derives one malformed image from a linked fixture:
+# the mapping fixture unless a fourth argument names another.
 function(forever95_add_pe_defect name defect out_variable)
     set(defect_file "${CMAKE_BINARY_DIR}/tests/fixtures/app.${name}.exe")
+
+    set(source_fixture "${FOREVER95_APP_FIXTURE}")
+    if(ARGC GREATER 3)
+        set(source_fixture "${ARGV3}")
+    endif()
 
     add_custom_command(
         OUTPUT "${defect_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
-                mutate --input "${FOREVER95_APP_FIXTURE}" --defect "${defect}"
+                mutate --input "${source_fixture}" --defect "${defect}"
                 --output "${defect_file}"
-        DEPENDS "${FOREVER95_APP_FIXTURE}" "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+        DEPENDS "${source_fixture}" "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Deriving PE fixture ${name}"
         VERBATIM)
 

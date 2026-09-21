@@ -28,10 +28,15 @@ FILE_HEADER_SIZE = 20
 OPTIONAL_HEADER_SIZE = 224
 SECTION_HEADER_SIZE = 40
 
-EXPECTED_IMAGE_BASE = 0x400000
-
 IMPORT_DIRECTORY = 1
+BASERELOC_DIRECTORY = 5
 TLS_DIRECTORY = 9
+RELOCS_STRIPPED = 0x0001
+DYNAMIC_BASE = 0x0040
+REL_BASED_ABSOLUTE = 0
+REL_BASED_HIGH = 1
+REL_BASED_HIGHLOW = 3
+BASE_RELOCATION_SIZE = 8
 IMPORT_DESCRIPTOR_SIZE = 20
 IMPORT_NAME_FIELD = 12
 IMPORT_FIRST_THUNK_FIELD = 16
@@ -75,6 +80,14 @@ class Pe:
     @property
     def section_count(self):
         return self.u16(self.coff + 2)
+
+    @property
+    def characteristics(self):
+        return self.u16(self.coff + 18)
+
+    @property
+    def dll_characteristics(self):
+        return self.u16(self.opt + 70)
 
     @property
     def machine(self):
@@ -140,6 +153,35 @@ class Pe:
                 return entry["raw_pointer"] + (rva - entry["virtual_address"])
 
         raise ValueError("rva 0x%08X is not inside any section" % rva)
+
+    def relocation_directory(self):
+        at = self.data_directory_offset(BASERELOC_DIRECTORY)
+
+        return self.u32(at), self.u32(at + 4)
+
+    def relocation_blocks(self):
+        """(file offset, page rva, [(type, offset)]) for each relocation block."""
+        rva, size = self.relocation_directory()
+        blocks = []
+        done = 0
+
+        while done < size:
+            at = self.rva_to_offset(rva + done)
+            page = self.u32(at)
+            block_size = self.u32(at + 4)
+
+            if block_size < BASE_RELOCATION_SIZE:
+                raise ValueError("relocation block of %d bytes" % block_size)
+
+            entries = []
+            for entry_at in range(at + BASE_RELOCATION_SIZE, at + block_size, 2):
+                value = self.u16(entry_at)
+                entries.append((value >> 12, value & 0x0FFF))
+
+            blocks.append((at, page, entries))
+            done += block_size
+
+        return blocks
 
     def import_descriptor_offset(self, index=0):
         directory = self.u32(self.data_directory_offset(IMPORT_DIRECTORY))
@@ -213,8 +255,8 @@ def verify(path, options):
     require(image.machine == MACHINE_I386, "machine is 0x%04X, expected i386" % image.machine)
     require(image.magic == PE32_MAGIC, "magic is 0x%04X, expected PE32" % image.magic)
     require(image.subsystem == SUBSYSTEM_CUI, "subsystem is %d, expected CUI" % image.subsystem)
-    require(image.image_base == EXPECTED_IMAGE_BASE,
-            "image base is 0x%08X, expected 0x%08X" % (image.image_base, EXPECTED_IMAGE_BASE))
+    require(image.image_base == options.image_base,
+            "image base is 0x%08X, expected 0x%08X" % (image.image_base, options.image_base))
     require(image.entry_point != 0, "entry point is zero")
     require(image.section_count <= 32, "%d sections, the loader accepts 32" % image.section_count)
 
@@ -252,6 +294,31 @@ def verify(path, options):
             require(text["virtual_address"] <= image.entry_point <
                     text["virtual_address"] + text["virtual_size"],
                     "entry point is not inside .text")
+
+    # A stripped fixture is what the preferred-base tests rely on being unable
+    # to move, and a relocatable one is only worth running if its table has the
+    # entries the loader has to get right: HIGHLOW sites and an ABSOLUTE pad.
+    relocation_rva, relocation_size = image.relocation_directory()
+    if options.relocatable:
+        require(image.characteristics & RELOCS_STRIPPED == 0,
+                "relocations are marked stripped")
+        require(relocation_size != 0, "no base relocation table")
+        require(image.dll_characteristics & DYNAMIC_BASE == 0,
+                "the image asks to be moved, which no Windows 95 era binary does")
+
+        if relocation_size != 0:
+            types = [kind for _, _, entries in image.relocation_blocks() for kind, _ in entries]
+            unexpected = sorted(set(types) - {REL_BASED_ABSOLUTE, REL_BASED_HIGHLOW})
+            require(not unexpected, "relocation types %s beyond ABSOLUTE and HIGHLOW" % unexpected)
+            require(types.count(REL_BASED_HIGHLOW) >= 4,
+                    "%d HIGHLOW entries, too few to show relocation working" %
+                    types.count(REL_BASED_HIGHLOW))
+            require(REL_BASED_ABSOLUTE in types,
+                    "no ABSOLUTE entry, so nothing shows padding is skipped")
+    else:
+        require(image.characteristics & RELOCS_STRIPPED != 0,
+                "relocations are not marked stripped")
+        require(relocation_size == 0 and relocation_rva == 0, "a base relocation table is present")
 
     # A name the .def publishes but the program never calls is dropped by the
     # linker, so the .def alone overstates what the image imports.
@@ -319,12 +386,18 @@ def write_report(report_path, path, data, image, options):
     if options.definition:
         lines.append("  llvm-dlltool -m i386 -k -d %s -l lib%s.a" % (def_name, def_stem))
 
+    if options.relocatable:
+        relocation_options = "--enable-reloc-section --disable-dynamicbase"
+    else:
+        relocation_options = "--disable-reloc-section"
+
     lines += [
         "  clang --target=i386-pc-windows-gnu -ffreestanding -march=i386 -fno-stack-protector -O1"
         " -c %s -o %s.o" % (source, source.rsplit(".", 1)[0]),
-        "  ld -m i386pe --subsystem console:4.0 -e mainCRTStartup --image-base 0x400000"
-        " --disable-reloc-section %s.o%s -o %s"
-        % (source.rsplit(".", 1)[0], library, path.rsplit("/", 1)[-1]),
+        "  ld -m i386pe --subsystem console:4.0 -e mainCRTStartup --image-base 0x%X"
+        " %s %s.o%s -o %s"
+        % (options.image_base, relocation_options, source.rsplit(".", 1)[0], library,
+           path.rsplit("/", 1)[-1]),
         "",
         "machine: 0x%04X (i386)" % image.machine,
         "magic: 0x%04X (PE32)" % image.magic,
@@ -340,6 +413,14 @@ def write_report(report_path, path, data, image, options):
         lines.append("  %-8s va=0x%08X vsize=0x%08X raw=0x%08X rsize=0x%08X flags=0x%08X" %
                      (entry["name"], entry["virtual_address"], entry["virtual_size"],
                       entry["raw_pointer"], entry["raw_size"], entry["characteristics"]))
+
+    if image.relocation_directory()[1] != 0:
+        blocks = image.relocation_blocks()
+        types = [kind for _, _, entries in blocks for kind, _ in entries]
+        lines += ["", "relocations: %d HIGHLOW, %d ABSOLUTE in %d blocks" %
+                  (types.count(REL_BASED_HIGHLOW), types.count(REL_BASED_ABSOLUTE), len(blocks))]
+    else:
+        lines += ["", "relocations: stripped"]
 
     imports = image.imports()
     lines += ["", "imports:" if imports else "imports: none"]
@@ -446,6 +527,27 @@ def mutate(input_path, defect, output_path):
         image.put_data_directory(IMPORT_DIRECTORY, image.size_of_image - 16, 16)
     elif defect == "tls-directory":
         image.put_data_directory(TLS_DIRECTORY, image.section(".idata")["virtual_address"], 0x18)
+    elif defect == "reloc-stripped":
+        # The table is still there; the flag disowns it.
+        image.put_u16(image.coff + 18, image.characteristics | RELOCS_STRIPPED)
+    elif defect == "reloc-no-directory":
+        image.put_data_directory(BASERELOC_DIRECTORY, 0, 0)
+    elif defect == "reloc-bad-type":
+        at, _, entries = image.relocation_blocks()[0]
+        index = [kind for kind, _ in entries].index(REL_BASED_HIGHLOW)
+        entry_at = at + BASE_RELOCATION_SIZE + index * 2
+        image.put_u16(entry_at, (REL_BASED_HIGH << 12) | (image.u16(entry_at) & 0x0FFF))
+    elif defect == "reloc-block-empty":
+        # The walk would never advance past this block if it were accepted.
+        at, _, _ = image.relocation_blocks()[0]
+        image.put_u32(at + 4, 0)
+    elif defect == "reloc-block-overrun":
+        at, _, _ = image.relocation_blocks()[0]
+        image.put_u32(at + 4, image.relocation_directory()[1] + BASE_RELOCATION_SIZE)
+    elif defect == "reloc-target-outside":
+        # Every entry is now an offset past the end of the image.
+        at, _, _ = image.relocation_blocks()[0]
+        image.put_u32(at, image.size_of_image)
     elif defect == "unterminated-dll-name":
         filler = extend_last_section(image)
         image.put_u32(image.import_descriptor_offset() + IMPORT_NAME_FIELD, filler)
@@ -476,6 +578,9 @@ def main():
     check.add_argument("--def-path", help="path to the .def file, checked against the image's imports")
     check.add_argument("--exit-code", type=int)
     check.add_argument("--output-text")
+    check.add_argument("--image-base", type=lambda text: int(text, 0), default=0x400000)
+    check.add_argument("--relocatable", action="store_true",
+                       help="require a base relocation table rather than its absence")
 
     change = commands.add_parser("mutate", help="write a copy with one defect applied")
     change.add_argument("--input", required=True)

@@ -77,4 +77,12 @@
 #define APP_SEH_UNHANDLED_FILTER 0x0020
 #define APP_SEH_STACK_BALANCE 0x0040
 
+/* pe.reloc, one bit per check the M17 program makes. */
+#define APP_RELOC_CODE 0x0001
+#define APP_RELOC_DATA 0x0002
+#define APP_RELOC_IMAGE_BASE 0x0004
+#define APP_RELOC_HEADER 0x0008
+#define APP_RELOC_MODULE_HANDLE 0x0010
+#define APP_RELOC_STACK_BALANCE 0x0020
+
 #endif /* _APP_CHECKS_H_ */
