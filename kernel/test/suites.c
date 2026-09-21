@@ -511,6 +511,98 @@ static bool are_frames_returned(VmSpace *space, PhysAllocator *allocator)
     return mapped && taken && phys_snapshot_equal(phys_snapshot(allocator), before);
 }
 
+/* Where two address spaces each map a page of their own (spec §18.6). */
+#define ISOLATION_TEST_VA 0x01000000U
+#define SENTINEL_FIRST 0x11111111U
+#define SENTINEL_SECOND 0x22222222U
+
+/*
+ * Two directories that share the kernel and nothing else: the kernel keeps
+ * running whichever is loaded, and each sees only the page it mapped at the
+ * one address both use (ADR-054).
+ */
+static bool are_spaces_isolated(VmSpace *first, VmSpace *second, PhysAllocator *allocator)
+{
+    uint32_t frames[2];
+    const uint32_t flags = VmPageWritable | VmPageUser;
+
+    if (frame_alloc(allocator, &frames[0]) != PhysOk ||
+        frame_alloc(allocator, &frames[1]) != PhysOk ||
+        vm_map_page(first, ISOLATION_TEST_VA, frames[0], flags) != VmOk ||
+        vm_map_page(second, ISOLATION_TEST_VA, frames[1], flags) != VmOk) {
+        return false;
+    }
+
+    volatile uint32_t *word = (volatile uint32_t *) (uintptr_t) ISOLATION_TEST_VA;
+    bool isolated = true;
+
+    paging_activate(first);
+    *word = SENTINEL_FIRST;
+    paging_activate(second);
+    *word = SENTINEL_SECOND;
+
+    for (int round = 0; round < 2; round++) {
+        paging_activate(first);
+        isolated = isolated && *word == SENTINEL_FIRST;
+        paging_activate(second);
+        isolated = isolated && *word == SENTINEL_SECOND;
+    }
+
+    paging_activate(paging_kernel_space());
+
+    for (int i = 0; i < 2; i++) {
+        uint32_t frame;
+
+        vm_unmap_page(i == 0 ? first : second, ISOLATION_TEST_VA, &frame);
+        frame_free(allocator, frame);
+    }
+
+    return isolated && !vm_lookup(paging_kernel_space(), ISOLATION_TEST_VA, NULL, NULL);
+}
+
+/* The kernel image and the direct map are the kernel's own tables, and supervisor. */
+static bool are_kernel_entries_shared(const VmSpace *space)
+{
+    const VmSpace *kernel = paging_kernel_space();
+    PhysRange image = boot_memory_kernel_range();
+    uint32_t shared;
+    uint32_t own;
+
+    return vm_lookup(space, image.base, &shared, NULL) &&
+           vm_lookup(kernel, image.base, &own, NULL) && shared == own &&
+           vm_lookup(space, PHYSMAP_BASE, &shared, NULL) && shared == 0 &&
+           (vm_directory_flags(space, image.base) & VmPageUser) == 0 &&
+           (vm_directory_flags(space, PHYSMAP_BASE) & VmPageUser) == 0;
+}
+
+/*
+ * TG11: two address spaces made and destroyed the way a program's is, with
+ * nothing of either left behind.
+ */
+static void run_space_checks(PhysAllocator *allocator)
+{
+    PhysSnapshot before = phys_snapshot(allocator);
+    VmSpace first;
+    VmSpace second;
+
+    if (!qemu_test_check("spaces_created",
+                         vm_space_create(&first, allocator, paging_kernel_space()) == VmOk &&
+                             vm_space_create(&second, allocator, paging_kernel_space()) == VmOk)) {
+        return;
+    }
+
+    qemu_test_check("kernel_entries_shared",
+                    are_kernel_entries_shared(&first) && are_kernel_entries_shared(&second));
+    qemu_test_check("space_isolation", are_spaces_isolated(&first, &second, allocator));
+    qemu_test_check("user_below_arena_refused", vm_map_page(&first, VM_USER_BASE - VM_PAGE_SIZE, 0,
+                                                            VmPageUser) == VmOutsideUserArena);
+
+    size_t left = vm_space_destroy(&first) + vm_space_destroy(&second);
+
+    qemu_test_check("private_frames_returned",
+                    left == 0 && phys_snapshot_equal(phys_snapshot(allocator), before));
+}
+
 /*
  * TG10's acceptance, as far as it can be shown without ring 3: paging is on,
  * the direct map reaches RAM, a page maps the frame it names, a changed
@@ -567,6 +659,8 @@ static void run_paging_checks(const SuiteContext *context)
     frame_free(allocator, second);
 
     qemu_test_check("frames_returned", are_frames_returned(space, allocator));
+
+    run_space_checks(allocator);
 }
 
 /*

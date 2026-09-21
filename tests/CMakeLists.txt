@@ -205,6 +205,11 @@ forever95_add_qemu_test(
         "CHECK: physmap_supervisor PASS"
         "CHECK: system_arena_supervisor PASS"
         "CHECK: frames_returned PASS"
+        "CHECK: spaces_created PASS"
+        "CHECK: kernel_entries_shared PASS"
+        "CHECK: space_isolation PASS"
+        "CHECK: user_below_arena_refused PASS"
+        "CHECK: private_frames_returned PASS"
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"
@@ -877,6 +882,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_VPROTECT_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_noaccess
+        SOURCE app_noaccess.c
+        DEF kernel32_noaccess.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_NOACCESS_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_sysinfo
         SOURCE app_sysinfo.c
         DEF kernel32_sysinfo.def
@@ -1508,6 +1520,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # A committed page with no access is not present, so reading it faults
+    # even at ring 0, which makes it the one protection this can show before
+    # ring 3 (ADR-055). An application fault still stops the kernel until
+    # TG13, so this is a negative test: the fault has to be a page fault, on a
+    # read, of a page that is not present, in the private arena.
+    forever95_add_qemu_test(
+        NAME mm.noaccess_fault
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_NOACCESS_FIXTURE}"
+        LABELS "mm;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "CPU_EXCEPTION: #PF"
+            "ERROR_CODE: 00000000"
+            "access=read present=0 cpl=0 region=private"
+        REJECT
+            "APP_EXIT:"
+            "TEST_RESULT: PASS")
 
     # M12: SEH registration as compiled code does it, through FS. The chain head
     # is printed before and after, and the filter's two diagnostics are matched
