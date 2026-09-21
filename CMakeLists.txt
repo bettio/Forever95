@@ -62,6 +62,7 @@ add_executable(kernel.elf
     kernel/libk/memory.c
     kernel/libk/string.c
     kernel/main.c
+    kernel/mm/frames.c
     kernel/mm/phys.c
     kernel/mm/physmap.c
     kernel/mm/range.c

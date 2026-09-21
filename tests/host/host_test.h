@@ -54,6 +54,8 @@ void test_boot_objects(void);
 
 void test_phys(void);
 
+void test_frames(void);
+
 void test_regions(void);
 
 void test_pe(void);
