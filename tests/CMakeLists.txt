@@ -1387,3 +1387,90 @@ if(FOREVER95_VC2_HELLO)
             "PANIC:"
             "CPU_EXCEPTION:")
 endif()
+
+# M18 with the DLLs and programs Visual C++ 2.0 linked inside Windows 95
+# (ADR-038). They print their own W95T verdict, which is asserted whole
+# wherever the value is one this kernel reproduces: at 512 MiB the first DLL
+# lands at 0x10000000, where Windows 95 put it. Where the moved DLL goes is
+# the allocator's choice and only a note.
+set(FOREVER95_VC2_DLL_REJECT
+    "|FAIL|"
+    "PE_ERROR:"
+    "K32_UNIMPLEMENTED:"
+    "APP: fault"
+    "PANIC:"
+    "CPU_EXCEPTION:")
+
+forever95_historical_binary(FOREVER95_VC2_D01IMPL
+    "w95tests/REF/OSR2/BIN/D01IMPL.EXE"
+    "5cf3fb559312dea293af2eb37a1bb3e2b6f8da7a4b4f3e3084423cf1e0595ea4")
+forever95_historical_binary(FOREVER95_VC2_D01LIB
+    "w95tests/REF/OSR2/BIN/D01LIB.DLL"
+    "885af3a4f6bbb1e01cb855e3c327445634d9a2d01828791708b77775ed2a8ca4")
+
+forever95_add_qemu_test(
+    NAME dll.vc2.implicit
+    APP "${FOREVER95_VC2_D01IMPL}"
+    LIBRARIES "${FOREVER95_VC2_D01LIB}"
+    MEMORY 512
+    LABELS "dll;historical"
+    EXPECT
+        "IMPORT: D01LIB.DLL!D01Add"
+        "IMPORT: KERNEL32.DLL!WriteFile"
+        "CHECK: dll_import_set PASS"
+        "APP_STDOUT: W95T|D01IMPL|PASS"
+        "CHECK: kernel_stack_restored PASS"
+        "APP_EXIT: 0"
+        "CHECK: exit_code PASS"
+        "TEST_RESULT: PASS"
+    REJECT ${FOREVER95_VC2_DLL_REJECT})
+
+forever95_historical_binary(FOREVER95_VC2_D05DATA
+    "w95tests/REF/OSR2/BIN/D05DATA.EXE"
+    "2a18720802690861add129503eb885a57d40d187df66bd38815c8eb1c0433186")
+forever95_historical_binary(FOREVER95_VC2_D05LIB
+    "w95tests/REF/OSR2/BIN/D05LIB.DLL"
+    "75d7f5ab756e29b5f00d22dde9b612af858bb4de7afe0ce1d7b2e66a1c52be55")
+
+forever95_add_qemu_test(
+    NAME dll.vc2.data
+    APP "${FOREVER95_VC2_D05DATA}"
+    LIBRARIES "${FOREVER95_VC2_D05LIB}"
+    MEMORY 512
+    LABELS "dll;historical"
+    EXPECT
+        "IMPORT: D05LIB.DLL!D05Value"
+        "CHECK: dll_import_set PASS"
+        "APP_STDOUT: W95T|D05DATA|PASS|addr=0x10002000"
+        "APP_EXIT: 0"
+        "CHECK: exit_code PASS"
+        "TEST_RESULT: PASS"
+    REJECT ${FOREVER95_VC2_DLL_REJECT})
+
+forever95_historical_binary(FOREVER95_VC2_D13RELO
+    "w95tests/REF/OSR2/BIN/D13RELO.EXE"
+    "9b9f09709ca00f94ff06c411060bb6c30dc36bbef52f79dc35cf5e5af1d481e7")
+forever95_historical_binary(FOREVER95_VC2_D13LIBA
+    "w95tests/REF/OSR2/BIN/D13LIBA.DLL"
+    "c8f45b7eebb79e16981f39b6f587e63f1d01720f303d6c480b7560853fc8783f")
+forever95_historical_binary(FOREVER95_VC2_D13LIBB
+    "w95tests/REF/OSR2/BIN/D13LIBB.DLL"
+    "de2179d9df183be88ced206dd1f76eb168ae6244edc9aa182b40be82af9f5673")
+
+forever95_add_qemu_test(
+    NAME dll.vc2.relocated
+    APP "${FOREVER95_VC2_D13RELO}"
+    LIBRARIES "${FOREVER95_VC2_D13LIBA}" "${FOREVER95_VC2_D13LIBB}"
+    MEMORY 512
+    LABELS "dll;historical"
+    EXPECT
+        "IMPORT: D13LIBA.DLL!D13ATag"
+        "IMPORT: D13LIBB.DLL!D13BBase"
+        "CHECK: dll_import_set PASS"
+        "CHECK: dll_relocated PASS"
+        "APP_STDOUT: W95T|D13RELO|PASS|base_a=0x10000000|base_b="
+        "|hdr_rebased=0|moved_hdr_base=0x10000000"
+        "APP_EXIT: 0"
+        "CHECK: exit_code PASS"
+        "TEST_RESULT: PASS"
+    REJECT ${FOREVER95_VC2_DLL_REJECT})

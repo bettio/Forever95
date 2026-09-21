@@ -1,7 +1,7 @@
 # Preserved VC++ 2.0 programs
 
-M14 and M15 run programs that Microsoft Visual C++ 2.0 compiled and linked
-itself, not stand-ins. The binaries are not in this directory. They stay in
+M14, M15 and M18 run programs and DLLs that Microsoft Visual C++ 2.0 compiled
+and linked itself, not stand-ins. The binaries are not in this directory. They stay in
 the reference build where they were captured, `w95tests/REF/OSR2/BIN/`, and
 `tests/CMakeLists.txt` pins each one by SHA-256. It refuses to configure if
 the bytes, the hash written there, or the reference build's
@@ -80,3 +80,106 @@ int main(void) { printf("Hello from VC2\n"); return 0; }
     `k32.widechar`), for this program calls none of them.
 - **What the kernel checks:** as for C13EMPTY, against a list of all
   twenty-two names.
+
+## The M18 DLL programs
+
+These are the W95T `D` fixtures. None of them links a C runtime.
+- **The DLLs:** built with `/W3 /G3 /Od /Zl` and linked
+  `/NODEFAULTLIB /SUBSYSTEM:WINDOWS /DLL /ENTRY:DllMain@12` with a `.def`, so
+  they export undecorated names.
+- **The programs:** linked `/SUBSYSTEM:CONSOLE /ENTRY:w95t_entry` against
+  the DLL's import library and `COMMON/RAWTEST`. RAWTEST calls only
+  GetStdHandle, WriteFile and ExitProcess, checks the program's claims, and
+  prints one verdict line, `W95T|<id>|PASS|<notes>`. It exits 0 on a pass
+  and 1 on a failure.
+- **Sources:** `w95tests/GUEST/SRC/DLL/`.
+
+**Headers.**
+- **Every program:**
+  - i386, PE32, console subsystem 3.10, linker 2.50.
+  - ImageBase `0x400000`, characteristics `0x10E`, relocations present.
+  - Sections `.text`, `.bss`, `.rdata`, `.data`, `.idata`, `.reloc`.
+- **Every DLL:**
+  - Characteristics `0x210E`, which is the DLL flag with relocations not
+    stripped.
+  - GUI subsystem 3.10, ImageBase `0x10000000`, entry point RVA `0x1000`
+    (`DllMain`).
+  - No import directory at all: nothing the DLLs call needs one.
+  - An export table with ordinal base 1, no forwarders, and every export
+    named.
+
+The tests run them with 512 MiB, so that `0x10000000` is memory, as it was on
+the machine that made the reference results.
+
+### D01IMPL.EXE and D01LIB.DLL — `dll.vc2.implicit`
+
+- **D01LIB:** exports `D01Add` (RVA `0x1017`), which adds its two
+  arguments. Its DllMain does nothing but accept.
+  - Its `.reloc` is a single block with no entries, which still makes it
+    movable.
+- **D01IMPL:** imports D01Add by name and checks `D01Add(40, 2) == 42` and
+  `D01Add(-1, 1) == 0`.
+- **SHA-256:**
+  - D01IMPL `5cf3fb559312dea293af2eb37a1bb3e2b6f8da7a4b4f3e3084423cf1e0595ea4`,
+    5120 bytes, SizeOfImage `0x7000`.
+  - D01LIB `885af3a4f6bbb1e01cb855e3c327445634d9a2d01828791708b77775ed2a8ca4`,
+    2048 bytes, SizeOfImage `0x4000`, sections `.text`, `.edata`, `.reloc`.
+- **Imports:**
+  - `D01LIB.DLL`: D01Add.
+  - `KERNEL32.dll`: WriteFile, GetStdHandle, ExitProcess.
+- **Expected:** `W95T|D01IMPL|PASS` and exit code 0, exactly as on Windows 95.
+
+### D05DATA.EXE and D05LIB.DLL — `dll.vc2.data`
+
+- **D05LIB:** exports a variable, `D05Value` (RVA `0x2000`, in `.data`,
+  starting as `0x0D05DA7A`), through a `DATA` entry in its `.def`.
+- **D05DATA:** reads it through its IAT slot, then writes `0xFEEDFACE`
+  there and reads it back. It notes the address.
+- **SHA-256:**
+  - D05DATA `2a18720802690861add129503eb885a57d40d187df66bd38815c8eb1c0433186`,
+    5120 bytes.
+  - D05LIB `75d7f5ab756e29b5f00d22dde9b612af858bb4de7afe0ce1d7b2e66a1c52be55`,
+    3072 bytes, SizeOfImage `0x5000`, sections `.text`, `.data`, `.edata`,
+    `.reloc`.
+- **Imports:**
+  - `D05LIB.DLL`: D05Value.
+  - `KERNEL32.dll`: WriteFile, GetStdHandle, ExitProcess.
+- **Expected:** `W95T|D05DATA|PASS|addr=0x10002000` and exit code 0. The
+  line is byte for byte the one Windows 95 printed.
+
+### D13RELO.EXE, D13LIBA.DLL and D13LIBB.DLL — `dll.vc2.relocated`
+
+- **The DLLs:** one source, `D13LIB.C`, built twice. Both are linked
+  `/BASE:0x10000000`, so they want the same range.
+  - Each exports Tag, Counter and Base.
+  - Base returns the `hinstDLL` its DllMain was given at attach. That is how
+    the program learns where a DLL really is.
+  - Tag returns a pointer held in `.data`, which is a relocation site.
+- **D13RELO:** imports all six. It checks:
+  - that both bases are non-null and different;
+  - that each tag is right;
+  - that each counter's address lies inside its own DLL's image;
+  - that the two DLLs are not both at their preferred base.
+  
+  It notes both bases and whether the moved DLL's header was rewritten.
+- **SHA-256:**
+  - D13RELO `9b9f09709ca00f94ff06c411060bb6c30dc36bbef52f79dc35cf5e5af1d481e7`,
+    5632 bytes, entry point RVA `0x111C`.
+  - D13LIBA `c8f45b7eebb79e16981f39b6f587e63f1d01720f303d6c480b7560853fc8783f`,
+    3584 bytes.
+  - D13LIBB `de2179d9df183be88ced206dd1f76eb168ae6244edc9aa182b40be82af9f5673`,
+    3584 bytes.
+  - Both DLLs have SizeOfImage `0x7000` and sections `.text`, `.bss`,
+    `.rdata`, `.data`, `.edata`, `.reloc`.
+- **Imports:**
+  - `D13LIBA.DLL`: D13ATag, D13ABase, D13ACounter.
+  - `D13LIBB.DLL`: D13BTag, D13BCounter, D13BBase.
+  - `KERNEL32.dll`: WriteFile, GetStdHandle, ExitProcess.
+- **Expected:** exit code 0 and
+  `W95T|D13RELO|PASS|base_a=0x10000000|base_b=...|moved=...|hdr_rebased=0|moved_hdr_base=0x10000000`.
+  - Windows 95 moved D13LIBB to `0x00410000`, the first free 64 KiB
+    boundary after the program. This kernel places a moved image highest
+    fit, so `base_b` and `moved` differ.
+  - Those two values are notes, not checks, and the test does not assert
+    them.
+  - Everything else is asserted, the unrewritten header included.

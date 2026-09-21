@@ -79,6 +79,12 @@
 
 #define PE_DLL_ATTACH_SUITE "pe.dll_attach"
 
+#define DLL_VC2_IMPLICIT_SUITE "dll.vc2.implicit"
+
+#define DLL_VC2_DATA_SUITE "dll.vc2.data"
+
+#define DLL_VC2_RELOCATED_SUITE "dll.vc2.relocated"
+
 #define CRT_VC2_EMPTY_MAIN_SUITE "crt.vc2.empty_main"
 
 #define CRT_VC2_HELLO_SUITE "crt.vc2.hello"
@@ -2208,6 +2214,199 @@ static void run_dll_attach_checks(const SuiteContext *context)
     qemu_test_check("dll_detached", detached && modules_len == 2);
 }
 
+typedef struct
+{
+    const char *dll;
+    const char *name;
+} ImportName;
+
+static const ImportName *import_name_find(const ImportName *names, size_t count, const char *dll,
+                                          const char *name)
+{
+    for (size_t index = 0; index < count; index++) {
+        if (libk_strcasecmp(names[index].dll, dll) == 0 && strcmp(names[index].name, name) == 0) {
+            return &names[index];
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * import_set_matches for a program that imports from more than KERNEL32. Every
+ * name the image lists is reported and held to the suite's own list, each
+ * exactly once. A KERNEL32 slot has to hold a kernel address and a DLL's slot
+ * that DLL's export, found by a linear walk of its table, and no two slots
+ * may hold the same address.
+ */
+static bool program_imports_match(const ImportName *names, size_t count)
+{
+    IMAGE_DATA_DIRECTORY directory =
+        loaded_image.headers.data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    PhysRange kernel = boot_memory_kernel_range();
+    uint32_t addresses[IMPORT_SET_CAPACITY];
+    bool seen[IMPORT_SET_CAPACITY] = {false};
+    size_t found = 0;
+    bool matches = count <= IMPORT_SET_CAPACITY && directory.VirtualAddress != 0;
+
+    for (uint32_t descriptor = directory.VirtualAddress;
+         matches && image_u32(descriptor + PE_IMPORT_NAME_OFFSET) != 0;
+         descriptor += PE_IMPORT_DESCRIPTOR_SIZE) {
+        const char *dll = image_text(image_u32(descriptor + PE_IMPORT_NAME_OFFSET));
+        const Module *module = modules_find(process_modules(), dll);
+        bool from_kernel32 = libk_strcasecmp(dll, PE_SUPPORTED_DLL_NAME) == 0;
+        uint32_t lookup = image_u32(descriptor + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET);
+        uint32_t iat = image_u32(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET);
+
+        for (uint32_t slot = 0; lookup != 0 && image_u32(lookup + slot * PE_THUNK_SIZE) != 0;
+             slot++) {
+            uint32_t entry = image_u32(lookup + slot * PE_THUNK_SIZE);
+
+            if ((entry & IMAGE_ORDINAL_FLAG32) != 0) {
+                return false;
+            }
+
+            const char *name = image_text(entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
+            const ImportName *listed = import_name_find(names, count, dll, name);
+            uint32_t address = image_u32(iat + slot * PE_THUNK_SIZE);
+            uint32_t expected = 0;
+
+            serial_write("IMPORT: ");
+            serial_write(listed != NULL ? listed->dll : dll);
+            serial_putc('!');
+            serial_write_line(name);
+
+            bool placed = from_kernel32
+                              ? address >= kernel.base && address < kernel.base + kernel.size
+                              : module != NULL && export_by_scan(module, name, 0, &expected) &&
+                                    address == expected;
+            size_t index = listed != NULL ? (size_t) (listed - names) : count;
+
+            if (index == count || seen[index] || !placed) {
+                matches = false;
+                continue;
+            }
+
+            for (size_t other = 0; other < count; other++) {
+                matches = matches && !(seen[other] && addresses[other] == address);
+            }
+
+            seen[index] = true;
+            addresses[index] = address;
+            found++;
+        }
+    }
+
+    return matches && found == count;
+}
+
+/*
+ * D13RELO links both of its DLLs at 0x10000000. The first one imported gets
+ * that base, the second has to move, and its header still says 0x10000000
+ * afterwards, which is what Windows 95 was measured doing (ADR-036).
+ */
+static bool second_dll_relocated(void)
+{
+    const Module *first = modules_find(process_modules(), "D13LIBA.DLL");
+    const Module *second = modules_find(process_modules(), "D13LIBB.DLL");
+
+    if (first == NULL || second == NULL) {
+        return false;
+    }
+
+    write_debug_module(first);
+    write_debug_module(second);
+
+    uint32_t field = second->headers.pe_header_offset + PE_SIGNATURE_SIZE + PE_FILE_HEADER_SIZE +
+                     PE_OPT_IMAGE_BASE_OFFSET;
+    uint32_t header_base = read_mapped_u32(second->image.base + field);
+
+    return first->image.base == DLL_PREFERRED_BASE && second->image.base != DLL_PREFERRED_BASE &&
+           (second->image.base & (ALLOCATION_GRANULARITY - 1)) == 0 &&
+           header_base == DLL_PREFERRED_BASE && image_is_registered(second->image);
+}
+
+/*
+ * M18 with the programs Visual C++ 2.0 linked inside Windows 95 (ADR-038). They
+ * check themselves and print the verdict as a W95T line, which the test
+ * asserts, and exit 0 on a pass. The kernel checks what they cannot see: the
+ * import table before entry, and the stack and exit status after it.
+ */
+static void run_vc2_dll_checks(const SuiteContext *context, const ImportName *imports,
+                               size_t imports_len, bool (*before_entry)(void))
+{
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("dll_import_set", false);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("dll_import_set", false);
+        return;
+    }
+
+    qemu_test_check("dll_import_set", program_imports_match(imports, imports_len));
+
+    if (before_entry != NULL) {
+        qemu_test_check("dll_relocated", before_entry());
+    }
+
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        qemu_test_check("exit_code", false);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    qemu_test_check("exit_code", process_exit_code() == 0);
+}
+
+/* The import tables as the preserved programs list them, one per line. */
+/* clang-format off */
+static const ImportName vc2_implicit_imports[] = {
+    {"D01LIB.DLL", "D01Add"},
+    {PE_SUPPORTED_DLL_NAME, "WriteFile"},
+    {PE_SUPPORTED_DLL_NAME, "GetStdHandle"},
+    {PE_SUPPORTED_DLL_NAME, "ExitProcess"},
+};
+
+static const ImportName vc2_data_imports[] = {
+    {"D05LIB.DLL", "D05Value"},
+    {PE_SUPPORTED_DLL_NAME, "WriteFile"},
+    {PE_SUPPORTED_DLL_NAME, "GetStdHandle"},
+    {PE_SUPPORTED_DLL_NAME, "ExitProcess"},
+};
+
+static const ImportName vc2_relocated_imports[] = {
+    {"D13LIBA.DLL", "D13ATag"},
+    {"D13LIBA.DLL", "D13ABase"},
+    {"D13LIBA.DLL", "D13ACounter"},
+    {"D13LIBB.DLL", "D13BTag"},
+    {"D13LIBB.DLL", "D13BCounter"},
+    {"D13LIBB.DLL", "D13BBase"},
+    {PE_SUPPORTED_DLL_NAME, "WriteFile"},
+    {PE_SUPPORTED_DLL_NAME, "GetStdHandle"},
+    {PE_SUPPORTED_DLL_NAME, "ExitProcess"},
+};
+/* clang-format on */
+
+#define IMPORTS_LEN(list) (sizeof(list) / sizeof((list)[0]))
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -2256,6 +2455,13 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dll_import_checks(context);
     } else if (strcmp(name, PE_DLL_ATTACH_SUITE) == 0) {
         run_dll_attach_checks(context);
+    } else if (strcmp(name, DLL_VC2_IMPLICIT_SUITE) == 0) {
+        run_vc2_dll_checks(context, vc2_implicit_imports, IMPORTS_LEN(vc2_implicit_imports), NULL);
+    } else if (strcmp(name, DLL_VC2_DATA_SUITE) == 0) {
+        run_vc2_dll_checks(context, vc2_data_imports, IMPORTS_LEN(vc2_data_imports), NULL);
+    } else if (strcmp(name, DLL_VC2_RELOCATED_SUITE) == 0) {
+        run_vc2_dll_checks(context, vc2_relocated_imports, IMPORTS_LEN(vc2_relocated_imports),
+                           second_dll_relocated);
     } else if (strcmp(name, CRT_VC2_EMPTY_MAIN_SUITE) == 0) {
         run_crt_empty_main_checks(context);
     } else if (strcmp(name, CRT_VC2_HELLO_SUITE) == 0) {
