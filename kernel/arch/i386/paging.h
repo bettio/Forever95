@@ -32,6 +32,15 @@ extern "C" {
 bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image);
 
 /**
+ * @brief Turn paging on, for good, with the kernel's directory
+ *
+ * From here on physical memory is reached through the direct map, and every
+ * change that removes or weakens a mapping reloads CR3, the only TLB flush an
+ * 80386 has (ADR-053).
+ */
+void paging_enable(void);
+
+/**
  * @brief The kernel's address space, the only one until processes get their own
  *
  * A single global: until TG11 gives each process a directory, every layer

@@ -221,8 +221,23 @@ static void test_out_of_frames(void)
     physmap_set_offset(0);
 }
 
+static void test_arena_names(void)
+{
+    host_expect_string("page 0", vm_arena_name(0x00000010U), "null");
+    host_expect_string("the kernel's low memory", vm_arena_name(0x00100000U), "low");
+    host_expect_string("the last low byte", vm_arena_name(VM_USER_BASE - 1), "low");
+    host_expect_string("an EXE base", vm_arena_name(VM_USER_BASE), "private");
+    host_expect_string("the shared arena", vm_arena_name(VM_SHARED_BASE), "shared");
+    host_expect_string("KERNEL32's thunks", vm_arena_name(0xBFF70000U), "system-dll");
+    host_expect_string("the direct map", vm_arena_name(PHYSMAP_BASE), "physmap");
+    host_expect_string("the last direct map byte", vm_arena_name(PHYSMAP_LIMIT - 1), "physmap");
+    host_expect_string("above the direct map", vm_arena_name(PHYSMAP_LIMIT), "reserved");
+    host_expect_string("the top", vm_arena_name(0xFFFFFFFFU), "reserved");
+}
+
 void test_vm(void)
 {
+    test_arena_names();
     test_map_and_lookup();
     test_refusals();
     test_system_arena();

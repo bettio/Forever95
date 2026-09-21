@@ -118,6 +118,8 @@ forever95_add_qemu_test(
         "CHECK: idt PASS"
         "CHECK: stack PASS"
         "CHECK: kernel_space PASS"
+        "PAGING: enabled cr3="
+        "CHECK: paging PASS"
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"

@@ -208,6 +208,30 @@ uint32_t vm_directory_flags(const VmSpace *space, uint32_t va)
     return entries(space->directory)[directory_index(va)] & PAGE_FLAGS_MASK;
 }
 
+const char *vm_arena_name(uint32_t va)
+{
+    if (va < VM_PAGE_SIZE) {
+        return "null";
+    }
+    if (va < VM_USER_BASE) {
+        return "low";
+    }
+    if (va < VM_SHARED_BASE) {
+        return "private";
+    }
+    if (va < VM_SYSTEM_DLL_BASE) {
+        return "shared";
+    }
+    if (va < PHYSMAP_BASE) {
+        return "system-dll";
+    }
+    if (va < PHYSMAP_LIMIT) {
+        return "physmap";
+    }
+
+    return "reserved";
+}
+
 vm_error_t vm_map_range(VmSpace *space, uint32_t va, uint32_t pa, uint32_t size, uint32_t flags)
 {
     for (uint32_t offset = 0; offset < size; offset += VM_PAGE_SIZE) {

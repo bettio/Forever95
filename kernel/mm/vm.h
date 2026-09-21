@@ -28,6 +28,13 @@ extern "C" {
 #define VM_USER_LIMIT 0xC0000000U
 
 /*
+ * Where the shared arena starts, and the part at its top kept for Forever95's
+ * own system DLLs (protected-runtime ABI §2).
+ */
+#define VM_SHARED_BASE 0x80000000U
+#define VM_SYSTEM_DLL_BASE 0xBFE00000U
+
+/*
  * The x86 page table entry bits. Present is implied by every mapping and is
  * listed for lookups; nothing sets Accessed or Dirty on purpose.
  */
@@ -117,6 +124,14 @@ bool vm_lookup(const VmSpace *space, uint32_t va, uint32_t *pa, uint32_t *flags)
  * @return The entry's vm_page_flag_t bits, zero when it has no table
  */
 uint32_t vm_directory_flags(const VmSpace *space, uint32_t va);
+
+/**
+ * @brief Name the arena an address belongs to, for a fault report
+ *
+ * @return "null", "low", "private", "shared", "system-dll", "physmap" or
+ *         "reserved"
+ */
+const char *vm_arena_name(uint32_t va);
 
 /**
  * @brief Map a run of pages onto a run of physical memory

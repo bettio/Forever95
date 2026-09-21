@@ -6,6 +6,7 @@
 
 #include "paging.h"
 
+#include "cpu.h"
 #include "physmap.h"
 
 static VmSpace kernel_space;
@@ -55,6 +56,23 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
      */
     return vm_map_range(&kernel_space, PHYSMAP_BASE, 0, top_of_ram(allocator), VmPageWritable) ==
            VmOk;
+}
+
+static void flush_tlb(void)
+{
+    cpu_flush_tlb();
+}
+
+/*
+ * The kernel keeps running across the switch because it is mapped where it
+ * already is, and page faults are reported by the IDT set up before this.
+ */
+void paging_enable(void)
+{
+    cpu_write_cr3(kernel_space.directory);
+    cpu_write_cr0(cpu_read_cr0() | CPU_CR0_PAGING);
+    physmap_set_offset(PHYSMAP_BASE);
+    kernel_space.invalidate = flush_tlb;
 }
 
 VmSpace *paging_kernel_space(void)

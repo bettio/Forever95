@@ -11,6 +11,7 @@
 #include "libk.h"
 #include "qemu_test.h"
 #include "serial.h"
+#include "vm.h"
 
 #define IDT_ENTRIES_LEN 256
 
@@ -56,6 +57,12 @@ typedef struct
     uint32_t cs;
     uint32_t eflags;
 } ExceptionFrame;
+
+#define PAGE_FAULT_VECTOR 14U
+
+/* Page fault error code bits: the page was present, the access was a write. */
+#define PAGE_FAULT_PRESENT 0x1U
+#define PAGE_FAULT_WRITE 0x2U
 
 static IdtEntry idt_entries[IDT_ENTRIES_LEN];
 
@@ -129,6 +136,23 @@ static void set_gate(size_t vector, void (*handler)(void))
     idt_entries[vector].offset_high = (uint16_t) ((offset >> 16) & 0xFFFFU);
 }
 
+/*
+ * What the error code and CR2 say, spelled out, so a page fault in the log
+ * can be read without the Intel manual: what was attempted, whether a page
+ * was there at all, from which ring, and which arena the address is in.
+ */
+static void report_page_fault(const ExceptionFrame *frame, uint32_t cr2)
+{
+    serial_write("PAGE_FAULT: cr2=");
+    serial_write_hex8(cr2);
+    serial_write((frame->error_code & PAGE_FAULT_WRITE) != 0 ? " access=write" : " access=read");
+    serial_write((frame->error_code & PAGE_FAULT_PRESENT) != 0 ? " present=1" : " present=0");
+    serial_write(" cpl=");
+    serial_write_dec(frame->cs & 3U);
+    serial_write(" region=");
+    serial_write_line(vm_arena_name(cr2));
+}
+
 static void report_fault(const ExceptionFrame *frame)
 {
     const char *mnemonic = "#UNKNOWN";
@@ -147,10 +171,14 @@ static void report_fault(const ExceptionFrame *frame)
     serial_write_hex8(frame->error_code);
     serial_putc('\n');
 
-    if (frame->vector == 14) {
+    if (frame->vector == PAGE_FAULT_VECTOR) {
+        uint32_t cr2 = cpu_read_cr2();
+
         serial_write("CR2: ");
-        serial_write_hex8(cpu_read_cr2());
+        serial_write_hex8(cr2);
         serial_putc('\n');
+
+        report_page_fault(frame, cr2);
     }
 }
 

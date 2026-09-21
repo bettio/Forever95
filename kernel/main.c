@@ -178,8 +178,22 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
                                        boot_memory_kernel_range()) == BootObjectsOk);
 
     PhysRange kernel_image = boot_memory_kernel_range();
-    qemu_test_check("kernel_space", paging_build_kernel_space(&phys_allocator, kernel_image) &&
-                                        is_kernel_space_sound(kernel_image));
+    bool kernel_space = paging_build_kernel_space(&phys_allocator, kernel_image) &&
+                        is_kernel_space_sound(kernel_image);
+    qemu_test_check("kernel_space", kernel_space);
+
+    /* Enabling paging on a directory that failed its checks would only crash. */
+    if (!kernel_space) {
+        panic("the kernel address space could not be built");
+    }
+
+    paging_enable();
+
+    serial_write("PAGING: enabled cr3=");
+    serial_write_hex8(cpu_read_cr3());
+    serial_putc('\n');
+    qemu_test_check("paging", (cpu_read_cr0() & CPU_CR0_PAGING) != 0 &&
+                                  cpu_read_cr3() == paging_kernel_space()->directory);
 
     SuiteContext context = {&boot_info, &phys_allocator, &boot_objects};
     suites_run(suite, &context);
