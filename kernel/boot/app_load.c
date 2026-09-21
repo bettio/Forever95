@@ -7,6 +7,7 @@
 #include "app_load.h"
 
 #include "libk.h"
+#include "physmap.h"
 
 /* The Win32 allocation granularity, which every image base keeps to. */
 #define IMAGE_ALIGNMENT 0x10000U
@@ -56,13 +57,13 @@ static pe_error_t place_image(PhysAllocator *allocator, const PeHeaders *headers
  */
 static pe_error_t build_image(const PeHeaders *headers, PhysRange file, PhysRange image)
 {
-    pe_error_t error = pe_map_image(headers, (const uint8_t *) (uintptr_t) file.base, file.size,
-                                    (void *) (uintptr_t) image.base, image.size);
+    pe_error_t error = pe_map_image(headers, phys_to_virt(file.base), file.size,
+                                    phys_to_virt(image.base), image.size);
     if (error != PeOk) {
         return error;
     }
 
-    return pe_relocate_image(headers, (void *) (uintptr_t) image.base, image.size, image.base);
+    return pe_relocate_image(headers, phys_to_virt(image.base), image.size, image.base);
 }
 
 pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_t resolver,
@@ -76,8 +77,8 @@ pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_
     memset(&loaded, 0, sizeof(loaded));
     loaded.file = file;
 
-    pe_error_t error = pe_validate((const uint8_t *) (uintptr_t) file.base, file.size,
-                                   PeImageExecutable, &loaded.headers);
+    pe_error_t error =
+        pe_validate(phys_to_virt(file.base), file.size, PeImageExecutable, &loaded.headers);
     if (error != PeOk) {
         return error;
     }
@@ -103,8 +104,8 @@ pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_
      * be satisfied leaves no reserved range behind and no address a caller
      * could mistake for a runnable one.
      */
-    error = pe_resolve_imports(&loaded.headers, (void *) (uintptr_t) loaded.image.base,
-                               loaded.image.size, resolver, context, imports);
+    error = pe_resolve_imports(&loaded.headers, phys_to_virt(loaded.image.base), loaded.image.size,
+                               resolver, context, imports);
     if (error != PeOk) {
         goto cleanup;
     }
@@ -124,8 +125,7 @@ cleanup:
 pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *headers,
                            PhysRange *image)
 {
-    pe_error_t error =
-        pe_validate((const uint8_t *) (uintptr_t) file.base, file.size, PeImageLibrary, headers);
+    pe_error_t error = pe_validate(phys_to_virt(file.base), file.size, PeImageLibrary, headers);
     if (error != PeOk) {
         return error;
     }

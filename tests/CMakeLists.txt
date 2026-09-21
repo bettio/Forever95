@@ -27,6 +27,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
+        "${CMAKE_SOURCE_DIR}/kernel/mm/physmap.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/range.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/regions.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c"

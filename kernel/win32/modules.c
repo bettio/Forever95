@@ -7,6 +7,7 @@
 #include "modules.h"
 
 #include "libk.h"
+#include "physmap.h"
 
 #define DEFAULT_EXTENSION ".DLL"
 
@@ -188,7 +189,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
         return error;
     }
 
-    void *image = (void *) (uintptr_t) module->image.base;
+    void *image = phys_to_virt(module->image.base);
 
     error = pe_exports_read(module->headers.data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], image,
                             module->image.size, &module->exports);
@@ -349,7 +350,7 @@ const Module *modules_find_handle(const ModuleRegistry *registry, uint32_t base)
 pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_t ordinal,
                           uint32_t *address_out)
 {
-    const void *image = (const void *) (uintptr_t) module->image.base;
+    const void *image = phys_to_virt(module->image.base);
     uint32_t rva;
     pe_export_lookup_t found;
 

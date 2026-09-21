@@ -15,6 +15,7 @@
 #include "kernel32.h"
 
 #include "libk.h"
+#include "physmap.h"
 #include "process.h"
 #include "regions.h"
 #include "thread.h"
@@ -25,8 +26,7 @@ static void zero_committed(PhysRange range, void *context)
 {
     (void) context;
 
-    /* Identity mapped, so the range is the memory the program will see. */
-    memset((void *) (uintptr_t) range.base, 0, range.size);
+    memset(phys_to_virt(range.base), 0, range.size);
 }
 
 /*

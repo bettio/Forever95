@@ -7,6 +7,7 @@
 #include "multiboot1.h"
 
 #include "libk.h"
+#include "physmap.h"
 
 /*
  * Field offsets within the Multiboot v1 information block. Fields are read
@@ -52,7 +53,7 @@
 static uint32_t read_u32(uint32_t address)
 {
     uint32_t value;
-    memcpy(&value, (const void *) (uintptr_t) address, sizeof(value));
+    memcpy(&value, phys_to_virt(address), sizeof(value));
 
     return value;
 }
@@ -60,7 +61,7 @@ static uint32_t read_u32(uint32_t address)
 static uint64_t read_u64(uint32_t address)
 {
     uint64_t value;
-    memcpy(&value, (const void *) (uintptr_t) address, sizeof(value));
+    memcpy(&value, phys_to_virt(address), sizeof(value));
 
     return value;
 }
@@ -72,7 +73,7 @@ static void copy_string(uint32_t address, char out[], size_t out_size)
         return;
     }
 
-    const char *source = (const char *) (uintptr_t) address;
+    const char *source = phys_to_virt(address);
     size_t i = 0;
     while (i + 1 < out_size && source[i] != '\0') {
         out[i] = source[i];

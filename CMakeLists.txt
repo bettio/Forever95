@@ -63,6 +63,7 @@ add_executable(kernel.elf
     kernel/libk/string.c
     kernel/main.c
     kernel/mm/phys.c
+    kernel/mm/physmap.c
     kernel/mm/range.c
     kernel/mm/regions.c
     kernel/panic.c

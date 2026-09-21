@@ -7,6 +7,7 @@
 #include "boot_objects.h"
 
 #include "libk.h"
+#include "physmap.h"
 
 /*
  * Objects are packed at this alignment inside the one allocation. It keeps
@@ -74,7 +75,7 @@ boot_objects_error_t boot_objects_build(BootObjectCatalog *catalog, const BootIn
         object->bytes.base = next;
         object->bytes.size = size;
 
-        memcpy((void *) (uintptr_t) next, (const void *) (uintptr_t) module->start, size);
+        memcpy(phys_to_virt(next), phys_to_virt(module->start), size);
         object->checksum = boot_objects_checksum(boot_object_data(object), size);
 
         if (module == application) {
@@ -132,13 +133,9 @@ bool boot_object_file_name(const BootObject *object, char *out, size_t out_size)
     return boot_command_file_name(object->name, out, out_size);
 }
 
-/*
- * The one place an object's physical address becomes a pointer, so that the
- * day physical memory is reached through a mapping, only this changes.
- */
 const uint8_t *boot_object_data(const BootObject *object)
 {
-    return (const uint8_t *) (uintptr_t) object->bytes.base;
+    return phys_to_virt(object->bytes.base);
 }
 
 uint32_t boot_objects_checksum(const uint8_t *bytes, uint32_t size)
