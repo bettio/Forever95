@@ -12,11 +12,17 @@
 #define ENTRIES_PER_TABLE 1024U
 #define ENTRY_FLAGS_MASK 0xFFFU
 #define ENTRY_FRAME_MASK (~ENTRY_FLAGS_MASK)
-#define PAGE_FLAGS_MASK (VmPagePresent | VmPageWritable | VmPageUser)
+#define PAGE_FLAGS_MASK (VmPagePresent | VmPageWritable | VmPageUser | VmPageNoAccess)
+#define HOLDS_FRAME (VmPagePresent | VmPageNoAccess)
 
 static uint32_t directory_index(uint32_t va)
 {
     return va >> 22;
+}
+
+static bool is_user_arena(uint32_t va)
+{
+    return va >= VM_USER_BASE && va < VM_USER_LIMIT;
 }
 
 static uint32_t table_index(uint32_t va)
@@ -45,7 +51,15 @@ static uint32_t directory_entry_flags(uint32_t va)
 {
     uint32_t flags = VmPagePresent | VmPageWritable;
 
-    return va >= VM_USER_BASE && va < VM_USER_LIMIT ? flags | VmPageUser : flags;
+    return is_user_arena(va) ? flags | VmPageUser : flags;
+}
+
+/* A no-access page is not present, but its frame is still the entry's. */
+static uint32_t entry_for(uint32_t pa, uint32_t flags)
+{
+    uint32_t bits = flags & PAGE_FLAGS_MASK & ~(uint32_t) VmPagePresent;
+
+    return (flags & VmPageNoAccess) != 0 ? pa | bits : pa | bits | VmPagePresent;
 }
 
 static bool is_table_empty(const uint32_t *table)
@@ -82,7 +96,7 @@ static vm_error_t unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa)
 {
     uint32_t *entry = find_entry(space, va);
 
-    if (entry == NULL || (*entry & VmPagePresent) == 0) {
+    if (entry == NULL || (*entry & HOLDS_FRAME) == 0) {
         return VmNotMapped;
     }
 
@@ -115,13 +129,62 @@ vm_error_t vm_space_init(VmSpace *space, PhysAllocator *allocator)
     return VmOk;
 }
 
+vm_error_t vm_space_create(VmSpace *space, PhysAllocator *allocator, const VmSpace *kernel)
+{
+    vm_error_t error = vm_space_init(space, allocator);
+    if (error != VmOk) {
+        return error;
+    }
+
+    uint32_t *directory = entries(space->directory);
+    const uint32_t *shared = entries(kernel->directory);
+
+    for (uint32_t i = 0; i < ENTRIES_PER_TABLE; i++) {
+        if (!is_user_arena(i << 22)) {
+            directory[i] = shared[i];
+        }
+    }
+
+    space->invalidate = kernel->invalidate;
+
+    return VmOk;
+}
+
+size_t vm_space_destroy(VmSpace *space)
+{
+    uint32_t *directory = entries(space->directory);
+    size_t still_mapped = 0;
+
+    for (uint32_t i = 0; i < ENTRIES_PER_TABLE; i++) {
+        if (!is_user_arena(i << 22) || (directory[i] & VmPagePresent) == 0) {
+            continue;
+        }
+
+        const uint32_t *table = entries(directory[i]);
+
+        for (uint32_t j = 0; j < ENTRIES_PER_TABLE; j++) {
+            if ((table[j] & HOLDS_FRAME) != 0) {
+                still_mapped++;
+            }
+        }
+
+        frame_free(space->allocator, directory[i] & ENTRY_FRAME_MASK);
+        directory[i] = 0;
+    }
+
+    frame_free(space->allocator, space->directory);
+    space->directory = 0;
+
+    return still_mapped;
+}
+
 vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags)
 {
     if (!is_page_aligned(va) || !is_page_aligned(pa)) {
         return VmMisaligned;
     }
 
-    if ((flags & VmPageUser) != 0 && (va < VM_USER_BASE || va >= VM_USER_LIMIT)) {
+    if ((flags & VmPageUser) != 0 && !is_user_arena(va)) {
         return VmOutsideUserArena;
     }
 
@@ -139,12 +202,12 @@ vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags)
 
     uint32_t *entry = &entries(*directory_entry)[table_index(va)];
 
-    if ((*entry & VmPagePresent) != 0) {
+    if ((*entry & HOLDS_FRAME) != 0) {
         return VmAlreadyMapped;
     }
 
     /* A non-present entry is never cached, so adding one needs no flush. */
-    *entry = pa | (flags & PAGE_FLAGS_MASK) | VmPagePresent;
+    *entry = entry_for(pa, flags);
 
     return VmOk;
 }
@@ -169,17 +232,17 @@ vm_error_t vm_protect_page(VmSpace *space, uint32_t va, uint32_t flags)
         return VmMisaligned;
     }
 
-    if ((flags & VmPageUser) != 0 && (va < VM_USER_BASE || va >= VM_USER_LIMIT)) {
+    if ((flags & VmPageUser) != 0 && !is_user_arena(va)) {
         return VmOutsideUserArena;
     }
 
     uint32_t *entry = find_entry(space, va);
 
-    if (entry == NULL || (*entry & VmPagePresent) == 0) {
+    if (entry == NULL || (*entry & HOLDS_FRAME) == 0) {
         return VmNotMapped;
     }
 
-    *entry = (*entry & ENTRY_FRAME_MASK) | (flags & PAGE_FLAGS_MASK) | VmPagePresent;
+    *entry = entry_for(*entry & ENTRY_FRAME_MASK, flags);
     invalidate(space);
 
     return VmOk;
@@ -189,7 +252,7 @@ bool vm_lookup(const VmSpace *space, uint32_t va, uint32_t *pa, uint32_t *flags)
 {
     const uint32_t *entry = find_entry(space, va);
 
-    if (entry == NULL || (*entry & VmPagePresent) == 0) {
+    if (entry == NULL || (*entry & HOLDS_FRAME) == 0) {
         return false;
     }
 

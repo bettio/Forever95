@@ -35,14 +35,21 @@ extern "C" {
 #define VM_SYSTEM_DLL_BASE 0xBFE00000U
 
 /*
- * The x86 page table entry bits. Present is implied by every mapping and is
- * listed for lookups; nothing sets Accessed or Dirty on purpose.
+ * The x86 page table entry bits. Present is implied by every mapping that is
+ * not VmPageNoAccess and is listed for lookups; nothing sets Accessed or Dirty
+ * on purpose.
+ *
+ * VmPageNoAccess is one of the bits the processor leaves to software. The
+ * entry keeps its frame but is not present, so any access faults and a later
+ * change of protection finds the same contents: a committed PAGE_NOACCESS
+ * page is still committed (protected-runtime spec §6.5, ADR-055).
  */
 typedef enum
 {
     VmPagePresent = 0x001,
     VmPageWritable = 0x002,
-    VmPageUser = 0x004
+    VmPageUser = 0x004,
+    VmPageNoAccess = 0x200
 } vm_page_flag_t;
 
 typedef enum
@@ -67,7 +74,8 @@ typedef struct
     uint32_t directory;
     /*
      * Called after a present entry has been removed or weakened. Left NULL
-     * for a space that is not loaded in CR3.
+     * until paging is enabled; after that a reload of CR3 is the only flush,
+     * and doing it for a space that is not the loaded one is harmless.
      */
     void (*invalidate)(void);
 } VmSpace;
@@ -82,12 +90,41 @@ typedef struct
 vm_error_t vm_space_init(VmSpace *space, PhysAllocator *allocator);
 
 /**
+ * @brief Create an address space that shares the kernel's
+ *
+ * Every directory entry outside the user arena is copied from kernel, so the
+ * kernel runs unchanged whichever of the two is loaded. Those tables are built
+ * once at boot and never change, and nothing below VM_USER_BASE or from
+ * VM_USER_LIMIT up is ever mapped or unmapped through a space created here, so
+ * the tables stay the kernel's (ADR-054).
+ *
+ * @param[out] space Receives the space
+ * @param allocator Where its directory and tables are taken from
+ * @param kernel The space whose kernel entries are shared
+ * @return VmOk, or VmNoMemory
+ */
+vm_error_t vm_space_create(VmSpace *space, PhysAllocator *allocator, const VmSpace *kernel);
+
+/**
+ * @brief Give back a space made by vm_space_create: its user tables and directory
+ *
+ * The frames its pages map are not freed: they belong to whoever mapped them,
+ * and a clean teardown has unmapped every one already. The space must not be
+ * loaded in CR3.
+ *
+ * @return How many user pages were still mapped, which is zero after a clean
+ *         teardown
+ */
+size_t vm_space_destroy(VmSpace *space);
+
+/**
  * @brief Map one page
  *
  * @param space The address space
  * @param va Page-aligned virtual address
  * @param pa Page-aligned physical address
- * @param flags VmPageWritable and VmPageUser as wanted; present is implied
+ * @param flags VmPageWritable, VmPageUser and VmPageNoAccess as wanted;
+ *        present is implied unless VmPageNoAccess is given
  * @return VmOk, or why the page could not be mapped; nothing changes on failure
  */
 vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags);
@@ -104,6 +141,9 @@ vm_error_t vm_unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa);
 
 /**
  * @brief Change a mapped page's access, keeping its frame
+ *
+ * VmPageNoAccess makes the page not present, and anything else makes it
+ * present again, over the same frame.
  */
 vm_error_t vm_protect_page(VmSpace *space, uint32_t va, uint32_t flags);
 
@@ -114,7 +154,7 @@ vm_error_t vm_protect_page(VmSpace *space, uint32_t va, uint32_t flags);
  * @param va Any virtual address; the page containing it is looked up
  * @param[out] pa Receives the physical address of that byte; may be NULL
  * @param[out] flags Receives the entry's vm_page_flag_t bits; may be NULL
- * @return Whether the page is present
+ * @return Whether the page maps a frame: present, or kept by VmPageNoAccess
  */
 bool vm_lookup(const VmSpace *space, uint32_t va, uint32_t *pa, uint32_t *flags);
 
@@ -141,7 +181,7 @@ const char *vm_arena_name(uint32_t va);
 vm_error_t vm_map_range(VmSpace *space, uint32_t va, uint32_t pa, uint32_t size, uint32_t flags);
 
 /**
- * @brief Unmap every present page in a run
+ * @brief Unmap every page in a run that maps a frame
  */
 void vm_unmap_range(VmSpace *space, uint32_t va, uint32_t size);
 

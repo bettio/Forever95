@@ -223,6 +223,112 @@ static void test_out_of_frames(void)
     physmap_set_offset(0);
 }
 
+/*
+ * A process space sees the kernel's entries and nothing else of it, and two
+ * process spaces give one address two different frames.
+ */
+static void test_shared_kernel_entries(void)
+{
+    VmSpace kernel;
+    VmSpace first;
+    VmSpace second;
+    uint32_t pa;
+    uint32_t flags;
+
+    with_space(&kernel);
+    vm_map_page(&kernel, 0x00100000U, 0x00100000U, VmPageWritable);
+    vm_map_page(&kernel, PHYSMAP_BASE, 0, VmPageWritable);
+    vm_map_page(&kernel, USER_PAGE, 0x00150000U, VmPageWritable);
+    uint32_t baseline = free_frames();
+
+    host_expect("first created", vm_space_create(&first, &allocator, &kernel) == VmOk);
+    host_expect("second created", vm_space_create(&second, &allocator, &kernel) == VmOk);
+    host_expect_u32("a directory each, and no table", free_frames(), baseline - 2);
+    host_expect("the flush is the kernel's", first.invalidate == count_invalidation);
+
+    host_expect("the kernel image is shared", vm_lookup(&first, 0x00100000U, &pa, &flags) &&
+                                                  pa == 0x00100000U &&
+                                                  flags == (VmPagePresent | VmPageWritable));
+    host_expect("the direct map is shared", vm_lookup(&second, PHYSMAP_BASE, &pa, NULL) && pa == 0);
+    host_expect("the kernel's user-arena page is not", !vm_lookup(&first, USER_PAGE, NULL, NULL));
+
+    vm_map_page(&first, USER_PAGE, 0x00123000U, VmPageWritable | VmPageUser);
+    vm_map_page(&second, USER_PAGE, 0x00124000U, VmPageWritable | VmPageUser);
+    host_expect("one address, the first frame",
+                vm_lookup(&first, USER_PAGE, &pa, NULL) && pa == 0x00123000U);
+    host_expect("one address, the second frame",
+                vm_lookup(&second, USER_PAGE, &pa, NULL) && pa == 0x00124000U);
+    host_expect("the kernel keeps its own",
+                vm_lookup(&kernel, USER_PAGE, &pa, NULL) && pa == 0x00150000U);
+
+    host_expect("a shared entry cannot be made user",
+                vm_map_page(&first, 0x00200000U, 0x00200000U, VmPageUser) == VmOutsideUserArena);
+
+    host_expect_u32("destroy counts the page left", (uint32_t) vm_space_destroy(&first), 1);
+    host_expect_u32("and the second counts its own", (uint32_t) vm_space_destroy(&second), 1);
+    host_expect_u32("every table and directory back", free_frames(), baseline);
+    host_expect("the kernel's tables survive", vm_lookup(&kernel, 0x00100000U, &pa, NULL) &&
+                                                   pa == 0x00100000U &&
+                                                   vm_lookup(&kernel, PHYSMAP_BASE, NULL, NULL));
+
+    physmap_set_offset(0);
+}
+
+static void test_destroy_clean_space(void)
+{
+    VmSpace kernel;
+    VmSpace space;
+
+    with_space(&kernel);
+    uint32_t baseline = free_frames();
+
+    vm_space_create(&space, &allocator, &kernel);
+    vm_map_page(&space, USER_PAGE, 0x00123000U, VmPageUser);
+    vm_unmap_page(&space, USER_PAGE, NULL);
+
+    host_expect_u32("nothing left mapped", (uint32_t) vm_space_destroy(&space), 0);
+    host_expect_u32("the directory back", free_frames(), baseline);
+
+    physmap_set_offset(0);
+}
+
+/* The frame outlives the access, which is what makes NOACCESS a protection. */
+static void test_no_access(void)
+{
+    VmSpace space;
+    uint32_t pa;
+    uint32_t flags;
+    uint32_t old_pa = 0;
+
+    with_space(&space);
+    vm_map_page(&space, USER_PAGE, 0x00123000U, VmPageWritable | VmPageUser);
+
+    host_expect("made no-access", vm_protect_page(&space, USER_PAGE, VmPageNoAccess) == VmOk);
+    host_expect("still holds its frame, not present", vm_lookup(&space, USER_PAGE, &pa, &flags) &&
+                                                          pa == 0x00123000U &&
+                                                          flags == VmPageNoAccess);
+    host_expect_u32("weakening invalidates", invalidations, 1);
+    host_expect("the address stays taken",
+                vm_map_page(&space, USER_PAGE, 0x00124000U, VmPageUser) == VmAlreadyMapped);
+
+    host_expect("made read-write again",
+                vm_protect_page(&space, USER_PAGE, VmPageWritable | VmPageUser) == VmOk);
+    host_expect("the same frame, present", vm_lookup(&space, USER_PAGE, &pa, &flags) &&
+                                               pa == 0x00123000U && flags == ALL_USER);
+
+    host_expect("mapped no-access from the start",
+                vm_map_page(&space, USER_PAGE + VM_PAGE_SIZE, 0x00125000U,
+                            VmPageNoAccess | VmPageUser) == VmOk);
+    host_expect("not present", vm_lookup(&space, USER_PAGE + VM_PAGE_SIZE, NULL, &flags) &&
+                                   (flags & VmPagePresent) == 0);
+    host_expect("a no-access page unmaps",
+                vm_unmap_page(&space, USER_PAGE + VM_PAGE_SIZE, &old_pa) == VmOk &&
+                    old_pa == 0x00125000U);
+    host_expect("and is gone", !vm_lookup(&space, USER_PAGE + VM_PAGE_SIZE, NULL, NULL));
+
+    physmap_set_offset(0);
+}
+
 static void test_arena_names(void)
 {
     host_expect_string("page 0", vm_arena_name(0x00000010U), "null");
@@ -247,4 +353,7 @@ void test_vm(void)
     test_protect();
     test_ranges();
     test_out_of_frames();
+    test_shared_kernel_entries();
+    test_destroy_clean_space();
+    test_no_access();
 }
