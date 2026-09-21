@@ -1,0 +1,5 @@
+LIBRARY D13LIBA
+EXPORTS
+    D13ATag
+    D13ACounter
+    D13ABase

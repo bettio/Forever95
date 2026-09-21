@@ -1,0 +1,61 @@
+# W95T — Windows 95 / Visual C++ 2.0 compatibility test suite
+
+This is a set of small Win32 programs, compiled by the historical Microsoft
+Visual C++ 2.0 toolchain **inside a real Windows 95 OSR2 guest**, that serve as
+executable compatibility fixtures for the Forever95 kernel. The exact bytes the
+1994 toolchain emits are the point: they are what Forever95 must load and run.
+
+## Workflow
+
+The sources live here on the host; Windows 95 builds and runs them; the built
+binaries and results come back here.
+
+1. **Write the suite into the disk image** (Windows 95 shut down first):
+
+   ```sh
+   ./HOST/SYNCIN.SH /path/to/win95hd.img
+   ```
+
+   This stages `GUEST/` into `C:\W95T` and `ROOT/MAKEALL.BAT` into `C:\`, after
+   `HOST/CHECK.PY` has vetted every file and compiled every source against the
+   guest's own headers.
+
+2. **In Windows 95**, double-click `C:\MAKEALL.BAT` (build + automatic tests),
+   then `C:\W95T\RUNVIS.BAT` (the on-screen window and drawing tests). Shut down
+   from the Start menu.
+
+3. **Read the results back out:**
+
+   ```sh
+   ./HOST/SYNCOUT.SH /path/to/win95hd.img ./REF/OSR2
+   ```
+
+## Layout
+
+- `GUEST/` becomes `C:\W95T`: sources, `MAKEFILE`, the `.BAT` drivers, `COMMON/`
+  reporters, and the `LISTS/` and `DATA/` the runners use.
+- `ROOT/MAKEALL.BAT` becomes `C:\MAKEALL.BAT`, the one-click entry point.
+- `HOST/` holds the host scripts: `CHECK.PY`, `SYNCIN.SH`, `SYNCOUT.SH`.
+- `CATALOG.TSV` is the machine-readable index of every fixture.
+- `REF/OSR2/` (created on the way back) holds the built binaries, logs and
+  results captured from the reference machine.
+
+## Result protocol
+
+Every automatic test prints one line and exits 0 (pass), 1 (assertion failed),
+2 (skipped) or 3 (harness error):
+
+```
+W95T|<ID>|PASS|key=value|...
+W95T|<ID>|FAIL|check=<n>|reason=<label>|...
+```
+
+`DOC/TESTFMT.MD` has the full format; `DOC/ADDTEST.MD` explains how to add one
+test without working out the build first.
+
+## What this first round deliberately leaves out
+
+Malformed-PE fixtures and the `PEPATCH` generator, the QMP screenshot helper,
+the generated `API-COV.TSV`, and the registry/network phases. They are additive
+and do not change anything here. See the Forever95 knowledge base for the
+milestone mapping.

@@ -1,0 +1,5 @@
+# Binary artifacts captured from the Windows 95 guest: never EOL-convert.
+*.EXE binary
+*.DLL binary
+*.LIB binary
+*.OBJ binary

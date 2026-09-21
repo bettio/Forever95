@@ -1,0 +1,18 @@
+; W95T visual test list.  Fields: ID|COMMAND|INSTRUCTIONS
+U01EMPTY|OUT\BIN\U01EMPTY.EXE|An empty window titled U01EMPTY. Close it.
+U02PAINT|OUT\BIN\U02PAINT.EXE|A window showing the text U02 PAINT OK. Close it.
+U03TITLE|OUT\BIN\U03TITLE.EXE|The title bar reads W95T-U03-TITLE. Close it.
+U04GEOM|OUT\BIN\U04GEOM.EXE|A 320 by 240 window. Close it.
+U05CHILD|OUT\BIN\U05CHILD.EXE|A window with a small child label inside. Close it.
+U06BUTN|OUT\BIN\U06BUTN.EXE|Click the button once, then close the window.
+U07BCMD|OUT\BIN\U07BCMD.EXE|Click the button a few times; the title counts them. Then close.
+U08MSG|OUT\BIN\U08MSG.EXE|A message box appears. Click OK.
+U09TIME|OUT\BIN\U09TIME.EXE|A window that closes itself after about a second.
+G01LINE|OUT\BIN\G01LINE.EXE|A window drawing a diagonal cross. Close it.
+G02RECT|OUT\BIN\G02RECT.EXE|A window drawing a rectangle. Close it.
+G03ELPS|OUT\BIN\G03ELPS.EXE|A window drawing an ellipse. Close it.
+G04TEXT|OUT\BIN\G04TEXT.EXE|A window drawing two lines of text. Close it.
+G05PEN|OUT\BIN\G05PEN.EXE|A window drawing a thick horizontal line. Close it.
+G06BRSH|OUT\BIN\G06BRSH.EXE|A window drawing a filled rectangle. Close it.
+G08TCOL|OUT\BIN\G08TCOL.EXE|A window drawing coloured text. Close it.
+G15OBJ|OUT\BIN\G15OBJ.EXE|A window drawing a grey-filled rectangle. Close it.

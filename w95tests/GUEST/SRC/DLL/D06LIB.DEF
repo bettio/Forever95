@@ -1,0 +1,4 @@
+LIBRARY D06LIB
+EXPORTS
+    D06GetAttach
+    D06ArmDetach
