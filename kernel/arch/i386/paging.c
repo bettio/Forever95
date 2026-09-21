@@ -11,6 +11,9 @@
 
 static VmSpace kernel_space;
 
+/* Whatever CR3 holds, which the hardware makes a single thing. */
+static VmSpace *active_space = &kernel_space;
+
 static uint32_t page_down(uint32_t address)
 {
     return address & ~(VM_PAGE_SIZE - 1);
@@ -80,13 +83,24 @@ VmSpace *paging_kernel_space(void)
     return &kernel_space;
 }
 
+void paging_activate(VmSpace *space)
+{
+    cpu_write_cr3(space->directory);
+    active_space = space;
+}
+
+VmSpace *paging_active_space(void)
+{
+    return active_space;
+}
+
 bool paging_map_win32(PhysRange range)
 {
-    return vm_map_range(&kernel_space, range.base, range.base, page_up(range.size),
+    return vm_map_range(active_space, range.base, range.base, page_up(range.size),
                         VmPageWritable) == VmOk;
 }
 
 void paging_unmap_win32(PhysRange range)
 {
-    vm_unmap_range(&kernel_space, range.base, page_up(range.size));
+    vm_unmap_range(active_space, range.base, page_up(range.size));
 }

@@ -832,7 +832,7 @@ static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
  * The address space exists before the program is placed, since DLLs join it
  * while the program's imports are resolved.
  */
-static void prepare_modules(const SuiteContext *context)
+static bool prepare_modules(const SuiteContext *context)
 {
     loader_context.allocator = context->allocator;
     loader_context.catalog = context->catalog;
@@ -840,14 +840,17 @@ static void prepare_modules(const SuiteContext *context)
     const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
                                  &loader_context};
 
-    process_init_memory(context->allocator);
+    if (!process_create_space(context->allocator)) {
+        return false;
+    }
+
     modules_init(process_modules(), &loader);
+
+    return true;
 }
 
 static pe_error_t load_image(const SuiteContext *context, const BootObject *application)
 {
-    prepare_modules(context);
-
     return app_load_image(context->allocator, application->bytes, modules_resolve_import,
                           process_modules(), &loaded_image, &import_summary);
 }
@@ -861,7 +864,7 @@ static void run_pe_map_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = load_image(context, application);
+    pe_error_t error = prepare_modules(context) ? load_image(context, application) : PeOutOfMemory;
 
     if (error != PeOk) {
         report_pe_error(error);
@@ -1008,7 +1011,7 @@ static void run_pe_import_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = load_image(context, application);
+    pe_error_t error = prepare_modules(context) ? load_image(context, application) : PeOutOfMemory;
 
     if (error != PeOk) {
         report_import_error(error);
@@ -1049,7 +1052,8 @@ static void run_thread_checks(const SuiteContext *context)
 {
     PhysRange stack;
 
-    if (app_reserve_stack(context->allocator, &stack) != PeOk) {
+    if (!process_create_space(context->allocator) ||
+        app_reserve_stack(context->allocator, &stack) != PeOk) {
         qemu_test_check("app_stack", false);
         return;
     }
@@ -1109,15 +1113,17 @@ static void run_input_module_checks(const SuiteContext *context)
 }
 
 /*
- * Everything a program needs before it can be entered: its stack, the thread
- * block it reaches through FS, and the process state it can observe.
+ * Everything a program needs before it can be entered: its address space and
+ * stack, the thread block it reaches through FS, and the process state it can
+ * observe.
  */
 static bool prepare_application(const SuiteContext *context, const BootObject **application_out,
                                 PhysRange *stack_out)
 {
     const BootObject *application = boot_objects_application(context->catalog);
 
-    if (application == NULL || app_reserve_stack(context->allocator, stack_out) != PeOk) {
+    if (application == NULL || !prepare_modules(context) ||
+        app_reserve_stack(context->allocator, stack_out) != PeOk) {
         return false;
     }
 
@@ -1158,6 +1164,21 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
  */
 /* Free memory at the moment the last program was ready to be entered. */
 static PhysSnapshot program_ready_memory;
+
+/*
+ * Whether a program was entered, and whether its own directory was loaded
+ * throughout, as far as the kernel can see either side of the run (ADR-054).
+ */
+static bool program_entered;
+static bool program_space_loaded;
+
+static bool is_process_space_loaded(void)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL && space->directory != paging_kernel_space()->directory &&
+           cpu_read_cr3() == space->directory;
+}
 
 static bool start_program(const SuiteContext *context, PhysRange *stack_out)
 {
@@ -1208,8 +1229,13 @@ static bool run_program(PhysRange stack)
 {
     uint32_t esp_before = cpu_stack_pointer();
 
+    program_entered = true;
+    program_space_loaded = is_process_space_loaded();
+
     process_outcome_t outcome =
         process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    program_space_loaded = program_space_loaded && is_process_space_loaded();
 
     qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
 
@@ -1703,17 +1729,10 @@ static void run_historical_import_checks(const SuiteContext *context)
     qemu_test_check("historical_import_set",
                     import_set_matches(historical_imports, HISTORICAL_IMPORTS_LEN));
 
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
-
-    if (outcome != ProcessExited) {
+    if (!run_program(stack)) {
         qemu_test_check("exit_code", false);
         return;
     }
-
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
 
     /* The program exits zero only if all seventeen slots were distinct. */
     qemu_test_check("exit_code", process_exit_code() == 0);
@@ -1895,12 +1914,12 @@ static bool is_page_mapped_at_itself(uint32_t address)
 {
     uint32_t pa;
 
-    return vm_lookup(paging_kernel_space(), address, &pa, NULL) && pa == address;
+    return vm_lookup(process_space(), address, &pa, NULL) && pa == address;
 }
 
 static bool is_page_unmapped(uint32_t address)
 {
-    return !vm_lookup(paging_kernel_space(), address, NULL, NULL);
+    return !vm_lookup(process_space(), address, NULL, NULL);
 }
 
 /*
@@ -2776,7 +2795,10 @@ static void run_object_reuse_checks(const SuiteContext *context)
     PhysAllocator *allocator = context->allocator;
     ModuleRegistry *registry = process_modules();
 
-    prepare_modules(context);
+    if (!prepare_modules(context)) {
+        qemu_test_check("dll_same_base", false);
+        return;
+    }
 
     PhysSnapshot baseline = phys_snapshot(allocator);
     uint32_t first_handle = 0;
@@ -2864,6 +2886,25 @@ static void run_w95t_checks(const SuiteContext *context)
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
+/*
+ * Whatever a suite left of the program's address space goes when the suite
+ * ends, with the kernel's directory loaded again. A program that was entered
+ * has to have run under a directory of its own (ADR-054).
+ */
+static void finish_program(void)
+{
+    if (process_space() == NULL) {
+        return;
+    }
+
+    process_destroy_space();
+
+    if (program_entered) {
+        qemu_test_check("process_space",
+                        program_space_loaded && cpu_read_cr3() == paging_kernel_space()->directory);
+    }
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -2945,4 +2986,6 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, W95T_RUN_SUITE) == 0) {
         run_w95t_checks(context);
     }
+
+    finish_program();
 }

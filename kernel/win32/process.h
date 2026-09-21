@@ -19,6 +19,7 @@ extern "C" {
 #include "modules.h"
 #include "phys.h"
 #include "regions.h"
+#include "vm.h"
 
 typedef enum
 {
@@ -90,14 +91,32 @@ bool process_close_handle(uint32_t handle);
 const Win32HandleEntry *process_find_handle(uint32_t handle);
 
 /**
- * @brief Start the program's address space, empty
+ * @brief Give the program an address space of its own, empty, and load it
  *
  * Before anything is mapped, because the program's DLLs are mapped while its
- * own imports are resolved, and each is registered as it arrives.
+ * own imports are resolved, and each is registered as it arrives. Everything
+ * the program does, and every call it makes into the kernel, runs with this
+ * space loaded (ADR-054). A space left from an earlier program is destroyed
+ * first.
  *
- * @param allocator Where the program's reservations are claimed from
+ * @param allocator Where the program's reservations, directory and tables are
+ *        claimed from
+ * @return Whether there was memory for the directory
  */
-void process_init_memory(PhysAllocator *allocator);
+bool process_create_space(PhysAllocator *allocator);
+
+/**
+ * @brief Load the kernel's directory again and give the program's back
+ *
+ * @return How many pages were still mapped in it, which a clean teardown
+ *         leaves at zero
+ */
+size_t process_destroy_space(void);
+
+/**
+ * @brief The program's address space, or NULL when there is none
+ */
+VmSpace *process_space(void);
 
 /**
  * @brief Record where the program's image is

@@ -1414,6 +1414,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: noaccess_reserve PASS"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: image_registered PASS"
+            "CHECK: process_space PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -1545,6 +1546,7 @@ if(FOREVER95_VC2_EMPTY_MAIN)
             "APP_EXIT: 0"
             "CHECK: exit_code PASS"
             "CHECK: crt_heap_reserved PASS"
+            "CHECK: process_space PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP_STDOUT:"
@@ -1603,6 +1605,7 @@ if(FOREVER95_VC2_HELLO)
             "APP_EXIT: 0"
             "CHECK: exit_code PASS"
             "CHECK: crt_heap_reserved PASS"
+            "CHECK: process_space PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

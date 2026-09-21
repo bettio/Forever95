@@ -11,6 +11,7 @@
 #include "handles.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "paging.h"
 #include "panic.h"
 #include "serial.h"
 
@@ -58,6 +59,10 @@ static uint32_t process_image_base_address;
 
 /* Too large for the kernel stack, and the one address space there is. */
 static RegionMap process_regions;
+
+/* The directory the program runs under, while it has one. */
+static VmSpace process_vm_space;
+static bool process_has_space;
 
 /* Likewise: the DLLs of the one process, and far too large for a stack. */
 static ModuleRegistry process_module_registry;
@@ -232,9 +237,40 @@ const Win32HandleEntry *process_find_handle(uint32_t handle)
     return win32_handle_lookup(&process_handles, handle);
 }
 
-void process_init_memory(PhysAllocator *allocator)
+bool process_create_space(PhysAllocator *allocator)
 {
+    if (process_has_space) {
+        process_destroy_space();
+    }
+
     regions_init(&process_regions, allocator);
+
+    if (vm_space_create(&process_vm_space, allocator, paging_kernel_space()) != VmOk) {
+        return false;
+    }
+
+    process_has_space = true;
+    paging_activate(&process_vm_space);
+
+    return true;
+}
+
+size_t process_destroy_space(void)
+{
+    if (!process_has_space) {
+        return 0;
+    }
+
+    /* A directory must not be freed while CR3 still points at it. */
+    paging_activate(paging_kernel_space());
+    process_has_space = false;
+
+    return vm_space_destroy(&process_vm_space);
+}
+
+VmSpace *process_space(void)
+{
+    return process_has_space ? &process_vm_space : NULL;
 }
 
 void process_set_image(PhysRange image)
