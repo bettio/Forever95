@@ -81,8 +81,41 @@ static void test_find_application(void)
     set_module(&info.modules[1], "APP.EXE --verbose", 0x300000, 0x300400);
     expect_selected("trailing arguments", &info, "APP.EXE --verbose");
 
+    /* QEMU's direct path, given a name after the host path. */
+    set_module(&info.modules[1], "/workspace/build/tests/fixtures/app.exe APP.EXE", 0x300000,
+               0x300400);
+    expect_selected("named after the path", &info,
+                    "/workspace/build/tests/fixtures/app.exe APP.EXE");
+
     set_module(&info.modules[1], "other.bin", 0x300000, 0x300400);
     expect_selected("no match among several", &info, NULL);
+}
+
+static void test_find_module(void)
+{
+    BootInfo info;
+    memset(&info, 0, sizeof(info));
+
+    host_expect("no modules, no input", boot_info_find_module(&info, "STDIN.TXT") == NULL);
+
+    /* Unlike the application, a lone module is not an input by default. */
+    set_module(&info.modules[0], "APP.EXE", 0x200000, 0x200400);
+    info.modules_len = 1;
+    host_expect("a lone application is not an input",
+                boot_info_find_module(&info, "STDIN.TXT") == NULL);
+
+    set_module(&info.modules[1], "STDIN.TXT", 0x300000, 0x300010);
+    info.modules_len = 2;
+    host_expect("named by GRUB", boot_info_find_module(&info, "STDIN.TXT") == &info.modules[1]);
+    host_expect("the application is still the application",
+                boot_info_find_application(&info) == &info.modules[0]);
+
+    set_module(&info.modules[1], "/build/tests/input/echo.txt stdin.txt", 0x300000, 0x300010);
+    host_expect("named after the path, any case",
+                boot_info_find_module(&info, "STDIN.TXT") == &info.modules[1]);
+
+    set_module(&info.modules[1], "/build/STDIN.TXT.bak", 0x300000, 0x300010);
+    host_expect("a longer name is not the name", boot_info_find_module(&info, "STDIN.TXT") == NULL);
 }
 
 /*
@@ -112,5 +145,6 @@ void test_boot_info(void)
 {
     test_boot_module_size();
     test_find_application();
+    test_find_module();
     test_bootloader_ranges();
 }

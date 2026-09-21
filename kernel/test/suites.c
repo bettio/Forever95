@@ -31,6 +31,8 @@
 
 #define FAULT_SUITE "boot.fault"
 
+#define INPUT_MODULE_SUITE "boot.input_module"
+
 #define PHYS_SUITE "mm.phys"
 
 #define PE_PARSE_SUITE "pe.parse"
@@ -608,6 +610,47 @@ static void run_thread_checks(const SuiteContext *context)
 }
 
 /*
+ * The copy is compared with the module's own bytes, which releasing the range
+ * leaves in place, rather than with what the copy was meant to contain: the
+ * length the build wrote is asserted from the log, separately.
+ */
+static void run_input_module_checks(const SuiteContext *context)
+{
+    const BootModule *input = boot_info_find_module(context->boot_info, BOOT_INPUT_MODULE_NAME);
+
+    qemu_test_check("input_module_found", input != NULL);
+
+    if (input == NULL) {
+        qemu_test_check("input_staged", false);
+        qemu_test_check("input_module_released", false);
+        return;
+    }
+
+    PhysRange module = {input->start, boot_module_size(input)};
+    PhysRange staged;
+    bool loaded = app_load_input(context->allocator, input, &staged) == PeOk;
+
+    write_debug_range("input_module", module);
+
+    if (loaded) {
+        write_debug_range("input_staged", staged);
+    }
+
+    serial_write("DEBUG: input_length=");
+    serial_write_dec(module.size);
+    serial_putc('\n');
+
+    qemu_test_check("input_staged",
+                    loaded && staged.size == module.size &&
+                        !range_set_intersects(&module, 1, staged) &&
+                        !phys_is_range_available(context->allocator, staged) &&
+                        memcmp((const void *) (uintptr_t) staged.base,
+                               (const void *) (uintptr_t) module.base, module.size) == 0);
+    qemu_test_check("input_module_released",
+                    loaded && phys_is_range_available(context->allocator, module));
+}
+
+/*
  * Everything a program needs before it can be entered: its stack, the thread
  * block it reaches through FS, and the process state it can observe.
  */
@@ -622,6 +665,19 @@ static bool prepare_application(const SuiteContext *context, const BootModule **
 
     thread_init(stack_out->base, stack_out->base + stack_out->size);
     process_init();
+
+    /* Staged before the image is placed, so it can never be in the image's way. */
+    const BootModule *input = boot_info_find_module(context->boot_info, BOOT_INPUT_MODULE_NAME);
+
+    if (input != NULL) {
+        PhysRange staged;
+
+        if (app_load_input(context->allocator, input, &staged) != PeOk) {
+            return false;
+        }
+
+        process_set_input((const uint8_t *) (uintptr_t) staged.base, staged.size);
+    }
 
     *application_out = application;
 
@@ -1229,6 +1285,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_idt_dispatch_check();
     } else if (strcmp(name, FAULT_SUITE) == 0) {
         run_fault_report_check();
+    } else if (strcmp(name, INPUT_MODULE_SUITE) == 0) {
+        run_input_module_checks(context);
     } else if (strcmp(name, PHYS_SUITE) == 0) {
         run_phys_checks(context);
     } else if (strcmp(name, PE_PARSE_SUITE) == 0) {

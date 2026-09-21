@@ -66,6 +66,11 @@ set(FOREVER95_MODULE_EMPTY "${CMAKE_BINARY_DIR}/tests/fixtures/module_empty.bin"
 file(WRITE "${FOREVER95_MODULE_PROBE}" "Forever95 module discovery probe\n")
 file(WRITE "${FOREVER95_MODULE_EMPTY}" "")
 
+# Standard input is written here rather than kept as a file in the tree, so the
+# exact bytes are on the page and nothing can add a newline to them.
+set(FOREVER95_INPUT_ECHO "${CMAKE_BINARY_DIR}/tests/input/echo.txt")
+file(WRITE "${FOREVER95_INPUT_ECHO}" "abc")
+
 # The expected output carries the CR the program wrote, which is the proof that
 # nothing on the way to the log rewrites line endings.
 string(ASCII 13 FOREVER95_CR)
@@ -173,6 +178,24 @@ forever95_add_qemu_test(
     EXPECT_FAILURE
     EXPECT
         "CHECK: app_module_nonempty FAIL"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.input_module
+    LABELS "boot"
+    APP "${FOREVER95_MODULE_PROBE}"
+    INPUT "${FOREVER95_INPUT_ECHO}"
+    EXPECT
+        "MODULE_COUNT: 2"
+        "MODULE_NAME: APP.EXE"
+        "CHECK: app_module_found PASS"
+        "CHECK: input_module_found PASS"
+        "DEBUG: input_length=3"
+        "CHECK: input_staged PASS"
+        "CHECK: input_module_released PASS"
+        "TEST_RESULT: PASS"
     REJECT
         "PANIC:"
         "CPU_EXCEPTION:")

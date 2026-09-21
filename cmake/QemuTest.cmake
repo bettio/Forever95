@@ -4,9 +4,14 @@
 #
 # forever95_add_qemu_test registers one booted test. Each test gets its own bootable
 # image so that no test can observe state left behind by another.
+#
+# INPUT names a file the kernel serves as the program's standard input. It goes
+# in as a second module called STDIN.TXT, and the application module is called
+# APP.EXE, on both boot paths: the kernel finds modules by those names once
+# there is more than one.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP" "EXPECT;REJECT;LABELS" ${ARGN})
+    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;INPUT" "EXPECT;REJECT;LABELS" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -38,10 +43,12 @@ function(forever95_add_qemu_test)
         set(iso_file "${CMAKE_BINARY_DIR}/tests/${TEST_NAME}.iso")
 
         set(FOREVER95_TEST_SUITE "${TEST_SUITE}")
+        set(FOREVER95_MODULE_LINE "")
         if(TEST_APP)
-            set(FOREVER95_MODULE_LINE "    module /boot/APP.EXE APP.EXE\n")
-        else()
-            set(FOREVER95_MODULE_LINE "")
+            string(APPEND FOREVER95_MODULE_LINE "    module /boot/APP.EXE APP.EXE\n")
+        endif()
+        if(TEST_INPUT)
+            string(APPEND FOREVER95_MODULE_LINE "    module /boot/STDIN.TXT STDIN.TXT\n")
         endif()
         configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
             "${iso_root}/boot/grub/grub.cfg" @ONLY)
@@ -53,12 +60,19 @@ function(forever95_add_qemu_test)
                 ${CMAKE_COMMAND} -E copy "${TEST_APP}" "${iso_root}/boot/APP.EXE")
             list(APPEND iso_inputs "${TEST_APP}")
         endif()
+        set(copy_input_command ${CMAKE_COMMAND} -E true)
+        if(TEST_INPUT)
+            set(copy_input_command
+                ${CMAKE_COMMAND} -E copy "${TEST_INPUT}" "${iso_root}/boot/STDIN.TXT")
+            list(APPEND iso_inputs "${TEST_INPUT}")
+        endif()
 
         add_custom_command(
             OUTPUT "${iso_file}"
             COMMAND ${CMAKE_COMMAND} -E copy
                     $<TARGET_FILE:kernel.elf> "${iso_root}/boot/kernel.elf"
             COMMAND ${copy_app_command}
+            COMMAND ${copy_input_command}
             COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
                     "${FOREVER95_GRUB_MKRESCUE}" -d "${FOREVER95_GRUB_MODULE_DIR}"
                     -o "${iso_file}" "${iso_root}"
@@ -76,7 +90,12 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args
             --kernel $<TARGET_FILE:kernel.elf>
             --append "${TEST_SUITE}")
-        if(TEST_APP)
+        # QEMU takes several modules as one comma separated list, and passes
+        # whatever follows a path as that module's command line.
+        if(TEST_APP AND TEST_INPUT)
+            list(APPEND harness_args
+                --initrd "${TEST_APP} APP.EXE,${TEST_INPUT} STDIN.TXT")
+        elseif(TEST_APP)
             list(APPEND harness_args --initrd "${TEST_APP}")
         endif()
     endif()

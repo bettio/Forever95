@@ -35,6 +35,17 @@ typedef enum
 void process_init(void);
 
 /**
+ * @brief Give the program's standard input something to read
+ *
+ * Without it, stdin is an input that has already ended. The bytes are not
+ * copied and have to stay where they are for as long as the program runs.
+ *
+ * @param bytes The input, in the order the program will read it
+ * @param length How many bytes there are
+ */
+void process_set_input(const uint8_t *bytes, uint32_t length);
+
+/**
  * @brief Resolve one of the standard handle selectors
  *
  * @param selector STD_INPUT_HANDLE, STD_OUTPUT_HANDLE or STD_ERROR_HANDLE, as

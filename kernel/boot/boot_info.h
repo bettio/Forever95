@@ -26,6 +26,7 @@ extern "C" {
 
 /** File name the application module is expected to carry. */
 #define BOOT_APPLICATION_MODULE_NAME "APP.EXE"
+#define BOOT_INPUT_MODULE_NAME "STDIN.TXT"
 
 typedef enum
 {
@@ -77,13 +78,28 @@ uint32_t boot_module_size(const BootModule *module);
  *
  * A single module is taken to be the application whatever it is called, since
  * QEMU's direct Multiboot path names the module after its host path rather
- * than after the file. With several modules, the one whose file name matches
- * BOOT_APPLICATION_MODULE_NAME wins; the comparison ignores ASCII case.
+ * than after the file. With several modules, the one named
+ * BOOT_APPLICATION_MODULE_NAME wins, as boot_info_find_module decides it.
  *
  * @param info Boot information to search
  * @return The application module, or NULL when there is none
  */
 const BootModule *boot_info_find_application(const BootInfo *info);
+
+/**
+ * @brief Locate a module by the file name it was given
+ *
+ * A module is called name when any word of its command line has name as its
+ * file name, ignoring ASCII case. GRUB passes only what grub.cfg wrote after
+ * the file, while QEMU's direct path passes the host path first and anything
+ * given after it second, so a name that has to work on both boot paths is
+ * written as a word of its own.
+ *
+ * @param info Boot information to search
+ * @param name File name to look for, without a directory
+ * @return The first module called name, or NULL when there is none
+ */
+const BootModule *boot_info_find_module(const BootInfo *info, const char *name);
 
 #ifdef __cplusplus
 }

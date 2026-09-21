@@ -11,27 +11,45 @@
 /*
  * Module names arrive as whole command lines: GRUB passes what grub.cfg wrote
  * after the file, and QEMU's direct Multiboot path passes the host path of the
- * file it loaded. Only the leading file name is of interest.
+ * file it loaded, followed by whatever was written after it. Each word is
+ * compared by its file name alone.
  */
-static void extract_file_name(const char *command, char out[], size_t out_size)
+static bool command_names(const char *command, const char *name)
 {
-    size_t start = 0;
+    char file_name[BOOT_MODULE_NAME_SIZE];
     size_t i = 0;
 
-    while (command[i] != '\0' && command[i] != ' ' && command[i] != '\t') {
-        if (command[i] == '/' || command[i] == '\\') {
-            start = i + 1;
+    while (command[i] != '\0') {
+        while (command[i] == ' ' || command[i] == '\t') {
+            i++;
         }
-        i++;
+
+        size_t start = i;
+
+        while (command[i] != '\0' && command[i] != ' ' && command[i] != '\t') {
+            if (command[i] == '/' || command[i] == '\\') {
+                start = i + 1;
+            }
+            i++;
+        }
+
+        size_t len = i - start;
+        if (len == 0) {
+            continue;
+        }
+        if (len > sizeof(file_name) - 1) {
+            len = sizeof(file_name) - 1;
+        }
+
+        memcpy(file_name, &command[start], len);
+        file_name[len] = '\0';
+
+        if (libk_strcasecmp(file_name, name) == 0) {
+            return true;
+        }
     }
 
-    size_t len = i - start;
-    if (len > out_size - 1) {
-        len = out_size - 1;
-    }
-
-    memcpy(out, &command[start], len);
-    out[len] = '\0';
+    return false;
 }
 
 uint32_t boot_module_size(const BootModule *module)
@@ -45,19 +63,17 @@ uint32_t boot_module_size(const BootModule *module)
 
 const BootModule *boot_info_find_application(const BootInfo *info)
 {
-    if (info->modules_len == 0) {
-        return NULL;
-    }
-
     if (info->modules_len == 1) {
         return &info->modules[0];
     }
 
-    char file_name[BOOT_MODULE_NAME_SIZE];
-    for (size_t i = 0; i < info->modules_len; i++) {
-        extract_file_name(info->modules[i].name, file_name, sizeof(file_name));
+    return boot_info_find_module(info, BOOT_APPLICATION_MODULE_NAME);
+}
 
-        if (libk_strcasecmp(file_name, BOOT_APPLICATION_MODULE_NAME) == 0) {
+const BootModule *boot_info_find_module(const BootInfo *info, const char *name)
+{
+    for (size_t i = 0; i < info->modules_len; i++) {
+        if (command_names(info->modules[i].name, name)) {
             return &info->modules[i];
         }
     }

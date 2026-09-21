@@ -35,10 +35,9 @@ static ProcessState process_state;
 static Win32HandleTable process_handles;
 
 /*
- * stdin exists so that GetStdHandle can answer for it and GetFileType can call
- * it a character device. Nothing reads from it yet, and a handle that refuses
- * writes is what makes WriteFile on stdin a refusal rather than a mistake
- * (ADR-015).
+ * stdin reads from bytes the boot handed over, and is an input that has
+ * already ended when there were none. It refuses writes, which is what makes
+ * WriteFile on stdin a refusal rather than a mistake (ADR-015).
  */
 static CharDevice process_input;
 
@@ -96,7 +95,7 @@ void process_init(void)
 {
     win32_handle_table_init(&process_handles);
 
-    char_device_init(&process_input, false);
+    char_device_init_input(&process_input, NULL, 0);
     char_device_init(&process_output, true);
 
     process_input_handle =
@@ -116,6 +115,11 @@ void process_init(void)
         process_error_handle == WIN32_HANDLE_NONE) {
         panic("the standard handles do not fit in the handle table");
     }
+}
+
+void process_set_input(const uint8_t *bytes, uint32_t length)
+{
+    char_device_init_input(&process_input, bytes, length);
 }
 
 bool process_std_handle(uint32_t selector, uint32_t *handle_out)

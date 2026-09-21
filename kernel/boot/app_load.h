@@ -71,6 +71,21 @@ pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out);
 pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
                           pe_resolver_t resolver, LoadedImage *out, PeImportSummary *imports);
 
+/**
+ * @brief Move the standard input module into memory the kernel owns
+ *
+ * The module is copied out and its range released before the image is placed,
+ * so an input the bootloader happened to put where the image wants to go
+ * cannot keep it from going there (ADR-035). The copy is exclusive, which
+ * makes it impossible for anything allocated later to land on top of it.
+ *
+ * @param allocator Physical ranges, updated to hold the copy
+ * @param module Boot module holding the input bytes
+ * @param[out] out Receives the copy; an empty module gives an empty range
+ * @return PeOk, or PeOutOfMemory
+ */
+pe_error_t app_load_input(PhysAllocator *allocator, const BootModule *module, PhysRange *out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -145,3 +145,33 @@ cleanup:
 
     return error;
 }
+
+pe_error_t app_load_input(PhysAllocator *allocator, const BootModule *module, PhysRange *out)
+{
+    PhysRange module_bytes = module_range(module);
+    PhysRange copy = {0, 0};
+
+    if (module_bytes.size == 0) {
+        *out = copy;
+        return PeOk;
+    }
+
+    /* Allocated while the module is still held, so the two cannot overlap. */
+    if (phys_allocate_aligned_range(allocator, module_bytes.size, STAGING_ALIGNMENT, &copy) !=
+        PhysOk) {
+        return PeOutOfMemory;
+    }
+
+    memcpy((void *) (uintptr_t) copy.base, (const void *) (uintptr_t) module_bytes.base,
+           module_bytes.size);
+
+    phys_error_t phys_error = phys_release_range(allocator, module_bytes);
+    if (phys_error != PhysOk && phys_error != PhysNotManaged) {
+        phys_release_range(allocator, copy);
+        return PeOutOfMemory;
+    }
+
+    *out = copy;
+
+    return PeOk;
+}
