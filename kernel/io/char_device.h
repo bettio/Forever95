@@ -26,14 +26,19 @@ extern "C" {
 typedef enum
 {
     CharDeviceOk,
-    CharDeviceNotWritable
+    CharDeviceNotWritable,
+    CharDeviceNotReadable
 } char_device_result_t;
 
 typedef struct
 {
     bool writable;
+    bool readable;
     uint32_t pending;
     char line[CHAR_DEVICE_LINE_CAPACITY];
+    const uint8_t *input;
+    uint32_t input_length;
+    uint32_t input_position;
 } CharDevice;
 
 /**
@@ -43,6 +48,20 @@ typedef struct
  * @param writable Whether the device accepts writes at all
  */
 void char_device_init(CharDevice *device, bool writable);
+
+/**
+ * @brief Prepare an input device over bytes that are already in memory
+ *
+ * The device does not copy the bytes, so they have to outlive it. An input
+ * device never accepts writes.
+ *
+ * @param device Device to prepare
+ * @param bytes What the device will hand out, in order; may be NULL when
+ *              length is zero
+ * @param length How many bytes there are; zero is an input that has already
+ *               ended
+ */
+void char_device_init_input(CharDevice *device, const uint8_t *bytes, uint32_t length);
 
 /**
  * @brief Accept bytes from an application
@@ -60,6 +79,24 @@ void char_device_init(CharDevice *device, bool writable);
  */
 char_device_result_t char_device_write(CharDevice *device, const uint8_t *bytes, uint32_t count,
                                        uint32_t *written_out);
+
+/**
+ * @brief Hand bytes to an application
+ *
+ * Bytes come out exactly as they went in, and reading them emits nothing: an
+ * input that appeared in the log framed as output would look like something
+ * the program wrote. Once the input is used up every read succeeds with zero
+ * bytes, which is how the end of it is reported.
+ *
+ * @param device Device to read from
+ * @param[out] bytes Receives up to count bytes
+ * @param count Most bytes to hand out; zero is a success that consumes nothing
+ * @param read_out Receives the number of bytes handed out
+ * @return CharDeviceNotReadable if the device is not an input, CharDeviceOk
+ *         otherwise
+ */
+char_device_result_t char_device_read(CharDevice *device, uint8_t *bytes, uint32_t count,
+                                      uint32_t *read_out);
 
 /**
  * @brief Emit whatever the device is still holding

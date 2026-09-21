@@ -43,7 +43,20 @@ static void emit_line(CharDevice *device, bool terminated)
 void char_device_init(CharDevice *device, bool writable)
 {
     device->writable = writable;
+    device->readable = false;
     device->pending = 0;
+    device->input = NULL;
+    device->input_length = 0;
+    device->input_position = 0;
+}
+
+void char_device_init_input(CharDevice *device, const uint8_t *bytes, uint32_t length)
+{
+    char_device_init(device, false);
+
+    device->readable = true;
+    device->input = bytes;
+    device->input_length = length;
 }
 
 char_device_result_t char_device_write(CharDevice *device, const uint8_t *bytes, uint32_t count,
@@ -69,6 +82,28 @@ char_device_result_t char_device_write(CharDevice *device, const uint8_t *bytes,
     }
 
     *written_out = count;
+
+    return CharDeviceOk;
+}
+
+char_device_result_t char_device_read(CharDevice *device, uint8_t *bytes, uint32_t count,
+                                      uint32_t *read_out)
+{
+    *read_out = 0;
+
+    if (!device->readable) {
+        return CharDeviceNotReadable;
+    }
+
+    uint32_t remaining = device->input_length - device->input_position;
+    uint32_t taken = count < remaining ? count : remaining;
+
+    for (uint32_t index = 0; index < taken; index++) {
+        bytes[index] = device->input[device->input_position + index];
+    }
+
+    device->input_position += taken;
+    *read_out = taken;
 
     return CharDeviceOk;
 }

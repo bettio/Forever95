@@ -195,12 +195,103 @@ static void test_not_writable(void)
     uint32_t written = 0xFFFFFFFFU;
 
     capture_reset();
-    char_device_init(&device, false);
+    char_device_init_input(&device, (const uint8_t *) "IN", 2);
 
     host_expect("an input device refuses", char_device_write(&device, (const uint8_t *) "X\n", 2,
                                                              &written) == CharDeviceNotWritable);
     host_expect_u32("a refused write wrote nothing", written, 0);
     host_expect("a refused write emits nothing", capture_length == 0);
+}
+
+/*
+ * The M16 echo reads with a buffer smaller than its input, so the device has
+ * to resume where the last read stopped rather than start over or skip ahead.
+ */
+static void test_read_in_pieces(void)
+{
+    CharDevice device;
+    uint8_t buffer[4] = {0};
+    uint32_t read = 0xFFFFFFFFU;
+
+    capture_reset();
+    char_device_init_input(&device, (const uint8_t *) "abc", 3);
+
+    host_expect("first read succeeds", char_device_read(&device, buffer, 2, &read) == CharDeviceOk);
+    host_expect_u32("first read is two bytes", read, 2);
+    host_expect("first read is the start", buffer[0] == 'a' && buffer[1] == 'b');
+
+    host_expect("second read succeeds",
+                char_device_read(&device, buffer, 2, &read) == CharDeviceOk);
+    host_expect_u32("second read is what was left", read, 1);
+    host_expect("second read resumes", buffer[0] == 'c');
+
+    host_expect("reading emits nothing", capture_length == 0);
+}
+
+/* The end of the input is a success with no bytes, and it stays that way. */
+static void test_read_end_is_sticky(void)
+{
+    CharDevice device;
+    uint8_t buffer[4] = {0x5A, 0x5A, 0x5A, 0x5A};
+    uint32_t read = 0xFFFFFFFFU;
+
+    char_device_init_input(&device, (const uint8_t *) "x", 1);
+    char_device_read(&device, buffer, sizeof(buffer), &read);
+    buffer[0] = 0x5A;
+
+    for (int attempt = 0; attempt < 2; attempt++) {
+        read = 0xFFFFFFFFU;
+        host_expect("a read at the end succeeds",
+                    char_device_read(&device, buffer, sizeof(buffer), &read) == CharDeviceOk);
+        host_expect_u32("a read at the end hands out nothing", read, 0);
+    }
+
+    host_expect("a read at the end writes nothing", buffer[0] == 0x5A);
+}
+
+static void test_read_empty_input(void)
+{
+    CharDevice device;
+    uint8_t buffer[1] = {0x5A};
+    uint32_t read = 0xFFFFFFFFU;
+
+    char_device_init_input(&device, NULL, 0);
+
+    host_expect("an empty input reads",
+                char_device_read(&device, buffer, 1, &read) == CharDeviceOk);
+    host_expect_u32("an empty input has ended", read, 0);
+    host_expect("an empty input writes nothing", buffer[0] == 0x5A);
+}
+
+static void test_read_zero_count(void)
+{
+    CharDevice device;
+    uint8_t buffer[2] = {0};
+    uint32_t read = 0xFFFFFFFFU;
+
+    char_device_init_input(&device, (const uint8_t *) "ab", 2);
+
+    host_expect("zero bytes is a success",
+                char_device_read(&device, buffer, 0, &read) == CharDeviceOk);
+    host_expect_u32("zero bytes read", read, 0);
+
+    char_device_read(&device, buffer, 2, &read);
+    host_expect("zero bytes consumed nothing", read == 2 && buffer[0] == 'a');
+}
+
+static void test_not_readable(void)
+{
+    CharDevice device;
+    uint8_t buffer[1] = {0x5A};
+    uint32_t read = 0xFFFFFFFFU;
+
+    capture_reset();
+    char_device_init(&device, true);
+
+    host_expect("an output device refuses",
+                char_device_read(&device, buffer, 1, &read) == CharDeviceNotReadable);
+    host_expect_u32("a refused read read nothing", read, 0);
+    host_expect("a refused read writes nothing", buffer[0] == 0x5A);
 }
 
 void test_char_device(void)
@@ -213,4 +304,9 @@ void test_char_device(void)
     test_over_capacity();
     test_zero_count();
     test_not_writable();
+    test_read_in_pieces();
+    test_read_end_is_sticky();
+    test_read_empty_input();
+    test_read_zero_count();
+    test_not_readable();
 }
