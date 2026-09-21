@@ -99,6 +99,19 @@ char_device_result_t char_device_read(CharDevice *device, uint8_t *bytes, uint32
                                       uint32_t *read_out);
 
 /**
+ * @brief Make everything written so far durable, which for this device it is
+ *
+ * Nothing is emitted. A partial line pushed out here would reach the log as
+ * two lines where the program wrote one, which is the per-call framing the
+ * device exists to avoid (ADR-028, ADR-040); the next newline or the flush at
+ * termination carries it.
+ *
+ * @return CharDeviceNotWritable if the device is not an output, CharDeviceOk
+ *         otherwise
+ */
+char_device_result_t char_device_commit(const CharDevice *device);
+
+/**
  * @brief Emit whatever the device is still holding
  *
  * A program that never finishes its last line has still written those bytes,

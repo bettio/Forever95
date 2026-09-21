@@ -294,6 +294,42 @@ static void test_not_readable(void)
     host_expect("a refused read writes nothing", buffer[0] == 0x5A);
 }
 
+/*
+ * A commit in the middle of a line must leave it one line. Emitting the partial
+ * line here is exactly what a device that framed per call would do, and the
+ * log would then show two lines where the program wrote one.
+ */
+static void test_commit_keeps_the_line(void)
+{
+    CharDevice device;
+    uint32_t written = 0;
+
+    capture_reset();
+    char_device_init(&device, true);
+
+    write_text(&device, "AB", &written);
+
+    host_expect("an output device commits", char_device_commit(&device) == CharDeviceOk);
+    expect_capture("a commit emits nothing", "");
+
+    write_text(&device, "C\n", &written);
+
+    expect_capture("the line survives a commit whole", "APP_STDOUT: ABC\n");
+}
+
+static void test_commit_input(void)
+{
+    CharDevice device;
+    const uint8_t input[] = {'x'};
+
+    capture_reset();
+    char_device_init_input(&device, input, sizeof(input));
+
+    host_expect("an input device refuses a commit",
+                char_device_commit(&device) == CharDeviceNotWritable);
+    expect_capture("a refused commit emits nothing", "");
+}
+
 void test_char_device(void)
 {
     test_one_line();
@@ -309,4 +345,6 @@ void test_char_device(void)
     test_read_empty_input();
     test_read_zero_count();
     test_not_readable();
+    test_commit_keeps_the_line();
+    test_commit_input();
 }

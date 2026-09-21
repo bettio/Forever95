@@ -56,6 +56,31 @@ void process_set_input(const uint8_t *bytes, uint32_t length);
 bool process_std_handle(uint32_t selector, uint32_t *handle_out);
 
 /**
+ * @brief Point one of the standard selectors at a different handle value
+ *
+ * The value is stored as given, as Win32 does: a program may park anything
+ * there, and only a later use of it is judged (ADR-039).
+ *
+ * @param selector STD_INPUT_HANDLE, STD_OUTPUT_HANDLE or STD_ERROR_HANDLE, as
+ *        an application passed it and so trusted for nothing
+ * @param handle The value GetStdHandle will return for it from now on
+ * @return Whether the selector named a standard stream
+ */
+bool process_set_std_handle(uint32_t selector, uint32_t handle);
+
+/**
+ * @brief Stop a handle value from naming anything
+ *
+ * The device behind it stays: stdout and stderr share one, and the process
+ * owns it rather than the handle. A standard selector that held the value
+ * keeps holding it, now naming nothing (ADR-039).
+ *
+ * @param handle Value as received, trusted for nothing
+ * @return Whether the value named a live object
+ */
+bool process_close_handle(uint32_t handle);
+
+/**
  * @brief Resolve a handle value an application passed in
  *
  * @param handle Value as received, trusted for nothing

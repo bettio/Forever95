@@ -55,6 +55,8 @@
 
 #define K32_NLS_SUITE "k32.nls"
 
+#define K32_HANDLES_SUITE "k32.handles"
+
 #define K32_VIRTUAL_ALLOC_SUITE "k32.virtualalloc"
 
 #define K32_SEH_SUITE "k32.seh"
@@ -1194,6 +1196,33 @@ static void run_historical_import_checks(const SuiteContext *context)
 }
 
 /*
+ * The handle entry points the Visual C++ 2.0 printf program imports but never
+ * reaches on a clean run (ADR-039, ADR-040). The program is the only party that
+ * can see what each call left behind in its own variables and in last error.
+ */
+static void run_handles_checks(const SuiteContext *context)
+{
+    static const AppCheck handles_checks[] = {
+        {"close_bad", APP_HANDLES_CLOSE_BAD},
+        {"close_std_stale", APP_HANDLES_CLOSE_STD_STALE},
+        {"close_twice", APP_HANDLES_CLOSE_TWICE},
+        {"setstd_bad_selector", APP_HANDLES_SETSTD_BAD_SELECTOR},
+        {"setstd_redirect", APP_HANDLES_SETSTD_REDIRECT},
+        {"setstd_unvalidated", APP_HANDLES_SETSTD_UNVALIDATED},
+        {"flush_output", APP_HANDLES_FLUSH_OUTPUT},
+        {"flush_input_denied", APP_HANDLES_FLUSH_INPUT_DENIED},
+        {"flush_bad", APP_HANDLES_FLUSH_BAD},
+        {"seek_char_refused", APP_HANDLES_SEEK_CHAR},
+        {"seek_bad", APP_HANDLES_SEEK_BAD},
+        {"handles_last_error", APP_HANDLES_KEEPS_LAST_ERROR},
+        {"stack_balance", APP_HANDLES_STACK_BALANCE},
+    };
+    const size_t handles_checks_len = sizeof(handles_checks) / sizeof(handles_checks[0]);
+
+    run_self_checking_application(context, handles_checks, handles_checks_len);
+}
+
+/*
  * What the preserved programs' CRT does before main() that the kernel can see
  * afterwards. An empty main() leaves no other trace but its exit status, and
  * the memory that its runtime reserves for a heap before it. Nothing releases
@@ -1763,6 +1792,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_metadata_checks(context);
     } else if (strcmp(name, K32_NLS_SUITE) == 0) {
         run_nls_checks(context);
+    } else if (strcmp(name, K32_HANDLES_SUITE) == 0) {
+        run_handles_checks(context);
     } else if (strcmp(name, K32_VIRTUAL_ALLOC_SUITE) == 0) {
         run_virtual_alloc_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {

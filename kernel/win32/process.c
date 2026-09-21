@@ -142,6 +142,31 @@ bool process_std_handle(uint32_t selector, uint32_t *handle_out)
     }
 }
 
+bool process_set_std_handle(uint32_t selector, uint32_t handle)
+{
+    switch (selector) {
+    case STD_INPUT_HANDLE:
+        process_input_handle = handle;
+        return true;
+
+    case STD_OUTPUT_HANDLE:
+        process_output_handle = handle;
+        return true;
+
+    case STD_ERROR_HANDLE:
+        process_error_handle = handle;
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+bool process_close_handle(uint32_t handle)
+{
+    return win32_handle_remove(&process_handles, handle);
+}
+
 const Win32HandleEntry *process_find_handle(uint32_t handle)
 {
     return win32_handle_lookup(&process_handles, handle);

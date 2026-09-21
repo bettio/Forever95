@@ -373,6 +373,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_NLS_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_handles
+        SOURCE app_handles.c
+        DEF kernel32_handles.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_HANDLES_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_mem
         SOURCE app_mem.c
         DEF kernel32_mem.def
@@ -761,6 +768,46 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: kernel_stack_restored PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # CloseHandle, SetStdHandle, FlushFileBuffers and SetFilePointer, which the
+    # preserved printf program imports and never calls on a clean run. The
+    # evidence lines are asserted besides the verdict: FLUSH=ABC only arrives
+    # as one line if the flush in the middle of it emitted nothing, and
+    # AFTER-CLOSE=OK only arrives intact if the write to the closed stderr put
+    # nothing in front of it.
+    forever95_add_qemu_test(
+        NAME k32.handles
+        APP "${FOREVER95_APP_HANDLES_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.handles"
+            "APP: entered"
+            "APP_STDOUT: FLUSH=ABC${FOREVER95_LF}"
+            "APP_STDOUT: REDIRECT=OK${FOREVER95_LF}"
+            "APP_STDOUT: AFTER-CLOSE=OK${FOREVER95_LF}"
+            "CHECK: close_bad PASS"
+            "CHECK: close_std_stale PASS"
+            "CHECK: close_twice PASS"
+            "CHECK: setstd_bad_selector PASS"
+            "CHECK: setstd_redirect PASS"
+            "CHECK: setstd_unvalidated PASS"
+            "CHECK: flush_output PASS"
+            "CHECK: flush_input_denied PASS"
+            "CHECK: flush_bad PASS"
+            "CHECK: seek_char_refused PASS"
+            "CHECK: seek_bad PASS"
+            "CHECK: handles_last_error PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP_STDOUT: FLUSH=AB${FOREVER95_LF}"
             "PE_ERROR:"
             "K32_UNIMPLEMENTED:"
             "APP: fault"

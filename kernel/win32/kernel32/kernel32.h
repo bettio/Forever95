@@ -50,7 +50,12 @@ extern "C" {
  * first extensions, and a program built only against the seventeen never
  * imports them.
  */
-#define KERNEL32_EXTENSIONS(X) X(ReadFile)
+#define KERNEL32_EXTENSIONS(X)                                                                     \
+    X(ReadFile)                                                                                    \
+    X(SetStdHandle)                                                                                \
+    X(CloseHandle)                                                                                 \
+    X(FlushFileBuffers)                                                                            \
+    X(SetFilePointer)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
@@ -73,8 +78,9 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 /* Implemented, so declared with the signatures their callers were compiled
    against rather than as generated stubs. The argument bytes each one removes
    follow from the declaration, which is the whole reason the count is never
-   written out by hand: WriteFile and ReadFile remove 20, VirtualAlloc 16,
-   VirtualFree 12. */
+   written out by hand: WriteFile and ReadFile remove 20, VirtualAlloc and
+   SetFilePointer 16, VirtualFree 12, SetStdHandle 8, CloseHandle and
+   FlushFileBuffers 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -86,6 +92,15 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
 
 BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
                          DWORD *lpNumberOfBytesRead, void *lpOverlapped);
+
+BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle);
+
+BOOL WINAPI k32_CloseHandle(DWORD hObject);
+
+BOOL WINAPI k32_FlushFileBuffers(DWORD hFile);
+
+DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDistanceToMoveHigh,
+                                DWORD dwMoveMethod);
 
 char *WINAPI k32_GetCommandLineA(void);
 

@@ -108,6 +108,11 @@ char_device_result_t char_device_read(CharDevice *device, uint8_t *bytes, uint32
     return CharDeviceOk;
 }
 
+char_device_result_t char_device_commit(const CharDevice *device)
+{
+    return device->writable ? CharDeviceOk : CharDeviceNotWritable;
+}
+
 void char_device_flush(CharDevice *device)
 {
     if (device->pending == 0) {

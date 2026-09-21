@@ -43,6 +43,7 @@ typedef int32_t LONG;
  * unclassified and real Win32 calls access denied (ADR-015).
  */
 #define ERROR_SUCCESS 0
+#define ERROR_INVALID_FUNCTION 1
 #define ERROR_ACCESS_DENIED 5
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_NOT_ENOUGH_MEMORY 8
@@ -59,6 +60,9 @@ typedef int32_t LONG;
 #define STD_ERROR_HANDLE ((DWORD) (-12))
 
 #define INVALID_HANDLE_VALUE ((DWORD) 0xFFFFFFFF)
+
+/* SetFilePointer's failure result, which is also a valid low half on success. */
+#define INVALID_SET_FILE_POINTER ((DWORD) 0xFFFFFFFF)
 
 #define FILE_TYPE_UNKNOWN 0x0000
 #define FILE_TYPE_DISK 0x0001

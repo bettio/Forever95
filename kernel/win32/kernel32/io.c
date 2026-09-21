@@ -30,6 +30,33 @@ DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle)
     return handle;
 }
 
+BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
+{
+    /*
+     * Win32 answers a bad selector here with ERROR_INVALID_HANDLE, where
+     * GetStdHandle says ERROR_INVALID_PARAMETER for the same mistake. The value
+     * itself is never judged (ADR-039).
+     */
+    if (!process_set_std_handle(nStdHandle, hHandle)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI k32_CloseHandle(DWORD hObject)
+{
+    if (!process_close_handle(hObject)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 DWORD WINAPI k32_GetFileType(DWORD hFile)
 {
     const Win32HandleEntry *entry = process_find_handle(hFile);
@@ -172,4 +199,50 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
     *lpNumberOfBytesRead = read;
 
     return TRUE;
+}
+
+BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
+{
+    const Win32HandleEntry *entry = process_find_handle(hFile);
+
+    if (entry == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
+
+    /* stdin has nothing written to it to flush, and says so as it does to a
+     * write (ADR-015, ADR-040). */
+    if (char_device_commit((const CharDevice *) entry->object) != CharDeviceOk) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDistanceToMoveHigh,
+                                DWORD dwMoveMethod)
+{
+    (void) lDistanceToMove;
+    (void) lpDistanceToMoveHigh;
+    (void) dwMoveMethod;
+
+    const Win32HandleEntry *entry = process_find_handle(hFile);
+
+    if (entry == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return INVALID_SET_FILE_POINTER;
+    }
+
+    /*
+     * Every object this profile has is a character device, and a stream of
+     * characters has no position to move, in either direction (ADR-040). A file
+     * object is what would first answer differently here.
+     */
+    thread_set_last_error(ERROR_INVALID_FUNCTION);
+
+    return INVALID_SET_FILE_POINTER;
 }
