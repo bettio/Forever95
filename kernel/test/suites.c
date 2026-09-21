@@ -20,6 +20,7 @@
 #include "idt.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "modules.h"
 #include "phys.h"
 #include "process.h"
 #include "qemu_test.h"
@@ -73,6 +74,8 @@
 #define K32_SEH_SUITE "k32.seh"
 
 #define PE_RELOC_SUITE "pe.reloc"
+
+#define PE_DLL_IMPORTS_SUITE "pe.dll_imports"
 
 #define CRT_VC2_EMPTY_MAIN_SUITE "crt.vc2.empty_main"
 
@@ -463,6 +466,84 @@ static bool entry_point_is_in_image(void)
     return false;
 }
 
+/*
+ * A DLL is placed like the program and joins the address space the moment it
+ * is mapped, since the program's imports load DLLs before the program itself
+ * is registered (ADR-011, ADR-042).
+ */
+static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers, PhysRange *image)
+{
+    PhysAllocator *allocator = context;
+    pe_error_t error = app_map_library(allocator, file, headers, image);
+
+    if (error == PeOk && !process_add_image(*image)) {
+        app_unmap_library(allocator, *image);
+        error = PeOutOfMemory;
+    }
+
+    return error;
+}
+
+static void unmap_library(void *context, PhysRange image)
+{
+    app_unmap_library(context, image);
+}
+
+static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
+{
+    return win32_resolve_export(PE_SUPPORTED_DLL_NAME, symbol_name, address_out);
+}
+
+static bool is_library_file(const SuiteContext *context, const BootModule *module)
+{
+    const BootModule *application = boot_info_find_application(context->boot_info);
+    const BootModule *input = boot_info_find_module(context->boot_info, BOOT_INPUT_MODULE_NAME);
+
+    return module != application && module != input;
+}
+
+/*
+ * The address space, and the DLLs the program may load, both exist before
+ * the program is placed. Every library file is staged here, as stdin is, so
+ * none of them can be in the program's way (ADR-042).
+ */
+static bool prepare_modules(const SuiteContext *context)
+{
+    const ModuleLoader loader = {map_library, unmap_library, resolve_kernel32, context->allocator};
+    ModuleRegistry *registry = process_modules();
+
+    process_init_memory(context->allocator);
+    modules_init(registry, &loader);
+
+    for (size_t i = 0; i < context->boot_info->modules_len; i++) {
+        const BootModule *module = &context->boot_info->modules[i];
+        char name[BOOT_MODULE_NAME_SIZE];
+        PhysRange staged;
+
+        if (!is_library_file(context, module)) {
+            continue;
+        }
+
+        if (!boot_module_file_name(module, name, sizeof(name)) ||
+            app_load_input(context->allocator, module, &staged) != PeOk ||
+            !modules_add_file(registry, name, staged)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static pe_error_t load_image(const SuiteContext *context, const BootModule *application)
+{
+    if (!prepare_modules(context)) {
+        return PeOutOfMemory;
+    }
+
+    return app_load_image(context->allocator, application, modules_resolve_import,
+                          process_modules(), &loaded_image, &import_summary);
+}
+
 static void run_pe_map_checks(const SuiteContext *context)
 {
     const BootModule *application = boot_info_find_application(context->boot_info);
@@ -472,8 +553,7 @@ static void run_pe_map_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
-                                      &loaded_image, &import_summary);
+    pe_error_t error = load_image(context, application);
 
     if (error != PeOk) {
         report_pe_error(error);
@@ -583,22 +663,30 @@ static bool iat_holds_kernel_addresses(void)
     return patched == import_summary.symbol_count;
 }
 
+/*
+ * The specification spells an unknown import DLL!Symbol. The DLL is named
+ * canonically rather than as the image spelled it, and it is the innermost
+ * one: when a DLL's own import fails, that is the name worth reading, not the
+ * program's import that led to it. An error about a whole DLL names the DLL
+ * alone (ADR-043).
+ */
 static void report_import_error(pe_error_t error)
 {
+    const char *dll;
+    const char *symbol;
+
     serial_write("PE_ERROR: ");
     serial_write(pe_error_text(error));
 
-    /*
-     * Only the unknown import case carries a payload, and the specification
-     * spells it DLL!Symbol. The DLL is named canonically rather than as the
-     * image spelled it: this point is only reached once the name has matched
-     * KERNEL32, and the marker text is specification text.
-     */
-    if (error == PeUnknownImport) {
+    if (modules_failure(process_modules(), &dll, &symbol)) {
         serial_putc(' ');
-        serial_write(PE_SUPPORTED_DLL_NAME);
-        serial_putc('!');
-        serial_write(import_summary.symbol_name);
+        serial_write(dll);
+
+        if (error == PeUnknownImport || error == PeForwardedExport ||
+            error == PeOrdinalImportUnsupported) {
+            serial_putc('!');
+            serial_write(symbol);
+        }
     }
 
     serial_putc('\n');
@@ -613,8 +701,7 @@ static void run_pe_import_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
-                                      &loaded_image, &import_summary);
+    pe_error_t error = load_image(context, application);
 
     if (error != PeOk) {
         report_import_error(error);
@@ -760,11 +847,10 @@ static bool prepare_application(const SuiteContext *context, const BootModule **
  */
 static pe_error_t load_application(const SuiteContext *context, const BootModule *application)
 {
-    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
-                                      &loaded_image, &import_summary);
+    pe_error_t error = load_image(context, application);
 
     if (error == PeOk) {
-        process_set_image(context->allocator, loaded_image.image);
+        process_set_image(loaded_image.image);
     }
 
     return error;
@@ -982,25 +1068,8 @@ static void report_app_checks(const AppCheck *checks, size_t count, uint32_t sta
  * reports what it found; the harness separately asserts the values it printed,
  * so two independent channels have to agree before this suite passes.
  */
-static void run_self_checking_application(const SuiteContext *context, const AppCheck *checks,
-                                          size_t checks_len)
+static void run_loaded_application(PhysRange stack, const AppCheck *checks, size_t checks_len)
 {
-    const BootModule *application;
-    PhysRange stack;
-
-    if (!prepare_application(context, &application, &stack)) {
-        report_app_checks(checks, checks_len, 0);
-        return;
-    }
-
-    pe_error_t error = load_application(context, application);
-
-    if (error != PeOk) {
-        report_import_error(error);
-        report_app_checks(checks, checks_len, 0);
-        return;
-    }
-
     uint32_t esp_before = cpu_stack_pointer();
 
     process_outcome_t outcome =
@@ -1022,6 +1091,28 @@ static void run_self_checking_application(const SuiteContext *context, const App
     serial_putc('\n');
 
     report_app_checks(checks, checks_len, process_exit_code());
+}
+
+static void run_self_checking_application(const SuiteContext *context, const AppCheck *checks,
+                                          size_t checks_len)
+{
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        report_app_checks(checks, checks_len, 0);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        report_app_checks(checks, checks_len, 0);
+        return;
+    }
+
+    run_loaded_application(stack, checks, checks_len);
 }
 
 static void run_metadata_checks(const SuiteContext *context)
@@ -1893,6 +1984,182 @@ static void run_reloc_checks(const SuiteContext *context)
     report_app_checks(reloc_checks, checks_len, process_exit_code());
 }
 
+static uint32_t read_mapped_u32(uint32_t address)
+{
+    uint32_t value;
+    memcpy(&value, (const void *) (uintptr_t) address, sizeof(value));
+    return value;
+}
+
+/*
+ * Where an export should be, found the slow way: a linear walk of the export
+ * table the DLL's own image holds, so the check shares nothing with the binary
+ * search the loader used.
+ */
+static bool export_by_scan(const Module *module, const char *name, uint32_t ordinal,
+                           uint32_t *address_out)
+{
+    uint32_t base = module->image.base;
+    IMAGE_DATA_DIRECTORY directory = module->headers.data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    uint32_t at = base + directory.VirtualAddress;
+    uint32_t ordinal_base = read_mapped_u32(at + PE_EXPORT_BASE_OFFSET);
+    uint32_t functions = base + read_mapped_u32(at + PE_EXPORT_ADDRESS_OF_FUNCTIONS_OFFSET);
+    uint32_t names = base + read_mapped_u32(at + PE_EXPORT_ADDRESS_OF_NAMES_OFFSET);
+    uint32_t ordinals = base + read_mapped_u32(at + PE_EXPORT_ADDRESS_OF_NAME_ORDINALS_OFFSET);
+    uint32_t names_len = read_mapped_u32(at + PE_EXPORT_NUMBER_OF_NAMES_OFFSET);
+    uint32_t index = ordinal - ordinal_base;
+
+    if (name != NULL) {
+        uint32_t i = 0;
+
+        while (i < names_len &&
+               strcmp((const char *) (uintptr_t) (base + read_mapped_u32(names + 4 * i)), name) !=
+                   0) {
+            i++;
+        }
+
+        if (i == names_len) {
+            return false;
+        }
+
+        uint16_t named;
+        memcpy(&named, (const void *) (uintptr_t) (ordinals + 2 * i), sizeof(named));
+        index = named;
+    }
+
+    *address_out = base + read_mapped_u32(functions + 4 * index);
+
+    return true;
+}
+
+/*
+ * Every IAT slot an image fills from a real DLL holds that DLL's export, as
+ * the export table and the image's own lookup table describe it. KERNEL32
+ * slots are pe.imports' business.
+ */
+static bool dll_imports_match(uint32_t base, const PeHeaders *headers)
+{
+    IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    size_t checked = 0;
+
+    for (uint32_t descriptor = base + directory.VirtualAddress;
+         read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET) != 0;
+         descriptor += PE_IMPORT_DESCRIPTOR_SIZE) {
+        const char *dll =
+            (const char *) (uintptr_t) (base + read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET));
+        const Module *module = modules_find(process_modules(), dll);
+        uint32_t lookup =
+            base + read_mapped_u32(descriptor + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET);
+        uint32_t iat = base + read_mapped_u32(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET);
+
+        if (libk_strcasecmp(dll, PE_SUPPORTED_DLL_NAME) == 0) {
+            continue;
+        }
+
+        if (module == NULL) {
+            return false;
+        }
+
+        for (uint32_t entry; (entry = read_mapped_u32(lookup)) != 0; lookup += 4, iat += 4) {
+            bool by_ordinal = (entry & IMAGE_ORDINAL_FLAG32) != 0;
+            const char *name =
+                by_ordinal
+                    ? NULL
+                    : (const char *) (uintptr_t) (base + entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
+            uint32_t expected;
+
+            if (!export_by_scan(module, name, entry & 0xFFFFU, &expected) ||
+                read_mapped_u32(iat) != expected) {
+                return false;
+            }
+
+            checked++;
+        }
+    }
+
+    return checked != 0;
+}
+
+static bool image_is_registered(PhysRange image)
+{
+    const Region *region = regions_lookup(process_memory(), image.base);
+
+    return region != NULL && region->kind == RegionImage && region->range.base == image.base &&
+           region->range.size == image.size;
+}
+
+static void write_debug_module(const Module *module)
+{
+    serial_write("DEBUG: dll ");
+    serial_write(module->name);
+    serial_putc('=');
+    serial_write_hex8(module->image.base);
+    serial_putc('-');
+    serial_write_hex8(module->image.base + module->image.size);
+    serial_putc('\n');
+}
+
+static void run_dll_import_checks(const SuiteContext *context)
+{
+    static const AppCheck dll_checks[] = {
+        {"dll_call", APP_DLL_CALL},
+        {"dll_ordinal", APP_DLL_ORDINAL},
+        {"dll_data", APP_DLL_DATA},
+        {"dll_shared_data", APP_DLL_SHARED_DATA},
+        {"dll_dependency", APP_DLL_DEPENDENCY},
+        {"stack_balance", APP_DLL_STACK_BALANCE},
+    };
+    const size_t checks_len = sizeof(dll_checks) / sizeof(dll_checks[0]);
+
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("dll_loaded", false);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("dll_loaded", false);
+        return;
+    }
+
+    const ModuleRegistry *registry = process_modules();
+    const Module *liba = modules_find(registry, "LIBA.DLL");
+    const Module *libb = modules_find(registry, "LIBB.DLL");
+
+    qemu_test_check("dll_loaded", liba != NULL && libb != NULL && liba->ready && libb->ready &&
+                                      liba->pinned && libb->pinned);
+
+    if (liba == NULL || libb == NULL) {
+        return;
+    }
+
+    write_debug_module(liba);
+    write_debug_module(libb);
+
+    /*
+     * Shared, not loaded twice: LIBB is held by the program and by LIBA, and
+     * it is ready first because LIBA cannot be ready without it.
+     */
+    qemu_test_check("dll_dependency_loaded", modules_in_order(registry, 0) == libb &&
+                                                 modules_in_order(registry, 1) == liba &&
+                                                 modules_in_order(registry, 2) == NULL &&
+                                                 libb->references == 2 && liba->references == 1);
+    qemu_test_check("dll_preferred_base", liba->image.base == liba->headers.image_base &&
+                                              libb->image.base == libb->headers.image_base);
+    qemu_test_check("dll_imports_resolved",
+                    dll_imports_match(loaded_image.image.base, &loaded_image.headers) &&
+                        dll_imports_match(liba->image.base, &liba->headers));
+    qemu_test_check("dll_image_registered",
+                    image_is_registered(liba->image) && image_is_registered(libb->image));
+
+    run_loaded_application(stack, dll_checks, checks_len);
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -1937,6 +2204,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {
         run_reloc_checks(context);
+    } else if (strcmp(name, PE_DLL_IMPORTS_SUITE) == 0) {
+        run_dll_import_checks(context);
     } else if (strcmp(name, CRT_VC2_EMPTY_MAIN_SUITE) == 0) {
         run_crt_empty_main_checks(context);
     } else if (strcmp(name, CRT_VC2_HELLO_SUITE) == 0) {

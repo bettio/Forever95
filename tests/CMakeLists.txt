@@ -384,12 +384,104 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # M18. The DLL at the end of the chain, which is also a DLL where the program
     # belongs: the loader has to tell the two kinds apart (ADR-043).
+    # Linked a megabyte apart, so at 512 MiB both load where they asked to be and
+    # D13RELO is left to cover the DLL that has to move.
     forever95_build_pe_library(
         NAME LIBB.DLL
         SOURCE lib_b.c
         EXPORTS lib_b.def
         DEF kernel32_libb.def
+        IMAGE_BASE 0x10100000
         OUT_VARIABLE FOREVER95_LIBB_FIXTURE)
+
+    forever95_build_pe_library(
+        NAME LIBA.DLL
+        SOURCE lib_a.c
+        EXPORTS lib_a.def
+        LIBRARIES lib_b_liba.def
+        OUT_VARIABLE FOREVER95_LIBA_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_dll
+        SOURCE app_dll.c
+        DEF kernel32_dll.def
+        LIBRARIES lib_a.def lib_b.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DLL_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME pe.dll_imports
+        APP "${FOREVER95_APP_DLL_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
+        MEMORY 512
+        LABELS "pe;dll"
+        EXPECT
+            "CHECK: dll_loaded PASS"
+            "CHECK: dll_dependency_loaded PASS"
+            "CHECK: dll_preferred_base PASS"
+            "CHECK: dll_imports_resolved PASS"
+            "CHECK: dll_image_registered PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: dll_call PASS"
+            "CHECK: dll_ordinal PASS"
+            "CHECK: dll_data PASS"
+            "CHECK: dll_shared_data PASS"
+            "CHECK: dll_dependency PASS"
+            "CHECK: stack_balance PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # Refused before entry, each naming the DLL it is about. LIBB is imported
+    # both by the program and by LIBA, so the name has to be the innermost
+    # failure's whichever import reaches it first.
+    forever95_add_qemu_test(
+        NAME pe.dll_missing
+        SUITE pe.dll_imports
+        APP "${FOREVER95_APP_DLL_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBA_FIXTURE}"
+        MEMORY 512
+        LABELS "pe;dll;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "PE_ERROR: DLL_NOT_FOUND LIBB.DLL"
+            "CHECK: dll_loaded FAIL"
+        REJECT
+            "APP: entered"
+            "TEST_RESULT: PASS")
+
+    set(pe_library_defects
+        "dll_symbol_missing|export-renamed|UNKNOWN_IMPORT LIBB.DLL!LibBTwice"
+        "dll_bad_export|export-names-overflow|BAD_EXPORT_DIRECTORY LIBB.DLL"
+        "dll_forwarded|export-forwarded|EXPORT_FORWARDED LIBB.DLL!LibBTwice"
+        "dll_not_dll|dll-flag-clear|NOT_DLL LIBB.DLL")
+
+    foreach(entry IN LISTS pe_library_defects)
+        string(REPLACE "|" ";" fields "${entry}")
+        list(GET fields 0 defect_name)
+        list(GET fields 1 defect_id)
+        list(GET fields 2 defect_error)
+
+        forever95_add_library_defect("${defect_name}" "${defect_id}"
+            "${FOREVER95_LIBB_FIXTURE}" defect_file)
+
+        forever95_add_qemu_test(
+            NAME pe.${defect_name}
+            SUITE pe.dll_imports
+            APP "${FOREVER95_APP_DLL_FIXTURE}"
+            LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${defect_file}"
+            MEMORY 512
+            LABELS "pe;dll;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "PE_ERROR: ${defect_error}"
+                "CHECK: dll_loaded FAIL"
+            REJECT
+                "APP: entered"
+                "TEST_RESULT: PASS")
+    endforeach()
 
     forever95_add_qemu_test(
         NAME pe.not_executable
@@ -598,7 +690,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # One malformed image per rejection the import walk is required to make.
     set(pe_import_defects
-        "unknown_dll|unknown-dll|UNSUPPORTED_DLL"
+        "unknown_dll|unknown-dll|DLL_NOT_FOUND GDI32.DLL"
         "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA"
         "ordinal_import|ordinal-import|ORDINAL_IMPORT_UNSUPPORTED"
         "bad_import_rva|bad-import-rva|BAD_RVA"

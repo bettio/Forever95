@@ -85,6 +85,14 @@
 #define APP_RELOC_MODULE_HANDLE 0x0010
 #define APP_RELOC_STACK_BALANCE 0x0020
 
+/* pe.dll_imports, one bit per check the M18 program makes. */
+#define APP_DLL_CALL 0x0001
+#define APP_DLL_ORDINAL 0x0002
+#define APP_DLL_DATA 0x0004
+#define APP_DLL_SHARED_DATA 0x0008
+#define APP_DLL_DEPENDENCY 0x0010
+#define APP_DLL_STACK_BALANCE 0x0020
+
 /* k32.handles, one bit per check the handle lifetime program makes. */
 #define APP_HANDLES_CLOSE_BAD 0x0001
 #define APP_HANDLES_CLOSE_STD_STALE 0x0002

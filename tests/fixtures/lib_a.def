@@ -1,0 +1,6 @@
+LIBRARY LIBA.DLL
+EXPORTS
+LibAAdd@8
+LibAPeek@0
+LibASecret@0 @5 NONAME
+LibAValue DATA

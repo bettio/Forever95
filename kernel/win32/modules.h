@@ -1,0 +1,183 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _MODULES_H_
+#define _MODULES_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "format.h"
+#include "phys.h"
+
+/* A program's own imports are capped at PE_MAX_IMPORT_DLLS, so this covers them. */
+#define MODULES_CAPACITY 16
+
+/* Longer than any 8.3 name, and a longer one is simply never found. */
+#define MODULES_NAME_SIZE 64
+
+/*
+ * What the registry needs from whoever owns memory. Placing an image means
+ * validating the file as a DLL, choosing where it goes, mapping it there and
+ * relocating it, and making the region map aware of it; taking it away undoes
+ * all of that. The registry decides only which DLLs are loaded, and why, so
+ * it never learns where memory comes from (ADR-022, ADR-042).
+ */
+typedef struct
+{
+    pe_error_t (*map)(void *context, PhysRange file, PeHeaders *headers, PhysRange *image);
+    void (*unmap)(void *context, PhysRange image);
+    /* The synthetic KERNEL32, which has names and no image. */
+    bool (*kernel32)(const char *symbol_name, uint32_t *address_out);
+    void *context;
+} ModuleLoader;
+
+/* A DLL that can be loaded: a staged copy of the boot module that carried it. */
+typedef struct
+{
+    char name[MODULES_NAME_SIZE];
+    PhysRange file;
+} ModuleFile;
+
+typedef struct
+{
+    char name[MODULES_NAME_SIZE];
+    PeHeaders headers;
+    PeExports exports;
+    PhysRange image;
+    PhysRange file;
+    /* The imports are resolved, so everything this module needs is loaded too. */
+    bool ready;
+    /*
+     * Reached from the program's own import table, directly or through other
+     * static imports. Such a module stays loaded until the process ends,
+     * whatever FreeLibrary is asked to do (ADR-045).
+     */
+    bool pinned;
+    bool in_use;
+    uint32_t references;
+    /* Registry slots this module holds a reference on through its imports. */
+    uint8_t dependencies[MODULES_CAPACITY];
+    size_t dependencies_len;
+    /* Per module, because resolving one module's imports loads the next. */
+    PeImportSummary imports;
+} Module;
+
+/* Kept in .bss: at 16 modules the registry is far too large for any stack. */
+typedef struct
+{
+    ModuleLoader loader;
+    ModuleFile files[MODULES_CAPACITY];
+    size_t files_len;
+    Module modules[MODULES_CAPACITY];
+    /* Slots of ready modules, in the order they became ready. */
+    uint8_t order[MODULES_CAPACITY];
+    size_t order_len;
+    /* Whose imports are being resolved: a slot, or MODULES_PROGRAM. */
+    int importer;
+    uint8_t program_dependencies[MODULES_CAPACITY];
+    size_t program_dependencies_len;
+    /*
+     * The first import to fail, which is the innermost one: a DLL missing from
+     * a dependency's dependency is worth naming, and the program's import that
+     * led there is not.
+     */
+    bool failed;
+    char failed_dll[MODULES_NAME_SIZE];
+    char failed_symbol[PE_MAX_IMPORT_NAME_LENGTH + 1];
+} ModuleRegistry;
+
+#define MODULES_PROGRAM (-1)
+
+/**
+ * @brief Start with no files and nothing loaded
+ *
+ * @param registry Registry to reset
+ * @param loader How images are placed, copied in
+ */
+void modules_init(ModuleRegistry *registry, const ModuleLoader *loader);
+
+/**
+ * @brief Spell a DLL name the way the registry compares it
+ *
+ * Any directory is dropped, the rest is upper case, and ".DLL" is added to a
+ * name without an extension, which is what LoadLibraryA does with the name it
+ * is given (ADR-042).
+ *
+ * @param name Name as a program or a module command line wrote it
+ * @param[out] out Receives the canonical name
+ * @return false when the result would not fit, or name is empty
+ */
+bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE]);
+
+/**
+ * @brief Make a staged DLL file available to load
+ *
+ * @param registry Registry to add to
+ * @param name File name the DLL was packaged under
+ * @param file Kernel-owned copy of the file's bytes
+ * @return false when the table is full or the name cannot be canonical
+ */
+bool modules_add_file(ModuleRegistry *registry, const char *name, PhysRange file);
+
+/**
+ * @brief The pe_resolver_t for every image in the process
+ *
+ * KERNEL32 answers from the synthetic registry, by name only. Any other DLL
+ * is loaded on first use, with everything it imports in turn, and then looked
+ * up by name or ordinal. context is the ModuleRegistry.
+ */
+pe_error_t modules_resolve_import(void *context, const char *dll_name, const char *symbol_name,
+                                  uint32_t ordinal, uint32_t *address_out);
+
+/**
+ * @brief Find a loaded module by name
+ *
+ * @return The module, or NULL when none of that name is loaded
+ */
+const Module *modules_find(const ModuleRegistry *registry, const char *name);
+
+/**
+ * @brief Look up an export of a loaded module
+ *
+ * @param module A module the registry holds
+ * @param symbol_name Name to look for, or NULL to look for ordinal
+ * @param ordinal Ordinal to look for when symbol_name is NULL
+ * @param[out] address_out Receives the export's address in the loaded image
+ * @return PeOk, PeUnknownImport, or PeForwardedExport
+ */
+pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_t ordinal,
+                          uint32_t *address_out);
+
+/**
+ * @brief The ready modules in the order they became ready
+ *
+ * A module becomes ready once everything it imports is, so this is the order
+ * in which to attach them, and its reverse the order in which to detach.
+ *
+ * @return The index-th module, or NULL past the end
+ */
+const Module *modules_in_order(const ModuleRegistry *registry, size_t index);
+
+/**
+ * @brief Name the innermost import that failed since modules_init
+ *
+ * @param[out] dll_out Receives the canonical DLL name
+ * @param[out] symbol_out Receives the symbol, or "#" and an ordinal
+ * @return false when nothing has failed
+ */
+bool modules_failure(const ModuleRegistry *registry, const char **dll_out, const char **symbol_out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _MODULES_H_ */

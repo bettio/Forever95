@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "format.h"
+#include "libk.h"
 
 #define IMAGE_SIZE 0x4000
 
@@ -111,8 +112,20 @@ static void build_kernel32(ImportImage *image)
 
 /* Recorded so a test can assert the walker hands the DLL name over at all. */
 static char resolver_dll[64];
+static void *resolver_context;
 
-static bool resolve(const char *dll_name, const char *symbol_name, uint32_t *address_out)
+#define CONTEXT_TOKEN ((void *) 0x5EED)
+#define ORDINAL_DLL_NAME "ORDINALS.DLL"
+#define RESOLVED_ORDINAL 0x00C0DE07U
+
+/*
+ * Stands in for the module registry: KERNEL32 by name only, folding case as
+ * the registry does, one DLL that answers ordinal 7, and nothing else. The
+ * walk decides none of this since ADR-043, so these are the refusals it has
+ * to pass on unchanged.
+ */
+static pe_error_t resolve(void *context, const char *dll_name, const char *symbol_name,
+                          uint32_t ordinal, uint32_t *address_out)
 {
     size_t length = strlen(dll_name);
 
@@ -122,23 +135,41 @@ static bool resolve(const char *dll_name, const char *symbol_name, uint32_t *add
 
     memcpy(resolver_dll, dll_name, length);
     resolver_dll[length] = '\0';
+    resolver_context = context;
+
+    if (libk_strcasecmp(dll_name, ORDINAL_DLL_NAME) == 0) {
+        if (symbol_name == NULL && ordinal == 7) {
+            *address_out = RESOLVED_ORDINAL;
+            return PeOk;
+        }
+        return PeUnknownImport;
+    }
+
+    if (libk_strcasecmp(dll_name, "KERNEL32.DLL") != 0) {
+        return PeDllNotFound;
+    }
+
+    if (symbol_name == NULL) {
+        return PeOrdinalImportUnsupported;
+    }
 
     if (strcmp(symbol_name, "ExitProcess") == 0) {
         *address_out = RESOLVED_EXIT_PROCESS;
-        return true;
+        return PeOk;
     }
 
     if (strcmp(symbol_name, "WriteFile") == 0) {
         *address_out = RESOLVED_WRITE_FILE;
-        return true;
+        return PeOk;
     }
 
-    return false;
+    return PeUnknownImport;
 }
 
 static pe_error_t run(ImportImage *image, PeImportSummary *summary)
 {
-    return pe_resolve_imports(&image->headers, image->bytes, IMAGE_SIZE, resolve, summary);
+    return pe_resolve_imports(&image->headers, image->bytes, IMAGE_SIZE, resolve, CONTEXT_TOKEN,
+                              summary);
 }
 
 static void expect_error(const char *what, ImportImage *image, pe_error_t expected)
@@ -161,6 +192,7 @@ static void test_resolves_by_name(void)
 
     host_expect("imports resolve", run(&image, &summary) == PeOk);
     host_expect_string("resolver sees the dll", resolver_dll, "KERNEL32.dll");
+    host_expect("resolver gets the caller's context", resolver_context == CONTEXT_TOKEN);
     host_expect_u32("resolved dlls", summary.dll_count, 1);
     host_expect_u32("resolved symbols", summary.symbol_count, 2);
     host_expect_u32("first iat entry", read_u32(&image, IAT_RVA), RESOLVED_EXIT_PROCESS);
@@ -221,7 +253,8 @@ static void test_case_insensitive_dll_match(void)
     host_expect_u32("patched anyway", read_u32(&image, IAT_RVA), RESOLVED_EXIT_PROCESS);
 }
 
-static void test_unsupported_dll(void)
+/* The walk no longer knows which DLLs exist; the resolver's refusal is what it reports. */
+static void test_unknown_dll(void)
 {
     ImportImage image;
     PeImportSummary summary;
@@ -234,7 +267,7 @@ static void test_unsupported_dll(void)
     put_u32(&image, LOOKUP_RVA, symbol);
     put_descriptor(&image, 0, LOOKUP_RVA, dll, IAT_RVA);
 
-    expect_error("unsupported dll", &image, PeUnsupportedDll);
+    expect_error("unknown dll", &image, PeDllNotFound);
 
     run(&image, &summary);
     host_expect_string("names the dll", summary.dll_name, "GDI32.dll");
@@ -266,6 +299,7 @@ static void test_unknown_symbol(void)
 static void test_ordinal_import(void)
 {
     ImportImage image;
+    PeImportSummary summary;
 
     build_empty(&image);
 
@@ -274,7 +308,22 @@ static void test_ordinal_import(void)
     put_u32(&image, LOOKUP_RVA, IMAGE_ORDINAL_FLAG32 | 1);
     put_descriptor(&image, 0, LOOKUP_RVA, dll, IAT_RVA);
 
-    expect_error("ordinal import", &image, PeOrdinalImportUnsupported);
+    expect_error("kernel32 by ordinal", &image, PeOrdinalImportUnsupported);
+
+    run(&image, &summary);
+    host_expect_string("an ordinal is named by its number", summary.symbol_name, "#1");
+
+    build_empty(&image);
+    dll = put_string(&image, "Ordinals.dll");
+    put_u32(&image, LOOKUP_RVA, IMAGE_ORDINAL_FLAG32 | 7);
+    put_descriptor(&image, 0, LOOKUP_RVA, dll, IAT_RVA);
+
+    host_expect("a DLL with ordinals", run(&image, &summary) == PeOk);
+    host_expect_u32("patched from the ordinal", read_u32(&image, IAT_RVA), RESOLVED_ORDINAL);
+
+    /* The high bits of the entry are the flag and padding, not the ordinal. */
+    put_u32(&image, LOOKUP_RVA, IMAGE_ORDINAL_FLAG32 | 0x10007);
+    expect_error("only the low 16 bits are the ordinal", &image, PeOk);
 }
 
 static void test_bad_directory_rva(void)
@@ -431,7 +480,7 @@ void test_imports(void)
     test_lookup_table_is_untouched();
     test_no_imports_is_accepted();
     test_case_insensitive_dll_match();
-    test_unsupported_dll();
+    test_unknown_dll();
     test_unknown_symbol();
     test_ordinal_import();
     test_bad_directory_rva();

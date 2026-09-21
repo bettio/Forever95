@@ -57,6 +57,9 @@ static uint32_t process_image_base_address;
 /* Too large for the kernel stack, and the one address space there is. */
 static RegionMap process_regions;
 
+/* Likewise: the DLLs of the one process, and far too large for a stack. */
+static ModuleRegistry process_module_registry;
+
 /*
  * The path the contract fixes for the initial profile. The command line and the
  * module path start out as the same text but are two arrays, not one: a program
@@ -172,11 +175,14 @@ const Win32HandleEntry *process_find_handle(uint32_t handle)
     return win32_handle_lookup(&process_handles, handle);
 }
 
-void process_set_image(PhysAllocator *allocator, PhysRange image)
+void process_init_memory(PhysAllocator *allocator)
+{
+    regions_init(&process_regions, allocator);
+}
+
+void process_set_image(PhysRange image)
 {
     process_image_base_address = image.base;
-
-    regions_init(&process_regions, allocator);
 
     /*
      * The loader holds the image already, so the only ways this can fail are an
@@ -187,9 +193,19 @@ void process_set_image(PhysAllocator *allocator, PhysRange image)
     }
 }
 
+bool process_add_image(PhysRange image)
+{
+    return regions_add_image(&process_regions, image) == RegionsOk;
+}
+
 RegionMap *process_memory(void)
 {
     return &process_regions;
+}
+
+ModuleRegistry *process_modules(void)
+{
+    return &process_module_registry;
 }
 
 char *process_command_line(void)

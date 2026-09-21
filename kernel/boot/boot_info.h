@@ -92,6 +92,20 @@ uint32_t boot_module_size(const BootModule *module);
 const BootModule *boot_info_find_application(const BootInfo *info);
 
 /**
+ * @brief The file name a module was given
+ *
+ * The last word of the module's command line, without any directory. That is
+ * the name written after the path on both boot paths, and the file's own name
+ * when nothing was written after it (ADR-042).
+ *
+ * @param module Module to name
+ * @param[out] out Receives the name, cut to out_size - 1 characters
+ * @param out_size Bytes available at out, at least 1
+ * @return false when the command line has no words at all
+ */
+bool boot_module_file_name(const BootModule *module, char *out, size_t out_size);
+
+/**
  * @brief Locate a module by the file name it was given
  *
  * A module is called name when any word of its command line has name as its

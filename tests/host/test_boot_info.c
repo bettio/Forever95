@@ -118,6 +118,27 @@ static void test_find_module(void)
     host_expect("a longer name is not the name", boot_info_find_module(&info, "STDIN.TXT") == NULL);
 }
 
+static void test_module_file_name(void)
+{
+    BootModule module;
+    char name[BOOT_MODULE_NAME_SIZE];
+
+    set_module(&module, "LIBA.DLL", 0x200000, 0x200400);
+    host_expect("named by GRUB", boot_module_file_name(&module, name, sizeof(name)));
+    host_expect_string("the name GRUB wrote", name, "LIBA.DLL");
+
+    set_module(&module, "/build/tests/fixtures/lib/liba.dll LIBA.DLL", 0x200000, 0x200400);
+    boot_module_file_name(&module, name, sizeof(name));
+    host_expect_string("the name after the path", name, "LIBA.DLL");
+
+    set_module(&module, "C:\\W95T\\D01LIB.DLL", 0x200000, 0x200400);
+    boot_module_file_name(&module, name, sizeof(name));
+    host_expect_string("a lone path names its file", name, "D01LIB.DLL");
+
+    set_module(&module, "  ", 0x200000, 0x200400);
+    host_expect("no words, no name", !boot_module_file_name(&module, name, sizeof(name)));
+}
+
 /*
  * The parser fills these from live bootloader storage, so the test covers the
  * shape the physical range manager consumes rather than the parsing itself,
@@ -143,6 +164,7 @@ static void test_bootloader_ranges(void)
 
 void test_boot_info(void)
 {
+    test_module_file_name();
     test_boot_module_size();
     test_find_application();
     test_find_module();

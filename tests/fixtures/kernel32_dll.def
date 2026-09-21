@@ -1,0 +1,4 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetVersion@0
+ExitProcess@4

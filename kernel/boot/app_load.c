@@ -33,8 +33,53 @@ pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out)
     return PeOk;
 }
 
+/*
+ * The preferred base is always tried first, and an image that cannot be moved
+ * is refused exactly as it was before relocation existed (ADR-036). One that
+ * can goes wherever there is room, on the same 64 KiB granularity its
+ * preferred base had to keep to.
+ */
+static pe_error_t place_image(PhysAllocator *allocator, const PeHeaders *headers, PhysRange *out)
+{
+    PhysRange image = {headers->image_base, headers->size_of_image};
+    bool usable = phys_is_range_usable(allocator, image);
+
+    if (usable && phys_reserve_range(allocator, image, PhysReserveExclusive) == PhysOk) {
+        *out = image;
+        return PeOk;
+    }
+
+    if (!pe_is_relocatable(headers)) {
+        return usable ? PePreferredBaseUnavailable : PeImageNotRam;
+    }
+
+    if (phys_allocate_aligned_range(allocator, headers->size_of_image, IMAGE_ALIGNMENT, out) !=
+        PhysOk) {
+        return PeOutOfMemory;
+    }
+
+    return PeOk;
+}
+
+/*
+ * Before the imports, so the only absolute addresses the image holds when
+ * relocation runs are the ones the linker put there. The resolver writes
+ * kernel addresses into the IAT, and those must not be moved.
+ */
+static pe_error_t build_image(const PeHeaders *headers, PhysRange file, PhysRange image)
+{
+    pe_error_t error = pe_map_image(headers, (const uint8_t *) (uintptr_t) file.base, file.size,
+                                    (void *) (uintptr_t) image.base, image.size);
+    if (error != PeOk) {
+        return error;
+    }
+
+    return pe_relocate_image(headers, (void *) (uintptr_t) image.base, image.size, image.base);
+}
+
 pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
-                          pe_resolver_t resolver, LoadedImage *out, PeImportSummary *imports)
+                          pe_resolver_t resolver, void *context, LoadedImage *out,
+                          PeImportSummary *imports)
 {
     PhysRange module_bytes = module_range(module);
 
@@ -54,9 +99,6 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
     if (error != PeOk) {
         return error;
     }
-
-    loaded.image.base = loaded.headers.image_base;
-    loaded.image.size = loaded.headers.size_of_image;
 
     bool module_released = false;
     bool image_reserved = false;
@@ -79,25 +121,9 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
     }
     module_released = phys_error == PhysOk;
 
-    bool usable = phys_is_range_usable(allocator, loaded.image);
-
-    if (!usable || phys_reserve_range(allocator, loaded.image, PhysReserveExclusive) != PhysOk) {
-        /*
-         * The preferred base is always tried first, and an image that cannot
-         * be moved is refused exactly as it was before relocation existed
-         * (ADR-036). One that can goes wherever there is room, on the same
-         * 64 KiB granularity its preferred base had to keep to.
-         */
-        if (!pe_is_relocatable(&loaded.headers)) {
-            error = usable ? PePreferredBaseUnavailable : PeImageNotRam;
-            goto cleanup;
-        }
-
-        if (phys_allocate_aligned_range(allocator, loaded.headers.size_of_image, IMAGE_ALIGNMENT,
-                                        &loaded.image) != PhysOk) {
-            error = PeOutOfMemory;
-            goto cleanup;
-        }
+    error = place_image(allocator, &loaded.headers, &loaded.image);
+    if (error != PeOk) {
+        goto cleanup;
     }
     image_reserved = true;
 
@@ -120,20 +146,9 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
     memmove((void *) (uintptr_t) loaded.staging.base, (const void *) (uintptr_t) module_bytes.base,
             module_bytes.size);
 
-    error =
-        pe_map_image(&loaded.headers, (const uint8_t *) (uintptr_t) loaded.staging.base,
-                     module_bytes.size, (void *) (uintptr_t) loaded.image.base, loaded.image.size);
-    if (error != PeOk) {
-        goto cleanup;
-    }
+    PhysRange staged = {loaded.staging.base, module_bytes.size};
 
-    /*
-     * Before the imports, so the only absolute addresses the image holds when
-     * this runs are the ones the linker put there. The resolver writes kernel
-     * addresses into the IAT, and those must not be moved.
-     */
-    error = pe_relocate_image(&loaded.headers, (void *) (uintptr_t) loaded.image.base,
-                              loaded.image.size, loaded.image.base);
+    error = build_image(&loaded.headers, staged, loaded.image);
     if (error != PeOk) {
         goto cleanup;
     }
@@ -145,7 +160,7 @@ pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
      * could mistake for a runnable one.
      */
     error = pe_resolve_imports(&loaded.headers, (void *) (uintptr_t) loaded.image.base,
-                               loaded.image.size, resolver, imports);
+                               loaded.image.size, resolver, context, imports);
     if (error != PeOk) {
         goto cleanup;
     }
@@ -169,6 +184,34 @@ cleanup:
     }
 
     return error;
+}
+
+pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *headers,
+                           PhysRange *image)
+{
+    pe_error_t error =
+        pe_validate((const uint8_t *) (uintptr_t) file.base, file.size, PeImageLibrary, headers);
+    if (error != PeOk) {
+        return error;
+    }
+
+    /* The file is already the kernel's own copy, so it cannot be in the image's way. */
+    error = place_image(allocator, headers, image);
+    if (error != PeOk) {
+        return error;
+    }
+
+    error = build_image(headers, file, *image);
+    if (error != PeOk) {
+        phys_release_range(allocator, *image);
+    }
+
+    return error;
+}
+
+void app_unmap_library(PhysAllocator *allocator, PhysRange image)
+{
+    phys_release_range(allocator, image);
 }
 
 pe_error_t app_load_input(PhysAllocator *allocator, const BootModule *module, PhysRange *out)

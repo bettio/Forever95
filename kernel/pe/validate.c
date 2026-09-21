@@ -398,8 +398,8 @@ const char *pe_error_text(pe_error_t error)
         return "SOURCE_OVERLAPS_IMAGE";
     case PeOutOfMemory:
         return "OUT_OF_MEMORY";
-    case PeUnsupportedDll:
-        return "UNSUPPORTED_DLL";
+    case PeDllNotFound:
+        return "DLL_NOT_FOUND";
     case PeUnknownImport:
         return "UNKNOWN_IMPORT";
     case PeOrdinalImportUnsupported:
@@ -422,6 +422,8 @@ const char *pe_error_text(pe_error_t error)
         return "UNSUPPORTED_RELOC_TYPE";
     case PeBadExportDirectory:
         return "BAD_EXPORT_DIRECTORY";
+    case PeForwardedExport:
+        return "EXPORT_FORWARDED";
     case PeNotDll:
         return "NOT_DLL";
     case PeNotExecutable:

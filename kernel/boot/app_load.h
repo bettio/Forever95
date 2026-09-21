@@ -72,13 +72,38 @@ pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out);
  *
  * @param allocator Physical ranges, updated to hold the image and the staging copy
  * @param module Boot module holding the executable
- * @param resolver Supplies the address for each imported name
+ * @param resolver Supplies the address for each import
+ * @param context Passed to the resolver
  * @param[out] out Receives the loaded image, untouched on failure
  * @param[out] imports Receives the import counts, and the name that failed if one did
  * @return PeOk, or the reason the application could not be loaded
  */
 pe_error_t app_load_image(PhysAllocator *allocator, const BootModule *module,
-                          pe_resolver_t resolver, LoadedImage *out, PeImportSummary *imports);
+                          pe_resolver_t resolver, void *context, LoadedImage *out,
+                          PeImportSummary *imports);
+
+/**
+ * @brief Place a DLL's image, mapped and relocated, with its imports untouched
+ *
+ * The same placement as the program's, preferred base first (ADR-036), from a
+ * file that is already a kernel-owned copy (ADR-042). Its imports are left to
+ * the caller, which has to register the DLL before resolving them so that
+ * DLLs that import each other load once each.
+ *
+ * @param allocator Physical ranges, updated to hold the image
+ * @param file The staged DLL file, which stays the caller's
+ * @param[out] headers Receives the DLL's headers
+ * @param[out] image Receives the range the image was placed in
+ * @return PeOk, or the reason the DLL could not be placed; nothing is held
+ * on failure
+ */
+pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *headers,
+                           PhysRange *image);
+
+/**
+ * @brief Give back what app_map_library placed
+ */
+void app_unmap_library(PhysAllocator *allocator, PhysRange image);
 
 /**
  * @brief Move the standard input module into memory the kernel owns

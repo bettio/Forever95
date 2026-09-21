@@ -253,6 +253,29 @@ endfunction()
 
 # forever95_add_pe_defect derives one malformed image from a linked fixture:
 # the mapping fixture unless a fourth argument names another.
+# forever95_add_library_defect derives one malformed DLL from a linked fixture
+# DLL. The copy keeps the DLL's file name, in a directory of its own, because
+# that name is what a program imports it by (ADR-042).
+function(forever95_add_library_defect name defect source_library out_variable)
+    get_filename_component(library_name "${source_library}" NAME)
+    set(defect_dir "${CMAKE_BINARY_DIR}/tests/fixtures/defects/${name}")
+    set(defect_file "${defect_dir}/${library_name}")
+
+    add_custom_command(
+        OUTPUT "${defect_file}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${defect_dir}"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+                mutate --input "${source_library}" --defect "${defect}"
+                --output "${defect_file}"
+        DEPENDS "${source_library}" "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+        COMMENT "Deriving PE fixture library ${name}"
+        VERBATIM)
+
+    add_custom_target(pe_library_defect_${name} ALL DEPENDS "${defect_file}")
+
+    set(${out_variable} "${defect_file}" PARENT_SCOPE)
+endfunction()
+
 function(forever95_add_pe_defect name defect out_variable)
     set(defect_file "${CMAKE_BINARY_DIR}/tests/fixtures/app.${name}.exe")
 

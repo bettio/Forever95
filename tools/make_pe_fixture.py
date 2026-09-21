@@ -212,6 +212,21 @@ class Pe:
 
         return self.data[offset:end].decode("ascii", "replace")
 
+    def export_directory_offset(self):
+        return self.rva_to_offset(self.u32(self.data_directory_offset(EXPORT_DIRECTORY)))
+
+    def first_export_name_offset(self):
+        """Where the first name in the sorted name table is, in the file."""
+        names = self.u32(self.export_directory_offset() + 32)
+        return self.rva_to_offset(self.u32(self.rva_to_offset(names)))
+
+    def first_export_function_offset(self):
+        """Where the address of the function the first name names is, in the file."""
+        at = self.export_directory_offset()
+        functions = self.rva_to_offset(self.u32(at + 28))
+        index = self.u16(self.rva_to_offset(self.u32(at + 36)))
+        return functions + 4 * index
+
     def exports(self):
         """The export table as (ordinal base, function RVAs, {name: ordinal})."""
         rva = self.u32(self.data_directory_offset(EXPORT_DIRECTORY))
@@ -642,6 +657,21 @@ def mutate(input_path, defect, output_path):
         # Every entry is now an offset past the end of the image.
         at, _, _ = image.relocation_blocks()[0]
         image.put_u32(at, image.size_of_image)
+    elif defect == "export-renamed":
+        # The last letter moved on by one, which keeps the table sorted, so the
+        # name is simply not there rather than hidden by a broken search.
+        at = image.first_export_name_offset()
+        end = data.index(b"\0", at) - 1
+        data[end] += 1
+    elif defect == "export-names-overflow":
+        at = image.export_directory_offset()
+        image.put_u32(at + 24, image.u32(at + 20) + 1)
+    elif defect == "export-forwarded":
+        # Into the directory itself, which is what makes an address a forwarder.
+        directory = image.u32(image.data_directory_offset(EXPORT_DIRECTORY))
+        image.put_u32(image.first_export_function_offset(), directory + 40)
+    elif defect == "dll-flag-clear":
+        image.put_u16(image.coff + 18, image.characteristics & ~FILE_DLL)
     elif defect == "unterminated-dll-name":
         filler = extend_last_section(image)
         image.put_u32(image.import_descriptor_offset() + IMPORT_NAME_FIELD, filler)

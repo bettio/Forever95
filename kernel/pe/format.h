@@ -108,7 +108,7 @@ extern "C" {
 #define PE_MAX_IMPORT_SYMBOLS 1024
 #define PE_MAX_IMPORT_NAME_LENGTH 255
 
-/** The only DLL the synthetic provider answers for. */
+/** The DLL the synthetic provider answers for, spelled canonically. */
 #define PE_SUPPORTED_DLL_NAME "KERNEL32.DLL"
 
 typedef struct
@@ -308,7 +308,7 @@ typedef enum
     PePreferredBaseUnavailable,
     PeSourceOverlapsImage,
     PeOutOfMemory,
-    PeUnsupportedDll,
+    PeDllNotFound,
     PeUnknownImport,
     PeOrdinalImportUnsupported,
     PeUnterminatedDllName,
@@ -320,6 +320,7 @@ typedef enum
     PeRelocOutsideImage,
     PeUnsupportedRelocType,
     PeBadExportDirectory,
+    PeForwardedExport,
     PeNotDll,
     PeNotExecutable
 } pe_error_t;
@@ -337,22 +338,30 @@ typedef enum
 } pe_image_kind_t;
 
 /**
- * @brief Supplies the address a named import resolves to
+ * @brief Supplies the address an import resolves to
  *
  * The loader does not own the export table; the Win32 layer does, and passes
- * one of these in (pe-loader-spec.md section 13).
+ * one of these in (pe-loader-spec.md section 13). Which DLLs exist, and
+ * whether a DLL can be imported from by ordinal, is the resolver's decision
+ * too, so the walk refuses neither on its own (ADR-043).
  *
- * @param dll_name NUL-terminated DLL name taken from the image
- * @param symbol_name NUL-terminated undecorated symbol name
+ * @param context Whatever the caller passed to pe_resolve_imports
+ * @param dll_name NUL-terminated DLL name exactly as the image spells it
+ * @param symbol_name NUL-terminated undecorated symbol name, or NULL for an
+ * import by ordinal
+ * @param ordinal The ordinal when symbol_name is NULL
  * @param[out] address_out Receives the address to write into the IAT
- * @return true when the symbol is provided
+ * @return PeOk, or why the import cannot be satisfied: PeDllNotFound,
+ * PeUnknownImport, PeOrdinalImportUnsupported or another loader error
  */
-typedef bool (*pe_resolver_t)(const char *dll_name, const char *symbol_name, uint32_t *address_out);
+typedef pe_error_t (*pe_resolver_t)(void *context, const char *dll_name, const char *symbol_name,
+                                    uint32_t ordinal, uint32_t *address_out);
 
 /*
  * What resolution leaves behind. The two names are the ones most recently
  * read out of the image, so on a rejection they are the ones it refers to --
- * which is what PE_ERROR: UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA carries.
+ * which is what PE_ERROR: UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA carries. An
+ * import by ordinal is recorded as "#" and the ordinal in decimal.
  * Too large for the kernel stack, so callers keep one in .bss.
  */
 typedef struct
@@ -462,12 +471,14 @@ pe_error_t pe_map_image(const PeHeaders *headers, const uint8_t *file, uint32_t 
  * @param headers Parsed headers describing the image
  * @param image Start of the mapped image
  * @param image_size Bytes available there, which must be SizeOfImage
- * @param resolver Supplies the address for each imported name
+ * @param resolver Supplies the address for each import
+ * @param context Passed to the resolver unchanged
  * @param[out] out Receives the counts, and the name that failed if one did
- * @return PeOk, or the reason the imports could not be resolved
+ * @return PeOk, or the reason the imports could not be resolved, the
+ * resolver's own error included
  */
 pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t image_size,
-                              pe_resolver_t resolver, PeImportSummary *out);
+                              pe_resolver_t resolver, void *context, PeImportSummary *out);
 
 /**
  * @brief Whether the image can be loaded anywhere but its preferred base

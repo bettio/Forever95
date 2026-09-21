@@ -16,6 +16,7 @@ extern "C" {
 
 #include "abi.h"
 #include "handles.h"
+#include "modules.h"
 #include "phys.h"
 #include "regions.h"
 
@@ -89,7 +90,17 @@ bool process_close_handle(uint32_t handle);
 const Win32HandleEntry *process_find_handle(uint32_t handle);
 
 /**
- * @brief Record the mapped image and start the program's address space
+ * @brief Start the program's address space, empty
+ *
+ * Before anything is mapped, because the program's DLLs are mapped while its
+ * own imports are resolved, and each is registered as it arrives.
+ *
+ * @param allocator Where the program's reservations are claimed from
+ */
+void process_init_memory(PhysAllocator *allocator);
+
+/**
+ * @brief Record where the program's image is
  *
  * GetModuleFileNameA accepts the image base as a name for the running
  * executable, and VirtualAlloc must never hand out memory the program is
@@ -97,10 +108,22 @@ const Win32HandleEntry *process_find_handle(uint32_t handle);
  * not known until the image is mapped, which is after the rest of the process
  * state exists.
  *
- * @param allocator Where the program's reservations are claimed from
  * @param image [ImageBase, ImageBase + SizeOfImage), already mapped
  */
-void process_set_image(PhysAllocator *allocator, PhysRange image);
+void process_set_image(PhysRange image);
+
+/**
+ * @brief Register a DLL's image with the address space, as the program's is
+ *
+ * @param image The DLL's mapped range
+ * @return false when the region map has no room left
+ */
+bool process_add_image(PhysRange image);
+
+/**
+ * @brief The DLLs available to the process and the ones it has loaded
+ */
+ModuleRegistry *process_modules(void);
 
 /**
  * @brief The program's reservations and commitments

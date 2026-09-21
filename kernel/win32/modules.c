@@ -1,0 +1,396 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "modules.h"
+
+#include "libk.h"
+
+#define DEFAULT_EXTENSION ".DLL"
+
+void modules_init(ModuleRegistry *registry, const ModuleLoader *loader)
+{
+    memset(registry, 0, sizeof(*registry));
+    registry->loader = *loader;
+    registry->importer = MODULES_PROGRAM;
+}
+
+bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE])
+{
+    const char *file = name;
+
+    for (const char *c = name; *c != '\0'; c++) {
+        if (*c == '\\' || *c == '/') {
+            file = c + 1;
+        }
+    }
+
+    size_t length = strlen(file);
+    bool has_extension = false;
+
+    for (size_t i = 0; i < length; i++) {
+        has_extension = has_extension || file[i] == '.';
+    }
+
+    size_t total = length + (has_extension ? 0 : sizeof(DEFAULT_EXTENSION) - 1);
+
+    if (length == 0 || total >= MODULES_NAME_SIZE) {
+        return false;
+    }
+
+    for (size_t i = 0; i < length; i++) {
+        char c = file[i];
+        out[i] = (c >= 'a' && c <= 'z') ? (char) (c - 'a' + 'A') : c;
+    }
+
+    if (!has_extension) {
+        memcpy(&out[length], DEFAULT_EXTENSION, sizeof(DEFAULT_EXTENSION) - 1);
+    }
+
+    out[total] = '\0';
+
+    return true;
+}
+
+bool modules_add_file(ModuleRegistry *registry, const char *name, PhysRange file)
+{
+    if (registry->files_len >= MODULES_CAPACITY) {
+        return false;
+    }
+
+    ModuleFile *entry = &registry->files[registry->files_len];
+
+    if (!modules_canonical_name(name, entry->name)) {
+        return false;
+    }
+
+    entry->file = file;
+    registry->files_len++;
+
+    return true;
+}
+
+static int find_loaded(const ModuleRegistry *registry, const char *canonical)
+{
+    for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
+        const Module *module = &registry->modules[slot];
+
+        if (module->in_use && strcmp(module->name, canonical) == 0) {
+            return slot;
+        }
+    }
+
+    return -1;
+}
+
+static const ModuleFile *find_file(const ModuleRegistry *registry, const char *canonical)
+{
+    for (size_t i = 0; i < registry->files_len; i++) {
+        if (strcmp(registry->files[i].name, canonical) == 0) {
+            return &registry->files[i];
+        }
+    }
+
+    return NULL;
+}
+
+static void record_failure(ModuleRegistry *registry, const char *dll_name, const char *symbol_name,
+                           uint32_t ordinal)
+{
+    if (registry->failed) {
+        return;
+    }
+
+    registry->failed = true;
+
+    size_t dll_length = strlen(dll_name);
+    if (dll_length >= sizeof(registry->failed_dll)) {
+        dll_length = sizeof(registry->failed_dll) - 1;
+    }
+    memcpy(registry->failed_dll, dll_name, dll_length);
+    registry->failed_dll[dll_length] = '\0';
+
+    if (symbol_name == NULL) {
+        registry->failed_symbol[0] = '#';
+        libk_u32_to_dec(ordinal, &registry->failed_symbol[1]);
+        return;
+    }
+
+    size_t symbol_length = strlen(symbol_name);
+    if (symbol_length >= sizeof(registry->failed_symbol)) {
+        symbol_length = sizeof(registry->failed_symbol) - 1;
+    }
+    memcpy(registry->failed_symbol, symbol_name, symbol_length);
+    registry->failed_symbol[symbol_length] = '\0';
+}
+
+static void remove_from_order(ModuleRegistry *registry, int slot)
+{
+    size_t kept = 0;
+
+    for (size_t i = 0; i < registry->order_len; i++) {
+        if (registry->order[i] != slot) {
+            registry->order[kept++] = registry->order[i];
+        }
+    }
+
+    registry->order_len = kept;
+}
+
+/*
+ * Drops one reference. A pinned module ignores it, and a module that reaches
+ * zero drops the references its own imports took, then goes.
+ */
+static void release(ModuleRegistry *registry, int slot)
+{
+    Module *module = &registry->modules[slot];
+
+    if (module->pinned || module->references == 0) {
+        return;
+    }
+
+    module->references--;
+
+    if (module->references != 0) {
+        return;
+    }
+
+    for (size_t i = 0; i < module->dependencies_len; i++) {
+        release(registry, module->dependencies[i]);
+    }
+
+    registry->loader.unmap(registry->loader.context, module->image);
+    remove_from_order(registry, slot);
+    memset(module, 0, sizeof(*module));
+}
+
+static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pinned, int *slot_out)
+{
+    int slot = find_loaded(registry, canonical);
+
+    if (slot >= 0) {
+        Module *loaded = &registry->modules[slot];
+        loaded->references++;
+        loaded->pinned = loaded->pinned || pinned;
+        *slot_out = slot;
+        return PeOk;
+    }
+
+    const ModuleFile *file = find_file(registry, canonical);
+
+    if (file == NULL) {
+        return PeDllNotFound;
+    }
+
+    for (slot = 0; slot < MODULES_CAPACITY && registry->modules[slot].in_use; slot++) {
+    }
+
+    if (slot == MODULES_CAPACITY) {
+        return PeTooManyImportDlls;
+    }
+
+    Module *module = &registry->modules[slot];
+
+    memset(module, 0, sizeof(*module));
+    memcpy(module->name, file->name, sizeof(module->name));
+    module->file = file->file;
+
+    pe_error_t error = registry->loader.map(registry->loader.context, file->file, &module->headers,
+                                            &module->image);
+
+    if (error != PeOk) {
+        return error;
+    }
+
+    void *image = (void *) (uintptr_t) module->image.base;
+
+    error = pe_exports_read(module->headers.data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], image,
+                            module->image.size, &module->exports);
+
+    if (error != PeOk) {
+        registry->loader.unmap(registry->loader.context, module->image);
+        return error;
+    }
+
+    /*
+     * Registered before its imports are resolved, so a module that imports
+     * this one back finds it instead of loading it a second time. Its image is
+     * mapped by now, so its exports can already be looked up.
+     */
+    module->in_use = true;
+    module->pinned = pinned;
+    module->references = 1;
+
+    int importer = registry->importer;
+    registry->importer = slot;
+
+    error = pe_resolve_imports(&module->headers, image, module->image.size, modules_resolve_import,
+                               registry, &module->imports);
+
+    registry->importer = importer;
+
+    if (error != PeOk) {
+        /*
+         * A failed import has named itself already; what is left is a fault in
+         * this module's own import table, and this module is the one to name.
+         */
+        record_failure(registry, module->name, "", 0);
+
+        /* Everything this load took is given back, then the module itself. */
+        module->pinned = false;
+        module->references = 1;
+        release(registry, slot);
+
+        return error;
+    }
+
+    module->ready = true;
+    registry->order[registry->order_len++] = (uint8_t) slot;
+
+    *slot_out = slot;
+
+    return PeOk;
+}
+
+static bool holds(const uint8_t *dependencies, size_t length, int slot)
+{
+    for (size_t i = 0; i < length; i++) {
+        if (dependencies[i] == slot) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * Each image takes one reference on each DLL it imports from, however many
+ * names it imports, which is what lets FreeLibrary give them back.
+ */
+static pe_error_t depend_on(ModuleRegistry *registry, const char *canonical, int *slot_out)
+{
+    bool from_program = registry->importer == MODULES_PROGRAM;
+    Module *importer = from_program ? NULL : &registry->modules[registry->importer];
+    uint8_t *dependencies = from_program ? registry->program_dependencies : importer->dependencies;
+    size_t *length =
+        from_program ? &registry->program_dependencies_len : &importer->dependencies_len;
+
+    int slot = find_loaded(registry, canonical);
+
+    if (slot >= 0 && holds(dependencies, *length, slot)) {
+        *slot_out = slot;
+        return PeOk;
+    }
+
+    pe_error_t error = load(registry, canonical, from_program || importer->pinned, &slot);
+
+    if (error != PeOk) {
+        return error;
+    }
+
+    dependencies[(*length)++] = (uint8_t) slot;
+    *slot_out = slot;
+
+    return PeOk;
+}
+
+pe_error_t modules_resolve_import(void *context, const char *dll_name, const char *symbol_name,
+                                  uint32_t ordinal, uint32_t *address_out)
+{
+    ModuleRegistry *registry = context;
+    char canonical[MODULES_NAME_SIZE];
+    pe_error_t error;
+
+    if (!modules_canonical_name(dll_name, canonical)) {
+        error = PeDllNotFound;
+        record_failure(registry, dll_name, symbol_name, ordinal);
+        return error;
+    }
+
+    if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
+        if (symbol_name == NULL) {
+            error = PeOrdinalImportUnsupported;
+        } else if (!registry->loader.kernel32(symbol_name, address_out)) {
+            error = PeUnknownImport;
+        } else {
+            return PeOk;
+        }
+
+        record_failure(registry, canonical, symbol_name, ordinal);
+        return error;
+    }
+
+    int slot;
+    error = depend_on(registry, canonical, &slot);
+
+    if (error == PeOk) {
+        error = modules_export(&registry->modules[slot], symbol_name, ordinal, address_out);
+    }
+
+    if (error != PeOk) {
+        record_failure(registry, canonical, symbol_name, ordinal);
+    }
+
+    return error;
+}
+
+const Module *modules_find(const ModuleRegistry *registry, const char *name)
+{
+    char canonical[MODULES_NAME_SIZE];
+
+    if (!modules_canonical_name(name, canonical)) {
+        return NULL;
+    }
+
+    int slot = find_loaded(registry, canonical);
+
+    return slot >= 0 ? &registry->modules[slot] : NULL;
+}
+
+pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_t ordinal,
+                          uint32_t *address_out)
+{
+    const void *image = (const void *) (uintptr_t) module->image.base;
+    uint32_t rva;
+    pe_export_lookup_t found;
+
+    if (symbol_name == NULL) {
+        found = pe_exports_find_ordinal(&module->exports, image, ordinal, &rva);
+    } else {
+        found = pe_exports_find_name(&module->exports, image, symbol_name, &rva);
+    }
+
+    switch (found) {
+    case PeExportFound:
+        *address_out = module->image.base + rva;
+        return PeOk;
+    case PeExportForwarded:
+        return PeForwardedExport;
+    case PeExportMissing:
+    default:
+        return PeUnknownImport;
+    }
+}
+
+const Module *modules_in_order(const ModuleRegistry *registry, size_t index)
+{
+    if (index >= registry->order_len) {
+        return NULL;
+    }
+
+    return &registry->modules[registry->order[index]];
+}
+
+bool modules_failure(const ModuleRegistry *registry, const char **dll_out, const char **symbol_out)
+{
+    if (!registry->failed) {
+        return false;
+    }
+
+    *dll_out = registry->failed_dll;
+    *symbol_out = registry->failed_symbol;
+
+    return true;
+}

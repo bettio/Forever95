@@ -74,7 +74,8 @@ static bool copy_name_at_rva(const uint8_t *image, uint32_t image_size, uint32_t
  * dereferenced on the chance that the values are RVAs.
  */
 static pe_error_t resolve_one_dll(uint8_t *image, uint32_t image_size, uint32_t lookup_rva,
-                                  uint32_t iat_rva, pe_resolver_t resolver, PeImportSummary *out)
+                                  uint32_t iat_rva, pe_resolver_t resolver, void *context,
+                                  PeImportSummary *out)
 {
     for (uint32_t index = 0;; index++) {
         uint32_t thunk_rva = lookup_rva + index * PE_THUNK_SIZE;
@@ -92,24 +93,37 @@ static pe_error_t resolve_one_dll(uint8_t *image, uint32_t image_size, uint32_t 
             return PeTooManyImports;
         }
 
+        const char *symbol = out->symbol_name;
+        uint32_t ordinal = 0;
+
+        /*
+         * Whether a DLL may be imported from by ordinal is the resolver's call.
+         * Synthetic KERNEL32 has no ordinals, and a bound image's pre-resolved
+         * addresses read as this form, so that is where such an image is still
+         * refused.
+         */
         if ((entry & IMAGE_ORDINAL_FLAG32) != 0) {
-            return PeOrdinalImportUnsupported;
-        }
+            ordinal = entry & 0xFFFFU;
+            symbol = NULL;
+            out->symbol_name[0] = '#';
+            libk_u32_to_dec(ordinal, &out->symbol_name[1]);
+        } else {
+            uint64_t name_rva = (uint64_t) entry + PE_IMPORT_BY_NAME_NAME_OFFSET;
 
-        uint64_t name_rva = (uint64_t) entry + PE_IMPORT_BY_NAME_NAME_OFFSET;
+            if (name_rva > image_size) {
+                return PeBadRva;
+            }
 
-        if (name_rva > image_size) {
-            return PeBadRva;
-        }
-
-        if (!copy_name_at_rva(image, image_size, (uint32_t) name_rva, out->symbol_name,
-                              sizeof(out->symbol_name))) {
-            return PeUnterminatedImportName;
+            if (!copy_name_at_rva(image, image_size, (uint32_t) name_rva, out->symbol_name,
+                                  sizeof(out->symbol_name))) {
+                return PeUnterminatedImportName;
+            }
         }
 
         uint32_t address;
-        if (!resolver(out->dll_name, out->symbol_name, &address)) {
-            return PeUnknownImport;
+        pe_error_t error = resolver(context, out->dll_name, symbol, ordinal, &address);
+        if (error != PeOk) {
+            return error;
         }
 
         if (!write_u32_at_rva(image, image_size, iat_rva + index * PE_THUNK_SIZE, address)) {
@@ -121,7 +135,7 @@ static pe_error_t resolve_one_dll(uint8_t *image, uint32_t image_size, uint32_t 
 }
 
 pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t image_size,
-                              pe_resolver_t resolver, PeImportSummary *out)
+                              pe_resolver_t resolver, void *context, PeImportSummary *out)
 {
     memset(out, 0, sizeof(*out));
 
@@ -175,10 +189,6 @@ pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t im
             return PeUnterminatedDllName;
         }
 
-        if (libk_strcasecmp(out->dll_name, PE_SUPPORTED_DLL_NAME) != 0) {
-            return PeUnsupportedDll;
-        }
-
         if (first_thunk == 0) {
             return PeBadRva;
         }
@@ -186,7 +196,7 @@ pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t im
         uint32_t lookup_rva = (original_first_thunk != 0) ? original_first_thunk : first_thunk;
 
         pe_error_t error =
-            resolve_one_dll(bytes, image_size, lookup_rva, first_thunk, resolver, out);
+            resolve_one_dll(bytes, image_size, lookup_rva, first_thunk, resolver, context, out);
 
         if (error != PeOk) {
             return error;
