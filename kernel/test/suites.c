@@ -43,6 +43,12 @@
 /* Every module copied into the catalog, and found there by name. */
 #define BOOT_OBJECTS_SUITE "boot.objects"
 
+/* The same boot objects loaded, freed and loaded again. */
+#define BOOT_OBJECT_REUSE_SUITE "boot.object_reuse"
+
+/* More than twice, so that a second load that only worked by luck shows. */
+#define REUSE_CYCLES 3
+
 /* Where every VC++ 2.0 DLL is linked, and so where the DLL tests need RAM. */
 #define DLL_PREFERRED_BASE 0x10000000U
 
@@ -2538,6 +2544,102 @@ static void run_vc2_explicit_checks(const SuiteContext *context)
                         phys_is_range_available(context->allocator, preferred));
 }
 
+/* LIBA and LIBB have no entry point, so nothing is ever called. */
+static bool no_entry_call(const Module *module, uint32_t reason)
+{
+    (void) module;
+    (void) reason;
+
+    return true;
+}
+
+/*
+ * Code and initialised data only: the import writes change the IAT, which is
+ * the point of them, so the section holding it no longer matches its file.
+ */
+static bool image_matches_file(void)
+{
+    const PeSection *text = pe_find_section(&loaded_image.headers, ".text");
+    const PeSection *data = pe_find_section(&loaded_image.headers, ".data");
+
+    return text != NULL && data != NULL && section_matches_file(text) && section_matches_file(data);
+}
+
+/*
+ * The TG9 acceptance for boot objects: a DLL and the program can each be
+ * loaded from the same object again and again, and every time they are gone
+ * again, all the memory they took is back and the object is as it was.
+ * LIBA brings LIBB in with it, so a dependency is loaded from its object too.
+ */
+static void run_object_reuse_checks(const SuiteContext *context)
+{
+    PhysAllocator *allocator = context->allocator;
+    ModuleRegistry *registry = process_modules();
+
+    prepare_modules(context);
+
+    PhysSnapshot baseline = phys_snapshot(allocator);
+    uint32_t first_handle = 0;
+    bool same_base = true;
+    bool both_loaded = true;
+    bool returned = true;
+
+    report_phys("baseline", baseline);
+
+    for (int cycle = 0; cycle < REUSE_CYCLES; cycle++) {
+        uint32_t handle = 0;
+
+        if (modules_load_library(registry, "LIBA.DLL", no_entry_call, &handle) != PeOk) {
+            same_base = false;
+            break;
+        }
+
+        if (cycle == 0) {
+            first_handle = handle;
+            write_debug_module(modules_find(registry, "LIBA.DLL"));
+        }
+
+        same_base = same_base && handle == first_handle;
+        both_loaded = both_loaded && modules_find(registry, "LIBA.DLL") != NULL &&
+                      modules_find(registry, "LIBB.DLL") != NULL;
+
+        modules_free(registry, handle, no_entry_call);
+
+        returned = returned && modules_in_order(registry, 0) == NULL &&
+                   phys_snapshot_equal(phys_snapshot(allocator), baseline);
+    }
+
+    qemu_test_check("dll_same_base", same_base && first_handle != 0);
+    qemu_test_check("dll_dependency_reloaded", same_base && both_loaded);
+    qemu_test_check("dll_cycle_returns_memory", same_base && returned);
+
+    const BootObject *application = boot_objects_application(context->catalog);
+    uint32_t first_base = 0;
+    bool reloaded = application != NULL;
+
+    for (int cycle = 0; reloaded && cycle < REUSE_CYCLES; cycle++) {
+        reloaded = app_load_image(allocator, application->bytes, modules_resolve_import, registry,
+                                  &loaded_image, &import_summary) == PeOk;
+
+        if (!reloaded) {
+            break;
+        }
+
+        if (cycle == 0) {
+            first_base = loaded_image.image.base;
+        }
+
+        reloaded = loaded_image.image.base == first_base && image_matches_file();
+
+        app_unmap_library(allocator, loaded_image.image);
+
+        reloaded = reloaded && phys_snapshot_equal(phys_snapshot(allocator), baseline);
+    }
+
+    qemu_test_check("exe_reloaded", reloaded);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+}
+
 /*
  * The only verdicts here are the ones the program cannot give: that it ended by
  * exiting rather than being stopped, and that running it left every boot
@@ -2578,6 +2680,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_many_modules_checks(context);
     } else if (strcmp(name, BOOT_OBJECTS_SUITE) == 0) {
         run_boot_objects_checks(context);
+    } else if (strcmp(name, BOOT_OBJECT_REUSE_SUITE) == 0) {
+        run_object_reuse_checks(context);
     } else if (strcmp(name, PE_PARSE_SUITE) == 0) {
         run_pe_parse_checks(context);
     } else if (strcmp(name, PE_MAP_SUITE) == 0) {

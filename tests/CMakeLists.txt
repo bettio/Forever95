@@ -429,6 +429,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LIBRARIES lib_b_liba.def
         OUT_VARIABLE FOREVER95_LIBA_FIXTURE)
 
+    # TG9's acceptance for boot objects: the same objects loaded, freed and
+    # loaded again, with nothing left behind and nothing changed (ADR-048).
+    forever95_add_qemu_test(
+        NAME boot.object_reuse
+        APP "${FOREVER95_APP_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
+        MEMORY 512
+        LABELS "boot;dll"
+        EXPECT
+            "TEST_BEGIN: boot.object_reuse"
+            "CHECK: dll_same_base PASS"
+            "CHECK: dll_dependency_reloaded PASS"
+            "CHECK: dll_cycle_returns_memory PASS"
+            "CHECK: exe_reloaded PASS"
+            "CHECK: boot_objects_intact PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_dll
         SOURCE app_dll.c
