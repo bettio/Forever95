@@ -123,6 +123,14 @@
  */
 #define W95T_RUN_SUITE "w95t.run"
 
+/*
+ * The same program, three times in one boot: each run gets a new address
+ * space, loads from the same boot objects, and gives everything back.
+ */
+#define PROCESS_REPEAT_SUITE "process.repeat"
+
+#define PROCESS_REPEAT_CYCLES 3
+
 /* More than the M17 program has, and a table with more is a failed check. */
 #define RELOC_SITES_CAPACITY 128
 
@@ -3070,6 +3078,103 @@ static void run_w95t_checks(const SuiteContext *context)
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
+/* Where everything a run placed ended up, to hold every later run to. */
+typedef struct
+{
+    uint32_t image;
+    uint32_t modules[MODULES_CAPACITY];
+    size_t modules_len;
+} Placement;
+
+static Placement placement_of_run(void)
+{
+    Placement placement;
+    const Module *module;
+
+    memset(&placement, 0, sizeof(placement));
+    placement.image = loaded_image.image.base;
+
+    while ((module = modules_in_order(process_modules(), placement.modules_len)) != NULL) {
+        placement.modules[placement.modules_len] = module->image.base;
+        placement.modules_len++;
+    }
+
+    return placement;
+}
+
+static bool placement_equal(const Placement *a, const Placement *b)
+{
+    return a->image == b->image && a->modules_len == b->modules_len &&
+           memcmp(a->modules, b->modules, a->modules_len * sizeof(a->modules[0])) == 0;
+}
+
+/*
+ * TG11's acceptance: the same preserved program run again and again, each time
+ * in an address space created for it and destroyed after it, with no frame
+ * lost across the runs. Every run starts from the boot objects, which nothing
+ * writes, so the program's data is as fresh the third time as the first
+ * (ADR-048, ADR-054).
+ */
+static void run_repeat_checks(const SuiteContext *context)
+{
+    static Placement first_placement;
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    uint32_t first_exit = 0;
+    bool exited = true;
+    bool same_exit = true;
+    bool same_placement = true;
+    bool own_space = true;
+    bool returned = true;
+
+    report_phys("before_first_run", baseline);
+
+    for (int cycle = 1; cycle <= PROCESS_REPEAT_CYCLES; cycle++) {
+        PhysRange stack;
+
+        if (!start_program(context, &stack)) {
+            exited = false;
+            break;
+        }
+
+        Placement placement = placement_of_run();
+        bool ran = run_program(stack);
+
+        serial_write("PROCESS_RUN: cycle=");
+        serial_write_dec((uint32_t) cycle);
+        serial_write(" exit=");
+        serial_write_dec(process_exit_code());
+        serial_write(" image=");
+        serial_write_hex8(placement.image);
+        serial_write(" cr3=");
+        serial_write_hex8(process_space()->directory);
+        serial_putc('\n');
+
+        if (cycle == 1) {
+            first_exit = process_exit_code();
+            first_placement = placement;
+        }
+
+        exited = exited && ran;
+        same_exit = same_exit && process_exit_code() == first_exit;
+        same_placement = same_placement && placement_equal(&placement, &first_placement);
+        own_space = own_space && program_space_loaded;
+
+        size_t left_mapped = process_destroy_space();
+        PhysSnapshot after = phys_snapshot(context->allocator);
+
+        report_phys("after_run", after);
+        returned = returned && left_mapped == 0 && phys_snapshot_equal(after, baseline) &&
+                   cpu_read_cr3() == paging_kernel_space()->directory;
+    }
+
+    qemu_test_check("repeat_exited", exited);
+    qemu_test_check("repeat_same_exit", exited && same_exit);
+    qemu_test_check("repeat_same_placement", exited && same_placement);
+    qemu_test_check("repeat_own_space", exited && own_space);
+    qemu_test_check("repeat_frames", exited && returned);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+}
+
 /*
  * Whatever a suite left of the program's address space goes when the suite
  * ends, with the kernel's directory loaded again. A program that was entered
@@ -3185,6 +3290,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_crt_hello_checks(context);
     } else if (strcmp(name, W95T_RUN_SUITE) == 0) {
         run_w95t_checks(context);
+    } else if (strcmp(name, PROCESS_REPEAT_SUITE) == 0) {
+        run_repeat_checks(context);
     }
 
     finish_program(context);

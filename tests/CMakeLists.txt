@@ -1920,6 +1920,53 @@ forever95_add_w95t_test(C09FMT
 forever95_add_w95t_test(C11CPP
     "f1bd8db5668ac25527e991fe500584c79281f38adea5e8025b09b021d5b39bfa")
 
+# TG11's acceptance: a preserved program run three times in one boot, each run
+# in an address space of its own that is destroyed after it, with every frame
+# given back and everything placed where it was the first time (ADR-054). The
+# DLL program moves a DLL and relocates it on every run.
+set(FOREVER95_REPEAT_EXPECT
+    "TEST_BEGIN: process.repeat"
+    "CHECK: repeat_exited PASS"
+    "CHECK: repeat_same_exit PASS"
+    "CHECK: repeat_same_placement PASS"
+    "CHECK: repeat_own_space PASS"
+    "CHECK: repeat_frames PASS"
+    "CHECK: boot_objects_intact PASS"
+    "TEST_RESULT: PASS")
+
+# A program that takes memory and gives it back. No C runtime is linked into it.
+forever95_historical_binary(FOREVER95_W95T_M01VALL
+    "w95tests/REF/OSR2/BIN/M01VALL.EXE"
+    "b550cdb0cd77cc097029673b82746cfccfcdd46c6fce3b7d44cef32373f8c0fc")
+
+forever95_add_qemu_test(
+    NAME process.repeat.hello
+    SUITE process.repeat
+    ALSO_CPU 486
+    APP "${FOREVER95_W95T_M01VALL}"
+    LABELS "process;historical"
+    EXPECT
+        ${FOREVER95_REPEAT_EXPECT}
+        "APP_STDOUT: W95T|M01VALL|PASS|base=0x"
+        "PROCESS_RUN: cycle=1 exit=0 image=00400000"
+        "PROCESS_RUN: cycle=2 exit=0 image=00400000"
+        "PROCESS_RUN: cycle=3 exit=0 image=00400000"
+    REJECT ${FOREVER95_W95T_REJECT})
+
+forever95_add_qemu_test(
+    NAME process.repeat.dll
+    SUITE process.repeat
+    APP "${FOREVER95_VC2_D13RELO}"
+    LIBRARIES "${FOREVER95_VC2_D13LIBA}" "${FOREVER95_VC2_D13LIBB}"
+    LABELS "process;dll;historical"
+    EXPECT
+        ${FOREVER95_REPEAT_EXPECT}
+        "APP_STDOUT: W95T|D13RELO|PASS|base_a=0x10000000|base_b=0x00410000|moved=0x00410000|hdr_rebased=0|moved_hdr_base=0x10000000"
+        "PROCESS_RUN: cycle=1 exit=0 image=00400000"
+        "PROCESS_RUN: cycle=2 exit=0 image=00400000"
+        "PROCESS_RUN: cycle=3 exit=0 image=00400000"
+    REJECT ${FOREVER95_W95T_REJECT})
+
 # ADR-050: nothing the kernel or a test program contains may need a CPU later
 # than the 80386. QEMU cannot show it, so the disassembly is read instead. The
 # preserved binaries are left out: they are not ours to change, and Visual C++
