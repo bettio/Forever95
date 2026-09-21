@@ -23,6 +23,7 @@ typedef struct
 static const Suite suites[] = {
     {"libk", test_libk},
     {"boot_info", test_boot_info},
+    {"boot_objects", test_boot_objects},
     {"phys", test_phys},
     {"regions", test_regions},
     {"pe", test_pe},

@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "boot_info.h"
+#include "boot_objects.h"
 #include "phys.h"
 
 /*
@@ -22,6 +23,7 @@ typedef struct
 {
     const BootInfo *boot_info;
     PhysAllocator *allocator;
+    const BootObjectCatalog *catalog;
 } SuiteContext;
 
 /**

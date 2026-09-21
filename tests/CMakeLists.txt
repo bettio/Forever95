@@ -13,6 +13,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_main.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_libk.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_boot_info.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_boot_objects.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_phys.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_regions.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_pe.c"
@@ -24,6 +25,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_exports.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
+        "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/range.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/regions.c"
@@ -36,7 +38,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info phys regions pe imports handles char_device reloc codepage exports)
+    set(host_test_suites libk boot_info boot_objects phys regions pe imports handles char_device reloc codepage exports)
 
     add_custom_command(
         OUTPUT "${host_test_binary}"
@@ -201,6 +203,7 @@ foreach(i RANGE 1 128)
     list(APPEND module_filler "${filler}")
 endforeach()
 list(SUBLIST module_filler 0 127 module_filler_fits)
+list(SUBLIST module_filler 0 2 module_filler_two)
 
 forever95_add_qemu_test(
     NAME boot.many_modules
@@ -212,6 +215,25 @@ forever95_add_qemu_test(
         "MODULE_NAME: APP.EXE"
         "CHECK: modules_reserved PASS"
         "CHECK: last_module_named PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME boot.objects
+    APP "${FOREVER95_MODULE_PROBE}"
+    INPUT "${FOREVER95_MODULE_PROBE}"
+    LIBRARIES ${module_filler_two}
+    LABELS "boot"
+    EXPECT
+        "MODULE_COUNT: 4"
+        "CHECK: boot_objects PASS"
+        "CHECK: objects_catalogued PASS"
+        "CHECK: objects_reserved PASS"
+        "CHECK: objects_disjoint PASS"
+        "CHECK: object_lookup PASS"
+        "CHECK: boot_objects_intact PASS"
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"

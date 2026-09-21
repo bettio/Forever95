@@ -50,6 +50,8 @@ void test_libk(void);
 
 void test_boot_info(void);
 
+void test_boot_objects(void);
+
 void test_phys(void);
 
 void test_regions(void);

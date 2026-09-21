@@ -54,6 +54,7 @@ add_executable(kernel.elf
     kernel/arch/i386/serial.c
     kernel/boot/app_load.c
     kernel/boot/boot_info.c
+    kernel/boot/boot_objects.c
     kernel/boot/boot_memory.c
     kernel/boot/multiboot1.c
     kernel/io/char_device.c

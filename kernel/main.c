@@ -9,6 +9,7 @@
 
 #include "boot_info.h"
 #include "boot_memory.h"
+#include "boot_objects.h"
 #include "cpu.h"
 #include "gdt.h"
 #include "idt.h"
@@ -38,6 +39,9 @@ static BootInfo boot_info;
 
 /* Likewise too large for the stack, and there is exactly one address space. */
 static PhysAllocator phys_allocator;
+
+/* The boot modules, kept for as long as the kernel runs (ADR-048). */
+static BootObjectCatalog boot_objects;
 
 /*
  * The two boot paths disagree about the command line: GRUB passes only what
@@ -140,8 +144,10 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     report_boot_information(multiboot_magic, multiboot_info_addr);
 
     qemu_test_check("physical_memory", boot_memory_init(&phys_allocator, &boot_info) == PhysOk);
+    qemu_test_check("boot_objects", boot_objects_build(&boot_objects, &boot_info,
+                                                       &phys_allocator) == BootObjectsOk);
 
-    SuiteContext context = {&boot_info, &phys_allocator};
+    SuiteContext context = {&boot_info, &phys_allocator, &boot_objects};
     suites_run(suite, &context);
 
     qemu_test_finish();

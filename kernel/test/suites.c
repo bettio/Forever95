@@ -40,6 +40,9 @@
 
 #define MANY_MODULES_SUITE "boot.many_modules"
 
+/* Every module copied into the catalog, and found there by name. */
+#define BOOT_OBJECTS_SUITE "boot.objects"
+
 /* Where every VC++ 2.0 DLL is linked, and so where the DLL tests need RAM. */
 #define DLL_PREFERRED_BASE 0x10000000U
 
@@ -228,12 +231,8 @@ static bool is_kernel_reserved(const PhysAllocator *allocator, PhysRange kernel)
  * not manage is also unavailable. Releasing the module and taking it back
  * exclusively is what shows it was genuinely held.
  */
-static bool is_module_reserved(PhysAllocator *allocator, const BootModule *module)
+static bool is_range_held(PhysAllocator *allocator, PhysRange range)
 {
-    PhysRange range;
-    range.base = module->start;
-    range.size = boot_module_size(module);
-
     if (phys_is_range_available(allocator, range)) {
         return false;
     }
@@ -252,6 +251,15 @@ static bool is_module_reserved(PhysAllocator *allocator, const BootModule *modul
 
     return phys_reserve_range(allocator, range, PhysReserveExclusive) == PhysOk &&
            !phys_is_range_available(allocator, range);
+}
+
+static bool is_module_reserved(PhysAllocator *allocator, const BootModule *module)
+{
+    PhysRange range;
+    range.base = module->start;
+    range.size = boot_module_size(module);
+
+    return is_range_held(allocator, range);
 }
 
 /*
@@ -378,6 +386,56 @@ static void run_many_modules_checks(const SuiteContext *context)
     qemu_test_check("modules_reserved", reserved);
     qemu_test_check("last_module_named", boot_info_find_module(info, "LIB127.DLL") ==
                                              &info->modules[BOOT_INFO_MODULES_CAPACITY - 1]);
+}
+
+/*
+ * ADR-048: each module has a copy of its own inside the catalog's one
+ * reservation, clear of everything the bootloader and the kernel own, and can
+ * be found by the names its module could.
+ */
+static void run_boot_objects_checks(const SuiteContext *context)
+{
+    const BootInfo *info = context->boot_info;
+    const BootObjectCatalog *catalog = context->catalog;
+    PhysRange storage = catalog->storage;
+    bool catalogued = catalog->objects_len == info->modules_len && info->modules_len > 0;
+    bool disjoint = !ranges_overlap(storage, boot_memory_kernel_range());
+
+    write_debug_range("boot_objects", storage);
+
+    for (size_t i = 0; catalogued && i < catalog->objects_len; i++) {
+        const BootModule *module = &info->modules[i];
+        const BootObject *object = &catalog->objects[i];
+        PhysRange module_range = {module->start, boot_module_size(module)};
+
+        catalogued = object->bytes.size == module_range.size &&
+                     strcmp(object->name, module->name) == 0 &&
+                     memcmp(boot_object_data(object), (const void *) (uintptr_t) module->start,
+                            module_range.size) == 0;
+        disjoint = disjoint && is_range_inside(object->bytes, storage) &&
+                   !ranges_overlap(storage, module_range);
+    }
+
+    for (size_t i = 0; i < info->bootloader_ranges_len; i++) {
+        disjoint = disjoint && !ranges_overlap(storage, info->bootloader_ranges[i]);
+    }
+
+    qemu_test_check("objects_catalogued", catalogued);
+    qemu_test_check("objects_reserved",
+                    storage.size != 0 && is_range_held(context->allocator, storage));
+    qemu_test_check("objects_disjoint", disjoint);
+
+    const BootObject *input = boot_objects_find(catalog, BOOT_INPUT_MODULE_NAME);
+    const BootObject *application = boot_objects_application(catalog);
+
+    qemu_test_check("object_lookup",
+                    input != NULL && (input->flags & BOOT_OBJECT_INPUT) != 0 &&
+                        boot_objects_find(catalog, "stdin.txt") == input && application != NULL &&
+                        (application->flags & BOOT_OBJECT_INPUT) == 0 &&
+                        boot_objects_find(catalog, BOOT_APPLICATION_MODULE_NAME) == application &&
+                        boot_objects_find(catalog, "lib002.dll") != NULL &&
+                        boot_objects_find(catalog, "MISSING.DLL") == NULL);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(catalog));
 }
 
 static void report_pe_error(pe_error_t error)
@@ -2482,6 +2540,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_phys_high_checks(context);
     } else if (strcmp(name, MANY_MODULES_SUITE) == 0) {
         run_many_modules_checks(context);
+    } else if (strcmp(name, BOOT_OBJECTS_SUITE) == 0) {
+        run_boot_objects_checks(context);
     } else if (strcmp(name, PE_PARSE_SUITE) == 0) {
         run_pe_parse_checks(context);
     } else if (strcmp(name, PE_MAP_SUITE) == 0) {
