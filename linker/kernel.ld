@@ -41,6 +41,13 @@ SECTIONS
 
     kernel_image_end = .;
 
+    /*
+     * The kernel runs where it is linked, and paging will keep the low 4 MiB
+     * for it and nothing else: no Win32 address is allowed below 0x00400000.
+     */
+    ASSERT(kernel_image_start == 0x100000, "the kernel is linked at 1 MiB")
+    ASSERT(kernel_image_end <= 0x400000, "the kernel must end below 4 MiB")
+
     /DISCARD/ :
     {
         *(.comment)

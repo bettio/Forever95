@@ -11,17 +11,19 @@
 extern "C" {
 #endif
 
-#include <stdbool.h>
-#include <stdint.h>
-
 /*
  * Selector values are internal Forever95 ABI. Code outside the architecture layer
- * refers to them through these names, never as literals.
+ * refers to them through these names, never as literals, assembly included.
  */
 #define GDT_SELECTOR_NULL 0x00
 #define GDT_SELECTOR_KERNEL_CODE 0x08
 #define GDT_SELECTOR_KERNEL_DATA 0x10
 #define GDT_SELECTOR_THREAD_DATA 0x18
+
+#ifndef __ASSEMBLER__
+
+#include <stdbool.h>
+#include <stdint.h>
 
 /**
  * @brief Install the kernel's own descriptor table and reload every selector
@@ -58,6 +60,8 @@ void gdt_load_thread_selector(void);
  * makes this worth asserting in a test.
  */
 bool gdt_is_installed(void);
+
+#endif /* __ASSEMBLER__ */
 
 #ifdef __cplusplus
 }

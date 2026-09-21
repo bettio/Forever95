@@ -44,6 +44,17 @@ typedef struct
 
 _Static_assert(sizeof(GdtRegister) == 6, "GDTR is a 6 byte operand");
 
+/*
+ * The kernel selectors are the ones the protected-runtime ABI freezes, so a
+ * change here is a change to that ABI and has to go through an ADR. The thread
+ * selector is where it has always been until ring 3 arrives and the whole
+ * table is renumbered at once (ADR-047).
+ */
+_Static_assert(GDT_SELECTOR_KERNEL_CODE == 0x08 && GDT_SELECTOR_KERNEL_DATA == 0x10,
+               "kernel selectors are frozen by PRABI-1");
+_Static_assert(GDT_SELECTOR_THREAD_DATA / sizeof(GdtEntry) < GDT_ENTRIES_LEN,
+               "every selector has a slot in the table");
+
 static GdtEntry gdt_entries[GDT_ENTRIES_LEN];
 
 static void set_entry(size_t index, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags)

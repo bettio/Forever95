@@ -13,10 +13,12 @@
  * returned normally. That is the only way back.
  */
 
-/* GDT_SELECTOR_KERNEL_DATA. The flat data selector is part of the transfer
-   contract in kernel-abi.md section 10, which also requires a clear direction
-   flag; FS already holds the thread selector by this point. */
-.set KERNEL_DATA_SELECTOR, 0x10
+#include "gdt.h"
+
+/* The flat data selector is part of the transfer contract in kernel-abi.md
+   section 10, which also requires a clear direction flag; FS already holds the
+   thread selector by this point. */
+.set KERNEL_DATA_SELECTOR, GDT_SELECTOR_KERNEL_DATA
 
 .section .rodata
 app_entered_message:
