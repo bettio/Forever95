@@ -338,6 +338,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_NLS_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_mem
+        SOURCE app_mem.c
+        DEF kernel32_mem.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MEM_FIXTURE)
+
     # Imports one name that never has a body and cannot terminate itself, so
     # the trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
@@ -569,6 +576,45 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: nls_last_error PASS"
             "CHECK: stack_balance PASS"
             "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # M11: the program works through its own memory and reports what it saw. The
+    # printed values are asserted separately: the base's low bits, whether the
+    # released reservation came back where it was, and what is left of the 0xA5
+    # it was filled with before release. Addresses themselves are never asserted.
+    forever95_add_qemu_test(
+        NAME k32.virtualalloc
+        APP "${FOREVER95_APP_MEM_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.virtualalloc"
+            "APP: entered"
+            "APP_STDOUT: ALIGN=00000000"
+            "APP_STDOUT: REALLOC=00000000"
+            "APP_STDOUT: RESIDUE=00000000"
+            "CHECK: reserve PASS"
+            "CHECK: commit PASS"
+            "CHECK: zero_fill PASS"
+            "CHECK: release PASS"
+            "CHECK: realloc_after_release PASS"
+            "CHECK: decommit PASS"
+            "CHECK: recommit_keeps_data PASS"
+            "CHECK: zero_size PASS"
+            "CHECK: bad_protection PASS"
+            "CHECK: release_nonzero_size PASS"
+            "CHECK: release_not_base PASS"
+            "CHECK: commit_incompatible PASS"
+            "CHECK: out_of_memory PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: image_registered PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

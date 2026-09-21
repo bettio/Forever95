@@ -30,6 +30,7 @@ typedef uint32_t UINT;
 typedef int32_t BOOL;
 typedef uint8_t BYTE;
 typedef uint16_t WORD;
+typedef uint32_t SIZE_T;
 
 #define TRUE 1
 #define FALSE 0
@@ -43,8 +44,10 @@ typedef uint16_t WORD;
 #define ERROR_SUCCESS 0
 #define ERROR_ACCESS_DENIED 5
 #define ERROR_INVALID_HANDLE 6
+#define ERROR_NOT_ENOUGH_MEMORY 8
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_INSUFFICIENT_BUFFER 122
+#define ERROR_INVALID_ADDRESS 487
 
 /*
  * The selectors are negative numbers passed as a DWORD, which is how a program
@@ -133,6 +136,18 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 
 #define CP_ACP 0
 #define CP_OEMCP 1
+
+#define MEM_COMMIT 0x00001000
+#define MEM_RESERVE 0x00002000
+#define MEM_DECOMMIT 0x00004000
+#define MEM_RELEASE 0x00008000
+
+/*
+ * The only protection accepted. With paging off it could not be enforced
+ * anyway, and accepting others would promise something nothing checks
+ * (kernel-abi.md section 16).
+ */
+#define PAGE_READWRITE 0x04
 
 #ifdef __cplusplus
 }

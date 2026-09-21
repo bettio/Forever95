@@ -55,6 +55,9 @@ static uint32_t process_error_handle;
 
 static uint32_t process_image_base_address;
 
+/* Too large for the kernel stack, and the one address space there is. */
+static RegionMap process_regions;
+
 /*
  * The path the contract fixes for the initial profile. The command line and the
  * module path start out as the same text but are two arrays, not one: a program
@@ -140,9 +143,24 @@ const Win32HandleEntry *process_find_handle(uint32_t handle)
     return win32_handle_lookup(&process_handles, handle);
 }
 
-void process_set_image_base(uint32_t base)
+void process_set_image(PhysAllocator *allocator, PhysRange image)
 {
-    process_image_base_address = base;
+    process_image_base_address = image.base;
+
+    regions_init(&process_regions, allocator);
+
+    /*
+     * The loader holds the image already, so the only ways this can fail are an
+     * empty table or a range that is not memory, and a mapped image is neither.
+     */
+    if (regions_add_image(&process_regions, image) != RegionsOk) {
+        panic("the mapped image could not be registered with the region map");
+    }
+}
+
+RegionMap *process_memory(void)
+{
+    return &process_regions;
 }
 
 char *process_command_line(void)

@@ -16,6 +16,8 @@ extern "C" {
 
 #include "abi.h"
 #include "handles.h"
+#include "phys.h"
+#include "regions.h"
 
 typedef enum
 {
@@ -51,13 +53,23 @@ bool process_std_handle(uint32_t selector, uint32_t *handle_out);
 const Win32HandleEntry *process_find_handle(uint32_t handle);
 
 /**
- * @brief Record where the image was mapped
+ * @brief Record the mapped image and start the program's address space
  *
  * GetModuleFileNameA accepts the image base as a name for the running
- * executable, so the process has to know what it was. It is not known until the
- * image is mapped, which is after the rest of the process state exists.
+ * executable, and VirtualAlloc must never hand out memory the program is
+ * running in (ADR-011), so the process has to know where the image is. That is
+ * not known until the image is mapped, which is after the rest of the process
+ * state exists.
+ *
+ * @param allocator Where the program's reservations are claimed from
+ * @param image [ImageBase, ImageBase + SizeOfImage), already mapped
  */
-void process_set_image_base(uint32_t base);
+void process_set_image(PhysAllocator *allocator, PhysRange image);
+
+/**
+ * @brief The program's reservations and commitments
+ */
+RegionMap *process_memory(void);
 
 /**
  * @brief The command line the program sees

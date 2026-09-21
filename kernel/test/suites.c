@@ -23,6 +23,7 @@
 #include "phys.h"
 #include "process.h"
 #include "qemu_test.h"
+#include "regions.h"
 #include "serial.h"
 #include "thread.h"
 
@@ -47,6 +48,8 @@
 #define K32_METADATA_SUITE "k32.metadata"
 
 #define K32_NLS_SUITE "k32.nls"
+
+#define K32_VIRTUAL_ALLOC_SUITE "k32.virtualalloc"
 
 /*
  * What tests/fixtures/app.c imports, recorded in the fixture's own report.
@@ -622,6 +625,23 @@ static bool prepare_application(const SuiteContext *context, const BootModule **
 }
 
 /*
+ * Mapping the program and telling the process where it went are one step. A
+ * program entered before its image was registered could be handed its own
+ * memory by VirtualAlloc (ADR-011).
+ */
+static pe_error_t load_application(const SuiteContext *context, const BootModule *application)
+{
+    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
+                                      &loaded_image, &import_summary);
+
+    if (error == PeOk) {
+        process_set_image(context->allocator, loaded_image.image);
+    }
+
+    return error;
+}
+
+/*
  * Setting up and running the application is the same sequence whichever
  * program is loaded, and the interesting differences are all in what comes
  * back, so they are reported rather than decided here.
@@ -636,8 +656,7 @@ static void run_exit_process_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
-                                      &loaded_image, &import_summary);
+    pe_error_t error = load_application(context, application);
 
     if (error != PeOk) {
         report_import_error(error);
@@ -845,16 +864,13 @@ static void run_self_checking_application(const SuiteContext *context, const App
         return;
     }
 
-    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
-                                      &loaded_image, &import_summary);
+    pe_error_t error = load_application(context, application);
 
     if (error != PeOk) {
         report_import_error(error);
         report_app_checks(checks, checks_len, 0);
         return;
     }
-
-    process_set_image_base(loaded_image.image.base);
 
     uint32_t esp_before = cpu_stack_pointer();
 
@@ -921,6 +937,41 @@ static void run_nls_checks(const SuiteContext *context)
 }
 
 /*
+ * M11: the region allocator, judged by a program that reserves, commits, dirties
+ * and frees its own memory. Whether the image was registered is the one thing
+ * here the program cannot see, since the physical allocator refuses its range
+ * either way, so the kernel checks that itself.
+ */
+static void run_virtual_alloc_checks(const SuiteContext *context)
+{
+    static const AppCheck memory_checks[] = {
+        {"reserve", APP_MEM_RESERVE},
+        {"commit", APP_MEM_COMMIT},
+        {"zero_fill", APP_MEM_ZERO_FILL},
+        {"release", APP_MEM_RELEASE},
+        {"realloc_after_release", APP_MEM_REALLOC_AFTER_RELEASE},
+        {"decommit", APP_MEM_DECOMMIT},
+        {"recommit_keeps_data", APP_MEM_RECOMMIT_KEEPS_DATA},
+        {"zero_size", APP_MEM_ZERO_SIZE},
+        {"bad_protection", APP_MEM_BAD_PROTECTION},
+        {"release_nonzero_size", APP_MEM_RELEASE_NONZERO_SIZE},
+        {"release_not_base", APP_MEM_RELEASE_NOT_BASE},
+        {"commit_incompatible", APP_MEM_COMMIT_INCOMPATIBLE},
+        {"out_of_memory", APP_MEM_OUT_OF_MEMORY},
+        {"stack_balance", APP_MEM_STACK_BALANCE},
+    };
+    const size_t memory_checks_len = sizeof(memory_checks) / sizeof(memory_checks[0]);
+
+    run_self_checking_application(context, memory_checks, memory_checks_len);
+
+    const Region *image = regions_lookup(process_memory(), loaded_image.image.base);
+
+    qemu_test_check("image_registered", image != NULL && image->kind == RegionImage &&
+                                            image->range.base == loaded_image.image.base &&
+                                            image->range.size == loaded_image.image.size);
+}
+
+/*
  * M8: output produced through Win32 rather than through kernel logging. What
  * the program wrote is asserted by the harness against the log, and whether its
  * own calls behaved is asserted by the program, which reports it as an exit
@@ -938,8 +989,7 @@ static void run_write_file_checks(const SuiteContext *context)
 
     check_handle_and_write_errors();
 
-    pe_error_t error = app_load_image(context->allocator, application, win32_resolve_export,
-                                      &loaded_image, &import_summary);
+    pe_error_t error = load_application(context, application);
 
     if (error != PeOk) {
         report_import_error(error);
@@ -995,5 +1045,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_metadata_checks(context);
     } else if (strcmp(name, K32_NLS_SUITE) == 0) {
         run_nls_checks(context);
+    } else if (strcmp(name, K32_VIRTUAL_ALLOC_SUITE) == 0) {
+        run_virtual_alloc_checks(context);
     }
 }

@@ -71,6 +71,7 @@ add_executable(kernel.elf
     kernel/win32/exports.c
     kernel/win32/handles.c
     kernel/win32/kernel32/io.c
+    kernel/win32/kernel32/memory.c
     kernel/win32/kernel32/nls.c
     kernel/win32/kernel32/process.c
     kernel/win32/kernel32/processenv.c

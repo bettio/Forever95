@@ -45,9 +45,7 @@ extern "C" {
 
 #define KERNEL32_STUBS(X)                                                                          \
     X(RtlUnwind)                                                                                   \
-    X(UnhandledExceptionFilter)                                                                    \
-    X(VirtualFree)                                                                                 \
-    X(VirtualAlloc)
+    X(UnhandledExceptionFilter)
 
 /*
  * A stub takes no arguments and never returns, so the byte count it would
@@ -61,7 +59,7 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 /* Implemented, so declared with the signatures their callers were compiled
    against rather than as generated stubs. The argument bytes each one removes
    follow from the declaration, which is the whole reason the count is never
-   written out by hand: WriteFile removes 20, the other two 4. */
+   written out by hand: WriteFile removes 20, VirtualAlloc 16, VirtualFree 12. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -88,6 +86,11 @@ UINT WINAPI k32_GetACP(void);
 UINT WINAPI k32_GetOEMCP(void);
 
 BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo);
+
+void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocationType,
+                              DWORD flProtect);
+
+BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType);
 
 #ifdef __cplusplus
 }
