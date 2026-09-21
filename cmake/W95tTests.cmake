@@ -1,0 +1,154 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+#
+# The W95T programs were built and run inside Windows 95 OSR2, and what they
+# printed there, and the status they exited with, is kept beside the binaries.
+# A W95T test is that program, run here, held to exactly that record
+# (ADR-049). Nothing about what to expect is typed in by hand, unless a
+# program's output depends on something Forever95 deliberately does
+# differently, and then it has to be.
+
+set(FOREVER95_W95T_ROOT "${CMAKE_SOURCE_DIR}/w95tests")
+set(FOREVER95_W95T_REFERENCE "${FOREVER95_W95T_ROOT}/REF/OSR2")
+
+# Whatever a preserved program prints, none of these may appear.
+set(FOREVER95_W95T_REJECT
+    "|FAIL|"
+    "PE_ERROR:"
+    "K32_UNIMPLEMENTED:"
+    "APP: fault"
+    "PANIC:"
+    "CPU_EXCEPTION:")
+
+# forever95_add_w95t_test adds w95t.<id> for REF/OSR2/BIN/<ID>.EXE.
+#
+#   LINES  replaces the reference output. Required when the program was run
+#          with arguments, since Forever95 has no command line to give it.
+#   UNTIL  asserts the verdict line only up to and including this text, for a
+#          value that is placement policy rather than behaviour.
+#   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
+function(forever95_add_w95t_test id expected_sha256)
+    cmake_parse_arguments(W95T "" "UNTIL;MEMORY" "LINES" ${ARGN})
+
+    if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
+        forever95_local_binary(program "apps/w95t/${id}.EXE" "${expected_sha256}")
+        if(NOT program)
+            return()
+        endif()
+    else()
+        forever95_historical_binary(program "w95tests/REF/OSR2/BIN/${id}.EXE"
+            "${expected_sha256}")
+    endif()
+
+    set(list_file "${FOREVER95_W95T_ROOT}/GUEST/LISTS/AUTO.LST")
+    set(summary_file "${FOREVER95_W95T_REFERENCE}/RESULTS/AUTO.TXT")
+    set(output_file "${FOREVER95_W95T_REFERENCE}/RESULTS/AUTO/${id}.TXT")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${list_file}" "${summary_file}" "${output_file}")
+
+    # "ID EXPECTED_EXIT MODE INPUT COMMAND [ARGUMENTS...]"
+    file(STRINGS "${list_file}" entry REGEX "^${id} ")
+    if(NOT entry MATCHES "^${id} ([0-9]+) (CODE|LINE) ([^ ]+) ([^ ]+)(.*)$")
+        message(FATAL_ERROR "W95T ${id}: no usable entry in GUEST/LISTS/AUTO.LST")
+    endif()
+    set(exit_code "${CMAKE_MATCH_1}")
+    set(mode "${CMAKE_MATCH_2}")
+    set(input "${CMAKE_MATCH_3}")
+    set(arguments "${CMAKE_MATCH_5}")
+
+    file(STRINGS "${summary_file}" measured REGEX "^${id} ")
+    if(NOT measured STREQUAL "${id} PASS exit=${exit_code}")
+        message(FATAL_ERROR
+            "W95T ${id}: RESULTS/AUTO.TXT says \"${measured}\", "
+            "not a pass with exit ${exit_code}")
+    endif()
+
+    string(STRIP "${arguments}" arguments)
+    if(NOT arguments STREQUAL "" AND NOT DEFINED W95T_LINES)
+        message(FATAL_ERROR
+            "W95T ${id} was run with \"${arguments}\" on Windows 95, which Forever95 "
+            "cannot pass; give LINES for what it prints here instead")
+    endif()
+
+    if(DEFINED W95T_LINES)
+        set(lines ${W95T_LINES})
+    else()
+        file(READ "${output_file}" output)
+        if(output MATCHES ";")
+            message(FATAL_ERROR "W95T ${id}: a ';' in the reference output would split a line")
+        endif()
+        file(STRINGS "${output_file}" lines)
+    endif()
+
+    string(TOLOWER "${id}" name)
+    set(name "w95t.${name}")
+
+    # The programs end every line with CR LF. The references are kept with LF
+    # alone, so the CR is put back here and pins the end of each line.
+    set(expect "TEST_BEGIN: w95t.run" "APP: entered")
+    set(verdict_found FALSE)
+
+    foreach(line IN LISTS lines)
+        if(line MATCHES "^W95T\\|${id}\\|PASS")
+            set(verdict_found TRUE)
+
+            if(DEFINED W95T_UNTIL)
+                string(FIND "${line}" "${W95T_UNTIL}" cut)
+                if(cut EQUAL -1)
+                    message(FATAL_ERROR "W95T ${id}: \"${W95T_UNTIL}\" is not in its verdict")
+                endif()
+                string(LENGTH "${W95T_UNTIL}" until_length)
+                math(EXPR cut "${cut} + ${until_length}")
+                string(SUBSTRING "${line}" 0 ${cut} line)
+                list(APPEND expect "APP_STDOUT: ${line}")
+                continue()
+            endif()
+        endif()
+
+        list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
+    endforeach()
+
+    if(mode STREQUAL "LINE" AND NOT verdict_found)
+        message(FATAL_ERROR "W95T ${id}: no W95T|${id}|PASS line in its reference output")
+    endif()
+
+    list(APPEND expect
+        "APP_EXIT: ${exit_code}${FOREVER95_LF}"
+        "CHECK: process_exited PASS"
+        "CHECK: boot_objects_intact PASS"
+        "TEST_RESULT: PASS")
+
+    set(reject ${FOREVER95_W95T_REJECT})
+    if(NOT lines)
+        list(APPEND reject "APP_STDOUT:")
+    endif()
+
+    # The suite fed the programs its data files as SYNCIN.SH copies them into
+    # the guest: with CR LF line ends. I02ECHO counts the bytes it read.
+    set(test_arguments)
+    if(NOT input STREQUAL "-")
+        string(REPLACE "\\" "/" input "${input}")
+        file(READ "${FOREVER95_W95T_ROOT}/GUEST/${input}" input_text)
+        string(REPLACE "\n" "\r\n" input_text "${input_text}")
+        get_filename_component(input_name "${input}" NAME)
+        set(input_file "${CMAKE_BINARY_DIR}/tests/w95t/${id}/${input_name}")
+        file(WRITE "${input_file}" "${input_text}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${FOREVER95_W95T_ROOT}/GUEST/${input}")
+        list(APPEND test_arguments INPUT "${input_file}")
+    endif()
+
+    if(DEFINED W95T_MEMORY)
+        list(APPEND test_arguments MEMORY "${W95T_MEMORY}")
+    endif()
+
+    forever95_add_qemu_test(
+        NAME "${name}"
+        SUITE w95t.run
+        APP "${program}"
+        ${test_arguments}
+        LABELS "w95t;historical"
+        EXPECT ${expect}
+        REJECT ${reject})
+endfunction()

@@ -100,6 +100,12 @@
 
 #define CRT_VC2_HELLO_SUITE "crt.vc2.hello"
 
+/*
+ * Any preserved W95T program: it says itself whether it passed, and what it
+ * printed and the status it exited with are the harness's to judge (ADR-049).
+ */
+#define W95T_RUN_SUITE "w95t.run"
+
 /* More than the M17 program has, and a table with more is a failed check. */
 #define RELOC_SITES_CAPACITY 128
 
@@ -2532,6 +2538,30 @@ static void run_vc2_explicit_checks(const SuiteContext *context)
                         phys_is_range_available(context->allocator, preferred));
 }
 
+/*
+ * The only verdicts here are the ones the program cannot give: that it ended by
+ * exiting rather than being stopped, and that running it left every boot
+ * object as it was. Free memory is reported either side of the run but not
+ * judged, because a C runtime keeps its heap until the process is torn down,
+ * and nothing tears one down yet.
+ */
+static void run_w95t_checks(const SuiteContext *context)
+{
+    PhysRange stack;
+
+    if (!start_program(context, &stack)) {
+        qemu_test_check("process_exited", false);
+        return;
+    }
+
+    report_phys("before_entry", program_ready_memory);
+
+    qemu_test_check("process_exited", run_program(stack));
+
+    report_phys("after_exit", phys_snapshot(context->allocator));
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -2600,5 +2630,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_crt_empty_main_checks(context);
     } else if (strcmp(name, CRT_VC2_HELLO_SUITE) == 0) {
         run_crt_hello_checks(context);
+    } else if (strcmp(name, W95T_RUN_SUITE) == 0) {
+        run_w95t_checks(context);
     }
 }

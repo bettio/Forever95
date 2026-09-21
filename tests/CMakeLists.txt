@@ -1637,6 +1637,13 @@ forever95_add_qemu_test(
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})
 
+# The W95T console programs, each held to what it printed and returned on
+# Windows 95 OSR2 (ADR-049).
+forever95_add_w95t_test(P01EXIT
+    "6a69af49887d5266666445a61034c503eaba0b6d632f22934bff3f4e5c53d47c")
+forever95_add_w95t_test(P02WRITE
+    "b48eb4fb7966fb30ffadf2e8bd24dd71a6541a1ec9f1e9000c8e01c8d3da61e1")
+
 # ADR-050: nothing the kernel or a test program contains may need a CPU later
 # than the 80386. QEMU cannot show it, so the disassembly is read instead. The
 # preserved binaries are left out: they are not ours to change, and Visual C++
