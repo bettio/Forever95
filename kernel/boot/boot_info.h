@@ -92,6 +92,31 @@ uint32_t boot_module_size(const BootModule *module);
 const BootModule *boot_info_find_application(const BootInfo *info);
 
 /**
+ * @brief Whether a module command line names a file
+ *
+ * True when any word of command has name as its file name, ignoring ASCII
+ * case. This is the rule boot_info_find_module applies to each module; it is
+ * separate so that a copy of the command line can be matched the same way.
+ *
+ * @param command A module command line
+ * @param name File name to look for, without a directory
+ * @return true when a word of command is called name
+ */
+bool boot_command_names(const char *command, const char *name);
+
+/**
+ * @brief The file name a module command line gives
+ *
+ * The last word of command, without any directory.
+ *
+ * @param command A module command line
+ * @param[out] out Receives the name, cut to out_size - 1 characters
+ * @param out_size Bytes available at out, at least 1
+ * @return false when command has no words at all
+ */
+bool boot_command_file_name(const char *command, char *out, size_t out_size);
+
+/**
  * @brief The file name a module was given
  *
  * The last word of the module's command line, without any directory. That is

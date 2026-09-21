@@ -139,6 +139,21 @@ static void test_module_file_name(void)
     host_expect("no words, no name", !boot_module_file_name(&module, name, sizeof(name)));
 }
 
+/* The same rules, applied to a command line that is not inside a module. */
+static void test_command_names(void)
+{
+    char name[BOOT_MODULE_NAME_SIZE];
+    const char *command = "/build/w95tests/D13LIBA.DLL d13liba.dll";
+
+    host_expect("any word names the file", boot_command_names(command, "D13LIBA.DLL"));
+    host_expect("the path's file names it too", boot_command_names("/x/APP.EXE", "app.exe"));
+    host_expect("a prefix is not the name", !boot_command_names(command, "D13LIB"));
+    host_expect("no words name nothing", !boot_command_names("", "APP.EXE"));
+    host_expect("the last word is the name", boot_command_file_name(command, name, sizeof(name)));
+    host_expect_string("the name after the path", name, "d13liba.dll");
+    host_expect("no words, no name", !boot_command_file_name(" \t", name, sizeof(name)));
+}
+
 /*
  * The parser fills these from live bootloader storage, so the test covers the
  * shape the physical range manager consumes rather than the parsing itself,
@@ -165,6 +180,7 @@ static void test_bootloader_ranges(void)
 void test_boot_info(void)
 {
     test_module_file_name();
+    test_command_names();
     test_boot_module_size();
     test_find_application();
     test_find_module();

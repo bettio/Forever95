@@ -52,7 +52,7 @@ static bool next_file_name(const char *command, size_t *position, char *out, siz
     return false;
 }
 
-static bool command_names(const char *command, const char *name)
+bool boot_command_names(const char *command, const char *name)
 {
     char file_name[BOOT_MODULE_NAME_SIZE];
     size_t position = 0;
@@ -66,16 +66,21 @@ static bool command_names(const char *command, const char *name)
     return false;
 }
 
-bool boot_module_file_name(const BootModule *module, char *out, size_t out_size)
+bool boot_command_file_name(const char *command, char *out, size_t out_size)
 {
     size_t position = 0;
     bool found = false;
 
-    while (next_file_name(module->name, &position, out, out_size)) {
+    while (next_file_name(command, &position, out, out_size)) {
         found = true;
     }
 
     return found;
+}
+
+bool boot_module_file_name(const BootModule *module, char *out, size_t out_size)
+{
+    return boot_command_file_name(module->name, out, out_size);
 }
 
 uint32_t boot_module_size(const BootModule *module)
@@ -99,7 +104,7 @@ const BootModule *boot_info_find_application(const BootInfo *info)
 const BootModule *boot_info_find_module(const BootInfo *info, const char *name)
 {
     for (size_t i = 0; i < info->modules_len; i++) {
-        if (command_names(info->modules[i].name, name)) {
+        if (boot_command_names(info->modules[i].name, name)) {
             return &info->modules[i];
         }
     }
