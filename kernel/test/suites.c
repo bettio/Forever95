@@ -376,7 +376,7 @@ static void run_many_modules_checks(const SuiteContext *context)
     }
 
     qemu_test_check("modules_reserved", reserved);
-    qemu_test_check("last_module_named", boot_info_find_module(info, "LIB15.DLL") ==
+    qemu_test_check("last_module_named", boot_info_find_module(info, "LIB127.DLL") ==
                                              &info->modules[BOOT_INFO_MODULES_CAPACITY - 1]);
 }
 

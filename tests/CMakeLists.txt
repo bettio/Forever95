@@ -185,19 +185,22 @@ forever95_add_qemu_test(
         "CPU_EXCEPTION:")
 
 # Stand-in library files: the boot tests only count and name modules, so what
-# is in them does not matter. Sixteen modules fill the table exactly, and a
-# seventeenth must stop the boot rather than vanish (ADR-042).
+# is in them does not matter. With the program, 127 of them fill the table
+# exactly, and one more must stop the boot rather than vanish (ADR-042,
+# ADR-048).
 set(module_filler "")
-foreach(i RANGE 1 16)
+foreach(i RANGE 1 128)
     string(LENGTH "${i}" digits)
     if(digits EQUAL 1)
+        set(i "00${i}")
+    elseif(digits EQUAL 2)
         set(i "0${i}")
     endif()
     set(filler "${CMAKE_BINARY_DIR}/tests/modules/LIB${i}.DLL")
     file(WRITE "${filler}" "Forever95 module filler ${i}\n")
     list(APPEND module_filler "${filler}")
 endforeach()
-list(SUBLIST module_filler 0 15 module_filler_fits)
+list(SUBLIST module_filler 0 127 module_filler_fits)
 
 forever95_add_qemu_test(
     NAME boot.many_modules
@@ -205,7 +208,7 @@ forever95_add_qemu_test(
     LIBRARIES ${module_filler_fits}
     LABELS "boot"
     EXPECT
-        "MODULE_COUNT: 16"
+        "MODULE_COUNT: 128"
         "MODULE_NAME: APP.EXE"
         "CHECK: modules_reserved PASS"
         "CHECK: last_module_named PASS"

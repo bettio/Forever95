@@ -21,11 +21,12 @@ extern "C" {
 #define PHYS_USABLE_CAPACITY 16
 
 /*
- * Every exclusive reservation can split one entry in two. Boot reserves far
- * fewer than a dozen disjoint ranges, so this leaves the free set room to
- * fragment well beyond what startup needs before the metadata is the limit.
+ * Every exclusive reservation can split one entry in two. The bootloader places
+ * each module on a page boundary, so a boot with the full 128 modules leaves a
+ * free gap after nearly every one of them before anything else is reserved.
+ * This covers that with the same room to fragment that startup had before.
  */
-#define PHYS_AVAILABLE_CAPACITY 64
+#define PHYS_AVAILABLE_CAPACITY 320
 
 /*
  * ADR-007: the kernel links at 1 MiB because everything below it belongs to

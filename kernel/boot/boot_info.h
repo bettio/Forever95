@@ -19,11 +19,13 @@ extern "C" {
 
 #define BOOT_INFO_MEMORY_REGIONS_CAPACITY 32
 /*
- * The program, its input, and up to PE_MAX_IMPORT_DLLS libraries with room to
- * spare. The name is the whole module command line, which on QEMU's direct
- * path starts with a host path that can be long (ADR-042).
+ * With no filesystem, every program and library a boot may run arrives as a
+ * module, and one boot is meant to run several programs, so the protected
+ * runtime specification asks for at least 128 (ADR-048). The name is the whole
+ * module command line, which on QEMU's direct path starts with a host path
+ * that can be long (ADR-042).
  */
-#define BOOT_INFO_MODULES_CAPACITY 16
+#define BOOT_INFO_MODULES_CAPACITY 128
 #define BOOT_MODULE_NAME_SIZE 256
 
 /* The information block, the memory map buffer and the module table. */
