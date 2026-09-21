@@ -335,8 +335,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_NLS_FIXTURE)
 
-    # Imports one name that has no body yet and cannot terminate itself, so the
-    # trap is the only way this program can ever stop.
+    # Imports one name that never has a body and cannot terminate itself, so
+    # the trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
         NAME app_unimpl
         SOURCE app_unimpl.c
@@ -431,9 +431,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The fixture whose imports resolve but whose first call has no body. This
     # is what proves the registered names are more than a loader formality. It
-    # names VirtualAlloc because that one stays unimplemented for milestones
-    # yet: a name this group gives a body to would leave the test passing on
-    # the strength of a program that simply ran.
+    # names RtlUnwind because that one never acquires a body: a name that did
+    # would leave the test passing on the strength of a program that simply
+    # ran.
     forever95_add_qemu_test(
         NAME k32.unimplemented
         SUITE k32.exitprocess
@@ -442,7 +442,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "K32_UNIMPLEMENTED: VirtualAlloc"
+            "K32_UNIMPLEMENTED: RtlUnwind"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: exit_code FAIL"
         REJECT
