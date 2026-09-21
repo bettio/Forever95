@@ -199,6 +199,17 @@ uint64_t phys_available_bytes(const PhysAllocator *allocator)
     return total;
 }
 
+uint64_t phys_usable_bytes(const PhysAllocator *allocator)
+{
+    uint64_t total = 0;
+
+    for (size_t i = 0; i < allocator->usable_len; i++) {
+        total += allocator->usable[i].size;
+    }
+
+    return total;
+}
+
 size_t phys_free_frames(const PhysAllocator *allocator)
 {
     size_t frames = 0;

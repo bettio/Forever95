@@ -188,4 +188,21 @@
 #define APP_VPROT_LEFT_BEHIND 0x01000000
 #define APP_VPROT_PATTERN 0x5A17C0DE
 
+/* k32.sysinfo, one bit per check the GetSystemInfo and GlobalMemoryStatus program makes. */
+#define APP_SYS_PAGE_SIZE 0x0001
+#define APP_SYS_GRANULARITY 0x0002
+#define APP_SYS_ADDRESSES 0x0004
+#define APP_SYS_PROCESSOR 0x0008
+#define APP_MEMST_LENGTH 0x0010
+#define APP_MEMST_CONSISTENT 0x0020
+#define APP_MEMST_TRACKS 0x0040
+#define APP_SYS_STACK_BALANCE 0x0080
+
+/*
+ * Where the program leaves the last MEMORYSTATUS it was given, for the kernel
+ * to compare with its own figures once the program has exited and nothing has
+ * changed them since.
+ */
+#define APP_SYSINFO_LEFT_BEHIND 0x01000000
+
 #endif /* _APP_CHECKS_H_ */

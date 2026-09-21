@@ -63,7 +63,9 @@ extern "C" {
     X(LoadLibraryA)                                                                                \
     X(FreeLibrary)                                                                                 \
     X(VirtualProtect)                                                                              \
-    X(VirtualQuery)
+    X(VirtualQuery)                                                                                \
+    X(GetSystemInfo)                                                                               \
+    X(GlobalMemoryStatus)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
@@ -90,7 +92,7 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
    ReadFile 20, VirtualAlloc, VirtualProtect and
    SetFilePointer 16, VirtualFree and VirtualQuery 12, SetStdHandle and
    GetProcAddress 8, CloseHandle, FlushFileBuffers, GetModuleHandleA,
-   LoadLibraryA and FreeLibrary 4. */
+   LoadLibraryA, FreeLibrary, GetSystemInfo and GlobalMemoryStatus 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -152,6 +154,10 @@ BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtec
 
 SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *lpBuffer,
                                SIZE_T dwLength);
+
+void WINAPI k32_GetSystemInfo(SYSTEM_INFO *lpSystemInfo);
+
+void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer);
 
 LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo);
 

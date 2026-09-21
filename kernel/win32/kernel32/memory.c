@@ -15,6 +15,7 @@
 #include "kernel32.h"
 
 #include "address_space.h"
+#include "frames.h"
 #include "process.h"
 #include "regions.h"
 #include "thread.h"
@@ -238,4 +239,72 @@ SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *
     }
 
     return sizeof(MEMORY_BASIC_INFORMATION);
+}
+
+/*
+ * Fixed values but for the processor, which is the strict profile's 80386 and
+ * the one there is. Windows 95 leaves the level and revision at zero
+ * (ADR-055).
+ */
+void WINAPI k32_GetSystemInfo(SYSTEM_INFO *lpSystemInfo)
+{
+    /* A null block is an application fault, as for GetStartupInfoA (ADR-031). */
+    if (lpSystemInfo == NULL) {
+        process_abort("GetSystemInfo");
+    }
+
+    lpSystemInfo->wProcessorArchitecture = PROCESSOR_ARCHITECTURE_INTEL;
+    lpSystemInfo->wReserved = 0;
+    lpSystemInfo->dwPageSize = VM_PAGE_SIZE;
+    lpSystemInfo->lpMinimumApplicationAddress = (void *) (uintptr_t) VM_USER_BASE;
+    lpSystemInfo->lpMaximumApplicationAddress = (void *) (uintptr_t) (VM_SHARED_BASE - 1);
+    lpSystemInfo->dwActiveProcessorMask = 1;
+    lpSystemInfo->dwNumberOfProcessors = 1;
+    lpSystemInfo->dwProcessorType = PROCESSOR_INTEL_386;
+    lpSystemInfo->dwAllocationGranularity = REGIONS_GRANULARITY;
+    lpSystemInfo->wProcessorLevel = 0;
+    lpSystemInfo->wProcessorRevision = 0;
+}
+
+static SIZE_T reserved_bytes(const RegionMap *map)
+{
+    SIZE_T total = 0;
+
+    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+        if (map->regions[i].used) {
+            total += map->regions[i].range.size;
+        }
+    }
+
+    return total;
+}
+
+/*
+ * Physical memory is what the kernel manages, capped, and what frames it has
+ * left. There is no swap, so the page file repeats the physical figures rather
+ * than being zero, which a program may well divide by (ADR-055).
+ */
+void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer)
+{
+    if (lpBuffer == NULL) {
+        process_abort("GlobalMemoryStatus");
+    }
+
+    AddressSpace *space = process_address_space();
+    SIZE_T total = (SIZE_T) phys_usable_bytes(space->allocator);
+    SIZE_T available = (SIZE_T) frame_free_count(space->allocator) * VM_PAGE_SIZE;
+    SIZE_T arena = VM_SHARED_BASE - VM_USER_BASE;
+
+    /* In KiB, so the percentage fits 32 bits without a 64-bit division. */
+    uint32_t total_kib = total / 1024;
+    uint32_t used_kib = total_kib - available / 1024;
+
+    lpBuffer->dwLength = sizeof(MEMORYSTATUS);
+    lpBuffer->dwMemoryLoad = total_kib != 0 ? used_kib * 100 / total_kib : 0;
+    lpBuffer->dwTotalPhys = total;
+    lpBuffer->dwAvailPhys = available;
+    lpBuffer->dwTotalPageFile = total;
+    lpBuffer->dwAvailPageFile = available;
+    lpBuffer->dwTotalVirtual = arena;
+    lpBuffer->dwAvailVirtual = arena - reserved_bytes(&space->regions);
 }

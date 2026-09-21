@@ -67,6 +67,10 @@ static void test_adjacent_regions_merge(void)
 
     host_expect("adjacent regions merged", phys_available_count(&allocator) == 1);
     host_expect_u64("merged bytes", phys_available_bytes(&allocator), 2 * MIB);
+
+    phys_add_usable_range(&allocator, range_of(8 * MIB, 1 * MIB));
+    phys_reserve_range(&allocator, range_of(1 * MIB, 4096), PhysReserveExclusive);
+    host_expect_u64("usable counts what is taken too", phys_usable_bytes(&allocator), 3 * MIB);
 }
 
 static void test_reserve_splits(void)

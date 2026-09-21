@@ -877,6 +877,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_VPROTECT_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_sysinfo
+        SOURCE app_sysinfo.c
+        DEF kernel32_sysinfo.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SYSINFO_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_seh
         SOURCE app_seh.c
         DEF kernel32_seh.def
@@ -1467,6 +1474,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # TG11: GetSystemInfo, whose values are fixed and checked by the program,
+    # and GlobalMemoryStatus, whose last reading the program leaves behind for
+    # the kernel to hold to its own figures (ADR-055).
+    forever95_add_qemu_test(
+        NAME k32.sysinfo
+        APP "${FOREVER95_APP_SYSINFO_FIXTURE}"
+        LABELS "win32;mm"
+        EXPECT
+            "TEST_BEGIN: k32.sysinfo"
+            "APP: entered"
+            "APP_STDOUT: TOTAL_VIRTUAL=7FC00000"
+            "CHECK: sysinfo_page_size PASS"
+            "CHECK: sysinfo_granularity PASS"
+            "CHECK: sysinfo_addresses PASS"
+            "CHECK: sysinfo_processor PASS"
+            "CHECK: memstatus_length PASS"
+            "CHECK: memstatus_consistent PASS"
+            "CHECK: memstatus_tracks PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: memstatus_total PASS"
+            "CHECK: memstatus_avail PASS"
+            "CHECK: memstatus_virtual PASS"
+            "CHECK: process_space PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # M12: SEH registration as compiled code does it, through FS. The chain head
     # is printed before and after, and the filter's two diagnostics are matched
     # separately, so a filter that ignored its argument cannot pass. A CPU
@@ -1815,6 +1854,8 @@ forever95_add_w95t_test(P09MODUL
 
 forever95_add_w95t_test(P10VERS
     "b883368a06dc9dcab054c10ad137a0da5f01fc1437004a7553d309d61c649f39")
+forever95_add_w95t_test(P11INFO
+    "fb8ed3e02f847ca736bbd62796a665c39f8c73cd07990e48592b8a03a811898a")
 forever95_add_w95t_test(P13BASE
     "e9b57f162140d57b8148051ccdfd029179218c37d8e2cca99b295a7eaa9a6479")
 forever95_add_w95t_test(I01HELLO
@@ -1840,6 +1881,11 @@ forever95_add_w95t_test(M03VPROT
 forever95_add_w95t_test(M04VQRY
     "489060a58d1a3f8a8347ee6b3e6a7915f7b3210a6cfc201a3ddb7ba38233620f"
     ALSO_CPU 486)
+# How much memory a machine has and uses is a note about that machine, so only
+# the verdict is held to Windows 95's.
+forever95_add_w95t_test(M09MEMST
+    "9873acbb4de19db73365ccc95ef2cd42bcf3ab2c05983c0a3ebbae1c87b0086b"
+    UNTIL "PASS|")
 forever95_add_w95t_test(M20WORK
     "eec4f3917946f99e2ead352fa76d7259c3ad240da453ad945f85427201d3217f")
 forever95_add_w95t_test(C01ML

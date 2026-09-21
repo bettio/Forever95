@@ -166,6 +166,49 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 #define MEM_PRIVATE 0x00020000
 #define MEM_IMAGE 0x01000000
 
+/*
+ * What GetSystemInfo fills in. dwOemId is the first two fields read as one,
+ * which is how a Windows 95 program sees it.
+ */
+typedef struct
+{
+    WORD wProcessorArchitecture;
+    WORD wReserved;
+    DWORD dwPageSize;
+    void *lpMinimumApplicationAddress;
+    void *lpMaximumApplicationAddress;
+    DWORD dwActiveProcessorMask;
+    DWORD dwNumberOfProcessors;
+    DWORD dwProcessorType;
+    DWORD dwAllocationGranularity;
+    WORD wProcessorLevel;
+    WORD wProcessorRevision;
+} SYSTEM_INFO;
+
+_Static_assert(sizeof(SYSTEM_INFO) == 36, "the Win32 i386 structure is 36 bytes");
+_Static_assert(offsetof(SYSTEM_INFO, dwPageSize) == 4, "the page size follows the OEM id");
+_Static_assert(offsetof(SYSTEM_INFO, dwAllocationGranularity) == 28,
+               "the granularity follows the processor type");
+
+#define PROCESSOR_ARCHITECTURE_INTEL 0
+#define PROCESSOR_INTEL_386 386
+
+/* What GlobalMemoryStatus fills in. */
+typedef struct
+{
+    DWORD dwLength;
+    DWORD dwMemoryLoad;
+    SIZE_T dwTotalPhys;
+    SIZE_T dwAvailPhys;
+    SIZE_T dwTotalPageFile;
+    SIZE_T dwAvailPageFile;
+    SIZE_T dwTotalVirtual;
+    SIZE_T dwAvailVirtual;
+} MEMORYSTATUS;
+
+_Static_assert(sizeof(MEMORYSTATUS) == 32, "the Win32 i386 structure is 32 bytes");
+_Static_assert(offsetof(MEMORYSTATUS, dwAvailVirtual) == 28, "the virtual pair is last");
+
 /* What VirtualQuery fills in, for the page asked about and the run like it. */
 typedef struct
 {

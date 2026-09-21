@@ -153,6 +153,11 @@ phys_error_t phys_allocate_aligned_range(PhysAllocator *allocator, uint32_t size
 uint64_t phys_available_bytes(const PhysAllocator *allocator);
 
 /**
+ * @brief Total usable bytes, free or not: the RAM the kernel manages
+ */
+uint64_t phys_usable_bytes(const PhysAllocator *allocator);
+
+/**
  * @brief Number of whole 4 KiB frames inside the free ranges
  *
  * Byte-granular reservations (ADR-021) leave free ranges that start or end

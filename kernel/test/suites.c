@@ -89,6 +89,8 @@
 
 #define K32_VPROTECT_SUITE "k32.vprotect"
 
+#define K32_SYSINFO_SUITE "k32.sysinfo"
+
 #define K32_SEH_SUITE "k32.seh"
 
 #define PE_RELOC_SUITE "pe.reloc"
@@ -2090,6 +2092,73 @@ static void run_vprotect_checks(const SuiteContext *context)
                     is_left_behind_page(2, VmPagePresent | VmPageWritable | VmPageUser));
 }
 
+static SIZE_T reserved_bytes(const RegionMap *map)
+{
+    SIZE_T total = 0;
+
+    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+        if (map->regions[i].used) {
+            total += map->regions[i].range.size;
+        }
+    }
+
+    return total;
+}
+
+/*
+ * The program's last reading, held to the kernel's own figures. It was the
+ * last thing the program did, and exiting takes no memory, so nothing has moved
+ * since. The load is recomputed from the figures, not trusted.
+ */
+static void check_memory_status(const SuiteContext *context)
+{
+    MEMORYSTATUS status;
+    SIZE_T arena = VM_SHARED_BASE - VM_USER_BASE;
+
+    memcpy(&status, win32_bytes(APP_SYSINFO_LEFT_BEHIND), sizeof(status));
+
+    serial_write("DEBUG: memstatus_total_kib=");
+    serial_write_dec(status.dwTotalPhys / 1024);
+    serial_write(" avail_kib=");
+    serial_write_dec(status.dwAvailPhys / 1024);
+    serial_write(" load=");
+    serial_write_dec(status.dwMemoryLoad);
+    serial_putc('\n');
+
+    uint32_t total_kib = status.dwTotalPhys / 1024;
+    uint32_t used_kib = total_kib - status.dwAvailPhys / 1024;
+
+    qemu_test_check("memstatus_total",
+                    status.dwLength == sizeof(status) &&
+                        status.dwTotalPhys == phys_usable_bytes(context->allocator));
+    qemu_test_check("memstatus_avail",
+                    status.dwAvailPhys == frame_free_count(context->allocator) * VM_PAGE_SIZE &&
+                        status.dwMemoryLoad == used_kib * 100 / total_kib);
+    qemu_test_check("memstatus_virtual",
+                    status.dwTotalVirtual == arena &&
+                        status.dwAvailVirtual == arena - reserved_bytes(process_memory()));
+}
+
+static void run_sysinfo_checks(const SuiteContext *context)
+{
+    static const AppCheck sysinfo_checks[] = {
+        {"sysinfo_page_size", APP_SYS_PAGE_SIZE}, {"sysinfo_granularity", APP_SYS_GRANULARITY},
+        {"sysinfo_addresses", APP_SYS_ADDRESSES}, {"sysinfo_processor", APP_SYS_PROCESSOR},
+        {"memstatus_length", APP_MEMST_LENGTH},   {"memstatus_consistent", APP_MEMST_CONSISTENT},
+        {"memstatus_tracks", APP_MEMST_TRACKS},   {"stack_balance", APP_SYS_STACK_BALANCE},
+    };
+    const size_t sysinfo_checks_len = sizeof(sysinfo_checks) / sizeof(sysinfo_checks[0]);
+
+    run_self_checking_application(context, sysinfo_checks, sysinfo_checks_len);
+
+    if (regions_lookup(process_memory(), APP_SYSINFO_LEFT_BEHIND) == NULL) {
+        qemu_test_check("memstatus_total", false);
+        return;
+    }
+
+    check_memory_status(context);
+}
+
 /*
  * M12: the registration code a compiler emits around every __try, run by a real
  * program against the real FS selector. Only the program can see FS as it sees
@@ -3065,6 +3134,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_widechar_checks(context);
     } else if (strcmp(name, K32_VIRTUAL_ALLOC_SUITE) == 0) {
         run_virtual_alloc_checks(context);
+    } else if (strcmp(name, K32_SYSINFO_SUITE) == 0) {
+        run_sysinfo_checks(context);
     } else if (strcmp(name, K32_VPROTECT_SUITE) == 0) {
         run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {
