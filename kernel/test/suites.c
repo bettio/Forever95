@@ -43,6 +43,7 @@
 
 #define PHYS_HIGH_SUITE "mm.phys_high"
 #define RAM_CAP_SUITE "mm.ram_cap"
+#define PAGING_SUITE "mm.paging"
 
 #define MANY_MODULES_SUITE "boot.many_modules"
 
@@ -420,6 +421,130 @@ static void run_ram_cap_checks(const SuiteContext *context)
     }
 
     qemu_test_check("ram_capped", highest == PHYS_MAXIMUM_ADDRESS);
+}
+
+/*
+ * Where the paging suite maps its test pages: in the private arena, and above
+ * the 512 MiB of RAM, so no range a program was given can ever be there.
+ */
+#define PAGING_TEST_VA 0x70000000U
+#define PAGING_TEST_PAGES 64U
+#define PATTERN_A 0x5AA5F00DU
+#define PATTERN_B 0xC3C3BEEFU
+
+static uint32_t read_through(uint32_t va)
+{
+    return *(volatile const uint32_t *) (uintptr_t) va;
+}
+
+static bool is_supervisor(const VmSpace *space, uint32_t va)
+{
+    uint32_t flags;
+
+    return vm_lookup(space, va, NULL, &flags) && (flags & VmPageUser) == 0;
+}
+
+/* The hardware takes the stricter of the two entries, so a directory entry is enough. */
+static bool is_system_arena_supervisor(const VmSpace *space)
+{
+    for (uint64_t va = PHYSMAP_BASE; va <= 0xFFFFFFFFU; va += 0x400000U) {
+        if ((vm_directory_flags(space, (uint32_t) va) & VmPageUser) != 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
+ * A translation the TLB still holds survives a change to its entry until CR3
+ * is reloaded. The page is read once so its translation is cached, then moved
+ * to another frame through the same calls the loader uses: only the flush on
+ * unmap makes the new frame the one that is read.
+ */
+static bool is_tlb_invalidated(VmSpace *space, uint32_t second)
+{
+    uint32_t before = read_through(PAGING_TEST_VA);
+
+    if (vm_unmap_page(space, PAGING_TEST_VA, NULL) != VmOk ||
+        vm_map_page(space, PAGING_TEST_VA, second, VmPageWritable) != VmOk) {
+        return false;
+    }
+
+    return before == PATTERN_A && read_through(PAGING_TEST_VA) == PATTERN_B;
+}
+
+static bool are_frames_returned(VmSpace *space, PhysAllocator *allocator)
+{
+    PhysSnapshot before = phys_snapshot(allocator);
+
+    /* Straddling a table boundary, so two tables come and go. */
+    uint32_t va = PAGING_TEST_VA + 0x400000U - (PAGING_TEST_PAGES / 2) * VM_PAGE_SIZE;
+    bool mapped =
+        vm_map_range(space, va, 0, PAGING_TEST_PAGES * VM_PAGE_SIZE, VmPageWritable) == VmOk;
+    bool taken = frame_free_count(allocator) == before.frames - 2;
+
+    vm_unmap_range(space, va, PAGING_TEST_PAGES * VM_PAGE_SIZE);
+
+    return mapped && taken && phys_snapshot_equal(phys_snapshot(allocator), before);
+}
+
+/*
+ * TG10's acceptance, as far as it can be shown without ring 3: paging is on,
+ * the direct map reaches RAM, a page maps the frame it names, a changed
+ * mapping is seen once CR3 is reloaded, nothing of RAM is reachable at its
+ * own address, and everything above 0xC0000000 is supervisor only.
+ */
+static void run_paging_checks(const SuiteContext *context)
+{
+    VmSpace *space = paging_kernel_space();
+    PhysAllocator *allocator = context->allocator;
+    uint32_t first = 0;
+    uint32_t second = 0;
+
+    qemu_test_check("paging_enabled",
+                    (cpu_read_cr0() & CPU_CR0_PAGING) != 0 && cpu_read_cr3() == space->directory);
+
+    bool allocated =
+        frame_alloc(allocator, &first) == PhysOk && frame_alloc(allocator, &second) == PhysOk;
+    if (!qemu_test_check("frames_allocated", allocated)) {
+        return;
+    }
+
+    volatile uint32_t *first_word = phys_to_virt(first);
+    volatile uint32_t *second_word = phys_to_virt(second);
+    *first_word = PATTERN_A;
+    *second_word = PATTERN_B;
+
+    qemu_test_check("physmap_rw", (uintptr_t) first_word == PHYSMAP_BASE + first &&
+                                      *first_word == PATTERN_A && *second_word == PATTERN_B);
+
+    uint32_t pa = 0;
+    bool mapped = vm_map_page(space, PAGING_TEST_VA, first, VmPageWritable) == VmOk;
+    qemu_test_check("page_maps_frame", mapped && vm_lookup(space, PAGING_TEST_VA, &pa, NULL) &&
+                                           pa == first &&
+                                           read_through(PAGING_TEST_VA) == PATTERN_A);
+
+    qemu_test_check("tlb_reload", mapped && is_tlb_invalidated(space, second));
+    vm_unmap_page(space, PAGING_TEST_VA, NULL);
+
+    const BootObject *object = boot_objects_application(context->catalog);
+    qemu_test_check("no_ram_identity",
+                    !vm_lookup(space, first, NULL, NULL) && !vm_lookup(space, second, NULL, NULL) &&
+                        (object == NULL || !vm_lookup(space, object->bytes.base, NULL, NULL)));
+    qemu_test_check("null_unmapped", !vm_lookup(space, 0, NULL, NULL));
+
+    PhysRange kernel = boot_memory_kernel_range();
+    qemu_test_check("kernel_supervisor", is_supervisor(space, kernel.base) &&
+                                             is_supervisor(space, range_end(kernel) - 1));
+    qemu_test_check("physmap_supervisor", is_supervisor(space, PHYSMAP_BASE + first) &&
+                                              is_supervisor(space, PHYSMAP_BASE + kernel.base));
+    qemu_test_check("system_arena_supervisor", is_system_arena_supervisor(space));
+
+    frame_free(allocator, first);
+    frame_free(allocator, second);
+
+    qemu_test_check("frames_returned", are_frames_returned(space, allocator));
 }
 
 /*
@@ -2757,6 +2882,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_phys_high_checks(context);
     } else if (strcmp(name, RAM_CAP_SUITE) == 0) {
         run_ram_cap_checks(context);
+    } else if (strcmp(name, PAGING_SUITE) == 0) {
+        run_paging_checks(context);
     } else if (strcmp(name, MANY_MODULES_SUITE) == 0) {
         run_many_modules_checks(context);
     } else if (strcmp(name, BOOT_OBJECTS_SUITE) == 0) {
