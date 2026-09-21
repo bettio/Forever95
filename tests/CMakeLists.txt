@@ -20,6 +20,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_handles.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_char_device.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_reloc.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
@@ -30,9 +31,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/pe/map.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/reloc.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/handles.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info phys regions pe imports handles char_device reloc)
+    set(host_test_suites libk boot_info phys regions pe imports handles char_device reloc codepage)
 
     add_custom_command(
         OUTPUT "${host_test_binary}"

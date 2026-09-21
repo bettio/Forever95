@@ -1,0 +1,141 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <stddef.h>
+
+#include "codepage.h"
+
+typedef struct
+{
+    uint16_t character;
+    uint8_t byte;
+} Mapping;
+
+/*
+ * Written out from the published mapping files, not read from the tables under
+ * test: each pair is somewhere a transposed row or an off-by-one index would
+ * show. Both ends of each block are here, because those are the entries an
+ * index error reaches first.
+ */
+static const Mapping ansi_mappings[] = {
+    {0x0041, 0x41}, /* LATIN CAPITAL LETTER A */
+    {0x007F, 0x7F}, /* the last byte both pages share with ASCII */
+    {0x20AC, 0x80}, /* EURO SIGN */
+    {0x201A, 0x82}, /* SINGLE LOW-9 QUOTATION MARK */
+    {0x0152, 0x8C}, /* LATIN CAPITAL LIGATURE OE */
+    {0x017D, 0x8E}, /* LATIN CAPITAL LETTER Z WITH CARON */
+    {0x2018, 0x91}, /* LEFT SINGLE QUOTATION MARK */
+    {0x2122, 0x99}, /* TRADE MARK SIGN */
+    {0x0178, 0x9F}, /* LATIN CAPITAL LETTER Y WITH DIAERESIS */
+    {0x00A0, 0xA0}, /* NO-BREAK SPACE, where ISO 8859-1 takes over */
+    {0x00E9, 0xE9}, /* LATIN SMALL LETTER E WITH ACUTE */
+    {0x00FF, 0xFF}, /* LATIN SMALL LETTER Y WITH DIAERESIS */
+    {0x0081, 0x81}, /* undefined in the published table, a C1 control in Windows' */
+    {0x009D, 0x9D}, /* likewise */
+};
+
+static const Mapping oem_mappings[] = {
+    {0x0041, 0x41}, /* LATIN CAPITAL LETTER A */
+    {0x00C7, 0x80}, /* LATIN CAPITAL LETTER C WITH CEDILLA */
+    {0x00E9, 0x82}, /* LATIN SMALL LETTER E WITH ACUTE */
+    {0x0192, 0x9F}, /* LATIN SMALL LETTER F WITH HOOK */
+    {0x00E1, 0xA0}, /* LATIN SMALL LETTER A WITH ACUTE */
+    {0x2591, 0xB0}, /* LIGHT SHADE */
+    {0x2510, 0xBF}, /* BOX DRAWINGS LIGHT DOWN AND LEFT */
+    {0x2514, 0xC0}, /* BOX DRAWINGS LIGHT UP AND RIGHT */
+    {0x03B1, 0xE0}, /* GREEK SMALL LETTER ALPHA */
+    {0x00DF, 0xE1}, /* LATIN SMALL LETTER SHARP S */
+    {0x03C0, 0xE3}, /* GREEK SMALL LETTER PI */
+    {0x2261, 0xF0}, /* IDENTICAL TO */
+    {0x25A0, 0xFE}, /* BLACK SQUARE */
+    {0x00A0, 0xFF}, /* NO-BREAK SPACE */
+};
+
+/* Characters one page has and the other lacks, and some neither has. */
+static const uint16_t ansi_unmapped[] = {0x0080, 0x0100, 0x03B1, 0x2591, 0x263A, 0xFFFF};
+static const uint16_t oem_unmapped[] = {0x0080, 0x00A4, 0x00C0, 0x20AC, 0x263A, 0xFFFF};
+
+static void expect_mappings(const char *what, uint32_t code_page, const Mapping *mappings,
+                            size_t count)
+{
+    for (size_t index = 0; index < count; index++) {
+        uint8_t byte = 0;
+        bool mapped = codepage_from_unicode(code_page, mappings[index].character, &byte);
+
+        host_expect(what, mapped);
+        host_expect_u32(what, byte, mappings[index].byte);
+    }
+}
+
+static void expect_unmapped(const char *what, uint32_t code_page, const uint16_t *characters,
+                            size_t count)
+{
+    for (size_t index = 0; index < count; index++) {
+        uint8_t byte = 0x5A;
+
+        host_expect(what, !codepage_from_unicode(code_page, characters[index], &byte));
+        host_expect(what, byte == 0x5A);
+    }
+}
+
+/*
+ * The property that holds whatever the individual entries are: a single byte
+ * code page is a one-to-one map between 256 characters and 256 bytes. A table
+ * with a duplicated entry maps two characters to one byte and leaves another
+ * byte unreachable, which no list of sample pairs is sure to catch.
+ */
+static void expect_bijection(const char *what, uint32_t code_page)
+{
+    bool reached[256] = {false};
+    uint32_t mapped = 0;
+    uint32_t distinct = 0;
+
+    for (uint32_t character = 0; character <= 0xFFFF; character++) {
+        uint8_t byte;
+
+        if (!codepage_from_unicode(code_page, (uint16_t) character, &byte)) {
+            continue;
+        }
+
+        mapped++;
+
+        if (!reached[byte]) {
+            reached[byte] = true;
+            distinct++;
+        }
+    }
+
+    host_expect_u32(what, mapped, 256);
+    host_expect_u32(what, distinct, 256);
+}
+
+void test_codepage(void)
+{
+    host_expect("1252 is supported", codepage_is_supported(CODEPAGE_ANSI));
+    host_expect("437 is supported", codepage_is_supported(CODEPAGE_OEM));
+    host_expect("932 is not", !codepage_is_supported(932));
+    host_expect("CP_ACP is not a code page here", !codepage_is_supported(0));
+
+    expect_mappings("1252 mapping", CODEPAGE_ANSI, ansi_mappings,
+                    sizeof(ansi_mappings) / sizeof(ansi_mappings[0]));
+    expect_mappings("437 mapping", CODEPAGE_OEM, oem_mappings,
+                    sizeof(oem_mappings) / sizeof(oem_mappings[0]));
+
+    expect_unmapped("1252 unmapped", CODEPAGE_ANSI, ansi_unmapped,
+                    sizeof(ansi_unmapped) / sizeof(ansi_unmapped[0]));
+    expect_unmapped("437 unmapped", CODEPAGE_OEM, oem_unmapped,
+                    sizeof(oem_unmapped) / sizeof(oem_unmapped[0]));
+
+    expect_bijection("1252 is one to one", CODEPAGE_ANSI);
+    expect_bijection("437 is one to one", CODEPAGE_OEM);
+
+    uint8_t byte = 0x5A;
+
+    host_expect("an unsupported page maps nothing above ASCII",
+                !codepage_from_unicode(932, 0x00E9, &byte) && byte == 0x5A);
+}

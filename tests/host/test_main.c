@@ -30,6 +30,7 @@ static const Suite suites[] = {
     {"handles", test_handles},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
+    {"codepage", test_codepage},
 };
 /* clang-format on */
 

@@ -58,6 +58,8 @@ void test_pe(void);
 
 void test_imports(void);
 
+void test_codepage(void);
+
 void test_handles(void);
 
 void test_char_device(void);

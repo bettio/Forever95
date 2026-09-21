@@ -70,6 +70,7 @@ add_executable(kernel.elf
     kernel/pe/validate.c
     kernel/test/qemu_test.c
     kernel/test/suites.c
+    kernel/win32/codepage.c
     kernel/win32/exports.c
     kernel/win32/handles.c
     kernel/win32/kernel32/exception.c

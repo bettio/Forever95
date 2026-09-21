@@ -15,30 +15,37 @@
 
 #include "kernel32.h"
 
+#include "codepage.h"
 #include "thread.h"
-
-#define CODE_PAGE_ANSI 1252
-#define CODE_PAGE_OEM 437
 
 UINT WINAPI k32_GetACP(void)
 {
-    return CODE_PAGE_ANSI;
+    return CODEPAGE_ANSI;
 }
 
 UINT WINAPI k32_GetOEMCP(void)
 {
-    return CODE_PAGE_OEM;
+    return CODEPAGE_OEM;
+}
+
+/* CP_ACP and CP_OEMCP name whichever pages the two getters report. */
+static UINT resolve_code_page(UINT code_page)
+{
+    switch (code_page) {
+    case CP_ACP:
+        return CODEPAGE_ANSI;
+
+    case CP_OEMCP:
+        return CODEPAGE_OEM;
+
+    default:
+        return code_page;
+    }
 }
 
 BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo)
 {
-    UINT resolved = CodePage;
-
-    if (CodePage == CP_ACP) {
-        resolved = CODE_PAGE_ANSI;
-    } else if (CodePage == CP_OEMCP) {
-        resolved = CODE_PAGE_OEM;
-    }
+    UINT resolved = resolve_code_page(CodePage);
 
     /*
      * Validated before anything is written. A caller that asked about a code
@@ -46,7 +53,7 @@ BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo)
      * left it, because a half filled CPINFO describing nothing is worse than an
      * untouched one.
      */
-    if (lpCPInfo == NULL || (resolved != CODE_PAGE_ANSI && resolved != CODE_PAGE_OEM)) {
+    if (lpCPInfo == NULL || !codepage_is_supported(resolved)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
 
         return FALSE;
