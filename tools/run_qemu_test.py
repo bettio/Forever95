@@ -33,6 +33,9 @@ def build_command(args):
         "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
     ]
 
+    if args.cpu:
+        command += ["-cpu", args.cpu]
+
     # -no-shutdown is deliberately absent. It suppresses the exit that
     # isa-debug-exit performs, so every test would run to its timeout instead
     # of terminating when the guest asks to.
@@ -129,6 +132,7 @@ def main():
     parser.add_argument("--initrd", help="boot module, when booting without GRUB")
     parser.add_argument("--append", help="kernel command line, when booting without GRUB")
     parser.add_argument("--memory", type=int, default=64)
+    parser.add_argument("--cpu", help="QEMU CPU model; QEMU's default when absent")
     parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument("--log", required=True, help="where to save the serial log")
     parser.add_argument("--expect", action="append", default=[],

@@ -28,8 +28,9 @@ set(FOREVER95_W95T_REJECT
 #   UNTIL  asserts the verdict line only up to and including this text, for a
 #          value that is placement policy rather than behaviour.
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
+#   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "" "UNTIL;MEMORY" "LINES" ${ARGN})
+    cmake_parse_arguments(W95T "" "UNTIL;MEMORY;ALSO_CPU" "LINES" ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
         forever95_local_binary(program "apps/w95t/${id}.EXE" "${expected_sha256}")
@@ -141,6 +142,9 @@ function(forever95_add_w95t_test id expected_sha256)
 
     if(DEFINED W95T_MEMORY)
         list(APPEND test_arguments MEMORY "${W95T_MEMORY}")
+    endif()
+    if(DEFINED W95T_ALSO_CPU)
+        list(APPEND test_arguments ALSO_CPU "${W95T_ALSO_CPU}")
     endif()
 
     forever95_add_qemu_test(

@@ -14,9 +14,13 @@
 # own file name (ADR-042), which is why those names must be the ones the
 # program imports. MEMORY is the guest RAM in MiB; the default is the
 # harness's 64.
+#
+# ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
+# <NAME>.<model>, labelled cpu<model>. QEMU's default model is otherwise the
+# one every test runs on (ADR-053).
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;INPUT;MEMORY"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;INPUT;MEMORY;ALSO_CPU"
         "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -26,10 +30,9 @@ function(forever95_add_qemu_test)
         set(TEST_SUITE "${TEST_NAME}")
     endif()
 
-    set(log_file "${CMAKE_BINARY_DIR}/tests/logs/${TEST_NAME}.log")
+    set(log_dir "${CMAKE_BINARY_DIR}/tests/logs")
 
     set(harness_args
-        --log "${log_file}"
         --timeout ${FOREVER95_TEST_TIMEOUT_SECONDS}
         --qemu "${FOREVER95_QEMU}")
 
@@ -139,9 +142,21 @@ function(forever95_add_qemu_test)
 
     add_test(NAME ${TEST_NAME}
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/run_qemu_test.py"
-                ${harness_args})
+                --log "${log_dir}/${TEST_NAME}.log" ${harness_args})
 
     set_tests_properties(${TEST_NAME} PROPERTIES
         TIMEOUT ${FOREVER95_CTEST_TIMEOUT_SECONDS}
         LABELS "qemu;${TEST_LABELS}")
+
+    if(TEST_ALSO_CPU)
+        set(twin "${TEST_NAME}.${TEST_ALSO_CPU}")
+
+        add_test(NAME ${twin}
+            COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/run_qemu_test.py"
+                    --log "${log_dir}/${twin}.log" --cpu "${TEST_ALSO_CPU}" ${harness_args})
+
+        set_tests_properties(${twin} PROPERTIES
+            TIMEOUT ${FOREVER95_CTEST_TIMEOUT_SECONDS}
+            LABELS "qemu;cpu${TEST_ALSO_CPU};${TEST_LABELS}")
+    endif()
 endfunction()

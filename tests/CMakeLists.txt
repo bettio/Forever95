@@ -111,6 +111,7 @@ forever95_add_qemu_test(
 
 forever95_add_qemu_test(
     NAME boot.machine_state
+    ALSO_CPU 486
     APP "${FOREVER95_MODULE_PROBE}"
     LABELS "boot"
     EXPECT
@@ -191,6 +192,7 @@ forever95_add_qemu_test(
 # of available RAM lies above the cap.
 forever95_add_qemu_test(
     NAME mm.paging
+    ALSO_CPU 486
     APP "${FOREVER95_MODULE_PROBE}"
     LABELS "mm"
     EXPECT
@@ -215,6 +217,7 @@ forever95_add_qemu_test(
 # the reserved kernel space above the direct map.
 forever95_add_qemu_test(
     NAME mm.page_fault_null
+    ALSO_CPU 486
     APP "${FOREVER95_MODULE_PROBE}"
     LABELS "mm;negative"
     EXPECT_FAILURE
@@ -516,6 +519,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # loaded again, with nothing left behind and nothing changed (ADR-048).
     forever95_add_qemu_test(
         NAME boot.object_reuse
+        ALSO_CPU 486
         APP "${FOREVER95_APP_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
         MEMORY 512
@@ -1383,6 +1387,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # it was filled with before release. Addresses themselves are never asserted.
     forever95_add_qemu_test(
         NAME k32.virtualalloc
+        ALSO_CPU 486
         APP "${FOREVER95_APP_MEM_FIXTURE}"
         LABELS "win32"
         EXPECT
@@ -1564,6 +1569,7 @@ forever95_local_binary(FOREVER95_VC2_HELLO
 if(FOREVER95_VC2_HELLO)
     forever95_add_qemu_test(
         NAME crt.vc2.hello
+        ALSO_CPU 486
         APP "${FOREVER95_VC2_HELLO}"
         LABELS "crt;historical;local"
         EXPECT
@@ -1678,6 +1684,7 @@ forever95_historical_binary(FOREVER95_VC2_D13LIBB
 
 forever95_add_qemu_test(
     NAME dll.vc2.relocated
+    ALSO_CPU 486
     APP "${FOREVER95_VC2_D13RELO}"
     LIBRARIES "${FOREVER95_VC2_D13LIBA}" "${FOREVER95_VC2_D13LIBB}"
     MEMORY 512
@@ -1773,7 +1780,8 @@ forever95_add_w95t_test(P13BASE
 forever95_add_w95t_test(I01HELLO
     "70c2abb50b69b3bd7e6b3947b52cd16caa69926c49830a4db9d75e744fbf99c9")
 forever95_add_w95t_test(I02ECHO
-    "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a")
+    "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a"
+    ALSO_CPU 486)
 forever95_add_w95t_test(I03UPPER
     "20e0bb3c95d91bfb8c36841f66e24cf77c85cecf4fdf1f98ba10682ec19bb3b7")
 
@@ -1782,7 +1790,8 @@ forever95_add_w95t_test(I03UPPER
 # 95's.
 forever95_add_w95t_test(M01VALL
     "b550cdb0cd77cc097029673b82746cfccfcdd46c6fce3b7d44cef32373f8c0fc"
-    UNTIL "base=0x")
+    UNTIL "base=0x"
+    ALSO_CPU 486)
 
 forever95_add_w95t_test(M02VFREE
     "4cf3667d4d15b33388d85c1b1fc128d1f7693d370fbcc5f00603f9f3ffd8086d")
@@ -1798,7 +1807,8 @@ forever95_add_w95t_test(C04ARGV
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
-    "3e3bc98882701dd2cd1f084730936e3816b57d5b58ac44dc55d5a4d599a38bb6")
+    "3e3bc98882701dd2cd1f084730936e3816b57d5b58ac44dc55d5a4d599a38bb6"
+    ALSO_CPU 486)
 forever95_add_w95t_test(C09FMT
     "e948b9142fcc60ab4a0dae425055c17ea32b907867791db563ba61d5d338d982")
 forever95_add_w95t_test(C11CPP
