@@ -60,6 +60,8 @@ void test_imports(void);
 
 void test_codepage(void);
 
+void test_exports(void);
+
 void test_handles(void);
 
 void test_char_device(void);

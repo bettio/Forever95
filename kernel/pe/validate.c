@@ -396,6 +396,8 @@ const char *pe_error_text(pe_error_t error)
         return "RELOC_OUTSIDE_IMAGE";
     case PeUnsupportedRelocType:
         return "UNSUPPORTED_RELOC_TYPE";
+    case PeBadExportDirectory:
+        return "BAD_EXPORT_DIRECTORY";
     }
 
     return "UNKNOWN";

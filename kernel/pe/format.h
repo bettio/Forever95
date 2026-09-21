@@ -26,6 +26,7 @@ extern "C" {
 #define IMAGE_NT_OPTIONAL_HDR64_MAGIC 0x020B
 #define IMAGE_SUBSYSTEM_WINDOWS_CUI 3
 #define IMAGE_NUMBEROF_DIRECTORY_ENTRIES 16
+#define IMAGE_DIRECTORY_ENTRY_EXPORT 0
 #define IMAGE_DIRECTORY_ENTRY_IMPORT 1
 #define IMAGE_DIRECTORY_ENTRY_BASERELOC 5
 #define IMAGE_DIRECTORY_ENTRY_TLS 9
@@ -76,6 +77,20 @@ extern "C" {
 #define PE_IMPORT_FIRST_THUNK_OFFSET 16
 
 #define PE_THUNK_SIZE 4
+
+#define PE_EXPORT_DIRECTORY_SIZE 40
+#define PE_EXPORT_BASE_OFFSET 16
+#define PE_EXPORT_NUMBER_OF_FUNCTIONS_OFFSET 20
+#define PE_EXPORT_NUMBER_OF_NAMES_OFFSET 24
+#define PE_EXPORT_ADDRESS_OF_FUNCTIONS_OFFSET 28
+#define PE_EXPORT_ADDRESS_OF_NAMES_OFFSET 32
+#define PE_EXPORT_ADDRESS_OF_NAME_ORDINALS_OFFSET 36
+#define PE_EXPORT_FUNCTION_SIZE 4
+#define PE_EXPORT_NAME_SIZE 4
+#define PE_EXPORT_NAME_ORDINAL_SIZE 2
+
+/* An ordinal is 16 bits wide, so no export table can usefully be longer. */
+#define PE_MAX_EXPORTS 65536U
 
 #define PE_BASE_RELOCATION_SIZE 8
 #define PE_BASE_RELOCATION_VIRTUAL_ADDRESS_OFFSET 0
@@ -176,6 +191,21 @@ typedef struct
 
 typedef struct
 {
+    uint32_t Characteristics;
+    uint32_t TimeDateStamp;
+    uint16_t MajorVersion;
+    uint16_t MinorVersion;
+    uint32_t Name;
+    uint32_t Base;
+    uint32_t NumberOfFunctions;
+    uint32_t NumberOfNames;
+    uint32_t AddressOfFunctions;
+    uint32_t AddressOfNames;
+    uint32_t AddressOfNameOrdinals;
+} IMAGE_EXPORT_DIRECTORY;
+
+typedef struct
+{
     uint8_t Name[IMAGE_SIZEOF_SHORT_NAME];
     uint32_t VirtualSize;
     uint32_t VirtualAddress;
@@ -236,6 +266,23 @@ _Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, FirstThunk) == PE_IMPORT_FIRST_
                "FirstThunk offset");
 _Static_assert(offsetof(IMAGE_IMPORT_BY_NAME, Name) == PE_IMPORT_BY_NAME_NAME_OFFSET,
                "the imported name follows the hint");
+_Static_assert(sizeof(IMAGE_EXPORT_DIRECTORY) == PE_EXPORT_DIRECTORY_SIZE,
+               "IMAGE_EXPORT_DIRECTORY is 40 bytes on disk");
+_Static_assert(offsetof(IMAGE_EXPORT_DIRECTORY, Base) == PE_EXPORT_BASE_OFFSET, "Base offset");
+_Static_assert(offsetof(IMAGE_EXPORT_DIRECTORY, NumberOfFunctions) ==
+                   PE_EXPORT_NUMBER_OF_FUNCTIONS_OFFSET,
+               "NumberOfFunctions offset");
+_Static_assert(offsetof(IMAGE_EXPORT_DIRECTORY, NumberOfNames) == PE_EXPORT_NUMBER_OF_NAMES_OFFSET,
+               "NumberOfNames offset");
+_Static_assert(offsetof(IMAGE_EXPORT_DIRECTORY, AddressOfFunctions) ==
+                   PE_EXPORT_ADDRESS_OF_FUNCTIONS_OFFSET,
+               "AddressOfFunctions offset");
+_Static_assert(offsetof(IMAGE_EXPORT_DIRECTORY, AddressOfNames) ==
+                   PE_EXPORT_ADDRESS_OF_NAMES_OFFSET,
+               "AddressOfNames offset");
+_Static_assert(offsetof(IMAGE_EXPORT_DIRECTORY, AddressOfNameOrdinals) ==
+                   PE_EXPORT_ADDRESS_OF_NAME_ORDINALS_OFFSET,
+               "AddressOfNameOrdinals offset");
 
 typedef enum
 {
@@ -269,7 +316,8 @@ typedef enum
     PeTlsUnsupported,
     PeBadRelocBlock,
     PeRelocOutsideImage,
-    PeUnsupportedRelocType
+    PeUnsupportedRelocType,
+    PeBadExportDirectory
 } pe_error_t;
 
 /**
@@ -430,6 +478,78 @@ bool pe_is_relocatable(const PeHeaders *headers);
  */
 pe_error_t pe_relocate_image(const PeHeaders *headers, void *image, uint32_t image_size,
                              uint32_t load_base);
+
+/*
+ * An export table that has been checked from end to end, so a lookup can
+ * follow its RVAs without checking each one again. Offsets, not pointers,
+ * because it describes a mapped image that the caller owns.
+ */
+typedef struct
+{
+    uint32_t directory_rva;
+    uint32_t directory_size;
+    uint32_t ordinal_base;
+    uint32_t functions_len;
+    uint32_t names_len;
+    uint32_t functions_rva;
+    uint32_t names_rva;
+    uint32_t name_ordinals_rva;
+} PeExports;
+
+typedef enum
+{
+    PeExportFound,
+    PeExportMissing,
+    PeExportForwarded
+} pe_export_lookup_t;
+
+/**
+ * @brief Check a mapped image's export directory before anything looks in it
+ *
+ * Every table the directory names has to lie inside the image, every name
+ * ordinal has to index the function table, every name has to end inside the
+ * image, and every function RVA has to be inside it or 0. An image without an
+ * export directory has an empty table, which is not an error (ADR-043).
+ *
+ * @param directory The image's export data directory entry
+ * @param image Start of the mapped image
+ * @param image_size SizeOfImage
+ * @param[out] out The checked table, valid only on PeOk
+ * @return PeOk, or PeBadExportDirectory
+ */
+pe_error_t pe_exports_read(IMAGE_DATA_DIRECTORY directory, const void *image, uint32_t image_size,
+                           PeExports *out);
+
+/**
+ * @brief Find an export by name
+ *
+ * The name table is sorted, which the format requires, so the search is binary
+ * and compares bytes, case included. An unsorted table is not detected; it
+ * simply fails to find names, as it would on Windows.
+ *
+ * @param exports A table pe_exports_read accepted for this image
+ * @param image Start of the mapped image
+ * @param name NUL-terminated name to look for
+ * @param[out] rva_out The export's RVA when it is found
+ * @return PeExportFound, PeExportMissing, or PeExportForwarded when the RVA
+ * names a forwarder string rather than code or data
+ */
+pe_export_lookup_t pe_exports_find_name(const PeExports *exports, const void *image,
+                                        const char *name, uint32_t *rva_out);
+
+/**
+ * @brief Find an export by ordinal
+ *
+ * @param exports A table pe_exports_read accepted for this image
+ * @param image Start of the mapped image
+ * @param ordinal The ordinal as a caller spells it, before the table's Base is
+ * taken off
+ * @param[out] rva_out The export's RVA when it is found
+ * @return PeExportFound, PeExportMissing for an ordinal outside the table or a
+ * gap in it, or PeExportForwarded
+ */
+pe_export_lookup_t pe_exports_find_ordinal(const PeExports *exports, const void *image,
+                                           uint32_t ordinal, uint32_t *rva_out);
 
 #ifdef __cplusplus
 }
