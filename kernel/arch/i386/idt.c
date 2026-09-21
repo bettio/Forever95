@@ -118,14 +118,6 @@ static void (*const exception_stubs[IDT_CPU_EXCEPTION_VECTORS])(void) = {
     STUB_ENTRY(24), STUB_ENTRY(25), STUB_ENTRY(26), STUB_ENTRY(27), STUB_ENTRY(28), STUB_ENTRY(29),
     STUB_ENTRY(30), STUB_ENTRY(31)};
 
-static uint32_t read_cr2(void)
-{
-    uint32_t value;
-    __asm__ __volatile__("mov %%cr2, %0" : "=r"(value));
-
-    return value;
-}
-
 static void set_gate(size_t vector, void (*handler)(void))
 {
     uint32_t offset = (uint32_t) (uintptr_t) handler;
@@ -157,7 +149,7 @@ static void report_fault(const ExceptionFrame *frame)
 
     if (frame->vector == 14) {
         serial_write("CR2: ");
-        serial_write_hex8(read_cr2());
+        serial_write_hex8(cpu_read_cr2());
         serial_putc('\n');
     }
 }

@@ -13,6 +13,9 @@ extern "C" {
 
 #include <stdint.h>
 
+/* CR0.PG: paging is on. */
+#define CPU_CR0_PAGING 0x80000000U
+
 /**
  * @brief Read the current stack pointer
  */
@@ -22,6 +25,66 @@ static inline uint32_t cpu_stack_pointer(void)
     __asm__ __volatile__("mov %%esp, %0" : "=r"(esp));
 
     return esp;
+}
+
+/**
+ * @brief Read CR0, the protection and paging controls
+ */
+static inline uint32_t cpu_read_cr0(void)
+{
+    uint32_t value;
+    __asm__ __volatile__("mov %%cr0, %0" : "=r"(value));
+
+    return value;
+}
+
+/**
+ * @brief Write CR0
+ */
+static inline void cpu_write_cr0(uint32_t value)
+{
+    __asm__ __volatile__("mov %0, %%cr0" : : "r"(value) : "memory");
+}
+
+/**
+ * @brief Read CR2, the linear address of the last page fault
+ */
+static inline uint32_t cpu_read_cr2(void)
+{
+    uint32_t value;
+    __asm__ __volatile__("mov %%cr2, %0" : "=r"(value));
+
+    return value;
+}
+
+/**
+ * @brief Read CR3, the physical address of the active page directory
+ */
+static inline uint32_t cpu_read_cr3(void)
+{
+    uint32_t value;
+    __asm__ __volatile__("mov %%cr3, %0" : "=r"(value));
+
+    return value;
+}
+
+/**
+ * @brief Load a page directory, which also discards every cached translation
+ */
+static inline void cpu_write_cr3(uint32_t value)
+{
+    __asm__ __volatile__("mov %0, %%cr3" : : "r"(value) : "memory");
+}
+
+/**
+ * @brief Discard every cached translation
+ *
+ * By reloading CR3, the only way an 80386 has. INVLPG is an Intel486
+ * addition, and the strict profile never depends on it (ADR-053).
+ */
+static inline void cpu_flush_tlb(void)
+{
+    cpu_write_cr3(cpu_read_cr3());
 }
 
 /**
