@@ -30,7 +30,7 @@ static PhysRange range_of(uint32_t base, uint32_t size)
     return range;
 }
 
-static void record(PhysRange range, void *context)
+static void record_released(PhysRange range, void *context)
 {
     Recorded *recorded = context;
 
@@ -38,6 +38,21 @@ static void record(PhysRange range, void *context)
         recorded->ranges[recorded->len] = range;
     }
     recorded->len++;
+}
+
+static bool record(PhysRange range, void *context)
+{
+    record_released(range, context);
+
+    return true;
+}
+
+/* Accepts the first range it is given and refuses the next. */
+static bool refuse_second(PhysRange range, void *context)
+{
+    record_released(range, context);
+
+    return ((Recorded *) context)->len < 2;
 }
 
 /* One 64 MiB region starting at 1 MiB, which is the shape QEMU reports. */
@@ -118,7 +133,12 @@ static void test_decommit(void)
     regions_reserve(&map, 0, 16 * KIB, &base);
     regions_commit(&map, base, 16 * KIB, record, &recorded);
 
-    host_expect("decommit middle page", regions_decommit(&map, base + 0x1000, 0x1000) == RegionsOk);
+    recorded.len = 0;
+    host_expect("decommit middle page", regions_decommit(&map, base + 0x1000, 0x1000,
+                                                         record_released, &recorded) == RegionsOk);
+    host_expect("the decommitted page reported", recorded.len == 1 &&
+                                                     recorded.ranges[0].base == base + 0x1000 &&
+                                                     recorded.ranges[0].size == REGIONS_PAGE_SIZE);
     host_expect("middle page back to reserved",
                 !regions_is_committed(&map, range_of(base + 0x1000, 0x1000)));
     host_expect("neighbours still committed",
@@ -130,6 +150,42 @@ static void test_decommit(void)
     regions_commit(&map, base, 16 * KIB, record, &recorded);
     host_expect("recommit reports only the decommitted page",
                 recorded.len == 1 && recorded.ranges[0].base == base + 0x1000);
+
+    regions_decommit(&map, base + 0x1000, 0x1000, record_released, &recorded);
+    recorded.len = 0;
+    host_expect("decommit across a hole",
+                regions_decommit(&map, base, 16 * KIB, record_released, &recorded) == RegionsOk);
+    host_expect("only committed pages reported", recorded.len == 2);
+    host_expect_u32("first committed run", recorded.ranges[0].base, base);
+    host_expect_u32("first run size", recorded.ranges[0].size, REGIONS_PAGE_SIZE);
+    host_expect_u32("second committed run", recorded.ranges[1].base, base + 0x2000);
+    host_expect_u32("second run size", recorded.ranges[1].size, 0x2000);
+
+    recorded.len = 0;
+    regions_decommit(&map, base, 16 * KIB, record_released, &recorded);
+    host_expect("nothing committed, nothing reported", recorded.len == 0);
+}
+
+static void test_refused_commit(void)
+{
+    PhysAllocator allocator;
+    RegionMap map;
+    with_memory(&allocator, &map);
+
+    uint32_t base = 0;
+    Recorded recorded = {0};
+    regions_reserve(&map, 0, 16 * KIB, &base);
+    regions_commit(&map, base + 0x1000, 0x1000, record, &recorded);
+
+    recorded.len = 0;
+    host_expect("refused commit fails",
+                regions_commit(&map, base, 16 * KIB, refuse_second, &recorded) == RegionsNoMemory);
+    host_expect("both gaps were offered", recorded.len == 2);
+    host_expect("no new page committed",
+                !regions_is_committed(&map, range_of(base, 0x1000)) &&
+                    !regions_is_committed(&map, range_of(base + 0x2000, 0x1000)));
+    host_expect("the page committed before stays",
+                regions_is_committed(&map, range_of(base + 0x1000, 0x1000)));
 }
 
 static void test_release_restores_memory(void)
@@ -147,7 +203,11 @@ static void test_release_restores_memory(void)
     regions_commit(&map, base, 64 * KIB, record, &recorded);
     host_expect("reservation takes memory", phys_available_bytes(&allocator) < before);
 
-    host_expect("release", regions_release(&map, base) == RegionsOk);
+    recorded.len = 0;
+    host_expect("release", regions_release(&map, base, record_released, &recorded) == RegionsOk);
+    host_expect("its committed pages reported", recorded.len == 1 &&
+                                                    recorded.ranges[0].base == base &&
+                                                    recorded.ranges[0].size == 64 * KIB);
     host_expect_u64("every byte returned", phys_available_bytes(&allocator), before);
     host_expect("no fragment left behind", phys_available_count(&allocator) == fragments);
     host_expect("region gone", regions_lookup(&map, base) == NULL);
@@ -187,12 +247,14 @@ static void test_refusals(void)
                     RegionsInvalidAddress);
     host_expect("nothing reported for a refused commit", recorded.len == 0);
     host_expect("decommit unreserved memory",
-                regions_decommit(&map, 0x00200000, 0x1000) == RegionsInvalidAddress);
+                regions_decommit(&map, 0x00200000, 0x1000, record_released, &recorded) ==
+                    RegionsInvalidAddress);
 
     host_expect("release inside a reservation",
-                regions_release(&map, base + REGIONS_PAGE_SIZE) == RegionsInvalidAddress);
-    host_expect("release unreserved memory",
-                regions_release(&map, 0x00200000) == RegionsInvalidAddress);
+                regions_release(&map, base + REGIONS_PAGE_SIZE, record_released, &recorded) ==
+                    RegionsInvalidAddress);
+    host_expect("release unreserved memory", regions_release(&map, 0x00200000, record_released,
+                                                             &recorded) == RegionsInvalidAddress);
     host_expect("refused release keeps the reservation", regions_lookup(&map, base) != NULL);
 }
 
@@ -204,6 +266,7 @@ static void test_table_exhaustion(void)
 
     uint32_t first = 0;
     uint32_t base = 0;
+    Recorded recorded = {0};
     regions_reserve(&map, 0, 1, &first);
     for (int i = 1; i < REGIONS_CAPACITY; i++) {
         regions_reserve(&map, 0, 1, &base);
@@ -214,7 +277,8 @@ static void test_table_exhaustion(void)
     host_expect_u64("refusal takes no memory", phys_available_bytes(&allocator), before);
     host_expect("live region untouched", regions_lookup(&map, first) != NULL);
 
-    host_expect("release frees a slot", regions_release(&map, first) == RegionsOk);
+    host_expect("release frees a slot",
+                regions_release(&map, first, record_released, &recorded) == RegionsOk);
     host_expect("slot reusable", regions_reserve(&map, 0, 1, &base) == RegionsOk);
 }
 
@@ -248,9 +312,10 @@ static void test_image_is_never_handed_out(void)
     host_expect("image cannot be committed", regions_commit(&map, image.base, 0x1000, record,
                                                             &recorded) == RegionsInvalidAddress);
     host_expect("image cannot be decommitted",
-                regions_decommit(&map, image.base, 0x1000) == RegionsInvalidAddress);
-    host_expect("image cannot be released",
-                regions_release(&map, image.base) == RegionsInvalidAddress);
+                regions_decommit(&map, image.base, 0x1000, record_released, &recorded) ==
+                    RegionsInvalidAddress);
+    host_expect("image cannot be released", regions_release(&map, image.base, record_released,
+                                                            &recorded) == RegionsInvalidAddress);
 
     /* The real boot: the loader holds it already, and claiming again is fine. */
     RegionMap again;
@@ -292,6 +357,7 @@ void test_regions(void)
     test_reserve_alignment();
     test_commit_reports_new_pages_only();
     test_decommit();
+    test_refused_commit();
     test_release_restores_memory();
     test_refusals();
     test_table_exhaustion();

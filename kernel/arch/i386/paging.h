@@ -39,6 +39,24 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
  */
 VmSpace *paging_kernel_space(void);
 
+/**
+ * @brief Make a range the program uses reachable at its own address
+ *
+ * Until each process has its own address space, a Win32 address is the
+ * physical address it was placed at, and it is mapped there explicitly, one
+ * range at a time, rather than by mapping all of RAM (ADR-051). Supervisor,
+ * because the program still runs at CPL 0.
+ *
+ * @param range A page-aligned physical range; its size is rounded up to a page
+ * @return Whether every page could be mapped; nothing stays mapped if not
+ */
+bool paging_map_win32(PhysRange range);
+
+/**
+ * @brief Remove what paging_map_win32 mapped, skipping pages it did not
+ */
+void paging_unmap_win32(PhysRange range);
+
 #ifdef __cplusplus
 }
 #endif

@@ -15,6 +15,7 @@
 #include "kernel32.h"
 
 #include "libk.h"
+#include "paging.h"
 #include "physmap.h"
 #include "process.h"
 #include "regions.h"
@@ -22,11 +23,55 @@
 
 #define MEM_ALLOCATION_TYPES (MEM_RESERVE | MEM_COMMIT)
 
-static void zero_committed(PhysRange range, void *context)
+static bool commit_pages(PhysRange range, void *context)
 {
     (void) context;
 
+    if (!paging_map_win32(range)) {
+        return false;
+    }
+
     memset(phys_to_virt(range.base), 0, range.size);
+
+    return true;
+}
+
+static void decommit_pages(PhysRange range, void *context)
+{
+    (void) context;
+
+    paging_unmap_win32(range);
+}
+
+/*
+ * A commit refused part way has mapped the gaps before the one that failed,
+ * but committed none of them. Those are exactly the pages of the span the
+ * region map still calls uncommitted, since nothing else maps inside a
+ * reservation.
+ */
+static void unmap_refused_commit(const RegionMap *map, uint32_t address, uint32_t size)
+{
+    uint32_t page = address & ~(REGIONS_PAGE_SIZE - 1);
+    uint64_t end = (uint64_t) address + size;
+
+    for (; page < end; page += REGIONS_PAGE_SIZE) {
+        PhysRange range = {page, REGIONS_PAGE_SIZE};
+
+        if (!regions_is_committed(map, range)) {
+            paging_unmap_win32(range);
+        }
+    }
+}
+
+static regions_error_t commit_span(RegionMap *map, uint32_t address, uint32_t size)
+{
+    regions_error_t error = regions_commit(map, address, size, commit_pages, NULL);
+
+    if (error == RegionsNoMemory) {
+        unmap_refused_commit(map, address, size);
+    }
+
+    return error;
 }
 
 /*
@@ -68,7 +113,7 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     bool reserve = (flAllocationType & MEM_RESERVE) != 0 || address == 0;
 
     if (!reserve) {
-        regions_error_t error = regions_commit(map, address, dwSize, zero_committed, NULL);
+        regions_error_t error = commit_span(map, address, dwSize);
         if (error != RegionsOk) {
             thread_set_last_error(error_code(error));
             return NULL;
@@ -87,10 +132,10 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     if (commit) {
         uint32_t from = address == 0 ? base : address;
 
-        error = regions_commit(map, from, dwSize, zero_committed, NULL);
+        error = commit_span(map, from, dwSize);
         if (error != RegionsOk) {
             /* Half an allocation is not one the caller can ever free. */
-            regions_release(map, base);
+            regions_release(map, base, decommit_pages, NULL);
             thread_set_last_error(error_code(error));
             return NULL;
         }
@@ -112,14 +157,14 @@ BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType)
             return FALSE;
         }
 
-        error = regions_release(map, address);
+        error = regions_release(map, address, decommit_pages, NULL);
     } else if (dwFreeType == MEM_DECOMMIT) {
         if (dwSize == 0) {
             thread_set_last_error(ERROR_INVALID_PARAMETER);
             return FALSE;
         }
 
-        error = regions_decommit(map, address, dwSize);
+        error = regions_decommit(map, address, dwSize, decommit_pages, NULL);
     } else {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;

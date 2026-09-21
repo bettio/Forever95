@@ -16,11 +16,13 @@
 #include "cpu.h"
 #include "exports.h"
 #include "format.h"
+#include "frames.h"
 #include "gdt.h"
 #include "idt.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "modules.h"
+#include "paging.h"
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
@@ -1746,6 +1748,50 @@ static void run_crt_hello_checks(const SuiteContext *context)
  * here the program cannot see, since the physical allocator refuses its range
  * either way, so the kernel checks that itself.
  */
+static bool is_page_mapped_at_itself(uint32_t address)
+{
+    uint32_t pa;
+
+    return vm_lookup(paging_kernel_space(), address, &pa, NULL) && pa == address;
+}
+
+static bool is_page_unmapped(uint32_t address)
+{
+    return !vm_lookup(paging_kernel_space(), address, NULL, NULL);
+}
+
+/*
+ * Only committed pages are mapped, each where it was placed, and every page
+ * table taken for them is given back with the reservation (ADR-051).
+ */
+static bool is_win32_mapping_exact(const SuiteContext *context)
+{
+    size_t frames = frame_free_count(context->allocator);
+    uint32_t base = (uint32_t) (uintptr_t) k32_VirtualAlloc(NULL, 3 * REGIONS_PAGE_SIZE,
+                                                            MEM_RESERVE, PAGE_NOACCESS);
+    uint32_t middle = base + REGIONS_PAGE_SIZE;
+    uint32_t last = base + 2 * REGIONS_PAGE_SIZE;
+
+    if (base == 0) {
+        return false;
+    }
+
+    bool reserved = is_page_unmapped(base) && is_page_unmapped(middle) && is_page_unmapped(last);
+    bool committed =
+        k32_VirtualAlloc((void *) (uintptr_t) middle, 1, MEM_COMMIT, PAGE_READWRITE) != NULL &&
+        is_page_mapped_at_itself(middle) && is_page_unmapped(base) && is_page_unmapped(last);
+    bool decommitted =
+        k32_VirtualFree((void *) (uintptr_t) middle, 1, MEM_DECOMMIT) && is_page_unmapped(middle);
+    bool recommitted = k32_VirtualAlloc((void *) (uintptr_t) base, 3 * REGIONS_PAGE_SIZE,
+                                        MEM_COMMIT, PAGE_READWRITE) != NULL &&
+                       is_page_mapped_at_itself(base) && is_page_mapped_at_itself(last);
+    bool released = k32_VirtualFree((void *) (uintptr_t) base, 0, MEM_RELEASE) &&
+                    is_page_unmapped(base) && is_page_unmapped(middle) && is_page_unmapped(last);
+
+    return reserved && committed && decommitted && recommitted && released &&
+           frame_free_count(context->allocator) == frames;
+}
+
 static void run_virtual_alloc_checks(const SuiteContext *context)
 {
     static const AppCheck memory_checks[] = {
@@ -1774,6 +1820,7 @@ static void run_virtual_alloc_checks(const SuiteContext *context)
     qemu_test_check("image_registered", image != NULL && image->kind == RegionImage &&
                                             image->range.base == loaded_image.image.base &&
                                             image->range.size == loaded_image.image.size);
+    qemu_test_check("win32_mapped", is_win32_mapping_exact(context));
 }
 
 /*

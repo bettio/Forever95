@@ -69,12 +69,22 @@ typedef struct
 } RegionMap;
 
 /**
- * @brief Called with each range whose pages have just become committed
+ * @brief Called with each range whose pages are about to become committed
  *
  * Only pages that were not committed before are reported, so a caller that
  * zeroes them never wipes a page the program is already using.
+ *
+ * @return Whether the pages could be made ready; false fails the commit
  */
-typedef void (*regions_commit_fn)(PhysRange range, void *context);
+typedef bool (*regions_commit_fn)(PhysRange range, void *context);
+
+/**
+ * @brief Called with each committed range that stops being committed
+ *
+ * Only pages that were committed are reported, so a caller that unmaps them is
+ * told exactly what it mapped.
+ */
+typedef void (*regions_decommit_fn)(PhysRange range, void *context);
 
 /**
  * @brief Start an empty map whose reservations are claimed from allocator
@@ -123,11 +133,14 @@ regions_error_t regions_reserve(RegionMap *map, uint32_t address, uint32_t size,
  * @brief Commit the pages covering [address, address + size)
  *
  * Committing a page that is already committed succeeds and leaves it alone.
+ * When on_commit refuses a range, no page of the span becomes committed, and
+ * undoing what it did for the ranges before is the caller's business.
  *
  * @param size Bytes requested, non-zero
  * @param on_commit Receives each newly committed range, before this returns
  * @return RegionsOk, RegionsInvalidAddress when the pages are not all inside
  *         one reservation, or RegionsNoMemory when the committed set is full
+ *         or on_commit refused
  */
 regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size,
                                regions_commit_fn on_commit, void *context);
@@ -136,19 +149,24 @@ regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size,
  * @brief Return the pages covering [address, address + size) to reserved
  *
  * @param size Bytes requested, non-zero
+ * @param on_decommit Receives each committed range that stops being committed,
+ *        once the decommit can no longer fail
  * @return RegionsOk, RegionsInvalidAddress when the pages are not all inside
  *         one reservation, or RegionsNoMemory when the committed set is full
  */
-regions_error_t regions_decommit(RegionMap *map, uint32_t address, uint32_t size);
+regions_error_t regions_decommit(RegionMap *map, uint32_t address, uint32_t size,
+                                 regions_decommit_fn on_decommit, void *context);
 
 /**
  * @brief Release a whole reservation and its physical memory
  *
  * @param base Base of the reservation, exactly as regions_reserve gave it
+ * @param on_decommit Receives each range of it that was committed
  * @return RegionsOk, RegionsInvalidAddress when no reservation starts at
  *         base, or RegionsNoMemory
  */
-regions_error_t regions_release(RegionMap *map, uint32_t base);
+regions_error_t regions_release(RegionMap *map, uint32_t base, regions_decommit_fn on_decommit,
+                                void *context);
 
 /**
  * @brief The region containing address, or NULL

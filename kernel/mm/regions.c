@@ -202,15 +202,15 @@ regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size,
         if (entry.base >= end) {
             break;
         }
-        if (entry.base > cursor) {
-            on_commit(range_make(cursor, entry.base), context);
+        if (entry.base > cursor && !on_commit(range_make(cursor, entry.base), context)) {
+            return RegionsNoMemory;
         }
 
         cursor = range_end(entry);
     }
 
-    if (cursor < end) {
-        on_commit(range_make(cursor, end), context);
+    if (cursor < end && !on_commit(range_make(cursor, end), context)) {
+        return RegionsNoMemory;
     }
 
     range_set_insert(map->committed, &map->committed_len, REGIONS_COMMITTED_CAPACITY, span);
@@ -218,21 +218,43 @@ regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size,
     return RegionsOk;
 }
 
-regions_error_t regions_decommit(RegionMap *map, uint32_t address, uint32_t size)
+static void report_committed(const RegionMap *map, PhysRange span, regions_decommit_fn on_decommit,
+                             void *context)
+{
+    uint64_t end = range_end(span);
+
+    for (size_t i = 0; i < map->committed_len; i++) {
+        PhysRange entry = map->committed[i];
+        uint64_t from = entry.base > span.base ? entry.base : span.base;
+        uint64_t to = range_end(entry) < end ? range_end(entry) : end;
+
+        if (from < to) {
+            on_decommit(range_make(from, to), context);
+        }
+    }
+}
+
+regions_error_t regions_decommit(RegionMap *map, uint32_t address, uint32_t size,
+                                 regions_decommit_fn on_decommit, void *context)
 {
     PhysRange span;
     if (!page_span(address, size, &span) || reservation_containing(map, span) == NULL) {
         return RegionsInvalidAddress;
     }
 
-    if (!range_set_remove(map->committed, &map->committed_len, REGIONS_COMMITTED_CAPACITY, span)) {
+    /* Checked first, so nothing is reported for a decommit that then fails. */
+    if (!removal_fits(map, span)) {
         return RegionsNoMemory;
     }
+
+    report_committed(map, span, on_decommit, context);
+    range_set_remove(map->committed, &map->committed_len, REGIONS_COMMITTED_CAPACITY, span);
 
     return RegionsOk;
 }
 
-regions_error_t regions_release(RegionMap *map, uint32_t base)
+regions_error_t regions_release(RegionMap *map, uint32_t base, regions_decommit_fn on_decommit,
+                                void *context)
 {
     Region *region = NULL;
 
@@ -261,6 +283,7 @@ regions_error_t regions_release(RegionMap *map, uint32_t base)
         return error;
     }
 
+    report_committed(map, region->range, on_decommit, context);
     range_set_remove(map->committed, &map->committed_len, REGIONS_COMMITTED_CAPACITY,
                      region->range);
     region->used = false;

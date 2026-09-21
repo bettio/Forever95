@@ -61,3 +61,14 @@ VmSpace *paging_kernel_space(void)
 {
     return &kernel_space;
 }
+
+bool paging_map_win32(PhysRange range)
+{
+    return vm_map_range(&kernel_space, range.base, range.base, page_up(range.size),
+                        VmPageWritable) == VmOk;
+}
+
+void paging_unmap_win32(PhysRange range)
+{
+    vm_unmap_range(&kernel_space, range.base, page_up(range.size));
+}

@@ -7,6 +7,7 @@
 #include "app_load.h"
 
 #include "libk.h"
+#include "paging.h"
 #include "physmap.h"
 
 /* The Win32 allocation granularity, which every image base keeps to. */
@@ -16,6 +17,11 @@ pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out)
 {
     if (phys_allocate_aligned_range(allocator, APP_STACK_SIZE, APP_STACK_ALIGNMENT, out) !=
         PhysOk) {
+        return PeOutOfMemory;
+    }
+
+    if (!paging_map_win32(*out)) {
+        phys_release_range(allocator, *out);
         return PeOutOfMemory;
     }
 
@@ -48,6 +54,32 @@ static pe_error_t place_image(PhysAllocator *allocator, const PeHeaders *headers
     }
 
     return PeOk;
+}
+
+/*
+ * Mapped as soon as it is placed, and unmapped before it is released, so the
+ * program's view of its image is always exactly the range the loader holds.
+ */
+static pe_error_t place_and_map_image(PhysAllocator *allocator, const PeHeaders *headers,
+                                      PhysRange *out)
+{
+    pe_error_t error = place_image(allocator, headers, out);
+    if (error != PeOk) {
+        return error;
+    }
+
+    if (!paging_map_win32(*out)) {
+        phys_release_range(allocator, *out);
+        return PeOutOfMemory;
+    }
+
+    return PeOk;
+}
+
+static void unmap_and_release_image(PhysAllocator *allocator, PhysRange image)
+{
+    paging_unmap_win32(image);
+    phys_release_range(allocator, image);
 }
 
 /*
@@ -88,7 +120,7 @@ pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_
      * long as the kernel runs, so it cannot be in the image's way and nothing
      * placed here can land on it (ADR-048).
      */
-    error = place_image(allocator, &loaded.headers, &loaded.image);
+    error = place_and_map_image(allocator, &loaded.headers, &loaded.image);
     if (error != PeOk) {
         return error;
     }
@@ -117,7 +149,7 @@ pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_
     return PeOk;
 
 cleanup:
-    phys_release_range(allocator, loaded.image);
+    unmap_and_release_image(allocator, loaded.image);
 
     return error;
 }
@@ -131,14 +163,14 @@ pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *
     }
 
     /* The file is a boot object, so it cannot be in the image's way (ADR-048). */
-    error = place_image(allocator, headers, image);
+    error = place_and_map_image(allocator, headers, image);
     if (error != PeOk) {
         return error;
     }
 
     error = build_image(headers, file, *image);
     if (error != PeOk) {
-        phys_release_range(allocator, *image);
+        unmap_and_release_image(allocator, *image);
     }
 
     return error;
@@ -146,5 +178,5 @@ pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *
 
 void app_unmap_library(PhysAllocator *allocator, PhysRange image)
 {
-    phys_release_range(allocator, image);
+    unmap_and_release_image(allocator, image);
 }
