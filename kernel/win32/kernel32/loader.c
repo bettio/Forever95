@@ -109,7 +109,6 @@ static DWORD load_error(pe_error_t error)
     case PeDllInitFailed:
         return ERROR_DLL_INIT_FAILED;
     case PeOutOfMemory:
-    case PeImageNotRam:
     case PePreferredBaseUnavailable:
     case PeTooManyImportDlls:
         return ERROR_NOT_ENOUGH_MEMORY;

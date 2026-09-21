@@ -7,7 +7,6 @@
 #include "modules.h"
 
 #include "libk.h"
-#include "physmap.h"
 
 #define DEFAULT_EXTENSION ".DLL"
 
@@ -57,6 +56,16 @@ bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE])
     out[total] = '\0';
 
     return true;
+}
+
+/*
+ * A module's image is read where the program sees it, which works because the
+ * program's directory is loaded whenever a module is loaded or looked up
+ * (ADR-054).
+ */
+static void *image_of(const Module *module)
+{
+    return (void *) (uintptr_t) module->image.base;
 }
 
 static int find_loaded(const ModuleRegistry *registry, const char *canonical)
@@ -189,7 +198,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
         return error;
     }
 
-    void *image = phys_to_virt(module->image.base);
+    void *image = image_of(module);
 
     error = pe_exports_read(module->headers.data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], image,
                             module->image.size, &module->exports);
@@ -350,7 +359,7 @@ const Module *modules_find_handle(const ModuleRegistry *registry, uint32_t base)
 pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_t ordinal,
                           uint32_t *address_out)
 {
-    const void *image = phys_to_virt(module->image.base);
+    const void *image = image_of(module);
     uint32_t rva;
     pe_export_lookup_t found;
 

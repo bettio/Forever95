@@ -17,12 +17,11 @@ extern "C" {
 
 /*
  * What the loader leaves behind: the parsed headers, the file it was mapped
- * from, the image range it now holds, and where execution will start. The
- * image range is kept because the Win32 region allocator has to be told about
- * it at M11, or VirtualAlloc could hand back addresses inside the running
- * program (ADR-011).
- */
-/*
+ * from, the image's range of the program's address space, and where execution
+ * will start. The image is a region of that space from the moment it is
+ * placed, so VirtualAlloc can never hand out addresses inside it (ADR-011,
+ * ADR-054).
+ *
  * headers.image_base stays the preferred base the file asked for, and image is
  * where the image actually is. The two differ only for an image that was
  * relocated.
@@ -59,19 +58,18 @@ pe_error_t app_reserve_stack(AddressSpace *space, PhysRange *out);
 /**
  * @brief Validate a boot module and build its image, relocated if it has to be
  *
- * The image goes at its preferred base when that range is free. Otherwise an
- * image with a relocation table goes wherever there is room and is rebased
- * there, and one without is refused (ADR-036).
+ * The image goes at its preferred base when that range of the private arena is
+ * free. Otherwise an image with a relocation table goes to the lowest free slot
+ * and is rebased there, and one without is refused (ADR-036, ADR-054). It is
+ * written through its own addresses, so the space must be the one loaded.
  *
- * The file is a boot object, already in memory the kernel owns and holds, so
- * where the bootloader happened to place the module cannot collide with where
- * the image has to go (ADR-048).
+ * The file is a boot object, read in place and never written (ADR-048).
  *
  * The import resolver is passed in rather than reached for, so that this
  * layer joins mm and pe without either of them, or itself, having to know
  * what the Win32 entry points do (ADR-022).
  *
- * @param allocator Physical ranges, updated to hold the image
+ * @param space The program's address space, loaded in CR3
  * @param file The executable's bytes, which stay the caller's
  * @param resolver Supplies the address for each import
  * @param context Passed to the resolver
@@ -79,7 +77,7 @@ pe_error_t app_reserve_stack(AddressSpace *space, PhysRange *out);
  * @param[out] imports Receives the import counts, and the name that failed if one did
  * @return PeOk, or the reason the application could not be loaded
  */
-pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_t resolver,
+pe_error_t app_load_image(AddressSpace *space, PhysRange file, pe_resolver_t resolver,
                           void *context, LoadedImage *out, PeImportSummary *imports);
 
 /**
@@ -90,20 +88,20 @@ pe_error_t app_load_image(PhysAllocator *allocator, PhysRange file, pe_resolver_
  * the caller, which has to register the DLL before resolving them so that
  * DLLs that import each other load once each.
  *
- * @param allocator Physical ranges, updated to hold the image
+ * @param space The program's address space, loaded in CR3
  * @param file The DLL file's bytes, which stay the caller's
  * @param[out] headers Receives the DLL's headers
  * @param[out] image Receives the range the image was placed in
  * @return PeOk, or the reason the DLL could not be placed; nothing is held
  * on failure
  */
-pe_error_t app_map_library(PhysAllocator *allocator, PhysRange file, PeHeaders *headers,
+pe_error_t app_map_library(AddressSpace *space, PhysRange file, PeHeaders *headers,
                            PhysRange *image);
 
 /**
- * @brief Give back what app_map_library placed
+ * @brief Give back what app_map_library or app_load_image placed, every frame of it
  */
-void app_unmap_library(PhysAllocator *allocator, PhysRange image);
+void app_unmap_library(AddressSpace *space, PhysRange image);
 
 #ifdef __cplusplus
 }

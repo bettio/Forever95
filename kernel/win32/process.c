@@ -279,29 +279,6 @@ AddressSpace *process_address_space(void)
 void process_set_image(PhysRange image)
 {
     process_image_base_address = image.base;
-
-    /*
-     * The image is registered before anything else is placed, so the only ways
-     * this can fail are an empty table or a range outside the arena, and a
-     * mapped image is neither.
-     */
-    if (!process_add_image(image)) {
-        panic("the mapped image could not be registered with the region map");
-    }
-}
-
-bool process_add_image(PhysRange image)
-{
-    uint32_t base;
-
-    return address_space_reserve(&process_address_space_state, image.base, image.size, RegionImage,
-                                 PAGE_READWRITE, &base) == RegionsOk &&
-           base == image.base;
-}
-
-void process_remove_image(PhysRange image)
-{
-    address_space_release(&process_address_space_state, image.base);
 }
 
 RegionMap *process_memory(void)

@@ -304,7 +304,6 @@ typedef enum
     PeSectionOutsideFile,
     PeSectionOutsideImage,
     PeBadEntryPoint,
-    PeImageNotRam,
     PePreferredBaseUnavailable,
     PeSourceOverlapsImage,
     PeOutOfMemory,

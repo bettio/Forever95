@@ -188,10 +188,6 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
-# 0x10000000 is where every VC++ 2.0 DLL is linked. At 512 MiB it is RAM, which
-# is what lets the DLL tests load one where it asked to be (ADR-007).
-# 1 GiB, of which SeaBIOS reserves the top 128 KiB, so 512 MiB less 128 KiB
-# of available RAM lies above the cap.
 forever95_add_qemu_test(
     NAME mm.paging
     ALSO_CPU 486
@@ -246,6 +242,8 @@ forever95_add_qemu_test(
     REJECT
         "TEST_RESULT: PASS")
 
+# 1 GiB, of which SeaBIOS reserves the top 128 KiB, so 512 MiB less 128 KiB
+# of available RAM lies above the cap.
 forever95_add_qemu_test(
     NAME mm.ram_cap
     APP "${FOREVER95_MODULE_PROBE}"
@@ -260,6 +258,9 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# 0x10000000 is where every VC++ 2.0 DLL is linked, and at 512 MiB it is RAM.
+# DLLs are placed by virtual address now and need no such thing (ADR-054);
+# this is only the physical allocator's high end.
 forever95_add_qemu_test(
     NAME mm.phys_high
     APP "${FOREVER95_MODULE_PROBE}"
@@ -500,8 +501,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # M18. The DLL at the end of the chain, which is also a DLL where the program
     # belongs: the loader has to tell the two kinds apart (ADR-043).
-    # Linked a megabyte apart, so at 512 MiB both load where they asked to be and
-    # D13RELO is left to cover the DLL that has to move.
+    # Linked a megabyte apart, so both load where they asked to be and D13RELO
+    # is left to cover the DLL that has to move.
     forever95_build_pe_library(
         NAME LIBB.DLL
         SOURCE lib_b.c
@@ -524,7 +525,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         ALSO_CPU 486
         APP "${FOREVER95_APP_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
-        MEMORY 512
         LABELS "boot;dll"
         EXPECT
             "TEST_BEGIN: boot.object_reuse"
@@ -551,7 +551,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME pe.dll_imports
         APP "${FOREVER95_APP_DLL_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
-        MEMORY 512
         LABELS "pe;dll"
         EXPECT
             "CHECK: dll_loaded PASS"
@@ -580,7 +579,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SUITE pe.dll_imports
         APP "${FOREVER95_APP_DLL_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBA_FIXTURE}"
-        MEMORY 512
         LABELS "pe;dll;negative"
         EXPECT_FAILURE
         EXPECT
@@ -610,7 +608,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             SUITE pe.dll_imports
             APP "${FOREVER95_APP_DLL_FIXTURE}"
             LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${defect_file}"
-            MEMORY 512
             LABELS "pe;dll;negative"
             EXPECT_FAILURE
             EXPECT
@@ -654,7 +651,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME pe.dll_attach
         APP "${FOREVER95_APP_ATTACH_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBC_FIXTURE}" "${FOREVER95_LIBD_FIXTURE}"
-        MEMORY 512
         LABELS "pe;dll"
         EXPECT
             "CHECK: kernel_stack_restored PASS"
@@ -692,7 +688,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SUITE pe.dll_attach
         APP "${FOREVER95_APP_REFUSED_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBF_FIXTURE}"
-        MEMORY 512
         LABELS "pe;dll;negative"
         EXPECT_FAILURE
         EXPECT
@@ -716,7 +711,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME k32.modules
         APP "${FOREVER95_APP_MODULES_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
-        MEMORY 512
         LABELS "win32;dll"
         EXPECT
             "CHECK: kernel_stack_restored PASS"
@@ -760,7 +754,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LIBRARIES "${FOREVER95_LIBB_FIXTURE}" "${FOREVER95_LIBC_FIXTURE}"
                   "${FOREVER95_LIBD_FIXTURE}" "${FOREVER95_LIBF_FIXTURE}"
                   "${FOREVER95_TEXT_LIBRARY}"
-        MEMORY 512
         LABELS "win32;dll"
         EXPECT
             "CHECK: kernel_stack_restored PASS"
@@ -1619,10 +1612,10 @@ if(FOREVER95_VC2_HELLO)
 endif()
 
 # M18 with the DLLs and programs Visual C++ 2.0 linked inside Windows 95
-# (ADR-038). They print their own W95T verdict, which is asserted whole
-# wherever the value is one this kernel reproduces: at 512 MiB the first DLL
-# lands at 0x10000000, where Windows 95 put it. Where the moved DLL goes is
-# the allocator's choice and only a note.
+# (ADR-038). They print their own W95T verdict, which is asserted whole. Every
+# value in it is one this kernel reproduces, the moved DLL's address included:
+# the lowest free 64 KiB slot above the program, where Windows 95 put it too
+# (ADR-054).
 set(FOREVER95_VC2_DLL_REJECT
     "|FAIL|"
     "PE_ERROR:"
@@ -1642,7 +1635,6 @@ forever95_add_qemu_test(
     NAME dll.vc2.implicit
     APP "${FOREVER95_VC2_D01IMPL}"
     LIBRARIES "${FOREVER95_VC2_D01LIB}"
-    MEMORY 512
     LABELS "dll;historical"
     EXPECT
         "IMPORT: D01LIB.DLL!D01Add"
@@ -1666,7 +1658,6 @@ forever95_add_qemu_test(
     NAME dll.vc2.data
     APP "${FOREVER95_VC2_D05DATA}"
     LIBRARIES "${FOREVER95_VC2_D05LIB}"
-    MEMORY 512
     LABELS "dll;historical"
     EXPECT
         "IMPORT: D05LIB.DLL!D05Value"
@@ -1692,15 +1683,13 @@ forever95_add_qemu_test(
     ALSO_CPU 486
     APP "${FOREVER95_VC2_D13RELO}"
     LIBRARIES "${FOREVER95_VC2_D13LIBA}" "${FOREVER95_VC2_D13LIBB}"
-    MEMORY 512
     LABELS "dll;historical"
     EXPECT
         "IMPORT: D13LIBA.DLL!D13ATag"
         "IMPORT: D13LIBB.DLL!D13BBase"
         "CHECK: dll_import_set PASS"
         "CHECK: dll_relocated PASS"
-        "APP_STDOUT: W95T|D13RELO|PASS|base_a=0x10000000|base_b="
-        "|hdr_rebased=0|moved_hdr_base=0x10000000"
+        "APP_STDOUT: W95T|D13RELO|PASS|base_a=0x10000000|base_b=0x00410000|moved=0x00410000|hdr_rebased=0|moved_hdr_base=0x10000000"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "TEST_RESULT: PASS"
@@ -1717,7 +1706,6 @@ forever95_add_qemu_test(
     NAME dll.vc2.explicit
     APP "${FOREVER95_VC2_D02LOAD}"
     LIBRARIES "${FOREVER95_VC2_D02LIB}"
-    MEMORY 512
     LABELS "dll;historical"
     EXPECT
         "IMPORT: KERNEL32.DLL!LoadLibraryA"
@@ -1742,7 +1730,6 @@ forever95_add_qemu_test(
     NAME dll.vc2.attach
     APP "${FOREVER95_VC2_D06ATCH}"
     LIBRARIES "${FOREVER95_VC2_D06LIB}"
-    MEMORY 512
     LABELS "dll;historical"
     EXPECT
         "CHECK: dll_import_set PASS"

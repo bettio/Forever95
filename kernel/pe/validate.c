@@ -390,8 +390,6 @@ const char *pe_error_text(pe_error_t error)
         return "SECTION_OUTSIDE_IMAGE";
     case PeBadEntryPoint:
         return "BAD_ENTRY_POINT";
-    case PeImageNotRam:
-        return "IMAGE_NOT_RAM";
     case PePreferredBaseUnavailable:
         return "PREFERRED_BASE_UNAVAILABLE";
     case PeSourceOverlapsImage:

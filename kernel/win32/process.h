@@ -128,27 +128,15 @@ AddressSpace *process_address_space(void);
  * @brief Record where the program's image is
  *
  * GetModuleFileNameA accepts the image base as a name for the running
- * executable, and VirtualAlloc must never hand out memory the program is
- * running in (ADR-011), so the process has to know where the image is. That is
- * not known until the image is mapped, which is after the rest of the process
- * state exists.
+ * executable, so the process has to know where the image went. That is not
+ * known until the image is placed, which is after the rest of the process state
+ * exists. The loader has made it a region of the address space already, so
+ * VirtualAlloc can never hand out memory the program is running in (ADR-011,
+ * ADR-054).
  *
- * @param image [ImageBase, ImageBase + SizeOfImage), already mapped
+ * @param image Where the image was placed
  */
 void process_set_image(PhysRange image);
-
-/**
- * @brief Register a DLL's image with the address space, as the program's is
- *
- * @param image The DLL's mapped range
- * @return false when the region map has no room left
- */
-bool process_add_image(PhysRange image);
-
-/**
- * @brief Take a DLL's image out of the address space before it is released
- */
-void process_remove_image(PhysRange image);
 
 /**
  * @brief Load a DLL at the program's request, and attach what that brought in

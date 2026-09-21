@@ -56,7 +56,7 @@
 /* More than twice, so that a second load that only worked by luck shows. */
 #define REUSE_CYCLES 3
 
-/* Where every VC++ 2.0 DLL is linked, and so where the DLL tests need RAM. */
+/* Where every VC++ 2.0 DLL is linked. */
 #define DLL_PREFERRED_BASE 0x10000000U
 
 #define ALLOCATION_GRANULARITY 0x10000U
@@ -136,6 +136,16 @@ static LoadedImage loaded_image;
 
 /* Half a kilobyte of recorded names, so likewise not a local. */
 static PeImportSummary import_summary;
+
+/*
+ * A Win32 address, read where the program sees it. That works whenever the
+ * program's directory is the one loaded, which it is from the moment the space
+ * is created until the suite ends (ADR-054).
+ */
+static const uint8_t *win32_bytes(uint32_t address)
+{
+    return (const uint8_t *) (uintptr_t) address;
+}
 
 /*
  * Raising an exception on purpose is the only way to show that the IDT
@@ -379,9 +389,9 @@ static void run_phys_checks(const SuiteContext *context)
 }
 
 /*
- * The DLL tests boot with enough memory that DLL_PREFERRED_BASE is RAM
- * (ADR-007). This is the proof that such a boot hands that address to the
- * allocator as free memory, and that highest-fit placement then lands above it.
+ * A boot with 512 MiB hands the allocator DLL_PREFERRED_BASE as free memory,
+ * and highest-fit placement then lands above it. Nothing is placed there by
+ * address any more (ADR-054); this is the allocator's own high end.
  */
 static void run_phys_high_checks(const SuiteContext *context)
 {
@@ -681,7 +691,7 @@ static bool section_matches_file(const PeSection *section)
         return false;
     }
 
-    const uint8_t *mapped = phys_to_virt(loaded_image.image.base + section->virtual_address);
+    const uint8_t *mapped = win32_bytes(loaded_image.image.base + section->virtual_address);
     const uint8_t *file = phys_to_virt(loaded_image.file.base + section->pointer_to_raw_data);
 
     return memcmp(mapped, file, copy_size) == 0;
@@ -689,7 +699,7 @@ static bool section_matches_file(const PeSection *section)
 
 static bool section_is_zero(const PeSection *section)
 {
-    const uint8_t *mapped = phys_to_virt(loaded_image.image.base + section->virtual_address);
+    const uint8_t *mapped = win32_bytes(loaded_image.image.base + section->virtual_address);
 
     for (uint32_t i = 0; i < section->virtual_size; i++) {
         if (mapped[i] != 0) {
@@ -725,7 +735,7 @@ static bool image_gaps_are_zero(void)
             }
         }
 
-        const uint8_t *gap = phys_to_virt(loaded_image.image.base + gap_start);
+        const uint8_t *gap = win32_bytes(loaded_image.image.base + gap_start);
 
         for (uint32_t offset = 0; offset < gap_end - gap_start; offset++) {
             if (gap[offset] != 0) {
@@ -762,10 +772,9 @@ static bool entry_point_is_in_image(void)
     return false;
 }
 
-/* What the module registry's callbacks reach: memory, and the DLL files. */
+/* What the module registry's callbacks reach: the DLL files. */
 typedef struct
 {
-    PhysAllocator *allocator;
     const BootObjectCatalog *catalog;
 } LoaderContext;
 
@@ -800,27 +809,21 @@ static bool find_library(void *context, const char *canonical, PhysRange *file_o
 }
 
 /*
- * A DLL is placed like the program and joins the address space the moment it
- * is mapped, since the program's imports load DLLs before the program itself
- * is registered (ADR-011, ADR-042).
+ * A DLL is placed like the program, as a region of the program's address
+ * space, the moment it is mapped (ADR-042, ADR-054).
  */
 static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers, PhysRange *image)
 {
-    PhysAllocator *allocator = ((LoaderContext *) context)->allocator;
-    pe_error_t error = app_map_library(allocator, file, headers, image);
+    (void) context;
 
-    if (error == PeOk && !process_add_image(*image)) {
-        app_unmap_library(allocator, *image);
-        error = PeOutOfMemory;
-    }
-
-    return error;
+    return app_map_library(process_address_space(), file, headers, image);
 }
 
 static void unmap_library(void *context, PhysRange image)
 {
-    process_remove_image(image);
-    app_unmap_library(((LoaderContext *) context)->allocator, image);
+    (void) context;
+
+    app_unmap_library(process_address_space(), image);
 }
 
 static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
@@ -834,7 +837,6 @@ static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
  */
 static bool prepare_modules(const SuiteContext *context)
 {
-    loader_context.allocator = context->allocator;
     loader_context.catalog = context->catalog;
 
     const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
@@ -851,7 +853,9 @@ static bool prepare_modules(const SuiteContext *context)
 
 static pe_error_t load_image(const SuiteContext *context, const BootObject *application)
 {
-    return app_load_image(context->allocator, application->bytes, modules_resolve_import,
+    (void) context;
+
+    return app_load_image(process_address_space(), application->bytes, modules_resolve_import,
                           process_modules(), &loaded_image, &import_summary);
 }
 
@@ -911,7 +915,7 @@ static bool exit_process_is_patched(void)
     for (uint32_t offset = 0; offset + sizeof(uint32_t) <= idata->virtual_size;
          offset += sizeof(uint32_t)) {
         uint32_t entry;
-        const uint8_t *at = phys_to_virt(loaded_image.image.base + idata->virtual_address + offset);
+        const uint8_t *at = win32_bytes(loaded_image.image.base + idata->virtual_address + offset);
 
         memcpy(&entry, at, sizeof(entry));
 
@@ -944,7 +948,7 @@ static bool iat_holds_kernel_addresses(void)
             loaded_image.image.base + directory.VirtualAddress + dll * PE_IMPORT_DESCRIPTOR_SIZE;
         uint32_t first_thunk;
 
-        memcpy(&first_thunk, phys_to_virt(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET),
+        memcpy(&first_thunk, win32_bytes(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET),
                sizeof(first_thunk));
 
         if (first_thunk == 0) {
@@ -954,7 +958,7 @@ static bool iat_holds_kernel_addresses(void)
         for (uint32_t index = 0;; index++) {
             uint32_t entry;
             const void *at =
-                phys_to_virt(loaded_image.image.base + first_thunk + index * PE_THUNK_SIZE);
+                win32_bytes(loaded_image.image.base + first_thunk + index * PE_THUNK_SIZE);
 
             memcpy(&entry, at, sizeof(entry));
 
@@ -1498,7 +1502,7 @@ static void run_modules_checks(const SuiteContext *context)
 /*
  * The program frees everything it loaded, so afterwards only the DLL it
  * imports may still be there, and the range the chain's first DLL was loaded
- * into has to be free memory again, not just forgotten.
+ * into has to be unmapped again, not just forgotten.
  */
 static void run_load_library_checks(const SuiteContext *context)
 {
@@ -1526,13 +1530,12 @@ static void run_load_library_checks(const SuiteContext *context)
 
     const ModuleRegistry *registry = process_modules();
     const Module *remaining = modules_in_order(registry, 0);
-    PhysRange freed = {DLL_PREFERRED_BASE, ALLOCATION_GRANULARITY};
 
     qemu_test_check("dll_unmapped",
                     remaining != NULL && strcmp(remaining->name, "LIBB.DLL") == 0 &&
                         modules_in_order(registry, 1) == NULL &&
                         regions_lookup(process_memory(), DLL_PREFERRED_BASE) == NULL &&
-                        phys_is_range_available(context->allocator, freed));
+                        !vm_lookup(process_space(), DLL_PREFERRED_BASE, NULL, NULL));
 }
 
 static void run_metadata_checks(const SuiteContext *context)
@@ -1628,14 +1631,14 @@ static uint32_t image_u32(uint32_t rva)
 {
     uint32_t value;
 
-    memcpy(&value, phys_to_virt(loaded_image.image.base + rva), sizeof(value));
+    memcpy(&value, win32_bytes(loaded_image.image.base + rva), sizeof(value));
 
     return value;
 }
 
 static const char *image_text(uint32_t rva)
 {
-    return phys_to_virt(loaded_image.image.base + rva);
+    return (const char *) win32_bytes(loaded_image.image.base + rva);
 }
 
 /*
@@ -2257,7 +2260,7 @@ static bool reloc_sites_moved(uint32_t delta)
         }
 
         memcpy(&original, file, sizeof(original));
-        memcpy(&mapped, phys_to_virt(loaded_image.image.base + reloc_sites[i]), sizeof(mapped));
+        memcpy(&mapped, win32_bytes(loaded_image.image.base + reloc_sites[i]), sizeof(mapped));
 
         if (mapped != original + delta) {
             return false;
@@ -2283,7 +2286,7 @@ static bool only_reloc_sites_changed(void)
         const PeSection *section = &headers->sections[i];
         uint32_t copied = pe_section_copy_size(section);
         const uint8_t *file = file_bytes_at_rva(section->virtual_address, copied);
-        const uint8_t *mapped = phys_to_virt(loaded_image.image.base + section->virtual_address);
+        const uint8_t *mapped = win32_bytes(loaded_image.image.base + section->virtual_address);
 
         if (copied != 0 && file == NULL) {
             return false;
@@ -2313,7 +2316,7 @@ static bool only_reloc_sites_changed(void)
  */
 static bool header_matches_file(void)
 {
-    const void *mapped = phys_to_virt(loaded_image.image.base);
+    const void *mapped = win32_bytes(loaded_image.image.base);
     const void *file = phys_to_virt(loaded_image.file.base);
 
     return memcmp(mapped, file, loaded_image.headers.size_of_headers) == 0;
@@ -2380,7 +2383,7 @@ static void run_reloc_checks(const SuiteContext *context)
 static uint32_t read_mapped_u32(uint32_t address)
 {
     uint32_t value;
-    memcpy(&value, phys_to_virt(address), sizeof(value));
+    memcpy(&value, win32_bytes(address), sizeof(value));
     return value;
 }
 
@@ -2406,7 +2409,8 @@ static bool export_by_scan(const Module *module, const char *name, uint32_t ordi
         uint32_t i = 0;
 
         while (i < names_len &&
-               strcmp(phys_to_virt(base + read_mapped_u32(names + 4 * i)), name) != 0) {
+               strcmp((const char *) win32_bytes(base + read_mapped_u32(names + 4 * i)), name) !=
+                   0) {
             i++;
         }
 
@@ -2415,7 +2419,7 @@ static bool export_by_scan(const Module *module, const char *name, uint32_t ordi
         }
 
         uint16_t named;
-        memcpy(&named, phys_to_virt(ordinals + 2 * i), sizeof(named));
+        memcpy(&named, win32_bytes(ordinals + 2 * i), sizeof(named));
         index = named;
     }
 
@@ -2437,7 +2441,8 @@ static bool dll_imports_match(uint32_t base, const PeHeaders *headers)
     for (uint32_t descriptor = base + directory.VirtualAddress;
          read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET) != 0;
          descriptor += PE_IMPORT_DESCRIPTOR_SIZE) {
-        const char *dll = phys_to_virt(base + read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET));
+        const char *dll =
+            (const char *) win32_bytes(base + read_mapped_u32(descriptor + PE_IMPORT_NAME_OFFSET));
         const Module *module = modules_find(process_modules(), dll);
         uint32_t lookup =
             base + read_mapped_u32(descriptor + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET);
@@ -2454,7 +2459,9 @@ static bool dll_imports_match(uint32_t base, const PeHeaders *headers)
         for (uint32_t entry; (entry = read_mapped_u32(lookup)) != 0; lookup += 4, iat += 4) {
             bool by_ordinal = (entry & IMAGE_ORDINAL_FLAG32) != 0;
             const char *name =
-                by_ordinal ? NULL : phys_to_virt(base + entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
+                by_ordinal
+                    ? NULL
+                    : (const char *) win32_bytes(base + entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
             uint32_t expected;
 
             if (!export_by_scan(module, name, entry & 0xFFFFU, &expected) ||
@@ -2764,8 +2771,8 @@ static const ImportName vc2_explicit_imports[] = {
 
 /*
  * Both programs free what they loaded, so once they have exited nothing may be
- * left of it: no module, no image in the address space, and its preferred
- * base free again.
+ * left of it: no module, no image in the address space, and nothing mapped at
+ * its preferred base.
  */
 static void run_vc2_explicit_checks(const SuiteContext *context)
 {
@@ -2773,12 +2780,10 @@ static void run_vc2_explicit_checks(const SuiteContext *context)
 
     check_memory_returned(context);
 
-    PhysRange preferred = {DLL_PREFERRED_BASE, ALLOCATION_GRANULARITY};
-
     qemu_test_check("dll_unloaded",
                     modules_in_order(process_modules(), 0) == NULL &&
                         regions_lookup(process_memory(), DLL_PREFERRED_BASE) == NULL &&
-                        phys_is_range_available(context->allocator, preferred));
+                        !vm_lookup(process_space(), DLL_PREFERRED_BASE, NULL, NULL));
 }
 
 /* LIBA and LIBB have no entry point, so nothing is ever called. */
@@ -2858,8 +2863,9 @@ static void run_object_reuse_checks(const SuiteContext *context)
     bool reloaded = application != NULL;
 
     for (int cycle = 0; reloaded && cycle < REUSE_CYCLES; cycle++) {
-        reloaded = app_load_image(allocator, application->bytes, modules_resolve_import, registry,
-                                  &loaded_image, &import_summary) == PeOk;
+        reloaded =
+            app_load_image(process_address_space(), application->bytes, modules_resolve_import,
+                           registry, &loaded_image, &import_summary) == PeOk;
 
         if (!reloaded) {
             break;
@@ -2871,7 +2877,7 @@ static void run_object_reuse_checks(const SuiteContext *context)
 
         reloaded = loaded_image.image.base == first_base && image_matches_file();
 
-        app_unmap_library(allocator, loaded_image.image);
+        app_unmap_library(process_address_space(), loaded_image.image);
 
         reloaded = reloaded && phys_snapshot_equal(phys_snapshot(allocator), baseline);
     }

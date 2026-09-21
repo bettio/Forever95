@@ -58,24 +58,6 @@ void paging_activate(VmSpace *space);
  */
 VmSpace *paging_active_space(void);
 
-/**
- * @brief Make a range the program uses reachable at its own address
- *
- * A Win32 address is still the physical address it was placed at, and it is
- * mapped there explicitly, one range at a time, in the address space that is
- * loaded, rather than by mapping all of RAM (ADR-051). Supervisor, because the
- * program still runs at CPL 0.
- *
- * @param range A page-aligned physical range; its size is rounded up to a page
- * @return Whether every page could be mapped; nothing stays mapped if not
- */
-bool paging_map_win32(PhysRange range);
-
-/**
- * @brief Remove what paging_map_win32 mapped, skipping pages it did not
- */
-void paging_unmap_win32(PhysRange range);
-
 #ifdef __cplusplus
 }
 #endif
