@@ -79,6 +79,8 @@
 
 #define PE_DLL_ATTACH_SUITE "pe.dll_attach"
 
+#define K32_MODULES_SUITE "k32.modules"
+
 #define DLL_VC2_IMPLICIT_SUITE "dll.vc2.implicit"
 
 #define DLL_VC2_DATA_SUITE "dll.vc2.data"
@@ -1121,6 +1123,29 @@ static void run_self_checking_application(const SuiteContext *context, const App
     }
 
     run_loaded_application(stack, checks, checks_len);
+}
+
+static void run_modules_checks(const SuiteContext *context)
+{
+    static const AppCheck modules_checks[] = {
+        {"gmh_null", APP_MODULES_GMH_NULL},
+        {"gmh_program", APP_MODULES_GMH_PROGRAM},
+        {"gmh_name", APP_MODULES_GMH_NAME},
+        {"gmh_no_extension", APP_MODULES_GMH_NO_EXTENSION},
+        {"gmh_case", APP_MODULES_GMH_CASE},
+        {"gmh_dependency", APP_MODULES_GMH_DEPENDENCY},
+        {"gmh_missing", APP_MODULES_GMH_MISSING},
+        {"gpa_ordinal", APP_MODULES_GPA_ORDINAL},
+        {"gpa_missing", APP_MODULES_GPA_MISSING},
+        {"gpa_bad_handle", APP_MODULES_GPA_BAD_HANDLE},
+        {"gpa_kernel32", APP_MODULES_GPA_KERNEL32},
+        {"filename_dll", APP_MODULES_FILENAME_DLL},
+        {"modules_last_error", APP_MODULES_KEEPS_LAST_ERROR},
+        {"stack_balance", APP_MODULES_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, modules_checks,
+                                  sizeof(modules_checks) / sizeof(modules_checks[0]));
 }
 
 static void run_metadata_checks(const SuiteContext *context)
@@ -2455,6 +2480,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dll_import_checks(context);
     } else if (strcmp(name, PE_DLL_ATTACH_SUITE) == 0) {
         run_dll_attach_checks(context);
+    } else if (strcmp(name, K32_MODULES_SUITE) == 0) {
+        run_modules_checks(context);
     } else if (strcmp(name, DLL_VC2_IMPLICIT_SUITE) == 0) {
         run_vc2_dll_checks(context, vc2_implicit_imports, IMPORTS_LEN(vc2_implicit_imports), NULL);
     } else if (strcmp(name, DLL_VC2_DATA_SUITE) == 0) {

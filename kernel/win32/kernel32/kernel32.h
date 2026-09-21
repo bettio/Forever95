@@ -56,7 +56,9 @@ extern "C" {
     X(CloseHandle)                                                                                 \
     X(FlushFileBuffers)                                                                            \
     X(SetFilePointer)                                                                              \
-    X(WideCharToMultiByte)
+    X(WideCharToMultiByte)                                                                         \
+    X(GetModuleHandleA)                                                                            \
+    X(GetProcAddress)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
@@ -81,8 +83,8 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
    follow from the declaration, which is the whole reason the count is never
    written out by hand: WideCharToMultiByte removes 32, WriteFile and
    ReadFile 20, VirtualAlloc and
-   SetFilePointer 16, VirtualFree 12, SetStdHandle 8, CloseHandle and
-   FlushFileBuffers 4. */
+   SetFilePointer 16, VirtualFree 12, SetStdHandle and GetProcAddress 8,
+   CloseHandle, FlushFileBuffers and GetModuleHandleA 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -103,6 +105,10 @@ BOOL WINAPI k32_FlushFileBuffers(DWORD hFile);
 
 DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDistanceToMoveHigh,
                                 DWORD dwMoveMethod);
+
+DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName);
+
+DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName);
 
 char *WINAPI k32_GetCommandLineA(void);
 

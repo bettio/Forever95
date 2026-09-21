@@ -353,6 +353,19 @@ const Module *modules_find(const ModuleRegistry *registry, const char *name)
     return slot >= 0 ? &registry->modules[slot] : NULL;
 }
 
+const Module *modules_find_handle(const ModuleRegistry *registry, uint32_t base)
+{
+    for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
+        const Module *module = &registry->modules[slot];
+
+        if (module->in_use && module->ready && module->image.base == base) {
+            return module;
+        }
+    }
+
+    return NULL;
+}
+
 pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_t ordinal,
                           uint32_t *address_out)
 {

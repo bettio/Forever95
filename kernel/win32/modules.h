@@ -25,6 +25,13 @@ extern "C" {
 #define MODULES_NAME_SIZE 64
 
 /*
+ * Where Windows 95 maps KERNEL32, and so the handle its name stands for. The
+ * synthetic KERNEL32 has no image there or anywhere; the handle only has to
+ * mean KERNEL32 to GetProcAddress (ADR-045).
+ */
+#define MODULES_KERNEL32_HANDLE 0xBFF70000U
+
+/*
  * What the registry needs from whoever owns memory. Placing an image means
  * validating the file as a DLL, choosing where it goes, mapping it there and
  * relocating it, and making the region map aware of it; taking it away undoes
@@ -146,6 +153,13 @@ pe_error_t modules_resolve_import(void *context, const char *dll_name, const cha
  * @return The module, or NULL when none of that name is loaded
  */
 const Module *modules_find(const ModuleRegistry *registry, const char *name);
+
+/**
+ * @brief Find a loaded module by its handle, which is its load base
+ *
+ * @return The module, or NULL when no loaded module starts at base
+ */
+const Module *modules_find_handle(const ModuleRegistry *registry, uint32_t base);
 
 /**
  * @brief Look up an export of a loaded module

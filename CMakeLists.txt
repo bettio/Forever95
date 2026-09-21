@@ -81,6 +81,7 @@ add_executable(kernel.elf
     kernel/win32/kernel32/process.c
     kernel/win32/kernel32/processenv.c
     kernel/win32/kernel32/stubs.c
+    kernel/win32/kernel32/loader.c
     kernel/win32/process.c
     kernel/win32/modules.c
     kernel/win32/thread.c

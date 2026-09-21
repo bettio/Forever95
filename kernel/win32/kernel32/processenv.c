@@ -28,6 +28,9 @@ char *WINAPI k32_GetEnvironmentStrings(void)
     return process_environment();
 }
 
+/* Where the program is, as process.c names it, and so where its DLLs are too. */
+#define DLL_DIRECTORY "C:\\"
+
 DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize)
 {
     if (lpFilename == NULL || nSize == 0) {
@@ -37,17 +40,28 @@ DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize
     }
 
     /*
-     * Zero and the image base both mean the running executable. Nothing else
-     * does: there is one module, and a program asking about another one has to
-     * be told so rather than handed this one's path.
+     * Zero and the image base both mean the running executable, and a loaded
+     * DLL's handle means that DLL, which lives beside it (ADR-045). Nothing
+     * else does: a program asking about a module that is not there has to be
+     * told so rather than handed another one's path.
      */
-    if (hModule != 0 && hModule != process_image_base()) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
+    char dll_path[sizeof(DLL_DIRECTORY) + MODULES_NAME_SIZE];
+    const char *path = process_module_path();
 
-        return 0;
+    if (hModule != 0 && hModule != process_image_base()) {
+        const Module *module = modules_find_handle(process_modules(), hModule);
+
+        if (module == NULL) {
+            thread_set_last_error(ERROR_INVALID_HANDLE);
+
+            return 0;
+        }
+
+        memcpy(dll_path, DLL_DIRECTORY, sizeof(DLL_DIRECTORY) - 1);
+        memcpy(&dll_path[sizeof(DLL_DIRECTORY) - 1], module->name, sizeof(module->name));
+        path = dll_path;
     }
 
-    const char *path = process_module_path();
     size_t length = strlen(path);
 
     /*

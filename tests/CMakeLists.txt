@@ -566,6 +566,43 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_modules
+        SOURCE app_modules.c
+        DEF kernel32_modules.def
+        LIBRARIES lib_a_modules.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MODULES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.modules
+        APP "${FOREVER95_APP_MODULES_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBA_FIXTURE}" "${FOREVER95_LIBB_FIXTURE}"
+        MEMORY 512
+        LABELS "win32;dll"
+        EXPECT
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: gmh_null PASS"
+            "CHECK: gmh_program PASS"
+            "CHECK: gmh_name PASS"
+            "CHECK: gmh_no_extension PASS"
+            "CHECK: gmh_case PASS"
+            "CHECK: gmh_dependency PASS"
+            "CHECK: gmh_missing PASS"
+            "CHECK: gpa_ordinal PASS"
+            "CHECK: gpa_missing PASS"
+            "CHECK: gpa_bad_handle PASS"
+            "CHECK: gpa_kernel32 PASS"
+            "CHECK: filename_dll PASS"
+            "CHECK: modules_last_error PASS"
+            "CHECK: stack_balance PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME pe.not_executable
         SUITE pe.parse
