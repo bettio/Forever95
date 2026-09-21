@@ -162,6 +162,44 @@ class Pe:
 
         return self.rva_to_offset(entry) + IMPORT_HINT_SIZE
 
+    def c_string(self, offset):
+        end = self.data.index(b"\0", offset)
+
+        return self.data[offset:end].decode("ascii", "replace")
+
+    def imports(self):
+        """Every (dll, symbol) the import table names, in table order.
+
+        Walked out of the linked image rather than taken from the .def file it
+        was linked against, because the two can disagree and only the image is
+        what the loader will see.
+        """
+        if self.u32(self.data_directory_offset(IMPORT_DIRECTORY)) == 0:
+            return []
+
+        found = []
+        index = 0
+
+        while self.u32(self.import_descriptor_offset(index) + IMPORT_NAME_FIELD) != 0:
+            dll = self.c_string(self.import_dll_name_offset(index))
+            thunk = 0
+
+            while True:
+                entry = self.u32(self.import_lookup_offset(index, thunk))
+                if entry == 0:
+                    break
+
+                if entry & ORDINAL_FLAG:
+                    found.append((dll, "#%d" % (entry & 0xFFFF)))
+                else:
+                    found.append((dll, self.c_string(self.import_symbol_name_offset(index, thunk))))
+
+                thunk += 1
+
+            index += 1
+
+        return found
+
 
 def verify(path, options):
     data = open(path, "rb").read()
@@ -214,6 +252,16 @@ def verify(path, options):
             require(text["virtual_address"] <= image.entry_point <
                     text["virtual_address"] + text["virtual_size"],
                     "entry point is not inside .text")
+
+    # A name the .def publishes but the program never calls is dropped by the
+    # linker, so the .def alone overstates what the image imports.
+    if options.def_path:
+        imported = sorted(symbol for _, symbol in image.imports())
+        published = sorted(def_file_exports(options.def_path))
+        require(imported == published,
+                "the image imports %s but %s publishes %s" %
+                (" ".join(imported) or "nothing", options.definition or options.def_path,
+                 " ".join(published) or "nothing"))
 
     if problems:
         for problem in problems:
@@ -293,12 +341,9 @@ def write_report(report_path, path, data, image, options):
                      (entry["name"], entry["virtual_address"], entry["virtual_size"],
                       entry["raw_pointer"], entry["raw_size"], entry["characteristics"]))
 
-    exports = def_file_exports(options.def_path)
-    lines += [
-        "",
-        "imports: KERNEL32.DLL %s (undecorated)" % " ".join(exports) if exports else
-        "imports: none",
-    ]
+    imports = image.imports()
+    lines += ["", "imports:" if imports else "imports: none"]
+    lines += ["  %s!%s" % entry for entry in imports]
 
     if options.exit_code is not None:
         lines.append("expected exit code: %d" % options.exit_code)
@@ -428,7 +473,7 @@ def main():
     check.add_argument("--report")
     check.add_argument("--source", help="fixture source file name, for the record")
     check.add_argument("--def", dest="definition", help="import .def file name, for the record")
-    check.add_argument("--def-path", help="path to the .def file, read for the import list")
+    check.add_argument("--def-path", help="path to the .def file, checked against the image's imports")
     check.add_argument("--exit-code", type=int)
     check.add_argument("--output-text")
 
