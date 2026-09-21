@@ -78,6 +78,19 @@ uint32_t win32_handle_insert(Win32HandleTable *table, win32_handle_type_t type, 
  */
 const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint32_t handle);
 
+/**
+ * @brief Stop a handle value from naming its object
+ *
+ * The object itself is untouched: the table only ever held it by reference.
+ * The slot becomes free, so a later insert may issue the same value again,
+ * which is what Win32 does with a closed handle's value too.
+ *
+ * @param table Table to remove from
+ * @param handle Value as the application passed it, trusted for nothing
+ * @return Whether the value named a live entry
+ */
+bool win32_handle_remove(Win32HandleTable *table, uint32_t handle);
+
 #ifdef __cplusplus
 }
 #endif

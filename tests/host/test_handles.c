@@ -122,6 +122,39 @@ static void test_reinit_invalidates(void)
     host_expect("reinit invalidates", win32_handle_lookup(&table, output) == NULL);
 }
 
+static void test_remove(void)
+{
+    Win32HandleTable table;
+
+    win32_handle_table_init(&table);
+
+    uint32_t input = win32_handle_insert(&table, Win32HandleCharInput, &input_object);
+    uint32_t output = win32_handle_insert(&table, Win32HandleCharOutput, &output_object);
+
+    host_expect("remove a live handle", win32_handle_remove(&table, output));
+    host_expect("removed handle no longer resolves", win32_handle_lookup(&table, output) == NULL);
+    host_expect("remove it again", !win32_handle_remove(&table, output));
+
+    /* Removing one entry must leave its neighbour alone, which a remove that
+     * cleared the wrong index would still get right for the entry it named. */
+    const Win32HandleEntry *entry = win32_handle_lookup(&table, input);
+
+    host_expect("neighbour survives a remove", entry != NULL && entry->object == &input_object);
+
+    host_expect("remove rejects zero", !win32_handle_remove(&table, 0));
+    host_expect("remove rejects unaligned", !win32_handle_remove(&table, input + 1));
+    host_expect("remove rejects INVALID_HANDLE_VALUE", !win32_handle_remove(&table, 0xFFFFFFFFU));
+
+    uint32_t reissued = win32_handle_insert(&table, Win32HandleCharOutput, &spare_object);
+
+    host_expect("freed slot is issued again", reissued == output);
+
+    entry = win32_handle_lookup(&table, reissued);
+
+    host_expect("reissued value names the new object",
+                entry != NULL && entry->object == &spare_object);
+}
+
 void test_handles(void)
 {
     test_issued_values();
@@ -129,4 +162,5 @@ void test_handles(void)
     test_lookup_rejects();
     test_exhaustion();
     test_reinit_invalidates();
+    test_remove();
 }
