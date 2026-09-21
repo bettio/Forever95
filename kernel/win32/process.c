@@ -105,12 +105,32 @@ typedef BOOL(WINAPI *DllEntryPoint)(uint32_t hinstDLL, DWORD fdwReason, void *lp
  * runs on the program's stack with its FS loaded, and the DLL's __stdcall
  * entry point takes its own arguments off that stack.
  */
-static bool call_entry_for_process(const Module *module, uint32_t reason)
+static bool call_entry(const Module *module, uint32_t reason, void *reserved)
 {
     DllEntryPoint entry =
         (DllEntryPoint) (uintptr_t) (module->image.base + module->headers.address_of_entry_point);
 
-    return entry(module->image.base, reason, (void *) 1) != 0;
+    return entry(module->image.base, reason, reserved) != 0;
+}
+
+static bool call_entry_for_process(const Module *module, uint32_t reason)
+{
+    return call_entry(module, reason, (void *) 1);
+}
+
+static bool call_entry_for_library(const Module *module, uint32_t reason)
+{
+    return call_entry(module, reason, NULL);
+}
+
+pe_error_t process_load_library(const char *name, uint32_t *handle_out)
+{
+    return modules_load_library(&process_module_registry, name, call_entry_for_library, handle_out);
+}
+
+bool process_free_library(uint32_t handle)
+{
+    return modules_free(&process_module_registry, handle, call_entry_for_library);
 }
 
 void process_attach_static(void)
@@ -233,6 +253,11 @@ void process_set_image(PhysRange image)
 bool process_add_image(PhysRange image)
 {
     return regions_add_image(&process_regions, image) == RegionsOk;
+}
+
+void process_remove_image(PhysRange image)
+{
+    regions_remove_image(&process_regions, image.base);
 }
 
 RegionMap *process_memory(void)

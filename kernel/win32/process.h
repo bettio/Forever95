@@ -121,6 +121,30 @@ void process_set_image(PhysRange image);
 bool process_add_image(PhysRange image);
 
 /**
+ * @brief Take a DLL's image out of the address space before it is released
+ */
+void process_remove_image(PhysRange image);
+
+/**
+ * @brief Load a DLL at the program's request, and attach what that brought in
+ *
+ * The DllMain calls pass a NULL lpReserved, which is how a DLL tells a load
+ * the program asked for from one that came with it (ADR-044).
+ *
+ * @param name The name LoadLibraryA was given
+ * @param[out] handle_out Receives the module's handle
+ * @return PeOk, or what stopped the load, PeDllInitFailed included
+ */
+pe_error_t process_load_library(const char *name, uint32_t *handle_out);
+
+/**
+ * @brief Drop one of the program's references to a DLL
+ *
+ * @return false when no loaded DLL has that handle
+ */
+bool process_free_library(uint32_t handle);
+
+/**
  * @brief The DLLs available to the process and the ones it has loaded
  */
 ModuleRegistry *process_modules(void);

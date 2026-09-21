@@ -94,6 +94,17 @@ void regions_init(RegionMap *map, PhysAllocator *allocator);
 regions_error_t regions_add_image(RegionMap *map, PhysRange image);
 
 /**
+ * @brief Forget an image the process no longer has, once FreeLibrary unloads it
+ *
+ * Only the record goes. The physical range belongs to whoever placed the
+ * image, which releases it; releasing it here as well would release it twice.
+ *
+ * @param base Base of the image, exactly as regions_add_image was given it
+ * @return RegionsOk, or RegionsInvalidAddress when no image starts at base
+ */
+regions_error_t regions_remove_image(RegionMap *map, uint32_t base);
+
+/**
  * @brief Reserve address space backed by physical memory
  *
  * With address 0 the region is placed on a REGIONS_GRANULARITY boundary

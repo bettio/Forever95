@@ -58,7 +58,9 @@ extern "C" {
     X(SetFilePointer)                                                                              \
     X(WideCharToMultiByte)                                                                         \
     X(GetModuleHandleA)                                                                            \
-    X(GetProcAddress)
+    X(GetProcAddress)                                                                              \
+    X(LoadLibraryA)                                                                                \
+    X(FreeLibrary)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
@@ -84,7 +86,8 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
    written out by hand: WideCharToMultiByte removes 32, WriteFile and
    ReadFile 20, VirtualAlloc and
    SetFilePointer 16, VirtualFree 12, SetStdHandle and GetProcAddress 8,
-   CloseHandle, FlushFileBuffers and GetModuleHandleA 4. */
+   CloseHandle, FlushFileBuffers, GetModuleHandleA, LoadLibraryA and
+   FreeLibrary 4. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -109,6 +112,10 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
 DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName);
 
 DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName);
+
+DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName);
+
+BOOL WINAPI k32_FreeLibrary(DWORD hLibModule);
 
 char *WINAPI k32_GetCommandLineA(void);
 

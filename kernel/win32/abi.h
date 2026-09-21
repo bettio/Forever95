@@ -52,8 +52,10 @@ typedef uint16_t WCHAR;
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_MOD_NOT_FOUND 126
 #define ERROR_PROC_NOT_FOUND 127
+#define ERROR_BAD_EXE_FORMAT 193
 #define ERROR_INVALID_ADDRESS 487
 #define ERROR_INVALID_FLAGS 1004
+#define ERROR_DLL_INIT_FAILED 1114
 
 /*
  * The selectors are negative numbers passed as a DWORD, which is how a program

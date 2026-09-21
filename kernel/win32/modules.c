@@ -145,9 +145,10 @@ static void remove_from_order(ModuleRegistry *registry, int slot)
 
 /*
  * Drops one reference. A pinned module ignores it, and a module that reaches
- * zero drops the references its own imports took, then goes.
+ * zero is detached, drops the references its own imports took, then goes:
+ * its DllMain hears about it while everything it imports is still there.
  */
-static void release(ModuleRegistry *registry, int slot)
+static void release(ModuleRegistry *registry, int slot, module_entry_call_t detach)
 {
     Module *module = &registry->modules[slot];
 
@@ -161,8 +162,16 @@ static void release(ModuleRegistry *registry, int slot)
         return;
     }
 
+    if (module->attached) {
+        module->attached = false;
+
+        if (detach != NULL && module->headers.address_of_entry_point != 0) {
+            detach(module, DLL_PROCESS_DETACH);
+        }
+    }
+
     for (size_t i = 0; i < module->dependencies_len; i++) {
-        release(registry, module->dependencies[i]);
+        release(registry, module->dependencies[i], detach);
     }
 
     registry->loader.unmap(registry->loader.context, module->image);
@@ -245,7 +254,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
         /* Everything this load took is given back, then the module itself. */
         module->pinned = false;
         module->references = 1;
-        release(registry, slot);
+        release(registry, slot, NULL);
 
         return error;
     }
@@ -434,6 +443,54 @@ void modules_detach(ModuleRegistry *registry, module_entry_call_t call)
             call(module, DLL_PROCESS_DETACH);
         }
     }
+}
+
+pe_error_t modules_load_library(ModuleRegistry *registry, const char *name,
+                                module_entry_call_t call, uint32_t *handle_out)
+{
+    char canonical[MODULES_NAME_SIZE];
+    int slot;
+
+    if (!modules_canonical_name(name, canonical)) {
+        return PeDllNotFound;
+    }
+
+    pe_error_t error = load(registry, canonical, false, &slot);
+
+    if (error != PeOk) {
+        return error;
+    }
+
+    /* Everything attached already stays so; only what this load brought is new. */
+    const Module *refused = modules_attach(registry, call);
+
+    if (refused != NULL) {
+        /*
+         * Win32 sends the refusing DLL its detach as well before unloading it,
+         * and everything this load brought in goes with it.
+         */
+        registry->modules[refused - registry->modules].attached = true;
+        release(registry, slot, call);
+
+        return PeDllInitFailed;
+    }
+
+    *handle_out = registry->modules[slot].image.base;
+
+    return PeOk;
+}
+
+bool modules_free(ModuleRegistry *registry, uint32_t handle, module_entry_call_t call)
+{
+    const Module *module = modules_find_handle(registry, handle);
+
+    if (module == NULL) {
+        return false;
+    }
+
+    release(registry, (int) (module - registry->modules), call);
+
+    return true;
 }
 
 bool modules_failure(const ModuleRegistry *registry, const char **dll_out, const char **symbol_out)

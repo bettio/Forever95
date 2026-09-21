@@ -183,3 +183,50 @@ the machine that made the reference results.
   - Those two values are notes, not checks, and the test does not assert
     them.
   - Everything else is asserted, the unrewritten header included.
+
+### D02LOAD.EXE and D02LIB.DLL — `dll.vc2.explicit`
+
+- **D02LIB:** exports `D02Mul` (RVA `0x1017`). Its DllMain does nothing but
+  accept, and its `.reloc` has no entries, as D01LIB's does.
+- **D02LOAD:** imports KERNEL32 alone. It does the following:
+  - loads the DLL with `LoadLibraryA("D02LIB.DLL")`;
+  - finds `D02Mul` with GetProcAddress;
+  - checks `D02Mul(6, 7) == 42`;
+  - frees it, and checks FreeLibrary returned TRUE.
+  
+  It notes the handle.
+- **SHA-256:**
+  - D02LOAD `9dcd2ed4b097c3ac5444344fb21e34e62ea74af29361876c70cc64de0be163ed`,
+    5120 bytes.
+  - D02LIB `b8dc5f83814e9f4c88ea8ff11d5fed54905ad0f3da3f743428c00b44c7fd6559`,
+    2048 bytes, SizeOfImage `0x4000`.
+- **Imports:** `KERNEL32.dll`: GetProcAddress, LoadLibraryA, ExitProcess,
+  WriteFile, GetStdHandle, FreeLibrary.
+- **Expected:** `W95T|D02LOAD|PASS|handle=0x10000000` and exit code 0. The
+  line is byte for byte the one Windows 95 printed.
+- **Also checked by the kernel after the exit:** that nothing of the DLL is
+  left loaded, and that its range is free memory again.
+
+### D06ATCH.EXE and D06LIB.DLL — `dll.vc2.attach`
+
+- **D06LIB:** its DllMain counts attaches. At detach it writes `0xDE7AC4ED`
+  through a pointer the program hands it. It exports:
+  - `D06GetAttach`, which returns the count;
+  - `D06ArmDetach`, which stores the pointer.
+- **D06ATCH:** does the following:
+  - loads the DLL and finds both exports;
+  - checks the DLL attached exactly once;
+  - arms the detach with the address of one of its own locals;
+  - frees the DLL, and checks the local now holds `0xDE7AC4ED`.
+  
+  So the detach has to happen inside FreeLibrary, while the program's stack
+  frame is still there.
+- **SHA-256:**
+  - D06ATCH `a5bb98836f36d13f22a12b8c9a95ad203392ed313baef6f6a1bfc4e5e13ff535`,
+    5120 bytes.
+  - D06LIB `8032abbf83728c1bae87f20999c5da3c14e2737456a17e12c06a56cbf135a08b`,
+    2560 bytes, SizeOfImage `0x5000`. It has `.bss` for the count and the
+    pointer, and five HIGHLOW relocation sites.
+- **Imports:** the same six KERNEL32 names as D02LOAD.
+- **Expected:** `W95T|D06ATCH|PASS` and exit code 0, exactly as on Windows 95.
+- **Also checked by the kernel after the exit:** that the DLL is gone again.

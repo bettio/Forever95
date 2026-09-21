@@ -321,6 +321,7 @@ typedef enum
     PeUnsupportedRelocType,
     PeBadExportDirectory,
     PeForwardedExport,
+    PeDllInitFailed,
     PeNotDll,
     PeNotExecutable
 } pe_error_t;

@@ -118,6 +118,20 @@ regions_error_t regions_add_image(RegionMap *map, PhysRange image)
     return RegionsOk;
 }
 
+regions_error_t regions_remove_image(RegionMap *map, uint32_t base)
+{
+    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+        Region *region = &map->regions[i];
+
+        if (region->used && region->kind == RegionImage && region->range.base == base) {
+            region->used = false;
+            return RegionsOk;
+        }
+    }
+
+    return RegionsInvalidAddress;
+}
+
 regions_error_t regions_reserve(RegionMap *map, uint32_t address, uint32_t size, uint32_t *base_out)
 {
     Region *slot = free_slot(map);

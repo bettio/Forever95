@@ -211,6 +211,35 @@ const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call)
 void modules_detach(ModuleRegistry *registry, module_entry_call_t call);
 
 /**
+ * @brief LoadLibraryA's half of the registry
+ *
+ * The module and everything it imports are loaded if they are not already,
+ * then every module that is not yet attached is attached, which is exactly
+ * what this load brought in. A module loaded this way can be freed again.
+ *
+ * @param registry Registry to load into
+ * @param name The name LoadLibraryA was given
+ * @param call Makes the attach calls, and the detach calls when one refuses
+ * @param[out] handle_out Receives the module's handle, its load base
+ * @return PeOk, PeDllInitFailed when a DllMain refused, in which case nothing
+ * this load brought in stays loaded, or the loader error that stopped it
+ */
+pe_error_t modules_load_library(ModuleRegistry *registry, const char *name,
+                                module_entry_call_t call, uint32_t *handle_out);
+
+/**
+ * @brief FreeLibrary's half of the registry
+ *
+ * Drops one reference. A module that runs out is detached and unloaded, and so
+ * is anything it imported that nothing else holds. A module loaded with the
+ * program is never unloaded before the process ends (ADR-045).
+ *
+ * @param call Makes the detach calls
+ * @return false when no loaded module has that handle
+ */
+bool modules_free(ModuleRegistry *registry, uint32_t handle, module_entry_call_t call);
+
+/**
  * @brief Name the innermost import that failed since modules_init
  *
  * @param[out] dll_out Receives the canonical DLL name

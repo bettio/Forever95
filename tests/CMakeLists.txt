@@ -603,6 +603,53 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    forever95_build_pe_fixture(
+        NAME app_loadlib
+        SOURCE app_loadlib.c
+        DEF kernel32_loadlib.def
+        LIBRARIES lib_b_loadlib.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LOADLIB_FIXTURE)
+
+    # A library file that is not a PE image at all, which LoadLibraryA has to
+    # refuse as a bad format rather than as missing.
+    set(FOREVER95_TEXT_LIBRARY "${CMAKE_BINARY_DIR}/tests/modules/text/TEXT.DLL")
+    file(WRITE "${FOREVER95_TEXT_LIBRARY}" "Not a DLL, only named like one.\n")
+
+    forever95_add_qemu_test(
+        NAME k32.loadlibrary
+        APP "${FOREVER95_APP_LOADLIB_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBB_FIXTURE}" "${FOREVER95_LIBC_FIXTURE}"
+                  "${FOREVER95_LIBD_FIXTURE}" "${FOREVER95_LIBF_FIXTURE}"
+                  "${FOREVER95_TEXT_LIBRARY}"
+        MEMORY 512
+        LABELS "win32;dll"
+        EXPECT
+            "CHECK: kernel_stack_restored PASS"
+            "CHECK: load_null PASS"
+            "CHECK: load_missing PASS"
+            "CHECK: load_not_dll PASS"
+            "CHECK: load_init_failed PASS"
+            "CHECK: load_attach PASS"
+            "CHECK: load_twice_same PASS"
+            "CHECK: free_keeps_loaded PASS"
+            "CHECK: free_unloads PASS"
+            "CHECK: reload_after_free PASS"
+            "CHECK: load_static_same PASS"
+            "CHECK: free_static_stays PASS"
+            "CHECK: free_bad PASS"
+            "CHECK: load_kernel32 PASS"
+            "CHECK: stack_balance PASS"
+            "APP_STDOUT: FREE=cd"
+            "APP_STDOUT: AGAIN=cd"
+            "CHECK: dll_unmapped PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME pe.not_executable
         SUITE pe.parse
@@ -1509,5 +1556,51 @@ forever95_add_qemu_test(
         "|hdr_rebased=0|moved_hdr_base=0x10000000"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
+        "TEST_RESULT: PASS"
+    REJECT ${FOREVER95_VC2_DLL_REJECT})
+
+forever95_historical_binary(FOREVER95_VC2_D02LOAD
+    "w95tests/REF/OSR2/BIN/D02LOAD.EXE"
+    "9dcd2ed4b097c3ac5444344fb21e34e62ea74af29361876c70cc64de0be163ed")
+forever95_historical_binary(FOREVER95_VC2_D02LIB
+    "w95tests/REF/OSR2/BIN/D02LIB.DLL"
+    "b8dc5f83814e9f4c88ea8ff11d5fed54905ad0f3da3f743428c00b44c7fd6559")
+
+forever95_add_qemu_test(
+    NAME dll.vc2.explicit
+    APP "${FOREVER95_VC2_D02LOAD}"
+    LIBRARIES "${FOREVER95_VC2_D02LIB}"
+    MEMORY 512
+    LABELS "dll;historical"
+    EXPECT
+        "IMPORT: KERNEL32.DLL!LoadLibraryA"
+        "IMPORT: KERNEL32.DLL!FreeLibrary"
+        "CHECK: dll_import_set PASS"
+        "APP_STDOUT: W95T|D02LOAD|PASS|handle=0x10000000"
+        "APP_EXIT: 0"
+        "CHECK: exit_code PASS"
+        "CHECK: dll_unloaded PASS"
+        "TEST_RESULT: PASS"
+    REJECT ${FOREVER95_VC2_DLL_REJECT})
+
+forever95_historical_binary(FOREVER95_VC2_D06ATCH
+    "w95tests/REF/OSR2/BIN/D06ATCH.EXE"
+    "a5bb98836f36d13f22a12b8c9a95ad203392ed313baef6f6a1bfc4e5e13ff535")
+forever95_historical_binary(FOREVER95_VC2_D06LIB
+    "w95tests/REF/OSR2/BIN/D06LIB.DLL"
+    "8032abbf83728c1bae87f20999c5da3c14e2737456a17e12c06a56cbf135a08b")
+
+forever95_add_qemu_test(
+    NAME dll.vc2.attach
+    APP "${FOREVER95_VC2_D06ATCH}"
+    LIBRARIES "${FOREVER95_VC2_D06LIB}"
+    MEMORY 512
+    LABELS "dll;historical"
+    EXPECT
+        "CHECK: dll_import_set PASS"
+        "APP_STDOUT: W95T|D06ATCH|PASS"
+        "APP_EXIT: 0"
+        "CHECK: exit_code PASS"
+        "CHECK: dll_unloaded PASS"
         "TEST_RESULT: PASS"
     REJECT ${FOREVER95_VC2_DLL_REJECT})

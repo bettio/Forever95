@@ -258,8 +258,37 @@ static void test_image_is_never_handed_out(void)
     host_expect("add image already held", regions_add_image(&again, image) == RegionsOk);
 }
 
+/* FreeLibrary: the record goes, and the memory is the loader's to give back. */
+static void test_image_removed(void)
+{
+    PhysAllocator allocator;
+    RegionMap map;
+    with_memory(&allocator, &map);
+
+    PhysRange image = range_of(32 * MIB, 64 * KIB);
+    uint32_t base = 0;
+
+    host_expect("add image", regions_add_image(&map, image) == RegionsOk);
+    host_expect("reserve beside it", regions_reserve(&map, 0, 64 * KIB, &base) == RegionsOk);
+    host_expect("a reservation is not an image",
+                regions_remove_image(&map, base) == RegionsInvalidAddress);
+    host_expect("inside an image is not its base",
+                regions_remove_image(&map, image.base + 0x1000) == RegionsInvalidAddress);
+    host_expect("remove image", regions_remove_image(&map, image.base) == RegionsOk);
+    host_expect("no longer a region", regions_lookup(&map, image.base) == NULL);
+    host_expect("the reservation stays", regions_lookup(&map, base) != NULL);
+    host_expect("removed once", regions_remove_image(&map, image.base) == RegionsInvalidAddress);
+    host_expect("the memory is still held", !phys_is_range_available(&allocator, image));
+
+    host_expect("the loader gives it back", phys_release_range(&allocator, image) == PhysOk);
+    host_expect("then it can be reserved",
+                regions_reserve(&map, image.base, 64 * KIB, &base) == RegionsOk &&
+                    base == image.base);
+}
+
 void test_regions(void)
 {
+    test_image_removed();
     test_reserve_alignment();
     test_commit_reports_new_pages_only();
     test_decommit();

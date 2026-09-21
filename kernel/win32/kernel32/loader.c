@@ -92,3 +92,76 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
 
     return address;
 }
+
+/*
+ * Win32's codes for why a load failed. Windows 95's own have not been
+ * measured (ADR-045).
+ */
+static DWORD load_error(pe_error_t error)
+{
+    switch (error) {
+    case PeDllNotFound:
+        return ERROR_MOD_NOT_FOUND;
+    case PeUnknownImport:
+    case PeForwardedExport:
+    case PeOrdinalImportUnsupported:
+        return ERROR_PROC_NOT_FOUND;
+    case PeDllInitFailed:
+        return ERROR_DLL_INIT_FAILED;
+    case PeOutOfMemory:
+    case PeImageNotRam:
+    case PePreferredBaseUnavailable:
+    case PeTooManyImportDlls:
+        return ERROR_NOT_ENOUGH_MEMORY;
+    default:
+        return ERROR_BAD_EXE_FORMAT;
+    }
+}
+
+DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
+{
+    char canonical[MODULES_NAME_SIZE];
+    uint32_t handle;
+
+    if (lpLibFileName == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    /* Neither KERNEL32 nor the program can be loaded, or unloaded; both simply are. */
+    if (modules_canonical_name(lpLibFileName, canonical)) {
+        if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
+            return MODULES_KERNEL32_HANDLE;
+        }
+
+        if (names_program(canonical)) {
+            return process_image_base();
+        }
+    }
+
+    pe_error_t error = process_load_library(lpLibFileName, &handle);
+
+    if (error != PeOk) {
+        thread_set_last_error(load_error(error));
+
+        return 0;
+    }
+
+    return handle;
+}
+
+BOOL WINAPI k32_FreeLibrary(DWORD hLibModule)
+{
+    if (hLibModule == MODULES_KERNEL32_HANDLE || hLibModule == process_image_base()) {
+        return TRUE;
+    }
+
+    if (!process_free_library(hLibModule)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}

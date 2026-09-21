@@ -424,6 +424,8 @@ const char *pe_error_text(pe_error_t error)
         return "BAD_EXPORT_DIRECTORY";
     case PeForwardedExport:
         return "EXPORT_FORWARDED";
+    case PeDllInitFailed:
+        return "DLL_INIT_FAILED";
     case PeNotDll:
         return "NOT_DLL";
     case PeNotExecutable:

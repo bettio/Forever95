@@ -81,11 +81,17 @@
 
 #define K32_MODULES_SUITE "k32.modules"
 
+#define K32_LOAD_LIBRARY_SUITE "k32.loadlibrary"
+
 #define DLL_VC2_IMPLICIT_SUITE "dll.vc2.implicit"
 
 #define DLL_VC2_DATA_SUITE "dll.vc2.data"
 
 #define DLL_VC2_RELOCATED_SUITE "dll.vc2.relocated"
+
+#define DLL_VC2_EXPLICIT_SUITE "dll.vc2.explicit"
+
+#define DLL_VC2_ATTACH_SUITE "dll.vc2.attach"
 
 #define CRT_VC2_EMPTY_MAIN_SUITE "crt.vc2.empty_main"
 
@@ -496,6 +502,7 @@ static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers,
 
 static void unmap_library(void *context, PhysRange image)
 {
+    process_remove_image(image);
     app_unmap_library(context, image);
 }
 
@@ -1146,6 +1153,44 @@ static void run_modules_checks(const SuiteContext *context)
 
     run_self_checking_application(context, modules_checks,
                                   sizeof(modules_checks) / sizeof(modules_checks[0]));
+}
+
+/*
+ * The program frees everything it loaded, so afterwards only the DLL it
+ * imports may still be there, and the range the chain's first DLL was loaded
+ * into has to be free memory again, not just forgotten.
+ */
+static void run_load_library_checks(const SuiteContext *context)
+{
+    static const AppCheck load_library_checks[] = {
+        {"load_null", APP_LOADLIB_LOAD_NULL},
+        {"load_missing", APP_LOADLIB_LOAD_MISSING},
+        {"load_not_dll", APP_LOADLIB_LOAD_NOT_DLL},
+        {"load_init_failed", APP_LOADLIB_LOAD_INIT_FAILED},
+        {"load_attach", APP_LOADLIB_LOAD_ATTACH},
+        {"load_twice_same", APP_LOADLIB_LOAD_TWICE_SAME},
+        {"free_keeps_loaded", APP_LOADLIB_FREE_KEEPS_LOADED},
+        {"free_unloads", APP_LOADLIB_FREE_UNLOADS},
+        {"reload_after_free", APP_LOADLIB_RELOAD_AFTER_FREE},
+        {"load_static_same", APP_LOADLIB_LOAD_STATIC_SAME},
+        {"free_static_stays", APP_LOADLIB_FREE_STATIC_STAYS},
+        {"free_bad", APP_LOADLIB_FREE_BAD},
+        {"load_kernel32", APP_LOADLIB_LOAD_KERNEL32},
+        {"stack_balance", APP_LOADLIB_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, load_library_checks,
+                                  sizeof(load_library_checks) / sizeof(load_library_checks[0]));
+
+    const ModuleRegistry *registry = process_modules();
+    const Module *remaining = modules_in_order(registry, 0);
+    PhysRange freed = {DLL_PREFERRED_BASE, ALLOCATION_GRANULARITY};
+
+    qemu_test_check("dll_unmapped",
+                    remaining != NULL && strcmp(remaining->name, "LIBB.DLL") == 0 &&
+                        modules_in_order(registry, 1) == NULL &&
+                        regions_lookup(process_memory(), DLL_PREFERRED_BASE) == NULL &&
+                        phys_is_range_available(context->allocator, freed));
 }
 
 static void run_metadata_checks(const SuiteContext *context)
@@ -2430,7 +2475,36 @@ static const ImportName vc2_relocated_imports[] = {
 };
 /* clang-format on */
 
+/* D02LOAD and D06ATCH load their DLL themselves, so KERNEL32 is all they import. */
+/* clang-format off */
+static const ImportName vc2_explicit_imports[] = {
+    {PE_SUPPORTED_DLL_NAME, "GetProcAddress"},
+    {PE_SUPPORTED_DLL_NAME, "LoadLibraryA"},
+    {PE_SUPPORTED_DLL_NAME, "ExitProcess"},
+    {PE_SUPPORTED_DLL_NAME, "WriteFile"},
+    {PE_SUPPORTED_DLL_NAME, "GetStdHandle"},
+    {PE_SUPPORTED_DLL_NAME, "FreeLibrary"},
+};
+/* clang-format on */
+
 #define IMPORTS_LEN(list) (sizeof(list) / sizeof((list)[0]))
+
+/*
+ * Both programs free what they loaded, so once they have exited nothing may be
+ * left of it: no module, no image in the address space, and its preferred
+ * base free again.
+ */
+static void run_vc2_explicit_checks(const SuiteContext *context)
+{
+    run_vc2_dll_checks(context, vc2_explicit_imports, IMPORTS_LEN(vc2_explicit_imports), NULL);
+
+    PhysRange preferred = {DLL_PREFERRED_BASE, ALLOCATION_GRANULARITY};
+
+    qemu_test_check("dll_unloaded",
+                    modules_in_order(process_modules(), 0) == NULL &&
+                        regions_lookup(process_memory(), DLL_PREFERRED_BASE) == NULL &&
+                        phys_is_range_available(context->allocator, preferred));
+}
 
 void suites_run(const char *name, const SuiteContext *context)
 {
@@ -2482,10 +2556,15 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dll_attach_checks(context);
     } else if (strcmp(name, K32_MODULES_SUITE) == 0) {
         run_modules_checks(context);
+    } else if (strcmp(name, K32_LOAD_LIBRARY_SUITE) == 0) {
+        run_load_library_checks(context);
     } else if (strcmp(name, DLL_VC2_IMPLICIT_SUITE) == 0) {
         run_vc2_dll_checks(context, vc2_implicit_imports, IMPORTS_LEN(vc2_implicit_imports), NULL);
     } else if (strcmp(name, DLL_VC2_DATA_SUITE) == 0) {
         run_vc2_dll_checks(context, vc2_data_imports, IMPORTS_LEN(vc2_data_imports), NULL);
+    } else if (strcmp(name, DLL_VC2_EXPLICIT_SUITE) == 0 ||
+               strcmp(name, DLL_VC2_ATTACH_SUITE) == 0) {
+        run_vc2_explicit_checks(context);
     } else if (strcmp(name, DLL_VC2_RELOCATED_SUITE) == 0) {
         run_vc2_dll_checks(context, vc2_relocated_imports, IMPORTS_LEN(vc2_relocated_imports),
                            second_dll_relocated);
