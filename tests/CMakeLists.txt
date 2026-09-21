@@ -1643,6 +1643,61 @@ forever95_add_w95t_test(P01EXIT
     "6a69af49887d5266666445a61034c503eaba0b6d632f22934bff3f4e5c53d47c")
 forever95_add_w95t_test(P02WRITE
     "b48eb4fb7966fb30ffadf2e8bd24dd71a6541a1ec9f1e9000c8e01c8d3da61e1")
+forever95_add_w95t_test(P03DATA
+    "64d2fb5a4008313e7fd4c5498fce14bd3494a5680a183a407864115c2d06b381")
+forever95_add_w95t_test(P04BSS
+    "7f1ea563e8209c3d3138c18442fb9b916335b1ac883e25044cd4daeb3dc75a84")
+forever95_add_w95t_test(P05RDATA
+    "33bdabb7deb95a96e6e9fb04301743c2cfbf956299825ed86c5ac82e5e95d5c4")
+forever95_add_w95t_test(P06STACK
+    "9351961e53cb5e199008fd12618f9f888a44d5a3b6dc4a735561dab70062e2a8")
+
+# The command line and the program's path are where Forever95 differs on
+# purpose: every program is C:\APP.EXE and is given no arguments.
+forever95_add_w95t_test(P07ARGS
+    "8d5707deb351bd226c921715712e917f40b6449887bff6b5303c7b7af11fe3c2"
+    LINES "W95T|P07ARGS|PASS|args=1|length=10|cmd=C:${FOREVER95_BACKSLASH}APP.EXE")
+forever95_add_w95t_test(P09MODUL
+    "94175e654f0d3bd99a3427beda24c03a5a3042ce9a71517ae94bb10d849ac99e"
+    LINES "W95T|P09MODUL|PASS|path=C:${FOREVER95_BACKSLASH}APP.EXE|base=0x00400000")
+
+forever95_add_w95t_test(P10VERS
+    "b883368a06dc9dcab054c10ad137a0da5f01fc1437004a7553d309d61c649f39")
+forever95_add_w95t_test(P13BASE
+    "e9b57f162140d57b8148051ccdfd029179218c37d8e2cca99b295a7eaa9a6479")
+forever95_add_w95t_test(I01HELLO
+    "70c2abb50b69b3bd7e6b3947b52cd16caa69926c49830a4db9d75e744fbf99c9")
+forever95_add_w95t_test(I02ECHO
+    "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a")
+forever95_add_w95t_test(I03UPPER
+    "20e0bb3c95d91bfb8c36841f66e24cf77c85cecf4fdf1f98ba10682ec19bb3b7")
+
+# Where VirtualAlloc puts a reservation is placement policy, as where a moved
+# DLL goes is for D13, so only the text before the address is held to Windows
+# 95's.
+forever95_add_w95t_test(M01VALL
+    "b550cdb0cd77cc097029673b82746cfccfcdd46c6fce3b7d44cef32373f8c0fc"
+    UNTIL "base=0x")
+
+forever95_add_w95t_test(M02VFREE
+    "4cf3667d4d15b33388d85c1b1fc128d1f7693d370fbcc5f00603f9f3ffd8086d")
+forever95_add_w95t_test(M20WORK
+    "eec4f3917946f99e2ead352fa76d7259c3ad240da453ad945f85427201d3217f")
+forever95_add_w95t_test(C01ML
+    "9bbdb306b590ca72a99c72296a4b94991873bac23d93364d89d7c295532d67ec")
+forever95_add_w95t_test(C04ARGV
+    "cbbf465674c871d5d0f86e88f47c1f7eb84783373885fa42e33a315d579053c2"
+    LINES
+        "arg 0 = C:${FOREVER95_BACKSLASH}APP.EXE"
+        "W95T|C04ARGV|PASS|argc=1")
+forever95_add_w95t_test(C06STR
+    "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
+forever95_add_w95t_test(C07HEAP
+    "3e3bc98882701dd2cd1f084730936e3816b57d5b58ac44dc55d5a4d599a38bb6")
+forever95_add_w95t_test(C09FMT
+    "e948b9142fcc60ab4a0dae425055c17ea32b907867791db563ba61d5d338d982")
+forever95_add_w95t_test(C11CPP
+    "f1bd8db5668ac25527e991fe500584c79281f38adea5e8025b09b021d5b39bfa")
 
 # ADR-050: nothing the kernel or a test program contains may need a CPU later
 # than the 80386. QEMU cannot show it, so the disassembly is read instead. The

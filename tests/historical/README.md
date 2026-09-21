@@ -1,7 +1,8 @@
 # Preserved VC++ 2.0 programs
 
 M14, M15 and M18 run programs and DLLs that Microsoft Visual C++ 2.0 compiled
-and linked itself, not stand-ins. The binaries are not in this directory. They stay in
+and linked itself, not stand-ins, and so do the `w95t.*` tests at the end of
+this file. The binaries are not in this directory. They stay in
 the reference build where they were captured, `w95tests/REF/OSR2/BIN/`, and
 `tests/CMakeLists.txt` pins each one by SHA-256. It refuses to configure if
 the bytes, the hash written there, or the reference build's
@@ -230,3 +231,79 @@ the machine that made the reference results.
 - **Imports:** the same six KERNEL32 names as D02LOAD.
 - **Expected:** `W95T|D06ATCH|PASS` and exit code 0, exactly as on Windows 95.
 - **Also checked by the kernel after the exit:** that the DLL is gone again.
+
+## The W95T console programs — `w95t.*`
+
+Every console program of the W95T suite whose imports Forever95 provides has
+a test of its own, named after it in lower case: `w95t.p01exit` to
+`w95t.c11cpp`, 22 of them. They run through one generic suite, `w95t.run`,
+and nothing about them is written down twice.
+
+- **The binary** is pinned by SHA-256 like the ones above.
+- **The exit status and the standard input file** come from
+  `w95tests/GUEST/LISTS/AUTO.LST`, which is the list the suite's own runner
+  used. Configure refuses a test whose status disagrees with
+  `REF/OSR2/RESULTS/AUTO.TXT`.
+- **The output** is `REF/OSR2/RESULTS/AUTO/<ID>.TXT`, every line of it, in
+  full. The programs end their lines with CR LF and the records keep LF, so
+  each line is asserted with its CR, which is what pins where it ends.
+- **Standard input** is the data file converted to CR LF, as
+  `w95tests/HOST/SYNCIN.SH` converted it before the guest saw it. I02ECHO
+  counts the bytes it read, and reports 20 on Windows 95.
+- **The kernel checks** only what a program cannot see for itself: that it
+  exited rather than being stopped, and that the boot objects are unchanged
+  afterwards. It also prints free memory before and after the run.
+
+| Test | Program | What it exercises |
+|---|---|---|
+| `w95t.p01exit` | P01EXIT | exit status 37, no output |
+| `w95t.p02write` | P02WRITE | `WriteFile` to standard output |
+| `w95t.p03data` | P03DATA | initialised data |
+| `w95t.p04bss` | P04BSS | zero-filled `.bss` |
+| `w95t.p05rdata` | P05RDATA | read-only data |
+| `w95t.p06stack` | P06STACK | stack frames |
+| `w95t.p07args` | P07ARGS | `GetCommandLineA` |
+| `w95t.p09modul` | P09MODUL | module handle and path |
+| `w95t.p10vers` | P10VERS | `GetVersion` |
+| `w95t.p13base` | P13BASE | image base and size |
+| `w95t.i01hello` | I01HELLO | a prompt, then a name read from standard input |
+| `w95t.i02echo` | I02ECHO | standard input echoed to its end |
+| `w95t.i03upper` | I03UPPER | standard input transformed |
+| `w95t.m01vall` | M01VALL | `VirtualAlloc` reserve with `PAGE_NOACCESS`, commit, release |
+| `w95t.m02vfree` | M02VFREE | decommit and release |
+| `w95t.m20work` | M20WORK | a 256 KiB allocation walked and hashed |
+| `w95t.c01ml` | C01ML | static CRT startup |
+| `w95t.c04argv` | C04ARGV | `argc` and `argv` |
+| `w95t.c06str` | C06STR | CRT string functions |
+| `w95t.c07heap` | C07HEAP | `malloc` and `realloc` |
+| `w95t.c09fmt` | C09FMT | `sprintf` with integers |
+| `w95t.c11cpp` | C11CPP | a C++ class: `new`, `delete`, virtual calls |
+
+### Where the lines differ from Windows 95, and why
+
+Three programs print their command line or their own path. On Windows 95 the
+suite ran them as `C:\W95T\OUT\BIN\<ID>.EXE`, P07ARGS with `ALPHA BETA` and
+C04ARGV with `one two three`. Here every program is `C:\APP.EXE` and is given
+no arguments. Each still passes its own checks, and its test asserts what it
+prints here:
+
+- P07ARGS: `W95T|P07ARGS|PASS|args=1|length=10|cmd=C:\APP.EXE`
+- P09MODUL: `W95T|P09MODUL|PASS|path=C:\APP.EXE|base=0x00400000`
+- C04ARGV: `arg 0 = C:\APP.EXE`, then `W95T|C04ARGV|PASS|argc=1`
+
+M01VALL prints the base its reservation got, `0x00650000` on Windows 95.
+Where a reservation goes is placement policy, like where D13's moved DLL
+goes, so only the line up to `base=0x` is asserted.
+
+Every other line is Windows 95's, byte for byte.
+
+### What is not here yet
+
+The rest of the W95T console programs import something Forever95 does not
+provide yet: `SetLastError` (P12LERR), `FreeEnvironmentStringsA` (P08ENV),
+`GetSystemInfo` (P11INFO), `VirtualProtect` and `VirtualQuery` (M03VPROT,
+M04VQRY), the heap and `Global`/`Local` families (M05HEAP, M07GLOB, M08LOCL),
+`GlobalMemoryStatus` (M09MEMST), threads (T01THRD), the multithreaded CRT's
+TLS and critical sections (C02MT), `MultiByteToWideChar` and
+`SetEnvironmentVariableA` (C05ENV), and MSVCRT20.DLL (C03MD). Each gets its
+test when what it needs exists.
