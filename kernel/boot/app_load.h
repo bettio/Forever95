@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include "address_space.h"
 #include "format.h"
 #include "phys.h"
 
@@ -37,23 +38,23 @@ typedef struct
 
 /*
  * kernel-abi.md requires at least 64 KiB, four byte aligned. This is the
- * figure ADR-007 picked; page alignment costs nothing and keeps the range
- * readable in a log.
+ * figure ADR-007 picked. It is a reservation like any other, so it starts on
+ * the 64 KiB allocation granularity.
  */
 #define APP_STACK_SIZE (256U * 1024U)
-#define APP_STACK_ALIGNMENT 4096U
 
 /**
- * @brief Set aside the stack the application will run on
+ * @brief Reserve and commit the stack the application will run on
  *
- * Allocation is highest fit, so the stack lands far from the low addresses a
- * PE image wants, without that having to be arranged.
+ * It takes the lowest free slot in the private arena, so it is reserved after
+ * the program and its DLLs are placed, which leaves their preferred bases and
+ * the slots just above the program to them (ADR-054).
  *
- * @param allocator Physical ranges, updated to hold the stack
+ * @param space The program's address space
  * @param[out] out Receives the stack range
  * @return PeOk, or PeOutOfMemory
  */
-pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out);
+pe_error_t app_reserve_stack(AddressSpace *space, PhysRange *out);
 
 /**
  * @brief Validate a boot module and build its image, relocated if it has to be

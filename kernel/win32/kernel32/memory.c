@@ -14,72 +14,22 @@
 
 #include "kernel32.h"
 
-#include "libk.h"
-#include "paging.h"
-#include "physmap.h"
+#include "address_space.h"
 #include "process.h"
 #include "regions.h"
 #include "thread.h"
+#include "vm.h"
 
 #define MEM_ALLOCATION_TYPES (MEM_RESERVE | MEM_COMMIT)
 
-static bool commit_pages(PhysRange range, void *context)
-{
-    (void) context;
-
-    if (!paging_map_win32(range)) {
-        return false;
-    }
-
-    memset(phys_to_virt(range.base), 0, range.size);
-
-    return true;
-}
-
-static void decommit_pages(PhysRange range, void *context)
-{
-    (void) context;
-
-    paging_unmap_win32(range);
-}
-
-/*
- * A commit refused part way has mapped the gaps before the one that failed,
- * but committed none of them. Those are exactly the pages of the span the
- * region map still calls uncommitted, since nothing else maps inside a
- * reservation.
- */
-static void unmap_refused_commit(const RegionMap *map, uint32_t address, uint32_t size)
-{
-    uint32_t page = address & ~(REGIONS_PAGE_SIZE - 1);
-    uint64_t end = (uint64_t) address + size;
-
-    for (; page < end; page += REGIONS_PAGE_SIZE) {
-        PhysRange range = {page, REGIONS_PAGE_SIZE};
-
-        if (!regions_is_committed(map, range)) {
-            paging_unmap_win32(range);
-        }
-    }
-}
-
-static regions_error_t commit_span(RegionMap *map, uint32_t address, uint32_t size)
-{
-    regions_error_t error = regions_commit(map, address, size, commit_pages, NULL);
-
-    if (error == RegionsNoMemory) {
-        unmap_refused_commit(map, address, size);
-    }
-
-    return error;
-}
+/* Every committed page is the program's, and read-write (ADR-032). */
+#define COMMITTED_PAGE_FLAGS (VmPageWritable | VmPageUser)
 
 /*
  * Windows 95 reserves with PAGE_NOACCESS and commits read-write inside it, and
  * the W95T memory programs do exactly that. A reservation's protection is never
  * observable, since every commit names its own, so accepting it there costs
- * nothing. A committed page is always read-write until page tables exist
- * (ADR-032).
+ * nothing. A committed page is always read-write for now (ADR-032).
  */
 static bool is_supported_protection(DWORD flAllocationType, DWORD flProtect)
 {
@@ -92,6 +42,27 @@ static DWORD error_code(regions_error_t error)
     return error == RegionsNoMemory ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_ADDRESS;
 }
 
+/*
+ * An image is a region like any other to the map, but it is the loader's: the
+ * program can neither commit into one nor free one (ADR-032, ADR-054).
+ */
+static bool is_reservation(const RegionMap *map, uint32_t address)
+{
+    const Region *region = regions_lookup(map, address);
+
+    return region != NULL && region->kind == RegionReservation;
+}
+
+static regions_error_t commit_span(AddressSpace *space, uint32_t address, uint32_t size,
+                                   DWORD protection)
+{
+    if (!is_reservation(&space->regions, address)) {
+        return RegionsInvalidAddress;
+    }
+
+    return address_space_commit(space, address, size, protection, COMMITTED_PAGE_FLAGS);
+}
+
 void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocationType,
                               DWORD flProtect)
 {
@@ -101,7 +72,7 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
         return NULL;
     }
 
-    RegionMap *map = process_memory();
+    AddressSpace *space = process_address_space();
     uint32_t address = (uint32_t) (uintptr_t) lpAddress;
     bool commit = (flAllocationType & MEM_COMMIT) != 0;
 
@@ -113,7 +84,7 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     bool reserve = (flAllocationType & MEM_RESERVE) != 0 || address == 0;
 
     if (!reserve) {
-        regions_error_t error = commit_span(map, address, dwSize);
+        regions_error_t error = commit_span(space, address, dwSize, flProtect);
         if (error != RegionsOk) {
             thread_set_last_error(error_code(error));
             return NULL;
@@ -123,7 +94,8 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     }
 
     uint32_t base;
-    regions_error_t error = regions_reserve(map, address, dwSize, &base);
+    regions_error_t error =
+        address_space_reserve(space, address, dwSize, RegionReservation, flProtect, &base);
     if (error != RegionsOk) {
         thread_set_last_error(error_code(error));
         return NULL;
@@ -132,10 +104,10 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
     if (commit) {
         uint32_t from = address == 0 ? base : address;
 
-        error = commit_span(map, from, dwSize);
+        error = commit_span(space, from, dwSize, flProtect);
         if (error != RegionsOk) {
             /* Half an allocation is not one the caller can ever free. */
-            regions_release(map, base, decommit_pages, NULL);
+            address_space_release(space, base);
             thread_set_last_error(error_code(error));
             return NULL;
         }
@@ -146,7 +118,7 @@ void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocation
 
 BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType)
 {
-    RegionMap *map = process_memory();
+    AddressSpace *space = process_address_space();
     uint32_t address = (uint32_t) (uintptr_t) lpAddress;
     regions_error_t error;
 
@@ -157,14 +129,17 @@ BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType)
             return FALSE;
         }
 
-        error = regions_release(map, address, decommit_pages, NULL);
+        error = is_reservation(&space->regions, address) ? address_space_release(space, address)
+                                                         : RegionsInvalidAddress;
     } else if (dwFreeType == MEM_DECOMMIT) {
         if (dwSize == 0) {
             thread_set_last_error(ERROR_INVALID_PARAMETER);
             return FALSE;
         }
 
-        error = regions_decommit(map, address, dwSize, decommit_pages, NULL);
+        error = is_reservation(&space->regions, address)
+                    ? address_space_decommit(space, address, dwSize)
+                    : RegionsInvalidAddress;
     } else {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;

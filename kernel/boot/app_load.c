@@ -6,6 +6,7 @@
 
 #include "app_load.h"
 
+#include "abi.h"
 #include "libk.h"
 #include "paging.h"
 #include "physmap.h"
@@ -13,17 +14,27 @@
 /* The Win32 allocation granularity, which every image base keeps to. */
 #define IMAGE_ALIGNMENT 0x10000U
 
-pe_error_t app_reserve_stack(PhysAllocator *allocator, PhysRange *out)
+/*
+ * Committed whole, since nothing grows it on demand: there is no guard page
+ * and no demand paging (ADR-054).
+ */
+pe_error_t app_reserve_stack(AddressSpace *space, PhysRange *out)
 {
-    if (phys_allocate_aligned_range(allocator, APP_STACK_SIZE, APP_STACK_ALIGNMENT, out) !=
-        PhysOk) {
+    uint32_t base;
+
+    if (address_space_reserve(space, 0, APP_STACK_SIZE, RegionReservation, PAGE_READWRITE, &base) !=
+        RegionsOk) {
         return PeOutOfMemory;
     }
 
-    if (!paging_map_win32(*out)) {
-        phys_release_range(allocator, *out);
+    if (address_space_commit(space, base, APP_STACK_SIZE, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk) {
+        address_space_release(space, base);
         return PeOutOfMemory;
     }
+
+    out->base = base;
+    out->size = APP_STACK_SIZE;
 
     return PeOk;
 }

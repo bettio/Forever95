@@ -59,6 +59,7 @@ void test_frames(void);
 void test_vm(void);
 
 void test_regions(void);
+void test_address_space(void);
 
 void test_pe(void);
 

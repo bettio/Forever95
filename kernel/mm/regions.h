@@ -15,7 +15,6 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "phys.h"
 #include "range.h"
 
 /** Commitment granularity. */
@@ -24,13 +23,16 @@ extern "C" {
 /** Where a reservation with no requested address may start. */
 #define REGIONS_GRANULARITY 0x10000U
 
-/** Reservations plus the image; a VC++ 2.0 heap asks for a handful. */
+/*
+ * Reservations, images and the stack; a VC++ 2.0 heap asks for a handful, and
+ * each DLL is one more.
+ */
 #define REGIONS_CAPACITY 32
 
 /*
- * Committed pages are one coalescing set across every reservation, so this
- * bounds how fragmented commitment can get rather than how much of it there
- * is.
+ * Committed pages are runs of one protection across every region, so this
+ * bounds how fragmented commitment and protection can get rather than how
+ * much of it there is.
  */
 #define REGIONS_COMMITTED_CAPACITY 64
 
@@ -47,24 +49,39 @@ typedef enum
     RegionsNoMemory
 } regions_error_t;
 
+/*
+ * A range of virtual addresses the process holds. The protection is whatever
+ * value the caller gave, kept to be reported back; the map attaches no meaning
+ * to it (ADR-055).
+ */
 typedef struct
 {
     PhysRange range;
     region_kind_t kind;
+    uint32_t protection;
     bool used;
 } Region;
 
+/* Committed pages that are contiguous and share one protection. */
+typedef struct
+{
+    PhysRange range;
+    uint32_t protection;
+} RegionRun;
+
 /*
  * Reserved is recorded per region and committed per page, so the three states
- * a page can be in are: in no region (free), in a region but not in the
- * committed set (reserved), and in both (committed). Nothing has to be kept
- * consistent with a separate state field.
+ * a page can be in are: in no region (free), in a region but in no run
+ * (reserved), and in both (committed). Nothing has to be kept consistent with a
+ * separate state field. The map only decides; the caller maps and frees what it
+ * is told about (ADR-054).
  */
 typedef struct
 {
-    PhysAllocator *allocator;
+    uint32_t arena_base;
+    uint32_t arena_limit;
     Region regions[REGIONS_CAPACITY];
-    PhysRange committed[REGIONS_COMMITTED_CAPACITY];
+    RegionRun committed[REGIONS_COMMITTED_CAPACITY];
     size_t committed_len;
 } RegionMap;
 
@@ -72,11 +89,12 @@ typedef struct
  * @brief Called with each range whose pages are about to become committed
  *
  * Only pages that were not committed before are reported, so a caller that
- * zeroes them never wipes a page the program is already using.
+ * backs them with fresh memory never replaces a page the program is already
+ * using.
  *
  * @return Whether the pages could be made ready; false fails the commit
  */
-typedef bool (*regions_commit_fn)(PhysRange range, void *context);
+typedef bool (*regions_commit_fn)(PhysRange range, uint32_t protection, void *context);
 
 /**
  * @brief Called with each committed range that stops being committed
@@ -87,62 +105,47 @@ typedef bool (*regions_commit_fn)(PhysRange range, void *context);
 typedef void (*regions_decommit_fn)(PhysRange range, void *context);
 
 /**
- * @brief Start an empty map whose reservations are claimed from allocator
+ * @brief Start an empty map over the addresses [arena_base, arena_limit)
+ *
+ * @param arena_base First address a region may use, a REGIONS_GRANULARITY multiple
+ * @param arena_limit One past the last
  */
-void regions_init(RegionMap *map, PhysAllocator *allocator);
+void regions_init(RegionMap *map, uint32_t arena_base, uint32_t arena_limit);
 
 /**
- * @brief Record the running image, which can never be committed or released
+ * @brief Reserve a range of addresses, committing none of it
  *
- * The range is claimed from the physical allocator as well, which is a no-op
- * when the loader already holds it and makes it impossible for a later
- * reservation to be placed over the image when it does not (ADR-011).
- *
- * @return RegionsOk, RegionsInvalidAddress when the range is not memory at
- *         all, or RegionsNoMemory when the map or the allocator is full
- */
-regions_error_t regions_add_image(RegionMap *map, PhysRange image);
-
-/**
- * @brief Forget an image the process no longer has, once FreeLibrary unloads it
- *
- * Only the record goes. The physical range belongs to whoever placed the
- * image, which releases it; releasing it here as well would release it twice.
- *
- * @param base Base of the image, exactly as regions_add_image was given it
- * @return RegionsOk, or RegionsInvalidAddress when no image starts at base
- */
-regions_error_t regions_remove_image(RegionMap *map, uint32_t base);
-
-/**
- * @brief Reserve address space backed by physical memory
- *
- * With address 0 the region is placed on a REGIONS_GRANULARITY boundary
- * wherever it fits. Otherwise address is rounded down to that boundary and
- * the range must be entirely free. The end is rounded up to a page either way.
+ * With address 0 the region takes the lowest REGIONS_GRANULARITY boundary
+ * where it fits. Otherwise address is rounded down to that boundary and the
+ * range must be inside the arena and entirely free. The end is rounded up to
+ * a page either way.
  *
  * @param size Bytes requested, non-zero
- * @param[out] base_out Receives the base of the new reservation
- * @return RegionsOk, RegionsInvalidAddress when the requested range is taken
- *         or is not memory, or RegionsNoMemory
+ * @param kind What the region holds; only an image differs, in what it reports
+ * @param protection Reported back as the region's allocation protection
+ * @param[out] base_out Receives the base of the new region
+ * @return RegionsOk, RegionsInvalidAddress when the requested range is taken or
+ *         outside the arena, or RegionsNoMemory when nothing fits or the table
+ *         is full
  */
-regions_error_t regions_reserve(RegionMap *map, uint32_t address, uint32_t size,
-                                uint32_t *base_out);
+regions_error_t regions_reserve(RegionMap *map, uint32_t address, uint32_t size, region_kind_t kind,
+                                uint32_t protection, uint32_t *base_out);
 
 /**
- * @brief Commit the pages covering [address, address + size)
+ * @brief Commit the pages covering [address, address + size) with a protection
  *
- * Committing a page that is already committed succeeds and leaves it alone.
- * When on_commit refuses a range, no page of the span becomes committed, and
- * undoing what it did for the ranges before is the caller's business.
+ * Committing a page that is already committed succeeds, keeps the page and
+ * gives it the new protection. When on_commit refuses a range, no page of the
+ * span changes, and undoing what it did for the ranges before is the caller's
+ * business.
  *
  * @param size Bytes requested, non-zero
  * @param on_commit Receives each newly committed range, before this returns
  * @return RegionsOk, RegionsInvalidAddress when the pages are not all inside
- *         one reservation, or RegionsNoMemory when the committed set is full
- *         or on_commit refused
+ *         one region, or RegionsNoMemory when the committed runs are full or
+ *         on_commit refused
  */
-regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size,
+regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size, uint32_t protection,
                                regions_commit_fn on_commit, void *context);
 
 /**
@@ -152,18 +155,18 @@ regions_error_t regions_commit(RegionMap *map, uint32_t address, uint32_t size,
  * @param on_decommit Receives each committed range that stops being committed,
  *        once the decommit can no longer fail
  * @return RegionsOk, RegionsInvalidAddress when the pages are not all inside
- *         one reservation, or RegionsNoMemory when the committed set is full
+ *         one region, or RegionsNoMemory when the committed runs are full
  */
 regions_error_t regions_decommit(RegionMap *map, uint32_t address, uint32_t size,
                                  regions_decommit_fn on_decommit, void *context);
 
 /**
- * @brief Release a whole reservation and its physical memory
+ * @brief Give up a whole region
  *
- * @param base Base of the reservation, exactly as regions_reserve gave it
+ * @param base Base of the region, exactly as regions_reserve gave it
  * @param on_decommit Receives each range of it that was committed
- * @return RegionsOk, RegionsInvalidAddress when no reservation starts at
- *         base, or RegionsNoMemory
+ * @return RegionsOk, RegionsInvalidAddress when no region starts at base, or
+ *         RegionsNoMemory
  */
 regions_error_t regions_release(RegionMap *map, uint32_t base, regions_decommit_fn on_decommit,
                                 void *context);

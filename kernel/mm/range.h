@@ -15,7 +15,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-/** A byte range of the identity mapped address space. */
+/** A byte range, of physical addresses or, in a region map, of virtual ones. */
 typedef struct
 {
     uint32_t base;

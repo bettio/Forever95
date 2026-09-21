@@ -1,0 +1,149 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "address_space.h"
+
+#include "frames.h"
+
+typedef struct
+{
+    AddressSpace *space;
+    uint32_t page_flags;
+} CommitContext;
+
+static void unmap_and_free(AddressSpace *space, uint32_t page)
+{
+    uint32_t frame;
+
+    if (vm_unmap_page(&space->vm, page, &frame) == VmOk) {
+        frame_free(space->allocator, frame);
+    }
+}
+
+/*
+ * frame_alloc zeroes every frame, so a page is zero the first time the program
+ * sees it without anything here having to write to it.
+ */
+static bool commit_pages(PhysRange range, uint32_t protection, void *context)
+{
+    CommitContext *commit = context;
+    AddressSpace *space = commit->space;
+
+    (void) protection;
+
+    for (uint64_t page = range.base; page < range_end(range); page += VM_PAGE_SIZE) {
+        uint32_t frame;
+
+        if (frame_alloc(space->allocator, &frame) != PhysOk) {
+            return false;
+        }
+
+        if (vm_map_page(&space->vm, (uint32_t) page, frame, commit->page_flags) != VmOk) {
+            frame_free(space->allocator, frame);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void decommit_pages(PhysRange range, void *context)
+{
+    AddressSpace *space = context;
+
+    for (uint64_t page = range.base; page < range_end(range); page += VM_PAGE_SIZE) {
+        unmap_and_free(space, (uint32_t) page);
+    }
+}
+
+/*
+ * A commit refused part way has mapped the gaps before the one that failed,
+ * but committed none of them. Those are exactly the pages of the span the
+ * region map still calls uncommitted, since nothing else maps inside a region.
+ */
+static void undo_refused_commit(AddressSpace *space, uint32_t address, uint32_t size)
+{
+    uint64_t page = address & ~(VM_PAGE_SIZE - 1);
+    uint64_t end = (uint64_t) address + size;
+
+    for (; page < end; page += VM_PAGE_SIZE) {
+        PhysRange range = {(uint32_t) page, VM_PAGE_SIZE};
+
+        if (!regions_is_committed(&space->regions, range)) {
+            unmap_and_free(space, (uint32_t) page);
+        }
+    }
+}
+
+bool address_space_create(AddressSpace *space, PhysAllocator *allocator, const VmSpace *kernel)
+{
+    space->allocator = allocator;
+    regions_init(&space->regions, VM_USER_BASE, VM_SHARED_BASE);
+
+    return vm_space_create(&space->vm, allocator, kernel) == VmOk;
+}
+
+size_t address_space_destroy(AddressSpace *space)
+{
+    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+        const Region *region = &space->regions.regions[i];
+
+        if (region->used) {
+            regions_release(&space->regions, region->range.base, decommit_pages, space);
+        }
+    }
+
+    return vm_space_destroy(&space->vm);
+}
+
+regions_error_t address_space_reserve(AddressSpace *space, uint32_t address, uint32_t size,
+                                      region_kind_t kind, uint32_t protection, uint32_t *base_out)
+{
+    return regions_reserve(&space->regions, address, size, kind, protection, base_out);
+}
+
+regions_error_t address_space_commit(AddressSpace *space, uint32_t address, uint32_t size,
+                                     uint32_t protection, uint32_t page_flags)
+{
+    CommitContext context = {space, page_flags};
+
+    regions_error_t error =
+        regions_commit(&space->regions, address, size, protection, commit_pages, &context);
+
+    if (error == RegionsNoMemory) {
+        undo_refused_commit(space, address, size);
+    }
+    if (error != RegionsOk) {
+        return error;
+    }
+
+    /*
+     * Pages that were committed already take the new protection too. Only the
+     * ones that differ are touched, since every change reloads CR3.
+     */
+    uint64_t end = (uint64_t) address + size;
+
+    for (uint64_t page = address & ~(VM_PAGE_SIZE - 1); page < end; page += VM_PAGE_SIZE) {
+        uint32_t flags = 0;
+
+        vm_lookup(&space->vm, (uint32_t) page, NULL, &flags);
+        if ((flags & ~(uint32_t) VmPagePresent) != (page_flags & ~(uint32_t) VmPagePresent)) {
+            vm_protect_page(&space->vm, (uint32_t) page, page_flags);
+        }
+    }
+
+    return RegionsOk;
+}
+
+regions_error_t address_space_decommit(AddressSpace *space, uint32_t address, uint32_t size)
+{
+    return regions_decommit(&space->regions, address, size, decommit_pages, space);
+}
+
+regions_error_t address_space_release(AddressSpace *space, uint32_t base)
+{
+    return regions_release(&space->regions, base, decommit_pages, space);
+}

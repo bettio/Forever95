@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "abi.h"
+#include "address_space.h"
 #include "handles.h"
 #include "modules.h"
 #include "phys.h"
@@ -114,9 +115,14 @@ bool process_create_space(PhysAllocator *allocator);
 size_t process_destroy_space(void);
 
 /**
- * @brief The program's address space, or NULL when there is none
+ * @brief The program's page directory, or NULL when there is none
  */
 VmSpace *process_space(void);
+
+/**
+ * @brief The program's private arena: its region map, directory and frames
+ */
+AddressSpace *process_address_space(void);
 
 /**
  * @brief Record where the program's image is

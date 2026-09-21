@@ -57,11 +57,11 @@ static uint32_t process_error_handle;
 
 static uint32_t process_image_base_address;
 
-/* Too large for the kernel stack, and the one address space there is. */
-static RegionMap process_regions;
-
-/* The directory the program runs under, while it has one. */
-static VmSpace process_vm_space;
+/*
+ * Too large for the kernel stack, and the one address space there is: the
+ * program's region map and the directory it runs under, while it has one.
+ */
+static AddressSpace process_address_space_state;
 static bool process_has_space;
 
 /* Likewise: the DLLs of the one process, and far too large for a stack. */
@@ -243,14 +243,12 @@ bool process_create_space(PhysAllocator *allocator)
         process_destroy_space();
     }
 
-    regions_init(&process_regions, allocator);
-
-    if (vm_space_create(&process_vm_space, allocator, paging_kernel_space()) != VmOk) {
+    if (!address_space_create(&process_address_space_state, allocator, paging_kernel_space())) {
         return false;
     }
 
     process_has_space = true;
-    paging_activate(&process_vm_space);
+    paging_activate(&process_address_space_state.vm);
 
     return true;
 }
@@ -265,12 +263,17 @@ size_t process_destroy_space(void)
     paging_activate(paging_kernel_space());
     process_has_space = false;
 
-    return vm_space_destroy(&process_vm_space);
+    return address_space_destroy(&process_address_space_state);
 }
 
 VmSpace *process_space(void)
 {
-    return process_has_space ? &process_vm_space : NULL;
+    return process_has_space ? &process_address_space_state.vm : NULL;
+}
+
+AddressSpace *process_address_space(void)
+{
+    return &process_address_space_state;
 }
 
 void process_set_image(PhysRange image)
@@ -278,27 +281,32 @@ void process_set_image(PhysRange image)
     process_image_base_address = image.base;
 
     /*
-     * The loader holds the image already, so the only ways this can fail are an
-     * empty table or a range that is not memory, and a mapped image is neither.
+     * The image is registered before anything else is placed, so the only ways
+     * this can fail are an empty table or a range outside the arena, and a
+     * mapped image is neither.
      */
-    if (regions_add_image(&process_regions, image) != RegionsOk) {
+    if (!process_add_image(image)) {
         panic("the mapped image could not be registered with the region map");
     }
 }
 
 bool process_add_image(PhysRange image)
 {
-    return regions_add_image(&process_regions, image) == RegionsOk;
+    uint32_t base;
+
+    return address_space_reserve(&process_address_space_state, image.base, image.size, RegionImage,
+                                 PAGE_READWRITE, &base) == RegionsOk &&
+           base == image.base;
 }
 
 void process_remove_image(PhysRange image)
 {
-    regions_remove_image(&process_regions, image.base);
+    address_space_release(&process_address_space_state, image.base);
 }
 
 RegionMap *process_memory(void)
 {
-    return &process_regions;
+    return &process_address_space_state.regions;
 }
 
 ModuleRegistry *process_modules(void)

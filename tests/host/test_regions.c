@@ -6,11 +6,17 @@
 
 #include "host_test.h"
 
-#include "phys.h"
 #include "regions.h"
 
-#define MIB (1024U * 1024U)
 #define KIB 1024U
+
+/* The private arena, as a process has it (ADR-054). */
+#define ARENA_BASE 0x00400000U
+#define ARENA_LIMIT 0x80000000U
+
+/* Opaque to the map; only told apart. */
+#define PROTECT_A 0x04U
+#define PROTECT_B 0x02U
 
 /* Up to this many ranges reported by one commit. */
 #define RECORDED_CAPACITY 8
@@ -18,6 +24,7 @@
 typedef struct
 {
     PhysRange ranges[RECORDED_CAPACITY];
+    uint32_t protections[RECORDED_CAPACITY];
     size_t len;
 } Recorded;
 
@@ -40,98 +47,155 @@ static void record_released(PhysRange range, void *context)
     recorded->len++;
 }
 
-static bool record(PhysRange range, void *context)
+static bool record(PhysRange range, uint32_t protection, void *context)
 {
+    Recorded *recorded = context;
+
+    if (recorded->len < RECORDED_CAPACITY) {
+        recorded->protections[recorded->len] = protection;
+    }
     record_released(range, context);
 
     return true;
 }
 
 /* Accepts the first range it is given and refuses the next. */
-static bool refuse_second(PhysRange range, void *context)
+static bool refuse_second(PhysRange range, uint32_t protection, void *context)
 {
-    record_released(range, context);
+    record(range, protection, context);
 
     return ((Recorded *) context)->len < 2;
 }
 
-/* One 64 MiB region starting at 1 MiB, which is the shape QEMU reports. */
-static void with_memory(PhysAllocator *allocator, RegionMap *map)
+static void with_arena(RegionMap *map)
 {
-    phys_init(allocator);
-    phys_add_usable_range(allocator, range_of(1 * MIB, 63 * MIB));
-    regions_init(map, allocator);
+    regions_init(map, ARENA_BASE, ARENA_LIMIT);
 }
 
-static void test_reserve_alignment(void)
+static uint32_t reserve(RegionMap *map, uint32_t address, uint32_t size)
 {
-    PhysAllocator allocator;
+    uint32_t base = 0;
+
+    regions_reserve(map, address, size, RegionReservation, PROTECT_A, &base);
+
+    return base;
+}
+
+static void test_reserve_placement(void)
+{
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
     uint32_t base = 0;
-    host_expect("reserve anywhere", regions_reserve(&map, 0, 5000, &base) == RegionsOk);
-    host_expect_u32("anywhere is 64 KiB aligned", base % REGIONS_GRANULARITY, 0);
+    host_expect("reserve anywhere",
+                regions_reserve(&map, 0, 5000, RegionReservation, PROTECT_B, &base) == RegionsOk);
+    host_expect_u32("the lowest slot of the arena", base, ARENA_BASE);
     host_expect_u32("size rounded to pages", regions_lookup(&map, base)->range.size, 8 * KIB);
+    host_expect_u32("its protection kept", regions_lookup(&map, base)->protection, PROTECT_B);
+    host_expect("a reservation", regions_lookup(&map, base)->kind == RegionReservation);
 
-    uint32_t second = 0;
-    host_expect("second reservation", regions_reserve(&map, 0, 1, &second) == RegionsOk);
-    host_expect_u32("second is 64 KiB aligned", second % REGIONS_GRANULARITY, 0);
-    host_expect("second does not overlap the first",
-                second + REGIONS_PAGE_SIZE <= base || second >= base + 8 * KIB);
+    host_expect_u32("the next granularity boundary", reserve(&map, 0, 1),
+                    ARENA_BASE + REGIONS_GRANULARITY);
 
     uint32_t placed = 0;
-    host_expect("reserve at an address",
-                regions_reserve(&map, 0x00812345, 0x100, &placed) == RegionsOk);
+    host_expect("reserve at an address", regions_reserve(&map, 0x00812345, 0x100, RegionReservation,
+                                                         PROTECT_A, &placed) == RegionsOk);
     host_expect_u32("address rounded down to 64 KiB", placed, 0x00810000);
     host_expect_u32("end rounded up to a page", regions_lookup(&map, placed)->range.size, 0x3000);
     host_expect("reservation is not committed",
                 !regions_is_committed(&map, range_of(placed, REGIONS_PAGE_SIZE)));
+
+    /* The first two slots are taken and the third is free. */
+    host_expect_u32("a hole is found again", reserve(&map, 0, 64 * KIB),
+                    ARENA_BASE + 2 * REGIONS_GRANULARITY);
+    host_expect_u32("a larger one goes past what does not fit", reserve(&map, 0, 0x100000),
+                    ARENA_BASE + 3 * REGIONS_GRANULARITY);
+}
+
+static void test_lowest_fit_reuses_a_hole(void)
+{
+    RegionMap map;
+    Recorded recorded = {0};
+    with_arena(&map);
+
+    reserve(&map, 0, 64 * KIB);
+    uint32_t middle = reserve(&map, 0, 64 * KIB);
+    reserve(&map, 0, 64 * KIB);
+
+    regions_release(&map, middle, record_released, &recorded);
+
+    host_expect_u32("the released slot is the lowest", reserve(&map, 0, 1), middle);
+    host_expect_u32("something bigger goes above everything", reserve(&map, 0, 128 * KIB),
+                    ARENA_BASE + 3 * REGIONS_GRANULARITY);
 }
 
 static void test_commit_reports_new_pages_only(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
-    uint32_t base = 0;
-    regions_reserve(&map, 0, 16 * KIB, &base);
+    uint32_t base = reserve(&map, 0, 16 * KIB);
 
     Recorded recorded = {0};
-    host_expect("commit second page",
-                regions_commit(&map, base + 0x1800, 0x10, record, &recorded) == RegionsOk);
+    host_expect("commit second page", regions_commit(&map, base + 0x1800, 0x10, PROTECT_A, record,
+                                                     &recorded) == RegionsOk);
     host_expect("one range reported", recorded.len == 1);
     host_expect_u32("rounded down to its page", recorded.ranges[0].base, base + 0x1000);
     host_expect_u32("one page", recorded.ranges[0].size, REGIONS_PAGE_SIZE);
+    host_expect_u32("with its protection", recorded.protections[0], PROTECT_A);
 
     recorded.len = 0;
-    host_expect("recommit same page",
-                regions_commit(&map, base + 0x1000, 0x1000, record, &recorded) == RegionsOk);
+    host_expect("recommit same page", regions_commit(&map, base + 0x1000, 0x1000, PROTECT_A, record,
+                                                     &recorded) == RegionsOk);
     host_expect("already committed page not reported", recorded.len == 0);
 
     /* Pages 0 and 2-3 are new, page 1 is not, so exactly two gaps come back. */
     recorded.len = 0;
     host_expect("commit whole reservation",
-                regions_commit(&map, base, 16 * KIB, record, &recorded) == RegionsOk);
+                regions_commit(&map, base, 16 * KIB, PROTECT_A, record, &recorded) == RegionsOk);
     host_expect("two gaps reported", recorded.len == 2);
     host_expect_u32("first gap base", recorded.ranges[0].base, base);
     host_expect_u32("first gap size", recorded.ranges[0].size, REGIONS_PAGE_SIZE);
     host_expect_u32("second gap base", recorded.ranges[1].base, base + 0x2000);
     host_expect_u32("second gap size", recorded.ranges[1].size, 0x2000);
     host_expect("all committed", regions_is_committed(&map, range_of(base, 16 * KIB)));
+    host_expect_u32("one run", (uint32_t) map.committed_len, 1);
+}
+
+/* A recommit keeps the pages and gives them the new protection. */
+static void test_recommit_changes_protection(void)
+{
+    RegionMap map;
+    Recorded recorded = {0};
+    with_arena(&map);
+
+    uint32_t base = reserve(&map, 0, 16 * KIB);
+    regions_commit(&map, base, 16 * KIB, PROTECT_A, record, &recorded);
+
+    recorded.len = 0;
+    host_expect("recommit the middle", regions_commit(&map, base + 0x1000, 0x2000, PROTECT_B,
+                                                      record, &recorded) == RegionsOk);
+    host_expect("nothing new reported", recorded.len == 0);
+    host_expect_u32("split into three runs", (uint32_t) map.committed_len, 3);
+    host_expect("the middle run has the new protection",
+                map.committed[1].range.base == base + 0x1000 &&
+                    map.committed[1].range.size == 0x2000 &&
+                    map.committed[1].protection == PROTECT_B);
+    host_expect("the ends keep theirs", map.committed[0].protection == PROTECT_A &&
+                                            map.committed[2].protection == PROTECT_A);
+
+    regions_commit(&map, base, 16 * KIB, PROTECT_A, record, &recorded);
+    host_expect_u32("the same protection merges back", (uint32_t) map.committed_len, 1);
 }
 
 static void test_decommit(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
-    uint32_t base = 0;
+    uint32_t base = reserve(&map, 0, 16 * KIB);
     Recorded recorded = {0};
-    regions_reserve(&map, 0, 16 * KIB, &base);
-    regions_commit(&map, base, 16 * KIB, record, &recorded);
+    regions_commit(&map, base, 16 * KIB, PROTECT_A, record, &recorded);
 
     recorded.len = 0;
     host_expect("decommit middle page", regions_decommit(&map, base + 0x1000, 0x1000,
@@ -144,10 +208,12 @@ static void test_decommit(void)
     host_expect("neighbours still committed",
                 regions_is_committed(&map, range_of(base, 0x1000)) &&
                     regions_is_committed(&map, range_of(base + 0x2000, 0x2000)));
+    host_expect("a span across the hole is not committed",
+                !regions_is_committed(&map, range_of(base, 16 * KIB)));
     host_expect("reservation survives decommit", regions_lookup(&map, base + 0x1000) != NULL);
 
     recorded.len = 0;
-    regions_commit(&map, base, 16 * KIB, record, &recorded);
+    regions_commit(&map, base, 16 * KIB, PROTECT_A, record, &recorded);
     host_expect("recommit reports only the decommitted page",
                 recorded.len == 1 && recorded.ranges[0].base == base + 0x1000);
 
@@ -168,198 +234,228 @@ static void test_decommit(void)
 
 static void test_refused_commit(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
-    uint32_t base = 0;
+    uint32_t base = reserve(&map, 0, 16 * KIB);
     Recorded recorded = {0};
-    regions_reserve(&map, 0, 16 * KIB, &base);
-    regions_commit(&map, base + 0x1000, 0x1000, record, &recorded);
+    regions_commit(&map, base + 0x1000, 0x1000, PROTECT_A, record, &recorded);
 
     recorded.len = 0;
     host_expect("refused commit fails",
-                regions_commit(&map, base, 16 * KIB, refuse_second, &recorded) == RegionsNoMemory);
+                regions_commit(&map, base, 16 * KIB, PROTECT_B, refuse_second, &recorded) ==
+                    RegionsNoMemory);
     host_expect("both gaps were offered", recorded.len == 2);
     host_expect("no new page committed",
                 !regions_is_committed(&map, range_of(base, 0x1000)) &&
                     !regions_is_committed(&map, range_of(base + 0x2000, 0x1000)));
-    host_expect("the page committed before stays",
-                regions_is_committed(&map, range_of(base + 0x1000, 0x1000)));
+    host_expect("the page committed before stays, as it was",
+                regions_is_committed(&map, range_of(base + 0x1000, 0x1000)) &&
+                    map.committed_len == 1 && map.committed[0].protection == PROTECT_A);
 }
 
-static void test_release_restores_memory(void)
+static void test_release(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
-    uint64_t before = phys_available_bytes(&allocator);
-    size_t fragments = phys_available_count(&allocator);
-
-    uint32_t base = 0;
+    uint32_t base = reserve(&map, 0, 64 * KIB);
     Recorded recorded = {0};
-    regions_reserve(&map, 0, 64 * KIB, &base);
-    regions_commit(&map, base, 64 * KIB, record, &recorded);
-    host_expect("reservation takes memory", phys_available_bytes(&allocator) < before);
+    regions_commit(&map, base, 64 * KIB, PROTECT_A, record, &recorded);
 
     recorded.len = 0;
     host_expect("release", regions_release(&map, base, record_released, &recorded) == RegionsOk);
     host_expect("its committed pages reported", recorded.len == 1 &&
                                                     recorded.ranges[0].base == base &&
                                                     recorded.ranges[0].size == 64 * KIB);
-    host_expect_u64("every byte returned", phys_available_bytes(&allocator), before);
-    host_expect("no fragment left behind", phys_available_count(&allocator) == fragments);
     host_expect("region gone", regions_lookup(&map, base) == NULL);
     host_expect("committed pages gone",
-                !regions_is_committed(&map, range_of(base, REGIONS_PAGE_SIZE)));
+                !regions_is_committed(&map, range_of(base, REGIONS_PAGE_SIZE)) &&
+                    map.committed_len == 0);
 
     uint32_t again = 0;
     host_expect("same address reservable again",
-                regions_reserve(&map, base, 64 * KIB, &again) == RegionsOk && again == base);
+                regions_reserve(&map, base, 64 * KIB, RegionReservation, PROTECT_A, &again) ==
+                        RegionsOk &&
+                    again == base);
+}
+
+/*
+ * Two neighbours committed alike are one run, so releasing either cuts the run
+ * at the edge between them and leaves the other's pages committed.
+ */
+static void test_release_between_neighbours(void)
+{
+    RegionMap map;
+    Recorded recorded = {0};
+    with_arena(&map);
+
+    uint32_t first = reserve(&map, 0, 64 * KIB);
+    uint32_t second = reserve(&map, 0, 64 * KIB);
+    uint32_t third = reserve(&map, 0, 64 * KIB);
+    regions_commit(&map, first, 64 * KIB, PROTECT_A, record, &recorded);
+    regions_commit(&map, second, 64 * KIB, PROTECT_A, record, &recorded);
+    regions_commit(&map, third, 64 * KIB, PROTECT_A, record, &recorded);
+    host_expect_u32("one run across three regions", (uint32_t) map.committed_len, 1);
+
+    recorded.len = 0;
+    host_expect("release the middle",
+                regions_release(&map, second, record_released, &recorded) == RegionsOk);
+    host_expect("only its own pages reported", recorded.len == 1 &&
+                                                   recorded.ranges[0].base == second &&
+                                                   recorded.ranges[0].size == 64 * KIB);
+    host_expect("the neighbours stay committed",
+                regions_is_committed(&map, range_of(first, 64 * KIB)) &&
+                    regions_is_committed(&map, range_of(third, 64 * KIB)) &&
+                    map.committed_len == 2);
 }
 
 static void test_refusals(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
-    uint32_t base = 0;
+    uint32_t base = reserve(&map, 0, 64 * KIB);
     uint32_t other = 0;
     Recorded recorded = {0};
-    regions_reserve(&map, 0, 64 * KIB, &base);
-    regions_reserve(&map, 0, 64 * KIB, &other);
+    reserve(&map, 0, 64 * KIB);
 
     host_expect("reserve over a reservation",
-                regions_reserve(&map, base, 1, &other) == RegionsInvalidAddress);
-    host_expect("reserve outside memory",
-                regions_reserve(&map, 0x80000000U, 1, &other) == RegionsInvalidAddress);
+                regions_reserve(&map, base, 1, RegionReservation, PROTECT_A, &other) ==
+                    RegionsInvalidAddress);
+    host_expect("reserve below the arena",
+                regions_reserve(&map, 0x00200000, 1, RegionReservation, PROTECT_A, &other) ==
+                    RegionsInvalidAddress);
+    host_expect("reserve at the arena's end",
+                regions_reserve(&map, ARENA_LIMIT, 1, RegionReservation, PROTECT_A, &other) ==
+                    RegionsInvalidAddress);
+    host_expect("reserve running past the arena",
+                regions_reserve(&map, ARENA_LIMIT - 0x10000, 0x20000, RegionReservation, PROTECT_A,
+                                &other) == RegionsInvalidAddress);
     host_expect("reserve running past 4 GiB",
-                regions_reserve(&map, 0xFFFF0000U, 0x20000, &other) == RegionsInvalidAddress);
+                regions_reserve(&map, 0xFFFF0000U, 0x20000, RegionReservation, PROTECT_A, &other) ==
+                    RegionsInvalidAddress);
     host_expect("reserve more than there is",
-                regions_reserve(&map, 0, 0x7FFF0000U, &other) == RegionsNoMemory);
+                regions_reserve(&map, 0, ARENA_LIMIT - ARENA_BASE, RegionReservation, PROTECT_A,
+                                &other) == RegionsNoMemory);
+    host_expect("reserve nothing", regions_reserve(&map, 0, 0, RegionReservation, PROTECT_A,
+                                                   &other) == RegionsNoMemory);
 
-    host_expect("commit unreserved memory", regions_commit(&map, 0x00200000, 0x1000, record,
-                                                           &recorded) == RegionsInvalidAddress);
+    host_expect("commit unreserved memory",
+                regions_commit(&map, 0x01000000, 0x1000, PROTECT_A, record, &recorded) ==
+                    RegionsInvalidAddress);
     host_expect("commit running off the end of a reservation",
-                regions_commit(&map, base + 60 * KIB, 8 * KIB, record, &recorded) ==
+                regions_commit(&map, base + 60 * KIB, 8 * KIB, PROTECT_A, record, &recorded) ==
                     RegionsInvalidAddress);
     host_expect("nothing reported for a refused commit", recorded.len == 0);
     host_expect("decommit unreserved memory",
-                regions_decommit(&map, 0x00200000, 0x1000, record_released, &recorded) ==
+                regions_decommit(&map, 0x01000000, 0x1000, record_released, &recorded) ==
                     RegionsInvalidAddress);
 
     host_expect("release inside a reservation",
                 regions_release(&map, base + REGIONS_PAGE_SIZE, record_released, &recorded) ==
                     RegionsInvalidAddress);
-    host_expect("release unreserved memory", regions_release(&map, 0x00200000, record_released,
+    host_expect("release unreserved memory", regions_release(&map, 0x01000000, record_released,
                                                              &recorded) == RegionsInvalidAddress);
     host_expect("refused release keeps the reservation", regions_lookup(&map, base) != NULL);
 }
 
 static void test_table_exhaustion(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    with_arena(&map);
 
-    uint32_t first = 0;
+    uint32_t first = reserve(&map, 0, 1);
     uint32_t base = 0;
     Recorded recorded = {0};
-    regions_reserve(&map, 0, 1, &first);
     for (int i = 1; i < REGIONS_CAPACITY; i++) {
-        regions_reserve(&map, 0, 1, &base);
+        reserve(&map, 0, 1);
     }
 
-    uint64_t before = phys_available_bytes(&allocator);
-    host_expect("full table refuses", regions_reserve(&map, 0, 1, &base) == RegionsNoMemory);
-    host_expect_u64("refusal takes no memory", phys_available_bytes(&allocator), before);
+    host_expect("full table refuses", regions_reserve(&map, 0, 1, RegionReservation, PROTECT_A,
+                                                      &base) == RegionsNoMemory);
     host_expect("live region untouched", regions_lookup(&map, first) != NULL);
 
     host_expect("release frees a slot",
                 regions_release(&map, first, record_released, &recorded) == RegionsOk);
-    host_expect("slot reusable", regions_reserve(&map, 0, 1, &base) == RegionsOk);
+    host_expect("slot reusable",
+                regions_reserve(&map, 0, 1, RegionReservation, PROTECT_A, &base) == RegionsOk);
 }
 
 /*
- * ADR-011, and the only place it can be seen. In a real boot the loader already
- * holds the image in the physical allocator, so a program probing its own base
- * is refused whether or not the image was registered here. Seeding an image
- * the allocator does not hold is what shows the registration itself keeps
- * reservations off it.
+ * Every other page committed makes one run each, until there is no room left
+ * for a commit's worst case; a refused commit reports nothing and changes
+ * nothing.
  */
-static void test_image_is_never_handed_out(void)
+static void test_runs_exhaustion(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
-
-    /* The top of memory, where highest-fit placement would go first. */
-    PhysRange image = range_of(63 * MIB, 1 * MIB);
-    host_expect("image not held yet", phys_is_range_available(&allocator, image));
-    host_expect("add image", regions_add_image(&map, image) == RegionsOk);
-    host_expect("image now held", !phys_is_range_available(&allocator, image));
-    host_expect("image is a region", regions_lookup(&map, image.base)->kind == RegionImage);
-
-    uint32_t base = 0;
-    host_expect("reserve anywhere", regions_reserve(&map, 0, 64 * KIB, &base) == RegionsOk);
-    host_expect("placed below the image", base + 64 * KIB <= image.base);
-    host_expect("reserve over the image",
-                regions_reserve(&map, image.base, 1, &base) == RegionsInvalidAddress);
-
     Recorded recorded = {0};
-    host_expect("image cannot be committed", regions_commit(&map, image.base, 0x1000, record,
-                                                            &recorded) == RegionsInvalidAddress);
-    host_expect("image cannot be decommitted",
-                regions_decommit(&map, image.base, 0x1000, record_released, &recorded) ==
-                    RegionsInvalidAddress);
-    host_expect("image cannot be released", regions_release(&map, image.base, record_released,
-                                                            &recorded) == RegionsInvalidAddress);
+    with_arena(&map);
 
-    /* The real boot: the loader holds it already, and claiming again is fine. */
-    RegionMap again;
-    regions_init(&again, &allocator);
-    host_expect("add image already held", regions_add_image(&again, image) == RegionsOk);
+    uint32_t base = reserve(&map, 0, 2 * REGIONS_COMMITTED_CAPACITY * REGIONS_PAGE_SIZE);
+    uint32_t page = 0;
+
+    while (regions_commit(&map, base + 2 * page * REGIONS_PAGE_SIZE, 1, PROTECT_A, record,
+                          &recorded) == RegionsOk) {
+        page++;
+    }
+
+    host_expect_u32("room kept for a split and a run", page, REGIONS_COMMITTED_CAPACITY - 1);
+
+    recorded.len = 0;
+    host_expect("refused again", regions_commit(&map, base + 2 * page * REGIONS_PAGE_SIZE, 1,
+                                                PROTECT_A, record, &recorded) == RegionsNoMemory);
+    host_expect("the refused commit reported nothing", recorded.len == 0);
+    host_expect("and committed nothing",
+                !regions_is_committed(&map, range_of(base + 2 * page * REGIONS_PAGE_SIZE, 1)));
+    host_expect("a decommit that splits nothing still fits",
+                regions_decommit(&map, base, 1, record_released, &recorded) == RegionsOk);
 }
 
-/* FreeLibrary: the record goes, and the memory is the loader's to give back. */
-static void test_image_removed(void)
+/*
+ * An image is a region like any other to the map: placed at its base, avoided
+ * by every later reservation, and committed and released by the loader. That
+ * the program itself can do neither is KERNEL32's rule (ADR-054).
+ */
+static void test_images(void)
 {
-    PhysAllocator allocator;
     RegionMap map;
-    with_memory(&allocator, &map);
+    Recorded recorded = {0};
+    with_arena(&map);
 
-    PhysRange image = range_of(32 * MIB, 64 * KIB);
-    uint32_t base = 0;
+    uint32_t image = 0;
+    host_expect("image at its base", regions_reserve(&map, ARENA_BASE, 0x6000, RegionImage,
+                                                     PROTECT_A, &image) == RegionsOk &&
+                                         image == ARENA_BASE);
+    host_expect("an image", regions_lookup(&map, image)->kind == RegionImage);
+    host_expect_u32("a reservation goes past it", reserve(&map, 0, 1),
+                    ARENA_BASE + REGIONS_GRANULARITY);
+    host_expect("reserve over the image",
+                regions_reserve(&map, image, 1, RegionReservation, PROTECT_A, &image) ==
+                    RegionsInvalidAddress);
 
-    host_expect("add image", regions_add_image(&map, image) == RegionsOk);
-    host_expect("reserve beside it", regions_reserve(&map, 0, 64 * KIB, &base) == RegionsOk);
-    host_expect("a reservation is not an image",
-                regions_remove_image(&map, base) == RegionsInvalidAddress);
-    host_expect("inside an image is not its base",
-                regions_remove_image(&map, image.base + 0x1000) == RegionsInvalidAddress);
-    host_expect("remove image", regions_remove_image(&map, image.base) == RegionsOk);
-    host_expect("no longer a region", regions_lookup(&map, image.base) == NULL);
-    host_expect("the reservation stays", regions_lookup(&map, base) != NULL);
-    host_expect("removed once", regions_remove_image(&map, image.base) == RegionsInvalidAddress);
-    host_expect("the memory is still held", !phys_is_range_available(&allocator, image));
-
-    host_expect("the loader gives it back", phys_release_range(&allocator, image) == PhysOk);
-    host_expect("then it can be reserved",
-                regions_reserve(&map, image.base, 64 * KIB, &base) == RegionsOk &&
-                    base == image.base);
+    host_expect("the loader commits it", regions_commit(&map, ARENA_BASE, 0x6000, PROTECT_A, record,
+                                                        &recorded) == RegionsOk);
+    recorded.len = 0;
+    host_expect("and releases it",
+                regions_release(&map, ARENA_BASE, record_released, &recorded) == RegionsOk);
+    host_expect("its pages reported", recorded.len == 1 && recorded.ranges[0].size == 0x6000);
+    host_expect("no longer a region", regions_lookup(&map, ARENA_BASE) == NULL);
 }
 
 void test_regions(void)
 {
-    test_image_removed();
-    test_reserve_alignment();
+    test_reserve_placement();
+    test_lowest_fit_reuses_a_hole();
     test_commit_reports_new_pages_only();
+    test_recommit_changes_protection();
     test_decommit();
     test_refused_commit();
-    test_release_restores_memory();
+    test_release();
+    test_release_between_neighbours();
     test_refusals();
     test_table_exhaustion();
-    test_image_is_never_handed_out();
+    test_runs_exhaustion();
+    test_images();
 }

@@ -1053,16 +1053,16 @@ static void run_thread_checks(const SuiteContext *context)
     PhysRange stack;
 
     if (!process_create_space(context->allocator) ||
-        app_reserve_stack(context->allocator, &stack) != PeOk) {
+        app_reserve_stack(process_address_space(), &stack) != PeOk) {
         qemu_test_check("app_stack", false);
         return;
     }
 
     write_debug_range("app_stack", stack);
     qemu_test_check("app_stack", stack.size == APP_STACK_SIZE &&
-                                     (stack.base % APP_STACK_ALIGNMENT) == 0 &&
-                                     phys_is_range_usable(context->allocator, stack) &&
-                                     !phys_is_range_available(context->allocator, stack));
+                                     (stack.base % REGIONS_GRANULARITY) == 0 &&
+                                     regions_lookup(process_memory(), stack.base) != NULL &&
+                                     regions_is_committed(process_memory(), stack));
 
     thread_init(stack.base, stack.base + stack.size);
 
@@ -1113,21 +1113,17 @@ static void run_input_module_checks(const SuiteContext *context)
 }
 
 /*
- * Everything a program needs before it can be entered: its address space and
- * stack, the thread block it reaches through FS, and the process state it can
- * observe.
+ * The process state a program can observe, which exists before its address
+ * space does.
  */
-static bool prepare_application(const SuiteContext *context, const BootObject **application_out,
-                                PhysRange *stack_out)
+static bool prepare_application(const SuiteContext *context, const BootObject **application_out)
 {
     const BootObject *application = boot_objects_application(context->catalog);
 
-    if (application == NULL || !prepare_modules(context) ||
-        app_reserve_stack(context->allocator, stack_out) != PeOk) {
+    if (application == NULL) {
         return false;
     }
 
-    thread_init(stack_out->base, stack_out->base + stack_out->size);
     process_init();
 
     /* Read in place: nothing writes to standard input (ADR-048). */
@@ -1145,17 +1141,31 @@ static bool prepare_application(const SuiteContext *context, const BootObject **
 /*
  * Mapping the program and telling the process where it went are one step. A
  * program entered before its image was registered could be handed its own
- * memory by VirtualAlloc (ADR-011).
+ * memory by VirtualAlloc (ADR-011). The stack comes last, so the program and
+ * its DLLs have the arena to themselves while they are placed (ADR-054), and
+ * the thread block's bounds are the stack's.
  */
-static pe_error_t load_application(const SuiteContext *context, const BootObject *application)
+static pe_error_t load_application(const SuiteContext *context, const BootObject *application,
+                                   PhysRange *stack_out)
 {
-    pe_error_t error = load_image(context, application);
-
-    if (error == PeOk) {
-        process_set_image(loaded_image.image);
+    if (!prepare_modules(context)) {
+        return PeOutOfMemory;
     }
 
-    return error;
+    pe_error_t error = load_image(context, application);
+    if (error != PeOk) {
+        return error;
+    }
+
+    process_set_image(loaded_image.image);
+
+    if (app_reserve_stack(process_address_space(), stack_out) != PeOk) {
+        return PeOutOfMemory;
+    }
+
+    thread_init(stack_out->base, stack_out->base + stack_out->size);
+
+    return PeOk;
 }
 
 /*
@@ -1184,11 +1194,11 @@ static bool start_program(const SuiteContext *context, PhysRange *stack_out)
 {
     const BootObject *application;
 
-    if (!prepare_application(context, &application, stack_out)) {
+    if (!prepare_application(context, &application)) {
         return false;
     }
 
-    pe_error_t error = load_application(context, application);
+    pe_error_t error = load_application(context, application, stack_out);
 
     if (error != PeOk) {
         report_import_error(error);
@@ -1797,15 +1807,18 @@ static void run_widechar_checks(const SuiteContext *context)
  * What the preserved programs' CRT does before main() that the kernel can see
  * afterwards. An empty main() leaves no other trace but its exit status, and
  * the memory that its runtime reserves for a heap before it. Nothing releases
- * a reservation at exit (ADR-032), so it is still there to count.
+ * a reservation at exit (ADR-032), so it is still there to count. The stack is
+ * a reservation too, and is not counted.
  */
-static size_t program_reservation_count(void)
+static size_t program_reservation_count(PhysRange stack)
 {
     const RegionMap *map = process_memory();
     size_t count = 0;
 
     for (size_t index = 0; index < REGIONS_CAPACITY; index++) {
-        if (map->regions[index].used && map->regions[index].kind == RegionReservation) {
+        const Region *region = &map->regions[index];
+
+        if (region->used && region->kind == RegionReservation && region->range.base != stack.base) {
             count++;
         }
     }
@@ -1843,7 +1856,7 @@ static void run_crt_checks(const SuiteContext *context, const char *const *impor
     /* Both programs return 0 from main(), and exit() hands that to ExitProcess. */
     qemu_test_check("exit_code", process_exit_code() == 0);
 
-    size_t reservations = program_reservation_count();
+    size_t reservations = program_reservation_count(stack);
 
     serial_write("DEBUG: crt_reservations=");
     serial_write_dec(reservations);
@@ -1907,14 +1920,19 @@ static void run_crt_hello_checks(const SuiteContext *context)
 /*
  * M11: the region allocator, judged by a program that reserves, commits, dirties
  * and frees its own memory. Whether the image was registered is the one thing
- * here the program cannot see, since the physical allocator refuses its range
- * either way, so the kernel checks that itself.
+ * here the program cannot see, so the kernel checks that itself.
+ *
+ * A committed page is the program's own, writable, and backed by a frame of its
+ * own: a frame at the page's own address would be the physical placement
+ * TG11 removed, and for this program's reservations it never is (ADR-054).
  */
-static bool is_page_mapped_at_itself(uint32_t address)
+static bool is_page_committed(uint32_t address)
 {
     uint32_t pa;
+    uint32_t flags;
 
-    return vm_lookup(process_space(), address, &pa, NULL) && pa == address;
+    return vm_lookup(process_space(), address, &pa, &flags) && pa != address &&
+           flags == (VmPagePresent | VmPageWritable | VmPageUser);
 }
 
 static bool is_page_unmapped(uint32_t address)
@@ -1923,8 +1941,8 @@ static bool is_page_unmapped(uint32_t address)
 }
 
 /*
- * Only committed pages are mapped, each where it was placed, and every page
- * table taken for them is given back with the reservation (ADR-051).
+ * Only committed pages are mapped, and every frame and page table taken for
+ * them is given back with the reservation (ADR-054).
  */
 static bool is_win32_mapping_exact(const SuiteContext *context)
 {
@@ -1941,12 +1959,12 @@ static bool is_win32_mapping_exact(const SuiteContext *context)
     bool reserved = is_page_unmapped(base) && is_page_unmapped(middle) && is_page_unmapped(last);
     bool committed =
         k32_VirtualAlloc((void *) (uintptr_t) middle, 1, MEM_COMMIT, PAGE_READWRITE) != NULL &&
-        is_page_mapped_at_itself(middle) && is_page_unmapped(base) && is_page_unmapped(last);
+        is_page_committed(middle) && is_page_unmapped(base) && is_page_unmapped(last);
     bool decommitted =
         k32_VirtualFree((void *) (uintptr_t) middle, 1, MEM_DECOMMIT) && is_page_unmapped(middle);
     bool recommitted = k32_VirtualAlloc((void *) (uintptr_t) base, 3 * REGIONS_PAGE_SIZE,
                                         MEM_COMMIT, PAGE_READWRITE) != NULL &&
-                       is_page_mapped_at_itself(base) && is_page_mapped_at_itself(last);
+                       is_page_committed(base) && is_page_committed(last);
     bool released = k32_VirtualFree((void *) (uintptr_t) base, 0, MEM_RELEASE) &&
                     is_page_unmapped(base) && is_page_unmapped(middle) && is_page_unmapped(last);
 
@@ -2017,14 +2035,14 @@ static void run_write_file_checks(const SuiteContext *context)
     const BootObject *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
+    if (!prepare_application(context, &application)) {
         qemu_test_check("stdout_handle", false);
         return;
     }
 
     check_handle_and_write_errors();
 
-    pe_error_t error = load_application(context, application);
+    pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
         report_import_error(error);
@@ -2117,14 +2135,14 @@ static void run_read_file_checks(const SuiteContext *context)
     const BootObject *application;
     PhysRange stack;
 
-    if (!prepare_application(context, &application, &stack)) {
+    if (!prepare_application(context, &application)) {
         qemu_test_check("app_read_result", false);
         return;
     }
 
     check_read_errors();
 
-    pe_error_t error = load_application(context, application);
+    pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
         report_import_error(error);
