@@ -116,3 +116,60 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
 
     return TRUE;
 }
+
+BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
+                         DWORD *lpNumberOfBytesRead, void *lpOverlapped)
+{
+    /* The same order as WriteFile, for the same reasons (ADR-015, ADR-034). */
+    if (lpOverlapped != NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    if (lpNumberOfBytesRead == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    /*
+     * Cleared before anything else can fail, as Win32 does, so a caller that
+     * ignores the result and trusts the count reads nothing rather than
+     * whatever its variable held.
+     */
+    *lpNumberOfBytesRead = 0;
+
+    /* Writing through a null buffer would land at address zero and succeed. */
+    if (lpBuffer == NULL && nNumberOfBytesToRead != 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    const Win32HandleEntry *entry = process_find_handle(hFile);
+
+    if (entry == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
+
+    uint32_t read = 0;
+
+    /* An output handle is refused by its device, as stdin refuses a write. */
+    if (char_device_read((CharDevice *) entry->object, (uint8_t *) lpBuffer, nNumberOfBytesToRead,
+                         &read) != CharDeviceOk) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+
+        return FALSE;
+    }
+
+    /*
+     * The end of the input is a success with a count of zero, which is how a
+     * program reading redirected input learns it has all of it (ADR-034).
+     */
+    *lpNumberOfBytesRead = read;
+
+    return TRUE;
+}

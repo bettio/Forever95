@@ -29,7 +29,11 @@ static const Win32Export kernel32_exports[] = {KERNEL32_EXPORTS(KERNEL32_EXPORT_
 
 #define KERNEL32_EXPORTS_LEN (sizeof(kernel32_exports) / sizeof(kernel32_exports[0]))
 
-_Static_assert(KERNEL32_EXPORTS_LEN == 17, "the initial profile is the historical seventeen");
+/* Counted on its own list, so an extension can never make up for a lost name. */
+#define KERNEL32_COUNT_ENTRY(name) +1
+
+_Static_assert(0 KERNEL32_HISTORICAL(KERNEL32_COUNT_ENTRY) == 17,
+               "the historical import set is seventeen names");
 
 bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_t *address_out)
 {

@@ -49,6 +49,8 @@
 
 #define K32_WRITE_FILE_SUITE "k32.writefile"
 
+#define K32_READ_FILE_SUITE "k32.readfile"
+
 #define K32_METADATA_SUITE "k32.metadata"
 
 #define K32_NLS_SUITE "k32.nls"
@@ -1279,6 +1281,114 @@ static void run_write_file_checks(const SuiteContext *context)
     qemu_test_check("app_write_result", process_exit_code() == 0);
 }
 
+/*
+ * None of these may consume input: the program runs afterwards and has to
+ * echo all of it. Every call but the zero-byte one fails before it gets to the
+ * device, and the zero-byte one asks the device for nothing.
+ */
+static void check_read_errors(void)
+{
+    DWORD input = k32_GetStdHandle(STD_INPUT_HANDLE);
+    DWORD output = k32_GetStdHandle(STD_OUTPUT_HANDLE);
+    uint8_t buffer[4] = {0x5A, 0x5A, 0x5A, 0x5A};
+    DWORD read = 0xFFFFFFFFU;
+    DWORD overlapped = 0;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("read_overlapped_rejected",
+                    k32_ReadFile(input, buffer, sizeof(buffer), &read, &overlapped) == FALSE &&
+                        thread_last_error() == ERROR_INVALID_PARAMETER);
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("read_null_count",
+                    k32_ReadFile(input, buffer, sizeof(buffer), NULL, NULL) == FALSE &&
+                        thread_last_error() == ERROR_INVALID_PARAMETER);
+
+    read = 0xFFFFFFFFU;
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("read_null_buffer", k32_ReadFile(input, NULL, 4, &read, NULL) == FALSE &&
+                                            thread_last_error() == ERROR_INVALID_PARAMETER &&
+                                            read == 0);
+
+    /* The count is cleared on a failure too, so a caller that trusts it reads nothing. */
+    read = 0xFFFFFFFFU;
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("read_bad_handle",
+                    k32_ReadFile(2, buffer, sizeof(buffer), &read, NULL) == FALSE &&
+                        thread_last_error() == ERROR_INVALID_HANDLE && read == 0);
+
+    read = 0xFFFFFFFFU;
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("read_stdout_denied",
+                    k32_ReadFile(output, buffer, sizeof(buffer), &read, NULL) == FALSE &&
+                        thread_last_error() == ERROR_ACCESS_DENIED && read == 0 &&
+                        buffer[0] == 0x5A);
+
+    read = 0xFFFFFFFFU;
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    qemu_test_check("read_zero_bytes", k32_ReadFile(input, buffer, 0, &read, NULL) == TRUE &&
+                                           read == 0 && buffer[0] == 0x5A);
+}
+
+/*
+ * The program has read to the end by now, so a read from here has to say the
+ * input is over, and say it as a success that sets no error.
+ */
+static void check_read_after_program(void)
+{
+    uint8_t buffer[4] = {0x5A, 0x5A, 0x5A, 0x5A};
+    DWORD read = 0xFFFFFFFFU;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+
+    BOOL result =
+        k32_ReadFile(k32_GetStdHandle(STD_INPUT_HANDLE), buffer, sizeof(buffer), &read, NULL);
+
+    qemu_test_check("read_end_of_input", result == TRUE && read == 0 && buffer[0] == 0x5A);
+    qemu_test_check("read_keeps_last_error", thread_last_error() == LAST_ERROR_SENTINEL);
+}
+
+static void run_read_file_checks(const SuiteContext *context)
+{
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("app_read_result", false);
+        return;
+    }
+
+    check_read_errors();
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("app_read_result", false);
+        return;
+    }
+
+    uint32_t esp_before = cpu_stack_pointer();
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+
+    if (outcome != ProcessExited) {
+        qemu_test_check("app_read_result", false);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    qemu_test_check("app_read_result", process_exit_code() == 0);
+
+    check_read_after_program();
+}
+
 void suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
@@ -1303,6 +1413,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exit_process_checks(context);
     } else if (strcmp(name, K32_WRITE_FILE_SUITE) == 0) {
         run_write_file_checks(context);
+    } else if (strcmp(name, K32_READ_FILE_SUITE) == 0) {
+        run_read_file_checks(context);
     } else if (strcmp(name, K32_METADATA_SUITE) == 0) {
         run_metadata_checks(context);
     } else if (strcmp(name, K32_NLS_SUITE) == 0) {

@@ -21,10 +21,11 @@ extern "C" {
  * is what the contract calls RESOLVE behaviour. See ADR-026.
  *
  * A name is removed from KERNEL32_STUBS when it acquires a body. The table is
- * generated from KERNEL32_EXPORTS, so a name and the function registered for
- * it cannot drift apart, and a name in neither list fails to link.
+ * generated from KERNEL32_HISTORICAL and KERNEL32_EXTENSIONS, so a name and
+ * the function registered for it cannot drift apart, and a name in neither
+ * list fails to link.
  */
-#define KERNEL32_EXPORTS(X)                                                                        \
+#define KERNEL32_HISTORICAL(X)                                                                     \
     X(GetCPInfo)                                                                                   \
     X(GetCommandLineA)                                                                             \
     X(GetVersion)                                                                                  \
@@ -42,6 +43,16 @@ extern "C" {
     X(VirtualAlloc)                                                                                \
     X(WriteFile)                                                                                   \
     X(GetLastError)
+
+/*
+ * Names beyond the historical set, each added with its own milestone and
+ * never as a stub: kernel32-api-contract.md section 25 lists them as the
+ * first extensions, and a program built only against the seventeen never
+ * imports them.
+ */
+#define KERNEL32_EXTENSIONS(X) X(ReadFile)
+
+#define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
 /*
  * RtlUnwind stays here for good. Pretending an unwind succeeded would corrupt
@@ -62,7 +73,8 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 /* Implemented, so declared with the signatures their callers were compiled
    against rather than as generated stubs. The argument bytes each one removes
    follow from the declaration, which is the whole reason the count is never
-   written out by hand: WriteFile removes 20, VirtualAlloc 16, VirtualFree 12. */
+   written out by hand: WriteFile and ReadFile remove 20, VirtualAlloc 16,
+   VirtualFree 12. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
@@ -71,6 +83,9 @@ DWORD WINAPI k32_GetFileType(DWORD hFile);
 
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped);
+
+BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
+                         DWORD *lpNumberOfBytesRead, void *lpOverlapped);
 
 char *WINAPI k32_GetCommandLineA(void);
 

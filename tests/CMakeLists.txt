@@ -74,6 +74,7 @@ file(WRITE "${FOREVER95_INPUT_ECHO}" "abc")
 # The expected output carries the CR the program wrote, which is the proof that
 # nothing on the way to the log rewrites line endings.
 string(ASCII 13 FOREVER95_CR)
+string(ASCII 10 FOREVER95_LF)
 set(FOREVER95_BACKSLASH "\\")
 
 forever95_add_qemu_test(
@@ -341,6 +342,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_WRITE_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_read
+        SOURCE app_read.c
+        DEF kernel32_read.def
+        PROFILE minimal
+        EXIT_CODE 0
+        OUT_VARIABLE FOREVER95_APP_READ_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_meta
         SOURCE app_meta.c
         DEF kernel32_meta.def
@@ -536,6 +545,61 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "K32_UNIMPLEMENTED:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # M16: the program copies standard input to standard output two bytes at a
+    # time. The line is asserted with the newline the device adds when it
+    # flushes an unfinished line at exit, which pins it to exactly "abc": a
+    # marker without it would also match a line that went on to say more.
+    set(k32_readfile_error_checks
+        "CHECK: read_overlapped_rejected PASS"
+        "CHECK: read_null_count PASS"
+        "CHECK: read_null_buffer PASS"
+        "CHECK: read_bad_handle PASS"
+        "CHECK: read_stdout_denied PASS"
+        "CHECK: read_zero_bytes PASS")
+    set(k32_readfile_after_checks
+        "APP_EXIT: 0"
+        "CHECK: kernel_stack_restored PASS"
+        "CHECK: app_read_result PASS"
+        "CHECK: read_end_of_input PASS"
+        "CHECK: read_keeps_last_error PASS"
+        "TEST_RESULT: PASS")
+    set(k32_readfile_rejects
+        "APP_STDOUT: MUST-NOT-APPEAR"
+        "PE_ERROR:"
+        "K32_UNIMPLEMENTED:"
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME k32.readfile
+        APP "${FOREVER95_APP_READ_FIXTURE}"
+        INPUT "${FOREVER95_INPUT_ECHO}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.readfile"
+            ${k32_readfile_error_checks}
+            "APP: entered"
+            "APP_STDOUT: abc${FOREVER95_LF}"
+            ${k32_readfile_after_checks}
+        REJECT
+            ${k32_readfile_rejects})
+
+    # Without an input module stdin has already ended, so the same program
+    # echoes nothing and still exits zero.
+    forever95_add_qemu_test(
+        NAME k32.readfile_empty
+        SUITE k32.readfile
+        APP "${FOREVER95_APP_READ_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.readfile"
+            ${k32_readfile_error_checks}
+            "APP: entered"
+            ${k32_readfile_after_checks}
+        REJECT
+            "APP_STDOUT:"
+            ${k32_readfile_rejects})
 
     # M9: the program calls every metadata entry point, validates each answer
     # against the contract's own literals, and reports what it found as the
