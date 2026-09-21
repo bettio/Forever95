@@ -36,11 +36,12 @@ extern "C" {
 #define PHYS_MINIMUM_ADDRESS 0x00100000U
 
 /*
- * Ranges are stored as a base and a size, so the end of the highest usable
- * range has to stay inside 32 bits. QEMU reports a region at 0xFFFC0000 whose
- * base plus length is exactly 2^32, which would otherwise wrap to zero.
+ * The kernel supports 512 MiB of RAM, exactly what the direct map at
+ * 0xC0000000 can reach before the kernel's reserved address space begins
+ * (protected-runtime spec §5.5, ADR-052). Anything above it is ignored rather
+ * than handed out as frames the kernel could not touch.
  */
-#define PHYS_MAXIMUM_ADDRESS 0xFFF00000U
+#define PHYS_MAXIMUM_ADDRESS 0x20000000U
 
 /* The i386 page, and so the unit memory is counted in for paging. */
 #define PHYS_FRAME_SIZE 0x1000U

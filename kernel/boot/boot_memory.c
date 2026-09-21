@@ -21,6 +21,25 @@ static PhysRange range_between(const uint8_t *start, const uint8_t *end)
     return range;
 }
 
+uint32_t boot_memory_ignored_kib(const BootInfo *info)
+{
+    uint64_t ignored = 0;
+
+    for (size_t i = 0; i < info->memory_regions_len; i++) {
+        const MemoryRegion *region = &info->memory_regions[i];
+        uint64_t end = region->base + region->length;
+
+        if (region->type != MemoryRegionAvailable || end <= PHYS_MAXIMUM_ADDRESS) {
+            continue;
+        }
+
+        uint64_t base = region->base > PHYS_MAXIMUM_ADDRESS ? region->base : PHYS_MAXIMUM_ADDRESS;
+        ignored += end - base;
+    }
+
+    return (uint32_t) (ignored / 1024U);
+}
+
 PhysRange boot_memory_kernel_range(void)
 {
     return range_between(kernel_image_start, kernel_image_end);
@@ -43,9 +62,8 @@ phys_error_t boot_memory_init(PhysAllocator *allocator, const BootInfo *info)
         }
 
         /*
-         * Regions above the 32-bit address space cannot be identity mapped
-         * with paging disabled, so they are clipped away rather than
-         * truncated into something that looks usable.
+         * Clipped here as well as in phys, because a region can reach past
+         * 2^32, which a PhysRange cannot even describe.
          */
         uint64_t base = region->base;
         uint64_t length = region->length;

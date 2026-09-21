@@ -42,10 +42,19 @@ static void test_clipping(void)
                 phys_add_usable_range(&allocator, range_of(0xFFFC0000U, 0x40000)) ==
                     PhysNotManaged);
 
+    host_expect("above the supported RAM dropped",
+                phys_add_usable_range(&allocator, range_of(512 * MIB, 512 * MIB)) ==
+                    PhysNotManaged);
+    host_expect("nothing usable above the cap", phys_available_count(&allocator) == 0);
+
     host_expect("straddling region clipped",
                 phys_add_usable_range(&allocator, range_of(0, 2 * MIB)) == PhysOk);
     host_expect_u32("clipped base", allocator.usable[0].base, 1 * MIB);
     host_expect_u32("clipped size", allocator.usable[0].size, 1 * MIB);
+
+    host_expect("region reaching past the cap clipped",
+                phys_add_usable_range(&allocator, range_of(500 * MIB, 24 * MIB)) == PhysOk);
+    host_expect_u32("ends at the cap", (uint32_t) range_end(allocator.usable[1]), 512 * MIB);
 }
 
 static void test_adjacent_regions_merge(void)

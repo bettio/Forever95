@@ -144,6 +144,13 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     report_boot_information(multiboot_magic, multiboot_info_addr);
 
     qemu_test_check("physical_memory", boot_memory_init(&phys_allocator, &boot_info) == PhysOk);
+
+    uint32_t ignored_kib = boot_memory_ignored_kib(&boot_info);
+    if (ignored_kib != 0) {
+        serial_write("RAM_IGNORED: kib=");
+        serial_write_dec(ignored_kib);
+        serial_putc('\n');
+    }
     qemu_test_check("boot_objects",
                     boot_objects_build(&boot_objects, &boot_info, &phys_allocator,
                                        boot_memory_kernel_range()) == BootObjectsOk);

@@ -29,6 +29,14 @@ extern "C" {
 phys_error_t boot_memory_init(PhysAllocator *allocator, const BootInfo *info);
 
 /**
+ * @brief How much available RAM lies above what the kernel supports
+ *
+ * @param info Boot information holding the memory map
+ * @return The ignored memory in KiB, which is zero on a machine within the cap
+ */
+uint32_t boot_memory_ignored_kib(const BootInfo *info);
+
+/**
  * @brief The range the linker placed the kernel image in
  */
 PhysRange boot_memory_kernel_range(void);

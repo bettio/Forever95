@@ -38,6 +38,7 @@
 #define PHYS_SUITE "mm.phys"
 
 #define PHYS_HIGH_SUITE "mm.phys_high"
+#define RAM_CAP_SUITE "mm.ram_cap"
 
 #define MANY_MODULES_SUITE "boot.many_modules"
 
@@ -379,6 +380,26 @@ static void run_phys_high_checks(const SuiteContext *context)
     qemu_test_check("highest_fit_above_dll_base",
                     allocated && probe.base > DLL_PREFERRED_BASE &&
                         phys_release_range(context->allocator, probe) == PhysOk);
+}
+
+/*
+ * Booted with more RAM than the kernel supports: usable memory has to end
+ * exactly at the cap, neither short of it nor past it (ADR-052).
+ */
+static void run_ram_cap_checks(const SuiteContext *context)
+{
+    const PhysAllocator *allocator = context->allocator;
+    uint64_t highest = 0;
+
+    for (size_t i = 0; i < allocator->usable_len; i++) {
+        uint64_t end = range_end(allocator->usable[i]);
+
+        if (end > highest) {
+            highest = end;
+        }
+    }
+
+    qemu_test_check("ram_capped", highest == PHYS_MAXIMUM_ADDRESS);
 }
 
 /*
@@ -2665,6 +2686,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_phys_checks(context);
     } else if (strcmp(name, PHYS_HIGH_SUITE) == 0) {
         run_phys_high_checks(context);
+    } else if (strcmp(name, RAM_CAP_SUITE) == 0) {
+        run_ram_cap_checks(context);
     } else if (strcmp(name, MANY_MODULES_SUITE) == 0) {
         run_many_modules_checks(context);
     } else if (strcmp(name, BOOT_OBJECTS_SUITE) == 0) {

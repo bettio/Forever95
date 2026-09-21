@@ -180,6 +180,22 @@ forever95_add_qemu_test(
 
 # 0x10000000 is where every VC++ 2.0 DLL is linked. At 512 MiB it is RAM, which
 # is what lets the DLL tests load one where it asked to be (ADR-007).
+# 1 GiB, of which SeaBIOS reserves the top 128 KiB, so 512 MiB less 128 KiB
+# of available RAM lies above the cap.
+forever95_add_qemu_test(
+    NAME mm.ram_cap
+    APP "${FOREVER95_MODULE_PROBE}"
+    MEMORY 1024
+    LABELS "mm"
+    EXPECT
+        "CHECK: physical_memory PASS"
+        "RAM_IGNORED: kib=524160"
+        "CHECK: ram_capped PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 forever95_add_qemu_test(
     NAME mm.phys_high
     APP "${FOREVER95_MODULE_PROBE}"
