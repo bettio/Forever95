@@ -352,6 +352,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_SEH_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_hist
+        SOURCE app_hist.c
+        DEF kernel32_historical.def
+        PROFILE minimal
+        EXIT_CODE 0
+        OUT_VARIABLE FOREVER95_APP_HIST_FIXTURE)
+
     # Imports one name that never has a body and cannot terminate itself, so
     # the trap is the only way this program can ever stop.
     forever95_build_pe_fixture(
@@ -588,6 +596,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PE_ERROR:"
             "K32_UNIMPLEMENTED:"
             "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # M13: the seventeen names the Visual C++ 2.0 runtime imports for an empty
+    # main(), resolved before entry. The kernel holds the table to its own list;
+    # each IMPORT line is also asserted here, from a third copy of the list, so
+    # the log and the verdict have to agree. The program then runs without
+    # calling any of them but ExitProcess -- RtlUnwind above all must resolve
+    # and never be reached.
+    forever95_add_qemu_test(
+        NAME pe.historical_imports
+        APP "${FOREVER95_APP_HIST_FIXTURE}"
+        LABELS "pe"
+        EXPECT
+            "TEST_BEGIN: pe.historical_imports"
+            "IMPORT: KERNEL32.DLL!GetCPInfo"
+            "IMPORT: KERNEL32.DLL!GetCommandLineA"
+            "IMPORT: KERNEL32.DLL!GetVersion"
+            "IMPORT: KERNEL32.DLL!ExitProcess"
+            "IMPORT: KERNEL32.DLL!RtlUnwind"
+            "IMPORT: KERNEL32.DLL!UnhandledExceptionFilter"
+            "IMPORT: KERNEL32.DLL!GetModuleFileNameA"
+            "IMPORT: KERNEL32.DLL!GetACP"
+            "IMPORT: KERNEL32.DLL!GetOEMCP"
+            "IMPORT: KERNEL32.DLL!GetEnvironmentStrings"
+            "IMPORT: KERNEL32.DLL!GetStdHandle"
+            "IMPORT: KERNEL32.DLL!GetFileType"
+            "IMPORT: KERNEL32.DLL!GetStartupInfoA"
+            "IMPORT: KERNEL32.DLL!VirtualFree"
+            "IMPORT: KERNEL32.DLL!VirtualAlloc"
+            "IMPORT: KERNEL32.DLL!WriteFile"
+            "IMPORT: KERNEL32.DLL!GetLastError"
+            "CHECK: historical_import_set PASS"
+            "APP: entered"
+            "APP_EXIT: 0"
+            "CHECK: exit_code PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
             "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")

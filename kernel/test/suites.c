@@ -39,6 +39,8 @@
 
 #define PE_IMPORTS_SUITE "pe.imports"
 
+#define PE_HISTORICAL_IMPORTS_SUITE "pe.historical_imports"
+
 #define WIN32_THREAD_SUITE "win32.thread"
 
 #define K32_EXIT_PROCESS_SUITE "k32.exitprocess"
@@ -939,6 +941,183 @@ static void run_nls_checks(const SuiteContext *context)
 }
 
 /*
+ * The import table Matt Pietrek lists for the Visual C++ 2.0 main(){} example,
+ * written out here rather than taken from KERNEL32_EXPORTS. What M13 asks is
+ * whether the registry covers this list, and a check stated in terms of the
+ * registry would agree with it whatever it contained. One name per line keeps
+ * the article's order readable, which clang-format would pack into columns.
+ */
+/* clang-format off */
+static const char *const historical_imports[] = {
+    "GetCPInfo",
+    "GetCommandLineA",
+    "GetVersion",
+    "ExitProcess",
+    "RtlUnwind",
+    "UnhandledExceptionFilter",
+    "GetModuleFileNameA",
+    "GetACP",
+    "GetOEMCP",
+    "GetEnvironmentStrings",
+    "GetStdHandle",
+    "GetFileType",
+    "GetStartupInfoA",
+    "VirtualFree",
+    "VirtualAlloc",
+    "WriteFile",
+    "GetLastError",
+};
+/* clang-format on */
+
+#define HISTORICAL_IMPORTS_LEN (sizeof(historical_imports) / sizeof(historical_imports[0]))
+
+static size_t historical_import_index(const char *name)
+{
+    for (size_t index = 0; index < HISTORICAL_IMPORTS_LEN; index++) {
+        if (strcmp(historical_imports[index], name) == 0) {
+            return index;
+        }
+    }
+
+    return HISTORICAL_IMPORTS_LEN;
+}
+
+static uint32_t image_u32(uint32_t rva)
+{
+    uint32_t value;
+
+    memcpy(&value, (const void *) (uintptr_t) (loaded_image.image.base + rva), sizeof(value));
+
+    return value;
+}
+
+static const char *image_text(uint32_t rva)
+{
+    return (const char *) (uintptr_t) (loaded_image.image.base + rva);
+}
+
+/*
+ * Walks the mapped import table by name, which the loader has already
+ * validated, so every string read here is known to be terminated inside the
+ * image. Each name is reported as it is read and then held to the list: one
+ * DLL, every name on the list exactly once, and each IAT slot patched with a
+ * kernel address no other slot shares.
+ */
+static bool historical_import_set_matches(void)
+{
+    const PeHeaders *headers = &loaded_image.headers;
+    IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    PhysRange kernel = boot_memory_kernel_range();
+    uint32_t addresses[HISTORICAL_IMPORTS_LEN];
+    bool seen[HISTORICAL_IMPORTS_LEN] = {false};
+    size_t found = 0;
+    bool matches = true;
+
+    if (directory.VirtualAddress == 0) {
+        return false;
+    }
+
+    uint32_t descriptor = directory.VirtualAddress;
+
+    if (image_u32(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET) == 0 ||
+        image_u32(descriptor + PE_IMPORT_DESCRIPTOR_SIZE + PE_IMPORT_FIRST_THUNK_OFFSET) != 0) {
+        return false;
+    }
+
+    if (libk_strcasecmp(image_text(image_u32(descriptor + PE_IMPORT_NAME_OFFSET)),
+                        PE_SUPPORTED_DLL_NAME) != 0) {
+        return false;
+    }
+
+    /* The name table, not the IAT: the IAT holds addresses by now. */
+    uint32_t lookup = image_u32(descriptor + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET);
+    uint32_t iat = image_u32(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET);
+
+    if (lookup == 0) {
+        return false;
+    }
+
+    for (uint32_t slot = 0;; slot++) {
+        uint32_t entry = image_u32(lookup + slot * PE_THUNK_SIZE);
+
+        if (entry == 0) {
+            break;
+        }
+
+        if ((entry & IMAGE_ORDINAL_FLAG32) != 0) {
+            return false;
+        }
+
+        const char *name = image_text(entry + PE_IMPORT_BY_NAME_NAME_OFFSET);
+
+        serial_write("IMPORT: " PE_SUPPORTED_DLL_NAME "!");
+        serial_write_line(name);
+
+        size_t index = historical_import_index(name);
+        uint32_t address = image_u32(iat + slot * PE_THUNK_SIZE);
+
+        if (index == HISTORICAL_IMPORTS_LEN || seen[index] || address < kernel.base ||
+            address >= kernel.base + kernel.size) {
+            matches = false;
+            continue;
+        }
+
+        for (size_t other = 0; other < HISTORICAL_IMPORTS_LEN; other++) {
+            if (seen[other] && addresses[other] == address) {
+                matches = false;
+            }
+        }
+
+        seen[index] = true;
+        addresses[index] = address;
+        found++;
+    }
+
+    return matches && found == HISTORICAL_IMPORTS_LEN;
+}
+
+/*
+ * M13: the whole historical import set resolves before the program is entered.
+ * The verdict is given first and only then does the program run, so a failure
+ * to resolve can never be mistaken for a failure to execute.
+ */
+static void run_historical_import_checks(const SuiteContext *context)
+{
+    const BootModule *application;
+    PhysRange stack;
+
+    if (!prepare_application(context, &application, &stack)) {
+        qemu_test_check("historical_import_set", false);
+        return;
+    }
+
+    pe_error_t error = load_application(context, application);
+
+    if (error != PeOk) {
+        report_import_error(error);
+        qemu_test_check("historical_import_set", false);
+        return;
+    }
+
+    qemu_test_check("historical_import_set", historical_import_set_matches());
+
+    process_outcome_t outcome =
+        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+
+    if (outcome != ProcessExited) {
+        qemu_test_check("exit_code", false);
+        return;
+    }
+
+    serial_write("APP_EXIT: ");
+    serial_write_dec(process_exit_code());
+    serial_putc('\n');
+
+    /* The program exits zero only if all seventeen slots were distinct. */
+    qemu_test_check("exit_code", process_exit_code() == 0);
+}
+
+/*
  * M11: the region allocator, judged by a program that reserves, commits, dirties
  * and frees its own memory. Whether the image was registered is the one thing
  * here the program cannot see, since the physical allocator refuses its range
@@ -1058,6 +1237,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_pe_map_checks(context);
     } else if (strcmp(name, PE_IMPORTS_SUITE) == 0) {
         run_pe_import_checks(context);
+    } else if (strcmp(name, PE_HISTORICAL_IMPORTS_SUITE) == 0) {
+        run_historical_import_checks(context);
     } else if (strcmp(name, WIN32_THREAD_SUITE) == 0) {
         run_thread_checks(context);
     } else if (strcmp(name, K32_EXIT_PROCESS_SUITE) == 0) {
