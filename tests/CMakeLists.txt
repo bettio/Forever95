@@ -1074,3 +1074,59 @@ if(FOREVER95_VC2_EMPTY_MAIN)
             "PANIC:"
             "CPU_EXCEPTION:")
 endif()
+
+forever95_local_binary(FOREVER95_VC2_HELLO
+    "apps/w95t/C14HELLO.EXE"
+    "ac4ac2608d61d7f11a406fae93d306e53cf27983699ee76936c8ea0372807bfa")
+
+# M15: printf("Hello from VC2\n") through the whole of stdio. The CR is the
+# CRT's own text-mode translation of the newline, done before WriteFile, and
+# the device passes it through untouched (ADR-028). It is asserted without the
+# LF after it: CMake reads a CR LF pair in a test argument back as a lone LF,
+# so the pair could never match. The five names beyond the seventeen resolve
+# and are never called.
+if(FOREVER95_VC2_HELLO)
+    forever95_add_qemu_test(
+        NAME crt.vc2.hello
+        APP "${FOREVER95_VC2_HELLO}"
+        LABELS "crt;historical;local"
+        EXPECT
+            "TEST_BEGIN: crt.vc2.hello"
+            "IMPORT: KERNEL32.DLL!GetCPInfo"
+            "IMPORT: KERNEL32.DLL!GetCommandLineA"
+            "IMPORT: KERNEL32.DLL!GetVersion"
+            "IMPORT: KERNEL32.DLL!ExitProcess"
+            "IMPORT: KERNEL32.DLL!RtlUnwind"
+            "IMPORT: KERNEL32.DLL!UnhandledExceptionFilter"
+            "IMPORT: KERNEL32.DLL!GetModuleFileNameA"
+            "IMPORT: KERNEL32.DLL!GetACP"
+            "IMPORT: KERNEL32.DLL!GetOEMCP"
+            "IMPORT: KERNEL32.DLL!GetEnvironmentStrings"
+            "IMPORT: KERNEL32.DLL!GetStdHandle"
+            "IMPORT: KERNEL32.DLL!GetFileType"
+            "IMPORT: KERNEL32.DLL!GetStartupInfoA"
+            "IMPORT: KERNEL32.DLL!VirtualFree"
+            "IMPORT: KERNEL32.DLL!VirtualAlloc"
+            "IMPORT: KERNEL32.DLL!WriteFile"
+            "IMPORT: KERNEL32.DLL!GetLastError"
+            "IMPORT: KERNEL32.DLL!WideCharToMultiByte"
+            "IMPORT: KERNEL32.DLL!FlushFileBuffers"
+            "IMPORT: KERNEL32.DLL!SetFilePointer"
+            "IMPORT: KERNEL32.DLL!SetStdHandle"
+            "IMPORT: KERNEL32.DLL!CloseHandle"
+            "CHECK: crt_import_set PASS"
+            "APP: entered"
+            "APP_STDOUT: Hello from VC2${FOREVER95_CR}"
+            "CHECK: kernel_stack_restored PASS"
+            "APP_EXIT: 0"
+            "CHECK: exit_code PASS"
+            "CHECK: crt_heap_reserved PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "IMPORT_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+endif()

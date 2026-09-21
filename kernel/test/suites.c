@@ -67,6 +67,8 @@
 
 #define CRT_VC2_EMPTY_MAIN_SUITE "crt.vc2.empty_main"
 
+#define CRT_VC2_HELLO_SUITE "crt.vc2.hello"
+
 /* More than the M17 program has, and a table with more is a failed check. */
 #define RELOC_SITES_CAPACITY 128
 
@@ -1341,6 +1343,49 @@ static void run_crt_empty_main_checks(const SuiteContext *context)
 }
 
 /*
+ * What the preserved printf program imports, as its own import table lists it:
+ * the seventeen, and five more that its stdio brings along. Written out whole
+ * rather than built from the historical list, so a name that went missing from
+ * either half would show here. One per line, as above.
+ */
+/* clang-format off */
+static const char *const vc2_hello_imports[] = {
+    "GetCPInfo",
+    "GetCommandLineA",
+    "GetVersion",
+    "ExitProcess",
+    "RtlUnwind",
+    "UnhandledExceptionFilter",
+    "GetModuleFileNameA",
+    "GetACP",
+    "GetOEMCP",
+    "GetEnvironmentStrings",
+    "GetStdHandle",
+    "GetFileType",
+    "GetStartupInfoA",
+    "VirtualFree",
+    "VirtualAlloc",
+    "WriteFile",
+    "GetLastError",
+    "WideCharToMultiByte",
+    "FlushFileBuffers",
+    "SetFilePointer",
+    "SetStdHandle",
+    "CloseHandle",
+};
+/* clang-format on */
+
+#define VC2_HELLO_IMPORTS_LEN (sizeof(vc2_hello_imports) / sizeof(vc2_hello_imports[0]))
+
+_Static_assert(VC2_HELLO_IMPORTS_LEN <= IMPORT_SET_CAPACITY,
+               "the printf program's import list does not fit an import set");
+
+static void run_crt_hello_checks(const SuiteContext *context)
+{
+    run_crt_checks(context, vc2_hello_imports, VC2_HELLO_IMPORTS_LEN);
+}
+
+/*
  * M11: the region allocator, judged by a program that reserves, commits, dirties
  * and frees its own memory. Whether the image was registered is the one thing
  * here the program cannot see, since the physical allocator refuses its range
@@ -1834,5 +1879,7 @@ void suites_run(const char *name, const SuiteContext *context)
         run_reloc_checks(context);
     } else if (strcmp(name, CRT_VC2_EMPTY_MAIN_SUITE) == 0) {
         run_crt_empty_main_checks(context);
+    } else if (strcmp(name, CRT_VC2_HELLO_SUITE) == 0) {
+        run_crt_hello_checks(context);
     }
 }

@@ -58,3 +58,25 @@ int main(void) { return 0; }
   - Before entry, the import table against its own list.
   - After the exit, that the CRT reserved memory for its heap. An empty
     `main` leaves no other trace.
+
+## C14HELLO.EXE — M15, `crt.vc2.hello`
+
+```c
+#include <stdio.h>
+int main(void) { printf("Hello from VC2\n"); return 0; }
+```
+
+- **SHA-256:** `ac4ac2608d61d7f11a406fae93d306e53cf27983699ee76936c8ea0372807bfa`
+- **Size:** 17408 bytes.
+- **Headers:** as C13EMPTY, except SizeOfImage `0xA000` and entry point RVA
+  `0x105B`. The same six sections in the same order, and relocations present.
+- **Imports:** one descriptor, `KERNEL32.dll`. The seventeen above plus five
+  that stdio pulls in:
+  - WideCharToMultiByte, FlushFileBuffers, SetFilePointer, SetStdHandle,
+    CloseHandle
+- **Expected:** one line of output and exit code 0.
+  - The line is `Hello from VC2` followed by CR LF: a single WriteFile of 16
+    bytes. The other five have tests of their own (`k32.handles`,
+    `k32.widechar`), for this program calls none of them.
+- **What the kernel checks:** as for C13EMPTY, against a list of all
+  twenty-two names.
