@@ -34,6 +34,9 @@ extern "C" {
 #define IMAGE_SCN_MEM_READ 0x40000000U
 #define IMAGE_SCN_MEM_WRITE 0x80000000U
 #define IMAGE_ORDINAL_FLAG32 0x80000000U
+#define IMAGE_FILE_RELOCS_STRIPPED 0x0001
+#define IMAGE_REL_BASED_ABSOLUTE 0
+#define IMAGE_REL_BASED_HIGHLOW 3
 
 /* Offsets read out of the file, tied to the layouts below by static assert. */
 #define PE_DOS_LFANEW_OFFSET 0x3C
@@ -46,6 +49,7 @@ extern "C" {
 #define PE_FILE_MACHINE_OFFSET 0
 #define PE_FILE_NUMBER_OF_SECTIONS_OFFSET 2
 #define PE_FILE_SIZE_OF_OPTIONAL_HEADER_OFFSET 16
+#define PE_FILE_CHARACTERISTICS_OFFSET 18
 
 #define PE_OPT_MAGIC_OFFSET 0
 #define PE_OPT_ADDRESS_OF_ENTRY_POINT_OFFSET 16
@@ -71,6 +75,11 @@ extern "C" {
 #define PE_IMPORT_FIRST_THUNK_OFFSET 16
 
 #define PE_THUNK_SIZE 4
+
+#define PE_BASE_RELOCATION_SIZE 8
+#define PE_BASE_RELOCATION_VIRTUAL_ADDRESS_OFFSET 0
+#define PE_BASE_RELOCATION_SIZE_OF_BLOCK_OFFSET 4
+#define PE_BASE_RELOCATION_ENTRY_SIZE 2
 #define PE_IMPORT_BY_NAME_NAME_OFFSET 2
 
 /* Limits from pe-loader-spec.md; anything larger is refused, not truncated. */
@@ -256,7 +265,10 @@ typedef enum
     PeUnterminatedImportName,
     PeTooManyImportDlls,
     PeTooManyImports,
-    PeTlsUnsupported
+    PeTlsUnsupported,
+    PeBadRelocBlock,
+    PeRelocOutsideImage,
+    PeUnsupportedRelocType
 } pe_error_t;
 
 /**
@@ -312,6 +324,7 @@ typedef struct
     uint16_t machine;
     uint16_t number_of_sections;
     uint16_t optional_header_size;
+    uint16_t characteristics;
     uint16_t magic;
     uint16_t subsystem;
 } PeHeaders;
@@ -388,6 +401,34 @@ pe_error_t pe_map_image(const PeHeaders *headers, const uint8_t *file, uint32_t 
  */
 pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t image_size,
                               pe_resolver_t resolver, PeImportSummary *out);
+
+/**
+ * @brief Whether the image can be loaded anywhere but its preferred base
+ *
+ * It needs both a relocation table and the absence of the flag that says the
+ * table was stripped. An image with neither is only ever correct at ImageBase,
+ * and so is one that has a table but disowns it (ADR-036).
+ */
+bool pe_is_relocatable(const PeHeaders *headers);
+
+/**
+ * @brief Rebase a mapped image to the address it was actually loaded at
+ *
+ * The whole relocation table is checked before a single byte is changed, so a
+ * table that is refused leaves the image exactly as the mapper built it. The
+ * ImageBase in the mapped header is rewritten to the load base as well, so the
+ * image describes where it is rather than where it wanted to be. Nothing is
+ * done when the image is where it asked to be.
+ *
+ * @param headers Parsed headers describing the image, with the preferred base
+ * @param image Start of the mapped image
+ * @param image_size Bytes available there, which must be SizeOfImage
+ * @param load_base Address the image was mapped at
+ * @pre load_base differs from the preferred base only if pe_is_relocatable
+ * @return PeOk, or the reason the relocation table was refused
+ */
+pe_error_t pe_relocate_image(const PeHeaders *headers, void *image, uint32_t image_size,
+                             uint32_t load_base);
 
 #ifdef __cplusplus
 }

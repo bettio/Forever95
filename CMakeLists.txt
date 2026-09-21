@@ -65,6 +65,7 @@ add_executable(kernel.elf
     kernel/panic.c
     kernel/pe/imports.c
     kernel/pe/map.c
+    kernel/pe/reloc.c
     kernel/pe/validate.c
     kernel/test/qemu_test.c
     kernel/test/suites.c

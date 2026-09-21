@@ -99,7 +99,8 @@ static pe_error_t read_file_header(const uint8_t *file, uint32_t file_size, PeHe
     if (!read_u16(file, file_size, base + PE_FILE_NUMBER_OF_SECTIONS_OFFSET,
                   &out->number_of_sections) ||
         !read_u16(file, file_size, base + PE_FILE_SIZE_OF_OPTIONAL_HEADER_OFFSET,
-                  &out->optional_header_size)) {
+                  &out->optional_header_size) ||
+        !read_u16(file, file_size, base + PE_FILE_CHARACTERISTICS_OFFSET, &out->characteristics)) {
         return PeTruncated;
     }
 
@@ -166,8 +167,8 @@ static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size, 
         return PeBadAlignment;
     }
 
-    /* Without relocations the image lands at ImageBase, which Windows
-     * requires to be a multiple of the 64 KiB allocation granularity. */
+    /* Windows requires ImageBase to be a multiple of the 64 KiB allocation
+     * granularity, and a relocated image keeps to it too (ADR-036). */
     if ((out->image_base & 0xFFFFU) != 0) {
         return PeBadAlignment;
     }
@@ -389,6 +390,12 @@ const char *pe_error_text(pe_error_t error)
         return "TOO_MANY_IMPORTS";
     case PeTlsUnsupported:
         return "TLS_UNSUPPORTED";
+    case PeBadRelocBlock:
+        return "BAD_RELOC_BLOCK";
+    case PeRelocOutsideImage:
+        return "RELOC_OUTSIDE_IMAGE";
+    case PeUnsupportedRelocType:
+        return "UNSUPPORTED_RELOC_TYPE";
     }
 
     return "UNKNOWN";
