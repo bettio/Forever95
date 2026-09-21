@@ -99,7 +99,7 @@ void mainCRTStartup(void)
     unsigned long header_base = read_u32(base + read_u32(base + LFANEW_OFFSET) +
                                          OPTIONAL_IMAGE_BASE_OFFSET);
 
-    if (header_base == load_base) {
+    if (header_base == PREFERRED_BASE) {
         checks |= APP_RELOC_HEADER;
     }
 

@@ -417,9 +417,9 @@ bool pe_is_relocatable(const PeHeaders *headers);
  *
  * The whole relocation table is checked before a single byte is changed, so a
  * table that is refused leaves the image exactly as the mapper built it. The
- * ImageBase in the mapped header is rewritten to the load base as well, so the
- * image describes where it is rather than where it wanted to be. Nothing is
- * done when the image is where it asked to be.
+ * mapped header is left alone, so its ImageBase still names the preferred base,
+ * as it does on Windows 95 (ADR-036). Nothing is done when the image is where
+ * it asked to be.
  *
  * @param headers Parsed headers describing the image, with the preferred base
  * @param image Start of the mapped image

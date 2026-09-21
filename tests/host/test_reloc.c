@@ -148,9 +148,9 @@ static void test_moves(uint32_t load_base, const char *what)
         memcpy(before + sites[i], image.bytes + sites[i], 4);
     }
 
-    host_expect_u32("the header says where the image is", get_u32(&image, IMAGE_BASE_FIELD),
-                    load_base);
-    memcpy(before + IMAGE_BASE_FIELD, image.bytes + IMAGE_BASE_FIELD, 4);
+    /* Windows 95 leaves a moved image's header naming its preferred base. ADR-036. */
+    host_expect_u32("the header keeps the preferred base", get_u32(&image, IMAGE_BASE_FIELD),
+                    PREFERRED_BASE);
 
     /* Everything else, the page start the ABSOLUTE entry names included. */
     host_expect("nothing but the sites changed", image_unchanged(&image, before));

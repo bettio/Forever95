@@ -122,9 +122,5 @@ pe_error_t pe_relocate_image(const PeHeaders *headers, void *image, uint32_t ima
 
     walk_relocations(headers, image, image_size, delta, true);
 
-    uint32_t image_base_field = headers->pe_header_offset + PE_SIGNATURE_SIZE +
-                                PE_FILE_HEADER_SIZE + PE_OPT_IMAGE_BASE_OFFSET;
-    memcpy((uint8_t *) image + image_base_field, &load_base, sizeof(load_base));
-
     return PeOk;
 }

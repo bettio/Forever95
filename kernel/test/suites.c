@@ -1683,7 +1683,7 @@ static bool is_reloc_site(uint32_t rva)
 
 /*
  * The delta is taken from the file's own ImageBase and from where the image
- * ended up, never from the mapped header, which the loader rewrote.
+ * ended up, never from the mapped header, whose value is itself under test.
  */
 static bool reloc_sites_moved(uint32_t delta)
 {
@@ -1748,15 +1748,17 @@ static bool only_reloc_sites_changed(void)
     return true;
 }
 
-static bool header_names_load_base(void)
+/*
+ * The whole header, not just ImageBase: Windows 95 leaves a moved image's
+ * header exactly as the file has it (ADR-036), so any byte of it changing is
+ * the loader writing where it should not.
+ */
+static bool header_matches_file(void)
 {
-    uint32_t field = loaded_image.headers.pe_header_offset + PE_SIGNATURE_SIZE +
-                     PE_FILE_HEADER_SIZE + PE_OPT_IMAGE_BASE_OFFSET;
-    uint32_t value;
+    const void *mapped = (const void *) (uintptr_t) loaded_image.image.base;
+    const void *file = (const void *) (uintptr_t) loaded_image.staging.base;
 
-    memcpy(&value, (const void *) (uintptr_t) (loaded_image.image.base + field), sizeof(value));
-
-    return value == loaded_image.image.base;
+    return memcmp(mapped, file, loaded_image.headers.size_of_headers) == 0;
 }
 
 static void run_reloc_checks(const SuiteContext *context)
@@ -1812,7 +1814,7 @@ static void run_reloc_checks(const SuiteContext *context)
     qemu_test_check("reloc_applied",
                     sites && reloc_sites_moved(loaded_image.image.base - preferred));
     qemu_test_check("reloc_only_sites", sites && only_reloc_sites_changed());
-    qemu_test_check("header_rebased", header_names_load_base());
+    qemu_test_check("header_preserved", header_matches_file());
     qemu_test_check("entrypoint_in_image",
                     entry_point_is_in_image() &&
                         loaded_image.entry_point ==

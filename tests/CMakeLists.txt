@@ -471,7 +471,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: image_relocated PASS"
             "CHECK: reloc_applied PASS"
             "CHECK: reloc_only_sites PASS"
-            "CHECK: header_rebased PASS"
+            "CHECK: header_preserved PASS"
             "CHECK: entrypoint_in_image PASS"
             "APP: entered"
             "APP_STDOUT: RELOCATED${FOREVER95_CR}"
