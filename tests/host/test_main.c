@@ -38,6 +38,7 @@ static const Suite suites[] = {
     {"threads", test_threads},
     {"process_pool", test_process_pool},
     {"run_queue", test_run_queue},
+    {"wait_queue", test_wait_queue},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
     {"codepage", test_codepage},

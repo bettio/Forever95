@@ -63,6 +63,7 @@ void test_kernel_stacks(void);
 void test_threads(void);
 void test_process_pool(void);
 void test_run_queue(void);
+void test_wait_queue(void);
 
 void test_regions(void);
 void test_address_space(void);

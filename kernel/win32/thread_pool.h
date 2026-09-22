@@ -19,6 +19,7 @@ extern "C" {
 #include "kernel_context.h"
 #include "kernel_stacks.h"
 #include "trap_frame.h"
+#include "wait_queue.h"
 
 /*
  * The fixed limits of protected-runtime spec §9.2. A thread's slot in the pool
@@ -70,6 +71,8 @@ typedef struct
     bool has_deadline;
     uint32_t deadline;
     bool timed_out;
+    /* Its place on the queue of what it waits for, if that has one. */
+    WaitQueueLink link;
 } ThreadWait;
 
 /*
@@ -99,7 +102,7 @@ typedef struct
  * saved kernel context, which resumes on that kernel stack, and a new one has
  * its first trap frame at the top of it (PRABI-1 sections 5 to 7).
  */
-typedef struct
+typedef struct Thread
 {
     uint32_t tid;
     thread_state_t state;
