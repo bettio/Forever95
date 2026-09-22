@@ -1,0 +1,61 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-${presetName}",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-i386-elf.cmake"
+    },
+    {
+      "name": "dev-serial",
+      "inherits": "base",
+      "displayName": "Runtime kernel, serial only",
+      "cacheVariables": { "FOREVER95_GUI": "OFF" }
+    },
+    {
+      "name": "test-serial",
+      "inherits": "base",
+      "displayName": "Test kernel and suites, serial only",
+      "cacheVariables": { "FOREVER95_GUI": "OFF" }
+    },
+    {
+      "name": "dev-gui",
+      "inherits": "base",
+      "displayName": "Runtime kernel with the GUI",
+      "cacheVariables": { "FOREVER95_GUI": "ON" }
+    },
+    {
+      "name": "test-gui",
+      "inherits": "base",
+      "displayName": "Test kernel and suites with the GUI",
+      "cacheVariables": { "FOREVER95_GUI": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev-serial", "configurePreset": "dev-serial", "targets": ["forever95.elf"] },
+    { "name": "test-serial", "configurePreset": "test-serial" },
+    { "name": "dev-gui", "configurePreset": "dev-gui", "targets": ["forever95.elf"] },
+    { "name": "test-gui", "configurePreset": "test-gui" }
+  ],
+  "testPresets": [
+    {
+      "name": "test-serial",
+      "configurePreset": "test-serial",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8 }
+    },
+    {
+      "name": "test-gui",
+      "configurePreset": "test-gui",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8 }
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 
 # Build outputs and locally bootstrapped toolchains.
 /build/
+/build-*/
 /opt/
 *.iso
 

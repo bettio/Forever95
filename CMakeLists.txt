@@ -26,6 +26,12 @@ set(FOREVER95_CTEST_TIMEOUT_SECONDS 15 CACHE STRING "Outer CTest timeout, second
 
 forever95_report_tools()
 
+# The GUI is optional from its first line of code: a serial build must never
+# depend on it. Nothing uses CONFIG_GUI yet; the graphics work adds the first
+# code behind it.
+option(FOREVER95_GUI "Build the GUI subsystem into both kernels" OFF)
+message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
+
 # -march=i386 keeps the generated code inside the 80386 instruction set, and
 # the stack boundary options restore the 4-byte alignment of the pre-SSE ABI
 # that Windows 95 era binaries were built against. -mno-80387 keeps kernel C
@@ -130,6 +136,9 @@ target_include_directories(forever95_core PUBLIC
     kernel/win32/kernel32)
 
 target_compile_options(forever95_core PUBLIC ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
+if(FOREVER95_GUI)
+    target_compile_definitions(forever95_core PUBLIC CONFIG_GUI=1)
+endif()
 
 function(forever95_add_kernel name)
     add_executable(${name} ${ARGN})
