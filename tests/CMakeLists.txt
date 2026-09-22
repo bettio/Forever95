@@ -38,7 +38,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_k32_image.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_surface.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_draw.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_sha256.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_hash.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
+        "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/address_space.c"
@@ -67,9 +70,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
-        "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c")
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/hash.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

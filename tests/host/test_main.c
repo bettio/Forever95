@@ -48,6 +48,8 @@ static const Suite suites[] = {
     {"k32_image", test_k32_image},
     {"gfx_surface", test_gfx_surface},
     {"gfx_draw", test_gfx_draw},
+    {"sha256", test_sha256},
+    {"gfx_hash", test_gfx_hash},
 };
 /* clang-format on */
 

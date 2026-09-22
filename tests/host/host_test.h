@@ -93,6 +93,9 @@ void test_reloc(void);
 
 void test_gfx_surface(void);
 void test_gfx_draw(void);
+void test_gfx_hash(void);
+
+void test_sha256(void);
 
 #ifdef __cplusplus
 }
