@@ -17,6 +17,7 @@ extern "C" {
 #include "abi.h"
 #include "address_space.h"
 #include "app_load.h"
+#include "execution_context.h"
 #include "format.h"
 #include "handles.h"
 #include "modules.h"
@@ -90,9 +91,9 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
 size_t process_reap(Win32Process *process);
 
 /**
- * @brief Work on a process: make it current and load its directory
+ * @brief A process's page directory, for loading it; NULL once it is reaped
  */
-void process_make_current(Win32Process *process);
+VmSpace *process_vm_space(Win32Process *process);
 
 /**
  * @brief A process's PID, which no other process has had in this boot
@@ -110,10 +111,11 @@ size_t process_count(void);
  * Without it, stdin is an input that has already ended. The bytes are not
  * copied and have to stay where they are for as long as the program runs.
  *
+ * @param process A process that has not started
  * @param bytes The input, in the order the program will read it
  * @param length How many bytes there are
  */
-void process_set_input(const uint8_t *bytes, uint32_t length);
+void process_set_input(Win32Process *process, const uint8_t *bytes, uint32_t length);
 
 /**
  * @brief Resolve one of the standard handle selectors
@@ -213,13 +215,12 @@ bool process_tls_allocated(uint32_t slot);
  */
 bool process_tls_free(uint32_t slot);
 
-/**
- * @brief The process the kernel is working on, or NULL when there is none
- *
- * The one being built, or the one whose thread last ran. Every other process_
- * accessor is for it, and all but process_space require one.
+/*
+ * The accessors without a process argument are for the current process
+ * (process_current), and all but process_space panic without one. The _of
+ * forms are for the controller, which has no thread of its own and names the
+ * process it works on (ADR-064).
  */
-Win32Process *process_current(void);
 
 /**
  * @brief Where the loader put the current process's executable
@@ -227,9 +228,19 @@ Win32Process *process_current(void);
 LoadedImage *process_loaded_image(void);
 
 /**
+ * @brief Where the loader put a process's executable
+ */
+LoadedImage *process_loaded_image_of(Win32Process *process);
+
+/**
  * @brief What the current process's executable imported
  */
 PeImportSummary *process_import_summary(void);
+
+/**
+ * @brief What a process's executable imported
+ */
+PeImportSummary *process_import_summary_of(Win32Process *process);
 
 /**
  * @brief The program's page directory, or NULL when there is none
@@ -248,6 +259,11 @@ const VmSpace *process_space_of(const Win32Process *process);
  * @brief The program's private arena: its region map, directory and frames
  */
 AddressSpace *process_address_space(void);
+
+/**
+ * @brief A process's private arena
+ */
+AddressSpace *process_address_space_of(Win32Process *process);
 
 /**
  * @brief Whether the program may read a range it handed the kernel
@@ -279,9 +295,10 @@ user_access_result_t process_user_string(char *dest, size_t dest_size, const cha
  * VirtualAlloc can never hand out memory the program is running in (ADR-011,
  * ADR-054).
  *
+ * @param process The process being built
  * @param image Where the image was placed
  */
-void process_set_image(PhysRange image);
+void process_set_image(Win32Process *process, PhysRange image);
 
 /**
  * @brief Load a DLL at the program's request, and attach what that brought in
@@ -306,6 +323,11 @@ bool process_free_library(uint32_t handle);
  * @brief The DLLs available to the process and the ones it has loaded
  */
 ModuleRegistry *process_modules(void);
+
+/**
+ * @brief A process's DLL registry
+ */
+ModuleRegistry *process_modules_of(Win32Process *process);
 
 /**
  * @brief The startup code's first call: the thread has arrived
@@ -394,14 +416,17 @@ __attribute__((noreturn)) void process_abort(const char *reason);
 void process_flush_output(void);
 
 /**
- * @brief Give the current process the thread it starts on, and make it current
+ * @brief Give a process the thread it starts on
  *
  * After its image and DLLs, so the stack takes the lowest free range left
- * (ADR-054). The process is ready to start from here.
+ * (ADR-054). The process is ready to start from here. The thread becomes the
+ * one thread_current names, but it is not running, so it does not make its
+ * process current.
  *
+ * @param process The process being built, whose directory is loaded
  * @return ThreadOk, or why nothing was created
  */
-thread_error_t process_create_primary_thread(void);
+thread_error_t process_create_primary_thread(Win32Process *process);
 
 /**
  * @brief The thread a process starts on, or NULL before it has one
@@ -490,6 +515,11 @@ ProcessEntryState process_entry_state(void);
  * @brief The status the process terminated with
  */
 uint32_t process_exit_code(void);
+
+/**
+ * @brief The status a process terminated with
+ */
+uint32_t process_exit_code_of(const Win32Process *process);
 
 /**
  * @brief Terminate the process with a status

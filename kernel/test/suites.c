@@ -305,6 +305,16 @@
 static PeHeaders pe_headers;
 
 /*
+ * The suites read, and call KERNEL32 for, the process they have just built or
+ * that has just stopped, as one of its threads would. The kernel itself never
+ * does: it names the process it works on (ADR-064).
+ */
+static void inspect(Win32Process *process)
+{
+    execution_context_impersonate(process);
+}
+
+/*
  * A Win32 address, read where the program sees it. That works whenever the
  * program's directory is the one loaded, which it is from the moment the space
  * is created until the suite ends (ADR-054).
@@ -1328,13 +1338,19 @@ static bool prepare_modules(const SuiteContext *context, const BootObject *progr
 
     space_baseline = phys_snapshot(context->allocator);
 
-    return program != NULL && process_spawn_empty(context->catalog, context->allocator, program,
-                                                  &process) == ProcessSpawnOk;
+    if (program == NULL || process_spawn_empty(context->catalog, context->allocator, program,
+                                               &process) != ProcessSpawnOk) {
+        return false;
+    }
+
+    inspect(process);
+
+    return true;
 }
 
 static pe_error_t load_image(const BootObject *application)
 {
-    return process_load_executable(application);
+    return process_load_executable(process_current(), application);
 }
 
 static void run_pe_map_checks(const SuiteContext *context)
@@ -1499,7 +1515,7 @@ static void run_pe_import_checks(const SuiteContext *context)
         prepare_modules(context, application) ? load_image(application) : PeOutOfMemory;
 
     if (error != PeOk) {
-        process_report_load_error(error);
+        process_report_load_error(process_current(), error);
         qemu_test_check("import_resolved", false);
         return;
     }
@@ -1769,6 +1785,10 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
     process_spawn_error_t spawned =
         process_spawn(context->catalog, context->allocator, application, input, &process, &error);
 
+    if (spawned == ProcessSpawnOk || spawned == ProcessSpawnLoadFailed) {
+        inspect(process);
+    }
+
     if (spawned == ProcessSpawnLoadFailed) {
         return error;
     }
@@ -1820,7 +1840,7 @@ static bool start_program_object(const SuiteContext *context, const BootObject *
         load_application(context, program != NULL ? program : application, stack_out);
 
     if (error != PeOk) {
-        process_report_load_error(error);
+        process_report_load_error(process_current(), error);
         return false;
     }
 
@@ -2016,7 +2036,7 @@ static bool run_program(PhysRange stack)
         return false;
     }
 
-    process_report_exit();
+    process_report_exit(process_current());
 
     return true;
 }
@@ -3144,7 +3164,7 @@ static void run_write_file_checks(const SuiteContext *context)
     pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
-        process_report_load_error(error);
+        process_report_load_error(process_current(), error);
         qemu_test_check("app_write_result", false);
         return;
     }
@@ -3272,7 +3292,7 @@ static void run_read_file_checks(const SuiteContext *context)
     pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
-        process_report_load_error(error);
+        process_report_load_error(process_current(), error);
         qemu_test_check("app_read_result", false);
         return;
     }
@@ -4257,9 +4277,13 @@ static void run_sequence_checks(const SuiteContext *context)
         process_spawn_error_t spawned = process_spawn_boot_object(
             context->catalog, context->allocator, names[run], NULL, &process, &error);
 
+        if (spawned == ProcessSpawnOk || spawned == ProcessSpawnLoadFailed) {
+            inspect(process);
+        }
+
         if (spawned != ProcessSpawnOk) {
             if (spawned == ProcessSpawnLoadFailed) {
-                process_report_load_error(error);
+                process_report_load_error(process_current(), error);
                 reap_program();
             }
             spawned_all = false;
@@ -4340,8 +4364,12 @@ static Win32Process *spawn_named(const SuiteContext *context, const char *name)
     process_spawn_error_t spawned = process_spawn_boot_object(context->catalog, context->allocator,
                                                               name, NULL, &process, &error);
 
+    if (spawned == ProcessSpawnOk || spawned == ProcessSpawnLoadFailed) {
+        inspect(process);
+    }
+
     if (spawned == ProcessSpawnLoadFailed) {
-        process_report_load_error(error);
+        process_report_load_error(process_current(), error);
         process_reap(process);
     }
 
@@ -4376,6 +4404,24 @@ static bool isolation_step(Win32Process *process, uint32_t sentinel, process_out
 }
 
 /*
+ * A process being built has a thread, its primary, which thread_current
+ * names, and its directory is the loaded one. It is still not the current
+ * process: that thread has not run, and the controller that built it is not
+ * a thread (ADR-064). The same holds while another process's thread is
+ * parked, which is what used to make the two disagree.
+ */
+static void check_no_current_process(const char *check, Win32Process *built)
+{
+    inspect(NULL);
+
+    qemu_test_check(check, built != NULL && process_current() == NULL &&
+                               thread_current() == process_primary_thread(built) &&
+                               execution_context_loaded() == built);
+
+    inspect(built);
+}
+
+/*
  * A (APP.EXE) runs to its first park and B (NEXT.EXE) is spawned and run to
  * its own while A is still alive. Then the controller resumes them in turn
  * until both have exited. Every park returns to the controller, every resume
@@ -4402,12 +4448,14 @@ static void run_isolation_checks(const SuiteContext *context)
     syscall_allow_yield(true);
 
     first = spawn_named(context, first_program);
+    check_no_current_process("ownership_spawned", first);
     if (first != NULL) {
         first_outcome = process_start(first);
         parks += first_outcome == ProcessParked ? 1 : 0;
     }
 
     second = first != NULL ? spawn_named(context, second_program) : NULL;
+    check_no_current_process("ownership_beside_parked", second);
     if (second != NULL) {
         second_outcome = process_start(second);
         parks += second_outcome == ProcessParked ? 1 : 0;
@@ -4468,7 +4516,7 @@ static void run_isolation_checks(const SuiteContext *context)
             continue;
         }
 
-        process_make_current(processes[i]);
+        inspect(processes[i]);
         report_app_checks(isolation_checks, sizeof(isolation_checks) / sizeof(isolation_checks[0]),
                           process_exit_code());
     }
@@ -4492,7 +4540,7 @@ static void run_isolation_checks(const SuiteContext *context)
 /* Where the program's exported worker is, found the way GetProcAddress would. */
 static bool find_worker(Win32Process *process, uint32_t *start_out)
 {
-    process_make_current(process);
+    inspect(process);
 
     const LoadedImage *image = process_loaded_image();
     const void *base = (const void *) (uintptr_t) image->image.base;
@@ -4742,7 +4790,7 @@ static void run_sched_threads_checks(const SuiteContext *context)
     qemu_test_check("sched_worker_exit", worker->returned && worker->state == ThreadTerminated &&
                                              APP_CHECKS_HAS_SIGNATURE(worker->exit_code));
 
-    process_make_current(process);
+    inspect(process);
     report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), worker);
 
     size_t left_mapped = process_reap(process);
@@ -4804,7 +4852,7 @@ static void run_x87_pair(const SuiteContext *context, bool preempted)
         qemu_test_check("sched_no_yields", stats->yields == 0 && stats->preemptions > 0);
     }
 
-    process_make_current(process);
+    inspect(process);
     report_bit_checks(x87_checks, X87_CHECKS_LEN, process_exit_code(), worker);
 
     size_t left_mapped = process_reap(process);
@@ -4865,7 +4913,7 @@ static void run_timer_tick_checks(const SuiteContext *context)
     serial_write_dec(stats->kernel_ticks);
     serial_putc('\n');
 
-    process_make_current(process);
+    inspect(process);
     uint32_t status = process_exit_code();
     bool signed_status =
         process_outcome(process) == ProcessExited && APP_CHECKS_HAS_SIGNATURE(status);
@@ -4939,7 +4987,7 @@ static void run_sched_processes_checks(const SuiteContext *context)
     qemu_test_check("sched_same_va", same_va);
 
     for (size_t i = 0; i < 2; i++) {
-        process_make_current(processes[i]);
+        inspect(processes[i]);
         report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), workers[i]);
     }
 
@@ -5035,7 +5083,7 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
     size_t left_mapped = 0;
 
     for (size_t i = 0; i < processes_len; i++) {
-        process_make_current(processes[i]);
+        inspect(processes[i]);
         report_bit_checks(spin_checks, SPIN_CHECKS_LEN, process_exit_code(), workers[i]);
     }
 
@@ -5100,7 +5148,7 @@ static void run_sched_wait_checks(const SuiteContext *context, bool worker_exits
     serial_write_dec(stats->wakes);
     serial_putc('\n');
 
-    process_make_current(process);
+    inspect(process);
     qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
     qemu_test_check("sched_round_robin", trace_is_round_robin(stats, tids, 2));
 
@@ -5165,7 +5213,7 @@ static void run_sched_early_end_checks(const SuiteContext *context, bool worker_
     const SchedulerStats *stats = scheduler_stats();
 
     write_trace(stats);
-    process_make_current(process);
+    inspect(process);
 
     /*
      * However the two took their turns, the thread that ended the process
@@ -5239,7 +5287,7 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
 
     write_trace(stats);
 
-    process_make_current(faulting);
+    inspect(faulting);
     qemu_test_check("sched_fault_contained", process_outcome(faulting) == ProcessFaulted &&
                                                  process_exit_code() == SCHED_ACCESS_VIOLATION);
     qemu_test_check("sched_exited", process_outcome(survivor) == ProcessExited);
@@ -5247,7 +5295,7 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
                     trace_is_round_robin(stats, tids, 3) &&
                         stats->space_loads == trace_space_changes(stats, tids, owners, 3, 1));
 
-    process_make_current(survivor);
+    inspect(survivor);
     report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), worker);
 
     size_t left_mapped = process_reap(faulting) + process_reap(survivor);
@@ -5361,7 +5409,7 @@ static void run_thread_api_checks(const SuiteContext *context, bool exit_last)
     Thread *primary = process_primary_thread(process);
     process_outcome_t outcome = process_start(process);
 
-    process_make_current(process);
+    inspect(process);
     qemu_test_check("thread_exited", outcome == ProcessExited);
 
     uint32_t status = process_exit_code();
@@ -5404,7 +5452,7 @@ static Win32Process *run_status_program(const SuiteContext *context, const Statu
 
     process_outcome_t outcome = process_start(process);
 
-    process_make_current(process);
+    inspect(process);
     qemu_test_check("thread_exited", outcome == ProcessExited);
     report_status_checks(checks, checks_len, process_exit_code());
 
@@ -5478,7 +5526,7 @@ static void run_thread_timeout_checks(const SuiteContext *context)
     serial_write_dec(stats->timeouts);
     serial_putc('\n');
 
-    process_make_current(process);
+    inspect(process);
     qemu_test_check("thread_exited", outcome == ProcessExited);
     qemu_test_check("sched_idled", stats->idle_ticks > 0);
     qemu_test_check("sched_timed_out", stats->timeouts > 0);
@@ -5527,7 +5575,7 @@ static void run_thread_processes_checks(const SuiteContext *context)
                     stats->space_loads >= THREAD_PROCESSES_SPACE_LOADS);
 
     for (size_t i = 0; i < 2; i++) {
-        process_make_current(processes[i]);
+        inspect(processes[i]);
         qemu_test_check("thread_exited", process_outcome(processes[i]) == ProcessExited);
         report_status_checks(thread_checks, THREAD_CHECKS_LEN, process_exit_code());
     }
@@ -5570,11 +5618,11 @@ static void run_thread_fault_isolated_checks(const SuiteContext *context)
 
     memcpy(&after, kernel_image_start, sizeof(after));
 
-    process_make_current(processes[0]);
+    inspect(processes[0]);
     qemu_test_check("thread_faulted", process_outcome(processes[0]) == ProcessFaulted &&
                                           process_exit_code() == SCHED_ACCESS_VIOLATION);
 
-    process_make_current(processes[1]);
+    inspect(processes[1]);
     qemu_test_check("thread_exited", process_outcome(processes[1]) == ProcessExited);
     report_status_checks(thread_checks, THREAD_CHECKS_LEN, process_exit_code());
 
@@ -5612,7 +5660,7 @@ static void run_finish_program(const SuiteContext *context, const char *name,
 
     process_outcome_t outcome = process_start(process);
 
-    process_make_current(process);
+    inspect(process);
     qemu_test_check("finish_ended",
                     outcome == expected && process_exit_code() == exit_code &&
                         (expected != ProcessExited || syscall_dispatch_count() > calls_before));

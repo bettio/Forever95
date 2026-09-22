@@ -115,8 +115,12 @@ struct Win32Process
 static ProcessPool process_pool;
 static Win32Process processes[PROCESS_POOL_SIZE];
 
-/* The process the kernel is working on, or NULL. */
-static Win32Process *current_process;
+/*
+ * The process whose startup lists are being written. The module registry's
+ * attach and detach walks call back with the module alone, so this is how
+ * the callbacks know which process they write for.
+ */
+static Win32Process *recording;
 
 /*
  * NAME=VALUE entries, ASCII, ending in the empty entry that terminates the
@@ -152,14 +156,19 @@ _Static_assert(USER_STARTUP_BLOCK_SIZE <= VM_PAGE_SIZE, "the startup block fits 
 _Static_assert(USER_STARTUP_LIST_LEN >= MODULES_CAPACITY,
                "every DLL of the process fits a startup list");
 
-/* Every accessor below is for the current process, which has to exist. */
+/*
+ * Every implicit accessor below is for the current process, which has to
+ * exist: the controller names the process it works on instead (ADR-064).
+ */
 static Win32Process *current(void)
 {
-    if (current_process == NULL) {
+    Win32Process *process = process_current();
+
+    if (process == NULL) {
         panic("process state was reached with no current process");
     }
 
-    return current_process;
+    return process;
 }
 
 /*
@@ -199,23 +208,24 @@ static bool call_entry_for_library(const Module *module, uint32_t reason)
  * The block is read-only to the program, so it is written through its frame
  * rather than through the address the program sees.
  */
-static void put_startup_word(uint32_t offset, uint32_t value)
+static void put_startup_word(const Win32Process *process, uint32_t offset, uint32_t value)
 {
     uint32_t pa;
 
-    if (!vm_lookup(process_space(), USER_STARTUP_BLOCK + offset, &pa, NULL)) {
+    if (!vm_lookup(process_space_of(process), USER_STARTUP_BLOCK + offset, &pa, NULL)) {
         panic("the startup block is not mapped");
     }
 
     memcpy(phys_to_virt(pa), &value, sizeof(value));
 }
 
-static void put_startup_entry(uint32_t list, uint32_t index, const Module *module)
+static void put_startup_entry(const Win32Process *process, uint32_t list, uint32_t index,
+                              const Module *module)
 {
     uint32_t at = list + index * USER_STARTUP_LIST_ENTRY_SIZE;
 
-    put_startup_word(at, module->image.base + module->headers.address_of_entry_point);
-    put_startup_word(at + sizeof(uint32_t), module->image.base);
+    put_startup_word(process, at, module->image.base + module->headers.address_of_entry_point);
+    put_startup_word(process, at + sizeof(uint32_t), module->image.base);
 }
 
 /*
@@ -226,9 +236,9 @@ static bool record_attach(const Module *module, uint32_t reason)
 {
     (void) reason;
 
-    current()->attach_slots[current()->attach_len] = (size_t) (module - current()->modules.modules);
-    put_startup_entry(USER_STARTUP_ATTACH_LIST, current()->attach_len, module);
-    current()->attach_len++;
+    recording->attach_slots[recording->attach_len] = (size_t) (module - recording->modules.modules);
+    put_startup_entry(recording, USER_STARTUP_ATTACH_LIST, recording->attach_len, module);
+    recording->attach_len++;
 
     return true;
 }
@@ -237,8 +247,8 @@ static bool record_detach(const Module *module, uint32_t reason)
 {
     (void) reason;
 
-    put_startup_entry(USER_STARTUP_DETACH_LIST, current()->detach_len, module);
-    current()->detach_len++;
+    put_startup_entry(recording, USER_STARTUP_DETACH_LIST, recording->detach_len, module);
+    recording->detach_len++;
 
     return true;
 }
@@ -255,21 +265,23 @@ static uint32_t exit_process_thunk(void)
 }
 
 /* Everything the startup code needs before the program's first instruction. */
-static void fill_startup_block(uint32_t entry)
+static void fill_startup_block(Win32Process *process, uint32_t entry)
 {
-    current()->attach_len = 0;
-    current()->detach_len = 0;
+    process->attach_len = 0;
+    process->detach_len = 0;
 
-    const Module *refused = modules_attach(&current()->modules, record_attach);
+    recording = process;
+    const Module *refused = modules_attach(&process->modules, record_attach);
+    recording = NULL;
 
     if (refused != NULL) {
         panic("recording a DLL attach cannot be refused");
     }
 
-    put_startup_word(USER_STARTUP_EXE_ENTRY, entry);
-    put_startup_word(USER_STARTUP_EXIT_PROCESS, exit_process_thunk());
-    put_startup_word(USER_STARTUP_ATTACH_COUNT, current()->attach_len);
-    put_startup_word(USER_STARTUP_DETACH_COUNT, 0);
+    put_startup_word(process, USER_STARTUP_EXE_ENTRY, entry);
+    put_startup_word(process, USER_STARTUP_EXIT_PROCESS, exit_process_thunk());
+    put_startup_word(process, USER_STARTUP_ATTACH_COUNT, process->attach_len);
+    put_startup_word(process, USER_STARTUP_DETACH_COUNT, 0);
 }
 
 pe_error_t process_load_library(const char *name, uint32_t *handle_out)
@@ -321,9 +333,9 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
     process_abort(reason);
 }
 
-void process_set_input(const uint8_t *bytes, uint32_t length)
+void process_set_input(Win32Process *process, const uint8_t *bytes, uint32_t length)
 {
-    char_device_init_input(&current()->input, bytes, length);
+    char_device_init_input(&process->input, bytes, length);
 }
 
 bool process_std_handle(uint32_t selector, uint32_t *handle_out)
@@ -544,7 +556,7 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     }
 
     process->has_space = true;
-    process_make_current(process);
+    execution_context_load_space(process);
 
     if (!place_parameters(process)) {
         process_reap(process);
@@ -567,28 +579,22 @@ size_t process_reap(Win32Process *process)
          * points at it.
          */
         thread_destroy_process(process, &process->space);
-        paging_activate(paging_kernel_space());
+        execution_context_load_space(NULL);
         process->has_space = false;
 
         left_mapped = address_space_destroy(&process->space);
     }
 
-    if (current_process == process) {
-        current_process = NULL;
-    }
+    execution_context_forget(process);
 
     process_pool_free(&process_pool, (uint32_t) (process - processes));
 
     return left_mapped;
 }
 
-void process_make_current(Win32Process *process)
+VmSpace *process_vm_space(Win32Process *process)
 {
-    current_process = process;
-
-    if (process->has_space) {
-        paging_activate(&process->space.vm);
-    }
+    return process->has_space ? &process->space.vm : NULL;
 }
 
 static void set_state(Win32Process *process, process_slot_state_t state)
@@ -606,15 +612,11 @@ size_t process_count(void)
     return process_pool_count(&process_pool);
 }
 
-Win32Process *process_current(void)
-{
-    return current_process;
-}
-
 VmSpace *process_space(void)
 {
-    return current_process != NULL && current_process->has_space ? &current_process->space.vm
-                                                                 : NULL;
+    Win32Process *process = process_current();
+
+    return process != NULL ? process_vm_space(process) : NULL;
 }
 
 const VmSpace *process_space_of(const Win32Process *process)
@@ -627,14 +629,29 @@ AddressSpace *process_address_space(void)
     return &current()->space;
 }
 
+AddressSpace *process_address_space_of(Win32Process *process)
+{
+    return &process->space;
+}
+
 LoadedImage *process_loaded_image(void)
 {
     return &current()->image;
 }
 
+LoadedImage *process_loaded_image_of(Win32Process *process)
+{
+    return &process->image;
+}
+
 PeImportSummary *process_import_summary(void)
 {
     return &current()->imports;
+}
+
+PeImportSummary *process_import_summary_of(Win32Process *process)
+{
+    return &process->imports;
 }
 
 bool process_user_readable(const void *pointer, uint32_t size)
@@ -662,9 +679,9 @@ user_access_result_t process_user_string(char *dest, size_t dest_size, const cha
     return user_copy_string(space, dest, dest_size, (uint32_t) (uintptr_t) pointer);
 }
 
-void process_set_image(PhysRange image)
+void process_set_image(Win32Process *process, PhysRange image)
 {
-    current()->image_base = image.base;
+    process->image_base = image.base;
 }
 
 RegionMap *process_memory(void)
@@ -675,6 +692,11 @@ RegionMap *process_memory(void)
 ModuleRegistry *process_modules(void)
 {
     return &current()->modules;
+}
+
+ModuleRegistry *process_modules_of(Win32Process *process)
+{
+    return &process->modules;
 }
 
 char *process_command_line(void)
@@ -720,9 +742,8 @@ void process_flush_output(void)
     char_device_flush(&current()->output);
 }
 
-thread_error_t process_create_primary_thread(void)
+thread_error_t process_create_primary_thread(Win32Process *process)
 {
-    Win32Process *process = current();
     thread_error_t error =
         thread_create(process, &process->space, THREAD_STACK_SIZE, &process->primary);
 
@@ -747,7 +768,7 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t stack_size,
     }
 
     /* The new thread's block is filled in through its own address. */
-    process_make_current(process);
+    execution_context_load_space(process);
 
     thread_error_t error = thread_create(process, &process->space, stack_size, thread_out);
 
@@ -788,7 +809,7 @@ process_outcome_t process_outcome(const Win32Process *process)
 /* Until the thread ends or parks; the process is current while it runs. */
 static process_outcome_t run_until_stopped(Win32Process *process, Thread *thread)
 {
-    process_make_current(process);
+    execution_context_load_space(process);
     set_state(process, ProcessSlotRunning);
 
     thread_run(thread);
@@ -810,7 +831,7 @@ static Thread *prepare_start(Win32Process *process)
         panic("a process was started without a new primary thread");
     }
 
-    process_make_current(process);
+    execution_context_load_space(process);
 
     process->exit_code = 0;
     process->failed = false;
@@ -820,7 +841,7 @@ static Thread *prepare_start(Win32Process *process)
 
     memset(&process->entry, 0, sizeof(process->entry));
 
-    fill_startup_block(process->image.entry_point);
+    fill_startup_block(process, process->image.entry_point);
     thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
                      thread->stack_base + thread->stack_size);
 
@@ -861,6 +882,11 @@ uint32_t process_exit_code(void)
     return current()->exit_code;
 }
 
+uint32_t process_exit_code_of(const Win32Process *process)
+{
+    return process->exit_code;
+}
+
 void process_exit(uint32_t code)
 {
     if (!current()->running) {
@@ -886,7 +912,9 @@ void process_exit(uint32_t code)
     if (!current()->detaching) {
         current()->detaching = true;
         current()->detach_len = 0;
+        recording = current();
         modules_detach(&current()->modules, record_detach);
+        recording = NULL;
 
         if (current()->detach_len > 0) {
             TrapFrame *frame = syscall_frame();
@@ -895,7 +923,7 @@ void process_exit(uint32_t code)
                 panic("ExitProcess called outside the syscall gate");
             }
 
-            put_startup_word(USER_STARTUP_DETACH_COUNT, current()->detach_len);
+            put_startup_word(current(), USER_STARTUP_DETACH_COUNT, current()->detach_len);
             frame->eip = k32_image_user_code_address(USER_STARTUP_DETACH);
             frame->eflags &= ~TRAP_FRAME_EFLAGS_DIRECTION;
 

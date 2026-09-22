@@ -97,6 +97,7 @@ add_library(forever95_core OBJECT
     kernel/pe/exports.c
     kernel/pe/validate.c
     kernel/win32/codepage.c
+    kernel/win32/execution_context.c
     kernel/win32/exports.c
     kernel/win32/handles.c
     kernel/win32/k32_image.c

@@ -2508,6 +2508,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "process;mm;dll"
         EXPECT
             "TEST_BEGIN: process.isolation"
+            "CHECK: ownership_spawned PASS"
+            "CHECK: ownership_beside_parked PASS"
             "CHECK: isolation_two_live PASS"
             "CHECK: isolation_same_va PASS"
             "CHECK: isolation_resumed PASS"

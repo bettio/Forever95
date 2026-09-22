@@ -69,7 +69,7 @@ static void run_application(void)
         serial_write_line("RUN: no " BOOT_APPLICATION_MODULE_NAME " module");
         return;
     case ProcessSpawnLoadFailed:
-        process_report_load_error(load_error);
+        process_report_load_error(process, load_error);
         process_reap(process);
         return;
     case ProcessSpawnPoolFull:
@@ -85,7 +85,7 @@ static void run_application(void)
     serial_write_line(outcome_name(outcome));
 
     if (outcome == ProcessExited) {
-        process_report_exit();
+        process_report_exit(process);
     }
 
     process_reap(process);

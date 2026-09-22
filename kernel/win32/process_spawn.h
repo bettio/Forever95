@@ -29,10 +29,10 @@ typedef enum
 /**
  * @brief Make a process for a program, with nothing mapped in it yet
  *
- * The process is current, its space is loaded, and its DLLs will be looked
- * up in the catalog as its imports ask for them. The application object is
- * always called APP.EXE, whatever its module was given as a name; any other
- * object is called by its file name.
+ * Its space is loaded, and its DLLs will be looked up in the catalog as its
+ * imports ask for them. It is not the current process: no thread of it runs. The application object
+ * is always called APP.EXE, whatever its module was given as a name; any other object is called by
+ * its file name.
  *
  * @param catalog Where the program's DLLs are found
  * @param allocator Where the process's memory is claimed from
@@ -45,14 +45,16 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
                                           Win32Process **process_out);
 
 /**
- * @brief Map an executable, and every DLL it needs, into the current process
+ * @brief Map an executable, and every DLL it needs, into a process
  *
  * The image becomes a region of the process's space before anything can be
  * handed its memory (ADR-011, ADR-054).
  *
+ * @param process A process from process_spawn_empty, whose directory is loaded
+ * @param program The executable's boot object
  * @return PeOk, or what stopped the load
  */
-pe_error_t process_load_executable(const BootObject *program);
+pe_error_t process_load_executable(Win32Process *process, const BootObject *program);
 
 /**
  * @brief Make a process ready to run a program

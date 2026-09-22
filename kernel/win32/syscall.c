@@ -183,6 +183,18 @@ void syscall_dispatch(TrapFrame *frame)
 
     count_origin(frame);
 
+    /*
+     * Only a running thread enters the gate, and only with its own process's
+     * directory loaded: the arguments are read, and the call served, for the
+     * process the thread belongs to and no other (ADR-064).
+     */
+    const Thread *caller = thread_current();
+
+    if (caller == NULL || caller->state != ThreadRunning ||
+        execution_context_loaded() != caller->process) {
+        panic("the syscall gate was entered outside its thread's own process");
+    }
+
     if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {
         serve_private(frame, id);
         return;

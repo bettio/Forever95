@@ -98,8 +98,9 @@ static void load_fpu(const Thread *next)
 /*
  * Threads of the same process share its directory, so a switch between them
  * leaves CR3 alone; the next thread of another process gets its process's
- * space loaded, and that process becomes the one the kernel works on (spec
- * section 11.2).
+ * space loaded (spec section 11.2). What was loaded is compared, not what
+ * last ran: the controller may have loaded another process in between, to
+ * build it (ADR-064).
  *
  * FS is cleared once the descriptor is in place, so the selector the thread
  * runs with is the one its own frame loads on the way back to ring 3, and not
@@ -121,8 +122,8 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
         keep_fpu(prev);
     }
 
-    if (next->process != process_current()) {
-        process_make_current(next->process);
+    if (next->process != execution_context_loaded()) {
+        execution_context_load_space(next->process);
         stats.space_loads++;
     }
 

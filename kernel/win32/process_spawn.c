@@ -14,15 +14,11 @@
 #include "thread.h"
 
 /*
- * What the module registry's callbacks reach: the DLL files. The catalog is
- * the boot's, the same for every process, so one context serves them all.
+ * Where the DLL files are: the boot's catalog, the same for every process.
+ * Each process's registry calls back with the process as its context, since
+ * a DLL is mapped into the process that loads it.
  */
-typedef struct
-{
-    const BootObjectCatalog *catalog;
-} LoaderContext;
-
-static LoaderContext loader_context;
+static const BootObjectCatalog *library_catalog;
 
 /*
  * Every boot object other than the program and its input is a DLL file,
@@ -30,7 +26,9 @@ static LoaderContext loader_context;
  */
 static bool find_library(void *context, const char *canonical, PhysRange *file_out)
 {
-    const BootObjectCatalog *catalog = ((const LoaderContext *) context)->catalog;
+    const BootObjectCatalog *catalog = library_catalog;
+
+    (void) context;
 
     for (size_t i = 0; i < catalog->objects_len; i++) {
         const BootObject *object = &catalog->objects[i];
@@ -58,16 +56,12 @@ static bool find_library(void *context, const char *canonical, PhysRange *file_o
  */
 static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers, PhysRange *image)
 {
-    (void) context;
-
-    return app_map_library(process_address_space(), file, headers, image);
+    return app_map_library(process_address_space_of(context), file, headers, image);
 }
 
 static void unmap_library(void *context, PhysRange image)
 {
-    (void) context;
-
-    app_unmap_library(process_address_space(), image);
+    app_unmap_library(process_address_space_of(context), image);
 }
 
 static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
@@ -113,24 +107,25 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
         return ProcessSpawnNoMemory;
     }
 
-    loader_context.catalog = catalog;
+    library_catalog = catalog;
 
     const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
-                                 &loader_context};
+                                 *process_out};
 
-    modules_init(process_modules(), &loader);
+    modules_init(process_modules_of(*process_out), &loader);
 
     return ProcessSpawnOk;
 }
 
-pe_error_t process_load_executable(const BootObject *program)
+pe_error_t process_load_executable(Win32Process *process, const BootObject *program)
 {
     pe_error_t error =
-        app_load_image(process_address_space(), program->bytes, modules_resolve_import,
-                       process_modules(), process_loaded_image(), process_import_summary());
+        app_load_image(process_address_space_of(process), program->bytes, modules_resolve_import,
+                       process_modules_of(process), process_loaded_image_of(process),
+                       process_import_summary_of(process));
 
     if (error == PeOk) {
-        process_set_image(process_loaded_image()->image);
+        process_set_image(process, process_loaded_image_of(process)->image);
     }
 
     return error;
@@ -148,20 +143,20 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
     }
 
     if (input != NULL) {
-        process_set_input(boot_object_data(input), input->bytes.size);
+        process_set_input(process, boot_object_data(input), input->bytes.size);
     }
 
     /*
      * What stopped the load is recorded in the process, the failing DLL's
      * name included, so it is left to the caller to read before reaping.
      */
-    *load_error_out = process_load_executable(program);
+    *load_error_out = process_load_executable(process, program);
     if (*load_error_out != PeOk) {
         *process_out = process;
         return ProcessSpawnLoadFailed;
     }
 
-    if (process_create_primary_thread() != ThreadOk) {
+    if (process_create_primary_thread(process) != ThreadOk) {
         process_reap(process);
         return ProcessSpawnNoMemory;
     }
