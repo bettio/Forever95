@@ -157,6 +157,7 @@
 #define GUI_FRAME_SUITE "gui.frame"
 #define GUI_EDGES_SUITE "gui.edges"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
+#define GUI_UNCOVER_SUITE "gui.uncover"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -5573,6 +5574,18 @@ static const StatusCheck gui_edge_checks[] = {
 
 #define GUI_EDGE_CHECKS_LEN (sizeof(gui_edge_checks) / sizeof(gui_edge_checks[0]))
 
+static const StatusCheck gui_uncover_checks[] = {
+    {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
+    {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
+    {"gui_uncover_destroyed", APP_GUI_UNCOVER_DESTROYED},
+    {"gui_uncover_moved_away", APP_GUI_UNCOVER_MOVED_AWAY},
+    {"gui_uncover_moved_back", APP_GUI_UNCOVER_MOVED_BACK},
+    {"gui_uncover_hidden", APP_GUI_UNCOVER_HIDDEN},
+    {"gui_uncover_hidden_gone", APP_GUI_UNCOVER_HIDDEN_GONE},
+};
+
+#define GUI_UNCOVER_CHECKS_LEN (sizeof(gui_uncover_checks) / sizeof(gui_uncover_checks[0]))
+
 /* One program, every rule it checks, and nothing of it left afterwards. */
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
@@ -6216,6 +6229,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_message_checks, GUI_MESSAGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
+        run_gui_status_checks(context, gui_uncover_checks, GUI_UNCOVER_CHECKS_LEN);
     } else if (strcmp(name, GUI_FRAME_SUITE) == 0) {
         run_gui_frame_checks(context, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {

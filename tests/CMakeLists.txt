@@ -3820,6 +3820,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Two windows of one process through Q09EXPOS's steps: each step's
+    # messages and paints are the ones Windows 95 gave it.
+    forever95_build_pe_fixture(
+        NAME app_gui_uncover
+        SOURCE app_gui_uncover.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_uncover.def
+        PROFILE minimal
+        OUT_VARIABLE gui_uncover_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.uncover
+        ALSO_CPU 486
+        APP "${gui_uncover_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.uncover"
+            "CHECK: thread_exited PASS"
+            "CHECK: gui_uncover_show_first PASS"
+            "CHECK: gui_uncover_show_second PASS"
+            "CHECK: gui_uncover_destroyed PASS"
+            "CHECK: gui_uncover_moved_away PASS"
+            "CHECK: gui_uncover_moved_back PASS"
+            "CHECK: gui_uncover_hidden PASS"
+            "CHECK: gui_uncover_hidden_gone PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A window procedure that faults while CreateWindowExA is sending it
     # WM_CREATE ends that process alone, which takes everything it had in the
     # window system with it; a preserved window program then runs.

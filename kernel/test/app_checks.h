@@ -481,4 +481,16 @@
 #define APP_GUI_EDGE_REFUSED 0x0008
 #define APP_GUI_EDGE_OUTSIDE 0x0010
 
+/*
+ * The gui.uncover test (TG23): two windows of one process, each of
+ * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.
+ */
+#define APP_GUI_UNCOVER_SHOW_FIRST 0x0001
+#define APP_GUI_UNCOVER_SHOW_SECOND 0x0002
+#define APP_GUI_UNCOVER_DESTROYED 0x0004
+#define APP_GUI_UNCOVER_MOVED_AWAY 0x0008
+#define APP_GUI_UNCOVER_MOVED_BACK 0x0010
+#define APP_GUI_UNCOVER_HIDDEN 0x0020
+#define APP_GUI_UNCOVER_HIDDEN_GONE 0x0040
+
 #endif /* _APP_CHECKS_H_ */
