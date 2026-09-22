@@ -25,6 +25,22 @@ static bool is_user_arena(uint32_t va)
     return va >= VM_USER_BASE && va < VM_USER_LIMIT;
 }
 
+/*
+ * The one table of the user arena that belongs to no process: the one
+ * covering the system-DLL arena, built in the kernel's directory at boot and
+ * copied into every process directory like the kernel's own (ADR-057).
+ */
+static bool is_system_dll_table(uint32_t va)
+{
+    return directory_index(va) == directory_index(VM_SYSTEM_DLL_BASE);
+}
+
+/* A table a process directory owns, and so frees, rather than shares. */
+static bool is_private_table(uint32_t va)
+{
+    return is_user_arena(va) && !is_system_dll_table(va);
+}
+
 static uint32_t table_index(uint32_t va)
 {
     return (va >> 12) & (ENTRIES_PER_TABLE - 1);
@@ -106,7 +122,7 @@ static vm_error_t unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa)
     *entry = 0;
 
     uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
-    if (is_user_arena(va) && is_table_empty(entries(*directory_entry))) {
+    if (is_private_table(va) && is_table_empty(entries(*directory_entry))) {
         frame_free(space->allocator, *directory_entry & ENTRY_FRAME_MASK);
         *directory_entry = 0;
     }
@@ -140,7 +156,7 @@ vm_error_t vm_space_create(VmSpace *space, PhysAllocator *allocator, const VmSpa
     const uint32_t *shared = entries(kernel->directory);
 
     for (uint32_t i = 0; i < ENTRIES_PER_TABLE; i++) {
-        if (!is_user_arena(i << 22)) {
+        if (!is_private_table(i << 22)) {
             directory[i] = shared[i];
         }
     }
@@ -156,7 +172,7 @@ size_t vm_space_destroy(VmSpace *space)
     size_t still_mapped = 0;
 
     for (uint32_t i = 0; i < ENTRIES_PER_TABLE; i++) {
-        if (!is_user_arena(i << 22) || (directory[i] & VmPagePresent) == 0) {
+        if (!is_private_table(i << 22) || (directory[i] & VmPagePresent) == 0) {
             continue;
         }
 

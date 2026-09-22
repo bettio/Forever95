@@ -19,6 +19,7 @@
 #include "frames.h"
 #include "gdt.h"
 #include "idt.h"
+#include "k32_image.h"
 #include "kernel32.h"
 #include "kernel_context.h"
 #include "kernel_stacks.h"
@@ -707,6 +708,23 @@ static bool are_kernel_entries_shared(const VmSpace *space)
 }
 
 /*
+ * KERNEL32's thunk pages are the kernel's, mapped once and seen at the same
+ * frames, user read-only, by every process directory (ADR-057).
+ */
+static bool is_k32_image_shared(const VmSpace *space)
+{
+    const VmSpace *kernel = paging_kernel_space();
+    uint32_t shared;
+    uint32_t own;
+    uint32_t flags;
+
+    return vm_lookup(space, k32_image_thunk_address(0), &shared, &flags) &&
+           vm_lookup(kernel, k32_image_thunk_address(0), &own, NULL) && shared == own &&
+           flags == (VmPagePresent | VmPageUser) &&
+           (vm_directory_flags(space, K32_IMAGE_BASE) & VmPageUser) != 0;
+}
+
+/*
  * TG11: two address spaces made and destroyed the way a program's is, with
  * nothing of either left behind.
  */
@@ -724,6 +742,8 @@ static void run_space_checks(PhysAllocator *allocator)
 
     qemu_test_check("kernel_entries_shared",
                     are_kernel_entries_shared(&first) && are_kernel_entries_shared(&second));
+    qemu_test_check("k32_image_shared",
+                    is_k32_image_shared(&first) && is_k32_image_shared(&second));
     qemu_test_check("space_isolation", are_spaces_isolated(&first, &second, allocator));
     qemu_test_check("user_below_arena_refused", vm_map_page(&first, VM_USER_BASE - VM_PAGE_SIZE, 0,
                                                             VmPageUser) == VmOutsideUserArena);
@@ -732,6 +752,100 @@ static void run_space_checks(PhysAllocator *allocator)
 
     qemu_test_check("private_frames_returned",
                     left == 0 && phys_snapshot_equal(phys_snapshot(allocator), before));
+}
+
+/*
+ * The image is read where programs see it, as a DLL file would be: the same
+ * validator and export parser the loader uses for any other DLL must accept it.
+ */
+static bool is_k32_image_valid(PeHeaders *headers, PeExports *exports)
+{
+    const uint8_t *image = (const uint8_t *) (uintptr_t) K32_IMAGE_BASE;
+    uint32_t pe_offset;
+    uint32_t size_of_image;
+
+    /* The size the validator is given is the one the image claims for itself. */
+    memcpy(&pe_offset, image + PE_DOS_LFANEW_OFFSET, sizeof(pe_offset));
+    if (pe_offset >= K32_IMAGE_ALIGNMENT) {
+        return false;
+    }
+
+    uint32_t size_offset =
+        pe_offset + PE_SIGNATURE_SIZE + PE_FILE_HEADER_SIZE + PE_OPT_SIZE_OF_IMAGE_OFFSET;
+    if (size_offset + sizeof(size_of_image) > K32_IMAGE_ALIGNMENT) {
+        return false;
+    }
+    memcpy(&size_of_image, image + size_offset, sizeof(size_of_image));
+
+    return size_of_image <= K32_IMAGE_MAX_SIZE &&
+           pe_validate(image, size_of_image, PeImageLibrary, headers) == PeOk &&
+           headers->image_base == K32_IMAGE_BASE &&
+           pe_exports_read(headers->data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], image,
+                           headers->size_of_image, exports) == PeOk &&
+           exports->names_len == k32_registry_count();
+}
+
+/*
+ * Each thunk read back as bytes: mov eax, its own ID; int 0x30; ret with the
+ * registry's argument bytes, and found by its name in the export table.
+ */
+static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *exports)
+{
+    const uint8_t *image = (const uint8_t *) (uintptr_t) K32_IMAGE_BASE;
+
+    for (uint32_t id = 0; id < k32_registry_count(); id++) {
+        uint32_t rva;
+
+        if (pe_exports_find_name(exports, image, k32_registry_name(id), &rva) != PeExportFound ||
+            rva >= headers->size_of_image) {
+            return false;
+        }
+
+        const uint8_t *thunk = image + rva;
+        uint32_t encoded_id;
+        uint16_t encoded_bytes;
+        uint32_t arg_bytes = k32_registry_arg_bytes(id);
+
+        memcpy(&encoded_id, &thunk[1], sizeof(encoded_id));
+        memcpy(&encoded_bytes, &thunk[8], sizeof(encoded_bytes));
+
+        bool ret =
+            arg_bytes == 0 ? thunk[7] == 0xC3 : thunk[7] == 0xC2 && encoded_bytes == arg_bytes;
+
+        if (thunk[0] != 0xB8 || encoded_id != id || thunk[5] != 0xCD || thunk[6] != 0x30 || !ret) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* Nothing else lives in the system-DLL arena yet, around the image or after it. */
+static bool is_rest_of_system_dll_arena_empty(const VmSpace *space, uint32_t image_size)
+{
+    for (uint32_t va = VM_SYSTEM_DLL_BASE; va < PHYSMAP_BASE; va += VM_PAGE_SIZE) {
+        bool in_image = va >= K32_IMAGE_BASE && va - K32_IMAGE_BASE < image_size;
+
+        if (vm_lookup(space, va, NULL, NULL) != in_image) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void run_k32_image_checks(const VmSpace *space)
+{
+    PeHeaders headers;
+    PeExports exports;
+
+    if (!qemu_test_check("k32_image_valid", is_k32_image_valid(&headers, &exports))) {
+        return;
+    }
+
+    qemu_test_check("k32_thunks_decode", are_k32_thunks_sound(&headers, &exports));
+    qemu_test_check("system_dll_arena",
+                    is_rest_of_system_dll_arena_empty(space, headers.size_of_image));
 }
 
 /*
@@ -791,6 +905,7 @@ static void run_paging_checks(const SuiteContext *context)
 
     qemu_test_check("frames_returned", are_frames_returned(space, allocator));
 
+    run_k32_image_checks(space);
     run_space_checks(allocator);
 }
 

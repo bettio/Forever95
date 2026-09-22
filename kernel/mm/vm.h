@@ -101,10 +101,11 @@ vm_error_t vm_space_init(VmSpace *space, PhysAllocator *allocator);
  * @brief Create an address space that shares the kernel's
  *
  * Every directory entry outside the user arena is copied from kernel, so the
- * kernel runs unchanged whichever of the two is loaded. Those tables are built
- * once at boot and never change, and nothing below VM_USER_BASE or from
- * VM_USER_LIMIT up is ever mapped or unmapped through a space created here, so
- * the tables stay the kernel's (ADR-054).
+ * kernel runs unchanged whichever of the two is loaded. So is the one covering
+ * the system-DLL arena, which holds the pages every program shares, such as
+ * KERNEL32's thunks (ADR-057). Those tables are built once at boot and never
+ * freed, and nothing is ever mapped or unmapped in them through a space
+ * created here, so the tables stay the kernel's (ADR-054).
  *
  * @param[out] space Receives the space
  * @param allocator Where its directory and tables are taken from
@@ -151,9 +152,9 @@ vm_error_t vm_add_table(VmSpace *space, uint32_t va);
 /**
  * @brief Remove one page's mapping, freeing its table once the table is empty
  *
- * Only a table inside the user arena is ever freed. One outside it may be
- * shared into every process directory, which would be left pointing at a
- * freed frame.
+ * Only a table inside the user arena is ever freed, and never the system-DLL
+ * arena's. Those may be shared into every process directory, which would be
+ * left pointing at a freed frame.
  *
  * @param space The address space
  * @param va Page-aligned virtual address

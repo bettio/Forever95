@@ -13,6 +13,7 @@
 #include "cpu.h"
 #include "gdt.h"
 #include "idt.h"
+#include "k32_image.h"
 #include "libk.h"
 #include "multiboot1.h"
 #include "paging.h"
@@ -145,7 +146,11 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
     bool kernel_stacks = (stacks & VmPagePresent) != 0 && (stacks & VmPageUser) == 0 &&
                          !vm_lookup(space, VM_KERNEL_STACKS_BASE, NULL, NULL);
 
-    return kernel && physmap && kernel_stacks && !vm_lookup(space, 0, NULL, NULL) &&
+    /* KERNEL32's thunks: open to programs, and read-only for them. */
+    bool thunks =
+        vm_lookup(space, K32_IMAGE_BASE, NULL, &flags) && flags == (VmPagePresent | VmPageUser);
+
+    return kernel && physmap && kernel_stacks && thunks && !vm_lookup(space, 0, NULL, NULL) &&
            !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
 }
 
@@ -184,6 +189,7 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
 
     PhysRange kernel_image = boot_memory_kernel_range();
     bool kernel_space = paging_build_kernel_space(&phys_allocator, kernel_image) &&
+                        k32_image_install(paging_kernel_space()) == K32ImageOk &&
                         is_kernel_space_sound(kernel_image);
     qemu_test_check("kernel_space", kernel_space);
 

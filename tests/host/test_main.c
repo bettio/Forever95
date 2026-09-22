@@ -40,6 +40,7 @@ static const Suite suites[] = {
     {"codepage", test_codepage},
     {"exports", test_exports},
     {"k32_registry", test_k32_registry},
+    {"k32_image", test_k32_image},
 };
 /* clang-format on */
 

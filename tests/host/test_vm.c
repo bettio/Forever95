@@ -17,6 +17,7 @@
 #define RAM_SIZE (RAM_FRAMES * PHYS_FRAME_SIZE)
 
 #define USER_PAGE 0x00400000U
+#define SYSTEM_DLL_PAGE 0xBFF70000U
 #define ALL_USER (VmPagePresent | VmPageWritable | VmPageUser)
 
 /* Stands in for physical memory from 1 MiB, where the tables are built. */
@@ -187,6 +188,43 @@ static void test_system_tables_persist(void)
                     (vm_directory_flags(&space, VM_KERNEL_STACKS_BASE) & VmPagePresent) != 0);
 
     vm_space_destroy(&space);
+
+    physmap_set_offset(0);
+}
+
+/*
+ * The system-DLL arena is inside the user arena, so its table carries the user
+ * bit, yet it is the kernel's and every process directory shares it: a page
+ * mapped there once is seen by all of them, and no process frees the table.
+ */
+static void test_system_dll_table_shared(void)
+{
+    VmSpace kernel;
+    VmSpace space;
+    uint32_t pa;
+    uint32_t flags;
+
+    with_space(&kernel);
+    host_expect("a thunk page mapped",
+                vm_map_page(&kernel, SYSTEM_DLL_PAGE, 0x00123000U, VmPageUser) == VmOk);
+    host_expect_u32("its table is open to user pages",
+                    vm_directory_flags(&kernel, SYSTEM_DLL_PAGE) & VmPageUser, VmPageUser);
+
+    uint32_t before = free_frames();
+    host_expect("a process space", vm_space_create(&space, &allocator, &kernel) == VmOk);
+    host_expect("which sees the same page, user read-only",
+                vm_lookup(&space, SYSTEM_DLL_PAGE, &pa, &flags) && pa == 0x00123000U &&
+                    flags == (VmPagePresent | VmPageUser));
+    host_expect_u32("no second table for it", free_frames(), before - 1);
+
+    host_expect_u32("its pages are not counted as the process's",
+                    (uint32_t) vm_space_destroy(&space), 0);
+    host_expect_u32("and its table is not freed with it", free_frames(), before);
+    host_expect("the kernel still maps the page", vm_lookup(&kernel, SYSTEM_DLL_PAGE, NULL, NULL));
+
+    vm_unmap_page(&kernel, SYSTEM_DLL_PAGE, NULL);
+    host_expect("emptied, the shared table stays",
+                (vm_directory_flags(&kernel, SYSTEM_DLL_PAGE) & VmPagePresent) != 0);
 
     physmap_set_offset(0);
 }
@@ -390,6 +428,7 @@ void test_vm(void)
     test_system_arena();
     test_unmap_frees_tables();
     test_system_tables_persist();
+    test_system_dll_table_shared();
     test_protect();
     test_ranges();
     test_out_of_frames();
