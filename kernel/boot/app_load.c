@@ -10,6 +10,13 @@
 #include "libk.h"
 #include "physmap.h"
 
+/* Only a kernel that can open a window runs a program that expects to. */
+#ifdef CONFIG_GUI
+#define APP_PROGRAM_KIND PeImageWindowsExecutable
+#else
+#define APP_PROGRAM_KIND PeImageExecutable
+#endif
+
 /*
  * The preferred base is always tried first, and an image that cannot be moved
  * is refused exactly as it was before relocation existed (ADR-036). One that
@@ -156,7 +163,7 @@ pe_error_t app_load_image(AddressSpace *space, PhysRange file, pe_resolver_t res
     loaded.file = file;
 
     pe_error_t error =
-        pe_validate(phys_to_virt(file.base), file.size, PeImageExecutable, &loaded.headers);
+        pe_validate(phys_to_virt(file.base), file.size, APP_PROGRAM_KIND, &loaded.headers);
     if (error != PeOk) {
         return error;
     }

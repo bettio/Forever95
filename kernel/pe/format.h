@@ -326,15 +326,18 @@ typedef enum
 } pe_error_t;
 
 /*
- * What the caller is loading. The two are held to different rules: a program
+ * What the caller is loading. They are held to different rules: a program
  * has to be a console application with an entry point, while a library has to
  * say it is one, may be linked for the GUI subsystem as every Visual C++ 2.0
- * DLL is, and may have no entry point at all (ADR-043).
+ * DLL is, and may have no entry point at all (ADR-043). A Windows program is a
+ * program that may also be a GUI application, which only a kernel with the GUI
+ * accepts.
  */
 typedef enum
 {
     PeImageExecutable,
-    PeImageLibrary
+    PeImageLibrary,
+    PeImageWindowsExecutable
 } pe_image_kind_t;
 
 /**

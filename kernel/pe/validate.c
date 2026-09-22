@@ -107,7 +107,7 @@ static pe_error_t read_file_header(const uint8_t *file, uint32_t file_size, pe_i
 
     bool is_dll = (out->characteristics & IMAGE_FILE_DLL) != 0;
 
-    if (kind == PeImageExecutable && is_dll) {
+    if (kind != PeImageLibrary && is_dll) {
         return PeNotExecutable;
     }
 
@@ -158,12 +158,13 @@ static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size,
 
     /*
      * A DLL's subsystem is only what its linker was told; Windows never acts
-     * on it. The program's is what makes it a console application.
+     * on it. The program's is what makes it a console application, or, where
+     * the caller can run one, a GUI application.
      */
-    bool library_subsystem =
-        kind == PeImageLibrary && out->subsystem == IMAGE_SUBSYSTEM_WINDOWS_GUI;
+    bool gui_accepted = kind == PeImageLibrary || kind == PeImageWindowsExecutable;
 
-    if (out->subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI && !library_subsystem) {
+    if (out->subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI &&
+        !(gui_accepted && out->subsystem == IMAGE_SUBSYSTEM_WINDOWS_GUI)) {
         return PeNotCui;
     }
 

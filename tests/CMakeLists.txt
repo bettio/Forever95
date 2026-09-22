@@ -3489,6 +3489,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done")
 endif()
 
+# A Windows GUI program is loaded only by a kernel built with the GUI: a
+# serial kernel refuses U09TIME as it always has.
+forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIME.EXE"
+    "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
+if(FOREVER95_GUI)
+    forever95_add_qemu_test(
+        NAME pe.gui_program
+        SUITE w95t.run
+        APP "${FOREVER95_W95T_U09TIME}"
+        ARGS "/auto"
+        LABELS "pe;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "PE_ERROR: DLL_NOT_FOUND USER32.DLL"
+            "TEST_RESULT: FAIL"
+        REJECT
+            "PE_ERROR: NOT_CUI"
+            "APP: entered")
+else()
+    forever95_add_qemu_test(
+        NAME pe.gui_program
+        SUITE w95t.run
+        APP "${FOREVER95_W95T_U09TIME}"
+        ARGS "/auto"
+        LABELS "pe;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "PE_ERROR: NOT_CUI"
+            "TEST_RESULT: FAIL"
+        REJECT
+            "APP: entered")
+endif()
+
 # Graphics (ADR-068): only a GUI build has any. Scene A is held to the hash
 # the host tests are held to, on the guest's own compiler and CPU.
 if(FOREVER95_GUI)

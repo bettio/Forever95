@@ -451,6 +451,15 @@ static void test_image_kinds(void)
     build_valid(&builder);
     put_subsystem(&builder, IMAGE_SUBSYSTEM_WINDOWS_GUI);
     expect_kind("a GUI program is not a console program", &builder, PeImageExecutable, PeNotCui);
+    expect_kind("a GUI program is a Windows program", &builder, PeImageWindowsExecutable, PeOk);
+    put_subsystem(&builder, 1);
+    expect_kind("a native program is not", &builder, PeImageWindowsExecutable, PeNotCui);
+
+    build_valid(&builder);
+    expect_kind("a console program is a Windows program", &builder, PeImageWindowsExecutable, PeOk);
+    put_characteristics(&builder, IMAGE_FILE_DLL);
+    expect_kind("a DLL is not a Windows program", &builder, PeImageWindowsExecutable,
+                PeNotExecutable);
 
     uint32_t entry = optional_header_offset() + PE_OPT_ADDRESS_OF_ENTRY_POINT_OFFSET;
 
