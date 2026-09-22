@@ -8,24 +8,58 @@
 
 #include "libk.h"
 
-/*
- * Module names arrive as whole command lines: GRUB passes what grub.cfg wrote
- * after the file, and QEMU's direct Multiboot path passes the host path of the
- * file it loaded, followed by whatever was written after it. Each word counts
- * by its file name alone. Returns false once there are no words left.
- */
-static bool next_file_name(const char *command, size_t *position, char *out, size_t out_size)
+static bool is_blank(char c)
 {
-    size_t i = *position;
+    return c == ' ' || c == '\t';
+}
+
+/* Where the separator word begins, or NULL when the command line has none. */
+static const char *find_separator(const char *command)
+{
+    size_t i = 0;
 
     while (command[i] != '\0') {
-        while (command[i] == ' ' || command[i] == '\t') {
+        while (is_blank(command[i])) {
             i++;
         }
 
         size_t start = i;
 
-        while (command[i] != '\0' && command[i] != ' ' && command[i] != '\t') {
+        while (command[i] != '\0' && !is_blank(command[i])) {
+            i++;
+        }
+
+        if (i - start == sizeof(BOOT_ARGUMENTS_SEPARATOR) - 1 &&
+            memcmp(&command[start], BOOT_ARGUMENTS_SEPARATOR, i - start) == 0) {
+            return &command[start];
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * Module names arrive as whole command lines: GRUB passes what grub.cfg wrote
+ * after the file, and QEMU's direct Multiboot path passes the host path of the
+ * file it loaded, followed by whatever was written after it. Each word before
+ * the separator counts by its file name alone; the words after it are the
+ * program's arguments and name nothing. Returns false once there are no words
+ * left.
+ */
+static bool next_file_name(const char *command, size_t *position, char *out, size_t out_size)
+{
+    const char *separator = find_separator(command);
+    size_t end = separator != NULL ? (size_t) (separator - command) : strlen(command);
+    size_t i = *position;
+
+    while (i < end) {
+        while (i < end && is_blank(command[i])) {
+            i++;
+        }
+
+        size_t start = i;
+
+        while (i < end && !is_blank(command[i])) {
             if (command[i] == '/' || command[i] == '\\') {
                 start = i + 1;
             }
@@ -76,6 +110,36 @@ bool boot_command_file_name(const char *command, char *out, size_t out_size)
     }
 
     return found;
+}
+
+bool boot_command_arguments(const char *command, char *out, size_t out_size)
+{
+    const char *separator = find_separator(command);
+
+    out[0] = '\0';
+    if (separator == NULL) {
+        return true;
+    }
+
+    const char *start = separator + sizeof(BOOT_ARGUMENTS_SEPARATOR) - 1;
+
+    while (is_blank(*start)) {
+        start++;
+    }
+
+    size_t len = strlen(start);
+
+    while (len > 0 && is_blank(start[len - 1])) {
+        len--;
+    }
+    if (len > out_size - 1) {
+        return false;
+    }
+
+    memcpy(out, start, len);
+    out[len] = '\0';
+
+    return true;
 }
 
 bool boot_module_file_name(const BootModule *module, char *out, size_t out_size)

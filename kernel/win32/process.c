@@ -289,7 +289,7 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
 }
 
 process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
-                                      Win32Process **process_out)
+                                      const char *arguments, Win32Process **process_out)
 {
     uint32_t slot;
 
@@ -301,7 +301,7 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
 
     memset(process, 0, sizeof(*process));
 
-    if (!process_env_set_image(&process->env, image_name)) {
+    if (!process_env_set_image(&process->env, image_name, arguments)) {
         process_pool_free(&process_pool, slot);
         return ProcessCreateBadName;
     }

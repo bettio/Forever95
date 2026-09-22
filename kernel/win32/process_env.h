@@ -35,21 +35,27 @@ extern "C" {
 
 /*
  * What a program is told about where it came from and what it runs with. The
- * command line and the module path start out as the same text but are two
- * copies, not one: a program is entitled to parse the command line in place,
- * and the executable's own path must not change when it does.
+ * command line starts with the module path but is a copy, not the same text:
+ * a program is entitled to parse the command line in place, and the
+ * executable's own path must not change when it does.
  */
 typedef struct ProcessEnv
 {
     char image_path[PROCESS_COMMAND_LINE_SIZE];
+    char command_line[PROCESS_COMMAND_LINE_SIZE];
 } ProcessEnv;
 
 /**
- * @brief Name the executable: "C:\" and its file name
+ * @brief Name the executable, "C:\" and its file name, and its command line
  *
- * @return false for an empty name or one too long for the command line
+ * The command line is the path, then a space and the arguments when there are
+ * any, as Windows 95 builds it for a program started by name (ADR-071).
+ *
+ * @param arguments The program's arguments, possibly empty
+ * @return false for an empty name, or a path or command line too long for its
+ * buffer
  */
-bool process_env_set_image(ProcessEnv *env, const char *image_name);
+bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *arguments);
 
 /**
  * @brief Reserve the parameters and startup block pages, and fill the first

@@ -107,6 +107,16 @@ const BootObject *boot_objects_application(const BootObjectCatalog *catalog);
 bool boot_object_file_name(const BootObject *object, char *out, size_t out_size);
 
 /**
+ * @brief The arguments an object's module gives its program
+ *
+ * @param object Object whose command line to read
+ * @param[out] out Receives the arguments, or the empty string
+ * @param out_size Bytes available at out, at least 1
+ * @return false when the arguments do not fit
+ */
+bool boot_object_arguments(const BootObject *object, char *out, size_t out_size);
+
+/**
  * @brief The object's bytes, for reading
  */
 const uint8_t *boot_object_data(const BootObject *object);

@@ -10,6 +10,10 @@
 # APP.EXE, on both boot paths: the kernel finds modules by those names once
 # there is more than one.
 #
+# ARGS is the application's arguments. They follow the separator word "--" on
+# its module line on both boot paths (ADR-071), so they must not contain a
+# comma, which QEMU's direct path takes as the end of the module.
+#
 # NEXT_APP names a second program for a suite that runs two in one boot. It
 # goes in as a module called NEXT.EXE.
 #
@@ -37,7 +41,7 @@
 # which would write the same file.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;NEXT_APP;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP"
         "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -54,6 +58,14 @@ function(forever95_add_qemu_test)
     endif()
 
     set(log_dir "${CMAKE_BINARY_DIR}/tests/logs")
+
+    set(app_arguments "")
+    if(TEST_ARGS)
+        if(TEST_ARGS MATCHES ",")
+            message(FATAL_ERROR "${TEST_NAME}: ARGS cannot contain a comma")
+        endif()
+        set(app_arguments " -- ${TEST_ARGS}")
+    endif()
 
     set(harness_args
         --timeout ${FOREVER95_TEST_TIMEOUT_SECONDS}
@@ -98,7 +110,8 @@ function(forever95_add_qemu_test)
         set(FOREVER95_COMMAND_LINE "${TEST_COMMAND_LINE}")
         set(FOREVER95_MODULE_LINE "")
         if(TEST_APP)
-            string(APPEND FOREVER95_MODULE_LINE "    module /boot/APP.EXE APP.EXE\n")
+            string(APPEND FOREVER95_MODULE_LINE
+                "    module /boot/APP.EXE APP.EXE${app_arguments}\n")
         endif()
         if(TEST_NEXT_APP)
             string(APPEND FOREVER95_MODULE_LINE "    module /boot/NEXT.EXE NEXT.EXE\n")
@@ -169,8 +182,8 @@ function(forever95_add_qemu_test)
         # A lone application keeps its bare path, the way it always has been
         # passed, since the kernel takes a single module as the program.
         set(initrd "")
-        if(TEST_APP AND (TEST_NEXT_APP OR TEST_INPUT OR TEST_LIBRARIES))
-            set(initrd "${TEST_APP} APP.EXE")
+        if(TEST_APP AND (TEST_ARGS OR TEST_NEXT_APP OR TEST_INPUT OR TEST_LIBRARIES))
+            set(initrd "${TEST_APP} APP.EXE${app_arguments}")
         elseif(TEST_APP)
             set(initrd "${TEST_APP}")
         endif()

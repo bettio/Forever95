@@ -24,8 +24,9 @@ set(FOREVER95_W95T_REJECT
 
 # forever95_add_w95t_test adds w95t.<id> for REF/OSR2/BIN/<ID>.EXE.
 #
-#   LINES  replaces the reference output. Required when the program was run
-#          with arguments, since Forever95 has no command line to give it.
+#   LINES  replaces the reference output, for a program that prints its own
+#          path, which is C:\APP.EXE here. The arguments it was run with on
+#          Windows 95 are passed as they were (ADR-071).
 #   UNTIL  asserts the verdict line only up to and including this text, for a
 #          value that is placement policy rather than behaviour.
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
@@ -66,12 +67,8 @@ function(forever95_add_w95t_test id expected_sha256)
             "not a pass with exit ${exit_code}")
     endif()
 
+    # The program gets the arguments it was run with on Windows 95 (ADR-071).
     string(STRIP "${arguments}" arguments)
-    if(NOT arguments STREQUAL "" AND NOT DEFINED W95T_LINES)
-        message(FATAL_ERROR
-            "W95T ${id} was run with \"${arguments}\" on Windows 95, which Forever95 "
-            "cannot pass; give LINES for what it prints here instead")
-    endif()
 
     if(DEFINED W95T_LINES)
         set(lines ${W95T_LINES})
@@ -145,6 +142,9 @@ function(forever95_add_w95t_test id expected_sha256)
         list(APPEND test_arguments INPUT "${input_file}")
     endif()
 
+    if(NOT arguments STREQUAL "")
+        list(APPEND test_arguments ARGS "${arguments}")
+    endif()
     if(DEFINED W95T_MEMORY)
         list(APPEND test_arguments MEMORY "${W95T_MEMORY}")
     endif()

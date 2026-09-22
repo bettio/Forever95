@@ -31,6 +31,12 @@ extern "C" {
 /* The information block, the memory map buffer and the module table. */
 #define BOOT_INFO_BOOTLOADER_RANGES_CAPACITY 4
 
+/*
+ * The word that ends a module's names: whatever follows it on the module's
+ * command line is handed to the program as its arguments (ADR-071).
+ */
+#define BOOT_ARGUMENTS_SEPARATOR "--"
+
 /** File name the application module is expected to carry. */
 #define BOOT_APPLICATION_MODULE_NAME "APP.EXE"
 #define BOOT_INPUT_MODULE_NAME "STDIN.TXT"
@@ -128,8 +134,8 @@ const BootModule *boot_info_find_application(const BootInfo *info);
 /**
  * @brief Whether a module command line names a file
  *
- * True when any word of command has name as its file name, ignoring ASCII
- * case. This is the rule boot_info_find_module applies to each module; it is
+ * True when any word of command before the separator has name as its file
+ * name, ignoring ASCII case. This is the rule boot_info_find_module applies to each module; it is
  * separate so that a copy of the command line can be matched the same way.
  *
  * @param command A module command line
@@ -141,7 +147,7 @@ bool boot_command_names(const char *command, const char *name);
 /**
  * @brief The file name a module command line gives
  *
- * The last word of command, without any directory.
+ * The last word of command before the separator, without any directory.
  *
  * @param command A module command line
  * @param[out] out Receives the name, cut to out_size - 1 characters
@@ -151,9 +157,23 @@ bool boot_command_names(const char *command, const char *name);
 bool boot_command_file_name(const char *command, char *out, size_t out_size);
 
 /**
+ * @brief The arguments a module command line gives its program
+ *
+ * Everything after the separator word, without the blanks around it, or the
+ * empty string when there is no separator.
+ *
+ * @param command A module command line
+ * @param[out] out Receives the arguments
+ * @param out_size Bytes available at out, at least 1
+ * @return false when the arguments do not fit
+ */
+bool boot_command_arguments(const char *command, char *out, size_t out_size);
+
+/**
  * @brief The file name a module was given
  *
- * The last word of the module's command line, without any directory. That is
+ * The last word of the module's command line before the separator, without
+ * any directory. That is
  * the name written after the path on both boot paths, and the file's own name
  * when nothing was written after it (ADR-042).
  *

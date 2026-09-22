@@ -45,17 +45,28 @@ _Static_assert(USER_STARTUP_BLOCK == PROCESS_PARAMETERS_BASE + VM_PAGE_SIZE,
                "the startup block is the page after the command line");
 _Static_assert(USER_STARTUP_BLOCK_SIZE <= VM_PAGE_SIZE, "the startup block fits its page");
 
-bool process_env_set_image(ProcessEnv *env, const char *image_name)
+bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *arguments)
 {
     size_t directory_len = sizeof(IMAGE_DIRECTORY) - 1;
     size_t name_len = strlen(image_name);
+    size_t path_len = directory_len + name_len;
+    size_t arguments_len = strlen(arguments);
 
-    if (name_len == 0 || directory_len + name_len >= sizeof(env->image_path)) {
+    if (name_len == 0 || path_len >= sizeof(env->image_path)) {
+        return false;
+    }
+    if (arguments_len != 0 && path_len + 1 + arguments_len >= sizeof(env->command_line)) {
         return false;
     }
 
     memcpy(env->image_path, IMAGE_DIRECTORY, directory_len);
     memcpy(&env->image_path[directory_len], image_name, name_len + 1);
+
+    memcpy(env->command_line, env->image_path, path_len + 1);
+    if (arguments_len != 0) {
+        env->command_line[path_len] = ' ';
+        memcpy(&env->command_line[path_len + 1], arguments, arguments_len + 1);
+    }
 
     return true;
 }
@@ -73,7 +84,8 @@ bool process_env_place(const ProcessEnv *env, AddressSpace *space)
         return false;
     }
 
-    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, env->image_path, sizeof(env->image_path));
+    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, env->command_line,
+           sizeof(env->command_line));
     memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, environment_block,
            sizeof(environment_block));
 

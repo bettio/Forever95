@@ -89,12 +89,14 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
                                           Win32Process **process_out)
 {
     char name[BOOT_MODULE_NAME_SIZE];
+    char arguments[BOOT_MODULE_NAME_SIZE];
 
-    if (!image_name(program, name, sizeof(name))) {
+    if (!image_name(program, name, sizeof(name)) ||
+        !boot_object_arguments(program, arguments, sizeof(arguments))) {
         return ProcessSpawnBadName;
     }
 
-    switch (process_create(allocator, name, process_out)) {
+    switch (process_create(allocator, name, arguments, process_out)) {
     case ProcessCreateOk:
         break;
 

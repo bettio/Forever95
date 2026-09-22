@@ -62,11 +62,12 @@ typedef enum
  *        are claimed from
  * @param image_name The executable's file name, which its path and command
  *        line are made from
+ * @param arguments What follows the path on its command line, possibly empty
  * @param[out] process_out Receives the process
  * @return ProcessCreateOk, or what was missing
  */
 process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
-                                      Win32Process **process_out);
+                                      const char *arguments, Win32Process **process_out);
 
 /**
  * @brief Give back everything a process holds, and its slot

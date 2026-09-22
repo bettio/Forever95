@@ -154,6 +154,39 @@ static void test_command_names(void)
     host_expect("no words, no name", !boot_command_file_name(" \t", name, sizeof(name)));
 }
 
+/* Arguments follow the separator, and nothing after it names the module. */
+static void test_command_arguments(void)
+{
+    char name[BOOT_MODULE_NAME_SIZE];
+    char arguments[BOOT_MODULE_NAME_SIZE];
+    const char *command = "/build/U09TIME.EXE APP.EXE -- /auto  x.dll ";
+
+    host_expect("the name is the last word before the separator",
+                boot_command_file_name(command, name, sizeof(name)));
+    host_expect_string("the name before the separator", name, "APP.EXE");
+    host_expect("a word before the separator names the module",
+                boot_command_names(command, "U09TIME.EXE"));
+    host_expect("an argument names nothing", !boot_command_names(command, "x.dll"));
+    host_expect("the separator names nothing", !boot_command_names(command, "--"));
+    host_expect("arguments are read",
+                boot_command_arguments(command, arguments, sizeof(arguments)));
+    host_expect_string("arguments keep inner blanks, lose outer ones", arguments, "/auto  x.dll");
+
+    host_expect("no separator, no arguments",
+                boot_command_arguments("/x/APP.EXE APP.EXE", arguments, sizeof(arguments)));
+    host_expect_string("no separator gives the empty string", arguments, "");
+    host_expect("a separator with nothing after it",
+                boot_command_arguments("APP.EXE --", arguments, sizeof(arguments)));
+    host_expect_string("gives the empty string", arguments, "");
+    host_expect("a dash word that is not the separator is a name",
+                boot_command_file_name("APP.EXE --x", name, sizeof(name)));
+    host_expect_string("it is the last word", name, "--x");
+    host_expect("arguments that do not fit are refused",
+                !boot_command_arguments("APP.EXE -- abcdef", arguments, 4));
+    host_expect("only the separator: no name",
+                !boot_command_file_name("-- a b", name, sizeof(name)));
+}
+
 /*
  * The parser fills these from live bootloader storage, so the test covers the
  * shape the physical range manager consumes rather than the parsing itself,
@@ -181,6 +214,7 @@ void test_boot_info(void)
 {
     test_module_file_name();
     test_command_names();
+    test_command_arguments();
     test_boot_module_size();
     test_find_application();
     test_find_module();

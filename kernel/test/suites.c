@@ -1808,6 +1808,11 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
     }
 
     if (spawned != ProcessSpawnOk) {
+        /* There is no process to name a reason, so the spawn names its own. */
+        serial_write("SPAWN_ERROR: ");
+        serial_write_line(spawned == ProcessSpawnBadName    ? "BAD_NAME"
+                          : spawned == ProcessSpawnPoolFull ? "POOL_FULL"
+                                                            : "NO_MEMORY");
         return PeOutOfMemory;
     }
 
@@ -1854,7 +1859,9 @@ static bool start_program_object(const SuiteContext *context, const BootObject *
         load_application(context, program != NULL ? program : application, stack_out);
 
     if (error != PeOk) {
-        process_report_load_error(process_current(), error);
+        if (process_current() != NULL) {
+            process_report_load_error(process_current(), error);
+        }
         return false;
     }
 

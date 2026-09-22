@@ -133,6 +133,11 @@ bool boot_object_file_name(const BootObject *object, char *out, size_t out_size)
     return boot_command_file_name(object->name, out, out_size);
 }
 
+bool boot_object_arguments(const BootObject *object, char *out, size_t out_size)
+{
+    return boot_command_arguments(object->name, out, out_size);
+}
+
 const uint8_t *boot_object_data(const BootObject *object)
 {
     return phys_to_virt(object->bytes.base);

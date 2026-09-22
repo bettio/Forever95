@@ -2168,11 +2168,39 @@ forever95_add_w95t_test(P05RDATA
 forever95_add_w95t_test(P06STACK
     "9351961e53cb5e199008fd12618f9f888a44d5a3b6dc4a735561dab70062e2a8")
 
-# The command line and the program's path are where Forever95 differs on
-# purpose: every program is C:\APP.EXE and is given no arguments.
+# The program's path is where Forever95 differs on purpose: every program is
+# C:\APP.EXE. The arguments are the ones Windows 95 passed (ADR-071).
 forever95_add_w95t_test(P07ARGS
     "8d5707deb351bd226c921715712e917f40b6449887bff6b5303c7b7af11fe3c2"
-    LINES "W95T|P07ARGS|PASS|args=1|length=10|cmd=C:${FOREVER95_BACKSLASH}APP.EXE")
+    LINES "W95T|P07ARGS|PASS|args=3|length=21|cmd=C:${FOREVER95_BACKSLASH}APP.EXE ALPHA BETA")
+# The command line is 128 bytes with its NUL, so C:\APP.EXE, a space and 116
+# argument bytes is the longest a program can be given, and one more byte is
+# refused before the process exists rather than cut (ADR-071).
+forever95_historical_binary(FOREVER95_W95T_P07ARGS "w95tests/REF/OSR2/BIN/P07ARGS.EXE"
+    "8d5707deb351bd226c921715712e917f40b6449887bff6b5303c7b7af11fe3c2")
+forever95_add_qemu_test(
+    NAME process.command_line_longest
+    SUITE w95t.run
+    APP "${FOREVER95_W95T_P07ARGS}"
+    ARGS "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    LABELS "process"
+    EXPECT
+        "APP_STDOUT: W95T|P07ARGS|PASS|args=2|length=127|"
+        "APP_EXIT: 0"
+        "TEST_RESULT: PASS")
+forever95_add_qemu_test(
+    NAME process.command_line_too_long
+    SUITE w95t.run
+    APP "${FOREVER95_W95T_P07ARGS}"
+    ARGS "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    LABELS "process;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "SPAWN_ERROR: BAD_NAME"
+        "TEST_RESULT: FAIL"
+    REJECT
+        "APP: entered")
+
 forever95_add_w95t_test(P09MODUL
     "94175e654f0d3bd99a3427beda24c03a5a3042ce9a71517ae94bb10d849ac99e"
     LINES "W95T|P09MODUL|PASS|path=C:${FOREVER95_BACKSLASH}APP.EXE|base=0x00400000")
@@ -2235,7 +2263,10 @@ forever95_add_w95t_test(C04ARGV
     "cbbf465674c871d5d0f86e88f47c1f7eb84783373885fa42e33a315d579053c2"
     LINES
         "arg 0 = C:${FOREVER95_BACKSLASH}APP.EXE"
-        "W95T|C04ARGV|PASS|argc=1")
+        "arg 1 = one"
+        "arg 2 = two"
+        "arg 3 = three"
+        "W95T|C04ARGV|PASS|argc=4|a1=one|a2=two")
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
