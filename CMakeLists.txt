@@ -166,6 +166,8 @@ target_compile_options(forever95_core PUBLIC ${FOREVER95_KERNEL_FLAGS} $<$<CONFI
 if(FOREVER95_GUI)
     target_compile_definitions(forever95_core PUBLIC CONFIG_GUI=1)
     target_sources(forever95_core PRIVATE
+        kernel/display/display.c
+        kernel/display/lfb.c
         kernel/display/memfb.c
         kernel/gfx/draw.c
         kernel/gfx/font.c

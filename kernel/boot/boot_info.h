@@ -64,6 +64,34 @@ typedef struct
  * memory, it records where it was, so the physical range manager can keep the
  * allocator away from storage the bootloader still owns.
  */
+/*
+ * The framebuffer a Multiboot loader set up, as it described it, checked for
+ * nothing yet: the display backend decides whether it can use it (ADR-069).
+ * The channel fields mean something only for direct RGB.
+ */
+typedef enum
+{
+    BootFramebufferIndexed = 0,
+    BootFramebufferRgb = 1,
+    BootFramebufferText = 2
+} boot_framebuffer_type_t;
+
+typedef struct
+{
+    uint64_t address;
+    uint32_t pitch;
+    uint32_t width;
+    uint32_t height;
+    uint8_t bits_per_pixel;
+    uint8_t type;
+    uint8_t red_shift;
+    uint8_t red_bits;
+    uint8_t green_shift;
+    uint8_t green_bits;
+    uint8_t blue_shift;
+    uint8_t blue_bits;
+} BootFramebuffer;
+
 typedef struct
 {
     MemoryRegion memory_regions[BOOT_INFO_MEMORY_REGIONS_CAPACITY];
@@ -73,6 +101,10 @@ typedef struct
     size_t modules_len;
     size_t bootloader_ranges_len;
     bool has_memory_map;
+#ifdef CONFIG_GUI
+    BootFramebuffer framebuffer;
+    bool has_framebuffer;
+#endif
 } BootInfo;
 
 /**

@@ -67,6 +67,7 @@ void test_wait_queue(void);
 void test_object_pool(void);
 
 void test_device_map(void);
+void test_lfb(void);
 
 void test_regions(void);
 void test_address_space(void);

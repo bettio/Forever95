@@ -7,6 +7,7 @@
 #include "gfx_suites.h"
 
 #include "boot_memory.h"
+#include "display.h"
 #include "gfx_scene.h"
 #include "hash.h"
 #include "libk.h"
@@ -18,6 +19,8 @@
 
 #define MEMFB_SUITE "gfx.memfb"
 #define DEVICE_MAP_SUITE "mm.device_map"
+#define LFB_SUITE "gfx.lfb"
+#define NO_FRAMEBUFFER_SUITE "gfx.no_framebuffer"
 
 /*
  * VGA text memory: device memory every PC has, in the hole below 1 MiB that
@@ -185,12 +188,51 @@ static void run_device_map_checks(const SuiteContext *context)
     }
 }
 
+/*
+ * Scene A on the framebuffer the loader set up: the same pixels read back
+ * from video memory, and the same hash as on a memory surface, whatever pitch
+ * and channel order the loader chose.
+ */
+static void run_lfb_checks(void)
+{
+    GfxSurface *screen = display_surface();
+
+    qemu_test_check("display_present", screen != NULL);
+    if (screen == NULL) {
+        return;
+    }
+
+    bool scene_size = screen->width == GFX_SCENE_WIDTH && screen->height == GFX_SCENE_HEIGHT;
+    qemu_test_check("display_scene_size", scene_size);
+    if (!scene_size) {
+        return;
+    }
+
+    gfx_scene_draw_primitives(screen);
+    qemu_test_check("scene_probes", probe_scene(screen));
+
+    char hex[SHA256_HEX_SIZE];
+    hex_of(screen, hex);
+    report_frame_hash("primitives", screen, hex);
+}
+
+/* On QEMU's direct path no framebuffer is set up, and the boot goes on. */
+static void run_no_framebuffer_checks(const SuiteContext *context)
+{
+    qemu_test_check("display_absent", display_surface() == NULL);
+    qemu_test_check("no_framebuffer_info", !context->boot_info->has_framebuffer);
+}
+
 bool gfx_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, MEMFB_SUITE) == 0) {
         run_memfb_checks(context);
     } else if (strcmp(name, DEVICE_MAP_SUITE) == 0) {
         run_device_map_checks(context);
+    } else if (strcmp(name, LFB_SUITE) == 0) {
+        run_lfb_checks();
+    } else if (strcmp(name, NO_FRAMEBUFFER_SUITE) == 0) {
+        run_no_framebuffer_checks(context);
     } else {
         return false;
     }

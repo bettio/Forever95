@@ -53,6 +53,7 @@ static const Suite suites[] = {
     {"gfx_text", test_gfx_text},
     {"gfx_scene", test_gfx_scene},
     {"device_map", test_device_map},
+    {"lfb", test_lfb},
 };
 /* clang-format on */
 

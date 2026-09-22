@@ -8,6 +8,9 @@
 
 #include "boot_memory.h"
 #include "cpu.h"
+#ifdef CONFIG_GUI
+#include "display.h"
+#endif
 #include "fpu.h"
 #include "gdt.h"
 #include "idt.h"
@@ -277,4 +280,8 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     serial_putc('\n');
     report("paging", (cpu_read_cr0() & CPU_CR0_PAGING) != 0 &&
                          cpu_read_cr3() == paging_kernel_space()->directory);
+
+#ifdef CONFIG_GUI
+    display_init(&boot->boot_info, paging_device_map());
+#endif
 }

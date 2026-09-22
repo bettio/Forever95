@@ -21,17 +21,31 @@
 #define INFO_MODULES_ADDR_OFFSET 24
 #define INFO_MMAP_LENGTH_OFFSET 44
 #define INFO_MMAP_ADDR_OFFSET 48
+#define INFO_FRAMEBUFFER_ADDR_OFFSET 88
+#define INFO_FRAMEBUFFER_PITCH_OFFSET 96
+#define INFO_FRAMEBUFFER_WIDTH_OFFSET 100
+#define INFO_FRAMEBUFFER_HEIGHT_OFFSET 104
+#define INFO_FRAMEBUFFER_BPP_OFFSET 108
+#define INFO_FRAMEBUFFER_TYPE_OFFSET 109
+/*
+ * The Multiboot text puts the colour fields at 110, straight after the type.
+ * GRUB writes its own C structure, in which they share a union with the
+ * 32-bit palette address and so start at 112, the offset a loader actually
+ * uses; a read at 110 finds red's position and size to be zero.
+ */
+#define INFO_FRAMEBUFFER_COLOR_OFFSET 112
 
 /*
- * The information block is 116 bytes through the framebuffer fields, which is
+ * The information block is 120 bytes through the framebuffer fields, which is
  * everything a Multiboot v1 loader may write. Its exact length is not carried
  * anywhere in the handover, so the whole of it is recorded.
  */
-#define INFO_BLOCK_SIZE 116
+#define INFO_BLOCK_SIZE 120
 
 #define FLAG_CMDLINE (1U << 2)
 #define FLAG_MODULES (1U << 3)
 #define FLAG_MEMORY_MAP (1U << 6)
+#define FLAG_FRAMEBUFFER (1U << 12)
 
 #define MODULE_START_OFFSET 0
 #define MODULE_END_OFFSET 4
@@ -173,6 +187,34 @@ static void collect_memory_map(uint32_t info_addr, BootInfo *out)
     out->has_memory_map = out->memory_regions_len > 0;
 }
 
+#ifdef CONFIG_GUI
+static uint8_t read_u8(uint32_t address)
+{
+    return *(const uint8_t *) phys_to_virt(address);
+}
+
+/* Only a GUI build asked for a framebuffer, so only it looks for one. */
+static void collect_framebuffer(uint32_t info_addr, BootInfo *out)
+{
+    BootFramebuffer *framebuffer = &out->framebuffer;
+    uint32_t color = info_addr + INFO_FRAMEBUFFER_COLOR_OFFSET;
+
+    framebuffer->address = read_u64(info_addr + INFO_FRAMEBUFFER_ADDR_OFFSET);
+    framebuffer->pitch = read_u32(info_addr + INFO_FRAMEBUFFER_PITCH_OFFSET);
+    framebuffer->width = read_u32(info_addr + INFO_FRAMEBUFFER_WIDTH_OFFSET);
+    framebuffer->height = read_u32(info_addr + INFO_FRAMEBUFFER_HEIGHT_OFFSET);
+    framebuffer->bits_per_pixel = read_u8(info_addr + INFO_FRAMEBUFFER_BPP_OFFSET);
+    framebuffer->type = read_u8(info_addr + INFO_FRAMEBUFFER_TYPE_OFFSET);
+    framebuffer->red_shift = read_u8(color);
+    framebuffer->red_bits = read_u8(color + 1);
+    framebuffer->green_shift = read_u8(color + 2);
+    framebuffer->green_bits = read_u8(color + 3);
+    framebuffer->blue_shift = read_u8(color + 4);
+    framebuffer->blue_bits = read_u8(color + 5);
+    out->has_framebuffer = true;
+}
+#endif
+
 bool multiboot1_is_valid_magic(uint32_t magic)
 {
     return magic == MULTIBOOT1_BOOTLOADER_MAGIC;
@@ -230,6 +272,12 @@ multiboot1_result_t multiboot1_read_boot_info(uint32_t magic, uint32_t info_addr
     if ((flags & FLAG_MEMORY_MAP) != 0) {
         collect_memory_map(info_addr, out);
     }
+
+#ifdef CONFIG_GUI
+    if ((flags & FLAG_FRAMEBUFFER) != 0) {
+        collect_framebuffer(info_addr, out);
+    }
+#endif
 
     if (!out->has_memory_map) {
         return Multiboot1NoMemoryMap;

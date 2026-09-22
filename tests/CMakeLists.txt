@@ -49,6 +49,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_text.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_scene.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_map.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_lfb.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -84,9 +85,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/hash.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/font.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c"
-        "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c")
+        "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c"
+        "${CMAKE_SOURCE_DIR}/kernel/display/lfb.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -113,6 +115,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -I "${FOREVER95_GENERATED_DIR}"
                 -I "${CMAKE_SOURCE_DIR}/kernel/test"
+                -I "${CMAKE_SOURCE_DIR}/kernel/display"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${FOREVER95_FONT_INC}"
@@ -3474,9 +3477,12 @@ if(FOREVER95_GUI)
             "TEST_RESULT: PASS")
 
     # The window device memory is reached through (ADR-069), checked on VGA
-    # text memory, which every PC has.
+    # text memory, which every PC has. QEMU's own loader leaves the display in
+    # text mode and the window empty; after GRUB has set a graphics mode the
+    # framebuffer holds the bottom of the window and text memory is not there.
     forever95_add_qemu_test(
         NAME mm.device_map
+        DIRECT
         APP "${FOREVER95_MODULE_PROBE}"
         LABELS "mm;gfx"
         EXPECT
@@ -3488,6 +3494,36 @@ if(FOREVER95_GUI)
             "CHECK: device_ram_refused PASS"
             "CHECK: device_unmapped PASS"
             "TEST_RESULT: PASS")
+
+    # The framebuffer GRUB sets up from the header's request (ADR-069). The
+    # scene hashes as it does in memory, however the loader laid it out.
+    forever95_add_qemu_test(
+        NAME gfx.lfb
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "gfx"
+        EXPECT
+            "GUI: framebuffer addr="
+            "GUI: display multiboot-fb 640x480 bpp=32 pitch="
+            "CHECK: display_present PASS"
+            "CHECK: display_scene_size PASS"
+            "CHECK: scene_probes PASS"
+            "GUI_FRAME_HASH: scene=primitives fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "TEST_RESULT: PASS")
+
+    # QEMU's own loader ignores the request: no framebuffer, and a boot that
+    # goes on without a display.
+    forever95_add_qemu_test(
+        NAME gfx.no_framebuffer
+        DIRECT
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "gfx"
+        EXPECT
+            "GUI: display backend multiboot-fb unavailable: no_framebuffer_info"
+            "CHECK: display_absent PASS"
+            "CHECK: no_framebuffer_info PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "GUI: display multiboot-fb")
 endif()
 
 # Read here, after the last fixture is defined, so that every one is audited.
