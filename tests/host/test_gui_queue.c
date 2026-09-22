@@ -252,6 +252,36 @@ static void test_overflow(void)
     host_expect_u32("every post came back", taken, GUI_QUEUE_POSTED_CAPACITY);
 }
 
+/* Notices come out in the order they were left, and a full queue drops, never overwrites. */
+static void test_notices(void)
+{
+    MSG notice;
+    uint32_t taken = 0;
+
+    reset();
+    for (uint32_t index = 0; index < GUI_QUEUE_NOTICE_CAPACITY; index++) {
+        MSG left = {0x282, MARK, index, 0, 0, {0, 0}};
+
+        host_expect("a notice fits", gui_queue_notify(&queue, &left));
+    }
+
+    MSG extra = {0x282, MARK, 999, 0, 0, {0, 0}};
+
+    host_expect("one more is refused", !gui_queue_notify(&queue, &extra));
+    host_expect_u32("and counted", queue.notices_dropped, 1);
+
+    while (gui_queue_take_notice(&queue, &notice)) {
+        host_expect("in order", notice.wParam == taken && notice.hwnd == 0x282);
+        taken++;
+    }
+    host_expect_u32("every one", taken, GUI_QUEUE_NOTICE_CAPACITY);
+
+    MSG posted = {0, MARK, 7, 0, 0, {0, 0}};
+
+    gui_queue_post(&queue, &posted);
+    host_expect("a notice is not a posted message", !gui_queue_take_notice(&queue, &notice));
+}
+
 void test_gui_queue(void)
 {
     test_order();
@@ -260,4 +290,5 @@ void test_gui_queue(void)
     test_timers();
     test_filters();
     test_overflow();
+    test_notices();
 }

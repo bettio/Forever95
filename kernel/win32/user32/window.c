@@ -8,6 +8,7 @@
 
 #include "gui_frame.h"
 #include "gui_paint.h"
+#include "gui_queue.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
@@ -23,7 +24,8 @@
 #define SWP_SHOWING_SECOND 0x0003U
 #define SWP_SHOWN 0x1847U
 #define SWP_HIDING 0x0083U
-#define SWP_HIDDEN 0x1883U
+#define SWP_HIDDEN 0x1887U
+#define SWP_RAISED 0x1803U
 #define SWP_DESTROYING 0x0097U
 #define SWP_DESTROYED 0x1897U
 
@@ -130,49 +132,180 @@ static uint32_t pack(int32_t low, int32_t high)
     return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
 }
 
-/*
- * The one foreground window. Another thread's window losing the foreground
- * would be told so across threads, which is TG23's; here only the caller's
- * own windows hear anything.
- */
-static void activate(const GuiCall *call, uint32_t hwnd)
+static uint32_t owner_tid_of(uint32_t hwnd)
 {
-    User32Desktop *state = user32_desktop();
-    uint32_t previous = state->active;
+    const GuiWindow *window = user32_window(hwnd);
 
-    if (previous == hwnd) {
+    return window != NULL ? window->owner_tid : 0;
+}
+
+/*
+ * A message about activation: sent now to a window of the calling thread,
+ * left for its own thread's next GetMessageA otherwise (ADR-077).
+ */
+static void tell(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                 uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
         return;
     }
 
-    if (previous != 0) {
-        user32_send(call, previous, WM_NCACTIVATE, FALSE, 0, NULL);
-        user32_send(call, previous, WM_ACTIVATE, WA_INACTIVE, hwnd, NULL);
+    if (window->owner_tid == call->context.tid) {
+        user32_send(call, hwnd, message, wparam, lparam, NULL);
+    } else {
+        user32_notify(window, message, wparam, lparam);
     }
-
-    state->active = hwnd;
-
-    user32_send(call, hwnd, WM_ACTIVATEAPP, TRUE, 0, NULL);
-    user32_send(call, hwnd, WM_NCACTIVATE, TRUE, 0, NULL);
-    user32_send(call, hwnd, WM_ACTIVATE, WA_ACTIVE, previous, NULL);
 }
 
-static void deactivate(const GuiCall *call, uint32_t hwnd)
+/*
+ * An application is a thread here: WM_ACTIVATEAPP names the other one by its
+ * thread id, and goes to every top-level window of the thread, the top one
+ * first (Q09EXPOS, setup 12-13).
+ */
+static void tell_application(const GuiCall *call, uint32_t tid, bool active, uint32_t other_tid)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t told[GUI_WINDOW_CAPACITY];
+    uint32_t told_count = 0;
+
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            break;
+        }
+        if (window->owner_tid == tid) {
+            told[told_count++] = window->hwnd;
+        }
+    }
+
+    for (uint32_t index = 0; index < told_count; index++) {
+        tell(call, told[index], WM_ACTIVATEAPP, active ? TRUE : FALSE, other_tid);
+    }
+}
+
+/*
+ * The foreground window gives way to another, or to none. Within one
+ * application each is told the other's HWND (Q09EXPOS, setup 27-29); an
+ * application that loses the foreground altogether is told which thread
+ * took it, and loses the focus (Q01CREAT, child_runs).
+ */
+static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
+{
+    User32Desktop *state = user32_desktop();
+    uint32_t tid = owner_tid_of(hwnd);
+    uint32_t next_tid = next != 0 ? owner_tid_of(next) : 0;
+    bool same_application = next != 0 && next_tid == tid;
+    uint32_t named = same_application ? next : 0;
+
+    state->active = 0;
+    tell(call, hwnd, WM_NCACTIVATE, FALSE, named);
+    tell(call, hwnd, WM_ACTIVATE, WA_INACTIVE, named);
+
+    if (same_application) {
+        return;
+    }
+
+    tell_application(call, tid, false, next_tid);
+
+    uint32_t focus = state->focus;
+
+    if (focus != 0 && owner_tid_of(focus) == tid) {
+        state->focus = 0;
+        tell(call, focus, WM_KILLFOCUS, 0, 0);
+    }
+}
+
+/*
+ * The window becomes the foreground one and goes on top. DefWindowProcA's
+ * WM_ACTIVATE then gives it the focus.
+ */
+static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previous,
+                            uint32_t previous_tid)
+{
+    User32Desktop *state = user32_desktop();
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    bool same_application = previous != 0 && previous_tid == window->owner_tid;
+    uint32_t named = same_application ? previous : 0;
+
+    state->active = hwnd;
+    gui_window_raise(&state->windows, window);
+
+    if (!same_application) {
+        tell_application(call, window->owner_tid, true, previous_tid);
+    }
+
+    tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
+    tell(call, hwnd, WM_ACTIVATE, WA_ACTIVE, named);
+}
+
+/* The topmost visible window but one, which takes the foreground when it goes. */
+static uint32_t next_foreground(uint32_t leaving)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            return 0;
+        }
+        if (window->visible && window->hwnd != leaving) {
+            return window->hwnd;
+        }
+    }
+}
+
+/*
+ * A window that is hidden or destroyed while in the foreground hands it to
+ * the next window down. One of the same thread is brought to the top as
+ * SetWindowPos does it, repainting its frame and what it has to update
+ * (Q09EXPOS, destroy_b 07-12 and hide_b 08-13); one of another thread only
+ * hears of it when it next looks for a message (PROVISIONAL: never measured
+ * across threads).
+ */
+static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
 
     if (state->active != hwnd) {
+        if (state->focus == hwnd) {
+            state->focus = 0;
+            user32_send(call, hwnd, WM_KILLFOCUS, 0, 0, NULL);
+        }
         return;
     }
 
-    state->active = 0;
-    user32_send(call, hwnd, WM_NCACTIVATE, FALSE, 0, NULL);
-    user32_send(call, hwnd, WM_ACTIVATE, WA_INACTIVE, 0, NULL);
-    user32_send(call, hwnd, WM_ACTIVATEAPP, FALSE, 0, NULL);
+    uint32_t tid = owner_tid_of(hwnd);
+    uint32_t next = next_foreground(hwnd);
 
-    if (state->focus == hwnd) {
-        state->focus = 0;
-        user32_send(call, hwnd, WM_KILLFOCUS, 0, 0, NULL);
+    lose_foreground(call, hwnd, next);
+    if (next == 0) {
+        return;
     }
+
+    if (owner_tid_of(next) == call->context.tid) {
+        user32_send(call, next, WM_QUERYNEWPALETTE, 0, 0, NULL);
+        send_window_pos(call, next, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+        user32_send(call, next, WM_NCPAINT, 1, 0, NULL);
+
+        const GuiWindow *window = user32_window(next);
+
+        if (window != NULL && gui_update_pending(window)) {
+            user32_erase(call, next);
+        }
+
+        send_window_pos(call, next, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+    }
+
+    gain_foreground(call, next, hwnd, tid);
 }
 
 /*
@@ -182,8 +315,23 @@ static void deactivate(const GuiCall *call, uint32_t hwnd)
  */
 static void show(const GuiCall *call, uint32_t hwnd)
 {
+    User32Desktop *state = user32_desktop();
+
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
+
+    /*
+     * The foreground window gives way before the palette is asked for when it
+     * is the same application's (Q09EXPOS, setup 26-30); another
+     * application's is told whenever its thread next looks.
+     */
+    uint32_t previous = state->active != hwnd ? state->active : 0;
+    uint32_t previous_tid = owner_tid_of(previous);
+
+    if (previous != 0) {
+        lose_foreground(call, previous, hwnd);
+    }
+
     user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
 
@@ -200,7 +348,9 @@ static void show(const GuiCall *call, uint32_t hwnd)
     window->update.bottom = window->client.bottom - window->client.top;
     window->update_erase = true;
 
-    activate(call, hwnd);
+    if (state->active != hwnd) {
+        gain_foreground(call, hwnd, previous, previous_tid);
+    }
 
     /* The frame and the background are drawn now, from inside ShowWindow (Q01CREAT). */
     user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
@@ -242,7 +392,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     window->visible = false;
     user32_uncover(call, window->window);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
-    deactivate(call, hwnd);
+    hand_on_foreground(call, hwnd);
 }
 
 bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
@@ -267,7 +417,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
     }
 
-    deactivate(call, hwnd);
+    hand_on_foreground(call, hwnd);
     user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
     user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
 

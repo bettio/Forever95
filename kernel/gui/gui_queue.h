@@ -32,6 +32,16 @@ extern "C" {
 #define GUI_QUEUE_POSTED_CAPACITY 64U
 #define GUI_QUEUE_TIMER_CAPACITY 16U
 
+/*
+ * Messages another thread sent to this one's windows without waiting for
+ * an answer: what activation tells the application losing the foreground
+ * (Q09EXPOS, child_runs). GetMessageA hands each to its window's procedure
+ * before it looks for anything else, as Windows 95 delivers sent messages.
+ * This is not the cross-thread SendMessage, which waits for an answer and
+ * is not built (documents/02 §11.2, ADR-077).
+ */
+#define GUI_QUEUE_NOTICE_CAPACITY 16U
+
 /* Where the ids Windows gives timers without a window start (Q05TIMER). */
 #define GUI_QUEUE_THREAD_TIMER_BASE 0x80U
 
@@ -57,6 +67,11 @@ typedef struct GuiQueue
     uint32_t quit_code;
     GuiTimer timers[GUI_QUEUE_TIMER_CAPACITY];
     uint32_t next_thread_timer;
+    MSG notices[GUI_QUEUE_NOTICE_CAPACITY];
+    uint32_t notice_head;
+    uint32_t notice_count;
+    /* Notices refused because the queue was full. */
+    uint32_t notices_dropped;
 } GuiQueue;
 
 /* What GetMessageA's last three arguments ask for; all zero asks for anything. */
@@ -78,6 +93,21 @@ void gui_queue_init(GuiQueue *queue, uint32_t pid, uint32_t tid);
  * @return false when the queue is full; nothing already posted is lost
  */
 bool gui_queue_post(GuiQueue *queue, const MSG *message);
+
+/**
+ * @brief Leave a message for one of the thread's windows, which is not told
+ *        now because the thread is not the one running
+ *
+ * @return false when there is no room; it is counted, never overwritten
+ */
+bool gui_queue_notify(GuiQueue *queue, const MSG *message);
+
+/**
+ * @brief Take the oldest notice
+ *
+ * @return false when there is none
+ */
+bool gui_queue_take_notice(GuiQueue *queue, MSG *out);
 
 /**
  * @brief Ask the thread to quit

@@ -139,6 +139,15 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
 void user32_queue_changed(uint32_t tid);
 
 /**
+ * @brief Leave a message for a window of a thread that is not running
+ *
+ * Its thread's GetMessageA hands it to the window's procedure before
+ * anything else, and the thread is woken if it waits there. Nothing waits
+ * for the answer. A full queue drops it (ADR-077).
+ */
+void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, uint32_t lparam);
+
+/**
  * @brief Stop every timer a window has, which dies with it
  */
 void user32_kill_window_timers(const GuiWindow *window);

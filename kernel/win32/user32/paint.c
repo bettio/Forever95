@@ -127,7 +127,7 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
         return;
     }
 
-    bool active = user32_desktop()->active == hwnd;
+    bool active = window->active;
     GuiRegion visible;
 
     user32_visible(window, window->window, &visible);

@@ -142,6 +142,34 @@ bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out)
     return found;
 }
 
+bool gui_queue_notify(GuiQueue *queue, const MSG *message)
+{
+    if (queue->notice_count == GUI_QUEUE_NOTICE_CAPACITY) {
+        queue->notices_dropped++;
+        return false;
+    }
+
+    uint32_t tail = (queue->notice_head + queue->notice_count) % GUI_QUEUE_NOTICE_CAPACITY;
+
+    queue->notices[tail] = *message;
+    queue->notice_count++;
+
+    return true;
+}
+
+bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
+{
+    if (queue->notice_count == 0) {
+        return false;
+    }
+
+    *out = queue->notices[queue->notice_head];
+    queue->notice_head = (queue->notice_head + 1) % GUI_QUEUE_NOTICE_CAPACITY;
+    queue->notice_count--;
+
+    return true;
+}
+
 bool gui_update_pending(const GuiWindow *window)
 {
     return window->frame_dirty || (window->update.right > window->update.left &&

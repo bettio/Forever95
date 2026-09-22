@@ -54,6 +54,7 @@ typedef struct GuiWindow
     RECT client;
     char title[GUI_WINDOW_TITLE_SIZE];
     bool visible;
+    /* Whether its caption is drawn active: what WM_NCACTIVATE last said. */
     bool active;
     bool destroying;
     /* The update region, in client coordinates, as its bounding box. */

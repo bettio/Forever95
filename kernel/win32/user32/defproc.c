@@ -76,8 +76,15 @@ static uint32_t on_gettext(const GuiWindow *window, uint32_t size, uint32_t buff
     return process_copy_out((void *) (uintptr_t) buffer, text, length + 1) ? length : 0;
 }
 
-static uint32_t on_ncactivate(const GuiCall *call, uint32_t hwnd)
+/*
+ * The caption follows what it is told, not which window is the foreground
+ * one at the moment: a window is told it lost the foreground before the next
+ * one takes it, and another thread's is told later still.
+ */
+static uint32_t on_ncactivate(const GuiCall *call, GuiWindow *window, uint32_t hwnd,
+                              uint32_t wparam)
 {
+    window->active = wparam != 0;
     user32_paint_nonclient(call, hwnd, true);
 
     return TRUE;
@@ -115,15 +122,25 @@ static void on_paint(const GuiCall *call, uint32_t hwnd)
     }
 }
 
-/* Activation gives the window the keyboard focus, which it is told of. */
+/*
+ * Activation gives the window the keyboard focus. The window that had it is
+ * told first, naming the new one, when it is the same thread's (Q09EXPOS,
+ * setup 35-36); another application's lost it when it lost the foreground.
+ */
 static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     User32Desktop *state = user32_desktop();
 
     if ((wparam & 0xFFFFU) != WA_INACTIVE && state->focus != hwnd) {
         uint32_t previous = state->focus;
+        const GuiWindow *had_focus = user32_window(previous);
 
         state->focus = hwnd;
+        if (had_focus == NULL || had_focus->owner_tid != call->context.tid) {
+            previous = 0;
+        } else {
+            user32_send(call, previous, WM_KILLFOCUS, hwnd, 0, NULL);
+        }
         user32_send(call, hwnd, WM_SETFOCUS, previous, 0, NULL);
     }
 
@@ -154,7 +171,7 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
             result = on_nccalcsize(window, lParam);
             break;
         case WM_NCACTIVATE:
-            result = on_ncactivate(&call, hWnd);
+            result = on_ncactivate(&call, window, hWnd, wParam);
             break;
         case WM_ACTIVATE:
             result = on_activate(&call, hWnd, wParam);

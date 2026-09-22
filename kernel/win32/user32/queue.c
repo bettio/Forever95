@@ -108,6 +108,50 @@ void user32_queue_changed(uint32_t tid)
     }
 }
 
+void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, uint32_t lparam)
+{
+    GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, true);
+    MSG notice = {window->hwnd, message, wparam, lparam, 0, {0, 0}};
+
+    if (queue == NULL) {
+        return;
+    }
+
+    gui_lock();
+    bool left = gui_queue_notify(queue, &notice);
+    gui_unlock();
+
+    if (left) {
+        wake(queue);
+    }
+}
+
+/*
+ * The oldest notice goes to its window's procedure, if the window is still
+ * the thread's: one destroyed since it was left names nothing, and its
+ * notice is dropped.
+ */
+static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
+{
+    MSG notice;
+
+    gui_lock();
+    bool taken = gui_queue_take_notice(queue, &notice);
+    gui_unlock();
+
+    if (!taken) {
+        return false;
+    }
+
+    const GuiWindow *window = user32_window(notice.hwnd);
+
+    if (window != NULL && window->owner_tid == call->context.tid) {
+        user32_send(call, notice.hwnd, notice.message, notice.wParam, notice.lParam, NULL);
+    }
+
+    return true;
+}
+
 void user32_kill_window_timers(const GuiWindow *window)
 {
     GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, false);
@@ -143,10 +187,12 @@ static uint32_t message_time(void)
 }
 
 /*
- * Nothing retrievable blocks the thread until something is posted to it, a
- * window of its is invalidated, or its next timer is due. The GUI lock is
- * released first: another thread must be able to post while this one waits
- * (documents/13 §15).
+ * What another thread left for this one's windows is delivered first, each
+ * notice to its window's procedure, whatever the filter asks for, as sent
+ * messages are. Then nothing retrievable blocks the thread until something
+ * is posted to it, a window of its is invalidated, a notice is left, or its
+ * next timer is due. The GUI lock is released first: another thread must be
+ * able to post while this one waits (documents/13 §15).
  */
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
 {
@@ -166,6 +212,10 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
     }
 
     for (;;) {
+        if (deliver_notice(&call, queue)) {
+            continue;
+        }
+
         gui_lock();
         bool taken = gui_queue_take(queue, &user32_desktop()->windows, &filter, scheduler_ticks(),
                                     message_time(), &message);

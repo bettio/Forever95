@@ -40,7 +40,7 @@ typedef enum
     X(GuiOpDestroyWindow, GuiClassSyncMutation | GuiClassClientCallback)                           \
     X(GuiOpShowWindow, GuiClassSyncMutation | GuiClassClientCallback)                              \
     X(GuiOpUpdateWindow, GuiClassClientCallback)                                                   \
-    X(GuiOpGetMessage, GuiClassBlockingWait)                                                       \
+    X(GuiOpGetMessage, GuiClassBlockingWait | GuiClassClientCallback)                              \
     X(GuiOpTranslateMessage, GuiClassSyncQuery)                                                    \
     X(GuiOpDispatchTarget, GuiClassSyncQuery)                                                      \
     X(GuiOpPostQuit, GuiClassSyncMutation)                                                         \

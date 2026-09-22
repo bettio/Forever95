@@ -55,6 +55,8 @@ static void test_classes(void)
     host_expect("UpdateWindow calls back", gui_op_may_call_back(GuiOpUpdateWindow));
     host_expect("DestroyWindow calls back", gui_op_may_call_back(GuiOpDestroyWindow));
     host_expect("BeginPaint calls back", gui_op_may_call_back(GuiOpBeginPaint));
+    host_expect("GetMessage calls back, to deliver what another thread left",
+                gui_op_may_call_back(GuiOpGetMessage));
     host_expect("DefWindowProc calls back", gui_op_may_call_back(GuiOpDefWindowProc));
     host_expect("a query does not", !gui_op_may_call_back(GuiOpGetClientRect));
     host_expect("a post does not", !gui_op_may_call_back(GuiOpPostMessage));
