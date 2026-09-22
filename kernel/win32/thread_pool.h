@@ -69,6 +69,12 @@ typedef struct
     bool timed_out;
 } ThreadWait;
 
+/*
+ * TLS_MINIMUM_AVAILABLE, which abi.h cannot give a host-built module. The
+ * protected-runtime specification (section 12.2) asks for no more.
+ */
+#define THREAD_TLS_SLOTS 64U
+
 #define THREAD_USER_CALL_DEPTH 4
 
 /*
@@ -131,6 +137,9 @@ typedef struct
      */
     bool reclaimable;
     uint32_t handle_refs;
+
+    /* Its value in each of its process's TLS slots, zero until it sets one. */
+    uint32_t tls[THREAD_TLS_SLOTS];
 } Thread;
 
 typedef struct

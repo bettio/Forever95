@@ -188,6 +188,32 @@ Thread *process_find_thread(uint32_t handle);
 uint32_t process_add_handle(win32_handle_type_t type, void *object);
 
 /**
+ * @brief Give out the lowest free TLS slot of the current process
+ *
+ * The slot reads zero in every thread of the process from then on, whatever
+ * a thread stored there while it was last given out.
+ *
+ * @param[out] slot_out Receives the slot
+ * @return false when every slot is given out
+ */
+bool process_tls_alloc(uint32_t *slot_out);
+
+/**
+ * @brief Whether a TLS slot of the current process is given out
+ *
+ * @param slot Value as received, trusted for nothing
+ */
+bool process_tls_allocated(uint32_t slot);
+
+/**
+ * @brief Take a TLS slot of the current process back
+ *
+ * @param slot Value as received, trusted for nothing
+ * @return false when the slot was not given out
+ */
+bool process_tls_free(uint32_t slot);
+
+/**
  * @brief The process the kernel is working on, or NULL when there is none
  *
  * The one being built, or the one whose thread last ran. Every other process_

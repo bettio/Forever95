@@ -384,4 +384,19 @@
 #define APP_TIMEOUT_SIGNALLED 0x0008
 #define APP_TIMEOUT_POLLED 0x0010
 
+/*
+ * The thread.tls test (TG18): two threads with values of their own in the
+ * same slots, kept across APP_TLS_ROUNDS turns each.
+ */
+#define APP_TLS_ROUNDS 8UL
+#define APP_TLS_SLOTS 64UL
+
+#define APP_TLS_ALLOCATED 0x0001
+#define APP_TLS_NEW_THREAD_ZERO 0x0002
+#define APP_TLS_PER_THREAD 0x0004
+#define APP_TLS_REALLOC_ZERO 0x0008
+#define APP_TLS_BAD_INDEX 0x0010
+#define APP_TLS_LAST_ERROR 0x0020
+#define APP_TLS_EXHAUSTED 0x0040
+
 #endif /* _APP_CHECKS_H_ */

@@ -3066,6 +3066,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG18's TLS (spec section 12.2): two threads, the same slots, values of
+    # their own, kept across yields and preemption.
+    forever95_build_pe_fixture(
+        NAME app_tls
+        SOURCE app_tls.c
+        DEF kernel32_tls.def
+        PROFILE minimal
+        OUT_VARIABLE tls_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.tls
+        ALSO_CPU 486
+        APP "${tls_fixture}"
+        LABELS "thread;win32"
+        EXPECT
+            "TEST_BEGIN: thread.tls"
+            "CHECK: thread_exited PASS"
+            "CHECK: tls_allocated PASS"
+            "CHECK: tls_new_thread_zero PASS"
+            "CHECK: tls_per_thread PASS"
+            "CHECK: tls_realloc_zero PASS"
+            "CHECK: tls_bad_index PASS"
+            "CHECK: tls_last_error PASS"
+            "CHECK: tls_exhausted PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME thread.processes
         APP "${FOREVER95_APP_threads_spin_FIXTURE}"

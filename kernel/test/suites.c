@@ -243,6 +243,9 @@
  */
 #define THREAD_TIMEOUT_SUITE "thread.timeout"
 
+/* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
+#define THREAD_TLS_SUITE "thread.tls"
+
 /* TG18: two processes at once, each with a CreateThread worker, moved on by the timer. */
 #define THREAD_PROCESSES_SUITE "thread.processes"
 
@@ -5289,6 +5292,15 @@ static const StatusCheck timeout_checks[] = {
 
 #define TIMEOUT_CHECKS_LEN (sizeof(timeout_checks) / sizeof(timeout_checks[0]))
 
+static const StatusCheck tls_checks[] = {
+    {"tls_allocated", APP_TLS_ALLOCATED},   {"tls_new_thread_zero", APP_TLS_NEW_THREAD_ZERO},
+    {"tls_per_thread", APP_TLS_PER_THREAD}, {"tls_realloc_zero", APP_TLS_REALLOC_ZERO},
+    {"tls_bad_index", APP_TLS_BAD_INDEX},   {"tls_last_error", APP_TLS_LAST_ERROR},
+    {"tls_exhausted", APP_TLS_EXHAUSTED},
+};
+
+#define TLS_CHECKS_LEN (sizeof(tls_checks) / sizeof(tls_checks[0]))
+
 /* Every thread and frame a finished process had, given back by its reap. */
 static void check_reaped(const SuiteContext *context, Win32Process *const *processes,
                          size_t processes_len, PhysSnapshot baseline)
@@ -5351,6 +5363,30 @@ static void run_thread_api_checks(const SuiteContext *context, bool exit_last)
     } else {
         report_status_checks(thread_checks, THREAD_CHECKS_LEN, status);
     }
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/* A program that makes its own threads and reports every check in its status. */
+static void run_status_program_checks(const SuiteContext *context, const StatusCheck *checks,
+                                      size_t checks_len)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+
+    process_make_current(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    report_status_checks(checks, checks_len, process_exit_code());
 
     check_reaped(context, &process, 1, baseline);
 }
@@ -5645,6 +5681,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_api_checks(context, true);
     } else if (strcmp(name, THREAD_TIMEOUT_SUITE) == 0) {
         run_thread_timeout_checks(context);
+    } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {
+        run_status_program_checks(context, tls_checks, TLS_CHECKS_LEN);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {
         run_thread_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {

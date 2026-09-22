@@ -139,3 +139,60 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 
     return thread_wait_for_end(target, ticks) ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
 }
+
+_Static_assert(THREAD_TLS_SLOTS == TLS_MINIMUM_AVAILABLE, "a thread holds a value for every slot");
+
+/*
+ * A slot is zeroed in every thread when it is given out, not when it is taken
+ * back, so a program never reads what an earlier owner of the slot left there
+ * (spec section 12.2, ADR-062).
+ */
+DWORD WINAPI k32_TlsAlloc(void)
+{
+    uint32_t slot;
+
+    if (!process_tls_alloc(&slot)) {
+        thread_set_last_error(ERROR_NO_MORE_ITEMS);
+        return TLS_OUT_OF_INDEXES;
+    }
+
+    return slot;
+}
+
+BOOL WINAPI k32_TlsFree(DWORD dwTlsIndex)
+{
+    if (!process_tls_free(dwTlsIndex)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * A stored zero and a failure both return zero, so a successful read clears
+ * the last error: that is the only way a caller can tell them apart.
+ */
+DWORD WINAPI k32_TlsGetValue(DWORD dwTlsIndex)
+{
+    if (!process_tls_allocated(dwTlsIndex)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    thread_set_last_error(ERROR_SUCCESS);
+
+    return thread_current()->tls[dwTlsIndex];
+}
+
+BOOL WINAPI k32_TlsSetValue(DWORD dwTlsIndex, DWORD lpTlsValue)
+{
+    if (!process_tls_allocated(dwTlsIndex)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    thread_current()->tls[dwTlsIndex] = lpTlsValue;
+
+    return TRUE;
+}

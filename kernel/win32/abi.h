@@ -57,6 +57,7 @@ typedef uint16_t WCHAR;
 #define ERROR_PROC_NOT_FOUND 127
 #define ERROR_BAD_EXE_FORMAT 193
 #define ERROR_ENVVAR_NOT_FOUND 203
+#define ERROR_NO_MORE_ITEMS 259
 #define ERROR_INVALID_ADDRESS 487
 #define ERROR_NOACCESS 998
 #define ERROR_INVALID_FLAGS 1004
@@ -88,6 +89,13 @@ typedef uint16_t WCHAR;
 
 /* GetExitCodeThread's answer for a thread that has not ended yet. */
 #define STILL_ACTIVE 0x00000103
+
+/*
+ * The TLS slots every process has, the count Win32 guarantees, and what
+ * TlsAlloc gives when they are all taken.
+ */
+#define TLS_MINIMUM_AVAILABLE 64
+#define TLS_OUT_OF_INDEXES ((DWORD) 0xFFFFFFFF)
 
 /*
  * The layout is the one a program compiled against the Windows headers will

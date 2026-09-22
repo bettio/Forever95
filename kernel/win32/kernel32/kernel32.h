@@ -117,6 +117,14 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
 
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);
 
+DWORD WINAPI k32_TlsAlloc(void);
+
+BOOL WINAPI k32_TlsFree(DWORD dwTlsIndex);
+
+DWORD WINAPI k32_TlsGetValue(DWORD dwTlsIndex);
+
+BOOL WINAPI k32_TlsSetValue(DWORD dwTlsIndex, DWORD lpTlsValue);
+
 #ifdef __cplusplus
 }
 #endif

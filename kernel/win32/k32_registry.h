@@ -79,7 +79,11 @@ extern "C" {
     X(ExitThread, 4)                                                                               \
     X(GetCurrentThreadId, 0)                                                                       \
     X(GetExitCodeThread, 8)                                                                        \
-    X(WaitForSingleObject, 8)
+    X(WaitForSingleObject, 8)                                                                      \
+    X(TlsAlloc, 0)                                                                                 \
+    X(TlsFree, 4)                                                                                  \
+    X(TlsGetValue, 4)                                                                              \
+    X(TlsSetValue, 8)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

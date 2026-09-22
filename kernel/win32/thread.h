@@ -274,6 +274,14 @@ void thread_expire_deadlines(uint32_t now);
 void thread_drop_handle(AddressSpace *space, Thread *thread);
 
 /**
+ * @brief Zero one TLS slot in every thread of a process
+ *
+ * @param process The process
+ * @param slot The slot, below THREAD_TLS_SLOTS
+ */
+void thread_clear_tls_slot(const Win32Process *process, uint32_t slot);
+
+/**
  * @brief Destroy the threads of a process that CreateThread made, that have
  *        ended, and that no handle names any more
  *

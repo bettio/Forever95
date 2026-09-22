@@ -410,6 +410,17 @@ void thread_drop_handle(AddressSpace *space, Thread *thread)
     }
 }
 
+void thread_clear_tls_slot(const Win32Process *process, uint32_t slot)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (thread->state != ThreadFree && thread->process == process) {
+            thread->tls[slot] = 0;
+        }
+    }
+}
+
 void thread_reclaim_ended(const Win32Process *process, AddressSpace *space)
 {
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {

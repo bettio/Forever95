@@ -81,6 +81,9 @@ struct Win32Process
 
     ModuleRegistry modules;
 
+    /* Which TLS slots TlsAlloc has given out; each thread holds its own values. */
+    uint32_t tls_used[THREAD_TLS_SLOTS / 32];
+
     /* The thread the program starts on, from the moment it has one. */
     Thread *primary;
 
@@ -413,6 +416,41 @@ Thread *process_find_thread(uint32_t handle)
 uint32_t process_add_handle(win32_handle_type_t type, void *object)
 {
     return win32_handle_insert(&current()->handles, type, object);
+}
+
+bool process_tls_alloc(uint32_t *slot_out)
+{
+    for (uint32_t slot = 0; slot < THREAD_TLS_SLOTS; slot++) {
+        uint32_t bit = 1U << (slot % 32);
+
+        if ((current()->tls_used[slot / 32] & bit) != 0) {
+            continue;
+        }
+
+        current()->tls_used[slot / 32] |= bit;
+        thread_clear_tls_slot(current(), slot);
+        *slot_out = slot;
+
+        return true;
+    }
+
+    return false;
+}
+
+bool process_tls_allocated(uint32_t slot)
+{
+    return slot < THREAD_TLS_SLOTS && (current()->tls_used[slot / 32] & (1U << (slot % 32))) != 0;
+}
+
+bool process_tls_free(uint32_t slot)
+{
+    if (!process_tls_allocated(slot)) {
+        return false;
+    }
+
+    current()->tls_used[slot / 32] &= ~(1U << (slot % 32));
+
+    return true;
 }
 
 /* Written through their own addresses: the space is the loaded one by now. */
