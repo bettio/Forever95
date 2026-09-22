@@ -322,7 +322,38 @@ __attribute__((noreturn)) void thread_return(uint32_t exit_code)
     current_thread->exit_code = exit_code;
     current_thread->returned = true;
 
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *waiter = &thread_pool.threads[i];
+
+        if (waiter->state == ThreadBlocked && waiter->waiting_for == current_thread->tid) {
+            scheduler_wake(waiter);
+        }
+    }
+
     thread_exit();
+}
+
+/*
+ * A thread that ends only ever wakes threads of its own process, and a process
+ * that ends stops every one of its threads, the blocked ones included: so a
+ * thread waits only for a sibling, and the slot it waits on outlives the wait.
+ */
+uint32_t thread_wait(uint32_t tid)
+{
+    Thread *current = current_thread;
+    Thread *target = thread_find(tid);
+
+    if (current == NULL || target == NULL || target == current ||
+        target->process != current->process) {
+        return THREAD_WAIT_FAILED;
+    }
+
+    if (target->state != ThreadTerminated) {
+        current->waiting_for = tid;
+        scheduler_block();
+    }
+
+    return target->returned ? target->exit_code : THREAD_WAIT_FAILED;
 }
 
 void thread_park(void)

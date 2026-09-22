@@ -54,6 +54,10 @@ static void check_resumable(const Thread *next)
         panic("a thread that has ended was switched to");
     }
 
+    if (next->state == ThreadBlocked) {
+        panic("a blocked thread was switched to");
+    }
+
     if (next->context.esp < next->kernel_stack.base ||
         next->context.esp >= next->kernel_stack.top) {
         panic("a thread was resumed with a context outside its kernel stack");
@@ -194,6 +198,27 @@ void scheduler_preempt(const TrapFrame *frame)
 
     reschedule = false;
     rotate(frame, &stats.preemptions);
+}
+
+void scheduler_block(void)
+{
+    thread_current()->state = ThreadBlocked;
+    stats.blocks++;
+
+    scheduler_leave();
+}
+
+void scheduler_wake(Thread *thread)
+{
+    if (thread->state != ThreadBlocked) {
+        panic("a thread that was not blocked was woken");
+    }
+
+    thread->state = ThreadReady;
+    thread->waiting_for = 0;
+    stats.wakes++;
+
+    scheduler_add(thread);
 }
 
 void scheduler_leave(void)

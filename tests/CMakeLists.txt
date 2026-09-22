@@ -2861,6 +2861,73 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG17's block and wake (spec section 11.6): the primary thread blocks
+    # until the worker returns, or the worker ends the process with the
+    # primary still blocked.
+    foreach(wait_variant "wait|" "exit_while_blocked|EXIT_WHILE_BLOCKED")
+        string(REPLACE "|" ";" wait_fields "${wait_variant}")
+        list(GET wait_fields 0 wait_name)
+        list(LENGTH wait_fields wait_fields_len)
+        set(wait_defines "")
+        if(wait_fields_len GREATER 1)
+            list(GET wait_fields 1 wait_defines)
+        endif()
+
+        forever95_build_pe_fixture(
+            NAME app_${wait_name}
+            SOURCE app_wait.c
+            DEF kernel32_wait.def
+            EXPORTS app_sched_exports.def
+            PROFILE minimal
+            DEFINES ${wait_defines}
+            OUT_VARIABLE wait_fixture)
+        set(FOREVER95_APP_WAIT_${wait_name}_FIXTURE "${wait_fixture}")
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME sched.wait
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_WAIT_wait_FIXTURE}"
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.wait"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: sched_blocked_woken PASS"
+            "CHECK: wait_refused PASS"
+            "CHECK: wait_result PASS"
+            "CHECK: wait_ended PASS"
+            "CHECK: wait_held PASS"
+            "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME sched.exit_while_blocked
+        APP "${FOREVER95_APP_WAIT_exit_while_blocked_FIXTURE}"
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.exit_while_blocked"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: sched_worker_bits PASS"
+            "CHECK: sched_blocked_stopped PASS"
+            "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # TG17's timer (spec section 11.4): the PIT ticks while a program spins,
     # and never finds the kernel running.
     forever95_build_pe_fixture(

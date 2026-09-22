@@ -38,6 +38,10 @@ typedef struct
     /* The switches the timer made: out of ring 3, at the end of a quantum. */
     uint32_t preemptions;
 
+    /* Threads that blocked, and blocked threads made runnable again. */
+    uint32_t blocks;
+    uint32_t wakes;
+
     /* How many switches had to load another process's directory. */
     uint32_t space_loads;
 
@@ -94,6 +98,22 @@ void scheduler_yield(const TrapFrame *frame);
  * @param frame The entry the thread is about to return from
  */
 void scheduler_preempt(const TrapFrame *frame);
+
+/**
+ * @brief Stop the running thread until something wakes it, from inside the gate
+ *
+ * The thread is ThreadBlocked and out of the queue, so nothing runs it until
+ * scheduler_wake; it returns from here when it runs again. The next queued
+ * thread runs meanwhile, or with none the controller does, and finds the
+ * thread's process neither ended nor parked: nothing is left that could wake
+ * it.
+ */
+void scheduler_block(void);
+
+/**
+ * @brief Queue a blocked thread again
+ */
+void scheduler_wake(Thread *thread);
 
 /**
  * @brief Give the CPU up for good or until resumed, from a thread that has stopped

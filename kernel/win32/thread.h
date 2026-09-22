@@ -216,8 +216,26 @@ __attribute__((noreturn)) void thread_exit(void);
 
 /**
  * @brief End the running thread with what its start routine returned
+ *
+ * Every thread blocked in thread_wait on it runs again.
  */
 __attribute__((noreturn)) void thread_return(uint32_t exit_code);
+
+/* What thread_wait gives for a thread it cannot wait for. */
+#define THREAD_WAIT_FAILED 0xFFFFFFFFU
+
+/**
+ * @brief Wait, from inside the gate, until another thread of the process returns
+ *
+ * Returns at once if it already has. Otherwise the running thread blocks
+ * until it does, and other threads run meanwhile (spec section 11.6).
+ *
+ * @param tid The thread to wait for
+ * @return What its start routine returned, or THREAD_WAIT_FAILED if the TID
+ *         is the caller's own, names no thread of its process, or names one
+ *         that ended without returning
+ */
+uint32_t thread_wait(uint32_t tid);
 
 /**
  * @brief Make a thread the one FS and the last error refer to

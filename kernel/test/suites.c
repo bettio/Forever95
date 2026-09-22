@@ -219,6 +219,13 @@
 #define SCHED_PREEMPT_SUITE "sched.preempt"
 #define SCHED_PREEMPT_PROCESSES_SUITE "sched.preempt_processes"
 
+/*
+ * TG17: a thread blocked until another of its process returns, and a process
+ * ended with one of its threads blocked (spec section 11.6).
+ */
+#define SCHED_WAIT_SUITE "sched.wait"
+#define SCHED_EXIT_WHILE_BLOCKED_SUITE "sched.exit_while_blocked"
+
 /* TG17: the PIT ticking under a program, and never while the kernel runs. */
 #define TIMER_TICK_SUITE "timer.tick"
 
@@ -5006,6 +5013,92 @@ static void run_sched_preempt_checks(const SuiteContext *context, size_t process
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
 
+static const SchedCheck wait_checks[] = {
+    {"wait_refused", APP_WAIT_REFUSED, SchedBitBoth},
+    {"wait_result", APP_WAIT_RESULT, SchedBitPrimary},
+    {"wait_ended", APP_WAIT_ENDED, SchedBitPrimary},
+    {"wait_held", APP_WAIT_HELD, SchedBitWorker},
+};
+
+#define WAIT_CHECKS_LEN (sizeof(wait_checks) / sizeof(wait_checks[0]))
+
+/*
+ * The waiting program's two threads, the worker told its own TID, which only
+ * the controller knows before it runs. The primary blocks in its wait once
+ * and is woken only by the worker's return; with EXIT_WHILE_BLOCKED the
+ * worker ends the process instead, and the primary never runs again.
+ */
+static void run_sched_wait_checks(const SuiteContext *context, bool worker_exits)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Thread *worker = NULL;
+    uint32_t start;
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+
+    if (process == NULL || !find_worker(process, &start)) {
+        qemu_test_check("sched_spawned", false);
+        return;
+    }
+
+    thread_set_start(worker, start, worker->tid);
+
+    Thread *primary = process_primary_thread(process);
+    uint32_t tids[] = {primary->tid, worker->tid};
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+    uint32_t last = stats->switches != 0 && stats->switches <= SCHEDULER_TRACE_LEN
+                        ? stats->trace[stats->switches - 1]
+                        : 0;
+
+    write_trace(stats);
+    serial_write("DEBUG: sched blocks=");
+    serial_write_dec(stats->blocks);
+    serial_write(" wakes=");
+    serial_write_dec(stats->wakes);
+    serial_putc('\n');
+
+    process_make_current(process);
+    qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
+    qemu_test_check("sched_round_robin", trace_is_round_robin(stats, tids, 2));
+
+    if (worker_exits) {
+        uint32_t status = process_exit_code();
+        uint32_t wanted = APP_WAIT_REFUSED | APP_WAIT_HELD;
+
+        serial_write("DEBUG: sched worker=");
+        serial_write_hex8(status);
+        serial_putc('\n');
+
+        qemu_test_check("sched_worker_bits", APP_CHECKS_HAS_SIGNATURE(status) &&
+                                                 (APP_CHECKS_BITS(status) & wanted) == wanted);
+        qemu_test_check("sched_blocked_stopped", stats->blocks == 1 && stats->wakes == 0 &&
+                                                     primary->state == ThreadTerminated &&
+                                                     last == tids[1]);
+    } else {
+        /* The worker's return is what put the primary back: it ran last, right after. */
+        qemu_test_check("sched_blocked_woken",
+                        stats->blocks == 1 && stats->wakes == 1 && last == tids[0] &&
+                            stats->trace[stats->switches - 2] == tids[1] && worker->returned);
+        report_bit_checks(wait_checks, WAIT_CHECKS_LEN, process_exit_code(), worker);
+    }
+
+    size_t left_mapped = process_reap(process);
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
+                                                   thread_find(tids[1]) == NULL &&
+                                                   thread_current() == NULL);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
 /*
  * The process ends after one turn each: the primary thread calls ExitProcess
  * with the worker queued for its next turn, or the worker faults with the
@@ -5314,6 +5407,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_x87_checks(context, false);
     } else if (strcmp(name, SCHED_X87_PREEMPT_SUITE) == 0) {
         run_sched_x87_checks(context, true);
+    } else if (strcmp(name, SCHED_WAIT_SUITE) == 0) {
+        run_sched_wait_checks(context, false);
+    } else if (strcmp(name, SCHED_EXIT_WHILE_BLOCKED_SUITE) == 0) {
+        run_sched_wait_checks(context, true);
     } else if (strcmp(name, SCHED_PREEMPT_SUITE) == 0) {
         run_sched_preempt_checks(context, 1);
     } else if (strcmp(name, SCHED_PREEMPT_PROCESSES_SUITE) == 0) {

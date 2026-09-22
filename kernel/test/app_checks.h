@@ -333,4 +333,20 @@
 #define APP_SPIN_SENTINEL 0x0008
 #define APP_SPIN_ARGUMENT 0x0010
 
+/*
+ * The sched.wait tests (TG17): the primary thread waits, through the private
+ * SYSCALL_WAIT_THREAD, for the worker the controller starts with its own TID
+ * as its argument, while the worker takes APP_WAIT_ROUNDS yields and checks
+ * that the primary never got back from its wait meanwhile.
+ */
+#define APP_WAIT_ROUNDS 8UL
+
+/* What the wait gives for a thread it cannot wait for (THREAD_WAIT_FAILED). */
+#define APP_WAIT_FAILED 0xFFFFFFFFUL
+
+#define APP_WAIT_REFUSED 0x0001
+#define APP_WAIT_RESULT 0x0002
+#define APP_WAIT_ENDED 0x0004
+#define APP_WAIT_HELD 0x0008
+
 #endif /* _APP_CHECKS_H_ */

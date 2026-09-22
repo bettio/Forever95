@@ -693,6 +693,10 @@ static void end(Win32Process *process)
 
 process_outcome_t process_outcome(const Win32Process *process)
 {
+    if (process->running) {
+        return ProcessStalled;
+    }
+
     if (process->faulted) {
         return ProcessFaulted;
     }

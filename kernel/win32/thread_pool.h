@@ -38,7 +38,8 @@ typedef enum
     ThreadRunning,
     ThreadReady,
     ThreadParked,
-    ThreadTerminated
+    ThreadTerminated,
+    ThreadBlocked
 } thread_state_t;
 
 /*
@@ -90,6 +91,9 @@ typedef struct
      */
     FpuState fpu;
     bool fpu_valid;
+
+    /* The thread a ThreadBlocked thread waits to see return. */
+    uint32_t waiting_for;
 
     /* What its start routine returned; a thread ended any other way has none. */
     uint32_t exit_code;

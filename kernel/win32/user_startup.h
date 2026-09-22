@@ -78,6 +78,13 @@ extern "C" {
  */
 #define SYSCALL_TICKS 0xF007
 
+/*
+ * Any program's way of waiting for another of its threads to return, the TID
+ * in ECX; what it returned, or THREAD_WAIT_FAILED, comes back in EAX. The
+ * precursor of WaitForSingleObject on a thread (ADR-061).
+ */
+#define SYSCALL_WAIT_THREAD 0xF008
+
 #ifdef __cplusplus
 }
 #endif

@@ -47,7 +47,8 @@ typedef enum
     ProcessExited,
     ProcessFailed,
     ProcessFaulted,
-    ProcessParked
+    ProcessParked,
+    ProcessStalled
 } process_outcome_t;
 
 typedef enum
@@ -396,9 +397,11 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint
                                      Thread **thread_out);
 
 /**
- * @brief How a process that has ended did so
+ * @brief How a process that has stopped running did so
  *
- * @return ProcessExited, ProcessFaulted or ProcessFailed
+ * @return ProcessExited, ProcessFaulted or ProcessFailed, or ProcessStalled
+ *         if it never ended: every thread it has left is blocked, and
+ *         nothing is left that could wake one
  */
 process_outcome_t process_outcome(const Win32Process *process);
 

@@ -152,6 +152,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = scheduler_ticks();
         return;
 
+    case SYSCALL_WAIT_THREAD:
+        frame->eax = thread_wait(frame->ecx);
+        return;
+
     case USER_STARTUP_SYSCALL_THREAD_RETURNED:
         if (thread_current() == process_primary_thread(process_current())) {
             refuse(id);
