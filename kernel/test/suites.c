@@ -31,6 +31,7 @@
 #include "physmap.h"
 #include "pic.h"
 #include "process.h"
+#include "process_env.h"
 #include "process_report.h"
 #include "process_spawn.h"
 #include "qemu_test.h"

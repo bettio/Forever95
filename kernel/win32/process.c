@@ -8,7 +8,7 @@
 
 #include "abi.h"
 #include "char_device.h"
-#include "handles.h"
+#include "handle_table.h"
 #include "idt.h"
 #include "k32_image.h"
 #include "k32_registry.h"
@@ -17,21 +17,13 @@
 #include "paging.h"
 #include "panic.h"
 #include "physmap.h"
+#include "process_env.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "syscall.h"
 #include "thread.h"
+#include "tls.h"
 #include "user_startup.h"
-
-/*
- * "C:\" and the boot object's file name: where the executable was, as far as
- * the program can tell. The command line and the module path start out as the
- * same text but are two copies, not one: a program is entitled to parse the
- * command line in place, and the executable's own path must not change when
- * it does.
- */
-#define PROCESS_IMAGE_DIRECTORY "C:\\"
-#define PROCESS_IMAGE_PATH_SIZE PROCESS_COMMAND_LINE_SIZE
 
 /*
  * Everything a program can observe of its process, and everything the kernel
@@ -47,33 +39,10 @@ struct Win32Process
     bool faulted;
     bool detaching;
 
-    /*
-     * The handle namespace and its encoding belong to win32/handles; the
-     * table and the three slots that name the standard streams are the
-     * process's (architecture.md sections 5.5 and 5.7, ADR-030).
-     */
-    Win32HandleTable handles;
-
-    /*
-     * stdin reads from bytes the boot handed over, and is an input that has
-     * already ended when there were none. It refuses writes, which is what
-     * makes WriteFile on stdin a refusal rather than a mistake (ADR-015).
-     */
-    CharDevice input;
-
-    /*
-     * One device behind both output streams. A console gives stdout and
-     * stderr the same screen, and two independently buffered devices over one
-     * UART could interleave halves of two lines.
-     */
-    CharDevice output;
-
-    uint32_t input_handle;
-    uint32_t output_handle;
-    uint32_t error_handle;
+    ProcessHandles handles;
+    ProcessEnv env;
 
     uint32_t image_base;
-    char image_path[PROCESS_IMAGE_PATH_SIZE];
 
     /* The region map and the directory the program runs under (ADR-054). */
     AddressSpace space;
@@ -81,8 +50,7 @@ struct Win32Process
 
     ModuleRegistry modules;
 
-    /* Which TLS slots TlsAlloc has given out; each thread holds its own values. */
-    uint32_t tls_used[THREAD_TLS_SLOTS / 32];
+    TlsSlots tls;
 
     /* The thread the program starts on, from the moment it has one. */
     Thread *primary;
@@ -122,37 +90,7 @@ static Win32Process processes[PROCESS_POOL_SIZE];
  */
 static Win32Process *recording;
 
-/*
- * NAME=VALUE entries, ASCII, ending in the empty entry that terminates the
- * block. The trailing NUL the compiler adds is that empty entry, so the block
- * ends in two zero bytes without one being written here twice.
- */
-static const char process_environment_block[] = "PATH=C:\\\0"
-                                                "TEMP=C:\\TEMP\0"
-                                                "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
-
-/*
- * The program is handed pointers to its command line and environment, so both
- * live in its own memory rather than the kernel's: one page of a reservation
- * just below the thread blocks, where lowest-fit placement never reaches, so
- * no DLL, stack or allocation moves for it (ADR-057). Each process gets fresh
- * copies, which it may change in place.
- */
-#define PARAMETERS_COMMAND_LINE PROCESS_PARAMETERS_BASE
-#define PARAMETERS_ENVIRONMENT (PROCESS_PARAMETERS_BASE + PROCESS_IMAGE_PATH_SIZE)
-
-_Static_assert(PROCESS_PARAMETERS_BASE + PROCESS_PARAMETERS_SIZE == THREAD_TIB_AREA_BASE,
-               "the process parameters sit just below the thread blocks");
-_Static_assert(sizeof(process_environment_block) <= PROCESS_ENVIRONMENT_SIZE,
-               "the environment fits its part of the page");
-
-/*
- * The startup block is read-only to the program and holds, for each DLL the
- * startup code will call, where its DllMain is (ADR-058).
- */
-_Static_assert(USER_STARTUP_BLOCK == PROCESS_PARAMETERS_BASE + VM_PAGE_SIZE,
-               "the startup block is the page after the command line");
-_Static_assert(USER_STARTUP_BLOCK_SIZE <= VM_PAGE_SIZE, "the startup block fits its page");
+/* Every DLL of the process has an entry in each startup list (ADR-058). */
 _Static_assert(USER_STARTUP_LIST_LEN >= MODULES_CAPACITY,
                "every DLL of the process fits a startup list");
 
@@ -333,201 +271,6 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
     process_abort(reason);
 }
 
-void process_set_input(Win32Process *process, const uint8_t *bytes, uint32_t length)
-{
-    char_device_init_input(&process->input, bytes, length);
-}
-
-bool process_std_handle(uint32_t selector, uint32_t *handle_out)
-{
-    switch (selector) {
-    case STD_INPUT_HANDLE:
-        *handle_out = current()->input_handle;
-        return true;
-
-    case STD_OUTPUT_HANDLE:
-        *handle_out = current()->output_handle;
-        return true;
-
-    case STD_ERROR_HANDLE:
-        *handle_out = current()->error_handle;
-        return true;
-
-    default:
-        return false;
-    }
-}
-
-bool process_set_std_handle(uint32_t selector, uint32_t handle)
-{
-    switch (selector) {
-    case STD_INPUT_HANDLE:
-        current()->input_handle = handle;
-        return true;
-
-    case STD_OUTPUT_HANDLE:
-        current()->output_handle = handle;
-        return true;
-
-    case STD_ERROR_HANDLE:
-        current()->error_handle = handle;
-        return true;
-
-    default:
-        return false;
-    }
-}
-
-bool process_close_handle(uint32_t handle)
-{
-    const Win32HandleEntry *entry = win32_handle_lookup(&current()->handles, handle);
-
-    if (entry == NULL) {
-        return false;
-    }
-
-    Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;
-
-    win32_handle_remove(&current()->handles, handle);
-
-    if (thread != NULL) {
-        thread_drop_handle(&current()->space, thread);
-    }
-
-    return true;
-}
-
-const Win32HandleEntry *process_find_handle(uint32_t handle)
-{
-    return win32_handle_lookup(&current()->handles, handle);
-}
-
-const Win32HandleEntry *process_find_device(uint32_t handle)
-{
-    const Win32HandleEntry *entry = process_find_handle(handle);
-
-    if (entry == NULL ||
-        (entry->type != Win32HandleCharInput && entry->type != Win32HandleCharOutput)) {
-        return NULL;
-    }
-
-    return entry;
-}
-
-Thread *process_find_thread(uint32_t handle)
-{
-    const Win32HandleEntry *entry = process_find_handle(handle);
-
-    if (entry == NULL || entry->type != Win32HandleThread) {
-        return NULL;
-    }
-
-    return (Thread *) entry->object;
-}
-
-uint32_t process_add_handle(win32_handle_type_t type, void *object)
-{
-    return win32_handle_insert(&current()->handles, type, object);
-}
-
-bool process_tls_alloc(uint32_t *slot_out)
-{
-    for (uint32_t slot = 0; slot < THREAD_TLS_SLOTS; slot++) {
-        uint32_t bit = 1U << (slot % 32);
-
-        if ((current()->tls_used[slot / 32] & bit) != 0) {
-            continue;
-        }
-
-        current()->tls_used[slot / 32] |= bit;
-        thread_clear_tls_slot(current(), slot);
-        *slot_out = slot;
-
-        return true;
-    }
-
-    return false;
-}
-
-bool process_tls_allocated(uint32_t slot)
-{
-    return slot < THREAD_TLS_SLOTS && (current()->tls_used[slot / 32] & (1U << (slot % 32))) != 0;
-}
-
-bool process_tls_free(uint32_t slot)
-{
-    if (!process_tls_allocated(slot)) {
-        return false;
-    }
-
-    current()->tls_used[slot / 32] &= ~(1U << (slot % 32));
-
-    return true;
-}
-
-/* Written through their own addresses: the space is the loaded one by now. */
-static bool place_parameters(Win32Process *process)
-{
-    AddressSpace *space = &process->space;
-    uint32_t base;
-
-    if (address_space_reserve(space, PROCESS_PARAMETERS_BASE, PROCESS_PARAMETERS_SIZE,
-                              RegionReservation, PAGE_READWRITE, &base) != RegionsOk ||
-        address_space_commit(space, base, VM_PAGE_SIZE, PAGE_READWRITE,
-                             VmPageWritable | VmPageUser) != RegionsOk ||
-        address_space_commit(space, USER_STARTUP_BLOCK, VM_PAGE_SIZE, PAGE_READONLY, VmPageUser) !=
-            RegionsOk) {
-        return false;
-    }
-
-    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, process->image_path,
-           sizeof(process->image_path));
-    memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, process_environment_block,
-           sizeof(process_environment_block));
-
-    return true;
-}
-
-static bool set_image_path(Win32Process *process, const char *image_name)
-{
-    size_t directory_len = sizeof(PROCESS_IMAGE_DIRECTORY) - 1;
-    size_t name_len = strlen(image_name);
-
-    if (name_len == 0 || directory_len + name_len >= sizeof(process->image_path)) {
-        return false;
-    }
-
-    memcpy(process->image_path, PROCESS_IMAGE_DIRECTORY, directory_len);
-    memcpy(&process->image_path[directory_len], image_name, name_len + 1);
-
-    return true;
-}
-
-static bool init_standard_handles(Win32Process *process)
-{
-    win32_handle_table_init(&process->handles);
-
-    char_device_init_input(&process->input, NULL, 0);
-    char_device_init(&process->output, true);
-
-    process->input_handle =
-        win32_handle_insert(&process->handles, Win32HandleCharInput, &process->input);
-    process->output_handle =
-        win32_handle_insert(&process->handles, Win32HandleCharOutput, &process->output);
-
-    /*
-     * stderr is a second handle over the same device rather than the same
-     * value twice: a program is entitled to tell them apart, and only the
-     * device behind them is shared.
-     */
-    process->error_handle =
-        win32_handle_insert(&process->handles, Win32HandleCharOutput, &process->output);
-
-    return process->input_handle != WIN32_HANDLE_NONE &&
-           process->output_handle != WIN32_HANDLE_NONE &&
-           process->error_handle != WIN32_HANDLE_NONE;
-}
-
 process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
                                       Win32Process **process_out)
 {
@@ -541,12 +284,12 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
 
     memset(process, 0, sizeof(*process));
 
-    if (!set_image_path(process, image_name)) {
+    if (!process_env_set_image(&process->env, image_name)) {
         process_pool_free(&process_pool, slot);
         return ProcessCreateBadName;
     }
 
-    if (!init_standard_handles(process)) {
+    if (!handle_table_init(&process->handles)) {
         panic("the standard handles do not fit in the handle table");
     }
 
@@ -558,7 +301,7 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     process->has_space = true;
     execution_context_load_space(process);
 
-    if (!place_parameters(process)) {
+    if (!process_env_place(&process->env, &process->space)) {
         process_reap(process);
         return ProcessCreateNoMemory;
     }
@@ -699,47 +442,34 @@ ModuleRegistry *process_modules_of(Win32Process *process)
     return &process->modules;
 }
 
-char *process_command_line(void)
-{
-    return (char *) (uintptr_t) PARAMETERS_COMMAND_LINE;
-}
-
-const char *process_module_path(void)
-{
-    return current()->image_path;
-}
-
-char *process_environment(void)
-{
-    return (char *) (uintptr_t) PARAMETERS_ENVIRONMENT;
-}
-
 uint32_t process_image_base(void)
 {
     return current()->image_base;
 }
 
-void process_startup_info(STARTUPINFOA *info)
+ProcessHandles *process_handles(void)
 {
-    /*
-     * Everything the contract does not name is zero, and it is zeroed here
-     * rather than left alone: the caller's block is its own memory and may
-     * arrive holding anything at all.
-     */
-    for (size_t offset = 0; offset < sizeof(*info); offset++) {
-        ((uint8_t *) info)[offset] = 0;
-    }
-
-    info->cb = sizeof(*info);
-    info->dwFlags = STARTF_USESTDHANDLES;
-    info->hStdInput = current()->input_handle;
-    info->hStdOutput = current()->output_handle;
-    info->hStdError = current()->error_handle;
+    return &current()->handles;
 }
 
-void process_flush_output(void)
+ProcessHandles *process_handles_of(Win32Process *process)
 {
-    char_device_flush(&current()->output);
+    return &process->handles;
+}
+
+TlsSlots *process_tls(void)
+{
+    return &current()->tls;
+}
+
+const ProcessEnv *process_env(void)
+{
+    return &current()->env;
+}
+
+static void flush_output(void)
+{
+    handle_table_flush_output(&current()->handles);
 }
 
 thread_error_t process_create_primary_thread(Win32Process *process)
@@ -950,7 +680,7 @@ __attribute__((noreturn)) void process_detached(void)
         panic("a process ended with no process running");
     }
 
-    process_flush_output();
+    flush_output();
 
     /*
      * The process controller decides what termination means; the test layer
@@ -963,7 +693,7 @@ __attribute__((noreturn)) void process_detached(void)
 
 __attribute__((noreturn)) void process_abort(const char *reason)
 {
-    process_flush_output();
+    flush_output();
 
     serial_write("APP: fault ");
     serial_write_line(reason);
@@ -1041,7 +771,7 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
     const Thread *thread = thread_current();
     uint32_t code = exception_code(frame);
 
-    process_flush_output();
+    flush_output();
 
     serial_write("USER_EXCEPTION: pid=");
     serial_write_dec(process_id(current()));
@@ -1080,7 +810,7 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
 
 __attribute__((noreturn)) void process_unimplemented(const char *name)
 {
-    process_flush_output();
+    flush_output();
 
     serial_write("K32_UNIMPLEMENTED: ");
     serial_write_line(name);

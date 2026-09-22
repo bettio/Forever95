@@ -13,6 +13,7 @@
 #include "kernel32.h"
 
 #include "char_device.h"
+#include "handle_table.h"
 #include "handles.h"
 #include "process.h"
 #include "thread.h"
@@ -21,7 +22,7 @@ DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle)
 {
     DWORD handle;
 
-    if (!process_std_handle(nStdHandle, &handle)) {
+    if (!handle_table_std_handle(process_handles(), nStdHandle, &handle)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
 
         return INVALID_HANDLE_VALUE;
@@ -37,7 +38,7 @@ BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
      * GetStdHandle says ERROR_INVALID_PARAMETER for the same mistake. The value
      * itself is never judged (ADR-039).
      */
-    if (!process_set_std_handle(nStdHandle, hHandle)) {
+    if (!handle_table_set_std_handle(process_handles(), nStdHandle, hHandle)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return FALSE;
@@ -48,7 +49,7 @@ BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
 
 BOOL WINAPI k32_CloseHandle(DWORD hObject)
 {
-    if (!process_close_handle(hObject)) {
+    if (!handle_table_close(process_handles(), process_address_space(), hObject)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return FALSE;
@@ -59,7 +60,7 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
 
 DWORD WINAPI k32_GetFileType(DWORD hFile)
 {
-    const Win32HandleEntry *entry = process_find_handle(hFile);
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -124,7 +125,7 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
         return FALSE;
     }
 
-    const Win32HandleEntry *entry = process_find_device(hFile);
+    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -193,7 +194,7 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         return FALSE;
     }
 
-    const Win32HandleEntry *entry = process_find_device(hFile);
+    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -222,7 +223,7 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
 
 BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
 {
-    const Win32HandleEntry *entry = process_find_device(hFile);
+    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -248,7 +249,7 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
     (void) lpDistanceToMoveHigh;
     (void) dwMoveMethod;
 
-    const Win32HandleEntry *entry = process_find_device(hFile);
+    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);

@@ -99,6 +99,7 @@ add_library(forever95_core OBJECT
     kernel/win32/codepage.c
     kernel/win32/execution_context.c
     kernel/win32/exports.c
+    kernel/win32/handle_table.c
     kernel/win32/handles.c
     kernel/win32/k32_image.c
     kernel/win32/k32_registry.c
@@ -113,6 +114,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/sync.c
     kernel/win32/kernel32/thread.c
     kernel/win32/process.c
+    kernel/win32/process_env.c
     kernel/win32/process_pool.c
     kernel/win32/process_report.c
     kernel/win32/process_spawn.c
@@ -123,6 +125,7 @@ add_library(forever95_core OBJECT
     kernel/win32/modules.c
     kernel/win32/thread.c
     kernel/win32/thread_pool.c
+    kernel/win32/tls.c
     kernel/win32/user_startup.S)
 
 target_include_directories(forever95_core PUBLIC

@@ -83,6 +83,8 @@ void test_user_access(void);
 
 void test_handles(void);
 
+void test_tls(void);
+
 void test_char_device(void);
 
 void test_reloc(void);

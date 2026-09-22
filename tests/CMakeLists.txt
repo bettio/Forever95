@@ -24,6 +24,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_pe.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_imports.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_handles.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tls.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_threads.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_process_pool.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_run_queue.c"
@@ -51,6 +52,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/pe/reloc.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/exports.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/handles.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/tls.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/k32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/k32_image.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
@@ -59,7 +61,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles threads process_pool run_queue char_device reloc codepage exports k32_registry k32_image)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue char_device reloc codepage exports k32_registry k32_image)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

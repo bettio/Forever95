@@ -14,19 +14,21 @@
 
 #include "kernel32.h"
 
+#include "handle_table.h"
 #include "libk.h"
 #include "process.h"
+#include "process_env.h"
 #include "thread.h"
 #include "user_access.h"
 
 char *WINAPI k32_GetCommandLineA(void)
 {
-    return process_command_line();
+    return process_env_command_line();
 }
 
 char *WINAPI k32_GetEnvironmentStrings(void)
 {
-    return process_environment();
+    return process_env_block();
 }
 
 /*
@@ -91,7 +93,7 @@ DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWO
     }
 
     if (!user_copy_from(process_space(), environment_copy,
-                        (uint32_t) (uintptr_t) process_environment(), PROCESS_ENVIRONMENT_SIZE)) {
+                        (uint32_t) (uintptr_t) process_env_block(), PROCESS_ENVIRONMENT_SIZE)) {
         thread_set_last_error(ERROR_NOACCESS);
 
         return 0;
@@ -164,7 +166,7 @@ DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize
      * told so rather than handed another one's path.
      */
     char dll_path[sizeof(DLL_DIRECTORY) + MODULES_NAME_SIZE];
-    const char *path = process_module_path();
+    const char *path = process_env_module_path(process_env());
 
     if (hModule != 0 && hModule != process_image_base()) {
         const Module *module = modules_find_handle(process_modules(), hModule);
@@ -228,5 +230,5 @@ void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo)
         process_abort("GetStartupInfoA");
     }
 
-    process_startup_info(lpStartupInfo);
+    process_env_startup_info(process_handles(), lpStartupInfo);
 }

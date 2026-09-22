@@ -19,7 +19,6 @@ extern "C" {
 #include "app_load.h"
 #include "execution_context.h"
 #include "format.h"
-#include "handles.h"
 #include "modules.h"
 #include "phys.h"
 #include "process_pool.h"
@@ -29,19 +28,10 @@ extern "C" {
 #include "user_access.h"
 #include "vm.h"
 
-/*
- * The reservation holding the command line and environment block, just below
- * the thread blocks at the top of the private arena (ADR-057).
- */
-#define PROCESS_PARAMETERS_BASE 0x7FFD0000U
-#define PROCESS_PARAMETERS_SIZE 0x00010000U
-
-/*
- * Its first page: the command line at the start, and the environment block in
- * the rest of the page.
- */
-#define PROCESS_COMMAND_LINE_SIZE 128U
-#define PROCESS_ENVIRONMENT_SIZE (VM_PAGE_SIZE - PROCESS_COMMAND_LINE_SIZE)
+/* Split out of the process so that no caller needs all of it (ADR-064). */
+typedef struct ProcessHandles ProcessHandles;
+typedef struct TlsSlots TlsSlots;
+typedef struct ProcessEnv ProcessEnv;
 
 typedef enum
 {
@@ -104,116 +94,6 @@ uint32_t process_id(const Win32Process *process);
  * @brief How many processes exist, whatever state they are in
  */
 size_t process_count(void);
-
-/**
- * @brief Give the program's standard input something to read
- *
- * Without it, stdin is an input that has already ended. The bytes are not
- * copied and have to stay where they are for as long as the program runs.
- *
- * @param process A process that has not started
- * @param bytes The input, in the order the program will read it
- * @param length How many bytes there are
- */
-void process_set_input(Win32Process *process, const uint8_t *bytes, uint32_t length);
-
-/**
- * @brief Resolve one of the standard handle selectors
- *
- * @param selector STD_INPUT_HANDLE, STD_OUTPUT_HANDLE or STD_ERROR_HANDLE, as
- *        an application passed it and so trusted for nothing
- * @param handle_out Receives the handle value
- * @return Whether the selector named a standard stream
- */
-bool process_std_handle(uint32_t selector, uint32_t *handle_out);
-
-/**
- * @brief Point one of the standard selectors at a different handle value
- *
- * The value is stored as given, as Win32 does: a program may park anything
- * there, and only a later use of it is judged (ADR-039).
- *
- * @param selector STD_INPUT_HANDLE, STD_OUTPUT_HANDLE or STD_ERROR_HANDLE, as
- *        an application passed it and so trusted for nothing
- * @param handle The value GetStdHandle will return for it from now on
- * @return Whether the selector named a standard stream
- */
-bool process_set_std_handle(uint32_t selector, uint32_t handle);
-
-/**
- * @brief Stop a handle value from naming anything
- *
- * The device behind it stays: stdout and stderr share one, and the process
- * owns it rather than the handle. A standard selector that held the value
- * keeps holding it, now naming nothing (ADR-039). A thread loses the hold the
- * handle had on it.
- *
- * @param handle Value as received, trusted for nothing
- * @return Whether the value named a live object
- */
-bool process_close_handle(uint32_t handle);
-
-/**
- * @brief Resolve a handle value an application passed in
- *
- * @param handle Value as received, trusted for nothing
- * @return The entry, or NULL when the value names no live object
- */
-const Win32HandleEntry *process_find_handle(uint32_t handle);
-
-/**
- * @brief Resolve a handle value that has to name a character device
- *
- * For the calls that read, write or flush: the object behind any other kind
- * of handle is not a device, and must never be used as one.
- *
- * @param handle Value as received, trusted for nothing
- * @return The entry, or NULL when the value names no live device
- */
-const Win32HandleEntry *process_find_device(uint32_t handle);
-
-/**
- * @brief Resolve a handle value that has to name a thread
- *
- * @param handle Value as received, trusted for nothing
- * @return The thread, or NULL when the value names no thread
- */
-Thread *process_find_thread(uint32_t handle);
-
-/**
- * @brief Name an object with a new handle
- *
- * @param type What the object is
- * @param object The object
- * @return The handle, or WIN32_HANDLE_NONE when the table is full
- */
-uint32_t process_add_handle(win32_handle_type_t type, void *object);
-
-/**
- * @brief Give out the lowest free TLS slot of the current process
- *
- * The slot reads zero in every thread of the process from then on, whatever
- * a thread stored there while it was last given out.
- *
- * @param[out] slot_out Receives the slot
- * @return false when every slot is given out
- */
-bool process_tls_alloc(uint32_t *slot_out);
-
-/**
- * @brief Whether a TLS slot of the current process is given out
- *
- * @param slot Value as received, trusted for nothing
- */
-bool process_tls_allocated(uint32_t slot);
-
-/**
- * @brief Take a TLS slot of the current process back
- *
- * @param slot Value as received, trusted for nothing
- * @return false when the slot was not given out
- */
-bool process_tls_free(uint32_t slot);
 
 /*
  * The accessors without a process argument are for the current process
@@ -362,37 +242,9 @@ __attribute__((noreturn)) void process_detached(void);
 RegionMap *process_memory(void);
 
 /**
- * @brief The command line the program sees
- *
- * In the program's own memory, stable, and never freed while the space
- * lasts. Writable, because a program is entitled to parse it in place.
- */
-char *process_command_line(void);
-
-/**
- * @brief The path the running executable reports as its own
- */
-const char *process_module_path(void);
-
-/**
- * @brief The environment block, as NAME=VALUE entries ending in a second NUL
- *
- * In the program's own memory, beside the command line, where the program may
- * change it: PROCESS_ENVIRONMENT_SIZE bytes are its to use.
- */
-char *process_environment(void);
-
-/**
  * @brief The address the image was mapped at, or 0 before it was mapped
  */
 uint32_t process_image_base(void);
-
-/**
- * @brief Fill in a startup information block for the program
- *
- * @param info Block to fill, already known not to be NULL
- */
-void process_startup_info(STARTUPINFOA *info);
 
 /**
  * @brief End the process because the program did something it may not
@@ -407,15 +259,6 @@ void process_startup_info(STARTUPINFOA *info);
 __attribute__((noreturn)) void process_abort(const char *reason);
 
 /**
- * @brief Emit anything the application's output device is still holding
- *
- * Called on every path that ends the process, before the marker that reports
- * how it ended, so that a program's last unterminated line cannot appear in
- * the log after the report of its own termination.
- */
-void process_flush_output(void);
-
-/**
  * @brief Give a process the thread it starts on
  *
  * After its image and DLLs, so the stack takes the lowest free range left
@@ -427,6 +270,26 @@ void process_flush_output(void);
  * @return ThreadOk, or why nothing was created
  */
 thread_error_t process_create_primary_thread(Win32Process *process);
+
+/**
+ * @brief The current process's handles
+ */
+ProcessHandles *process_handles(void);
+
+/**
+ * @brief A process's handles
+ */
+ProcessHandles *process_handles_of(Win32Process *process);
+
+/**
+ * @brief Which TLS slots the current process has given out
+ */
+TlsSlots *process_tls(void);
+
+/**
+ * @brief The current process's command line, module path and startup info
+ */
+const ProcessEnv *process_env(void);
 
 /**
  * @brief The thread a process starts on, or NULL before it has one

@@ -6,9 +6,11 @@
 
 #include "kernel32.h"
 
+#include "handle_table.h"
 #include "process.h"
 #include "scheduler.h"
 #include "thread.h"
+#include "tls.h"
 
 /* The largest stack a program may ask for, well inside the private arena. */
 #define MAXIMUM_STACK_SIZE 0x10000000U
@@ -52,7 +54,7 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
         return 0;
     }
 
-    uint32_t handle = process_add_handle(Win32HandleThread, thread);
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleThread, thread);
 
     if (handle == WIN32_HANDLE_NONE) {
         thread_destroy(process_address_space(), thread);
@@ -89,7 +91,7 @@ DWORD WINAPI k32_GetCurrentThreadId(void)
 
 BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
 {
-    const Thread *thread = process_find_thread(hThread);
+    const Thread *thread = handle_table_find_thread(process_handles(), hThread);
 
     if (thread == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -117,7 +119,7 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
  */
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 {
-    const Thread *target = process_find_thread(hHandle);
+    const Thread *target = handle_table_find_thread(process_handles(), hHandle);
 
     if (target == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -151,17 +153,19 @@ DWORD WINAPI k32_TlsAlloc(void)
 {
     uint32_t slot;
 
-    if (!process_tls_alloc(&slot)) {
+    if (!tls_alloc(process_tls(), &slot)) {
         thread_set_last_error(ERROR_NO_MORE_ITEMS);
         return TLS_OUT_OF_INDEXES;
     }
+
+    thread_clear_tls_slot(process_current(), slot);
 
     return slot;
 }
 
 BOOL WINAPI k32_TlsFree(DWORD dwTlsIndex)
 {
-    if (!process_tls_free(dwTlsIndex)) {
+    if (!tls_free(process_tls(), dwTlsIndex)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
@@ -175,7 +179,7 @@ BOOL WINAPI k32_TlsFree(DWORD dwTlsIndex)
  */
 DWORD WINAPI k32_TlsGetValue(DWORD dwTlsIndex)
 {
-    if (!process_tls_allocated(dwTlsIndex)) {
+    if (!tls_allocated(process_tls(), dwTlsIndex)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
@@ -187,7 +191,7 @@ DWORD WINAPI k32_TlsGetValue(DWORD dwTlsIndex)
 
 BOOL WINAPI k32_TlsSetValue(DWORD dwTlsIndex, DWORD lpTlsValue)
 {
-    if (!process_tls_allocated(dwTlsIndex)) {
+    if (!tls_allocated(process_tls(), dwTlsIndex)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }

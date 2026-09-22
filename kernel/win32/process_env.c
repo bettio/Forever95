@@ -1,0 +1,113 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "process_env.h"
+
+#include "libk.h"
+#include "thread.h"
+#include "user_startup.h"
+
+/* "C:\" and the boot object's file name: where the executable was, as far as
+ * the program can tell. */
+#define IMAGE_DIRECTORY "C:\\"
+
+/*
+ * NAME=VALUE entries, ASCII, ending in the empty entry that terminates the
+ * block. The trailing NUL the compiler adds is that empty entry, so the block
+ * ends in two zero bytes without one being written here twice.
+ */
+static const char environment_block[] = "PATH=C:\\\0"
+                                        "TEMP=C:\\TEMP\0"
+                                        "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
+
+/*
+ * The program is handed pointers to its command line and environment, so both
+ * live in its own memory rather than the kernel's: one page of a reservation
+ * just below the thread blocks, where lowest-fit placement never reaches, so
+ * no DLL, stack or allocation moves for it (ADR-057).
+ */
+#define PARAMETERS_COMMAND_LINE PROCESS_PARAMETERS_BASE
+#define PARAMETERS_ENVIRONMENT (PROCESS_PARAMETERS_BASE + PROCESS_COMMAND_LINE_SIZE)
+
+_Static_assert(PROCESS_PARAMETERS_BASE + PROCESS_PARAMETERS_SIZE == THREAD_TIB_AREA_BASE,
+               "the process parameters sit just below the thread blocks");
+_Static_assert(sizeof(environment_block) <= PROCESS_ENVIRONMENT_SIZE,
+               "the environment fits its part of the page");
+
+/*
+ * The startup block is read-only to the program and holds, for each DLL the
+ * startup code will call, where its DllMain is (ADR-058).
+ */
+_Static_assert(USER_STARTUP_BLOCK == PROCESS_PARAMETERS_BASE + VM_PAGE_SIZE,
+               "the startup block is the page after the command line");
+_Static_assert(USER_STARTUP_BLOCK_SIZE <= VM_PAGE_SIZE, "the startup block fits its page");
+
+bool process_env_set_image(ProcessEnv *env, const char *image_name)
+{
+    size_t directory_len = sizeof(IMAGE_DIRECTORY) - 1;
+    size_t name_len = strlen(image_name);
+
+    if (name_len == 0 || directory_len + name_len >= sizeof(env->image_path)) {
+        return false;
+    }
+
+    memcpy(env->image_path, IMAGE_DIRECTORY, directory_len);
+    memcpy(&env->image_path[directory_len], image_name, name_len + 1);
+
+    return true;
+}
+
+bool process_env_place(const ProcessEnv *env, AddressSpace *space)
+{
+    uint32_t base;
+
+    if (address_space_reserve(space, PROCESS_PARAMETERS_BASE, PROCESS_PARAMETERS_SIZE,
+                              RegionReservation, PAGE_READWRITE, &base) != RegionsOk ||
+        address_space_commit(space, base, VM_PAGE_SIZE, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk ||
+        address_space_commit(space, USER_STARTUP_BLOCK, VM_PAGE_SIZE, PAGE_READONLY, VmPageUser) !=
+            RegionsOk) {
+        return false;
+    }
+
+    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, env->image_path, sizeof(env->image_path));
+    memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, environment_block,
+           sizeof(environment_block));
+
+    return true;
+}
+
+char *process_env_command_line(void)
+{
+    return (char *) (uintptr_t) PARAMETERS_COMMAND_LINE;
+}
+
+char *process_env_block(void)
+{
+    return (char *) (uintptr_t) PARAMETERS_ENVIRONMENT;
+}
+
+const char *process_env_module_path(const ProcessEnv *env)
+{
+    return env->image_path;
+}
+
+void process_env_startup_info(const ProcessHandles *handles, STARTUPINFOA *info)
+{
+    /*
+     * Zeroed here rather than left alone: the caller's block is its own
+     * memory and may arrive holding anything at all.
+     */
+    for (size_t offset = 0; offset < sizeof(*info); offset++) {
+        ((uint8_t *) info)[offset] = 0;
+    }
+
+    info->cb = sizeof(*info);
+    info->dwFlags = STARTF_USESTDHANDLES;
+    info->hStdInput = handles->input_handle;
+    info->hStdOutput = handles->output_handle;
+    info->hStdError = handles->error_handle;
+}

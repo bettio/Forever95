@@ -14,6 +14,7 @@
 #include "libk.h"
 #include "modules.h"
 #include "process.h"
+#include "process_env.h"
 #include "thread.h"
 
 _Static_assert(MODULES_KERNEL32_HANDLE == K32_IMAGE_BASE,
@@ -50,7 +51,7 @@ static bool names_program(const char *canonical)
 {
     char program[MODULES_NAME_SIZE];
 
-    return modules_canonical_name(process_module_path(), program) &&
+    return modules_canonical_name(process_env_module_path(process_env()), program) &&
            strcmp(canonical, program) == 0;
 }
 

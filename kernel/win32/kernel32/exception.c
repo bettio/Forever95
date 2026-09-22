@@ -10,6 +10,7 @@
 
 #include "kernel32.h"
 
+#include "handle_table.h"
 #include "process.h"
 #include "serial.h"
 
@@ -33,7 +34,7 @@ LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
     }
 
     /* Anything the program has written but not ended stays ahead of this. */
-    process_flush_output();
+    handle_table_flush_output(process_handles());
 
     serial_write("APP: unhandled_exception");
 

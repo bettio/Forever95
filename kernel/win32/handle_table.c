@@ -1,0 +1,137 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "handle_table.h"
+
+#include "abi.h"
+#include "thread.h"
+
+bool handle_table_init(ProcessHandles *handles)
+{
+    win32_handle_table_init(&handles->table);
+
+    char_device_init_input(&handles->input, NULL, 0);
+    char_device_init(&handles->output, true);
+
+    handles->input_handle =
+        win32_handle_insert(&handles->table, Win32HandleCharInput, &handles->input);
+    handles->output_handle =
+        win32_handle_insert(&handles->table, Win32HandleCharOutput, &handles->output);
+
+    /*
+     * stderr is a second handle over the same device rather than the same
+     * value twice: a program is entitled to tell them apart, and only the
+     * device behind them is shared.
+     */
+    handles->error_handle =
+        win32_handle_insert(&handles->table, Win32HandleCharOutput, &handles->output);
+
+    return handles->input_handle != WIN32_HANDLE_NONE &&
+           handles->output_handle != WIN32_HANDLE_NONE &&
+           handles->error_handle != WIN32_HANDLE_NONE;
+}
+
+void handle_table_set_input(ProcessHandles *handles, const uint8_t *bytes, uint32_t length)
+{
+    char_device_init_input(&handles->input, bytes, length);
+}
+
+bool handle_table_std_handle(const ProcessHandles *handles, uint32_t selector, uint32_t *handle_out)
+{
+    switch (selector) {
+    case STD_INPUT_HANDLE:
+        *handle_out = handles->input_handle;
+        return true;
+
+    case STD_OUTPUT_HANDLE:
+        *handle_out = handles->output_handle;
+        return true;
+
+    case STD_ERROR_HANDLE:
+        *handle_out = handles->error_handle;
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+bool handle_table_set_std_handle(ProcessHandles *handles, uint32_t selector, uint32_t handle)
+{
+    switch (selector) {
+    case STD_INPUT_HANDLE:
+        handles->input_handle = handle;
+        return true;
+
+    case STD_OUTPUT_HANDLE:
+        handles->output_handle = handle;
+        return true;
+
+    case STD_ERROR_HANDLE:
+        handles->error_handle = handle;
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t handle)
+{
+    const Win32HandleEntry *entry = win32_handle_lookup(&handles->table, handle);
+
+    if (entry == NULL) {
+        return false;
+    }
+
+    Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;
+
+    win32_handle_remove(&handles->table, handle);
+
+    if (thread != NULL) {
+        thread_drop_handle(space, thread);
+    }
+
+    return true;
+}
+
+const Win32HandleEntry *handle_table_find(const ProcessHandles *handles, uint32_t handle)
+{
+    return win32_handle_lookup(&handles->table, handle);
+}
+
+const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL ||
+        (entry->type != Win32HandleCharInput && entry->type != Win32HandleCharOutput)) {
+        return NULL;
+    }
+
+    return entry;
+}
+
+Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL || entry->type != Win32HandleThread) {
+        return NULL;
+    }
+
+    return (Thread *) entry->object;
+}
+
+uint32_t handle_table_add(ProcessHandles *handles, win32_handle_type_t type, void *object)
+{
+    return win32_handle_insert(&handles->table, type, object);
+}
+
+void handle_table_flush_output(ProcessHandles *handles)
+{
+    char_device_flush(&handles->output);
+}

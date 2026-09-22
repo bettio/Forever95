@@ -1,0 +1,130 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _HANDLE_TABLE_H_
+#define _HANDLE_TABLE_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "address_space.h"
+#include "char_device.h"
+#include "handles.h"
+#include "thread_pool.h"
+
+/*
+ * A process's handles: the table, the two devices behind the standard
+ * streams, and the three slots that name those streams. The namespace and its
+ * encoding belong to win32/handles; the table and its slots are the
+ * process's (architecture.md sections 5.5 and 5.7, ADR-030).
+ */
+typedef struct ProcessHandles
+{
+    Win32HandleTable table;
+
+    /*
+     * stdin reads from bytes the boot handed over, and is an input that has
+     * already ended when there were none. It refuses writes, which is what
+     * makes WriteFile on stdin a refusal rather than a mistake (ADR-015).
+     */
+    CharDevice input;
+
+    /*
+     * One device behind both output streams. A console gives stdout and
+     * stderr the same screen, and two independently buffered devices over one
+     * UART could interleave halves of two lines.
+     */
+    CharDevice output;
+
+    uint32_t input_handle;
+    uint32_t output_handle;
+    uint32_t error_handle;
+} ProcessHandles;
+
+/**
+ * @brief Start a process's handles with the three standard streams
+ *
+ * stdin is an input that has already ended until handle_table_set_input.
+ *
+ * @return false if the three standard handles do not fit in the table
+ */
+bool handle_table_init(ProcessHandles *handles);
+
+/**
+ * @brief Give standard input something to read
+ *
+ * The bytes are not copied and have to stay where they are for as long as the
+ * program runs.
+ */
+void handle_table_set_input(ProcessHandles *handles, const uint8_t *bytes, uint32_t length);
+
+/**
+ * @brief Resolve one of the standard handle selectors
+ *
+ * @param selector STD_INPUT_HANDLE, STD_OUTPUT_HANDLE or STD_ERROR_HANDLE
+ * @param[out] handle_out Receives the handle the slot holds
+ * @return false for any other selector
+ */
+bool handle_table_std_handle(const ProcessHandles *handles, uint32_t selector,
+                             uint32_t *handle_out);
+
+/**
+ * @brief Point a standard handle slot at a value, which is not judged
+ *
+ * @return false for a selector that is not one of the three
+ */
+bool handle_table_set_std_handle(ProcessHandles *handles, uint32_t selector, uint32_t handle);
+
+/**
+ * @brief Close a handle, and drop the thread reference it held if it named one
+ *
+ * @param space The process's private arena, the loaded one
+ * @return false when the value names no open handle
+ */
+bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t handle);
+
+/**
+ * @brief Look up an open handle of any type
+ *
+ * @return The entry, or NULL
+ */
+const Win32HandleEntry *handle_table_find(const ProcessHandles *handles, uint32_t handle);
+
+/**
+ * @brief Look up an open handle that names a character device
+ *
+ * @return The entry, or NULL for a closed handle or one of another type
+ */
+const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, uint32_t handle);
+
+/**
+ * @brief Look up an open handle that names a thread
+ *
+ * @return The thread, or NULL for a closed handle or one of another type
+ */
+Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle);
+
+/**
+ * @brief Open a new handle to an object
+ *
+ * @return The handle, or WIN32_HANDLE_NONE when the table is full
+ */
+uint32_t handle_table_add(ProcessHandles *handles, win32_handle_type_t type, void *object);
+
+/**
+ * @brief Push out whatever the output device still holds
+ */
+void handle_table_flush_output(ProcessHandles *handles);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _HANDLE_TABLE_H_ */

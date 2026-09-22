@@ -9,6 +9,7 @@
 #include "app_load.h"
 #include "boot_info.h"
 #include "exports.h"
+#include "handle_table.h"
 #include "libk.h"
 #include "modules.h"
 #include "thread.h"
@@ -143,7 +144,8 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
     }
 
     if (input != NULL) {
-        process_set_input(process, boot_object_data(input), input->bytes.size);
+        handle_table_set_input(process_handles_of(process), boot_object_data(input),
+                               input->bytes.size);
     }
 
     /*

@@ -34,6 +34,7 @@ static const Suite suites[] = {
     {"pe", test_pe},
     {"imports", test_imports},
     {"handles", test_handles},
+    {"tls", test_tls},
     {"threads", test_threads},
     {"process_pool", test_process_pool},
     {"run_queue", test_run_queue},
