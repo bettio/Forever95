@@ -5690,6 +5690,7 @@ static const StatusCheck overlap_upper_checks[] = {
     {"mvp2_upper_posted_other", APP_GUI_OVERLAP_POSTED_OTHER},
     {"mvp2_upper_other_kept", APP_GUI_OVERLAP_OTHER_KEPT},
     {"mvp2_upper_on_top", APP_GUI_OVERLAP_ON_TOP},
+    {"mvp2_upper_invalidated_other", APP_GUI_OVERLAP_INVALIDATED_OTHER},
 };
 
 #define OVERLAP_UPPER_CHECKS_LEN (sizeof(overlap_upper_checks) / sizeof(overlap_upper_checks[0]))

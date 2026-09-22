@@ -496,8 +496,8 @@
 /*
  * The gui.mvp2 tests (TG23): two processes' windows overlapping. Both roles
  * report CLASS and PAINTED. The upper window reports FOUND_OTHER,
- * POSTED_OTHER, OTHER_KEPT and ON_TOP; the lower one REPAINTED,
- * POSTS_ARRIVED and ACTIVATION.
+ * POSTED_OTHER, OTHER_KEPT, ON_TOP and INVALIDATED_OTHER; the lower one
+ * REPAINTED, POSTS_ARRIVED and ACTIVATION.
  */
 #define APP_GUI_OVERLAP_CLASS 0x0001
 #define APP_GUI_OVERLAP_PAINTED 0x0002
@@ -508,5 +508,6 @@
 #define APP_GUI_OVERLAP_REPAINTED 0x0040
 #define APP_GUI_OVERLAP_POSTS_ARRIVED 0x0080
 #define APP_GUI_OVERLAP_ACTIVATION 0x0100
+#define APP_GUI_OVERLAP_INVALIDATED_OTHER 0x0200
 
 #endif /* _APP_CHECKS_H_ */

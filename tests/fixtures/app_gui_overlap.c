@@ -22,8 +22,10 @@
  *
  * The upper window uses the same class name in its own process, and tries
  * on the lower window what Q08SCOPE tried on another process's: it can find,
- * measure and post to it, but not destroy it. It then closes itself on a
- * timer, or faults in its window procedure.
+ * measure, post to and invalidate it, but not destroy it. What it
+ * invalidates lies wholly under itself, so the lower window paints text
+ * where none of it may show. It then closes itself on a timer, or faults in
+ * its window procedure.
  *
  * One bit per rule that held, with the app_checks signature (ADR-029).
  */
@@ -103,6 +105,7 @@ __declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int n
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetTopWindow(void *hWnd);
+__declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall TextOutA(void *hdc, int nXStart, int nYStart,
                                             const char *lpString, int cchString);
 
@@ -128,6 +131,12 @@ __declspec(dllimport) int __stdcall TextOutA(void *hdc, int nXStart, int nYStart
 #define LOG_CAP 64
 #define MAX_ROUNDS 4
 
+/* Part of the lower window's client that the upper window covers entirely. */
+#define UNDER_LEFT 160
+#define UNDER_TOP 80
+#define UNDER_RIGHT 300
+#define UNDER_BOTTOM 200
+
 /* An activation message as the check sees it: which, its state, and whether it names anyone. */
 typedef struct
 {
@@ -143,6 +152,7 @@ static void *own;
 static int first_paint_whole;
 static int paints;
 static int repaints_right;
+static int covered_paints_right;
 static int in_paint;
 static int inside_count;
 static unsigned int inside[4];
@@ -223,10 +233,17 @@ static void paint(void *hwnd)
                painted.fErase == 0 && inside_count == 3 && inside[0] == WM_NCPAINT &&
                inside[1] == WM_GETTEXT && inside[2] == WM_ERASEBKGND) {
         repaints_right++;
+    } else if (painted.rcPaint.left == UNDER_LEFT && painted.rcPaint.top == UNDER_TOP &&
+               painted.rcPaint.right == UNDER_RIGHT && painted.rcPaint.bottom == UNDER_BOTTOM &&
+               painted.fErase == 0 && inside_count == 0) {
+        covered_paints_right++;
     }
     paints++;
 
     TextOutA(painted.hdc, 10, 10, upper ? "upper window" : "lower window", 12);
+    if (!upper) {
+        TextOutA(painted.hdc, UNDER_LEFT + 10, UNDER_TOP + 20, "under the other", 15);
+    }
     EndPaint(hwnd, &painted);
 }
 
@@ -336,11 +353,15 @@ static int activation_as_expected(void)
     return at == heard_count;
 }
 
-/* Q08SCOPE, on another process's window: found, measured and posted to, never destroyed. */
+/*
+ * Q08SCOPE, on another process's window: found, measured, posted to and
+ * invalidated, never destroyed.
+ */
 static unsigned long try_the_other(void *other)
 {
     unsigned long bits = 0;
     RECT rect;
+    RECT under;
 
     if (other != 0 && IsWindow(other) && GetWindowRect(other, &rect) && rect.left == 40 &&
         rect.top == 40 && rect.right == 360 && rect.bottom == 280) {
@@ -348,6 +369,13 @@ static unsigned long try_the_other(void *other)
     }
     if (other != 0 && PostMessageA(other, WM_MARK, MARK_VALUE, 0)) {
         bits |= APP_GUI_OVERLAP_POSTED_OTHER;
+    }
+    under.left = UNDER_LEFT;
+    under.top = UNDER_TOP;
+    under.right = UNDER_RIGHT;
+    under.bottom = UNDER_BOTTOM;
+    if (other != 0 && InvalidateRect(other, &under, 0)) {
+        bits |= APP_GUI_OVERLAP_INVALIDATED_OTHER;
     }
     SetLastError(0);
     if (other != 0 && !DestroyWindow(other) && GetLastError() == 0 && IsWindow(other)) {
@@ -418,7 +446,8 @@ void mainCRTStartup(void)
     if (first_paint_whole) {
         bits |= APP_GUI_OVERLAP_PAINTED;
     }
-    if (!upper && rounds <= MAX_ROUNDS && repaints_right == rounds && paints == rounds + 1) {
+    if (!upper && rounds <= MAX_ROUNDS && repaints_right == rounds &&
+        covered_paints_right == rounds && paints == 2 * rounds + 1) {
         bits |= APP_GUI_OVERLAP_REPAINTED;
     }
     if (!upper && marks == rounds) {

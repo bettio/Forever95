@@ -16,3 +16,4 @@ SetTimer@16
 IsWindow@4
 GetWindowRect@8
 GetTopWindow@4
+InvalidateRect@12

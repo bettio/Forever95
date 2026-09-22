@@ -11,10 +11,10 @@ set(FOREVER95_SCENE_MVP1_SHA256 "94c594497e7fc49bddb6a1408f8fa14ccc76e7172cabaa1
 # Scenes C and D, two processes' windows overlapping and the lower one alone
 # again, repainted (ADR-078); both inspected as PNGs before they were pinned.
 set(FOREVER95_SCENE_MVP2_C_SHA256 "9b5f5361dd913b88f51a6aa04ea03c78e185ac3aa64b6afcd8ec112cf593ea1a")
-set(FOREVER95_SCENE_MVP2_D_SHA256 "a217ee9338729d829388273d0dbaa82f82f45c12c4c6c91c2e442588adae9d9d")
+set(FOREVER95_SCENE_MVP2_D_SHA256 "25010fe2d31942733d9c6510d1a0e4f69ad90acd293818817202f817bb3b33b1")
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
-set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "fb71f5ce80b4f692a01c0c0cdd95c94ee61aafc1c8915b33c9d13c11ac83423b")
+set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "2aebfde4e7214bcbcdbc4907475cabe715a0588cbacc36ab38762b7650650c36")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3908,6 +3908,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         "CHECK: mvp2_upper_posted_other PASS"
         "CHECK: mvp2_upper_other_kept PASS"
         "CHECK: mvp2_upper_on_top PASS"
+        "CHECK: mvp2_upper_invalidated_other PASS"
         "CHECK: mvp2_rounds PASS"
         "CHECK: mvp2_lower_waited PASS"
         "CHECK: mvp2_scenes PASS"
