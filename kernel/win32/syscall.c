@@ -69,6 +69,20 @@ static SyscallOrigins origins;
 /* Whether a program may park its thread and hand the CPU back (ADR-059). */
 static bool yield_allowed;
 
+/* Whether a program may measure copy lifetimes (ADR-065). */
+static bool copy_probe_allowed;
+
+/* What SYSCALL_COPY_PROBE reads from the program, every field a user address or a count. */
+typedef struct
+{
+    uint32_t source;
+    uint32_t size;
+    uint32_t destination;
+    uint32_t callback;
+} CopyProbeRequest;
+
+#define COPY_PROBE_MAX_SIZE 64U
+
 /*
  * The CPU put the frame where the TSS told it to, so a frame from ring 3 that
  * is anywhere but right below the stack the thread's state says it enters on
@@ -117,6 +131,37 @@ static bool find_body(uint32_t id, SyscallBody *body_out, uint32_t *arg_bytes_ou
     return true;
 }
 
+/*
+ * Everything the probe uses after the callback and the yield is its own copy:
+ * the request included, since the program may rewrite that too. Only the
+ * destination is touched afterwards, and only through a copy that checks it
+ * again then.
+ */
+static uint32_t serve_copy_probe(TrapFrame *frame)
+{
+    CopyProbeRequest request;
+    uint8_t data[COPY_PROBE_MAX_SIZE];
+
+    if (!process_copy_in(&request, (const void *) (uintptr_t) frame->ecx, sizeof(request)) ||
+        request.size > COPY_PROBE_MAX_SIZE ||
+        !process_copy_in(data, (const void *) (uintptr_t) request.source, request.size)) {
+        return 0;
+    }
+
+    if (request.callback != 0) {
+        uint32_t argument = request.source;
+        uint32_t ignored;
+
+        if (!process_call_user(request.callback, &argument, 1, &ignored)) {
+            return 0;
+        }
+    }
+
+    scheduler_yield(frame);
+
+    return process_copy_out((void *) (uintptr_t) request.destination, data, request.size) ? 1 : 0;
+}
+
 /* Their arguments are in registers: nothing called them, so nothing pushed any. */
 static void serve_private(TrapFrame *frame, uint32_t id)
 {
@@ -146,6 +191,15 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_YIELD:
         scheduler_yield(frame);
+        return;
+
+    case SYSCALL_COPY_PROBE:
+        if (!copy_probe_allowed) {
+            refuse(id);
+        }
+        thread_current()->serving = frame;
+        frame->eax = serve_copy_probe(frame);
+        thread_current()->serving = NULL;
         return;
 
     case SYSCALL_TICKS:
@@ -232,6 +286,11 @@ TrapFrame *syscall_frame(void)
     Thread *thread = thread_current();
 
     return thread != NULL ? thread->serving : NULL;
+}
+
+void syscall_allow_copy_probe(bool allowed)
+{
+    copy_probe_allowed = allowed;
 }
 
 void syscall_allow_yield(bool allowed)

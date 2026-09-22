@@ -414,6 +414,16 @@
 #define APP_CRITSEC_FREED 0x0020
 
 /*
+ * The user.copy_lifetime test (TG20): what the copy probe copied in survives
+ * the program scribbling over it from a callback and from another thread,
+ * and the copy out checks its destination again.
+ */
+#define APP_COPY_CALLBACK 0x0001
+#define APP_COPY_BLOCK 0x0002
+#define APP_COPY_REVALIDATED 0x0004
+#define APP_COPY_REFUSED 0x0008
+
+/*
  * The thread.fault_isolated test (TG18): where the bad thread writes, the
  * start of the kernel's image through the supervisor direct map, and what.
  */

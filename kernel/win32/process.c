@@ -110,32 +110,49 @@ static Win32Process *current(void)
 }
 
 /*
- * LoadLibraryA and FreeLibrary run a DllMain in the middle of serving the
- * program, so the call goes out from the gate into ring 3 and comes back
- * through it (ADR-058). The arguments go below the program's stack pointer as
- * a __stdcall caller would push them, with the startup code's callback return
- * as the return address. lpvReserved is NULL, which is how a DllMain tells
- * these apart from the attach and detach the startup code sends (ADR-044).
+ * The arguments go below the program's stack pointer as a __stdcall caller
+ * would push them, with the startup code's callback return as the return
+ * address (ADR-058).
  */
-static bool call_entry_for_library(const Module *module, uint32_t reason)
+bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, uint32_t *result_out)
 {
     TrapFrame *caller = syscall_frame();
 
     if (caller == NULL) {
-        panic("a DllMain was due outside the syscall gate");
+        panic("a call into the program was due outside the syscall gate");
     }
 
-    uint32_t words[] = {k32_image_user_code_address(USER_STARTUP_CALLBACK_RETURN),
-                        module->image.base, reason, 0};
-    uint32_t user_esp = caller->user_esp - (uint32_t) sizeof(words);
-    uint32_t result;
+    if (count > PROCESS_CALL_USER_ARGUMENTS) {
+        panic("a call into the program was given too many arguments");
+    }
 
-    if (!user_copy_to(process_space(), user_esp, words, sizeof(words))) {
+    uint32_t words[1 + PROCESS_CALL_USER_ARGUMENTS];
+    uint32_t size = (uint32_t) ((1 + count) * sizeof(words[0]));
+    uint32_t user_esp = caller->user_esp - size;
+
+    words[0] = k32_image_user_code_address(USER_STARTUP_CALLBACK_RETURN);
+    memcpy(&words[1], arguments, count * sizeof(words[0]));
+
+    if (!user_copy_to(process_space(), user_esp, words, size)) {
         process_abort("syscall stack");
     }
 
-    if (!thread_call_user(module->image.base + module->headers.address_of_entry_point, user_esp,
-                          &result)) {
+    return thread_call_user(eip, user_esp, result_out);
+}
+
+/*
+ * LoadLibraryA and FreeLibrary run a DllMain in the middle of serving the
+ * program, so the call goes out from the gate into ring 3 and comes back
+ * through it (ADR-058). lpvReserved is NULL, which is how a DllMain tells
+ * these apart from the attach and detach the startup code sends (ADR-044).
+ */
+static bool call_entry_for_library(const Module *module, uint32_t reason)
+{
+    uint32_t arguments[] = {module->image.base, reason, 0};
+    uint32_t result;
+
+    if (!process_call_user(module->image.base + module->headers.address_of_entry_point, arguments,
+                           sizeof(arguments) / sizeof(arguments[0]), &result)) {
         process_abort("DllMain depth");
     }
 

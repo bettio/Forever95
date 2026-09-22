@@ -182,6 +182,25 @@ bool process_copy_in(void *dest, const void *pointer, uint32_t size);
  */
 bool process_copy_out(void *pointer, const void *src, uint32_t size);
 
+/* The most arguments process_call_user passes: DllMain's three, and a spare. */
+#define PROCESS_CALL_USER_ARGUMENTS 4
+
+/**
+ * @brief Call a __stdcall function of the program from inside the gate
+ *
+ * The call runs in ring 3 on the program's own stack, below where it entered
+ * the gate, and may enter the gate again. Anything the kernel read from the
+ * program before the call has to be copied in by then, and anything it will
+ * write afterwards checked again (ADR-065).
+ *
+ * @param eip Where to call
+ * @param arguments What to pass, first argument first
+ * @param count How many, at most PROCESS_CALL_USER_ARGUMENTS
+ * @param[out] result_out Receives EAX as the function returned it
+ * @return false when the thread is already as deep in such calls as it can go
+ */
+bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, uint32_t *result_out);
+
 /**
  * @brief Copy a string the program handed the kernel
  *

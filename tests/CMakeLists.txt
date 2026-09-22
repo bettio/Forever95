@@ -3106,6 +3106,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG20's copy discipline: what the kernel copied in from a program
+    # survives the program scribbling over it and freeing it from a callback
+    # and from another thread, and the copy out checks its destination again.
+    forever95_build_pe_fixture(
+        NAME app_copy_probe
+        SOURCE app_copy_probe.c
+        DEF kernel32_copy_probe.def
+        PROFILE minimal
+        OUT_VARIABLE copy_probe_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.copy_lifetime
+        ALSO_CPU 486
+        APP "${copy_probe_fixture}"
+        LABELS "mm;thread;win32"
+        EXPECT
+            "TEST_BEGIN: user.copy_lifetime"
+            "CHECK: thread_exited PASS"
+            "CHECK: copy_survives_callback PASS"
+            "CHECK: copy_survives_block PASS"
+            "CHECK: copy_out_revalidated PASS"
+            "CHECK: copy_in_refused PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # TG18's critical sections (spec section 12.3): two threads adding to one
     # counter with a yield between each read and its write, and nothing lost.
     forever95_build_pe_fixture(

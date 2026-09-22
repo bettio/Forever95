@@ -261,6 +261,12 @@
 #define THREAD_FAULT_ISOLATED_SUITE "thread.fault_isolated"
 
 /*
+ * TG20: what the kernel copied in from a program outlives the program
+ * rewriting and freeing it from a callback and from another thread.
+ */
+#define USER_COPY_LIFETIME_SUITE "user.copy_lifetime"
+
+/*
  * TG18, and the end of the protected-runtime specification (section 26):
  * every part of it in one boot, one program or pair after another, each held
  * to its own suite's checks, and every frame back at the end.
@@ -5368,6 +5374,15 @@ static const StatusCheck critsec_checks[] = {
 
 #define CRITSEC_CHECKS_LEN (sizeof(critsec_checks) / sizeof(critsec_checks[0]))
 
+static const StatusCheck copy_lifetime_checks[] = {
+    {"copy_survives_callback", APP_COPY_CALLBACK},
+    {"copy_survives_block", APP_COPY_BLOCK},
+    {"copy_out_revalidated", APP_COPY_REVALIDATED},
+    {"copy_in_refused", APP_COPY_REFUSED},
+};
+
+#define COPY_LIFETIME_CHECKS_LEN (sizeof(copy_lifetime_checks) / sizeof(copy_lifetime_checks[0]))
+
 /* Every thread and frame a finished process had, given back by its reap. */
 static void check_reaped(const SuiteContext *context, Win32Process *const *processes,
                          size_t processes_len, PhysSnapshot baseline)
@@ -5464,6 +5479,25 @@ static void run_thread_tls_checks(const SuiteContext *context)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     Win32Process *process = run_status_program(context, tls_checks, TLS_CHECKS_LEN);
+
+    if (process != NULL) {
+        check_reaped(context, &process, 1, baseline);
+    }
+}
+
+/*
+ * The probe is private and only this suite allows it. A copy the probe could
+ * not make comes back as a refusal, so the program runs to its exit whatever
+ * it did to its memory.
+ */
+static void run_user_copy_lifetime_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    syscall_allow_copy_probe(true);
+    Win32Process *process =
+        run_status_program(context, copy_lifetime_checks, COPY_LIFETIME_CHECKS_LEN);
+    syscall_allow_copy_probe(false);
 
     if (process != NULL) {
         check_reaped(context, &process, 1, baseline);
@@ -5927,6 +5961,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_critsec_checks(context);
     } else if (strcmp(name, THREAD_FAULT_ISOLATED_SUITE) == 0) {
         run_thread_fault_isolated_checks(context);
+    } else if (strcmp(name, USER_COPY_LIFETIME_SUITE) == 0) {
+        run_user_copy_lifetime_checks(context);
     } else if (strcmp(name, FINISH_LINE_SUITE) == 0) {
         run_finish_line_checks(context);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {

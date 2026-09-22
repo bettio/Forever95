@@ -69,6 +69,14 @@ typedef struct
 } SyscallOrigins;
 
 /**
+ * @brief Let a program use SYSCALL_COPY_PROBE
+ *
+ * Only the test that measures copy lifetimes allows it; otherwise the call
+ * stops the program like any unknown ID.
+ */
+void syscall_allow_copy_probe(bool allowed);
+
+/**
  * @brief Let a program park its thread through SYSCALL_CONTROLLER_YIELD
  *
  * Only a test controller that resumes what parks allows it. Otherwise the

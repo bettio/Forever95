@@ -85,6 +85,16 @@ extern "C" {
  */
 #define SYSCALL_WAIT_THREAD 0xF008
 
+/*
+ * A test program's way of showing that what the kernel copied in outlives a
+ * call back into the program and a block (ADR-065). ECX points at a
+ * CopyProbeRequest. The kernel copies the request and the source in, calls
+ * the callback if there is one, yields, and copies what it holds out to the
+ * destination; EAX is 1 when it could, 0 when it could not. The test
+ * controller has to allow it first.
+ */
+#define SYSCALL_COPY_PROBE 0xF009
+
 #ifdef __cplusplus
 }
 #endif
