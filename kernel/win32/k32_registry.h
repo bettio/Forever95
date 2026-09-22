@@ -71,7 +71,8 @@ extern "C" {
     X(VirtualProtect, 16)                                                                          \
     X(VirtualQuery, 12)                                                                            \
     X(GetSystemInfo, 4)                                                                            \
-    X(GlobalMemoryStatus, 4)
+    X(GlobalMemoryStatus, 4)                                                                       \
+    X(SetLastError, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

@@ -38,3 +38,12 @@ DWORD WINAPI k32_GetLastError(void)
 {
     return thread_last_error();
 }
+
+/*
+ * Any value is stored as given: Win32 lets a program keep its own codes there,
+ * and FS:[0x0C] has to read back exactly what was set (ADR-013).
+ */
+void WINAPI k32_SetLastError(DWORD dwErrCode)
+{
+    thread_set_last_error(dwErrCode);
+}

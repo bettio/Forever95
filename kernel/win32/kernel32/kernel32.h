@@ -75,6 +75,8 @@ DWORD WINAPI k32_GetVersion(void);
 
 DWORD WINAPI k32_GetLastError(void);
 
+void WINAPI k32_SetLastError(DWORD dwErrCode);
+
 UINT WINAPI k32_GetACP(void);
 
 UINT WINAPI k32_GetOEMCP(void);

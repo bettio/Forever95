@@ -1707,6 +1707,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: syscall_preserves PASS"
             "CHECK: syscall_write PASS"
             "CHECK: syscall_last_error PASS"
+            "CHECK: set_last_error PASS"
             "CHECK: stack_balance PASS"
             "CHECK: syscalls_dispatched PASS"
             "CHECK: kernel_stack_restored PASS"

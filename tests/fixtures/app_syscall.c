@@ -16,16 +16,25 @@
  * exactly the arguments gone from its stack (ADR-029, ADR-057).
  *
  * GetStdHandle is imported as well, so the handle the thunk returns can be
- * compared with the one the import table's own call returns.
+ * compared with the one the import table's own call returns. SetLastError
+ * and GetLastError are imported too, and called the ordinary way: the value
+ * set has to be the one GetLastError returns and the one the thread block
+ * holds at FS:[0x0C], which the kernel writes on the program's behalf.
  */
 
 #include "app_checks.h"
 
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long nStdHandle);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define STD_OUTPUT_HANDLE ((unsigned long) -11)
 #define ERROR_INVALID_HANDLE 6
+
+/* A code no entry point sets, so reading it back can only mean it was stored. */
+#define PROGRAM_ERROR 0x20001234UL
+#define TEB_LAST_ERROR 0x0C
 
 #define KERNEL32_BASE ((const unsigned char *) 0xBFF70000)
 
@@ -168,6 +177,27 @@ static unsigned long app_stack_pointer(void)
     return esp;
 }
 
+static unsigned long last_error_slot(void)
+{
+    unsigned long value;
+
+    __asm__ __volatile__("movl %%fs:%c1, %0" : "=r"(value) : "i"(TEB_LAST_ERROR));
+
+    return value;
+}
+
+static int set_last_error_is_stored(void)
+{
+    unsigned long before = app_stack_pointer();
+
+    SetLastError(PROGRAM_ERROR);
+
+    unsigned long after = app_stack_pointer();
+
+    return before == after && GetLastError() == PROGRAM_ERROR &&
+           last_error_slot() == PROGRAM_ERROR;
+}
+
 static const char message[] = "SYSCALL-THUNKS\r\n";
 
 void mainCRTStartup(void)
@@ -214,6 +244,10 @@ void mainCRTStartup(void)
 
     if (!refused && get_last_error() == ERROR_INVALID_HANDLE) {
         checks |= APP_SYSCALL_LAST_ERROR;
+    }
+
+    if (set_last_error_is_stored()) {
+        checks |= APP_SYSCALL_SET_LAST_ERROR;
     }
 
     if ((probe & STACK_RESTORED) != 0 && before == after) {

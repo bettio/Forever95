@@ -2847,6 +2847,7 @@ static void run_syscall_checks(const SuiteContext *context)
         {"syscall_preserves", APP_SYSCALL_PRESERVED},
         {"syscall_write", APP_SYSCALL_WRITE},
         {"syscall_last_error", APP_SYSCALL_LAST_ERROR},
+        {"set_last_error", APP_SYSCALL_SET_LAST_ERROR},
         {"stack_balance", APP_SYSCALL_STACK_BALANCE},
     };
 
