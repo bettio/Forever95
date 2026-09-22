@@ -237,6 +237,12 @@
 #define THREAD_API_SUITE "thread.api"
 #define THREAD_EXIT_LAST_SUITE "thread.exit_last"
 
+/*
+ * TG18: a timed wait the timer has to end, with every thread of the boot
+ * blocked meanwhile, so the kernel idles until it does.
+ */
+#define THREAD_TIMEOUT_SUITE "thread.timeout"
+
 /* TG18: two processes at once, each with a CreateThread worker, moved on by the timer. */
 #define THREAD_PROCESSES_SUITE "thread.processes"
 
@@ -5273,6 +5279,16 @@ static void report_status_checks(const StatusCheck *checks, size_t checks_len, u
     }
 }
 
+static const StatusCheck timeout_checks[] = {
+    {"timeout_polled", APP_TIMEOUT_POLLED},
+    {"timeout_expired", APP_TIMEOUT_EXPIRED},
+    {"timeout_waited", APP_TIMEOUT_WAITED},
+    {"timeout_still_active", APP_TIMEOUT_STILL_ACTIVE},
+    {"timeout_signalled", APP_TIMEOUT_SIGNALLED},
+};
+
+#define TIMEOUT_CHECKS_LEN (sizeof(timeout_checks) / sizeof(timeout_checks[0]))
+
 /* Every thread and frame a finished process had, given back by its reap. */
 static void check_reaped(const SuiteContext *context, Win32Process *const *processes,
                          size_t processes_len, PhysSnapshot baseline)
@@ -5335,6 +5351,47 @@ static void run_thread_api_checks(const SuiteContext *context, bool exit_last)
     } else {
         report_status_checks(thread_checks, THREAD_CHECKS_LEN, status);
     }
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
+ * While the program's timed wait runs, its other thread waits for good, so
+ * nothing at all can run: the controller idles, and the ticks that end the
+ * wait arrive in its idle loop. None of them may find the kernel at work.
+ */
+static void run_thread_timeout_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: sched ticks=");
+    serial_write_dec(stats->ticks);
+    serial_write(" idle_ticks=");
+    serial_write_dec(stats->idle_ticks);
+    serial_write(" kernel_ticks=");
+    serial_write_dec(stats->kernel_ticks);
+    serial_write(" timeouts=");
+    serial_write_dec(stats->timeouts);
+    serial_putc('\n');
+
+    process_make_current(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+    qemu_test_check("sched_idled", stats->idle_ticks > 0);
+    qemu_test_check("sched_timed_out", stats->timeouts > 0);
+    qemu_test_check("timer_kernel_ticks", stats->kernel_ticks == 0);
+    report_status_checks(timeout_checks, TIMEOUT_CHECKS_LEN, process_exit_code());
 
     check_reaped(context, &process, 1, baseline);
 }
@@ -5586,6 +5643,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_api_checks(context, false);
     } else if (strcmp(name, THREAD_EXIT_LAST_SUITE) == 0) {
         run_thread_api_checks(context, true);
+    } else if (strcmp(name, THREAD_TIMEOUT_SUITE) == 0) {
+        run_thread_timeout_checks(context);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {
         run_thread_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {

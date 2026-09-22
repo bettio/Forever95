@@ -2154,6 +2154,12 @@ forever95_add_w95t_test(P12LERR
     "2f2a9176a58b37f6ec436f9de56b392b4b0bc58e1c9ca919a3bd08a5565d8b7f")
 forever95_add_w95t_test(P13BASE
     "e9b57f162140d57b8148051ccdfd029179218c37d8e2cca99b295a7eaa9a6479")
+# Windows 95 printed the TID it gave the worker; the value is the kernel's own
+# here.
+forever95_add_w95t_test(T01THRD
+    "a8b5818fa20bffd6b980c6a6f92769acc3d6ce3d34aafacbc2cbe865b7afbcbb"
+    UNTIL "tid=0x"
+    ALSO_CPU 486)
 forever95_add_w95t_test(I01HELLO
     "70c2abb50b69b3bd7e6b3947b52cd16caa69926c49830a4db9d75e744fbf99c9")
 forever95_add_w95t_test(I02ECHO
@@ -3017,6 +3023,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: thread_exited PASS"
             "CHECK: thread_primary_ended PASS"
             "CHECK: thread_last_status PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # TG18's timed waits (spec section 11.6): one only the timer can end,
+    # with every thread blocked and the kernel idle meanwhile.
+    forever95_build_pe_fixture(
+        NAME app_timeout
+        SOURCE app_timeout.c
+        DEF kernel32_timeout.def
+        PROFILE minimal
+        OUT_VARIABLE timeout_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.timeout
+        ALSO_CPU 486
+        APP "${timeout_fixture}"
+        LABELS "thread;sched;win32"
+        EXPECT
+            "TEST_BEGIN: thread.timeout"
+            "CHECK: thread_exited PASS"
+            "CHECK: sched_idled PASS"
+            "CHECK: sched_timed_out PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "CHECK: timeout_polled PASS"
+            "CHECK: timeout_expired PASS"
+            "CHECK: timeout_waited PASS"
+            "CHECK: timeout_still_active PASS"
+            "CHECK: timeout_signalled PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

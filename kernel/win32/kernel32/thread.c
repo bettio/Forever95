@@ -106,10 +106,14 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
     return TRUE;
 }
 
+/* The timer's period, which is what a timeout is counted in (ADR-061). */
+#define MILLISECONDS_PER_TICK 10U
+
 /*
  * Only a thread is a waitable object here (spec section 12.4), and it is
  * signalled once it has ended. Waiting for the calling thread itself is
- * allowed, as Win32 allows it, and only ever times out.
+ * allowed, as Win32 allows it, and only ever times out. A timeout is rounded
+ * up to whole ticks, so a wait never gives up on fewer ticks than asked for.
  */
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 {
@@ -128,12 +132,10 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
         return WAIT_TIMEOUT;
     }
 
-    if (dwMilliseconds != INFINITE) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
-        return WAIT_FAILED;
-    }
+    uint32_t ticks = dwMilliseconds == INFINITE
+                         ? THREAD_NO_DEADLINE
+                         : dwMilliseconds / MILLISECONDS_PER_TICK +
+                               (dwMilliseconds % MILLISECONDS_PER_TICK != 0 ? 1 : 0);
 
-    thread_wait_for_end(target);
-
-    return WAIT_OBJECT_0;
+    return thread_wait_for_end(target, ticks) ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
 }

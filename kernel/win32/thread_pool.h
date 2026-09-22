@@ -63,6 +63,10 @@ typedef struct
     /* The TID waited for. */
     uint32_t target;
     uint32_t result;
+    /* The tick the wait gives up at, if it gives up at all, and whether it did. */
+    bool has_deadline;
+    uint32_t deadline;
+    bool timed_out;
 } ThreadWait;
 
 #define THREAD_USER_CALL_DEPTH 4

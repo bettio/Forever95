@@ -122,6 +122,21 @@ static inline void cpu_halt(void)
 }
 
 /**
+ * @brief Wait with interrupts on until one arrives, then turn them off again
+ *
+ * The instruction after STI still runs with interrupts off, so an interrupt
+ * that became pending just before cannot slip in between and leave HLT
+ * waiting for the one after it.
+ */
+static inline void cpu_idle(void)
+{
+    __asm__ __volatile__("sti\n\t"
+                         "hlt\n\t"
+                         "cli" ::
+                             : "memory");
+}
+
+/**
  * @brief Stop executing permanently
  *
  * Interrupts are disabled before halting, so no interrupt can resume execution.

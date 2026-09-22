@@ -37,6 +37,12 @@ static bool reschedule;
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
 
+/*
+ * The controller is in cpu_idle: every thread left is blocked, and one of
+ * them waits for a deadline only the timer can bring (ADR-062).
+ */
+static bool idling;
+
 static void record(const Thread *next)
 {
     stats.trace[stats.switches % SCHEDULER_TRACE_LEN] = next->tid;
@@ -143,9 +149,36 @@ void scheduler_remove(const Thread *thread)
     run_queue_remove(&run_queue, thread);
 }
 
+/*
+ * The one place the kernel runs with interrupts on: between two switches, on
+ * the controller's own stack, with no work half done. A tick here only moves
+ * time on and may end a wait; it never switches, since it did not come from
+ * ring 3.
+ */
+static void run_until_none_can(void)
+{
+    for (;;) {
+        Thread *next = run_queue_pop(&run_queue);
+
+        if (next != NULL) {
+            switch_to(NULL, &runner_context, next);
+            continue;
+        }
+
+        if (!thread_any_deadline()) {
+            return;
+        }
+
+        idling = true;
+        cpu_idle();
+        idling = false;
+    }
+}
+
 void scheduler_enter(Thread *thread)
 {
     switch_to(NULL, &runner_context, thread);
+    run_until_none_can();
 }
 
 void scheduler_run(void)
@@ -216,10 +249,19 @@ void scheduler_wake(Thread *thread, uint32_t result)
 
     thread->state = ThreadReady;
     thread->wait.kind = ThreadWaitNone;
+    thread->wait.has_deadline = false;
     thread->wait.result = result;
     stats.wakes++;
 
     scheduler_add(thread);
+}
+
+void scheduler_time_out(Thread *thread)
+{
+    thread->wait.timed_out = true;
+    stats.timeouts++;
+
+    scheduler_wake(thread, 0);
 }
 
 void scheduler_leave(void)
@@ -241,8 +283,14 @@ void scheduler_tick(const TrapFrame *frame)
     ticks++;
     stats.ticks++;
 
+    thread_expire_deadlines(ticks);
+
     if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 0) {
-        stats.kernel_ticks++;
+        if (idling) {
+            stats.idle_ticks++;
+        } else {
+            stats.kernel_ticks++;
+        }
         return;
     }
 

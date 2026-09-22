@@ -234,15 +234,33 @@ __attribute__((noreturn)) void thread_return(uint32_t exit_code);
  */
 bool thread_others_live(const Win32Process *process, const Thread *thread);
 
+/* The wait thread_wait_for_end makes when it is given no deadline. */
+#define THREAD_NO_DEADLINE 0U
+
 /**
  * @brief Block the running thread, from inside the gate, until a thread ends
+ *        or a number of ticks has passed
  *
- * The thread waited for may be the running one itself, which then waits for
- * good, as a Win32 thread waiting on its own handle does.
+ * The thread waited for may be the running one itself, which then only ever
+ * times out, as a Win32 thread waiting on its own handle does.
  *
  * @param target A thread of the running thread's process that has not ended
+ * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
+ * @return Whether the thread ended, rather than the time running out
  */
-void thread_wait_for_end(const Thread *target);
+bool thread_wait_for_end(const Thread *target, uint32_t ticks);
+
+/**
+ * @brief Whether any blocked thread waits with a deadline
+ */
+bool thread_any_deadline(void);
+
+/**
+ * @brief End every wait whose deadline is at or before a tick
+ *
+ * @param now The tick count
+ */
+void thread_expire_deadlines(uint32_t now);
 
 /**
  * @brief Give up one handle's hold on a thread

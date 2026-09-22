@@ -45,9 +45,16 @@ typedef struct
     /* How many switches had to load another process's directory. */
     uint32_t space_loads;
 
-    /* Timer ticks, and how many of them found the CPU in ring 0. */
+    /*
+     * Timer ticks; how many found the kernel at work in ring 0, which is
+     * never meant to happen; and how many found it idle, waiting for a
+     * deadline with nothing to run.
+     */
     uint32_t ticks;
     uint32_t kernel_ticks;
+    uint32_t idle_ticks;
+    /* Waits a tick ended because their deadline had passed. */
+    uint32_t timeouts;
 
     /* The TID each switch went to, oldest first once it has wrapped. */
     uint32_t trace[SCHEDULER_TRACE_LEN];
@@ -117,6 +124,13 @@ void scheduler_block(void);
  * @param result What its wait comes to, left in its wait record
  */
 void scheduler_wake(Thread *thread, uint32_t result);
+
+/**
+ * @brief Queue a blocked thread again because its wait's deadline has passed
+ *
+ * @param thread A ThreadBlocked thread whose wait has a deadline
+ */
+void scheduler_time_out(Thread *thread);
 
 /**
  * @brief Give the CPU up for good or until resumed, from a thread that has stopped

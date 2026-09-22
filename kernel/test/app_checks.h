@@ -370,4 +370,18 @@
 #define APP_THREADS_FLAGS 0x0080
 #define APP_THREADS_ARGUMENT 0x0100
 
+/*
+ * The thread.timeout test (TG18): a wait that runs out on a thread that never
+ * ends, with every thread blocked meanwhile, and one that ends long before
+ * its deadline.
+ */
+#define APP_TIMEOUT_MILLISECONDS 45UL
+#define APP_TIMEOUT_TICKS 5UL
+
+#define APP_TIMEOUT_EXPIRED 0x0001
+#define APP_TIMEOUT_WAITED 0x0002
+#define APP_TIMEOUT_STILL_ACTIVE 0x0004
+#define APP_TIMEOUT_SIGNALLED 0x0008
+#define APP_TIMEOUT_POLLED 0x0010
+
 #endif /* _APP_CHECKS_H_ */

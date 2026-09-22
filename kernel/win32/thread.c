@@ -349,11 +349,46 @@ bool thread_others_live(const Win32Process *process, const Thread *thread)
     return false;
 }
 
-void thread_wait_for_end(const Thread *target)
+bool thread_wait_for_end(const Thread *target, uint32_t ticks)
 {
-    current_thread->wait.kind = ThreadWaitThread;
-    current_thread->wait.target = target->tid;
+    ThreadWait *wait = &current_thread->wait;
+
+    wait->kind = ThreadWaitThread;
+    wait->target = target->tid;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
     scheduler_block();
+
+    return !wait->timed_out;
+}
+
+static bool waits_with_deadline(const Thread *thread)
+{
+    return thread->state == ThreadBlocked && thread->wait.has_deadline;
+}
+
+bool thread_any_deadline(void)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        if (waits_with_deadline(&thread_pool.threads[i])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Compared as a difference, so a count that wraps between the two still orders them. */
+void thread_expire_deadlines(uint32_t now)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (waits_with_deadline(thread) && (int32_t) (now - thread->wait.deadline) >= 0) {
+            scheduler_time_out(thread);
+        }
+    }
 }
 
 static bool reclaimable_now(const Thread *thread)
@@ -408,6 +443,7 @@ uint32_t thread_wait(uint32_t tid)
 
     current->wait.kind = ThreadWaitThread;
     current->wait.target = tid;
+    current->wait.has_deadline = false;
     scheduler_block();
 
     return current->wait.result;
