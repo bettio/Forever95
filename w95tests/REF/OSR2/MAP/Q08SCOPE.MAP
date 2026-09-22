@@ -1,0 +1,124 @@
+ Q08SCOPE
+
+ Timestamp is 6ab1bfb0 (Tue Sep 22 00:37:20 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00001d7cH .text                   CODE
+ 0002:00000000 00000900H .bss                    DATA
+ 0003:00000000 000001c9H .rdata                  DATA
+ 0004:00000000 00000732H .data                   DATA
+ 0005:00000000 00000028H .idata$2                DATA
+ 0005:00000028 00000014H .idata$3                DATA
+ 0005:0000003c 00000088H .idata$4                DATA
+ 0005:000000c4 00000088H .idata$5                DATA
+ 0005:0000014c 00000242H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:0000078f       _w95t_entry                0040178f f Q08SCOPE.OBJ
+ 0001:00000b66       _probe_begin               00401b66 f PROBE.OBJ
+ 0001:00000b8d       _probe_start               00401b8d f PROBE.OBJ
+ 0001:00000bc6       _probe_str                 00401bc6 f PROBE.OBJ
+ 0001:00000be9       _probe_u32                 00401be9 f PROBE.OBJ
+ 0001:00000c0c       _probe_s32                 00401c0c f PROBE.OBJ
+ 0001:00000c2f       _probe_hex                 00401c2f f PROBE.OBJ
+ 0001:00000c52       _probe_rect                00401c52 f PROBE.OBJ
+ 0001:00000cc2       _probe_point               00401cc2 f PROBE.OBJ
+ 0001:00000cfb       _probe_window              00401cfb f PROBE.OBJ
+ 0001:00000d27       _probe_set                 00401d27 f PROBE.OBJ
+ 0001:00000d61       _probe_end                 00401d61 f PROBE.OBJ
+ 0001:00000d71       _probe_name_window         00401d71 f PROBE.OBJ
+ 0001:00000f1f       _probe_phase               00401f1f f PROBE.OBJ
+ 0001:0000125a       _probe_trace               0040225a f PROBE.OBJ
+ 0001:00001739       _probe_result              00402739 f PROBE.OBJ
+ 0001:00001789       _probe_message_name        00402789 f PROBE.OBJ
+ 0001:000017de       _probe_check               004027de f PROBE.OBJ
+ 0001:00001818       _probe_zero                00402818 f PROBE.OBJ
+ 0001:0000190b       _probe_has_argument        0040290b f PROBE.OBJ
+ 0001:0000193b       _probe_argument_hex        0040293b f PROBE.OBJ
+ 0001:00001a01       _probe_exit                00402a01 f PROBE.OBJ
+ 0001:00001a48       _probe_finish              00402a48 f PROBE.OBJ
+ 0001:00001b50       _probe_format_hex          00402b50 f PROBESP.OBJ
+ 0001:00001bac       _probe_spawn_self          00402bac f PROBESP.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00406000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00406014   user32:USER32.dll
+ 0005:00000028       NULL_IMPORT_DESCRIPTOR     00406028   kernel32:KERNEL32.dll
+ 0005:000000c4       __imp__WaitForSingleObject@8 004060c4   kernel32:KERNEL32.dll
+ 0005:000000c8       __imp__GetLastError@0      004060c8   kernel32:KERNEL32.dll
+ 0005:000000cc       __imp__SetLastError@4      004060cc   kernel32:KERNEL32.dll
+ 0005:000000d0       __imp__Sleep@4             004060d0   kernel32:KERNEL32.dll
+ 0005:000000d4       __imp__GetCurrentProcessId@0 004060d4   kernel32:KERNEL32.dll
+ 0005:000000d8       __imp__GetCurrentThreadId@0 004060d8   kernel32:KERNEL32.dll
+ 0005:000000dc       __imp__CloseHandle@4       004060dc   kernel32:KERNEL32.dll
+ 0005:000000e0       __imp__GetExitCodeProcess@8 004060e0   kernel32:KERNEL32.dll
+ 0005:000000e4       __imp__GetModuleHandleA@4  004060e4   kernel32:KERNEL32.dll
+ 0005:000000e8       __imp__WriteFile@20        004060e8   kernel32:KERNEL32.dll
+ 0005:000000ec       __imp__GetStdHandle@4      004060ec   kernel32:KERNEL32.dll
+ 0005:000000f0       __imp__GetCommandLineA@0   004060f0   kernel32:KERNEL32.dll
+ 0005:000000f4       __imp__ExitProcess@4       004060f4   kernel32:KERNEL32.dll
+ 0005:000000f8       __imp__CreateProcessA@40   004060f8   kernel32:KERNEL32.dll
+ 0005:000000fc       __imp__GetModuleFileNameA@12 004060fc   kernel32:KERNEL32.dll
+ 0005:00000100       \177KERNEL32_NULL_THUNK_DATA 00406100   kernel32:KERNEL32.dll
+ 0005:00000104       __imp__DefWindowProcA@16   00406104   user32:USER32.dll
+ 0005:00000108       __imp__RegisterClassA@4    00406108   user32:USER32.dll
+ 0005:0000010c       __imp__LoadCursorA@8       0040610c   user32:USER32.dll
+ 0005:00000110       __imp__CreateWindowExA@48  00406110   user32:USER32.dll
+ 0005:00000114       __imp__DestroyWindow@4     00406114   user32:USER32.dll
+ 0005:00000118       __imp__DispatchMessageA@4  00406118   user32:USER32.dll
+ 0005:0000011c       __imp__TranslateMessage@4  0040611c   user32:USER32.dll
+ 0005:00000120       __imp__IsWindow@4          00406120   user32:USER32.dll
+ 0005:00000124       __imp__PeekMessageA@20     00406124   user32:USER32.dll
+ 0005:00000128       __imp__PostMessageA@16     00406128   user32:USER32.dll
+ 0005:0000012c       __imp__InvalidateRect@12   0040612c   user32:USER32.dll
+ 0005:00000130       __imp__FindWindowA@8       00406130   user32:USER32.dll
+ 0005:00000134       __imp__GetWindowThreadProcessId@8 00406134   user32:USER32.dll
+ 0005:00000138       __imp__GetClientRect@8     00406138   user32:USER32.dll
+ 0005:0000013c       __imp__GetWindowRect@8     0040613c   user32:USER32.dll
+ 0005:00000140       __imp__UpdateWindow@4      00406140   user32:USER32.dll
+ 0005:00000144       __imp__ShowWindow@8        00406144   user32:USER32.dll
+ 0005:00000148       \177USER32_NULL_THUNK_DATA 00406148   user32:USER32.dll
+
+ entry point at        0001:0000078f
+
+ Static symbols
+
+ 0001:000007d0       _probe_putc                004017d0 f PROBE.OBJ
+ 0001:0000080c       _probe_puts                0040180c f PROBE.OBJ
+ 0001:00000852       _probe_put_u32             00401852 f PROBE.OBJ
+ 0001:000008d9       _probe_put_s32             004018d9 f PROBE.OBJ
+ 0001:00000917       _probe_put_hex_digits      00401917 f PROBE.OBJ
+ 0001:00000964       _probe_put_hex             00401964 f PROBE.OBJ
+ 0001:0000098a       _probe_put_text            0040198a f PROBE.OBJ
+ 0001:00000a0b       _probe_write               00401a0b f PROBE.OBJ
+ 0001:00000a64       _probe_key                 00401a64 f PROBE.OBJ
+ 0001:00000a8f       _probe_window_name         00401a8f f PROBE.OBJ
+ 0001:00000aff       _probe_put_value           00401aff f PROBE.OBJ
+ 0001:00000df9       _probe_write_order         00401df9 f PROBE.OBJ
+ 0001:00000f55       _probe_is_mouse            00401f55 f PROBE.OBJ
+ 0001:00000fda       _probe_trace_head          00401fda f PROBE.OBJ
+ 0001:00001048       _probe_put_message         00402048 f PROBE.OBJ
+ 0001:000010cd       _probe_generic             004020cd f PROBE.OBJ
+ 0001:0000110a       _probe_create_struct       0040210a f PROBE.OBJ
+ 0001:00001856       _probe_find_argument       00402856 f PROBE.OBJ
+ 0001:00000000       _q08_proc@16               00401000 f Q08SCOPE.OBJ
+ 0001:0000005c       _q08_register              0040105c f Q08SCOPE.OBJ
+ 0001:000000cb       _q08_create                004010cb f Q08SCOPE.OBJ
+ 0001:00000112       _q08_result                00401112 f Q08SCOPE.OBJ
+ 0001:00000153       _q08_try_class             00401153 f Q08SCOPE.OBJ
+ 0001:000001aa       _q08_pump                  004011aa f Q08SCOPE.OBJ
+ 0001:0000026b       _q08_child                 0040126b f Q08SCOPE.OBJ
+ 0001:0000056f       _q08_parent                0040156f f Q08SCOPE.OBJ
+
+FIXUPS: 17bd fffffd7b a 12 8 7 38 13 11 18 12 e 1e 3b 15 9 12 1c 31 11
+FIXUPS: 16e6 5 1f 12 20 1d 11 8 f 5 15 d 10 fffffa89 8 31 1b 15 13 15 13
+FIXUPS: 12fc 14 d 11 8 25 1d 24 d 11 8 21 1e 15 1e 1e 8 1a 11 8 29 24 20
+FIXUPS: 1525 13f1 33 c4 d 13 8 29 d 13 8 14 e 1a 26 e d e 19 8 ffffe4e4
+FIXUPS: 1027 8 ee 11 14 8 29 17 56 28 12 d 10d0 21 17 29 1b 1b 14 16 1b
+FIXUPS: 23e9 16 22 26 16 11 16 28 16 16 21 16 16 11 20 16 15 1af 14 17
+FIXUPS: 2767 11 8 fffff888 e a c a 20 19 2c 13 13 18 c d c 26 1b 14 14
+FIXUPS: 216f a 21 17 28 19 13 14 2d 22 64 c a c fffff9a0 f a f 17 c a c
+FIXUPS: 1d06 c 9 17 23 13 c3 a e a c a 2c 13 15 13 1f a e d 8 10 c1 a d03
+FIXUPS: 2d02 ffffeb3f 2e 59 24 e 11 48 1d e 7c 73 c a c1 16 4a a c 17 c
+FIXUPS: 1bf4 c 17 c 17 c 17 e a f

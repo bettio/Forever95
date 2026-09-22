@@ -12,11 +12,26 @@ toolchain by hand.
 - `LIB/` — the import libraries for the custom DLLs.
 - `MAP/` — the linker maps (normalized to LF).
 - `RESULTS/` — the run on the reference machine (normalized to LF):
-  - `AUTO.TXT` — TSTRUN: **58/58 PASS**.
+  - `AUTO.TXT` — TSTRUN: **58/58 PASS** for the tests, plus the nine Q
+    probes (see below).
   - `DIRECT.TXT` + `DIRECT/*.TXT` — the COMMAND.COM pass: every console fixture,
     all PASS.
   - `VIS.TXT` — the visual pass: 17/17 `seen=YES` (human-confirmed on screen).
 - `META/SHA256SUMS` — hashes of the binaries.
+
+## The Q probes (second capture)
+
+The nine `Q*.EXE` probes were built and run in a later session than everything
+else above. That run rebuilt the whole suite. The older binaries it produced
+differ from the captured ones only in their link timestamp and were not
+substituted; their 58 results matched the captured ones, apart from the
+machine-dependent notes of M09MEMST (free memory) and T01THRD (a thread id).
+
+A probe's output is a trace, not a check (`DOC/TESTFMT.MD`). Q09EXPOS reports
+`FAIL exit=3`: some of its `order` lines, which pack sixteen messages after a
+long phase name, ran past the writer's 120-character limit and were cut. The
+per-message lines above them are complete and contiguous, so nothing was lost;
+only the summary lines are short.
 
 ## Reproducibility
 
