@@ -248,7 +248,7 @@ bool thread_others_live(const Win32Process *process, const Thread *thread);
  * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
  * @return Whether the thread ended, rather than the time running out
  */
-bool thread_wait_for_end(const Thread *target, uint32_t ticks);
+bool thread_wait_for_end(Thread *target, uint32_t ticks);
 
 /**
  * @brief Block the running thread, from inside the gate, until it is handed

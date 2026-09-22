@@ -16,6 +16,7 @@
 #include "process.h"
 #include "run_queue.h"
 #include "thread.h"
+#include "wait_queue.h"
 
 /*
  * One CPU and a kernel that is never preempted, so nothing else can be in here
@@ -248,6 +249,8 @@ void scheduler_wake(Thread *thread, uint32_t result)
         panic("a thread that was not blocked was woken");
     }
 
+    /* A wait that timed out is still on its object's queue. */
+    wait_queue_leave(thread);
     thread->state = ThreadReady;
     thread->wait.kind = ThreadWaitNone;
     thread->wait.has_deadline = false;

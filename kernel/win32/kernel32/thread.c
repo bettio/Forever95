@@ -126,7 +126,7 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
  */
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 {
-    const Thread *target = handle_table_find_thread(process_handles(), hHandle);
+    Thread *target = handle_table_find_thread(process_handles(), hHandle);
 
     if (target == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);

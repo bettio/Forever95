@@ -17,6 +17,7 @@
 #include "trap_return.h"
 #include "tss.h"
 #include "user_startup.h"
+#include "wait_queue.h"
 
 /*
  * Every thread of the boot, and the one running. The Win32 entry points that
@@ -134,6 +135,15 @@ thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_
 
 void thread_destroy(AddressSpace *space, Thread *thread)
 {
+    /*
+     * A process that stalled is reaped with its threads still waiting, on
+     * each other among others, so neither side of a wait may outlive the
+     * slot it points into.
+     */
+    wait_queue_leave(thread);
+    while (wait_queue_pop(&thread->ended) != NULL) {
+    }
+
     if (thread == current_thread) {
         current_thread = NULL;
         gdt_set_thread_data(0, 0);
@@ -176,6 +186,7 @@ void thread_stop_others(const Win32Process *process, const Thread *keep)
         }
 
         scheduler_remove(thread);
+        wait_queue_leave(thread);
         thread->state = ThreadTerminated;
     }
 }
@@ -326,13 +337,10 @@ __attribute__((noreturn)) void thread_return(uint32_t exit_code)
     current_thread->exit_code = exit_code;
     current_thread->returned = true;
 
-    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
-        Thread *waiter = &thread_pool.threads[i];
+    Thread *waiter;
 
-        if (waiter->state == ThreadBlocked && waiter->wait.kind == ThreadWaitThread &&
-            waiter->wait.target == current_thread->tid) {
-            scheduler_wake(waiter, exit_code);
-        }
+    while ((waiter = wait_queue_pop(&current_thread->ended)) != NULL) {
+        scheduler_wake(waiter, exit_code);
     }
 
     thread_exit();
@@ -352,10 +360,11 @@ bool thread_others_live(const Win32Process *process, const Thread *thread)
     return false;
 }
 
-bool thread_wait_for_end(const Thread *target, uint32_t ticks)
+bool thread_wait_for_end(Thread *target, uint32_t ticks)
 {
     ThreadWait *wait = &current_thread->wait;
 
+    wait_queue_push(&target->ended, current_thread);
     wait->kind = ThreadWaitThread;
     wait->target = target->tid;
     wait->timed_out = false;
@@ -486,6 +495,7 @@ uint32_t thread_wait(uint32_t tid)
         return target->returned ? target->exit_code : THREAD_WAIT_FAILED;
     }
 
+    wait_queue_push(&target->ended, current);
     current->wait.kind = ThreadWaitThread;
     current->wait.target = tid;
     current->wait.has_deadline = false;
