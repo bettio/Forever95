@@ -14,18 +14,16 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-/*
- * Values written to QEMU's isa-debug-exit port. QEMU forms its own process
- * status as (value << 1) | 1, so it can never report a plain 0; the serial
- * verdict stays authoritative and these only distinguish the two outcomes.
- */
-#define TEST_EXIT_SUCCESS 0x10
-#define TEST_EXIT_FAILURE 0x11
+#include "shutdown.h"
+
+#define TEST_EXIT_SUCCESS SHUTDOWN_EXIT_SUCCESS
+#define TEST_EXIT_FAILURE SHUTDOWN_EXIT_FAILURE
 
 /**
  * @brief Announce the start of a test suite
  *
- * Emits "TEST_BEGIN: <name>" and resets the recorded verdict.
+ * Emits "TEST_BEGIN: <name>" and resets the recorded verdict. From here on a
+ * panic or an unexpected exception exits QEMU instead of halting.
  *
  * @param name Suite name, for example "boot.serial"
  */
@@ -59,8 +57,8 @@ __attribute__((noreturn)) void qemu_test_finish(void);
 /**
  * @brief Terminate the guest with an explicit debug-exit value
  *
- * Outside a CONFIG_QEMU_TEST build there is no debug-exit device, so this
- * halts the CPU instead of exiting.
+ * Goes through the shutdown layer, which the controller has told to use the
+ * debug-exit device.
  */
 __attribute__((noreturn)) void qemu_test_exit(uint32_t value);
 

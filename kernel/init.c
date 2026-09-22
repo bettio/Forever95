@@ -4,12 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "init.h"
 
-#include "boot_info.h"
 #include "boot_memory.h"
-#include "boot_objects.h"
 #include "cpu.h"
 #include "fpu.h"
 #include "gdt.h"
@@ -19,26 +16,17 @@
 #include "multiboot1.h"
 #include "paging.h"
 #include "panic.h"
-#include "phys.h"
 #include "physmap.h"
 #include "pic.h"
 #include "pit.h"
 #include "process.h"
-#include "qemu_test.h"
 #include "scheduler.h"
 #include "serial.h"
-#include "suites.h"
 #include "syscall.h"
 #include "tss.h"
 
-/*
- * Which suite this boot reports is carried on the Multiboot command line, so a
- * single kernel image serves every test image. Without one, name the suite
- * after the only thing the kernel can prove unaided.
- */
-#define DEFAULT_TEST_SUITE "boot.serial"
-
-#define TEST_SUITE_NAME_SIZE 64
+/* Long enough for a host path on QEMU's direct path plus a few words. */
+#define COMMAND_LINE_SIZE 128
 
 /* Laid down by the linker at either end of the kernel stack in .bss. */
 extern uint8_t kernel_stack_bottom[];
@@ -48,56 +36,72 @@ extern uint8_t kernel_stack_top[];
 extern const uint8_t user_startup_code[];
 extern const uint8_t user_startup_code_end[];
 
-/* Too large for the kernel stack, and there is exactly one handover. */
-static BootInfo boot_info;
-
-/* Likewise too large for the stack, and there is exactly one address space. */
-static PhysAllocator phys_allocator;
-
-/* The boot modules, kept for as long as the kernel runs (ADR-048). */
-static BootObjectCatalog boot_objects;
-
-/*
- * The two boot paths disagree about the command line: GRUB passes only what
- * was written after the image name, while QEMU's direct Multiboot loader
- * follows the specification and puts the image name first. A suite name never
- * contains a space, so taking the last token reads both correctly.
- */
-static void keep_last_token(char text[])
+static bool is_word_break(char c)
 {
-    size_t start = 0;
+    return c == ' ' || c == '\t';
+}
 
-    for (size_t i = 0; text[i] != '\0'; i++) {
-        if (text[i] == ' ' || text[i] == '\t') {
+static bool copy_command_line(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
+                              char out[COMMAND_LINE_SIZE])
+{
+    return multiboot1_is_valid_magic(multiboot_magic) &&
+           multiboot1_copy_command_line(multiboot_info_addr, out, COMMAND_LINE_SIZE);
+}
+
+void kernel_command_last_word(uint32_t multiboot_magic, uint32_t multiboot_info_addr, char out[],
+                              size_t out_size)
+{
+    char line[COMMAND_LINE_SIZE];
+
+    out[0] = '\0';
+
+    if (!copy_command_line(multiboot_magic, multiboot_info_addr, line)) {
+        return;
+    }
+
+    size_t start = 0;
+    for (size_t i = 0; line[i] != '\0'; i++) {
+        if (is_word_break(line[i])) {
             start = i + 1;
         }
     }
 
-    if (start == 0) {
+    size_t len = strlen(&line[start]);
+    if (len >= out_size) {
         return;
     }
 
-    size_t i = 0;
-    while (text[start + i] != '\0') {
-        text[i] = text[start + i];
-        i++;
-    }
-    text[i] = '\0';
+    memcpy(out, &line[start], len + 1);
 }
 
-static void resolve_test_suite(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
-                               char out[TEST_SUITE_NAME_SIZE])
+bool kernel_command_has_word(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
+                             const char *word)
 {
-    bool usable = multiboot1_is_valid_magic(multiboot_magic) &&
-                  multiboot1_copy_command_line(multiboot_info_addr, out, TEST_SUITE_NAME_SIZE);
+    char line[COMMAND_LINE_SIZE];
 
-    if (usable) {
-        keep_last_token(out);
+    if (!copy_command_line(multiboot_magic, multiboot_info_addr, line)) {
+        return false;
     }
 
-    if (!usable || out[0] == '\0') {
-        memcpy(out, DEFAULT_TEST_SUITE, sizeof(DEFAULT_TEST_SUITE));
+    size_t word_len = strlen(word);
+    size_t i = 0;
+
+    while (line[i] != '\0') {
+        while (is_word_break(line[i])) {
+            i++;
+        }
+
+        size_t start = i;
+        while (line[i] != '\0' && !is_word_break(line[i])) {
+            i++;
+        }
+
+        if (i - start == word_len && memcmp(&line[start], word, word_len) == 0) {
+            return true;
+        }
     }
+
+    return false;
 }
 
 static bool is_stack_in_bounds(void)
@@ -109,31 +113,31 @@ static bool is_stack_in_bounds(void)
     return esp > low && esp <= high;
 }
 
-static void report_boot_information(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
+static void read_boot_information(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
+                                  kernel_init_report_t report, BootInfo *boot_info)
 {
     multiboot1_result_t result =
-        multiboot1_read_boot_info(multiboot_magic, multiboot_info_addr, &boot_info);
+        multiboot1_read_boot_info(multiboot_magic, multiboot_info_addr, boot_info);
 
     if (result == Multiboot1TooManyModules) {
         panic("more boot modules than the kernel can hold");
     }
 
-    qemu_test_check("memory_map", result == Multiboot1Ok);
+    report("memory_map", result == Multiboot1Ok);
 
     serial_write("MODULE_COUNT: ");
-    serial_write_dec((uint32_t) boot_info.modules_len);
+    serial_write_dec((uint32_t) boot_info->modules_len);
     serial_putc('\n');
 
-    const BootModule *application = boot_info_find_application(&boot_info);
+    const BootModule *application = boot_info_find_application(boot_info);
 
     if (application != NULL) {
         serial_write("MODULE_NAME: ");
         serial_write_line(application->name);
     }
 
-    qemu_test_check("app_module_found", application != NULL);
-    qemu_test_check("app_module_nonempty",
-                    application != NULL && boot_module_size(application) > 0);
+    report("app_module_found", application != NULL);
+    report("app_module_nonempty", application != NULL && boot_module_size(application) > 0);
 }
 
 /*
@@ -208,16 +212,9 @@ static bool is_descriptor_table_prabi(void)
            task_register == GDT_SELECTOR_TASK_STATE;
 }
 
-void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr);
-
-void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
+void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
+                 kernel_init_report_t report, KernelBoot *boot)
 {
-    serial_init();
-
-    char suite[TEST_SUITE_NAME_SIZE];
-    resolve_test_suite(multiboot_magic, multiboot_info_addr, suite);
-
-    qemu_test_begin(suite);
     serial_write_line("BOOT: entered");
 
     gdt_init();
@@ -232,34 +229,33 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     pit_init();
     pic_unmask(PIT_IRQ_LINE);
 
-    qemu_test_check("gdt", gdt_is_installed());
-    qemu_test_check("gdt_prabi", is_descriptor_table_prabi());
-    qemu_test_check("idt", idt_is_installed());
-    qemu_test_check("pic", pic_open_lines() == (1U << PIT_IRQ_LINE));
-    qemu_test_check("x87_present", fpu_is_present());
-    qemu_test_check("stack", is_stack_in_bounds());
+    report("gdt", gdt_is_installed());
+    report("gdt_prabi", is_descriptor_table_prabi());
+    report("idt", idt_is_installed());
+    report("pic", pic_open_lines() == (1U << PIT_IRQ_LINE));
+    report("x87_present", fpu_is_present());
+    report("stack", is_stack_in_bounds());
 
-    report_boot_information(multiboot_magic, multiboot_info_addr);
+    read_boot_information(multiboot_magic, multiboot_info_addr, report, &boot->boot_info);
 
-    qemu_test_check("physical_memory", boot_memory_init(&phys_allocator, &boot_info) == PhysOk);
+    report("physical_memory", boot_memory_init(&boot->allocator, &boot->boot_info) == PhysOk);
 
-    uint32_t ignored_kib = boot_memory_ignored_kib(&boot_info);
+    uint32_t ignored_kib = boot_memory_ignored_kib(&boot->boot_info);
     if (ignored_kib != 0) {
         serial_write("RAM_IGNORED: kib=");
         serial_write_dec(ignored_kib);
         serial_putc('\n');
     }
-    qemu_test_check("boot_objects",
-                    boot_objects_build(&boot_objects, &boot_info, &phys_allocator,
-                                       boot_memory_kernel_range()) == BootObjectsOk);
+    report("boot_objects", boot_objects_build(&boot->catalog, &boot->boot_info, &boot->allocator,
+                                              boot_memory_kernel_range()) == BootObjectsOk);
 
     PhysRange kernel_image = boot_memory_kernel_range();
     bool kernel_space =
-        paging_build_kernel_space(&phys_allocator, kernel_image) &&
+        paging_build_kernel_space(&boot->allocator, kernel_image) &&
         k32_image_install(paging_kernel_space(), user_startup_code,
                           (uint32_t) (user_startup_code_end - user_startup_code)) == K32ImageOk &&
         is_kernel_space_sound(kernel_image);
-    qemu_test_check("kernel_space", kernel_space);
+    report("kernel_space", kernel_space);
 
     /* Enabling paging on a directory that failed its checks would only crash. */
     if (!kernel_space) {
@@ -271,11 +267,6 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     serial_write("PAGING: enabled cr3=");
     serial_write_hex8(cpu_read_cr3());
     serial_putc('\n');
-    qemu_test_check("paging", (cpu_read_cr0() & CPU_CR0_PAGING) != 0 &&
-                                  cpu_read_cr3() == paging_kernel_space()->directory);
-
-    SuiteContext context = {&boot_info, &phys_allocator, &boot_objects};
-    suites_run(suite, &context);
-
-    qemu_test_finish();
+    report("paging", (cpu_read_cr0() & CPU_CR0_PAGING) != 0 &&
+                         cpu_read_cr3() == paging_kernel_space()->directory);
 }

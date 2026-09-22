@@ -61,6 +61,7 @@ add_executable(kernel.elf
     kernel/arch/i386/pic.c
     kernel/arch/i386/pit.c
     kernel/arch/i386/serial.c
+    kernel/arch/i386/shutdown.c
     kernel/arch/i386/trap_return.S
     kernel/arch/i386/tss.c
     kernel/boot/app_load.c
@@ -71,7 +72,7 @@ add_executable(kernel.elf
     kernel/io/char_device.c
     kernel/libk/memory.c
     kernel/libk/string.c
-    kernel/main.c
+    kernel/init.c
     kernel/mm/address_space.c
     kernel/mm/frames.c
     kernel/mm/kernel_stacks.c
@@ -90,6 +91,7 @@ add_executable(kernel.elf
     kernel/test/qemu_test.c
     kernel/test/context_probe.S
     kernel/test/suites.c
+    kernel/test/test_main.c
     kernel/win32/codepage.c
     kernel/win32/exports.c
     kernel/win32/handles.c

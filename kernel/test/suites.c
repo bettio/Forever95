@@ -335,6 +335,7 @@ static void run_idt_dispatch_check(void)
      */
     bool captured = idt_expected_frame(&frame);
 
+    qemu_test_check("idt_dispatch", captured);
     qemu_test_check("trap_frame_segments",
                     captured && frame.vector == IDT_VECTOR_BREAKPOINT && frame.error_code == 0 &&
                         frame.eip == (uint32_t) (uintptr_t) idt_dispatch_resume &&

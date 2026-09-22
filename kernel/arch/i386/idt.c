@@ -11,8 +11,8 @@
 #include "libk.h"
 #include "pic.h"
 #include "pit.h"
-#include "qemu_test.h"
 #include "serial.h"
+#include "shutdown.h"
 #include "trap_frame.h"
 #include "vm.h"
 
@@ -212,7 +212,6 @@ void exception_handle(const TrapFrame *frame)
         has_expected_vector = false;
         expected_frame = *frame;
         has_expected_frame = true;
-        qemu_test_check("idt_dispatch", true);
 
         return;
     }
@@ -227,12 +226,7 @@ void exception_handle(const TrapFrame *frame)
     }
 
     report_fault(frame);
-
-#ifdef CONFIG_QEMU_TEST
-    qemu_test_exit(TEST_EXIT_FAILURE);
-#else
-    cpu_halt_forever();
-#endif
+    shutdown_fail();
 }
 
 void trap_dispatch(TrapFrame *frame);

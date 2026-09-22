@@ -8,11 +8,8 @@
 
 #include <stddef.h>
 
-#include "cpu.h"
-#include "ioport.h"
 #include "serial.h"
-
-#define ISA_DEBUG_EXIT_PORT 0xF4
+#include "shutdown.h"
 
 /*
  * The test controller is deliberately a single module-private instance rather
@@ -31,6 +28,7 @@ void qemu_test_begin(const char *name)
 {
     test_state.name = name;
     test_state.failed = false;
+    shutdown_use_debug_exit(true);
 
     serial_write("TEST_BEGIN: ");
     serial_write_line(name);
@@ -72,11 +70,5 @@ void qemu_test_finish(void)
 
 void qemu_test_exit(uint32_t value)
 {
-#ifdef CONFIG_QEMU_TEST
-    ioport_outl(ISA_DEBUG_EXIT_PORT, value);
-#else
-    (void) value;
-#endif
-
-    cpu_halt_forever();
+    shutdown_exit(value);
 }
