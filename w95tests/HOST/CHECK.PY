@@ -187,7 +187,7 @@ def check_makefile(full):
         fail("unbalanced inline files: %d @<< vs %d <<" % (opens, closes))
     # pseudo-targets must not collide with a GUEST root entry
     roots = set(os.listdir(GUEST))
-    for pseudo in ("ALL","F95","PE","INPUT","MEM","THRD","DLLS","CRT","USER","GDI","RUNNERS"):
+    for pseudo in ("ALL","F95","PE","INPUT","MEM","THRD","DLLS","CRT","USER","GDI","PROBE","RUNNERS"):
         if pseudo in roots:
             fail("pseudo-target %s collides with a directory" % pseudo)
     return targets
@@ -216,7 +216,7 @@ def check_consistency():
 
 # ---- compile ----------------------------------------------------------------
 
-RAW_ALLOW = re.compile(r"^(__imp__|_?(rawtest_|winutil_|test_|w95t_)|_D[0-9])")
+RAW_ALLOW = re.compile(r"^(__imp__|_?(rawtest_|winutil_|probe_|test_|w95t_)|_D[0-9])")
 
 def source_kind(rel):
     if rel.endswith(".CPP"):

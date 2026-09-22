@@ -23,6 +23,36 @@ The raw fixtures produce this line with `COMMON/RAWTEST`; the CRT fixtures use
 `COMMON/TEST` and `printf`. A GUI fixture given `/auto` reports the same way,
 after a short timer closes its window.
 
+## Probe traces
+
+The Q programs under `SRC/PROBE` record what Windows 95 does instead of
+checking it, so they write many lines before the result line, through
+`COMMON/PROBE`:
+
+```
+<ID>|<phase>|<nn>|<kind>|<message>|<window>|<key>=<value>|...
+<ID>|order|<phase>|<chunk>|S0081,S0083,D000F,...
+<ID>|<tag>|<key>=<value>|...
+W95T|<ID>|PASS
+```
+
+- A trace line is one message: `S` sent to the probe's WndProc, `D` dispatched
+  by its own `DispatchMessageA`, `G` returned by `GetMessageA`, `P` removed by
+  `PeekMessageA`, `R` the WndProc's return value. `<nn>` counts within the
+  phase, and the `order` lines repeat the phase's messages in sequence, so a
+  comparison that ignores line order still pins it.
+- Windows are printed by the names the probe gave them, `null` or `other`,
+  and pointers as `set` or `null`, never as values. Q07HANDL is the exception:
+  printing raw handle values is its purpose.
+- Mouse messages depend on where the pointer is, so they are counted in a
+  `mouse` line and left out of the trace.
+- No line exceeds 120 characters, and none contains `;`.
+
+Q01CREAT, Q03PAINT and Q04QUIT call only what a plain VC++ 2.0 window program
+imports, plus `PostMessageA` and `InvalidateRect`, so their traces can be
+compared with another implementation's line for line. The others measure and
+may call anything.
+
 ## `LISTS/AUTO.LST`
 
 One test per line: `ID EXPECTED_EXIT MODE INPUT COMMAND...`
