@@ -119,6 +119,39 @@ static void test_window_handles(void)
     host_expect("the first handle is Windows 95 sized", second->hwnd >= 0x282U);
 }
 
+/*
+ * Slots are reused oldest first, so only a table's worth of windows later is
+ * the first slot handed out again. Then its new window is found by its own
+ * handle, and the old handle, which differs only in the generation, by
+ * nothing.
+ */
+static void test_slot_reuse(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *first = gui_window_create(&windows, PID_A, TID_A);
+    uint32_t stale = first->hwnd;
+    GuiWindow *reused = NULL;
+
+    gui_window_free(&windows, stale);
+    for (uint32_t index = 0; index < GUI_WINDOW_CAPACITY; index++) {
+        GuiWindow *window = gui_window_create(&windows, PID_A, TID_A);
+
+        if (window == first) {
+            reused = window;
+        }
+    }
+
+    host_expect("the first slot came back", reused != NULL);
+    if (reused == NULL) {
+        return;
+    }
+    host_expect("with a new handle in the same place",
+                reused->hwnd != stale && (reused->hwnd & 0xFFFFU) == (stale & 0xFFFFU));
+    host_expect("which finds it", gui_window_find(&windows, reused->hwnd) == reused);
+    host_expect("while the old handle finds nothing", gui_window_find(&windows, stale) == NULL);
+}
+
 static void test_window_owners(void)
 {
     uint32_t cursor = 0;
@@ -191,6 +224,7 @@ void test_gui_window(void)
     test_class_scope();
     test_class_full();
     test_window_handles();
+    test_slot_reuse();
     test_window_owners();
     test_frame();
 }

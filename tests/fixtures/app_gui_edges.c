@@ -93,6 +93,7 @@ __declspec(dllimport) int __stdcall TextOutA(void *hdc, int nXStart, int nYStart
 /* An address below 4 MiB: mapped, but only for the kernel. */
 #define KERNEL_ONLY ((void *) 0x1000)
 
+static int paints;
 static void *painted_dc;
 static int painted_text;
 static int painted_rect;
@@ -105,6 +106,7 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         PAINTSTRUCT paint;
         void *dc = BeginPaint(hwnd, &paint);
 
+        paints++;
         painted_dc = dc;
         painted_text = TextOutA(dc, 10, 10, "edges", 5);
         painted_rect = paint.rcPaint.left == 0 && paint.rcPaint.top == 0 &&
@@ -144,6 +146,22 @@ static unsigned long check_paint(void *window)
         bits |= APP_GUI_EDGE_STALE_DC;
     }
     return bits;
+}
+
+/* Nothing of the client is invalid when all that was invalidated lies outside it. */
+static unsigned long check_outside(void *window)
+{
+    RECT outside;
+    int before = paints;
+
+    outside.left = 400;
+    outside.top = 400;
+    outside.right = 500;
+    outside.bottom = 500;
+    if (InvalidateRect(window, &outside, 0) && UpdateWindow(window) && paints == before) {
+        return APP_GUI_EDGE_OUTSIDE;
+    }
+    return 0;
 }
 
 static unsigned long check_refusals(void *window, void *gone)
@@ -188,6 +206,7 @@ void mainCRTStartup(void)
     if (window != 0) {
         bits |= check_bad_msg();
         bits |= check_paint(window);
+        bits |= check_outside(window);
         bits |= check_refusals(window, gone);
         DestroyWindow(window);
     }

@@ -3806,6 +3806,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_edge_painted PASS"
             "CHECK: gui_edge_stale_dc PASS"
             "CHECK: gui_edge_refused PASS"
+            "CHECK: gui_edge_outside PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

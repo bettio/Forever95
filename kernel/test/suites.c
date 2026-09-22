@@ -5566,10 +5566,9 @@ static const StatusCheck gui_message_checks[] = {
 #define GUI_MESSAGE_CHECKS_LEN (sizeof(gui_message_checks) / sizeof(gui_message_checks[0]))
 
 static const StatusCheck gui_edge_checks[] = {
-    {"gui_edge_bad_msg", APP_GUI_EDGE_BAD_MSG},
-    {"gui_edge_painted", APP_GUI_EDGE_PAINTED},
-    {"gui_edge_stale_dc", APP_GUI_EDGE_STALE_DC},
-    {"gui_edge_refused", APP_GUI_EDGE_REFUSED},
+    {"gui_edge_bad_msg", APP_GUI_EDGE_BAD_MSG},   {"gui_edge_painted", APP_GUI_EDGE_PAINTED},
+    {"gui_edge_stale_dc", APP_GUI_EDGE_STALE_DC}, {"gui_edge_refused", APP_GUI_EDGE_REFUSED},
+    {"gui_edge_outside", APP_GUI_EDGE_OUTSIDE},
 };
 
 #define GUI_EDGE_CHECKS_LEN (sizeof(gui_edge_checks) / sizeof(gui_edge_checks[0]))
