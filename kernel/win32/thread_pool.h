@@ -35,6 +35,7 @@ typedef enum
     ThreadFree,
     ThreadNew,
     ThreadRunning,
+    ThreadParked,
     ThreadTerminated
 } thread_state_t;
 

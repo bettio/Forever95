@@ -2454,6 +2454,94 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # TG15's isolation test (spec sections 9.6 and 18.6): two processes alive
+    # at once, each with a page at 0x01000000 and the same DLL at its preferred
+    # base, parked and resumed in turn by the controller. Each sees only its
+    # own sentinel, count and DLL data, and gets its registers back (ADR-059).
+    forever95_build_pe_library(
+        NAME LIBINST.DLL
+        SOURCE lib_instance.c
+        EXPORTS lib_instance.def
+        OUT_VARIABLE FOREVER95_LIBINST_FIXTURE)
+
+    foreach(isolation_side "a|0x11111111" "b|0x22222222")
+        string(REPLACE "|" ";" isolation_fields "${isolation_side}")
+        list(GET isolation_fields 0 isolation_name)
+        list(GET isolation_fields 1 isolation_sentinel)
+
+        forever95_build_pe_fixture(
+            NAME app_isolation_${isolation_name}
+            SOURCE app_isolation.c
+            DEF kernel32_isolation.def
+            LIBRARIES lib_instance.def
+            PROFILE minimal
+            DEFINES SENTINEL=${isolation_sentinel}UL
+            OUT_VARIABLE isolation_fixture)
+        set(FOREVER95_APP_ISOLATION_${isolation_name}_FIXTURE "${isolation_fixture}")
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME process.isolation
+        APP "${FOREVER95_APP_ISOLATION_a_FIXTURE}"
+        NEXT_APP "${FOREVER95_APP_ISOLATION_b_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBINST_FIXTURE}"
+        LABELS "process;mm;dll"
+        EXPECT
+            "TEST_BEGIN: process.isolation"
+            "CHECK: isolation_two_live PASS"
+            "CHECK: isolation_same_va PASS"
+            "CHECK: isolation_resumed PASS"
+            "CHECK: isolation_allocated PASS"
+            "CHECK: isolation_sentinel PASS"
+            "CHECK: isolation_count PASS"
+            "CHECK: isolation_registers PASS"
+            "CHECK: isolation_dll_instance PASS"
+            "CHECK: isolation_frames PASS"
+            "DEBUG: isolation parks=8"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # A program may park itself only when a controller that resumes it said so.
+    forever95_add_qemu_test(
+        NAME k32.yield_unarmed
+        SUITE k32.exitprocess
+        APP "${FOREVER95_APP_ISOLATION_a_FIXTURE}"
+        LIBRARIES "${FOREVER95_LIBINST_FIXTURE}"
+        LABELS "win32;process;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP: fault syscall 0000F004"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The pool's sixteen processes, alive at once and never run, and a
+    # seventeenth refused without taking anything.
+    forever95_add_qemu_test(
+        NAME process.pool_full
+        APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "process;mm"
+        EXPECT
+            "TEST_BEGIN: process.pool_full"
+            "DEBUG: spawned=16"
+            "CHECK: pool_filled PASS"
+            "PROCESS_SPAWN: refused reason=pool_full"
+            "CHECK: pool_refused PASS"
+            "CHECK: pool_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 endif()
 
 if(FOREVER95_AUDIT_PE_FILES AND FOREVER95_FIXTURE_OBJDUMP)

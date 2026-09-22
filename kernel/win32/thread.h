@@ -161,13 +161,23 @@ bool thread_in_user_call(void);
 __attribute__((noreturn)) void thread_return_from_user(uint32_t result);
 
 /**
- * @brief Run a new thread until it ends
+ * @brief Run a new or parked thread until it ends or parks
  *
  * The caller's context is saved, the thread is made current, and its kernel
- * context is resumed: onto its kernel stack, and out through its trap frame.
- * Returns once the thread has called thread_exit.
+ * context is resumed: onto its kernel stack, and out through its trap frame,
+ * or back into the gate entry it parked in. Returns once the thread has
+ * called thread_exit or thread_park.
  */
 void thread_run(Thread *thread);
+
+/**
+ * @brief Stop the running thread where it is and resume whoever ran it
+ *
+ * Called from inside the gate. The thread keeps its kernel stack and the
+ * frames on it, ThreadParked, and the next thread_run of it returns from
+ * here, which is back into the gate entry it parked in.
+ */
+void thread_park(void);
 
 /**
  * @brief End the running thread and resume whoever ran it

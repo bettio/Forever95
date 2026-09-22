@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "trap_frame.h"
@@ -66,6 +67,14 @@ typedef struct
     /* From ring 3 but with the frame anywhere else: a stack the TSS did not name. */
     uint32_t off_kernel_stack;
 } SyscallOrigins;
+
+/**
+ * @brief Let a program park its thread through SYSCALL_CONTROLLER_YIELD
+ *
+ * Only a test controller that resumes what parks allows it. Otherwise the
+ * call stops the program like any unknown ID.
+ */
+void syscall_allow_yield(bool allowed);
 
 /**
  * @brief Where every call through the gate came from, private calls included

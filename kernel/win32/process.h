@@ -46,7 +46,8 @@ typedef enum
 {
     ProcessExited,
     ProcessFailed,
-    ProcessFaulted
+    ProcessFaulted,
+    ProcessParked
 } process_outcome_t;
 
 typedef enum
@@ -178,6 +179,14 @@ PeImportSummary *process_import_summary(void);
  * @brief The program's page directory, or NULL when there is none
  */
 VmSpace *process_space(void);
+
+/**
+ * @brief Any process's page directory, whether or not it is the loaded one
+ *
+ * For reading a process's memory through its own tables (user_copy_from)
+ * without making it current. NULL once it has been reaped.
+ */
+const VmSpace *process_space_of(const Win32Process *process);
 
 /**
  * @brief The program's private arena: its region map, directory and frames
@@ -355,10 +364,21 @@ Thread *process_primary_thread(const Win32Process *process);
  * there.
  *
  * @param process A process with a primary thread that has not run
- * @return ProcessExited, ProcessFaulted if it raised an exception, or
- *         ProcessFailed if it was stopped
+ * @return ProcessExited, ProcessFaulted if it raised an exception,
+ *         ProcessFailed if it was stopped, or ProcessParked if its thread
+ *         handed the CPU back and waits to be resumed
  */
 process_outcome_t process_start(Win32Process *process);
+
+/**
+ * @brief Carry on running a process whose thread parked
+ *
+ * The process becomes current again and its space is loaded, and its thread
+ * returns from the gate entry it parked in.
+ *
+ * @return As process_start
+ */
+process_outcome_t process_resume(Win32Process *process);
 
 /** What a thread arrived with, before its first instruction changed anything. */
 typedef struct

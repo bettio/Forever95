@@ -1,0 +1,3 @@
+LIBRARY LIBINST.DLL
+EXPORTS
+InstanceBump@0

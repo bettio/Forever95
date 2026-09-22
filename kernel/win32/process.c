@@ -536,6 +536,11 @@ VmSpace *process_space(void)
                                                                  : NULL;
 }
 
+const VmSpace *process_space_of(const Win32Process *process)
+{
+    return process->has_space ? &process->space.vm : NULL;
+}
+
 AddressSpace *process_address_space(void)
 {
     return &current()->space;
@@ -652,6 +657,29 @@ Thread *process_primary_thread(const Win32Process *process)
     return process->primary;
 }
 
+/* Until the thread ends or parks; the process is current while it runs. */
+static process_outcome_t run_until_stopped(Win32Process *process, Thread *thread)
+{
+    process_make_current(process);
+    set_state(process, ProcessSlotRunning);
+
+    thread_run(thread);
+
+    if (thread->state == ThreadParked) {
+        set_state(process, ProcessSlotParked);
+        return ProcessParked;
+    }
+
+    process->running = false;
+    set_state(process, ProcessSlotExited);
+
+    if (process->faulted) {
+        return ProcessFaulted;
+    }
+
+    return process->failed ? ProcessFailed : ProcessExited;
+}
+
 process_outcome_t process_start(Win32Process *process)
 {
     Thread *thread = process->primary;
@@ -661,7 +689,6 @@ process_outcome_t process_start(Win32Process *process)
     }
 
     process_make_current(process);
-    set_state(process, ProcessSlotRunning);
 
     process->exit_code = 0;
     process->failed = false;
@@ -675,16 +702,18 @@ process_outcome_t process_start(Win32Process *process)
     thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
                      thread->stack_base + thread->stack_size);
 
-    thread_run(thread);
+    return run_until_stopped(process, thread);
+}
 
-    process->running = false;
-    set_state(process, ProcessSlotExited);
+process_outcome_t process_resume(Win32Process *process)
+{
+    Thread *thread = process->primary;
 
-    if (process->faulted) {
-        return ProcessFaulted;
+    if (thread == NULL || thread->state != ThreadParked) {
+        panic("a process was resumed without a parked primary thread");
     }
 
-    return process->failed ? ProcessFailed : ProcessExited;
+    return run_until_stopped(process, thread);
 }
 
 ProcessEntryState process_entry_state(void)

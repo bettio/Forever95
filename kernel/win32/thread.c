@@ -298,6 +298,16 @@ __attribute__((noreturn)) void thread_exit(void)
     panic("a terminated thread was resumed");
 }
 
+void thread_park(void)
+{
+    if (current_thread == NULL || current_thread->state != ThreadRunning) {
+        panic("thread_park called with no thread running");
+    }
+
+    current_thread->state = ThreadParked;
+    context_switch(&current_thread->context, &runner_context);
+}
+
 void thread_make_current(Thread *thread)
 {
     current_thread = thread;

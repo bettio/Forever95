@@ -246,4 +246,19 @@
 #define APP_ENV_IN_PLACE 0x0200
 #define APP_ENV_STACK_BALANCE 0x0400
 
+/*
+ * process.isolation, one bit per check each of the two TG15 programs makes
+ * after handing the CPU back: its page at APP_ISOLATION_ADDRESS, the same
+ * address in both, the registers the gate preserves, and its DLL's own count.
+ * It hands the CPU back APP_ISOLATION_ROUNDS times.
+ */
+#define APP_ISOLATION_ADDRESS 0x01000000UL
+#define APP_ISOLATION_ROUNDS 4UL
+
+#define APP_ISOLATION_ALLOCATED 0x0001
+#define APP_ISOLATION_SENTINEL 0x0002
+#define APP_ISOLATION_COUNT 0x0004
+#define APP_ISOLATION_REGISTERS 0x0008
+#define APP_ISOLATION_DLL_INSTANCE 0x0010
+
 #endif /* _APP_CHECKS_H_ */

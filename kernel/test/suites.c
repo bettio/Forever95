@@ -159,6 +159,15 @@
 #define PROCESS_SEQUENCE_SUITE "process.sequence"
 #define PROCESS_SEQUENCE_RUNS 3
 
+/*
+ * TG15: two processes alive at once, with a page each at the same address,
+ * alternated by the controller (spec sections 9.6 and 18.6).
+ */
+#define PROCESS_ISOLATION_SUITE "process.isolation"
+
+/* TG15: the pool's limit, reached with processes that are ready and never run. */
+#define PROCESS_POOL_FULL_SUITE "process.pool_full"
+
 /* A name no test gives a module, for the spawn that has to be refused. */
 #define MISSING_PROGRAM_NAME "NOSUCH.EXE"
 
@@ -4149,6 +4158,218 @@ static void run_sequence_checks(const SuiteContext *context)
 }
 
 /*
+ * A process for a named program, ready to start; a load that fails is
+ * reported and its process reaped.
+ */
+static Win32Process *spawn_named(const SuiteContext *context, const char *name)
+{
+    Win32Process *process;
+    pe_error_t error = PeOk;
+
+    process_spawn_error_t spawned = process_spawn_boot_object(context->catalog, context->allocator,
+                                                              name, NULL, &process, &error);
+
+    if (spawned == ProcessSpawnLoadFailed) {
+        report_import_error(error);
+        process_reap(process);
+    }
+
+    return spawned == ProcessSpawnOk ? process : NULL;
+}
+
+/*
+ * The first word of a process's isolation page, read through its own tables
+ * and without loading them, so that only a resume can have loaded them.
+ */
+static bool isolation_word(const Win32Process *process, uint32_t *word_out)
+{
+    const VmSpace *space = process_space_of(process);
+
+    return space != NULL &&
+           user_copy_from(space, word_out, APP_ISOLATION_ADDRESS, sizeof(*word_out));
+}
+
+/*
+ * Resumes a parked process for one more round. While it is parked its page
+ * has to hold its own sentinel, read by the kernel through its own tables.
+ */
+static bool isolation_step(Win32Process *process, uint32_t sentinel, process_outcome_t *outcome,
+                           bool *same_va)
+{
+    uint32_t word;
+
+    *same_va = *same_va && isolation_word(process, &word) && word == sentinel;
+    *outcome = process_resume(process);
+
+    return *outcome == ProcessParked;
+}
+
+/*
+ * A (APP.EXE) runs to its first park and B (NEXT.EXE) is spawned and run to
+ * its own while A is still alive. Then the controller resumes them in turn
+ * until both have exited. Every park returns to the controller, every resume
+ * goes back into the process's own space, and each program sees only its own
+ * page, count and DLL instance.
+ */
+static void run_isolation_checks(const SuiteContext *context)
+{
+    static const AppCheck isolation_checks[] = {
+        {"isolation_allocated", APP_ISOLATION_ALLOCATED},
+        {"isolation_sentinel", APP_ISOLATION_SENTINEL},
+        {"isolation_count", APP_ISOLATION_COUNT},
+        {"isolation_registers", APP_ISOLATION_REGISTERS},
+        {"isolation_dll_instance", APP_ISOLATION_DLL_INSTANCE},
+    };
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *first;
+    Win32Process *second;
+    process_outcome_t first_outcome = ProcessFailed;
+    process_outcome_t second_outcome = ProcessFailed;
+    uint32_t parks = 0;
+    bool same_va = true;
+
+    syscall_allow_yield(true);
+
+    first = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    if (first != NULL) {
+        first_outcome = process_start(first);
+        parks += first_outcome == ProcessParked ? 1 : 0;
+    }
+
+    second = first != NULL ? spawn_named(context, NEXT_PROGRAM_NAME) : NULL;
+    if (second != NULL) {
+        second_outcome = process_start(second);
+        parks += second_outcome == ProcessParked ? 1 : 0;
+    }
+
+    bool both = first != NULL && second != NULL;
+    bool two_live = both && first_outcome == ProcessParked && second_outcome == ProcessParked &&
+                    process_count() == 2 && process_id(first) != process_id(second);
+
+    if (two_live) {
+        uint32_t root_first = process_space_of(first)->directory;
+        uint32_t root_second = process_space_of(second)->directory;
+
+        serial_write("DEBUG: isolation pid=");
+        serial_write_dec(process_id(first));
+        serial_write(" cr3=");
+        serial_write_hex8(root_first);
+        serial_write(" pid=");
+        serial_write_dec(process_id(second));
+        serial_write(" cr3=");
+        serial_write_hex8(root_second);
+        serial_putc('\n');
+
+        two_live = root_first != root_second && root_first != paging_kernel_space()->directory &&
+                   root_second != paging_kernel_space()->directory;
+    }
+
+    qemu_test_check("isolation_two_live", two_live);
+
+    while (both && (first_outcome == ProcessParked || second_outcome == ProcessParked)) {
+        if (first_outcome == ProcessParked &&
+            isolation_step(first, SENTINEL_FIRST, &first_outcome, &same_va)) {
+            parks++;
+        }
+        if (second_outcome == ProcessParked &&
+            isolation_step(second, SENTINEL_SECOND, &second_outcome, &same_va)) {
+            parks++;
+        }
+    }
+
+    syscall_allow_yield(false);
+
+    serial_write("DEBUG: isolation parks=");
+    serial_write_dec(parks);
+    serial_putc('\n');
+
+    qemu_test_check("isolation_same_va", both && same_va);
+    qemu_test_check("isolation_resumed", both && first_outcome == ProcessExited &&
+                                             second_outcome == ProcessExited &&
+                                             parks == 2 * APP_ISOLATION_ROUNDS);
+
+    Win32Process *processes[] = {first, second};
+
+    for (size_t i = 0; i < 2; i++) {
+        if (processes[i] == NULL) {
+            report_app_checks(isolation_checks,
+                              sizeof(isolation_checks) / sizeof(isolation_checks[0]), 0);
+            continue;
+        }
+
+        process_make_current(processes[i]);
+        report_app_checks(isolation_checks, sizeof(isolation_checks) / sizeof(isolation_checks[0]),
+                          process_exit_code());
+    }
+
+    size_t left_mapped = 0;
+
+    for (size_t i = 0; i < 2; i++) {
+        if (processes[i] != NULL) {
+            left_mapped += process_reap(processes[i]);
+        }
+    }
+
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("isolation_frames", left_mapped == 0 && process_count() == 0 &&
+                                            phys_snapshot_equal(after, baseline) &&
+                                            cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+/*
+ * The pool holds PROCESS_POOL_SIZE processes, and one more is refused without
+ * taking anything. They are spawned ready and never run, which is as many
+ * processes as can be alive at once; reaping them all gives back every frame.
+ */
+static void run_pool_full_checks(const SuiteContext *context)
+{
+    static Win32Process *spawned[PROCESS_POOL_SIZE];
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    size_t spawned_len = 0;
+    pe_error_t error = PeOk;
+
+    while (spawned_len < PROCESS_POOL_SIZE &&
+           process_spawn_boot_object(context->catalog, context->allocator,
+                                     BOOT_APPLICATION_MODULE_NAME, NULL, &spawned[spawned_len],
+                                     &error) == ProcessSpawnOk) {
+        spawned_len++;
+    }
+
+    serial_write("DEBUG: spawned=");
+    serial_write_dec((uint32_t) spawned_len);
+    serial_putc('\n');
+
+    qemu_test_check("pool_filled",
+                    spawned_len == PROCESS_POOL_SIZE && process_count() == PROCESS_POOL_SIZE);
+
+    PhysSnapshot full = phys_snapshot(context->allocator);
+    Win32Process *extra = NULL;
+    process_spawn_error_t refused = process_spawn_boot_object(
+        context->catalog, context->allocator, BOOT_APPLICATION_MODULE_NAME, NULL, &extra, &error);
+
+    if (refused == ProcessSpawnPoolFull) {
+        serial_write_line("PROCESS_SPAWN: refused reason=pool_full");
+    }
+
+    qemu_test_check("pool_refused",
+                    refused == ProcessSpawnPoolFull && extra == NULL &&
+                        process_count() == PROCESS_POOL_SIZE &&
+                        phys_snapshot_equal(phys_snapshot(context->allocator), full));
+
+    size_t left_mapped = 0;
+
+    for (size_t i = 0; i < spawned_len; i++) {
+        left_mapped += process_reap(spawned[i]);
+    }
+
+    qemu_test_check("pool_frames",
+                    left_mapped == 0 && process_count() == 0 &&
+                        phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
+}
+
+/*
  * Whatever a suite left of the program's address space goes when the suite
  * ends, with the kernel's directory loaded again. A program that was entered
  * has to have run under a directory of its own (ADR-054).
@@ -4260,6 +4481,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
+    } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {
+        run_isolation_checks(context);
+    } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
+        run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {
         run_sequence_checks(context);
     } else if (strcmp(name, K32_ENVIRONMENT_SUITE) == 0) {

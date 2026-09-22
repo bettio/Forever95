@@ -65,6 +65,9 @@ static TrapFrame *serving;
 
 static SyscallOrigins origins;
 
+/* Whether a program may park its thread and hand the CPU back (ADR-059). */
+static bool yield_allowed;
+
 /*
  * The CPU put the frame where the TSS told it to, so a frame from ring 3 that
  * is anywhere but right below the stack the thread's state says it enters on
@@ -133,6 +136,13 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case USER_STARTUP_SYSCALL_DETACHED:
         process_detached();
 
+    case SYSCALL_CONTROLLER_YIELD:
+        if (!yield_allowed) {
+            refuse(id);
+        }
+        thread_park();
+        return;
+
     default:
         refuse(id);
     }
@@ -176,6 +186,11 @@ void syscall_dispatch(TrapFrame *frame)
 TrapFrame *syscall_frame(void)
 {
     return serving;
+}
+
+void syscall_allow_yield(bool allowed)
+{
+    yield_allowed = allowed;
 }
 
 SyscallOrigins syscall_origins(void)

@@ -57,6 +57,12 @@ extern "C" {
 #define USER_STARTUP_SYSCALL_ATTACH_REFUSED 0xF002
 #define USER_STARTUP_SYSCALL_DETACHED 0xF003
 
+/*
+ * Not the startup code's: a test program's way of handing the CPU back to the
+ * test controller, which has to allow it first (ADR-059).
+ */
+#define SYSCALL_CONTROLLER_YIELD 0xF004
+
 #ifdef __cplusplus
 }
 #endif
