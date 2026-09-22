@@ -35,11 +35,20 @@ void user32_on_settled(bool (*hook)(void))
     settled_hook = hook;
 }
 
-/* A window left to paint, or a notice left to deliver, which may draw a caption. */
+/*
+ * A window left to paint, a paint begun and not ended, or a notice left to
+ * deliver, which may draw a caption. BeginPaint validates before the
+ * program has drawn anything, and the program may be preempted before it
+ * does, so a paint DC still out means the frame is not whole yet.
+ */
 static bool work_pending_anywhere(void)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t cursor = 0;
+
+    if (gui_dc_live(&user32_desktop()->dcs) != 0) {
+        return true;
+    }
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
