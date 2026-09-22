@@ -32,6 +32,9 @@ A probe's output is a trace, not a check (`DOC/TESTFMT.MD`). Q09EXPOS reports
 long phase name, ran past the writer's 120-character limit and were cut. The
 per-message lines above them are complete and contiguous, so nothing was lost;
 only the summary lines are short.
+The writer now wraps an order line early instead; the lines that already
+fitted come out as before. The reference above predates that change and
+stays as it was captured until the probe is run again.
 
 ## Reproducibility
 

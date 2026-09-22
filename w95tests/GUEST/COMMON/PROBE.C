@@ -14,6 +14,11 @@
 #define PROBE_WINDOWS 8
 #define PROBE_ORDER_CAP 256
 #define PROBE_ORDER_PER_LINE 16
+/*
+ * An entry is a comma, a kind and four hex digits. A long phase name leaves
+ * room for fewer than sixteen, and the line wraps early rather than being cut.
+ */
+#define PROBE_ORDER_ENTRY 6
 #define PROBE_TEXT_CAP 24
 
 typedef struct ProbeName
@@ -281,7 +286,8 @@ static void probe_write_order(void)
         probe_putc('|');
         probe_put_u32(chunk);
         probe_putc('|');
-        while (index < probe_order_len && count < PROBE_ORDER_PER_LINE) {
+        while (index < probe_order_len && count < PROBE_ORDER_PER_LINE &&
+               probe_len + PROBE_ORDER_ENTRY <= PROBE_LINE_CAP) {
             if (count != 0) {
                 probe_putc(',');
             }
