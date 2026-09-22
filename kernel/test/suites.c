@@ -34,6 +34,7 @@
 #include "process_spawn.h"
 #include "qemu_test.h"
 #include "regions.h"
+#include "scheduler.h"
 #include "serial.h"
 #include "syscall.h"
 #include "thread.h"
@@ -167,6 +168,14 @@
 
 /* TG15: the pool's limit, reached with processes that are ready and never run. */
 #define PROCESS_POOL_FULL_SUITE "process.pool_full"
+
+/*
+ * TG16: two threads of one process taking turns on explicit yields, the
+ * primary thread and a worker the controller starts at the program's
+ * SCHED_WORKER_EXPORT (ADR-060).
+ */
+#define SCHED_THREADS_SUITE "sched.threads"
+#define SCHED_WORKER_EXPORT "SchedWorker"
 
 /* A name no test gives a module, for the spawn that has to be refused. */
 #define MISSING_PROGRAM_NAME "NOSUCH.EXE"
@@ -2935,6 +2944,7 @@ static void run_syscall_checks(const SuiteContext *context)
         {"syscall_write", APP_SYSCALL_WRITE},
         {"syscall_last_error", APP_SYSCALL_LAST_ERROR},
         {"set_last_error", APP_SYSCALL_SET_LAST_ERROR},
+        {"yield_alone", APP_SYSCALL_YIELD_ALONE},
         {"stack_balance", APP_SYSCALL_STACK_BALANCE},
     };
 
@@ -4382,6 +4392,214 @@ static void run_isolation_checks(const SuiteContext *context)
                                             cpu_read_cr3() == paging_kernel_space()->directory);
 }
 
+/* Where the program's exported worker is, found the way GetProcAddress would. */
+static bool find_worker(Win32Process *process, uint32_t *start_out)
+{
+    process_make_current(process);
+
+    const LoadedImage *image = process_loaded_image();
+    const void *base = (const void *) (uintptr_t) image->image.base;
+    PeExports exports;
+    uint32_t rva;
+
+    if (pe_exports_read(image->headers.data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], base,
+                        image->image.size, &exports) != PeOk ||
+        pe_exports_find_name(&exports, base, SCHED_WORKER_EXPORT, &rva) != PeExportFound) {
+        return false;
+    }
+
+    *start_out = image->image.base + rva;
+
+    return true;
+}
+
+/*
+ * A program with a worker thread next to its primary one, both queued, the
+ * primary first. Nothing of either has run.
+ */
+static Win32Process *spawn_pair(const SuiteContext *context, const char *name, Thread **worker_out)
+{
+    Win32Process *process = spawn_named(context, name);
+    uint32_t start;
+
+    if (process == NULL) {
+        return NULL;
+    }
+
+    if (!find_worker(process, &start) ||
+        process_create_thread(process, start, APP_SCHED_WORKER_ARGUMENT, worker_out) != ThreadOk) {
+        process_reap(process);
+        return NULL;
+    }
+
+    process_queue(process);
+    scheduler_add(*worker_out);
+
+    return process;
+}
+
+/*
+ * Whether the switches so far went to the threads in turn, round after round,
+ * starting with the first. Only the most recent SCHEDULER_TRACE_LEN are kept,
+ * and a test that looks at the order never makes more.
+ */
+static bool switches_in_turn(const SchedulerStats *stats, const uint32_t *tids, size_t tids_len)
+{
+    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < stats->switches; i++) {
+        if (stats->trace[i] != tids[i % tids_len]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void write_trace(const SchedulerStats *stats)
+{
+    serial_write("DEBUG: sched switches=");
+    serial_write_dec(stats->switches);
+    serial_write(" yields=");
+    serial_write_dec(stats->yields);
+    serial_write(" space_loads=");
+    serial_write_dec(stats->space_loads);
+    serial_write(" trace=");
+
+    for (uint32_t i = 0; i < stats->switches && i < SCHEDULER_TRACE_LEN; i++) {
+        if (i != 0) {
+            serial_putc(',');
+        }
+        serial_write_dec(stats->trace[i]);
+    }
+
+    serial_putc('\n');
+}
+
+typedef enum
+{
+    SchedBitBoth,
+    SchedBitPrimary,
+    SchedBitWorker
+} sched_bit_owner_t;
+
+typedef struct
+{
+    const char *name;
+    uint32_t bit;
+    sched_bit_owner_t owner;
+} SchedCheck;
+
+static const SchedCheck sched_checks[] = {
+    {"sched_shared", APP_SCHED_SHARED, SchedBitBoth},
+    {"sched_registers", APP_SCHED_REGISTERS, SchedBitBoth},
+    {"sched_stack", APP_SCHED_STACK, SchedBitBoth},
+    {"sched_block", APP_SCHED_BLOCK, SchedBitBoth},
+    {"sched_last_error", APP_SCHED_LAST_ERROR, SchedBitBoth},
+    {"sched_argument", APP_SCHED_ARGUMENT, SchedBitWorker},
+    {"sched_own_blocks", APP_SCHED_OWN_BLOCKS, SchedBitPrimary},
+};
+
+#define SCHED_CHECKS_LEN (sizeof(sched_checks) / sizeof(sched_checks[0]))
+
+/*
+ * One check per bit, passed only when the thread that makes it made it: the
+ * primary thread's through its process's exit code, the worker's through
+ * what its start routine returned.
+ */
+static void report_sched_checks(uint32_t primary_status, const Thread *worker)
+{
+    uint32_t worker_status = worker->returned ? worker->exit_code : 0;
+
+    serial_write("DEBUG: sched primary=");
+    serial_write_hex8(primary_status);
+    serial_write(" worker=");
+    serial_write_hex8(worker_status);
+    serial_putc('\n');
+
+    bool primary_signed = APP_CHECKS_HAS_SIGNATURE(primary_status);
+    bool worker_signed = APP_CHECKS_HAS_SIGNATURE(worker_status);
+
+    for (size_t i = 0; i < SCHED_CHECKS_LEN; i++) {
+        const SchedCheck *check = &sched_checks[i];
+        bool primary = primary_signed && (APP_CHECKS_BITS(primary_status) & check->bit) != 0;
+        bool from_worker = worker_signed && (APP_CHECKS_BITS(worker_status) & check->bit) != 0;
+
+        switch (check->owner) {
+        case SchedBitPrimary:
+            qemu_test_check(check->name, primary);
+            break;
+        case SchedBitWorker:
+            qemu_test_check(check->name, from_worker);
+            break;
+        default:
+            qemu_test_check(check->name, primary && from_worker);
+            break;
+        }
+    }
+}
+
+/*
+ * Nothing but the two threads' own yields decides who runs: the controller
+ * queues them and waits until neither can run any more. The primary thread
+ * goes first, and each round both take a turn, then the primary yields once
+ * more for the worker to return.
+ */
+static void run_sched_threads_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    SyscallOrigins origins_before = syscall_origins();
+    Thread *worker = NULL;
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+
+    if (process == NULL) {
+        qemu_test_check("sched_spawned", false);
+        return;
+    }
+
+    Thread *primary = process_primary_thread(process);
+    uint32_t tids[] = {primary->tid, worker->tid};
+    uint32_t worker_tid = worker->tid;
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+    SyscallOrigins origins = syscall_origins();
+
+    write_trace(stats);
+
+    qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
+    qemu_test_check("sched_round_robin", stats->switches == 2 * APP_SCHED_ROUNDS + 3 &&
+                                             switches_in_turn(stats, tids, 2));
+    qemu_test_check("sched_same_space", stats->space_loads == 0);
+    qemu_test_check("sched_in_gate", stats->yields == 2 * APP_SCHED_ROUNDS + 1 &&
+                                         stats->switches == stats->yields + 2);
+    qemu_test_check("syscall_on_kernel_stack",
+                    origins.from_user > origins_before.from_user &&
+                        origins.off_kernel_stack == origins_before.off_kernel_stack);
+    qemu_test_check("sched_worker_exit", worker->returned && worker->state == ThreadTerminated &&
+                                             APP_CHECKS_HAS_SIGNATURE(worker->exit_code));
+
+    process_make_current(process);
+    report_sched_checks(process_exit_code(), worker);
+
+    size_t left_mapped = process_reap(process);
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
+                                                   thread_find(worker_tid) == NULL &&
+                                                   thread_current() == NULL);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
 /*
  * The pool holds PROCESS_POOL_SIZE processes, and one more is refused without
  * taking anything. They are spawned ready and never run, which is as many
@@ -4554,6 +4772,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ring3_checks(context);
     } else if (strcmp(name, PROCESS_ISOLATION_SUITE) == 0) {
         run_isolation_checks(context);
+    } else if (strcmp(name, SCHED_THREADS_SUITE) == 0) {
+        run_sched_threads_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
         run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {

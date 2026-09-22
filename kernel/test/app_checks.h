@@ -216,6 +216,7 @@
 #define APP_SYSCALL_WRITE 0x0010
 #define APP_SYSCALL_LAST_ERROR 0x0020
 #define APP_SYSCALL_SET_LAST_ERROR 0x0040
+#define APP_SYSCALL_YIELD_ALONE 0x0080
 
 /*
  * k32.ring3, one bit per check the TG14 program makes of the ring it runs in
@@ -260,5 +261,25 @@
 #define APP_ISOLATION_COUNT 0x0004
 #define APP_ISOLATION_REGISTERS 0x0008
 #define APP_ISOLATION_DLL_INSTANCE 0x0010
+
+/*
+ * The sched.* tests, one bit per check each thread of the TG16 program makes
+ * of what a yield gave back to it. The primary thread exits with its own bits,
+ * the worker returns its own, and the kernel reads each. Both take
+ * APP_SCHED_ROUNDS turns on a counter they share, the primary first.
+ */
+#define APP_SCHED_ROUNDS 4UL
+
+/* What the controller passes the worker, which checks that it arrived. */
+#define APP_SCHED_WORKER_ARGUMENT 0x5CED0001UL
+
+#define APP_SCHED_SHARED 0x0001
+#define APP_SCHED_REGISTERS 0x0002
+#define APP_SCHED_STACK 0x0004
+#define APP_SCHED_BLOCK 0x0008
+#define APP_SCHED_LAST_ERROR 0x0010
+#define APP_SCHED_ARGUMENT 0x0020
+#define APP_SCHED_OWN_BLOCKS 0x0040
+#define APP_SCHED_SENTINEL 0x0080
 
 #endif /* _APP_CHECKS_H_ */

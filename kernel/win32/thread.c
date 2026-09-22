@@ -9,11 +9,14 @@
 #include "abi.h"
 #include "cpu.h"
 #include "gdt.h"
+#include "k32_image.h"
 #include "libk.h"
 #include "paging.h"
 #include "panic.h"
+#include "scheduler.h"
 #include "trap_return.h"
 #include "tss.h"
+#include "user_startup.h"
 
 /*
  * Every thread of the boot, and the one running. The Win32 entry points that
@@ -23,9 +26,6 @@
  */
 static ThreadPool thread_pool;
 static Thread *current_thread;
-
-/* Where thread_run was called from, which is where thread_exit goes back to. */
-static KernelContext runner_context;
 
 static Win32ThreadBlock *block_of(const Thread *thread)
 {
@@ -272,17 +272,18 @@ __attribute__((noreturn)) void thread_return_from_user(uint32_t result)
     panic("an abandoned gate entry was resumed");
 }
 
-/*
- * FS is cleared once the descriptor is in place, so the selector the thread
- * runs with is the one its trap frame loads and not one left over from here.
- */
+void thread_set_start(Thread *thread, uint32_t start, uint32_t argument)
+{
+    TrapFrame *frame = thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_THREAD),
+                                        thread->stack_base + thread->stack_size);
+
+    frame->ebx = start;
+    frame->esi = argument;
+}
+
 void thread_run(Thread *thread)
 {
-    thread->state = ThreadRunning;
-    thread_make_current(thread);
-    gdt_clear_thread_selector();
-
-    context_switch(&runner_context, &thread->context);
+    scheduler_enter(thread);
 }
 
 __attribute__((noreturn)) void thread_exit(void)
@@ -292,9 +293,21 @@ __attribute__((noreturn)) void thread_exit(void)
     }
 
     current_thread->state = ThreadTerminated;
-    context_switch(&current_thread->context, &runner_context);
+    scheduler_leave();
 
     panic("a terminated thread was resumed");
+}
+
+__attribute__((noreturn)) void thread_return(uint32_t exit_code)
+{
+    if (current_thread == NULL) {
+        panic("a thread returned with no thread running");
+    }
+
+    current_thread->exit_code = exit_code;
+    current_thread->returned = true;
+
+    thread_exit();
 }
 
 void thread_park(void)
@@ -304,7 +317,7 @@ void thread_park(void)
     }
 
     current_thread->state = ThreadParked;
-    context_switch(&current_thread->context, &runner_context);
+    scheduler_leave();
 }
 
 void thread_make_current(Thread *thread)

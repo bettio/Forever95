@@ -89,6 +89,20 @@ user_startup_code:
     movl $USER_STARTUP_SYSCALL_CALLBACK_RETURN, %eax
     int $IDT_SYSCALL_VECTOR
 
+/*
+ * Where every thread but a process's first starts: its start routine is
+ * called as __stdcall with its one argument, both handed over in registers
+ * by the thread's first frame, and what it returns ends the thread. The
+ * value goes back in ECX, as for the callback return.
+ */
+.org USER_STARTUP_THREAD, 0xCC
+    cld
+    pushl %esi
+    call *%ebx
+    movl %eax, %ecx
+    movl $USER_STARTUP_SYSCALL_THREAD_RETURNED, %eax
+    int $IDT_SYSCALL_VECTOR
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

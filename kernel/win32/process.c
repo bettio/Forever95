@@ -17,6 +17,7 @@
 #include "paging.h"
 #include "panic.h"
 #include "physmap.h"
+#include "scheduler.h"
 #include "serial.h"
 #include "syscall.h"
 #include "thread.h"
@@ -657,6 +658,45 @@ Thread *process_primary_thread(const Win32Process *process)
     return process->primary;
 }
 
+thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint32_t argument,
+                                     Thread **thread_out)
+{
+    if (process->primary == NULL) {
+        panic("a thread was added to a process that has no primary thread");
+    }
+
+    /* The new thread's block is filled in through its own address. */
+    process_make_current(process);
+
+    thread_error_t error = thread_create(process, &process->space, thread_out);
+
+    if (error == ThreadOk) {
+        thread_set_start(*thread_out, start, argument);
+    }
+
+    return error;
+}
+
+/*
+ * Every path that ends a process comes through here, from whichever of its
+ * threads ended it, and possibly while the controller is not the one running:
+ * with a scheduler, the thread that runs next may belong to another process.
+ */
+static void end(Win32Process *process)
+{
+    process->running = false;
+    set_state(process, ProcessSlotExited);
+}
+
+process_outcome_t process_outcome(const Win32Process *process)
+{
+    if (process->faulted) {
+        return ProcessFaulted;
+    }
+
+    return process->failed ? ProcessFailed : ProcessExited;
+}
+
 /* Until the thread ends or parks; the process is current while it runs. */
 static process_outcome_t run_until_stopped(Win32Process *process, Thread *thread)
 {
@@ -670,17 +710,11 @@ static process_outcome_t run_until_stopped(Win32Process *process, Thread *thread
         return ProcessParked;
     }
 
-    process->running = false;
-    set_state(process, ProcessSlotExited);
-
-    if (process->faulted) {
-        return ProcessFaulted;
-    }
-
-    return process->failed ? ProcessFailed : ProcessExited;
+    return process_outcome(process);
 }
 
-process_outcome_t process_start(Win32Process *process)
+/* Everything a primary thread needs before its first instruction runs. */
+static Thread *prepare_start(Win32Process *process)
 {
     Thread *thread = process->primary;
 
@@ -702,7 +736,20 @@ process_outcome_t process_start(Win32Process *process)
     thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
                      thread->stack_base + thread->stack_size);
 
-    return run_until_stopped(process, thread);
+    return thread;
+}
+
+process_outcome_t process_start(Win32Process *process)
+{
+    return run_until_stopped(process, prepare_start(process));
+}
+
+void process_queue(Win32Process *process)
+{
+    Thread *thread = prepare_start(process);
+
+    set_state(process, ProcessSlotRunning);
+    scheduler_add(thread);
 }
 
 process_outcome_t process_resume(Win32Process *process)
@@ -778,6 +825,7 @@ __attribute__((noreturn)) void process_detached(void)
      * observes it afterwards. Reaching QEMU's debug exit port from here would
      * make the Win32 layer part of the test harness.
      */
+    end(current());
     thread_exit();
 }
 
@@ -797,6 +845,7 @@ __attribute__((noreturn)) void process_abort(const char *reason)
      * none: the program did not terminate, it was stopped.
      */
     current()->failed = true;
+    end(current());
 
     thread_exit();
 }
@@ -892,6 +941,7 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
 
     current()->exit_code = code;
     current()->faulted = true;
+    end(current());
 
     thread_exit();
 }
@@ -912,6 +962,7 @@ __attribute__((noreturn)) void process_unimplemented(const char *name)
      * run one would let it look like an ordinary termination.
      */
     current()->failed = true;
+    end(current());
 
     thread_exit();
 }

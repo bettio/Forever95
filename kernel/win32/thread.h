@@ -121,6 +121,19 @@ void thread_destroy_process(Win32Process *process, AddressSpace *space);
 TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp);
 
 /**
+ * @brief Give a thread that is not a process's first its first trap frame
+ *
+ * It starts in the startup code's thread entry, on the top of its own stack,
+ * which calls start(argument) as __stdcall and hands what that returns to
+ * thread_return.
+ *
+ * @param thread A new thread
+ * @param start The start routine, in the program's space
+ * @param argument Its one argument
+ */
+void thread_set_start(Thread *thread, uint32_t start, uint32_t argument);
+
+/**
  * @brief Call program code from inside the gate, in ring 3, and wait for it
  *
  * For the calls the kernel owes a program in the middle of serving it, such
@@ -163,30 +176,37 @@ bool thread_in_user_call(void);
 __attribute__((noreturn)) void thread_return_from_user(uint32_t result);
 
 /**
- * @brief Run a new or parked thread until it ends or parks
+ * @brief Run a new or parked thread until nothing is left to run
  *
  * The caller's context is saved, the thread is made current, and its kernel
  * context is resumed: onto its kernel stack, and out through its trap frame,
- * or back into the gate entry it parked in. Returns once the thread has
- * called thread_exit or thread_park.
+ * or back into the gate entry it parked in. Returns once a thread has called
+ * thread_exit or thread_park with no other thread queued (ADR-060).
  */
 void thread_run(Thread *thread);
 
 /**
- * @brief Stop the running thread where it is and resume whoever ran it
+ * @brief Stop the running thread where it is and let the next one run
  *
  * Called from inside the gate. The thread keeps its kernel stack and the
  * frames on it, ThreadParked, and the next thread_run of it returns from
- * here, which is back into the gate entry it parked in.
+ * here, which is back into the gate entry it parked in. The next queued
+ * thread runs meanwhile, or with none, whoever ran it.
  */
 void thread_park(void);
 
 /**
- * @brief End the running thread and resume whoever ran it
+ * @brief End the running thread and let the next one run
  *
- * The thread keeps its slot, ThreadTerminated, until it is destroyed.
+ * The thread keeps its slot, ThreadTerminated, until it is destroyed. The
+ * next queued thread runs, or with none, whoever ran it.
  */
 __attribute__((noreturn)) void thread_exit(void);
+
+/**
+ * @brief End the running thread with what its start routine returned
+ */
+__attribute__((noreturn)) void thread_return(uint32_t exit_code);
 
 /**
  * @brief Make a thread the one FS and the last error refer to

@@ -45,7 +45,8 @@ extern "C" {
 #define USER_STARTUP_START 0x00
 #define USER_STARTUP_DETACH 0x80
 #define USER_STARTUP_CALLBACK_RETURN 0xE0
-#define USER_STARTUP_CODE_SIZE 0x100
+#define USER_STARTUP_THREAD 0x100
+#define USER_STARTUP_CODE_SIZE 0x120
 
 /*
  * Calls into the kernel that no DLL exports: IDs in a namespace of their own
@@ -56,12 +57,19 @@ extern "C" {
 #define USER_STARTUP_SYSCALL_CALLBACK_RETURN 0xF001
 #define USER_STARTUP_SYSCALL_ATTACH_REFUSED 0xF002
 #define USER_STARTUP_SYSCALL_DETACHED 0xF003
+#define USER_STARTUP_SYSCALL_THREAD_RETURNED 0xF006
 
 /*
  * Not the startup code's: a test program's way of handing the CPU back to the
  * test controller, which has to allow it first (ADR-059).
  */
 #define SYSCALL_CONTROLLER_YIELD 0xF004
+
+/*
+ * Any program's way of letting the next runnable thread have the CPU. With
+ * none waiting it returns at once, so nothing has to allow it (ADR-060).
+ */
+#define SYSCALL_YIELD 0xF005
 
 #ifdef __cplusplus
 }

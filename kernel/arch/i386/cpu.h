@@ -87,6 +87,21 @@ static inline void cpu_flush_tlb(void)
     cpu_write_cr3(cpu_read_cr3());
 }
 
+/* EFLAGS.IF: maskable interrupts are delivered. */
+#define CPU_EFLAGS_INTERRUPT 0x00000200U
+
+/**
+ * @brief Read EFLAGS
+ */
+static inline uint32_t cpu_read_eflags(void)
+{
+    uint32_t value;
+
+    __asm__ __volatile__("pushfl\n\tpopl %0" : "=r"(value));
+
+    return value;
+}
+
 /**
  * @brief Disable maskable interrupts on the current CPU
  */

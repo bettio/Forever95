@@ -55,10 +55,14 @@ endif()
 #
 # LIBRARIES names the export .def of each fixture DLL the program imports from,
 # on top of the KERNEL32 one in DEF.
+#
+# EXPORTS is a .def the program's own export table is written from, for a test
+# controller that finds a function in the program by name. The names are
+# undecorated, as in a library.
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE"
-        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE" "LIBRARIES;DEFINES"
-        ${ARGN})
+        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS"
+        "LIBRARIES;DEFINES" ${ARGN})
 
     # DEFINES lets one source build several variants that differ in a constant.
     set(fixture_defines "")
@@ -134,14 +138,23 @@ function(forever95_build_pe_fixture)
         list(APPEND verify_arguments --output-text "${FIXTURE_OUTPUT}")
     endif()
 
+    set(export_options "")
+    set(export_inputs "")
+    if(DEFINED FIXTURE_EXPORTS)
+        set(export_options --kill-at)
+        set(export_inputs "${source_dir}/${FIXTURE_EXPORTS}")
+        list(APPEND verify_arguments --exports-path "${source_dir}/${FIXTURE_EXPORTS}")
+    endif()
+
     add_custom_command(
         OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
                 -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
-                "${object_file}" ${import_libraries} -o "${fixture_file}"
+                ${export_options} "${object_file}" ${export_inputs} ${import_libraries}
+                -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
-        DEPENDS "${object_file}" ${import_libraries}
+        DEPENDS "${object_file}" ${export_inputs} ${import_libraries}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Linking and checking PE fixture ${FIXTURE_NAME}"
         VERBATIM)

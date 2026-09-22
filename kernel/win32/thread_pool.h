@@ -35,6 +35,7 @@ typedef enum
     ThreadFree,
     ThreadNew,
     ThreadRunning,
+    ThreadReady,
     ThreadParked,
     ThreadTerminated
 } thread_state_t;
@@ -77,6 +78,14 @@ typedef struct
     uint32_t tib;
     ThreadUserCall user_calls[THREAD_USER_CALL_DEPTH];
     uint32_t user_call_depth;
+
+    /* The KERNEL32 call the thread is inside, if any, for the entry points that change its frame.
+     */
+    TrapFrame *serving;
+
+    /* What its start routine returned; a thread ended any other way has none. */
+    uint32_t exit_code;
+    bool returned;
 } Thread;
 
 typedef struct

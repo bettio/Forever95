@@ -14,6 +14,7 @@
 #include "libk.h"
 #include "panic.h"
 #include "process.h"
+#include "scheduler.h"
 #include "thread.h"
 #include "user_access.h"
 #include "user_startup.h"
@@ -22,7 +23,9 @@ _Static_assert(
     USER_STARTUP_SYSCALL_ENTERED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
         USER_STARTUP_SYSCALL_ATTACH_REFUSED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
         USER_STARTUP_SYSCALL_DETACHED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
-        USER_STARTUP_SYSCALL_CALLBACK_RETURN / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE,
+        USER_STARTUP_SYSCALL_CALLBACK_RETURN / SYSCALL_NAMESPACE_SIZE ==
+            SYSCALL_PRIVATE_NAMESPACE &&
+        USER_STARTUP_SYSCALL_THREAD_RETURNED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE,
     "the startup code's calls are in the private namespace");
 
 /*
@@ -60,8 +63,6 @@ static const SyscallNamespace namespaces[] = {
 
 /* The one kernel, the one CPU: incremented only with interrupts off, inside the gate. */
 static uint32_t dispatched;
-
-static TrapFrame *serving;
 
 static SyscallOrigins origins;
 
@@ -143,6 +144,16 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         thread_park();
         return;
 
+    case SYSCALL_YIELD:
+        scheduler_yield(frame);
+        return;
+
+    case USER_STARTUP_SYSCALL_THREAD_RETURNED:
+        if (thread_current() == process_primary_thread(process_current())) {
+            refuse(id);
+        }
+        thread_return(frame->ecx);
+
     default:
         refuse(id);
     }
@@ -174,18 +185,25 @@ void syscall_dispatch(TrapFrame *frame)
         process_abort("syscall stack");
     }
 
-    /* A call into the program made while serving this one nests another. */
-    TrapFrame *outer = serving;
+    /*
+     * A call into the program made while serving this one nests another. The
+     * frame is the thread's: another thread may run and make calls of its own
+     * before this one returns.
+     */
+    Thread *thread = thread_current();
+    TrapFrame *outer = thread->serving;
 
     dispatched++;
-    serving = frame;
+    thread->serving = frame;
     frame->eax = syscall_invoke(body, arguments, arg_bytes);
-    serving = outer;
+    thread->serving = outer;
 }
 
 TrapFrame *syscall_frame(void)
 {
-    return serving;
+    Thread *thread = thread_current();
+
+    return thread != NULL ? thread->serving : NULL;
 }
 
 void syscall_allow_yield(bool allowed)

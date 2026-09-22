@@ -371,6 +371,38 @@ Thread *process_primary_thread(const Win32Process *process);
 process_outcome_t process_start(Win32Process *process);
 
 /**
+ * @brief Make a ready process's primary thread wait for the CPU
+ *
+ * Everything process_start does before running it, except that the thread is
+ * queued behind the others instead: it runs when scheduler_run reaches it,
+ * or when another thread yields to it (ADR-060).
+ *
+ * @param process A process with a primary thread that has not run
+ */
+void process_queue(Win32Process *process);
+
+/**
+ * @brief Give a process another thread, which starts at start(argument)
+ *
+ * The thread is new and not queued. The process's space is loaded.
+ *
+ * @param process A process that has its primary thread
+ * @param start The start routine, in the process's space
+ * @param argument Its one argument
+ * @param[out] thread_out Receives the thread
+ * @return ThreadOk, or why nothing was created
+ */
+thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint32_t argument,
+                                     Thread **thread_out);
+
+/**
+ * @brief How a process that has ended did so
+ *
+ * @return ProcessExited, ProcessFaulted or ProcessFailed
+ */
+process_outcome_t process_outcome(const Win32Process *process);
+
+/**
  * @brief Carry on running a process whose thread parked
  *
  * The process becomes current again and its space is loaded, and its thread

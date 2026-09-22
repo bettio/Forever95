@@ -1744,6 +1744,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: syscall_write PASS"
             "CHECK: syscall_last_error PASS"
             "CHECK: set_last_error PASS"
+            "CHECK: yield_alone PASS"
             "CHECK: stack_balance PASS"
             "CHECK: syscalls_dispatched PASS"
             "CHECK: kernel_stack_restored PASS"
@@ -2535,6 +2536,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The pool's sixteen processes, alive at once and never run, and a
     # seventeenth refused without taking anything.
+    # TG16's cooperative scheduler (spec section 11.5): the controller starts
+    # a second thread at the program's exported worker, queues both, and
+    # leaves every switch after that to the threads' own yields (ADR-060).
+    # ld writes a relocation table for any image with exports, so the program
+    # keeps it; it still loads at its preferred base.
+    forever95_build_pe_fixture(
+        NAME app_sched
+        SOURCE app_sched.c
+        DEF kernel32_sched.def
+        EXPORTS app_sched_exports.def
+        PROFILE minimal
+        RELOCATABLE
+        OUT_VARIABLE FOREVER95_APP_SCHED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME sched.threads
+        APP "${FOREVER95_APP_SCHED_FIXTURE}"
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.threads"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: sched_same_space PASS"
+            "CHECK: sched_in_gate PASS"
+            "CHECK: syscall_on_kernel_stack PASS"
+            "CHECK: sched_worker_exit PASS"
+            "CHECK: sched_shared PASS"
+            "CHECK: sched_registers PASS"
+            "CHECK: sched_stack PASS"
+            "CHECK: sched_block PASS"
+            "CHECK: sched_last_error PASS"
+            "CHECK: sched_argument PASS"
+            "CHECK: sched_own_blocks PASS"
+            "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "DEBUG: sched switches=11 yields=9 space_loads=0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"

@@ -1,0 +1,102 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _SCHEDULER_H_
+#define _SCHEDULER_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdint.h>
+
+#include "thread_pool.h"
+#include "trap_frame.h"
+
+/*
+ * Cooperative round robin over every thread of every process (protected-runtime
+ * spec section 11, ADR-060). A thread gives the CPU up only by asking to, or by
+ * ending; the kernel is never preempted, so every switch happens inside the
+ * gate, with interrupts off, at a point the running thread chose.
+ */
+
+/* How many of the most recent switches the trace keeps. */
+#define SCHEDULER_TRACE_LEN 64U
+
+typedef struct
+{
+    /* Switches from one thread to another, the controller's included. */
+    uint32_t switches;
+
+    /* The switches that made a yield: from inside the gate, out of ring 3. */
+    uint32_t yields;
+
+    /* How many of them had to load another process's directory. */
+    uint32_t space_loads;
+
+    /* The TID each switch went to, oldest first once it has wrapped. */
+    uint32_t trace[SCHEDULER_TRACE_LEN];
+} SchedulerStats;
+
+/**
+ * @brief Queue a new, parked or yielding thread behind every other
+ *
+ * A thread that is queued already is a kernel bug, and panics.
+ */
+void scheduler_add(Thread *thread);
+
+/**
+ * @brief Take a thread out of the queue, if it is there
+ */
+void scheduler_remove(const Thread *thread);
+
+/**
+ * @brief Run the queue until nothing is left in it
+ *
+ * For the controller. Returns once a thread has stopped with no other
+ * waiting for the CPU.
+ */
+void scheduler_run(void);
+
+/**
+ * @brief Run one thread, from the controller, until it stops with nothing queued
+ */
+void scheduler_enter(Thread *thread);
+
+/**
+ * @brief Let the next queued thread run, from inside the gate
+ *
+ * The running thread goes to the back of the queue and returns from here the
+ * next time its turn comes. With nothing queued it returns at once.
+ *
+ * @param frame The gate entry the thread asked from
+ */
+void scheduler_yield(const TrapFrame *frame);
+
+/**
+ * @brief Give the CPU up for good or until resumed, from a thread that has stopped
+ *
+ * The caller has already marked the thread terminated or parked. The next
+ * queued thread runs, or with none the controller does. A parked thread
+ * returns from here when it is run again.
+ */
+void scheduler_leave(void);
+
+/**
+ * @brief What the scheduler has done since the last reset
+ */
+const SchedulerStats *scheduler_stats(void);
+
+/**
+ * @brief Start counting afresh
+ */
+void scheduler_reset_stats(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _SCHEDULER_H_ */

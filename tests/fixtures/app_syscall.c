@@ -198,6 +198,29 @@ static int set_last_error_is_stored(void)
            last_error_slot() == PROGRAM_ERROR;
 }
 
+/*
+ * The one thread there is yields: nothing else is waiting, so the call comes
+ * straight back, with every register but EAX as it was (ADR-060).
+ */
+static int yield_alone_returns(void)
+{
+    unsigned long id = 0xF005UL;
+    unsigned long ebx = 0x0B0B0B0BUL;
+    unsigned long ecx = 0x0C0C0C0CUL;
+    unsigned long edx = 0x0D0D0D0DUL;
+    unsigned long esi = 0x51515151UL;
+    unsigned long edi = 0xD1D1D1D1UL;
+    unsigned long before = app_stack_pointer();
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+b"(ebx), "+c"(ecx), "+d"(edx), "+S"(esi), "+D"(edi)
+                         :
+                         : "memory", "cc");
+
+    return app_stack_pointer() == before && ebx == 0x0B0B0B0BUL && ecx == 0x0C0C0C0CUL &&
+           edx == 0x0D0D0D0DUL && esi == 0x51515151UL && edi == 0xD1D1D1D1UL;
+}
+
 static const char message[] = "SYSCALL-THUNKS\r\n";
 
 void mainCRTStartup(void)
@@ -248,6 +271,10 @@ void mainCRTStartup(void)
 
     if (set_last_error_is_stored()) {
         checks |= APP_SYSCALL_SET_LAST_ERROR;
+    }
+
+    if (yield_alone_returns()) {
+        checks |= APP_SYSCALL_YIELD_ALONE;
     }
 
     if ((probe & STACK_RESTORED) != 0 && before == after) {

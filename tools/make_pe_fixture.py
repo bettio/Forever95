@@ -490,6 +490,9 @@ def write_report(report_path, path, data, image, options):
     if options.library:
         link = "--dll --kill-at --subsystem windows:4.0 -e %s" % (options.entry or "0")
         exports = " " + options.exports_path.rsplit("/", 1)[-1]
+    elif options.exports_path:
+        link = "--kill-at --subsystem console:4.0 -e mainCRTStartup"
+        exports = " " + options.exports_path.rsplit("/", 1)[-1]
     else:
         link = "--subsystem console:4.0 -e mainCRTStartup"
         exports = ""
