@@ -2538,8 +2538,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # TG16's cooperative scheduler (spec section 11.5): the controller starts
     # a second thread at the program's exported worker, queues both, and
     # leaves every switch after that to the threads' own yields (ADR-060).
-    # ld writes a relocation table for any image with exports, so the program
-    # keeps it; it still loads at its preferred base.
     # Two builds, told apart by the sentinel each keeps at the same address.
     foreach(sched_side "a|0x11111111" "b|0x22222222")
         string(REPLACE "|" ";" sched_fields "${sched_side}")
@@ -2552,8 +2550,23 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             DEF kernel32_sched.def
             EXPORTS app_sched_exports.def
             PROFILE minimal
-            RELOCATABLE
             DEFINES SENTINEL=${sched_sentinel}UL
+            OUT_VARIABLE sched_fixture)
+        set(FOREVER95_APP_SCHED_${sched_name}_FIXTURE "${sched_fixture}")
+    endforeach()
+
+    foreach(sched_variant "exit_early|EXIT_EARLY" "worker_faults|WORKER_FAULTS")
+        string(REPLACE "|" ";" sched_fields "${sched_variant}")
+        list(GET sched_fields 0 sched_name)
+        list(GET sched_fields 1 sched_define)
+
+        forever95_build_pe_fixture(
+            NAME app_sched_${sched_name}
+            SOURCE app_sched.c
+            DEF kernel32_sched.def
+            EXPORTS app_sched_exports.def
+            PROFILE minimal
+            DEFINES SENTINEL=0x11111111UL ${sched_define}
             OUT_VARIABLE sched_fixture)
         set(FOREVER95_APP_SCHED_${sched_name}_FIXTURE "${sched_fixture}")
     endforeach()
@@ -2623,6 +2636,79 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "CHECK: sched_sentinel FAIL"
             "CHECK: sched_registers FAIL")
+
+    # A process ends with one of its threads still waiting for the CPU: the
+    # primary thread calls ExitProcess, or the worker faults. The waiting
+    # thread never runs again and is reaped with the process.
+    forever95_add_qemu_test(
+        NAME sched.exit_with_worker
+        APP "${FOREVER95_APP_SCHED_exit_early_FIXTURE}"
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.exit_with_worker"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_primary_bits PASS"
+            "CHECK: sched_sibling_stopped PASS"
+            "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "DEBUG: sched switches=3 yields=2 space_loads=0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME sched.thread_fault
+        APP "${FOREVER95_APP_SCHED_worker_faults_FIXTURE}"
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.thread_fault"
+            "USER_EXCEPTION: pid=1 tid=2 vector=0E"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "CHECK: sched_faulted PASS"
+            "CHECK: sched_sibling_stopped PASS"
+            "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "DEBUG: sched switches=2 yields=1 space_loads=0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # A fault in one process while another's threads wait: only the faulting
+    # process ends, and the other finishes every turn.
+    forever95_add_qemu_test(
+        NAME sched.fault_other_runs
+        APP "${FOREVER95_APP_SCHED_a_FIXTURE}"
+        NEXT_APP "${FOREVER95_APP_RING3_NULL_FIXTURE}"
+        LABELS "sched;thread;process"
+        EXPECT
+            "TEST_BEGIN: sched.fault_other_runs"
+            "USER_EXCEPTION: pid=2 tid=3 vector=0E"
+            "PROCESS_EXIT: pid=2 reason=exception code=C0000005"
+            "CHECK: sched_fault_contained PASS"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: sched_shared PASS"
+            "CHECK: sched_registers PASS"
+            "CHECK: sched_stack PASS"
+            "CHECK: sched_block PASS"
+            "CHECK: sched_last_error PASS"
+            "CHECK: sched_argument PASS"
+            "CHECK: sched_own_blocks PASS"
+            "CHECK: sched_sentinel PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 
     forever95_add_qemu_test(
         NAME process.pool_full

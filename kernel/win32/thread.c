@@ -161,6 +161,21 @@ void thread_destroy_process(Win32Process *process, AddressSpace *space)
     }
 }
 
+void thread_stop_others(const Win32Process *process, const Thread *keep)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (thread->process != process || thread == keep || thread->state == ThreadFree ||
+            thread->state == ThreadTerminated) {
+            continue;
+        }
+
+        scheduler_remove(thread);
+        thread->state = ThreadTerminated;
+    }
+}
+
 /*
  * How far below the caller's stack pointer a call into the program builds its
  * frame: past the few words context_switch pushes on its way there.

@@ -354,8 +354,9 @@ def verify(path, options):
                 "the image asks to be moved, which no Windows 95 era binary does")
 
         # A library only has to be movable; how many sites it has is up to its
-        # code, as with D01LIB, whose table has none at all.
-        if relocation_size != 0 and not options.library:
+        # code, as with D01LIB, whose table has none at all. So does a program
+        # with an export table, which ld relocates whatever it is told.
+        if relocation_size != 0 and not options.library and not options.exports_path:
             types = [kind for _, _, entries in image.relocation_blocks() for kind, _ in entries]
             unexpected = sorted(set(types) - {REL_BASED_ABSOLUTE, REL_BASED_HIGHLOW})
             require(not unexpected, "relocation types %s beyond ABSOLUTE and HIGHLOW" % unexpected)

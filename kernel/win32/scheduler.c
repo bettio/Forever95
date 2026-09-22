@@ -35,10 +35,15 @@ static void record(const Thread *next)
 
 /*
  * A saved context outside its own kernel stack would resume on someone else's,
- * and nothing after this point could tell.
+ * and nothing after this point could tell. A thread that has ended has nothing
+ * left to resume at all.
  */
 static void check_resumable(const Thread *next)
 {
+    if (next->state == ThreadFree || next->state == ThreadTerminated) {
+        panic("a thread that has ended was switched to");
+    }
+
     if (next->context.esp < next->kernel_stack.base ||
         next->context.esp >= next->kernel_stack.top) {
         panic("a thread was resumed with a context outside its kernel stack");

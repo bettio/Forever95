@@ -681,9 +681,12 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint
  * Every path that ends a process comes through here, from whichever of its
  * threads ended it, and possibly while the controller is not the one running:
  * with a scheduler, the thread that runs next may belong to another process.
+ * None of the process's other threads runs again, whether it was waiting for
+ * the CPU or not (protected-runtime spec section 9.4).
  */
 static void end(Win32Process *process)
 {
+    thread_stop_others(process, thread_current());
     process->running = false;
     set_state(process, ProcessSlotExited);
 }
@@ -780,6 +783,12 @@ void process_exit(uint32_t code)
     }
 
     current()->exit_code = code;
+
+    /*
+     * The other threads stop before any DLL hears the process end, so no
+     * DllMain runs next to a thread of the process (spec section 9.4).
+     */
+    thread_stop_others(current(), thread_current());
 
     /*
      * Every DLL hears the process end before its output is flushed, since a

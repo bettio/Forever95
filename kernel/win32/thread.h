@@ -99,6 +99,17 @@ void thread_destroy(AddressSpace *space, Thread *thread);
  */
 void thread_destroy_process(Win32Process *process, AddressSpace *space);
 
+/**
+ * @brief End every thread of a process but one, wherever each is
+ *
+ * They leave the run queue and never run again; each keeps its slot,
+ * ThreadTerminated, with no exit code, until the process is reaped.
+ *
+ * @param process The process
+ * @param keep The thread that goes on running, if any
+ */
+void thread_stop_others(const Win32Process *process, const Thread *keep);
+
 /*
  * The flags a thread starts with (protected-runtime spec section 7.5):
  * interrupts on and IOPL 0, so the program can neither turn them off nor

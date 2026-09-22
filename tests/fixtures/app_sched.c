@@ -19,6 +19,10 @@
  * both threads check that it is still there after every yield, whoever ran
  * in between. The primary thread exits with its bits and the worker returns
  * its own (ADR-029).
+ *
+ * Two variants end the process with a thread still waiting for the CPU:
+ * EXIT_EARLY has the primary thread call ExitProcess after its first turn,
+ * and WORKER_FAULTS has the worker read page 0 on its first turn.
  */
 
 #include "app_checks.h"
@@ -178,6 +182,15 @@ unsigned long __stdcall SchedWorker(void *argument)
         state.bits |= APP_SCHED_ARGUMENT;
     }
 
+#ifdef WORKER_FAULTS
+    {
+        unsigned long value;
+
+        __asm__ __volatile__("movl 0, %0" : "=r"(value) : : "memory");
+        state.bits = value;
+    }
+#endif
+
     for (round = 0; round < APP_SCHED_ROUNDS; round++) {
         take_turn(&state, 1, round);
     }
@@ -204,6 +217,14 @@ void mainCRTStartup(void)
 
     for (round = 0; round < APP_SCHED_ROUNDS; round++) {
         take_turn(&state, 0, round);
+
+#ifdef EXIT_EARLY
+        /* The worker has had one turn and is queued for its next. */
+        if (stack_tops[0] != 0 && stack_tops[1] != 0 && stack_tops[0] != stack_tops[1]) {
+            state.bits |= APP_SCHED_OWN_BLOCKS;
+        }
+        ExitProcess(APP_CHECKS_STATUS(state.bits));
+#endif
     }
 
     /* The worker's last turn is still to come; it is next in the queue. */

@@ -190,6 +190,18 @@
  */
 #define SCHED_PROCESSES_SWITCHES (4 * (APP_SCHED_ROUNDS + 1) + 2)
 
+/*
+ * TG16: a process ending while one of its threads waits for the CPU, by
+ * ExitProcess from the primary thread or by a fault in the worker, and a
+ * fault in one process while another's threads wait.
+ */
+#define SCHED_EXIT_WITH_WORKER_SUITE "sched.exit_with_worker"
+#define SCHED_THREAD_FAULT_SUITE "sched.thread_fault"
+#define SCHED_FAULT_OTHER_RUNS_SUITE "sched.fault_other_runs"
+
+/* What Win32 calls the page fault a read of page 0 raises. */
+#define SCHED_ACCESS_VIOLATION 0xC0000005U
+
 /* A name no test gives a module, for the spawn that has to be refused. */
 #define MISSING_PROGRAM_NAME "NOSUCH.EXE"
 
@@ -4706,6 +4718,141 @@ static void run_sched_processes_checks(const SuiteContext *context)
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
 
+static bool trace_is(const SchedulerStats *stats, const uint32_t *expected, size_t len)
+{
+    if (stats->switches != len) {
+        return false;
+    }
+
+    for (size_t i = 0; i < len; i++) {
+        if (stats->trace[i] != expected[i]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
+ * The process ends after one turn each: the primary thread calls ExitProcess
+ * with the worker queued for its next turn, or the worker faults with the
+ * primary queued. Either way the thread left waiting never runs again, and
+ * the process is reaped with it.
+ */
+static void run_sched_early_end_checks(const SuiteContext *context, bool worker_faults)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Thread *worker = NULL;
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+
+    if (process == NULL) {
+        qemu_test_check("sched_spawned", false);
+        return;
+    }
+
+    Thread *primary = process_primary_thread(process);
+    uint32_t tids[] = {primary->tid, worker->tid};
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    write_trace(stats);
+    process_make_current(process);
+
+    if (worker_faults) {
+        uint32_t expected[] = {tids[0], tids[1]};
+
+        qemu_test_check("sched_faulted", process_outcome(process) == ProcessFaulted &&
+                                             process_exit_code() == SCHED_ACCESS_VIOLATION);
+        qemu_test_check("sched_sibling_stopped",
+                        primary->state == ThreadTerminated && trace_is(stats, expected, 2));
+    } else {
+        uint32_t expected[] = {tids[0], tids[1], tids[0]};
+        uint32_t wanted = APP_SCHED_SHARED | APP_SCHED_REGISTERS | APP_SCHED_STACK |
+                          APP_SCHED_BLOCK | APP_SCHED_LAST_ERROR | APP_SCHED_SENTINEL |
+                          APP_SCHED_OWN_BLOCKS;
+        uint32_t status = process_exit_code();
+
+        serial_write("DEBUG: sched primary=");
+        serial_write_hex8(status);
+        serial_putc('\n');
+
+        qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
+        qemu_test_check("sched_primary_bits", APP_CHECKS_HAS_SIGNATURE(status) &&
+                                                  (APP_CHECKS_BITS(status) & wanted) == wanted);
+        qemu_test_check("sched_sibling_stopped", worker->state == ThreadTerminated &&
+                                                     !worker->returned &&
+                                                     trace_is(stats, expected, 3));
+    }
+
+    size_t left_mapped = process_reap(process);
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("sched_threads_destroyed",
+                    thread_find(tids[0]) == NULL && thread_find(tids[1]) == NULL);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+/*
+ * A's two threads are queued, then a program that faults at once. It runs
+ * when A's worker yields, and when it dies the CPU goes on to A, which
+ * finishes every turn as if nothing had happened.
+ */
+static void run_sched_fault_other_runs_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Thread *worker = NULL;
+
+    scheduler_reset_stats();
+
+    Win32Process *survivor = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+    Win32Process *faulting = survivor != NULL ? spawn_named(context, NEXT_PROGRAM_NAME) : NULL;
+
+    if (faulting == NULL) {
+        qemu_test_check("sched_spawned", false);
+        return;
+    }
+
+    process_queue(faulting);
+
+    uint32_t p = process_primary_thread(survivor)->tid;
+    uint32_t w = worker->tid;
+    uint32_t n = process_primary_thread(faulting)->tid;
+    uint32_t expected[] = {p, w, n, p, w, p, w, p, w, p, w, p};
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    write_trace(stats);
+
+    process_make_current(faulting);
+    qemu_test_check("sched_fault_contained", process_outcome(faulting) == ProcessFaulted &&
+                                                 process_exit_code() == SCHED_ACCESS_VIOLATION);
+    qemu_test_check("sched_exited", process_outcome(survivor) == ProcessExited);
+    qemu_test_check("sched_round_robin",
+                    trace_is(stats, expected, sizeof(expected) / sizeof(expected[0])) &&
+                        stats->space_loads == 3);
+
+    process_make_current(survivor);
+    report_sched_checks(process_exit_code(), worker);
+
+    size_t left_mapped = process_reap(faulting) + process_reap(survivor);
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
 /*
  * The pool holds PROCESS_POOL_SIZE processes, and one more is refused without
  * taking anything. They are spawned ready and never run, which is as many
@@ -4882,6 +5029,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_threads_checks(context);
     } else if (strcmp(name, SCHED_PROCESSES_SUITE) == 0) {
         run_sched_processes_checks(context);
+    } else if (strcmp(name, SCHED_EXIT_WITH_WORKER_SUITE) == 0) {
+        run_sched_early_end_checks(context, false);
+    } else if (strcmp(name, SCHED_THREAD_FAULT_SUITE) == 0) {
+        run_sched_early_end_checks(context, true);
+    } else if (strcmp(name, SCHED_FAULT_OTHER_RUNS_SUITE) == 0) {
+        run_sched_fault_other_runs_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
         run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {

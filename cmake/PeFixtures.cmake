@@ -58,7 +58,9 @@ endif()
 #
 # EXPORTS is a .def the program's own export table is written from, for a test
 # controller that finds a function in the program by name. The names are
-# undecorated, as in a library.
+# undecorated, as in a library. ld writes a relocation table for any image
+# with exports, so such a program keeps one, and verify holds it only to being
+# movable, as it does a library.
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE"
         "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS"
@@ -76,7 +78,7 @@ function(forever95_build_pe_fixture)
 
     # --disable-dynamicbase because a Windows 95 era binary predates the flag,
     # and a relocatable image is not thereby one that asks to be moved.
-    if(FIXTURE_RELOCATABLE)
+    if(FIXTURE_RELOCATABLE OR DEFINED FIXTURE_EXPORTS)
         set(relocation_options --enable-reloc-section --disable-dynamicbase)
     else()
         set(relocation_options --disable-reloc-section)
@@ -121,7 +123,7 @@ function(forever95_build_pe_fixture)
         --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}"
         --image-base "${FIXTURE_IMAGE_BASE}")
 
-    if(FIXTURE_RELOCATABLE)
+    if(FIXTURE_RELOCATABLE OR DEFINED FIXTURE_EXPORTS)
         list(APPEND verify_arguments --relocatable)
     endif()
 
