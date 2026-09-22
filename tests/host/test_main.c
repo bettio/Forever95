@@ -50,6 +50,7 @@ static const Suite suites[] = {
     {"gfx_draw", test_gfx_draw},
     {"sha256", test_sha256},
     {"gfx_hash", test_gfx_hash},
+    {"gfx_text", test_gfx_text},
 };
 /* clang-format on */
 

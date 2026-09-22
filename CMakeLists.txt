@@ -56,6 +56,26 @@ set(FOREVER95_KERNEL_FLAGS
     -Werror=implicit-function-declaration
     -g)
 
+# The GUI's bitmap font is converted from its pinned BDF source at build
+# time, so the kernel never parses a font file (ADR-068). The host tests draw
+# with it whether or not the GUI is built.
+set(FOREVER95_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
+set(FOREVER95_FONT_INC "${FOREVER95_GENERATED_DIR}/gfx_font_spleen_6x12.inc")
+add_custom_command(
+    OUTPUT "${FOREVER95_FONT_INC}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/bdf_to_f95font.py"
+            --bdf "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
+            --source-record "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt"
+            --name spleen_6x12
+            --output "${FOREVER95_FONT_INC}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/bdf_to_f95font.py"
+            "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
+            "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt"
+    COMMENT "Converting the Spleen 6x12 font"
+    VERBATIM)
+add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
+
 # Everything but an entry point. The test kernel adds the controller and its
 # suites to it; the plain kernel adds only the code that runs APP.EXE once.
 add_library(forever95_core OBJECT

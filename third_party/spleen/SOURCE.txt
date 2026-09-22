@@ -1,0 +1,16 @@
+Spleen, a monospaced bitmap font by Frederic Cambus
+
+Upstream:  https://github.com/fcambus/spleen
+Version:   2.2.0 (tag 2.2.0, commit 0493c34e22791824767c618fed42c434b477662c)
+License:   BSD-2-Clause, see LICENSE in this directory
+
+Files, copied unmodified from the tag:
+
+sha256 fc0743d164690f99b7e2e1b9d503180e4c719a9831ae03fd8f6da18c857dee27 spleen-6x12.bdf
+sha256 f33fe8679d5b2abecc4f1313ce6c6bfa58262964de5f7bca146596a7318047af LICENSE
+
+The build converts spleen-6x12.bdf into C arrays with
+tools/bdf_to_f95font.py and refuses a file whose hash differs from the one
+above. The conversion keeps only the glyphs Windows code page 1252 reaches;
+a byte whose character the font lacks, including every control code, is
+drawn as '?'. No glyph is altered.

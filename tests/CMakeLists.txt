@@ -40,6 +40,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_draw.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_sha256.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_hash.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_text.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -71,9 +72,11 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
-        "${CMAKE_SOURCE_DIR}/kernel/gfx/hash.c")
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/hash.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/font.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -97,12 +100,15 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
+                -I "${FOREVER95_GENERATED_DIR}"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
+                "${FOREVER95_FONT_INC}"
         COMMENT "Building host-native unit tests"
         VERBATIM)
 
     add_custom_target(host_tests ALL DEPENDS "${host_test_binary}")
+    add_dependencies(host_tests gfx_font)
 
     # One CTest entry per suite, so a failure names the subject that broke
     # rather than collapsing every suite into a single verdict.
