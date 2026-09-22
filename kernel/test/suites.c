@@ -155,6 +155,7 @@
 #define GUI_CREATE_SUITE "gui.create"
 #define GUI_MESSAGES_SUITE "gui.messages"
 #define GUI_FRAME_SUITE "gui.frame"
+#define GUI_EDGES_SUITE "gui.edges"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 
 /*
@@ -4254,6 +4255,11 @@ static void run_fault_then_run_checks(const SuiteContext *context)
                                            tid != 0 && thread_find(tid) == NULL &&
                                            cpu_read_cr3() == paging_kernel_space()->directory);
 
+#ifdef CONFIG_GUI
+    /* A faulted program's windows, classes and queues went with it, unasked. */
+    qemu_test_check("fault_gui_released", user32_live_objects() == 0);
+#endif
+
     if (next == NULL) {
         return;
     }
@@ -5559,6 +5565,15 @@ static const StatusCheck gui_message_checks[] = {
 
 #define GUI_MESSAGE_CHECKS_LEN (sizeof(gui_message_checks) / sizeof(gui_message_checks[0]))
 
+static const StatusCheck gui_edge_checks[] = {
+    {"gui_edge_bad_msg", APP_GUI_EDGE_BAD_MSG},
+    {"gui_edge_painted", APP_GUI_EDGE_PAINTED},
+    {"gui_edge_stale_dc", APP_GUI_EDGE_STALE_DC},
+    {"gui_edge_refused", APP_GUI_EDGE_REFUSED},
+};
+
+#define GUI_EDGE_CHECKS_LEN (sizeof(gui_edge_checks) / sizeof(gui_edge_checks[0]))
+
 /* One program, every rule it checks, and nothing of it left afterwards. */
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
@@ -6200,6 +6215,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_message_checks, GUI_MESSAGE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_EDGES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FRAME_SUITE) == 0) {
         run_gui_frame_checks(context, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {

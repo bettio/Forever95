@@ -15,7 +15,7 @@
 # comma, which QEMU's direct path takes as the end of the module.
 #
 # NEXT_APP names a second program for a suite that runs two in one boot. It
-# goes in as a module called NEXT.EXE.
+# goes in as a module called NEXT.EXE, with NEXT_ARGS as its arguments.
 #
 # LIBRARIES lists DLL files, each packaged as a further module named after its
 # own file name (ADR-042), which is why those names must be the ones the
@@ -41,7 +41,7 @@
 # which would write the same file.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP"
         "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -65,6 +65,13 @@ function(forever95_add_qemu_test)
             message(FATAL_ERROR "${TEST_NAME}: ARGS cannot contain a comma")
         endif()
         set(app_arguments " -- ${TEST_ARGS}")
+    endif()
+    set(next_arguments "")
+    if(TEST_NEXT_ARGS)
+        if(TEST_NEXT_ARGS MATCHES ",")
+            message(FATAL_ERROR "${TEST_NAME}: NEXT_ARGS cannot contain a comma")
+        endif()
+        set(next_arguments " -- ${TEST_NEXT_ARGS}")
     endif()
 
     set(harness_args
@@ -114,7 +121,8 @@ function(forever95_add_qemu_test)
                 "    module /boot/APP.EXE APP.EXE${app_arguments}\n")
         endif()
         if(TEST_NEXT_APP)
-            string(APPEND FOREVER95_MODULE_LINE "    module /boot/NEXT.EXE NEXT.EXE\n")
+            string(APPEND FOREVER95_MODULE_LINE
+                "    module /boot/NEXT.EXE NEXT.EXE${next_arguments}\n")
         endif()
         if(TEST_INPUT)
             string(APPEND FOREVER95_MODULE_LINE "    module /boot/STDIN.TXT STDIN.TXT\n")
@@ -188,7 +196,7 @@ function(forever95_add_qemu_test)
             set(initrd "${TEST_APP}")
         endif()
         if(TEST_NEXT_APP)
-            string(APPEND initrd ",${TEST_NEXT_APP} NEXT.EXE")
+            string(APPEND initrd ",${TEST_NEXT_APP} NEXT.EXE${next_arguments}")
         endif()
         if(TEST_INPUT)
             string(APPEND initrd ",${TEST_INPUT} STDIN.TXT")

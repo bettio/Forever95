@@ -471,4 +471,13 @@
 #define APP_GUI_WOKEN 0x0010
 #define APP_GUI_REFUSALS 0x0020
 
+/*
+ * The gui.edges test (TG22): what a careless program hands the window system
+ * is refused without harm.
+ */
+#define APP_GUI_EDGE_BAD_MSG 0x0001
+#define APP_GUI_EDGE_PAINTED 0x0002
+#define APP_GUI_EDGE_STALE_DC 0x0004
+#define APP_GUI_EDGE_REFUSED 0x0008
+
 #endif /* _APP_CHECKS_H_ */

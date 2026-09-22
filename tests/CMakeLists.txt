@@ -3548,6 +3548,21 @@ if(FOREVER95_GUI)
             "GUI: desktop memfb 640x480"
             ${scene_mvp1_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # The kernel without the test controller runs the same window program,
+    # with its arguments, from the module line, and stops when it quits.
+    forever95_add_runtime_test(
+        NAME runtime.gui_u02paint
+        APP "${FOREVER95_W95T_U02PAINT}"
+        ARGS "/auto"
+        LABELS "runtime;gui;historical"
+        EXPECT
+            "GUI: desktop"
+            "APP: entered"
+            "APP_STDOUT: W95T|U02PAINT|PASS"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     forever95_add_qemu_test(
         NAME gui.frame_screendump
         APP "${FOREVER95_W95T_U02PAINT}"
@@ -3769,6 +3784,70 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # A careless program's bad pointers and stale handles are refused, and a
+    # message a refused GetMessageA could not deliver is still there.
+    forever95_build_pe_fixture(
+        NAME app_gui_edges
+        SOURCE app_gui_edges.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_edges.def gdi32_edges.def
+        PROFILE minimal
+        OUT_VARIABLE gui_edges_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.edges
+        APP "${gui_edges_fixture}"
+        LABELS "gui;win32;negative"
+        EXPECT
+            "TEST_BEGIN: gui.edges"
+            "CHECK: thread_exited PASS"
+            "CHECK: gui_edge_bad_msg PASS"
+            "CHECK: gui_edge_painted PASS"
+            "CHECK: gui_edge_stale_dc PASS"
+            "CHECK: gui_edge_refused PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A window procedure that faults while CreateWindowExA is sending it
+    # WM_CREATE ends that process alone, which takes everything it had in the
+    # window system with it; a preserved window program then runs.
+    forever95_build_pe_fixture(
+        NAME app_gui_fault
+        SOURCE app_gui_fault.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_fault.def
+        PROFILE minimal
+        OUT_VARIABLE gui_fault_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.fault_then_run
+        SUITE process.fault_then_run
+        APP "${gui_fault_fixture}"
+        NEXT_APP "${FOREVER95_W95T_U09TIME}"
+        NEXT_ARGS "/auto"
+        LABELS "gui;process"
+        EXPECT
+            "APP: entered"
+            "USER_EXCEPTION: pid=1 tid="
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "CHECK: first_faulted PASS"
+            "CHECK: fault_reclaimed PASS"
+            "CHECK: fault_gui_released PASS"
+            "APP_STDOUT: W95T|U09TIME|PASS"
+            "APP_EXIT: 0"
+            "CHECK: next_new_pid PASS"
+            "CHECK: good_after_fault PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "CPU_EXCEPTION:"
+            "PANIC:"
+            "FAIL_REASON:")
 
     forever95_add_qemu_test(
         NAME gui.class_probe
