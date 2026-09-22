@@ -62,11 +62,9 @@ typedef enum
 typedef struct
 {
     thread_wait_kind_t kind;
-    /* The TID waited for, or the user address of the critical section. */
+    /* The TID waited for, or the name of the critical section's queue. */
     uint32_t target;
     uint32_t result;
-    /* When it started waiting, among every wait of the boot: the first waiter goes first. */
-    uint32_t sequence;
     /* The tick the wait gives up at, if it gives up at all, and whether it did. */
     bool has_deadline;
     uint32_t deadline;

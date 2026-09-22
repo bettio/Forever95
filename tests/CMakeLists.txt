@@ -3196,6 +3196,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: critsec_not_owner PASS"
             "CHECK: critsec_freed PASS"
             "CHECK: critsec_contended PASS"
+            "CHECK: section_queues_released PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -3349,6 +3350,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: thread_frames PASS"
             "CHECK: finish_frames PASS"
             "CHECK: boot_objects_intact PASS"
+            "CHECK: section_queues_released PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"

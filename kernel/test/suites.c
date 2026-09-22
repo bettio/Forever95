@@ -5551,6 +5551,12 @@ static void run_thread_critsec_checks(const SuiteContext *context)
 
     qemu_test_check("critsec_contended", stats->blocks > 0 && stats->wakes == stats->blocks);
 
+    /*
+     * Each queue goes back with its last waiter, so none is left once the
+     * program ends, before the reap could give them back for it.
+     */
+    qemu_test_check("section_queues_released", thread_section_queues_live() == 0);
+
     check_reaped(context, &process, 1, baseline);
 }
 
@@ -5775,6 +5781,7 @@ static void run_finish_line_checks(const SuiteContext *context)
     qemu_test_check("finish_frames", phys_snapshot_equal(end, boot) && process_count() == 0 &&
                                          thread_current() == NULL);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+    qemu_test_check("section_queues_released", thread_section_queues_live() == 0);
 }
 
 /*

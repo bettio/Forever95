@@ -251,21 +251,37 @@ bool thread_others_live(const Win32Process *process, const Thread *thread);
 bool thread_wait_for_end(Thread *target, uint32_t ticks);
 
 /**
- * @brief Block the running thread, from inside the gate, until it is handed
- *        a critical section
+ * @brief Queue the running thread for a critical section it has to wait for
  *
- * @param section The section's user address
+ * The caller blocks it once the section is written back with the name this
+ * gives, and it runs again when an exit hands it the section. The section's
+ * waiters queue on a kernel object that exists while any of
+ * them waits, and the section's LockSemaphore names it, as the event Windows
+ * 95 keeps there does (ADR-067). A name that finds no queue of the running
+ * thread's process gets a new queue and a new name.
+ *
+ * @param[in,out] lock_semaphore The name as the section holds it; receives
+ *                the name to store back before the section is written
  */
-void thread_wait_for_section(uint32_t section);
+void thread_queue_for_section(uint32_t *lock_semaphore);
 
 /**
- * @brief The thread of a process that has waited longest for a critical section
+ * @brief Take the thread that has waited longest for a critical section
  *
- * @param process The process
- * @param section The section's user address
- * @return The thread, or NULL when none waits for it
+ * The queue goes back to the pool once nobody waits on it, and the name with
+ * it.
+ *
+ * @param[in,out] lock_semaphore The name as the section holds it; receives 0
+ *                when the queue is gone
+ * @return The thread, or NULL when the name finds no queue of the running
+ *         thread's process, or nobody on it
  */
-Thread *thread_first_section_waiter(const Win32Process *process, uint32_t section);
+Thread *thread_take_section_waiter(uint32_t *lock_semaphore);
+
+/**
+ * @brief How many critical-section queues exist, over every process
+ */
+uint32_t thread_section_queues_live(void);
 
 /**
  * @brief Whether any blocked thread waits with a deadline

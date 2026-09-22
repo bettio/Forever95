@@ -62,17 +62,22 @@ void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 
     section.LockCount++;
 
+    bool waits = false;
+
     if (section.OwningThread == 0) {
         section.OwningThread = tid;
         section.RecursionCount = 1;
     } else if (section.OwningThread == tid) {
         section.RecursionCount++;
+    } else {
+        thread_queue_for_section(&section.LockSemaphore);
+        waits = true;
     }
 
     store(lpCriticalSection, &section, "EnterCriticalSection");
 
-    if (section.OwningThread != tid) {
-        thread_wait_for_section((uint32_t) (uintptr_t) lpCriticalSection);
+    if (waits) {
+        scheduler_block();
     }
 }
 
@@ -97,8 +102,7 @@ void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection)
     Thread *next = NULL;
 
     if (section.RecursionCount == 0) {
-        next = thread_first_section_waiter(process_current(),
-                                           (uint32_t) (uintptr_t) lpCriticalSection);
+        next = thread_take_section_waiter(&section.LockSemaphore);
         section.OwningThread = next != NULL ? next->tid : 0;
         section.RecursionCount = next != NULL ? 1 : 0;
     }
