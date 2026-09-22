@@ -16,12 +16,12 @@ extern "C" {
 #include <stdint.h>
 
 /*
- * Eight is what the initial profile can reach: three standard streams and room
- * for the object types kernel-abi.md section 15 lists next. The table is a
- * fixed array because nothing here can allocate yet, and because a handle
- * namespace that cannot grow cannot leak.
+ * The per-process pool the protected-runtime specification fixes as
+ * MAX_HANDLES_PER_PROCESS: three standard streams leave the rest to thread
+ * handles, which a program opens one per CreateThread. The table is a fixed
+ * array because a handle namespace that cannot grow cannot leak.
  */
-#define WIN32_HANDLE_CAPACITY 8
+#define WIN32_HANDLE_CAPACITY 128
 
 /*
  * Handle values are opaque and must never be 0, 1 or 2 (ADR-012): the
