@@ -9,6 +9,7 @@
 #include "cpu.h"
 #include "gdt.h"
 #include "libk.h"
+#include "pic.h"
 #include "qemu_test.h"
 #include "serial.h"
 #include "trap_frame.h"
@@ -106,6 +107,23 @@ DECLARE_STUB(31);
 
 #define STUB_ENTRY(vector) exception_stub_##vector
 
+DECLARE_STUB(32);
+DECLARE_STUB(33);
+DECLARE_STUB(34);
+DECLARE_STUB(35);
+DECLARE_STUB(36);
+DECLARE_STUB(37);
+DECLARE_STUB(38);
+DECLARE_STUB(39);
+DECLARE_STUB(40);
+DECLARE_STUB(41);
+DECLARE_STUB(42);
+DECLARE_STUB(43);
+DECLARE_STUB(44);
+DECLARE_STUB(45);
+DECLARE_STUB(46);
+DECLARE_STUB(47);
+
 static void (*const exception_stubs[IDT_CPU_EXCEPTION_VECTORS])(void) = {
     STUB_ENTRY(0),  STUB_ENTRY(1),  STUB_ENTRY(2),  STUB_ENTRY(3),  STUB_ENTRY(4),  STUB_ENTRY(5),
     STUB_ENTRY(6),  STUB_ENTRY(7),  STUB_ENTRY(8),  STUB_ENTRY(9),  STUB_ENTRY(10), STUB_ENTRY(11),
@@ -113,6 +131,11 @@ static void (*const exception_stubs[IDT_CPU_EXCEPTION_VECTORS])(void) = {
     STUB_ENTRY(18), STUB_ENTRY(19), STUB_ENTRY(20), STUB_ENTRY(21), STUB_ENTRY(22), STUB_ENTRY(23),
     STUB_ENTRY(24), STUB_ENTRY(25), STUB_ENTRY(26), STUB_ENTRY(27), STUB_ENTRY(28), STUB_ENTRY(29),
     STUB_ENTRY(30), STUB_ENTRY(31)};
+
+static void (*const irq_stubs[PIC_VECTORS_LEN])(void) = {
+    STUB_ENTRY(32), STUB_ENTRY(33), STUB_ENTRY(34), STUB_ENTRY(35), STUB_ENTRY(36), STUB_ENTRY(37),
+    STUB_ENTRY(38), STUB_ENTRY(39), STUB_ENTRY(40), STUB_ENTRY(41), STUB_ENTRY(42), STUB_ENTRY(43),
+    STUB_ENTRY(44), STUB_ENTRY(45), STUB_ENTRY(46), STUB_ENTRY(47)};
 
 void syscall_stub(void);
 
@@ -151,6 +174,8 @@ static void report_fault(const TrapFrame *frame)
     const char *mnemonic = "#UNKNOWN";
     if (frame->vector < IDT_CPU_EXCEPTION_VECTORS) {
         mnemonic = exception_mnemonics[frame->vector];
+    } else if (frame->vector - PIC_VECTOR_BASE < PIC_VECTORS_LEN) {
+        mnemonic = "#IRQ";
     }
 
     serial_write("CPU_EXCEPTION: ");
@@ -220,6 +245,10 @@ void idt_init(void)
 
     for (size_t vector = 0; vector < IDT_CPU_EXCEPTION_VECTORS; vector++) {
         set_gate(vector, exception_stubs[vector], GATE_INTERRUPT_RING0);
+    }
+
+    for (size_t line = 0; line < PIC_VECTORS_LEN; line++) {
+        set_gate(PIC_VECTOR_BASE + line, irq_stubs[line], GATE_INTERRUPT_RING0);
     }
 
     /*

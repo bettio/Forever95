@@ -20,6 +20,7 @@
 #include "panic.h"
 #include "phys.h"
 #include "physmap.h"
+#include "pic.h"
 #include "qemu_test.h"
 #include "serial.h"
 #include "suites.h"
@@ -170,9 +171,11 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     gdt_init();
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
+    pic_init();
 
     qemu_test_check("gdt", gdt_is_installed());
     qemu_test_check("idt", idt_is_installed());
+    qemu_test_check("pic", pic_is_masked());
     qemu_test_check("stack", is_stack_in_bounds());
 
     report_boot_information(multiboot_magic, multiboot_info_addr);

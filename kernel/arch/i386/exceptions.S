@@ -13,6 +13,7 @@
 
 #include "gdt.h"
 #include "idt.h"
+#include "pic.h"
 #include "trap_frame.h"
 
 .section .text
@@ -68,6 +69,14 @@ EXCEPTION_STUB_NO_ERROR 28
 EXCEPTION_STUB_WITH_ERROR 29
 EXCEPTION_STUB_WITH_ERROR 30
 EXCEPTION_STUB_NO_ERROR 31
+
+/*
+ * The remapped PIC's vectors. Every line is masked, so reaching one of these
+ * is as unexpected as any exception and is reported the same way.
+ */
+.irp vector, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47
+EXCEPTION_STUB_NO_ERROR \vector
+.endr
 
 /*
  * INT 30h, the syscall gate, builds the same frame: there is no error code,

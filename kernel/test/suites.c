@@ -29,6 +29,7 @@
 #include "panic.h"
 #include "phys.h"
 #include "physmap.h"
+#include "pic.h"
 #include "process.h"
 #include "qemu_test.h"
 #include "regions.h"
@@ -2827,6 +2828,12 @@ static bool is_only_syscall_gate_open(void)
 {
     for (uint32_t vector = 0; vector < IDT_CPU_EXCEPTION_VECTORS; vector++) {
         if (gate_privilege(vector) != 0) {
+            return false;
+        }
+    }
+
+    for (uint32_t line = 0; line < PIC_VECTORS_LEN; line++) {
+        if (gate_privilege(PIC_VECTOR_BASE + line) != 0) {
             return false;
         }
     }

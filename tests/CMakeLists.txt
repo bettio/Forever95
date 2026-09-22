@@ -133,6 +133,7 @@ forever95_add_qemu_test(
     EXPECT
         "CHECK: gdt PASS"
         "CHECK: idt PASS"
+        "CHECK: pic PASS"
         "CHECK: stack PASS"
         "CHECK: kernel_space PASS"
         "PAGING: enabled cr3="
