@@ -5614,6 +5614,42 @@ static void run_gui_status_checks(const SuiteContext *context, const StatusCheck
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+/*
+ * The uncover program's frame once b is hidden and a has the foreground back:
+ * the first settled desktop with one window up after there were two. a's
+ * frame was redrawn active before it was told so, and must show it.
+ */
+static bool uncover_seen_both;
+static bool uncover_captured;
+
+static bool capture_uncover_frame(void)
+{
+    const GfxSurface *surface = display_desktop();
+    uint32_t visible = user32_visible_windows();
+
+    if (visible == 2) {
+        uncover_seen_both = true;
+    }
+    if (surface == NULL || visible != 1 || !uncover_seen_both) {
+        return false;
+    }
+
+    uncover_captured = true;
+    gfx_suites_report_frame("uncover", surface);
+
+    return true;
+}
+
+static void run_gui_uncover_checks(const SuiteContext *context)
+{
+    uncover_seen_both = false;
+    uncover_captured = false;
+    user32_on_settled(capture_uncover_frame);
+    run_gui_status_checks(context, gui_uncover_checks, GUI_UNCOVER_CHECKS_LEN);
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", uncover_captured);
+}
+
 /* Scene B: what the program drew, once the desktop has settled (ADR-074). */
 #define GUI_FRAME_SCENE "mvp1"
 
@@ -6382,7 +6418,7 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_EDGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
-        run_gui_status_checks(context, gui_uncover_checks, GUI_UNCOVER_CHECKS_LEN);
+        run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {
         run_gui_mvp2_checks(context, &mvp2_fixtures);
     } else if (strcmp(name, GUI_MVP2_SCREENDUMP_SUITE) == 0) {

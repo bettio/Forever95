@@ -170,6 +170,15 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
 void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
                                GuiRegion *region_out);
 
+/**
+ * @brief What of an area the desktop shows: the area on the screen, less
+ *        every visible window
+ *
+ * Where a window went, only this is painted with the desktop's colour; what
+ * the windows under it show there, they repaint themselves.
+ */
+void gui_window_desktop_region(GuiWindows *windows, RECT area, RECT screen, GuiRegion *region_out);
+
 #ifdef __cplusplus
 }
 #endif

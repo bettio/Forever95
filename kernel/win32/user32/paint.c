@@ -52,25 +52,13 @@ void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out)
 void user32_paint_desktop(RECT area)
 {
     GfxSurface *surface = user32_surface();
-    GuiWindows *windows = &user32_desktop()->windows;
     GuiRegion shown;
 
     if (surface == NULL) {
         return;
     }
 
-    gui_region_init(&shown, gui_rect_intersect(area, screen_rect(surface)));
-    for (uint32_t depth = 0;; depth++) {
-        const GuiWindow *window = gui_window_at_depth(windows, depth);
-
-        if (window == NULL) {
-            break;
-        }
-        if (window->visible) {
-            gui_region_subtract(&shown, window->window);
-        }
-    }
-
+    gui_window_desktop_region(&user32_desktop()->windows, area, screen_rect(surface), &shown);
     gui_paint_desktop(surface, &shown);
 }
 

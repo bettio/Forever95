@@ -281,6 +281,16 @@ static void test_visible_region(void)
     gui_window_visible_region(&windows, a, screen, &region);
     host_expect("nor is a hidden one seen", gui_region_is_empty(&region));
 
+    RECT gone = {200, 120, 520, 360};
+
+    a->visible = true;
+    gui_window_desktop_region(&windows, gone, screen, &region);
+    host_expect(
+        "where a window went, the desktop shows only around those still up",
+        !gui_region_contains(&region, 200, 120) && !gui_region_contains(&region, 359, 279) &&
+            gui_region_contains(&region, 360, 120) && gui_region_contains(&region, 200, 280) &&
+            gui_region_contains(&region, 519, 359));
+
     GuiWindow *off = shown(PID_A, (RECT) {600, 440, 700, 520});
 
     gui_window_visible_region(&windows, off, screen, &region);

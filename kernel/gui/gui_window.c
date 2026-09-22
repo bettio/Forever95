@@ -198,3 +198,16 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
         }
     }
 }
+
+void gui_window_desktop_region(GuiWindows *windows, RECT area, RECT screen, GuiRegion *region_out)
+{
+    gui_region_init(region_out, gui_rect_intersect(area, screen));
+
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        const GuiWindow *window = &windows->storage[windows->order[depth]];
+
+        if (window->visible) {
+            gui_region_subtract(region_out, window->window);
+        }
+    }
+}

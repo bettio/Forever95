@@ -14,6 +14,8 @@ set(FOREVER95_SCENE_MVP2_C_SHA256 "9b5f5361dd913b88f51a6aa04ea03c78e185ac3aa64b6
 set(FOREVER95_SCENE_MVP2_D_SHA256 "25010fe2d31942733d9c6510d1a0e4f69ad90acd293818817202f817bb3b33b1")
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
+# gui.uncover's frame once b is hidden and a has the foreground back.
+set(FOREVER95_SCENE_UNCOVER_SHA256 "9507e53832b26a379a6ab3e454d91fd98554a9bdca23608d0c39b5af86143a6a")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "2aebfde4e7214bcbcdbc4907475cabe715a0588cbacc36ab38762b7650650c36")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
@@ -3881,7 +3883,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_uncover_moved_back PASS"
             "CHECK: gui_uncover_hidden PASS"
             "CHECK: gui_uncover_hidden_gone PASS"
+            "GUI_FRAME_HASH: scene=uncover fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_UNCOVER_SHA256}"
             "CHECK: gui_released PASS"
+            "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
