@@ -36,6 +36,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_exports.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_k32_registry.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_k32_image.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
@@ -63,9 +64,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/wait_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/object_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
-        "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
+        "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -88,6 +90,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
+                -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
         COMMENT "Building host-native unit tests"

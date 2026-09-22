@@ -91,6 +91,8 @@ void test_char_device(void);
 
 void test_reloc(void);
 
+void test_gfx_surface(void);
+
 #ifdef __cplusplus
 }
 #endif
