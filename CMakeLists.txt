@@ -65,6 +65,7 @@ add_executable(kernel.elf
     kernel/main.c
     kernel/mm/address_space.c
     kernel/mm/frames.c
+    kernel/mm/kernel_stacks.c
     kernel/mm/phys.c
     kernel/mm/physmap.c
     kernel/mm/range.c

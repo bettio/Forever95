@@ -7,6 +7,7 @@
 #include "paging.h"
 
 #include "cpu.h"
+#include "kernel_stacks.h"
 #include "physmap.h"
 
 static VmSpace kernel_space;
@@ -57,8 +58,12 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
      * the map is supervisor only, and a hole the kernel never reads through
      * costs a few page entries and no frame.
      */
-    return vm_map_range(&kernel_space, PHYSMAP_BASE, 0, top_of_ram(allocator), VmPageWritable) ==
-           VmOk;
+    if (vm_map_range(&kernel_space, PHYSMAP_BASE, 0, top_of_ram(allocator), VmPageWritable) !=
+        VmOk) {
+        return false;
+    }
+
+    return kernel_stacks_init(&kernel_space);
 }
 
 static void flush_tlb(void)

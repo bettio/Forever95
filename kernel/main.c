@@ -140,7 +140,12 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
     bool physmap = vm_lookup(space, PHYSMAP_BASE + kernel_image.base, &pa, &flags) &&
                    pa == kernel_image.base && (flags & VmPageUser) == 0;
 
-    return kernel && physmap && !vm_lookup(space, 0, NULL, NULL) &&
+    /* The table every process directory will share, and nothing in it yet. */
+    uint32_t stacks = vm_directory_flags(space, VM_KERNEL_STACKS_BASE);
+    bool kernel_stacks = (stacks & VmPagePresent) != 0 && (stacks & VmPageUser) == 0 &&
+                         !vm_lookup(space, VM_KERNEL_STACKS_BASE, NULL, NULL);
+
+    return kernel && physmap && kernel_stacks && !vm_lookup(space, 0, NULL, NULL) &&
            !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
 }
 

@@ -20,6 +20,7 @@
 #include "gdt.h"
 #include "idt.h"
 #include "kernel32.h"
+#include "kernel_stacks.h"
 #include "libk.h"
 #include "modules.h"
 #include "paging.h"
@@ -36,6 +37,7 @@
 #define FAULT_SUITE "boot.fault"
 #define PAGE_FAULT_NULL_SUITE "mm.page_fault_null"
 #define PAGE_FAULT_RESERVED_SUITE "mm.page_fault_reserved"
+#define KERNEL_STACK_GUARD_SUITE "mm.kstack_guard"
 
 #define INPUT_MODULE_SUITE "boot.input_module"
 
@@ -209,10 +211,14 @@ static void run_page_fault_null_check(void)
     __asm__ __volatile__("movl 0x0, %%eax" : : : "eax", "memory");
 }
 
-/* A write, above the direct map, where nothing is ever mapped (ADR-051). */
+/*
+ * A write in the reserved kernel arena, where nothing is ever mapped
+ * (ADR-051). Above the kernel stack window, which starts right after the
+ * direct map.
+ */
 static void run_page_fault_reserved_check(void)
 {
-    __asm__ __volatile__("movl $0, 0xE0000000" : : : "memory");
+    __asm__ __volatile__("movl $0, 0xF0000000" : : : "memory");
 }
 
 static void write_debug_range(const char *name, PhysRange range)
@@ -224,6 +230,40 @@ static void write_debug_range(const char *name, PhysRange range)
     serial_putc('-');
     serial_write_hex8((uint32_t) (range.base + range.size));
     serial_putc('\n');
+}
+
+/*
+ * A kernel stack that overflows has to fault on its guard page rather than
+ * run into the slot below. Both ends of the stack are written first, so the
+ * fault is the guard's and not a stack that was never mapped.
+ */
+static void run_kernel_stack_guard_check(void)
+{
+    VmSpace *kernel = paging_kernel_space();
+    KernelStack stack;
+    uint32_t pa;
+    uint32_t flags;
+
+    if (kernel_stack_map(kernel, 0, &stack) != KernelStackOk) {
+        qemu_test_check("kernel_stack_mapped", false);
+        return;
+    }
+
+    write_debug_range("kernel_stack", (PhysRange) {stack.base, stack.top - stack.base});
+
+    qemu_test_check("kernel_stack_mapped",
+                    stack.top - stack.base == KERNEL_STACK_SIZE &&
+                        vm_lookup(kernel, stack.base, &pa, &flags) &&
+                        flags == (VmPagePresent | VmPageWritable) &&
+                        !vm_lookup(kernel, stack.base - KERNEL_STACK_GUARD_SIZE, NULL, NULL));
+
+    volatile uint32_t *bottom = (volatile uint32_t *) (uintptr_t) stack.base;
+    volatile uint32_t *top = (volatile uint32_t *) (uintptr_t) (stack.top - sizeof(uint32_t));
+    *bottom = 0xC0FFEE01U;
+    *top = 0xC0FFEE02U;
+    qemu_test_check("kernel_stack_writable", *bottom == 0xC0FFEE01U && *top == 0xC0FFEE02U);
+
+    __asm__ __volatile__("movl $0, -4(%0)" : : "r"(stack.base) : "memory");
 }
 
 /*
@@ -3330,6 +3370,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_page_fault_null_check();
     } else if (strcmp(name, PAGE_FAULT_RESERVED_SUITE) == 0) {
         run_page_fault_reserved_check();
+    } else if (strcmp(name, KERNEL_STACK_GUARD_SUITE) == 0) {
+        run_kernel_stack_guard_check();
     } else if (strcmp(name, INPUT_MODULE_SUITE) == 0) {
         run_input_module_checks(context);
     } else if (strcmp(name, PHYS_SUITE) == 0) {

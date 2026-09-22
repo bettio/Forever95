@@ -17,6 +17,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_phys.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_frames.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vm.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_kernel_stacks.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_regions.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_address_space.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_pe.c"
@@ -31,6 +32,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/address_space.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/frames.c"
+        "${CMAKE_SOURCE_DIR}/kernel/mm/kernel_stacks.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/physmap.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/range.c"
@@ -45,7 +47,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm regions address_space pe imports handles char_device reloc codepage exports)
+    set(host_test_suites libk boot_info boot_objects phys frames vm kernel_stacks regions address_space pe imports handles char_device reloc codepage exports)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -244,8 +246,25 @@ forever95_add_qemu_test(
         "CHECK: paging PASS"
         "CPU_EXCEPTION: #PF"
         "ERROR_CODE: 00000002"
-        "CR2: E0000000"
-        "PAGE_FAULT: cr2=E0000000 access=write present=0 cpl=0 region=reserved"
+        "CR2: F0000000"
+        "PAGE_FAULT: cr2=F0000000 access=write present=0 cpl=0 region=reserved"
+    REJECT
+        "TEST_RESULT: PASS")
+
+# Slot 0's stack is mapped and written at both ends, then the word below it is
+# touched: the guard page has to fault and be named as the kernel stack window.
+forever95_add_qemu_test(
+    NAME mm.kstack_guard
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "mm;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "CHECK: kernel_space PASS"
+        "CHECK: kernel_stack_mapped PASS"
+        "CHECK: kernel_stack_writable PASS"
+        "CPU_EXCEPTION: #PF"
+        "CR2: E0000FFC"
+        "PAGE_FAULT: cr2=E0000FFC access=write present=0 cpl=0 region=kstack"
     REJECT
         "TEST_RESULT: PASS")
 

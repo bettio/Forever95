@@ -155,6 +155,42 @@ static void test_unmap_frees_tables(void)
     physmap_set_offset(0);
 }
 
+/*
+ * A table outside the user arena may be shared into every process directory,
+ * so emptying it must not free it; and one added before a space is created is
+ * shared into it.
+ */
+static void test_system_tables_persist(void)
+{
+    VmSpace kernel;
+    VmSpace space;
+
+    with_space(&kernel);
+    uint32_t before = free_frames();
+
+    host_expect("a table added", vm_add_table(&kernel, VM_KERNEL_STACKS_BASE) == VmOk);
+    host_expect_u32("one frame for it", free_frames(), before - 1);
+    host_expect("adding it again is harmless",
+                vm_add_table(&kernel, VM_KERNEL_STACKS_BASE) == VmOk &&
+                    free_frames() == before - 1);
+    host_expect("supervisor", (vm_directory_flags(&kernel, VM_KERNEL_STACKS_BASE) &
+                               (VmPagePresent | VmPageUser)) == VmPagePresent);
+
+    vm_space_create(&space, &allocator, &kernel);
+    vm_map_page(&kernel, VM_KERNEL_STACKS_BASE, 0x00123000U, VmPageWritable);
+    host_expect("a page mapped later is seen by the space",
+                vm_lookup(&space, VM_KERNEL_STACKS_BASE, NULL, NULL));
+
+    vm_unmap_page(&kernel, VM_KERNEL_STACKS_BASE, NULL);
+    host_expect("emptied, the shared table stays",
+                (vm_directory_flags(&kernel, VM_KERNEL_STACKS_BASE) & VmPagePresent) != 0 &&
+                    (vm_directory_flags(&space, VM_KERNEL_STACKS_BASE) & VmPagePresent) != 0);
+
+    vm_space_destroy(&space);
+
+    physmap_set_offset(0);
+}
+
 static void test_protect(void)
 {
     VmSpace space;
@@ -339,7 +375,10 @@ static void test_arena_names(void)
     host_expect_string("KERNEL32's thunks", vm_arena_name(0xBFF70000U), "system-dll");
     host_expect_string("the direct map", vm_arena_name(PHYSMAP_BASE), "physmap");
     host_expect_string("the last direct map byte", vm_arena_name(PHYSMAP_LIMIT - 1), "physmap");
-    host_expect_string("above the direct map", vm_arena_name(PHYSMAP_LIMIT), "reserved");
+    host_expect_string("the kernel stacks, right above the direct map",
+                       vm_arena_name(PHYSMAP_LIMIT), "kstack");
+    host_expect_string("above the kernel stacks",
+                       vm_arena_name(VM_KERNEL_STACKS_BASE + VM_KERNEL_STACKS_SIZE), "reserved");
     host_expect_string("the top", vm_arena_name(0xFFFFFFFFU), "reserved");
 }
 
@@ -350,6 +389,7 @@ void test_vm(void)
     test_refusals();
     test_system_arena();
     test_unmap_frees_tables();
+    test_system_tables_persist();
     test_protect();
     test_ranges();
     test_out_of_frames();

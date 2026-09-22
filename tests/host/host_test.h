@@ -58,6 +58,8 @@ void test_frames(void);
 
 void test_vm(void);
 
+void test_kernel_stacks(void);
+
 void test_regions(void);
 void test_address_space(void);
 

@@ -35,6 +35,14 @@ extern "C" {
 #define VM_SYSTEM_DLL_BASE 0xBFE00000U
 
 /*
+ * The per-thread kernel stacks, at the start of the reserved kernel arena above
+ * the direct map (protected-runtime spec §5.5). Sixty-four slots of a guard
+ * page and a 16 KiB stack each, all inside one page table.
+ */
+#define VM_KERNEL_STACKS_BASE 0xE0000000U
+#define VM_KERNEL_STACKS_SIZE 0x00140000U
+
+/*
  * The x86 page table entry bits. Present is implied by every mapping that is
  * not VmPageNoAccess and is listed for lookups; nothing sets Accessed or Dirty
  * on purpose.
@@ -130,7 +138,22 @@ size_t vm_space_destroy(VmSpace *space);
 vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags);
 
 /**
+ * @brief Make sure the table covering an address exists, mapping nothing in it
+ *
+ * A table outside the user arena is shared by value into every space created
+ * afterwards, so one that must be seen by all of them has to exist before the
+ * first is created.
+ *
+ * @return VmOk, or VmNoMemory
+ */
+vm_error_t vm_add_table(VmSpace *space, uint32_t va);
+
+/**
  * @brief Remove one page's mapping, freeing its table once the table is empty
+ *
+ * Only a table inside the user arena is ever freed. One outside it may be
+ * shared into every process directory, which would be left pointing at a
+ * freed frame.
  *
  * @param space The address space
  * @param va Page-aligned virtual address
@@ -168,8 +191,8 @@ uint32_t vm_directory_flags(const VmSpace *space, uint32_t va);
 /**
  * @brief Name the arena an address belongs to, for a fault report
  *
- * @return "null", "low", "private", "shared", "system-dll", "physmap" or
- *         "reserved"
+ * @return "null", "low", "private", "shared", "system-dll", "physmap",
+ *         "kstack" or "reserved"
  */
 const char *vm_arena_name(uint32_t va);
 

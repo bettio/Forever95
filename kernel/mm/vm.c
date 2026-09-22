@@ -106,7 +106,7 @@ static vm_error_t unmap_page(VmSpace *space, uint32_t va, uint32_t *old_pa)
     *entry = 0;
 
     uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
-    if (is_table_empty(entries(*directory_entry))) {
+    if (is_user_arena(va) && is_table_empty(entries(*directory_entry))) {
         frame_free(space->allocator, *directory_entry & ENTRY_FRAME_MASK);
         *directory_entry = 0;
     }
@@ -178,6 +178,25 @@ size_t vm_space_destroy(VmSpace *space)
     return still_mapped;
 }
 
+vm_error_t vm_add_table(VmSpace *space, uint32_t va)
+{
+    uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
+
+    if ((*directory_entry & VmPagePresent) != 0) {
+        return VmOk;
+    }
+
+    uint32_t table;
+
+    if (frame_alloc(space->allocator, &table) != PhysOk) {
+        return VmNoMemory;
+    }
+
+    *directory_entry = table | directory_entry_flags(va);
+
+    return VmOk;
+}
+
 vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags)
 {
     if (!is_page_aligned(va) || !is_page_aligned(pa)) {
@@ -188,19 +207,12 @@ vm_error_t vm_map_page(VmSpace *space, uint32_t va, uint32_t pa, uint32_t flags)
         return VmOutsideUserArena;
     }
 
-    uint32_t *directory_entry = &entries(space->directory)[directory_index(va)];
-
-    if ((*directory_entry & VmPagePresent) == 0) {
-        uint32_t table;
-
-        if (frame_alloc(space->allocator, &table) != PhysOk) {
-            return VmNoMemory;
-        }
-
-        *directory_entry = table | directory_entry_flags(va);
+    vm_error_t error = vm_add_table(space, va);
+    if (error != VmOk) {
+        return error;
     }
 
-    uint32_t *entry = &entries(*directory_entry)[table_index(va)];
+    uint32_t *entry = find_entry(space, va);
 
     if ((*entry & HOLDS_FRAME) != 0) {
         return VmAlreadyMapped;
@@ -290,6 +302,9 @@ const char *vm_arena_name(uint32_t va)
     }
     if (va < PHYSMAP_LIMIT) {
         return "physmap";
+    }
+    if (va >= VM_KERNEL_STACKS_BASE && va - VM_KERNEL_STACKS_BASE < VM_KERNEL_STACKS_SIZE) {
+        return "kstack";
     }
 
     return "reserved";
