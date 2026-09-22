@@ -1,0 +1,121 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_WINDOW_H_
+#define _GUI_WINDOW_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "object_pool.h"
+#include "user32_abi.h"
+
+/*
+ * Top-level windows. An HWND is global: any process may name any window, and
+ * each operation decides what a foreign one may do (documents/02 §6.1,
+ * Q08SCOPE). It is never a pointer:
+ *
+ *   bits 31..16  the slot's generation
+ *   bits 15..0   4 * slot + 2
+ *
+ * so it is never 0, never a multiple of 4 as every KERNEL32 handle is, and a
+ * destroyed window's HWND names nothing again until its slot has been reused
+ * 65536 times (ADR-073).
+ */
+#define GUI_WINDOW_CAPACITY 64U
+#define GUI_WINDOW_TITLE_SIZE 128U
+
+/* Pool type of a window; a later group's DCs and brushes get others. */
+#define GUI_OBJECT_WINDOW 1U
+
+typedef struct GuiWindow
+{
+    uint32_t hwnd;
+    uint32_t owner_pid;
+    uint32_t owner_tid;
+    /* The creating class, as its atom within the owner's classes. */
+    uint16_t class_atom;
+    uint32_t wndproc;
+    uint32_t instance;
+    uint32_t style;
+    uint32_t ex_style;
+    uint32_t background;
+    /* Both in screen coordinates. */
+    RECT window;
+    RECT client;
+    char title[GUI_WINDOW_TITLE_SIZE];
+    bool visible;
+    bool active;
+    bool destroying;
+    /* The update region, in client coordinates, as its bounding box. */
+    RECT update;
+    bool update_erase;
+    /* Order of creation, lowest first: the stacking order until windows can be raised. */
+    uint32_t sequence;
+} GuiWindow;
+
+typedef struct GuiWindows
+{
+    ObjectPool pool;
+    ObjectPoolSlot slots[GUI_WINDOW_CAPACITY];
+    GuiWindow storage[GUI_WINDOW_CAPACITY];
+    uint32_t next_sequence;
+} GuiWindows;
+
+/**
+ * @brief Empty the table
+ */
+void gui_windows_init(GuiWindows *windows);
+
+/**
+ * @brief A new, zeroed window owned by a thread of a process
+ *
+ * @return The window, its hwnd already set, or NULL when the table is full
+ */
+GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid);
+
+/**
+ * @brief The window an HWND names, or NULL
+ *
+ * NULL for anything that is not a live window's current HWND.
+ */
+GuiWindow *gui_window_find(GuiWindows *windows, uint32_t hwnd);
+
+/**
+ * @brief Destroy a window's record; its HWND names nothing afterwards
+ *
+ * @return false when the HWND named nothing
+ */
+bool gui_window_free(GuiWindows *windows, uint32_t hwnd);
+
+/**
+ * @brief Destroy every window a process owns, calling nothing in it
+ *
+ * @return How many there were
+ */
+uint32_t gui_window_release_owner(GuiWindows *windows, uint32_t owner_pid);
+
+/**
+ * @brief The next live window after cursor, in slot order
+ *
+ * Start with *cursor at 0; NULL when there are no more.
+ */
+GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor);
+
+/**
+ * @brief How many windows exist, in every process together
+ */
+uint32_t gui_window_live(const GuiWindows *windows);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_WINDOW_H_ */

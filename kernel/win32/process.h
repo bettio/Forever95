@@ -186,8 +186,11 @@ bool process_copy_out(void *pointer, const void *src, uint32_t size);
 /* The most arguments process_call_user passes: DllMain's three, or a WndProc's four. */
 #define PROCESS_CALL_USER_ARGUMENTS 4
 
-/* The largest structure process_call_user_with places on the program's stack. */
-#define PROCESS_CALL_USER_PAYLOAD 64U
+/*
+ * The largest structure process_call_user_with places on the program's stack:
+ * the 256-byte text buffer WM_GETTEXT is sent with.
+ */
+#define PROCESS_CALL_USER_PAYLOAD 256U
 
 /**
  * @brief Call a __stdcall function of the program from inside the gate
@@ -210,16 +213,17 @@ bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, ui
  *
  * As process_call_user, with payload copied onto the program's stack above
  * the arguments first: argument payload_argument is replaced by the address
- * the program sees it at. The copy lives only as long as the call; nothing is
- * read back from it (documents/02 §13).
+ * the program sees it at. The copy is the caller's to read back, through that
+ * address, until it next calls into the program (documents/02 §13).
  *
  * @param payload The structure, at most PROCESS_CALL_USER_PAYLOAD bytes
  * @param payload_size Its size
  * @param payload_argument Which argument becomes its address
+ * @param[out] payload_address_out Receives that address, or may be NULL
  */
 bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t count,
                             const void *payload, uint32_t payload_size, size_t payload_argument,
-                            uint32_t *result_out);
+                            uint32_t *payload_address_out, uint32_t *result_out);
 
 /**
  * @brief Copy a string the program handed the kernel

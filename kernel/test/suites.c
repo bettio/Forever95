@@ -45,6 +45,10 @@
 
 #ifdef CONFIG_GUI
 #include "gfx_suites.h"
+
+#ifdef CONFIG_GUI
+#include "user32.h"
+#endif
 #endif
 
 #define EXCEPTION_SUITE "boot.exception"
@@ -147,6 +151,7 @@
  */
 #define W95T_RUN_SUITE "w95t.run"
 #define GUI_CLASS_PROBE_SUITE "gui.class_probe"
+#define GUI_CREATE_SUITE "gui.create"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -4093,27 +4098,6 @@ static void run_w95t_checks(const SuiteContext *context)
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
-#ifdef CONFIG_GUI
-/*
- * A program that makes a GUI query block. The gateway has to stop the kernel
- * before the block happens, so reaching the end of the run is the failure.
- */
-static void run_gui_class_probe_checks(const SuiteContext *context)
-{
-    PhysRange stack;
-
-    if (!start_program(context, &stack)) {
-        qemu_test_check("process_exited", false);
-        return;
-    }
-
-    syscall_allow_gui_class_probe(true);
-    run_program(stack);
-    syscall_allow_gui_class_probe(false);
-    qemu_test_check("gui_class_enforced", false);
-}
-#endif
-
 /* Where everything a run placed ended up, to hold every later run to. */
 typedef struct
 {
@@ -5541,6 +5525,58 @@ static void run_thread_tls_checks(const SuiteContext *context)
     }
 }
 
+#ifdef CONFIG_GUI
+static const StatusCheck gui_create_checks[] = {
+    {"gui_create_order", APP_GUI_CREATE_ORDER},
+    {"gui_create_struct", APP_GUI_CREATE_STRUCT},
+    {"gui_nccreate_refused", APP_GUI_NCCREATE_REFUSED},
+    {"gui_create_failed", APP_GUI_CREATE_FAILED},
+    {"gui_destroy_in_create", APP_GUI_DESTROY_IN_CREATE},
+    {"gui_class_rules", APP_GUI_CLASS_RULES},
+    {"gui_show", APP_GUI_SHOW},
+    {"gui_title", APP_GUI_TITLE},
+    {"gui_defaults", APP_GUI_DEFAULTS},
+    {"gui_destroy", APP_GUI_DESTROY},
+    {"gui_stale", APP_GUI_STALE},
+    {"gui_close_destroys", APP_GUI_CLOSE_DESTROYS},
+    {"gui_cursors", APP_GUI_CURSORS},
+};
+
+#define GUI_CREATE_CHECKS_LEN (sizeof(gui_create_checks) / sizeof(gui_create_checks[0]))
+
+/* One program, every window rule it checks, and nothing of it left afterwards. */
+static void run_gui_create_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process = run_status_program(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);
+
+    if (process != NULL) {
+        check_reaped(context, &process, 1, baseline);
+    }
+
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
+/*
+ * A program that makes a GUI query block. The gateway has to stop the kernel
+ * before the block happens, so reaching the end of the run is the failure.
+ */
+static void run_gui_class_probe_checks(const SuiteContext *context)
+{
+    PhysRange stack;
+
+    if (!start_program(context, &stack)) {
+        qemu_test_check("process_exited", false);
+        return;
+    }
+
+    syscall_allow_gui_class_probe(true);
+    run_program(stack);
+    syscall_allow_gui_class_probe(false);
+    qemu_test_check("gui_class_enforced", false);
+}
+#endif
+
 /*
  * The probe is private and only this suite allows it. A copy the probe could
  * not make comes back as a refusal, so the program runs to its exit whatever
@@ -5929,6 +5965,11 @@ static void finish_program(const SuiteContext *context)
 
     qemu_test_check("space_destroyed",
                     left_mapped == 0 && phys_snapshot_equal(after, space_baseline));
+
+#ifdef CONFIG_GUI
+    /* Whatever the program left in the window system went with it (ADR-073). */
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+#endif
 }
 
 void suites_run(const char *name, const SuiteContext *context)
@@ -6083,6 +6124,8 @@ void suites_run(const char *name, const SuiteContext *context)
 #ifdef CONFIG_GUI
     else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
         run_gui_class_probe_checks(context);
+    } else if (strcmp(name, GUI_CREATE_SUITE) == 0) {
+        run_gui_create_checks(context);
     } else {
         gfx_suites_run(name, context);
     }

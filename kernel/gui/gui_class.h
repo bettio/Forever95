@@ -1,0 +1,85 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_CLASS_H_
+#define _GUI_CLASS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * Window classes. Windows 95 keeps a program's classes to its own process:
+ * two processes may each register the same name, and neither can create a
+ * window from the other's (Q08SCOPE). Names are compared ignoring ASCII case
+ * (Q07HANDL). The system classes a later group adds (BUTTON, STATIC) will sit
+ * beside these with no owner.
+ */
+#define GUI_CLASS_CAPACITY 32U
+#define GUI_CLASS_NAME_SIZE 64U
+
+/* Atoms come from the range Windows gives string atoms, 0xC000 upwards. */
+#define GUI_CLASS_ATOM_BASE 0xC000U
+
+typedef struct GuiClass
+{
+    bool used;
+    uint32_t owner_pid;
+    uint16_t atom;
+    char name[GUI_CLASS_NAME_SIZE];
+    /* WNDCLASSA's fields, as the program gave them: user addresses and handles. */
+    uint32_t style;
+    uint32_t wndproc;
+    uint32_t instance;
+    uint32_t cursor;
+    uint32_t background;
+} GuiClass;
+
+typedef struct GuiClassTable
+{
+    GuiClass classes[GUI_CLASS_CAPACITY];
+} GuiClassTable;
+
+/**
+ * @brief Register a class for a process
+ *
+ * @param description Everything but the owner, name and atom, which are set here
+ * @return The class's atom, or 0 when the process already has a class of that
+ * name, the name is empty or too long, or the table is full
+ */
+uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char *name,
+                            const GuiClass *description);
+
+/**
+ * @brief The process's class of that name, or NULL
+ */
+const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name);
+
+/**
+ * @brief The process's class with that atom, or NULL
+ */
+const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom);
+
+/**
+ * @brief Forget every class a process registered
+ *
+ * @return How many there were
+ */
+uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid);
+
+/**
+ * @brief How many classes are registered, by every process together
+ */
+uint32_t gui_class_live(const GuiClassTable *table);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_CLASS_H_ */

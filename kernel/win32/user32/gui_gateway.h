@@ -86,12 +86,13 @@ void gui_gateway_block(const GuiCall *call);
  * call has to be checked again after it: the program may have destroyed it.
  *
  * @param arguments hwnd, message, wParam, lParam
+ * @param[out] payload_address_out Where the payload was, for reading back, or NULL
  * @param[out] result_out What the procedure returned
  * @return false when the thread is too deep in such calls, which ends the program
  */
 bool gui_gateway_call_back(const GuiCall *call, uint32_t procedure, const uint32_t arguments[4],
                            const void *payload, uint32_t payload_size, uint32_t payload_argument,
-                           uint32_t *result_out);
+                           uint32_t *payload_address_out, uint32_t *result_out);
 
 #ifdef __cplusplus
 }

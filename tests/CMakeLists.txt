@@ -51,6 +51,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_map.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_lfb.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_ops.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -91,9 +92,12 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c"
         "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c"
         "${CMAKE_SOURCE_DIR}/kernel/display/lfb.c"
-        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_ops.c")
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_ops.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_class.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_frame.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -3500,8 +3504,9 @@ endif()
 
 # A Windows GUI program is loaded only by a kernel built with the GUI: a
 # serial kernel refuses U09TIME as it always has. A GUI kernel resolves its
-# imports against the synthetic USER32 and stops it at the first USER32 call
-# with no body behind it, RegisterClassA.
+# imports against the synthetic USER32 and runs it into its window procedure,
+# which WM_CREATE enters, and which is stopped at SetTimer, the first USER32
+# call with no body behind it; the window it had is released with it.
 forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIME.EXE"
     "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
 if(FOREVER95_GUI)
@@ -3514,7 +3519,8 @@ if(FOREVER95_GUI)
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "APP: fault syscall 00001000"
+            "APP: fault syscall 0000100D"
+            "CHECK: gui_released PASS"
             "TEST_RESULT: FAIL"
         REJECT
             "PE_ERROR:")
@@ -3640,6 +3646,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         DEF kernel32_exit.def
         PROFILE minimal
         OUT_VARIABLE gui_class_probe_fixture)
+
+    # Windows are created, refused, shown and destroyed the ways Windows 95
+    # was measured doing it, as a program sees it from its window procedure.
+    forever95_build_pe_fixture(
+        NAME app_gui_create
+        SOURCE app_gui_create.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_create.def
+        PROFILE minimal
+        OUT_VARIABLE gui_create_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.create
+        ALSO_CPU 486
+        APP "${gui_create_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.create"
+            "CHECK: thread_exited PASS"
+            "CHECK: gui_create_order PASS"
+            "CHECK: gui_create_struct PASS"
+            "CHECK: gui_nccreate_refused PASS"
+            "CHECK: gui_create_failed PASS"
+            "CHECK: gui_destroy_in_create PASS"
+            "CHECK: gui_class_rules PASS"
+            "CHECK: gui_show PASS"
+            "CHECK: gui_title PASS"
+            "CHECK: gui_defaults PASS"
+            "CHECK: gui_destroy PASS"
+            "CHECK: gui_stale PASS"
+            "CHECK: gui_close_destroys PASS"
+            "CHECK: gui_cursors PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     forever95_add_qemu_test(
         NAME gui.class_probe

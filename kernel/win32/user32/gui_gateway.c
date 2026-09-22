@@ -72,7 +72,7 @@ void gui_gateway_block(const GuiCall *call)
 
 bool gui_gateway_call_back(const GuiCall *call, uint32_t procedure, const uint32_t arguments[4],
                            const void *payload, uint32_t payload_size, uint32_t payload_argument,
-                           uint32_t *result_out)
+                           uint32_t *payload_address_out, uint32_t *result_out)
 {
     if (!gui_op_may_call_back(call->op)) {
         violation(call, "ran program code, which only a client callback may");
@@ -82,5 +82,5 @@ bool gui_gateway_call_back(const GuiCall *call, uint32_t procedure, const uint32
     }
 
     return process_call_user_with(procedure, arguments, 4, payload, payload_size, payload_argument,
-                                  result_out);
+                                  payload_address_out, result_out);
 }

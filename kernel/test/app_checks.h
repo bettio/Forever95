@@ -440,4 +440,23 @@
 #define APP_THREAD_FAULT_ADDRESS 0xC0100000UL
 #define APP_THREAD_FAULT_VALUE 0xBADBADUL
 
+/*
+ * The gui.create test (TG22): windows are created, refused, shown and
+ * destroyed the ways Windows 95 was measured doing it (Q01CREAT, Q02CFAIL,
+ * Q07HANDL).
+ */
+#define APP_GUI_CREATE_ORDER 0x0001
+#define APP_GUI_CREATE_STRUCT 0x0002
+#define APP_GUI_NCCREATE_REFUSED 0x0004
+#define APP_GUI_CREATE_FAILED 0x0008
+#define APP_GUI_DESTROY_IN_CREATE 0x0010
+#define APP_GUI_CLASS_RULES 0x0020
+#define APP_GUI_SHOW 0x0040
+#define APP_GUI_TITLE 0x0080
+#define APP_GUI_DEFAULTS 0x0100
+#define APP_GUI_DESTROY 0x0200
+#define APP_GUI_STALE 0x0400
+#define APP_GUI_CLOSE_DESTROYS 0x0800
+#define APP_GUI_CURSORS 0x1000
+
 #endif /* _APP_CHECKS_H_ */

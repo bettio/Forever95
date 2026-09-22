@@ -21,10 +21,22 @@ extern "C" {
  * DispatchMessageA never needs one, since it runs in USER32's own code.
  */
 #define USER32_BODIES(X)                                                                           \
+    X(RegisterClassA)                                                                              \
+    X(CreateWindowExA)                                                                             \
+    X(ShowWindow)                                                                                  \
+    X(DestroyWindow)                                                                               \
     X(TranslateMessage)                                                                            \
+    X(DefWindowProcA)                                                                              \
     X(LoadCursorA)
 
+DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
+DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
+                                 DWORD dwStyle, LONG X, LONG Y, LONG nWidth, LONG nHeight,
+                                 DWORD hWndParent, DWORD hMenu, DWORD hInstance, DWORD lpParam);
+BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow);
+BOOL WINAPI u32_DestroyWindow(DWORD hWnd);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
+DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
 DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName);
 
 /**
@@ -34,6 +46,19 @@ DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName);
  * @return The procedure to call in ring 3, or 0 for nothing
  */
 uint32_t user32_dispatch_target(uint32_t msg_address);
+
+/**
+ * @brief Take away everything a process had in the window system
+ *
+ * Its windows and classes go without a message: the process is gone, and
+ * nothing of it may run again (documents/02 §9).
+ */
+void user32_release_process(uint32_t pid);
+
+/**
+ * @brief How many windows and classes exist, which an empty desktop has none of
+ */
+uint32_t user32_live_objects(void);
 
 /**
  * @brief Break a synchronization class on purpose (SYSCALL_GUI_CLASS_PROBE)

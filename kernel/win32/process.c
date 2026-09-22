@@ -25,6 +25,10 @@
 #include "tls.h"
 #include "user_startup.h"
 
+#ifdef CONFIG_GUI
+#include "user32.h"
+#endif
+
 /*
  * Everything a program can observe of its process, and everything the kernel
  * keeps for it. The Win32 entry points that read it are reached through the
@@ -116,7 +120,7 @@ static Win32Process *current(void)
  */
 bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t count,
                             const void *payload, uint32_t payload_size, size_t payload_argument,
-                            uint32_t *result_out)
+                            uint32_t *payload_address_out, uint32_t *result_out)
 {
     TrapFrame *caller = syscall_frame();
 
@@ -143,6 +147,10 @@ bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t coun
         }
 
         words[1 + payload_argument] = top;
+
+        if (payload_address_out != NULL) {
+            *payload_address_out = top;
+        }
     }
 
     uint32_t user_esp = top - size;
@@ -158,7 +166,7 @@ bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t coun
 
 bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, uint32_t *result_out)
 {
-    return process_call_user_with(eip, arguments, count, NULL, 0, 0, result_out);
+    return process_call_user_with(eip, arguments, count, NULL, 0, 0, NULL, result_out);
 }
 
 /*
@@ -352,6 +360,10 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
 size_t process_reap(Win32Process *process)
 {
     size_t left_mapped = 0;
+
+#ifdef CONFIG_GUI
+    user32_release_process(process_id(process));
+#endif
 
     if (process->has_space) {
         /*

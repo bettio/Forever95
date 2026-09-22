@@ -1,0 +1,193 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+
+#include "gui_class.h"
+#include "gui_frame.h"
+#include "gui_window.h"
+
+#define PID_A 3U
+#define PID_B 7U
+#define TID_A 30U
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000U
+
+static GuiClassTable classes;
+static GuiWindows windows;
+
+static GuiClass describe(uint32_t wndproc)
+{
+    GuiClass entry;
+
+    memset(&entry, 0, sizeof(entry));
+    entry.wndproc = wndproc;
+    entry.background = 6;
+
+    return entry;
+}
+
+/* A process's classes are its own, and names ignore case (Q07HANDL, Q08SCOPE). */
+static void test_class_scope(void)
+{
+    GuiClass entry = describe(0x401000);
+
+    memset(&classes, 0, sizeof(classes));
+
+    uint16_t atom = gui_class_register(&classes, PID_A, "W95T_U09", &entry);
+
+    host_expect("a class registers", atom >= GUI_CLASS_ATOM_BASE);
+    host_expect_u32("twice is refused", gui_class_register(&classes, PID_A, "W95T_U09", &entry), 0);
+    host_expect_u32("in another case too", gui_class_register(&classes, PID_A, "w95t_u09", &entry),
+                    0);
+    host_expect("another process may use the name",
+                gui_class_register(&classes, PID_B, "W95T_U09", &entry) != 0);
+
+    const GuiClass *found = gui_class_find(&classes, PID_A, "w95T_u09");
+
+    host_expect("found in any case", found != NULL && found->wndproc == 0x401000 &&
+                                         found->owner_pid == PID_A && found->atom == atom);
+    host_expect("by its atom", gui_class_find_atom(&classes, PID_A, atom) == found);
+    host_expect("not by another process's atom",
+                gui_class_find_atom(&classes, PID_B, atom) == NULL);
+    host_expect("a name nobody registered", gui_class_find(&classes, PID_A, "OTHER") == NULL);
+    host_expect_u32("an empty name is refused", gui_class_register(&classes, PID_A, "", &entry), 0);
+
+    host_expect_u32("two live", gui_class_live(&classes), 2);
+    host_expect_u32("the process's one goes", gui_class_release_owner(&classes, PID_A), 1);
+    host_expect("and only it", gui_class_find(&classes, PID_A, "W95T_U09") == NULL &&
+                                   gui_class_find(&classes, PID_B, "W95T_U09") != NULL);
+    host_expect("the name is free again",
+                gui_class_register(&classes, PID_A, "W95T_U09", &entry) != 0);
+}
+
+static void test_class_full(void)
+{
+    GuiClass entry = describe(1);
+    char name[16];
+
+    memset(&classes, 0, sizeof(classes));
+
+    for (uint32_t index = 0; index < GUI_CLASS_CAPACITY; index++) {
+        name[0] = 'C';
+        name[1] = (char) ('A' + index / 26);
+        name[2] = (char) ('A' + index % 26);
+        name[3] = '\0';
+        gui_class_register(&classes, PID_A, name, &entry);
+    }
+
+    host_expect_u32("the table fills", gui_class_live(&classes), GUI_CLASS_CAPACITY);
+    host_expect_u32("then refuses", gui_class_register(&classes, PID_A, "LAST", &entry), 0);
+}
+
+/* An HWND is never 0, never a multiple of 4, and names nothing once destroyed. */
+static void test_window_handles(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *first = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *second = gui_window_create(&windows, PID_A, TID_A);
+
+    host_expect("two windows", first != NULL && second != NULL);
+    host_expect("distinct handles", first->hwnd != second->hwnd);
+    host_expect("tagged apart from KERNEL32 handles",
+                (first->hwnd & 3U) == 2U && (second->hwnd & 3U) == 2U);
+    host_expect("owned", first->owner_pid == PID_A && first->owner_tid == TID_A);
+    host_expect("stacked in creation order", first->sequence < second->sequence);
+    host_expect("found by handle", gui_window_find(&windows, first->hwnd) == first);
+
+    uint32_t stale = first->hwnd;
+
+    host_expect("destroyed", gui_window_free(&windows, stale));
+    host_expect("a destroyed handle names nothing", gui_window_find(&windows, stale) == NULL);
+    host_expect("nor can it be destroyed twice", !gui_window_free(&windows, stale));
+
+    GuiWindow *third = gui_window_create(&windows, PID_A, TID_A);
+
+    host_expect("a new window never takes the old handle", third != NULL && third->hwnd != stale);
+    host_expect("0 names nothing", gui_window_find(&windows, 0) == NULL);
+    host_expect("a KERNEL32-shaped handle names nothing", gui_window_find(&windows, 0x104) == NULL);
+    host_expect("nor does a slot past the end",
+                gui_window_find(&windows, (4U * GUI_WINDOW_CAPACITY) + 2U) == NULL);
+}
+
+static void test_window_owners(void)
+{
+    uint32_t cursor = 0;
+    uint32_t seen = 0;
+
+    gui_windows_init(&windows);
+
+    for (uint32_t index = 0; index < GUI_WINDOW_CAPACITY; index++) {
+        gui_window_create(&windows, index % 2 == 0 ? PID_A : PID_B, TID_A);
+    }
+
+    host_expect("the table fills, then refuses",
+                gui_window_live(&windows) == GUI_WINDOW_CAPACITY &&
+                    gui_window_create(&windows, PID_A, TID_A) == NULL);
+
+    while (gui_window_next(&windows, &cursor) != NULL) {
+        seen++;
+    }
+    host_expect_u32("every window is visited once", seen, GUI_WINDOW_CAPACITY);
+
+    host_expect_u32("a process's windows go with it", gui_window_release_owner(&windows, PID_A),
+                    GUI_WINDOW_CAPACITY / 2);
+    cursor = 0;
+    for (GuiWindow *window = gui_window_next(&windows, &cursor); window != NULL;
+         window = gui_window_next(&windows, &cursor)) {
+        host_expect("only the other process's are left", window->owner_pid == PID_B);
+    }
+}
+
+static void expect_client(const char *what, uint32_t style, RECT expected)
+{
+    RECT window = {40, 40, 360, 280};
+    RECT client = gui_frame_client(style, window);
+
+    host_expect(what, client.left == expected.left && client.top == expected.top &&
+                          client.right == expected.right && client.bottom == expected.bottom);
+}
+
+/* Each style's client rectangle is the one Windows 95 reported for it (Q06METR). */
+static void test_frame(void)
+{
+    expect_client("an overlapped window: 4 of frame and a 19 caption", WS_OVERLAPPEDWINDOW,
+                  (RECT) {44, 63, 356, 276});
+    expect_client("a caption with no sizing frame: 3 of frame", WS_CAPTION | WS_SYSMENU,
+                  (RECT) {43, 62, 357, 277});
+    expect_client("a caption and a sizing frame", WS_CAPTION | WS_THICKFRAME,
+                  (RECT) {44, 63, 356, 276});
+    expect_client("a pop-up with a border", WS_POPUP | WS_BORDER, (RECT) {41, 41, 359, 279});
+    expect_client("a bare pop-up", WS_POPUP, (RECT) {40, 40, 360, 280});
+
+    host_expect_u32("an overlapped window always has a caption",
+                    gui_frame_top_level_style(WS_OVERLAPPED), WS_CAPTION);
+    host_expect_u32("a pop-up keeps what it asked for", gui_frame_top_level_style(WS_POPUP),
+                    WS_POPUP);
+    host_expect_u32("a captioned window gains the window edge",
+                    gui_frame_ex_style(WS_OVERLAPPEDWINDOW, 0), WS_EX_WINDOWEDGE);
+    host_expect_u32("a bare pop-up does not", gui_frame_ex_style(WS_POPUP, 0), 0);
+
+    RECT first = gui_frame_default_window(0);
+    RECT second = gui_frame_default_window(1);
+
+    host_expect("CW_USEDEFAULT's first window",
+                first.left == 0 && first.top == 0 && first.right == 480 && first.bottom == 321);
+    host_expect("and its second, cascaded", second.left == 22 && second.top == 22 &&
+                                                second.right == 502 && second.bottom == 343);
+}
+
+void test_gui_window(void)
+{
+    test_class_scope();
+    test_class_full();
+    test_window_handles();
+    test_window_owners();
+    test_frame();
+}
