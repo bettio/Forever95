@@ -100,6 +100,7 @@ add_executable(kernel.elf
     kernel/win32/kernel32/loader.c
     kernel/win32/process.c
     kernel/win32/process_pool.c
+    kernel/win32/process_spawn.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S
     kernel/win32/modules.c

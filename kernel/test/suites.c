@@ -31,6 +31,7 @@
 #include "physmap.h"
 #include "pic.h"
 #include "process.h"
+#include "process_spawn.h"
 #include "qemu_test.h"
 #include "regions.h"
 #include "serial.h"
@@ -1155,65 +1156,6 @@ static bool entry_point_is_in_image(void)
     return false;
 }
 
-/* What the module registry's callbacks reach: the DLL files. */
-typedef struct
-{
-    const BootObjectCatalog *catalog;
-} LoaderContext;
-
-static LoaderContext loader_context;
-
-/*
- * Every boot object other than the program and its input is a DLL file,
- * called by its module's file name (ADR-042, ADR-048).
- */
-static bool find_library(void *context, const char *canonical, PhysRange *file_out)
-{
-    const BootObjectCatalog *catalog = ((const LoaderContext *) context)->catalog;
-
-    for (size_t i = 0; i < catalog->objects_len; i++) {
-        const BootObject *object = &catalog->objects[i];
-        char name[BOOT_MODULE_NAME_SIZE];
-        char library[MODULES_NAME_SIZE];
-
-        if ((object->flags & (BOOT_OBJECT_APPLICATION | BOOT_OBJECT_INPUT)) != 0 ||
-            !boot_object_file_name(object, name, sizeof(name)) ||
-            !modules_canonical_name(name, library)) {
-            continue;
-        }
-
-        if (strcmp(library, canonical) == 0) {
-            *file_out = object->bytes;
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/*
- * A DLL is placed like the program, as a region of the program's address
- * space, the moment it is mapped (ADR-042, ADR-054).
- */
-static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers, PhysRange *image)
-{
-    (void) context;
-
-    return app_map_library(process_address_space(), file, headers, image);
-}
-
-static void unmap_library(void *context, PhysRange image)
-{
-    (void) context;
-
-    app_unmap_library(process_address_space(), image);
-}
-
-static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
-{
-    return win32_resolve_export(PE_SUPPORTED_DLL_NAME, symbol_name, address_out);
-}
-
 /*
  * Free memory just before the program's address space was created, which is
  * what giving the space back has to restore, to the byte (ADR-054).
@@ -1230,43 +1172,25 @@ static size_t reap_program(void)
 
 /*
  * The process and its address space exist before the program is placed, since
- * DLLs join the space while the program's imports are resolved. The process
- * is named after the program's file, or after the application when there is
- * none to hand.
+ * DLLs join the space while the program's imports are resolved.
  */
 static bool prepare_modules(const SuiteContext *context, const BootObject *program)
 {
-    char name[BOOT_MODULE_NAME_SIZE];
     Win32Process *process;
 
     if (program == NULL) {
-        memcpy(name, BOOT_APPLICATION_MODULE_NAME, sizeof(BOOT_APPLICATION_MODULE_NAME));
-    } else if (!boot_object_file_name(program, name, sizeof(name))) {
-        return false;
+        program = boot_objects_application(context->catalog);
     }
-
-    loader_context.catalog = context->catalog;
-
-    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
-                                 &loader_context};
 
     space_baseline = phys_snapshot(context->allocator);
 
-    if (process_create(context->allocator, name, &process) != ProcessCreateOk) {
-        return false;
-    }
-
-    modules_init(process_modules(), &loader);
-
-    return true;
+    return program != NULL && process_spawn_empty(context->catalog, context->allocator, program,
+                                                  &process) == ProcessSpawnOk;
 }
 
-static pe_error_t load_image(const SuiteContext *context, const BootObject *application)
+static pe_error_t load_image(const BootObject *application)
 {
-    (void) context;
-
-    return app_load_image(process_address_space(), application->bytes, modules_resolve_import,
-                          process_modules(), process_loaded_image(), process_import_summary());
+    return process_load_executable(application);
 }
 
 static void run_pe_map_checks(const SuiteContext *context)
@@ -1279,7 +1203,7 @@ static void run_pe_map_checks(const SuiteContext *context)
     }
 
     pe_error_t error =
-        prepare_modules(context, application) ? load_image(context, application) : PeOutOfMemory;
+        prepare_modules(context, application) ? load_image(application) : PeOutOfMemory;
 
     if (error != PeOk) {
         report_pe_error(error);
@@ -1457,7 +1381,7 @@ static void run_pe_import_checks(const SuiteContext *context)
     }
 
     pe_error_t error =
-        prepare_modules(context, application) ? load_image(context, application) : PeOutOfMemory;
+        prepare_modules(context, application) ? load_image(application) : PeOutOfMemory;
 
     if (error != PeOk) {
         report_import_error(error);
@@ -1650,40 +1574,30 @@ static bool prepare_application(const SuiteContext *context, const BootObject **
 }
 
 /*
- * Mapping the program and telling the process where it went are one step. A
- * program entered before its image was registered could be handed its own
- * memory by VirtualAlloc (ADR-011). The stack comes last, so the program and
- * its DLLs have the arena to themselves while they are placed (ADR-054). The
- * stack is the primary thread's, and so are the thread block's bounds.
+ * The whole process, ready to start: its image, its DLLs, and its primary
+ * thread, current, whose stack and thread block bounds are reported.
  */
 static pe_error_t load_application(const SuiteContext *context, const BootObject *application,
                                    PhysRange *stack_out)
 {
-    if (!prepare_modules(context, application)) {
-        return PeOutOfMemory;
-    }
-
-    /* Read in place: nothing writes to standard input (ADR-048). */
     const BootObject *input = boot_objects_find(context->catalog, BOOT_INPUT_MODULE_NAME);
+    Win32Process *process;
+    pe_error_t error = PeOk;
 
-    if (input != NULL) {
-        process_set_input(boot_object_data(input), input->bytes.size);
-    }
+    space_baseline = phys_snapshot(context->allocator);
 
-    pe_error_t error = load_image(context, application);
-    if (error != PeOk) {
+    process_spawn_error_t spawned =
+        process_spawn(context->catalog, context->allocator, application, input, &process, &error);
+
+    if (spawned == ProcessSpawnLoadFailed) {
         return error;
     }
 
-    process_set_image(process_loaded_image()->image);
-
-    Thread *thread;
-
-    if (thread_create_primary(process_current(), process_address_space(), &thread) != ThreadOk) {
+    if (spawned != ProcessSpawnOk) {
         return PeOutOfMemory;
     }
 
-    thread_make_current(thread);
+    Thread *thread = process_primary_thread(process);
 
     stack_out->base = thread->stack_base;
     stack_out->size = thread->stack_size;
@@ -1879,7 +1793,7 @@ static bool run_program(PhysRange stack)
     program_space_loaded = is_process_space_loaded();
 
     Thread *thread = thread_current();
-    process_outcome_t outcome = process_run_image(thread, process_loaded_image()->entry_point);
+    process_outcome_t outcome = process_start(process_current());
 
     program_outcome = outcome;
 
@@ -3971,7 +3885,9 @@ static void run_repeat_checks(const SuiteContext *context)
     bool own_space = true;
     bool returned = true;
     bool fresh_threads = true;
+    bool fresh_pids = true;
     uint32_t last_tid = 0;
+    uint32_t last_pid = 0;
 
     report_phys("before_first_run", baseline);
 
@@ -3987,6 +3903,7 @@ static void run_repeat_checks(const SuiteContext *context)
         const Thread *thread = thread_current();
         uint32_t tid = thread->tid;
         uint32_t block = thread->tib;
+        uint32_t pid = process_id(process_current());
         bool ran = run_program(stack);
 
         serial_write("PROCESS_RUN: cycle=");
@@ -4001,7 +3918,13 @@ static void run_repeat_checks(const SuiteContext *context)
         serial_write_dec(tid);
         serial_write(" tib=");
         serial_write_hex8(block);
+        serial_write(" pid=");
+        serial_write_dec(pid);
         serial_putc('\n');
+
+        /* A new process every time, which no PID an earlier run had names. */
+        fresh_pids = fresh_pids && pid > last_pid;
+        last_pid = pid;
 
         /*
          * A new primary thread every time: a TID none of the earlier runs had,
@@ -4034,6 +3957,7 @@ static void run_repeat_checks(const SuiteContext *context)
     qemu_test_check("repeat_own_space", exited && own_space);
     qemu_test_check("repeat_frames", exited && returned);
     qemu_test_check("repeat_threads", exited && fresh_threads);
+    qemu_test_check("repeat_distinct_pids", exited && fresh_pids);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
@@ -4056,6 +3980,7 @@ static void run_fault_then_run_checks(const SuiteContext *context)
     qemu_test_check("first_faulted", faulted);
 
     uint32_t tid = thread_current() != NULL ? thread_current()->tid : 0;
+    uint32_t pid = process_current() != NULL ? process_id(process_current()) : 0;
     size_t left_mapped = reap_program();
     PhysSnapshot after = phys_snapshot(context->allocator);
 
@@ -4068,7 +3993,12 @@ static void run_fault_then_run_checks(const SuiteContext *context)
         return;
     }
 
-    bool exited = start_program_object(context, next, &stack) && run_program(stack);
+    bool started = start_program_object(context, next, &stack);
+
+    qemu_test_check("next_new_pid", started && pid != 0 && process_id(process_current()) > pid &&
+                                        process_count() == 1);
+
+    bool exited = started && run_program(stack);
 
     qemu_test_check("good_after_fault", exited && program_outcome == ProcessExited);
 }

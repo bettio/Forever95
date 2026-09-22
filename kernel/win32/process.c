@@ -80,6 +80,9 @@ struct Win32Process
 
     ModuleRegistry modules;
 
+    /* The thread the program starts on, from the moment it has one. */
+    Thread *primary;
+
     /* Where the loader put the program, and what it imported. */
     LoadedImage image;
     PeImportSummary imports;
@@ -506,6 +509,11 @@ void process_make_current(Win32Process *process)
     }
 }
 
+static void set_state(Win32Process *process, process_slot_state_t state)
+{
+    process_pool.slots[process - processes].state = state;
+}
+
 uint32_t process_id(const Win32Process *process)
 {
     return process_pool.slots[process - processes].pid;
@@ -625,11 +633,34 @@ void process_flush_output(void)
     char_device_flush(&current()->output);
 }
 
-process_outcome_t process_run_image(Thread *thread, uint32_t entry)
+thread_error_t process_create_primary_thread(void)
 {
-    Win32Process *process = thread->process;
+    Win32Process *process = current();
+    thread_error_t error = thread_create_primary(process, &process->space, &process->primary);
+
+    if (error == ThreadOk) {
+        thread_make_current(process->primary);
+        set_state(process, ProcessSlotReady);
+    }
+
+    return error;
+}
+
+Thread *process_primary_thread(const Win32Process *process)
+{
+    return process->primary;
+}
+
+process_outcome_t process_start(Win32Process *process)
+{
+    Thread *thread = process->primary;
+
+    if (thread == NULL || thread->state != ThreadNew) {
+        panic("a process was started without a new primary thread");
+    }
 
     process_make_current(process);
+    set_state(process, ProcessSlotRunning);
 
     process->exit_code = 0;
     process->failed = false;
@@ -639,13 +670,14 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
 
     memset(&process->entry, 0, sizeof(process->entry));
 
-    fill_startup_block(entry);
+    fill_startup_block(process->image.entry_point);
     thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
                      thread->stack_base + thread->stack_size);
 
     thread_run(thread);
 
     process->running = false;
+    set_state(process, ProcessSlotExited);
 
     if (process->faulted) {
         return ProcessFaulted;

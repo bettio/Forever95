@@ -1673,6 +1673,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fault_reclaimed PASS"
             "APP_STDOUT: FOREVER95-DATA-MARKER"
             "APP_EXIT: 42"
+            "CHECK: next_new_pid PASS"
             "CHECK: good_after_fault PASS"
             "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
@@ -2195,6 +2196,7 @@ set(FOREVER95_REPEAT_EXPECT
     "CHECK: repeat_own_space PASS"
     "CHECK: repeat_frames PASS"
     "CHECK: repeat_threads PASS"
+    "CHECK: repeat_distinct_pids PASS"
     "CHECK: boot_objects_intact PASS"
     "TEST_RESULT: PASS")
 
@@ -2321,6 +2323,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: fault_reclaimed PASS"
                 "APP_STDOUT: W95T|P12LERR|PASS"
                 "APP_EXIT: 0"
+                "CHECK: next_new_pid PASS"
                 "CHECK: good_after_fault PASS"
                 "CHECK: space_destroyed PASS"
                 "TEST_RESULT: PASS"

@@ -23,6 +23,7 @@ extern "C" {
 #include "phys.h"
 #include "process_pool.h"
 #include "regions.h"
+#include "thread.h"
 #include "thread_pool.h"
 #include "user_access.h"
 #include "vm.h"
@@ -320,21 +321,36 @@ __attribute__((noreturn)) void process_abort(const char *reason);
 void process_flush_output(void);
 
 /**
- * @brief Run the mapped image as a thread and come back when it has terminated
+ * @brief Give the current process the thread it starts on, and make it current
  *
- * The thread is entered through a trap frame built on its kernel stack, and
- * starts on its own user stack with the flat data selectors, FS pointing at its
- * thread block and the direction flag clear. The application is then entered
- * as a no-argument function. Nothing is built on the stack for it: the CRT asks
- * for its arguments through Win32 rather than finding them there.
+ * After its image and DLLs, so the stack takes the lowest free range left
+ * (ADR-054). The process is ready to start from here.
  *
- * @param thread The process's primary thread, not yet run
- * @param entry ImageBase + AddressOfEntryPoint
- * @return ProcessExited, ProcessFaulted if it raised an exception, or
- *         ProcessFailed if the program reached an entry
- *         point that exists only so that images load
+ * @return ThreadOk, or why nothing was created
  */
-process_outcome_t process_run_image(Thread *thread, uint32_t entry);
+thread_error_t process_create_primary_thread(void);
+
+/**
+ * @brief The thread a process starts on, or NULL before it has one
+ */
+Thread *process_primary_thread(const Win32Process *process);
+
+/**
+ * @brief Run a ready process's program and come back when it has terminated
+ *
+ * The process becomes current and its space is loaded. Its primary thread is
+ * entered through a trap frame built on its kernel stack, and starts in the
+ * startup code on its own user stack, in ring 3, with FS on its thread block
+ * and the direction flag clear. The startup code attaches the DLLs and enters
+ * the program as a no-argument function. Nothing is built on the stack for
+ * it: the CRT asks for its arguments through Win32 rather than finding them
+ * there.
+ *
+ * @param process A process with a primary thread that has not run
+ * @return ProcessExited, ProcessFaulted if it raised an exception, or
+ *         ProcessFailed if it was stopped
+ */
+process_outcome_t process_start(Win32Process *process);
 
 /** What a thread arrived with, before its first instruction changed anything. */
 typedef struct
