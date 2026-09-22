@@ -103,6 +103,7 @@
 #define K32_SEH_SUITE "k32.seh"
 
 #define K32_SYSCALL_SUITE "k32.syscall"
+#define K32_RING3_SUITE "k32.ring3"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -2934,6 +2935,27 @@ static void run_syscall_checks(const SuiteContext *context)
 }
 
 /*
+ * TG14: only the program can see its own selectors and flags, so it reports
+ * them; the kernel adds only the checks every run makes.
+ */
+static void run_ring3_checks(const SuiteContext *context)
+{
+    static const AppCheck ring3_checks[] = {
+        {"ring3_code", APP_RING3_CODE},
+        {"ring3_stack", APP_RING3_STACK},
+        {"ring3_data", APP_RING3_DATA},
+        {"ring3_flags", APP_RING3_FLAGS},
+        {"ring3_seh_head", APP_RING3_SEH_HEAD},
+        {"ring3_stack_bounds", APP_RING3_STACK_BOUNDS},
+        {"ring3_last_error", APP_RING3_LAST_ERROR},
+        {"ring3_kernel32_readable", APP_RING3_KERNEL32_READABLE},
+    };
+
+    run_self_checking_application(context, ring3_checks,
+                                  sizeof(ring3_checks) / sizeof(ring3_checks[0]));
+}
+
+/*
  * Entry points called by the kernel itself run on the program's primary
  * thread, which is the one whose last error they set, before the program is
  * entered. The error they leave is put back to what a new thread starts with,
@@ -4140,6 +4162,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {
         run_seh_checks(context);
+    } else if (strcmp(name, K32_RING3_SUITE) == 0) {
+        run_ring3_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

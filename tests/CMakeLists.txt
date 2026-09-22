@@ -1942,6 +1942,12 @@ if(FOREVER95_VC2_HELLO)
             "CPU_EXCEPTION:")
 endif()
 
+# An ordinary program, for the tests that only need one: it prints a line and
+# exits 0. No C runtime is linked into it.
+forever95_historical_binary(FOREVER95_PLAIN_APP
+    "w95tests/REF/OSR2/BIN/P12LERR.EXE"
+    "2f2a9176a58b37f6ec436f9de56b392b4b0bc58e1c9ca919a3bd08a5565d8b7f")
+
 # M18 with the DLLs and programs Visual C++ 2.0 linked inside Windows 95
 # (ADR-038). They print their own W95T verdict, which is asserted whole. Every
 # value in it is one this kernel reproduces, the moved DLL's address included:
@@ -2231,6 +2237,98 @@ get_property(FOREVER95_AUDIT_PE_FILES GLOBAL PROPERTY FOREVER95_AUDIT_PE_FILES)
 set(FOREVER95_AUDIT_ARGUMENTS
     "${CMAKE_SOURCE_DIR}/tools/audit_i386.py"
     --objdump "${CMAKE_OBJDUMP}" --elf $<TARGET_FILE:kernel.elf>)
+# TG14: programs run in ring 3. The purpose-built program reports its own
+# selectors, flags and thread block, which only it can see (ADR-058).
+if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+    forever95_build_pe_fixture(
+        NAME app_ring3
+        SOURCE app_ring3.c
+        DEF kernel32_ring3.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_RING3_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.ring3
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_RING3_FIXTURE}"
+        LABELS "win32;process"
+        EXPECT
+            "TEST_BEGIN: k32.ring3"
+            "APP: entered"
+            "CHECK: ring3_code PASS"
+            "CHECK: ring3_stack PASS"
+            "CHECK: ring3_data PASS"
+            "CHECK: ring3_flags PASS"
+            "CHECK: ring3_seh_head PASS"
+            "CHECK: ring3_stack_bounds PASS"
+            "CHECK: ring3_last_error PASS"
+            "CHECK: ring3_kernel32_readable PASS"
+            "CHECK: entered_via_trap_frame PASS"
+            "CHECK: syscall_on_kernel_stack PASS"
+            "CHECK: ran_at_cpl3 PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # Everything ring 3 may not do, one program each: it faults, only it ends,
+    # and the real Visual C++ 2.0 hello then runs in the same boot, through
+    # its whole CRT, after every frame of the first has come back.
+    set(ring3_faults
+        "null_read|1|vector=0E|error=00000004 cr2=00000000|C0000005"
+        "rdata_write|2|vector=0E|error=00000007|C0000005"
+        "thunk_write|3|vector=0E|error=00000007 cr2=BFF70000|C0000005"
+        "kernel_read|4|vector=0E|error=00000005 cr2=00100000|C0000005"
+        "physmap_read|5|vector=0E|error=00000005 cr2=C0000000|C0000005"
+        "kernel_stack_read|6|vector=0E|error=00000005 cr2=E0001000|C0000005"
+        "cli|7|vector=0D|error=00000000|C0000096"
+        "out|8|vector=0D|error=00000000|C0000096"
+        "breakpoint|9|vector=0D|error=0000001A|C0000005")
+
+    foreach(entry IN LISTS ring3_faults)
+        string(REPLACE "|" ";" fields "${entry}")
+        list(GET fields 0 fault_name)
+        list(GET fields 1 fault_number)
+        list(GET fields 2 fault_vector)
+        list(GET fields 3 fault_detail)
+        list(GET fields 4 fault_code)
+
+        forever95_build_pe_fixture(
+            NAME app_ring3_${fault_name}
+            SOURCE app_ring3_fault.c
+            DEF kernel32_exit.def
+            PROFILE minimal
+            DEFINES FAULT=${fault_number}
+            OUT_VARIABLE fault_fixture)
+
+        forever95_add_qemu_test(
+            NAME process.ring3_${fault_name}
+            SUITE process.fault_then_run
+            APP "${fault_fixture}"
+            NEXT_APP "${FOREVER95_PLAIN_APP}"
+            LABELS "process;mm"
+            EXPECT
+                "APP: entered"
+                "USER_EXCEPTION: pid=1 tid="
+                " ${fault_vector} eip="
+                " ${fault_detail}"
+                "PROCESS_EXIT: pid=1 reason=exception code=${fault_code}"
+                "CHECK: first_faulted PASS"
+                "CHECK: fault_reclaimed PASS"
+                "APP_STDOUT: W95T|P12LERR|PASS"
+                "APP_EXIT: 0"
+                "CHECK: good_after_fault PASS"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "CPU_EXCEPTION:"
+                "PANIC:"
+                "FAIL_REASON:")
+    endforeach()
+endif()
+
 if(FOREVER95_AUDIT_PE_FILES AND FOREVER95_FIXTURE_OBJDUMP)
     list(APPEND FOREVER95_AUDIT_ARGUMENTS
         --pe-objdump "${FOREVER95_FIXTURE_OBJDUMP}" --pe ${FOREVER95_AUDIT_PE_FILES})

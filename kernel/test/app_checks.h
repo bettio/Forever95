@@ -217,4 +217,17 @@
 #define APP_SYSCALL_LAST_ERROR 0x0020
 #define APP_SYSCALL_SET_LAST_ERROR 0x0040
 
+/*
+ * k32.ring3, one bit per check the TG14 program makes of the ring it runs in
+ * and of what it can still reach from there.
+ */
+#define APP_RING3_CODE 0x0001
+#define APP_RING3_STACK 0x0002
+#define APP_RING3_DATA 0x0004
+#define APP_RING3_FLAGS 0x0008
+#define APP_RING3_SEH_HEAD 0x0010
+#define APP_RING3_STACK_BOUNDS 0x0020
+#define APP_RING3_LAST_ERROR 0x0040
+#define APP_RING3_KERNEL32_READABLE 0x0080
+
 #endif /* _APP_CHECKS_H_ */
