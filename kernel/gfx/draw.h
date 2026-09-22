@@ -1,0 +1,90 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _DRAW_H_
+#define _DRAW_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "surface.h"
+
+/*
+ * Solid primitives on a surface. Each one clips before it writes anything,
+ * against the caller's clip and the surface's own bounds, and then writes
+ * whole row spans: nothing here draws a pixel at a time, and nothing ever
+ * lands outside clip and surface, whatever coordinates come in.
+ *
+ * A rectangle includes its left and top edges and excludes its right and
+ * bottom ones, as a Win32 RECT does, so its size is right - left by
+ * bottom - top and an empty rectangle has nothing to draw.
+ */
+
+typedef struct
+{
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
+} GfxRect;
+
+static inline GfxRect gfx_rect(int32_t left, int32_t top, int32_t right, int32_t bottom)
+{
+    GfxRect rect = {left, top, right, bottom};
+
+    return rect;
+}
+
+/**
+ * @brief Whether a rectangle covers no pixel, which includes an inverted one
+ */
+bool gfx_rect_is_empty(GfxRect rect);
+
+/**
+ * @brief The pixels two rectangles share
+ *
+ * @return An empty rectangle when they share none
+ */
+GfxRect gfx_rect_intersect(GfxRect a, GfxRect b);
+
+/**
+ * @brief The whole surface as a rectangle
+ */
+GfxRect gfx_surface_bounds(const GfxSurface *surface);
+
+/**
+ * @brief Fill a rectangle with one colour
+ *
+ * @param clip Where drawing may land, or NULL for the whole surface
+ */
+void gfx_fill_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color);
+
+/**
+ * @brief Draw pixels left to right - 1 of row y
+ */
+void gfx_draw_hline(GfxSurface *surface, const GfxRect *clip, int32_t left, int32_t right,
+                    int32_t y, GfxColor color);
+
+/**
+ * @brief Draw pixels top to bottom - 1 of column x
+ */
+void gfx_draw_vline(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t top,
+                    int32_t bottom, GfxColor color);
+
+/**
+ * @brief Draw the one-pixel border just inside a rectangle
+ */
+void gfx_frame_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _DRAW_H_ */

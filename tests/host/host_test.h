@@ -92,6 +92,7 @@ void test_char_device(void);
 void test_reloc(void);
 
 void test_gfx_surface(void);
+void test_gfx_draw(void);
 
 #ifdef __cplusplus
 }

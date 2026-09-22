@@ -47,6 +47,7 @@ static const Suite suites[] = {
     {"k32_registry", test_k32_registry},
     {"k32_image", test_k32_image},
     {"gfx_surface", test_gfx_surface},
+    {"gfx_draw", test_gfx_draw},
 };
 /* clang-format on */
 
