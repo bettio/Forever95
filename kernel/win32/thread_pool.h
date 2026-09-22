@@ -1,0 +1,102 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _THREAD_POOL_H_
+#define _THREAD_POOL_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * The fixed limits of protected-runtime spec §9.2. A thread's slot in the pool
+ * is also its kernel stack slot, so the pool is exactly as large as the kernel
+ * stack window.
+ */
+#define THREAD_POOL_SIZE 64U
+#define THREADS_PER_PROCESS 32U
+
+/* Defined by the process layer; a thread only ever points at one. */
+typedef struct Win32Process Win32Process;
+
+typedef enum
+{
+    ThreadFree,
+    ThreadNew,
+    ThreadRunning,
+    ThreadTerminated
+} thread_state_t;
+
+typedef struct
+{
+    uint32_t tid;
+    thread_state_t state;
+    Win32Process *process;
+} Thread;
+
+typedef struct
+{
+    Thread threads[THREAD_POOL_SIZE];
+    uint32_t last_tid;
+} ThreadPool;
+
+typedef enum
+{
+    ThreadPoolOk,
+    ThreadPoolFull,
+    ThreadPoolProcessFull
+} thread_pool_error_t;
+
+/**
+ * @brief Start with every slot free
+ */
+void thread_pool_init(ThreadPool *pool);
+
+/**
+ * @brief Take a free slot for a new thread of a process
+ *
+ * The thread is ThreadNew, with a TID no other thread has had since the pool
+ * was initialized: a slot that is reused gets a new one, so a stale TID can
+ * never name the thread that replaced it.
+ *
+ * @param pool The pool
+ * @param process The owning process
+ * @param[out] thread_out Receives the thread
+ * @return ThreadPoolOk, or which limit was reached
+ */
+thread_pool_error_t thread_pool_alloc(ThreadPool *pool, Win32Process *process, Thread **thread_out);
+
+/**
+ * @brief Give a thread's slot back
+ */
+void thread_pool_free(ThreadPool *pool, Thread *thread);
+
+/**
+ * @brief A thread's slot, which also selects its kernel stack
+ */
+uint32_t thread_pool_slot(const ThreadPool *pool, const Thread *thread);
+
+/**
+ * @brief The live thread with a TID
+ *
+ * @return The thread, or NULL if no slot in use has that TID
+ */
+Thread *thread_pool_find(ThreadPool *pool, uint32_t tid);
+
+/**
+ * @brief How many slots a process holds
+ */
+size_t thread_pool_count(const ThreadPool *pool, const Win32Process *process);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _THREAD_POOL_H_ */

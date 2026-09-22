@@ -33,6 +33,7 @@ static const Suite suites[] = {
     {"pe", test_pe},
     {"imports", test_imports},
     {"handles", test_handles},
+    {"threads", test_threads},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
     {"codepage", test_codepage},
