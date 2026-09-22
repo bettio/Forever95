@@ -312,12 +312,21 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     if (owner_tid_of(next) == call->context.tid) {
         user32_send(call, next, WM_QUERYNEWPALETTE, 0, 0, NULL);
         send_window_pos(call, next, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+
+        /* Its frame is redrawn active, before it is told it is (destroy_b 09-13). */
+        GuiWindow *window = user32_window(next);
+
+        if (window != NULL) {
+            window->active = true;
+        }
         user32_send(call, next, WM_NCPAINT, 1, 0, NULL);
 
-        const GuiWindow *window = user32_window(next);
-
-        if (window != NULL && gui_update_pending(window)) {
-            user32_erase(call, next);
+        window = user32_window(next);
+        if (window != NULL && gui_update_pending(window) && user32_erase(call, next)) {
+            window = user32_window(next);
+            if (window != NULL) {
+                window->update_erase = false;
+            }
         }
 
         send_window_pos(call, next, WM_WINDOWPOSCHANGED, true, SWP_RAISED);

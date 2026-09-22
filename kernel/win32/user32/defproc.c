@@ -79,12 +79,20 @@ static uint32_t on_gettext(const GuiWindow *window, uint32_t size, uint32_t buff
 /*
  * The caption follows what it is told, not which window is the foreground
  * one at the moment: a window is told it lost the foreground before the next
- * one takes it, and another thread's is told later still.
+ * one takes it, and another thread's is told later still. It is redrawn only
+ * when that changes it: a window the foreground was handed to had its frame
+ * redrawn active already, and asks for no title again (Q09EXPOS, destroy_b 13).
  */
 static uint32_t on_ncactivate(const GuiCall *call, GuiWindow *window, uint32_t hwnd,
                               uint32_t wparam)
 {
-    window->active = wparam != 0;
+    bool active = wparam != 0;
+
+    if (window->active == active) {
+        return TRUE;
+    }
+
+    window->active = active;
     user32_paint_nonclient(call, hwnd, true);
 
     return TRUE;
