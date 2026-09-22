@@ -82,10 +82,12 @@ typedef enum
  *
  * @param process The owning process
  * @param space Its private arena
+ * @param stack_size Bytes of user stack, a whole number of REGIONS_GRANULARITY
  * @param[out] thread_out Receives the thread, ThreadNew
  * @return ThreadOk, or why nothing was created
  */
-thread_error_t thread_create(Win32Process *process, AddressSpace *space, Thread **thread_out);
+thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_t stack_size,
+                             Thread **thread_out);
 
 /**
  * @brief Give back everything a thread owns, then its slot
@@ -217,9 +219,53 @@ __attribute__((noreturn)) void thread_exit(void);
 /**
  * @brief End the running thread with what its start routine returned
  *
- * Every thread blocked in thread_wait on it runs again.
+ * ExitThread ends a thread the same way. Every thread blocked waiting for it
+ * runs again.
  */
 __attribute__((noreturn)) void thread_return(uint32_t exit_code);
+
+/**
+ * @brief Whether a process has a thread other than one that has not ended
+ *
+ * A blocked or parked thread counts: something may still let it run.
+ *
+ * @param process The process
+ * @param thread The thread not to count
+ */
+bool thread_others_live(const Win32Process *process, const Thread *thread);
+
+/**
+ * @brief Block the running thread, from inside the gate, until a thread ends
+ *
+ * The thread waited for may be the running one itself, which then waits for
+ * good, as a Win32 thread waiting on its own handle does.
+ *
+ * @param target A thread of the running thread's process that has not ended
+ */
+void thread_wait_for_end(const Thread *target);
+
+/**
+ * @brief Give up one handle's hold on a thread
+ *
+ * A thread CreateThread made is destroyed here when it has ended and this
+ * was the last handle naming it.
+ *
+ * @param space Its process's private arena, the loaded one
+ * @param thread The thread the handle named
+ */
+void thread_drop_handle(AddressSpace *space, Thread *thread);
+
+/**
+ * @brief Destroy the threads of a process that CreateThread made, that have
+ *        ended, and that no handle names any more
+ *
+ * A thread that ends cannot destroy itself: it is still on its own kernel
+ * stack. So it is left for whoever next runs in its process to collect.
+ *
+ * @param process The process
+ * @param space Its private arena, the loaded one
+ */
+void thread_reclaim_ended(const Win32Process *process, AddressSpace *space);
 
 /* What thread_wait gives for a thread it cannot wait for. */
 #define THREAD_WAIT_FAILED 0xFFFFFFFFU

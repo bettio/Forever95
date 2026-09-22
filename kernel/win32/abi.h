@@ -80,6 +80,15 @@ typedef uint16_t WCHAR;
 #define FILE_TYPE_CHAR 0x0002
 #define FILE_TYPE_PIPE 0x0003
 
+/* What WaitForSingleObject gives, and the timeout that never runs out. */
+#define WAIT_OBJECT_0 0x00000000
+#define WAIT_TIMEOUT 0x00000102
+#define WAIT_FAILED ((DWORD) 0xFFFFFFFF)
+#define INFINITE ((DWORD) 0xFFFFFFFF)
+
+/* GetExitCodeThread's answer for a thread that has not ended yet. */
+#define STILL_ACTIVE 0x00000103
+
 /*
  * The layout is the one a program compiled against the Windows headers will
  * write into, so it is asserted field by field rather than trusted to the

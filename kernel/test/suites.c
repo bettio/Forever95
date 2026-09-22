@@ -229,6 +229,23 @@
 /* TG17: the PIT ticking under a program, and never while the kernel runs. */
 #define TIMER_TICK_SUITE "timer.tick"
 
+/*
+ * TG18: a program that makes its own threads through CreateThread, and the
+ * same program built so that its primary thread ends first and the process
+ * with its last thread (spec section 12.1, ADR-062).
+ */
+#define THREAD_API_SUITE "thread.api"
+#define THREAD_EXIT_LAST_SUITE "thread.exit_last"
+
+/* TG18: two processes at once, each with a CreateThread worker, moved on by the timer. */
+#define THREAD_PROCESSES_SUITE "thread.processes"
+
+/*
+ * The fewest switches from one process to the other that show them taking
+ * turns: into the first, over to the second, and back to the first.
+ */
+#define THREAD_PROCESSES_SPACE_LOADS 3U
+
 /* What Win32 calls the page fault a read of page 0 raises. */
 #define SCHED_ACCESS_VIOLATION 0xC0000005U
 
@@ -1576,7 +1593,8 @@ static void run_second_thread_checks(const Thread *primary)
 {
     Thread *thread;
 
-    if (thread_create(process_current(), process_address_space(), &thread) != ThreadOk) {
+    if (thread_create(process_current(), process_address_space(), THREAD_STACK_SIZE, &thread) !=
+        ThreadOk) {
         qemu_test_check("thread_second", false);
         return;
     }
@@ -1626,8 +1644,8 @@ static void run_thread_checks(const SuiteContext *context)
 {
     Thread *thread;
 
-    if (!prepare_modules(context, NULL) ||
-        thread_create(process_current(), process_address_space(), &thread) != ThreadOk) {
+    if (!prepare_modules(context, NULL) || thread_create(process_current(), process_address_space(),
+                                                         THREAD_STACK_SIZE, &thread) != ThreadOk) {
         qemu_test_check("app_stack", false);
         return;
     }
@@ -4487,7 +4505,8 @@ static Win32Process *spawn_pair(const SuiteContext *context, const char *name, T
     }
 
     if (!find_worker(process, &start) ||
-        process_create_thread(process, start, APP_SCHED_WORKER_ARGUMENT, worker_out) != ThreadOk) {
+        process_create_thread(process, THREAD_STACK_SIZE, start, APP_SCHED_WORKER_ARGUMENT,
+                              worker_out) != ThreadOk) {
         process_reap(process);
         return NULL;
     }
@@ -5221,6 +5240,152 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
 
+typedef struct
+{
+    const char *name;
+    uint32_t bit;
+} StatusCheck;
+
+static const StatusCheck thread_checks[] = {
+    {"threads_created", APP_THREADS_CREATED},
+    {"threads_argument", APP_THREADS_ARGUMENT},
+    {"threads_stacks", APP_THREADS_STACKS},
+    {"threads_still_active", APP_THREADS_STILL_ACTIVE},
+    {"threads_exit_code", APP_THREADS_EXIT_CODE},
+    {"threads_exit_thread", APP_THREADS_EXIT_THREAD},
+    {"threads_bad_handle", APP_THREADS_BAD_HANDLE},
+    {"threads_flags", APP_THREADS_FLAGS},
+    {"threads_cycles", APP_THREADS_CYCLES_DONE},
+};
+
+#define THREAD_CHECKS_LEN (sizeof(thread_checks) / sizeof(thread_checks[0]))
+
+/* One check per bit of a status its program exited with, all made by the program. */
+static void report_status_checks(const StatusCheck *checks, size_t checks_len, uint32_t status)
+{
+    serial_write("DEBUG: status=");
+    serial_write_hex8(status);
+    serial_putc('\n');
+
+    for (size_t i = 0; i < checks_len; i++) {
+        qemu_test_check(checks[i].name, APP_CHECKS_HAS_SIGNATURE(status) &&
+                                            (APP_CHECKS_BITS(status) & checks[i].bit) != 0);
+    }
+}
+
+/* Every thread and frame a finished process had, given back by its reap. */
+static void check_reaped(const SuiteContext *context, Win32Process *const *processes,
+                         size_t processes_len, PhysSnapshot baseline)
+{
+    size_t left_mapped = 0;
+
+    for (size_t i = 0; i < processes_len; i++) {
+        left_mapped += process_reap(processes[i]);
+    }
+
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("thread_frames", left_mapped == 0 && process_count() == 0 &&
+                                         thread_current() == NULL &&
+                                         phys_snapshot_equal(after, baseline) &&
+                                         cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+/*
+ * The program makes every thread it has but the primary one, and the
+ * controller only starts it: whatever the workers do, the process is over
+ * once none of its threads can run. With EXIT_LAST the primary thread ends
+ * first, through ExitThread, and the worker's return ends the process with
+ * the worker's status.
+ */
+static void run_thread_api_checks(const SuiteContext *context, bool exit_last)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    Thread *primary = process_primary_thread(process);
+    process_outcome_t outcome = process_start(process);
+
+    process_make_current(process);
+    qemu_test_check("thread_exited", outcome == ProcessExited);
+
+    uint32_t status = process_exit_code();
+
+    if (exit_last) {
+        serial_write("DEBUG: status=");
+        serial_write_hex8(status);
+        serial_write(" primary=");
+        serial_write_hex8(primary->exit_code);
+        serial_putc('\n');
+
+        qemu_test_check("thread_primary_ended", primary->state == ThreadTerminated &&
+                                                    primary->returned &&
+                                                    primary->exit_code == APP_THREADS_PRIMARY_EXIT);
+        qemu_test_check("thread_last_status", APP_CHECKS_HAS_SIGNATURE(status) &&
+                                                  APP_CHECKS_BITS(status) == APP_THREADS_CREATED);
+    } else {
+        report_status_checks(thread_checks, THREAD_CHECKS_LEN, status);
+    }
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+/*
+ * Both programs spin while they wait for their own workers, so the timer is
+ * what moves every thread on, and the two processes' threads share one
+ * queue.
+ */
+static void run_thread_processes_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2];
+
+    scheduler_reset_stats();
+
+    processes[0] = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    processes[1] = processes[0] != NULL ? spawn_named(context, NEXT_PROGRAM_NAME) : NULL;
+
+    if (processes[1] == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_queue(processes[0]);
+    process_queue(processes[1]);
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: sched switches=");
+    serial_write_dec(stats->switches);
+    serial_write(" preemptions=");
+    serial_write_dec(stats->preemptions);
+    serial_write(" space_loads=");
+    serial_write_dec(stats->space_loads);
+    serial_putc('\n');
+
+    qemu_test_check("sched_preempted", stats->preemptions > 0);
+    qemu_test_check("thread_processes_interleaved",
+                    stats->space_loads >= THREAD_PROCESSES_SPACE_LOADS);
+
+    for (size_t i = 0; i < 2; i++) {
+        process_make_current(processes[i]);
+        qemu_test_check("thread_exited", process_outcome(processes[i]) == ProcessExited);
+        report_status_checks(thread_checks, THREAD_CHECKS_LEN, process_exit_code());
+    }
+
+    check_reaped(context, processes, 2, baseline);
+}
+
 /*
  * The pool holds PROCESS_POOL_SIZE processes, and one more is refused without
  * taking anything. They are spawned ready and never run, which is as many
@@ -5417,6 +5582,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_preempt_checks(context, 2);
     } else if (strcmp(name, TIMER_TICK_SUITE) == 0) {
         run_timer_tick_checks(context);
+    } else if (strcmp(name, THREAD_API_SUITE) == 0) {
+        run_thread_api_checks(context, false);
+    } else if (strcmp(name, THREAD_EXIT_LAST_SUITE) == 0) {
+        run_thread_api_checks(context, true);
+    } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {
+        run_thread_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
         run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {

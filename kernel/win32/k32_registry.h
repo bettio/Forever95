@@ -74,7 +74,12 @@ extern "C" {
     X(GlobalMemoryStatus, 4)                                                                       \
     X(SetLastError, 4)                                                                             \
     X(GetEnvironmentVariableA, 12)                                                                 \
-    X(FreeEnvironmentStringsA, 4)
+    X(FreeEnvironmentStringsA, 4)                                                                  \
+    X(CreateThread, 24)                                                                            \
+    X(ExitThread, 4)                                                                               \
+    X(GetCurrentThreadId, 0)                                                                       \
+    X(GetExitCodeThread, 8)                                                                        \
+    X(WaitForSingleObject, 8)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

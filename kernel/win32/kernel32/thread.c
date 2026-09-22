@@ -1,0 +1,139 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "kernel32.h"
+
+#include "process.h"
+#include "scheduler.h"
+#include "thread.h"
+
+/* The largest stack a program may ask for, well inside the private arena. */
+#define MAXIMUM_STACK_SIZE 0x10000000U
+
+/*
+ * The new thread starts in the startup code, which calls the start routine
+ * and hands what it returns to ExitThread's path (spec section 10.5). No
+ * creation flag is honoured: CREATE_SUSPENDED would need a suspend count this
+ * kernel does not have, and a program that asked for it would otherwise run
+ * a thread it expected to be held (spec section 12.1, ADR-062).
+ *
+ * Windows 95 refuses a NULL lpThreadId. Nothing measured that, so it is
+ * accepted here, as later Windows versions do.
+ */
+DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
+                              void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId)
+{
+    (void) lpThreadAttributes;
+
+    if (dwCreationFlags != 0 || dwStackSize > MAXIMUM_STACK_SIZE) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    if (lpThreadId != NULL && !process_user_writable(lpThreadId, sizeof(*lpThreadId))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
+    }
+
+    Win32Process *process = process_current();
+    uint32_t stack_size =
+        dwStackSize == 0 ? THREAD_STACK_SIZE
+                         : (dwStackSize + REGIONS_GRANULARITY - 1) & ~(REGIONS_GRANULARITY - 1);
+    Thread *thread;
+
+    thread_reclaim_ended(process, process_address_space());
+
+    if (process_create_thread(process, stack_size, lpStartAddress,
+                              (uint32_t) (uintptr_t) lpParameter, &thread) != ThreadOk) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+
+    uint32_t handle = process_add_handle(Win32HandleThread, thread);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        thread_destroy(process_address_space(), thread);
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+
+    thread->reclaimable = true;
+    thread->handle_refs = 1;
+
+    if (lpThreadId != NULL) {
+        *lpThreadId = thread->tid;
+    }
+
+    scheduler_add(thread);
+
+    return handle;
+}
+
+/* Returns only when the process ends with it and its DLLs have to hear that. */
+void WINAPI k32_ExitThread(DWORD dwExitCode)
+{
+    process_end_thread(dwExitCode);
+}
+
+/*
+ * The TID as the kernel numbers it. Windows 95 gives out obfuscated pointers
+ * instead, and no program measured here depends on what the value looks like.
+ */
+DWORD WINAPI k32_GetCurrentThreadId(void)
+{
+    return thread_current()->tid;
+}
+
+BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
+{
+    const Thread *thread = process_find_thread(hThread);
+
+    if (thread == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    if (!process_user_writable(lpExitCode, sizeof(*lpExitCode))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    *lpExitCode = thread->state == ThreadTerminated ? thread->exit_code : STILL_ACTIVE;
+
+    return TRUE;
+}
+
+/*
+ * Only a thread is a waitable object here (spec section 12.4), and it is
+ * signalled once it has ended. Waiting for the calling thread itself is
+ * allowed, as Win32 allows it, and only ever times out.
+ */
+DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
+{
+    const Thread *target = process_find_thread(hHandle);
+
+    if (target == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return WAIT_FAILED;
+    }
+
+    if (target->state == ThreadTerminated) {
+        return WAIT_OBJECT_0;
+    }
+
+    if (dwMilliseconds == 0) {
+        return WAIT_TIMEOUT;
+    }
+
+    if (dwMilliseconds != INFINITE) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return WAIT_FAILED;
+    }
+
+    thread_wait_for_end(target);
+
+    return WAIT_OBJECT_0;
+}

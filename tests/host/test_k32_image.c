@@ -93,7 +93,7 @@ static void test_every_export(void)
 
     uint32_t rva;
     host_expect("a name KERNEL32 lacks is missing",
-                pe_exports_find_name(&exports, image, "CreateThread", &rva) == PeExportMissing);
+                pe_exports_find_name(&exports, image, "TerminateThread", &rva) == PeExportMissing);
     host_expect("case matters",
                 pe_exports_find_name(&exports, image, "writefile", &rva) == PeExportMissing);
 }

@@ -160,7 +160,15 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         if (thread_current() == process_primary_thread(process_current())) {
             refuse(id);
         }
-        thread_return(frame->ecx);
+
+        /*
+         * The last thread's return ends the process, and its DLLs hear that
+         * through this frame.
+         */
+        thread_current()->serving = frame;
+        process_end_thread(frame->ecx);
+        thread_current()->serving = NULL;
+        return;
 
     default:
         refuse(id);

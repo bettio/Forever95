@@ -106,6 +106,17 @@ void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer);
 
 LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo);
 
+DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
+                              void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId);
+
+void WINAPI k32_ExitThread(DWORD dwExitCode);
+
+DWORD WINAPI k32_GetCurrentThreadId(void);
+
+BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
+
+DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);
+
 #ifdef __cplusplus
 }
 #endif

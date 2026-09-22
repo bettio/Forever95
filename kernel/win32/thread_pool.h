@@ -113,9 +113,20 @@ typedef struct
 
     ThreadWait wait;
 
-    /* What its start routine returned; a thread ended any other way has none. */
+    /*
+     * What its start routine returned or ExitThread was given; a thread ended
+     * any other way has none.
+     */
     uint32_t exit_code;
     bool returned;
+
+    /*
+     * A thread CreateThread made lives while a handle names it or it runs,
+     * and its slot is given back once neither holds (spec section 16.4). The
+     * others last as long as their process.
+     */
+    bool reclaimable;
+    uint32_t handle_refs;
 } Thread;
 
 typedef struct

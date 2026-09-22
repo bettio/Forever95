@@ -37,7 +37,8 @@ extern "C" {
 typedef enum
 {
     Win32HandleCharInput,
-    Win32HandleCharOutput
+    Win32HandleCharOutput,
+    Win32HandleThread
 } win32_handle_type_t;
 
 typedef struct

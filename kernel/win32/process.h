@@ -143,7 +143,8 @@ bool process_set_std_handle(uint32_t selector, uint32_t handle);
  *
  * The device behind it stays: stdout and stderr share one, and the process
  * owns it rather than the handle. A standard selector that held the value
- * keeps holding it, now naming nothing (ADR-039).
+ * keeps holding it, now naming nothing (ADR-039). A thread loses the hold the
+ * handle had on it.
  *
  * @param handle Value as received, trusted for nothing
  * @return Whether the value named a live object
@@ -157,6 +158,34 @@ bool process_close_handle(uint32_t handle);
  * @return The entry, or NULL when the value names no live object
  */
 const Win32HandleEntry *process_find_handle(uint32_t handle);
+
+/**
+ * @brief Resolve a handle value that has to name a character device
+ *
+ * For the calls that read, write or flush: the object behind any other kind
+ * of handle is not a device, and must never be used as one.
+ *
+ * @param handle Value as received, trusted for nothing
+ * @return The entry, or NULL when the value names no live device
+ */
+const Win32HandleEntry *process_find_device(uint32_t handle);
+
+/**
+ * @brief Resolve a handle value that has to name a thread
+ *
+ * @param handle Value as received, trusted for nothing
+ * @return The thread, or NULL when the value names no thread
+ */
+Thread *process_find_thread(uint32_t handle);
+
+/**
+ * @brief Name an object with a new handle
+ *
+ * @param type What the object is
+ * @param object The object
+ * @return The handle, or WIN32_HANDLE_NONE when the table is full
+ */
+uint32_t process_add_handle(win32_handle_type_t type, void *object);
 
 /**
  * @brief The process the kernel is working on, or NULL when there is none
@@ -388,13 +417,14 @@ void process_queue(Win32Process *process);
  * The thread is new and not queued. The process's space is loaded.
  *
  * @param process A process that has its primary thread
+ * @param stack_size Bytes of user stack, a whole number of REGIONS_GRANULARITY
  * @param start The start routine, in the process's space
  * @param argument Its one argument
  * @param[out] thread_out Receives the thread
  * @return ThreadOk, or why nothing was created
  */
-thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint32_t argument,
-                                     Thread **thread_out);
+thread_error_t process_create_thread(Win32Process *process, uint32_t stack_size, uint32_t start,
+                                     uint32_t argument, Thread **thread_out);
 
 /**
  * @brief How a process that has stopped running did so
@@ -444,6 +474,16 @@ uint32_t process_exit_code(void);
  * the call and where the program was entered is abandoned.
  */
 void process_exit(uint32_t code);
+
+/**
+ * @brief End the running thread with a status, and its process with it if
+ *        no other thread of the process is left
+ *
+ * What ExitThread does, and what a start routine's return does: a Win32
+ * process ends when its last thread does, with that thread's status. Called
+ * from inside the syscall gate; returns only as process_exit does.
+ */
+void process_end_thread(uint32_t code);
 
 /**
  * @brief End the process for an exception its code raised in ring 3

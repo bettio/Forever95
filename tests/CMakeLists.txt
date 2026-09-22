@@ -2957,6 +2957,103 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG18's Win32 threads (spec section 12.1): a program makes, waits for and
+    # ends its own threads through KERNEL32. The SPIN build waits by spinning,
+    # so only preemption moves it on; the EXIT_LAST build ends its primary
+    # thread first, and the process with its last one.
+    foreach(threads_variant "threads|kernel32_threads.def|" "threads_spin|kernel32_threads.def|SPIN"
+            "threads_last|kernel32_threads_last.def|EXIT_LAST")
+        string(REPLACE "|" ";" threads_fields "${threads_variant}")
+        list(GET threads_fields 0 threads_name)
+        list(GET threads_fields 1 threads_def)
+        list(LENGTH threads_fields threads_fields_len)
+        set(threads_defines "")
+        if(threads_fields_len GREATER 2)
+            list(GET threads_fields 2 threads_defines)
+        endif()
+
+        forever95_build_pe_fixture(
+            NAME app_${threads_name}
+            SOURCE app_threads.c
+            DEF ${threads_def}
+            PROFILE minimal
+            DEFINES ${threads_defines}
+            OUT_VARIABLE threads_fixture)
+        set(FOREVER95_APP_${threads_name}_FIXTURE "${threads_fixture}")
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME thread.api
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_threads_FIXTURE}"
+        LABELS "thread;win32"
+        EXPECT
+            "TEST_BEGIN: thread.api"
+            "CHECK: thread_exited PASS"
+            "CHECK: threads_created PASS"
+            "CHECK: threads_argument PASS"
+            "CHECK: threads_stacks PASS"
+            "CHECK: threads_still_active PASS"
+            "CHECK: threads_exit_code PASS"
+            "CHECK: threads_exit_thread PASS"
+            "CHECK: threads_bad_handle PASS"
+            "CHECK: threads_flags PASS"
+            "CHECK: threads_cycles PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME thread.exit_last
+        APP "${FOREVER95_APP_threads_last_FIXTURE}"
+        LABELS "thread;win32"
+        EXPECT
+            "TEST_BEGIN: thread.exit_last"
+            "CHECK: thread_exited PASS"
+            "CHECK: thread_primary_ended PASS"
+            "CHECK: thread_last_status PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME thread.processes
+        APP "${FOREVER95_APP_threads_spin_FIXTURE}"
+        NEXT_APP "${FOREVER95_APP_threads_spin_FIXTURE}"
+        LABELS "thread;sched;process"
+        EXPECT
+            "TEST_BEGIN: thread.processes"
+            "CHECK: sched_preempted PASS"
+            "CHECK: thread_processes_interleaved PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: threads_created PASS"
+            "CHECK: threads_argument PASS"
+            "CHECK: threads_stacks PASS"
+            "CHECK: threads_still_active PASS"
+            "CHECK: threads_exit_code PASS"
+            "CHECK: threads_exit_thread PASS"
+            "CHECK: threads_bad_handle PASS"
+            "CHECK: threads_flags PASS"
+            "CHECK: threads_cycles PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"

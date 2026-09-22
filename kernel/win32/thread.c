@@ -32,23 +32,23 @@ static Win32ThreadBlock *block_of(const Thread *thread)
     return (Win32ThreadBlock *) (uintptr_t) thread->tib;
 }
 
-static bool reserve_stack(AddressSpace *space, Thread *thread)
+static bool reserve_stack(AddressSpace *space, uint32_t size, Thread *thread)
 {
     uint32_t base;
 
-    if (address_space_reserve(space, 0, THREAD_STACK_SIZE, RegionReservation, PAGE_READWRITE,
-                              &base) != RegionsOk) {
+    if (address_space_reserve(space, 0, size, RegionReservation, PAGE_READWRITE, &base) !=
+        RegionsOk) {
         return false;
     }
 
-    if (address_space_commit(space, base, THREAD_STACK_SIZE, PAGE_READWRITE,
-                             VmPageWritable | VmPageUser) != RegionsOk) {
+    if (address_space_commit(space, base, size, PAGE_READWRITE, VmPageWritable | VmPageUser) !=
+        RegionsOk) {
         address_space_release(space, base);
         return false;
     }
 
     thread->stack_base = base;
-    thread->stack_size = THREAD_STACK_SIZE;
+    thread->stack_size = size;
 
     return true;
 }
@@ -102,7 +102,8 @@ static void fill_block(Thread *thread)
     block->last_error = ERROR_SUCCESS;
 }
 
-thread_error_t thread_create(Win32Process *process, AddressSpace *space, Thread **thread_out)
+thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_t stack_size,
+                             Thread **thread_out)
 {
     Thread *thread;
 
@@ -117,7 +118,7 @@ thread_error_t thread_create(Win32Process *process, AddressSpace *space, Thread 
         return ThreadNoMemory;
     }
 
-    if (!reserve_stack(space, thread) || !commit_block(space, thread)) {
+    if (!reserve_stack(space, stack_size, thread) || !commit_block(space, thread)) {
         thread_destroy(space, thread);
         return ThreadNoMemory;
     }
@@ -332,6 +333,57 @@ __attribute__((noreturn)) void thread_return(uint32_t exit_code)
     }
 
     thread_exit();
+}
+
+bool thread_others_live(const Win32Process *process, const Thread *thread)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        const Thread *other = &thread_pool.threads[i];
+
+        if (other != thread && other->process == process && other->state != ThreadFree &&
+            other->state != ThreadTerminated) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void thread_wait_for_end(const Thread *target)
+{
+    current_thread->wait.kind = ThreadWaitThread;
+    current_thread->wait.target = target->tid;
+    scheduler_block();
+}
+
+static bool reclaimable_now(const Thread *thread)
+{
+    return thread->reclaimable && thread->handle_refs == 0 && thread->state == ThreadTerminated &&
+           thread != current_thread;
+}
+
+void thread_drop_handle(AddressSpace *space, Thread *thread)
+{
+    if (thread->handle_refs == 0) {
+        panic("a thread handle was closed that held no reference");
+    }
+
+    thread->handle_refs--;
+
+    if (reclaimable_now(thread)) {
+        thread_destroy(space, thread);
+    }
+}
+
+void thread_reclaim_ended(const Win32Process *process, AddressSpace *space)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (thread->process == process && reclaimable_now(thread)) {
+            thread_destroy(space, thread);
+        }
+    }
 }
 
 /*

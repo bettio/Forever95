@@ -365,12 +365,54 @@ bool process_set_std_handle(uint32_t selector, uint32_t handle)
 
 bool process_close_handle(uint32_t handle)
 {
-    return win32_handle_remove(&current()->handles, handle);
+    const Win32HandleEntry *entry = win32_handle_lookup(&current()->handles, handle);
+
+    if (entry == NULL) {
+        return false;
+    }
+
+    Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;
+
+    win32_handle_remove(&current()->handles, handle);
+
+    if (thread != NULL) {
+        thread_drop_handle(&current()->space, thread);
+    }
+
+    return true;
 }
 
 const Win32HandleEntry *process_find_handle(uint32_t handle)
 {
     return win32_handle_lookup(&current()->handles, handle);
+}
+
+const Win32HandleEntry *process_find_device(uint32_t handle)
+{
+    const Win32HandleEntry *entry = process_find_handle(handle);
+
+    if (entry == NULL ||
+        (entry->type != Win32HandleCharInput && entry->type != Win32HandleCharOutput)) {
+        return NULL;
+    }
+
+    return entry;
+}
+
+Thread *process_find_thread(uint32_t handle)
+{
+    const Win32HandleEntry *entry = process_find_handle(handle);
+
+    if (entry == NULL || entry->type != Win32HandleThread) {
+        return NULL;
+    }
+
+    return (Thread *) entry->object;
+}
+
+uint32_t process_add_handle(win32_handle_type_t type, void *object)
+{
+    return win32_handle_insert(&current()->handles, type, object);
 }
 
 /* Written through their own addresses: the space is the loaded one by now. */
@@ -643,7 +685,8 @@ void process_flush_output(void)
 thread_error_t process_create_primary_thread(void)
 {
     Win32Process *process = current();
-    thread_error_t error = thread_create(process, &process->space, &process->primary);
+    thread_error_t error =
+        thread_create(process, &process->space, THREAD_STACK_SIZE, &process->primary);
 
     if (error == ThreadOk) {
         thread_make_current(process->primary);
@@ -658,8 +701,8 @@ Thread *process_primary_thread(const Win32Process *process)
     return process->primary;
 }
 
-thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint32_t argument,
-                                     Thread **thread_out)
+thread_error_t process_create_thread(Win32Process *process, uint32_t stack_size, uint32_t start,
+                                     uint32_t argument, Thread **thread_out)
 {
     if (process->primary == NULL) {
         panic("a thread was added to a process that has no primary thread");
@@ -668,7 +711,7 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t start, uint
     /* The new thread's block is filled in through its own address. */
     process_make_current(process);
 
-    thread_error_t error = thread_create(process, &process->space, thread_out);
+    thread_error_t error = thread_create(process, &process->space, stack_size, thread_out);
 
     if (error == ThreadOk) {
         thread_set_start(*thread_out, start, argument);
@@ -823,6 +866,16 @@ void process_exit(uint32_t code)
     }
 
     process_detached();
+}
+
+void process_end_thread(uint32_t code)
+{
+    if (!thread_others_live(current(), thread_current())) {
+        process_exit(code);
+        return;
+    }
+
+    thread_return(code);
 }
 
 __attribute__((noreturn)) void process_detached(void)

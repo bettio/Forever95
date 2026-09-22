@@ -349,4 +349,25 @@
 #define APP_WAIT_ENDED 0x0004
 #define APP_WAIT_HELD 0x0008
 
+/*
+ * The thread.* tests (TG18): a program that makes its own threads through
+ * CreateThread and checks the Win32 surface over them. The primary thread
+ * gathers every bit, its workers' included, and exits with them.
+ */
+#define APP_THREADS_CYCLES 40UL
+#define APP_THREADS_EXIT_THREAD_CODE 77UL
+
+/* What the primary thread passes to ExitThread in the EXIT_LAST variant. */
+#define APP_THREADS_PRIMARY_EXIT 0x0000DEADUL
+
+#define APP_THREADS_CREATED 0x0001
+#define APP_THREADS_STILL_ACTIVE 0x0002
+#define APP_THREADS_EXIT_CODE 0x0004
+#define APP_THREADS_EXIT_THREAD 0x0008
+#define APP_THREADS_BAD_HANDLE 0x0010
+#define APP_THREADS_STACKS 0x0020
+#define APP_THREADS_CYCLES_DONE 0x0040
+#define APP_THREADS_FLAGS 0x0080
+#define APP_THREADS_ARGUMENT 0x0100
+
 #endif /* _APP_CHECKS_H_ */

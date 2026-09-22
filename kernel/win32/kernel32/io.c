@@ -124,7 +124,7 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
         return FALSE;
     }
 
-    const Win32HandleEntry *entry = process_find_handle(hFile);
+    const Win32HandleEntry *entry = process_find_device(hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -193,7 +193,7 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         return FALSE;
     }
 
-    const Win32HandleEntry *entry = process_find_handle(hFile);
+    const Win32HandleEntry *entry = process_find_device(hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -222,7 +222,7 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
 
 BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
 {
-    const Win32HandleEntry *entry = process_find_handle(hFile);
+    const Win32HandleEntry *entry = process_find_device(hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -248,7 +248,7 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
     (void) lpDistanceToMoveHigh;
     (void) dwMoveMethod;
 
-    const Win32HandleEntry *entry = process_find_handle(hFile);
+    const Win32HandleEntry *entry = process_find_device(hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
