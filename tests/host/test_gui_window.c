@@ -113,7 +113,10 @@ static void test_window_handles(void)
     host_expect("0 names nothing", gui_window_find(&windows, 0) == NULL);
     host_expect("a KERNEL32-shaped handle names nothing", gui_window_find(&windows, 0x104) == NULL);
     host_expect("nor does a slot past the end",
-                gui_window_find(&windows, (4U * GUI_WINDOW_CAPACITY) + 2U) == NULL);
+                gui_window_find(&windows, 0x280U + (4U * GUI_WINDOW_CAPACITY) + 2U) == NULL);
+    host_expect("nor a small number a message argument might hold",
+                gui_window_find(&windows, 2) == NULL && gui_window_find(&windows, 6) == NULL);
+    host_expect("the first handle is Windows 95 sized", second->hwnd >= 0x282U);
 }
 
 static void test_window_owners(void)

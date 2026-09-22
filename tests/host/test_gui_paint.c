@@ -1,0 +1,199 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "gui_dc.h"
+#include "gui_frame.h"
+#include "gui_paint.h"
+
+#define WIDTH 640
+#define HEIGHT 480
+#define SENTINEL 0x00A5A5A5U
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000U
+
+#define LIGHT GFX_RGB(0xC0, 0xC0, 0xC0)
+#define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
+#define SHADOW GFX_RGB(0x80, 0x80, 0x80)
+#define BLACK GFX_RGB(0x00, 0x00, 0x00)
+#define NAVY GFX_RGB(0x00, 0x00, 0x80)
+#define TEAL GFX_RGB(0x00, 0x80, 0x80)
+
+static uint32_t storage[WIDTH * HEIGHT];
+static GfxSurface surface;
+
+static void reset(void)
+{
+    for (uint32_t index = 0; index < WIDTH * HEIGHT; index++) {
+        storage[index] = SENTINEL;
+    }
+    gfx_surface_init(&surface, storage, WIDTH, HEIGHT, WIDTH * GFX_BYTES_PER_PIXEL,
+                     gfx_format_xrgb8888());
+}
+
+static GuiWindow u02_window(void)
+{
+    GuiWindow window;
+    RECT placed = {40, 40, 360, 280};
+
+    memset(&window, 0, sizeof(window));
+    window.style = WS_OVERLAPPEDWINDOW;
+    window.window = placed;
+    window.client = gui_frame_client(window.style, placed);
+
+    return window;
+}
+
+static void expect_pixel(const char *what, int32_t x, int32_t y, GfxColor expected)
+{
+    char message[160];
+    GfxColor actual = gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y);
+
+    snprintf(message, sizeof(message), "%s at %d,%d is %06X, not %06X", what, x, y, actual,
+             expected);
+    host_expect(message, actual == expected);
+}
+
+/*
+ * The frame of U02PAINT's window at 40,40, pixel for pixel where Q06METR
+ * sampled Windows 95's: two raised edges and button face, an 18-pixel navy
+ * caption, a face-coloured line, then the client.
+ */
+static void test_frame_pixels(void)
+{
+    GuiWindow window = u02_window();
+
+    reset();
+    gui_paint_frame(&surface, &window, "", true);
+
+    expect_pixel("the outer top edge", 300, 40, LIGHT);
+    expect_pixel("the inner top edge", 300, 41, WHITE);
+    expect_pixel("the frame's face", 300, 42, LIGHT);
+    expect_pixel("the frame's face", 300, 43, LIGHT);
+    for (int32_t y = 44; y < 62; y++) {
+        expect_pixel("the active caption", 300, y, NAVY);
+    }
+    expect_pixel("the line under the caption", 300, 62, LIGHT);
+    expect_pixel("the client is not the frame's", 300, 63, SENTINEL);
+
+    expect_pixel("the outer left edge", 40, 100, LIGHT);
+    expect_pixel("the inner left edge", 41, 100, WHITE);
+    expect_pixel("the left face", 43, 100, LIGHT);
+    expect_pixel("the client's first column is not the frame's", 44, 100, SENTINEL);
+
+    expect_pixel("the outer right edge", 359, 100, BLACK);
+    expect_pixel("the inner right edge", 358, 100, SHADOW);
+    expect_pixel("the right face", 356, 100, LIGHT);
+    expect_pixel("the client's last column is not the frame's", 355, 100, SENTINEL);
+
+    expect_pixel("the outer bottom edge", 200, 279, BLACK);
+    expect_pixel("the inner bottom edge", 200, 278, SHADOW);
+    expect_pixel("the client's last row is not the frame's", 200, 275, SENTINEL);
+
+    expect_pixel("nothing outside the window", 39, 39, SENTINEL);
+    expect_pixel("nothing outside the window", 360, 280, SENTINEL);
+}
+
+static void test_caption(void)
+{
+    GuiWindow window = u02_window();
+    uint32_t inked = 0;
+
+    reset();
+    gui_paint_frame(&surface, &window, "U02PAINT", false);
+    expect_pixel("an inactive caption is grey", 300, 50, SHADOW);
+
+    gui_paint_caption(&surface, &window, "U02PAINT", true);
+    expect_pixel("activation repaints it navy", 300, 50, NAVY);
+
+    for (int32_t y = 44; y < 62; y++) {
+        for (int32_t x = 44; x < 62; x++) {
+            host_expect("no ink before the title's place",
+                        gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == NAVY);
+        }
+        for (int32_t x = 62; x < 62 + 8 * 6; x++) {
+            inked += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == WHITE ? 1U : 0U;
+        }
+    }
+    host_expect("the title is written in white where Windows 95 put it", inked > 40);
+}
+
+static void test_desktop_and_brushes(void)
+{
+    RECT screen = {0, 0, WIDTH, HEIGHT};
+    GfxColor color;
+
+    reset();
+    gui_paint_desktop(&surface, screen);
+    expect_pixel("the desktop is teal", 0, 0, TEAL);
+    expect_pixel("everywhere", WIDTH - 1, HEIGHT - 1, TEAL);
+
+    host_expect("COLOR_WINDOW + 1 is white", gui_brush_color(6, &color) && color == WHITE);
+    host_expect("COLOR_BTNFACE + 1 is grey", gui_brush_color(16, &color) && color == LIGHT);
+    host_expect("0 is no brush", !gui_brush_color(0, &color));
+    host_expect("nor is a handle past the system colours", !gui_brush_color(26, &color));
+    host_expect("INFOBK comes back in RGB", gui_system_color(24) == GFX_RGB(0xFF, 0xFF, 0xE1));
+}
+
+static void test_rects(void)
+{
+    RECT a = {10, 10, 60, 40};
+    RECT b = {40, 20, 100, 70};
+    RECT empty = {5, 5, 5, 9};
+    RECT merged = gui_rect_union(a, b);
+    RECT common = gui_rect_intersect(a, b);
+    RECT apart = gui_rect_intersect(a, (RECT) {70, 70, 80, 80});
+
+    host_expect("two invalidations merge to their bounding box (Q03PAINT)",
+                merged.left == 10 && merged.top == 10 && merged.right == 100 &&
+                    merged.bottom == 70);
+    host_expect("the intersection",
+                common.left == 40 && common.top == 20 && common.right == 60 && common.bottom == 40);
+    host_expect("rectangles apart meet nowhere", gui_rect_is_empty(apart));
+    host_expect("an empty rectangle adds nothing",
+                gui_rect_union(empty, a).left == 10 && gui_rect_union(a, empty).right == 60);
+}
+
+static void test_dcs(void)
+{
+    static GuiDcs dcs;
+    RECT clip = {44, 63, 356, 276};
+
+    gui_dcs_init(&dcs);
+
+    GuiDc *dc = gui_dc_create(&dcs, 3, 30, 0x282, 44, 63, clip);
+
+    host_expect("a DC", dc != NULL);
+    host_expect("tagged apart from an HWND and a KERNEL32 handle",
+                (dc->hdc & 3U) == 1U && dc->hdc >= 0x401U);
+    host_expect("black text on white, opaque (Q06METR)", dc->text_color == BLACK &&
+                                                             dc->background_color == WHITE &&
+                                                             dc->background_mode == GUI_BK_OPAQUE);
+
+    uint32_t stale = dc->hdc;
+
+    host_expect("found", gui_dc_find(&dcs, stale) == dc);
+    host_expect("an HWND is no DC", gui_dc_find(&dcs, 0x282) == NULL);
+    host_expect("given back", gui_dc_free(&dcs, stale) && gui_dc_find(&dcs, stale) == NULL);
+
+    gui_dc_create(&dcs, 3, 30, 0x282, 0, 0, clip);
+    gui_dc_create(&dcs, 4, 40, 0x286, 0, 0, clip);
+    host_expect_u32("a process's DCs go with it", gui_dc_release_owner(&dcs, 3), 1);
+    host_expect_u32("and only its", gui_dc_live(&dcs), 1);
+}
+
+void test_gui_paint(void)
+{
+    test_frame_pixels();
+    test_caption();
+    test_desktop_and_brushes();
+    test_rects();
+    test_dcs();
+}

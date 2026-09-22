@@ -1,0 +1,117 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_PAINT_H_
+#define _GUI_PAINT_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "gui_window.h"
+#include "surface.h"
+#include "user32_abi.h"
+
+/*
+ * What the window system draws, as drawing: the desktop, a window's frame
+ * and caption, a filled rectangle and a run of text. It knows windows and
+ * colours but nothing of how a program asked for them, and it reaches pixels
+ * only through the renderer (documents/02 §17, §18). Everything is clipped to
+ * the surface and to the clip it is given, in screen coordinates.
+ *
+ * The first frame is deliberately plain: the frame, the caption and the
+ * title, with Windows 95's metrics and colours but none of its buttons or
+ * icon (documents/01 A8, ADR-074).
+ */
+
+/* The system colours a program can name, COLOR_SCROLLBAR to COLOR_INFOBK. */
+#define GUI_SYSTEM_COLORS 25U
+
+#define GUI_COLOR_BACKGROUND 1U
+#define GUI_COLOR_ACTIVECAPTION 2U
+#define GUI_COLOR_INACTIVECAPTION 3U
+#define GUI_COLOR_WINDOW 5U
+#define GUI_COLOR_WINDOWFRAME 6U
+#define GUI_COLOR_WINDOWTEXT 8U
+#define GUI_COLOR_CAPTIONTEXT 9U
+#define GUI_COLOR_BTNFACE 15U
+#define GUI_COLOR_BTNSHADOW 16U
+#define GUI_COLOR_INACTIVECAPTIONTEXT 19U
+#define GUI_COLOR_BTNHIGHLIGHT 20U
+#define GUI_COLOR_3DDKSHADOW 21U
+#define GUI_COLOR_3DLIGHT 22U
+
+/* The caption bar's height, without the line under it. */
+#define GUI_CAPTION_BAR 18
+
+/* Where the title starts, from the caption's left: past the system menu's icon. */
+#define GUI_CAPTION_TEXT_LEFT 18
+
+/**
+ * @brief A system colour, as Windows 95 had it (Q06METR); black past the table
+ */
+GfxColor gui_system_color(uint32_t index);
+
+/**
+ * @brief The colour a class brush paints, when it names one
+ *
+ * A brush handle from 1 to 25 is a system colour plus one, as
+ * (HBRUSH) (COLOR_WINDOW + 1) is. There are no other brushes yet.
+ */
+bool gui_brush_color(uint32_t brush, GfxColor *color_out);
+
+/**
+ * @brief Fill part of the desktop with its colour
+ */
+void gui_paint_desktop(GfxSurface *surface, RECT area);
+
+/**
+ * @brief Draw a window's frame and caption, with the title it answered
+ */
+void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active);
+
+/**
+ * @brief Draw only the caption, as activation changes it
+ */
+void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title,
+                       bool active);
+
+/**
+ * @brief Fill a rectangle, both it and the clip in screen coordinates
+ */
+void gui_paint_fill(GfxSurface *surface, RECT clip, RECT rect, GfxColor color);
+
+/**
+ * @brief Draw text in the system font with its cell's top left at x, y
+ *
+ * @param background NULL draws only the glyphs' ink
+ */
+void gui_paint_text(GfxSurface *surface, RECT clip, int32_t x, int32_t y, const char *text,
+                    uint32_t length, GfxColor foreground, const GfxColor *background);
+
+/**
+ * @brief The intersection of two rectangles, empty if they do not meet
+ */
+RECT gui_rect_intersect(RECT a, RECT b);
+
+/**
+ * @brief The smallest rectangle holding both; an empty one adds nothing
+ */
+RECT gui_rect_union(RECT a, RECT b);
+
+/**
+ * @brief Whether a rectangle holds no pixel
+ */
+bool gui_rect_is_empty(RECT rect);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_PAINT_H_ */

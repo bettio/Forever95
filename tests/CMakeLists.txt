@@ -53,6 +53,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_ops.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_queue.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_paint.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -97,9 +98,11 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_class.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_frame.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"
-        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c")
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_paint.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window gui_queue)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -3512,6 +3515,27 @@ forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIM
 if(FOREVER95_GUI)
     forever95_add_w95t_test(U09TIME
         "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
+    forever95_add_w95t_test(U01EMPTY
+        "6d7610e687fd7888e126f0496119e11acb37acaaf58fc30fa6367fdd3a28a3de")
+
+    # The probes that call only what a plain window program calls are held to
+    # their Windows 95 traces line for line. Two things in them came from the
+    # reference machine rather than from the program: another application,
+    # the runner's console, was in the foreground, so Windows 95 named its
+    # window in WINDOWPOS and its thread in WM_ACTIVATEAPP, where there is
+    # nothing to name here; and the mouse count is wherever the pointer was.
+    set(probe_environment
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+        SKIP "\\|mouse\\|")
+    forever95_add_w95t_test(Q01CREAT
+        "f4690f0214e56c9a84ba459065a0c3e780d4e62d3c0bc3a43264f8803dad96c2"
+        ${probe_environment})
+    forever95_add_w95t_test(Q03PAINT
+        "60c539a5f670c228699b93cee942e7e82f1f3516a818c948ec624b97ce2fd95a"
+        ${probe_environment})
+    forever95_add_w95t_test(Q04QUIT
+        "ab3e7da42cfb3daae8cb2f64b9297142504dcca57b62f2eba481979e11e76db9"
+        ${probe_environment})
 else()
     forever95_add_qemu_test(
         NAME pe.gui_program

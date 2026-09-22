@@ -15,8 +15,10 @@ extern "C" {
 #include <stdint.h>
 
 #include "gui_class.h"
+#include "gui_dc.h"
 #include "gui_gateway.h"
 #include "gui_window.h"
+#include "surface.h"
 
 /*
  * What USER32's bodies share: the one desktop's windows and classes, and how
@@ -26,6 +28,7 @@ typedef struct User32Desktop
 {
     GuiClassTable classes;
     GuiWindows windows;
+    GuiDcs dcs;
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
@@ -37,6 +40,46 @@ typedef struct User32Desktop
  * @brief The desktop, set up the first time it is asked for
  */
 User32Desktop *user32_desktop(void);
+
+/**
+ * @brief The surface windows are drawn on, or NULL when there is none
+ */
+GfxSurface *user32_surface(void);
+
+/**
+ * @brief Draw a window's frame and caption, asking it for its title first
+ *
+ * The window system does this itself, as DefWindowProcA's WM_NCPAINT and
+ * WM_NCACTIVATE do; a program that answers those itself draws its own.
+ */
+void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_only);
+
+/**
+ * @brief Send WM_ERASEBKGND with a DC clipped to what needs erasing
+ *
+ * @return Whether the window said it erased: WM_ERASEBKGND's answer
+ */
+bool user32_erase(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief What BeginPaint does: erase if asked, take a DC clipped to the
+ * update region, validate it, and describe it
+ *
+ * @return The DC, or 0 when there is no such window of the caller's or no DC
+ */
+uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *paint);
+
+/**
+ * @brief What EndPaint does: give the paint DC back
+ */
+void user32_end_paint(const GuiCall *call, uint32_t hdc);
+
+/**
+ * @brief Give the desktop back the place a window was
+ *
+ * Only the desktop is repainted: what another window had there is TG23's.
+ */
+void user32_uncover(const GuiWindow *window);
 
 /**
  * @brief The caller's window, or NULL

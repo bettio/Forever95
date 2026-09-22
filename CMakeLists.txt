@@ -179,8 +179,10 @@ if(FOREVER95_GUI)
         kernel/libk/sha256.c
         kernel/mm/device_map.c
         kernel/gui/gui_class.c
+        kernel/gui/gui_dc.c
         kernel/gui/gui_frame.c
         kernel/gui/gui_ops.c
+        kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
         kernel/gui/gui_window.c
         kernel/win32/gdi32/gdi32_registry.c
@@ -188,6 +190,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/defproc.c
         kernel/win32/user32/gui_gateway.c
         kernel/win32/user32/message.c
+        kernel/win32/user32/paint.c
         kernel/win32/user32/queue.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c

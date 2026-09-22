@@ -29,10 +29,17 @@ set(FOREVER95_W95T_REJECT
 #          Windows 95 are passed as they were (ADR-071).
 #   UNTIL  asserts the verdict line only up to and including this text, for a
 #          value that is placement policy rather than behaviour.
+#   REPLACE pairs of text: in every reference line, the first of each pair
+#          becomes the second. For a probe's trace, where a value came from
+#          what else was running on the reference machine rather than from
+#          what the program did.
+#   SKIP   regular expressions: reference lines that match are not asserted,
+#          for a value that depends on the machine, such as how many mouse
+#          messages a probe happened to see.
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "" "UNTIL;MEMORY;ALSO_CPU" "LINES" ${ARGN})
+    cmake_parse_arguments(W95T "" "UNTIL;MEMORY;ALSO_CPU" "LINES;REPLACE;SKIP" ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
         forever95_local_binary(program "apps/w95t/${id}.EXE" "${expected_sha256}")
@@ -88,7 +95,32 @@ function(forever95_add_w95t_test id expected_sha256)
     set(expect "TEST_BEGIN: w95t.run" "APP: entered")
     set(verdict_found FALSE)
 
+    list(LENGTH W95T_REPLACE replace_length)
+    math(EXPR replace_odd "${replace_length} % 2")
+    if(replace_odd)
+        message(FATAL_ERROR "W95T ${id}: REPLACE takes pairs")
+    endif()
+
     foreach(line IN LISTS lines)
+        set(skipped FALSE)
+        foreach(pattern IN LISTS W95T_SKIP)
+            if(line MATCHES "${pattern}")
+                set(skipped TRUE)
+            endif()
+        endforeach()
+        if(skipped)
+            continue()
+        endif()
+
+        set(replace_index 0)
+        while(replace_index LESS replace_length)
+            list(GET W95T_REPLACE ${replace_index} replace_from)
+            math(EXPR replace_index "${replace_index} + 1")
+            list(GET W95T_REPLACE ${replace_index} replace_to)
+            math(EXPR replace_index "${replace_index} + 1")
+            string(REPLACE "${replace_from}" "${replace_to}" line "${line}")
+        endwhile()
+
         if(line MATCHES "^W95T\\|${id}\\|PASS")
             set(verdict_found TRUE)
 

@@ -30,10 +30,14 @@ extern "C" {
     X(TranslateMessage)                                                                            \
     X(PostQuitMessage)                                                                             \
     X(DefWindowProcA)                                                                              \
+    X(GetClientRect)                                                                               \
+    X(BeginPaint)                                                                                  \
+    X(EndPaint)                                                                                    \
     X(SetTimer)                                                                                    \
     X(KillTimer)                                                                                   \
     X(LoadCursorA)                                                                                 \
-    X(PostMessageA)
+    X(PostMessageA)                                                                                \
+    X(InvalidateRect)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -46,10 +50,14 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
+BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect);
+DWORD WINAPI u32_BeginPaint(DWORD hWnd, PAINTSTRUCT *lpPaint);
+BOOL WINAPI u32_EndPaint(DWORD hWnd, const PAINTSTRUCT *lpPaint);
 DWORD WINAPI u32_SetTimer(DWORD hWnd, DWORD nIDEvent, DWORD uElapse, DWORD lpTimerFunc);
 BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent);
 DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName);
 BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
+BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase);
 
 /**
  * @brief What DispatchMessageA should call for the program's MSG (SYSCALL_DISPATCH_TARGET)

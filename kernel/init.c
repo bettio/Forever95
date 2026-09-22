@@ -281,5 +281,6 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
 
 #ifdef CONFIG_GUI
     display_init(&boot->boot_info, paging_device_map());
+    display_init_desktop(&boot->allocator);
 #endif
 }

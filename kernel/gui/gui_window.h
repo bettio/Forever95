@@ -23,11 +23,12 @@ extern "C" {
  * Q08SCOPE). It is never a pointer:
  *
  *   bits 31..16  the slot's generation
- *   bits 15..0   4 * slot + 2
+ *   bits 15..0   0x280 + 4 * slot + 2
  *
- * so it is never 0, never a multiple of 4 as every KERNEL32 handle is, and a
- * destroyed window's HWND names nothing again until its slot has been reused
- * 65536 times (ADR-073).
+ * so it is never a multiple of 4 as every KERNEL32 handle is, never a small
+ * number a message argument could hold, as Windows 95's own are not (Q07HANDL
+ * saw 0x288), and a destroyed window's HWND names nothing again until its slot
+ * has been reused 65536 times (ADR-073).
  */
 #define GUI_WINDOW_CAPACITY 64U
 #define GUI_WINDOW_TITLE_SIZE 128U

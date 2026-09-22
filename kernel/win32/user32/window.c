@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "gui_frame.h"
+#include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
@@ -31,12 +32,25 @@
 static User32Desktop desktop;
 static bool desktop_ready;
 
+/*
+ * The desktop is set up, and painted, the first time a program uses the
+ * window system; a boot that runs no window program draws nothing.
+ */
 User32Desktop *user32_desktop(void)
 {
     if (!desktop_ready) {
         memset(&desktop, 0, sizeof(desktop));
         gui_windows_init(&desktop.windows);
+        gui_dcs_init(&desktop.dcs);
         desktop_ready = true;
+
+        GfxSurface *surface = user32_surface();
+
+        if (surface != NULL) {
+            RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
+
+            gui_paint_desktop(surface, screen);
+        }
     }
 
     return &desktop;
@@ -188,6 +202,17 @@ static void show(const GuiCall *call, uint32_t hwnd)
 
     activate(call, hwnd);
 
+    /* The frame and the background are drawn now, from inside ShowWindow (Q01CREAT). */
+    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+
+    window = user32_window(hwnd);
+    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
+    }
+
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN);
 
     window = user32_window(hwnd);
@@ -215,6 +240,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     }
 
     window->visible = false;
+    user32_uncover(window);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
     deactivate(call, hwnd);
 }
@@ -235,6 +261,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         window = user32_window(hwnd);
         if (window != NULL) {
             window->visible = false;
+            user32_uncover(window);
         }
 
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
@@ -490,6 +517,16 @@ void user32_release_process(uint32_t pid)
         state->focus = 0;
     }
 
+    uint32_t cursor = 0;
+
+    for (GuiWindow *window = gui_window_next(&state->windows, &cursor); window != NULL;
+         window = gui_window_next(&state->windows, &cursor)) {
+        if (window->owner_pid == pid && window->visible) {
+            user32_uncover(window);
+        }
+    }
+
+    gui_dc_release_owner(&state->dcs, pid);
     gui_window_release_owner(&state->windows, pid);
     gui_class_release_owner(&state->classes, pid);
     user32_release_queues(pid);
@@ -500,5 +537,5 @@ uint32_t user32_live_objects(void)
     User32Desktop *state = user32_desktop();
 
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
-           user32_live_queues();
+           gui_dc_live(&state->dcs) + user32_live_queues();
 }

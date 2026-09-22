@@ -7,12 +7,10 @@
 #include "user32.h"
 
 #include "gui_frame.h"
+#include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
-
-/* What WM_GETTEXT is sent with when the frame needs the title. */
-#define CAPTION_TEXT_SIZE 256U
 
 /* A title longer than the window keeps is cut, not refused. */
 static void copy_title(GuiWindow *window, uint32_t address)
@@ -78,35 +76,40 @@ static uint32_t on_gettext(const GuiWindow *window, uint32_t size, uint32_t buff
     return process_copy_out((void *) (uintptr_t) buffer, text, length + 1) ? length : 0;
 }
 
-/*
- * The frame asks the window for its title, as Windows 95's does when it draws
- * the caption (Q01CREAT), and uses the answer.
- */
-static void ask_title(const GuiCall *call, uint32_t hwnd, char *title, uint32_t size)
-{
-    static const uint8_t buffer[CAPTION_TEXT_SIZE];
-    uint32_t address = 0;
-    uint32_t length = 0;
-
-    title[0] = '\0';
-
-    if (user32_send_with(call, hwnd, WM_GETTEXT, CAPTION_TEXT_SIZE - 1, buffer, sizeof(buffer),
-                         &address, &length) &&
-        process_user_string(title, size, (const char *) (uintptr_t) address) != UserAccessOk) {
-        title[0] = '\0';
-    }
-}
-
 static uint32_t on_ncactivate(const GuiCall *call, uint32_t hwnd)
 {
-    const GuiWindow *window = user32_window(hwnd);
-    char title[GUI_WINDOW_TITLE_SIZE];
+    user32_paint_nonclient(call, hwnd, true);
 
-    if (window != NULL && window->visible) {
-        ask_title(call, hwnd, title, sizeof(title));
+    return TRUE;
+}
+
+/* The class brush, when it names a colour, over what the DC may draw on. */
+static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint32_t hdc)
+{
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = user32_surface();
+    GfxColor color;
+
+    if (dc == NULL || dc->owner_tid != call->context.tid ||
+        !gui_brush_color(window->background, &color)) {
+        return FALSE;
+    }
+
+    if (surface != NULL) {
+        gui_paint_fill(surface, dc->clip, dc->clip, color);
     }
 
     return TRUE;
+}
+
+static void on_paint(const GuiCall *call, uint32_t hwnd)
+{
+    PAINTSTRUCT paint;
+    uint32_t hdc = user32_begin_paint(call, hwnd, &paint);
+
+    if (hdc != 0) {
+        user32_end_paint(call, hdc);
+    }
 }
 
 /* Activation gives the window the keyboard focus, which it is told of. */
@@ -162,13 +165,15 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
         case WM_CLOSE:
             user32_destroy_window(&call, hWnd);
             break;
+        case WM_NCPAINT:
+            user32_paint_nonclient(&call, hWnd, false);
+            break;
         case WM_PAINT:
             /* Painting nothing still validates, so the paint is not asked for again. */
-            memset(&window->update, 0, sizeof(window->update));
-            window->update_erase = false;
+            on_paint(&call, hWnd);
             break;
         case WM_ERASEBKGND:
-            result = window->background != 0 ? TRUE : FALSE;
+            result = on_erasebkgnd(&call, window, wParam);
             break;
         case WM_QUERYOPEN:
         case WM_QUERYENDSESSION:

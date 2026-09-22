@@ -9,11 +9,15 @@
 #include <stddef.h>
 
 #include "lfb.h"
+#include "memfb.h"
 #include "serial.h"
 
 /* There is one screen, which the hardware makes a single thing. */
 static GfxSurface screen;
 static bool has_screen;
+
+static MemFb headless;
+static GfxSurface *desktop;
 
 static void report_unavailable(const char *reason)
 {
@@ -82,4 +86,29 @@ void display_init(const BootInfo *boot_info, DeviceMap *map)
 GfxSurface *display_surface(void)
 {
     return has_screen ? &screen : NULL;
+}
+
+bool display_init_desktop(PhysAllocator *allocator)
+{
+    if (has_screen) {
+        desktop = &screen;
+        serial_write_line("GUI: desktop multiboot-fb");
+        return true;
+    }
+
+    if (memfb_create(allocator, DISPLAY_DESKTOP_WIDTH, DISPLAY_DESKTOP_HEIGHT,
+                     DISPLAY_DESKTOP_WIDTH * GFX_BYTES_PER_PIXEL, &headless) != MemFbOk) {
+        serial_write_line("GUI: desktop unavailable");
+        return false;
+    }
+
+    desktop = &headless.surface;
+    serial_write_line("GUI: desktop memfb 640x480");
+
+    return true;
+}
+
+GfxSurface *display_desktop(void)
+{
+    return desktop;
 }

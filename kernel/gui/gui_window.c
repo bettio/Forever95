@@ -8,29 +8,32 @@
 
 #include <stddef.h>
 
+#define HWND_BASE 0x0280U
 #define HWND_TAG 2U
 #define HWND_INDEX_SHIFT 2U
 #define HWND_GENERATION_SHIFT 16U
 #define HWND_LOW_MASK 0xFFFFU
 
-_Static_assert(4U * GUI_WINDOW_CAPACITY + HWND_TAG <= HWND_LOW_MASK,
+_Static_assert(HWND_BASE + 4U * GUI_WINDOW_CAPACITY + HWND_TAG <= HWND_LOW_MASK,
                "every slot fits the low half of an HWND");
+_Static_assert(HWND_BASE % 4U == 0, "the base keeps the tag in the low two bits");
 _Static_assert(OBJECT_POOL_GENERATION_MAX <= 0xFFFFU, "a generation fits the high half");
 
 static uint32_t handle_of(ObjectPoolRef ref)
 {
-    return (ref.generation << HWND_GENERATION_SHIFT) | (ref.index << HWND_INDEX_SHIFT) | HWND_TAG;
+    return (ref.generation << HWND_GENERATION_SHIFT) |
+           (HWND_BASE + (ref.index << HWND_INDEX_SHIFT) + HWND_TAG);
 }
 
 static bool ref_of(uint32_t hwnd, ObjectPoolRef *ref)
 {
     uint32_t low = hwnd & HWND_LOW_MASK;
 
-    if ((low & ((1U << HWND_INDEX_SHIFT) - 1)) != HWND_TAG) {
+    if (low < HWND_BASE || (low & ((1U << HWND_INDEX_SHIFT) - 1)) != HWND_TAG) {
         return false;
     }
 
-    ref->index = low >> HWND_INDEX_SHIFT;
+    ref->index = (low - HWND_BASE) >> HWND_INDEX_SHIFT;
     ref->generation = hwnd >> HWND_GENERATION_SHIFT;
 
     return ref->index < GUI_WINDOW_CAPACITY;
