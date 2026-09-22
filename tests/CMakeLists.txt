@@ -3208,6 +3208,84 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # The protected-runtime specification's definition of done (section 26), in
+    # one boot: preserved VC++ 2.0 code at CPL 3 with a DLL found through
+    # GetProcAddress, page protection, a fault and a program after it, two
+    # isolated processes at one address, preemption, x87 state per thread,
+    # thread waits and exit codes, TLS, the preserved thread program, and one
+    # that takes memory and gives it back. Every program is a module named
+    # after its own file.
+    forever95_historical_binary(FOREVER95_W95T_M03VPROT
+        "w95tests/REF/OSR2/BIN/M03VPROT.EXE"
+        "f71043dad63fd85356559a966f4cb0b044dc76b62148d63e4ef561a2dfa6c021")
+    forever95_historical_binary(FOREVER95_W95T_T01THRD
+        "w95tests/REF/OSR2/BIN/T01THRD.EXE"
+        "a8b5818fa20bffd6b980c6a6f92769acc3d6ce3d34aafacbc2cbe865b7afbcbb")
+
+    forever95_add_qemu_test(
+        NAME finish.line
+        APP "${FOREVER95_PLAIN_APP}"
+        LIBRARIES
+            "${FOREVER95_VC2_D02LOAD}"
+            "${FOREVER95_VC2_D02LIB}"
+            "${FOREVER95_W95T_M03VPROT}"
+            "${FOREVER95_APP_RING3_NULL_FIXTURE}"
+            "${FOREVER95_APP_ISOLATION_a_FIXTURE}"
+            "${FOREVER95_APP_ISOLATION_b_FIXTURE}"
+            "${FOREVER95_LIBINST_FIXTURE}"
+            "${FOREVER95_APP_SPIN_a_FIXTURE}"
+            "${FOREVER95_APP_X87_FIXTURE}"
+            "${FOREVER95_APP_threads_FIXTURE}"
+            "${tls_fixture}"
+            "${FOREVER95_W95T_T01THRD}"
+            "${FOREVER95_W95T_M01VALL}"
+        LABELS "thread;process;sched;mm;historical"
+        EXPECT
+            "TEST_BEGIN: finish.line"
+            "DEBUG: finish step=dll"
+            "APP_STDOUT: W95T|D02LOAD|PASS|handle=0x10000000"
+            "DEBUG: finish step=memory"
+            "APP_STDOUT: W95T|M03VPROT|PASS"
+            "DEBUG: finish step=fault"
+            "USER_EXCEPTION: pid=3 tid=3 vector=0E"
+            "PROCESS_EXIT: pid=3 reason=exception code=C0000005"
+            "DEBUG: finish step=after_fault"
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "DEBUG: finish step=isolation"
+            "CHECK: isolation_two_live PASS"
+            "CHECK: isolation_same_va PASS"
+            "CHECK: isolation_resumed PASS"
+            "CHECK: isolation_dll_instance PASS"
+            "CHECK: isolation_frames PASS"
+            "DEBUG: finish step=preemption"
+            "CHECK: sched_no_yields PASS"
+            "CHECK: sched_preempted PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "CHECK: spin_progress PASS"
+            "DEBUG: finish step=x87"
+            "CHECK: x87_control PASS"
+            "CHECK: x87_stack PASS"
+            "CHECK: x87_rounding PASS"
+            "DEBUG: finish step=threads"
+            "CHECK: threads_exit_code PASS"
+            "CHECK: threads_cycles PASS"
+            "DEBUG: finish step=tls"
+            "CHECK: tls_per_thread PASS"
+            "DEBUG: finish step=t01thrd"
+            "APP_STDOUT: W95T|T01THRD|PASS|thread_started=1|tid=0x"
+            "DEBUG: finish step=last"
+            "APP_STDOUT: W95T|M01VALL|PASS|base=0x"
+            "CHECK: finish_ended PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: finish_frames PASS"
+            "CHECK: boot_objects_intact PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"

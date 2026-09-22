@@ -258,6 +258,24 @@
  */
 #define THREAD_FAULT_ISOLATED_SUITE "thread.fault_isolated"
 
+/*
+ * TG18, and the end of the protected-runtime specification (section 26):
+ * every part of it in one boot, one program or pair after another, each held
+ * to its own suite's checks, and every frame back at the end.
+ */
+#define FINISH_LINE_SUITE "finish.line"
+#define FINISH_D02_PROGRAM "D02LOAD.EXE"
+#define FINISH_MEMORY_PROGRAM "M03VPROT.EXE"
+#define FINISH_FAULT_PROGRAM "app_ring3_null_read.exe"
+#define FINISH_ISOLATION_FIRST "app_isolation_a.exe"
+#define FINISH_ISOLATION_SECOND "app_isolation_b.exe"
+#define FINISH_SPIN_PROGRAM "app_spin_a.exe"
+#define FINISH_X87_PROGRAM "app_x87.exe"
+#define FINISH_THREADS_PROGRAM "app_threads.exe"
+#define FINISH_TLS_PROGRAM "app_tls.exe"
+#define FINISH_T01_PROGRAM "T01THRD.EXE"
+#define FINISH_LAST_PROGRAM "M01VALL.EXE"
+
 /* TG18: two processes at once, each with a CreateThread worker, moved on by the timer. */
 #define THREAD_PROCESSES_SUITE "thread.processes"
 
@@ -4331,6 +4349,15 @@ static void run_sequence_checks(const SuiteContext *context)
 }
 
 /*
+ * The programs the suites that finish.line reuses run: APP.EXE and NEXT.EXE,
+ * except while finish.line points them at modules of its own, so that one
+ * boot can run every one of those suites in turn (AVMCCS-A005: the suites
+ * take no context beyond the catalog they already have).
+ */
+static const char *first_program = BOOT_APPLICATION_MODULE_NAME;
+static const char *second_program = NEXT_PROGRAM_NAME;
+
+/*
  * A process for a named program, ready to start; a load that fails is
  * reported and its process reaped.
  */
@@ -4403,13 +4430,13 @@ static void run_isolation_checks(const SuiteContext *context)
 
     syscall_allow_yield(true);
 
-    first = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    first = spawn_named(context, first_program);
     if (first != NULL) {
         first_outcome = process_start(first);
         parks += first_outcome == ProcessParked ? 1 : 0;
     }
 
-    second = first != NULL ? spawn_named(context, NEXT_PROGRAM_NAME) : NULL;
+    second = first != NULL ? spawn_named(context, second_program) : NULL;
     if (second != NULL) {
         second_outcome = process_start(second);
         parks += second_outcome == ProcessParked ? 1 : 0;
@@ -4782,7 +4809,7 @@ static void run_x87_pair(const SuiteContext *context, bool preempted)
 
     scheduler_reset_stats();
 
-    Win32Process *process = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+    Win32Process *process = spawn_pair(context, first_program, &worker);
 
     if (process == NULL) {
         qemu_test_check("sched_spawned", false);
@@ -4972,7 +4999,7 @@ static const SchedCheck spin_checks[] = {
  */
 static void run_sched_preempt_checks(const SuiteContext *context, size_t processes_len)
 {
-    static const char *const names[] = {BOOT_APPLICATION_MODULE_NAME, NEXT_PROGRAM_NAME};
+    const char *const names[] = {first_program, second_program};
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     SyscallOrigins origins_before = syscall_origins();
     Win32Process *processes[2] = {NULL, NULL};
@@ -5353,7 +5380,7 @@ static void run_thread_api_checks(const SuiteContext *context, bool exit_last)
 
     scheduler_reset_stats();
 
-    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    Win32Process *process = spawn_named(context, first_program);
 
     if (process == NULL) {
         qemu_test_check("thread_spawned", false);
@@ -5397,7 +5424,7 @@ static Win32Process *run_status_program(const SuiteContext *context, const Statu
 {
     scheduler_reset_stats();
 
-    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    Win32Process *process = spawn_named(context, first_program);
 
     if (process == NULL) {
         qemu_test_check("thread_spawned", false);
@@ -5584,6 +5611,92 @@ static void run_thread_fault_isolated_checks(const SuiteContext *context)
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 
     check_reaped(context, processes, 2, baseline);
+}
+
+static void finish_step(const char *step)
+{
+    serial_write("DEBUG: finish step=");
+    serial_write_line(step);
+}
+
+/*
+ * A program run to its end on its own, which has to end the way the step
+ * says and give everything back when it is reaped. One that exits has made
+ * its KERNEL32 calls through the gate; the faulting one never gets that far.
+ */
+static void run_finish_program(const SuiteContext *context, const char *name,
+                               process_outcome_t expected, uint32_t exit_code)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    uint32_t calls_before = syscall_dispatch_count();
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, name);
+
+    if (process == NULL) {
+        qemu_test_check("finish_spawned", false);
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+
+    process_make_current(process);
+    qemu_test_check("finish_ended",
+                    outcome == expected && process_exit_code() == exit_code &&
+                        (expected != ProcessExited || syscall_dispatch_count() > calls_before));
+
+    check_reaped(context, &process, 1, baseline);
+}
+
+static void run_finish_line_checks(const SuiteContext *context)
+{
+    PhysSnapshot boot = phys_snapshot(context->allocator);
+
+    finish_step("dll");
+    run_finish_program(context, FINISH_D02_PROGRAM, ProcessExited, 0);
+    finish_step("memory");
+    run_finish_program(context, FINISH_MEMORY_PROGRAM, ProcessExited, 0);
+    finish_step("fault");
+    run_finish_program(context, FINISH_FAULT_PROGRAM, ProcessFaulted, SCHED_ACCESS_VIOLATION);
+    finish_step("after_fault");
+    run_finish_program(context, BOOT_APPLICATION_MODULE_NAME, ProcessExited, 0);
+
+    finish_step("isolation");
+    first_program = FINISH_ISOLATION_FIRST;
+    second_program = FINISH_ISOLATION_SECOND;
+    run_isolation_checks(context);
+
+    finish_step("preemption");
+    first_program = FINISH_SPIN_PROGRAM;
+    run_sched_preempt_checks(context, 1);
+
+    finish_step("x87");
+    first_program = FINISH_X87_PROGRAM;
+    run_sched_x87_checks(context, false);
+
+    finish_step("threads");
+    first_program = FINISH_THREADS_PROGRAM;
+    run_thread_api_checks(context, false);
+
+    finish_step("tls");
+    first_program = FINISH_TLS_PROGRAM;
+    run_thread_tls_checks(context);
+
+    first_program = BOOT_APPLICATION_MODULE_NAME;
+    second_program = NEXT_PROGRAM_NAME;
+
+    finish_step("t01thrd");
+    run_finish_program(context, FINISH_T01_PROGRAM, ProcessExited, 0);
+    finish_step("last");
+    run_finish_program(context, FINISH_LAST_PROGRAM, ProcessExited, 0);
+
+    PhysSnapshot end = phys_snapshot(context->allocator);
+
+    report_phys("finish_end", end);
+    qemu_test_check("finish_frames", phys_snapshot_equal(end, boot) && process_count() == 0 &&
+                                         thread_current() == NULL);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
 /*
@@ -5794,6 +5907,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_critsec_checks(context);
     } else if (strcmp(name, THREAD_FAULT_ISOLATED_SUITE) == 0) {
         run_thread_fault_isolated_checks(context);
+    } else if (strcmp(name, FINISH_LINE_SUITE) == 0) {
+        run_finish_line_checks(context);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {
         run_thread_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
