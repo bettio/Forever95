@@ -85,6 +85,7 @@ add_executable(kernel.elf
     kernel/win32/codepage.c
     kernel/win32/exports.c
     kernel/win32/handles.c
+    kernel/win32/k32_registry.c
     kernel/win32/kernel32/exception.c
     kernel/win32/kernel32/io.c
     kernel/win32/kernel32/memory.c

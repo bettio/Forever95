@@ -15,25 +15,11 @@
 /*
  * The names are undecorated: a real KERNEL32 exports WriteFile rather than
  * WriteFile@20 despite the calling convention, and the loader keys resolution
- * on the plain string (ADR-014).
+ * on the plain string (ADR-014). The table is indexed by syscall ID.
  */
-typedef struct
-{
-    const char *name;
-    uint32_t address;
-} Win32Export;
+#define KERNEL32_EXPORT_ADDRESS(name, arg_bytes) (uint32_t) (uintptr_t) k32_##name,
 
-#define KERNEL32_EXPORT_ENTRY(name) {#name, (uint32_t) (uintptr_t) k32_##name},
-
-static const Win32Export kernel32_exports[] = {KERNEL32_EXPORTS(KERNEL32_EXPORT_ENTRY)};
-
-#define KERNEL32_EXPORTS_LEN (sizeof(kernel32_exports) / sizeof(kernel32_exports[0]))
-
-/* Counted on its own list, so an extension can never make up for a lost name. */
-#define KERNEL32_COUNT_ENTRY(name) +1
-
-_Static_assert(0 KERNEL32_HISTORICAL(KERNEL32_COUNT_ENTRY) == 17,
-               "the historical import set is seventeen names");
+static const uint32_t kernel32_addresses[] = {KERNEL32_EXPORTS(KERNEL32_EXPORT_ADDRESS)};
 
 bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_t *address_out)
 {
@@ -42,12 +28,12 @@ bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_
     }
 
     /* Exported names are matched exactly; only the DLL name folds case. */
-    for (size_t i = 0; i < KERNEL32_EXPORTS_LEN; i++) {
-        if (strcmp(kernel32_exports[i].name, symbol_name) == 0) {
-            *address_out = kernel32_exports[i].address;
-            return true;
-        }
+    uint32_t id;
+    if (!k32_registry_find(symbol_name, &id)) {
+        return false;
     }
 
-    return false;
+    *address_out = kernel32_addresses[id];
+
+    return true;
 }

@@ -73,6 +73,8 @@ void test_codepage(void);
 
 void test_exports(void);
 
+void test_k32_registry(void);
+
 void test_handles(void);
 
 void test_char_device(void);

@@ -28,6 +28,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_reloc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_codepage.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_exports.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_k32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
@@ -45,15 +46,19 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/pe/reloc.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/exports.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/handles.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/k32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm kernel_stacks regions address_space pe imports handles threads char_device reloc codepage exports)
+    set(host_test_suites libk boot_info boot_objects phys frames vm kernel_stacks regions address_space pe imports handles threads char_device reloc codepage exports k32_registry)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
     # a stale runner passing.
+    # host.k32_registry reads the fixture .def files, so they are inputs too.
+    file(GLOB host_test_defs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tests/fixtures/kernel32*.def")
+
     file(GLOB_RECURSE host_test_headers CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
@@ -61,6 +66,7 @@ if(FOREVER95_HOST_CC)
     add_custom_command(
         OUTPUT "${host_test_binary}"
         COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -g
+                "-DFOREVER95_FIXTURE_DIR=${CMAKE_SOURCE_DIR}/tests/fixtures"
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
                 -I "${CMAKE_SOURCE_DIR}/kernel/boot"
                 -I "${CMAKE_SOURCE_DIR}/kernel/mm"
@@ -69,7 +75,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -o "${host_test_binary}" ${host_test_sources}
-        DEPENDS ${host_test_sources} ${host_test_headers}
+        DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
         COMMENT "Building host-native unit tests"
         VERBATIM)
 

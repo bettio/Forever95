@@ -1,0 +1,120 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _K32_REGISTRY_H_
+#define _K32_REGISTRY_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * The historical Visual C++ 2.0 import set, in the order Matt Pietrek's
+ * August 1995 article lists it. All seventeen are registered from the start,
+ * whether or not they do anything yet: a program that imports one of them has
+ * to load, and then has to fail at the call rather than at load time, which
+ * is what the contract calls RESOLVE behaviour. See ADR-026.
+ *
+ * Each entry is the undecorated name and the bytes of arguments the __stdcall
+ * callee removes. The export table, the user thunks and the syscall dispatch
+ * table are all generated from these lists, so a name, its thunk and the body
+ * it reaches cannot drift apart, and a name in neither list fails to link.
+ *
+ * A name's position is its syscall ID (PRABI-1 §8, KERNEL32 namespace). The
+ * IDs are baked into the thunks, so names are only ever appended, and only to
+ * the extensions.
+ */
+#define KERNEL32_HISTORICAL(X)                                                                     \
+    X(GetCPInfo, 8)                                                                                \
+    X(GetCommandLineA, 0)                                                                          \
+    X(GetVersion, 0)                                                                               \
+    X(ExitProcess, 4)                                                                              \
+    X(RtlUnwind, 16)                                                                               \
+    X(UnhandledExceptionFilter, 4)                                                                 \
+    X(GetModuleFileNameA, 12)                                                                      \
+    X(GetACP, 0)                                                                                   \
+    X(GetOEMCP, 0)                                                                                 \
+    X(GetEnvironmentStrings, 0)                                                                    \
+    X(GetStdHandle, 4)                                                                             \
+    X(GetFileType, 4)                                                                              \
+    X(GetStartupInfoA, 4)                                                                          \
+    X(VirtualFree, 12)                                                                             \
+    X(VirtualAlloc, 16)                                                                            \
+    X(WriteFile, 20)                                                                               \
+    X(GetLastError, 0)
+
+/*
+ * Names beyond the historical set, each added with its own milestone or task
+ * group and never as a stub: kernel32-api-contract.md section 25 lists the
+ * first extensions and the protected-runtime specification's section 21 the
+ * later ones, and a program built only against the seventeen never imports
+ * them.
+ */
+#define KERNEL32_EXTENSIONS(X)                                                                     \
+    X(ReadFile, 20)                                                                                \
+    X(SetStdHandle, 8)                                                                             \
+    X(CloseHandle, 4)                                                                              \
+    X(FlushFileBuffers, 4)                                                                         \
+    X(SetFilePointer, 16)                                                                          \
+    X(WideCharToMultiByte, 32)                                                                     \
+    X(GetModuleHandleA, 4)                                                                         \
+    X(GetProcAddress, 8)                                                                           \
+    X(LoadLibraryA, 4)                                                                             \
+    X(FreeLibrary, 4)                                                                              \
+    X(VirtualProtect, 16)                                                                          \
+    X(VirtualQuery, 12)                                                                            \
+    X(GetSystemInfo, 4)                                                                            \
+    X(GlobalMemoryStatus, 4)
+
+#define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
+
+/* The largest count above, WideCharToMultiByte's eight arguments. */
+#define K32_REGISTRY_MAX_ARG_BYTES 32U
+
+/* PRABI-1 §14 gives KERNEL32 the IDs from 0x0000 to 0x0FFF. */
+#define K32_REGISTRY_ID_LIMIT 0x1000U
+
+/**
+ * @brief Number of registered KERNEL32 names
+ *
+ * IDs run from 0 to one less than this.
+ */
+uint32_t k32_registry_count(void);
+
+/**
+ * @brief Find a registered name
+ *
+ * Exported names are matched exactly, as the loader matches them (ADR-014).
+ *
+ * @param name NUL-terminated undecorated name
+ * @param[out] id_out Receives the syscall ID when found
+ * @return true when KERNEL32 exports the name
+ */
+bool k32_registry_find(const char *name, uint32_t *id_out);
+
+/**
+ * @brief Name registered at an ID
+ *
+ * @return the name, or NULL when the ID is not registered
+ */
+const char *k32_registry_name(uint32_t id);
+
+/**
+ * @brief Argument bytes the callee at an ID removes
+ *
+ * Meaningless for an unregistered ID, which callers check first.
+ */
+uint32_t k32_registry_arg_bytes(uint32_t id);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _K32_REGISTRY_H_ */

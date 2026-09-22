@@ -12,62 +12,7 @@ extern "C" {
 #endif
 
 #include "abi.h"
-
-/*
- * The historical Visual C++ 2.0 import set, in the order Matt Pietrek's
- * August 1995 article lists it. All seventeen are registered from the start,
- * whether or not they do anything yet: a program that imports one of them has
- * to load, and then has to fail at the call rather than at load time, which
- * is what the contract calls RESOLVE behaviour. See ADR-026.
- *
- * A name is removed from KERNEL32_STUBS when it acquires a body. The table is
- * generated from KERNEL32_HISTORICAL and KERNEL32_EXTENSIONS, so a name and
- * the function registered for it cannot drift apart, and a name in neither
- * list fails to link.
- */
-#define KERNEL32_HISTORICAL(X)                                                                     \
-    X(GetCPInfo)                                                                                   \
-    X(GetCommandLineA)                                                                             \
-    X(GetVersion)                                                                                  \
-    X(ExitProcess)                                                                                 \
-    X(RtlUnwind)                                                                                   \
-    X(UnhandledExceptionFilter)                                                                    \
-    X(GetModuleFileNameA)                                                                          \
-    X(GetACP)                                                                                      \
-    X(GetOEMCP)                                                                                    \
-    X(GetEnvironmentStrings)                                                                       \
-    X(GetStdHandle)                                                                                \
-    X(GetFileType)                                                                                 \
-    X(GetStartupInfoA)                                                                             \
-    X(VirtualFree)                                                                                 \
-    X(VirtualAlloc)                                                                                \
-    X(WriteFile)                                                                                   \
-    X(GetLastError)
-
-/*
- * Names beyond the historical set, each added with its own milestone or task
- * group and never as a stub: kernel32-api-contract.md section 25 lists the
- * first extensions and the protected-runtime specification's section 21 the
- * later ones, and a program built only against the seventeen never imports
- * them.
- */
-#define KERNEL32_EXTENSIONS(X)                                                                     \
-    X(ReadFile)                                                                                    \
-    X(SetStdHandle)                                                                                \
-    X(CloseHandle)                                                                                 \
-    X(FlushFileBuffers)                                                                            \
-    X(SetFilePointer)                                                                              \
-    X(WideCharToMultiByte)                                                                         \
-    X(GetModuleHandleA)                                                                            \
-    X(GetProcAddress)                                                                              \
-    X(LoadLibraryA)                                                                                \
-    X(FreeLibrary)                                                                                 \
-    X(VirtualProtect)                                                                              \
-    X(VirtualQuery)                                                                                \
-    X(GetSystemInfo)                                                                               \
-    X(GlobalMemoryStatus)
-
-#define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
+#include "k32_registry.h"
 
 /*
  * RtlUnwind stays here for good. Pretending an unwind succeeded would corrupt
@@ -86,13 +31,9 @@ extern "C" {
 KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 
 /* Implemented, so declared with the signatures their callers were compiled
-   against rather than as generated stubs. The argument bytes each one removes
-   follow from the declaration, which is the whole reason the count is never
-   written out by hand: WideCharToMultiByte removes 32, WriteFile and
-   ReadFile 20, VirtualAlloc, VirtualProtect and
-   SetFilePointer 16, VirtualFree and VirtualQuery 12, SetStdHandle and
-   GetProcAddress 8, CloseHandle, FlushFileBuffers, GetModuleHandleA,
-   LoadLibraryA, FreeLibrary, GetSystemInfo and GlobalMemoryStatus 4. */
+   against rather than as generated stubs. The registry repeats the argument
+   bytes each one removes, and the fixture .def files, which programs link
+   against, are checked against it. */
 __attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);

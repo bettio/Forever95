@@ -38,6 +38,7 @@ static const Suite suites[] = {
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},
+    {"k32_registry", test_k32_registry},
 };
 /* clang-format on */
 
