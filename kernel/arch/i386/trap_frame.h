@@ -96,6 +96,9 @@ _Static_assert(offsetof(TrapFrame, user_esp) == TRAP_FRAME_USER_ESP, "trap frame
 _Static_assert(offsetof(TrapFrame, user_ss) == TRAP_FRAME_USER_SS, "trap frame user ss");
 _Static_assert(sizeof(TrapFrame) == TRAP_FRAME_SIZE, "trap frame size");
 
+/** EFLAGS.DF, which the Win32 calling convention requires clear on every call. */
+#define TRAP_FRAME_EFLAGS_DIRECTION 0x400U
+
 /** The selector held in a pushed segment slot. */
 #define TRAP_FRAME_SELECTOR(slot) ((slot) & 0xFFFFU)
 

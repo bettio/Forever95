@@ -10,8 +10,9 @@
 #include "thread.h"
 
 /*
- * Removes its own 4 bytes of argument like every other Win32 entry point, but
- * never gets the chance: it does not return at all.
+ * Removes its own 4 bytes of argument like every other Win32 entry point. It
+ * returns only when DLLs have to hear the process end, and then not to its
+ * caller: the thread leaves the gate for the detach loop instead.
  */
 void WINAPI k32_ExitProcess(UINT uExitCode)
 {

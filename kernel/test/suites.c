@@ -36,6 +36,7 @@
 #include "serial.h"
 #include "syscall.h"
 #include "thread.h"
+#include "user_startup.h"
 
 #define EXCEPTION_SUITE "boot.exception"
 
@@ -2235,6 +2236,11 @@ static void run_metadata_checks(const SuiteContext *context)
                         environment < PROCESS_PARAMETERS_BASE + VM_PAGE_SIZE &&
                         vm_lookup(process_space(), command_line, NULL, &flags) &&
                         flags == (VmPagePresent | VmPageWritable | VmPageUser));
+
+    /* What the startup code runs from is the program's to read, not to rewrite. */
+    qemu_test_check("startup_block_read_only",
+                    vm_lookup(process_space(), USER_STARTUP_BLOCK, NULL, &flags) &&
+                        flags == (VmPagePresent | VmPageUser));
 }
 
 /*

@@ -104,7 +104,7 @@ add_executable(kernel.elf
     kernel/win32/modules.c
     kernel/win32/thread.c
     kernel/win32/thread_pool.c
-    kernel/win32/transfer.S)
+    kernel/win32/user_startup.S)
 
 target_include_directories(kernel.elf PRIVATE
     kernel

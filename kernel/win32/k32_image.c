@@ -99,6 +99,7 @@ static void sort_ids_by_name(uint16_t *ids, uint32_t count)
 
 typedef struct
 {
+    uint32_t user_code;
     uint32_t directory;
     uint32_t functions;
     uint32_t names;
@@ -108,7 +109,7 @@ typedef struct
     uint32_t end;
 } ExportLayout;
 
-static ExportLayout layout_exports(uint32_t count)
+static ExportLayout layout_exports(uint32_t count, uint32_t user_code_size)
 {
     ExportLayout layout;
     uint32_t strings = 0;
@@ -117,7 +118,8 @@ static ExportLayout layout_exports(uint32_t count)
         strings += (uint32_t) strlen(k32_registry_name(id)) + 1;
     }
 
-    layout.directory = K32_IMAGE_THUNK_RVA + count * K32_IMAGE_THUNK_SIZE;
+    layout.user_code = K32_IMAGE_THUNK_RVA + count * K32_IMAGE_THUNK_SIZE;
+    layout.directory = align_up(layout.user_code + user_code_size, sizeof(uint32_t));
     layout.functions = layout.directory + PE_EXPORT_DIRECTORY_SIZE;
     layout.names = layout.functions + count * PE_EXPORT_FUNCTION_SIZE;
     layout.ordinals = layout.names + count * PE_EXPORT_NAME_SIZE;
@@ -204,10 +206,11 @@ static void write_headers(uint8_t *image, uint32_t section_size, const ExportLay
             IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ);
 }
 
-k32_image_error_t k32_image_build(uint8_t *image, uint32_t capacity, uint32_t *size_out)
+k32_image_error_t k32_image_build(uint8_t *image, uint32_t capacity, const uint8_t *user_code,
+                                  uint32_t user_code_size, uint32_t *size_out)
 {
     uint32_t count = k32_registry_count();
-    ExportLayout layout = layout_exports(count);
+    ExportLayout layout = layout_exports(count, user_code_size);
     uint32_t section_size = align_up(layout.end - K32_IMAGE_THUNK_RVA, K32_IMAGE_ALIGNMENT);
     uint32_t size_of_image = K32_IMAGE_ALIGNMENT + section_size;
 
@@ -222,6 +225,8 @@ k32_image_error_t k32_image_build(uint8_t *image, uint32_t capacity, uint32_t *s
         write_thunk(image + K32_IMAGE_THUNK_RVA + id * K32_IMAGE_THUNK_SIZE, id);
     }
 
+    memcpy(image + layout.user_code, user_code, user_code_size);
+
     write_exports(image, &layout, count);
     *size_out = size_of_image;
 
@@ -233,13 +238,20 @@ uint32_t k32_image_thunk_address(uint32_t id)
     return K32_IMAGE_BASE + K32_IMAGE_THUNK_RVA + id * K32_IMAGE_THUNK_SIZE;
 }
 
+uint32_t k32_image_user_code_address(uint32_t offset)
+{
+    return k32_image_thunk_address(k32_registry_count()) + offset;
+}
+
 /* Built once at boot; too large for the kernel stack. */
 static uint8_t staging[K32_IMAGE_MAX_SIZE];
 
-k32_image_error_t k32_image_install(VmSpace *kernel)
+k32_image_error_t k32_image_install(VmSpace *kernel, const uint8_t *user_code,
+                                    uint32_t user_code_size)
 {
     uint32_t size;
-    k32_image_error_t error = k32_image_build(staging, sizeof(staging), &size);
+    k32_image_error_t error =
+        k32_image_build(staging, sizeof(staging), user_code, user_code_size, &size);
 
     if (error != K32ImageOk) {
         return error;

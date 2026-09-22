@@ -15,6 +15,14 @@
 #include "panic.h"
 #include "process.h"
 #include "user_access.h"
+#include "user_startup.h"
+
+_Static_assert(USER_STARTUP_SYSCALL_ENTERED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
+                   USER_STARTUP_SYSCALL_ATTACH_REFUSED / SYSCALL_NAMESPACE_SIZE ==
+                       SYSCALL_PRIVATE_NAMESPACE &&
+                   USER_STARTUP_SYSCALL_DETACHED / SYSCALL_NAMESPACE_SIZE ==
+                       SYSCALL_PRIVATE_NAMESPACE,
+               "the startup code's calls are in the private namespace");
 
 /*
  * Each body is called with its own __stdcall signature, which only the
@@ -52,6 +60,8 @@ static const SyscallNamespace namespaces[] = {
 /* The one kernel, the one CPU: incremented only with interrupts off, inside the gate. */
 static uint32_t dispatched;
 
+static TrapFrame *serving;
+
 /* "syscall " and eight hex digits, the reason an unknown ID gives for stopping. */
 #define REASON_PREFIX "syscall "
 #define REASON_SIZE (sizeof(REASON_PREFIX) - 1 + LIBK_HEX8_SIZE)
@@ -81,11 +91,35 @@ static bool find_body(uint32_t id, SyscallBody *body_out, uint32_t *arg_bytes_ou
     return true;
 }
 
+/* Their arguments are in registers: nothing called them, so nothing pushed any. */
+static void serve_private(TrapFrame *frame, uint32_t id)
+{
+    switch (id) {
+    case USER_STARTUP_SYSCALL_ENTERED:
+        process_startup_entered(frame);
+        return;
+
+    case USER_STARTUP_SYSCALL_ATTACH_REFUSED:
+        process_attach_refused(frame->ecx);
+
+    case USER_STARTUP_SYSCALL_DETACHED:
+        process_detached();
+
+    default:
+        refuse(id);
+    }
+}
+
 void syscall_dispatch(TrapFrame *frame)
 {
     uint32_t id = frame->eax;
     SyscallBody body;
     uint32_t arg_bytes;
+
+    if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {
+        serve_private(frame, id);
+        return;
+    }
 
     if (!find_body(id, &body, &arg_bytes)) {
         refuse(id);
@@ -101,7 +135,14 @@ void syscall_dispatch(TrapFrame *frame)
     }
 
     dispatched++;
+    serving = frame;
     frame->eax = syscall_invoke(body, arguments, arg_bytes);
+    serving = NULL;
+}
+
+TrapFrame *syscall_frame(void)
+{
+    return serving;
 }
 
 uint32_t syscall_dispatch_count(void)

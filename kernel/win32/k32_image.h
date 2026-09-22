@@ -41,6 +41,11 @@ extern "C" {
 #define K32_IMAGE_THUNK_RVA K32_IMAGE_ALIGNMENT
 #define K32_IMAGE_THUNK_SIZE 16U
 
+/*
+ * After the last thunk comes code that is not exported, handed to the builder
+ * as bytes: the user-mode process startup (user_startup.h).
+ */
+
 /* PRABI-1 §13: the one vector a program may raise. */
 #define K32_IMAGE_SYSCALL_VECTOR 0x30U
 
@@ -59,15 +64,25 @@ typedef enum
  *
  * @param[out] image Receives the image; every byte up to the size is written
  * @param capacity Bytes available at image
+ * @param user_code Code placed right after the thunks, not exported
+ * @param user_code_size Its size in bytes
  * @param[out] size_out Receives SizeOfImage
  * @return K32ImageOk, or K32ImageTooSmall when capacity cannot hold it
  */
-k32_image_error_t k32_image_build(uint8_t *image, uint32_t capacity, uint32_t *size_out);
+k32_image_error_t k32_image_build(uint8_t *image, uint32_t capacity, const uint8_t *user_code,
+                                  uint32_t user_code_size, uint32_t *size_out);
 
 /**
  * @brief The address a program calls for a syscall ID
  */
 uint32_t k32_image_thunk_address(uint32_t id);
+
+/**
+ * @brief Where a byte of the unexported code ends up
+ *
+ * @param offset Offset into the code handed to the builder
+ */
+uint32_t k32_image_user_code_address(uint32_t offset);
 
 /**
  * @brief Build the image into frames and map it into the kernel's directory
@@ -77,9 +92,12 @@ uint32_t k32_image_thunk_address(uint32_t id);
  * boot, before the first process space is created.
  *
  * @param kernel The kernel's address space
+ * @param user_code The unexported code to place after the thunks
+ * @param user_code_size Its size in bytes
  * @return K32ImageOk, or why it could not be installed
  */
-k32_image_error_t k32_image_install(VmSpace *kernel);
+k32_image_error_t k32_image_install(VmSpace *kernel, const uint8_t *user_code,
+                                    uint32_t user_code_size);
 
 #ifdef __cplusplus
 }

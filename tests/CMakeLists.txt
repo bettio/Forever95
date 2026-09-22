@@ -1323,6 +1323,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: stack_balance PASS"
             "CHECK: kernel_stack_restored PASS"
             "CHECK: process_params_in_arena PASS"
+            "CHECK: startup_block_read_only PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

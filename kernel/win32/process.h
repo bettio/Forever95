@@ -199,14 +199,31 @@ bool process_free_library(uint32_t handle);
 ModuleRegistry *process_modules(void);
 
 /**
- * @brief Send DLL_PROCESS_ATTACH to every DLL loaded with the program
+ * @brief The startup code's first call: the thread has arrived
  *
- * Called by the startup stub on the program's stack, after the switch and before
- * the program's entry point, so the entry point starts with exactly the state
- * it always had. A DllMain that refuses stops the process before the program
- * runs (ADR-044).
+ * Records the state the thread arrived with, which the frame the call built
+ * holds exactly, and announces the program.
+ *
+ * @param frame The frame of the startup code's first syscall
  */
-void process_attach_static(void);
+void process_startup_entered(const TrapFrame *frame);
+
+/**
+ * @brief The startup code found a DllMain that refused to attach
+ *
+ * A process one of whose DLLs refused is not started (ADR-044). The DLL and
+ * every one after it in the attach list count as never attached.
+ *
+ * @param index Its position in the startup block's attach list
+ */
+__attribute__((noreturn)) void process_attach_refused(uint32_t index);
+
+/**
+ * @brief End the process once every DLL has heard it end
+ *
+ * The startup code's detach loop calls this after the last DllMain returns.
+ */
+__attribute__((noreturn)) void process_detached(void);
 
 /**
  * @brief The program's reservations and commitments
@@ -299,10 +316,12 @@ uint32_t process_exit_code(void);
 /**
  * @brief Terminate the process with a status
  *
- * Never returns to its caller: every frame between the call and where the
- * program was entered is abandoned.
+ * Called from inside the syscall gate. When DLLs have to hear the process end,
+ * it returns, having sent the thread from the gate into the startup code's
+ * detach loop; otherwise it does not return at all, and every frame between
+ * the call and where the program was entered is abandoned.
  */
-__attribute__((noreturn)) void process_exit(uint32_t code);
+void process_exit(uint32_t code);
 
 /**
  * @brief Report a Win32 entry point that exists only so images load

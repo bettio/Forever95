@@ -40,6 +40,10 @@
 extern uint8_t kernel_stack_bottom[];
 extern uint8_t kernel_stack_top[];
 
+/* Assembled into the kernel, run only from the KERNEL32 image (user_startup.h). */
+extern const uint8_t user_startup_code[];
+extern const uint8_t user_startup_code_end[];
+
 /* Too large for the kernel stack, and there is exactly one handover. */
 static BootInfo boot_info;
 
@@ -239,9 +243,11 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
                                        boot_memory_kernel_range()) == BootObjectsOk);
 
     PhysRange kernel_image = boot_memory_kernel_range();
-    bool kernel_space = paging_build_kernel_space(&phys_allocator, kernel_image) &&
-                        k32_image_install(paging_kernel_space()) == K32ImageOk &&
-                        is_kernel_space_sound(kernel_image);
+    bool kernel_space =
+        paging_build_kernel_space(&phys_allocator, kernel_image) &&
+        k32_image_install(paging_kernel_space(), user_startup_code,
+                          (uint32_t) (user_startup_code_end - user_startup_code)) == K32ImageOk &&
+        is_kernel_space_sound(kernel_image);
     qemu_test_check("kernel_space", kernel_space);
 
     /* Enabling paging on a directory that failed its checks would only crash. */

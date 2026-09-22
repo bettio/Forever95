@@ -9,12 +9,17 @@
 #include "abi.h"
 #include "char_device.h"
 #include "handles.h"
+#include "k32_image.h"
+#include "k32_registry.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "paging.h"
 #include "panic.h"
+#include "physmap.h"
 #include "serial.h"
+#include "syscall.h"
 #include "thread.h"
+#include "user_startup.h"
 
 /*
  * There is exactly one process, and the Win32 entry points that update it are
@@ -103,48 +108,123 @@ _Static_assert(sizeof(process_command_line_text) + sizeof(process_environment_bl
                    VM_PAGE_SIZE,
                "the process parameters fit their page");
 
-void process_startup(void);
-
-extern uint32_t process_entry_esp;
-extern uint32_t process_entry_eflags;
-extern uint32_t process_entry_fs;
+/*
+ * The startup block is read-only to the program and holds, for each DLL the
+ * startup code will call, where its DllMain is (ADR-058).
+ */
+_Static_assert(USER_STARTUP_BLOCK == PROCESS_PARAMETERS_BASE + VM_PAGE_SIZE,
+               "the startup block is the page after the command line");
+_Static_assert(USER_STARTUP_BLOCK_SIZE <= VM_PAGE_SIZE, "the startup block fits its page");
+_Static_assert(USER_STARTUP_LIST_LEN >= MODULES_CAPACITY,
+               "every DLL of the process fits a startup list");
 
 /*
- * kernel-abi.md section 10: an entry point that returns rather than calling
- * ExitProcess is treated as ExitProcess(0). This is the address the entry
- * point returns to, so it is reached by a plain ret with the application
- * stack still in place.
+ * What the thread arrived with, as the CPU pushed it when the startup code's
+ * first instruction entered the kernel. Nothing but the thread's own trap
+ * frame can have produced these, so a test reads them as evidence that the
+ * thread was entered through it.
  */
-static void entry_returned(void)
-{
-    process_exit(0);
-}
+static uint32_t process_entry_esp;
+static uint32_t process_entry_eflags;
+static uint32_t process_entry_fs;
+
+/* Which module each attach entry of the startup block stands for, by slot. */
+static size_t startup_attach_slots[USER_STARTUP_LIST_LEN];
+static uint32_t startup_attach_len;
+static uint32_t startup_detach_len;
 
 typedef BOOL(WINAPI *DllEntryPoint)(uint32_t hinstDLL, DWORD fdwReason, void *lpvReserved);
 
 /*
- * lpvReserved is non-NULL for a DLL loaded with the process and for the
- * detach at process exit, which is how a DllMain tells those apart from
- * LoadLibraryA and FreeLibrary (ADR-044). The call is an ordinary one: this
- * runs on the program's stack with its FS loaded, and the DLL's __stdcall
- * entry point takes its own arguments off that stack.
+ * lpvReserved is NULL for LoadLibraryA and FreeLibrary, which is how a
+ * DllMain tells those apart from the attach and detach the startup code
+ * sends (ADR-044). The call is an ordinary one: this runs on the program's
+ * stack with its FS loaded, and the DLL's __stdcall entry point takes its
+ * own arguments off that stack.
  */
-static bool call_entry(const Module *module, uint32_t reason, void *reserved)
+static bool call_entry_for_library(const Module *module, uint32_t reason)
 {
     DllEntryPoint entry =
         (DllEntryPoint) (uintptr_t) (module->image.base + module->headers.address_of_entry_point);
 
-    return entry(module->image.base, reason, reserved) != 0;
+    return entry(module->image.base, reason, NULL) != 0;
 }
 
-static bool call_entry_for_process(const Module *module, uint32_t reason)
+/*
+ * The block is read-only to the program, so it is written through its frame
+ * rather than through the address the program sees.
+ */
+static void put_startup_word(uint32_t offset, uint32_t value)
 {
-    return call_entry(module, reason, (void *) 1);
+    uint32_t pa;
+
+    if (!vm_lookup(process_space(), USER_STARTUP_BLOCK + offset, &pa, NULL)) {
+        panic("the startup block is not mapped");
+    }
+
+    memcpy(phys_to_virt(pa), &value, sizeof(value));
 }
 
-static bool call_entry_for_library(const Module *module, uint32_t reason)
+static void put_startup_entry(uint32_t list, uint32_t index, const Module *module)
 {
-    return call_entry(module, reason, NULL);
+    uint32_t at = list + index * USER_STARTUP_LIST_ENTRY_SIZE;
+
+    put_startup_word(at, module->image.base + module->headers.address_of_entry_point);
+    put_startup_word(at + sizeof(uint32_t), module->image.base);
+}
+
+/*
+ * Stands in for the DllMain call while the list is written: the module counts
+ * as attached from here, and the startup code makes the call itself.
+ */
+static bool record_attach(const Module *module, uint32_t reason)
+{
+    (void) reason;
+
+    startup_attach_slots[startup_attach_len] = (size_t) (module - process_module_registry.modules);
+    put_startup_entry(USER_STARTUP_ATTACH_LIST, startup_attach_len, module);
+    startup_attach_len++;
+
+    return true;
+}
+
+static bool record_detach(const Module *module, uint32_t reason)
+{
+    (void) reason;
+
+    put_startup_entry(USER_STARTUP_DETACH_LIST, startup_detach_len, module);
+    startup_detach_len++;
+
+    return true;
+}
+
+static uint32_t exit_process_thunk(void)
+{
+    uint32_t id;
+
+    if (!k32_registry_find("ExitProcess", &id)) {
+        panic("KERNEL32 has no ExitProcess");
+    }
+
+    return k32_image_thunk_address(id);
+}
+
+/* Everything the startup code needs before the program's first instruction. */
+static void fill_startup_block(uint32_t entry)
+{
+    startup_attach_len = 0;
+    startup_detach_len = 0;
+
+    const Module *refused = modules_attach(&process_module_registry, record_attach);
+
+    if (refused != NULL) {
+        panic("recording a DLL attach cannot be refused");
+    }
+
+    put_startup_word(USER_STARTUP_EXE_ENTRY, entry);
+    put_startup_word(USER_STARTUP_EXIT_PROCESS, exit_process_thunk());
+    put_startup_word(USER_STARTUP_ATTACH_COUNT, startup_attach_len);
+    put_startup_word(USER_STARTUP_DETACH_COUNT, 0);
 }
 
 pe_error_t process_load_library(const char *name, uint32_t *handle_out)
@@ -157,16 +237,35 @@ bool process_free_library(uint32_t handle)
     return modules_free(&process_module_registry, handle, call_entry_for_library);
 }
 
-void process_attach_static(void)
+void process_startup_entered(const TrapFrame *frame)
+{
+    process_entry_esp = trap_frame_interrupted_esp(frame);
+    process_entry_eflags = frame->eflags;
+    process_entry_fs = frame->fs;
+
+    /*
+     * Announced once the thread has run an instruction of its own, so the
+     * marker is evidence that it got there rather than an announcement that
+     * it was about to.
+     */
+    serial_write_line("APP: entered");
+}
+
+__attribute__((noreturn)) void process_attach_refused(uint32_t index)
 {
     /* "DllMain " and the module name, which ADR-031's fault line carries. */
     static char reason[sizeof("DllMain ") + MODULES_NAME_SIZE];
 
-    const Module *refused = modules_attach(&process_module_registry, call_entry_for_process);
-
-    if (refused == NULL) {
-        return;
+    if (index >= startup_attach_len) {
+        process_abort("syscall 0000F002");
     }
+
+    /* The refusing DLL and every one after it never attached. */
+    for (uint32_t i = index; i < startup_attach_len; i++) {
+        process_module_registry.modules[startup_attach_slots[i]].attached = false;
+    }
+
+    const Module *refused = &process_module_registry.modules[startup_attach_slots[index]];
 
     memcpy(reason, "DllMain ", sizeof("DllMain ") - 1);
     memcpy(&reason[sizeof("DllMain ") - 1], refused->name, sizeof(refused->name));
@@ -264,7 +363,9 @@ static bool place_parameters(AddressSpace *space)
     if (address_space_reserve(space, PROCESS_PARAMETERS_BASE, PROCESS_PARAMETERS_SIZE,
                               RegionReservation, PAGE_READWRITE, &base) != RegionsOk ||
         address_space_commit(space, base, VM_PAGE_SIZE, PAGE_READWRITE,
-                             VmPageWritable | VmPageUser) != RegionsOk) {
+                             VmPageWritable | VmPageUser) != RegionsOk ||
+        address_space_commit(space, USER_STARTUP_BLOCK, VM_PAGE_SIZE, PAGE_READONLY, VmPageUser) !=
+            RegionsOk) {
         return false;
     }
 
@@ -419,10 +520,9 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
     process_entry_eflags = 0;
     process_entry_fs = 0;
 
-    TrapFrame *frame = thread_set_entry(thread, (uint32_t) (uintptr_t) process_startup,
-                                        thread->stack_base + thread->stack_size);
-    frame->ebx = entry;
-    frame->edi = (uint32_t) (uintptr_t) entry_returned;
+    fill_startup_block(entry);
+    thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
+                     thread->stack_base + thread->stack_size);
 
     thread_run(thread);
 
@@ -443,7 +543,7 @@ uint32_t process_exit_code(void)
     return process_state.exit_code;
 }
 
-__attribute__((noreturn)) void process_exit(uint32_t code)
+void process_exit(uint32_t code)
 {
     if (!process_state.running) {
         panic("ExitProcess called with no process running");
@@ -453,12 +553,39 @@ __attribute__((noreturn)) void process_exit(uint32_t code)
 
     /*
      * Every DLL hears the process end before its output is flushed, since a
-     * detach may still write. One that calls ExitProcess itself ends the
-     * process there, without starting the detach again (ADR-044).
+     * detach may still write. The detaches are the program's code, so the
+     * thread leaves ExitProcess for the startup code's detach loop, which
+     * makes the calls and then comes back through process_detached. One that
+     * calls ExitProcess itself ends the process there, without starting the
+     * detach again (ADR-044).
      */
     if (!process_state.detaching) {
         process_state.detaching = true;
-        modules_detach(&process_module_registry, call_entry_for_process);
+        startup_detach_len = 0;
+        modules_detach(&process_module_registry, record_detach);
+
+        if (startup_detach_len > 0) {
+            TrapFrame *frame = syscall_frame();
+
+            if (frame == NULL) {
+                panic("ExitProcess called outside the syscall gate");
+            }
+
+            put_startup_word(USER_STARTUP_DETACH_COUNT, startup_detach_len);
+            frame->eip = k32_image_user_code_address(USER_STARTUP_DETACH);
+            frame->eflags &= ~TRAP_FRAME_EFLAGS_DIRECTION;
+
+            return;
+        }
+    }
+
+    process_detached();
+}
+
+__attribute__((noreturn)) void process_detached(void)
+{
+    if (!process_state.running) {
+        panic("a process ended with no process running");
     }
 
     process_flush_output();

@@ -1,0 +1,62 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _USER_STARTUP_H_
+#define _USER_STARTUP_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * The user-mode code that starts and ends a process (protected-runtime spec
+ * §10.4). It runs in the program's ring, out of the KERNEL32 image, and reads
+ * what to do from a startup block the kernel fills and the program can only
+ * read. The kernel never calls a DllMain or an entry point itself.
+ *
+ * Shared with the assembly, so values only.
+ */
+
+/* The block: the page after the command line in the parameters reservation. */
+#define USER_STARTUP_BLOCK 0x7FFD1000
+
+#define USER_STARTUP_EXE_ENTRY 0x00
+#define USER_STARTUP_EXIT_PROCESS 0x04
+#define USER_STARTUP_ATTACH_COUNT 0x08
+#define USER_STARTUP_DETACH_COUNT 0x0C
+
+/* Two lists of {entry point, module base}, one per DLL that has an entry point. */
+#define USER_STARTUP_ATTACH_LIST 0x10
+#define USER_STARTUP_LIST_ENTRY_SIZE 8
+#define USER_STARTUP_LIST_LEN 16
+#define USER_STARTUP_DETACH_LIST                                                                   \
+    (USER_STARTUP_ATTACH_LIST + USER_STARTUP_LIST_LEN * USER_STARTUP_LIST_ENTRY_SIZE)
+#define USER_STARTUP_BLOCK_SIZE                                                                    \
+    (USER_STARTUP_DETACH_LIST + USER_STARTUP_LIST_LEN * USER_STARTUP_LIST_ENTRY_SIZE)
+
+/*
+ * The code's entry points, as offsets into it. Fixed rather than taken from
+ * symbols, so the image builder, which is also built for the host, needs only
+ * the bytes.
+ */
+#define USER_STARTUP_START 0x00
+#define USER_STARTUP_DETACH 0x80
+#define USER_STARTUP_CODE_SIZE 0x100
+
+/*
+ * Calls into the kernel that no DLL exports: IDs in a namespace of their own
+ * (ADR-058), so the KERNEL32 IDs stay append-only. Their one argument, when
+ * they have one, is in ECX rather than on a stack no call built.
+ */
+#define USER_STARTUP_SYSCALL_ENTERED 0xF000
+#define USER_STARTUP_SYSCALL_ATTACH_REFUSED 0xF002
+#define USER_STARTUP_SYSCALL_DETACHED 0xF003
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _USER_STARTUP_H_ */

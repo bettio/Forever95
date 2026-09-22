@@ -23,6 +23,12 @@ extern "C" {
  */
 #define SYSCALL_NAMESPACE_SIZE 0x1000U
 
+/*
+ * The last namespace is Forever95's own: calls the startup code makes that no
+ * DLL exports (user_startup.h, ADR-058).
+ */
+#define SYSCALL_PRIVATE_NAMESPACE 0xFU
+
 /**
  * @brief Serve one INT 30h (F95SC-1)
  *
@@ -39,6 +45,16 @@ extern "C" {
  * @param frame The frame the gate built
  */
 void syscall_dispatch(TrapFrame *frame);
+
+/**
+ * @brief The frame of the call the gate is serving
+ *
+ * For a body that has to change where the thread goes when it leaves the
+ * gate, which is what ExitProcess does when DLLs have to hear it.
+ *
+ * @return The frame, or NULL outside the gate
+ */
+TrapFrame *syscall_frame(void);
 
 /**
  * @brief How many calls the gate has served since boot

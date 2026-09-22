@@ -34,7 +34,7 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
    against rather than as generated stubs. The registry repeats the argument
    bytes each one removes, and the fixture .def files, which programs link
    against, are checked against it. */
-__attribute__((noreturn)) void WINAPI k32_ExitProcess(UINT uExitCode);
+void WINAPI k32_ExitProcess(UINT uExitCode);
 
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
 

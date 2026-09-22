@@ -12,6 +12,7 @@
 #include "format.h"
 #include "k32_image.h"
 #include "k32_registry.h"
+#include "user_startup.h"
 
 static uint8_t image[K32_IMAGE_MAX_SIZE];
 
@@ -33,12 +34,23 @@ static bool thunk_decodes(const uint8_t *thunk, uint32_t id, uint32_t arg_bytes)
     return thunk[0] == 0xB8 && encoded_id == id && thunk[5] == 0xCD && thunk[6] == 0x30 && ret;
 }
 
+/* Stands in for the startup code, which is assembled for the target only. */
+static uint8_t user_code[USER_STARTUP_CODE_SIZE];
+
+static k32_image_error_t build(uint32_t capacity, uint32_t *size_out)
+{
+    memset(user_code, 0xF4, sizeof(user_code));
+    user_code[USER_STARTUP_DETACH] = 0x90;
+
+    return k32_image_build(image, capacity, user_code, sizeof(user_code), size_out);
+}
+
 static void test_valid_image(void)
 {
     uint32_t size = 0;
     PeHeaders headers;
 
-    host_expect("built", k32_image_build(image, sizeof(image), &size) == K32ImageOk);
+    host_expect("built", build(sizeof(image), &size) == K32ImageOk);
     host_expect_u32("headers and one section of thunks", size, 0x2000);
     host_expect("accepted as a DLL, read as its own file",
                 pe_validate(image, size, PeImageLibrary, &headers) == PeOk);
@@ -47,8 +59,7 @@ static void test_valid_image(void)
     host_expect("and no relocations: it never moves",
                 headers.data_directory[IMAGE_DIRECTORY_ENTRY_BASERELOC].Size == 0);
 
-    host_expect("too small a buffer is refused",
-                k32_image_build(image, 0x1000, &size) == K32ImageTooSmall);
+    host_expect("too small a buffer is refused", build(0x1000, &size) == K32ImageTooSmall);
 }
 
 static void test_every_export(void)
@@ -57,7 +68,7 @@ static void test_every_export(void)
     PeHeaders headers;
     PeExports exports;
 
-    k32_image_build(image, sizeof(image), &size);
+    build(sizeof(image), &size);
     pe_validate(image, size, PeImageLibrary, &headers);
 
     host_expect("its export table reads",
@@ -87,8 +98,35 @@ static void test_every_export(void)
                 pe_exports_find_name(&exports, image, "writefile", &rva) == PeExportMissing);
 }
 
+/*
+ * The startup code is in the image's one section, where a program can run it,
+ * and outside everything the export table covers, so no name reaches it.
+ */
+static void test_user_code(void)
+{
+    uint32_t size = 0;
+    PeHeaders headers;
+
+    build(sizeof(image), &size);
+    pe_validate(image, size, PeImageLibrary, &headers);
+
+    uint32_t start = k32_image_user_code_address(USER_STARTUP_START) - K32_IMAGE_BASE;
+    uint32_t detach = k32_image_user_code_address(USER_STARTUP_DETACH) - K32_IMAGE_BASE;
+    IMAGE_DATA_DIRECTORY exports = headers.data_directory[0];
+
+    host_expect_u32("right after the last thunk", start,
+                    k32_image_thunk_address(k32_registry_count()) - K32_IMAGE_BASE);
+    host_expect("copied whole",
+                memcmp(image + start, user_code, sizeof(user_code)) == 0 && image[detach] == 0x90);
+    host_expect("inside the section",
+                start >= K32_IMAGE_THUNK_RVA && start + USER_STARTUP_CODE_SIZE <= size);
+    host_expect("before the export table",
+                start + USER_STARTUP_CODE_SIZE <= exports.VirtualAddress);
+}
+
 void test_k32_image(void)
 {
     test_valid_image();
     test_every_export();
+    test_user_code();
 }
