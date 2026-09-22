@@ -21,6 +21,11 @@
 extern const uint8_t user_startup_code[];
 extern const uint8_t user_startup_code_end[];
 
+#ifdef CONFIG_GUI
+extern const uint8_t user32_code[];
+extern const uint8_t user32_code_end[];
+#endif
+
 typedef enum
 {
     SystemDllKernel32,
@@ -55,6 +60,9 @@ static void describe(void)
         .count = user32_registry_count(),
         .name = user32_registry_name,
         .arg_bytes = user32_registry_arg_bytes,
+        .user_entry = user32_registry_user_entry,
+        .user_code = user32_code,
+        .user_code_size = (uint32_t) (user32_code_end - user32_code),
     };
     dlls[SystemDllGdi32] = (SysDllImage) {
         .export_name = "GDI32.dll",

@@ -1,0 +1,187 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _USER32_ABI_H_
+#define _USER32_ABI_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdint.h>
+
+/*
+ * The structures USER32 and GDI32 exchange with a program, as the Win32 i386
+ * ABI lays them out, with Windows spelling (boundary.md). Every pointer or
+ * handle in them is a 32-bit value in the program's address space, never a
+ * kernel pointer, so they are spelt uint32_t: the same header serves the
+ * kernel and the host tests, where pointers are 64 bits.
+ */
+
+typedef struct
+{
+    int32_t x;
+    int32_t y;
+} POINT;
+
+typedef struct
+{
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
+} RECT;
+
+typedef struct
+{
+    uint32_t hwnd;
+    uint32_t message;
+    uint32_t wParam;
+    uint32_t lParam;
+    uint32_t time;
+    POINT pt;
+} MSG;
+
+typedef struct
+{
+    uint32_t style;
+    uint32_t lpfnWndProc;
+    int32_t cbClsExtra;
+    int32_t cbWndExtra;
+    uint32_t hInstance;
+    uint32_t hIcon;
+    uint32_t hCursor;
+    uint32_t hbrBackground;
+    uint32_t lpszMenuName;
+    uint32_t lpszClassName;
+} WNDCLASSA;
+
+typedef struct
+{
+    uint32_t lpCreateParams;
+    uint32_t hInstance;
+    uint32_t hMenu;
+    uint32_t hwndParent;
+    int32_t cy;
+    int32_t cx;
+    int32_t y;
+    int32_t x;
+    uint32_t style;
+    uint32_t lpszName;
+    uint32_t lpszClass;
+    uint32_t dwExStyle;
+} CREATESTRUCTA;
+
+typedef struct
+{
+    uint32_t hdc;
+    int32_t fErase;
+    RECT rcPaint;
+    int32_t fRestore;
+    int32_t fIncUpdate;
+    uint8_t rgbReserved[32];
+} PAINTSTRUCT;
+
+typedef struct
+{
+    POINT ptReserved;
+    POINT ptMaxSize;
+    POINT ptMaxPosition;
+    POINT ptMinTrackSize;
+    POINT ptMaxTrackSize;
+} MINMAXINFO;
+
+typedef struct
+{
+    uint32_t hwnd;
+    uint32_t hwndInsertAfter;
+    int32_t x;
+    int32_t y;
+    int32_t cx;
+    int32_t cy;
+    uint32_t flags;
+} WINDOWPOS;
+
+_Static_assert(sizeof(MSG) == 28, "MSG is 28 bytes");
+_Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
+_Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
+_Static_assert(offsetof(WNDCLASSA, lpszClassName) == 36, "the class name is last");
+_Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");
+_Static_assert(offsetof(CREATESTRUCTA, cy) == 16, "the size comes before the position");
+_Static_assert(offsetof(CREATESTRUCTA, dwExStyle) == 44, "the extended style is last");
+_Static_assert(sizeof(PAINTSTRUCT) == 64, "PAINTSTRUCT is 64 bytes");
+_Static_assert(offsetof(PAINTSTRUCT, rcPaint) == 8, "rcPaint follows fErase");
+_Static_assert(sizeof(MINMAXINFO) == 40, "MINMAXINFO is 40 bytes");
+_Static_assert(sizeof(WINDOWPOS) == 28, "WINDOWPOS is 28 bytes");
+
+/* The messages the window system sends or synthesizes. */
+#define WM_CREATE 0x0001U
+#define WM_DESTROY 0x0002U
+#define WM_MOVE 0x0003U
+#define WM_SIZE 0x0005U
+#define WM_ACTIVATE 0x0006U
+#define WM_SETFOCUS 0x0007U
+#define WM_KILLFOCUS 0x0008U
+#define WM_GETTEXT 0x000DU
+#define WM_GETTEXTLENGTH 0x000EU
+#define WM_PAINT 0x000FU
+#define WM_CLOSE 0x0010U
+#define WM_QUERYENDSESSION 0x0011U
+#define WM_QUIT 0x0012U
+#define WM_QUERYOPEN 0x0013U
+#define WM_ERASEBKGND 0x0014U
+#define WM_SHOWWINDOW 0x0018U
+#define WM_ACTIVATEAPP 0x001CU
+#define WM_GETMINMAXINFO 0x0024U
+#define WM_WINDOWPOSCHANGING 0x0046U
+#define WM_WINDOWPOSCHANGED 0x0047U
+#define WM_NCCREATE 0x0081U
+#define WM_NCDESTROY 0x0082U
+#define WM_NCCALCSIZE 0x0083U
+#define WM_NCPAINT 0x0085U
+#define WM_NCACTIVATE 0x0086U
+#define WM_TIMER 0x0113U
+#define WM_USER 0x0400U
+
+/* ShowWindow's commands and WM_ACTIVATE's states. */
+#define SW_HIDE 0U
+#define SW_SHOWNORMAL 1U
+#define SW_SHOW 5U
+#define WA_INACTIVE 0U
+#define WA_ACTIVE 1U
+
+/* The styles the first windows use. */
+#define WS_OVERLAPPED 0x00000000U
+#define WS_POPUP 0x80000000U
+#define WS_VISIBLE 0x10000000U
+#define WS_CAPTION 0x00C00000U
+#define WS_BORDER 0x00800000U
+#define WS_SYSMENU 0x00080000U
+#define WS_THICKFRAME 0x00040000U
+#define WS_EX_WINDOWEDGE 0x00000100U
+
+/* The stock cursors a program may ask for with no instance. */
+#define IDC_ARROW 32512U
+#define IDC_IBEAM 32513U
+#define IDC_WAIT 32514U
+#define IDC_CROSS 32515U
+#define IDC_UPARROW 32516U
+#define IDC_SIZE 32640U
+#define IDC_ICON 32641U
+#define IDC_SIZENWSE 32642U
+#define IDC_SIZENESW 32643U
+#define IDC_SIZEWE 32644U
+#define IDC_SIZENS 32645U
+#define IDC_SIZEALL 32646U
+#define IDC_NO 32648U
+#define IDC_APPSTARTING 32650U
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _USER32_ABI_H_ */

@@ -9,8 +9,8 @@
  *
  * A program that raises the syscall gate itself with an ID nothing answers
  * to, which no thunk would ever do. BAD_SYSCALL_ID is given by the build:
- * one past the end of KERNEL32's namespace in one variant, the first ID of
- * USER32's, which has no functions yet, in another. Either way the kernel
+ * one past the end of KERNEL32's namespace in one variant, the first ID of a
+ * namespace no DLL owns in another. Either way the kernel
  * has to stop the program rather than call through a slot it never checked.
  * The third is the return from a call the kernel makes into the program,
  * made when there is no such call to return from.

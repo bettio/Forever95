@@ -47,6 +47,13 @@ extern "C" {
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
 
+#define USER32_INDEX(name, arg_bytes) User32Index##name,
+
+typedef enum
+{
+    USER32_EXPORTS(USER32_INDEX) User32IndexCount
+} user32_index_t;
+
 /**
  * @brief Number of registered USER32 names
  */
@@ -61,6 +68,14 @@ const char *user32_registry_name(uint32_t index);
  * @brief Argument bytes the callee at an index removes
  */
 uint32_t user32_registry_arg_bytes(uint32_t index);
+
+/**
+ * @brief Where in USER32's own code an export runs, or SYSDLL_IMAGE_THUNKED
+ *
+ * DispatchMessageA is the one export that is code rather than a thunk: it
+ * calls the window procedure itself (user32_code.h).
+ */
+uint32_t user32_registry_user_entry(uint32_t index);
 
 #ifdef __cplusplus
 }

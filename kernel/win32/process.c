@@ -114,7 +114,9 @@ static Win32Process *current(void)
  * would push them, with the startup code's callback return as the return
  * address (ADR-058).
  */
-bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, uint32_t *result_out)
+bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t count,
+                            const void *payload, uint32_t payload_size, size_t payload_argument,
+                            uint32_t *result_out)
 {
     TrapFrame *caller = syscall_frame();
 
@@ -122,22 +124,41 @@ bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, ui
         panic("a call into the program was due outside the syscall gate");
     }
 
-    if (count > PROCESS_CALL_USER_ARGUMENTS) {
-        panic("a call into the program was given too many arguments");
+    if (count > PROCESS_CALL_USER_ARGUMENTS || payload_size > PROCESS_CALL_USER_PAYLOAD ||
+        (payload != NULL && payload_argument >= count)) {
+        panic("a call into the program was given too much to pass");
     }
 
     uint32_t words[1 + PROCESS_CALL_USER_ARGUMENTS];
     uint32_t size = (uint32_t) ((1 + count) * sizeof(words[0]));
-    uint32_t user_esp = caller->user_esp - size;
+    uint32_t top = caller->user_esp;
+
+    memcpy(&words[1], arguments, count * sizeof(words[0]));
+
+    if (payload != NULL) {
+        top = (top - payload_size) & ~(uint32_t) (sizeof(uint32_t) - 1);
+
+        if (!user_copy_to(process_space(), top, payload, payload_size)) {
+            process_abort("syscall stack");
+        }
+
+        words[1 + payload_argument] = top;
+    }
+
+    uint32_t user_esp = top - size;
 
     words[0] = k32_image_user_code_address(USER_STARTUP_CALLBACK_RETURN);
-    memcpy(&words[1], arguments, count * sizeof(words[0]));
 
     if (!user_copy_to(process_space(), user_esp, words, size)) {
         process_abort("syscall stack");
     }
 
     return thread_call_user(eip, user_esp, result_out);
+}
+
+bool process_call_user(uint32_t eip, const uint32_t *arguments, size_t count, uint32_t *result_out)
+{
+    return process_call_user_with(eip, arguments, count, NULL, 0, 0, result_out);
 }
 
 /*

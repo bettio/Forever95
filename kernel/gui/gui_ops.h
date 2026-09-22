@@ -1,0 +1,90 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_OPS_H_
+#define _GUI_OPS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * The operations the GUI service performs, each with the synchronization
+ * classes it may use (documents/13 §3, ADR-072). They are Forever95's own
+ * vocabulary, not the Win32 API: several exports may share an operation, and
+ * an export may be served partly in USER32's own code. Their numbers are
+ * private to one build and are never an ABI; a future transport keeps the
+ * classes, not the numbers.
+ *
+ * The gateway holds every operation to its classes: only a blocking wait may
+ * block, and only a client callback may run program code.
+ */
+typedef enum
+{
+    GuiClassSyncQuery = 1U << 0,
+    GuiClassSyncMutation = 1U << 1,
+    GuiClassAsyncPost = 1U << 2,
+    GuiClassBlockingWait = 1U << 3,
+    GuiClassClientCallback = 1U << 4
+} gui_op_class_t;
+
+#define GUI_OPS(X)                                                                                 \
+    X(GuiOpRegisterClass, GuiClassSyncMutation)                                                    \
+    X(GuiOpCreateWindow, GuiClassSyncMutation | GuiClassClientCallback)                            \
+    X(GuiOpDestroyWindow, GuiClassSyncMutation | GuiClassClientCallback)                           \
+    X(GuiOpShowWindow, GuiClassSyncMutation | GuiClassClientCallback)                              \
+    X(GuiOpUpdateWindow, GuiClassClientCallback)                                                   \
+    X(GuiOpGetMessage, GuiClassBlockingWait)                                                       \
+    X(GuiOpTranslateMessage, GuiClassSyncQuery)                                                    \
+    X(GuiOpDispatchTarget, GuiClassSyncQuery)                                                      \
+    X(GuiOpPostQuit, GuiClassSyncMutation)                                                         \
+    X(GuiOpDefWindowProc, GuiClassSyncMutation | GuiClassClientCallback)                           \
+    X(GuiOpGetClientRect, GuiClassSyncQuery)                                                       \
+    X(GuiOpBeginPaint, GuiClassSyncQuery | GuiClassSyncMutation | GuiClassClientCallback)          \
+    X(GuiOpEndPaint, GuiClassSyncMutation)                                                         \
+    X(GuiOpSetTimer, GuiClassSyncMutation)                                                         \
+    X(GuiOpKillTimer, GuiClassSyncMutation)                                                        \
+    X(GuiOpLoadCursor, GuiClassSyncQuery)                                                          \
+    X(GuiOpPostMessage, GuiClassAsyncPost)                                                         \
+    X(GuiOpInvalidate, GuiClassSyncMutation)                                                       \
+    X(GuiOpTextOut, GuiClassSyncMutation)                                                          \
+    X(GuiOpClassProbe, GuiClassSyncQuery)
+
+#define GUI_OP_ENUM(op, classes) op,
+
+typedef enum
+{
+    GUI_OPS(GUI_OP_ENUM) GuiOpCount
+} gui_op_t;
+
+/**
+ * @brief The operation's name, for panics and traces
+ */
+const char *gui_op_name(gui_op_t op);
+
+/**
+ * @brief The classes the operation may use, a mask of gui_op_class_t
+ */
+uint32_t gui_op_classes(gui_op_t op);
+
+/**
+ * @brief Whether the operation may block its caller
+ */
+bool gui_op_may_block(gui_op_t op);
+
+/**
+ * @brief Whether the operation may run program code before it returns
+ */
+bool gui_op_may_call_back(gui_op_t op);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_OPS_H_ */

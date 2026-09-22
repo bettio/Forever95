@@ -95,6 +95,21 @@ extern "C" {
  */
 #define SYSCALL_COPY_PROBE 0xF009
 
+/*
+ * USER32's own code asks the kernel what DispatchMessageA should call: ECX
+ * points at the program's MSG, and EAX comes back as the window procedure or
+ * TIMERPROC to call in ring 3, or 0 for nothing (ADR-072). A kernel without
+ * the GUI refuses it.
+ */
+#define SYSCALL_DISPATCH_TARGET 0xF00A
+
+/*
+ * A test program's way of making a GUI operation break its synchronization
+ * class: a query that blocks. The gateway has to stop the kernel there
+ * (ADR-072). The test controller has to allow it first.
+ */
+#define SYSCALL_GUI_CLASS_PROBE 0xF00B
+
 #ifdef __cplusplus
 }
 #endif

@@ -76,6 +76,16 @@ typedef struct
  */
 void syscall_allow_copy_probe(bool allowed);
 
+#ifdef CONFIG_GUI
+/**
+ * @brief Let a program make a GUI operation break its synchronization class
+ *
+ * For the test controller only: with it allowed, SYSCALL_GUI_CLASS_PROBE
+ * reaches the gateway, which has to stop the kernel (ADR-072).
+ */
+void syscall_allow_gui_class_probe(bool allowed);
+#endif
+
 /**
  * @brief Let a program park its thread through SYSCALL_CONTROLLER_YIELD
  *

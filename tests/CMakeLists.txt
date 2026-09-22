@@ -50,6 +50,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_scene.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_map.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_lfb.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_ops.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -89,9 +90,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/font.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c"
         "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c"
-        "${CMAKE_SOURCE_DIR}/kernel/display/lfb.c")
+        "${CMAKE_SOURCE_DIR}/kernel/display/lfb.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_ops.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -121,6 +123,7 @@ if(FOREVER95_HOST_CC)
                 -I "${FOREVER95_GENERATED_DIR}"
                 -I "${CMAKE_SOURCE_DIR}/kernel/test"
                 -I "${CMAKE_SOURCE_DIR}/kernel/display"
+                -I "${CMAKE_SOURCE_DIR}/kernel/gui"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${FOREVER95_FONT_INC}"
@@ -984,7 +987,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_syscall_bad.c
         DEF kernel32_exit.def
         PROFILE minimal
-        DEFINES BAD_SYSCALL_ID=0x1000
+        DEFINES BAD_SYSCALL_ID=0x3000
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
@@ -1800,7 +1803,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # An ID nothing answers to stops the program, whether it is past the end
-    # of KERNEL32's functions or in a namespace with none. So does the startup
+    # of KERNEL32's functions or in a namespace with none (0x3000: USER32 and
+    # GDI32 own the two before it in a GUI build). So does the startup
     # code's callback return when the kernel made no call into the program:
     # there is nothing to go back to. Returning from the gate would let the
     # program exit normally, so APP_EXIT: fails all three.
@@ -1813,7 +1817,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             set(reason "APP: fault syscall 0000F001")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
-            set(reason "APP: fault syscall 00001000")
+            set(reason "APP: fault syscall 00003000")
         endif()
 
         forever95_add_qemu_test(
@@ -3497,7 +3501,7 @@ endif()
 # A Windows GUI program is loaded only by a kernel built with the GUI: a
 # serial kernel refuses U09TIME as it always has. A GUI kernel resolves its
 # imports against the synthetic USER32 and stops it at the first USER32 call
-# with no body behind it, LoadCursorA.
+# with no body behind it, RegisterClassA.
 forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIME.EXE"
     "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
 if(FOREVER95_GUI)
@@ -3510,7 +3514,7 @@ if(FOREVER95_GUI)
         EXPECT_FAILURE
         EXPECT
             "APP: entered"
-            "APP: fault syscall 0000100F"
+            "APP: fault syscall 00001000"
             "TEST_RESULT: FAIL"
         REJECT
             "PE_ERROR:")
@@ -3623,6 +3627,32 @@ if(FOREVER95_GUI)
             "TEST_RESULT: PASS"
         REJECT
             "GUI: display multiboot-fb")
+endif()
+
+# The window system (ADR-072 onwards): only a GUI build has one.
+if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
+    # Every GUI operation declares the synchronization classes it may use,
+    # and the gateway stops the kernel when one does something else: here a
+    # query that blocks.
+    forever95_build_pe_fixture(
+        NAME app_gui_class_probe
+        SOURCE app_gui_class_probe.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        OUT_VARIABLE gui_class_probe_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.class_probe
+        APP "${gui_class_probe_fixture}"
+        LABELS "gui;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "GUI: GuiOpClassProbe blocked, which only a blocking wait may"
+            "PANIC: a GUI operation broke its synchronization class"
+        REJECT
+            "CHECK: gui_class_enforced"
+            "APP_EXIT:")
 endif()
 
 # Read here, after the last fixture is defined, so that every one is audited.

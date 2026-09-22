@@ -178,11 +178,17 @@ if(FOREVER95_GUI)
         kernel/gfx/text.c
         kernel/libk/sha256.c
         kernel/mm/device_map.c
+        kernel/gui/gui_ops.c
         kernel/win32/gdi32/gdi32_registry.c
+        kernel/win32/user32/cursor.c
+        kernel/win32/user32/gui_gateway.c
+        kernel/win32/user32/message.c
+        kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx
+        kernel/gui
         kernel/win32/gdi32
         kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")

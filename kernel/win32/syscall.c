@@ -20,6 +20,11 @@
 #include "user_access.h"
 #include "user_startup.h"
 
+#ifdef CONFIG_GUI
+#include "gdi32.h"
+#include "user32.h"
+#endif
+
 _Static_assert(
     USER_STARTUP_SYSCALL_ENTERED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
         USER_STARTUP_SYSCALL_ATTACH_REFUSED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
@@ -53,11 +58,25 @@ typedef struct
     uint32_t (*arg_bytes)(uint32_t index);
 } SyscallNamespace;
 
-/* USER32 and GDI32 hold their IDs but nothing answers to them yet. */
+#ifdef CONFIG_GUI
+/* Indexed by registry position; an export with no body yet is a NULL entry. */
+#define USER32_BODY(name) [User32Index##name] = (SyscallBody) u32_##name,
+
+static const SyscallBody user32_bodies[User32IndexCount] = {USER32_BODIES(USER32_BODY)};
+/* No GDI32 export has a body yet. */
+static const SyscallBody gdi32_bodies[Gdi32IndexCount] = {NULL};
+#endif
+
+/* Without the GUI, USER32 and GDI32 hold their IDs but nothing answers to them. */
 static const SyscallNamespace namespaces[] = {
     {kernel32_bodies, KERNEL32_BODIES_LEN, k32_registry_arg_bytes},
+#ifdef CONFIG_GUI
+    {user32_bodies, User32IndexCount, user32_registry_arg_bytes},
+    {gdi32_bodies, Gdi32IndexCount, gdi32_registry_arg_bytes},
+#else
     {NULL, 0, NULL},
     {NULL, 0, NULL},
+#endif
 };
 
 #define NAMESPACES_LEN (sizeof(namespaces) / sizeof(namespaces[0]))
@@ -72,6 +91,11 @@ static bool yield_allowed;
 
 /* Whether a program may measure copy lifetimes (ADR-065). */
 static bool copy_probe_allowed;
+
+#ifdef CONFIG_GUI
+/* Whether a program may make a GUI operation break its class (ADR-072). */
+static bool gui_class_probe_allowed;
+#endif
 
 /* What SYSCALL_COPY_PROBE reads from the program, every field a user address or a count. */
 typedef struct
@@ -129,7 +153,7 @@ static bool find_body(uint32_t id, SyscallBody *body_out, uint32_t *arg_bytes_ou
     *body_out = namespaces[namespace_index].bodies[index];
     *arg_bytes_out = namespaces[namespace_index].arg_bytes(index);
 
-    return true;
+    return *body_out != NULL;
 }
 
 /*
@@ -210,6 +234,19 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case SYSCALL_WAIT_THREAD:
         frame->eax = thread_wait(frame->ecx);
         return;
+
+#ifdef CONFIG_GUI
+    case SYSCALL_DISPATCH_TARGET:
+        frame->eax = user32_dispatch_target(frame->ecx);
+        return;
+
+    case SYSCALL_GUI_CLASS_PROBE:
+        if (!gui_class_probe_allowed) {
+            refuse(id);
+        }
+        user32_class_probe();
+        return;
+#endif
 
     case USER_STARTUP_SYSCALL_THREAD_RETURNED:
         if (thread_current() == process_primary_thread(process_current())) {
@@ -294,6 +331,13 @@ void syscall_allow_copy_probe(bool allowed)
     copy_probe_allowed = allowed;
 }
 
+#ifdef CONFIG_GUI
+void syscall_allow_gui_class_probe(bool allowed)
+{
+    gui_class_probe_allowed = allowed;
+}
+#endif
+
 void syscall_allow_yield(bool allowed)
 {
     yield_allowed = allowed;
@@ -311,5 +355,5 @@ uint32_t syscall_dispatch_count(void)
 
 void syscall_abi_violation(void)
 {
-    panic("a KERNEL32 body removed a different number of argument bytes than registered");
+    panic("a system DLL body removed a different number of argument bytes than registered");
 }

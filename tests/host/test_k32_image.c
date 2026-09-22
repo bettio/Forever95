@@ -15,6 +15,7 @@
 #include "k32_registry.h"
 #include "sha256.h"
 #include "sysdll_image.h"
+#include "user32_code.h"
 #include "user32_registry.h"
 #include "user_startup.h"
 
@@ -97,8 +98,9 @@ static void test_bytes_pinned(void)
  */
 static void check_gui_dll(const char *what, const char *export_name, uint32_t base,
                           uint32_t first_id, uint32_t count, const char *(*name)(uint32_t),
-                          uint32_t (*arg_bytes)(uint32_t))
+                          uint32_t (*arg_bytes)(uint32_t), uint32_t (*user_entry)(uint32_t))
 {
+    static uint8_t code[USER32_CODE_SIZE];
     SysDllImage dll = {
         .export_name = export_name,
         .base = base,
@@ -106,6 +108,9 @@ static void check_gui_dll(const char *what, const char *export_name, uint32_t ba
         .count = count,
         .name = name,
         .arg_bytes = arg_bytes,
+        .user_entry = user_entry,
+        .user_code = code,
+        .user_code_size = user_entry != NULL ? sizeof(code) : 0,
     };
     uint32_t size = 0;
     PeHeaders headers;
@@ -121,22 +126,33 @@ static void check_gui_dll(const char *what, const char *export_name, uint32_t ba
 
     for (uint32_t index = 0; index < count; index++) {
         uint32_t rva = 0;
+        uint32_t entry = user_entry != NULL ? user_entry(index) : SYSDLL_IMAGE_THUNKED;
+        bool found = pe_exports_find_name(&exports, image, name(index), &rva) == PeExportFound;
+
+        if (entry != SYSDLL_IMAGE_THUNKED) {
+            snprintf(message, sizeof(message), "%s!%s is USER32's own code", what, name(index));
+            host_expect(message,
+                        found && base + rva == sysdll_image_user_code_address(&dll, entry));
+            continue;
+        }
 
         snprintf(message, sizeof(message), "%s!%s enters with ID %X", what, name(index),
                  first_id + index);
-        host_expect(message,
-                    pe_exports_find_name(&exports, image, name(index), &rva) == PeExportFound &&
-                        base + rva == sysdll_image_thunk_address(&dll, index) &&
-                        thunk_decodes(image + rva, first_id + index, arg_bytes(index)));
+        host_expect(message, found && base + rva == sysdll_image_thunk_address(&dll, index) &&
+                                 thunk_decodes(image + rva, first_id + index, arg_bytes(index)));
     }
 }
 
 static void test_gui_dlls(void)
 {
     check_gui_dll("USER32", "USER32.dll", USER32_IMAGE_BASE, 0x1000, user32_registry_count(),
-                  user32_registry_name, user32_registry_arg_bytes);
+                  user32_registry_name, user32_registry_arg_bytes, user32_registry_user_entry);
     check_gui_dll("GDI32", "GDI32.dll", GDI32_IMAGE_BASE, 0x2000, gdi32_registry_count(),
-                  gdi32_registry_name, gdi32_registry_arg_bytes);
+                  gdi32_registry_name, gdi32_registry_arg_bytes, NULL);
+    host_expect("DispatchMessageA is the one export that is code",
+                user32_registry_user_entry(User32IndexDispatchMessageA) ==
+                        USER32_CODE_DISPATCH_MESSAGE &&
+                    user32_registry_user_entry(User32IndexGetMessageA) == SYSDLL_IMAGE_THUNKED);
     host_expect("the three images do not overlap",
                 USER32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= K32_IMAGE_BASE &&
                     GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= USER32_IMAGE_BASE);

@@ -1,0 +1,62 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * Assembled into the kernel but never run there: the image builder copies
+ * these bytes into USER32 at 0xBFF60000. Position independent, and reaching
+ * the kernel only through the syscall gate.
+ */
+
+#include "idt.h"
+#include "user32_code.h"
+#include "user_startup.h"
+
+.section .text.user32_code, "ax"
+
+.globl user32_code
+user32_code:
+
+/*
+ * LRESULT DispatchMessageA(const MSG *msg), __stdcall.
+ *
+ * The kernel resolves the message's window to its procedure as it stands now,
+ * so a MSG the program rewrote since GetMessageA is judged by what it says,
+ * and returns 0 when there is nothing to call. A WM_TIMER that carries a
+ * TIMERPROC goes to that instead, with the message's time in place of the
+ * procedure's own address, as Windows 95 calls it (Q05TIMER).
+ */
+.org USER32_CODE_DISPATCH_MESSAGE
+    pushl %ebp
+    movl %esp, %ebp
+    pushl %esi
+    movl 8(%ebp), %esi
+
+    movl %esi, %ecx
+    movl $SYSCALL_DISPATCH_TARGET, %eax
+    int $IDT_SYSCALL_VECTOR
+    testl %eax, %eax
+    jz 2f
+
+    movl USER32_MSG_LPARAM(%esi), %edx
+    cmpl $USER32_WM_TIMER, USER32_MSG_MESSAGE(%esi)
+    jne 1f
+    testl %edx, %edx
+    jz 1f
+    movl USER32_MSG_TIME(%esi), %edx
+1:
+    pushl %edx
+    pushl USER32_MSG_WPARAM(%esi)
+    pushl USER32_MSG_MESSAGE(%esi)
+    pushl USER32_MSG_HWND(%esi)
+    call *%eax
+2:
+    popl %esi
+    popl %ebp
+    ret $4
+
+.org USER32_CODE_SIZE, 0xCC
+.globl user32_code_end
+user32_code_end:

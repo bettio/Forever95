@@ -24,6 +24,13 @@ extern "C" {
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U
 
+#define GDI32_INDEX(name, arg_bytes) Gdi32Index##name,
+
+typedef enum
+{
+    GDI32_EXPORTS(GDI32_INDEX) Gdi32IndexCount
+} gdi32_index_t;
+
 /**
  * @brief Number of registered GDI32 names
  */

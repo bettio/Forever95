@@ -1,0 +1,32 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _USER32_CODE_H_
+#define _USER32_CODE_H_
+
+/*
+ * The code USER32 runs in the program's own mode, after its thunks
+ * (user32_code.S): DispatchMessageA asks the kernel what to call, then calls
+ * it itself, so a window procedure runs on the thread that dispatched its
+ * message and the kernel makes no call into the program for it
+ * (documents/02 §12.2, ADR-072). Included by assembly, so macros only.
+ */
+
+/* Offsets into the code. */
+#define USER32_CODE_DISPATCH_MESSAGE 0x00
+#define USER32_CODE_SIZE 0x40
+
+/* The one message DispatchMessageA looks at itself. */
+#define USER32_WM_TIMER 0x0113
+
+/* MSG as a program lays it out: hwnd, message, wParam, lParam, time, pt. */
+#define USER32_MSG_HWND 0
+#define USER32_MSG_MESSAGE 4
+#define USER32_MSG_WPARAM 8
+#define USER32_MSG_LPARAM 12
+#define USER32_MSG_TIME 16
+
+#endif /* _USER32_CODE_H_ */

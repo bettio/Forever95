@@ -146,6 +146,7 @@
  * printed and the status it exited with are the harness's to judge (ADR-049).
  */
 #define W95T_RUN_SUITE "w95t.run"
+#define GUI_CLASS_PROBE_SUITE "gui.class_probe"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -4092,6 +4093,27 @@ static void run_w95t_checks(const SuiteContext *context)
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
+#ifdef CONFIG_GUI
+/*
+ * A program that makes a GUI query block. The gateway has to stop the kernel
+ * before the block happens, so reaching the end of the run is the failure.
+ */
+static void run_gui_class_probe_checks(const SuiteContext *context)
+{
+    PhysRange stack;
+
+    if (!start_program(context, &stack)) {
+        qemu_test_check("process_exited", false);
+        return;
+    }
+
+    syscall_allow_gui_class_probe(true);
+    run_program(stack);
+    syscall_allow_gui_class_probe(false);
+    qemu_test_check("gui_class_enforced", false);
+}
+#endif
+
 /* Where everything a run placed ended up, to hold every later run to. */
 typedef struct
 {
@@ -6059,7 +6081,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_repeat_checks(context);
     }
 #ifdef CONFIG_GUI
-    else {
+    else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
+        run_gui_class_probe_checks(context);
+    } else {
         gfx_suites_run(name, context);
     }
 #endif

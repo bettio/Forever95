@@ -9,6 +9,8 @@
 #include <stddef.h>
 
 #include "syscall_limits.h"
+#include "sysdll_image.h"
+#include "user32_code.h"
 
 #define USER32_NAME(name, arg_bytes) #name,
 #define USER32_ARG_BYTES(name, arg_bytes) arg_bytes,
@@ -34,4 +36,10 @@ const char *user32_registry_name(uint32_t index)
 uint32_t user32_registry_arg_bytes(uint32_t index)
 {
     return index < user32_registry_count() ? arg_bytes[index] : 0;
+}
+
+uint32_t user32_registry_user_entry(uint32_t index)
+{
+    return index == User32IndexDispatchMessageA ? USER32_CODE_DISPATCH_MESSAGE
+                                                : SYSDLL_IMAGE_THUNKED;
 }
