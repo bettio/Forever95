@@ -270,6 +270,23 @@ forever95_add_qemu_test(
     REJECT
         "TEST_RESULT: PASS")
 
+# One switch onto a fresh kernel stack and back. The callee-saved registers
+# and the stack pointer have to come back exactly, and the stack's frames are
+# given back afterwards.
+forever95_add_qemu_test(
+    NAME thread.context_switch
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "thread"
+    ALSO_CPU 486
+    EXPECT
+        "CHECK: context_switch_entered PASS"
+        "CHECK: context_switch_roundtrip PASS"
+        "CHECK: kernel_stack_returned PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 # 1 GiB, of which SeaBIOS reserves the top 128 KiB, so 512 MiB less 128 KiB
 # of available RAM lies above the cap.
 forever95_add_qemu_test(

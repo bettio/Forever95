@@ -20,10 +20,12 @@
 #include "gdt.h"
 #include "idt.h"
 #include "kernel32.h"
+#include "kernel_context.h"
 #include "kernel_stacks.h"
 #include "libk.h"
 #include "modules.h"
 #include "paging.h"
+#include "panic.h"
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
@@ -38,6 +40,7 @@
 #define PAGE_FAULT_NULL_SUITE "mm.page_fault_null"
 #define PAGE_FAULT_RESERVED_SUITE "mm.page_fault_reserved"
 #define KERNEL_STACK_GUARD_SUITE "mm.kstack_guard"
+#define CONTEXT_SWITCH_SUITE "thread.context_switch"
 
 #define INPUT_MODULE_SUITE "boot.input_module"
 
@@ -292,6 +295,74 @@ static PhysSnapshot phys_snapshot(const PhysAllocator *allocator)
 static bool phys_snapshot_equal(PhysSnapshot a, PhysSnapshot b)
 {
     return a.bytes == b.bytes && a.frames == b.frames && a.ranges == b.ranges;
+}
+
+/*
+ * What context_probe stores: EBX, ESI, EDI and EBP after the switch back, then
+ * ESP before and after it.
+ */
+#define CONTEXT_PROBE_WORDS 6
+
+void context_probe(KernelContext *from, const KernelContext *to, uint32_t out[CONTEXT_PROBE_WORDS]);
+
+/* The two sides of the round trip; a switch has nowhere else to keep them. */
+static KernelContext probe_context;
+static KernelContext probe_target;
+static uint32_t probe_target_esp;
+static bool probe_target_ran;
+
+/*
+ * Runs on the kernel stack it was started on, and leaves by switching back.
+ * The callee-saved registers are overwritten first, so values that survive
+ * the round trip were restored by the switch rather than left alone.
+ */
+__attribute__((noreturn)) static void context_probe_target(void)
+{
+    probe_target_esp = cpu_stack_pointer();
+    probe_target_ran = true;
+
+    __asm__ __volatile__("xorl %%ebx, %%ebx\n"
+                         "xorl %%esi, %%esi\n"
+                         "xorl %%edi, %%edi\n"
+                         :
+                         :
+                         : "ebx", "esi", "edi");
+
+    context_switch(&probe_target, &probe_context);
+    panic("a finished probe context was resumed");
+}
+
+static void run_context_switch_checks(const SuiteContext *context)
+{
+    VmSpace *kernel = paging_kernel_space();
+    KernelStack stack;
+    uint32_t out[CONTEXT_PROBE_WORDS];
+    PhysSnapshot before = phys_snapshot(context->allocator);
+
+    if (kernel_stack_map(kernel, 0, &stack) != KernelStackOk) {
+        qemu_test_check("context_switch_roundtrip", false);
+        return;
+    }
+
+    /* A return slot the target never returns through, as a call would leave. */
+    probe_target.esp = stack.top - sizeof(uint32_t);
+    probe_target.eip = (uint32_t) (uintptr_t) context_probe_target;
+
+    context_probe(&probe_context, &probe_target, out);
+
+    serial_write("DEBUG: context_target_esp=");
+    serial_write_hex8(probe_target_esp);
+    serial_putc('\n');
+
+    qemu_test_check("context_switch_entered", probe_target_ran && probe_target_esp >= stack.base &&
+                                                  probe_target_esp < stack.top);
+    qemu_test_check("context_switch_roundtrip", out[0] == 0x11111111U && out[1] == 0x22222222U &&
+                                                    out[2] == 0x33333333U &&
+                                                    out[3] == 0x44444444U && out[4] == out[5]);
+
+    kernel_stack_unmap(kernel, 0);
+    qemu_test_check("kernel_stack_returned",
+                    phys_snapshot_equal(phys_snapshot(context->allocator), before));
 }
 
 static void report_phys(const char *label, PhysSnapshot snapshot)
@@ -3372,6 +3443,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_page_fault_reserved_check();
     } else if (strcmp(name, KERNEL_STACK_GUARD_SUITE) == 0) {
         run_kernel_stack_guard_check();
+    } else if (strcmp(name, CONTEXT_SWITCH_SUITE) == 0) {
+        run_context_switch_checks(context);
     } else if (strcmp(name, INPUT_MODULE_SUITE) == 0) {
         run_input_module_checks(context);
     } else if (strcmp(name, PHYS_SUITE) == 0) {

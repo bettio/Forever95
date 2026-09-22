@@ -49,6 +49,7 @@ set(FOREVER95_KERNEL_FLAGS
 
 add_executable(kernel.elf
     kernel/arch/i386/boot.S
+    kernel/arch/i386/context.S
     kernel/arch/i386/exceptions.S
     kernel/arch/i386/gdt.c
     kernel/arch/i386/idt.c
@@ -78,6 +79,7 @@ add_executable(kernel.elf
     kernel/pe/exports.c
     kernel/pe/validate.c
     kernel/test/qemu_test.c
+    kernel/test/context_probe.S
     kernel/test/suites.c
     kernel/win32/codepage.c
     kernel/win32/exports.c
