@@ -3163,6 +3163,51 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG18's acceptance (spec section 19): a bad thread cannot damage kernel
+    # pages or another process. A CreateThread worker writes to the kernel's
+    # image while the spinning thread program runs next to it. Which of the
+    # two creates its worker first is the timer's call, so the TID is not
+    # asserted; error 7 is a user write to a present supervisor page.
+    forever95_build_pe_fixture(
+        NAME app_thread_fault
+        SOURCE app_thread_fault.c
+        DEF kernel32_thread_fault.def
+        PROFILE minimal
+        OUT_VARIABLE thread_fault_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.fault_isolated
+        APP "${thread_fault_fixture}"
+        NEXT_APP "${FOREVER95_APP_threads_spin_FIXTURE}"
+        LABELS "thread;process;mm"
+        EXPECT
+            "TEST_BEGIN: thread.fault_isolated"
+            "CHECK: fault_target_is_kernel PASS"
+            "USER_EXCEPTION: pid=1 tid="
+            "vector=0E eip="
+            "error=00000007 cr2=C0100000"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "CHECK: thread_faulted PASS"
+            "CHECK: thread_exited PASS"
+            "CHECK: threads_created PASS"
+            "CHECK: threads_argument PASS"
+            "CHECK: threads_stacks PASS"
+            "CHECK: threads_still_active PASS"
+            "CHECK: threads_exit_code PASS"
+            "CHECK: threads_exit_thread PASS"
+            "CHECK: threads_bad_handle PASS"
+            "CHECK: threads_flags PASS"
+            "CHECK: threads_cycles PASS"
+            "CHECK: fault_kernel_intact PASS"
+            "CHECK: boot_objects_intact PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"

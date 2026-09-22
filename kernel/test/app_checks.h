@@ -413,4 +413,11 @@
 #define APP_CRITSEC_NOT_OWNER 0x0010
 #define APP_CRITSEC_FREED 0x0020
 
+/*
+ * The thread.fault_isolated test (TG18): where the bad thread writes, the
+ * start of the kernel's image through the supervisor direct map, and what.
+ */
+#define APP_THREAD_FAULT_ADDRESS 0xC0100000UL
+#define APP_THREAD_FAULT_VALUE 0xBADBADUL
+
 #endif /* _APP_CHECKS_H_ */

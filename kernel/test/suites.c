@@ -252,6 +252,12 @@
  */
 #define THREAD_CRITSEC_SUITE "thread.critsec"
 
+/*
+ * TG18: a CreateThread worker that writes to the kernel's image, while
+ * another process's threads run.
+ */
+#define THREAD_FAULT_ISOLATED_SUITE "thread.fault_isolated"
+
 /* TG18: two processes at once, each with a CreateThread worker, moved on by the timer. */
 #define THREAD_PROCESSES_SUITE "thread.processes"
 
@@ -5532,6 +5538,55 @@ static void run_thread_processes_checks(const SuiteContext *context)
 }
 
 /*
+ * The bad thread's process ends and takes nothing with it: the other
+ * process's threads, queued with its own, all finish, and the kernel bytes
+ * it wrote to still hold what they held. The kernel reads them through its
+ * own identity mapping, not the one the write went through.
+ */
+static void run_thread_fault_isolated_checks(const SuiteContext *context)
+{
+    extern uint8_t kernel_image_start[];
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2];
+    uint32_t before;
+    uint32_t after;
+
+    memcpy(&before, kernel_image_start, sizeof(before));
+    qemu_test_check("fault_target_is_kernel",
+                    (uint32_t) (uintptr_t) phys_to_virt(
+                        (uint32_t) (uintptr_t) kernel_image_start) == APP_THREAD_FAULT_ADDRESS);
+
+    scheduler_reset_stats();
+
+    processes[0] = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+    processes[1] = processes[0] != NULL ? spawn_named(context, NEXT_PROGRAM_NAME) : NULL;
+
+    if (processes[1] == NULL) {
+        qemu_test_check("thread_spawned", false);
+        return;
+    }
+
+    process_queue(processes[0]);
+    process_queue(processes[1]);
+    scheduler_run();
+
+    memcpy(&after, kernel_image_start, sizeof(after));
+
+    process_make_current(processes[0]);
+    qemu_test_check("thread_faulted", process_outcome(processes[0]) == ProcessFaulted &&
+                                          process_exit_code() == SCHED_ACCESS_VIOLATION);
+
+    process_make_current(processes[1]);
+    qemu_test_check("thread_exited", process_outcome(processes[1]) == ProcessExited);
+    report_status_checks(thread_checks, THREAD_CHECKS_LEN, process_exit_code());
+
+    qemu_test_check("fault_kernel_intact", after == before);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+
+    check_reaped(context, processes, 2, baseline);
+}
+
+/*
  * The pool holds PROCESS_POOL_SIZE processes, and one more is refused without
  * taking anything. They are spawned ready and never run, which is as many
  * processes as can be alive at once; reaping them all gives back every frame.
@@ -5737,6 +5792,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_tls_checks(context);
     } else if (strcmp(name, THREAD_CRITSEC_SUITE) == 0) {
         run_thread_critsec_checks(context);
+    } else if (strcmp(name, THREAD_FAULT_ISOLATED_SUITE) == 0) {
+        run_thread_fault_isolated_checks(context);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {
         run_thread_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
