@@ -288,4 +288,19 @@
 #define APP_SCHED_OWN_BLOCKS 0x0040
 #define APP_SCHED_SENTINEL 0x0080
 
+/*
+ * The sched.x87 tests (TG17, ADR-061): the same two threads, each with its
+ * own control word and three values of its own on the x87 stack, taking
+ * APP_X87_ROUNDS turns and checking all of it after every switch. The worker
+ * gets APP_SCHED_WORKER_ARGUMENT, as in the scheduler program.
+ */
+#define APP_X87_ROUNDS 4UL
+
+#define APP_X87_CLEAN_START 0x0001
+#define APP_X87_CONTROL 0x0002
+#define APP_X87_STACK 0x0004
+#define APP_X87_ROUNDING 0x0008
+#define APP_X87_ARGUMENT 0x0010
+#define APP_X87_EMPTIED 0x0020
+
 #endif /* _APP_CHECKS_H_ */

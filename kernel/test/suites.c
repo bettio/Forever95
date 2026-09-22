@@ -199,6 +199,13 @@
 #define SCHED_THREAD_FAULT_SUITE "sched.thread_fault"
 #define SCHED_FAULT_OTHER_RUNS_SUITE "sched.fault_other_runs"
 
+/*
+ * TG17: the scheduler program's two threads, each with x87 state of its own
+ * that every switch has to keep (i386-cpu-contract section 6.3, ADR-061).
+ */
+#define SCHED_X87_SUITE "sched.x87"
+#define SCHED_X87_RUNS 2U
+
 /* What Win32 calls the page fault a read of page 0 raises. */
 #define SCHED_ACCESS_VIOLATION 0xC0000005U
 
@@ -4535,7 +4542,8 @@ static const SchedCheck sched_checks[] = {
  * primary thread's through its process's exit code, the worker's through
  * what its start routine returned.
  */
-static void report_sched_checks(uint32_t primary_status, const Thread *worker)
+static void report_bit_checks(const SchedCheck *checks, size_t checks_len, uint32_t primary_status,
+                              const Thread *worker)
 {
     uint32_t worker_status = worker->returned ? worker->exit_code : 0;
 
@@ -4548,8 +4556,8 @@ static void report_sched_checks(uint32_t primary_status, const Thread *worker)
     bool primary_signed = APP_CHECKS_HAS_SIGNATURE(primary_status);
     bool worker_signed = APP_CHECKS_HAS_SIGNATURE(worker_status);
 
-    for (size_t i = 0; i < SCHED_CHECKS_LEN; i++) {
-        const SchedCheck *check = &sched_checks[i];
+    for (size_t i = 0; i < checks_len; i++) {
+        const SchedCheck *check = &checks[i];
         bool primary = primary_signed && (APP_CHECKS_BITS(primary_status) & check->bit) != 0;
         bool from_worker = worker_signed && (APP_CHECKS_BITS(worker_status) & check->bit) != 0;
 
@@ -4612,7 +4620,7 @@ static void run_sched_threads_checks(const SuiteContext *context)
                                              APP_CHECKS_HAS_SIGNATURE(worker->exit_code));
 
     process_make_current(process);
-    report_sched_checks(process_exit_code(), worker);
+    report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), worker);
 
     size_t left_mapped = process_reap(process);
     PhysSnapshot after = phys_snapshot(context->allocator);
@@ -4624,6 +4632,81 @@ static void run_sched_threads_checks(const SuiteContext *context)
     qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+static const SchedCheck x87_checks[] = {
+    {"x87_clean_start", APP_X87_CLEAN_START, SchedBitBoth},
+    {"x87_control", APP_X87_CONTROL, SchedBitBoth},
+    {"x87_stack", APP_X87_STACK, SchedBitBoth},
+    {"x87_rounding", APP_X87_ROUNDING, SchedBitBoth},
+    {"x87_argument", APP_X87_ARGUMENT, SchedBitWorker},
+    {"x87_emptied", APP_X87_EMPTIED, SchedBitBoth},
+};
+
+#define X87_CHECKS_LEN (sizeof(x87_checks) / sizeof(x87_checks[0]))
+
+/*
+ * The x87 program's two threads, queued like the scheduler program's. Only
+ * the threads can see their own x87 state, so the verdict is theirs; the
+ * kernel checks that both finished and that nothing was left behind.
+ */
+static void run_x87_pair(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Thread *worker = NULL;
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &worker);
+
+    if (process == NULL) {
+        qemu_test_check("sched_spawned", false);
+        return;
+    }
+
+    uint32_t tids[] = {process_primary_thread(process)->tid, worker->tid};
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    write_trace(stats);
+
+    qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
+    qemu_test_check("sched_switched", stats->switches > 2);
+    qemu_test_check("sched_worker_exit", worker->returned && worker->state == ThreadTerminated &&
+                                             APP_CHECKS_HAS_SIGNATURE(worker->exit_code));
+
+    process_make_current(process);
+    report_bit_checks(x87_checks, X87_CHECKS_LEN, process_exit_code(), worker);
+
+    size_t left_mapped = process_reap(process);
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
+                                                   thread_find(tids[1]) == NULL &&
+                                                   thread_current() == NULL);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+/*
+ * Twice, because a thread switched away from is saved with FNSAVE, which
+ * also reinitializes the unit: a new thread's own initialization shows only
+ * when the thread before it ended with its state still in the unit, as the
+ * first run's primary thread does when it exits.
+ */
+static void run_sched_x87_checks(const SuiteContext *context)
+{
+    for (uint32_t run = 1; run <= SCHED_X87_RUNS; run++) {
+        serial_write("DEBUG: x87 run=");
+        serial_write_dec(run);
+        serial_putc('\n');
+
+        run_x87_pair(context);
+    }
 }
 
 /* The first word of a process's sentinel page, read through its tables without loading them. */
@@ -4706,7 +4789,7 @@ static void run_sched_processes_checks(const SuiteContext *context)
 
     for (size_t i = 0; i < 2; i++) {
         process_make_current(processes[i]);
-        report_sched_checks(process_exit_code(), workers[i]);
+        report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), workers[i]);
     }
 
     size_t left_mapped = process_reap(processes[0]) + process_reap(processes[1]);
@@ -4842,7 +4925,7 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
                         stats->space_loads == 3);
 
     process_make_current(survivor);
-    report_sched_checks(process_exit_code(), worker);
+    report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), worker);
 
     size_t left_mapped = process_reap(faulting) + process_reap(survivor);
     PhysSnapshot after = phys_snapshot(context->allocator);
@@ -5035,6 +5118,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_early_end_checks(context, true);
     } else if (strcmp(name, SCHED_FAULT_OTHER_RUNS_SUITE) == 0) {
         run_sched_fault_other_runs_checks(context);
+    } else if (strcmp(name, SCHED_X87_SUITE) == 0) {
+        run_sched_x87_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
         run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {

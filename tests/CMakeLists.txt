@@ -2711,6 +2711,45 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # TG17's x87 isolation (i386-cpu-contract section 6.3, ADR-061): the
+    # scheduler program's two threads, each with its own control word and
+    # values on the x87 stack, checking both after every switch.
+    forever95_build_pe_fixture(
+        NAME app_x87
+        SOURCE app_x87.c
+        DEF kernel32_x87.def
+        EXPORTS app_sched_exports.def
+        PROFILE minimal
+        OUT_VARIABLE x87_fixture)
+    set(FOREVER95_APP_X87_FIXTURE "${x87_fixture}")
+
+    forever95_add_qemu_test(
+        NAME sched.x87
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_X87_FIXTURE}"
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.x87"
+            "DEBUG: x87 run=2"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_switched PASS"
+            "CHECK: sched_worker_exit PASS"
+            "CHECK: x87_clean_start PASS"
+            "CHECK: x87_control PASS"
+            "CHECK: x87_stack PASS"
+            "CHECK: x87_rounding PASS"
+            "CHECK: x87_argument PASS"
+            "CHECK: x87_emptied PASS"
+            "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"

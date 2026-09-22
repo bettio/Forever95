@@ -15,6 +15,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "fpu.h"
 #include "kernel_context.h"
 #include "kernel_stacks.h"
 #include "trap_frame.h"
@@ -82,6 +83,13 @@ typedef struct
     /* The KERNEL32 call the thread is inside, if any, for the entry points that change its frame.
      */
     TrapFrame *serving;
+
+    /*
+     * Its x87 state while it is not running. A thread that has never been
+     * switched away from has none yet and starts from FNINIT's (ADR-061).
+     */
+    FpuState fpu;
+    bool fpu_valid;
 
     /* What its start routine returned; a thread ended any other way has none. */
     uint32_t exit_code;

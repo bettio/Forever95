@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "cpu.h"
+#include "fpu.h"
 #include "gdt.h"
 #include "libk.h"
 #include "panic.h"
@@ -51,6 +52,31 @@ static void check_resumable(const Thread *next)
 }
 
 /*
+ * Eager, on every switch between threads (i386-cpu-contract section 6.2): the
+ * thread giving the CPU up keeps its x87 state, and the next one gets its own
+ * back or, the first time it runs, a freshly initialized unit, never the state
+ * of whoever ran before it. A thread that has ended has nothing to keep.
+ */
+static void keep_fpu(Thread *prev)
+{
+    if (prev->state == ThreadTerminated) {
+        return;
+    }
+
+    fpu_save(&prev->fpu);
+    prev->fpu_valid = true;
+}
+
+static void load_fpu(const Thread *next)
+{
+    if (next->fpu_valid) {
+        fpu_restore(&next->fpu);
+    } else {
+        fpu_reset();
+    }
+}
+
+/*
  * Threads of the same process share its directory, so a switch between them
  * leaves CR3 alone; the next thread of another process gets its process's
  * space loaded, and that process becomes the one the kernel works on (spec
@@ -59,8 +85,11 @@ static void check_resumable(const Thread *next)
  * FS is cleared once the descriptor is in place, so the selector the thread
  * runs with is the one its own frame loads on the way back to ring 3, and not
  * one left over from the thread that ran before it.
+ *
+ * The controller is not a thread and has no x87 state of its own: whatever
+ * thread it last saw leave kept its state then.
  */
-static void switch_to(KernelContext *from, Thread *next)
+static void switch_to(Thread *prev, KernelContext *from, Thread *next)
 {
     if ((cpu_read_eflags() & CPU_EFLAGS_INTERRUPT) != 0) {
         panic("a thread switch was made with interrupts on");
@@ -68,6 +97,10 @@ static void switch_to(KernelContext *from, Thread *next)
 
     check_resumable(next);
     record(next);
+
+    if (prev != NULL) {
+        keep_fpu(prev);
+    }
 
     if (next->process != process_current()) {
         process_make_current(next->process);
@@ -77,6 +110,7 @@ static void switch_to(KernelContext *from, Thread *next)
     next->state = ThreadRunning;
     thread_make_current(next);
     gdt_clear_thread_selector();
+    load_fpu(next);
 
     context_switch(from, &next->context);
 }
@@ -95,7 +129,7 @@ void scheduler_remove(const Thread *thread)
 
 void scheduler_enter(Thread *thread)
 {
-    switch_to(&runner_context, thread);
+    switch_to(NULL, &runner_context, thread);
 }
 
 void scheduler_run(void)
@@ -131,7 +165,7 @@ void scheduler_yield(const TrapFrame *frame)
     scheduler_add(current);
     stats.yields++;
 
-    switch_to(&current->context, next);
+    switch_to(current, &current->context, next);
 }
 
 void scheduler_leave(void)
@@ -140,10 +174,11 @@ void scheduler_leave(void)
     Thread *next = run_queue_pop(&run_queue);
 
     if (next != NULL) {
-        switch_to(&current->context, next);
+        switch_to(current, &current->context, next);
         return;
     }
 
+    keep_fpu(current);
     context_switch(&current->context, &runner_context);
 }
 
