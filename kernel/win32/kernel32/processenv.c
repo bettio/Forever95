@@ -63,6 +63,14 @@ DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize
     }
 
     size_t length = strlen(path);
+    DWORD needed = length + 1 < nSize ? (DWORD) length + 1 : nSize;
+
+    /* Only what is about to be written has to be the program's to write. */
+    if (!process_user_writable(lpFilename, needed)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
 
     /*
      * The contract's own simplification: a buffer too small copies what fits,
@@ -95,10 +103,10 @@ void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo)
 {
     /*
      * The contract calls a null block an application fault rather than something
-     * to recover from. With paging off the write would otherwise succeed at
-     * address zero and the run would look healthy afterwards (ADR-031).
+     * to recover from (ADR-031). The call has no way to report failure, so any
+     * other block the program could not write is the same fault (ADR-057).
      */
-    if (lpStartupInfo == NULL) {
+    if (!process_user_writable(lpStartupInfo, sizeof(*lpStartupInfo))) {
         process_abort("GetStartupInfoA");
     }
 

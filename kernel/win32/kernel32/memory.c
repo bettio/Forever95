@@ -177,6 +177,12 @@ BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtec
         return FALSE;
     }
 
+    /* Checked first, so a protection is never changed without being reported. */
+    if (!process_user_writable(lpflOldProtect, sizeof(*lpflOldProtect))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
     regions_error_t error =
         address_space_protect(process_address_space(), (uint32_t) (uintptr_t) lpAddress, dwSize,
                               flNewProtect, flags, &old);
@@ -208,6 +214,11 @@ SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *
     if (lpBuffer == NULL ||
         !regions_query(process_memory(), (uint32_t) (uintptr_t) lpAddress, &query)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    if (!process_user_writable(lpBuffer, sizeof(*lpBuffer))) {
+        thread_set_last_error(ERROR_NOACCESS);
         return 0;
     }
 
@@ -248,8 +259,9 @@ SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *
  */
 void WINAPI k32_GetSystemInfo(SYSTEM_INFO *lpSystemInfo)
 {
-    /* A null block is an application fault, as for GetStartupInfoA (ADR-031). */
-    if (lpSystemInfo == NULL) {
+    /* A block it cannot fill is an application fault, as for GetStartupInfoA
+     * (ADR-031, ADR-057). */
+    if (!process_user_writable(lpSystemInfo, sizeof(*lpSystemInfo))) {
         process_abort("GetSystemInfo");
     }
 
@@ -286,7 +298,7 @@ static SIZE_T reserved_bytes(const RegionMap *map)
  */
 void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer)
 {
-    if (lpBuffer == NULL) {
+    if (!process_user_writable(lpBuffer, sizeof(*lpBuffer))) {
         process_abort("GlobalMemoryStatus");
     }
 

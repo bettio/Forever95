@@ -1,0 +1,96 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _USER_ACCESS_H_
+#define _USER_ACCESS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "vm.h"
+
+/*
+ * Every pointer a program hands the kernel goes through these first
+ * (protected-runtime ABI §9). They answer from the page tables, which are what
+ * the program itself would run into: a byte is readable when its page is
+ * present and open to user code, and writable when it is also writable. A
+ * committed PAGE_NOACCESS page is not present, so it is neither.
+ *
+ * The kernel is uniprocessor and nothing preempts it inside a call, so a range
+ * that was checked stays valid until the call returns, and a body may use the
+ * program's own pointer after checking it.
+ */
+
+typedef enum
+{
+    UserAccessOk,
+    UserAccessFault,
+    UserAccessTooLong
+} user_access_result_t;
+
+/**
+ * @brief Whether a program may read every byte of a range
+ *
+ * Refused when the range wraps around, starts below VM_USER_BASE or reaches
+ * VM_USER_LIMIT, whatever the tables say. An empty range touches nothing and
+ * is accepted; what an empty buffer means is each API's own business.
+ *
+ * @param space The program's address space
+ * @param address First byte
+ * @param size Length in bytes
+ */
+bool user_range_readable(const VmSpace *space, uint32_t address, uint32_t size);
+
+/**
+ * @brief Whether a program may write every byte of a range
+ *
+ * As user_range_readable, and every page must also be writable.
+ */
+bool user_range_writable(const VmSpace *space, uint32_t address, uint32_t size);
+
+/**
+ * @brief Copy a checked range out of a program's memory
+ *
+ * The copy goes through the frames behind the range rather than through the
+ * program's addresses, so it works whichever space is loaded.
+ *
+ * @return false, having copied nothing, when the range is not readable
+ */
+bool user_copy_from(const VmSpace *space, void *dest, uint32_t address, uint32_t size);
+
+/**
+ * @brief Copy into a checked range of a program's memory
+ *
+ * @return false, having written nothing, when the range is not writable
+ */
+bool user_copy_to(const VmSpace *space, uint32_t address, const void *src, uint32_t size);
+
+/**
+ * @brief Copy a NUL-terminated string out of a program's memory
+ *
+ * Reads byte by byte and stops at the terminator, so a string that ends just
+ * before an unreadable page is still accepted.
+ *
+ * @param space The program's address space
+ * @param[out] dest Receives the string, terminated, on success
+ * @param dest_size Size of dest, terminator included; at least 1
+ * @param address Where the string starts
+ * @return UserAccessOk, UserAccessFault when a byte before the terminator is
+ *         unreadable, or UserAccessTooLong when no terminator fits in dest
+ */
+user_access_result_t user_copy_string(const VmSpace *space, char *dest, size_t dest_size,
+                                      uint32_t address);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _USER_ACCESS_H_ */

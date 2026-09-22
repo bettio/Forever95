@@ -15,6 +15,32 @@
 #include "process.h"
 #include "thread.h"
 
+/*
+ * The longest name the program can hand in. Nothing in the module catalog has
+ * a path near it, so a longer one names nothing.
+ */
+#define NAME_ARGUMENT_SIZE 256
+
+/*
+ * A name is copied before it is looked at, so no lookup ever reads the
+ * program's memory. A name too long to copy is one no module has, which is a
+ * different answer from one that could not be read (ADR-057).
+ */
+static bool copy_name(const char *name, char copy[NAME_ARGUMENT_SIZE], DWORD too_long_error)
+{
+    switch (process_user_string(copy, NAME_ARGUMENT_SIZE, name)) {
+    case UserAccessOk:
+        return true;
+    case UserAccessTooLong:
+        thread_set_last_error(too_long_error);
+        return false;
+    case UserAccessFault:
+    default:
+        thread_set_last_error(ERROR_NOACCESS);
+        return false;
+    }
+}
+
 /* The program answers to the file name its path ends in, as a DLL does. */
 static bool names_program(const char *canonical)
 {
@@ -27,12 +53,17 @@ static bool names_program(const char *canonical)
 DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
 {
     char canonical[MODULES_NAME_SIZE];
+    char name[NAME_ARGUMENT_SIZE];
 
     if (lpModuleName == NULL) {
         return process_image_base();
     }
 
-    if (modules_canonical_name(lpModuleName, canonical)) {
+    if (!copy_name(lpModuleName, name, ERROR_MOD_NOT_FOUND)) {
+        return 0;
+    }
+
+    if (modules_canonical_name(name, canonical)) {
         if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
             return MODULES_KERNEL32_HANDLE;
         }
@@ -64,10 +95,15 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
 {
     uint32_t ordinal = (uint32_t) (uintptr_t) lpProcName;
     bool by_ordinal = (ordinal & 0xFFFF0000U) == 0;
+    char name[NAME_ARGUMENT_SIZE];
     uint32_t address;
 
+    if (!by_ordinal && !copy_name(lpProcName, name, ERROR_PROC_NOT_FOUND)) {
+        return 0;
+    }
+
     if (hModule == MODULES_KERNEL32_HANDLE) {
-        if (!by_ordinal && win32_resolve_export(PE_SUPPORTED_DLL_NAME, lpProcName, &address)) {
+        if (!by_ordinal && win32_resolve_export(PE_SUPPORTED_DLL_NAME, name, &address)) {
             return address;
         }
 
@@ -84,7 +120,7 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
         return 0;
     }
 
-    if (modules_export(module, by_ordinal ? NULL : lpProcName, ordinal, &address) != PeOk) {
+    if (modules_export(module, by_ordinal ? NULL : name, ordinal, &address) != PeOk) {
         thread_set_last_error(ERROR_PROC_NOT_FOUND);
 
         return 0;
@@ -120,6 +156,7 @@ static DWORD load_error(pe_error_t error)
 DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
 {
     char canonical[MODULES_NAME_SIZE];
+    char name[NAME_ARGUMENT_SIZE];
     uint32_t handle;
 
     if (lpLibFileName == NULL) {
@@ -128,8 +165,12 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         return 0;
     }
 
+    if (!copy_name(lpLibFileName, name, ERROR_MOD_NOT_FOUND)) {
+        return 0;
+    }
+
     /* Neither KERNEL32 nor the program can be loaded, or unloaded; both simply are. */
-    if (modules_canonical_name(lpLibFileName, canonical)) {
+    if (modules_canonical_name(name, canonical)) {
         if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
             return MODULES_KERNEL32_HANDLE;
         }
@@ -139,7 +180,7 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         }
     }
 
-    pe_error_t error = process_load_library(lpLibFileName, &handle);
+    pe_error_t error = process_load_library(name, &handle);
 
     if (error != PeOk) {
         thread_set_last_error(load_error(error));

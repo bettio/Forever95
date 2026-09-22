@@ -16,6 +16,7 @@
 #include "kernel32.h"
 
 #include "codepage.h"
+#include "process.h"
 #include "thread.h"
 
 UINT WINAPI k32_GetACP(void)
@@ -55,6 +56,12 @@ BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo)
      */
     if (lpCPInfo == NULL || !codepage_is_supported(resolved)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    if (!process_user_writable(lpCPInfo, sizeof(*lpCPInfo))) {
+        thread_set_last_error(ERROR_NOACCESS);
 
         return FALSE;
     }
@@ -105,11 +112,14 @@ int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lp
     if (cchWideChar == -1) {
         length = 0;
 
-        while (lpWideCharStr[length] != 0) {
-            length++;
-        }
+        /* Each unit is checked before it is read: the program has not said how far to go. */
+        do {
+            if (!process_user_readable(&lpWideCharStr[length], sizeof(WCHAR))) {
+                thread_set_last_error(ERROR_NOACCESS);
 
-        length++;
+                return 0;
+            }
+        } while (lpWideCharStr[length++] != 0);
     }
 
     /*
@@ -119,6 +129,17 @@ int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lp
      */
     if (cbMultiByte != 0 && length > (uint32_t) cbMultiByte) {
         thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
+    }
+
+    /* The same holds for every pointer: all of them are checked before any is used. */
+    if (!process_user_readable(lpWideCharStr, length * sizeof(WCHAR)) ||
+        (cbMultiByte != 0 && !process_user_writable(lpMultiByteStr, length)) ||
+        (lpDefaultChar != NULL && !process_user_readable(lpDefaultChar, 1)) ||
+        (lpUsedDefaultChar != NULL &&
+         !process_user_writable(lpUsedDefaultChar, sizeof(*lpUsedDefaultChar)))) {
+        thread_set_last_error(ERROR_NOACCESS);
 
         return 0;
     }

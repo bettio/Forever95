@@ -17,6 +17,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_phys.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_frames.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vm.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_user_access.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_kernel_stacks.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_regions.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_address_space.c"
@@ -40,6 +41,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/mm/range.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/regions.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/vm.c"
+        "${CMAKE_SOURCE_DIR}/kernel/mm/user_access.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/validate.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/imports.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/map.c"
@@ -51,7 +53,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm kernel_stacks regions address_space pe imports handles threads char_device reloc codepage exports k32_registry)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles threads char_device reloc codepage exports k32_registry)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -901,6 +903,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_FAULT_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_fault_kernel
+        SOURCE app_fault_kernel.c
+        DEF kernel32_fault.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FAULT_KERNEL_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_nls
         SOURCE app_nls.c
         DEF kernel32_nls.def
@@ -1178,6 +1187,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: write_overlapped_rejected PASS"
             "CHECK: write_null_written PASS"
             "CHECK: write_null_buffer PASS"
+            "CHECK: write_bad_buffer PASS"
+            "CHECK: write_count_not_writable PASS"
             "CHECK: write_bad_handle PASS"
             "CHECK: write_stdin_denied PASS"
             "CHECK: write_zero_bytes PASS"
@@ -1205,6 +1216,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         "CHECK: read_overlapped_rejected PASS"
         "CHECK: read_null_count PASS"
         "CHECK: read_null_buffer PASS"
+        "CHECK: read_readonly_buffer PASS"
         "CHECK: read_bad_handle PASS"
         "CHECK: read_stdout_denied PASS"
         "CHECK: read_zero_bytes PASS")
@@ -1295,6 +1307,25 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME k32.metadata_null_startupinfo
         SUITE k32.metadata
         APP "${FOREVER95_APP_FAULT_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP: fault GetStartupInfoA"
+            "CHECK: startup_info FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # A block that is not null but lies in the kernel's image is the same
+    # fault: the call cannot report failure, and the kernel must not write
+    # there for the program (ADR-057).
+    forever95_add_qemu_test(
+        NAME k32.metadata_bad_startupinfo
+        SUITE k32.metadata
+        APP "${FOREVER95_APP_FAULT_KERNEL_FIXTURE}"
         LABELS "win32;negative"
         EXPECT_FAILURE
         EXPECT

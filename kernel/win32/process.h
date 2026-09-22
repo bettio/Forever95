@@ -21,6 +21,7 @@ extern "C" {
 #include "phys.h"
 #include "regions.h"
 #include "thread_pool.h"
+#include "user_access.h"
 #include "vm.h"
 
 /*
@@ -138,6 +139,26 @@ VmSpace *process_space(void);
  * @brief The program's private arena: its region map, directory and frames
  */
 AddressSpace *process_address_space(void);
+
+/**
+ * @brief Whether the program may read a range it handed the kernel
+ *
+ * user_range_readable against the program's own space; false when there is
+ * no space.
+ */
+bool process_user_readable(const void *pointer, uint32_t size);
+
+/**
+ * @brief Whether the program may write a range it handed the kernel
+ */
+bool process_user_writable(const void *pointer, uint32_t size);
+
+/**
+ * @brief Copy a string the program handed the kernel
+ *
+ * @see user_copy_string
+ */
+user_access_result_t process_user_string(char *dest, size_t dest_size, const char *pointer);
 
 /**
  * @brief Record where the program's image is

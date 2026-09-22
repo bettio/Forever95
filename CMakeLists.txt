@@ -73,6 +73,7 @@ add_executable(kernel.elf
     kernel/mm/range.c
     kernel/mm/regions.c
     kernel/mm/vm.c
+    kernel/mm/user_access.c
     kernel/panic.c
     kernel/pe/imports.c
     kernel/pe/map.c

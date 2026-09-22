@@ -105,13 +105,21 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
         return FALSE;
     }
 
-    /*
-     * A null buffer with bytes to write is the one invalid buffer that can be
-     * recognised. Paging is off, so reading it would quietly return whatever is
-     * at address zero and report success over it.
-     */
+    /* A null buffer with bytes to write is a plain mistake, and says so. */
     if (lpBuffer == NULL && nNumberOfBytesToWrite != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    /*
+     * Any other pointer the program could not use itself is refused before
+     * a byte is written, rather than letting the kernel read or write where
+     * the program has no access (ADR-057).
+     */
+    if (!process_user_writable(lpNumberOfBytesWritten, sizeof(*lpNumberOfBytesWritten)) ||
+        !process_user_readable(lpBuffer, nNumberOfBytesToWrite)) {
+        thread_set_last_error(ERROR_NOACCESS);
 
         return FALSE;
     }
@@ -160,6 +168,12 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         return FALSE;
     }
 
+    if (!process_user_writable(lpNumberOfBytesRead, sizeof(*lpNumberOfBytesRead))) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
+
     /*
      * Cleared before anything else can fail, as Win32 does, so a caller that
      * ignores the result and trusts the count reads nothing rather than
@@ -167,9 +181,14 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
      */
     *lpNumberOfBytesRead = 0;
 
-    /* Writing through a null buffer would land at address zero and succeed. */
     if (lpBuffer == NULL && nNumberOfBytesToRead != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    if (!process_user_writable(lpBuffer, nNumberOfBytesToRead)) {
+        thread_set_last_error(ERROR_NOACCESS);
 
         return FALSE;
     }

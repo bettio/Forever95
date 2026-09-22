@@ -1660,15 +1660,51 @@ static const char rejected_text[] = "MUST-NOT-APPEAR\n";
  */
 #define LAST_ERROR_SENTINEL 0x5A5A5A5A
 
-static bool write_is_refused(uint32_t handle, uint32_t expected_error)
+/*
+ * The arguments of a kernel-issued call live where a program's would: in the
+ * program's own memory. The kernel's stack and data are not the program's to
+ * hand in, and are refused like any other pointer it could not use (ADR-057).
+ */
+typedef struct
 {
-    DWORD written = 0xFFFFFFFFU;
+    DWORD count;
+    DWORD overlapped;
+    DWORD old_protect;
+    uint8_t buffer[4];
+    char text[sizeof(rejected_text)];
+} KernelIssuedArguments;
 
+/* One read-write page for the arguments, then one of each kind a call must refuse. */
+typedef struct
+{
+    KernelIssuedArguments *arguments;
+    void *read_only;
+    void *no_access;
+} ProgramMemory;
+
+#define PROGRAM_MEMORY_PAGES 3
+
+static bool write_is_refused(const ProgramMemory *memory, uint32_t handle, uint32_t expected_error)
+{
+    KernelIssuedArguments *arguments = memory->arguments;
+
+    arguments->count = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
 
-    BOOL result = k32_WriteFile(handle, rejected_text, sizeof(rejected_text) - 1, &written, NULL);
+    BOOL result =
+        k32_WriteFile(handle, arguments->text, sizeof(rejected_text) - 1, &arguments->count, NULL);
 
     return result == FALSE && thread_last_error() == expected_error;
+}
+
+/* Nothing may be written and no count reported, for a pointer the program could not use. */
+static bool write_is_noaccess(DWORD handle, const void *buffer, DWORD *count)
+{
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+
+    BOOL result = k32_WriteFile(handle, buffer, sizeof(rejected_text) - 1, count, NULL);
+
+    return result == FALSE && thread_last_error() == ERROR_NOACCESS;
 }
 
 static bool standard_handles_are_opaque(DWORD input, DWORD output, DWORD error)
@@ -1693,8 +1729,9 @@ static bool standard_handles_are_opaque(DWORD input, DWORD output, DWORD error)
  * None of these writes anything: a successful kernel-issued write would put
  * APP_STDOUT: lines in the log that no application produced.
  */
-static void check_handle_and_write_errors(void)
+static void check_handle_and_write_errors(const ProgramMemory *memory)
 {
+    KernelIssuedArguments *arguments = memory->arguments;
     DWORD input = k32_GetStdHandle(STD_INPUT_HANDLE);
     DWORD output = k32_GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD error = k32_GetStdHandle(STD_ERROR_HANDLE);
@@ -1728,32 +1765,47 @@ static void check_handle_and_write_errors(void)
 
     qemu_test_check("filetype_bad_handle", bad_type);
 
-    DWORD written = 0xFFFFFFFFU;
-    DWORD overlapped = 0;
-
+    arguments->count = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
     qemu_test_check("write_overlapped_rejected",
-                    k32_WriteFile(output, rejected_text, sizeof(rejected_text) - 1, &written,
-                                  &overlapped) == FALSE &&
+                    k32_WriteFile(output, arguments->text, sizeof(rejected_text) - 1,
+                                  &arguments->count, &arguments->overlapped) == FALSE &&
                         thread_last_error() == ERROR_INVALID_PARAMETER);
 
     thread_set_last_error(LAST_ERROR_SENTINEL);
     qemu_test_check("write_null_written",
-                    k32_WriteFile(output, rejected_text, sizeof(rejected_text) - 1, NULL, NULL) ==
+                    k32_WriteFile(output, arguments->text, sizeof(rejected_text) - 1, NULL, NULL) ==
                             FALSE &&
                         thread_last_error() == ERROR_INVALID_PARAMETER);
 
     thread_set_last_error(LAST_ERROR_SENTINEL);
-    qemu_test_check("write_null_buffer", k32_WriteFile(output, NULL, 4, &written, NULL) == FALSE &&
-                                             thread_last_error() == ERROR_INVALID_PARAMETER);
+    qemu_test_check("write_null_buffer",
+                    k32_WriteFile(output, NULL, 4, &arguments->count, NULL) == FALSE &&
+                        thread_last_error() == ERROR_INVALID_PARAMETER);
 
-    qemu_test_check("write_bad_handle", write_is_refused(2, ERROR_INVALID_HANDLE));
-    qemu_test_check("write_stdin_denied", write_is_refused(input, ERROR_ACCESS_DENIED));
+    /*
+     * Three buffers the program could not read: the direct map, the kernel's
+     * own image, and a committed page it made PAGE_NOACCESS. Each is refused
+     * before the device sees a byte, which the log shows.
+     */
+    arguments->count = 0xFFFFFFFFU;
+    qemu_test_check("write_bad_buffer",
+                    write_is_noaccess(output, phys_to_virt(0x1000), &arguments->count) &&
+                        write_is_noaccess(output, rejected_text, &arguments->count) &&
+                        write_is_noaccess(output, memory->no_access, &arguments->count) &&
+                        arguments->count == 0xFFFFFFFFU);
 
-    written = 0xFFFFFFFFU;
+    qemu_test_check("write_count_not_writable",
+                    write_is_noaccess(output, arguments->text, memory->read_only) &&
+                        write_is_noaccess(output, arguments->text, (DWORD *) phys_to_virt(0x1000)));
+
+    qemu_test_check("write_bad_handle", write_is_refused(memory, 2, ERROR_INVALID_HANDLE));
+    qemu_test_check("write_stdin_denied", write_is_refused(memory, input, ERROR_ACCESS_DENIED));
+
+    arguments->count = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
-    bool zero_bytes =
-        k32_WriteFile(output, rejected_text, 0, &written, NULL) == TRUE && written == 0;
+    bool zero_bytes = k32_WriteFile(output, arguments->text, 0, &arguments->count, NULL) == TRUE &&
+                      arguments->count == 0;
 
     qemu_test_check("write_zero_bytes", zero_bytes);
 
@@ -2528,9 +2580,36 @@ static void run_seh_checks(const SuiteContext *context)
  * entered. The error they leave is put back to what a new thread starts with,
  * so the program sees the same block it would have seen without them.
  */
-static void run_kernel_issued_checks(void (*checks)(void))
+/*
+ * The pages are given back afterwards, so the program's own allocations land
+ * where they would have without these checks.
+ */
+static void run_kernel_issued_checks(void (*checks)(const ProgramMemory *))
 {
-    checks();
+    uint8_t *base = k32_VirtualAlloc(NULL, PROGRAM_MEMORY_PAGES * VM_PAGE_SIZE,
+                                     MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+
+    if (base == NULL) {
+        qemu_test_check("kernel_issued_arguments", false);
+        return;
+    }
+
+    ProgramMemory memory = {(KernelIssuedArguments *) base, base + VM_PAGE_SIZE,
+                            base + 2 * VM_PAGE_SIZE};
+
+    if (!k32_VirtualProtect(memory.read_only, VM_PAGE_SIZE, PAGE_READONLY,
+                            &memory.arguments->old_protect) ||
+        !k32_VirtualProtect(memory.no_access, VM_PAGE_SIZE, PAGE_NOACCESS,
+                            &memory.arguments->old_protect)) {
+        qemu_test_check("kernel_issued_arguments", false);
+        return;
+    }
+
+    memcpy(memory.arguments->text, rejected_text, sizeof(rejected_text));
+
+    checks(&memory);
+
+    k32_VirtualFree(base, 0, MEM_RELEASE);
     thread_set_last_error(ERROR_SUCCESS);
 }
 
@@ -2578,65 +2657,93 @@ static void run_write_file_checks(const SuiteContext *context)
  * echo all of it. Every call but the zero-byte one fails before it gets to the
  * device, and the zero-byte one asks the device for nothing.
  */
-static void check_read_errors(void)
+static void check_read_errors(const ProgramMemory *memory)
 {
+    KernelIssuedArguments *arguments = memory->arguments;
+    uint8_t *buffer = arguments->buffer;
+    DWORD *read = &arguments->count;
     DWORD input = k32_GetStdHandle(STD_INPUT_HANDLE);
     DWORD output = k32_GetStdHandle(STD_OUTPUT_HANDLE);
-    uint8_t buffer[4] = {0x5A, 0x5A, 0x5A, 0x5A};
-    DWORD read = 0xFFFFFFFFU;
-    DWORD overlapped = 0;
+
+    memset(buffer, 0x5A, sizeof(arguments->buffer));
+    *read = 0xFFFFFFFFU;
 
     thread_set_last_error(LAST_ERROR_SENTINEL);
     qemu_test_check("read_overlapped_rejected",
-                    k32_ReadFile(input, buffer, sizeof(buffer), &read, &overlapped) == FALSE &&
+                    k32_ReadFile(input, buffer, sizeof(arguments->buffer), read,
+                                 &arguments->overlapped) == FALSE &&
                         thread_last_error() == ERROR_INVALID_PARAMETER);
 
     thread_set_last_error(LAST_ERROR_SENTINEL);
     qemu_test_check("read_null_count",
-                    k32_ReadFile(input, buffer, sizeof(buffer), NULL, NULL) == FALSE &&
+                    k32_ReadFile(input, buffer, sizeof(arguments->buffer), NULL, NULL) == FALSE &&
                         thread_last_error() == ERROR_INVALID_PARAMETER);
 
-    read = 0xFFFFFFFFU;
+    *read = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
-    qemu_test_check("read_null_buffer", k32_ReadFile(input, NULL, 4, &read, NULL) == FALSE &&
+    qemu_test_check("read_null_buffer", k32_ReadFile(input, NULL, 4, read, NULL) == FALSE &&
                                             thread_last_error() == ERROR_INVALID_PARAMETER &&
-                                            read == 0);
+                                            *read == 0);
+
+    /*
+     * A buffer the program could not write, read-only or its own no-access
+     * page, is refused before the device gives up a byte, so the program still
+     * echoes all of its input afterwards. The count is cleared all the same.
+     */
+    *read = 0xFFFFFFFFU;
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    bool read_only = k32_ReadFile(input, memory->read_only, 4, read, NULL) == FALSE &&
+                     thread_last_error() == ERROR_NOACCESS && *read == 0;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    read_only = read_only && k32_ReadFile(input, memory->no_access, 4, read, NULL) == FALSE &&
+                thread_last_error() == ERROR_NOACCESS;
+
+    thread_set_last_error(LAST_ERROR_SENTINEL);
+    read_only =
+        read_only &&
+        k32_ReadFile(input, buffer, sizeof(arguments->buffer), memory->read_only, NULL) == FALSE &&
+        thread_last_error() == ERROR_NOACCESS;
+
+    qemu_test_check("read_readonly_buffer", read_only);
 
     /* The count is cleared on a failure too, so a caller that trusts it reads nothing. */
-    read = 0xFFFFFFFFU;
+    *read = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
     qemu_test_check("read_bad_handle",
-                    k32_ReadFile(2, buffer, sizeof(buffer), &read, NULL) == FALSE &&
-                        thread_last_error() == ERROR_INVALID_HANDLE && read == 0);
+                    k32_ReadFile(2, buffer, sizeof(arguments->buffer), read, NULL) == FALSE &&
+                        thread_last_error() == ERROR_INVALID_HANDLE && *read == 0);
 
-    read = 0xFFFFFFFFU;
+    *read = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
     qemu_test_check("read_stdout_denied",
-                    k32_ReadFile(output, buffer, sizeof(buffer), &read, NULL) == FALSE &&
-                        thread_last_error() == ERROR_ACCESS_DENIED && read == 0 &&
+                    k32_ReadFile(output, buffer, sizeof(arguments->buffer), read, NULL) == FALSE &&
+                        thread_last_error() == ERROR_ACCESS_DENIED && *read == 0 &&
                         buffer[0] == 0x5A);
 
-    read = 0xFFFFFFFFU;
+    *read = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
-    qemu_test_check("read_zero_bytes", k32_ReadFile(input, buffer, 0, &read, NULL) == TRUE &&
-                                           read == 0 && buffer[0] == 0x5A);
+    qemu_test_check("read_zero_bytes", k32_ReadFile(input, buffer, 0, read, NULL) == TRUE &&
+                                           *read == 0 && buffer[0] == 0x5A);
 }
 
 /*
  * The program has read to the end by now, so a read from here has to say the
  * input is over, and say it as a success that sets no error.
  */
-static void check_read_after_program(void)
+static void check_read_after_program(const ProgramMemory *memory)
 {
-    uint8_t buffer[4] = {0x5A, 0x5A, 0x5A, 0x5A};
-    DWORD read = 0xFFFFFFFFU;
+    KernelIssuedArguments *arguments = memory->arguments;
 
+    memset(arguments->buffer, 0x5A, sizeof(arguments->buffer));
+    arguments->count = 0xFFFFFFFFU;
     thread_set_last_error(LAST_ERROR_SENTINEL);
 
-    BOOL result =
-        k32_ReadFile(k32_GetStdHandle(STD_INPUT_HANDLE), buffer, sizeof(buffer), &read, NULL);
+    BOOL result = k32_ReadFile(k32_GetStdHandle(STD_INPUT_HANDLE), arguments->buffer,
+                               sizeof(arguments->buffer), &arguments->count, NULL);
 
-    qemu_test_check("read_end_of_input", result == TRUE && read == 0 && buffer[0] == 0x5A);
+    qemu_test_check("read_end_of_input",
+                    result == TRUE && arguments->count == 0 && arguments->buffer[0] == 0x5A);
     qemu_test_check("read_keeps_last_error", thread_last_error() == LAST_ERROR_SENTINEL);
 }
 
@@ -2667,7 +2774,7 @@ static void run_read_file_checks(const SuiteContext *context)
 
     qemu_test_check("app_read_result", process_exit_code() == 0);
 
-    check_read_after_program();
+    run_kernel_issued_checks(check_read_after_program);
 }
 
 /*

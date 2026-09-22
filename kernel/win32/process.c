@@ -325,6 +325,31 @@ AddressSpace *process_address_space(void)
     return &process_address_space_state;
 }
 
+bool process_user_readable(const void *pointer, uint32_t size)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL && user_range_readable(space, (uint32_t) (uintptr_t) pointer, size);
+}
+
+bool process_user_writable(const void *pointer, uint32_t size)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL && user_range_writable(space, (uint32_t) (uintptr_t) pointer, size);
+}
+
+user_access_result_t process_user_string(char *dest, size_t dest_size, const char *pointer)
+{
+    const VmSpace *space = process_space();
+
+    if (space == NULL) {
+        return UserAccessFault;
+    }
+
+    return user_copy_string(space, dest, dest_size, (uint32_t) (uintptr_t) pointer);
+}
+
 void process_set_image(PhysRange image)
 {
     process_image_base_address = image.base;

@@ -41,7 +41,9 @@ typedef uint16_t WCHAR;
  * The error codes kernel32-api-contract.md gives numbers for, as they are
  * needed. ERROR_ACCESS_DENIED is the contract's gap: a write to the stdin
  * handle is a valid handle in the wrong direction, which the contract leaves
- * unclassified and real Win32 calls access denied (ADR-015).
+ * unclassified and real Win32 calls access denied (ADR-015). ERROR_NOACCESS
+ * answers a pointer that is not null but that the program itself could not
+ * use, which is Win32's code for an invalid access to memory (ADR-057).
  */
 #define ERROR_SUCCESS 0
 #define ERROR_INVALID_FUNCTION 1
@@ -55,6 +57,7 @@ typedef uint16_t WCHAR;
 #define ERROR_PROC_NOT_FOUND 127
 #define ERROR_BAD_EXE_FORMAT 193
 #define ERROR_INVALID_ADDRESS 487
+#define ERROR_NOACCESS 998
 #define ERROR_INVALID_FLAGS 1004
 #define ERROR_DLL_INIT_FAILED 1114
 

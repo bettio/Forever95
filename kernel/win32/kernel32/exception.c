@@ -19,22 +19,30 @@
  * asks for deterministic diagnostics and EXCEPTION_EXECUTE_HANDLER, which lets
  * the caller's handler run; the marker is ADR-033.
  *
- * Both pointers are the caller's and are checked before use: with paging off a
- * null one reads low memory rather than faulting (ADR-031).
+ * Both pointers are the caller's and are checked before they are followed:
+ * one the program could not read counts as no record at all (ADR-031,
+ * ADR-057).
  */
 LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
 {
+    const EXCEPTION_RECORD *record = NULL;
+
+    if (process_user_readable(ExceptionInfo, sizeof(*ExceptionInfo)) &&
+        process_user_readable(ExceptionInfo->ExceptionRecord, sizeof(*record))) {
+        record = ExceptionInfo->ExceptionRecord;
+    }
+
     /* Anything the program has written but not ended stays ahead of this. */
     process_flush_output();
 
     serial_write("APP: unhandled_exception");
 
     /* Said outright rather than left blank, so each form has its own line. */
-    if (ExceptionInfo == NULL || ExceptionInfo->ExceptionRecord == NULL) {
+    if (record == NULL) {
         serial_write_line(" no_record");
     } else {
         serial_write(" code=");
-        serial_write_hex8(ExceptionInfo->ExceptionRecord->ExceptionCode);
+        serial_write_hex8(record->ExceptionCode);
         serial_putc('\n');
     }
 
