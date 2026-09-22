@@ -32,8 +32,6 @@ typedef struct User32Desktop
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
-    /* How many windows CW_USEDEFAULT has placed. */
-    uint32_t default_placed;
 } User32Desktop;
 
 /**

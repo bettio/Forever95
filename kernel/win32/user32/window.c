@@ -565,7 +565,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
     RECT placed = {X, Y, X + nWidth, Y + nHeight};
 
     if (X == GUI_USE_DEFAULT || nWidth == GUI_USE_DEFAULT) {
-        RECT fallback = gui_frame_default_window(state->default_placed++);
+        RECT fallback = gui_frame_default_window(gui_window_default_place(&state->windows));
 
         if (X == GUI_USE_DEFAULT) {
             placed.left = fallback.left;

@@ -80,6 +80,8 @@ typedef struct GuiWindows
      */
     uint8_t order[GUI_WINDOW_CAPACITY];
     uint32_t order_len;
+    /* How many windows CW_USEDEFAULT has placed since the desktop was empty. */
+    uint32_t default_placed;
 } GuiWindows;
 
 /**
@@ -128,6 +130,16 @@ GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor);
  * @brief How many windows exist, in every process together
  */
 uint32_t gui_window_live(const GuiWindows *windows);
+
+/**
+ * @brief Which place in CW_USEDEFAULT's cascade the window just created takes
+ *
+ * Windows 95 cascades from the top left for as long as it runs (Q06METR).
+ * Here the cascade starts again whenever the new window is the only one, so
+ * where a program's first window lands never depends on what ran before it
+ * (FOREVER95_CHOICE, ADR-078).
+ */
+uint32_t gui_window_default_place(GuiWindows *windows);
 
 /**
  * @brief Put a window on top of every other

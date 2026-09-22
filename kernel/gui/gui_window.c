@@ -46,6 +46,7 @@ void gui_windows_init(GuiWindows *windows)
     object_pool_init(&windows->pool, windows->slots, windows->storage, sizeof(GuiWindow),
                      GUI_WINDOW_CAPACITY);
     windows->order_len = 0;
+    windows->default_placed = 0;
 }
 
 static uint32_t slot_of(const GuiWindows *windows, const GuiWindow *window)
@@ -142,6 +143,15 @@ GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor)
 uint32_t gui_window_live(const GuiWindows *windows)
 {
     return object_pool_live(&windows->pool);
+}
+
+uint32_t gui_window_default_place(GuiWindows *windows)
+{
+    if (gui_window_live(windows) <= 1) {
+        windows->default_placed = 0;
+    }
+
+    return windows->default_placed++;
 }
 
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window)

@@ -222,6 +222,29 @@ static void test_stacking(void)
     host_expect_u32("and b is on top", gui_window_depth(&windows, b), 0);
 }
 
+/* CW_USEDEFAULT cascades, and starts again once the desktop has emptied. */
+static void test_default_places(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *first = gui_window_create(&windows, PID_A, TID_A);
+
+    host_expect_u32("the first window takes the first place", gui_window_default_place(&windows),
+                    0);
+    gui_window_create(&windows, PID_B, TID_A);
+    host_expect_u32("the next one cascades", gui_window_default_place(&windows), 1);
+
+    gui_window_release_owner(&windows, PID_B);
+    gui_window_create(&windows, PID_B, TID_A);
+    host_expect_u32("still, while another window is up", gui_window_default_place(&windows), 2);
+
+    gui_window_release_owner(&windows, PID_B);
+    gui_window_free(&windows, first->hwnd);
+    gui_window_create(&windows, PID_A, TID_A);
+    host_expect_u32("alone on an empty desktop it starts again", gui_window_default_place(&windows),
+                    0);
+}
+
 /* What a window shows is its rectangle less the visible windows above it. */
 static void test_visible_region(void)
 {
@@ -311,6 +334,7 @@ void test_gui_window(void)
     test_slot_reuse();
     test_window_owners();
     test_stacking();
+    test_default_places();
     test_visible_region();
     test_frame();
 }
