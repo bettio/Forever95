@@ -21,9 +21,16 @@
 # ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
 # <NAME>.<model>, labelled cpu<model>. QEMU's default model is otherwise the
 # one every test runs on (ADR-053).
+#
+# KERNEL names the kernel target to boot; the default is kernel.elf, the one
+# with the test controller. COMMAND_LINE replaces the suite name as the
+# kernel's command line, and DONE_MARKER the line that says the guest
+# finished well, for a kernel that has no suites and prints no verdict.
+# DIRECT boots through QEMU's own Multiboot loader even when an ISO could be
+# built, because the two paths hand the kernel different command lines.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;NEXT_APP;INPUT;MEMORY;ALSO_CPU"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT" "NAME;SUITE;APP;NEXT_APP;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER"
         "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -31,6 +38,12 @@ function(forever95_add_qemu_test)
     endif()
     if(NOT TEST_SUITE)
         set(TEST_SUITE "${TEST_NAME}")
+    endif()
+    if(NOT TEST_KERNEL)
+        set(TEST_KERNEL kernel.elf)
+    endif()
+    if(NOT TEST_COMMAND_LINE)
+        set(TEST_COMMAND_LINE "${TEST_SUITE}")
     endif()
 
     set(log_dir "${CMAKE_BINARY_DIR}/tests/logs")
@@ -44,6 +57,9 @@ function(forever95_add_qemu_test)
     endif()
     if(TEST_MEMORY)
         list(APPEND harness_args --memory ${TEST_MEMORY})
+    endif()
+    if(TEST_DONE_MARKER)
+        list(APPEND harness_args --done-marker "${TEST_DONE_MARKER}")
     endif()
 
     set(library_names "")
@@ -59,11 +75,12 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args --reject "${marker}")
     endforeach()
 
-    if(FOREVER95_CAN_BUILD_ISO)
+    if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT)
         set(iso_root "${CMAKE_BINARY_DIR}/tests/iso/${TEST_NAME}")
         set(iso_file "${CMAKE_BINARY_DIR}/tests/${TEST_NAME}.iso")
 
-        set(FOREVER95_TEST_SUITE "${TEST_SUITE}")
+        set(FOREVER95_KERNEL_FILE "${TEST_KERNEL}")
+        set(FOREVER95_COMMAND_LINE "${TEST_COMMAND_LINE}")
         set(FOREVER95_MODULE_LINE "")
         if(TEST_APP)
             string(APPEND FOREVER95_MODULE_LINE "    module /boot/APP.EXE APP.EXE\n")
@@ -81,7 +98,7 @@ function(forever95_add_qemu_test)
         configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
             "${iso_root}/boot/grub/grub.cfg" @ONLY)
 
-        set(iso_inputs kernel.elf "${iso_root}/boot/grub/grub.cfg")
+        set(iso_inputs ${TEST_KERNEL} "${iso_root}/boot/grub/grub.cfg")
         set(copy_app_command ${CMAKE_COMMAND} -E true)
         if(TEST_APP)
             set(copy_app_command
@@ -110,7 +127,7 @@ function(forever95_add_qemu_test)
         add_custom_command(
             OUTPUT "${iso_file}"
             COMMAND ${CMAKE_COMMAND} -E copy
-                    $<TARGET_FILE:kernel.elf> "${iso_root}/boot/kernel.elf"
+                    $<TARGET_FILE:${TEST_KERNEL}> "${iso_root}/boot/${TEST_KERNEL}"
             COMMAND ${copy_app_command}
             COMMAND ${copy_next_command}
             COMMAND ${copy_input_command}
@@ -130,8 +147,8 @@ function(forever95_add_qemu_test)
         # Without GRUB tooling, QEMU loads the Multiboot kernel directly and
         # passes the application as the single boot module.
         list(APPEND harness_args
-            --kernel $<TARGET_FILE:kernel.elf>
-            --append "${TEST_SUITE}")
+            --kernel $<TARGET_FILE:${TEST_KERNEL}>
+            --append "${TEST_COMMAND_LINE}")
         # QEMU takes several modules as one comma separated list, and passes
         # whatever follows a path as that module's command line.
         # A lone application keeps its bare path, the way it always has been
@@ -175,4 +192,16 @@ function(forever95_add_qemu_test)
             TIMEOUT ${FOREVER95_CTEST_TIMEOUT_SECONDS}
             LABELS "qemu;cpu${TEST_ALSO_CPU};${TEST_LABELS}")
     endif()
+endfunction()
+
+# forever95_add_runtime_test boots the kernel without the test controller
+# (ADR-063). It takes forever95_add_qemu_test's arguments except SUITE, and
+# the program's own output is the only evidence: a runtime kernel that
+# printed a check marker would have linked test code.
+function(forever95_add_runtime_test)
+    forever95_add_qemu_test(${ARGN}
+        KERNEL forever95.elf
+        COMMAND_LINE exit=qemu
+        DONE_MARKER "RUN: done"
+        REJECT "TEST_BEGIN:" "CHECK:" "BOOT_FAILED:")
 endfunction()

@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+"""Show that a kernel image links none of the test controller.
+
+The runtime kernel (ADR-063) is only a kernel without test code if nothing of
+kernel/test ended up in it, and a stray call is enough to pull a whole file in.
+The symbol table says what was linked, static functions included, so the
+audit reads that rather than the build description.
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+
+# Every file in kernel/test defines at least one of these: the controller's
+# API, the suite dispatcher, a suite (run_<name>_checks), and the context probe.
+TEST_SYMBOL = re.compile(r"^(qemu_test_|suites_|context_probe|run_.*_checks$)")
+
+
+def linked_symbols(nm, elf):
+    output = subprocess.run([nm, elf], check=True, capture_output=True, text=True).stdout
+    symbols = []
+    for line in output.splitlines():
+        fields = line.split()
+        if fields:
+            symbols.append(fields[-1])
+    return symbols
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--nm", required=True)
+    parser.add_argument("elf")
+    args = parser.parse_args()
+
+    found = sorted({s for s in linked_symbols(args.nm, args.elf) if TEST_SYMBOL.match(s)})
+
+    if found:
+        print("PROFILE_AUDIT: FAIL test_symbols=" + ",".join(found[:8]))
+        return 1
+
+    print("PROFILE_AUDIT: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

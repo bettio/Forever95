@@ -2319,7 +2319,7 @@ endif()
 
 set(FOREVER95_AUDIT_ARGUMENTS
     "${CMAKE_SOURCE_DIR}/tools/audit_i386.py"
-    --objdump "${CMAKE_OBJDUMP}" --elf $<TARGET_FILE:kernel.elf>)
+    --objdump "${CMAKE_OBJDUMP}" --elf $<TARGET_FILE:kernel.elf> $<TARGET_FILE:forever95.elf>)
 # TG14: programs run in ring 3. The purpose-built program reports its own
 # selectors, flags and thread block, which only it can see (ADR-058).
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
@@ -3302,6 +3302,58 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # The kernel without the test controller (ADR-063): it runs APP.EXE once,
+    # says how it ended, and stops. Only the program's own markers can appear.
+    forever95_add_runtime_test(
+        NAME runtime.hello
+        ALSO_CPU 486
+        APP "${FOREVER95_PLAIN_APP}"
+        LABELS "runtime;historical"
+        EXPECT
+            "BOOT: entered"
+            "APP: entered"
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
+    forever95_add_runtime_test(
+        NAME runtime.hello_direct
+        DIRECT
+        APP "${FOREVER95_PLAIN_APP}"
+        LABELS "runtime;historical"
+        EXPECT
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "APP_EXIT: 0"
+            "RUN: done")
+
+    forever95_add_runtime_test(
+        NAME runtime.threads
+        APP "${FOREVER95_W95T_T01THRD}"
+        LABELS "runtime;thread;historical"
+        EXPECT
+            "APP_STDOUT: W95T|T01THRD|PASS|thread_started=1|tid=0x"
+            "RUN: exited"
+            "RUN: done")
+
+    forever95_add_runtime_test(
+        NAME runtime.fault
+        APP "${FOREVER95_APP_RING3_NULL_FIXTURE}"
+        LABELS "runtime;process"
+        EXPECT
+            "USER_EXCEPTION: pid=1 tid="
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "RUN: faulted"
+            "RUN: done")
+
+    forever95_add_runtime_test(
+        NAME runtime.no_app
+        LABELS "runtime;negative"
+        EXPECT
+            "MODULE_COUNT: 0"
+            "RUN: no APP.EXE module"
+            "RUN: done")
 endif()
 
 # Read here, after the last fixture is defined, so that every one is audited.
@@ -3313,7 +3365,7 @@ endif()
 
 add_custom_target(check-i386
     COMMAND ${Python3_EXECUTABLE} ${FOREVER95_AUDIT_ARGUMENTS}
-    DEPENDS kernel.elf
+    DEPENDS kernel.elf forever95.elf
     COMMENT "Auditing for instructions later than the 80386"
     VERBATIM)
 
@@ -3341,3 +3393,25 @@ add_test(NAME build.i386_audit_rejects
 set_tests_properties(build.i386_audit_rejects PROPERTIES
     LABELS "audit"
     PASS_REGULAR_EXPRESSION "I386_AUDIT: FAIL forbidden=bswap,cmov,cmpxchg,cpuid,xmm\n")
+
+# The runtime kernel links no test code (ADR-063). The audit is run over the
+# test kernel as well, which must fail it, so that it is known to be able to.
+set(FOREVER95_PROFILE_AUDIT "${CMAKE_SOURCE_DIR}/tools/audit_profile.py" --nm "${CMAKE_NM}")
+
+add_custom_target(check-profile
+    COMMAND ${Python3_EXECUTABLE} ${FOREVER95_PROFILE_AUDIT} $<TARGET_FILE:forever95.elf>
+    DEPENDS forever95.elf
+    COMMENT "Checking that the runtime kernel links no test code"
+    VERBATIM)
+
+add_test(NAME build.profile_audit
+    COMMAND ${Python3_EXECUTABLE} ${FOREVER95_PROFILE_AUDIT} $<TARGET_FILE:forever95.elf>)
+set_tests_properties(build.profile_audit PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "PROFILE_AUDIT: PASS")
+
+add_test(NAME build.profile_audit_rejects
+    COMMAND ${Python3_EXECUTABLE} ${FOREVER95_PROFILE_AUDIT} $<TARGET_FILE:kernel.elf>)
+set_tests_properties(build.profile_audit_rejects PROPERTIES
+    LABELS "audit"
+    PASS_REGULAR_EXPRESSION "PROFILE_AUDIT: FAIL test_symbols=")

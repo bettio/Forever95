@@ -89,7 +89,7 @@ def run_guest(command, timeout):
     return b"".join(chunks).decode("utf-8", errors="replace"), timed_out
 
 
-def evaluate(output, timed_out, expect, reject, expect_failure):
+def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
     """Return a list of failure reasons; empty means the test passed.
 
     A marker named in expect is never also treated as an automatic failure, so
@@ -109,10 +109,10 @@ def evaluate(output, timed_out, expect, reject, expect_failure):
 
     if expect_failure:
         # The guest has to reach a conclusion; it just must not be success.
-        if PASS_MARKER in output:
-            failures.append(f"HOST_RESULT: unexpected {PASS_MARKER}")
-    elif PASS_MARKER not in output:
-        failures.append(f"HOST_RESULT: missing {PASS_MARKER}")
+        if done_marker in output:
+            failures.append(f"HOST_RESULT: unexpected {done_marker}")
+    elif done_marker not in output:
+        failures.append(f"HOST_RESULT: missing {done_marker}")
 
     for wanted in expect:
         if wanted not in output:
@@ -142,6 +142,10 @@ def main():
                         help="substring that must not appear (repeatable)")
     parser.add_argument("--expect-failure", action="store_true",
                         help="the guest must terminate without reporting success")
+    parser.add_argument("--done-marker", default=PASS_MARKER,
+                        help="what the guest prints when it has finished well; a "
+                             "kernel without the test controller has no verdict "
+                             "line of its own")
     args = parser.parse_args()
 
     if not args.iso and not args.kernel:
@@ -155,7 +159,7 @@ def main():
     log_path.write_text(output, encoding="utf-8")
 
     failures = evaluate(output, timed_out, args.expect, args.reject,
-                        args.expect_failure)
+                        args.expect_failure, args.done_marker)
     if not failures:
         return 0
 

@@ -135,9 +135,6 @@ static void read_boot_information(uint32_t multiboot_magic, uint32_t multiboot_i
         serial_write("MODULE_NAME: ");
         serial_write_line(application->name);
     }
-
-    report("app_module_found", application != NULL);
-    report("app_module_nonempty", application != NULL && boot_module_size(application) > 0);
 }
 
 /*

@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "boot_info.h"
 #include "init.h"
 #include "libk.h"
 #include "qemu_test.h"
@@ -45,6 +46,12 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
 
     qemu_test_begin(suite);
     kernel_init(multiboot_magic, multiboot_info_addr, report_check, &boot);
+
+    /* Every test boot but one supplies a program, so its absence is a finding. */
+    const BootModule *application = boot_info_find_application(&boot.boot_info);
+    qemu_test_check("app_module_found", application != NULL);
+    qemu_test_check("app_module_nonempty",
+                    application != NULL && boot_module_size(application) > 0);
 
     SuiteContext context = {&boot.boot_info, &boot.allocator, &boot.catalog};
     suites_run(suite, &context);

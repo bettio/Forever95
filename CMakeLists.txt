@@ -50,7 +50,9 @@ set(FOREVER95_KERNEL_FLAGS
     -Werror=implicit-function-declaration
     -g)
 
-add_executable(kernel.elf
+# Everything but an entry point. The test kernel adds the controller and its
+# suites to it; the plain kernel adds only the code that runs APP.EXE once.
+add_library(forever95_core OBJECT
     kernel/arch/i386/boot.S
     kernel/arch/i386/context.S
     kernel/arch/i386/exceptions.S
@@ -88,10 +90,6 @@ add_executable(kernel.elf
     kernel/pe/reloc.c
     kernel/pe/exports.c
     kernel/pe/validate.c
-    kernel/test/qemu_test.c
-    kernel/test/context_probe.S
-    kernel/test/suites.c
-    kernel/test/test_main.c
     kernel/win32/codepage.c
     kernel/win32/exports.c
     kernel/win32/handles.c
@@ -120,7 +118,7 @@ add_executable(kernel.elf
     kernel/win32/thread_pool.c
     kernel/win32/user_startup.S)
 
-target_include_directories(kernel.elf PRIVATE
+target_include_directories(forever95_core PUBLIC
     kernel
     kernel/arch/i386
     kernel/boot
@@ -128,28 +126,43 @@ target_include_directories(kernel.elf PRIVATE
     kernel/libk
     kernel/mm
     kernel/pe
-    kernel/test
     kernel/win32
     kernel/win32/kernel32)
 
-target_compile_options(kernel.elf PRIVATE ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
-target_compile_definitions(kernel.elf PRIVATE CONFIG_QEMU_TEST=1)
+target_compile_options(forever95_core PUBLIC ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
 
-target_link_options(kernel.elf PRIVATE
-    -nostdlib
-    -static
-    ${FOREVER95_KERNEL_FLAGS}
-    -T "${CMAKE_SOURCE_DIR}/linker/kernel.ld"
-    -Wl,-Map,kernel.map)
+function(forever95_add_kernel name)
+    add_executable(${name} ${ARGN})
+    target_link_libraries(${name} PRIVATE forever95_core)
+    get_filename_component(stem "${name}" NAME_WE)
+    target_link_options(${name} PRIVATE
+        -nostdlib
+        -static
+        ${FOREVER95_KERNEL_FLAGS}
+        -T "${CMAKE_SOURCE_DIR}/linker/kernel.ld"
+        -Wl,-Map,${stem}.map)
+    set_target_properties(${name} PROPERTIES LINK_DEPENDS "${CMAKE_SOURCE_DIR}/linker/kernel.ld")
+endfunction()
 
-set_target_properties(kernel.elf PROPERTIES LINK_DEPENDS "${CMAKE_SOURCE_DIR}/linker/kernel.ld")
+# test-serial: every suite, selected by the last word of the command line.
+forever95_add_kernel(kernel.elf
+    kernel/test/qemu_test.c
+    kernel/test/context_probe.S
+    kernel/test/suites.c
+    kernel/test/test_main.c)
+target_include_directories(kernel.elf PRIVATE kernel/test)
+
+# dev-serial: no test controller linked at all (ADR-063).
+forever95_add_kernel(forever95.elf
+    kernel/run_main.c)
 
 # A misplaced Multiboot header only shows up as a silent boot failure, so the
 # image is checked before anything tries to run it.
 if(FOREVER95_GRUB_FILE)
     add_custom_target(check-multiboot
         COMMAND "${FOREVER95_GRUB_FILE}" --is-x86-multiboot $<TARGET_FILE:kernel.elf>
-        DEPENDS kernel.elf
+        COMMAND "${FOREVER95_GRUB_FILE}" --is-x86-multiboot $<TARGET_FILE:forever95.elf>
+        DEPENDS kernel.elf forever95.elf
         COMMENT "Checking Multiboot v1 header"
         VERBATIM)
 else()
@@ -161,13 +174,13 @@ endif()
 # Any compiler helper routine the kernel pulls in has to be a deliberate
 # decision, so unresolved symbols are surfaced rather than silently linked.
 add_custom_target(check-undefined
-    COMMAND "${CMAKE_NM}" -u $<TARGET_FILE:kernel.elf>
-    DEPENDS kernel.elf
-    COMMENT "Listing undefined symbols in kernel.elf"
+    COMMAND "${CMAKE_NM}" -u $<TARGET_FILE:kernel.elf> $<TARGET_FILE:forever95.elf>
+    DEPENDS kernel.elf forever95.elf
+    COMMENT "Listing undefined symbols in both kernels"
     VERBATIM)
 
 add_custom_target(images ALL)
-add_dependencies(images kernel.elf)
+add_dependencies(images kernel.elf forever95.elf)
 
 if(FOREVER95_CLANG_FORMAT)
     file(GLOB_RECURSE FOREVER95_FORMAT_SOURCES

@@ -1,0 +1,107 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "boot_info.h"
+#include "boot_objects.h"
+#include "init.h"
+#include "process.h"
+#include "process_report.h"
+#include "process_spawn.h"
+#include "serial.h"
+#include "shutdown.h"
+
+/*
+ * A kernel without the test controller runs APP.EXE once and stops. The
+ * word below on the command line lets the harness end QEMU once it has;
+ * without it the machine halts, as it would on hardware with no such device.
+ */
+#define EXIT_QEMU_WORD "exit=qemu"
+
+/* Too large for the kernel stack, and there is exactly one bring-up. */
+static KernelBoot boot;
+
+/* Bring-up that works needs no commentary; one step that did not does. */
+static void report_failure(const char *name, bool passed)
+{
+    if (!passed) {
+        serial_write("BOOT_FAILED: ");
+        serial_write_line(name);
+    }
+}
+
+static const char *outcome_name(process_outcome_t outcome)
+{
+    switch (outcome) {
+    case ProcessExited:
+        return "exited";
+    case ProcessFailed:
+        return "failed";
+    case ProcessFaulted:
+        return "faulted";
+    case ProcessParked:
+        return "parked";
+    case ProcessStalled:
+        return "stalled";
+    }
+
+    return "unknown";
+}
+
+static void run_application(void)
+{
+    const BootObject *input = boot_objects_find(&boot.catalog, BOOT_INPUT_MODULE_NAME);
+    Win32Process *process = NULL;
+    pe_error_t load_error = PeOk;
+
+    process_spawn_error_t spawned = process_spawn_boot_object(
+        &boot.catalog, &boot.allocator, BOOT_APPLICATION_MODULE_NAME, input, &process, &load_error);
+
+    switch (spawned) {
+    case ProcessSpawnOk:
+        break;
+    case ProcessSpawnNotFound:
+        serial_write_line("RUN: no " BOOT_APPLICATION_MODULE_NAME " module");
+        return;
+    case ProcessSpawnLoadFailed:
+        process_report_load_error(load_error);
+        process_reap(process);
+        return;
+    case ProcessSpawnPoolFull:
+    case ProcessSpawnNoMemory:
+    case ProcessSpawnBadName:
+        serial_write_line("RUN: no room for the process");
+        return;
+    }
+
+    process_outcome_t outcome = process_start(process);
+
+    serial_write("RUN: ");
+    serial_write_line(outcome_name(outcome));
+
+    if (outcome == ProcessExited) {
+        process_report_exit();
+    }
+
+    process_reap(process);
+}
+
+void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr);
+
+void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
+{
+    serial_init();
+    shutdown_use_debug_exit(
+        kernel_command_has_word(multiboot_magic, multiboot_info_addr, EXIT_QEMU_WORD));
+
+    kernel_init(multiboot_magic, multiboot_info_addr, report_failure, &boot);
+    run_application();
+
+    serial_write_line("RUN: done");
+    shutdown_exit(SHUTDOWN_EXIT_SUCCESS);
+}
