@@ -11,6 +11,7 @@
 #include "boot_memory.h"
 #include "boot_objects.h"
 #include "cpu.h"
+#include "fpu.h"
 #include "gdt.h"
 #include "idt.h"
 #include "k32_image.h"
@@ -223,11 +224,13 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
     pic_init();
+    fpu_init();
 
     qemu_test_check("gdt", gdt_is_installed());
     qemu_test_check("gdt_prabi", is_descriptor_table_prabi());
     qemu_test_check("idt", idt_is_installed());
     qemu_test_check("pic", pic_is_masked());
+    qemu_test_check("x87_present", fpu_is_present());
     qemu_test_check("stack", is_stack_in_bounds());
 
     report_boot_information(multiboot_magic, multiboot_info_addr);

@@ -28,7 +28,9 @@ forever95_report_tools()
 
 # -march=i386 keeps the generated code inside the 80386 instruction set, and
 # the stack boundary options restore the 4-byte alignment of the pre-SSE ABI
-# that Windows 95 era binaries were built against.
+# that Windows 95 era binaries were built against. -mno-80387 keeps kernel C
+# off the x87, which holds the running program's state between two thread
+# switches (ADR-061).
 set(FOREVER95_KERNEL_FLAGS
     -ffreestanding
     -fno-stack-protector
@@ -36,6 +38,7 @@ set(FOREVER95_KERNEL_FLAGS
     -fno-pie
     -march=i386
     -m32
+    -mno-80387
     -mno-mmx
     -mno-sse
     -mno-sse2
@@ -51,6 +54,7 @@ add_executable(kernel.elf
     kernel/arch/i386/boot.S
     kernel/arch/i386/context.S
     kernel/arch/i386/exceptions.S
+    kernel/arch/i386/fpu.c
     kernel/arch/i386/gdt.c
     kernel/arch/i386/idt.c
     kernel/arch/i386/paging.c

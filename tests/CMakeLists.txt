@@ -139,6 +139,7 @@ forever95_add_qemu_test(
         "CHECK: gdt_prabi PASS"
         "CHECK: idt PASS"
         "CHECK: pic PASS"
+        "CHECK: x87_present PASS"
         "CHECK: stack PASS"
         "CHECK: kernel_space PASS"
         "PAGING: enabled cr3="
