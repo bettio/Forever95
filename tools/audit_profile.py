@@ -3,12 +3,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 
-"""Show that a kernel image links none of the test controller.
+"""Show that a kernel image links none of the test controller, or no GUI.
 
 The runtime kernel (ADR-063) is only a kernel without test code if nothing of
 kernel/test ended up in it, and a stray call is enough to pull a whole file in.
-The symbol table says what was linked, static functions included, so the
-audit reads that rather than the build description.
+The same holds for a serial build and the graphics code (ADR-068). The symbol
+table says what was linked, static functions included, so the audit reads
+that rather than the build description.
 """
 
 import argparse
@@ -19,6 +20,14 @@ import sys
 # Every file in kernel/test defines at least one of these: the controller's
 # API, the suite dispatcher, a suite (run_<name>_checks), and the context probe.
 TEST_SYMBOL = re.compile(r"^(qemu_test_|suites_|context_probe|run_.*_checks$)")
+
+# The public prefixes of kernel/gfx, kernel/display and the hash they need.
+GUI_SYMBOL = re.compile(r"^(gfx_|memfb_|lfb_|display_|sha256_)")
+
+PROFILES = {
+    "test": ("PROFILE_AUDIT", "test_symbols", TEST_SYMBOL),
+    "gui": ("SERIAL_AUDIT", "gui_symbols", GUI_SYMBOL),
+}
 
 
 def linked_symbols(nm, elf):
@@ -34,16 +43,21 @@ def linked_symbols(nm, elf):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nm", required=True)
-    parser.add_argument("elf")
+    parser.add_argument("--forbid", choices=sorted(PROFILES), default="test",
+                        help="what the image must not link")
+    parser.add_argument("elf", nargs="+")
     args = parser.parse_args()
 
-    found = sorted({s for s in linked_symbols(args.nm, args.elf) if TEST_SYMBOL.match(s)})
+    marker, label, pattern = PROFILES[args.forbid]
+    found = set()
+    for elf in args.elf:
+        found.update(s for s in linked_symbols(args.nm, elf) if pattern.match(s))
 
     if found:
-        print("PROFILE_AUDIT: FAIL test_symbols=" + ",".join(found[:8]))
+        print(f"{marker}: FAIL {label}=" + ",".join(sorted(found)[:8]))
         return 1
 
-    print("PROFILE_AUDIT: PASS")
+    print(f"{marker}: PASS")
     return 0
 
 

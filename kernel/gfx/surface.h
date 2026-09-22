@@ -93,6 +93,15 @@ gfx_surface_result_t gfx_surface_init(GfxSurface *out, void *pixels, uint32_t wi
                                       uint32_t height, uint32_t pitch, const GfxFormat *format);
 
 /**
+ * @brief Check everything gfx_surface_init does except the pixels themselves
+ *
+ * A backend uses this before it allocates or maps anything, and can then
+ * take pitch * height bytes knowing the product does not overflow.
+ */
+gfx_surface_result_t gfx_surface_check_layout(uint32_t width, uint32_t height, uint32_t pitch,
+                                              const GfxFormat *format);
+
+/**
  * @brief Check a format without any pixels
  *
  * A backend uses this to explain a refusal before it maps anything.

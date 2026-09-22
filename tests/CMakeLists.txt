@@ -2,6 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 
+# Scene A (kernel/test/gfx_scene.c) as the renderer draws it, 640x480, hashed
+# as its PPM pixel data. The host tests and the guest are both held to it, and
+# it changes only when the scene, the renderer or the font does; a new value
+# is looked at before it goes in (ADR-070).
+set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
+
 # Host-native tests cover the parts of the kernel that are pure functions over
 # a buffer, giving fast feedback without booting anything.
 find_program(FOREVER95_HOST_CC NAMES cc gcc clang)
@@ -41,6 +47,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_sha256.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_hash.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_text.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_scene.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -74,9 +81,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/hash.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/font.c"
-        "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c")
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c"
+        "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -92,6 +100,7 @@ if(FOREVER95_HOST_CC)
         OUTPUT "${host_test_binary}"
         COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -g
                 "-DFOREVER95_FIXTURE_DIR=${CMAKE_SOURCE_DIR}/tests/fixtures"
+                "-DFOREVER95_SCENE_PRIMITIVES_SHA256=\"${FOREVER95_SCENE_PRIMITIVES_SHA256}\""
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
                 -I "${CMAKE_SOURCE_DIR}/kernel/boot"
                 -I "${CMAKE_SOURCE_DIR}/kernel/mm"
@@ -101,6 +110,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -I "${FOREVER95_GENERATED_DIR}"
+                -I "${CMAKE_SOURCE_DIR}/kernel/test"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${FOREVER95_FONT_INC}"
@@ -3443,6 +3453,25 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done")
 endif()
 
+# Graphics (ADR-068): only a GUI build has any. Scene A is held to the hash
+# the host tests are held to, on the guest's own compiler and CPU.
+if(FOREVER95_GUI)
+    forever95_add_qemu_test(
+        NAME gfx.memfb
+        ALSO_CPU 486
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "gfx"
+        EXPECT
+            "CHECK: memfb_created PASS"
+            "CHECK: scene_probes PASS"
+            "GUI_FRAME_HASH: scene=primitives fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "CHECK: hash_repeatable PASS"
+            "CHECK: hash_pitch_independent PASS"
+            "CHECK: padding_untouched PASS"
+            "CHECK: memfb_released PASS"
+            "TEST_RESULT: PASS")
+endif()
+
 # Read here, after the last fixture is defined, so that every one is audited.
 get_property(FOREVER95_AUDIT_PE_FILES GLOBAL PROPERTY FOREVER95_AUDIT_PE_FILES)
 if(FOREVER95_AUDIT_PE_FILES AND FOREVER95_FIXTURE_OBJDUMP)
@@ -3502,3 +3531,32 @@ add_test(NAME build.profile_audit_rejects
 set_tests_properties(build.profile_audit_rejects PROPERTIES
     LABELS "audit"
     PASS_REGULAR_EXPRESSION "PROFILE_AUDIT: FAIL test_symbols=")
+
+# A serial build links no graphics code (ADR-068). A GUI build's kernels must
+# fail the same audit, so that it is known to be able to.
+set(FOREVER95_SERIAL_AUDIT ${FOREVER95_PROFILE_AUDIT} --forbid gui
+    $<TARGET_FILE:kernel.elf> $<TARGET_FILE:forever95.elf>)
+
+if(FOREVER95_GUI)
+    add_custom_target(check-serial
+        COMMAND ${CMAKE_COMMAND} -E echo "check-serial: a GUI build, nothing to check"
+        VERBATIM)
+
+    add_test(NAME build.serial_audit_rejects
+        COMMAND ${Python3_EXECUTABLE} ${FOREVER95_SERIAL_AUDIT})
+    set_tests_properties(build.serial_audit_rejects PROPERTIES
+        LABELS "audit"
+        PASS_REGULAR_EXPRESSION "SERIAL_AUDIT: FAIL gui_symbols=")
+else()
+    add_custom_target(check-serial
+        COMMAND ${Python3_EXECUTABLE} ${FOREVER95_SERIAL_AUDIT}
+        DEPENDS kernel.elf forever95.elf
+        COMMENT "Checking that a serial build links no graphics code"
+        VERBATIM)
+
+    add_test(NAME build.serial_audit
+        COMMAND ${Python3_EXECUTABLE} ${FOREVER95_SERIAL_AUDIT})
+    set_tests_properties(build.serial_audit PROPERTIES
+        LABELS "audit"
+        PASS_REGULAR_EXPRESSION "SERIAL_AUDIT: PASS")
+endif()

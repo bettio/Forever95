@@ -51,13 +51,9 @@ gfx_surface_result_t gfx_format_check(const GfxFormat *format)
     return GfxSurfaceOk;
 }
 
-gfx_surface_result_t gfx_surface_init(GfxSurface *out, void *pixels, uint32_t width,
-                                      uint32_t height, uint32_t pitch, const GfxFormat *format)
+gfx_surface_result_t gfx_surface_check_layout(uint32_t width, uint32_t height, uint32_t pitch,
+                                              const GfxFormat *format)
 {
-    if (pixels == NULL) {
-        return GfxSurfaceNoPixels;
-    }
-
     if (width == 0 || height == 0) {
         return GfxSurfaceEmpty;
     }
@@ -68,7 +64,7 @@ gfx_surface_result_t gfx_surface_init(GfxSurface *out, void *pixels, uint32_t wi
     }
 
     /* Rows are written a whole pixel at a time. */
-    if (((uintptr_t) pixels % GFX_BYTES_PER_PIXEL) != 0 || (pitch % GFX_BYTES_PER_PIXEL) != 0) {
+    if ((pitch % GFX_BYTES_PER_PIXEL) != 0) {
         return GfxSurfaceMisaligned;
     }
 
@@ -78,6 +74,25 @@ gfx_surface_result_t gfx_surface_init(GfxSurface *out, void *pixels, uint32_t wi
 
     if (height > UINT32_MAX / pitch) {
         return GfxSurfaceTooLarge;
+    }
+
+    return GfxSurfaceOk;
+}
+
+gfx_surface_result_t gfx_surface_init(GfxSurface *out, void *pixels, uint32_t width,
+                                      uint32_t height, uint32_t pitch, const GfxFormat *format)
+{
+    if (pixels == NULL) {
+        return GfxSurfaceNoPixels;
+    }
+
+    gfx_surface_result_t layout = gfx_surface_check_layout(width, height, pitch, format);
+    if (layout != GfxSurfaceOk) {
+        return layout;
+    }
+
+    if (((uintptr_t) pixels % GFX_BYTES_PER_PIXEL) != 0) {
+        return GfxSurfaceMisaligned;
     }
 
     out->pixels = pixels;

@@ -27,8 +27,7 @@ set(FOREVER95_CTEST_TIMEOUT_SECONDS 15 CACHE STRING "Outer CTest timeout, second
 forever95_report_tools()
 
 # The GUI is optional from its first line of code: a serial build must never
-# depend on it. Nothing uses CONFIG_GUI yet; the graphics work adds the first
-# code behind it.
+# depend on it.
 option(FOREVER95_GUI "Build the GUI subsystem into both kernels" OFF)
 message(STATUS "Forever95 GUI: ${FOREVER95_GUI}")
 
@@ -162,8 +161,23 @@ target_include_directories(forever95_core PUBLIC
     kernel/win32/kernel32)
 
 target_compile_options(forever95_core PUBLIC ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
+# A serial build links none of the graphics code, and check-serial holds it
+# to that (ADR-068).
 if(FOREVER95_GUI)
     target_compile_definitions(forever95_core PUBLIC CONFIG_GUI=1)
+    target_sources(forever95_core PRIVATE
+        kernel/display/memfb.c
+        kernel/gfx/draw.c
+        kernel/gfx/font.c
+        kernel/gfx/hash.c
+        kernel/gfx/surface.c
+        kernel/gfx/text.c
+        kernel/libk/sha256.c)
+    target_include_directories(forever95_core PUBLIC
+        kernel/display
+        kernel/gfx
+        "${FOREVER95_GENERATED_DIR}")
+    add_dependencies(forever95_core gfx_font)
 endif()
 
 function(forever95_add_kernel name)
@@ -186,6 +200,11 @@ forever95_add_kernel(kernel.elf
     kernel/test/suites.c
     kernel/test/test_main.c)
 target_include_directories(kernel.elf PRIVATE kernel/test)
+if(FOREVER95_GUI)
+    target_sources(kernel.elf PRIVATE
+        kernel/test/gfx_scene.c
+        kernel/test/gfx_suites.c)
+endif()
 
 # dev-serial: no test controller linked at all (ADR-063).
 forever95_add_kernel(forever95.elf

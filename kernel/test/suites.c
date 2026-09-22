@@ -42,6 +42,10 @@
 #include "thread.h"
 #include "user_startup.h"
 
+#ifdef CONFIG_GUI
+#include "gfx_suites.h"
+#endif
+
 #define EXCEPTION_SUITE "boot.exception"
 
 #define FAULT_SUITE "boot.fault"
@@ -6037,6 +6041,11 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, PROCESS_REPEAT_SUITE) == 0) {
         run_repeat_checks(context);
     }
+#ifdef CONFIG_GUI
+    else {
+        gfx_suites_run(name, context);
+    }
+#endif
 
     finish_program(context);
 }

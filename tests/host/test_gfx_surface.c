@@ -149,6 +149,10 @@ static void test_refusals(void)
     host_expect("span past 4 GiB", gfx_surface_init(&surface, storage, 0x10000, 0x10000, 0x40000,
                                                     xrgb) == GfxSurfaceTooLarge);
     host_expect("a refusal writes nothing", surface.pixels == NULL);
+    host_expect("layout alone accepted",
+                gfx_surface_check_layout(640, 480, 2560, xrgb) == GfxSurfaceOk);
+    host_expect("layout alone refused",
+                gfx_surface_check_layout(0x10000, 0x10000, 0x40000, xrgb) == GfxSurfaceTooLarge);
 
     GfxFormat format = *xrgb;
     format.bits_per_pixel = 24;
