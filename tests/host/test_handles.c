@@ -144,15 +144,79 @@ static void test_remove(void)
     host_expect("remove rejects zero", !win32_handle_remove(&table, 0));
     host_expect("remove rejects unaligned", !win32_handle_remove(&table, input + 1));
     host_expect("remove rejects INVALID_HANDLE_VALUE", !win32_handle_remove(&table, 0xFFFFFFFFU));
+}
 
-    uint32_t reissued = win32_handle_insert(&table, Win32HandleCharOutput, &spare_object);
+static void test_first_values(void)
+{
+    Win32HandleTable table;
 
-    host_expect("freed slot is issued again", reissued == output);
+    win32_handle_table_init(&table);
 
-    entry = win32_handle_lookup(&table, reissued);
+    /* The standard handles a boot has always issued, which nothing should see change. */
+    host_expect_u32("first", win32_handle_insert(&table, Win32HandleCharInput, &input_object),
+                    0x104);
+    host_expect_u32("second", win32_handle_insert(&table, Win32HandleCharOutput, &output_object),
+                    0x108);
+    host_expect_u32("third", win32_handle_insert(&table, Win32HandleCharOutput, &spare_object),
+                    0x10C);
+}
 
-    host_expect("reissued value names the new object",
+/*
+ * The slot a closed handle held comes back only after every other free one,
+ * and then under a value of its own: the closed value never names the object
+ * that took its place.
+ */
+static void test_stale_value(void)
+{
+    Win32HandleTable table;
+
+    win32_handle_table_init(&table);
+
+    uint32_t closed = win32_handle_insert(&table, Win32HandleCharOutput, &output_object);
+
+    win32_handle_remove(&table, closed);
+
+    uint32_t reissued = WIN32_HANDLE_NONE;
+
+    for (size_t i = 0; i < WIN32_HANDLE_CAPACITY; i++) {
+        reissued = win32_handle_insert(&table, Win32HandleCharOutput, &spare_object);
+    }
+
+    host_expect("the table filled", reissued != WIN32_HANDLE_NONE);
+    host_expect("the same slot", (reissued & 0xFFF) == (closed & 0xFFF));
+    host_expect("under a new value", reissued != closed);
+    host_expect("the closed value names nothing", win32_handle_lookup(&table, closed) == NULL);
+    host_expect("the closed value closes nothing", !win32_handle_remove(&table, closed));
+
+    const Win32HandleEntry *entry = win32_handle_lookup(&table, reissued);
+
+    host_expect("the new value names the new object",
                 entry != NULL && entry->object == &spare_object);
+    host_expect("a value past any generation is refused",
+                win32_handle_lookup(&table, reissued | 0xF0000000U) == NULL);
+}
+
+/* A slot whose values have all been used is never issued again. */
+static void test_retired_slot(void)
+{
+    Win32HandleTable table;
+
+    win32_handle_table_init(&table);
+    table.slots[0].generation = OBJECT_POOL_GENERATION_MAX;
+
+    uint32_t last = win32_handle_insert(&table, Win32HandleCharOutput, &output_object);
+
+    host_expect_u32("the last value slot 0 has", last, 0x0FFFF104);
+    host_expect("closed", win32_handle_remove(&table, last));
+
+    size_t issued = 0;
+
+    while (win32_handle_insert(&table, Win32HandleCharOutput, &spare_object) != WIN32_HANDLE_NONE) {
+        issued++;
+    }
+
+    host_expect_u32("one slot fewer", (uint32_t) issued, WIN32_HANDLE_CAPACITY - 1);
+    host_expect("the last value stays closed", win32_handle_lookup(&table, last) == NULL);
 }
 
 void test_handles(void)
@@ -163,4 +227,7 @@ void test_handles(void)
     test_exhaustion();
     test_reinit_invalidates();
     test_remove();
+    test_first_values();
+    test_stale_value();
+    test_retired_slot();
 }

@@ -266,6 +266,9 @@
  */
 #define USER_COPY_LIFETIME_SUITE "user.copy_lifetime"
 
+/* TG20: a closed handle's value never names the object that reuses its slot. */
+#define HANDLE_STALE_SUITE "handle.stale"
+
 /*
  * TG18, and the end of the protected-runtime specification (section 26):
  * every part of it in one boot, one program or pair after another, each held
@@ -5383,6 +5386,16 @@ static const StatusCheck copy_lifetime_checks[] = {
 
 #define COPY_LIFETIME_CHECKS_LEN (sizeof(copy_lifetime_checks) / sizeof(copy_lifetime_checks[0]))
 
+static const StatusCheck handle_stale_checks[] = {
+    {"handle_slot_reused", APP_HANDLE_REUSED},
+    {"handle_value_distinct", APP_HANDLE_DISTINCT},
+    {"handle_stale_refused", APP_HANDLE_STALE_REFUSED},
+    {"handle_new_works", APP_HANDLE_NEW_WORKS},
+    {"handle_type_checked", APP_HANDLE_TYPE_CHECKED},
+};
+
+#define HANDLE_STALE_CHECKS_LEN (sizeof(handle_stale_checks) / sizeof(handle_stale_checks[0]))
+
 /* Every thread and frame a finished process had, given back by its reap. */
 static void check_reaped(const SuiteContext *context, Win32Process *const *processes,
                          size_t processes_len, PhysSnapshot baseline)
@@ -5498,6 +5511,17 @@ static void run_user_copy_lifetime_checks(const SuiteContext *context)
     Win32Process *process =
         run_status_program(context, copy_lifetime_checks, COPY_LIFETIME_CHECKS_LEN);
     syscall_allow_copy_probe(false);
+
+    if (process != NULL) {
+        check_reaped(context, &process, 1, baseline);
+    }
+}
+
+static void run_handle_stale_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process =
+        run_status_program(context, handle_stale_checks, HANDLE_STALE_CHECKS_LEN);
 
     if (process != NULL) {
         check_reaped(context, &process, 1, baseline);
@@ -5963,6 +5987,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_thread_fault_isolated_checks(context);
     } else if (strcmp(name, USER_COPY_LIFETIME_SUITE) == 0) {
         run_user_copy_lifetime_checks(context);
+    } else if (strcmp(name, HANDLE_STALE_SUITE) == 0) {
+        run_handle_stale_checks(context);
     } else if (strcmp(name, FINISH_LINE_SUITE) == 0) {
         run_finish_line_checks(context);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {

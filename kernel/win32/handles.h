@@ -15,6 +15,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "object_pool.h"
+
 /*
  * The per-process pool the protected-runtime specification fixes as
  * MAX_HANDLES_PER_PROCESS: three standard streams leave the rest to thread
@@ -29,10 +31,17 @@ extern "C" {
  * descriptor and get away with it. They start well clear of those, and 0 is
  * left free deliberately so that it can mean "no handle" everywhere inside the
  * kernel without ever colliding with a real one.
+ *
+ * The low bits name the slot and the bits above them its generation
+ * (ADR-066), which is 0 the first time a slot is used: so a boot's first
+ * handles are still 0x104, 0x108 and 0x10C. A closed value never names
+ * anything again. The top bits stay clear, so no value is negative or
+ * INVALID_HANDLE_VALUE.
  */
 #define WIN32_HANDLE_BASE 0x104
 #define WIN32_HANDLE_STRIDE 4
 #define WIN32_HANDLE_NONE 0
+#define WIN32_HANDLE_SLOT_BITS 12
 
 typedef enum
 {
@@ -45,11 +54,16 @@ typedef struct
 {
     win32_handle_type_t type;
     void *object;
-    bool used;
 } Win32HandleEntry;
 
+/*
+ * The pool points into the table's own arrays, so a table works where it was
+ * initialized and must not be copied.
+ */
 typedef struct
 {
+    ObjectPool pool;
+    ObjectPoolSlot slots[WIN32_HANDLE_CAPACITY];
     Win32HandleEntry entries[WIN32_HANDLE_CAPACITY];
 } Win32HandleTable;
 
@@ -83,8 +97,8 @@ const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint3
  * @brief Stop a handle value from naming its object
  *
  * The object itself is untouched: the table only ever held it by reference.
- * The slot becomes free, so a later insert may issue the same value again,
- * which is what Win32 does with a closed handle's value too.
+ * The slot becomes free, and a later insert that reuses it issues a value of
+ * its own: the closed one never names anything again.
  *
  * @param table Table to remove from
  * @param handle Value as the application passed it, trusted for nothing

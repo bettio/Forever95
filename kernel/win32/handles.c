@@ -7,94 +7,91 @@
 #include "handles.h"
 
 /*
- * An index and a handle value are different things and the conversion is the
- * whole of the encoding, so it lives in one place rather than being spelled
- * out at each use. Nothing outside this file is entitled to know that a handle
- * is an index at all.
+ * Every handle in a table is the process's own, so the pool's owner is the
+ * table and does not tell entries apart.
  */
-static uint32_t handle_for_index(size_t index)
+#define TABLE_OWNER 0U
+
+#define SLOT_MASK ((1U << WIN32_HANDLE_SLOT_BITS) - 1U)
+
+_Static_assert(WIN32_HANDLE_BASE + WIN32_HANDLE_CAPACITY * WIN32_HANDLE_STRIDE <= SLOT_MASK,
+               "every slot's value fits below the generation");
+_Static_assert(OBJECT_POOL_GENERATION_MAX < (1U << (32 - WIN32_HANDLE_SLOT_BITS - 4)),
+               "the top four bits of a value stay clear");
+
+/*
+ * A reference and a handle value are different things and the conversion is
+ * the whole of the encoding, so it lives in one place rather than being
+ * spelled out at each use. Nothing outside this file is entitled to know that
+ * a handle is a slot at all.
+ */
+static uint32_t handle_for_ref(ObjectPoolRef ref)
 {
-    return (uint32_t) (WIN32_HANDLE_BASE + index * WIN32_HANDLE_STRIDE);
-}
-
-void win32_handle_table_init(Win32HandleTable *table)
-{
-    /* Written out rather than memset: this file is compiled for the host too,
-     * where the kernel's own memset is not linked in. */
-    for (size_t index = 0; index < WIN32_HANDLE_CAPACITY; index++) {
-        table->entries[index].type = Win32HandleCharInput;
-        table->entries[index].object = NULL;
-        table->entries[index].used = false;
-    }
-}
-
-uint32_t win32_handle_insert(Win32HandleTable *table, win32_handle_type_t type, void *object)
-{
-    for (size_t index = 0; index < WIN32_HANDLE_CAPACITY; index++) {
-        if (table->entries[index].used) {
-            continue;
-        }
-
-        table->entries[index].type = type;
-        table->entries[index].object = object;
-        table->entries[index].used = true;
-
-        return handle_for_index(index);
-    }
-
-    return WIN32_HANDLE_NONE;
+    return (ref.generation << WIN32_HANDLE_SLOT_BITS) |
+           (uint32_t) (WIN32_HANDLE_BASE + ref.index * WIN32_HANDLE_STRIDE);
 }
 
 /*
  * The value arrived from the application, so every property the encoding gives
- * it has to be proven again here: in range, on a stride boundary, and naming an
- * entry that is live. Subtracting first would wrap for the small values a C
- * runtime is most likely to try.
+ * it has to be proven again here: in range and on a stride boundary. Whether
+ * the slot is live, and at that generation, is the pool's to say. Subtracting
+ * first would wrap for the small values a C runtime is most likely to try.
  */
-static bool live_index_for_handle(const Win32HandleTable *table, uint32_t handle, size_t *index_out)
+static bool ref_for_handle(uint32_t handle, ObjectPoolRef *ref_out)
 {
-    if (handle < WIN32_HANDLE_BASE) {
+    uint32_t low = handle & SLOT_MASK;
+
+    if (low < WIN32_HANDLE_BASE) {
         return false;
     }
 
-    uint32_t offset = handle - WIN32_HANDLE_BASE;
+    uint32_t offset = low - WIN32_HANDLE_BASE;
 
     if (offset % WIN32_HANDLE_STRIDE != 0) {
         return false;
     }
 
-    uint32_t index = offset / WIN32_HANDLE_STRIDE;
-
-    if (index >= WIN32_HANDLE_CAPACITY || !table->entries[index].used) {
-        return false;
-    }
-
-    *index_out = index;
+    ref_out->index = offset / WIN32_HANDLE_STRIDE;
+    ref_out->generation = handle >> WIN32_HANDLE_SLOT_BITS;
 
     return true;
+}
+
+void win32_handle_table_init(Win32HandleTable *table)
+{
+    object_pool_init(&table->pool, table->slots, table->entries, sizeof(table->entries[0]),
+                     WIN32_HANDLE_CAPACITY);
+}
+
+uint32_t win32_handle_insert(Win32HandleTable *table, win32_handle_type_t type, void *object)
+{
+    ObjectPoolRef ref;
+    Win32HandleEntry *entry = object_pool_alloc(&table->pool, (uint32_t) type, TABLE_OWNER, &ref);
+
+    if (entry == NULL) {
+        return WIN32_HANDLE_NONE;
+    }
+
+    entry->type = type;
+    entry->object = object;
+
+    return handle_for_ref(ref);
 }
 
 const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint32_t handle)
 {
-    size_t index;
+    ObjectPoolRef ref;
 
-    if (!live_index_for_handle(table, handle, &index)) {
+    if (!ref_for_handle(handle, &ref)) {
         return NULL;
     }
 
-    return &table->entries[index];
+    return object_pool_find(&table->pool, ref, OBJECT_POOL_ANY, OBJECT_POOL_ANY);
 }
 
 bool win32_handle_remove(Win32HandleTable *table, uint32_t handle)
 {
-    size_t index;
+    ObjectPoolRef ref;
 
-    if (!live_index_for_handle(table, handle, &index)) {
-        return false;
-    }
-
-    table->entries[index].object = NULL;
-    table->entries[index].used = false;
-
-    return true;
+    return ref_for_handle(handle, &ref) && object_pool_free(&table->pool, ref);
 }

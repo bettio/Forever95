@@ -424,6 +424,16 @@
 #define APP_COPY_REFUSED 0x0008
 
 /*
+ * The handle.stale test (TG20): a thread handle's slot is reused, and the
+ * closed value must name nothing, not the thread in the slot now.
+ */
+#define APP_HANDLE_REUSED 0x0001
+#define APP_HANDLE_DISTINCT 0x0002
+#define APP_HANDLE_STALE_REFUSED 0x0004
+#define APP_HANDLE_NEW_WORKS 0x0008
+#define APP_HANDLE_TYPE_CHECKED 0x0010
+
+/*
  * The thread.fault_isolated test (TG18): where the bad thread writes, the
  * start of the kernel's image through the supervisor direct map, and what.
  */

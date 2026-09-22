@@ -3141,6 +3141,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG20's handle generations: a thread handle's slot is reused, and the
+    # closed value names nothing rather than the thread there now.
+    forever95_build_pe_fixture(
+        NAME app_handle_stale
+        SOURCE app_handle_stale.c
+        DEF kernel32_handle_stale.def
+        PROFILE minimal
+        OUT_VARIABLE handle_stale_fixture)
+
+    forever95_add_qemu_test(
+        NAME handle.stale
+        ALSO_CPU 486
+        APP "${handle_stale_fixture}"
+        LABELS "thread;win32"
+        EXPECT
+            "TEST_BEGIN: handle.stale"
+            "CHECK: thread_exited PASS"
+            "CHECK: handle_slot_reused PASS"
+            "CHECK: handle_value_distinct PASS"
+            "CHECK: handle_stale_refused PASS"
+            "CHECK: handle_new_works PASS"
+            "CHECK: handle_type_checked PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # TG18's critical sections (spec section 12.3): two threads adding to one
     # counter with a yield between each read and its write, and nothing lost.
     forever95_build_pe_fixture(
