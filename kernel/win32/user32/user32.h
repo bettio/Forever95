@@ -37,7 +37,11 @@ extern "C" {
     X(KillTimer)                                                                                   \
     X(LoadCursorA)                                                                                 \
     X(PostMessageA)                                                                                \
-    X(InvalidateRect)
+    X(InvalidateRect)                                                                              \
+    X(IsWindow)                                                                                    \
+    X(GetWindowRect)                                                                               \
+    X(GetTopWindow)                                                                                \
+    X(MoveWindow)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -58,6 +62,10 @@ BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent);
 DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName);
 BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
 BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase);
+BOOL WINAPI u32_IsWindow(DWORD hWnd);
+BOOL WINAPI u32_GetWindowRect(DWORD hWnd, RECT *lpRect);
+DWORD WINAPI u32_GetTopWindow(DWORD hWnd);
+BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight, BOOL bRepaint);
 
 /**
  * @brief What DispatchMessageA should call for the program's MSG (SYSCALL_DISPATCH_TARGET)

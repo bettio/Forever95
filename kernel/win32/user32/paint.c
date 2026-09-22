@@ -273,7 +273,7 @@ static void repair_now(const GuiCall *call, uint32_t hwnd)
  * (child_runs). A thread that is not running cannot be called into, so every
  * other thread's window is told the second way (ADR-077).
  */
-void user32_uncover(const GuiCall *call, RECT area)
+void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t uncovered[GUI_WINDOW_CAPACITY];
@@ -289,6 +289,9 @@ void user32_uncover(const GuiCall *call, RECT area)
 
         if (window == NULL) {
             break;
+        }
+        if (window->hwnd == except) {
+            continue;
         }
 
         user32_visible(window, area, &shown);

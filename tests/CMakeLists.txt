@@ -3524,6 +3524,10 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(U02PAINT
         "32e5601e7dea9ff0d3db8e58137bb713b5dbd6eb7e0f4a513de7140ed0330d9e"
         ALSO_CPU 486)
+    # MoveWindow and GetWindowRect from inside WM_CREATE, before the window
+    # is shown.
+    forever95_add_w95t_test(U04GEOM
+        "201cb6b5db10fbe2265c45f7b29f9dab668c2598ed7053b0fa2826607ea4f8c8")
 
     # Scene B (ADR-074): U02PAINT's desktop, window and text once everything
     # is painted, held to one hash whether it was drawn into a memfb on the

@@ -106,6 +106,16 @@ typedef struct
     uint32_t flags;
 } WINDOWPOS;
 
+/*
+ * WM_NCCALCSIZE's lParam when wParam is TRUE: the proposed window rectangle
+ * first, which becomes the client, then the old window and client.
+ */
+typedef struct
+{
+    RECT rgrc[3];
+    uint32_t lppos;
+} NCCALCSIZE_PARAMS;
+
 _Static_assert(sizeof(MSG) == 28, "MSG is 28 bytes");
 _Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
 _Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
@@ -117,6 +127,7 @@ _Static_assert(sizeof(PAINTSTRUCT) == 64, "PAINTSTRUCT is 64 bytes");
 _Static_assert(offsetof(PAINTSTRUCT, rcPaint) == 8, "rcPaint follows fErase");
 _Static_assert(sizeof(MINMAXINFO) == 40, "MINMAXINFO is 40 bytes");
 _Static_assert(sizeof(WINDOWPOS) == 28, "WINDOWPOS is 28 bytes");
+_Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes");
 
 /* The messages the window system sends or synthesizes. */
 #define WM_CREATE 0x0001U

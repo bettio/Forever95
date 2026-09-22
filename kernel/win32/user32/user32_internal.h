@@ -84,8 +84,10 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc);
  * @param call The operation that uncovered the area, or NULL when no thread
  *             did, as when a process's windows go with it
  * @param area The window's rectangle, in screen coordinates
+ * @param except A window that is not told, having just been repainted
+ *               whole because it moved; 0 for none
  */
-void user32_uncover(const GuiCall *call, RECT area);
+void user32_uncover(const GuiCall *call, RECT area, uint32_t except);
 
 /**
  * @brief Paint the desktop's colour over what of an area no window covers

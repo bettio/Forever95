@@ -26,6 +26,12 @@
 #define SWP_HIDING 0x0083U
 #define SWP_HIDDEN 0x1887U
 #define SWP_RAISED 0x1803U
+
+/* SetWindowPos's flags, as MoveWindow sends them (Q09EXPOS, move_away 00 and 09). */
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOREDRAW 0x0008U
+#define SWP_MOVED 0x0014U
 #define SWP_DESTROYING 0x0097U
 #define SWP_DESTROYED 0x1897U
 
@@ -102,29 +108,41 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                         result_out);
 }
 
-static void send_window_pos(const GuiCall *call, uint32_t hwnd, uint32_t message, bool placed,
-                            uint32_t flags)
+static void send_window_pos_at(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               const RECT *placed, uint32_t flags)
 {
-    const GuiWindow *window = user32_window(hwnd);
     WINDOWPOS position;
-
-    if (window == NULL) {
-        return;
-    }
 
     memset(&position, 0, sizeof(position));
     position.hwnd = hwnd;
     position.flags = flags;
 
-    /* WM_WINDOWPOSCHANGING asks with no geometry; WM_WINDOWPOSCHANGED reports it. */
-    if (placed) {
-        position.x = window->window.left;
-        position.y = window->window.top;
-        position.cx = window->window.right - window->window.left;
-        position.cy = window->window.bottom - window->window.top;
+    if (placed != NULL) {
+        position.x = placed->left;
+        position.y = placed->top;
+        position.cx = placed->right - placed->left;
+        position.cy = placed->bottom - placed->top;
     }
 
     user32_send_with(call, hwnd, message, 0, &position, sizeof(position), NULL, NULL);
+}
+
+/*
+ * Showing and hiding ask with no geometry in WM_WINDOWPOSCHANGING;
+ * WM_WINDOWPOSCHANGED reports where the window is.
+ */
+static void send_window_pos(const GuiCall *call, uint32_t hwnd, uint32_t message, bool placed,
+                            uint32_t flags)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    RECT where = window->window;
+
+    send_window_pos_at(call, hwnd, message, placed ? &where : NULL, flags);
 }
 
 static uint32_t pack(int32_t low, int32_t high)
@@ -390,7 +408,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     }
 
     window->visible = false;
-    user32_uncover(call, window->window);
+    user32_uncover(call, window->window, 0);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
     hand_on_foreground(call, hwnd);
 }
@@ -411,7 +429,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         window = user32_window(hwnd);
         if (window != NULL) {
             window->visible = false;
-            user32_uncover(call, window->window);
+            user32_uncover(call, window->window, 0);
         }
 
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
@@ -683,7 +701,7 @@ void user32_release_process(uint32_t pid)
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
-        user32_uncover(NULL, exposed[index]);
+        user32_uncover(NULL, exposed[index], 0);
     }
 
     gui_class_release_owner(&state->classes, pid);
@@ -696,4 +714,180 @@ uint32_t user32_live_objects(void)
 
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
            gui_dc_live(&state->dcs) + user32_live_queues();
+}
+
+/*
+ * Any window may be named, whoever owns it (Q08SCOPE). A live window
+ * answers TRUE where Windows 95 gave a junk non-zero value; a stale or bogus
+ * one 0, leaving the last error alone (Q07HANDL).
+ */
+BOOL WINAPI u32_IsWindow(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpIsWindow);
+
+    BOOL alive = user32_window(hWnd) != NULL ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return alive;
+}
+
+BOOL WINAPI u32_GetWindowRect(DWORD hWnd, RECT *lpRect)
+{
+    GuiCall call;
+    BOOL result = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGetWindowRect);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        RECT rect = window->window;
+
+        result = process_copy_out(lpRect, &rect, sizeof(rect)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+/*
+ * The desktop's top child is the top of the stacking order, hidden windows
+ * included. Top-level windows have no children yet, so any window answers
+ * NULL.
+ */
+DWORD WINAPI u32_GetTopWindow(DWORD hWnd)
+{
+    GuiCall call;
+    uint32_t top = 0;
+
+    gui_gateway_enter(&call, GuiOpGetTopWindow);
+
+    if (hWnd == 0) {
+        const GuiWindow *window = gui_window_at_depth(&user32_desktop()->windows, 0);
+
+        top = window != NULL ? window->hwnd : 0;
+    }
+
+    gui_gateway_leave(&call);
+
+    return top;
+}
+
+/*
+ * What MoveWindow sends, in Windows 95's order (Q09EXPOS, move_away):
+ * WM_WINDOWPOSCHANGING with the new geometry, WM_GETMINMAXINFO when the size
+ * changes, WM_NCCALCSIZE with the new rectangle, the window's own frame and
+ * background when it is redrawn, then what it uncovered is told, then
+ * WM_WINDOWPOSCHANGED, WM_MOVE and WM_SIZE. A window it moves over is told
+ * nothing (move_back).
+ *
+ * The screen's bits are never copied along, so a window moved without a
+ * redraw is still repainted, later, from its next paint (FOREVER95_CHOICE).
+ * Another thread's window would need the send between threads, and is
+ * refused (PROVISIONAL).
+ */
+static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
+{
+    GuiWindow *window = user32_window(hwnd);
+    RECT old = window->window;
+    RECT old_client = window->client;
+    bool moved = old.left != placed.left || old.top != placed.top;
+    bool sized = old.right - old.left != placed.right - placed.left ||
+                 old.bottom - old.top != placed.bottom - placed.top;
+    uint32_t flags = SWP_MOVED | (moved ? 0 : SWP_NOMOVE) | (sized ? 0 : SWP_NOSIZE) |
+                     (repaint ? 0 : SWP_NOREDRAW);
+
+    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGING, &placed, flags);
+
+    if (sized && user32_window(hwnd) != NULL) {
+        MINMAXINFO limits = {
+            .ptMaxSize = {GUI_MINMAX_MAX_WIDTH, GUI_MINMAX_MAX_HEIGHT},
+            .ptMaxPosition = {GUI_MINMAX_MAX_POSITION, GUI_MINMAX_MAX_POSITION},
+            .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
+            .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
+        };
+
+        user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+    }
+
+    if (user32_window(hwnd) != NULL) {
+        NCCALCSIZE_PARAMS sizes = {{placed, old, old_client}, 0};
+
+        user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    window->window = placed;
+    window->client = gui_frame_client(window->style, placed);
+
+    if (window->visible) {
+        window->update.left = 0;
+        window->update.top = 0;
+        window->update.right = window->client.right - window->client.left;
+        window->update.bottom = window->client.bottom - window->client.top;
+        window->update_erase = true;
+        window->frame_dirty = true;
+
+        if (repaint) {
+            window->frame_dirty = false;
+            user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+
+            window = user32_window(hwnd);
+            if (window != NULL && user32_erase(call, hwnd)) {
+                window = user32_window(hwnd);
+                if (window != NULL) {
+                    window->update_erase = false;
+                }
+            }
+        }
+
+        user32_uncover(call, old, hwnd);
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    RECT where = window->window;
+    uint32_t size = pack(window->client.right - window->client.left,
+                         window->client.bottom - window->client.top);
+    uint32_t origin = pack(window->client.left, window->client.top);
+
+    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where, flags);
+    if (moved) {
+        user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
+    }
+    if (sized) {
+        user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
+    }
+}
+
+BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight, BOOL bRepaint)
+{
+    GuiCall call;
+    BOOL moved = FALSE;
+
+    gui_gateway_enter(&call, GuiOpMoveWindow);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && window->owner_tid == call.context.tid && !window->destroying) {
+        RECT placed = {X, Y, X + nWidth, Y + nHeight};
+
+        move(&call, hWnd, placed, bRepaint != FALSE);
+        moved = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return moved;
 }

@@ -19,7 +19,8 @@ extern "C" {
  * __stdcall callee removes. The first set is what the preserved window
  * programs import through U02PAINT, plus PostMessageA and InvalidateRect,
  * which the posted queue and the update region cannot be tested without
- * (ADR-072).
+ * (ADR-072). TG23 added what two processes' windows are tested with:
+ * IsWindow, GetWindowRect, GetTopWindow and MoveWindow (Q08SCOPE, Q09EXPOS).
  *
  * A name's position is its index in USER32's syscall namespace, baked into
  * its thunk, so names are only ever appended.
@@ -42,7 +43,11 @@ extern "C" {
     X(KillTimer, 8)                                                                                \
     X(LoadCursorA, 8)                                                                              \
     X(PostMessageA, 16)                                                                            \
-    X(InvalidateRect, 12)
+    X(InvalidateRect, 12)                                                                          \
+    X(IsWindow, 4)                                                                                 \
+    X(GetWindowRect, 8)                                                                            \
+    X(GetTopWindow, 4)                                                                             \
+    X(MoveWindow, 24)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
