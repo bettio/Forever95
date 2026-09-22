@@ -1,0 +1,55 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _SYSCALL_H_
+#define _SYSCALL_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdint.h>
+
+#include "trap_frame.h"
+
+/*
+ * Syscall IDs are split into namespaces of 0x1000 each, one per system DLL
+ * (PRABI-1 §14): KERNEL32 from 0x0000, USER32 from 0x1000 and GDI32 from
+ * 0x2000. Only KERNEL32 has any functions; the others are reserved, so that
+ * adding them later needs a table and no new entry assembly.
+ */
+#define SYSCALL_NAMESPACE_SIZE 0x1000U
+
+/**
+ * @brief Serve one INT 30h (F95SC-1)
+ *
+ * EAX holds the syscall ID, and the arguments are on the caller's stack just
+ * above the thunk's return address, as __stdcall left them. They are copied
+ * out through the caller's own page tables, the body is called with the copy,
+ * and its result is left in the frame's EAX. Every other register comes back
+ * as it was. The stack is left alone: the thunk's ret removes the arguments.
+ *
+ * An ID no function answers to, or a stack the program could not read, is the
+ * program's mistake and stops it; nothing is ever called through a slot that
+ * was not checked.
+ *
+ * @param frame The frame the gate built
+ */
+void syscall_dispatch(TrapFrame *frame);
+
+/**
+ * @brief How many calls the gate has served since boot
+ *
+ * Read either side of a program's run, it says whether the program's calls
+ * went through the gate at all.
+ */
+uint32_t syscall_dispatch_count(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _SYSCALL_H_ */

@@ -1,0 +1,115 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "syscall.h"
+
+#include <stddef.h>
+#include <stdbool.h>
+
+#include "k32_registry.h"
+#include "kernel32.h"
+#include "libk.h"
+#include "panic.h"
+#include "process.h"
+#include "user_access.h"
+
+/*
+ * Each body is called with its own __stdcall signature, which only the
+ * assembly below knows how to honour: it pushes the copied arguments and
+ * checks that the body took exactly that many bytes off again.
+ */
+typedef void (*SyscallBody)(void);
+
+uint32_t syscall_invoke(SyscallBody body, const uint32_t *arguments, uint32_t arg_bytes);
+
+void syscall_abi_violation(void);
+
+#define KERNEL32_BODY(name, arg_bytes) (SyscallBody) k32_##name,
+
+static const SyscallBody kernel32_bodies[] = {KERNEL32_EXPORTS(KERNEL32_BODY)};
+
+#define KERNEL32_BODIES_LEN (sizeof(kernel32_bodies) / sizeof(kernel32_bodies[0]))
+
+typedef struct
+{
+    const SyscallBody *bodies;
+    uint32_t bodies_len;
+    uint32_t (*arg_bytes)(uint32_t index);
+} SyscallNamespace;
+
+/* USER32 and GDI32 hold their IDs but nothing answers to them yet. */
+static const SyscallNamespace namespaces[] = {
+    {kernel32_bodies, KERNEL32_BODIES_LEN, k32_registry_arg_bytes},
+    {NULL, 0, NULL},
+    {NULL, 0, NULL},
+};
+
+#define NAMESPACES_LEN (sizeof(namespaces) / sizeof(namespaces[0]))
+
+/* The one kernel, the one CPU: incremented only with interrupts off, inside the gate. */
+static uint32_t dispatched;
+
+/* "syscall " and eight hex digits, the reason an unknown ID gives for stopping. */
+#define REASON_PREFIX "syscall "
+#define REASON_SIZE (sizeof(REASON_PREFIX) - 1 + LIBK_HEX8_SIZE)
+
+__attribute__((noreturn)) static void refuse(uint32_t id)
+{
+    char reason[REASON_SIZE];
+
+    memcpy(reason, REASON_PREFIX, sizeof(REASON_PREFIX) - 1);
+    libk_u32_to_hex8(id, &reason[sizeof(REASON_PREFIX) - 1]);
+
+    process_abort(reason);
+}
+
+static bool find_body(uint32_t id, SyscallBody *body_out, uint32_t *arg_bytes_out)
+{
+    uint32_t namespace_index = id / SYSCALL_NAMESPACE_SIZE;
+    uint32_t index = id % SYSCALL_NAMESPACE_SIZE;
+
+    if (namespace_index >= NAMESPACES_LEN || index >= namespaces[namespace_index].bodies_len) {
+        return false;
+    }
+
+    *body_out = namespaces[namespace_index].bodies[index];
+    *arg_bytes_out = namespaces[namespace_index].arg_bytes(index);
+
+    return true;
+}
+
+void syscall_dispatch(TrapFrame *frame)
+{
+    uint32_t id = frame->eax;
+    SyscallBody body;
+    uint32_t arg_bytes;
+
+    if (!find_body(id, &body, &arg_bytes)) {
+        refuse(id);
+    }
+
+    /* Above the return address the program's call pushed on its way into the thunk. */
+    uint32_t arguments_at = trap_frame_interrupted_esp(frame) + sizeof(uint32_t);
+    uint32_t arguments[K32_REGISTRY_MAX_ARG_BYTES / sizeof(uint32_t)];
+    const VmSpace *space = process_space();
+
+    if (space == NULL || !user_copy_from(space, arguments, arguments_at, arg_bytes)) {
+        process_abort("syscall stack");
+    }
+
+    dispatched++;
+    frame->eax = syscall_invoke(body, arguments, arg_bytes);
+}
+
+uint32_t syscall_dispatch_count(void)
+{
+    return dispatched;
+}
+
+void syscall_abi_violation(void)
+{
+    panic("a KERNEL32 body removed a different number of argument bytes than registered");
+}

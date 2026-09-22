@@ -11,16 +11,27 @@
 extern "C" {
 #endif
 
-#include <stdbool.h>
-#include <stdint.h>
-
-#include "trap_frame.h"
-
 /** Vectors the CPU reserves for exceptions. */
 #define IDT_CPU_EXCEPTION_VECTORS 32
 
 /** Breakpoint vector, raised by int3. */
 #define IDT_VECTOR_BREAKPOINT 3
+
+/*
+ * The one gate a program may raise itself (PRABI-1 §8, §13): F95SC-1, the
+ * way every system DLL thunk enters the kernel. Private to Forever95 and not
+ * NT's syscall ABI.
+ */
+#define IDT_SYSCALL_VECTOR 0x30
+
+#ifndef __ASSEMBLER__
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "trap_frame.h"
+
+typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
 /**
  * @brief Install handlers for the CPU exception vectors
@@ -50,6 +61,20 @@ void idt_expect_exception(uint32_t vector);
  * @return false if the expected exception has not happened
  */
 bool idt_expected_frame(TrapFrame *frame_out);
+
+/**
+ * @brief Name the function that serves the syscall gate
+ *
+ * The gate is installed by idt_init whatever the handler, and raising it with
+ * no handler named is reported like any unexpected exception. The handler
+ * reads its arguments from the frame and leaves its result in the frame's EAX,
+ * which the return from the gate restores.
+ *
+ * @param handler Called with the frame of every INT 30h
+ */
+void idt_set_syscall_handler(idt_syscall_handler_t handler);
+
+#endif /* __ASSEMBLER__ */
 
 #ifdef __cplusplus
 }

@@ -99,6 +99,23 @@ _Static_assert(sizeof(TrapFrame) == TRAP_FRAME_SIZE, "trap frame size");
 /** The selector held in a pushed segment slot. */
 #define TRAP_FRAME_SELECTOR(slot) ((slot) & 0xFFFFU)
 
+/**
+ * @brief The stack pointer the interrupted code had when it trapped
+ *
+ * An entry from ring 3 switched stacks and saved the old pointer in user_esp.
+ * One from ring 0 switched nothing and pushed no ESP or SS, so the interrupted
+ * stack carries on right where the CPU's own three words end, which is where
+ * the user_esp slot would be.
+ */
+static inline uint32_t trap_frame_interrupted_esp(const TrapFrame *frame)
+{
+    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 0) {
+        return frame->user_esp;
+    }
+
+    return (uint32_t) (uintptr_t) &frame->user_esp;
+}
+
 #endif /* __ASSEMBLER__ */
 
 #ifdef __cplusplus

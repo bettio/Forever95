@@ -23,6 +23,7 @@
 #include "qemu_test.h"
 #include "serial.h"
 #include "suites.h"
+#include "syscall.h"
 
 /*
  * Which suite this boot reports is carried on the Multiboot command line, so a
@@ -168,6 +169,7 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
 
     gdt_init();
     idt_init();
+    idt_set_syscall_handler(syscall_dispatch);
 
     qemu_test_check("gdt", gdt_is_installed());
     qemu_test_check("idt", idt_is_installed());

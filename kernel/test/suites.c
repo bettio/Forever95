@@ -33,6 +33,7 @@
 #include "qemu_test.h"
 #include "regions.h"
 #include "serial.h"
+#include "syscall.h"
 #include "thread.h"
 
 #define EXCEPTION_SUITE "boot.exception"
@@ -98,6 +99,8 @@
 #define K32_SYSINFO_SUITE "k32.sysinfo"
 
 #define K32_SEH_SUITE "k32.seh"
+
+#define K32_SYSCALL_SUITE "k32.syscall"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -2690,14 +2693,70 @@ static void run_seh_checks(const SuiteContext *context)
 }
 
 /*
+ * The gate's descriptor, read back from the table the CPU is using. Nothing a
+ * program at ring 0 does can tell a DPL 3 gate from a DPL 0 one, so this is
+ * the only place the difference shows before TG14.
+ */
+static uint32_t gate_privilege(uint32_t vector)
+{
+    struct __attribute__((packed))
+    {
+        uint16_t limit;
+        uint32_t base;
+    } idtr;
+
+    __asm__ __volatile__("sidt %0" : "=m"(idtr));
+
+    const uint8_t *gate = (const uint8_t *) (uintptr_t) (idtr.base + vector * 8);
+
+    return (gate[5] >> 5) & 3U;
+}
+
+static bool is_only_syscall_gate_open(void)
+{
+    for (uint32_t vector = 0; vector < IDT_CPU_EXCEPTION_VECTORS; vector++) {
+        if (gate_privilege(vector) != 0) {
+            return false;
+        }
+    }
+
+    return gate_privilege(IDT_SYSCALL_VECTOR) == 3;
+}
+
+/*
+ * TG13: the program reaches KERNEL32 only through the thunks it finds in the
+ * image at 0xBFF70000, and judges what came back itself. The kernel can add
+ * only that the gate really served those calls.
+ */
+static void run_syscall_checks(const SuiteContext *context)
+{
+    static const AppCheck syscall_checks[] = {
+        {"k32_image_found", APP_SYSCALL_IMAGE},
+        {"syscall_result", APP_SYSCALL_RESULT},
+        {"syscall_preserves", APP_SYSCALL_PRESERVED},
+        {"syscall_write", APP_SYSCALL_WRITE},
+        {"syscall_last_error", APP_SYSCALL_LAST_ERROR},
+        {"stack_balance", APP_SYSCALL_STACK_BALANCE},
+    };
+
+    qemu_test_check("syscall_gate_dpl", is_only_syscall_gate_open());
+
+    uint32_t before = syscall_dispatch_count();
+
+    run_self_checking_application(context, syscall_checks,
+                                  sizeof(syscall_checks) / sizeof(syscall_checks[0]));
+
+    /* GetStdHandle, two WriteFile calls, GetLastError and ExitProcess. */
+    qemu_test_check("syscalls_dispatched", syscall_dispatch_count() - before >= 5);
+}
+
+/*
  * Entry points called by the kernel itself run on the program's primary
  * thread, which is the one whose last error they set, before the program is
  * entered. The error they leave is put back to what a new thread starts with,
- * so the program sees the same block it would have seen without them.
- */
-/*
- * The pages are given back afterwards, so the program's own allocations land
- * where they would have without these checks.
+ * so the program sees the same block it would have seen without them. The
+ * pages their arguments live in are given back too, so the program's own
+ * allocations land where they would have without these checks.
  */
 static void run_kernel_issued_checks(void (*checks)(const ProgramMemory *))
 {
@@ -3861,6 +3920,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {
         run_seh_checks(context);
+    } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
+        run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {
         run_reloc_checks(context);
     } else if (strcmp(name, PE_DLL_IMPORTS_SUITE) == 0) {

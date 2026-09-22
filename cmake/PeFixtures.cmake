@@ -57,7 +57,14 @@ endif()
 # on top of the KERNEL32 one in DEF.
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE"
-        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE" "LIBRARIES" ${ARGN})
+        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE" "LIBRARIES;DEFINES"
+        ${ARGN})
+
+    # DEFINES lets one source build several variants that differ in a constant.
+    set(fixture_defines "")
+    foreach(define IN LISTS FIXTURE_DEFINES)
+        list(APPEND fixture_defines "-D${define}")
+    endforeach()
 
     if(NOT FIXTURE_IMAGE_BASE)
         set(FIXTURE_IMAGE_BASE 0x400000)
@@ -100,7 +107,7 @@ function(forever95_build_pe_fixture)
         OUTPUT "${object_file}"
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
                 -march=i386 -fno-stack-protector -O1
-                -I "${CMAKE_SOURCE_DIR}/kernel/test"
+                -I "${CMAKE_SOURCE_DIR}/kernel/test" ${fixture_defines}
                 -c "${source_dir}/${FIXTURE_SOURCE}" -o "${object_file}"
         DEPENDS "${source_dir}/${FIXTURE_SOURCE}"
         COMMENT "Compiling PE fixture ${FIXTURE_NAME}"

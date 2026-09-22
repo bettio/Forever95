@@ -909,6 +909,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_FAULT_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_syscall
+        SOURCE app_syscall.c
+        DEF kernel32_syscall.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SYSCALL_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_syscall_bad_id
+        SOURCE app_syscall_bad.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        DEFINES BAD_SYSCALL_ID=0x0FFF
+        OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_ID_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_syscall_bad_namespace
+        SOURCE app_syscall_bad.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        DEFINES BAD_SYSCALL_ID=0x1000
+        OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_fault_kernel
         SOURCE app_fault_kernel.c
         DEF kernel32_fault.def
@@ -1664,6 +1687,65 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # TG13: KERNEL32 called through the thunks the program finds itself in the
+    # image at 0xBFF70000, so every call crosses the syscall gate. The line it
+    # writes is asserted here; what each call returned, and what it left of
+    # the caller's registers and stack, the program judges and reports.
+    forever95_add_qemu_test(
+        NAME k32.syscall
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SYSCALL_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.syscall"
+            "CHECK: syscall_gate_dpl PASS"
+            "APP: entered"
+            "APP_STDOUT: SYSCALL-THUNKS${FOREVER95_CR}"
+            "CHECK: k32_image_found PASS"
+            "CHECK: syscall_result PASS"
+            "CHECK: syscall_preserves PASS"
+            "CHECK: syscall_write PASS"
+            "CHECK: syscall_last_error PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: syscalls_dispatched PASS"
+            "CHECK: kernel_stack_restored PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "K32_UNIMPLEMENTED:"
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # An ID nothing answers to stops the program, whether it is past the end
+    # of KERNEL32's functions or in a namespace with none. Returning from the
+    # gate would let the program exit normally, so APP_EXIT: fails both.
+    foreach(variant IN ITEMS bad_id bad_namespace)
+        if(variant STREQUAL "bad_id")
+            set(fixture "${FOREVER95_APP_SYSCALL_BAD_ID_FIXTURE}")
+            set(reason "APP: fault syscall 00000FFF")
+        else()
+            set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
+            set(reason "APP: fault syscall 00001000")
+        endif()
+
+        forever95_add_qemu_test(
+            NAME k32.syscall_${variant}
+            SUITE k32.syscall
+            APP "${fixture}"
+            LABELS "win32;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "APP: entered"
+                "${reason}"
+            REJECT
+                "TEST_RESULT: PASS"
+                "APP_EXIT:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+    endforeach()
 
     # The M5 mapping fixture writes its marker and exits 42, and now that
     # GetStdHandle and WriteFile have bodies it can do so. It is a second,

@@ -16,8 +16,9 @@
 
 #define IDT_ENTRIES_LEN 256
 
-/* Present, ring 0, 32-bit interrupt gate. */
+/* Present, 32-bit interrupt gates: one only the kernel can raise, one a program can. */
 #define GATE_INTERRUPT_RING0 0x8E
+#define GATE_INTERRUPT_RING3 0xEE
 
 typedef struct
 {
@@ -113,14 +114,18 @@ static void (*const exception_stubs[IDT_CPU_EXCEPTION_VECTORS])(void) = {
     STUB_ENTRY(24), STUB_ENTRY(25), STUB_ENTRY(26), STUB_ENTRY(27), STUB_ENTRY(28), STUB_ENTRY(29),
     STUB_ENTRY(30), STUB_ENTRY(31)};
 
-static void set_gate(size_t vector, void (*handler)(void))
+void syscall_stub(void);
+
+static idt_syscall_handler_t syscall_handler;
+
+static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
 {
     uint32_t offset = (uint32_t) (uintptr_t) handler;
 
     idt_entries[vector].offset_low = (uint16_t) (offset & 0xFFFFU);
     idt_entries[vector].selector = GDT_SELECTOR_KERNEL_CODE;
     idt_entries[vector].reserved = 0;
-    idt_entries[vector].type_and_attributes = GATE_INTERRUPT_RING0;
+    idt_entries[vector].type_and_attributes = type_and_attributes;
     idt_entries[vector].offset_high = (uint16_t) ((offset >> 16) & 0xFFFFU);
 }
 
@@ -192,13 +197,37 @@ void exception_handle(const TrapFrame *frame)
 #endif
 }
 
+void trap_dispatch(TrapFrame *frame);
+
+void trap_dispatch(TrapFrame *frame)
+{
+    if (frame->vector == IDT_SYSCALL_VECTOR && syscall_handler != NULL) {
+        syscall_handler(frame);
+        return;
+    }
+
+    exception_handle(frame);
+}
+
+void idt_set_syscall_handler(idt_syscall_handler_t handler)
+{
+    syscall_handler = handler;
+}
+
 void idt_init(void)
 {
     memset(idt_entries, 0, sizeof(idt_entries));
 
     for (size_t vector = 0; vector < IDT_CPU_EXCEPTION_VECTORS; vector++) {
-        set_gate(vector, exception_stubs[vector]);
+        set_gate(vector, exception_stubs[vector], GATE_INTERRUPT_RING0);
     }
+
+    /*
+     * An interrupt gate rather than a trap gate, so interrupts stay off in
+     * the kernel however the program's flags had them. Every other gate is
+     * DPL 0, so an INT to any other vector from ring 3 is a #GP instead.
+     */
+    set_gate(IDT_SYSCALL_VECTOR, syscall_stub, GATE_INTERRUPT_RING3);
 
     IdtRegister idtr;
     idtr.limit = (uint16_t) (sizeof(idt_entries) - 1);

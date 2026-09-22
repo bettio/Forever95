@@ -205,4 +205,15 @@
  */
 #define APP_SYSINFO_LEFT_BEHIND 0x01000000
 
+/*
+ * k32.syscall, one bit per check the TG13 program makes of KERNEL32's thunks,
+ * which it finds and calls without going through its import table.
+ */
+#define APP_SYSCALL_IMAGE 0x0001
+#define APP_SYSCALL_RESULT 0x0002
+#define APP_SYSCALL_PRESERVED 0x0004
+#define APP_SYSCALL_STACK_BALANCE 0x0008
+#define APP_SYSCALL_WRITE 0x0010
+#define APP_SYSCALL_LAST_ERROR 0x0020
+
 #endif /* _APP_CHECKS_H_ */

@@ -12,6 +12,7 @@
  */
 
 #include "gdt.h"
+#include "idt.h"
 #include "trap_frame.h"
 
 .section .text
@@ -68,6 +69,18 @@ EXCEPTION_STUB_WITH_ERROR 29
 EXCEPTION_STUB_WITH_ERROR 30
 EXCEPTION_STUB_NO_ERROR 31
 
+/*
+ * INT 30h, the syscall gate, builds the same frame: there is no error code,
+ * and the vector says which gate it was.
+ */
+.globl syscall_stub
+.type syscall_stub, @function
+syscall_stub:
+    pushl $0
+    pushl $IDT_SYSCALL_VECTOR
+    jmp exception_common
+.size syscall_stub, . - syscall_stub
+
 .type exception_common, @function
 exception_common:
     pusha
@@ -83,7 +96,7 @@ exception_common:
     cld
 
     pushl %esp
-    call exception_handle
+    call trap_dispatch
     addl $4, %esp
 
     popl %gs
