@@ -90,13 +90,29 @@ void user32_release_process(uint32_t pid);
 uint32_t user32_live_objects(void);
 
 /**
- * @brief Call hook once, the next time the desktop has settled
+ * @brief Call hook each time the desktop has settled, until it returns true
  *
- * Settled means a thread is about to wait in GetMessageA and nothing on the
- * desktop is left to paint: the frame is whole. A test controller hashes it
- * there (ADR-074); NULL disarms it.
+ * Settled means a thread is about to wait in GetMessageA, nothing on the
+ * desktop is left to paint and no thread has a notice left to deliver: the
+ * frame is whole. A test controller hashes it there (ADR-074), once the
+ * scene it waits for is up; NULL disarms it.
  */
-void user32_on_settled(void (*hook)(void));
+void user32_on_settled(bool (*hook)(void));
+
+/**
+ * @brief How many windows are visible, in every process together
+ */
+uint32_t user32_visible_windows(void);
+
+/**
+ * @brief Post WM_CLOSE to every visible window of a process
+ *
+ * What a user closing it would cause, for a test controller that stands in
+ * for one: each window's own procedure decides what closing means.
+ *
+ * @return How many windows it was posted to
+ */
+uint32_t user32_request_close(uint32_t pid);
 
 /**
  * @brief Break a synchronization class on purpose (SYSCALL_GUI_CLASS_PROBE)

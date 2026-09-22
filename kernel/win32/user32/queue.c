@@ -28,14 +28,15 @@
 static GuiQueue queues[QUEUE_CAPACITY];
 static WaitQueue waiting[QUEUE_CAPACITY];
 
-static void (*settled_hook)(void);
+static bool (*settled_hook)(void);
 
-void user32_on_settled(void (*hook)(void))
+void user32_on_settled(bool (*hook)(void))
 {
     settled_hook = hook;
 }
 
-static bool paint_pending_anywhere(void)
+/* A window left to paint, or a notice left to deliver, which may draw a caption. */
+static bool work_pending_anywhere(void)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t cursor = 0;
@@ -47,17 +48,22 @@ static bool paint_pending_anywhere(void)
         }
     }
 
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        if (queues[index].used && queues[index].notice_count != 0) {
+            return true;
+        }
+    }
+
     return false;
 }
 
-/* Runs outside the GUI lock, and only once for each arming. */
+/* Runs outside the GUI lock, until the hook says it is done. */
 static void notice_settled(void)
 {
-    void (*hook)(void) = settled_hook;
+    bool (*hook)(void) = settled_hook;
 
-    if (hook != NULL && !paint_pending_anywhere()) {
+    if (hook != NULL && !work_pending_anywhere() && hook()) {
         settled_hook = NULL;
-        hook();
     }
 }
 
@@ -403,4 +409,36 @@ uint32_t user32_dispatch_target(uint32_t msg_address)
     gui_gateway_leave(&call);
 
     return target;
+}
+
+uint32_t user32_request_close(uint32_t pid)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t cursor = 0;
+    uint32_t posted = 0;
+
+    for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
+         window = gui_window_next(windows, &cursor)) {
+        if (window->owner_pid != pid || !window->visible) {
+            continue;
+        }
+
+        GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, true);
+        MSG message = {window->hwnd, WM_CLOSE, 0, 0, message_time(), {0, 0}};
+
+        if (queue == NULL) {
+            continue;
+        }
+
+        gui_lock();
+        bool queued = gui_queue_post(queue, &message);
+        gui_unlock();
+
+        if (queued) {
+            posted++;
+            wake(queue);
+        }
+    }
+
+    return posted;
 }

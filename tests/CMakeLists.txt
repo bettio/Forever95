@@ -8,6 +8,13 @@
 # is looked at before it goes in (ADR-070).
 # Scene B, U02PAINT's window (ADR-074); inspected as a PNG before it was pinned.
 set(FOREVER95_SCENE_MVP1_SHA256 "94c594497e7fc49bddb6a1408f8fa14ccc76e7172cabaa1ff058adcdf67ad0f0")
+# Scenes C and D, two processes' windows overlapping and the lower one alone
+# again, repainted (ADR-078); both inspected as PNGs before they were pinned.
+set(FOREVER95_SCENE_MVP2_C_SHA256 "9b5f5361dd913b88f51a6aa04ea03c78e185ac3aa64b6afcd8ec112cf593ea1a")
+set(FOREVER95_SCENE_MVP2_D_SHA256 "a217ee9338729d829388273d0dbaa82f82f45c12c4c6c91c2e442588adae9d9d")
+# Scene D after the upper process faulted: nothing handed the lower window the
+# foreground back, so only its caption differs.
+set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "fb71f5ce80b4f692a01c0c0cdd95c94ee61aafc1c8915b33c9d13c11ac83423b")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3851,6 +3858,114 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # MVP-2: two processes' windows at once, placed where Q09EXPOS put its
+    # two. The lower one waits; the upper one comes up over its corner and
+    # closes itself, twice, the second time as a process launched while the
+    # lower one lives. Scene C is both windows up, scene D the lower one
+    # repainted after the first upper one went.
+    forever95_build_pe_fixture(
+        NAME app_gui_overlap
+        SOURCE app_gui_overlap.c
+        DEF kernel32_gui_overlap.def
+        LIBRARIES user32_overlap.def gdi32_edges.def
+        PROFILE minimal
+        OUT_VARIABLE gui_overlap_fixture)
+
+    set(mvp2_expect
+        "CHECK: mvp2_upper_class PASS"
+        "CHECK: mvp2_upper_painted PASS"
+        "CHECK: mvp2_upper_found_other PASS"
+        "CHECK: mvp2_upper_posted_other PASS"
+        "CHECK: mvp2_upper_other_kept PASS"
+        "CHECK: mvp2_upper_on_top PASS"
+        "CHECK: mvp2_rounds PASS"
+        "CHECK: mvp2_lower_waited PASS"
+        "CHECK: mvp2_scenes PASS"
+        "CHECK: mvp2_close_requested PASS"
+        "CHECK: mvp2_lower_exited PASS"
+        "CHECK: mvp2_lower_class PASS"
+        "CHECK: mvp2_lower_painted PASS"
+        "CHECK: mvp2_lower_repainted PASS"
+        "CHECK: mvp2_lower_posts_arrived PASS"
+        "CHECK: mvp2_lower_activation PASS"
+        "CHECK: thread_frames PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    set(mvp2_scenes
+        "GUI_FRAME_HASH: scene=mvp2_c fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP2_C_SHA256}"
+        "GUI_FRAME_HASH: scene=mvp2_d fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP2_D_SHA256}")
+    set(mvp2_reject
+        "APP: fault"
+        "PANIC:"
+        "USER_EXCEPTION:"
+        "CHECK: mvp2_upper_class FAIL")
+
+    forever95_add_qemu_test(
+        NAME gui.mvp2
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_overlap_fixture}"
+        ARGS "40 40 hold 2"
+        NEXT_APP "${gui_overlap_fixture}"
+        NEXT_ARGS "200 120 close"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI: desktop memfb 640x480"
+            ${mvp2_scenes}
+            ${mvp2_expect}
+        REJECT ${mvp2_reject})
+
+    # The same on the screen GRUB set up, where QEMU's own screenshot of
+    # scene D has to agree.
+    forever95_add_qemu_test(
+        NAME gui.mvp2_screendump
+        APP "${gui_overlap_fixture}"
+        ARGS "40 40 hold 2"
+        NEXT_APP "${gui_overlap_fixture}"
+        NEXT_ARGS "200 120 close"
+        SCREENDUMP "${FOREVER95_SCENE_MVP2_D_SHA256}"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=mvp2_d"
+            ${mvp2_scenes}
+            ${mvp2_expect}
+        REJECT ${mvp2_reject})
+
+    # The upper process faults in its window procedure instead. Its window
+    # goes with it and the corner is repainted the same way, but nothing
+    # hands the foreground back, as when Q09EXPOS's child exited.
+    forever95_add_qemu_test(
+        NAME gui.mvp2_fault
+        DIRECT
+        APP "${gui_overlap_fixture}"
+        ARGS "40 40 hold 1 fault"
+        NEXT_APP "${gui_overlap_fixture}"
+        NEXT_ARGS "200 120 close fault"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI_FRAME_HASH: scene=mvp2_fault_c fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP2_C_SHA256}"
+            "GUI_FRAME_HASH: scene=mvp2_fault_d fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP2_FAULT_D_SHA256}"
+            "USER_EXCEPTION: pid=2"
+            "PROCESS_EXIT: pid=2 reason=exception code=C0000005"
+            "CHECK: mvp2_rounds PASS"
+            "CHECK: mvp2_lower_waited PASS"
+            "CHECK: mvp2_scenes PASS"
+            "CHECK: mvp2_close_requested PASS"
+            "CHECK: mvp2_lower_exited PASS"
+            "CHECK: mvp2_lower_class PASS"
+            "CHECK: mvp2_lower_painted PASS"
+            "CHECK: mvp2_lower_repainted PASS"
+            "CHECK: mvp2_lower_posts_arrived PASS"
+            "CHECK: mvp2_lower_activation PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION: pid=1")
 
     # A window procedure that faults while CreateWindowExA is sending it
     # WM_CREATE ends that process alone, which takes everything it had in the

@@ -158,6 +158,10 @@
 #define GUI_EDGES_SUITE "gui.edges"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
+#define GUI_MVP2_SUITE "gui.mvp2"
+#define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
+#define GUI_MVP2_FAULT_SUITE "gui.mvp2_fault"
+#define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -5616,12 +5620,12 @@ static void run_gui_status_checks(const SuiteContext *context, const StatusCheck
 static bool frame_captured;
 static bool frame_held;
 
-static void capture_frame(void)
+static bool capture_frame(void)
 {
     const GfxSurface *surface = display_desktop();
 
     if (surface == NULL) {
-        return;
+        return true;
     }
 
     frame_captured = true;
@@ -5630,6 +5634,8 @@ static void capture_frame(void)
     if (frame_held) {
         gfx_suites_wait_for_capture(GUI_FRAME_SCENE);
     }
+
+    return true;
 }
 
 /*
@@ -5655,6 +5661,151 @@ static void run_gui_frame_checks(const SuiteContext *context, bool held)
     qemu_test_check("frame_captured", frame_captured);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
+
+/*
+ * MVP-2 (TG23): two processes' windows at once. The lower program waits for
+ * messages until it is asked to close; each round, the upper one comes up
+ * over it and goes away, by closing itself or by faulting. Scene C is the
+ * desktop with both up, hashed once everything has settled; scene D is the
+ * desktop after the first upper window has gone, hashed when nothing can run
+ * but the lower program waiting again, which is the controller's turn. Every
+ * round after the first is another process launched while the lower one
+ * lives.
+ */
+typedef struct
+{
+    const char *scene_c;
+    const char *scene_d;
+    uint32_t rounds;
+    bool upper_faults;
+    /* Windows 95 programs report an exit code; the fixture, its checks. */
+    bool status_bits;
+    bool held;
+} Mvp2Variant;
+
+static const StatusCheck overlap_upper_checks[] = {
+    {"mvp2_upper_class", APP_GUI_OVERLAP_CLASS},
+    {"mvp2_upper_painted", APP_GUI_OVERLAP_PAINTED},
+    {"mvp2_upper_found_other", APP_GUI_OVERLAP_FOUND_OTHER},
+    {"mvp2_upper_posted_other", APP_GUI_OVERLAP_POSTED_OTHER},
+    {"mvp2_upper_other_kept", APP_GUI_OVERLAP_OTHER_KEPT},
+    {"mvp2_upper_on_top", APP_GUI_OVERLAP_ON_TOP},
+};
+
+#define OVERLAP_UPPER_CHECKS_LEN (sizeof(overlap_upper_checks) / sizeof(overlap_upper_checks[0]))
+
+static const StatusCheck overlap_lower_checks[] = {
+    {"mvp2_lower_class", APP_GUI_OVERLAP_CLASS},
+    {"mvp2_lower_painted", APP_GUI_OVERLAP_PAINTED},
+    {"mvp2_lower_repainted", APP_GUI_OVERLAP_REPAINTED},
+    {"mvp2_lower_posts_arrived", APP_GUI_OVERLAP_POSTS_ARRIVED},
+    {"mvp2_lower_activation", APP_GUI_OVERLAP_ACTIVATION},
+};
+
+#define OVERLAP_LOWER_CHECKS_LEN (sizeof(overlap_lower_checks) / sizeof(overlap_lower_checks[0]))
+
+static const Mvp2Variant *mvp2_variant;
+static bool mvp2_scene_c_captured;
+
+/* Scene C: only once both windows are up and nothing is left to draw. */
+static bool capture_scene_c(void)
+{
+    const GfxSurface *surface = display_desktop();
+
+    if (surface == NULL || user32_visible_windows() != 2) {
+        return false;
+    }
+
+    mvp2_scene_c_captured = true;
+    gfx_suites_report_frame(mvp2_variant->scene_c, surface);
+
+    return true;
+}
+
+static void report_mvp2_process(const Win32Process *process, const StatusCheck *checks,
+                                size_t checks_len, const char *exit_check)
+{
+    if (mvp2_variant->status_bits) {
+        report_status_checks(checks, checks_len, process_exit_code_of(process));
+    } else {
+        qemu_test_check(exit_check, process_exit_code_of(process) == 0);
+    }
+}
+
+static void run_gui_mvp2_checks(const SuiteContext *context, const Mvp2Variant *variant)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    bool rounds_ran = true;
+    bool lower_waited = true;
+    bool scene_d_captured = false;
+
+    mvp2_variant = variant;
+    mvp2_scene_c_captured = false;
+    scheduler_reset_stats();
+
+    Win32Process *lower = spawn_named(context, first_program);
+
+    if (lower == NULL) {
+        qemu_test_check("mvp2_spawned", false);
+        return;
+    }
+
+    process_queue(lower);
+    scheduler_run();
+    lower_waited = process_outcome(lower) == ProcessStalled;
+
+    for (uint32_t round = 0; round < variant->rounds && rounds_ran; round++) {
+        Win32Process *upper = spawn_named(context, second_program);
+
+        if (upper == NULL) {
+            rounds_ran = false;
+            break;
+        }
+
+        if (round == 0) {
+            user32_on_settled(capture_scene_c);
+        }
+        process_queue(upper);
+        scheduler_run();
+        user32_on_settled(NULL);
+
+        if (round == 0 && display_desktop() != NULL) {
+            scene_d_captured = true;
+            gfx_suites_report_frame(variant->scene_d, display_desktop());
+            if (variant->held) {
+                gfx_suites_wait_for_capture(variant->scene_d);
+            }
+        }
+
+        process_outcome_t expected = variant->upper_faults ? ProcessFaulted : ProcessExited;
+
+        rounds_ran = process_outcome(upper) == expected;
+        if (!variant->upper_faults) {
+            report_mvp2_process(upper, overlap_upper_checks, OVERLAP_UPPER_CHECKS_LEN,
+                                "mvp2_upper_exit");
+        }
+        process_reap(upper);
+
+        lower_waited = lower_waited && process_outcome(lower) == ProcessStalled;
+    }
+
+    qemu_test_check("mvp2_rounds", rounds_ran);
+    qemu_test_check("mvp2_lower_waited", lower_waited);
+    qemu_test_check("mvp2_scenes", mvp2_scene_c_captured && scene_d_captured);
+    qemu_test_check("mvp2_close_requested", user32_request_close(process_id(lower)) == 1);
+
+    scheduler_run();
+
+    qemu_test_check("mvp2_lower_exited", process_outcome(lower) == ProcessExited);
+    report_mvp2_process(lower, overlap_lower_checks, OVERLAP_LOWER_CHECKS_LEN, "mvp2_lower_exit");
+    check_reaped(context, &lower, 1, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
+static const Mvp2Variant mvp2_fixtures = {"mvp2_c", "mvp2_d", 2, false, true, false};
+static const Mvp2Variant mvp2_fixtures_held = {"mvp2_c", "mvp2_d", 2, false, true, true};
+static const Mvp2Variant mvp2_fault = {"mvp2_fault_c", "mvp2_fault_d", 1, true, true, false};
+static const Mvp2Variant mvp2_u02paint = {"mvp2_u02_c", "mvp2_u02_d", 1, false, false, false};
 
 /*
  * A program that makes a GUI query block. The gateway has to stop the kernel
@@ -6231,6 +6382,14 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_status_checks(context, gui_uncover_checks, GUI_UNCOVER_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {
+        run_gui_mvp2_checks(context, &mvp2_fixtures);
+    } else if (strcmp(name, GUI_MVP2_SCREENDUMP_SUITE) == 0) {
+        run_gui_mvp2_checks(context, &mvp2_fixtures_held);
+    } else if (strcmp(name, GUI_MVP2_FAULT_SUITE) == 0) {
+        run_gui_mvp2_checks(context, &mvp2_fault);
+    } else if (strcmp(name, GUI_MVP2_U02PAINT_SUITE) == 0) {
+        run_gui_mvp2_checks(context, &mvp2_u02paint);
     } else if (strcmp(name, GUI_FRAME_SUITE) == 0) {
         run_gui_frame_checks(context, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {

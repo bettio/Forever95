@@ -900,3 +900,17 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
 
     return moved;
 }
+
+uint32_t user32_visible_windows(void)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t cursor = 0;
+    uint32_t visible = 0;
+
+    for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
+         window = gui_window_next(windows, &cursor)) {
+        visible += window->visible ? 1U : 0U;
+    }
+
+    return visible;
+}
