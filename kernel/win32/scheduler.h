@@ -112,8 +112,11 @@ void scheduler_block(void);
 
 /**
  * @brief Queue a blocked thread again
+ *
+ * @param thread A ThreadBlocked thread
+ * @param result What its wait comes to, left in its wait record
  */
-void scheduler_wake(Thread *thread);
+void scheduler_wake(Thread *thread, uint32_t result);
 
 /**
  * @brief Give the CPU up for good or until resumed, from a thread that has stopped

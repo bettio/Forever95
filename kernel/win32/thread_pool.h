@@ -46,6 +46,25 @@ typedef enum
  * How many calls into the program a thread can be inside at once: a DllMain
  * that loads a library whose DllMain loads another, and so on (ADR-058).
  */
+/* What a ThreadBlocked thread waits for. */
+typedef enum
+{
+    ThreadWaitNone,
+    ThreadWaitThread
+} thread_wait_kind_t;
+
+/*
+ * Whoever wakes the thread leaves the outcome here, so a waiter never has to
+ * read what it waited on once it runs again: by then that may be gone.
+ */
+typedef struct
+{
+    thread_wait_kind_t kind;
+    /* The TID waited for. */
+    uint32_t target;
+    uint32_t result;
+} ThreadWait;
+
 #define THREAD_USER_CALL_DEPTH 4
 
 /*
@@ -92,8 +111,7 @@ typedef struct
     FpuState fpu;
     bool fpu_valid;
 
-    /* The thread a ThreadBlocked thread waits to see return. */
-    uint32_t waiting_for;
+    ThreadWait wait;
 
     /* What its start routine returned; a thread ended any other way has none. */
     uint32_t exit_code;

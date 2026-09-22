@@ -208,14 +208,15 @@ void scheduler_block(void)
     scheduler_leave();
 }
 
-void scheduler_wake(Thread *thread)
+void scheduler_wake(Thread *thread, uint32_t result)
 {
     if (thread->state != ThreadBlocked) {
         panic("a thread that was not blocked was woken");
     }
 
     thread->state = ThreadReady;
-    thread->waiting_for = 0;
+    thread->wait.kind = ThreadWaitNone;
+    thread->wait.result = result;
     stats.wakes++;
 
     scheduler_add(thread);
