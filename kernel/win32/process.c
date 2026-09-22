@@ -23,9 +23,20 @@
 #include "user_startup.h"
 
 /*
- * There is exactly one process, and the Win32 entry points that update it are
- * reached through the IAT with no argument of their own to carry a context
- * (AVMCCS-A005).
+ * "C:\" and the boot object's file name: where the executable was, as far as
+ * the program can tell. The command line and the module path start out as the
+ * same text but are two copies, not one: a program is entitled to parse the
+ * command line in place, and the executable's own path must not change when
+ * it does.
+ */
+#define PROCESS_IMAGE_DIRECTORY "C:\\"
+#define PROCESS_IMAGE_PATH_SIZE 128
+
+/*
+ * Everything a program can observe of its process, and everything the kernel
+ * keeps for it. The Win32 entry points that read it are reached through the
+ * IAT with no argument of their own to carry a context (AVMCCS-A005), so they
+ * reach the current process.
  */
 struct Win32Process
 {
@@ -34,57 +45,71 @@ struct Win32Process
     bool failed;
     bool faulted;
     bool detaching;
+
+    /*
+     * The handle namespace and its encoding belong to win32/handles; the
+     * table and the three slots that name the standard streams are the
+     * process's (architecture.md sections 5.5 and 5.7, ADR-030).
+     */
+    Win32HandleTable handles;
+
+    /*
+     * stdin reads from bytes the boot handed over, and is an input that has
+     * already ended when there were none. It refuses writes, which is what
+     * makes WriteFile on stdin a refusal rather than a mistake (ADR-015).
+     */
+    CharDevice input;
+
+    /*
+     * One device behind both output streams. A console gives stdout and
+     * stderr the same screen, and two independently buffered devices over one
+     * UART could interleave halves of two lines.
+     */
+    CharDevice output;
+
+    uint32_t input_handle;
+    uint32_t output_handle;
+    uint32_t error_handle;
+
+    uint32_t image_base;
+    char image_path[PROCESS_IMAGE_PATH_SIZE];
+
+    /* The region map and the directory the program runs under (ADR-054). */
+    AddressSpace space;
+    bool has_space;
+
+    ModuleRegistry modules;
+
+    /* Where the loader put the program, and what it imported. */
+    LoadedImage image;
+    PeImportSummary imports;
+
+    /*
+     * What the thread arrived with, as the CPU pushed it when the startup
+     * code's first instruction entered the kernel. Nothing but the thread's
+     * own trap frame can have produced these, so a test reads them as
+     * evidence that the thread was entered through it.
+     */
+    ProcessEntryState entry;
+
+    /* Which module each attach entry of the startup block stands for, by slot. */
+    size_t attach_slots[USER_STARTUP_LIST_LEN];
+    uint32_t attach_len;
+    uint32_t detach_len;
+
+    /* "DllMain " and the module name, which ADR-031's fault line carries. */
+    char refusal[sizeof("DllMain ") + MODULES_NAME_SIZE];
 };
 
-static Win32Process process_state;
-
 /*
- * The handle namespace and its encoding belong to win32/handles; the one table
- * and the three slots that name the standard streams are process state
- * (architecture.md sections 5.5 and 5.7, ADR-030).
+ * Every process there can be, at the slot the pool gives it. Far too large for
+ * any stack, and all-zero is every slot free.
  */
-static Win32HandleTable process_handles;
+static ProcessPool process_pool;
+static Win32Process processes[PROCESS_POOL_SIZE];
 
-/*
- * stdin reads from bytes the boot handed over, and is an input that has
- * already ended when there were none. It refuses writes, which is what makes
- * WriteFile on stdin a refusal rather than a mistake (ADR-015).
- */
-static CharDevice process_input;
-
-/*
- * One device behind both output streams. A console gives stdout and stderr the
- * same screen, and two independently buffered devices over one UART could
- * interleave halves of two lines.
- */
-static CharDevice process_output;
-
-static uint32_t process_input_handle;
-static uint32_t process_output_handle;
-static uint32_t process_error_handle;
-
-static uint32_t process_image_base_address;
-
-/*
- * Too large for the kernel stack, and the one address space there is: the
- * program's region map and the directory it runs under, while it has one.
- */
-static AddressSpace process_address_space_state;
-static bool process_has_space;
-
-/* Likewise: the DLLs of the one process, and far too large for a stack. */
-static ModuleRegistry process_module_registry;
-
-/*
- * The path the contract fixes for the initial profile. The command line and the
- * module path start out as the same text but are two arrays, not one: a program
- * is entitled to parse the command line in place, and the executable's own path
- * must not change when it does.
- */
-#define PROCESS_IMAGE_PATH "C:\\APP.EXE"
-
-static const char process_command_line_text[] = PROCESS_IMAGE_PATH;
-static char process_module_path_text[] = PROCESS_IMAGE_PATH;
+/* The process the kernel is working on, or NULL. */
+static Win32Process *current_process;
 
 /*
  * NAME=VALUE entries, ASCII, ending in the empty entry that terminates the
@@ -102,12 +127,11 @@ static const char process_environment_block[] = "PATH=C:\\\0"
  * copies, which it may change in place.
  */
 #define PARAMETERS_COMMAND_LINE PROCESS_PARAMETERS_BASE
-#define PARAMETERS_ENVIRONMENT (PROCESS_PARAMETERS_BASE + sizeof(process_command_line_text))
+#define PARAMETERS_ENVIRONMENT (PROCESS_PARAMETERS_BASE + PROCESS_IMAGE_PATH_SIZE)
 
 _Static_assert(PROCESS_PARAMETERS_BASE + PROCESS_PARAMETERS_SIZE == THREAD_TIB_AREA_BASE,
                "the process parameters sit just below the thread blocks");
-_Static_assert(sizeof(process_command_line_text) + sizeof(process_environment_block) <=
-                   VM_PAGE_SIZE,
+_Static_assert(PROCESS_IMAGE_PATH_SIZE + sizeof(process_environment_block) <= VM_PAGE_SIZE,
                "the process parameters fit their page");
 
 /*
@@ -120,18 +144,15 @@ _Static_assert(USER_STARTUP_BLOCK_SIZE <= VM_PAGE_SIZE, "the startup block fits 
 _Static_assert(USER_STARTUP_LIST_LEN >= MODULES_CAPACITY,
                "every DLL of the process fits a startup list");
 
-/*
- * What the thread arrived with, as the CPU pushed it when the startup code's
- * first instruction entered the kernel. Nothing but the thread's own trap
- * frame can have produced these, so a test reads them as evidence that the
- * thread was entered through it.
- */
-static ProcessEntryState process_entry;
+/* Every accessor below is for the current process, which has to exist. */
+static Win32Process *current(void)
+{
+    if (current_process == NULL) {
+        panic("process state was reached with no current process");
+    }
 
-/* Which module each attach entry of the startup block stands for, by slot. */
-static size_t startup_attach_slots[USER_STARTUP_LIST_LEN];
-static uint32_t startup_attach_len;
-static uint32_t startup_detach_len;
+    return current_process;
+}
 
 /*
  * LoadLibraryA and FreeLibrary run a DllMain in the middle of serving the
@@ -197,9 +218,9 @@ static bool record_attach(const Module *module, uint32_t reason)
 {
     (void) reason;
 
-    startup_attach_slots[startup_attach_len] = (size_t) (module - process_module_registry.modules);
-    put_startup_entry(USER_STARTUP_ATTACH_LIST, startup_attach_len, module);
-    startup_attach_len++;
+    current()->attach_slots[current()->attach_len] = (size_t) (module - current()->modules.modules);
+    put_startup_entry(USER_STARTUP_ATTACH_LIST, current()->attach_len, module);
+    current()->attach_len++;
 
     return true;
 }
@@ -208,8 +229,8 @@ static bool record_detach(const Module *module, uint32_t reason)
 {
     (void) reason;
 
-    put_startup_entry(USER_STARTUP_DETACH_LIST, startup_detach_len, module);
-    startup_detach_len++;
+    put_startup_entry(USER_STARTUP_DETACH_LIST, current()->detach_len, module);
+    current()->detach_len++;
 
     return true;
 }
@@ -228,10 +249,10 @@ static uint32_t exit_process_thunk(void)
 /* Everything the startup code needs before the program's first instruction. */
 static void fill_startup_block(uint32_t entry)
 {
-    startup_attach_len = 0;
-    startup_detach_len = 0;
+    current()->attach_len = 0;
+    current()->detach_len = 0;
 
-    const Module *refused = modules_attach(&process_module_registry, record_attach);
+    const Module *refused = modules_attach(&current()->modules, record_attach);
 
     if (refused != NULL) {
         panic("recording a DLL attach cannot be refused");
@@ -239,27 +260,27 @@ static void fill_startup_block(uint32_t entry)
 
     put_startup_word(USER_STARTUP_EXE_ENTRY, entry);
     put_startup_word(USER_STARTUP_EXIT_PROCESS, exit_process_thunk());
-    put_startup_word(USER_STARTUP_ATTACH_COUNT, startup_attach_len);
+    put_startup_word(USER_STARTUP_ATTACH_COUNT, current()->attach_len);
     put_startup_word(USER_STARTUP_DETACH_COUNT, 0);
 }
 
 pe_error_t process_load_library(const char *name, uint32_t *handle_out)
 {
-    return modules_load_library(&process_module_registry, name, call_entry_for_library, handle_out);
+    return modules_load_library(&current()->modules, name, call_entry_for_library, handle_out);
 }
 
 bool process_free_library(uint32_t handle)
 {
-    return modules_free(&process_module_registry, handle, call_entry_for_library);
+    return modules_free(&current()->modules, handle, call_entry_for_library);
 }
 
 void process_startup_entered(const TrapFrame *frame)
 {
-    process_entry.esp = trap_frame_interrupted_esp(frame);
-    process_entry.eflags = frame->eflags;
-    process_entry.cs = TRAP_FRAME_SELECTOR(frame->cs);
-    process_entry.ss = TRAP_FRAME_SELECTOR(frame->user_ss);
-    process_entry.fs = TRAP_FRAME_SELECTOR(frame->fs);
+    current()->entry.esp = trap_frame_interrupted_esp(frame);
+    current()->entry.eflags = frame->eflags;
+    current()->entry.cs = TRAP_FRAME_SELECTOR(frame->cs);
+    current()->entry.ss = TRAP_FRAME_SELECTOR(frame->user_ss);
+    current()->entry.fs = TRAP_FRAME_SELECTOR(frame->fs);
 
     /*
      * Announced once the thread has run an instruction of its own, so the
@@ -274,16 +295,16 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
     /* "DllMain " and the module name, which ADR-031's fault line carries. */
     static char reason[sizeof("DllMain ") + MODULES_NAME_SIZE];
 
-    if (index >= startup_attach_len) {
+    if (index >= current()->attach_len) {
         process_abort("syscall 0000F002");
     }
 
     /* The refusing DLL and every one after it never attached. */
-    for (uint32_t i = index; i < startup_attach_len; i++) {
-        process_module_registry.modules[startup_attach_slots[i]].attached = false;
+    for (uint32_t i = index; i < current()->attach_len; i++) {
+        current()->modules.modules[current()->attach_slots[i]].attached = false;
     }
 
-    const Module *refused = &process_module_registry.modules[startup_attach_slots[index]];
+    const Module *refused = &current()->modules.modules[current()->attach_slots[index]];
 
     memcpy(reason, "DllMain ", sizeof("DllMain ") - 1);
     memcpy(&reason[sizeof("DllMain ") - 1], refused->name, sizeof(refused->name));
@@ -292,50 +313,24 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
     process_abort(reason);
 }
 
-void process_init(void)
-{
-    win32_handle_table_init(&process_handles);
-
-    char_device_init_input(&process_input, NULL, 0);
-    char_device_init(&process_output, true);
-
-    process_input_handle =
-        win32_handle_insert(&process_handles, Win32HandleCharInput, &process_input);
-    process_output_handle =
-        win32_handle_insert(&process_handles, Win32HandleCharOutput, &process_output);
-
-    /*
-     * stderr is a second handle over the same device rather than the same
-     * value twice: a program is entitled to tell them apart, and only the
-     * device behind them is shared.
-     */
-    process_error_handle =
-        win32_handle_insert(&process_handles, Win32HandleCharOutput, &process_output);
-
-    if (process_input_handle == WIN32_HANDLE_NONE || process_output_handle == WIN32_HANDLE_NONE ||
-        process_error_handle == WIN32_HANDLE_NONE) {
-        panic("the standard handles do not fit in the handle table");
-    }
-}
-
 void process_set_input(const uint8_t *bytes, uint32_t length)
 {
-    char_device_init_input(&process_input, bytes, length);
+    char_device_init_input(&current()->input, bytes, length);
 }
 
 bool process_std_handle(uint32_t selector, uint32_t *handle_out)
 {
     switch (selector) {
     case STD_INPUT_HANDLE:
-        *handle_out = process_input_handle;
+        *handle_out = current()->input_handle;
         return true;
 
     case STD_OUTPUT_HANDLE:
-        *handle_out = process_output_handle;
+        *handle_out = current()->output_handle;
         return true;
 
     case STD_ERROR_HANDLE:
-        *handle_out = process_error_handle;
+        *handle_out = current()->error_handle;
         return true;
 
     default:
@@ -347,15 +342,15 @@ bool process_set_std_handle(uint32_t selector, uint32_t handle)
 {
     switch (selector) {
     case STD_INPUT_HANDLE:
-        process_input_handle = handle;
+        current()->input_handle = handle;
         return true;
 
     case STD_OUTPUT_HANDLE:
-        process_output_handle = handle;
+        current()->output_handle = handle;
         return true;
 
     case STD_ERROR_HANDLE:
-        process_error_handle = handle;
+        current()->error_handle = handle;
         return true;
 
     default:
@@ -365,17 +360,18 @@ bool process_set_std_handle(uint32_t selector, uint32_t handle)
 
 bool process_close_handle(uint32_t handle)
 {
-    return win32_handle_remove(&process_handles, handle);
+    return win32_handle_remove(&current()->handles, handle);
 }
 
 const Win32HandleEntry *process_find_handle(uint32_t handle)
 {
-    return win32_handle_lookup(&process_handles, handle);
+    return win32_handle_lookup(&current()->handles, handle);
 }
 
 /* Written through their own addresses: the space is the loaded one by now. */
-static bool place_parameters(AddressSpace *space)
+static bool place_parameters(Win32Process *process)
 {
+    AddressSpace *space = &process->space;
     uint32_t base;
 
     if (address_space_reserve(space, PROCESS_PARAMETERS_BASE, PROCESS_PARAMETERS_SIZE,
@@ -387,61 +383,163 @@ static bool place_parameters(AddressSpace *space)
         return false;
     }
 
-    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, process_command_line_text,
-           sizeof(process_command_line_text));
+    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, process->image_path,
+           sizeof(process->image_path));
     memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, process_environment_block,
            sizeof(process_environment_block));
 
     return true;
 }
 
-bool process_create_space(PhysAllocator *allocator)
+static bool set_image_path(Win32Process *process, const char *image_name)
 {
-    if (process_has_space) {
-        process_destroy_space();
-    }
+    size_t directory_len = sizeof(PROCESS_IMAGE_DIRECTORY) - 1;
+    size_t name_len = strlen(image_name);
 
-    if (!address_space_create(&process_address_space_state, allocator, paging_kernel_space())) {
+    if (name_len == 0 || directory_len + name_len >= sizeof(process->image_path)) {
         return false;
     }
 
-    process_has_space = true;
-    paging_activate(&process_address_space_state.vm);
+    memcpy(process->image_path, PROCESS_IMAGE_DIRECTORY, directory_len);
+    memcpy(&process->image_path[directory_len], image_name, name_len + 1);
 
-    return place_parameters(&process_address_space_state);
+    return true;
 }
 
-size_t process_destroy_space(void)
+static bool init_standard_handles(Win32Process *process)
 {
-    if (!process_has_space) {
-        return 0;
-    }
+    win32_handle_table_init(&process->handles);
+
+    char_device_init_input(&process->input, NULL, 0);
+    char_device_init(&process->output, true);
+
+    process->input_handle =
+        win32_handle_insert(&process->handles, Win32HandleCharInput, &process->input);
+    process->output_handle =
+        win32_handle_insert(&process->handles, Win32HandleCharOutput, &process->output);
 
     /*
-     * The threads go first, while the arena their stacks and blocks are in
-     * still exists. A directory must not be freed while CR3 still points at
-     * it.
+     * stderr is a second handle over the same device rather than the same
+     * value twice: a program is entitled to tell them apart, and only the
+     * device behind them is shared.
      */
-    thread_destroy_process(&process_state, &process_address_space_state);
-    paging_activate(paging_kernel_space());
-    process_has_space = false;
+    process->error_handle =
+        win32_handle_insert(&process->handles, Win32HandleCharOutput, &process->output);
 
-    return address_space_destroy(&process_address_space_state);
+    return process->input_handle != WIN32_HANDLE_NONE &&
+           process->output_handle != WIN32_HANDLE_NONE &&
+           process->error_handle != WIN32_HANDLE_NONE;
+}
+
+process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
+                                      Win32Process **process_out)
+{
+    uint32_t slot;
+
+    if (!process_pool_alloc(&process_pool, &slot)) {
+        return ProcessCreatePoolFull;
+    }
+
+    Win32Process *process = &processes[slot];
+
+    memset(process, 0, sizeof(*process));
+
+    if (!set_image_path(process, image_name)) {
+        process_pool_free(&process_pool, slot);
+        return ProcessCreateBadName;
+    }
+
+    if (!init_standard_handles(process)) {
+        panic("the standard handles do not fit in the handle table");
+    }
+
+    if (!address_space_create(&process->space, allocator, paging_kernel_space())) {
+        process_pool_free(&process_pool, slot);
+        return ProcessCreateNoMemory;
+    }
+
+    process->has_space = true;
+    process_make_current(process);
+
+    if (!place_parameters(process)) {
+        process_reap(process);
+        return ProcessCreateNoMemory;
+    }
+
+    *process_out = process;
+
+    return ProcessCreateOk;
+}
+
+size_t process_reap(Win32Process *process)
+{
+    size_t left_mapped = 0;
+
+    if (process->has_space) {
+        /*
+         * The threads go first, while the arena their stacks and blocks are
+         * in still exists. A directory must not be freed while CR3 still
+         * points at it.
+         */
+        thread_destroy_process(process, &process->space);
+        paging_activate(paging_kernel_space());
+        process->has_space = false;
+
+        left_mapped = address_space_destroy(&process->space);
+    }
+
+    if (current_process == process) {
+        current_process = NULL;
+    }
+
+    process_pool_free(&process_pool, (uint32_t) (process - processes));
+
+    return left_mapped;
+}
+
+void process_make_current(Win32Process *process)
+{
+    current_process = process;
+
+    if (process->has_space) {
+        paging_activate(&process->space.vm);
+    }
+}
+
+uint32_t process_id(const Win32Process *process)
+{
+    return process_pool.slots[process - processes].pid;
+}
+
+size_t process_count(void)
+{
+    return process_pool_count(&process_pool);
 }
 
 Win32Process *process_current(void)
 {
-    return &process_state;
+    return current_process;
 }
 
 VmSpace *process_space(void)
 {
-    return process_has_space ? &process_address_space_state.vm : NULL;
+    return current_process != NULL && current_process->has_space ? &current_process->space.vm
+                                                                 : NULL;
 }
 
 AddressSpace *process_address_space(void)
 {
-    return &process_address_space_state;
+    return &current()->space;
+}
+
+LoadedImage *process_loaded_image(void)
+{
+    return &current()->image;
+}
+
+PeImportSummary *process_import_summary(void)
+{
+    return &current()->imports;
 }
 
 bool process_user_readable(const void *pointer, uint32_t size)
@@ -471,17 +569,17 @@ user_access_result_t process_user_string(char *dest, size_t dest_size, const cha
 
 void process_set_image(PhysRange image)
 {
-    process_image_base_address = image.base;
+    current()->image_base = image.base;
 }
 
 RegionMap *process_memory(void)
 {
-    return &process_address_space_state.regions;
+    return &current()->space.regions;
 }
 
 ModuleRegistry *process_modules(void)
 {
-    return &process_module_registry;
+    return &current()->modules;
 }
 
 char *process_command_line(void)
@@ -491,7 +589,7 @@ char *process_command_line(void)
 
 const char *process_module_path(void)
 {
-    return process_module_path_text;
+    return current()->image_path;
 }
 
 char *process_environment(void)
@@ -501,7 +599,7 @@ char *process_environment(void)
 
 uint32_t process_image_base(void)
 {
-    return process_image_base_address;
+    return current()->image_base;
 }
 
 void process_startup_info(STARTUPINFOA *info)
@@ -517,25 +615,29 @@ void process_startup_info(STARTUPINFOA *info)
 
     info->cb = sizeof(*info);
     info->dwFlags = STARTF_USESTDHANDLES;
-    info->hStdInput = process_input_handle;
-    info->hStdOutput = process_output_handle;
-    info->hStdError = process_error_handle;
+    info->hStdInput = current()->input_handle;
+    info->hStdOutput = current()->output_handle;
+    info->hStdError = current()->error_handle;
 }
 
 void process_flush_output(void)
 {
-    char_device_flush(&process_output);
+    char_device_flush(&current()->output);
 }
 
 process_outcome_t process_run_image(Thread *thread, uint32_t entry)
 {
-    process_state.exit_code = 0;
-    process_state.failed = false;
-    process_state.faulted = false;
-    process_state.detaching = false;
-    process_state.running = true;
+    Win32Process *process = thread->process;
 
-    memset(&process_entry, 0, sizeof(process_entry));
+    process_make_current(process);
+
+    process->exit_code = 0;
+    process->failed = false;
+    process->faulted = false;
+    process->detaching = false;
+    process->running = true;
+
+    memset(&process->entry, 0, sizeof(process->entry));
 
     fill_startup_block(entry);
     thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
@@ -543,32 +645,32 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
 
     thread_run(thread);
 
-    process_state.running = false;
+    process->running = false;
 
-    if (process_state.faulted) {
+    if (process->faulted) {
         return ProcessFaulted;
     }
 
-    return process_state.failed ? ProcessFailed : ProcessExited;
+    return process->failed ? ProcessFailed : ProcessExited;
 }
 
 ProcessEntryState process_entry_state(void)
 {
-    return process_entry;
+    return current()->entry;
 }
 
 uint32_t process_exit_code(void)
 {
-    return process_state.exit_code;
+    return current()->exit_code;
 }
 
 void process_exit(uint32_t code)
 {
-    if (!process_state.running) {
+    if (!current()->running) {
         panic("ExitProcess called with no process running");
     }
 
-    process_state.exit_code = code;
+    current()->exit_code = code;
 
     /*
      * Every DLL hears the process end before its output is flushed, since a
@@ -578,19 +680,19 @@ void process_exit(uint32_t code)
      * calls ExitProcess itself ends the process there, without starting the
      * detach again (ADR-044).
      */
-    if (!process_state.detaching) {
-        process_state.detaching = true;
-        startup_detach_len = 0;
-        modules_detach(&process_module_registry, record_detach);
+    if (!current()->detaching) {
+        current()->detaching = true;
+        current()->detach_len = 0;
+        modules_detach(&current()->modules, record_detach);
 
-        if (startup_detach_len > 0) {
+        if (current()->detach_len > 0) {
             TrapFrame *frame = syscall_frame();
 
             if (frame == NULL) {
                 panic("ExitProcess called outside the syscall gate");
             }
 
-            put_startup_word(USER_STARTUP_DETACH_COUNT, startup_detach_len);
+            put_startup_word(USER_STARTUP_DETACH_COUNT, current()->detach_len);
             frame->eip = k32_image_user_code_address(USER_STARTUP_DETACH);
             frame->eflags &= ~TRAP_FRAME_EFLAGS_DIRECTION;
 
@@ -603,7 +705,7 @@ void process_exit(uint32_t code)
 
 __attribute__((noreturn)) void process_detached(void)
 {
-    if (!process_state.running) {
+    if (!current()->running) {
         panic("a process ended with no process running");
     }
 
@@ -624,7 +726,7 @@ __attribute__((noreturn)) void process_abort(const char *reason)
     serial_write("APP: fault ");
     serial_write_line(reason);
 
-    if (!process_state.running) {
+    if (!current()->running) {
         panic("an application fault was reported outside a process");
     }
 
@@ -632,13 +734,10 @@ __attribute__((noreturn)) void process_abort(const char *reason)
      * No exit code, for the same reason an unimplemented entry point leaves
      * none: the program did not terminate, it was stopped.
      */
-    process_state.failed = true;
+    current()->failed = true;
 
     thread_exit();
 }
-
-/* The process is the only one there is until process objects exist (TG15). */
-#define PROCESS_ID 1U
 
 #define VECTOR_DIVIDE_ERROR 0x00U
 #define VECTOR_INVALID_OPCODE 0x06U
@@ -702,7 +801,7 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
     process_flush_output();
 
     serial_write("USER_EXCEPTION: pid=");
-    serial_write_dec(PROCESS_ID);
+    serial_write_dec(process_id(current()));
     serial_write(" tid=");
     serial_write_dec(thread != NULL ? thread->tid : 0);
     serial_write(" vector=");
@@ -720,17 +819,17 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
     }
 
     serial_write("PROCESS_EXIT: pid=");
-    serial_write_dec(PROCESS_ID);
+    serial_write_dec(process_id(current()));
     serial_write(" reason=exception code=");
     serial_write_hex8(code);
     serial_putc('\n');
 
-    if (!process_state.running) {
+    if (!current()->running) {
         panic("a ring 3 exception was raised with no process running");
     }
 
-    process_state.exit_code = code;
-    process_state.faulted = true;
+    current()->exit_code = code;
+    current()->faulted = true;
 
     thread_exit();
 }
@@ -742,7 +841,7 @@ __attribute__((noreturn)) void process_unimplemented(const char *name)
     serial_write("K32_UNIMPLEMENTED: ");
     serial_write_line(name);
 
-    if (!process_state.running) {
+    if (!current()->running) {
         panic("an unimplemented Win32 entry point was reached outside a process");
     }
 
@@ -750,7 +849,7 @@ __attribute__((noreturn)) void process_unimplemented(const char *name)
      * Deliberately no exit code: the caller never got an answer, so giving the
      * run one would let it look like an ordinary termination.
      */
-    process_state.failed = true;
+    current()->failed = true;
 
     thread_exit();
 }

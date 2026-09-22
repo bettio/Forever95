@@ -16,9 +16,12 @@ extern "C" {
 
 #include "abi.h"
 #include "address_space.h"
+#include "app_load.h"
+#include "format.h"
 #include "handles.h"
 #include "modules.h"
 #include "phys.h"
+#include "process_pool.h"
 #include "regions.h"
 #include "thread_pool.h"
 #include "user_access.h"
@@ -38,14 +41,58 @@ typedef enum
     ProcessFaulted
 } process_outcome_t;
 
+typedef enum
+{
+    ProcessCreateOk,
+    ProcessCreatePoolFull,
+    ProcessCreateNoMemory,
+    ProcessCreateBadName
+} process_create_error_t;
+
 /**
- * @brief Build the process state a program can observe
+ * @brief Make a new process, with an empty address space of its own, current
  *
- * Creates the three standard handles over their character devices. Must run
- * before the image is entered; nothing in the boot path does this, because
- * there is nothing per-process about booting.
+ * The process gets a slot and a PID from the pool, the three standard handles
+ * over devices of its own, and a space with its command line and environment
+ * placed and nothing else: the image and its DLLs are mapped into it next,
+ * with it loaded, since each DLL is registered as it arrives (ADR-054).
+ *
+ * @param allocator Where the process's reservations, directory and tables
+ *        are claimed from
+ * @param image_name The executable's file name, which its path and command
+ *        line are made from
+ * @param[out] process_out Receives the process
+ * @return ProcessCreateOk, or what was missing
  */
-void process_init(void);
+process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
+                                      Win32Process **process_out);
+
+/**
+ * @brief Give back everything a process holds, and its slot
+ *
+ * Its threads first, with everything they own, then its address space. The
+ * kernel's directory is loaded afterwards, and the process is no longer the
+ * current one. Its PID never names another process.
+ *
+ * @return How many pages were still mapped in its space, which a clean
+ *         teardown leaves at zero
+ */
+size_t process_reap(Win32Process *process);
+
+/**
+ * @brief Work on a process: make it current and load its directory
+ */
+void process_make_current(Win32Process *process);
+
+/**
+ * @brief A process's PID, which no other process has had in this boot
+ */
+uint32_t process_id(const Win32Process *process);
+
+/**
+ * @brief How many processes exist, whatever state they are in
+ */
+size_t process_count(void);
 
 /**
  * @brief Give the program's standard input something to read
@@ -102,34 +149,22 @@ bool process_close_handle(uint32_t handle);
 const Win32HandleEntry *process_find_handle(uint32_t handle);
 
 /**
- * @brief Give the program an address space of its own, empty, and load it
+ * @brief The process the kernel is working on, or NULL when there is none
  *
- * Before anything is mapped, because the program's DLLs are mapped while its
- * own imports are resolved, and each is registered as it arrives. Everything
- * the program does, and every call it makes into the kernel, runs with this
- * space loaded (ADR-054). A space left from an earlier program is destroyed
- * first.
- *
- * @param allocator Where the program's reservations, directory and tables are
- *        claimed from
- * @return Whether there was memory for the directory
- */
-bool process_create_space(PhysAllocator *allocator);
-
-/**
- * @brief Load the kernel's directory again and give the program's back
- *
- * The process's threads are destroyed first, with everything they own.
- *
- * @return How many pages were still mapped in it, which a clean teardown
- *         leaves at zero
- */
-size_t process_destroy_space(void);
-
-/**
- * @brief The one process, which every thread belongs to until there are more
+ * The one being built, or the one whose thread last ran. Every other process_
+ * accessor is for it, and all but process_space require one.
  */
 Win32Process *process_current(void);
+
+/**
+ * @brief Where the loader put the current process's executable
+ */
+LoadedImage *process_loaded_image(void);
+
+/**
+ * @brief What the current process's executable imported
+ */
+PeImportSummary *process_import_summary(void);
 
 /**
  * @brief The program's page directory, or NULL when there is none
@@ -312,7 +347,7 @@ typedef struct
 } ProcessEntryState;
 
 /**
- * @brief What the last program's thread arrived with
+ * @brief What the current process's thread arrived with
  */
 ProcessEntryState process_entry_state(void);
 

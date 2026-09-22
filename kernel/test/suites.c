@@ -160,12 +160,6 @@
 /* Over a kilobyte of section table and data directories. */
 static PeHeaders pe_headers;
 
-/* Carries the headers as well, so it is far too large for the stack. */
-static LoadedImage loaded_image;
-
-/* Half a kilobyte of recorded names, so likewise not a local. */
-static PeImportSummary import_summary;
-
 /*
  * A Win32 address, read where the program sees it. That works whenever the
  * program's directory is the one loaded, which it is from the moment the space
@@ -1054,15 +1048,18 @@ static bool section_matches_file(const PeSection *section)
         return false;
     }
 
-    const uint8_t *mapped = win32_bytes(loaded_image.image.base + section->virtual_address);
-    const uint8_t *file = phys_to_virt(loaded_image.file.base + section->pointer_to_raw_data);
+    const uint8_t *mapped =
+        win32_bytes(process_loaded_image()->image.base + section->virtual_address);
+    const uint8_t *file =
+        phys_to_virt(process_loaded_image()->file.base + section->pointer_to_raw_data);
 
     return memcmp(mapped, file, copy_size) == 0;
 }
 
 static bool section_is_zero(const PeSection *section)
 {
-    const uint8_t *mapped = win32_bytes(loaded_image.image.base + section->virtual_address);
+    const uint8_t *mapped =
+        win32_bytes(process_loaded_image()->image.base + section->virtual_address);
 
     for (uint32_t i = 0; i < section->virtual_size; i++) {
         if (mapped[i] != 0) {
@@ -1083,7 +1080,7 @@ static bool section_is_zero(const PeSection *section)
  */
 static bool image_gaps_are_zero(void)
 {
-    const PeHeaders *headers = &loaded_image.headers;
+    const PeHeaders *headers = &process_loaded_image()->headers;
 
     for (size_t i = 0; i < headers->sections_len; i++) {
         const PeSection *section = &headers->sections[i];
@@ -1098,7 +1095,7 @@ static bool image_gaps_are_zero(void)
             }
         }
 
-        const uint8_t *gap = win32_bytes(loaded_image.image.base + gap_start);
+        const uint8_t *gap = win32_bytes(process_loaded_image()->image.base + gap_start);
 
         for (uint32_t offset = 0; offset < gap_end - gap_start; offset++) {
             if (gap[offset] != 0) {
@@ -1119,7 +1116,7 @@ static bool image_page_flags_are(uint32_t rva, uint32_t expected)
 {
     uint32_t flags;
 
-    return vm_lookup(process_space(), loaded_image.image.base + rva, NULL, &flags) &&
+    return vm_lookup(process_space(), process_loaded_image()->image.base + rva, NULL, &flags) &&
            flags == expected;
 }
 
@@ -1135,7 +1132,7 @@ static bool image_is_protected(const PeSection *text, const PeSection *data)
 
 static bool entry_point_is_in_image(void)
 {
-    const PeHeaders *headers = &loaded_image.headers;
+    const PeHeaders *headers = &process_loaded_image()->headers;
     uint32_t rva = headers->address_of_entry_point;
 
     if (rva < headers->size_of_headers || rva >= headers->size_of_image) {
@@ -1223,12 +1220,31 @@ static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
  */
 static PhysSnapshot space_baseline;
 
-/*
- * The address space exists before the program is placed, since DLLs join it
- * while the program's imports are resolved.
- */
-static bool prepare_modules(const SuiteContext *context)
+/* Everything the current process holds goes back, and the kernel's directory is loaded. */
+static size_t reap_program(void)
 {
+    Win32Process *process = process_current();
+
+    return process != NULL ? process_reap(process) : 0;
+}
+
+/*
+ * The process and its address space exist before the program is placed, since
+ * DLLs join the space while the program's imports are resolved. The process
+ * is named after the program's file, or after the application when there is
+ * none to hand.
+ */
+static bool prepare_modules(const SuiteContext *context, const BootObject *program)
+{
+    char name[BOOT_MODULE_NAME_SIZE];
+    Win32Process *process;
+
+    if (program == NULL) {
+        memcpy(name, BOOT_APPLICATION_MODULE_NAME, sizeof(BOOT_APPLICATION_MODULE_NAME));
+    } else if (!boot_object_file_name(program, name, sizeof(name))) {
+        return false;
+    }
+
     loader_context.catalog = context->catalog;
 
     const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
@@ -1236,7 +1252,7 @@ static bool prepare_modules(const SuiteContext *context)
 
     space_baseline = phys_snapshot(context->allocator);
 
-    if (!process_create_space(context->allocator)) {
+    if (process_create(context->allocator, name, &process) != ProcessCreateOk) {
         return false;
     }
 
@@ -1250,7 +1266,7 @@ static pe_error_t load_image(const SuiteContext *context, const BootObject *appl
     (void) context;
 
     return app_load_image(process_address_space(), application->bytes, modules_resolve_import,
-                          process_modules(), &loaded_image, &import_summary);
+                          process_modules(), process_loaded_image(), process_import_summary());
 }
 
 static void run_pe_map_checks(const SuiteContext *context)
@@ -1262,7 +1278,8 @@ static void run_pe_map_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = prepare_modules(context) ? load_image(context, application) : PeOutOfMemory;
+    pe_error_t error =
+        prepare_modules(context, application) ? load_image(context, application) : PeOutOfMemory;
 
     if (error != PeOk) {
         report_pe_error(error);
@@ -1270,17 +1287,17 @@ static void run_pe_map_checks(const SuiteContext *context)
         return;
     }
 
-    write_debug_range("pe_image", loaded_image.image);
-    write_debug_range("pe_source", loaded_image.file);
+    write_debug_range("pe_image", process_loaded_image()->image);
+    write_debug_range("pe_source", process_loaded_image()->file);
     serial_write("DEBUG: pe_entry=");
-    serial_write_hex8(loaded_image.entry_point);
+    serial_write_hex8(process_loaded_image()->entry_point);
     serial_putc('\n');
 
     qemu_test_check("image_mapped", true);
 
-    const PeSection *text = pe_find_section(&loaded_image.headers, ".text");
-    const PeSection *data = pe_find_section(&loaded_image.headers, ".data");
-    const PeSection *bss = pe_find_section(&loaded_image.headers, ".bss");
+    const PeSection *text = pe_find_section(&process_loaded_image()->headers, ".text");
+    const PeSection *data = pe_find_section(&process_loaded_image()->headers, ".data");
+    const PeSection *bss = pe_find_section(&process_loaded_image()->headers, ".bss");
 
     qemu_test_check("section_text", text != NULL && section_matches_file(text));
     qemu_test_check("section_data", data != NULL && section_matches_file(data));
@@ -1324,7 +1341,7 @@ static bool is_k32_thunk(uint32_t address)
 
 static bool exit_process_is_patched(void)
 {
-    const PeSection *idata = pe_find_section(&loaded_image.headers, ".idata");
+    const PeSection *idata = pe_find_section(&process_loaded_image()->headers, ".idata");
 
     if (idata == NULL) {
         return false;
@@ -1339,7 +1356,8 @@ static bool exit_process_is_patched(void)
     for (uint32_t offset = 0; offset + sizeof(uint32_t) <= idata->virtual_size;
          offset += sizeof(uint32_t)) {
         uint32_t entry;
-        const uint8_t *at = win32_bytes(loaded_image.image.base + idata->virtual_address + offset);
+        const uint8_t *at =
+            win32_bytes(process_loaded_image()->image.base + idata->virtual_address + offset);
 
         memcpy(&entry, at, sizeof(entry));
 
@@ -1358,7 +1376,7 @@ static bool exit_process_is_patched(void)
  */
 static bool iat_holds_thunks(void)
 {
-    const PeHeaders *headers = &loaded_image.headers;
+    const PeHeaders *headers = &process_loaded_image()->headers;
     IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     uint32_t patched = 0;
 
@@ -1367,8 +1385,8 @@ static bool iat_holds_thunks(void)
     }
 
     for (uint32_t dll = 0; dll < PE_MAX_IMPORT_DLLS; dll++) {
-        uint32_t descriptor =
-            loaded_image.image.base + directory.VirtualAddress + dll * PE_IMPORT_DESCRIPTOR_SIZE;
+        uint32_t descriptor = process_loaded_image()->image.base + directory.VirtualAddress +
+                              dll * PE_IMPORT_DESCRIPTOR_SIZE;
         uint32_t first_thunk;
 
         memcpy(&first_thunk, win32_bytes(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET),
@@ -1380,8 +1398,8 @@ static bool iat_holds_thunks(void)
 
         for (uint32_t index = 0;; index++) {
             uint32_t entry;
-            const void *at =
-                win32_bytes(loaded_image.image.base + first_thunk + index * PE_THUNK_SIZE);
+            const void *at = win32_bytes(process_loaded_image()->image.base + first_thunk +
+                                         index * PE_THUNK_SIZE);
 
             memcpy(&entry, at, sizeof(entry));
 
@@ -1397,7 +1415,7 @@ static bool iat_holds_thunks(void)
         }
     }
 
-    return patched == import_summary.symbol_count;
+    return patched == process_import_summary()->symbol_count;
 }
 
 /*
@@ -1438,7 +1456,8 @@ static void run_pe_import_checks(const SuiteContext *context)
         return;
     }
 
-    pe_error_t error = prepare_modules(context) ? load_image(context, application) : PeOutOfMemory;
+    pe_error_t error =
+        prepare_modules(context, application) ? load_image(context, application) : PeOutOfMemory;
 
     if (error != PeOk) {
         report_import_error(error);
@@ -1448,15 +1467,16 @@ static void run_pe_import_checks(const SuiteContext *context)
 
     serial_write("IMPORT: KERNEL32.DLL!ExitProcess\n");
     serial_write("DEBUG: import_dlls=");
-    serial_write_dec(import_summary.dll_count);
+    serial_write_dec(process_import_summary()->dll_count);
     serial_putc('\n');
     serial_write("DEBUG: import_symbols=");
-    serial_write_dec(import_summary.symbol_count);
+    serial_write_dec(process_import_summary()->symbol_count);
     serial_putc('\n');
 
     qemu_test_check("import_resolved", exit_process_is_patched());
-    qemu_test_check("import_count", import_summary.dll_count == 1 &&
-                                        import_summary.symbol_count == FIXTURE_IMPORT_SYMBOLS);
+    qemu_test_check("import_count",
+                    process_import_summary()->dll_count == 1 &&
+                        process_import_summary()->symbol_count == FIXTURE_IMPORT_SYMBOLS);
     qemu_test_check("iat_patched", iat_holds_thunks());
 }
 
@@ -1534,7 +1554,7 @@ static void run_thread_checks(const SuiteContext *context)
 {
     Thread *thread;
 
-    if (!prepare_modules(context) ||
+    if (!prepare_modules(context, NULL) ||
         thread_create_primary(process_current(), process_address_space(), &thread) != ThreadOk) {
         qemu_test_check("app_stack", false);
         return;
@@ -1616,25 +1636,12 @@ static void run_input_module_checks(const SuiteContext *context)
     qemu_test_check("input_module_released", phys_is_range_available(context->allocator, module));
 }
 
-/*
- * The process state a program can observe, which exists before its address
- * space does.
- */
 static bool prepare_application(const SuiteContext *context, const BootObject **application_out)
 {
     const BootObject *application = boot_objects_application(context->catalog);
 
     if (application == NULL) {
         return false;
-    }
-
-    process_init();
-
-    /* Read in place: nothing writes to standard input (ADR-048). */
-    const BootObject *input = boot_objects_find(context->catalog, BOOT_INPUT_MODULE_NAME);
-
-    if (input != NULL) {
-        process_set_input(boot_object_data(input), input->bytes.size);
     }
 
     *application_out = application;
@@ -1652,8 +1659,15 @@ static bool prepare_application(const SuiteContext *context, const BootObject **
 static pe_error_t load_application(const SuiteContext *context, const BootObject *application,
                                    PhysRange *stack_out)
 {
-    if (!prepare_modules(context)) {
+    if (!prepare_modules(context, application)) {
         return PeOutOfMemory;
+    }
+
+    /* Read in place: nothing writes to standard input (ADR-048). */
+    const BootObject *input = boot_objects_find(context->catalog, BOOT_INPUT_MODULE_NAME);
+
+    if (input != NULL) {
+        process_set_input(boot_object_data(input), input->bytes.size);
     }
 
     pe_error_t error = load_image(context, application);
@@ -1661,7 +1675,7 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
         return error;
     }
 
-    process_set_image(loaded_image.image);
+    process_set_image(process_loaded_image()->image);
 
     Thread *thread;
 
@@ -1836,8 +1850,8 @@ static bool module_imports_use_thunks(const PeHeaders *headers, uint32_t base,
 static bool imports_use_thunks(uint32_t *kernel32_slots)
 {
     const ModuleRegistry *registry = process_modules();
-    bool clean =
-        module_imports_use_thunks(&loaded_image.headers, loaded_image.image.base, kernel32_slots);
+    bool clean = module_imports_use_thunks(&process_loaded_image()->headers,
+                                           process_loaded_image()->image.base, kernel32_slots);
 
     for (size_t index = 0; clean && modules_in_order(registry, index) != NULL; index++) {
         const Module *module = modules_in_order(registry, index);
@@ -1865,7 +1879,7 @@ static bool run_program(PhysRange stack)
     program_space_loaded = is_process_space_loaded();
 
     Thread *thread = thread_current();
-    process_outcome_t outcome = process_run_image(thread, loaded_image.entry_point);
+    process_outcome_t outcome = process_run_image(thread, process_loaded_image()->entry_point);
 
     program_outcome = outcome;
 
@@ -1926,7 +1940,7 @@ static void run_exit_process_checks(const SuiteContext *context)
 
     write_debug_range("app_stack", stack);
     serial_write("DEBUG: app_entry=");
-    serial_write_hex8(loaded_image.entry_point);
+    serial_write_hex8(process_loaded_image()->entry_point);
     serial_putc('\n');
 
     if (!run_program(stack)) {
@@ -2349,14 +2363,14 @@ static uint32_t image_u32(uint32_t rva)
 {
     uint32_t value;
 
-    memcpy(&value, win32_bytes(loaded_image.image.base + rva), sizeof(value));
+    memcpy(&value, win32_bytes(process_loaded_image()->image.base + rva), sizeof(value));
 
     return value;
 }
 
 static const char *image_text(uint32_t rva)
 {
-    return (const char *) win32_bytes(loaded_image.image.base + rva);
+    return (const char *) win32_bytes(process_loaded_image()->image.base + rva);
 }
 
 /*
@@ -2368,7 +2382,7 @@ static const char *image_text(uint32_t rva)
  */
 static bool import_set_matches(const char *const *names, size_t count)
 {
-    const PeHeaders *headers = &loaded_image.headers;
+    const PeHeaders *headers = &process_loaded_image()->headers;
     IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     uint32_t addresses[IMPORT_SET_CAPACITY];
     bool seen[IMPORT_SET_CAPACITY] = {false};
@@ -2565,7 +2579,7 @@ static void run_crt_checks(const SuiteContext *context, const char *const *impor
     qemu_test_check("crt_import_set", import_set_matches(imports, imports_len));
 
     serial_write("DEBUG: app_entry=");
-    serial_write_hex8(loaded_image.entry_point);
+    serial_write_hex8(process_loaded_image()->entry_point);
     serial_putc('\n');
 
     if (!run_program(stack)) {
@@ -2715,11 +2729,12 @@ static void run_virtual_alloc_checks(const SuiteContext *context)
 
     run_self_checking_application(context, memory_checks, memory_checks_len);
 
-    const Region *image = regions_lookup(process_memory(), loaded_image.image.base);
+    const Region *image = regions_lookup(process_memory(), process_loaded_image()->image.base);
 
-    qemu_test_check("image_registered", image != NULL && image->kind == RegionImage &&
-                                            image->range.base == loaded_image.image.base &&
-                                            image->range.size == loaded_image.image.size);
+    qemu_test_check("image_registered",
+                    image != NULL && image->kind == RegionImage &&
+                        image->range.base == process_loaded_image()->image.base &&
+                        image->range.size == process_loaded_image()->image.size);
     qemu_test_check("win32_mapped", is_win32_mapping_exact(context));
 }
 
@@ -3165,7 +3180,7 @@ static size_t reloc_sites_len;
 
 static const uint8_t *file_bytes_at_rva(uint32_t rva, uint32_t length)
 {
-    const PeHeaders *headers = &loaded_image.headers;
+    const PeHeaders *headers = &process_loaded_image()->headers;
 
     for (size_t i = 0; i < headers->sections_len; i++) {
         const PeSection *section = &headers->sections[i];
@@ -3173,7 +3188,7 @@ static const uint8_t *file_bytes_at_rva(uint32_t rva, uint32_t length)
 
         if (rva >= section->virtual_address &&
             (uint64_t) rva + length <= (uint64_t) section->virtual_address + copied) {
-            return phys_to_virt(loaded_image.file.base + section->pointer_to_raw_data +
+            return phys_to_virt(process_loaded_image()->file.base + section->pointer_to_raw_data +
                                 (rva - section->virtual_address));
         }
     }
@@ -3184,7 +3199,7 @@ static const uint8_t *file_bytes_at_rva(uint32_t rva, uint32_t length)
 static bool collect_reloc_sites(void)
 {
     IMAGE_DATA_DIRECTORY table =
-        loaded_image.headers.data_directory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
+        process_loaded_image()->headers.data_directory[IMAGE_DIRECTORY_ENTRY_BASERELOC];
     const uint8_t *bytes = file_bytes_at_rva(table.VirtualAddress, table.Size);
 
     reloc_sites_len = 0;
@@ -3253,7 +3268,8 @@ static bool reloc_sites_moved(uint32_t delta)
         }
 
         memcpy(&original, file, sizeof(original));
-        memcpy(&mapped, win32_bytes(loaded_image.image.base + reloc_sites[i]), sizeof(mapped));
+        memcpy(&mapped, win32_bytes(process_loaded_image()->image.base + reloc_sites[i]),
+               sizeof(mapped));
 
         if (mapped != original + delta) {
             return false;
@@ -3272,14 +3288,15 @@ static bool reloc_sites_moved(uint32_t delta)
  */
 static bool only_reloc_sites_changed(void)
 {
-    const PeHeaders *headers = &loaded_image.headers;
+    const PeHeaders *headers = &process_loaded_image()->headers;
     IMAGE_DATA_DIRECTORY iat = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IAT];
 
     for (size_t i = 0; i < headers->sections_len; i++) {
         const PeSection *section = &headers->sections[i];
         uint32_t copied = pe_section_copy_size(section);
         const uint8_t *file = file_bytes_at_rva(section->virtual_address, copied);
-        const uint8_t *mapped = win32_bytes(loaded_image.image.base + section->virtual_address);
+        const uint8_t *mapped =
+            win32_bytes(process_loaded_image()->image.base + section->virtual_address);
 
         if (copied != 0 && file == NULL) {
             return false;
@@ -3309,10 +3326,10 @@ static bool only_reloc_sites_changed(void)
  */
 static bool header_matches_file(void)
 {
-    const void *mapped = win32_bytes(loaded_image.image.base);
-    const void *file = phys_to_virt(loaded_image.file.base);
+    const void *mapped = win32_bytes(process_loaded_image()->image.base);
+    const void *file = phys_to_virt(process_loaded_image()->file.base);
 
-    return memcmp(mapped, file, loaded_image.headers.size_of_headers) == 0;
+    return memcmp(mapped, file, process_loaded_image()->headers.size_of_headers) == 0;
 }
 
 static void run_reloc_checks(const SuiteContext *context)
@@ -3336,19 +3353,20 @@ static void run_reloc_checks(const SuiteContext *context)
 
     qemu_test_check("image_mapped", true);
 
-    uint32_t preferred = loaded_image.headers.image_base;
-    PhysRange preferred_range = {preferred, loaded_image.headers.size_of_image};
+    uint32_t preferred = process_loaded_image()->headers.image_base;
+    PhysRange preferred_range = {preferred, process_loaded_image()->headers.size_of_image};
     PhysRange kernel = boot_memory_kernel_range();
 
     serial_write("DEBUG: pe_preferred_base=");
     serial_write_hex8(preferred);
     serial_putc('\n');
-    write_debug_range("pe_image", loaded_image.image);
+    write_debug_range("pe_image", process_loaded_image()->image);
 
-    qemu_test_check("image_relocated", loaded_image.image.base != preferred &&
-                                           (loaded_image.image.base & 0xFFFFU) == 0 &&
-                                           range_set_intersects(&kernel, 1, preferred_range) &&
-                                           !range_set_intersects(&kernel, 1, loaded_image.image));
+    qemu_test_check("image_relocated",
+                    process_loaded_image()->image.base != preferred &&
+                        (process_loaded_image()->image.base & 0xFFFFU) == 0 &&
+                        range_set_intersects(&kernel, 1, preferred_range) &&
+                        !range_set_intersects(&kernel, 1, process_loaded_image()->image));
 
     bool sites = collect_reloc_sites();
 
@@ -3357,13 +3375,14 @@ static void run_reloc_checks(const SuiteContext *context)
     serial_putc('\n');
 
     qemu_test_check("reloc_applied",
-                    sites && reloc_sites_moved(loaded_image.image.base - preferred));
+                    sites && reloc_sites_moved(process_loaded_image()->image.base - preferred));
     qemu_test_check("reloc_only_sites", sites && only_reloc_sites_changed());
     qemu_test_check("header_preserved", header_matches_file());
     qemu_test_check("entrypoint_in_image",
                     entry_point_is_in_image() &&
-                        loaded_image.entry_point ==
-                            loaded_image.image.base + loaded_image.headers.address_of_entry_point);
+                        process_loaded_image()->entry_point ==
+                            process_loaded_image()->image.base +
+                                process_loaded_image()->headers.address_of_entry_point);
 
     if (!run_program(stack)) {
         report_app_checks(reloc_checks, checks_len, 0);
@@ -3531,9 +3550,10 @@ static void run_dll_import_checks(const SuiteContext *context)
                                                  libb->references == 2 && liba->references == 1);
     qemu_test_check("dll_preferred_base", liba->image.base == liba->headers.image_base &&
                                               libb->image.base == libb->headers.image_base);
-    qemu_test_check("dll_imports_resolved",
-                    dll_imports_match(loaded_image.image.base, &loaded_image.headers) &&
-                        dll_imports_match(liba->image.base, &liba->headers));
+    qemu_test_check(
+        "dll_imports_resolved",
+        dll_imports_match(process_loaded_image()->image.base, &process_loaded_image()->headers) &&
+            dll_imports_match(liba->image.base, &liba->headers));
     qemu_test_check("dll_image_registered",
                     image_is_registered(liba->image) && image_is_registered(libb->image));
 
@@ -3605,7 +3625,7 @@ static const ImportName *import_name_find(const ImportName *names, size_t count,
 static bool program_imports_match(const ImportName *names, size_t count)
 {
     IMAGE_DATA_DIRECTORY directory =
-        loaded_image.headers.data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        process_loaded_image()->headers.data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     uint32_t addresses[IMPORT_SET_CAPACITY];
     bool seen[IMPORT_SET_CAPACITY] = {false};
     size_t found = 0;
@@ -3793,8 +3813,8 @@ static bool no_entry_call(const Module *module, uint32_t reason)
  */
 static bool image_matches_file(void)
 {
-    const PeSection *text = pe_find_section(&loaded_image.headers, ".text");
-    const PeSection *data = pe_find_section(&loaded_image.headers, ".data");
+    const PeSection *text = pe_find_section(&process_loaded_image()->headers, ".text");
+    const PeSection *data = pe_find_section(&process_loaded_image()->headers, ".data");
 
     return text != NULL && data != NULL && section_matches_file(text) && section_matches_file(data);
 }
@@ -3808,12 +3828,13 @@ static bool image_matches_file(void)
 static void run_object_reuse_checks(const SuiteContext *context)
 {
     PhysAllocator *allocator = context->allocator;
-    ModuleRegistry *registry = process_modules();
 
-    if (!prepare_modules(context)) {
+    if (!prepare_modules(context, NULL)) {
         qemu_test_check("dll_same_base", false);
         return;
     }
+
+    ModuleRegistry *registry = process_modules();
 
     PhysSnapshot baseline = phys_snapshot(allocator);
     uint32_t first_handle = 0;
@@ -3857,19 +3878,19 @@ static void run_object_reuse_checks(const SuiteContext *context)
     for (int cycle = 0; reloaded && cycle < REUSE_CYCLES; cycle++) {
         reloaded =
             app_load_image(process_address_space(), application->bytes, modules_resolve_import,
-                           registry, &loaded_image, &import_summary) == PeOk;
+                           registry, process_loaded_image(), process_import_summary()) == PeOk;
 
         if (!reloaded) {
             break;
         }
 
         if (cycle == 0) {
-            first_base = loaded_image.image.base;
+            first_base = process_loaded_image()->image.base;
         }
 
-        reloaded = loaded_image.image.base == first_base && image_matches_file();
+        reloaded = process_loaded_image()->image.base == first_base && image_matches_file();
 
-        app_unmap_library(process_address_space(), loaded_image.image);
+        app_unmap_library(process_address_space(), process_loaded_image()->image);
 
         reloaded = reloaded && phys_snapshot_equal(phys_snapshot(allocator), baseline);
     }
@@ -3916,7 +3937,7 @@ static Placement placement_of_run(void)
     const Module *module;
 
     memset(&placement, 0, sizeof(placement));
-    placement.image = loaded_image.image.base;
+    placement.image = process_loaded_image()->image.base;
 
     while ((module = modules_in_order(process_modules(), placement.modules_len)) != NULL) {
         placement.modules[placement.modules_len] = module->image.base;
@@ -3999,7 +4020,7 @@ static void run_repeat_checks(const SuiteContext *context)
         same_placement = same_placement && placement_equal(&placement, &first_placement);
         own_space = own_space && program_space_loaded;
 
-        size_t left_mapped = process_destroy_space();
+        size_t left_mapped = reap_program();
         PhysSnapshot after = phys_snapshot(context->allocator);
 
         report_phys("after_run", after);
@@ -4035,7 +4056,7 @@ static void run_fault_then_run_checks(const SuiteContext *context)
     qemu_test_check("first_faulted", faulted);
 
     uint32_t tid = thread_current() != NULL ? thread_current()->tid : 0;
-    size_t left_mapped = process_destroy_space();
+    size_t left_mapped = reap_program();
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     report_phys("after_fault", after);
@@ -4073,7 +4094,7 @@ static void finish_program(const SuiteContext *context)
     uint32_t tid = thread != NULL ? thread->tid : 0;
     KernelStack kernel_stack = thread != NULL ? thread->kernel_stack : (KernelStack) {0, 0};
 
-    size_t left_mapped = process_destroy_space();
+    size_t left_mapped = reap_program();
     PhysSnapshot after = phys_snapshot(context->allocator);
 
     /*
