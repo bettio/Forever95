@@ -3827,6 +3827,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # MVP-2 with Windows 95's own program twice: the lower copy, without
+    # /auto, waits until it is asked to close; the upper one covers it
+    # exactly and closes itself. With both windows at the same place, the
+    # screen with both up and the screen once the lower one has repainted
+    # are both scene B's pixels: nothing of the covered window shows through,
+    # and the uncovered one draws itself back exactly.
+    forever95_add_qemu_test(
+        NAME gui.mvp2_u02paint
+        DIRECT
+        APP "${FOREVER95_W95T_U02PAINT}"
+        NEXT_APP "${FOREVER95_W95T_U02PAINT}"
+        NEXT_ARGS "/auto"
+        LABELS "gui;gfx;process;historical"
+        EXPECT
+            "GUI_FRAME_HASH: scene=mvp2_u02_c fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP1_SHA256}"
+            "GUI_FRAME_HASH: scene=mvp2_u02_d fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP1_SHA256}"
+            "APP_STDOUT: W95T|U02PAINT|PASS"
+            "CHECK: mvp2_upper_exit PASS"
+            "CHECK: mvp2_rounds PASS"
+            "CHECK: mvp2_lower_waited PASS"
+            "CHECK: mvp2_scenes PASS"
+            "CHECK: mvp2_close_requested PASS"
+            "CHECK: mvp2_lower_exited PASS"
+            "CHECK: mvp2_lower_exit PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+
     # Two windows of one process through Q09EXPOS's steps: each step's
     # messages and paints are the ones Windows 95 gave it.
     forever95_build_pe_fixture(
