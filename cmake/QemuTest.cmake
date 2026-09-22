@@ -33,6 +33,10 @@
 # DIRECT boots through QEMU's own Multiboot loader even when an ISO could be
 # built, because the two paths hand the kernel different command lines.
 #
+# STDOUT_EXACT names a file of the program's output lines, which the output
+# has to match in order and with nothing else ("=" and a line, or "^" and a
+# prefix); STDOUT_SKIP gives patterns of program lines it leaves out.
+#
 # SCREENDUMP gives the SHA-256 a QEMU screenshot's pixels must have. The
 # harness takes it when the guest prints GUI_FRAME_READY, saves it next to the
 # log as a PPM and a PNG, and also holds it to the guest's own GUI_FRAME_HASH
@@ -41,8 +45,8 @@
 # which would write the same file.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP"
-        "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT"
+        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -86,6 +90,12 @@ function(forever95_add_qemu_test)
     endif()
     if(TEST_DONE_MARKER)
         list(APPEND harness_args --done-marker "${TEST_DONE_MARKER}")
+    endif()
+    if(TEST_STDOUT_EXACT)
+        list(APPEND harness_args --stdout-exact "${TEST_STDOUT_EXACT}")
+        foreach(pattern IN LISTS TEST_STDOUT_SKIP)
+            list(APPEND harness_args --stdout-skip "${pattern}")
+        endforeach()
     endif()
     if(TEST_SCREENDUMP)
         list(APPEND harness_args

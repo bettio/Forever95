@@ -93,6 +93,7 @@ function(forever95_add_w95t_test id expected_sha256)
     # The programs end every line with CR LF. The references are kept with LF
     # alone, so the CR is put back here and pins the end of each line.
     set(expect "TEST_BEGIN: w95t.run" "APP: entered")
+    set(exact_lines)
     set(verdict_found FALSE)
 
     list(LENGTH W95T_REPLACE replace_length)
@@ -133,12 +134,24 @@ function(forever95_add_w95t_test id expected_sha256)
                 math(EXPR cut "${cut} + ${until_length}")
                 string(SUBSTRING "${line}" 0 ${cut} line)
                 list(APPEND expect "APP_STDOUT: ${line}")
+                list(APPEND exact_lines "^${line}")
                 continue()
             endif()
         endif()
 
         list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
+        list(APPEND exact_lines "=${line}")
     endforeach()
+
+    # The same lines once more, in order and with nothing between them: the
+    # markers above cannot see a line printed twice where the reference had
+    # it once, or out of its place.
+    set(stdout_file "${CMAKE_BINARY_DIR}/tests/w95t/${id}/stdout.txt")
+    string(JOIN "\n" stdout_text ${exact_lines})
+    if(exact_lines)
+        string(APPEND stdout_text "\n")
+    endif()
+    file(WRITE "${stdout_file}" "${stdout_text}")
 
     if(mode STREQUAL "LINE" AND NOT verdict_found)
         message(FATAL_ERROR "W95T ${id}: no W95T|${id}|PASS line in its reference output")
@@ -182,6 +195,11 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(DEFINED W95T_ALSO_CPU)
         list(APPEND test_arguments ALSO_CPU "${W95T_ALSO_CPU}")
+    endif()
+
+    list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
+    if(W95T_SKIP)
+        list(APPEND test_arguments STDOUT_SKIP ${W95T_SKIP})
     endif()
 
     forever95_add_qemu_test(

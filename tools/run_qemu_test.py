@@ -233,6 +233,39 @@ def check_screendump(output, path, golden):
     return failures, summary
 
 
+STDOUT_PREFIX = "APP_STDOUT: "
+
+
+def check_stdout(output, expected_path, skips):
+    """Hold the program's output lines to a file of them, in order.
+
+    Each line of the file is "=" and the whole line, or "^" and a prefix the
+    line has to start with. Program lines matching a skip pattern are left out
+    before comparing, as the file already left them out. Unordered markers
+    cannot see a line that repeats one already expected, or one that should
+    not be there at all; this can.
+    """
+    patterns = [re.compile(skip) for skip in skips]
+    actual = [line[len(STDOUT_PREFIX):] for line in output.splitlines()
+              if line.startswith(STDOUT_PREFIX)]
+    actual = [line for line in actual if not any(p.search(line) for p in patterns)]
+    wanted = Path(expected_path).read_text(encoding="latin-1").splitlines()
+
+    for index, line in enumerate(wanted):
+        if index >= len(actual):
+            return [f"program output ended at line {index + 1}, before: {line[1:]}"]
+        matched = actual[index].startswith(line[1:]) if line.startswith("^") \
+            else actual[index] == line[1:]
+        if not matched:
+            return [f"program output line {index + 1} is: {actual[index]}",
+                    f"where Windows 95 printed: {line[1:]}"]
+
+    if len(actual) > len(wanted):
+        return [f"program output has a line past the reference: {actual[len(wanted)]}"]
+
+    return []
+
+
 def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
     """Return a list of failure reasons; empty means the test passed.
 
@@ -293,6 +326,10 @@ def main():
     parser.add_argument("--expect-golden-mismatch", action="store_true",
                         help="pass only when the capture differs from --golden and "
                              "nothing else fails, to show the comparison can fail")
+    parser.add_argument("--stdout-exact", metavar="FILE",
+                        help="the program's APP_STDOUT lines, in order and nothing else")
+    parser.add_argument("--stdout-skip", action="append", default=[], metavar="REGEX",
+                        help="program lines that --stdout-exact leaves out (repeatable)")
     parser.add_argument("--done-marker", default=PASS_MARKER,
                         help="what the guest prints when it has finished well; a "
                              "kernel without the test controller has no verdict "
@@ -343,6 +380,9 @@ def main():
 
     failures += evaluate(output, timed_out, args.expect, args.reject,
                          args.expect_failure, args.done_marker)
+
+    if args.stdout_exact:
+        failures += check_stdout(output, args.stdout_exact, args.stdout_skip)
 
     if args.expect_golden_mismatch:
         if failures == [GOLDEN_MISMATCH]:
