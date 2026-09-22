@@ -34,7 +34,7 @@ typedef struct
     /* The switches that made a yield: from inside the gate, out of ring 3. */
     uint32_t yields;
 
-    /* How many of them had to load another process's directory. */
+    /* How many switches had to load another process's directory. */
     uint32_t space_loads;
 
     /* The TID each switch went to, oldest first once it has wrapped. */

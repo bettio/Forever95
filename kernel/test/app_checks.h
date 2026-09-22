@@ -270,6 +270,12 @@
  */
 #define APP_SCHED_ROUNDS 4UL
 
+/*
+ * The page each process commits at the same address for its own sentinel,
+ * which both of its threads check after every yield.
+ */
+#define APP_SCHED_ADDRESS 0x01000000UL
+
 /* What the controller passes the worker, which checks that it arrived. */
 #define APP_SCHED_WORKER_ARGUMENT 0x5CED0001UL
 

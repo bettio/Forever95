@@ -14,8 +14,11 @@
  * get anywhere unless the two really share the memory and really alternate.
  * Around every yield each thread checks what should have survived it: every
  * register but EAX, its stack pointer, the thread block FS reaches, and its
- * own last error. The primary thread exits with its bits and the worker
- * returns its own (ADR-029).
+ * own last error. The primary thread also commits a page at an address the
+ * other build of this program uses too, with its own SENTINEL in it, and
+ * both threads check that it is still there after every yield, whoever ran
+ * in between. The primary thread exits with its bits and the worker returns
+ * its own (ADR-029).
  */
 
 #include "app_checks.h"
@@ -23,6 +26,13 @@
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) void *__stdcall VirtualAlloc(void *lpAddress, unsigned long dwSize,
+                                                   unsigned long flAllocationType,
+                                                   unsigned long flProtect);
+
+#define MEM_COMMIT 0x1000
+#define MEM_RESERVE 0x2000
+#define PAGE_READWRITE 0x04
 
 #define YIELD 0xF005UL
 
@@ -30,6 +40,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 static volatile unsigned long turn;
 static volatile unsigned long worker_done;
 static volatile unsigned long stack_tops[2];
+static volatile unsigned long *volatile page;
 
 /*
  * The values each register is given before a yield, and what it held after:
@@ -102,7 +113,7 @@ static void start(ThreadState *state, unsigned long index)
     stack_tops[index] = state->stack_high;
 
     state->bits = APP_SCHED_SHARED | APP_SCHED_REGISTERS | APP_SCHED_STACK | APP_SCHED_BLOCK |
-                  APP_SCHED_LAST_ERROR;
+                  APP_SCHED_LAST_ERROR | APP_SCHED_SENTINEL;
 
     if (here < state->stack_low || here >= state->stack_high) {
         state->bits &= ~APP_SCHED_STACK;
@@ -150,6 +161,10 @@ static void take_turn(ThreadState *state, unsigned long index, unsigned long rou
     if (GetLastError() != seed) {
         state->bits &= ~APP_SCHED_LAST_ERROR;
     }
+
+    if (page != (volatile unsigned long *) APP_SCHED_ADDRESS || page[0] != SENTINEL) {
+        state->bits &= ~APP_SCHED_SENTINEL;
+    }
 }
 
 unsigned long __stdcall SchedWorker(void *argument)
@@ -179,6 +194,13 @@ void mainCRTStartup(void)
     unsigned long id = YIELD;
 
     start(&state, 0);
+
+    /* Before the first yield, so the worker never runs without it. */
+    page = VirtualAlloc((void *) APP_SCHED_ADDRESS, 4096, MEM_RESERVE | MEM_COMMIT,
+                        PAGE_READWRITE);
+    if (page == (volatile unsigned long *) APP_SCHED_ADDRESS) {
+        page[0] = SENTINEL;
+    }
 
     for (round = 0; round < APP_SCHED_ROUNDS; round++) {
         take_turn(&state, 0, round);

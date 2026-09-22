@@ -177,6 +177,19 @@
 #define SCHED_THREADS_SUITE "sched.threads"
 #define SCHED_WORKER_EXPORT "SchedWorker"
 
+/*
+ * TG16: two processes of two threads each, all four queued, so that the
+ * scheduler itself switches between processes as well as within one.
+ */
+#define SCHED_PROCESSES_SUITE "sched.processes"
+
+/*
+ * Where the switches go: the four threads in turn for every round and for the
+ * primaries' one extra yield, then each primary once more to exit after its
+ * worker has returned.
+ */
+#define SCHED_PROCESSES_SWITCHES (4 * (APP_SCHED_ROUNDS + 1) + 2)
+
 /* A name no test gives a module, for the spawn that has to be refused. */
 #define MISSING_PROGRAM_NAME "NOSUCH.EXE"
 
@@ -4500,6 +4513,7 @@ static const SchedCheck sched_checks[] = {
     {"sched_last_error", APP_SCHED_LAST_ERROR, SchedBitBoth},
     {"sched_argument", APP_SCHED_ARGUMENT, SchedBitWorker},
     {"sched_own_blocks", APP_SCHED_OWN_BLOCKS, SchedBitPrimary},
+    {"sched_sentinel", APP_SCHED_SENTINEL, SchedBitBoth},
 };
 
 #define SCHED_CHECKS_LEN (sizeof(sched_checks) / sizeof(sched_checks[0]))
@@ -4595,6 +4609,98 @@ static void run_sched_threads_checks(const SuiteContext *context)
     qemu_test_check("sched_threads_destroyed", thread_find(tids[0]) == NULL &&
                                                    thread_find(worker_tid) == NULL &&
                                                    thread_current() == NULL);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+/* The first word of a process's sentinel page, read through its tables without loading them. */
+static bool sched_word(const Win32Process *process, uint32_t *word_out)
+{
+    const VmSpace *space = process_space_of(process);
+
+    return space != NULL && user_copy_from(space, word_out, APP_SCHED_ADDRESS, sizeof(*word_out));
+}
+
+/*
+ * A's two threads and then B's are queued, and nothing but their yields
+ * decides who runs. Switches inside a process leave CR3 alone and switches
+ * between them load the other directory, one for every change of process in
+ * the order the threads ran, counting the controller's first switch, which
+ * leaves B's space, the last one spawned, for A's.
+ */
+static void run_sched_processes_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Thread *workers[2] = {NULL, NULL};
+    Win32Process *processes[2];
+
+    scheduler_reset_stats();
+
+    processes[0] = spawn_pair(context, BOOT_APPLICATION_MODULE_NAME, &workers[0]);
+    processes[1] =
+        processes[0] != NULL ? spawn_pair(context, NEXT_PROGRAM_NAME, &workers[1]) : NULL;
+
+    if (processes[1] == NULL) {
+        qemu_test_check("sched_spawned", false);
+        return;
+    }
+
+    const Thread *a = process_primary_thread(processes[0]);
+    const Thread *b = process_primary_thread(processes[1]);
+    uint32_t expected[SCHED_PROCESSES_SWITCHES];
+    size_t len = 0;
+
+    for (uint32_t round = 0; round <= APP_SCHED_ROUNDS; round++) {
+        expected[len++] = a->tid;
+        expected[len++] = workers[0]->tid;
+        expected[len++] = b->tid;
+        expected[len++] = workers[1]->tid;
+    }
+    expected[len++] = a->tid;
+    expected[len++] = b->tid;
+
+    uint32_t space_changes = 0;
+    uint32_t previous = b->tid;
+
+    for (size_t i = 0; i < len; i++) {
+        bool was_b = previous == b->tid || previous == workers[1]->tid;
+        bool is_b = expected[i] == b->tid || expected[i] == workers[1]->tid;
+
+        space_changes += was_b != is_b ? 1 : 0;
+        previous = expected[i];
+    }
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    write_trace(stats);
+
+    bool in_order = stats->switches == len;
+    for (size_t i = 0; in_order && i < len; i++) {
+        in_order = stats->trace[i] == expected[i];
+    }
+
+    uint32_t words[2] = {0, 0};
+    bool same_va = sched_word(processes[0], &words[0]) && sched_word(processes[1], &words[1]) &&
+                   words[0] == SENTINEL_FIRST && words[1] == SENTINEL_SECOND;
+
+    qemu_test_check("sched_exited", process_outcome(processes[0]) == ProcessExited &&
+                                        process_outcome(processes[1]) == ProcessExited);
+    qemu_test_check("sched_round_robin", in_order);
+    qemu_test_check("sched_cr3_switches", stats->space_loads == space_changes);
+    qemu_test_check("sched_same_va", same_va);
+
+    for (size_t i = 0; i < 2; i++) {
+        process_make_current(processes[i]);
+        report_sched_checks(process_exit_code(), workers[i]);
+    }
+
+    size_t left_mapped = process_reap(processes[0]) + process_reap(processes[1]);
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
     qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
                                         phys_snapshot_equal(after, baseline) &&
                                         cpu_read_cr3() == paging_kernel_space()->directory);
@@ -4774,6 +4880,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_isolation_checks(context);
     } else if (strcmp(name, SCHED_THREADS_SUITE) == 0) {
         run_sched_threads_checks(context);
+    } else if (strcmp(name, SCHED_PROCESSES_SUITE) == 0) {
+        run_sched_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
         run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {

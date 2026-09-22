@@ -2541,18 +2541,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # leaves every switch after that to the threads' own yields (ADR-060).
     # ld writes a relocation table for any image with exports, so the program
     # keeps it; it still loads at its preferred base.
-    forever95_build_pe_fixture(
-        NAME app_sched
-        SOURCE app_sched.c
-        DEF kernel32_sched.def
-        EXPORTS app_sched_exports.def
-        PROFILE minimal
-        RELOCATABLE
-        OUT_VARIABLE FOREVER95_APP_SCHED_FIXTURE)
+    # Two builds, told apart by the sentinel each keeps at the same address.
+    foreach(sched_side "a|0x11111111" "b|0x22222222")
+        string(REPLACE "|" ";" sched_fields "${sched_side}")
+        list(GET sched_fields 0 sched_name)
+        list(GET sched_fields 1 sched_sentinel)
+
+        forever95_build_pe_fixture(
+            NAME app_sched_${sched_name}
+            SOURCE app_sched.c
+            DEF kernel32_sched.def
+            EXPORTS app_sched_exports.def
+            PROFILE minimal
+            RELOCATABLE
+            DEFINES SENTINEL=${sched_sentinel}UL
+            OUT_VARIABLE sched_fixture)
+        set(FOREVER95_APP_SCHED_${sched_name}_FIXTURE "${sched_fixture}")
+    endforeach()
 
     forever95_add_qemu_test(
         NAME sched.threads
-        APP "${FOREVER95_APP_SCHED_FIXTURE}"
+        APP "${FOREVER95_APP_SCHED_a_FIXTURE}"
         LABELS "sched;thread;process"
         EXPECT
             "TEST_BEGIN: sched.threads"
@@ -2569,6 +2578,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sched_last_error PASS"
             "CHECK: sched_argument PASS"
             "CHECK: sched_own_blocks PASS"
+            "CHECK: sched_sentinel PASS"
             "CHECK: sched_threads_destroyed PASS"
             "CHECK: sched_frames PASS"
             "DEBUG: sched switches=11 yields=9 space_loads=0"
@@ -2579,6 +2589,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
+
+    # Both processes' threads in one queue: the scheduler switches inside a
+    # process without touching CR3 and between them by loading the other
+    # directory, and each process sees only its own page at the same address.
+    forever95_add_qemu_test(
+        NAME sched.processes
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SCHED_a_FIXTURE}"
+        NEXT_APP "${FOREVER95_APP_SCHED_b_FIXTURE}"
+        LABELS "sched;thread;process;mm"
+        EXPECT
+            "TEST_BEGIN: sched.processes"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: sched_cr3_switches PASS"
+            "CHECK: sched_same_va PASS"
+            "CHECK: sched_shared PASS"
+            "CHECK: sched_registers PASS"
+            "CHECK: sched_stack PASS"
+            "CHECK: sched_block PASS"
+            "CHECK: sched_last_error PASS"
+            "CHECK: sched_argument PASS"
+            "CHECK: sched_own_blocks PASS"
+            "CHECK: sched_sentinel PASS"
+            "CHECK: sched_frames PASS"
+            "DEBUG: sched switches=22 yields=18 space_loads=12"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:"
+            "CHECK: sched_sentinel FAIL"
+            "CHECK: sched_registers FAIL")
 
     forever95_add_qemu_test(
         NAME process.pool_full

@@ -12,6 +12,7 @@
 #include "gdt.h"
 #include "libk.h"
 #include "panic.h"
+#include "process.h"
 #include "run_queue.h"
 #include "thread.h"
 
@@ -44,15 +45,12 @@ static void check_resumable(const Thread *next)
     }
 }
 
-/* The controller loads a process's space itself before it runs one of its threads. */
-static void check_same_process(const Thread *next)
-{
-    if (thread_current()->process != next->process) {
-        panic("a switch between processes was asked for");
-    }
-}
-
 /*
+ * Threads of the same process share its directory, so a switch between them
+ * leaves CR3 alone; the next thread of another process gets its process's
+ * space loaded, and that process becomes the one the kernel works on (spec
+ * section 11.2).
+ *
  * FS is cleared once the descriptor is in place, so the selector the thread
  * runs with is the one its own frame loads on the way back to ring 3, and not
  * one left over from the thread that ran before it.
@@ -65,6 +63,11 @@ static void switch_to(KernelContext *from, Thread *next)
 
     check_resumable(next);
     record(next);
+
+    if (next->process != process_current()) {
+        process_make_current(next->process);
+        stats.space_loads++;
+    }
 
     next->state = ThreadRunning;
     thread_make_current(next);
@@ -119,7 +122,6 @@ void scheduler_yield(const TrapFrame *frame)
         return;
     }
 
-    check_same_process(next);
     current->state = ThreadReady;
     scheduler_add(current);
     stats.yields++;
@@ -133,7 +135,6 @@ void scheduler_leave(void)
     Thread *next = run_queue_pop(&run_queue);
 
     if (next != NULL) {
-        check_same_process(next);
         switch_to(&current->context, next);
         return;
     }
