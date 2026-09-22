@@ -47,6 +47,7 @@
 #include "gfx_suites.h"
 
 #ifdef CONFIG_GUI
+#include "display.h"
 #include "user32.h"
 #endif
 #endif
@@ -153,6 +154,8 @@
 #define GUI_CLASS_PROBE_SUITE "gui.class_probe"
 #define GUI_CREATE_SUITE "gui.create"
 #define GUI_MESSAGES_SUITE "gui.messages"
+#define GUI_FRAME_SUITE "gui.frame"
+#define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -5580,6 +5583,52 @@ static void run_gui_status_checks(const SuiteContext *context, const StatusCheck
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+/* Scene B: what the program drew, once the desktop has settled (ADR-074). */
+#define GUI_FRAME_SCENE "mvp1"
+
+static bool frame_captured;
+static bool frame_held;
+
+static void capture_frame(void)
+{
+    const GfxSurface *surface = display_desktop();
+
+    if (surface == NULL) {
+        return;
+    }
+
+    frame_captured = true;
+    gfx_suites_report_frame(GUI_FRAME_SCENE, surface);
+
+    if (frame_held) {
+        gfx_suites_wait_for_capture(GUI_FRAME_SCENE);
+    }
+}
+
+/*
+ * The program runs as any W95T program does; its frame is hashed the first
+ * time it waits for a message with everything painted, and, for the
+ * screendump, held until the host has it.
+ */
+static void run_gui_frame_checks(const SuiteContext *context, bool held)
+{
+    PhysRange stack;
+
+    if (!start_program(context, &stack)) {
+        qemu_test_check("process_exited", false);
+        return;
+    }
+
+    frame_captured = false;
+    frame_held = held;
+    user32_on_settled(capture_frame);
+    qemu_test_check("process_exited", run_program(stack));
+    user32_on_settled(NULL);
+
+    qemu_test_check("frame_captured", frame_captured);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+}
+
 /*
  * A program that makes a GUI query block. The gateway has to stop the kernel
  * before the block happens, so reaching the end of the run is the failure.
@@ -6151,6 +6200,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_message_checks, GUI_MESSAGE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_FRAME_SUITE) == 0) {
+        run_gui_frame_checks(context, false);
+    } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, true);
     } else {
         gfx_suites_run(name, context);
     }

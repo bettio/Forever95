@@ -82,6 +82,15 @@ void user32_release_process(uint32_t pid);
 uint32_t user32_live_objects(void);
 
 /**
+ * @brief Call hook once, the next time the desktop has settled
+ *
+ * Settled means a thread is about to wait in GetMessageA and nothing on the
+ * desktop is left to paint: the frame is whole. A test controller hashes it
+ * there (ADR-074); NULL disarms it.
+ */
+void user32_on_settled(void (*hook)(void));
+
+/**
  * @brief Break a synchronization class on purpose (SYSCALL_GUI_CLASS_PROBE)
  *
  * Never returns: the gateway stops the kernel.

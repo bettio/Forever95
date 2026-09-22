@@ -28,6 +28,39 @@
 static GuiQueue queues[QUEUE_CAPACITY];
 static WaitQueue waiting[QUEUE_CAPACITY];
 
+static void (*settled_hook)(void);
+
+void user32_on_settled(void (*hook)(void))
+{
+    settled_hook = hook;
+}
+
+static bool paint_pending_anywhere(void)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t cursor = 0;
+
+    for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
+         window = gui_window_next(windows, &cursor)) {
+        if (window->visible && gui_update_pending(window)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Runs outside the GUI lock, and only once for each arming. */
+static void notice_settled(void)
+{
+    void (*hook)(void) = settled_hook;
+
+    if (hook != NULL && !paint_pending_anywhere()) {
+        settled_hook = NULL;
+        hook();
+    }
+}
+
 static GuiQueue *queue_of(uint32_t pid, uint32_t tid, bool create)
 {
     GuiQueue *free_slot = NULL;
@@ -143,6 +176,8 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
         if (taken) {
             break;
         }
+
+        notice_settled();
 
         ThreadWait *wait = &call.context.thread->wait;
 

@@ -235,7 +235,7 @@ static void discard_serial_input(void)
  * interrupts off and COM1's line stays masked. A byte typed at a terminal
  * does as well.
  */
-static void wait_for_capture(const char *scene)
+void gfx_suites_wait_for_capture(const char *scene)
 {
     discard_serial_input();
 
@@ -255,7 +255,7 @@ static void run_screendump_checks(void)
     run_lfb_checks();
 
     if (display_surface() != NULL) {
-        wait_for_capture("primitives");
+        gfx_suites_wait_for_capture("primitives");
     }
 }
 
@@ -283,4 +283,12 @@ bool gfx_suites_run(const char *name, const SuiteContext *context)
     }
 
     return true;
+}
+
+void gfx_suites_report_frame(const char *scene, const GfxSurface *surface)
+{
+    char hex[SHA256_HEX_SIZE];
+
+    hex_of(surface, hex);
+    report_frame_hash(scene, surface, hex);
 }

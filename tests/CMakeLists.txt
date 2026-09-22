@@ -6,6 +6,8 @@
 # as its PPM pixel data. The host tests and the guest are both held to it, and
 # it changes only when the scene, the renderer or the font does; a new value
 # is looked at before it goes in (ADR-070).
+# Scene B, U02PAINT's window (ADR-074); inspected as a PNG before it was pinned.
+set(FOREVER95_SCENE_MVP1_SHA256 "94c594497e7fc49bddb6a1408f8fa14ccc76e7172cabaa1ff058adcdf67ad0f0")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3520,6 +3522,43 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(U02PAINT
         "32e5601e7dea9ff0d3db8e58137bb713b5dbd6eb7e0f4a513de7140ed0330d9e"
         ALSO_CPU 486)
+
+    # Scene B (ADR-074): U02PAINT's desktop, window and text once everything
+    # is painted, held to one hash whether it was drawn into a memfb on the
+    # direct path, which has no screen, or onto the screen GRUB set up, where
+    # QEMU's own screenshot has to agree.
+    forever95_historical_binary(FOREVER95_W95T_U02PAINT "w95tests/REF/OSR2/BIN/U02PAINT.EXE"
+        "32e5601e7dea9ff0d3db8e58137bb713b5dbd6eb7e0f4a513de7140ed0330d9e")
+    set(scene_mvp1_expect
+        "APP_STDOUT: W95T|U02PAINT|PASS"
+        "APP_EXIT: 0"
+        "GUI_FRAME_HASH: scene=mvp1 fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MVP1_SHA256}"
+        "CHECK: frame_captured PASS"
+        "CHECK: process_exited PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    forever95_add_qemu_test(
+        NAME gui.frame
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U02PAINT}"
+        ARGS "/auto"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop memfb 640x480"
+            ${scene_mvp1_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.frame_screendump
+        APP "${FOREVER95_W95T_U02PAINT}"
+        ARGS "/auto"
+        SCREENDUMP "${FOREVER95_SCENE_MVP1_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=mvp1"
+            ${scene_mvp1_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
 
     # The probes that call only what a plain window program calls are held to
     # their Windows 95 traces line for line. Two things in them came from the
