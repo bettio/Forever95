@@ -184,9 +184,9 @@
 #define SCHED_PROCESSES_SUITE "sched.processes"
 
 /*
- * Where the switches go: the four threads in turn for every round and for the
- * primaries' one extra yield, then each primary once more to exit after its
- * worker has returned.
+ * The fewest switches there can be: the four threads in turn for every round
+ * and for the primaries' one extra yield, then each primary once more to exit
+ * after its worker has returned. A preemption only adds to them.
  */
 #define SCHED_PROCESSES_SWITCHES (4 * (APP_SCHED_ROUNDS + 1) + 2)
 
@@ -205,6 +205,19 @@
  */
 #define SCHED_X87_SUITE "sched.x87"
 #define SCHED_X87_RUNS 2U
+
+/*
+ * TG17: the same x87 program built to spin instead of yield, so every switch
+ * that has to keep its state is a preemption.
+ */
+#define SCHED_X87_PREEMPT_SUITE "sched.x87_preempt"
+
+/*
+ * TG17: threads that never call the kernel, one process's two or two
+ * processes' four, moved on only by the timer (spec section 18.7).
+ */
+#define SCHED_PREEMPT_SUITE "sched.preempt"
+#define SCHED_PREEMPT_PROCESSES_SUITE "sched.preempt_processes"
 
 /* TG17: the PIT ticking under a program, and never while the kernel runs. */
 #define TIMER_TICK_SUITE "timer.tick"
@@ -4479,23 +4492,76 @@ static Win32Process *spawn_pair(const SuiteContext *context, const char *name, T
 }
 
 /*
- * Whether the switches so far went to the threads in turn, round after round,
- * starting with the first. Only the most recent SCHEDULER_TRACE_LEN are kept,
- * and a test that looks at the order never makes more.
+ * Whether every switch went to the next thread in the queue's order, as round
+ * robin does however the switches came about: a yield and a preemption both
+ * put the running thread at the back. A thread that has ended never runs
+ * again and is skipped from then on, and the controller queued `order`, first
+ * to last. Only the most recent SCHEDULER_TRACE_LEN switches are kept, and a
+ * test that looks at the order never makes more.
  */
-static bool switches_in_turn(const SchedulerStats *stats, const uint32_t *tids, size_t tids_len)
+static bool trace_is_round_robin(const SchedulerStats *stats, const uint32_t *order,
+                                 size_t order_len)
 {
-    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN) {
+    if (stats->switches == 0 || stats->switches > SCHEDULER_TRACE_LEN ||
+        stats->trace[0] != order[0]) {
         return false;
     }
 
-    for (uint32_t i = 0; i < stats->switches; i++) {
-        if (stats->trace[i] != tids[i % tids_len]) {
+    for (uint32_t i = 1; i < stats->switches; i++) {
+        size_t previous = order_len;
+
+        for (size_t k = 0; k < order_len; k++) {
+            if (order[k] == stats->trace[i - 1]) {
+                previous = k;
+            }
+        }
+
+        if (previous == order_len) {
+            return false;
+        }
+
+        uint32_t next = 0;
+
+        for (size_t step = 1; step <= order_len && next == 0; step++) {
+            uint32_t candidate = order[(previous + step) % order_len];
+
+            for (uint32_t later = i; later < stats->switches; later++) {
+                if (stats->trace[later] == candidate) {
+                    next = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (stats->trace[i] != next) {
             return false;
         }
     }
 
     return true;
+}
+
+/*
+ * How many times the switches in the trace went from a thread of one process
+ * to a thread of another, starting from the process the kernel had loaded:
+ * the directory loads the scheduler should have made, and no more.
+ */
+static uint32_t trace_space_changes(const SchedulerStats *stats, const uint32_t *tids,
+                                    const uint32_t *owners, size_t len, uint32_t first_owner)
+{
+    uint32_t changes = 0;
+    uint32_t previous = first_owner;
+
+    for (uint32_t i = 0; i < stats->switches && i < SCHEDULER_TRACE_LEN; i++) {
+        for (size_t k = 0; k < len; k++) {
+            if (tids[k] == stats->trace[i]) {
+                changes += owners[k] != previous ? 1 : 0;
+                previous = owners[k];
+            }
+        }
+    }
+
+    return changes;
 }
 
 static void write_trace(const SchedulerStats *stats)
@@ -4504,6 +4570,8 @@ static void write_trace(const SchedulerStats *stats)
     serial_write_dec(stats->switches);
     serial_write(" yields=");
     serial_write_dec(stats->yields);
+    serial_write(" preemptions=");
+    serial_write_dec(stats->preemptions);
     serial_write(" space_loads=");
     serial_write_dec(stats->space_loads);
     serial_write(" trace=");
@@ -4584,10 +4652,12 @@ static void report_bit_checks(const SchedCheck *checks, size_t checks_len, uint3
 }
 
 /*
- * Nothing but the two threads' own yields decides who runs: the controller
+ * The two threads' own yields, and the timer, decide who runs: the controller
  * queues them and waits until neither can run any more. The primary thread
  * goes first, and each round both take a turn, then the primary yields once
- * more for the worker to return.
+ * more for the worker to return. Every switch but the controller's first and
+ * the one out of the worker when it returns comes from ring 3, asked for or
+ * forced by a tick.
  */
 static void run_sched_threads_checks(const SuiteContext *context)
 {
@@ -4616,11 +4686,11 @@ static void run_sched_threads_checks(const SuiteContext *context)
     write_trace(stats);
 
     qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
-    qemu_test_check("sched_round_robin", stats->switches == 2 * APP_SCHED_ROUNDS + 3 &&
-                                             switches_in_turn(stats, tids, 2));
+    qemu_test_check("sched_round_robin", stats->switches >= 2 * APP_SCHED_ROUNDS + 3 &&
+                                             trace_is_round_robin(stats, tids, 2));
     qemu_test_check("sched_same_space", stats->space_loads == 0);
-    qemu_test_check("sched_in_gate", stats->yields == 2 * APP_SCHED_ROUNDS + 1 &&
-                                         stats->switches == stats->yields + 2);
+    qemu_test_check("sched_in_gate", stats->yields >= 2 * APP_SCHED_ROUNDS + 1 &&
+                                         stats->switches == stats->yields + stats->preemptions + 2);
     qemu_test_check("syscall_on_kernel_stack",
                     origins.from_user > origins_before.from_user &&
                         origins.off_kernel_stack == origins_before.off_kernel_stack);
@@ -4658,7 +4728,7 @@ static const SchedCheck x87_checks[] = {
  * the threads can see their own x87 state, so the verdict is theirs; the
  * kernel checks that both finished and that nothing was left behind.
  */
-static void run_x87_pair(const SuiteContext *context)
+static void run_x87_pair(const SuiteContext *context, bool preempted)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     Thread *worker = NULL;
@@ -4685,6 +4755,10 @@ static void run_x87_pair(const SuiteContext *context)
     qemu_test_check("sched_worker_exit", worker->returned && worker->state == ThreadTerminated &&
                                              APP_CHECKS_HAS_SIGNATURE(worker->exit_code));
 
+    if (preempted) {
+        qemu_test_check("sched_no_yields", stats->yields == 0 && stats->preemptions > 0);
+    }
+
     process_make_current(process);
     report_bit_checks(x87_checks, X87_CHECKS_LEN, process_exit_code(), worker);
 
@@ -4706,14 +4780,14 @@ static void run_x87_pair(const SuiteContext *context)
  * when the thread before it ended with its state still in the unit, as the
  * first run's primary thread does when it exits.
  */
-static void run_sched_x87_checks(const SuiteContext *context)
+static void run_sched_x87_checks(const SuiteContext *context, bool preempted)
 {
     for (uint32_t run = 1; run <= SCHED_X87_RUNS; run++) {
         serial_write("DEBUG: x87 run=");
         serial_write_dec(run);
         serial_putc('\n');
 
-        run_x87_pair(context);
+        run_x87_pair(context, preempted);
     }
 }
 
@@ -4774,8 +4848,8 @@ static bool sched_word(const Win32Process *process, uint32_t *word_out)
 }
 
 /*
- * A's two threads and then B's are queued, and nothing but their yields
- * decides who runs. Switches inside a process leave CR3 alone and switches
+ * A's two threads and then B's are queued, and their yields and the timer
+ * decide who runs. Switches inside a process leave CR3 alone and switches
  * between them load the other directory, one for every change of process in
  * the order the threads ran, counting the controller's first switch, which
  * leaves B's space, the last one spawned, for A's.
@@ -4797,30 +4871,9 @@ static void run_sched_processes_checks(const SuiteContext *context)
         return;
     }
 
-    const Thread *a = process_primary_thread(processes[0]);
-    const Thread *b = process_primary_thread(processes[1]);
-    uint32_t expected[SCHED_PROCESSES_SWITCHES];
-    size_t len = 0;
-
-    for (uint32_t round = 0; round <= APP_SCHED_ROUNDS; round++) {
-        expected[len++] = a->tid;
-        expected[len++] = workers[0]->tid;
-        expected[len++] = b->tid;
-        expected[len++] = workers[1]->tid;
-    }
-    expected[len++] = a->tid;
-    expected[len++] = b->tid;
-
-    uint32_t space_changes = 0;
-    uint32_t previous = b->tid;
-
-    for (size_t i = 0; i < len; i++) {
-        bool was_b = previous == b->tid || previous == workers[1]->tid;
-        bool is_b = expected[i] == b->tid || expected[i] == workers[1]->tid;
-
-        space_changes += was_b != is_b ? 1 : 0;
-        previous = expected[i];
-    }
+    uint32_t tids[] = {process_primary_thread(processes[0])->tid, workers[0]->tid,
+                       process_primary_thread(processes[1])->tid, workers[1]->tid};
+    uint32_t owners[] = {0, 0, 1, 1};
 
     scheduler_run();
 
@@ -4828,19 +4881,16 @@ static void run_sched_processes_checks(const SuiteContext *context)
 
     write_trace(stats);
 
-    bool in_order = stats->switches == len;
-    for (size_t i = 0; in_order && i < len; i++) {
-        in_order = stats->trace[i] == expected[i];
-    }
-
     uint32_t words[2] = {0, 0};
     bool same_va = sched_word(processes[0], &words[0]) && sched_word(processes[1], &words[1]) &&
                    words[0] == SENTINEL_FIRST && words[1] == SENTINEL_SECOND;
 
     qemu_test_check("sched_exited", process_outcome(processes[0]) == ProcessExited &&
                                         process_outcome(processes[1]) == ProcessExited);
-    qemu_test_check("sched_round_robin", in_order);
-    qemu_test_check("sched_cr3_switches", stats->space_loads == space_changes);
+    qemu_test_check("sched_round_robin", stats->switches >= SCHED_PROCESSES_SWITCHES &&
+                                             trace_is_round_robin(stats, tids, 4));
+    qemu_test_check("sched_cr3_switches",
+                    stats->space_loads == trace_space_changes(stats, tids, owners, 4, 1));
     qemu_test_check("sched_same_va", same_va);
 
     for (size_t i = 0; i < 2; i++) {
@@ -4857,19 +4907,103 @@ static void run_sched_processes_checks(const SuiteContext *context)
                                         cpu_read_cr3() == paging_kernel_space()->directory);
 }
 
-static bool trace_is(const SchedulerStats *stats, const uint32_t *expected, size_t len)
+static const SchedCheck spin_checks[] = {
+    {"spin_progress", APP_SPIN_PROGRESS, SchedBitBoth},
+    {"spin_registers", APP_SPIN_REGISTERS, SchedBitBoth},
+    {"spin_block", APP_SPIN_BLOCK, SchedBitBoth},
+    {"spin_sentinel", APP_SPIN_SENTINEL, SchedBitBoth},
+    {"spin_argument", APP_SPIN_ARGUMENT, SchedBitWorker},
+};
+
+#define SPIN_CHECKS_LEN (sizeof(spin_checks) / sizeof(spin_checks[0]))
+
+/*
+ * Threads that never call the kernel, so only the timer can move the CPU
+ * from one to the next: no yield is ever made, and every switch is a
+ * preemption except the controller's first and the one out of each thread
+ * that ends with another still queued. Nothing ever finds the kernel running.
+ */
+static void run_sched_preempt_checks(const SuiteContext *context, size_t processes_len)
 {
-    if (stats->switches != len) {
-        return false;
-    }
+    static const char *const names[] = {BOOT_APPLICATION_MODULE_NAME, NEXT_PROGRAM_NAME};
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    SyscallOrigins origins_before = syscall_origins();
+    Win32Process *processes[2] = {NULL, NULL};
+    Thread *workers[2] = {NULL, NULL};
+    uint32_t tids[4];
+    uint32_t owners[4];
 
-    for (size_t i = 0; i < len; i++) {
-        if (stats->trace[i] != expected[i]) {
-            return false;
+    scheduler_reset_stats();
+
+    for (size_t i = 0; i < processes_len; i++) {
+        processes[i] = spawn_pair(context, names[i], &workers[i]);
+
+        if (processes[i] == NULL) {
+            qemu_test_check("sched_spawned", false);
+            return;
         }
+
+        tids[2 * i] = process_primary_thread(processes[i])->tid;
+        tids[2 * i + 1] = workers[i]->tid;
+        owners[2 * i] = (uint32_t) i;
+        owners[2 * i + 1] = (uint32_t) i;
     }
 
-    return true;
+    size_t threads_len = 2 * processes_len;
+
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+    SyscallOrigins origins = syscall_origins();
+    bool exited = true;
+
+    write_trace(stats);
+
+    for (size_t i = 0; i < processes_len; i++) {
+        exited = exited && process_outcome(processes[i]) == ProcessExited;
+    }
+
+    qemu_test_check("sched_exited", exited);
+    qemu_test_check("sched_no_yields", stats->yields == 0);
+    qemu_test_check("sched_preempted", stats->preemptions >= APP_SPIN_TURNS &&
+                                           stats->switches == stats->preemptions + threads_len);
+    qemu_test_check("sched_round_robin", trace_is_round_robin(stats, tids, threads_len));
+    qemu_test_check("timer_kernel_ticks", stats->ticks > 0 && stats->kernel_ticks == 0);
+    qemu_test_check("syscall_on_kernel_stack",
+                    origins.from_user > origins_before.from_user &&
+                        origins.off_kernel_stack == origins_before.off_kernel_stack);
+
+    if (processes_len == 2) {
+        uint32_t words[2] = {0, 0};
+
+        qemu_test_check("sched_cr3_switches",
+                        stats->space_loads ==
+                            trace_space_changes(stats, tids, owners, threads_len, 1));
+        qemu_test_check("sched_same_va", sched_word(processes[0], &words[0]) &&
+                                             sched_word(processes[1], &words[1]) &&
+                                             words[0] == SENTINEL_FIRST &&
+                                             words[1] == SENTINEL_SECOND);
+    } else {
+        qemu_test_check("sched_same_space", stats->space_loads == 0);
+    }
+
+    size_t left_mapped = 0;
+
+    for (size_t i = 0; i < processes_len; i++) {
+        process_make_current(processes[i]);
+        report_bit_checks(spin_checks, SPIN_CHECKS_LEN, process_exit_code(), workers[i]);
+    }
+
+    for (size_t i = 0; i < processes_len; i++) {
+        left_mapped += process_reap(processes[i]);
+    }
+
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("sched_frames", left_mapped == 0 && process_count() == 0 &&
+                                        phys_snapshot_equal(after, baseline) &&
+                                        cpu_read_cr3() == paging_kernel_space()->directory);
 }
 
 /*
@@ -4902,15 +5036,19 @@ static void run_sched_early_end_checks(const SuiteContext *context, bool worker_
     write_trace(stats);
     process_make_current(process);
 
-    if (worker_faults) {
-        uint32_t expected[] = {tids[0], tids[1]};
+    /*
+     * However the two took their turns, the thread that ended the process
+     * made the last switch-in there was: nothing ran after it.
+     */
+    bool last_ran = stats->switches != 0 && stats->switches <= SCHEDULER_TRACE_LEN &&
+                    stats->trace[stats->switches - 1] == tids[worker_faults ? 1 : 0] &&
+                    trace_is_round_robin(stats, tids, 2);
 
+    if (worker_faults) {
         qemu_test_check("sched_faulted", process_outcome(process) == ProcessFaulted &&
                                              process_exit_code() == SCHED_ACCESS_VIOLATION);
-        qemu_test_check("sched_sibling_stopped",
-                        primary->state == ThreadTerminated && trace_is(stats, expected, 2));
+        qemu_test_check("sched_sibling_stopped", primary->state == ThreadTerminated && last_ran);
     } else {
-        uint32_t expected[] = {tids[0], tids[1], tids[0]};
         uint32_t wanted = APP_SCHED_SHARED | APP_SCHED_REGISTERS | APP_SCHED_STACK |
                           APP_SCHED_BLOCK | APP_SCHED_LAST_ERROR | APP_SCHED_SENTINEL |
                           APP_SCHED_OWN_BLOCKS;
@@ -4923,9 +5061,8 @@ static void run_sched_early_end_checks(const SuiteContext *context, bool worker_
         qemu_test_check("sched_exited", process_outcome(process) == ProcessExited);
         qemu_test_check("sched_primary_bits", APP_CHECKS_HAS_SIGNATURE(status) &&
                                                   (APP_CHECKS_BITS(status) & wanted) == wanted);
-        qemu_test_check("sched_sibling_stopped", worker->state == ThreadTerminated &&
-                                                     !worker->returned &&
-                                                     trace_is(stats, expected, 3));
+        qemu_test_check("sched_sibling_stopped",
+                        worker->state == ThreadTerminated && !worker->returned && last_ran);
     }
 
     size_t left_mapped = process_reap(process);
@@ -4961,10 +5098,9 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
 
     process_queue(faulting);
 
-    uint32_t p = process_primary_thread(survivor)->tid;
-    uint32_t w = worker->tid;
-    uint32_t n = process_primary_thread(faulting)->tid;
-    uint32_t expected[] = {p, w, n, p, w, p, w, p, w, p, w, p};
+    uint32_t tids[] = {process_primary_thread(survivor)->tid, worker->tid,
+                       process_primary_thread(faulting)->tid};
+    uint32_t owners[] = {0, 0, 1};
 
     scheduler_run();
 
@@ -4977,8 +5113,8 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
                                                  process_exit_code() == SCHED_ACCESS_VIOLATION);
     qemu_test_check("sched_exited", process_outcome(survivor) == ProcessExited);
     qemu_test_check("sched_round_robin",
-                    trace_is(stats, expected, sizeof(expected) / sizeof(expected[0])) &&
-                        stats->space_loads == 3);
+                    trace_is_round_robin(stats, tids, 3) &&
+                        stats->space_loads == trace_space_changes(stats, tids, owners, 3, 1));
 
     process_make_current(survivor);
     report_bit_checks(sched_checks, SCHED_CHECKS_LEN, process_exit_code(), worker);
@@ -5175,7 +5311,13 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, SCHED_FAULT_OTHER_RUNS_SUITE) == 0) {
         run_sched_fault_other_runs_checks(context);
     } else if (strcmp(name, SCHED_X87_SUITE) == 0) {
-        run_sched_x87_checks(context);
+        run_sched_x87_checks(context, false);
+    } else if (strcmp(name, SCHED_X87_PREEMPT_SUITE) == 0) {
+        run_sched_x87_checks(context, true);
+    } else if (strcmp(name, SCHED_PREEMPT_SUITE) == 0) {
+        run_sched_preempt_checks(context, 1);
+    } else if (strcmp(name, SCHED_PREEMPT_PROCESSES_SUITE) == 0) {
+        run_sched_preempt_checks(context, 2);
     } else if (strcmp(name, TIMER_TICK_SUITE) == 0) {
         run_timer_tick_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {

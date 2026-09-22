@@ -270,6 +270,9 @@
  */
 #define APP_SCHED_ROUNDS 4UL
 
+/* How many yields a thread waits for its turn before it stops believing in it. */
+#define APP_SCHED_WAIT_LIMIT 1000UL
+
 /*
  * The page each process commits at the same address for its own sentinel,
  * which both of its threads check after every yield.
@@ -312,5 +315,22 @@
 
 #define APP_TICKS_ADVANCED 0x0001
 #define APP_TICKS_MONOTONIC 0x0002
+
+/*
+ * The sched.preempt tests (TG17): two threads spinning with no call into
+ * the kernel at all, each until both counters have reached APP_SPIN_COUNT
+ * and it has seen the other's move APP_SPIN_TURNS times while it ran, which
+ * only preemption can bring about. The primary thread commits
+ * APP_SCHED_ADDRESS with its SENTINEL first, as the scheduler program does,
+ * and the worker gets APP_SCHED_WORKER_ARGUMENT.
+ */
+#define APP_SPIN_COUNT 1000UL
+#define APP_SPIN_TURNS 3UL
+
+#define APP_SPIN_PROGRESS 0x0001
+#define APP_SPIN_REGISTERS 0x0002
+#define APP_SPIN_BLOCK 0x0004
+#define APP_SPIN_SENTINEL 0x0008
+#define APP_SPIN_ARGUMENT 0x0010
 
 #endif /* _APP_CHECKS_H_ */

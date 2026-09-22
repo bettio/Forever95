@@ -143,6 +143,7 @@ void syscall_stub(void);
 static idt_syscall_handler_t syscall_handler;
 static idt_user_fault_handler_t user_fault_handler;
 static idt_timer_handler_t timer_handler;
+static idt_user_return_handler_t user_return_handler;
 
 static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
 {
@@ -257,18 +258,21 @@ static bool serve_interrupt(const TrapFrame *frame)
     return pic_spurious(line);
 }
 
+/*
+ * The one common way back to ring 3 (spec section 11.3): every entry from a
+ * program that returns to it at all passes the end of this function.
+ */
 void trap_dispatch(TrapFrame *frame)
 {
     if (frame->vector == IDT_SYSCALL_VECTOR && syscall_handler != NULL) {
         syscall_handler(frame);
-        return;
+    } else if (!serve_interrupt(frame)) {
+        exception_handle(frame);
     }
 
-    if (serve_interrupt(frame)) {
-        return;
+    if (user_return_handler != NULL && (TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 3U) {
+        user_return_handler(frame);
     }
-
-    exception_handle(frame);
 }
 
 void idt_set_syscall_handler(idt_syscall_handler_t handler)
@@ -279,6 +283,11 @@ void idt_set_syscall_handler(idt_syscall_handler_t handler)
 void idt_set_timer_handler(idt_timer_handler_t handler)
 {
     timer_handler = handler;
+}
+
+void idt_set_user_return_handler(idt_user_return_handler_t handler)
+{
+    user_return_handler = handler;
 }
 
 void idt_set_user_fault_handler(idt_user_fault_handler_t handler)

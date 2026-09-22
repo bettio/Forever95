@@ -35,6 +35,8 @@ typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
 typedef void (*idt_timer_handler_t)(const TrapFrame *frame);
 
+typedef void (*idt_user_return_handler_t)(const TrapFrame *frame);
+
 /* Never returns: a fault in ring 3 ends whatever was running there. */
 typedef void (*idt_user_fault_handler_t)(const TrapFrame *frame, uint32_t cr2);
 
@@ -99,6 +101,17 @@ void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
  * @param handler Called with the frame of every tick
  */
 void idt_set_timer_handler(idt_timer_handler_t handler);
+
+/**
+ * @brief Name the function every return to ring 3 goes through
+ *
+ * Called last, after the gate or the interrupt has been served and with the
+ * frame the program is about to resume from. It may switch to another thread
+ * and come back to finish the return later.
+ *
+ * @param handler Called with every frame about to return to ring 3
+ */
+void idt_set_user_return_handler(idt_user_return_handler_t handler);
 
 /**
  * @brief Spell out a page fault's error code and address on the log

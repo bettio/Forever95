@@ -2594,7 +2594,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sched_sentinel PASS"
             "CHECK: sched_threads_destroyed PASS"
             "CHECK: sched_frames PASS"
-            "DEBUG: sched switches=11 yields=9 space_loads=0"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -2627,7 +2626,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sched_own_blocks PASS"
             "CHECK: sched_sentinel PASS"
             "CHECK: sched_frames PASS"
-            "DEBUG: sched switches=22 yields=18 space_loads=12"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -2652,7 +2650,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sched_sibling_stopped PASS"
             "CHECK: sched_threads_destroyed PASS"
             "CHECK: sched_frames PASS"
-            "DEBUG: sched switches=3 yields=2 space_loads=0"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -2673,7 +2670,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sched_sibling_stopped PASS"
             "CHECK: sched_threads_destroyed PASS"
             "CHECK: sched_frames PASS"
-            "DEBUG: sched switches=2 yields=1 space_loads=0"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -2741,6 +2737,121 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: x87_argument PASS"
             "CHECK: x87_emptied PASS"
             "CHECK: sched_threads_destroyed PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # TG17's preemption (spec section 18.7): threads that never call the
+    # kernel, each until the other has visibly run while it spun, so only the
+    # timer can get either of them there. Two builds keep their own sentinel
+    # at the same address, for the test with two processes.
+    foreach(spin_side "a|0x11111111" "b|0x22222222")
+        string(REPLACE "|" ";" spin_fields "${spin_side}")
+        list(GET spin_fields 0 spin_name)
+        list(GET spin_fields 1 spin_sentinel)
+
+        forever95_build_pe_fixture(
+            NAME app_spin_${spin_name}
+            SOURCE app_spin.c
+            DEF kernel32_spin.def
+            EXPORTS app_sched_exports.def
+            PROFILE minimal
+            DEFINES SENTINEL=${spin_sentinel}UL
+            OUT_VARIABLE spin_fixture)
+        set(FOREVER95_APP_SPIN_${spin_name}_FIXTURE "${spin_fixture}")
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME sched.preempt
+        APP "${FOREVER95_APP_SPIN_a_FIXTURE}"
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.preempt"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_no_yields PASS"
+            "CHECK: sched_preempted PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "CHECK: syscall_on_kernel_stack PASS"
+            "CHECK: sched_same_space PASS"
+            "CHECK: spin_progress PASS"
+            "CHECK: spin_registers PASS"
+            "CHECK: spin_block PASS"
+            "CHECK: spin_sentinel PASS"
+            "CHECK: spin_argument PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME sched.preempt_processes
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SPIN_a_FIXTURE}"
+        NEXT_APP "${FOREVER95_APP_SPIN_b_FIXTURE}"
+        LABELS "sched;thread;process;mm"
+        EXPECT
+            "TEST_BEGIN: sched.preempt_processes"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_no_yields PASS"
+            "CHECK: sched_preempted PASS"
+            "CHECK: sched_round_robin PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "CHECK: syscall_on_kernel_stack PASS"
+            "CHECK: sched_cr3_switches PASS"
+            "CHECK: sched_same_va PASS"
+            "CHECK: spin_progress PASS"
+            "CHECK: spin_registers PASS"
+            "CHECK: spin_block PASS"
+            "CHECK: spin_sentinel PASS"
+            "CHECK: spin_argument PASS"
+            "CHECK: sched_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:"
+            "CHECK: spin_sentinel FAIL"
+            "CHECK: spin_registers FAIL")
+
+    # The x87 program again, spinning where it yielded: every switch that
+    # has to keep a thread's x87 state is the timer's.
+    forever95_build_pe_fixture(
+        NAME app_x87_preempt
+        SOURCE app_x87.c
+        DEF kernel32_x87.def
+        EXPORTS app_sched_exports.def
+        PROFILE minimal
+        DEFINES PREEMPT
+        OUT_VARIABLE x87_preempt_fixture)
+
+    forever95_add_qemu_test(
+        NAME sched.x87_preempt
+        APP "${x87_preempt_fixture}"
+        LABELS "sched;thread"
+        EXPECT
+            "TEST_BEGIN: sched.x87_preempt"
+            "DEBUG: x87 run=2"
+            "CHECK: sched_exited PASS"
+            "CHECK: sched_no_yields PASS"
+            "CHECK: sched_worker_exit PASS"
+            "CHECK: x87_clean_start PASS"
+            "CHECK: x87_control PASS"
+            "CHECK: x87_stack PASS"
+            "CHECK: x87_rounding PASS"
+            "CHECK: x87_argument PASS"
+            "CHECK: x87_emptied PASS"
             "CHECK: sched_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

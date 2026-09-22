@@ -12,6 +12,9 @@
  * turns on a counter in the image's own data, each waiting for the other's
  * increment and handing the CPU on with a yield after its own, so neither can
  * get anywhere unless the two really share the memory and really alternate.
+ * The timer may also take the CPU from either at any point, so a thread that
+ * finds it is not its turn yet yields until it is; one that waits for longer
+ * than APP_SCHED_WAIT_LIMIT yields gives up and says so.
  * Around every yield each thread checks what should have survived it: every
  * register but EAX, its stack pointer, the thread block FS reaches, and its
  * own last error. The primary thread also commits a page at an address the
@@ -124,6 +127,13 @@ static void start(ThreadState *state, unsigned long index)
     }
 }
 
+static void yield(void)
+{
+    unsigned long id = YIELD;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : : "ecx", "edx", "memory", "cc");
+}
+
 /*
  * One turn: wait for the counter to reach this thread's value, bump it, and
  * yield with every register loaded with something only this thread and this
@@ -133,10 +143,15 @@ static void take_turn(ThreadState *state, unsigned long index, unsigned long rou
 {
     YieldRecord record;
     unsigned long seed = (index + 1) * 0x01010101UL + round * 0x00100010UL;
+    unsigned long waits = 0;
     unsigned long i;
 
-    if (turn != round * 2 + index) {
-        state->bits &= ~APP_SCHED_SHARED;
+    while (turn != round * 2 + index) {
+        if (++waits > APP_SCHED_WAIT_LIMIT) {
+            state->bits &= ~APP_SCHED_SHARED;
+            break;
+        }
+        yield();
     }
     turn = turn + 1;
 
@@ -204,7 +219,6 @@ void mainCRTStartup(void)
 {
     ThreadState state;
     unsigned long round;
-    unsigned long id = YIELD;
 
     start(&state, 0);
 
@@ -229,8 +243,7 @@ void mainCRTStartup(void)
 
     /* The worker's last turn is still to come; it is next in the queue. */
     while (!worker_done) {
-        __asm__ __volatile__("int $0x30" : "+a"(id) : : "ecx", "edx", "memory", "cc");
-        id = YIELD;
+        yield();
     }
 
     if (stack_tops[0] != 0 && stack_tops[1] != 0 && stack_tops[0] != stack_tops[1]) {

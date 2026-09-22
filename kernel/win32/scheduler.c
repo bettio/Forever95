@@ -28,6 +28,12 @@ static SchedulerStats stats;
 /* Never reset, unlike the statistics. */
 static uint32_t ticks;
 
+/*
+ * A tick found a program running: its quantum, one tick (ADR-061), is over,
+ * and it gives the CPU up the next time it is about to return to ring 3.
+ */
+static bool reschedule;
+
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
 
@@ -110,6 +116,9 @@ static void switch_to(Thread *prev, KernelContext *from, Thread *next)
         stats.space_loads++;
     }
 
+    /* Whatever the last tick meant for the thread before, this one starts afresh. */
+    reschedule = false;
+
     next->state = ThreadRunning;
     thread_make_current(next);
     gdt_clear_thread_selector();
@@ -145,17 +154,18 @@ void scheduler_run(void)
 }
 
 /*
- * Only a thread that entered the gate from ring 3, on the stack its state says
- * it enters on, can be asking: that is what keeps a switch from ever landing in
- * the middle of the kernel's own work.
+ * Only a thread that entered the kernel from ring 3, on the stack its state
+ * says it enters on, can be switched away from here: that is what keeps a
+ * switch from ever landing in the middle of the kernel's own work, whether the
+ * thread asked for it or the timer did.
  */
-void scheduler_yield(const TrapFrame *frame)
+static void rotate(const TrapFrame *frame, uint32_t *counter)
 {
     Thread *current = thread_current();
 
     if (current == NULL || (TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 3U ||
         (uint32_t) (uintptr_t) frame + sizeof(TrapFrame) != thread_entry_stack()) {
-        panic("a yield was asked for from outside a thread's own gate entry");
+        panic("a thread was switched away from outside its own entry from ring 3");
     }
 
     Thread *next = run_queue_pop(&run_queue);
@@ -166,9 +176,24 @@ void scheduler_yield(const TrapFrame *frame)
 
     current->state = ThreadReady;
     scheduler_add(current);
-    stats.yields++;
+    (*counter)++;
 
     switch_to(current, &current->context, next);
+}
+
+void scheduler_yield(const TrapFrame *frame)
+{
+    rotate(frame, &stats.yields);
+}
+
+void scheduler_preempt(const TrapFrame *frame)
+{
+    if (!reschedule) {
+        return;
+    }
+
+    reschedule = false;
+    rotate(frame, &stats.preemptions);
 }
 
 void scheduler_leave(void)
@@ -192,7 +217,10 @@ void scheduler_tick(const TrapFrame *frame)
 
     if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 0) {
         stats.kernel_ticks++;
+        return;
     }
+
+    reschedule = true;
 }
 
 uint32_t scheduler_ticks(void)

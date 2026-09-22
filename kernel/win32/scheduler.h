@@ -17,14 +17,15 @@ extern "C" {
 #include "trap_frame.h"
 
 /*
- * Cooperative round robin over every thread of every process (protected-runtime
- * spec section 11, ADR-060). A thread gives the CPU up only by asking to, or by
- * ending; the kernel is never preempted, so every switch happens inside the
- * gate, with interrupts off, at a point the running thread chose.
+ * Round robin over every thread of every process (protected-runtime spec
+ * section 11, ADR-060, ADR-061). A thread gives the CPU up by asking to, by
+ * ending, or when the timer says its quantum is over. The kernel itself is
+ * never preempted: every switch happens with interrupts off, on the way back
+ * to ring 3 from the gate or from the timer.
  */
 
 /* How many of the most recent switches the trace keeps. */
-#define SCHEDULER_TRACE_LEN 64U
+#define SCHEDULER_TRACE_LEN 256U
 
 typedef struct
 {
@@ -33,6 +34,9 @@ typedef struct
 
     /* The switches that made a yield: from inside the gate, out of ring 3. */
     uint32_t yields;
+
+    /* The switches the timer made: out of ring 3, at the end of a quantum. */
+    uint32_t preemptions;
 
     /* How many switches had to load another process's directory. */
     uint32_t space_loads;
@@ -79,6 +83,17 @@ void scheduler_enter(Thread *thread);
  * @param frame The gate entry the thread asked from
  */
 void scheduler_yield(const TrapFrame *frame);
+
+/**
+ * @brief Let the next queued thread run if the running one's quantum is over
+ *
+ * Called with every frame about to return to ring 3: that return is the only
+ * point a thread is preempted at (spec section 11.3). Before the quantum is
+ * over, or with nothing queued, it returns at once.
+ *
+ * @param frame The entry the thread is about to return from
+ */
+void scheduler_preempt(const TrapFrame *frame);
 
 /**
  * @brief Give the CPU up for good or until resumed, from a thread that has stopped
