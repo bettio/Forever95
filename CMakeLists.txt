@@ -109,6 +109,7 @@ add_executable(kernel.elf
     kernel/win32/kernel32/thread.c
     kernel/win32/process.c
     kernel/win32/process_pool.c
+    kernel/win32/process_report.c
     kernel/win32/process_spawn.c
     kernel/win32/run_queue.c
     kernel/win32/scheduler.c

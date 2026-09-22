@@ -31,6 +31,7 @@
 #include "physmap.h"
 #include "pic.h"
 #include "process.h"
+#include "process_report.h"
 #include "process_spawn.h"
 #include "qemu_test.h"
 #include "regions.h"
@@ -1485,35 +1486,6 @@ static bool iat_holds_thunks(void)
     return patched == process_import_summary()->symbol_count;
 }
 
-/*
- * The specification spells an unknown import DLL!Symbol. The DLL is named
- * canonically rather than as the image spelled it, and it is the innermost
- * one: when a DLL's own import fails, that is the name worth reading, not the
- * program's import that led to it. An error about a whole DLL names the DLL
- * alone (ADR-043).
- */
-static void report_import_error(pe_error_t error)
-{
-    const char *dll;
-    const char *symbol;
-
-    serial_write("PE_ERROR: ");
-    serial_write(pe_error_text(error));
-
-    if (modules_failure(process_modules(), &dll, &symbol)) {
-        serial_putc(' ');
-        serial_write(dll);
-
-        if (error == PeUnknownImport || error == PeForwardedExport ||
-            error == PeOrdinalImportUnsupported) {
-            serial_putc('!');
-            serial_write(symbol);
-        }
-    }
-
-    serial_putc('\n');
-}
-
 static void run_pe_import_checks(const SuiteContext *context)
 {
     const BootObject *application = boot_objects_application(context->catalog);
@@ -1527,7 +1499,7 @@ static void run_pe_import_checks(const SuiteContext *context)
         prepare_modules(context, application) ? load_image(application) : PeOutOfMemory;
 
     if (error != PeOk) {
-        report_import_error(error);
+        process_report_load_error(error);
         qemu_test_check("import_resolved", false);
         return;
     }
@@ -1848,7 +1820,7 @@ static bool start_program_object(const SuiteContext *context, const BootObject *
         load_application(context, program != NULL ? program : application, stack_out);
 
     if (error != PeOk) {
-        report_import_error(error);
+        process_report_load_error(error);
         return false;
     }
 
@@ -2044,9 +2016,7 @@ static bool run_program(PhysRange stack)
         return false;
     }
 
-    serial_write("APP_EXIT: ");
-    serial_write_dec(process_exit_code());
-    serial_putc('\n');
+    process_report_exit();
 
     return true;
 }
@@ -3174,7 +3144,7 @@ static void run_write_file_checks(const SuiteContext *context)
     pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
-        report_import_error(error);
+        process_report_load_error(error);
         qemu_test_check("app_write_result", false);
         return;
     }
@@ -3302,7 +3272,7 @@ static void run_read_file_checks(const SuiteContext *context)
     pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
-        report_import_error(error);
+        process_report_load_error(error);
         qemu_test_check("app_read_result", false);
         return;
     }
@@ -4289,7 +4259,7 @@ static void run_sequence_checks(const SuiteContext *context)
 
         if (spawned != ProcessSpawnOk) {
             if (spawned == ProcessSpawnLoadFailed) {
-                report_import_error(error);
+                process_report_load_error(error);
                 reap_program();
             }
             spawned_all = false;
@@ -4371,7 +4341,7 @@ static Win32Process *spawn_named(const SuiteContext *context, const char *name)
                                                               name, NULL, &process, &error);
 
     if (spawned == ProcessSpawnLoadFailed) {
-        report_import_error(error);
+        process_report_load_error(error);
         process_reap(process);
     }
 
