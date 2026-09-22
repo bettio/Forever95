@@ -24,9 +24,12 @@ extern "C" {
  * present and open to user code, and writable when it is also writable. A
  * committed PAGE_NOACCESS page is not present, so it is neither.
  *
- * The kernel is uniprocessor and nothing preempts it inside a call, so a range
- * that was checked stays valid until the call returns, and a body may use the
- * program's own pointer after checking it.
+ * A check is not a licence to follow the pointer. A call that blocks, or calls
+ * back into the program, lets the program (or another of its threads) free,
+ * protect or rewrite that memory before the call goes on, so a range is only
+ * ever read by copying it in and written by copying out, each checked at the
+ * moment it happens. The checks alone are for refusing a call before it has
+ * done anything.
  */
 
 typedef enum

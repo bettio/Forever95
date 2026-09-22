@@ -149,14 +149,38 @@ AddressSpace *process_address_space_of(Win32Process *process);
  * @brief Whether the program may read a range it handed the kernel
  *
  * user_range_readable against the program's own space; false when there is
- * no space.
+ * no space. A pre-check only, for a call that has to refuse before it does
+ * anything: it never makes the pointer safe to follow (process_copy_in).
  */
 bool process_user_readable(const void *pointer, uint32_t size);
 
 /**
  * @brief Whether the program may write a range it handed the kernel
+ *
+ * A pre-check only, as process_user_readable (process_copy_out).
  */
 bool process_user_writable(const void *pointer, uint32_t size);
+
+/**
+ * @brief Copy a range the program handed the kernel into kernel memory
+ *
+ * The one way a body reads program memory: it works on the copy, never on the
+ * program's pointer, so what it uses cannot change under it across a block or
+ * a call back into the program.
+ *
+ * @return false, having copied nothing, when the program could not read it
+ */
+bool process_copy_in(void *dest, const void *pointer, uint32_t size);
+
+/**
+ * @brief Copy kernel memory into a range the program handed the kernel
+ *
+ * The one way a body writes program memory. The range is checked again here,
+ * whatever was checked before, because anything may have happened to it since.
+ *
+ * @return false, having written nothing, when the program could not write it
+ */
+bool process_copy_out(void *pointer, const void *src, uint32_t size);
 
 /**
  * @brief Copy a string the program handed the kernel

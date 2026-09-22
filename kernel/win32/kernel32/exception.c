@@ -20,17 +20,19 @@
  * asks for deterministic diagnostics and EXCEPTION_EXECUTE_HANDLER, which lets
  * the caller's handler run; the marker is ADR-033.
  *
- * Both pointers are the caller's and are checked before they are followed:
- * one the program could not read counts as no record at all (ADR-031,
- * ADR-057).
+ * Both pointers are the caller's and are copied, never followed: one the
+ * program could not read counts as no record at all (ADR-031, ADR-057,
+ * ADR-065).
  */
 LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
 {
+    EXCEPTION_POINTERS pointers;
+    EXCEPTION_RECORD copy;
     const EXCEPTION_RECORD *record = NULL;
 
-    if (process_user_readable(ExceptionInfo, sizeof(*ExceptionInfo)) &&
-        process_user_readable(ExceptionInfo->ExceptionRecord, sizeof(*record))) {
-        record = ExceptionInfo->ExceptionRecord;
+    if (process_copy_in(&pointers, ExceptionInfo, sizeof(pointers)) &&
+        process_copy_in(&copy, pointers.ExceptionRecord, sizeof(copy))) {
+        record = &copy;
     }
 
     /* Anything the program has written but not ended stays ahead of this. */

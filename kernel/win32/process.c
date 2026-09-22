@@ -411,6 +411,20 @@ bool process_user_writable(const void *pointer, uint32_t size)
     return space != NULL && user_range_writable(space, (uint32_t) (uintptr_t) pointer, size);
 }
 
+bool process_copy_in(void *dest, const void *pointer, uint32_t size)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL && user_copy_from(space, dest, (uint32_t) (uintptr_t) pointer, size);
+}
+
+bool process_copy_out(void *pointer, const void *src, uint32_t size)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL && user_copy_to(space, (uint32_t) (uintptr_t) pointer, src, size);
+}
+
 user_access_result_t process_user_string(char *dest, size_t dest_size, const char *pointer)
 {
     const VmSpace *space = process_space();

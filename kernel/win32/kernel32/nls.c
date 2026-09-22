@@ -60,24 +60,29 @@ BOOL WINAPI k32_GetCPInfo(UINT CodePage, CPINFO *lpCPInfo)
         return FALSE;
     }
 
-    if (!process_user_writable(lpCPInfo, sizeof(*lpCPInfo))) {
+    CPINFO info;
+
+    info.MaxCharSize = 1;
+    info.DefaultChar[0] = '?';
+    info.DefaultChar[1] = 0;
+
+    /* No lead bytes: a single byte code page has no multi-byte sequences, and
+     * the runtime reads the whole array. */
+    for (size_t index = 0; index < sizeof(info.LeadByte); index++) {
+        info.LeadByte[index] = 0;
+    }
+
+    if (!process_copy_out(lpCPInfo, &info, sizeof(info))) {
         thread_set_last_error(ERROR_NOACCESS);
 
         return FALSE;
     }
 
-    lpCPInfo->MaxCharSize = 1;
-    lpCPInfo->DefaultChar[0] = '?';
-    lpCPInfo->DefaultChar[1] = 0;
-
-    /* No lead bytes: a single byte code page has no multi-byte sequences, and
-     * the runtime reads the whole array. */
-    for (size_t index = 0; index < sizeof(lpCPInfo->LeadByte); index++) {
-        lpCPInfo->LeadByte[index] = 0;
-    }
-
     return TRUE;
 }
+
+/* Program memory is copied through the kernel stack this many units at a time (ADR-065). */
+#define NLS_CHUNK_UNITS 64U
 
 #define WC_ACCEPTED_FLAGS (WC_COMPOSITECHECK | WC_DISCARDNS | WC_SEPCHARS | WC_DEFAULTCHAR)
 
@@ -112,14 +117,18 @@ int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lp
     if (cchWideChar == -1) {
         length = 0;
 
-        /* Each unit is checked before it is read: the program has not said how far to go. */
+        /* One unit at a time: the program has not said how far to go. */
+        WCHAR unit;
+
         do {
-            if (!process_user_readable(&lpWideCharStr[length], sizeof(WCHAR))) {
+            if (!process_copy_in(&unit, &lpWideCharStr[length], sizeof(unit))) {
                 thread_set_last_error(ERROR_NOACCESS);
 
                 return 0;
             }
-        } while (lpWideCharStr[length++] != 0);
+
+            length++;
+        } while (unit != 0);
     }
 
     /*
@@ -144,24 +153,53 @@ int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lp
         return 0;
     }
 
-    char default_char = lpDefaultChar != NULL ? *lpDefaultChar : '?';
-    bool used_default = false;
+    char default_char = '?';
 
-    for (uint32_t index = 0; index < length; index++) {
-        uint8_t byte;
+    if (lpDefaultChar != NULL && !process_copy_in(&default_char, lpDefaultChar, 1)) {
+        thread_set_last_error(ERROR_NOACCESS);
 
-        if (!codepage_from_unicode(code_page, lpWideCharStr[index], &byte)) {
-            byte = (uint8_t) default_char;
-            used_default = true;
-        }
-
-        if (cbMultiByte != 0) {
-            lpMultiByteStr[index] = (char) byte;
-        }
+        return 0;
     }
 
-    if (lpUsedDefaultChar != NULL) {
-        *lpUsedDefaultChar = used_default ? TRUE : FALSE;
+    bool used_default = false;
+    WCHAR units[NLS_CHUNK_UNITS];
+    char bytes[NLS_CHUNK_UNITS];
+
+    for (uint32_t done = 0; done < length;) {
+        uint32_t count = length - done < NLS_CHUNK_UNITS ? length - done : NLS_CHUNK_UNITS;
+
+        if (!process_copy_in(units, &lpWideCharStr[done], count * sizeof(WCHAR))) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+
+        for (uint32_t index = 0; index < count; index++) {
+            uint8_t byte;
+
+            if (!codepage_from_unicode(code_page, units[index], &byte)) {
+                byte = (uint8_t) default_char;
+                used_default = true;
+            }
+
+            bytes[index] = (char) byte;
+        }
+
+        if (cbMultiByte != 0 && !process_copy_out(&lpMultiByteStr[done], bytes, count)) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+
+        done += count;
+    }
+
+    BOOL used = used_default ? TRUE : FALSE;
+
+    if (lpUsedDefaultChar != NULL && !process_copy_out(lpUsedDefaultChar, &used, sizeof(used))) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
     }
 
     return (int) length;
