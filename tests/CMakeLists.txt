@@ -129,13 +129,15 @@ forever95_add_qemu_test(
         "CPU_EXCEPTION:")
 
 # Dispatching a deliberate breakpoint is the only way to show the IDT is wired
-# up, without making exceptions part of a normal boot.
+# up, without making exceptions part of a normal boot. The frame it arrives
+# with is the canonical trap frame (PRABI-1 section 6).
 forever95_add_qemu_test(
     NAME boot.exception
     APP "${FOREVER95_MODULE_PROBE}"
     LABELS "boot"
     EXPECT
         "CHECK: idt_dispatch PASS"
+        "CHECK: trap_frame_segments PASS"
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"

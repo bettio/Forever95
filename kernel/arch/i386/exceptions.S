@@ -7,9 +7,12 @@
 /*
  * One stub per CPU exception vector. The CPU pushes an error code for some
  * vectors and not for others, so the stubs that do not get one push a zero in
- * its place; every stub then pushes its vector number, leaving one uniform
- * frame for the C handler.
+ * its place; every stub then pushes its vector number, and the common path
+ * completes the canonical trap frame for the C handler.
  */
+
+#include "gdt.h"
+#include "trap_frame.h"
 
 .section .text
 
@@ -68,13 +71,28 @@ EXCEPTION_STUB_NO_ERROR 31
 .type exception_common, @function
 exception_common:
     pusha
+    pushl %ds
+    pushl %es
+    pushl %fs
+    pushl %gs
+
+    /* The handler is kernel C and must not depend on what DS and ES held. */
+    movl $GDT_SELECTOR_KERNEL_DATA, %eax
+    movl %eax, %ds
+    movl %eax, %es
     cld
+
     pushl %esp
     call exception_handle
     addl $4, %esp
+
+    popl %gs
+    popl %fs
+    popl %es
+    popl %ds
     popa
 
     /* Drop the vector number and the error code the stub pushed. */
-    addl $8, %esp
+    addl $(TRAP_FRAME_EIP - TRAP_FRAME_VECTOR), %esp
     iret
 .size exception_common, . - exception_common

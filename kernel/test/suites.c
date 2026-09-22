@@ -166,8 +166,28 @@ static const uint8_t *win32_bytes(uint32_t address)
  */
 static void run_idt_dispatch_check(void)
 {
+    extern const uint8_t idt_dispatch_resume[];
+    TrapFrame frame;
+
     idt_expect_exception(IDT_VECTOR_BREAKPOINT);
-    __asm__ __volatile__("int3");
+    __asm__ __volatile__("int3\n"
+                         ".globl idt_dispatch_resume\n"
+                         "idt_dispatch_resume:\n");
+
+    /*
+     * The resume address is where the CPU says the trap happened, so a frame
+     * whose fields were shifted by one slot would put some other word there.
+     * The segment slots are the part the common entry path builds by hand.
+     */
+    bool captured = idt_expected_frame(&frame);
+
+    qemu_test_check("trap_frame_segments",
+                    captured && frame.vector == IDT_VECTOR_BREAKPOINT && frame.error_code == 0 &&
+                        frame.eip == (uint32_t) (uintptr_t) idt_dispatch_resume &&
+                        TRAP_FRAME_SELECTOR(frame.cs) == GDT_SELECTOR_KERNEL_CODE &&
+                        TRAP_FRAME_SELECTOR(frame.ds) == GDT_SELECTOR_KERNEL_DATA &&
+                        TRAP_FRAME_SELECTOR(frame.es) == GDT_SELECTOR_KERNEL_DATA &&
+                        TRAP_FRAME_SELECTOR(frame.gs) == GDT_SELECTOR_KERNEL_DATA);
 }
 
 /*

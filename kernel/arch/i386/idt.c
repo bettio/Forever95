@@ -11,6 +11,7 @@
 #include "libk.h"
 #include "qemu_test.h"
 #include "serial.h"
+#include "trap_frame.h"
 #include "vm.h"
 
 #define IDT_ENTRIES_LEN 256
@@ -41,23 +42,6 @@ _Static_assert(sizeof(IdtRegister) == 6, "IDTR is a 6 byte operand");
  * Register state as exception_common leaves it: the pusha block, then the
  * vector and error code the stub pushed, then what the CPU itself pushed.
  */
-typedef struct
-{
-    uint32_t edi;
-    uint32_t esi;
-    uint32_t ebp;
-    uint32_t esp_at_pusha;
-    uint32_t ebx;
-    uint32_t edx;
-    uint32_t ecx;
-    uint32_t eax;
-    uint32_t vector;
-    uint32_t error_code;
-    uint32_t eip;
-    uint32_t cs;
-    uint32_t eflags;
-} ExceptionFrame;
-
 #define PAGE_FAULT_VECTOR 14U
 
 /* Page fault error code bits: the page was present, the access was a write. */
@@ -68,6 +52,10 @@ static IdtEntry idt_entries[IDT_ENTRIES_LEN];
 
 static bool has_expected_vector = false;
 static uint32_t expected_vector = 0;
+
+/* What the last expected exception looked like on entry, for the test to read. */
+static TrapFrame expected_frame;
+static bool has_expected_frame = false;
 
 static const char *const exception_mnemonics[IDT_CPU_EXCEPTION_VECTORS] = {
     "#DE",  "#DB",  "#NMI", "#BP",  "#OF",  "#BR", "#UD", "#NM", "#DF",  "#CSO", "#TS",
@@ -141,7 +129,7 @@ static void set_gate(size_t vector, void (*handler)(void))
  * can be read without the Intel manual: what was attempted, whether a page
  * was there at all, from which ring, and which arena the address is in.
  */
-static void report_page_fault(const ExceptionFrame *frame, uint32_t cr2)
+static void report_page_fault(const TrapFrame *frame, uint32_t cr2)
 {
     serial_write("PAGE_FAULT: cr2=");
     serial_write_hex8(cr2);
@@ -153,7 +141,7 @@ static void report_page_fault(const ExceptionFrame *frame, uint32_t cr2)
     serial_write_line(vm_arena_name(cr2));
 }
 
-static void report_fault(const ExceptionFrame *frame)
+static void report_fault(const TrapFrame *frame)
 {
     const char *mnemonic = "#UNKNOWN";
     if (frame->vector < IDT_CPU_EXCEPTION_VECTORS) {
@@ -182,12 +170,14 @@ static void report_fault(const ExceptionFrame *frame)
     }
 }
 
-void exception_handle(const ExceptionFrame *frame);
+void exception_handle(const TrapFrame *frame);
 
-void exception_handle(const ExceptionFrame *frame)
+void exception_handle(const TrapFrame *frame)
 {
     if (has_expected_vector && frame->vector == expected_vector) {
         has_expected_vector = false;
+        expected_frame = *frame;
+        has_expected_frame = true;
         qemu_test_check("idt_dispatch", true);
 
         return;
@@ -230,4 +220,16 @@ void idt_expect_exception(uint32_t vector)
 {
     expected_vector = vector;
     has_expected_vector = true;
+    has_expected_frame = false;
+}
+
+bool idt_expected_frame(TrapFrame *frame_out)
+{
+    if (!has_expected_frame) {
+        return false;
+    }
+
+    *frame_out = expected_frame;
+
+    return true;
 }

@@ -14,6 +14,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "trap_frame.h"
+
 /** Vectors the CPU reserves for exceptions. */
 #define IDT_CPU_EXCEPTION_VECTORS 32
 
@@ -40,6 +42,14 @@ bool idt_is_installed(void);
  * @param vector Vector to expect once
  */
 void idt_expect_exception(uint32_t vector);
+
+/**
+ * @brief The trap frame the last expected exception arrived with
+ *
+ * @param frame_out Receives a copy of the frame
+ * @return false if the expected exception has not happened
+ */
+bool idt_expected_frame(TrapFrame *frame_out);
 
 #ifdef __cplusplus
 }
