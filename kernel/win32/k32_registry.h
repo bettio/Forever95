@@ -83,7 +83,10 @@ extern "C" {
     X(TlsAlloc, 0)                                                                                 \
     X(TlsFree, 4)                                                                                  \
     X(TlsGetValue, 4)                                                                              \
-    X(TlsSetValue, 8)
+    X(TlsSetValue, 8)                                                                              \
+    X(InitializeCriticalSection, 4)                                                                \
+    X(EnterCriticalSection, 4)                                                                     \
+    X(LeaveCriticalSection, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

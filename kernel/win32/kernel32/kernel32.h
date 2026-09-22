@@ -125,6 +125,12 @@ DWORD WINAPI k32_TlsGetValue(DWORD dwTlsIndex);
 
 BOOL WINAPI k32_TlsSetValue(DWORD dwTlsIndex, DWORD lpTlsValue);
 
+void WINAPI k32_InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+
+void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+
+void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+
 #ifdef __cplusplus
 }
 #endif

@@ -27,6 +27,9 @@
 static ThreadPool thread_pool;
 static Thread *current_thread;
 
+/* Counts the waits made on a critical section, which are served in this order. */
+static uint32_t wait_sequence;
+
 static Win32ThreadBlock *block_of(const Thread *thread)
 {
     return (Win32ThreadBlock *) (uintptr_t) thread->tib;
@@ -361,6 +364,37 @@ bool thread_wait_for_end(const Thread *target, uint32_t ticks)
     scheduler_block();
 
     return !wait->timed_out;
+}
+
+void thread_wait_for_section(uint32_t section)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait->kind = ThreadWaitSection;
+    wait->target = section;
+    wait->has_deadline = false;
+    wait->sequence = ++wait_sequence;
+    scheduler_block();
+}
+
+Thread *thread_first_section_waiter(const Win32Process *process, uint32_t section)
+{
+    Thread *first = NULL;
+
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (thread->state != ThreadBlocked || thread->process != process ||
+            thread->wait.kind != ThreadWaitSection || thread->wait.target != section) {
+            continue;
+        }
+
+        if (first == NULL || (int32_t) (thread->wait.sequence - first->wait.sequence) < 0) {
+            first = thread;
+        }
+    }
+
+    return first;
 }
 
 static bool waits_with_deadline(const Thread *thread)

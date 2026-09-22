@@ -103,6 +103,7 @@ add_executable(kernel.elf
     kernel/win32/kernel32/processenv.c
     kernel/win32/kernel32/stubs.c
     kernel/win32/kernel32/loader.c
+    kernel/win32/kernel32/sync.c
     kernel/win32/kernel32/thread.c
     kernel/win32/process.c
     kernel/win32/process_pool.c

@@ -399,4 +399,18 @@
 #define APP_TLS_LAST_ERROR 0x0020
 #define APP_TLS_EXHAUSTED 0x0040
 
+/*
+ * The thread.critsec test (TG18): two threads each add APP_CRITSEC_ROUNDS to
+ * one counter, a read and a write with a yield between them, inside one
+ * critical section.
+ */
+#define APP_CRITSEC_ROUNDS 16UL
+
+#define APP_CRITSEC_INITIALIZED 0x0001
+#define APP_CRITSEC_EXCLUSIVE 0x0002
+#define APP_CRITSEC_RECURSION 0x0004
+#define APP_CRITSEC_OWNER 0x0008
+#define APP_CRITSEC_NOT_OWNER 0x0010
+#define APP_CRITSEC_FREED 0x0020
+
 #endif /* _APP_CHECKS_H_ */

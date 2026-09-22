@@ -246,6 +246,12 @@
 /* TG18: two threads with values of their own in the same TLS slots (spec section 12.2). */
 #define THREAD_TLS_SUITE "thread.tls"
 
+/*
+ * TG18: two threads taking turns in one critical section (spec section
+ * 12.3), and the multithreaded C runtime that needs them.
+ */
+#define THREAD_CRITSEC_SUITE "thread.critsec"
+
 /* TG18: two processes at once, each with a CreateThread worker, moved on by the timer. */
 #define THREAD_PROCESSES_SUITE "thread.processes"
 
@@ -5301,6 +5307,14 @@ static const StatusCheck tls_checks[] = {
 
 #define TLS_CHECKS_LEN (sizeof(tls_checks) / sizeof(tls_checks[0]))
 
+static const StatusCheck critsec_checks[] = {
+    {"critsec_initialized", APP_CRITSEC_INITIALIZED}, {"critsec_exclusive", APP_CRITSEC_EXCLUSIVE},
+    {"critsec_recursion", APP_CRITSEC_RECURSION},     {"critsec_owner", APP_CRITSEC_OWNER},
+    {"critsec_not_owner", APP_CRITSEC_NOT_OWNER},     {"critsec_freed", APP_CRITSEC_FREED},
+};
+
+#define CRITSEC_CHECKS_LEN (sizeof(critsec_checks) / sizeof(critsec_checks[0]))
+
 /* Every thread and frame a finished process had, given back by its reap. */
 static void check_reaped(const SuiteContext *context, Win32Process *const *processes,
                          size_t processes_len, PhysSnapshot baseline)
@@ -5367,19 +5381,21 @@ static void run_thread_api_checks(const SuiteContext *context, bool exit_last)
     check_reaped(context, &process, 1, baseline);
 }
 
-/* A program that makes its own threads and reports every check in its status. */
-static void run_status_program_checks(const SuiteContext *context, const StatusCheck *checks,
-                                      size_t checks_len)
+/*
+ * Runs a program that makes its own threads and reports every check in its
+ * status, and reports them. The process is left for the caller to look at
+ * and reap.
+ */
+static Win32Process *run_status_program(const SuiteContext *context, const StatusCheck *checks,
+                                        size_t checks_len)
 {
-    PhysSnapshot baseline = phys_snapshot(context->allocator);
-
     scheduler_reset_stats();
 
     Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
 
     if (process == NULL) {
         qemu_test_check("thread_spawned", false);
-        return;
+        return NULL;
     }
 
     process_outcome_t outcome = process_start(process);
@@ -5387,6 +5403,42 @@ static void run_status_program_checks(const SuiteContext *context, const StatusC
     process_make_current(process);
     qemu_test_check("thread_exited", outcome == ProcessExited);
     report_status_checks(checks, checks_len, process_exit_code());
+
+    return process;
+}
+
+static void run_thread_tls_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process = run_status_program(context, tls_checks, TLS_CHECKS_LEN);
+
+    if (process != NULL) {
+        check_reaped(context, &process, 1, baseline);
+    }
+}
+
+/*
+ * Nothing in the program blocks but a thread that finds the section held, and
+ * every one of those is woken by the exit that hands it the section.
+ */
+static void run_thread_critsec_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process = run_status_program(context, critsec_checks, CRITSEC_CHECKS_LEN);
+
+    if (process == NULL) {
+        return;
+    }
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: sched blocks=");
+    serial_write_dec(stats->blocks);
+    serial_write(" wakes=");
+    serial_write_dec(stats->wakes);
+    serial_putc('\n');
+
+    qemu_test_check("critsec_contended", stats->blocks > 0 && stats->wakes == stats->blocks);
 
     check_reaped(context, &process, 1, baseline);
 }
@@ -5682,7 +5734,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, THREAD_TIMEOUT_SUITE) == 0) {
         run_thread_timeout_checks(context);
     } else if (strcmp(name, THREAD_TLS_SUITE) == 0) {
-        run_status_program_checks(context, tls_checks, TLS_CHECKS_LEN);
+        run_thread_tls_checks(context);
+    } else if (strcmp(name, THREAD_CRITSEC_SUITE) == 0) {
+        run_thread_critsec_checks(context);
     } else if (strcmp(name, THREAD_PROCESSES_SUITE) == 0) {
         run_thread_processes_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {

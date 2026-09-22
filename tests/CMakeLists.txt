@@ -2160,6 +2160,9 @@ forever95_add_w95t_test(T01THRD
     "a8b5818fa20bffd6b980c6a6f92769acc3d6ce3d34aafacbc2cbe865b7afbcbb"
     UNTIL "tid=0x"
     ALSO_CPU 486)
+forever95_add_w95t_test(C02MT
+    "83ea44361c5eed1405aeda9f1d21acb03e4a99984091e0ea130539a6379fbbac"
+    ALSO_CPU 486)
 forever95_add_w95t_test(I01HELLO
     "70c2abb50b69b3bd7e6b3947b52cd16caa69926c49830a4db9d75e744fbf99c9")
 forever95_add_w95t_test(I02ECHO
@@ -3090,6 +3093,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: tls_bad_index PASS"
             "CHECK: tls_last_error PASS"
             "CHECK: tls_exhausted PASS"
+            "CHECK: thread_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # TG18's critical sections (spec section 12.3): two threads adding to one
+    # counter with a yield between each read and its write, and nothing lost.
+    forever95_build_pe_fixture(
+        NAME app_critsec
+        SOURCE app_critsec.c
+        DEF kernel32_critsec.def
+        PROFILE minimal
+        OUT_VARIABLE critsec_fixture)
+
+    forever95_add_qemu_test(
+        NAME thread.critsec
+        ALSO_CPU 486
+        APP "${critsec_fixture}"
+        LABELS "thread;win32"
+        EXPECT
+            "TEST_BEGIN: thread.critsec"
+            "CHECK: thread_exited PASS"
+            "CHECK: critsec_initialized PASS"
+            "CHECK: critsec_exclusive PASS"
+            "CHECK: critsec_recursion PASS"
+            "CHECK: critsec_owner PASS"
+            "CHECK: critsec_not_owner PASS"
+            "CHECK: critsec_freed PASS"
+            "CHECK: critsec_contended PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

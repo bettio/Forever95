@@ -251,6 +251,23 @@ bool thread_others_live(const Win32Process *process, const Thread *thread);
 bool thread_wait_for_end(const Thread *target, uint32_t ticks);
 
 /**
+ * @brief Block the running thread, from inside the gate, until it is handed
+ *        a critical section
+ *
+ * @param section The section's user address
+ */
+void thread_wait_for_section(uint32_t section);
+
+/**
+ * @brief The thread of a process that has waited longest for a critical section
+ *
+ * @param process The process
+ * @param section The section's user address
+ * @return The thread, or NULL when none waits for it
+ */
+Thread *thread_first_section_waiter(const Win32Process *process, uint32_t section);
+
+/**
  * @brief Whether any blocked thread waits with a deadline
  */
 bool thread_any_deadline(void);

@@ -91,6 +91,27 @@ typedef uint16_t WCHAR;
 #define STILL_ACTIVE 0x00000103
 
 /*
+ * The layout the Windows headers give a program, which allocates the object
+ * itself. The state lives in it, not in the kernel: the lock is free with
+ * LockCount at -1, and the owner is a TID (ADR-062). DebugInfo, LockSemaphore
+ * and SpinCount are kept at zero.
+ */
+typedef struct
+{
+    DWORD DebugInfo;
+    LONG LockCount;
+    LONG RecursionCount;
+    DWORD OwningThread;
+    DWORD LockSemaphore;
+    DWORD SpinCount;
+} CRITICAL_SECTION;
+
+_Static_assert(sizeof(CRITICAL_SECTION) == 24, "CRITICAL_SECTION is 24 bytes");
+_Static_assert(offsetof(CRITICAL_SECTION, LockCount) == 4, "LockCount is at offset 4");
+_Static_assert(offsetof(CRITICAL_SECTION, RecursionCount) == 8, "RecursionCount is at offset 8");
+_Static_assert(offsetof(CRITICAL_SECTION, OwningThread) == 12, "OwningThread is at offset 12");
+
+/*
  * The TLS slots every process has, the count Win32 guarantees, and what
  * TlsAlloc gives when they are all taken.
  */
