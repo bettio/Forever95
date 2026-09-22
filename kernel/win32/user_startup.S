@@ -79,6 +79,16 @@ user_startup_code:
     movl $USER_STARTUP_SYSCALL_DETACHED, %eax
     int $IDT_SYSCALL_VECTOR
 
+/*
+ * Where a call the kernel makes into the program returns to (thread_call_user):
+ * back into the gate with what the call returned, in ECX, since EAX has to
+ * carry the syscall ID.
+ */
+.org USER_STARTUP_CALLBACK_RETURN, 0xCC
+    movl %eax, %ecx
+    movl $USER_STARTUP_SYSCALL_CALLBACK_RETURN, %eax
+    int $IDT_SYSCALL_VECTOR
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

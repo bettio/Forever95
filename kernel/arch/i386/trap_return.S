@@ -6,21 +6,12 @@
 
 #include "trap_frame.h"
 
-/* Every offset below is taken once the four segment slots have been popped. */
-.set FRAME, TRAP_FRAME_EDI
-
 .section .text
 
 /*
- * An iret to ring 0 pops only EIP, CS and EFLAGS and stays on the current
- * stack, so those three are copied to just below the target stack, and the
- * address of that copy replaces the vector slot, which is the word popa
- * leaves ESP at. Popping it into ESP switches to the target stack with every
- * general register already restored, and the iret takes the copy. Nothing is
- * read below ESP at any point.
- *
- * Only a ring 0 target exists until programs run in ring 3, whose return is a
- * plain iret of the whole frame.
+ * The frame returns to ring 3, so the iret takes all five of the CPU's words,
+ * the program's stack among them, and nothing else has to be arranged: this
+ * is the same way out as the common exception path's.
  */
 .globl trap_return
 .type trap_return, @function
@@ -29,18 +20,9 @@ trap_return:
     popl %fs
     popl %es
     popl %ds
-
-    movl (TRAP_FRAME_USER_ESP - FRAME)(%esp), %eax
-    subl $12, %eax
-    movl (TRAP_FRAME_EIP - FRAME)(%esp), %ecx
-    movl %ecx, 0(%eax)
-    movl (TRAP_FRAME_CS - FRAME)(%esp), %ecx
-    movl %ecx, 4(%eax)
-    movl (TRAP_FRAME_EFLAGS - FRAME)(%esp), %ecx
-    movl %ecx, 8(%eax)
-    movl %eax, (TRAP_FRAME_VECTOR - FRAME)(%esp)
-
     popa
-    popl %esp
+
+    /* The vector number and the error code. */
+    addl $(TRAP_FRAME_EIP - TRAP_FRAME_VECTOR), %esp
     iret
 .size trap_return, . - trap_return

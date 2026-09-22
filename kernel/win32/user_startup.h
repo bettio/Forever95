@@ -44,6 +44,7 @@ extern "C" {
  */
 #define USER_STARTUP_START 0x00
 #define USER_STARTUP_DETACH 0x80
+#define USER_STARTUP_CALLBACK_RETURN 0xE0
 #define USER_STARTUP_CODE_SIZE 0x100
 
 /*
@@ -52,6 +53,7 @@ extern "C" {
  * they have one, is in ECX rather than on a stack no call built.
  */
 #define USER_STARTUP_SYSCALL_ENTERED 0xF000
+#define USER_STARTUP_SYSCALL_CALLBACK_RETURN 0xF001
 #define USER_STARTUP_SYSCALL_ATTACH_REFUSED 0xF002
 #define USER_STARTUP_SYSCALL_DETACHED 0xF003
 

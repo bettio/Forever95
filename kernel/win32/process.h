@@ -299,14 +299,20 @@ void process_flush_output(void);
  */
 process_outcome_t process_run_image(Thread *thread, uint32_t entry);
 
+/** What a thread arrived with, before its first instruction changed anything. */
+typedef struct
+{
+    uint32_t esp;
+    uint32_t eflags;
+    uint32_t cs;
+    uint32_t ss;
+    uint32_t fs;
+} ProcessEntryState;
+
 /**
- * @brief What the last program's thread arrived with, before its first instruction
- *
- * @param[out] esp_out Its stack pointer
- * @param[out] eflags_out Its flags
- * @param[out] fs_out Its FS selector
+ * @brief What the last program's thread arrived with
  */
-void process_entry_state(uint32_t *esp_out, uint32_t *eflags_out, uint32_t *fs_out);
+ProcessEntryState process_entry_state(void);
 
 /**
  * @brief The status the process terminated with

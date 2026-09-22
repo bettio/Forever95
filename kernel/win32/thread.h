@@ -98,23 +98,67 @@ void thread_destroy(AddressSpace *space, Thread *thread);
 void thread_destroy_process(Win32Process *process, AddressSpace *space);
 
 /*
- * The flags a thread starts with: only the bit the processor always sets.
- * Interrupts stay off, since nothing handles one yet, and the direction flag is
+ * The flags a thread starts with (protected-runtime spec section 7.5):
+ * interrupts on and IOPL 0, so the program can neither turn them off nor
+ * reach a port. Every IRQ line is masked and every gate is an interrupt gate,
+ * so the kernel itself still runs with interrupts off. The direction flag is
  * clear as kernel-abi.md section 10 requires on entry.
  */
-#define THREAD_INITIAL_EFLAGS 0x00000002U
+#define THREAD_INITIAL_EFLAGS 0x00000202U
 
 /**
  * @brief Give a new thread the trap frame it is first entered through
  *
  * The frame sits at the top of the thread's kernel stack and returns to eip
- * at ring 0 with the flat kernel selectors, FS on the thread block, and ESP at
+ * in ring 3 with the flat user selectors, FS on the thread block, and ESP at
  * user_esp. Every general register is zero; the caller sets any it passes
  * something in.
  *
  * @return The frame, for the caller to fill in further
  */
 TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp);
+
+/**
+ * @brief Call program code from inside the gate, in ring 3, and wait for it
+ *
+ * For the calls the kernel owes a program in the middle of serving it, such
+ * as the DllMain a LoadLibraryA has to run. The kernel's own frames stay where
+ * they are; the call leaves through a fresh frame below them, with the TSS
+ * pointing just below that, so the program's next entry cannot reach them.
+ * The call's return address has to lead to the startup code's callback return,
+ * which enters the gate and comes back through thread_return_from_user.
+ *
+ * @param eip Where to call
+ * @param user_esp The program's stack, with the arguments and return address
+ *        already on it
+ * @param[out] result_out Receives EAX as the program returned it
+ * @return false when the thread is already as deep in such calls as it can go
+ */
+bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out);
+
+/**
+ * @brief The ring 0 stack the current thread's next entry from ring 3 lands on
+ *
+ * The top of its kernel stack, or, inside a call into the program, the stack
+ * that call left below the kernel's frames. What the TSS must say.
+ *
+ * @return The stack, or 0 with no thread running
+ */
+uint32_t thread_entry_stack(void);
+
+/**
+ * @brief Whether the current thread is inside thread_call_user
+ */
+bool thread_in_user_call(void);
+
+/**
+ * @brief Resume the kernel where the innermost call into the program was made
+ *
+ * The frames of the gate entry this is called from are abandoned.
+ *
+ * @param result What the program returned
+ */
+__attribute__((noreturn)) void thread_return_from_user(uint32_t result);
 
 /**
  * @brief Run a new thread until it ends

@@ -7,6 +7,7 @@
 #include "thread.h"
 
 #include "abi.h"
+#include "cpu.h"
 #include "gdt.h"
 #include "libk.h"
 #include "paging.h"
@@ -161,19 +162,34 @@ void thread_destroy_process(Win32Process *process, AddressSpace *space)
     }
 }
 
+/*
+ * How far below the caller's stack pointer a call into the program builds its
+ * frame: past the few words context_switch pushes on its way there.
+ */
+#define USER_CALL_STACK_MARGIN 256U
+
+/* The least a call into the program leaves for the gate entries it may make. */
+#define USER_CALL_STACK_RESERVE 2048U
+
+static void build_user_frame(TrapFrame *frame, uint32_t eip, uint32_t user_esp)
+{
+    memset(frame, 0, sizeof(*frame));
+    frame->gs = GDT_SELECTOR_USER_DATA;
+    frame->fs = GDT_SELECTOR_THREAD_DATA;
+    frame->es = GDT_SELECTOR_USER_DATA;
+    frame->ds = GDT_SELECTOR_USER_DATA;
+    frame->eip = eip;
+    frame->cs = GDT_SELECTOR_USER_CODE;
+    frame->eflags = THREAD_INITIAL_EFLAGS;
+    frame->user_esp = user_esp;
+    frame->user_ss = GDT_SELECTOR_USER_DATA;
+}
+
 TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp)
 {
     TrapFrame *frame = (TrapFrame *) (uintptr_t) (thread->kernel_stack.top - sizeof(TrapFrame));
 
-    memset(frame, 0, sizeof(*frame));
-    frame->gs = GDT_SELECTOR_KERNEL_DATA;
-    frame->fs = GDT_SELECTOR_THREAD_DATA;
-    frame->es = GDT_SELECTOR_KERNEL_DATA;
-    frame->ds = GDT_SELECTOR_KERNEL_DATA;
-    frame->eip = eip;
-    frame->cs = GDT_SELECTOR_KERNEL_CODE;
-    frame->eflags = THREAD_INITIAL_EFLAGS;
-    frame->user_esp = user_esp;
+    build_user_frame(frame, eip, user_esp);
 
     memset(&thread->context, 0, sizeof(thread->context));
     thread->context.esp = (uint32_t) (uintptr_t) frame;
@@ -181,6 +197,80 @@ TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp)
     thread->frame = frame;
 
     return frame;
+}
+
+bool thread_call_user(uint32_t eip, uint32_t user_esp, uint32_t *result_out)
+{
+    Thread *thread = current_thread;
+
+    if (thread == NULL) {
+        panic("a call into the program was made with no thread running");
+    }
+
+    /*
+     * The frame goes where the CPU would put the next entry's, right below the
+     * stack the TSS is about to name, exactly as a new thread's frame sits
+     * below the top of its kernel stack.
+     */
+    uint32_t kernel_stack = (cpu_stack_pointer() - USER_CALL_STACK_MARGIN) & ~3U;
+
+    if (thread->user_call_depth == THREAD_USER_CALL_DEPTH ||
+        kernel_stack < thread->kernel_stack.base + USER_CALL_STACK_RESERVE) {
+        return false;
+    }
+
+    ThreadUserCall *call = &thread->user_calls[thread->user_call_depth];
+    TrapFrame *frame = (TrapFrame *) (uintptr_t) (kernel_stack - sizeof(TrapFrame));
+    KernelContext enter;
+
+    build_user_frame(frame, eip, user_esp);
+    memset(&enter, 0, sizeof(enter));
+    enter.esp = (uint32_t) (uintptr_t) frame;
+    enter.eip = (uint32_t) (uintptr_t) trap_return;
+
+    call->entry_stack = kernel_stack;
+    thread->user_call_depth++;
+    tss_set_kernel_stack(kernel_stack);
+
+    context_switch(&call->resume, &enter);
+
+    tss_set_kernel_stack(thread_entry_stack());
+    *result_out = call->result;
+
+    return true;
+}
+
+uint32_t thread_entry_stack(void)
+{
+    if (current_thread == NULL) {
+        return 0;
+    }
+
+    if (current_thread->user_call_depth != 0) {
+        return current_thread->user_calls[current_thread->user_call_depth - 1].entry_stack;
+    }
+
+    return current_thread->kernel_stack.top;
+}
+
+bool thread_in_user_call(void)
+{
+    return current_thread != NULL && current_thread->user_call_depth != 0;
+}
+
+__attribute__((noreturn)) void thread_return_from_user(uint32_t result)
+{
+    if (!thread_in_user_call()) {
+        panic("a call into the program returned that was never made");
+    }
+
+    ThreadUserCall *call = &current_thread->user_calls[--current_thread->user_call_depth];
+    KernelContext abandoned;
+
+    call->result = result;
+    context_switch(&abandoned, &call->resume);
+
+    panic("an abandoned gate entry was resumed");
 }
 
 /*
@@ -213,7 +303,7 @@ void thread_make_current(Thread *thread)
     current_thread = thread;
 
     /* PRABI-1 section 5: never back to ring 3 on another thread's kernel stack. */
-    tss_set_kernel_stack(thread->kernel_stack.top);
+    tss_set_kernel_stack(thread_entry_stack());
 
     gdt_set_thread_data(thread->tib, sizeof(Win32ThreadBlock));
     gdt_load_thread_selector();

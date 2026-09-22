@@ -16,8 +16,7 @@ extern "C" {
  *
  * Never called: it is jumped to, as a new thread's first kernel context, with
  * ESP at the frame. It restores everything the frame holds and returns to its
- * EIP. The frame returns to ring 0, where the CPU takes no stack from an iret,
- * so its user_esp is the stack the return lands on.
+ * EIP, in ring 3, on the stack the frame names.
  */
 void trap_return(void);
 

@@ -1729,23 +1729,22 @@ static void check_memory_returned(const SuiteContext *context)
 }
 
 /*
- * The thread arrived exactly at the top of its stack, with the flags only its
- * frame holds, and with FS on its block; and it left from the program's stack,
- * which is where ExitProcess runs. A call-style entry would have brought the
- * kernel's own flags along.
+ * The thread arrived exactly at the top of its stack, in ring 3, with the
+ * flags only its frame holds, and with FS on its block; and it left from its
+ * own kernel stack, which is where the gate puts the call that ends it. A
+ * call-style entry would have brought the kernel's own selectors and flags
+ * along.
  */
 static void check_entered_through_frame(const Thread *thread, PhysRange stack)
 {
-    uint32_t esp;
-    uint32_t eflags;
-    uint32_t fs;
-
-    process_entry_state(&esp, &eflags, &fs);
+    ProcessEntryState entry = process_entry_state();
 
     serial_write("DEBUG: entry_esp=");
-    serial_write_hex8(esp);
+    serial_write_hex8(entry.esp);
     serial_write(" entry_eflags=");
-    serial_write_hex8(eflags);
+    serial_write_hex8(entry.eflags);
+    serial_write(" entry_cs=");
+    serial_write_hex8(entry.cs);
     serial_write(" exit_esp=");
     serial_write_hex8(thread->context.esp);
     serial_putc('\n');
@@ -1754,9 +1753,11 @@ static void check_entered_through_frame(const Thread *thread, PhysRange stack)
         "entered_via_trap_frame",
         thread->state == ThreadTerminated && thread == thread_current() && thread->frame != NULL &&
             (uint32_t) (uintptr_t) thread->frame == thread->kernel_stack.top - sizeof(TrapFrame) &&
-            esp == stack.base + stack.size && eflags == THREAD_INITIAL_EFLAGS &&
-            fs == GDT_SELECTOR_THREAD_DATA && thread->context.esp >= stack.base &&
-            thread->context.esp < stack.base + stack.size);
+            entry.esp == stack.base + stack.size && entry.eflags == THREAD_INITIAL_EFLAGS &&
+            entry.cs == GDT_SELECTOR_USER_CODE && entry.ss == GDT_SELECTOR_USER_DATA &&
+            entry.fs == GDT_SELECTOR_THREAD_DATA &&
+            thread->context.esp >= thread->kernel_stack.base &&
+            thread->context.esp < thread->kernel_stack.top);
 }
 
 /*
@@ -1842,6 +1843,7 @@ static bool run_program(PhysRange stack)
     qemu_test_check("iat_no_kernel_text", imports_use_thunks(&kernel32_slots));
 
     uint32_t dispatched_before = syscall_dispatch_count();
+    SyscallOrigins origins_before = syscall_origins();
 
     program_entered = true;
     program_space_loaded = is_process_space_loaded();
@@ -1853,6 +1855,17 @@ static bool run_program(PhysRange stack)
 
     qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
     check_entered_through_frame(thread, stack);
+
+    /*
+     * Every program calls the gate at least once: its startup code does. No
+     * call may come from ring 0, which would be program code, a DLL's
+     * included, that the kernel ran itself.
+     */
+    SyscallOrigins origins = syscall_origins();
+    qemu_test_check("syscall_on_kernel_stack",
+                    origins.from_user != origins_before.from_user &&
+                        origins.off_kernel_stack == origins_before.off_kernel_stack);
+    qemu_test_check("ran_at_cpl3", origins.from_kernel == origins_before.from_kernel);
 
     /*
      * A program that imports from KERNEL32 and exits has called it at least

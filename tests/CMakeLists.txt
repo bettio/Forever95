@@ -935,6 +935,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_syscall_stray_return
+        SOURCE app_syscall_bad.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        DEFINES BAD_SYSCALL_ID=0xF001
+        OUT_VARIABLE FOREVER95_APP_SYSCALL_STRAY_RETURN_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_fault_kernel
         SOURCE app_fault_kernel.c
         DEF kernel32_fault.def
@@ -1641,10 +1649,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # A committed page with no access is not present, so reading it faults
-    # even at ring 0, which makes it the one protection this can show before
-    # ring 3 (ADR-055). An application fault still stops the kernel until
-    # TG13, so this is a negative test: the fault has to be a page fault, on a
-    # read, of a page that is not present, in the private arena.
+    # (ADR-055). An application fault still stops the kernel, so this is a
+    # negative test: the fault has to be a page fault, on a read from ring 3,
+    # of a page that is not present, in the private arena.
     forever95_add_qemu_test(
         NAME mm.noaccess_fault
         SUITE k32.exitprocess
@@ -1654,8 +1661,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "CPU_EXCEPTION: #PF"
-            "ERROR_CODE: 00000000"
-            "access=read present=0 cpl=0 region=private"
+            "ERROR_CODE: 00000004"
+            "access=read present=0 cpl=3 region=private"
         REJECT
             "APP_EXIT:"
             "TEST_RESULT: PASS")
@@ -1725,12 +1732,17 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # An ID nothing answers to stops the program, whether it is past the end
-    # of KERNEL32's functions or in a namespace with none. Returning from the
-    # gate would let the program exit normally, so APP_EXIT: fails both.
-    foreach(variant IN ITEMS bad_id bad_namespace)
+    # of KERNEL32's functions or in a namespace with none. So does the startup
+    # code's callback return when the kernel made no call into the program:
+    # there is nothing to go back to. Returning from the gate would let the
+    # program exit normally, so APP_EXIT: fails all three.
+    foreach(variant IN ITEMS bad_id bad_namespace stray_return)
         if(variant STREQUAL "bad_id")
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_ID_FIXTURE}")
             set(reason "APP: fault syscall 00000FFF")
+        elseif(variant STREQUAL "stray_return")
+            set(fixture "${FOREVER95_APP_SYSCALL_STRAY_RETURN_FIXTURE}")
+            set(reason "APP: fault syscall 0000F001")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
             set(reason "APP: fault syscall 00001000")

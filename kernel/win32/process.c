@@ -124,30 +124,44 @@ _Static_assert(USER_STARTUP_LIST_LEN >= MODULES_CAPACITY,
  * frame can have produced these, so a test reads them as evidence that the
  * thread was entered through it.
  */
-static uint32_t process_entry_esp;
-static uint32_t process_entry_eflags;
-static uint32_t process_entry_fs;
+static ProcessEntryState process_entry;
 
 /* Which module each attach entry of the startup block stands for, by slot. */
 static size_t startup_attach_slots[USER_STARTUP_LIST_LEN];
 static uint32_t startup_attach_len;
 static uint32_t startup_detach_len;
 
-typedef BOOL(WINAPI *DllEntryPoint)(uint32_t hinstDLL, DWORD fdwReason, void *lpvReserved);
-
 /*
- * lpvReserved is NULL for LoadLibraryA and FreeLibrary, which is how a
- * DllMain tells those apart from the attach and detach the startup code
- * sends (ADR-044). The call is an ordinary one: this runs on the program's
- * stack with its FS loaded, and the DLL's __stdcall entry point takes its
- * own arguments off that stack.
+ * LoadLibraryA and FreeLibrary run a DllMain in the middle of serving the
+ * program, so the call goes out from the gate into ring 3 and comes back
+ * through it (ADR-058). The arguments go below the program's stack pointer as
+ * a __stdcall caller would push them, with the startup code's callback return
+ * as the return address. lpvReserved is NULL, which is how a DllMain tells
+ * these apart from the attach and detach the startup code sends (ADR-044).
  */
 static bool call_entry_for_library(const Module *module, uint32_t reason)
 {
-    DllEntryPoint entry =
-        (DllEntryPoint) (uintptr_t) (module->image.base + module->headers.address_of_entry_point);
+    TrapFrame *caller = syscall_frame();
 
-    return entry(module->image.base, reason, NULL) != 0;
+    if (caller == NULL) {
+        panic("a DllMain was due outside the syscall gate");
+    }
+
+    uint32_t words[] = {k32_image_user_code_address(USER_STARTUP_CALLBACK_RETURN),
+                        module->image.base, reason, 0};
+    uint32_t user_esp = caller->user_esp - (uint32_t) sizeof(words);
+    uint32_t result;
+
+    if (!user_copy_to(process_space(), user_esp, words, sizeof(words))) {
+        process_abort("syscall stack");
+    }
+
+    if (!thread_call_user(module->image.base + module->headers.address_of_entry_point, user_esp,
+                          &result)) {
+        process_abort("DllMain depth");
+    }
+
+    return result != 0;
 }
 
 /*
@@ -239,9 +253,11 @@ bool process_free_library(uint32_t handle)
 
 void process_startup_entered(const TrapFrame *frame)
 {
-    process_entry_esp = trap_frame_interrupted_esp(frame);
-    process_entry_eflags = frame->eflags;
-    process_entry_fs = frame->fs;
+    process_entry.esp = trap_frame_interrupted_esp(frame);
+    process_entry.eflags = frame->eflags;
+    process_entry.cs = TRAP_FRAME_SELECTOR(frame->cs);
+    process_entry.ss = TRAP_FRAME_SELECTOR(frame->user_ss);
+    process_entry.fs = TRAP_FRAME_SELECTOR(frame->fs);
 
     /*
      * Announced once the thread has run an instruction of its own, so the
@@ -516,9 +532,7 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
     process_state.detaching = false;
     process_state.running = true;
 
-    process_entry_esp = 0;
-    process_entry_eflags = 0;
-    process_entry_fs = 0;
+    memset(&process_entry, 0, sizeof(process_entry));
 
     fill_startup_block(entry);
     thread_set_entry(thread, k32_image_user_code_address(USER_STARTUP_START),
@@ -531,11 +545,9 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
     return process_state.failed ? ProcessFailed : ProcessExited;
 }
 
-void process_entry_state(uint32_t *esp_out, uint32_t *eflags_out, uint32_t *fs_out)
+ProcessEntryState process_entry_state(void)
 {
-    *esp_out = process_entry_esp;
-    *eflags_out = process_entry_eflags;
-    *fs_out = process_entry_fs & 0xFFFFU;
+    return process_entry;
 }
 
 uint32_t process_exit_code(void)

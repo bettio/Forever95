@@ -14,15 +14,16 @@
 #include "libk.h"
 #include "panic.h"
 #include "process.h"
+#include "thread.h"
 #include "user_access.h"
 #include "user_startup.h"
 
-_Static_assert(USER_STARTUP_SYSCALL_ENTERED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
-                   USER_STARTUP_SYSCALL_ATTACH_REFUSED / SYSCALL_NAMESPACE_SIZE ==
-                       SYSCALL_PRIVATE_NAMESPACE &&
-                   USER_STARTUP_SYSCALL_DETACHED / SYSCALL_NAMESPACE_SIZE ==
-                       SYSCALL_PRIVATE_NAMESPACE,
-               "the startup code's calls are in the private namespace");
+_Static_assert(
+    USER_STARTUP_SYSCALL_ENTERED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
+        USER_STARTUP_SYSCALL_ATTACH_REFUSED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
+        USER_STARTUP_SYSCALL_DETACHED / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE &&
+        USER_STARTUP_SYSCALL_CALLBACK_RETURN / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE,
+    "the startup code's calls are in the private namespace");
 
 /*
  * Each body is called with its own __stdcall signature, which only the
@@ -62,6 +63,27 @@ static uint32_t dispatched;
 
 static TrapFrame *serving;
 
+static SyscallOrigins origins;
+
+/*
+ * The CPU put the frame where the TSS told it to, so a frame from ring 3 that
+ * is anywhere but right below the stack the thread's state says it enters on
+ * came in on a stack the TSS should not have named.
+ */
+static void count_origin(const TrapFrame *frame)
+{
+    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 0) {
+        origins.from_kernel++;
+        return;
+    }
+
+    origins.from_user++;
+
+    if ((uint32_t) (uintptr_t) frame + sizeof(TrapFrame) != thread_entry_stack()) {
+        origins.off_kernel_stack++;
+    }
+}
+
 /* "syscall " and eight hex digits, the reason an unknown ID gives for stopping. */
 #define REASON_PREFIX "syscall "
 #define REASON_SIZE (sizeof(REASON_PREFIX) - 1 + LIBK_HEX8_SIZE)
@@ -99,6 +121,12 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         process_startup_entered(frame);
         return;
 
+    case USER_STARTUP_SYSCALL_CALLBACK_RETURN:
+        if (!thread_in_user_call()) {
+            refuse(id);
+        }
+        thread_return_from_user(frame->ecx);
+
     case USER_STARTUP_SYSCALL_ATTACH_REFUSED:
         process_attach_refused(frame->ecx);
 
@@ -115,6 +143,8 @@ void syscall_dispatch(TrapFrame *frame)
     uint32_t id = frame->eax;
     SyscallBody body;
     uint32_t arg_bytes;
+
+    count_origin(frame);
 
     if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {
         serve_private(frame, id);
@@ -134,15 +164,23 @@ void syscall_dispatch(TrapFrame *frame)
         process_abort("syscall stack");
     }
 
+    /* A call into the program made while serving this one nests another. */
+    TrapFrame *outer = serving;
+
     dispatched++;
     serving = frame;
     frame->eax = syscall_invoke(body, arguments, arg_bytes);
-    serving = NULL;
+    serving = outer;
 }
 
 TrapFrame *syscall_frame(void)
 {
     return serving;
+}
+
+SyscallOrigins syscall_origins(void)
+{
+    return origins;
 }
 
 uint32_t syscall_dispatch_count(void)

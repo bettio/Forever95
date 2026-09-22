@@ -56,6 +56,22 @@ void syscall_dispatch(TrapFrame *frame);
  */
 TrapFrame *syscall_frame(void);
 
+/** Where the calls the gate served since boot came from. */
+typedef struct
+{
+    /* From ring 3, each on its thread's kernel stack as the TSS names it. */
+    uint32_t from_user;
+    /* From ring 0, which only the kernel's own code can be. */
+    uint32_t from_kernel;
+    /* From ring 3 but with the frame anywhere else: a stack the TSS did not name. */
+    uint32_t off_kernel_stack;
+} SyscallOrigins;
+
+/**
+ * @brief Where every call through the gate came from, private calls included
+ */
+SyscallOrigins syscall_origins(void);
+
 /**
  * @brief How many calls the gate has served since boot
  *

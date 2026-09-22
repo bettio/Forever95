@@ -39,6 +39,24 @@ typedef enum
 } thread_state_t;
 
 /*
+ * How many calls into the program a thread can be inside at once: a DllMain
+ * that loads a library whose DllMain loads another, and so on (ADR-058).
+ */
+#define THREAD_USER_CALL_DEPTH 4
+
+/*
+ * A kernel continuation waiting for a call into the program to come back:
+ * where to resume, the ring 0 stack the program enters on meanwhile, and what
+ * the call returned.
+ */
+typedef struct
+{
+    KernelContext resume;
+    uint32_t entry_stack;
+    uint32_t result;
+} ThreadUserCall;
+
+/*
  * Everything a thread owns. The user stack and the thread block are addresses
  * in the owning process's private arena; the kernel stack is in the shared
  * kernel window, at the thread's slot. A thread that is not running is its
@@ -56,6 +74,8 @@ typedef struct
     uint32_t stack_base;
     uint32_t stack_size;
     uint32_t tib;
+    ThreadUserCall user_calls[THREAD_USER_CALL_DEPTH];
+    uint32_t user_call_depth;
 } Thread;
 
 typedef struct
