@@ -21,8 +21,9 @@ import sys
 # API, the suite dispatcher, a suite (run_<name>_checks), and the context probe.
 TEST_SYMBOL = re.compile(r"^(qemu_test_|suites_|context_probe|run_.*_checks$)")
 
-# The public prefixes of kernel/gfx, kernel/display and the hash they need.
-GUI_SYMBOL = re.compile(r"^(gfx_|memfb_|lfb_|display_|sha256_)")
+# The public prefixes of kernel/gfx, kernel/display, and what only they need:
+# the hash and the device window.
+GUI_SYMBOL = re.compile(r"^(gfx_|memfb_|lfb_|display_|sha256_|device_map_|paging_device_map)")
 
 PROFILES = {
     "test": ("PROFILE_AUDIT", "test_symbols", TEST_SYMBOL),

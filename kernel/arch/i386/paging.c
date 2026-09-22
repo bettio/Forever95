@@ -12,6 +12,10 @@
 
 static VmSpace kernel_space;
 
+#ifdef CONFIG_GUI
+static DeviceMap device_map;
+#endif
+
 /* Whatever CR3 holds, which the hardware makes a single thing. */
 static VmSpace *active_space = &kernel_space;
 
@@ -63,7 +67,17 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
         return false;
     }
 
-    return kernel_stacks_init(&kernel_space);
+    if (!kernel_stacks_init(&kernel_space)) {
+        return false;
+    }
+
+#ifdef CONFIG_GUI
+    if (device_map_init(&device_map, &kernel_space, allocator) != DeviceMapOk) {
+        return false;
+    }
+#endif
+
+    return true;
 }
 
 static void flush_tlb(void)
@@ -98,3 +112,10 @@ VmSpace *paging_active_space(void)
 {
     return active_space;
 }
+
+#ifdef CONFIG_GUI
+DeviceMap *paging_device_map(void)
+{
+    return &device_map;
+}
+#endif

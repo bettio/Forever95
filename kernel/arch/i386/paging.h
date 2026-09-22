@@ -17,6 +17,10 @@ extern "C" {
 #include "phys.h"
 #include "vm.h"
 
+#ifdef CONFIG_GUI
+#include "device_map.h"
+#endif
+
 /**
  * @brief Build the kernel's page directory
  *
@@ -44,6 +48,13 @@ void paging_enable(void);
  * @brief The kernel's address space, whose kernel entries every other one shares
  */
 VmSpace *paging_kernel_space(void);
+
+#ifdef CONFIG_GUI
+/**
+ * @brief The window device memory is mapped into (ADR-069)
+ */
+DeviceMap *paging_device_map(void);
+#endif
 
 /**
  * @brief Load an address space into CR3

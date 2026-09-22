@@ -172,7 +172,8 @@ if(FOREVER95_GUI)
         kernel/gfx/hash.c
         kernel/gfx/surface.c
         kernel/gfx/text.c
-        kernel/libk/sha256.c)
+        kernel/libk/sha256.c
+        kernel/mm/device_map.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx

@@ -6,14 +6,27 @@
 
 #include "gfx_suites.h"
 
+#include "boot_memory.h"
 #include "gfx_scene.h"
 #include "hash.h"
 #include "libk.h"
 #include "memfb.h"
+#include "paging.h"
+#include "physmap.h"
 #include "qemu_test.h"
 #include "serial.h"
 
 #define MEMFB_SUITE "gfx.memfb"
+#define DEVICE_MAP_SUITE "mm.device_map"
+
+/*
+ * VGA text memory: device memory every PC has, in the hole below 1 MiB that
+ * the direct map covers too, so a mapping in the device window can be checked
+ * against a second view of the same bytes.
+ */
+#define VGA_TEXT_BASE 0xB8000U
+#define VGA_TEXT_SIZE 0x8000U
+#define PATTERN 0x5AA5C33CU
 
 /* Sixteen pixels of padding per row, which nothing may draw into or hash. */
 #define PADDED_PITCH (GFX_SCENE_WIDTH * GFX_BYTES_PER_PIXEL + 64U)
@@ -121,10 +134,63 @@ static void run_memfb_checks(const SuiteContext *context)
     qemu_test_check("memfb_released", phys_available_bytes(context->allocator) == free_before);
 }
 
+/*
+ * A device range mapped into the window is the device's bytes, is seen from a
+ * process directory made before it was mapped, and goes away when unmapped,
+ * leaving the window's tables in place (ADR-069).
+ */
+static void run_device_map_checks(const SuiteContext *context)
+{
+    DeviceMap *map = paging_device_map();
+    VmSpace process;
+    uint32_t va = 0;
+
+    bool space = vm_space_create(&process, context->allocator, paging_kernel_space()) == VmOk;
+    qemu_test_check("process_space_first", space);
+
+    device_map_error_t mapped = device_map_map(map, VGA_TEXT_BASE, VGA_TEXT_SIZE, &va);
+    qemu_test_check("device_mapped", mapped == DeviceMapOk && va == DEVICE_MAP_BASE);
+    if (mapped != DeviceMapOk) {
+        serial_write("DEBUG: device_map=");
+        serial_write(device_map_error_name(mapped));
+        serial_putc('\n');
+        return;
+    }
+
+    volatile uint32_t *window = (volatile uint32_t *) (uintptr_t) (va + VGA_TEXT_SIZE - 4U);
+    volatile uint32_t *direct = phys_to_virt(VGA_TEXT_BASE + VGA_TEXT_SIZE - 4U);
+    *window = PATTERN;
+    bool through_window = *direct == PATTERN;
+    *direct = ~PATTERN;
+    qemu_test_check("device_alias", through_window && *window == ~PATTERN);
+
+    uint32_t pa = 0;
+    uint32_t flags = 0;
+    qemu_test_check("device_shared", space && vm_lookup(&process, va, &pa, &flags) &&
+                                         pa == VGA_TEXT_BASE && (flags & VmPageUser) == 0);
+
+    PhysRange kernel = boot_memory_kernel_range();
+    uint32_t refused_va;
+    qemu_test_check("device_ram_refused",
+                    device_map_map(map, kernel.base, VM_PAGE_SIZE, &refused_va) == DeviceMapIsRam);
+
+    qemu_test_check("device_unmapped",
+                    device_map_unmap(map, va) == DeviceMapOk &&
+                        !vm_lookup(paging_kernel_space(), va, NULL, NULL) &&
+                        !vm_lookup(&process, va, NULL, NULL) &&
+                        (vm_directory_flags(paging_kernel_space(), va) & VmPagePresent) != 0);
+
+    if (space) {
+        vm_space_destroy(&process);
+    }
+}
+
 bool gfx_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, MEMFB_SUITE) == 0) {
         run_memfb_checks(context);
+    } else if (strcmp(name, DEVICE_MAP_SUITE) == 0) {
+        run_device_map_checks(context);
     } else {
         return false;
     }

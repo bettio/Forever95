@@ -48,11 +48,13 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_hash.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_text.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_scene.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_device_map.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/address_space.c"
+        "${CMAKE_SOURCE_DIR}/kernel/mm/device_map.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/frames.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/kernel_stacks.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
@@ -84,7 +86,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c"
         "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -3469,6 +3471,22 @@ if(FOREVER95_GUI)
             "CHECK: hash_pitch_independent PASS"
             "CHECK: padding_untouched PASS"
             "CHECK: memfb_released PASS"
+            "TEST_RESULT: PASS")
+
+    # The window device memory is reached through (ADR-069), checked on VGA
+    # text memory, which every PC has.
+    forever95_add_qemu_test(
+        NAME mm.device_map
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "mm;gfx"
+        EXPECT
+            "CHECK: kernel_space PASS"
+            "CHECK: process_space_first PASS"
+            "CHECK: device_mapped PASS"
+            "CHECK: device_alias PASS"
+            "CHECK: device_shared PASS"
+            "CHECK: device_ram_refused PASS"
+            "CHECK: device_unmapped PASS"
             "TEST_RESULT: PASS")
 endif()
 

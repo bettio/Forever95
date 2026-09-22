@@ -162,8 +162,19 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
     bool thunks =
         vm_lookup(space, K32_IMAGE_BASE, NULL, &flags) && flags == (VmPagePresent | VmPageUser);
 
-    return kernel && physmap && kernel_stacks && thunks && !vm_lookup(space, 0, NULL, NULL) &&
-           !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
+    bool sound = kernel && physmap && kernel_stacks && thunks && !vm_lookup(space, 0, NULL, NULL) &&
+                 !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
+
+#ifdef CONFIG_GUI
+    /* The device window's tables, shared the same way, and nothing mapped yet. */
+    for (uint32_t va = DEVICE_MAP_BASE; va - DEVICE_MAP_BASE < DEVICE_MAP_SIZE; va += 0x400000U) {
+        uint32_t window = vm_directory_flags(space, va);
+        sound = sound && (window & VmPagePresent) != 0 && (window & VmPageUser) == 0 &&
+                !vm_lookup(space, va, NULL, NULL);
+    }
+#endif
+
+    return sound;
 }
 
 typedef struct __attribute__((packed))
