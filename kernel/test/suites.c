@@ -1496,6 +1496,33 @@ static bool is_kernel_stack_slot(KernelStack stack)
            stack.top - stack.base == KERNEL_STACK_SIZE;
 }
 
+/*
+ * ESP0 as the CPU will read it on the next entry from ring 3: found through
+ * the task register and the live descriptor table, not through the variable
+ * the kernel wrote.
+ */
+static uint32_t live_ring0_stack(void)
+{
+    struct __attribute__((packed))
+    {
+        uint16_t limit;
+        uint32_t base;
+    } gdtr;
+    uint16_t task_register;
+
+    __asm__ __volatile__("sgdt %0" : "=m"(gdtr));
+    __asm__ __volatile__("str %0" : "=r"(task_register));
+
+    const uint8_t *descriptor = (const uint8_t *) (uintptr_t) (gdtr.base + (task_register & ~7U));
+    uint32_t base = (uint32_t) descriptor[2] | ((uint32_t) descriptor[3] << 8) |
+                    ((uint32_t) descriptor[4] << 16) | ((uint32_t) descriptor[7] << 24);
+    uint32_t esp0;
+
+    memcpy(&esp0, (const uint8_t *) (uintptr_t) base + 4, sizeof(esp0));
+
+    return esp0;
+}
+
 static void run_thread_checks(const SuiteContext *context)
 {
     Thread *thread;
@@ -1534,6 +1561,7 @@ static void run_thread_checks(const SuiteContext *context)
     serial_putc('\n');
 
     qemu_test_check("tib_in_arena", is_block_in_arena(thread));
+    qemu_test_check("tss_esp0_current", live_ring0_stack() == thread->kernel_stack.top);
     qemu_test_check("seh_chain_head", read_thread_field(0) == 0xFFFFFFFFU);
     qemu_test_check("thread_stack_bounds", read_thread_field(4) == stack.base + stack.size &&
                                                read_thread_field(8) == stack.base);

@@ -12,6 +12,7 @@
 #include "paging.h"
 #include "panic.h"
 #include "trap_return.h"
+#include "tss.h"
 
 /*
  * Every thread of the boot, and the one running. The Win32 entry points that
@@ -210,6 +211,9 @@ __attribute__((noreturn)) void thread_exit(void)
 void thread_make_current(Thread *thread)
 {
     current_thread = thread;
+
+    /* PRABI-1 section 5: never back to ring 3 on another thread's kernel stack. */
+    tss_set_kernel_stack(thread->kernel_stack.top);
 
     gdt_set_thread_data(thread->tib, sizeof(Win32ThreadBlock));
     gdt_load_thread_selector();

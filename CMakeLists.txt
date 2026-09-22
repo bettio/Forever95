@@ -57,6 +57,7 @@ add_executable(kernel.elf
     kernel/arch/i386/pic.c
     kernel/arch/i386/serial.c
     kernel/arch/i386/trap_return.S
+    kernel/arch/i386/tss.c
     kernel/boot/app_load.c
     kernel/boot/boot_info.c
     kernel/boot/boot_objects.c

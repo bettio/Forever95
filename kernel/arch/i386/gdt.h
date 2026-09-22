@@ -12,13 +12,22 @@ extern "C" {
 #endif
 
 /*
- * Selector values are internal Forever95 ABI. Code outside the architecture layer
- * refers to them through these names, never as literals, assembly included.
+ * Selector values are internal Forever95 ABI, frozen by PRABI-1 section 4.
+ * Code outside the architecture layer refers to them through these names,
+ * never as literals, assembly included. The ring 3 selectors carry their
+ * requested privilege level, so they are the values a program's segment
+ * registers hold.
  */
 #define GDT_SELECTOR_NULL 0x00
 #define GDT_SELECTOR_KERNEL_CODE 0x08
 #define GDT_SELECTOR_KERNEL_DATA 0x10
-#define GDT_SELECTOR_THREAD_DATA 0x18
+#define GDT_SELECTOR_USER_CODE 0x1B
+#define GDT_SELECTOR_USER_DATA 0x23
+#define GDT_SELECTOR_TASK_STATE 0x28
+#define GDT_SELECTOR_THREAD_DATA 0x33
+
+/** The privilege level a selector requests, in its low two bits. */
+#define GDT_SELECTOR_RPL_MASK 3U
 
 #ifndef __ASSEMBLER__
 
@@ -43,6 +52,17 @@ void gdt_init(void);
  * @param size Bytes that must be addressable through the selector
  */
 void gdt_set_thread_data(uint32_t base, uint32_t size);
+
+/**
+ * @brief Install the task-state segment and load the task register with it
+ *
+ * The only use of the segment is the ring 0 stack the CPU switches to when a
+ * program enters the kernel; there is no hardware task switching.
+ *
+ * @param base Linear address of the segment
+ * @param size Its size in bytes
+ */
+void gdt_install_task_state(uint32_t base, uint32_t size);
 
 /**
  * @brief Load FS with the thread-data selector

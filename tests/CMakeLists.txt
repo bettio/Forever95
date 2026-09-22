@@ -132,6 +132,7 @@ forever95_add_qemu_test(
     LABELS "boot"
     EXPECT
         "CHECK: gdt PASS"
+        "CHECK: gdt_prabi PASS"
         "CHECK: idt PASS"
         "CHECK: pic PASS"
         "CHECK: stack PASS"
@@ -457,6 +458,7 @@ forever95_add_qemu_test(
         "CHECK: thread_primary PASS"
         "DEBUG: thread_block=7FFE0000"
         "CHECK: tib_in_arena PASS"
+        "CHECK: tss_esp0_current PASS"
         "CHECK: seh_chain_head PASS"
         "CHECK: thread_stack_bounds PASS"
         "CHECK: thread_last_error PASS"

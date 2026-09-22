@@ -8,15 +8,22 @@
 
 #include "libk.h"
 
-#define GDT_ENTRIES_LEN 4
+#define GDT_ENTRIES_LEN 7
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 
-/* Present, ring 0, code/data segment. */
+/* Present code/data segments, for ring 0 and for ring 3. */
 #define ACCESS_PRESENT_RING0 0x90
+#define ACCESS_PRESENT_RING3 0xF0
 #define ACCESS_CODE_SEGMENT 0x1A
 #define ACCESS_DATA_SEGMENT 0x12
+
+/* Present, ring 0, available 32-bit TSS: a system descriptor, not code/data. */
+#define ACCESS_TASK_STATE 0x89
+
+/* A TSS descriptor has neither granularity nor an operand size. */
+#define FLAGS_SYSTEM 0x00
 
 /* 4 KiB granularity with a 32-bit default operand size. */
 #define FLAGS_GRANULAR_32BIT 0xC0
@@ -45,17 +52,23 @@ typedef struct
 _Static_assert(sizeof(GdtRegister) == 6, "GDTR is a 6 byte operand");
 
 /*
- * The kernel selectors are the ones the protected-runtime ABI freezes, so a
- * change here is a change to that ABI and has to go through an ADR. The thread
- * selector is where it has always been until ring 3 arrives and the whole
- * table is renumbered at once (ADR-047).
+ * Every selector is the one the protected-runtime ABI freezes, so a change
+ * here is a change to that ABI and has to go through an ADR (ADR-047,
+ * ADR-058).
  */
-_Static_assert(GDT_SELECTOR_KERNEL_CODE == 0x08 && GDT_SELECTOR_KERNEL_DATA == 0x10,
-               "kernel selectors are frozen by PRABI-1");
+_Static_assert(GDT_SELECTOR_KERNEL_CODE == 0x08 && GDT_SELECTOR_KERNEL_DATA == 0x10 &&
+                   GDT_SELECTOR_USER_CODE == 0x1B && GDT_SELECTOR_USER_DATA == 0x23 &&
+                   GDT_SELECTOR_TASK_STATE == 0x28 && GDT_SELECTOR_THREAD_DATA == 0x33,
+               "selectors are frozen by PRABI-1");
 _Static_assert(GDT_SELECTOR_THREAD_DATA / sizeof(GdtEntry) < GDT_ENTRIES_LEN,
                "every selector has a slot in the table");
 
 static GdtEntry gdt_entries[GDT_ENTRIES_LEN];
+
+static size_t index_of(uint32_t selector)
+{
+    return selector / sizeof(GdtEntry);
+}
 
 static void set_entry(size_t index, uint32_t base, uint32_t limit, uint8_t access, uint8_t flags)
 {
@@ -98,24 +111,45 @@ void gdt_init(void)
 {
     memset(gdt_entries, 0, sizeof(gdt_entries));
 
-    set_entry(GDT_SELECTOR_KERNEL_CODE / sizeof(GdtEntry), 0, 0xFFFFF,
+    set_entry(index_of(GDT_SELECTOR_KERNEL_CODE), 0, 0xFFFFF,
               ACCESS_PRESENT_RING0 | ACCESS_CODE_SEGMENT, FLAGS_GRANULAR_32BIT);
-    set_entry(GDT_SELECTOR_KERNEL_DATA / sizeof(GdtEntry), 0, 0xFFFFF,
+    set_entry(index_of(GDT_SELECTOR_KERNEL_DATA), 0, 0xFFFFF,
               ACCESS_PRESENT_RING0 | ACCESS_DATA_SEGMENT, FLAGS_GRANULAR_32BIT);
+    set_entry(index_of(GDT_SELECTOR_USER_CODE), 0, 0xFFFFF,
+              ACCESS_PRESENT_RING3 | ACCESS_CODE_SEGMENT, FLAGS_GRANULAR_32BIT);
+    set_entry(index_of(GDT_SELECTOR_USER_DATA), 0, 0xFFFFF,
+              ACCESS_PRESENT_RING3 | ACCESS_DATA_SEGMENT, FLAGS_GRANULAR_32BIT);
 
-    /* The thread-data descriptor spans nothing until a thread block exists. */
-    set_entry(GDT_SELECTOR_THREAD_DATA / sizeof(GdtEntry), 0, 0,
-              ACCESS_PRESENT_RING0 | ACCESS_DATA_SEGMENT, FLAGS_BYTE_32BIT);
+    /*
+     * The thread-data descriptor spans nothing until a thread block exists.
+     * It is ring 3 because the program loads it; the kernel can load it too.
+     */
+    set_entry(index_of(GDT_SELECTOR_THREAD_DATA), 0, 0, ACCESS_PRESENT_RING3 | ACCESS_DATA_SEGMENT,
+              FLAGS_BYTE_32BIT);
 
     load();
 }
 
+void gdt_install_task_state(uint32_t base, uint32_t size)
+{
+    set_entry(index_of(GDT_SELECTOR_TASK_STATE), base, size - 1, ACCESS_TASK_STATE, FLAGS_SYSTEM);
+
+    load();
+
+    __asm__ __volatile__("ltr %w0" : : "r"((uint16_t) GDT_SELECTOR_TASK_STATE));
+}
+
+/*
+ * Only the thread-data entry is rewritten. Loading the task register marked
+ * the TSS descriptor busy in this table, and reloading the table as it stands
+ * keeps it that way, which is what the CPU expects of the task it is running.
+ */
 void gdt_set_thread_data(uint32_t base, uint32_t size)
 {
     uint32_t limit = (size == 0) ? 0 : size - 1;
 
-    set_entry(GDT_SELECTOR_THREAD_DATA / sizeof(GdtEntry), base, limit,
-              ACCESS_PRESENT_RING0 | ACCESS_DATA_SEGMENT, FLAGS_BYTE_32BIT);
+    set_entry(index_of(GDT_SELECTOR_THREAD_DATA), base, limit,
+              ACCESS_PRESENT_RING3 | ACCESS_DATA_SEGMENT, FLAGS_BYTE_32BIT);
 
     load();
 }

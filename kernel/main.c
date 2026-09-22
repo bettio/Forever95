@@ -25,6 +25,7 @@
 #include "serial.h"
 #include "suites.h"
 #include "syscall.h"
+#include "tss.h"
 
 /*
  * Which suite this boot reports is carried on the Multiboot command line, so a
@@ -156,6 +157,49 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
            !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
 }
 
+typedef struct __attribute__((packed))
+{
+    uint16_t limit;
+    uint32_t base;
+} DescriptorTableRegister;
+
+/*
+ * The access byte of one descriptor in the table the CPU is using, less the
+ * accessed bit, which the CPU sets on its own when it loads the segment.
+ */
+static uint8_t live_descriptor_access(uint32_t selector)
+{
+    DescriptorTableRegister gdtr;
+    __asm__ __volatile__("sgdt %0" : "=m"(gdtr));
+
+    uint32_t offset = selector & ~7U;
+
+    if (offset + 8 > (uint32_t) gdtr.limit + 1) {
+        return 0;
+    }
+
+    return ((const uint8_t *) (uintptr_t) gdtr.base)[offset + 5] & 0xFEU;
+}
+
+/*
+ * PRABI-1 section 4, read back from the table the CPU is using: present
+ * flat code and data at ring 0 and at ring 3, the thread-data segment at
+ * ring 3, and the task-state segment busy, which only loading it makes it.
+ */
+static bool is_descriptor_table_prabi(void)
+{
+    uint16_t task_register;
+    __asm__ __volatile__("str %0" : "=r"(task_register));
+
+    return live_descriptor_access(GDT_SELECTOR_KERNEL_CODE) == 0x9A &&
+           live_descriptor_access(GDT_SELECTOR_KERNEL_DATA) == 0x92 &&
+           live_descriptor_access(GDT_SELECTOR_USER_CODE) == 0xFA &&
+           live_descriptor_access(GDT_SELECTOR_USER_DATA) == 0xF2 &&
+           live_descriptor_access(GDT_SELECTOR_THREAD_DATA) == 0xF2 &&
+           live_descriptor_access(GDT_SELECTOR_TASK_STATE) == 0x8A &&
+           task_register == GDT_SELECTOR_TASK_STATE;
+}
+
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr);
 
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
@@ -169,11 +213,13 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     serial_write_line("BOOT: entered");
 
     gdt_init();
+    tss_init();
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
     pic_init();
 
     qemu_test_check("gdt", gdt_is_installed());
+    qemu_test_check("gdt_prabi", is_descriptor_table_prabi());
     qemu_test_check("idt", idt_is_installed());
     qemu_test_check("pic", pic_is_masked());
     qemu_test_check("stack", is_stack_in_bounds());
