@@ -34,7 +34,8 @@ USER_EXCEPTION_MARKER = "USER_EXCEPTION:"
 # The guest's frame protocol (ADR-070): it reports the hash of what it drew,
 # says the frame is ready, and waits for one byte on its serial line.
 FRAME_READY_MARKER = "GUI_FRAME_READY:"
-FRAME_HASH_LINE = re.compile(r"GUI_FRAME_HASH: scene=\S+ fmt=rgb24 w=(\d+) h=(\d+) sha256=([0-9a-f]{64})")
+FRAME_HASH_LINE = re.compile(r"GUI_FRAME_HASH: scene=(\S+) fmt=rgb24 w=(\d+) h=(\d+) sha256=([0-9a-f]{64})")
+FRAME_READY_LINE = re.compile(r"GUI_FRAME_READY: scene=(\S+)")
 GOLDEN_MISMATCH = "screendump does not match the golden hash"
 
 
@@ -211,7 +212,13 @@ def write_png(path, width, height, pixels):
 def check_screendump(output, path, golden):
     """Return (failures, summary line) for the captured frame."""
     failures = []
-    reported = FRAME_HASH_LINE.search(output)
+    # A boot may hash several scenes; the capture is of the one it held.
+    ready = FRAME_READY_LINE.search(output)
+    reported = None
+    for line in FRAME_HASH_LINE.finditer(output):
+        if ready is None or line.group(1) == ready.group(1):
+            reported = line
+            break
     if not reported:
         return ["no GUI_FRAME_HASH line to compare the screendump with"], None
     if not Path(path).exists():
@@ -222,10 +229,10 @@ def check_screendump(output, path, golden):
     actual = hashlib.sha256(pixels).hexdigest()
     summary = f"SCREENDUMP: w={width} h={height} sha256={actual}"
 
-    if (width, height) != (int(reported.group(1)), int(reported.group(2))):
+    if (width, height) != (int(reported.group(2)), int(reported.group(3))):
         failures.append(f"screendump is {width}x{height}, the guest drew "
-                        f"{reported.group(1)}x{reported.group(2)}")
-    if actual != reported.group(3):
+                        f"{reported.group(2)}x{reported.group(3)}")
+    if actual != reported.group(4):
         failures.append("screendump does not match the guest's frame hash")
     if actual != golden:
         failures.append(GOLDEN_MISMATCH)
