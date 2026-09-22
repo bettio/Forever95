@@ -49,7 +49,7 @@ User32Desktop *user32_desktop(void)
         if (surface != NULL) {
             RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
 
-            gui_paint_desktop(surface, screen);
+            user32_paint_desktop(screen);
         }
     }
 
@@ -240,7 +240,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     }
 
     window->visible = false;
-    user32_uncover(window);
+    user32_uncover(window->window);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
     deactivate(call, hwnd);
 }
@@ -261,7 +261,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         window = user32_window(hwnd);
         if (window != NULL) {
             window->visible = false;
-            user32_uncover(window);
+            user32_uncover(window->window);
         }
 
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
@@ -517,17 +517,25 @@ void user32_release_process(uint32_t pid)
         state->focus = 0;
     }
 
+    RECT exposed[GUI_WINDOW_CAPACITY];
+    uint32_t exposed_count = 0;
     uint32_t cursor = 0;
 
+    /* Every window goes before any is uncovered, so none is uncovered onto another. */
     for (GuiWindow *window = gui_window_next(&state->windows, &cursor); window != NULL;
          window = gui_window_next(&state->windows, &cursor)) {
         if (window->owner_pid == pid && window->visible) {
-            user32_uncover(window);
+            exposed[exposed_count++] = window->window;
         }
     }
 
     gui_dc_release_owner(&state->dcs, pid);
     gui_window_release_owner(&state->windows, pid);
+
+    for (uint32_t index = 0; index < exposed_count; index++) {
+        user32_uncover(exposed[index]);
+    }
+
     gui_class_release_owner(&state->classes, pid);
     user32_release_queues(pid);
 }

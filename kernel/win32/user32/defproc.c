@@ -96,7 +96,10 @@ static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint
     }
 
     if (surface != NULL) {
-        gui_paint_fill(surface, dc->clip, dc->clip, color);
+        GuiRegion visible;
+
+        user32_visible(window, dc->clip, &visible);
+        gui_paint_fill(surface, &visible, dc->clip, color);
     }
 
     return TRUE;

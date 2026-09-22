@@ -70,8 +70,11 @@ static void test_frame_pixels(void)
 {
     GuiWindow window = u02_window();
 
+    GuiRegion whole;
+
     reset();
-    gui_paint_frame(&surface, &window, "", true);
+    gui_region_init(&whole, window.window);
+    gui_paint_frame(&surface, &window, "", true, &whole);
 
     expect_pixel("the outer top edge", 300, 40, LIGHT);
     expect_pixel("the inner top edge", 300, 41, WHITE);
@@ -105,12 +108,14 @@ static void test_caption(void)
 {
     GuiWindow window = u02_window();
     uint32_t inked = 0;
+    GuiRegion whole;
 
     reset();
-    gui_paint_frame(&surface, &window, "U02PAINT", false);
+    gui_region_init(&whole, window.window);
+    gui_paint_frame(&surface, &window, "U02PAINT", false, &whole);
     expect_pixel("an inactive caption is grey", 300, 50, SHADOW);
 
-    gui_paint_caption(&surface, &window, "U02PAINT", true);
+    gui_paint_caption(&surface, &window, "U02PAINT", true, &whole);
     expect_pixel("activation repaints it navy", 300, 50, NAVY);
 
     for (int32_t y = 44; y < 62; y++) {
@@ -125,13 +130,46 @@ static void test_caption(void)
     host_expect("the title is written in white where Windows 95 put it", inked > 40);
 }
 
+/*
+ * A window under another is drawn only where it shows: not a pixel of the
+ * frame, the caption, a fill or the text lands under the window above.
+ */
+static void test_covered(void)
+{
+    GuiWindow window = u02_window();
+    RECT above = {200, 50, 400, 300};
+    GuiRegion visible;
+    GfxColor paper = WHITE;
+    uint32_t leaked = 0;
+
+    reset();
+    gui_region_init(&visible, window.window);
+    gui_region_subtract(&visible, above);
+    gui_paint_frame(&surface, &window, "U02PAINT U02PAINT U02PAINT", true, &visible);
+    gui_paint_fill(&surface, &visible, window.client, WHITE);
+    gui_paint_text(&surface, &visible, 150, 100, "text under the window above", 27, BLACK, &paper);
+
+    for (int32_t y = above.top; y < above.bottom && y < HEIGHT; y++) {
+        for (int32_t x = above.left; x < above.right && x < WIDTH; x++) {
+            leaked += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) != SENTINEL ? 1U : 0U;
+        }
+    }
+
+    host_expect_u32("nothing drawn under the window above", leaked, 0);
+    expect_pixel("the caption shows left of it", 100, 50, NAVY);
+    expect_pixel("the client shows left of it", 100, 200, WHITE);
+    expect_pixel("the frame shows below it", 300, 40, LIGHT);
+}
+
 static void test_desktop_and_brushes(void)
 {
     RECT screen = {0, 0, WIDTH, HEIGHT};
+    GuiRegion area;
     GfxColor color;
 
     reset();
-    gui_paint_desktop(&surface, screen);
+    gui_region_init(&area, screen);
+    gui_paint_desktop(&surface, &area);
     expect_pixel("the desktop is teal", 0, 0, TEAL);
     expect_pixel("everywhere", WIDTH - 1, HEIGHT - 1, TEAL);
 
@@ -193,6 +231,7 @@ void test_gui_paint(void)
 {
     test_frame_pixels();
     test_caption();
+    test_covered();
     test_desktop_and_brushes();
     test_rects();
     test_dcs();

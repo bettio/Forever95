@@ -51,26 +51,40 @@ static GfxRect to_gfx(RECT rect)
     return gfx_rect(rect.left, rect.top, rect.right, rect.bottom);
 }
 
-void gui_paint_fill(GfxSurface *surface, RECT clip, RECT rect, GfxColor color)
-{
-    GfxRect limit = to_gfx(clip);
-
-    gfx_fill_rect(surface, &limit, to_gfx(rect), color);
-}
-
-void gui_paint_text(GfxSurface *surface, RECT clip, int32_t x, int32_t y, const char *text,
-                    uint32_t length, GfxColor foreground, const GfxColor *background)
-{
-    GfxRect limit = to_gfx(clip);
-
-    gfx_draw_text(surface, &limit, x, y, gfx_font_system(), text, length, foreground, background);
-}
-
-void gui_paint_desktop(GfxSurface *surface, RECT area)
+static RECT screen_of(const GfxSurface *surface)
 {
     RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
 
-    gui_paint_fill(surface, screen, area, gui_system_color(GUI_COLOR_BACKGROUND));
+    return screen;
+}
+
+void gui_paint_fill(GfxSurface *surface, const GuiRegion *clip, RECT rect, GfxColor color)
+{
+    for (uint32_t index = 0; index < clip->count; index++) {
+        GfxRect limit = to_gfx(clip->rects[index]);
+
+        gfx_fill_rect(surface, &limit, to_gfx(rect), color);
+    }
+}
+
+void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                    const char *text, uint32_t length, GfxColor foreground,
+                    const GfxColor *background)
+{
+    for (uint32_t index = 0; index < clip->count; index++) {
+        GfxRect limit = to_gfx(clip->rects[index]);
+
+        gfx_draw_text(surface, &limit, x, y, gfx_font_system(), text, length, foreground,
+                      background);
+    }
+}
+
+void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area)
+{
+    GuiRegion visible = *area;
+
+    gui_region_intersect(&visible, screen_of(surface));
+    gui_paint_fill(surface, &visible, screen_of(surface), gui_system_color(GUI_COLOR_BACKGROUND));
 }
 
 static int32_t frame_width(const GuiWindow *window)
@@ -103,24 +117,34 @@ static RECT caption_rect(const GuiWindow *window)
     return caption;
 }
 
-void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active)
+static void caption_in(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
+                       RECT limit)
 {
-    if ((window->style & WS_CAPTION) != WS_CAPTION) {
-        return;
-    }
-
-    RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
-    RECT clip = gui_rect_intersect(screen, window->window);
+    RECT clip = gui_rect_intersect(limit, window->window);
     RECT caption = caption_rect(window);
     GfxColor bar = gui_system_color(active ? GUI_COLOR_ACTIVECAPTION : GUI_COLOR_INACTIVECAPTION);
     GfxColor ink = gui_system_color(active ? GUI_COLOR_CAPTIONTEXT : GUI_COLOR_INACTIVECAPTIONTEXT);
     const GfxFont *font = gfx_font_system();
     int32_t text_top = caption.top + (GUI_CAPTION_BAR - (int32_t) font->height) / 2;
+    GfxRect bar_limit = to_gfx(clip);
+    GfxRect text_limit = to_gfx(gui_rect_intersect(clip, caption));
 
-    gui_paint_fill(surface, clip, caption, bar);
-    clip = gui_rect_intersect(clip, caption);
-    gui_paint_text(surface, clip, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, title,
-                   (uint32_t) strlen(title), ink, NULL);
+    gfx_fill_rect(surface, &bar_limit, to_gfx(caption), bar);
+    gfx_draw_text(surface, &text_limit, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, font, title,
+                  (uint32_t) strlen(title), ink, NULL);
+}
+
+void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
+                       const GuiRegion *visible)
+{
+    if ((window->style & WS_CAPTION) != WS_CAPTION) {
+        return;
+    }
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        caption_in(surface, window, title, active,
+                   gui_rect_intersect(visible->rects[index], screen_of(surface)));
+    }
 }
 
 /*
@@ -128,10 +152,8 @@ void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char 
  * with button face inside them; a thin border is one line of the window
  * frame colour.
  */
-void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active)
+static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
 {
-    RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
-    RECT clip = gui_rect_intersect(screen, window->window);
     GfxRect limit = to_gfx(clip);
     GfxRect outer = to_gfx(window->window);
     RECT client = gui_frame_client(window->style, window->window);
@@ -147,10 +169,10 @@ void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *t
                              window->window.bottom};
         GfxColor face = gui_system_color(GUI_COLOR_BTNFACE);
 
-        gui_paint_fill(surface, clip, above_client, face);
-        gui_paint_fill(surface, clip, left_of_client, face);
-        gui_paint_fill(surface, clip, right_of_client, face);
-        gui_paint_fill(surface, clip, below_client, face);
+        gfx_fill_rect(surface, &limit, to_gfx(above_client), face);
+        gfx_fill_rect(surface, &limit, to_gfx(left_of_client), face);
+        gfx_fill_rect(surface, &limit, to_gfx(right_of_client), face);
+        gfx_fill_rect(surface, &limit, to_gfx(below_client), face);
         raised_edge(surface, &limit, outer, gui_system_color(GUI_COLOR_3DLIGHT),
                     gui_system_color(GUI_COLOR_3DDKSHADOW));
         raised_edge(surface, &limit, inner, gui_system_color(GUI_COLOR_BTNHIGHLIGHT),
@@ -158,6 +180,17 @@ void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *t
     } else if (frame == 1) {
         gfx_frame_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
+}
 
-    gui_paint_caption(surface, window, title, active);
+void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
+                     const GuiRegion *visible)
+{
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT clip = gui_rect_intersect(
+            gui_rect_intersect(visible->rects[index], screen_of(surface)), window->window);
+
+        frame_in(surface, window, clip);
+    }
+
+    gui_paint_caption(surface, window, title, active, visible);
 }

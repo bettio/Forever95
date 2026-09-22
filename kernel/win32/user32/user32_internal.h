@@ -77,9 +77,27 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc);
 /**
  * @brief Give the desktop back the place a window was
  *
- * Only the desktop is repainted: what another window had there is TG23's.
+ * The window must already be hidden or gone. Only the desktop is repainted
+ * here, where no window is.
+ *
+ * @param area The window's rectangle, in screen coordinates
  */
-void user32_uncover(const GuiWindow *window);
+void user32_uncover(RECT area);
+
+/**
+ * @brief Paint the desktop's colour over what of an area no window covers
+ */
+void user32_paint_desktop(RECT area);
+
+/**
+ * @brief What of a window can be drawn on now, within a limit
+ *
+ * Its rectangle less every visible window above it, as the stacking order
+ * stands at the moment of the call (ADR-076).
+ *
+ * @param limit In screen coordinates
+ */
+void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out);
 
 /**
  * @brief The caller's window, or NULL

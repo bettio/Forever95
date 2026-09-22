@@ -19,8 +19,9 @@
  * (documents/02 §16). The text is drawn in the system font with (x, y) as
  * its first cell's top left, as TA_TOP places it (Q06METR), in the DC's text
  * colour on its background colour unless the background is transparent, and
- * only where the DC may draw. The font is Spleen, not System: the pixels
- * differ from Windows 95's, where the text goes does not (ADR-074).
+ * only where the DC may draw and no window above covers it (ADR-076). The
+ * font is Spleen, not System: the pixels differ from Windows 95's, where the
+ * text goes does not (ADR-074).
  */
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString)
@@ -41,12 +42,15 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
     if (dc != NULL && dc->owner_tid == call.context.tid &&
         process_copy_in(text, lpString, length)) {
         GfxSurface *surface = user32_surface();
+        const GuiWindow *window = user32_window(dc->hwnd);
 
-        if (surface != NULL) {
+        if (surface != NULL && window != NULL) {
             const GfxColor *background =
                 dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
+            GuiRegion visible;
 
-            gui_paint_text(surface, dc->clip, dc->origin_x + nXStart, dc->origin_y + nYStart, text,
+            user32_visible(window, dc->clip, &visible);
+            gui_paint_text(surface, &visible, dc->origin_x + nXStart, dc->origin_y + nYStart, text,
                            length, dc->text_color, background);
         }
         drawn = TRUE;

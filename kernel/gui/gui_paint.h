@@ -24,7 +24,8 @@ extern "C" {
  * and caption, a filled rectangle and a run of text. It knows windows and
  * colours but nothing of how a program asked for them, and it reaches pixels
  * only through the renderer (documents/02 §17, §18). Everything is clipped to
- * the surface and to the clip it is given, in screen coordinates.
+ * the surface and to the region it is given, in screen coordinates, which
+ * is only ever what the window system says can be seen (ADR-076).
  *
  * The first frame is deliberately plain: the frame, the caption and the
  * title, with Windows 95's metrics and colours but none of its buttons or
@@ -69,32 +70,39 @@ bool gui_brush_color(uint32_t brush, GfxColor *color_out);
 
 /**
  * @brief Fill part of the desktop with its colour
+ *
+ * @param area What of the desktop shows there: the caller has taken out
+ *             every window above it
  */
-void gui_paint_desktop(GfxSurface *surface, RECT area);
+void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area);
 
 /**
  * @brief Draw a window's frame and caption, with the title it answered
+ *
+ * @param visible What of the window may be drawn on, in screen coordinates
  */
-void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active);
+void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
+                     const GuiRegion *visible);
 
 /**
  * @brief Draw only the caption, as activation changes it
  */
-void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title,
-                       bool active);
+void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
+                       const GuiRegion *visible);
 
 /**
  * @brief Fill a rectangle, both it and the clip in screen coordinates
  */
-void gui_paint_fill(GfxSurface *surface, RECT clip, RECT rect, GfxColor color);
+void gui_paint_fill(GfxSurface *surface, const GuiRegion *clip, RECT rect, GfxColor color);
 
 /**
  * @brief Draw text in the system font with its cell's top left at x, y
  *
  * @param background NULL draws only the glyphs' ink
  */
-void gui_paint_text(GfxSurface *surface, RECT clip, int32_t x, int32_t y, const char *text,
-                    uint32_t length, GfxColor foreground, const GfxColor *background);
+void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                    const char *text, uint32_t length, GfxColor foreground,
+                    const GfxColor *background);
 
 #ifdef __cplusplus
 }

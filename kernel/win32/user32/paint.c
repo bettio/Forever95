@@ -28,6 +28,44 @@ static RECT screen_rect(const GfxSurface *surface)
     return screen;
 }
 
+void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out)
+{
+    GfxSurface *surface = user32_surface();
+
+    if (surface == NULL) {
+        gui_region_init(region_out, limit);
+        return;
+    }
+
+    gui_window_visible_region(&user32_desktop()->windows, window, screen_rect(surface), region_out);
+    gui_region_intersect(region_out, limit);
+}
+
+void user32_paint_desktop(RECT area)
+{
+    GfxSurface *surface = user32_surface();
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiRegion shown;
+
+    if (surface == NULL) {
+        return;
+    }
+
+    gui_region_init(&shown, gui_rect_intersect(area, screen_rect(surface)));
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            break;
+        }
+        if (window->visible) {
+            gui_region_subtract(&shown, window->window);
+        }
+    }
+
+    gui_paint_desktop(surface, &shown);
+}
+
 static RECT client_size(const GuiWindow *window)
 {
     RECT client = {0, 0, window->client.right - window->client.left,
@@ -82,15 +120,22 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     }
 
     bool active = user32_desktop()->active == hwnd;
+    GuiRegion visible;
+
+    user32_visible(window, window->window, &visible);
 
     if (caption_only) {
-        gui_paint_caption(surface, window, title, active);
+        gui_paint_caption(surface, window, title, active, &visible);
     } else {
-        gui_paint_frame(surface, window, title, active);
+        gui_paint_frame(surface, window, title, active, &visible);
     }
 }
 
-/* A DC over the part of the client that needs painting, clipped to the screen. */
+/*
+ * A DC over the part of the client that needs painting, clipped to the
+ * screen. What covers the window is taken out at each drawing call instead,
+ * since anything may move between the two.
+ */
 static GuiDc *paint_dc(const GuiCall *call, const GuiWindow *window, RECT client_part)
 {
     GfxSurface *surface = user32_surface();
@@ -178,13 +223,9 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
     }
 }
 
-void user32_uncover(const GuiWindow *window)
+void user32_uncover(RECT area)
 {
-    GfxSurface *surface = user32_surface();
-
-    if (surface != NULL) {
-        gui_paint_desktop(surface, window->window);
-    }
+    user32_paint_desktop(area);
 }
 
 DWORD WINAPI u32_BeginPaint(DWORD hWnd, PAINTSTRUCT *lpPaint)
