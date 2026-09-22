@@ -14,21 +14,22 @@
 #include "paging.h"
 #include "panic.h"
 #include "serial.h"
+#include "thread.h"
 
 /*
  * There is exactly one process, and the Win32 entry points that update it are
  * reached through the IAT with no argument of their own to carry a context
  * (AVMCCS-A005).
  */
-typedef struct
+struct Win32Process
 {
     uint32_t exit_code;
     bool running;
     bool failed;
     bool detaching;
-} ProcessState;
+};
 
-static ProcessState process_state;
+static Win32Process process_state;
 
 /*
  * The handle namespace and its encoding belong to win32/handles; the one table
@@ -259,11 +260,21 @@ size_t process_destroy_space(void)
         return 0;
     }
 
-    /* A directory must not be freed while CR3 still points at it. */
+    /*
+     * The threads go first, while the arena their stacks and blocks are in
+     * still exists. A directory must not be freed while CR3 still points at
+     * it.
+     */
+    thread_destroy_process(&process_state, &process_address_space_state);
     paging_activate(paging_kernel_space());
     process_has_space = false;
 
     return address_space_destroy(&process_address_space_state);
+}
+
+Win32Process *process_current(void)
+{
+    return &process_state;
 }
 
 VmSpace *process_space(void)

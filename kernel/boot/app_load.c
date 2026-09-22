@@ -11,31 +11,6 @@
 #include "physmap.h"
 
 /*
- * Committed whole, since nothing grows it on demand: there is no guard page
- * and no demand paging (ADR-054).
- */
-pe_error_t app_reserve_stack(AddressSpace *space, PhysRange *out)
-{
-    uint32_t base;
-
-    if (address_space_reserve(space, 0, APP_STACK_SIZE, RegionReservation, PAGE_READWRITE, &base) !=
-        RegionsOk) {
-        return PeOutOfMemory;
-    }
-
-    if (address_space_commit(space, base, APP_STACK_SIZE, PAGE_READWRITE,
-                             VmPageWritable | VmPageUser) != RegionsOk) {
-        address_space_release(space, base);
-        return PeOutOfMemory;
-    }
-
-    out->base = base;
-    out->size = APP_STACK_SIZE;
-
-    return PeOk;
-}
-
-/*
  * The preferred base is always tried first, and an image that cannot be moved
  * is refused exactly as it was before relocation existed (ADR-036). One that
  * can goes to the lowest free slot of the private arena, on the same 64 KiB

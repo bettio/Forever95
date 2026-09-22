@@ -14,6 +14,9 @@ extern "C" {
 #include <stddef.h>
 #include <stdint.h>
 
+#include "address_space.h"
+#include "thread_pool.h"
+
 /*
  * The layout is fixed by kernel-abi.md section 11 and matches the start of a
  * real Win32 thread information block, which is what makes it safe for code
@@ -34,13 +37,80 @@ _Static_assert(offsetof(Win32ThreadBlock, stack_high) == 4, "FS:[4] is the stack
 _Static_assert(offsetof(Win32ThreadBlock, stack_low) == 8, "FS:[8] is the stack limit");
 _Static_assert(offsetof(Win32ThreadBlock, last_error) == 12, "FS:[12] is the last error");
 
-/**
- * @brief Build the single Win32 thread and make it reachable through FS
- *
- * @param stack_low Lowest address of the application stack
- * @param stack_high One past its highest address
+/*
+ * kernel-abi.md requires at least 64 KiB, four byte aligned. This is the
+ * figure ADR-007 picked. It is a reservation like any other, so it starts on
+ * the 64 KiB allocation granularity, and it is committed whole, since nothing
+ * grows it on demand: there is no guard page and no demand paging (ADR-054).
  */
-void thread_init(uint32_t stack_low, uint32_t stack_high);
+#define THREAD_STACK_SIZE (256U * 1024U)
+
+/*
+ * The thread blocks of a process, one page each, at the very top of its
+ * private arena (ADR-056). Kept out of the way of lowest-fit placement, so
+ * where a program's DLLs, stack and allocations land does not depend on how
+ * many threads it has.
+ */
+#define THREAD_TIB_AREA_BASE 0x7FFE0000U
+#define THREAD_TIB_AREA_SIZE (THREADS_PER_PROCESS * VM_PAGE_SIZE)
+
+_Static_assert(THREAD_TIB_AREA_BASE + THREAD_TIB_AREA_SIZE == VM_SHARED_BASE,
+               "the thread blocks end the private arena");
+_Static_assert(THREAD_TIB_AREA_SIZE % REGIONS_GRANULARITY == 0,
+               "the thread block area is one whole reservation");
+
+typedef enum
+{
+    ThreadOk,
+    ThreadNoSlot,
+    ThreadNoMemory
+} thread_error_t;
+
+/**
+ * @brief Create a process's first thread, with everything it owns
+ *
+ * Takes a pool slot, maps the slot's kernel stack, reserves and commits a user
+ * stack, and commits a thread block page, which is filled in through its own
+ * address: the process's space must be the loaded one.
+ *
+ * The stack takes the lowest free slot in the private arena, so this runs
+ * after the program and its DLLs are placed, which leaves their preferred
+ * bases and the slots just above the program to them (ADR-054).
+ *
+ * @param process The owning process
+ * @param space Its private arena
+ * @param[out] thread_out Receives the thread, ThreadNew
+ * @return ThreadOk, or why nothing was created
+ */
+thread_error_t thread_create_primary(Win32Process *process, AddressSpace *space,
+                                     Thread **thread_out);
+
+/**
+ * @brief Give back everything a thread owns, then its slot
+ *
+ * If it was the current thread there is none afterwards, and FS spans nothing.
+ */
+void thread_destroy(AddressSpace *space, Thread *thread);
+
+/**
+ * @brief Destroy every thread a process has
+ */
+void thread_destroy_process(Win32Process *process, AddressSpace *space);
+
+/**
+ * @brief Make a thread the one FS and the last error refer to
+ */
+void thread_make_current(Thread *thread);
+
+/**
+ * @brief The running thread, or NULL when no program has one
+ */
+Thread *thread_current(void);
+
+/**
+ * @brief The live thread with a TID, or NULL
+ */
+Thread *thread_find(uint32_t tid);
 
 /**
  * @brief Record the calling thread's last error code
@@ -57,7 +127,7 @@ void thread_set_last_error(uint32_t code);
 uint32_t thread_last_error(void);
 
 /**
- * @brief Address of the thread block, for diagnostics
+ * @brief Address of the current thread's block, for diagnostics
  */
 uint32_t thread_block_address(void);
 

@@ -8,43 +8,196 @@
 
 #include "abi.h"
 #include "gdt.h"
+#include "paging.h"
+#include "panic.h"
 
-/* One process, one thread; the block has to be at a fixed address FS can
- * point at, and nothing that reaches it carries a context. */
-static Win32ThreadBlock thread_block;
+/*
+ * Every thread of the boot, and the one running. The Win32 entry points that
+ * set the last error are reached through the IAT with no context of their own
+ * to carry (AVMCCS-A005). All-zero is a pool with every slot free, so the pool
+ * needs no initialization and its TIDs carry on across programs.
+ */
+static ThreadPool thread_pool;
+static Thread *current_thread;
 
-void thread_init(uint32_t stack_low, uint32_t stack_high)
+static Win32ThreadBlock *block_of(const Thread *thread)
 {
-    /*
-     * 0xFFFFFFFF is the end of the x86 structured exception handling chain.
-     * A thread whose FS:[0] started at zero would send the first handler
-     * walking from a null pointer instead of stopping.
-     */
-    thread_block.exception_list = 0xFFFFFFFFU;
-    thread_block.stack_high = stack_high;
-    thread_block.stack_low = stack_low;
-    thread_block.last_error = ERROR_SUCCESS;
+    return (Win32ThreadBlock *) (uintptr_t) thread->tib;
+}
 
-    gdt_set_thread_data((uint32_t) (uintptr_t) &thread_block, sizeof(thread_block));
-    gdt_load_thread_selector();
+static bool reserve_stack(AddressSpace *space, Thread *thread)
+{
+    uint32_t base;
+
+    if (address_space_reserve(space, 0, THREAD_STACK_SIZE, RegionReservation, PAGE_READWRITE,
+                              &base) != RegionsOk) {
+        return false;
+    }
+
+    if (address_space_commit(space, base, THREAD_STACK_SIZE, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk) {
+        address_space_release(space, base);
+        return false;
+    }
+
+    thread->stack_base = base;
+    thread->stack_size = THREAD_STACK_SIZE;
+
+    return true;
 }
 
 /*
- * Written through the structure rather than through FS. The selector and the
- * structure describe the same bytes, and a kernel that reached its own state
- * through a segment register would be trusting the descriptor it just built.
+ * The area is reserved by the first thread that needs a block in it and stays
+ * until the space goes; each thread commits the first page nobody holds.
+ */
+static bool commit_block(AddressSpace *space, Thread *thread)
+{
+    uint32_t area;
+
+    if (regions_lookup(&space->regions, THREAD_TIB_AREA_BASE) == NULL &&
+        address_space_reserve(space, THREAD_TIB_AREA_BASE, THREAD_TIB_AREA_SIZE, RegionReservation,
+                              PAGE_READWRITE, &area) != RegionsOk) {
+        return false;
+    }
+
+    for (uint32_t page = THREAD_TIB_AREA_BASE; page < VM_SHARED_BASE; page += VM_PAGE_SIZE) {
+        PhysRange range = {page, VM_PAGE_SIZE};
+
+        if (regions_is_committed(&space->regions, range)) {
+            continue;
+        }
+
+        if (address_space_commit(space, page, VM_PAGE_SIZE, PAGE_READWRITE,
+                                 VmPageWritable | VmPageUser) != RegionsOk) {
+            return false;
+        }
+
+        thread->tib = page;
+
+        return true;
+    }
+
+    return false;
+}
+
+/*
+ * 0xFFFFFFFF is the end of the x86 structured exception handling chain. A
+ * thread whose FS:[0] started at zero would send the first handler walking
+ * from a null pointer instead of stopping.
+ */
+static void fill_block(Thread *thread)
+{
+    Win32ThreadBlock *block = block_of(thread);
+
+    block->exception_list = 0xFFFFFFFFU;
+    block->stack_high = thread->stack_base + thread->stack_size;
+    block->stack_low = thread->stack_base;
+    block->last_error = ERROR_SUCCESS;
+}
+
+thread_error_t thread_create_primary(Win32Process *process, AddressSpace *space,
+                                     Thread **thread_out)
+{
+    Thread *thread;
+
+    if (thread_pool_alloc(&thread_pool, process, &thread) != ThreadPoolOk) {
+        return ThreadNoSlot;
+    }
+
+    uint32_t slot = thread_pool_slot(&thread_pool, thread);
+
+    if (kernel_stack_map(paging_kernel_space(), slot, &thread->kernel_stack) != KernelStackOk) {
+        thread_pool_free(&thread_pool, thread);
+        return ThreadNoMemory;
+    }
+
+    if (!reserve_stack(space, thread) || !commit_block(space, thread)) {
+        thread_destroy(space, thread);
+        return ThreadNoMemory;
+    }
+
+    fill_block(thread);
+    *thread_out = thread;
+
+    return ThreadOk;
+}
+
+void thread_destroy(AddressSpace *space, Thread *thread)
+{
+    if (thread == current_thread) {
+        current_thread = NULL;
+        gdt_set_thread_data(0, 0);
+    }
+
+    if (thread->tib != 0) {
+        address_space_decommit(space, thread->tib, VM_PAGE_SIZE);
+    }
+
+    if (thread->stack_base != 0) {
+        address_space_release(space, thread->stack_base);
+    }
+
+    if (thread->kernel_stack.top != 0) {
+        kernel_stack_unmap(paging_kernel_space(), thread_pool_slot(&thread_pool, thread));
+    }
+
+    thread_pool_free(&thread_pool, thread);
+}
+
+void thread_destroy_process(Win32Process *process, AddressSpace *space)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (thread->state != ThreadFree && thread->process == process) {
+            thread_destroy(space, thread);
+        }
+    }
+}
+
+void thread_make_current(Thread *thread)
+{
+    current_thread = thread;
+
+    gdt_set_thread_data(thread->tib, sizeof(Win32ThreadBlock));
+    gdt_load_thread_selector();
+}
+
+Thread *thread_current(void)
+{
+    return current_thread;
+}
+
+Thread *thread_find(uint32_t tid)
+{
+    return thread_pool_find(&thread_pool, tid);
+}
+
+/*
+ * Written through the block's own address rather than through FS. The
+ * selector and the address describe the same bytes, and a kernel that reached
+ * its own state through a segment register would be trusting the descriptor it
+ * just built.
  */
 void thread_set_last_error(uint32_t code)
 {
-    thread_block.last_error = code;
+    if (current_thread == NULL) {
+        panic("a last error was set with no thread running");
+    }
+
+    block_of(current_thread)->last_error = code;
 }
 
 uint32_t thread_last_error(void)
 {
-    return thread_block.last_error;
+    if (current_thread == NULL) {
+        panic("the last error was read with no thread running");
+    }
+
+    return block_of(current_thread)->last_error;
 }
 
 uint32_t thread_block_address(void)
 {
-    return (uint32_t) (uintptr_t) &thread_block;
+    return current_thread != NULL ? current_thread->tib : 0;
 }

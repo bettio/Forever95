@@ -1308,7 +1308,7 @@ static void run_pe_import_checks(const SuiteContext *context)
 
 /*
  * Read back through FS rather than through the structure. Reading the
- * structure would prove only that thread_init assigned to it; going through
+ * structure would prove only that the thread was created with it; going through
  * the selector is what shows the descriptor's base is right and that an
  * application, which has no other way to reach the block, will find it.
  */
@@ -1321,31 +1321,81 @@ static uint32_t read_thread_field(uint32_t offset)
     return value;
 }
 
+/*
+ * The thread block is a user page of the program's own arena, at the top of it
+ * where lowest-fit placement never reaches (ADR-056).
+ */
+static bool is_block_in_arena(const Thread *thread)
+{
+    PhysRange page = {thread->tib, VM_PAGE_SIZE};
+    const Region *area = regions_lookup(process_memory(), thread->tib);
+    uint32_t flags;
+
+    return thread->tib == THREAD_TIB_AREA_BASE && area != NULL &&
+           area->range.base == THREAD_TIB_AREA_BASE && area->range.size == THREAD_TIB_AREA_SIZE &&
+           regions_is_committed(process_memory(), page) &&
+           vm_lookup(process_space(), thread->tib, NULL, &flags) &&
+           flags == (VmPagePresent | VmPageWritable | VmPageUser);
+}
+
+/* A mapped stack at the start of one of the window's slots, past its guard. */
+static bool is_kernel_stack_slot(KernelStack stack)
+{
+    uint32_t offset = stack.base - VM_KERNEL_STACKS_BASE - KERNEL_STACK_GUARD_SIZE;
+
+    return stack.base >= VM_KERNEL_STACKS_BASE + KERNEL_STACK_GUARD_SIZE &&
+           offset % KERNEL_STACK_SLOT_SIZE == 0 &&
+           offset / KERNEL_STACK_SLOT_SIZE < KERNEL_STACK_SLOTS &&
+           stack.top - stack.base == KERNEL_STACK_SIZE;
+}
+
 static void run_thread_checks(const SuiteContext *context)
 {
-    PhysRange stack;
+    Thread *thread;
 
-    if (!prepare_modules(context) || app_reserve_stack(process_address_space(), &stack) != PeOk) {
+    if (!prepare_modules(context) ||
+        thread_create_primary(process_current(), process_address_space(), &thread) != ThreadOk) {
         qemu_test_check("app_stack", false);
         return;
     }
 
+    PhysRange stack = {thread->stack_base, thread->stack_size};
     write_debug_range("app_stack", stack);
-    qemu_test_check("app_stack", stack.size == APP_STACK_SIZE &&
+    qemu_test_check("app_stack", stack.size == THREAD_STACK_SIZE &&
                                      (stack.base % REGIONS_GRANULARITY) == 0 &&
                                      regions_lookup(process_memory(), stack.base) != NULL &&
                                      regions_is_committed(process_memory(), stack));
 
-    thread_init(stack.base, stack.base + stack.size);
+    serial_write("DEBUG: thread_tid=");
+    serial_write_dec(thread->tid);
+    serial_putc('\n');
+    write_debug_range("kernel_stack",
+                      (PhysRange) {thread->kernel_stack.base,
+                                   thread->kernel_stack.top - thread->kernel_stack.base});
+
+    qemu_test_check(
+        "thread_primary",
+        thread->tid != 0 && thread_find(thread->tid) == thread && thread->state == ThreadNew &&
+            thread->process == process_current() && is_kernel_stack_slot(thread->kernel_stack) &&
+            vm_lookup(paging_kernel_space(), thread->kernel_stack.base, NULL, NULL) &&
+            vm_lookup(process_space(), thread->kernel_stack.top - VM_PAGE_SIZE, NULL, NULL));
+
+    thread_make_current(thread);
 
     serial_write("DEBUG: thread_block=");
     serial_write_hex8(thread_block_address());
     serial_putc('\n');
 
+    qemu_test_check("tib_in_arena", is_block_in_arena(thread));
     qemu_test_check("seh_chain_head", read_thread_field(0) == 0xFFFFFFFFU);
     qemu_test_check("thread_stack_bounds", read_thread_field(4) == stack.base + stack.size &&
                                                read_thread_field(8) == stack.base);
     qemu_test_check("thread_last_error", read_thread_field(12) == ERROR_SUCCESS);
+
+    /* The kernel's own writes have to land in the block FS reaches. */
+    thread_set_last_error(ERROR_INVALID_PARAMETER);
+    qemu_test_check("last_error_per_thread", read_thread_field(12) == ERROR_INVALID_PARAMETER &&
+                                                 thread_last_error() == ERROR_INVALID_PARAMETER);
 }
 
 /*
@@ -1414,8 +1464,8 @@ static bool prepare_application(const SuiteContext *context, const BootObject **
  * Mapping the program and telling the process where it went are one step. A
  * program entered before its image was registered could be handed its own
  * memory by VirtualAlloc (ADR-011). The stack comes last, so the program and
- * its DLLs have the arena to themselves while they are placed (ADR-054), and
- * the thread block's bounds are the stack's.
+ * its DLLs have the arena to themselves while they are placed (ADR-054). The
+ * stack is the primary thread's, and so are the thread block's bounds.
  */
 static pe_error_t load_application(const SuiteContext *context, const BootObject *application,
                                    PhysRange *stack_out)
@@ -1431,11 +1481,16 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
 
     process_set_image(loaded_image.image);
 
-    if (app_reserve_stack(process_address_space(), stack_out) != PeOk) {
+    Thread *thread;
+
+    if (thread_create_primary(process_current(), process_address_space(), &thread) != ThreadOk) {
         return PeOutOfMemory;
     }
 
-    thread_init(stack_out->base, stack_out->base + stack_out->size);
+    thread_make_current(thread);
+
+    stack_out->base = thread->stack_base;
+    stack_out->size = thread->stack_size;
 
     return PeOk;
 }
@@ -2421,6 +2476,18 @@ static void run_seh_checks(const SuiteContext *context)
 }
 
 /*
+ * Entry points called by the kernel itself run on the program's primary
+ * thread, which is the one whose last error they set, before the program is
+ * entered. The error they leave is put back to what a new thread starts with,
+ * so the program sees the same block it would have seen without them.
+ */
+static void run_kernel_issued_checks(void (*checks)(void))
+{
+    checks();
+    thread_set_last_error(ERROR_SUCCESS);
+}
+
+/*
  * M8: output produced through Win32 rather than through kernel logging. What
  * the program wrote is asserted by the harness against the log, and whether its
  * own calls behaved is asserted by the program, which reports it as an exit
@@ -2436,8 +2503,6 @@ static void run_write_file_checks(const SuiteContext *context)
         return;
     }
 
-    check_handle_and_write_errors();
-
     pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
@@ -2445,6 +2510,8 @@ static void run_write_file_checks(const SuiteContext *context)
         qemu_test_check("app_write_result", false);
         return;
     }
+
+    run_kernel_issued_checks(check_handle_and_write_errors);
 
     if (!run_program(stack)) {
         qemu_test_check("app_write_result", false);
@@ -2536,8 +2603,6 @@ static void run_read_file_checks(const SuiteContext *context)
         return;
     }
 
-    check_read_errors();
-
     pe_error_t error = load_application(context, application, &stack);
 
     if (error != PeOk) {
@@ -2545,6 +2610,8 @@ static void run_read_file_checks(const SuiteContext *context)
         qemu_test_check("app_read_result", false);
         return;
     }
+
+    run_kernel_issued_checks(check_read_errors);
 
     if (!run_program(stack)) {
         qemu_test_check("app_read_result", false);
@@ -3407,7 +3474,8 @@ static void run_repeat_checks(const SuiteContext *context)
  *
  * Every region is released and every table freed, and the free memory has to
  * be exactly what it was before the space was created: the program's image,
- * its DLLs, its stack, its heap and whatever it forgot to free included. No
+ * its DLLs, its thread's stacks and block, its heap and whatever it forgot to
+ * free included. No
  * page may be left mapped that the region map did not know about.
  */
 static void finish_program(const SuiteContext *context)
@@ -3416,8 +3484,22 @@ static void finish_program(const SuiteContext *context)
         return;
     }
 
+    const Thread *thread = thread_current();
+    uint32_t tid = thread != NULL ? thread->tid : 0;
+    KernelStack kernel_stack = thread != NULL ? thread->kernel_stack : (KernelStack) {0, 0};
+
     size_t left_mapped = process_destroy_space();
     PhysSnapshot after = phys_snapshot(context->allocator);
+
+    /*
+     * The thread's slot is free and its kernel stack unmapped; that its frames
+     * came back is part of space_destroyed, whose snapshot predates them.
+     */
+    if (tid != 0) {
+        qemu_test_check("thread_destroyed",
+                        thread_find(tid) == NULL && thread_current() == NULL &&
+                            !vm_lookup(paging_kernel_space(), kernel_stack.base, NULL, NULL));
+    }
 
     if (program_entered) {
         qemu_test_check("process_space",

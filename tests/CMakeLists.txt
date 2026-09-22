@@ -429,17 +429,25 @@ forever95_add_qemu_test(
         "CPU_EXCEPTION:")
 
 # The thread block is reached only through FS, so the checks read it back that
-# way: assigning to the structure would prove nothing about the descriptor.
+# way: assigning to the structure would prove nothing about the descriptor. It
+# belongs to a primary thread object now, in a user page of the program's own
+# arena (ADR-056).
 forever95_add_qemu_test(
     NAME win32.thread
     APP "${FOREVER95_MODULE_PROBE}"
-    LABELS "win32"
+    LABELS "win32;thread"
     EXPECT
         "TEST_BEGIN: win32.thread"
         "CHECK: app_stack PASS"
+        "CHECK: thread_primary PASS"
+        "DEBUG: thread_block=7FFE0000"
+        "CHECK: tib_in_arena PASS"
         "CHECK: seh_chain_head PASS"
         "CHECK: thread_stack_bounds PASS"
         "CHECK: thread_last_error PASS"
+        "CHECK: last_error_per_thread PASS"
+        "CHECK: thread_destroyed PASS"
+        "CHECK: space_destroyed PASS"
         "TEST_RESULT: PASS"
     REJECT
         "PANIC:"

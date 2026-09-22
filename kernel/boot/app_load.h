@@ -35,26 +35,6 @@ typedef struct
     uint32_t entry_point;
 } LoadedImage;
 
-/*
- * kernel-abi.md requires at least 64 KiB, four byte aligned. This is the
- * figure ADR-007 picked. It is a reservation like any other, so it starts on
- * the 64 KiB allocation granularity.
- */
-#define APP_STACK_SIZE (256U * 1024U)
-
-/**
- * @brief Reserve and commit the stack the application will run on
- *
- * It takes the lowest free slot in the private arena, so it is reserved after
- * the program and its DLLs are placed, which leaves their preferred bases and
- * the slots just above the program to them (ADR-054).
- *
- * @param space The program's address space
- * @param[out] out Receives the stack range
- * @return PeOk, or PeOutOfMemory
- */
-pe_error_t app_reserve_stack(AddressSpace *space, PhysRange *out);
-
 /**
  * @brief Validate a boot module and build its image, relocated if it has to be
  *

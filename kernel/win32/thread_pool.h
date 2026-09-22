@@ -15,12 +15,14 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "kernel_stacks.h"
+
 /*
  * The fixed limits of protected-runtime spec §9.2. A thread's slot in the pool
  * is also its kernel stack slot, so the pool is exactly as large as the kernel
  * stack window.
  */
-#define THREAD_POOL_SIZE 64U
+#define THREAD_POOL_SIZE KERNEL_STACK_SLOTS
 #define THREADS_PER_PROCESS 32U
 
 /* Defined by the process layer; a thread only ever points at one. */
@@ -34,11 +36,20 @@ typedef enum
     ThreadTerminated
 } thread_state_t;
 
+/*
+ * Everything a thread owns. The user stack and the thread block are addresses
+ * in the owning process's private arena; the kernel stack is in the shared
+ * kernel window, at the thread's slot.
+ */
 typedef struct
 {
     uint32_t tid;
     thread_state_t state;
     Win32Process *process;
+    KernelStack kernel_stack;
+    uint32_t stack_base;
+    uint32_t stack_size;
+    uint32_t tib;
 } Thread;
 
 typedef struct

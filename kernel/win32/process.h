@@ -20,6 +20,7 @@ extern "C" {
 #include "modules.h"
 #include "phys.h"
 #include "regions.h"
+#include "thread_pool.h"
 #include "vm.h"
 
 typedef enum
@@ -109,10 +110,17 @@ bool process_create_space(PhysAllocator *allocator);
 /**
  * @brief Load the kernel's directory again and give the program's back
  *
+ * The process's threads are destroyed first, with everything they own.
+ *
  * @return How many pages were still mapped in it, which a clean teardown
  *         leaves at zero
  */
 size_t process_destroy_space(void);
+
+/**
+ * @brief The one process, which every thread belongs to until there are more
+ */
+Win32Process *process_current(void);
 
 /**
  * @brief The program's page directory, or NULL when there is none
