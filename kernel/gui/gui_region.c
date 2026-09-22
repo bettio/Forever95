@@ -1,0 +1,164 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "gui_region.h"
+
+#include <stddef.h>
+
+#include "libk.h"
+
+RECT gui_rect_intersect(RECT a, RECT b)
+{
+    RECT result = {
+        a.left > b.left ? a.left : b.left,
+        a.top > b.top ? a.top : b.top,
+        a.right < b.right ? a.right : b.right,
+        a.bottom < b.bottom ? a.bottom : b.bottom,
+    };
+
+    if (gui_rect_is_empty(result)) {
+        memset(&result, 0, sizeof(result));
+    }
+
+    return result;
+}
+
+RECT gui_rect_union(RECT a, RECT b)
+{
+    if (gui_rect_is_empty(a)) {
+        return b;
+    }
+    if (gui_rect_is_empty(b)) {
+        return a;
+    }
+
+    RECT result = {
+        a.left < b.left ? a.left : b.left,
+        a.top < b.top ? a.top : b.top,
+        a.right > b.right ? a.right : b.right,
+        a.bottom > b.bottom ? a.bottom : b.bottom,
+    };
+
+    return result;
+}
+
+bool gui_rect_is_empty(RECT rect)
+{
+    return rect.right <= rect.left || rect.bottom <= rect.top;
+}
+
+RECT gui_rect_offset(RECT rect, int32_t dx, int32_t dy)
+{
+    RECT result = {rect.left + dx, rect.top + dy, rect.right + dx, rect.bottom + dy};
+
+    return result;
+}
+
+void gui_region_init(GuiRegion *region, RECT rect)
+{
+    region->count = 0;
+    region->dropped = 0;
+
+    if (!gui_rect_is_empty(rect)) {
+        region->rects[0] = rect;
+        region->count = 1;
+    }
+}
+
+void gui_region_intersect(GuiRegion *region, RECT rect)
+{
+    uint32_t kept = 0;
+
+    for (uint32_t index = 0; index < region->count; index++) {
+        RECT piece = gui_rect_intersect(region->rects[index], rect);
+
+        if (!gui_rect_is_empty(piece)) {
+            region->rects[kept++] = piece;
+        }
+    }
+
+    region->count = kept;
+}
+
+static void keep(RECT *pieces, uint32_t *count, uint32_t capacity, uint32_t *dropped, RECT piece)
+{
+    if (gui_rect_is_empty(piece)) {
+        return;
+    }
+    if (*count == capacity) {
+        (*dropped)++;
+        return;
+    }
+
+    pieces[(*count)++] = piece;
+}
+
+/*
+ * Each rectangle the cut meets becomes up to four: the bands above and below
+ * it, and the parts left and right of it between them. They never overlap,
+ * so neither does the region.
+ */
+void gui_region_subtract(GuiRegion *region, RECT rect)
+{
+    RECT pieces[GUI_REGION_CAPACITY];
+    uint32_t count = 0;
+
+    if (gui_rect_is_empty(rect)) {
+        return;
+    }
+
+    for (uint32_t index = 0; index < region->count; index++) {
+        RECT piece = region->rects[index];
+        RECT cut = gui_rect_intersect(piece, rect);
+
+        if (gui_rect_is_empty(cut)) {
+            keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, piece);
+            continue;
+        }
+
+        RECT above = {piece.left, piece.top, piece.right, cut.top};
+        RECT below = {piece.left, cut.bottom, piece.right, piece.bottom};
+        RECT left = {piece.left, cut.top, cut.left, cut.bottom};
+        RECT right = {cut.right, cut.top, piece.right, cut.bottom};
+
+        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, above);
+        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, below);
+        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, left);
+        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, right);
+    }
+
+    memcpy(region->rects, pieces, count * sizeof(RECT));
+    region->count = count;
+}
+
+bool gui_region_is_empty(const GuiRegion *region)
+{
+    return region->count == 0;
+}
+
+RECT gui_region_bounds(const GuiRegion *region)
+{
+    RECT bounds = {0, 0, 0, 0};
+
+    for (uint32_t index = 0; index < region->count; index++) {
+        bounds = gui_rect_union(bounds, region->rects[index]);
+    }
+
+    return bounds;
+}
+
+bool gui_region_contains(const GuiRegion *region, int32_t x, int32_t y)
+{
+    for (uint32_t index = 0; index < region->count; index++) {
+        RECT rect = region->rects[index];
+
+        if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
+            return true;
+        }
+    }
+
+    return false;
+}

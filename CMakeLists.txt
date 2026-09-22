@@ -184,6 +184,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_ops.c
         kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
+        kernel/gui/gui_region.c
         kernel/gui/gui_window.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c

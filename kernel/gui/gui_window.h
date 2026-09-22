@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_region.h"
 #include "object_pool.h"
 #include "user32_abi.h"
 
@@ -58,8 +59,6 @@ typedef struct GuiWindow
     /* The update region, in client coordinates, as its bounding box. */
     RECT update;
     bool update_erase;
-    /* Order of creation, lowest first: the stacking order until windows can be raised. */
-    uint32_t sequence;
 } GuiWindow;
 
 typedef struct GuiWindows
@@ -67,7 +66,13 @@ typedef struct GuiWindows
     ObjectPool pool;
     ObjectPoolSlot slots[GUI_WINDOW_CAPACITY];
     GuiWindow storage[GUI_WINDOW_CAPACITY];
-    uint32_t next_sequence;
+    /*
+     * The stacking order of every window, hidden ones included, as slot
+     * indices from the top down. It is one order for the whole system: which
+     * process owns a window does not change where it sits (ADR-076).
+     */
+    uint8_t order[GUI_WINDOW_CAPACITY];
+    uint32_t order_len;
 } GuiWindows;
 
 /**
@@ -77,6 +82,8 @@ void gui_windows_init(GuiWindows *windows);
 
 /**
  * @brief A new, zeroed window owned by a thread of a process
+ *
+ * It goes on top of the stacking order, as a new top-level window does.
  *
  * @return The window, its hwnd already set, or NULL when the table is full
  */
@@ -114,6 +121,35 @@ GuiWindow *gui_window_next(GuiWindows *windows, uint32_t *cursor);
  * @brief How many windows exist, in every process together
  */
 uint32_t gui_window_live(const GuiWindows *windows);
+
+/**
+ * @brief Put a window on top of every other
+ */
+void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief The window at a depth in the stacking order, 0 being the top
+ *
+ * @return The window, or NULL past the bottom
+ */
+GuiWindow *gui_window_at_depth(GuiWindows *windows, uint32_t depth);
+
+/**
+ * @brief How many windows are above this one, hidden ones included
+ */
+uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief What of a window can be seen: its rectangle on the screen, less
+ *        every visible window above it
+ *
+ * Empty for a hidden window. Computed afresh on each call, since any
+ * callback may move or destroy what is above.
+ *
+ * @param screen The screen's rectangle
+ */
+void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
+                               GuiRegion *region_out);
 
 #ifdef __cplusplus
 }

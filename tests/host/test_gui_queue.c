@@ -206,8 +206,8 @@ static void test_filters(void)
 
     invalidate(other);
     invalidate(mine);
-    host_expect("the oldest window paints first",
-                take(&only_paint, 0, &message) == WM_PAINT && message.hwnd == mine->hwnd);
+    host_expect("the top window paints first",
+                take(&only_paint, 0, &message) == WM_PAINT && message.hwnd == other->hwnd);
 
     GuiWindow *foreign = visible_window(OTHER_TID);
 

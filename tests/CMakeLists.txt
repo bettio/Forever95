@@ -56,6 +56,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_paint.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -99,12 +100,13 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_ops.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_class.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_frame.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_paint.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_region)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

@@ -98,7 +98,8 @@ static void test_window_handles(void)
     host_expect("tagged apart from KERNEL32 handles",
                 (first->hwnd & 3U) == 2U && (second->hwnd & 3U) == 2U);
     host_expect("owned", first->owner_pid == PID_A && first->owner_tid == TID_A);
-    host_expect("stacked in creation order", first->sequence < second->sequence);
+    host_expect("a new window goes on top", gui_window_at_depth(&windows, 0) == second &&
+                                                gui_window_depth(&windows, first) == 1);
     host_expect("found by handle", gui_window_find(&windows, first->hwnd) == first);
 
     uint32_t stale = first->hwnd;
@@ -181,6 +182,89 @@ static void test_window_owners(void)
     }
 }
 
+static GuiWindow *shown(uint32_t pid, RECT rect)
+{
+    GuiWindow *window = gui_window_create(&windows, pid, TID_A);
+
+    window->window = rect;
+    window->visible = true;
+
+    return window;
+}
+
+/* One stacking order for every process: raising, destroying and exiting move it. */
+static void test_stacking(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *a = shown(PID_A, (RECT) {40, 40, 360, 280});
+    GuiWindow *b = shown(PID_B, (RECT) {200, 120, 520, 360});
+    GuiWindow *c = shown(PID_A, (RECT) {0, 0, 10, 10});
+
+    host_expect("newest on top", gui_window_at_depth(&windows, 0) == c &&
+                                     gui_window_at_depth(&windows, 1) == b &&
+                                     gui_window_at_depth(&windows, 2) == a &&
+                                     gui_window_at_depth(&windows, 3) == NULL);
+
+    gui_window_raise(&windows, a);
+    host_expect("raised to the top", gui_window_at_depth(&windows, 0) == a &&
+                                         gui_window_at_depth(&windows, 1) == c &&
+                                         gui_window_at_depth(&windows, 2) == b);
+
+    gui_window_free(&windows, c->hwnd);
+    host_expect("a destroyed window leaves the order",
+                gui_window_at_depth(&windows, 0) == a && gui_window_at_depth(&windows, 1) == b &&
+                    gui_window_at_depth(&windows, 2) == NULL);
+
+    gui_window_release_owner(&windows, PID_A);
+    host_expect("so do an exited process's windows",
+                gui_window_at_depth(&windows, 0) == b && gui_window_at_depth(&windows, 1) == NULL);
+    host_expect_u32("and b is on top", gui_window_depth(&windows, b), 0);
+}
+
+/* What a window shows is its rectangle less the visible windows above it. */
+static void test_visible_region(void)
+{
+    RECT screen = {0, 0, 640, 480};
+    GuiRegion region;
+
+    gui_windows_init(&windows);
+
+    GuiWindow *a = shown(PID_A, (RECT) {40, 40, 360, 280});
+    GuiWindow *b = shown(PID_B, (RECT) {200, 120, 520, 360});
+
+    gui_window_visible_region(&windows, b, screen, &region);
+    host_expect("the top window is whole",
+                region.count == 1 && region.rects[0].left == 200 && region.rects[0].bottom == 360);
+
+    gui_window_visible_region(&windows, a, screen, &region);
+    host_expect("the lower one loses the overlap", gui_region_contains(&region, 40, 40) &&
+                                                       gui_region_contains(&region, 199, 279) &&
+                                                       gui_region_contains(&region, 359, 119) &&
+                                                       !gui_region_contains(&region, 200, 120) &&
+                                                       !gui_region_contains(&region, 359, 279));
+
+    RECT bounds = gui_region_bounds(&region);
+
+    host_expect("and keeps its own rectangle's bounds", bounds.left == 40 && bounds.top == 40 &&
+                                                            bounds.right == 360 &&
+                                                            bounds.bottom == 280);
+
+    b->visible = false;
+    gui_window_visible_region(&windows, a, screen, &region);
+    host_expect("a hidden window covers nothing", region.count == 1);
+
+    a->visible = false;
+    gui_window_visible_region(&windows, a, screen, &region);
+    host_expect("nor is a hidden one seen", gui_region_is_empty(&region));
+
+    GuiWindow *off = shown(PID_A, (RECT) {600, 440, 700, 520});
+
+    gui_window_visible_region(&windows, off, screen, &region);
+    host_expect("a window is cut to the screen",
+                region.count == 1 && region.rects[0].right == 640 && region.rects[0].bottom == 480);
+}
+
 static void expect_client(const char *what, uint32_t style, RECT expected)
 {
     RECT window = {40, 40, 360, 280};
@@ -226,5 +310,7 @@ void test_gui_window(void)
     test_window_handles();
     test_slot_reuse();
     test_window_owners();
+    test_stacking();
+    test_visible_region();
     test_frame();
 }

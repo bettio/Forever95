@@ -46,46 +46,6 @@ bool gui_brush_color(uint32_t brush, GfxColor *color_out)
     return true;
 }
 
-RECT gui_rect_intersect(RECT a, RECT b)
-{
-    RECT result = {
-        a.left > b.left ? a.left : b.left,
-        a.top > b.top ? a.top : b.top,
-        a.right < b.right ? a.right : b.right,
-        a.bottom < b.bottom ? a.bottom : b.bottom,
-    };
-
-    if (gui_rect_is_empty(result)) {
-        memset(&result, 0, sizeof(result));
-    }
-
-    return result;
-}
-
-RECT gui_rect_union(RECT a, RECT b)
-{
-    if (gui_rect_is_empty(a)) {
-        return b;
-    }
-    if (gui_rect_is_empty(b)) {
-        return a;
-    }
-
-    RECT result = {
-        a.left < b.left ? a.left : b.left,
-        a.top < b.top ? a.top : b.top,
-        a.right > b.right ? a.right : b.right,
-        a.bottom > b.bottom ? a.bottom : b.bottom,
-    };
-
-    return result;
-}
-
-bool gui_rect_is_empty(RECT rect)
-{
-    return rect.right <= rect.left || rect.bottom <= rect.top;
-}
-
 static GfxRect to_gfx(RECT rect)
 {
     return gfx_rect(rect.left, rect.top, rect.right, rect.bottom);

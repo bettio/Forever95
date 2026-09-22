@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_region.h"
 #include "gui_window.h"
 #include "surface.h"
 #include "user32_abi.h"
@@ -94,21 +95,6 @@ void gui_paint_fill(GfxSurface *surface, RECT clip, RECT rect, GfxColor color);
  */
 void gui_paint_text(GfxSurface *surface, RECT clip, int32_t x, int32_t y, const char *text,
                     uint32_t length, GfxColor foreground, const GfxColor *background);
-
-/**
- * @brief The intersection of two rectangles, empty if they do not meet
- */
-RECT gui_rect_intersect(RECT a, RECT b);
-
-/**
- * @brief The smallest rectangle holding both; an empty one adds nothing
- */
-RECT gui_rect_union(RECT a, RECT b);
-
-/**
- * @brief Whether a rectangle holds no pixel
- */
-bool gui_rect_is_empty(RECT rect);
 
 #ifdef __cplusplus
 }
