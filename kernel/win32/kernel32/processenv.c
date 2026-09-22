@@ -17,6 +17,7 @@
 #include "libk.h"
 #include "process.h"
 #include "thread.h"
+#include "user_access.h"
 
 char *WINAPI k32_GetCommandLineA(void)
 {
@@ -26,6 +27,123 @@ char *WINAPI k32_GetCommandLineA(void)
 char *WINAPI k32_GetEnvironmentStrings(void)
 {
     return process_environment();
+}
+
+/*
+ * The block is the program's own memory, which it may have changed in place
+ * or taken away, so it is copied out through the program's page tables rather
+ * than read where it is. Single CPU, and the kernel is never preempted, so one
+ * copy serves every call.
+ */
+static char environment_copy[PROCESS_ENVIRONMENT_SIZE + 1];
+
+static char fold_case(char c)
+{
+    return c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+}
+
+/*
+ * Where an entry's value starts, or NULL when the entry is not the name's.
+ * Names are matched without regard to case, as Windows 95 matches them. The
+ * name ends at the first '=' after its first character: Windows keeps entries
+ * such as "=C:=C:\", whose name starts with one.
+ */
+static const char *entry_value(const char *entry, const char *name)
+{
+    size_t i = 0;
+
+    while (name[i] != '\0') {
+        if (entry[i] == '\0' || (i > 0 && entry[i] == '=') ||
+            fold_case(entry[i]) != fold_case(name[i])) {
+            return NULL;
+        }
+        i++;
+    }
+
+    return i > 0 && entry[i] == '=' ? &entry[i + 1] : NULL;
+}
+
+DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWORD nSize)
+{
+    char name[PROCESS_ENVIRONMENT_SIZE];
+
+    if (lpName == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    switch (process_user_string(name, sizeof(name), lpName)) {
+    case UserAccessOk:
+        break;
+
+    case UserAccessTooLong:
+        /* Longer than the whole block, so no entry can have it as its name. */
+        thread_set_last_error(ERROR_ENVVAR_NOT_FOUND);
+
+        return 0;
+
+    case UserAccessFault:
+    default:
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+
+    if (!user_copy_from(process_space(), environment_copy,
+                        (uint32_t) (uintptr_t) process_environment(), PROCESS_ENVIRONMENT_SIZE)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+
+    /* A block a program overwrote may have lost its terminator. */
+    environment_copy[PROCESS_ENVIRONMENT_SIZE] = '\0';
+
+    for (const char *entry = environment_copy; *entry != '\0'; entry += strlen(entry) + 1) {
+        const char *value = entry_value(entry, name);
+
+        if (value == NULL) {
+            continue;
+        }
+
+        size_t length = strlen(value);
+
+        /*
+         * Too small, and that includes no buffer at all, is answered with the
+         * size that would do, terminator included, and the buffer is left
+         * alone. The one that fits is answered with the length copied.
+         */
+        if (length >= nSize) {
+            return (DWORD) length + 1;
+        }
+
+        if (!process_user_writable(lpBuffer, (uint32_t) length + 1)) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+
+        memcpy(lpBuffer, value, length + 1);
+
+        return (DWORD) length;
+    }
+
+    thread_set_last_error(ERROR_ENVVAR_NOT_FOUND);
+
+    return 0;
+}
+
+/*
+ * The block GetEnvironmentStrings hands out is the process's own and stays for
+ * as long as the process does, so there is nothing to free. Windows 95's own
+ * answer for a pointer it never handed out has not been measured.
+ */
+BOOL WINAPI k32_FreeEnvironmentStringsA(char *lpszEnvironmentBlock)
+{
+    (void) lpszEnvironmentBlock;
+
+    return TRUE;
 }
 
 /* Where the program is, as process.c names it, and so where its DLLs are too. */

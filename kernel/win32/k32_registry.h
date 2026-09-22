@@ -72,7 +72,9 @@ extern "C" {
     X(VirtualQuery, 12)                                                                            \
     X(GetSystemInfo, 4)                                                                            \
     X(GlobalMemoryStatus, 4)                                                                       \
-    X(SetLastError, 4)
+    X(SetLastError, 4)                                                                             \
+    X(GetEnvironmentVariableA, 12)                                                                 \
+    X(FreeEnvironmentStringsA, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

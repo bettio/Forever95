@@ -106,6 +106,9 @@
 #define K32_SYSCALL_SUITE "k32.syscall"
 #define K32_RING3_SUITE "k32.ring3"
 
+/* TG15: the environment lookups, over a block the program owns. */
+#define K32_ENVIRONMENT_SUITE "k32.environment"
+
 #define PE_RELOC_SUITE "pe.reloc"
 
 #define PE_DLL_IMPORTS_SUITE "pe.dll_imports"
@@ -2884,6 +2887,26 @@ static void run_ring3_checks(const SuiteContext *context)
                                   sizeof(ring3_checks) / sizeof(ring3_checks[0]));
 }
 
+static void run_environment_checks(const SuiteContext *context)
+{
+    static const AppCheck environment_checks[] = {
+        {"env_pristine", APP_ENV_PRISTINE},
+        {"env_found", APP_ENV_FOUND},
+        {"env_any_case", APP_ENV_ANY_CASE},
+        {"env_too_small", APP_ENV_TOO_SMALL},
+        {"env_size_query", APP_ENV_SIZE_QUERY},
+        {"env_missing", APP_ENV_MISSING},
+        {"env_whole_name", APP_ENV_WHOLE_NAME},
+        {"env_bad_pointers", APP_ENV_BAD_POINTERS},
+        {"env_freed", APP_ENV_FREED},
+        {"env_in_place", APP_ENV_IN_PLACE},
+        {"env_stack_balance", APP_ENV_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, environment_checks,
+                                  sizeof(environment_checks) / sizeof(environment_checks[0]));
+}
+
 /*
  * Entry points called by the kernel itself run on the program's primary
  * thread, which is the one whose last error they set, before the program is
@@ -4115,6 +4138,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
+    } else if (strcmp(name, K32_ENVIRONMENT_SUITE) == 0) {
+        run_environment_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

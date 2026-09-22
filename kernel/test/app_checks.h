@@ -230,4 +230,20 @@
 #define APP_RING3_LAST_ERROR 0x0040
 #define APP_RING3_KERNEL32_READABLE 0x0080
 
+/*
+ * k32.environment, one bit per check the TG15 program makes of its own
+ * environment block and of the lookups over it.
+ */
+#define APP_ENV_PRISTINE 0x0001
+#define APP_ENV_FOUND 0x0002
+#define APP_ENV_ANY_CASE 0x0004
+#define APP_ENV_TOO_SMALL 0x0008
+#define APP_ENV_SIZE_QUERY 0x0010
+#define APP_ENV_MISSING 0x0020
+#define APP_ENV_WHOLE_NAME 0x0040
+#define APP_ENV_BAD_POINTERS 0x0080
+#define APP_ENV_FREED 0x0100
+#define APP_ENV_IN_PLACE 0x0200
+#define APP_ENV_STACK_BALANCE 0x0400
+
 #endif /* _APP_CHECKS_H_ */

@@ -30,7 +30,7 @@
  * it does.
  */
 #define PROCESS_IMAGE_DIRECTORY "C:\\"
-#define PROCESS_IMAGE_PATH_SIZE 128
+#define PROCESS_IMAGE_PATH_SIZE PROCESS_COMMAND_LINE_SIZE
 
 /*
  * Everything a program can observe of its process, and everything the kernel
@@ -120,7 +120,8 @@ static Win32Process *current_process;
  * ends in two zero bytes without one being written here twice.
  */
 static const char process_environment_block[] = "PATH=C:\\\0"
-                                                "TEMP=C:\\TEMP\0";
+                                                "TEMP=C:\\TEMP\0"
+                                                "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
 
 /*
  * The program is handed pointers to its command line and environment, so both
@@ -134,8 +135,8 @@ static const char process_environment_block[] = "PATH=C:\\\0"
 
 _Static_assert(PROCESS_PARAMETERS_BASE + PROCESS_PARAMETERS_SIZE == THREAD_TIB_AREA_BASE,
                "the process parameters sit just below the thread blocks");
-_Static_assert(PROCESS_IMAGE_PATH_SIZE + sizeof(process_environment_block) <= VM_PAGE_SIZE,
-               "the process parameters fit their page");
+_Static_assert(sizeof(process_environment_block) <= PROCESS_ENVIRONMENT_SIZE,
+               "the environment fits its part of the page");
 
 /*
  * The startup block is read-only to the program and holds, for each DLL the

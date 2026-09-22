@@ -35,6 +35,13 @@ extern "C" {
 #define PROCESS_PARAMETERS_BASE 0x7FFD0000U
 #define PROCESS_PARAMETERS_SIZE 0x00010000U
 
+/*
+ * Its first page: the command line at the start, and the environment block in
+ * the rest of the page.
+ */
+#define PROCESS_COMMAND_LINE_SIZE 128U
+#define PROCESS_ENVIRONMENT_SIZE (VM_PAGE_SIZE - PROCESS_COMMAND_LINE_SIZE)
+
 typedef enum
 {
     ProcessExited,
@@ -283,7 +290,8 @@ const char *process_module_path(void);
 /**
  * @brief The environment block, as NAME=VALUE entries ending in a second NUL
  *
- * In the program's own memory, beside the command line.
+ * In the program's own memory, beside the command line, where the program may
+ * change it: PROCESS_ENVIRONMENT_SIZE bytes are its to use.
  */
 char *process_environment(void);
 

@@ -1319,6 +1319,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: entered"
             "APP_STDOUT: ENV=PATH=C:${FOREVER95_BACKSLASH}"
             "APP_STDOUT: ENV=TEMP=C:${FOREVER95_BACKSLASH}TEMP"
+            "APP_STDOUT: ENV=COMSPEC=C:${FOREVER95_BACKSLASH}WINDOWS${FOREVER95_BACKSLASH}COMMAND.COM"
             "APP_STDOUT: CMDLINE=C:${FOREVER95_BACKSLASH}APP.EXE"
             "APP_STDOUT: MODULE=C:${FOREVER95_BACKSLASH}APP.EXE"
             "APP_STDOUT: VERSION=C0000004"
@@ -2133,6 +2134,13 @@ forever95_add_w95t_test(P10VERS
     "b883368a06dc9dcab054c10ad137a0da5f01fc1437004a7553d309d61c649f39")
 forever95_add_w95t_test(P11INFO
     "fb8ed3e02f847ca736bbd62796a665c39f8c73cd07990e48592b8a03a811898a")
+# How many variables a machine has set is a note about that machine, so only
+# the verdict is held to Windows 95's.
+forever95_add_w95t_test(P08ENV
+    "63635e8375f12332697d231f11be5fb824c503d0e272ffc84a75f8c86741f88e"
+    UNTIL "PASS|")
+forever95_add_w95t_test(P12LERR
+    "2f2a9176a58b37f6ec436f9de56b392b4b0bc58e1c9ca919a3bd08a5565d8b7f")
 forever95_add_w95t_test(P13BASE
     "e9b57f162140d57b8148051ccdfd029179218c37d8e2cca99b295a7eaa9a6479")
 forever95_add_w95t_test(I01HELLO
@@ -2237,6 +2245,58 @@ forever95_add_qemu_test(
 # than the 80386. QEMU cannot show it, so the disassembly is read instead. The
 # preserved binaries are left out: they are not ours to change, and Visual C++
 # 2.0 could not emit any of these.
+# TG15: every process has an environment block of its own, which it may
+# change in place, and GetEnvironmentVariableA reads it. Run three times in one
+# boot, each run has to find the block as every process starts with it, which
+# is what shows the change stayed in the process that made it (ADR-059).
+if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+    forever95_build_pe_fixture(
+        NAME app_env
+        SOURCE app_env.c
+        DEF kernel32_env.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_ENV_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.environment
+        APP "${FOREVER95_APP_ENV_FIXTURE}"
+        LABELS "win32;process"
+        EXPECT
+            "TEST_BEGIN: k32.environment"
+            "CHECK: env_pristine PASS"
+            "CHECK: env_found PASS"
+            "CHECK: env_any_case PASS"
+            "CHECK: env_too_small PASS"
+            "CHECK: env_size_query PASS"
+            "CHECK: env_missing PASS"
+            "CHECK: env_whole_name PASS"
+            "CHECK: env_bad_pointers PASS"
+            "CHECK: env_freed PASS"
+            "CHECK: env_in_place PASS"
+            "CHECK: env_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME process.repeat.environment
+        SUITE process.repeat
+        APP "${FOREVER95_APP_ENV_FIXTURE}"
+        LABELS "process;win32"
+        EXPECT
+            ${FOREVER95_REPEAT_EXPECT}
+            "APP_EXIT: 4183427071"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+endif()
+
 get_property(FOREVER95_AUDIT_PE_FILES GLOBAL PROPERTY FOREVER95_AUDIT_PE_FILES)
 set(FOREVER95_AUDIT_ARGUMENTS
     "${CMAKE_SOURCE_DIR}/tools/audit_i386.py"

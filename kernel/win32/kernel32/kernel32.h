@@ -76,6 +76,8 @@ DWORD WINAPI k32_GetVersion(void);
 DWORD WINAPI k32_GetLastError(void);
 
 void WINAPI k32_SetLastError(DWORD dwErrCode);
+DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWORD nSize);
+BOOL WINAPI k32_FreeEnvironmentStringsA(char *lpszEnvironmentBlock);
 
 UINT WINAPI k32_GetACP(void);
 
