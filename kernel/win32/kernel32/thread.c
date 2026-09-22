@@ -65,8 +65,15 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
     thread->reclaimable = true;
     thread->handle_refs = 1;
 
+    /*
+     * Checked writable before the thread existed, and nothing has run since, so
+     * this copy cannot be refused: the check is what keeps a failure from
+     * leaving a thread nobody was told about.
+     */
     if (lpThreadId != NULL) {
-        *lpThreadId = thread->tid;
+        uint32_t tid = thread->tid;
+
+        process_copy_out(lpThreadId, &tid, sizeof(tid));
     }
 
     scheduler_add(thread);
@@ -98,12 +105,12 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
         return FALSE;
     }
 
-    if (!process_user_writable(lpExitCode, sizeof(*lpExitCode))) {
+    uint32_t exit_code = thread->state == ThreadTerminated ? thread->exit_code : STILL_ACTIVE;
+
+    if (!process_copy_out(lpExitCode, &exit_code, sizeof(exit_code))) {
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
-
-    *lpExitCode = thread->state == ThreadTerminated ? thread->exit_code : STILL_ACTIVE;
 
     return TRUE;
 }

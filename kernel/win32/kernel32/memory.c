@@ -16,6 +16,7 @@
 
 #include "address_space.h"
 #include "frames.h"
+#include "libk.h"
 #include "process.h"
 #include "regions.h"
 #include "thread.h"
@@ -191,7 +192,10 @@ BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtec
         return FALSE;
     }
 
-    *lpflOldProtect = old;
+    if (!process_copy_out(lpflOldProtect, &old, sizeof(old))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
 
     return TRUE;
 }
@@ -217,36 +221,40 @@ SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *
         return 0;
     }
 
-    if (!process_user_writable(lpBuffer, sizeof(*lpBuffer))) {
-        thread_set_last_error(ERROR_NOACCESS);
-        return 0;
-    }
-
     const Region *region = query.region;
+    MEMORY_BASIC_INFORMATION info;
 
-    lpBuffer->BaseAddress = (void *) (uintptr_t) query.run.base;
-    lpBuffer->AllocationBase = region != NULL ? (void *) (uintptr_t) region->range.base : NULL;
-    lpBuffer->AllocationProtect = region != NULL ? region->protection : 0;
-    lpBuffer->RegionSize = query.run.size;
-    lpBuffer->Protect = query.protection;
+    /* Zeroed first, so no field this body leaves alone carries kernel stack out. */
+    memset(&info, 0, sizeof(info));
+
+    info.BaseAddress = (void *) (uintptr_t) query.run.base;
+    info.AllocationBase = region != NULL ? (void *) (uintptr_t) region->range.base : NULL;
+    info.AllocationProtect = region != NULL ? region->protection : 0;
+    info.RegionSize = query.run.size;
+    info.Protect = query.protection;
 
     switch (query.state) {
     case RegionPageCommitted:
-        lpBuffer->State = MEM_COMMIT;
+        info.State = MEM_COMMIT;
         break;
     case RegionPageReserved:
-        lpBuffer->State = MEM_RESERVE;
+        info.State = MEM_RESERVE;
         break;
     case RegionPageFree:
     default:
-        lpBuffer->State = MEM_FREE;
+        info.State = MEM_FREE;
         break;
     }
 
     if (region == NULL) {
-        lpBuffer->Type = 0;
+        info.Type = 0;
     } else {
-        lpBuffer->Type = region->kind == RegionImage ? MEM_IMAGE : MEM_PRIVATE;
+        info.Type = region->kind == RegionImage ? MEM_IMAGE : MEM_PRIVATE;
+    }
+
+    if (!process_copy_out(lpBuffer, &info, sizeof(info))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
     }
 
     return sizeof(MEMORY_BASIC_INFORMATION);
@@ -259,23 +267,27 @@ SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *
  */
 void WINAPI k32_GetSystemInfo(SYSTEM_INFO *lpSystemInfo)
 {
+    SYSTEM_INFO info;
+
+    memset(&info, 0, sizeof(info));
+
+    info.wProcessorArchitecture = PROCESSOR_ARCHITECTURE_INTEL;
+    info.wReserved = 0;
+    info.dwPageSize = VM_PAGE_SIZE;
+    info.lpMinimumApplicationAddress = (void *) (uintptr_t) VM_USER_BASE;
+    info.lpMaximumApplicationAddress = (void *) (uintptr_t) (VM_SHARED_BASE - 1);
+    info.dwActiveProcessorMask = 1;
+    info.dwNumberOfProcessors = 1;
+    info.dwProcessorType = PROCESSOR_INTEL_386;
+    info.dwAllocationGranularity = REGIONS_GRANULARITY;
+    info.wProcessorLevel = 0;
+    info.wProcessorRevision = 0;
+
     /* A block it cannot fill is an application fault, as for GetStartupInfoA
      * (ADR-031, ADR-057). */
-    if (!process_user_writable(lpSystemInfo, sizeof(*lpSystemInfo))) {
+    if (!process_copy_out(lpSystemInfo, &info, sizeof(info))) {
         process_abort("GetSystemInfo");
     }
-
-    lpSystemInfo->wProcessorArchitecture = PROCESSOR_ARCHITECTURE_INTEL;
-    lpSystemInfo->wReserved = 0;
-    lpSystemInfo->dwPageSize = VM_PAGE_SIZE;
-    lpSystemInfo->lpMinimumApplicationAddress = (void *) (uintptr_t) VM_USER_BASE;
-    lpSystemInfo->lpMaximumApplicationAddress = (void *) (uintptr_t) (VM_SHARED_BASE - 1);
-    lpSystemInfo->dwActiveProcessorMask = 1;
-    lpSystemInfo->dwNumberOfProcessors = 1;
-    lpSystemInfo->dwProcessorType = PROCESSOR_INTEL_386;
-    lpSystemInfo->dwAllocationGranularity = REGIONS_GRANULARITY;
-    lpSystemInfo->wProcessorLevel = 0;
-    lpSystemInfo->wProcessorRevision = 0;
 }
 
 static SIZE_T reserved_bytes(const RegionMap *map)
@@ -298,10 +310,6 @@ static SIZE_T reserved_bytes(const RegionMap *map)
  */
 void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer)
 {
-    if (!process_user_writable(lpBuffer, sizeof(*lpBuffer))) {
-        process_abort("GlobalMemoryStatus");
-    }
-
     AddressSpace *space = process_address_space();
     SIZE_T total = (SIZE_T) phys_usable_bytes(space->allocator);
     SIZE_T available = (SIZE_T) frame_free_count(space->allocator) * VM_PAGE_SIZE;
@@ -311,12 +319,20 @@ void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer)
     uint32_t total_kib = total / 1024;
     uint32_t used_kib = total_kib - available / 1024;
 
-    lpBuffer->dwLength = sizeof(MEMORYSTATUS);
-    lpBuffer->dwMemoryLoad = total_kib != 0 ? used_kib * 100 / total_kib : 0;
-    lpBuffer->dwTotalPhys = total;
-    lpBuffer->dwAvailPhys = available;
-    lpBuffer->dwTotalPageFile = total;
-    lpBuffer->dwAvailPageFile = available;
-    lpBuffer->dwTotalVirtual = arena;
-    lpBuffer->dwAvailVirtual = arena - reserved_bytes(&space->regions);
+    MEMORYSTATUS status;
+
+    memset(&status, 0, sizeof(status));
+
+    status.dwLength = sizeof(MEMORYSTATUS);
+    status.dwMemoryLoad = total_kib != 0 ? used_kib * 100 / total_kib : 0;
+    status.dwTotalPhys = total;
+    status.dwAvailPhys = available;
+    status.dwTotalPageFile = total;
+    status.dwAvailPageFile = available;
+    status.dwTotalVirtual = arena;
+    status.dwAvailVirtual = arena - reserved_bytes(&space->regions);
+
+    if (!process_copy_out(lpBuffer, &status, sizeof(status))) {
+        process_abort("GlobalMemoryStatus");
+    }
 }

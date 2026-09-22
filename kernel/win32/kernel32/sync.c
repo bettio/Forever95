@@ -13,29 +13,38 @@
 /*
  * A critical section is the program's own memory, and all three calls are
  * void: a pointer that cannot hold one is a fault, as for every void call
- * that is handed a bad pointer (ADR-057). The kernel is never preempted, so
- * each call reads and writes the section in one step no other thread can
- * come between (spec section 12.3, ADR-062).
+ * that is handed a bad pointer (ADR-057). Each call copies the section in,
+ * works on the copy and copies it back before it blocks or returns, never
+ * following the program's pointer (ADR-065). The kernel is never preempted,
+ * so no other thread can come between the two copies (spec section 12.3,
+ * ADR-062).
  */
-static CRITICAL_SECTION *checked(CRITICAL_SECTION *section, const char *call)
+static void load(CRITICAL_SECTION *copy, const CRITICAL_SECTION *section, const char *call)
 {
-    if (!process_user_writable(section, sizeof(*section))) {
+    if (!process_copy_in(copy, section, sizeof(*copy))) {
         process_abort(call);
     }
+}
 
-    return section;
+static void store(CRITICAL_SECTION *section, const CRITICAL_SECTION *copy, const char *call)
+{
+    if (!process_copy_out(section, copy, sizeof(*copy))) {
+        process_abort(call);
+    }
 }
 
 void WINAPI k32_InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 {
-    CRITICAL_SECTION *section = checked(lpCriticalSection, "InitializeCriticalSection");
+    CRITICAL_SECTION section;
 
-    section->DebugInfo = 0;
-    section->LockCount = -1;
-    section->RecursionCount = 0;
-    section->OwningThread = 0;
-    section->LockSemaphore = 0;
-    section->SpinCount = 0;
+    section.DebugInfo = 0;
+    section.LockCount = -1;
+    section.RecursionCount = 0;
+    section.OwningThread = 0;
+    section.LockSemaphore = 0;
+    section.SpinCount = 0;
+
+    store(lpCriticalSection, &section, "InitializeCriticalSection");
 }
 
 /*
@@ -46,23 +55,25 @@ void WINAPI k32_InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection)
  */
 void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 {
-    CRITICAL_SECTION *section = checked(lpCriticalSection, "EnterCriticalSection");
+    CRITICAL_SECTION section;
     uint32_t tid = thread_current()->tid;
 
-    section->LockCount++;
+    load(&section, lpCriticalSection, "EnterCriticalSection");
 
-    if (section->OwningThread == 0) {
-        section->OwningThread = tid;
-        section->RecursionCount = 1;
-        return;
+    section.LockCount++;
+
+    if (section.OwningThread == 0) {
+        section.OwningThread = tid;
+        section.RecursionCount = 1;
+    } else if (section.OwningThread == tid) {
+        section.RecursionCount++;
     }
 
-    if (section->OwningThread == tid) {
-        section->RecursionCount++;
-        return;
-    }
+    store(lpCriticalSection, &section, "EnterCriticalSection");
 
-    thread_wait_for_section((uint32_t) (uintptr_t) section);
+    if (section.OwningThread != tid) {
+        thread_wait_for_section((uint32_t) (uintptr_t) lpCriticalSection);
+    }
 }
 
 /*
@@ -72,27 +83,29 @@ void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection)
  */
 void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection)
 {
-    CRITICAL_SECTION *section = checked(lpCriticalSection, "LeaveCriticalSection");
+    CRITICAL_SECTION section;
 
-    if (section->OwningThread != thread_current()->tid || section->RecursionCount <= 0) {
+    load(&section, lpCriticalSection, "LeaveCriticalSection");
+
+    if (section.OwningThread != thread_current()->tid || section.RecursionCount <= 0) {
         return;
     }
 
-    section->LockCount--;
-    section->RecursionCount--;
+    section.LockCount--;
+    section.RecursionCount--;
 
-    if (section->RecursionCount > 0) {
-        return;
+    Thread *next = NULL;
+
+    if (section.RecursionCount == 0) {
+        next = thread_first_section_waiter(process_current(),
+                                           (uint32_t) (uintptr_t) lpCriticalSection);
+        section.OwningThread = next != NULL ? next->tid : 0;
+        section.RecursionCount = next != NULL ? 1 : 0;
     }
 
-    Thread *next = thread_first_section_waiter(process_current(), (uint32_t) (uintptr_t) section);
+    store(lpCriticalSection, &section, "LeaveCriticalSection");
 
-    if (next == NULL) {
-        section->OwningThread = 0;
-        return;
+    if (next != NULL) {
+        scheduler_wake(next, 0);
     }
-
-    section->OwningThread = next->tid;
-    section->RecursionCount = 1;
-    scheduler_wake(next, 0);
 }

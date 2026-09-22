@@ -120,13 +120,11 @@ DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWO
             return (DWORD) length + 1;
         }
 
-        if (!process_user_writable(lpBuffer, (uint32_t) length + 1)) {
+        if (!process_copy_out(lpBuffer, value, (uint32_t) length + 1)) {
             thread_set_last_error(ERROR_NOACCESS);
 
             return 0;
         }
-
-        memcpy(lpBuffer, value, length + 1);
 
         return (DWORD) length;
     }
@@ -183,35 +181,29 @@ DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize
     }
 
     size_t length = strlen(path);
-    DWORD needed = length + 1 < nSize ? (DWORD) length + 1 : nSize;
-
-    /* Only what is about to be written has to be the program's to write. */
-    if (!process_user_writable(lpFilename, needed)) {
-        thread_set_last_error(ERROR_NOACCESS);
-
-        return 0;
-    }
+    bool fits = length + 1 <= nSize;
+    DWORD needed = fits ? (DWORD) length + 1 : nSize;
+    const char terminator = '\0';
 
     /*
      * The contract's own simplification: a buffer too small copies what fits,
      * still terminates, and reports nothing rather than a length. Win32 returns
      * the truncated length here, and a caller that believed it would read a path
-     * that is not the one it asked for.
+     * that is not the one it asked for. Only what is about to be written has
+     * to be the program's to write, and all of it is, before any is written.
      */
-    if (length + 1 > nSize) {
-        for (size_t index = 0; index + 1 < nSize; index++) {
-            lpFilename[index] = path[index];
-        }
-
-        lpFilename[nSize - 1] = '\0';
-
-        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+    if (!process_user_writable(lpFilename, needed) ||
+        !process_copy_out(lpFilename, path, needed - 1) ||
+        !process_copy_out(&lpFilename[needed - 1], &terminator, 1)) {
+        thread_set_last_error(ERROR_NOACCESS);
 
         return 0;
     }
 
-    for (size_t index = 0; index <= length; index++) {
-        lpFilename[index] = path[index];
+    if (!fits) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
     }
 
     /* The count excludes the terminating NUL, which is what a caller building a
@@ -226,9 +218,11 @@ void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo)
      * to recover from (ADR-031). The call has no way to report failure, so any
      * other block the program could not write is the same fault (ADR-057).
      */
-    if (!process_user_writable(lpStartupInfo, sizeof(*lpStartupInfo))) {
+    STARTUPINFOA info;
+
+    process_env_startup_info(process_handles(), &info);
+
+    if (!process_copy_out(lpStartupInfo, &info, sizeof(info))) {
         process_abort("GetStartupInfoA");
     }
-
-    process_env_startup_info(process_handles(), lpStartupInfo);
 }
