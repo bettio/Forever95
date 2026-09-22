@@ -97,6 +97,41 @@ void thread_destroy(AddressSpace *space, Thread *thread);
  */
 void thread_destroy_process(Win32Process *process, AddressSpace *space);
 
+/*
+ * The flags a thread starts with: only the bit the processor always sets.
+ * Interrupts stay off, since nothing handles one yet, and the direction flag is
+ * clear as kernel-abi.md section 10 requires on entry.
+ */
+#define THREAD_INITIAL_EFLAGS 0x00000002U
+
+/**
+ * @brief Give a new thread the trap frame it is first entered through
+ *
+ * The frame sits at the top of the thread's kernel stack and returns to eip
+ * at ring 0 with the flat kernel selectors, FS on the thread block, and ESP at
+ * user_esp. Every general register is zero; the caller sets any it passes
+ * something in.
+ *
+ * @return The frame, for the caller to fill in further
+ */
+TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp);
+
+/**
+ * @brief Run a new thread until it ends
+ *
+ * The caller's context is saved, the thread is made current, and its kernel
+ * context is resumed: onto its kernel stack, and out through its trap frame.
+ * Returns once the thread has called thread_exit.
+ */
+void thread_run(Thread *thread);
+
+/**
+ * @brief End the running thread and resume whoever ran it
+ *
+ * The thread keeps its slot, ThreadTerminated, until it is destroyed.
+ */
+__attribute__((noreturn)) void thread_exit(void);
+
 /**
  * @brief Make a thread the one FS and the last error refer to
  */

@@ -173,7 +173,7 @@ ModuleRegistry *process_modules(void);
 /**
  * @brief Send DLL_PROCESS_ATTACH to every DLL loaded with the program
  *
- * Called by process_enter on the program's stack, after the switch and before
+ * Called by the startup stub on the program's stack, after the switch and before
  * the program's entry point, so the entry point starts with exactly the state
  * it always had. A DllMain that refuses stops the process before the program
  * runs (ADR-044).
@@ -237,19 +237,29 @@ __attribute__((noreturn)) void process_abort(const char *reason);
 void process_flush_output(void);
 
 /**
- * @brief Run the mapped image and come back when it has terminated
+ * @brief Run the mapped image as a thread and come back when it has terminated
  *
- * The application is entered as a no-argument function on its own stack with
- * the flat data selectors, FS pointing at the thread block and the direction
- * flag clear. Nothing is built on the stack for it: the CRT asks for its
- * arguments through Win32 rather than finding them there.
+ * The thread is entered through a trap frame built on its kernel stack, and
+ * starts on its own user stack with the flat data selectors, FS pointing at its
+ * thread block and the direction flag clear. The application is then entered
+ * as a no-argument function. Nothing is built on the stack for it: the CRT asks
+ * for its arguments through Win32 rather than finding them there.
  *
+ * @param thread The process's primary thread, not yet run
  * @param entry ImageBase + AddressOfEntryPoint
- * @param stack_top One past the highest byte of the application stack
  * @return ProcessExited, or ProcessFailed if the program reached an entry
  *         point that exists only so that images load
  */
-process_outcome_t process_run_image(uint32_t entry, uint32_t stack_top);
+process_outcome_t process_run_image(Thread *thread, uint32_t entry);
+
+/**
+ * @brief What the last program's thread arrived with, before its first instruction
+ *
+ * @param[out] esp_out Its stack pointer
+ * @param[out] eflags_out Its flags
+ * @param[out] fs_out Its FS selector
+ */
+void process_entry_state(uint32_t *esp_out, uint32_t *eflags_out, uint32_t *fs_out);
 
 /**
  * @brief The status the process terminated with

@@ -15,7 +15,9 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "kernel_context.h"
 #include "kernel_stacks.h"
+#include "trap_frame.h"
 
 /*
  * The fixed limits of protected-runtime spec §9.2. A thread's slot in the pool
@@ -39,7 +41,9 @@ typedef enum
 /*
  * Everything a thread owns. The user stack and the thread block are addresses
  * in the owning process's private arena; the kernel stack is in the shared
- * kernel window, at the thread's slot.
+ * kernel window, at the thread's slot. A thread that is not running is its
+ * saved kernel context, which resumes on that kernel stack, and a new one has
+ * its first trap frame at the top of it (PRABI-1 sections 5 to 7).
  */
 typedef struct
 {
@@ -47,6 +51,8 @@ typedef struct
     thread_state_t state;
     Win32Process *process;
     KernelStack kernel_stack;
+    KernelContext context;
+    TrapFrame *frame;
     uint32_t stack_base;
     uint32_t stack_size;
     uint32_t tib;

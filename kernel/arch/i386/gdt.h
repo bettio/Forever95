@@ -54,6 +54,14 @@ void gdt_set_thread_data(uint32_t base, uint32_t size);
 void gdt_load_thread_selector(void);
 
 /**
+ * @brief Load FS with the null selector
+ *
+ * For a switch whose trap frame is meant to load FS, so that nothing else can
+ * be what the thread ends up with.
+ */
+void gdt_clear_thread_selector(void);
+
+/**
  * @brief Check that the CPU is using the descriptor table this kernel built
  *
  * Reads the table register back rather than trusting the write, which is what

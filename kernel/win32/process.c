@@ -87,9 +87,11 @@ static char process_module_path_text[] = PROCESS_IMAGE_PATH;
 static char process_environment_block[] = "PATH=C:\\\0"
                                           "TEMP=C:\\TEMP\0";
 
-void process_enter(uint32_t entry, uint32_t stack_top, void (*return_stub)(void));
+void process_startup(void);
 
-__attribute__((noreturn)) void process_leave(void);
+extern uint32_t process_entry_esp;
+extern uint32_t process_entry_eflags;
+extern uint32_t process_entry_fs;
 
 /*
  * kernel-abi.md section 10: an entry point that returns rather than calling
@@ -345,18 +347,34 @@ void process_flush_output(void)
     char_device_flush(&process_output);
 }
 
-process_outcome_t process_run_image(uint32_t entry, uint32_t stack_top)
+process_outcome_t process_run_image(Thread *thread, uint32_t entry)
 {
     process_state.exit_code = 0;
     process_state.failed = false;
     process_state.detaching = false;
     process_state.running = true;
 
-    process_enter(entry, stack_top, entry_returned);
+    process_entry_esp = 0;
+    process_entry_eflags = 0;
+    process_entry_fs = 0;
+
+    TrapFrame *frame = thread_set_entry(thread, (uint32_t) (uintptr_t) process_startup,
+                                        thread->stack_base + thread->stack_size);
+    frame->ebx = entry;
+    frame->edi = (uint32_t) (uintptr_t) entry_returned;
+
+    thread_run(thread);
 
     process_state.running = false;
 
     return process_state.failed ? ProcessFailed : ProcessExited;
+}
+
+void process_entry_state(uint32_t *esp_out, uint32_t *eflags_out, uint32_t *fs_out)
+{
+    *esp_out = process_entry_esp;
+    *eflags_out = process_entry_eflags;
+    *fs_out = process_entry_fs & 0xFFFFU;
 }
 
 uint32_t process_exit_code(void)
@@ -389,7 +407,7 @@ __attribute__((noreturn)) void process_exit(uint32_t code)
      * observes it afterwards. Reaching QEMU's debug exit port from here would
      * make the Win32 layer part of the test harness.
      */
-    process_leave();
+    thread_exit();
 }
 
 __attribute__((noreturn)) void process_abort(const char *reason)
@@ -409,7 +427,7 @@ __attribute__((noreturn)) void process_abort(const char *reason)
      */
     process_state.failed = true;
 
-    process_leave();
+    thread_exit();
 }
 
 __attribute__((noreturn)) void process_unimplemented(const char *name)
@@ -429,5 +447,5 @@ __attribute__((noreturn)) void process_unimplemented(const char *name)
      */
     process_state.failed = true;
 
-    process_leave();
+    thread_exit();
 }

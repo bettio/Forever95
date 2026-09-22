@@ -5,65 +5,48 @@
  */
 
 /*
- * Entering the application is not a call that can return: ExitProcess is
- * reached from somewhere arbitrarily deep inside the program and abandons
- * every frame between there and here. So process_enter records the kernel
- * stack pointer alongside the registers the C ABI makes it responsible for,
- * and process_leave puts them all back and returns as if process_enter had
- * returned normally. That is the only way back.
+ * The first code a program's primary thread runs. The thread arrives here out
+ * of its trap frame, already on the program's stack, with FS on its thread
+ * block, the entry point in EBX and the address the entry point returns to in
+ * EDI (process_run_image). Nothing comes back here: ExitProcess is reached
+ * from somewhere arbitrarily deep inside the program and ends the thread from
+ * there.
  */
-
-#include "gdt.h"
-
-/* The flat data selector is part of the transfer contract in kernel-abi.md
-   section 10, which also requires a clear direction flag; FS already holds the
-   thread selector by this point. */
-.set KERNEL_DATA_SELECTOR, GDT_SELECTOR_KERNEL_DATA
 
 .section .rodata
 app_entered_message:
     .asciz "APP: entered"
 
+/*
+ * What the thread arrived with, before anything here changes it. Only the
+ * frame's iret can have produced these, so a test reads them as evidence that
+ * the thread was entered through it.
+ */
 .section .bss, "aw", @nobits
 .align 4
-kernel_context_esp:
+.globl process_entry_esp
+process_entry_esp:
+    .skip 4
+.globl process_entry_eflags
+process_entry_eflags:
+    .skip 4
+.globl process_entry_fs
+process_entry_fs:
     .skip 4
 
 .section .text
 
-/*
- * void process_enter(uint32_t entry, uint32_t stack_top, void *return_stub)
- */
-.globl process_enter
-.type process_enter, @function
-process_enter:
-    pushl %ebp
-    pushl %ebx
-    pushl %esi
-    pushl %edi
-    movl %esp, kernel_context_esp
-
-    /* Four saved registers and the return address sit above the arguments. */
-    movl 20(%esp), %ebx
-    movl 24(%esp), %esi
-    movl 28(%esp), %edi
-
-    movl $KERNEL_DATA_SELECTOR, %eax
-    movl %eax, %ds
-    movl %eax, %es
+.globl process_startup
+.type process_startup, @function
+process_startup:
+    movl %esp, process_entry_esp
+    pushfl
+    popl process_entry_eflags
+    movw %fs, process_entry_fs
 
     /*
-     * Loading SS masks interrupts until after the next instruction, so the
-     * stack pointer must be set immediately afterwards or an interrupt would
-     * see a half changed stack.
-     */
-    movl %eax, %ss
-    movl %esi, %esp
-
-    /*
-     * Announced from the application stack rather than before the switch, so
-     * the marker is evidence that the switch and the selector loads took
-     * effect rather than an announcement that they were attempted.
+     * Announced from the application stack, so the marker is evidence that the
+     * thread got there rather than an announcement that it was about to.
      */
     pushl $app_entered_message
     call serial_write_line
@@ -82,27 +65,4 @@ process_enter:
     pushl %edi
     cld
     jmp *%ebx
-.size process_enter, . - process_enter
-
-/*
- * void process_leave(void)
- *
- * Returns to whoever called process_enter. The selectors are reloaded because
- * the application was free to change them.
- */
-.globl process_leave
-.type process_leave, @function
-process_leave:
-    movl $KERNEL_DATA_SELECTOR, %eax
-    movl %eax, %ds
-    movl %eax, %es
-    movl %eax, %ss
-    movl kernel_context_esp, %esp
-    cld
-
-    popl %edi
-    popl %esi
-    popl %ebx
-    popl %ebp
-    ret
-.size process_leave, . - process_leave
+.size process_startup, . - process_startup

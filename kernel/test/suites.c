@@ -1553,6 +1553,37 @@ static void check_memory_returned(const SuiteContext *context)
 }
 
 /*
+ * The thread arrived exactly at the top of its stack, with the flags only its
+ * frame holds, and with FS on its block; and it left from the program's stack,
+ * which is where ExitProcess runs. A call-style entry would have brought the
+ * kernel's own flags along.
+ */
+static void check_entered_through_frame(const Thread *thread, PhysRange stack)
+{
+    uint32_t esp;
+    uint32_t eflags;
+    uint32_t fs;
+
+    process_entry_state(&esp, &eflags, &fs);
+
+    serial_write("DEBUG: entry_esp=");
+    serial_write_hex8(esp);
+    serial_write(" entry_eflags=");
+    serial_write_hex8(eflags);
+    serial_write(" exit_esp=");
+    serial_write_hex8(thread->context.esp);
+    serial_putc('\n');
+
+    qemu_test_check(
+        "entered_via_trap_frame",
+        thread->state == ThreadTerminated && thread == thread_current() && thread->frame != NULL &&
+            (uint32_t) (uintptr_t) thread->frame == thread->kernel_stack.top - sizeof(TrapFrame) &&
+            esp == stack.base + stack.size && eflags == THREAD_INITIAL_EFLAGS &&
+            fs == GDT_SELECTOR_THREAD_DATA && thread->context.esp >= stack.base &&
+            thread->context.esp < stack.base + stack.size);
+}
+
+/*
  * Coming back at all says the saved kernel context was restored well enough to
  * return through. Landing on the same stack pointer is the part a wrong set of
  * saved registers would get wrong quietly, so it is measured against where the
@@ -1569,12 +1600,13 @@ static bool run_program(PhysRange stack)
     program_entered = true;
     program_space_loaded = is_process_space_loaded();
 
-    process_outcome_t outcome =
-        process_run_image(loaded_image.entry_point, stack.base + stack.size);
+    Thread *thread = thread_current();
+    process_outcome_t outcome = process_run_image(thread, loaded_image.entry_point);
 
     program_space_loaded = program_space_loaded && is_process_space_loaded();
 
     qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
+    check_entered_through_frame(thread, stack);
 
     if (outcome != ProcessExited) {
         return false;

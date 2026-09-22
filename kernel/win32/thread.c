@@ -8,8 +8,10 @@
 
 #include "abi.h"
 #include "gdt.h"
+#include "libk.h"
 #include "paging.h"
 #include "panic.h"
+#include "trap_return.h"
 
 /*
  * Every thread of the boot, and the one running. The Win32 entry points that
@@ -19,6 +21,9 @@
  */
 static ThreadPool thread_pool;
 static Thread *current_thread;
+
+/* Where thread_run was called from, which is where thread_exit goes back to. */
+static KernelContext runner_context;
 
 static Win32ThreadBlock *block_of(const Thread *thread)
 {
@@ -153,6 +158,53 @@ void thread_destroy_process(Win32Process *process, AddressSpace *space)
             thread_destroy(space, thread);
         }
     }
+}
+
+TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp)
+{
+    TrapFrame *frame = (TrapFrame *) (uintptr_t) (thread->kernel_stack.top - sizeof(TrapFrame));
+
+    memset(frame, 0, sizeof(*frame));
+    frame->gs = GDT_SELECTOR_KERNEL_DATA;
+    frame->fs = GDT_SELECTOR_THREAD_DATA;
+    frame->es = GDT_SELECTOR_KERNEL_DATA;
+    frame->ds = GDT_SELECTOR_KERNEL_DATA;
+    frame->eip = eip;
+    frame->cs = GDT_SELECTOR_KERNEL_CODE;
+    frame->eflags = THREAD_INITIAL_EFLAGS;
+    frame->user_esp = user_esp;
+
+    memset(&thread->context, 0, sizeof(thread->context));
+    thread->context.esp = (uint32_t) (uintptr_t) frame;
+    thread->context.eip = (uint32_t) (uintptr_t) trap_return;
+    thread->frame = frame;
+
+    return frame;
+}
+
+/*
+ * FS is cleared once the descriptor is in place, so the selector the thread
+ * runs with is the one its trap frame loads and not one left over from here.
+ */
+void thread_run(Thread *thread)
+{
+    thread->state = ThreadRunning;
+    thread_make_current(thread);
+    gdt_clear_thread_selector();
+
+    context_switch(&runner_context, &thread->context);
+}
+
+__attribute__((noreturn)) void thread_exit(void)
+{
+    if (current_thread == NULL || current_thread->state != ThreadRunning) {
+        panic("thread_exit called with no thread running");
+    }
+
+    current_thread->state = ThreadTerminated;
+    context_switch(&current_thread->context, &runner_context);
+
+    panic("a terminated thread was resumed");
 }
 
 void thread_make_current(Thread *thread)
