@@ -3449,6 +3449,8 @@ static void run_repeat_checks(const SuiteContext *context)
     bool same_placement = true;
     bool own_space = true;
     bool returned = true;
+    bool fresh_threads = true;
+    uint32_t last_tid = 0;
 
     report_phys("before_first_run", baseline);
 
@@ -3461,6 +3463,9 @@ static void run_repeat_checks(const SuiteContext *context)
         }
 
         Placement placement = placement_of_run();
+        const Thread *thread = thread_current();
+        uint32_t tid = thread->tid;
+        uint32_t block = thread->tib;
         bool ran = run_program(stack);
 
         serial_write("PROCESS_RUN: cycle=");
@@ -3471,7 +3476,18 @@ static void run_repeat_checks(const SuiteContext *context)
         serial_write_hex8(placement.image);
         serial_write(" cr3=");
         serial_write_hex8(process_space()->directory);
+        serial_write(" tid=");
+        serial_write_dec(tid);
+        serial_write(" tib=");
+        serial_write_hex8(block);
         serial_putc('\n');
+
+        /*
+         * A new primary thread every time: a TID none of the earlier runs had,
+         * at the same block address, since each space starts empty.
+         */
+        fresh_threads = fresh_threads && tid > last_tid && block == THREAD_TIB_AREA_BASE;
+        last_tid = tid;
 
         if (cycle == 1) {
             first_exit = process_exit_code();
@@ -3496,6 +3512,7 @@ static void run_repeat_checks(const SuiteContext *context)
     qemu_test_check("repeat_same_placement", exited && same_placement);
     qemu_test_check("repeat_own_space", exited && own_space);
     qemu_test_check("repeat_frames", exited && returned);
+    qemu_test_check("repeat_threads", exited && fresh_threads);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 

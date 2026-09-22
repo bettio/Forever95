@@ -2003,7 +2003,9 @@ forever95_add_w95t_test(C11CPP
 # TG11's acceptance: a preserved program run three times in one boot, each run
 # in an address space of its own that is destroyed after it, with every frame
 # given back and everything placed where it was the first time (ADR-054). The
-# DLL program moves a DLL and relocates it on every run.
+# DLL program moves a DLL and relocates it on every run. Each run is a new
+# primary thread, with a TID of its own and its block at the same address
+# (ADR-056).
 set(FOREVER95_REPEAT_EXPECT
     "TEST_BEGIN: process.repeat"
     "CHECK: repeat_exited PASS"
@@ -2011,6 +2013,7 @@ set(FOREVER95_REPEAT_EXPECT
     "CHECK: repeat_same_placement PASS"
     "CHECK: repeat_own_space PASS"
     "CHECK: repeat_frames PASS"
+    "CHECK: repeat_threads PASS"
     "CHECK: boot_objects_intact PASS"
     "TEST_RESULT: PASS")
 
