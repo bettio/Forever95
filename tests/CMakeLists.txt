@@ -3517,6 +3517,9 @@ if(FOREVER95_GUI)
         "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
     forever95_add_w95t_test(U01EMPTY
         "6d7610e687fd7888e126f0496119e11acb37acaaf58fc30fa6367fdd3a28a3de")
+    forever95_add_w95t_test(U02PAINT
+        "32e5601e7dea9ff0d3db8e58137bb713b5dbd6eb7e0f4a513de7140ed0330d9e"
+        ALSO_CPU 486)
 
     # The probes that call only what a plain window program calls are held to
     # their Windows 95 traces line for line. Two things in them came from the

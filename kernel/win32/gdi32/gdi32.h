@@ -14,6 +14,15 @@ extern "C" {
 #include "abi.h"
 #include "gdi32_registry.h"
 
+/*
+ * The GDI32 exports that have a body, which the syscall table is built from;
+ * one with none is refused at the gate like an unknown ID (user32.h).
+ */
+#define GDI32_BODIES(X) X(TextOutA)
+
+BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
+                         LONG cchString);
+
 #ifdef __cplusplus
 }
 #endif

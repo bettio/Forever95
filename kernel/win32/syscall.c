@@ -61,10 +61,10 @@ typedef struct
 #ifdef CONFIG_GUI
 /* Indexed by registry position; an export with no body yet is a NULL entry. */
 #define USER32_BODY(name) [User32Index##name] = (SyscallBody) u32_##name,
+#define GDI32_BODY(name) [Gdi32Index##name] = (SyscallBody) g32_##name,
 
 static const SyscallBody user32_bodies[User32IndexCount] = {USER32_BODIES(USER32_BODY)};
-/* No GDI32 export has a body yet. */
-static const SyscallBody gdi32_bodies[Gdi32IndexCount] = {NULL};
+static const SyscallBody gdi32_bodies[Gdi32IndexCount] = {GDI32_BODIES(GDI32_BODY)};
 #endif
 
 /* Without the GUI, USER32 and GDI32 hold their IDs but nothing answers to them. */

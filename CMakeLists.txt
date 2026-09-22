@@ -186,6 +186,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_queue.c
         kernel/gui/gui_window.c
         kernel/win32/gdi32/gdi32_registry.c
+        kernel/win32/gdi32/text.c
         kernel/win32/user32/cursor.c
         kernel/win32/user32/defproc.c
         kernel/win32/user32/gui_gateway.c
