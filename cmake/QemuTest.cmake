@@ -28,9 +28,16 @@
 # finished well, for a kernel that has no suites and prints no verdict.
 # DIRECT boots through QEMU's own Multiboot loader even when an ISO could be
 # built, because the two paths hand the kernel different command lines.
+#
+# SCREENDUMP gives the SHA-256 a QEMU screenshot's pixels must have. The
+# harness takes it when the guest prints GUI_FRAME_READY, saves it next to the
+# log as a PPM and a PNG, and also holds it to the guest's own GUI_FRAME_HASH
+# (ADR-070). GOLDEN_MISMATCH expects the screenshot to differ from that hash
+# and nothing else to fail. A test with SCREENDUMP takes no ALSO_CPU twin,
+# which would write the same file.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT" "NAME;SUITE;APP;NEXT_APP;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;NEXT_APP;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP"
         "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -60,6 +67,14 @@ function(forever95_add_qemu_test)
     endif()
     if(TEST_DONE_MARKER)
         list(APPEND harness_args --done-marker "${TEST_DONE_MARKER}")
+    endif()
+    if(TEST_SCREENDUMP)
+        list(APPEND harness_args
+            --screendump "${log_dir}/${TEST_NAME}.ppm"
+            --golden "${TEST_SCREENDUMP}")
+        if(TEST_GOLDEN_MISMATCH)
+            list(APPEND harness_args --expect-golden-mismatch)
+        endif()
     endif()
 
     set(library_names "")

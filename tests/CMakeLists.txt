@@ -3510,6 +3510,34 @@ if(FOREVER95_GUI)
             "GUI_FRAME_HASH: scene=primitives fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
             "TEST_RESULT: PASS")
 
+    # What the emulated display shows, captured by QEMU: its pixels hash to
+    # the pinned frame, and to what the guest says it drew (ADR-070).
+    forever95_add_qemu_test(
+        NAME gfx.screendump
+        APP "${FOREVER95_MODULE_PROBE}"
+        SCREENDUMP "${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+        LABELS "gfx"
+        EXPECT
+            "GUI: display multiboot-fb 640x480 bpp=32 pitch="
+            "CHECK: scene_probes PASS"
+            "GUI_FRAME_HASH: scene=primitives fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "GUI_FRAME_READY: scene=primitives"
+            "SCREENDUMP: w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
+            "TEST_RESULT: PASS")
+
+    # The same boot held to a hash it cannot have, which must fail on that
+    # alone.
+    forever95_add_qemu_test(
+        NAME gfx.screendump_rejects
+        SUITE gfx.screendump
+        APP "${FOREVER95_MODULE_PROBE}"
+        SCREENDUMP "0000000000000000000000000000000000000000000000000000000000000000"
+        GOLDEN_MISMATCH
+        LABELS "gfx;negative"
+        EXPECT
+            "GUI_FRAME_READY: scene=primitives"
+            "TEST_RESULT: PASS")
+
     # QEMU's own loader ignores the request: no framebuffer, and a boot that
     # goes on without a display.
     forever95_add_qemu_test(

@@ -10,6 +10,7 @@
 #include "display.h"
 #include "gfx_scene.h"
 #include "hash.h"
+#include "ioport.h"
 #include "libk.h"
 #include "memfb.h"
 #include "paging.h"
@@ -21,6 +22,11 @@
 #define DEVICE_MAP_SUITE "mm.device_map"
 #define LFB_SUITE "gfx.lfb"
 #define NO_FRAMEBUFFER_SUITE "gfx.no_framebuffer"
+#define SCREENDUMP_SUITE "gfx.screendump"
+
+#define COM1_DATA 0x3F8
+#define COM1_LINE_STATUS 0x3FD
+#define LINE_STATUS_DATA_READY 0x01
 
 /*
  * VGA text memory: device memory every PC has, in the hole below 1 MiB that
@@ -216,6 +222,43 @@ static void run_lfb_checks(void)
     report_frame_hash("primitives", screen, hex);
 }
 
+static void discard_serial_input(void)
+{
+    while ((ioport_inb(COM1_LINE_STATUS) & LINE_STATUS_DATA_READY) != 0) {
+        (void) ioport_inb(COM1_DATA);
+    }
+}
+
+/*
+ * The frame stays on the screen until the host has captured it (ADR-070).
+ * The host answers on the serial line, which is polled: the kernel runs with
+ * interrupts off and COM1's line stays masked. A byte typed at a terminal
+ * does as well.
+ */
+static void wait_for_capture(const char *scene)
+{
+    discard_serial_input();
+
+    serial_write("GUI_FRAME_READY: scene=");
+    serial_write(scene);
+    serial_putc('\n');
+
+    while ((ioport_inb(COM1_LINE_STATUS) & LINE_STATUS_DATA_READY) == 0) {
+    }
+
+    discard_serial_input();
+}
+
+/* Scene A on the framebuffer, held there while the host takes a screendump. */
+static void run_screendump_checks(void)
+{
+    run_lfb_checks();
+
+    if (display_surface() != NULL) {
+        wait_for_capture("primitives");
+    }
+}
+
 /* On QEMU's direct path no framebuffer is set up, and the boot goes on. */
 static void run_no_framebuffer_checks(const SuiteContext *context)
 {
@@ -231,6 +274,8 @@ bool gfx_suites_run(const char *name, const SuiteContext *context)
         run_device_map_checks(context);
     } else if (strcmp(name, LFB_SUITE) == 0) {
         run_lfb_checks();
+    } else if (strcmp(name, SCREENDUMP_SUITE) == 0) {
+        run_screendump_checks();
     } else if (strcmp(name, NO_FRAMEBUFFER_SUITE) == 0) {
         run_no_framebuffer_checks(context);
     } else {

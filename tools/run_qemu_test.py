@@ -11,9 +11,18 @@ the guest's behaviour into a conventional status for CTest.
 """
 
 import argparse
+import hashlib
+import json
+import os
+import re
+import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
+import time
+import zlib
 from pathlib import Path
 
 PASS_MARKER = "TEST_RESULT: PASS"
@@ -21,6 +30,12 @@ FAIL_MARKER = "TEST_RESULT: FAIL"
 PANIC_MARKER = "PANIC:"
 EXCEPTION_MARKER = "CPU_EXCEPTION:"
 USER_EXCEPTION_MARKER = "USER_EXCEPTION:"
+
+# The guest's frame protocol (ADR-070): it reports the hash of what it drew,
+# says the frame is ready, and waits for one byte on its serial line.
+FRAME_READY_MARKER = "GUI_FRAME_READY:"
+FRAME_HASH_LINE = re.compile(r"GUI_FRAME_HASH: scene=\S+ fmt=rgb24 w=(\d+) h=(\d+) sha256=([0-9a-f]{64})")
+GOLDEN_MISMATCH = "screendump does not match the golden hash"
 
 
 def build_command(args):
@@ -41,6 +56,9 @@ def build_command(args):
     # isa-debug-exit performs, so every test would run to its timeout instead
     # of terminating when the guest asks to.
 
+    if args.qmp_socket:
+        command += ["-qmp", f"unix:{args.qmp_socket},server=on,wait=off"]
+
     if args.iso:
         command += ["-cdrom", args.iso]
     else:
@@ -53,24 +71,84 @@ def build_command(args):
     return command
 
 
-def run_guest(command, timeout):
-    """Return (output, timed_out).
+class Qmp:
+    """Just enough of the QEMU Machine Protocol to take a screenshot."""
+
+    def __init__(self, path, deadline):
+        while True:
+            try:
+                self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.socket.connect(path)
+                break
+            except OSError:
+                self.socket.close()
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
+        self.socket.settimeout(max(deadline - time.monotonic(), 0.1))
+        self.reader = self.socket.makefile("r", encoding="utf-8")
+        self.reply()
+        self.execute("qmp_capabilities")
+
+    def reply(self):
+        while True:
+            message = json.loads(self.reader.readline())
+            if "event" not in message:
+                return message
+
+    def execute(self, command, arguments=None):
+        request = {"execute": command}
+        if arguments:
+            request["arguments"] = arguments
+        self.socket.sendall((json.dumps(request) + "\n").encode("utf-8"))
+        reply = self.reply()
+        if "error" in reply:
+            raise RuntimeError(f"{command}: {reply['error']}")
+        return reply
+
+    def close(self):
+        self.reader.close()
+        self.socket.close()
+
+
+def take_screendump(process, qmp_socket, path, deadline):
+    """Capture the display once the guest says its frame is ready, then let it go on."""
+    qmp = Qmp(qmp_socket, deadline)
+    try:
+        qmp.execute("screendump", {"filename": str(path)})
+    finally:
+        qmp.close()
+    process.stdin.write(b"\n")
+    process.stdin.flush()
+
+
+def run_guest(command, timeout, screendump=None, qmp_socket=None):
+    """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
     still leaves behind everything it managed to print before being killed.
     """
+    deadline = time.monotonic() + timeout
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.PIPE if screendump else subprocess.DEVNULL,
     )
 
     chunks = []
+    screendump_errors = []
 
     def drain():
-        for chunk in iter(lambda: process.stdout.read(4096), b""):
+        captured = False
+        for chunk in iter(lambda: process.stdout.read1(4096), b""):
             chunks.append(chunk)
+            if screendump and not captured and FRAME_READY_MARKER.encode() in b"".join(chunks):
+                captured = True
+                try:
+                    take_screendump(process, qmp_socket, screendump, deadline)
+                except (OSError, RuntimeError, ValueError) as error:
+                    screendump_errors.append(f"screendump failed: {error}")
 
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
@@ -85,8 +163,74 @@ def run_guest(command, timeout):
 
     reader.join(timeout=5)
     process.stdout.close()
+    if process.stdin:
+        process.stdin.close()
 
-    return b"".join(chunks).decode("utf-8", errors="replace"), timed_out
+    output = b"".join(chunks).decode("utf-8", errors="replace")
+    return output, timed_out, screendump_errors
+
+
+def read_ppm(path):
+    """Return (width, height, rgb bytes) of a binary PPM with 8-bit channels."""
+    data = Path(path).read_bytes()
+    fields = []
+    position = 0
+    while len(fields) < 4:
+        while data[position:position + 1].isspace():
+            position += 1
+        if data[position:position + 1] == b"#":
+            position = data.index(b"\n", position)
+            continue
+        end = position
+        while not data[end:end + 1].isspace():
+            end += 1
+        fields.append(data[position:end])
+        position = end
+    if fields[0] != b"P6" or fields[3] != b"255":
+        raise ValueError(f"{path} is not an 8-bit binary PPM")
+    width, height = int(fields[1]), int(fields[2])
+    pixels = data[position + 1:position + 1 + width * height * 3]
+    if len(pixels) != width * height * 3:
+        raise ValueError(f"{path} is truncated")
+    return width, height, pixels
+
+
+def write_png(path, width, height, pixels):
+    """Write the frame as a PNG, which anything can show, next to the PPM."""
+    rows = b"".join(b"\x00" + pixels[y * width * 3:(y + 1) * width * 3] for y in range(height))
+
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body +
+                struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) +
+                          chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def check_screendump(output, path, golden):
+    """Return (failures, summary line) for the captured frame."""
+    failures = []
+    reported = FRAME_HASH_LINE.search(output)
+    if not reported:
+        return ["no GUI_FRAME_HASH line to compare the screendump with"], None
+    if not Path(path).exists():
+        return ["no screendump was taken"], None
+
+    width, height, pixels = read_ppm(path)
+    write_png(Path(path).with_suffix(".png"), width, height, pixels)
+    actual = hashlib.sha256(pixels).hexdigest()
+    summary = f"SCREENDUMP: w={width} h={height} sha256={actual}"
+
+    if (width, height) != (int(reported.group(1)), int(reported.group(2))):
+        failures.append(f"screendump is {width}x{height}, the guest drew "
+                        f"{reported.group(1)}x{reported.group(2)}")
+    if actual != reported.group(3):
+        failures.append("screendump does not match the guest's frame hash")
+    if actual != golden:
+        failures.append(GOLDEN_MISMATCH)
+
+    return failures, summary
 
 
 def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
@@ -142,6 +286,13 @@ def main():
                         help="substring that must not appear (repeatable)")
     parser.add_argument("--expect-failure", action="store_true",
                         help="the guest must terminate without reporting success")
+    parser.add_argument("--screendump", metavar="PPM",
+                        help="capture the display here when the guest's frame is ready, "
+                             "and hold it to the guest's hash and to --golden")
+    parser.add_argument("--golden", help="the SHA-256 the captured frame's pixels must have")
+    parser.add_argument("--expect-golden-mismatch", action="store_true",
+                        help="pass only when the capture differs from --golden and "
+                             "nothing else fails, to show the comparison can fail")
     parser.add_argument("--done-marker", default=PASS_MARKER,
                         help="what the guest prints when it has finished well; a "
                              "kernel without the test controller has no verdict "
@@ -151,15 +302,53 @@ def main():
     if not args.iso and not args.kernel:
         parser.error("one of --iso or --kernel is required")
 
+    if args.screendump and not args.golden:
+        parser.error("--screendump needs --golden")
+
+    socket_dir = None
+    args.qmp_socket = None
+    if args.screendump:
+        # A Unix socket path is short, which a build tree's path may not be.
+        socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
+        args.qmp_socket = os.path.join(socket_dir, "qmp.sock")
+        screendump = Path(args.screendump)
+        screendump.parent.mkdir(parents=True, exist_ok=True)
+        screendump.unlink(missing_ok=True)
+
     command = build_command(args)
-    output, timed_out = run_guest(command, args.timeout)
+    try:
+        output, timed_out, failures = run_guest(command, args.timeout,
+                                                args.screendump, args.qmp_socket)
+    finally:
+        if socket_dir:
+            for name in os.listdir(socket_dir):
+                os.unlink(os.path.join(socket_dir, name))
+            os.rmdir(socket_dir)
+
+    if args.screendump:
+        if FRAME_READY_MARKER not in output:
+            failures.append(f"missing {FRAME_READY_MARKER}")
+        elif not failures:
+            try:
+                frame_failures, summary = check_screendump(output, args.screendump, args.golden)
+            except ValueError as error:
+                frame_failures, summary = [str(error)], None
+            failures += frame_failures
+            if summary:
+                output += summary + "\n"
 
     log_path = Path(args.log)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(output, encoding="utf-8")
 
-    failures = evaluate(output, timed_out, args.expect, args.reject,
-                        args.expect_failure, args.done_marker)
+    failures += evaluate(output, timed_out, args.expect, args.reject,
+                         args.expect_failure, args.done_marker)
+
+    if args.expect_golden_mismatch:
+        if failures == [GOLDEN_MISMATCH]:
+            return 0
+        failures.append("expected the screendump to differ from the golden hash, and only that")
+
     if not failures:
         return 0
 
