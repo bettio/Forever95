@@ -18,7 +18,8 @@ extern "C" {
  * @brief Look up an address for an imported name
  *
  * Matches the resolver the PE loader asks for, so the loader never learns
- * what any of these entry points do.
+ * what any of these entry points do. The address is the export's user-mode
+ * thunk, which enters the kernel through the syscall gate.
  *
  * @param dll_name NUL-terminated DLL name taken from the image
  * @param symbol_name NUL-terminated undecorated symbol name

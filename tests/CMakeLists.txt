@@ -1833,6 +1833,8 @@ if(FOREVER95_VC2_EMPTY_MAIN)
             "IMPORT: KERNEL32.DLL!GetLastError"
             "CHECK: crt_import_set PASS"
             "APP: entered"
+            "CHECK: iat_no_kernel_text PASS"
+            "CHECK: via_syscall_gate PASS"
             "CHECK: kernel_stack_restored PASS"
             "APP_EXIT: 0"
             "CHECK: exit_code PASS"
@@ -1893,6 +1895,8 @@ if(FOREVER95_VC2_HELLO)
             "CHECK: crt_import_set PASS"
             "APP: entered"
             "APP_STDOUT: Hello from VC2${FOREVER95_CR}"
+            "CHECK: iat_no_kernel_text PASS"
+            "CHECK: via_syscall_gate PASS"
             "CHECK: kernel_stack_restored PASS"
             "APP_EXIT: 0"
             "CHECK: exit_code PASS"
@@ -1914,6 +1918,10 @@ endif()
 # value in it is one this kernel reproduces, the moved DLL's address included:
 # the lowest free 64 KiB slot above the program, where Windows 95 put it too
 # (ADR-054).
+#
+# Since TG13 every KERNEL32 slot in the program's import table and in each
+# DLL's holds a thunk at 0xBFF70000, and each run has to have crossed the
+# syscall gate to get anything done.
 set(FOREVER95_VC2_DLL_REJECT
     "|FAIL|"
     "PE_ERROR:"
@@ -1940,6 +1948,8 @@ forever95_add_qemu_test(
         "CHECK: dll_import_set PASS"
         "APP_STDOUT: W95T|D01IMPL|PASS"
         "CHECK: kernel_stack_restored PASS"
+        "CHECK: iat_no_kernel_text PASS"
+        "CHECK: via_syscall_gate PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: process_space PASS"
@@ -1963,6 +1973,8 @@ forever95_add_qemu_test(
         "IMPORT: D05LIB.DLL!D05Value"
         "CHECK: dll_import_set PASS"
         "APP_STDOUT: W95T|D05DATA|PASS|addr=0x10002000"
+        "CHECK: iat_no_kernel_text PASS"
+        "CHECK: via_syscall_gate PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: process_space PASS"
@@ -1992,6 +2004,8 @@ forever95_add_qemu_test(
         "CHECK: dll_import_set PASS"
         "CHECK: dll_relocated PASS"
         "APP_STDOUT: W95T|D13RELO|PASS|base_a=0x10000000|base_b=0x00410000|moved=0x00410000|hdr_rebased=0|moved_hdr_base=0x10000000"
+        "CHECK: iat_no_kernel_text PASS"
+        "CHECK: via_syscall_gate PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: process_space PASS"
@@ -2016,6 +2030,8 @@ forever95_add_qemu_test(
         "IMPORT: KERNEL32.DLL!FreeLibrary"
         "CHECK: dll_import_set PASS"
         "APP_STDOUT: W95T|D02LOAD|PASS|handle=0x10000000"
+        "CHECK: iat_no_kernel_text PASS"
+        "CHECK: via_syscall_gate PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: process_space PASS"
@@ -2040,6 +2056,8 @@ forever95_add_qemu_test(
     EXPECT
         "CHECK: dll_import_set PASS"
         "APP_STDOUT: W95T|D06ATCH|PASS"
+        "CHECK: iat_no_kernel_text PASS"
+        "CHECK: via_syscall_gate PASS"
         "APP_EXIT: 0"
         "CHECK: exit_code PASS"
         "CHECK: process_space PASS"

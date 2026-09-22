@@ -8,19 +8,20 @@
 
 #include <stddef.h>
 
-#include "abi.h"
-#include "kernel32.h"
+#include "k32_image.h"
+#include "k32_registry.h"
 #include "libk.h"
 
 /*
  * The names are undecorated: a real KERNEL32 exports WriteFile rather than
  * WriteFile@20 despite the calling convention, and the loader keys resolution
- * on the plain string (ADR-014). The table is indexed by syscall ID.
+ * on the plain string (ADR-014).
+ *
+ * What a name resolves to is its thunk in the image at 0xBFF70000, never the
+ * kernel function behind it. A program reaches KERNEL32 only through the
+ * syscall gate, whether through its import table or GetProcAddress
+ * (ADR-057).
  */
-#define KERNEL32_EXPORT_ADDRESS(name, arg_bytes) (uint32_t) (uintptr_t) k32_##name,
-
-static const uint32_t kernel32_addresses[] = {KERNEL32_EXPORTS(KERNEL32_EXPORT_ADDRESS)};
-
 bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_t *address_out)
 {
     if (libk_strcasecmp(dll_name, "KERNEL32.DLL") != 0) {
@@ -33,7 +34,7 @@ bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_
         return false;
     }
 
-    *address_out = kernel32_addresses[id];
+    *address_out = k32_image_thunk_address(id);
 
     return true;
 }

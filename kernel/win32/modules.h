@@ -26,8 +26,9 @@ extern "C" {
 
 /*
  * Where Windows 95 maps KERNEL32, and so the handle its name stands for. The
- * synthetic KERNEL32 has no image there or anywhere; the handle only has to
- * mean KERNEL32 to GetProcAddress (ADR-045).
+ * synthetic KERNEL32's image is mapped there, so the handle is its base like
+ * any module's; the registry still never loads or frees it (ADR-045,
+ * ADR-057).
  */
 #define MODULES_KERNEL32_HANDLE 0xBFF70000U
 
@@ -48,7 +49,7 @@ typedef struct
     bool (*source)(void *context, const char *canonical, PhysRange *file_out);
     pe_error_t (*map)(void *context, PhysRange file, PeHeaders *headers, PhysRange *image);
     void (*unmap)(void *context, PhysRange image);
-    /* The synthetic KERNEL32, which has names and no image. */
+    /* The synthetic KERNEL32, whose image the kernel maps into every process. */
     bool (*kernel32)(const char *symbol_name, uint32_t *address_out);
     void *context;
 } ModuleLoader;

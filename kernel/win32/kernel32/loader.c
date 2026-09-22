@@ -9,11 +9,15 @@
 #include <stdint.h>
 
 #include "exports.h"
+#include "k32_image.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "modules.h"
 #include "process.h"
 #include "thread.h"
+
+_Static_assert(MODULES_KERNEL32_HANDLE == K32_IMAGE_BASE,
+               "KERNEL32's handle is the base of its image");
 
 /*
  * The longest name the program can hand in. Nothing in the module catalog has

@@ -1283,12 +1283,37 @@ static void run_pe_map_checks(const SuiteContext *context)
 }
 
 /*
- * The IAT entry is compared against the address of the function itself, taken
- * here rather than read back out of the export table. Asking the registry
- * what it registered would be a check written in terms of the value under
- * test: a registry that resolved every name to the same wrong address would
- * still agree with itself.
+ * Where a KERNEL32 export's thunk is, read out of the image at 0xBFF70000 the
+ * way a program would find it, rather than asked of the resolver: a resolver
+ * that sent every name to the same wrong address would still agree with
+ * itself.
  */
+static bool k32_thunk_of(const char *name, uint32_t *address_out)
+{
+    const uint8_t *image = (const uint8_t *) (uintptr_t) K32_IMAGE_BASE;
+    PeHeaders headers;
+    PeExports exports;
+    uint32_t rva;
+
+    if (pe_validate(image, K32_IMAGE_MAX_SIZE, PeImageLibrary, &headers) != PeOk ||
+        pe_exports_read(headers.data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], image,
+                        headers.size_of_image, &exports) != PeOk ||
+        pe_exports_find_name(&exports, image, name, &rva) != PeExportFound) {
+        return false;
+    }
+
+    *address_out = K32_IMAGE_BASE + rva;
+
+    return true;
+}
+
+/* Inside the thunks, and so not kernel code, whichever thunk it is. */
+static bool is_k32_thunk(uint32_t address)
+{
+    return address >= k32_image_thunk_address(0) &&
+           address < k32_image_thunk_address(k32_registry_count());
+}
+
 static bool exit_process_is_patched(void)
 {
     const PeSection *idata = pe_find_section(&loaded_image.headers, ".idata");
@@ -1297,7 +1322,11 @@ static bool exit_process_is_patched(void)
         return false;
     }
 
-    uint32_t expected = (uint32_t) (uintptr_t) k32_ExitProcess;
+    uint32_t expected;
+
+    if (!k32_thunk_of("ExitProcess", &expected)) {
+        return false;
+    }
 
     for (uint32_t offset = 0; offset + sizeof(uint32_t) <= idata->virtual_size;
          offset += sizeof(uint32_t)) {
@@ -1315,13 +1344,12 @@ static bool exit_process_is_patched(void)
 }
 
 /*
- * Every patched slot has to hold a kernel address now. An entry still holding
- * its name descriptor would be an RVA, which is far below where the kernel is
- * loaded, so the two cannot be confused.
+ * Every patched slot has to hold a KERNEL32 thunk now. An entry still holding
+ * its name descriptor would be an RVA, which is far below the thunks, so the
+ * two cannot be confused.
  */
-static bool iat_holds_kernel_addresses(void)
+static bool iat_holds_thunks(void)
 {
-    PhysRange kernel = boot_memory_kernel_range();
     const PeHeaders *headers = &loaded_image.headers;
     IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     uint32_t patched = 0;
@@ -1353,7 +1381,7 @@ static bool iat_holds_kernel_addresses(void)
                 break;
             }
 
-            if (entry < kernel.base || entry >= kernel.base + kernel.size) {
+            if (!is_k32_thunk(entry)) {
                 return false;
             }
 
@@ -1421,7 +1449,7 @@ static void run_pe_import_checks(const SuiteContext *context)
     qemu_test_check("import_resolved", exit_process_is_patched());
     qemu_test_check("import_count", import_summary.dll_count == 1 &&
                                         import_summary.symbol_count == FIXTURE_IMPORT_SYMBOLS);
-    qemu_test_check("iat_patched", iat_holds_kernel_addresses());
+    qemu_test_check("iat_patched", iat_holds_thunks());
 }
 
 /*
@@ -1711,9 +1739,79 @@ static void check_entered_through_frame(const Thread *thread, PhysRange stack)
  * Returns false for a program that was stopped rather than terminating: it left
  * no exit status to report.
  */
+/*
+ * One module's import table, walked through the program's own addresses. No
+ * slot may hold an address in the kernel's image, and a KERNEL32 slot has to
+ * hold a thunk. Counts the KERNEL32 slots it saw.
+ */
+static bool module_imports_use_thunks(const PeHeaders *headers, uint32_t base,
+                                      uint32_t *kernel32_slots)
+{
+    PhysRange kernel = boot_memory_kernel_range();
+    IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+
+    if (directory.VirtualAddress == 0) {
+        return true;
+    }
+
+    for (uint32_t descriptor = base + directory.VirtualAddress;;
+         descriptor += PE_IMPORT_DESCRIPTOR_SIZE) {
+        uint32_t name_rva;
+        uint32_t iat_rva;
+
+        memcpy(&name_rva, win32_bytes(descriptor + PE_IMPORT_NAME_OFFSET), sizeof(name_rva));
+        memcpy(&iat_rva, win32_bytes(descriptor + PE_IMPORT_FIRST_THUNK_OFFSET), sizeof(iat_rva));
+
+        if (name_rva == 0) {
+            return true;
+        }
+
+        bool from_kernel32 = libk_strcasecmp((const char *) win32_bytes(base + name_rva),
+                                             PE_SUPPORTED_DLL_NAME) == 0;
+
+        for (uint32_t slot = base + iat_rva;; slot += PE_THUNK_SIZE) {
+            uint32_t address;
+
+            memcpy(&address, win32_bytes(slot), sizeof(address));
+
+            if (address == 0) {
+                break;
+            }
+
+            if ((address >= kernel.base && address - kernel.base < kernel.size) ||
+                (from_kernel32 && !is_k32_thunk(address))) {
+                return false;
+            }
+
+            *kernel32_slots += from_kernel32 ? 1 : 0;
+        }
+    }
+}
+
+/* The program's imports and those of every DLL loaded with it (spec TG13). */
+static bool imports_use_thunks(uint32_t *kernel32_slots)
+{
+    const ModuleRegistry *registry = process_modules();
+    bool clean =
+        module_imports_use_thunks(&loaded_image.headers, loaded_image.image.base, kernel32_slots);
+
+    for (size_t index = 0; clean && modules_in_order(registry, index) != NULL; index++) {
+        const Module *module = modules_in_order(registry, index);
+
+        clean = module_imports_use_thunks(&module->headers, module->image.base, kernel32_slots);
+    }
+
+    return clean;
+}
+
 static bool run_program(PhysRange stack)
 {
     uint32_t esp_before = cpu_stack_pointer();
+    uint32_t kernel32_slots = 0;
+
+    qemu_test_check("iat_no_kernel_text", imports_use_thunks(&kernel32_slots));
+
+    uint32_t dispatched_before = syscall_dispatch_count();
 
     program_entered = true;
     program_space_loaded = is_process_space_loaded();
@@ -1725,6 +1823,20 @@ static bool run_program(PhysRange stack)
 
     qemu_test_check("kernel_stack_restored", cpu_stack_pointer() == esp_before);
     check_entered_through_frame(thread, stack);
+
+    /*
+     * A program that imports from KERNEL32 and exits has called it at least
+     * once, and every such call crosses the gate. One that imports nothing
+     * has nothing to say here.
+     */
+    uint32_t dispatched = syscall_dispatch_count() - dispatched_before;
+
+    serial_write("DEBUG: syscalls=");
+    serial_write_dec(dispatched);
+    serial_putc('\n');
+    if (kernel32_slots != 0 && outcome == ProcessExited) {
+        qemu_test_check("via_syscall_gate", dispatched != 0);
+    }
 
     if (outcome != ProcessExited) {
         return false;
@@ -2185,14 +2297,13 @@ static const char *image_text(uint32_t rva)
  * Walks the mapped import table by name, which the loader has already
  * validated, so every string read here is known to be terminated inside the
  * image. Each name is reported as it is read and then held to the list: one
- * DLL, every name on the list exactly once, and each IAT slot patched with a
- * kernel address no other slot shares.
+ * DLL, every name on the list exactly once, and each IAT slot patched with
+ * that name's own thunk, which no other slot shares.
  */
 static bool import_set_matches(const char *const *names, size_t count)
 {
     const PeHeaders *headers = &loaded_image.headers;
     IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    PhysRange kernel = boot_memory_kernel_range();
     uint32_t addresses[IMPORT_SET_CAPACITY];
     bool seen[IMPORT_SET_CAPACITY] = {false};
     size_t found = 0;
@@ -2244,9 +2355,9 @@ static bool import_set_matches(const char *const *names, size_t count)
 
         size_t index = import_set_index(names, count, name);
         uint32_t address = image_u32(iat + slot * PE_THUNK_SIZE);
+        uint32_t thunk;
 
-        if (index == count || seen[index] || address < kernel.base ||
-            address >= kernel.base + kernel.size) {
+        if (index == count || seen[index] || !k32_thunk_of(name, &thunk) || address != thunk) {
             matches = false;
             continue;
         }
@@ -3393,15 +3504,14 @@ static const ImportName *import_name_find(const ImportName *names, size_t count,
 /*
  * import_set_matches for a program that imports from more than KERNEL32. Every
  * name the image lists is reported and held to the suite's own list, each
- * exactly once. A KERNEL32 slot has to hold a kernel address and a DLL's slot
- * that DLL's export, found by a linear walk of its table, and no two slots
- * may hold the same address.
+ * exactly once. A KERNEL32 slot has to hold that name's thunk and a DLL's
+ * slot that DLL's export, found by a linear walk of its table, and no two
+ * slots may hold the same address.
  */
 static bool program_imports_match(const ImportName *names, size_t count)
 {
     IMAGE_DATA_DIRECTORY directory =
         loaded_image.headers.data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    PhysRange kernel = boot_memory_kernel_range();
     uint32_t addresses[IMPORT_SET_CAPACITY];
     bool seen[IMPORT_SET_CAPACITY] = {false};
     size_t found = 0;
@@ -3435,7 +3545,7 @@ static bool program_imports_match(const ImportName *names, size_t count)
             serial_write_line(name);
 
             bool placed = from_kernel32
-                              ? address >= kernel.base && address < kernel.base + kernel.size
+                              ? k32_thunk_of(name, &expected) && address == expected
                               : module != NULL && export_by_scan(module, name, 0, &expected) &&
                                     address == expected;
             size_t index = listed != NULL ? (size_t) (listed - names) : count;

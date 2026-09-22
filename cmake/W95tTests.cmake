@@ -117,6 +117,8 @@ function(forever95_add_w95t_test id expected_sha256)
     list(APPEND expect
         "APP_EXIT: ${exit_code}${FOREVER95_LF}"
         "CHECK: process_exited PASS"
+        "CHECK: iat_no_kernel_text PASS"
+        "CHECK: via_syscall_gate PASS"
         "CHECK: boot_objects_intact PASS"
         "CHECK: process_space PASS"
         "CHECK: space_destroyed PASS"
