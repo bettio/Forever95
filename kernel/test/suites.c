@@ -152,6 +152,16 @@
 /* The module a two-program boot names its second program by. */
 #define NEXT_PROGRAM_NAME "NEXT.EXE"
 
+/*
+ * TG15: A, B, then A again, each spawned from its boot object, run to its end
+ * and reaped before the next, with a PID of its own (spec section 18.5).
+ */
+#define PROCESS_SEQUENCE_SUITE "process.sequence"
+#define PROCESS_SEQUENCE_RUNS 3
+
+/* A name no test gives a module, for the spawn that has to be refused. */
+#define MISSING_PROGRAM_NAME "NOSUCH.EXE"
+
 /* More than the M17 program has, and a table with more is a failed check. */
 #define RELOC_SITES_CAPACITY 128
 
@@ -4027,6 +4037,118 @@ static void run_fault_then_run_checks(const SuiteContext *context)
 }
 
 /*
+ * A program that is not in the catalog makes no process: nothing is taken
+ * from the pool, and no memory.
+ */
+static bool is_missing_spawn_refused(const SuiteContext *context)
+{
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    Win32Process *process = NULL;
+    pe_error_t error = PeOk;
+
+    process_spawn_error_t spawned = process_spawn_boot_object(
+        context->catalog, context->allocator, MISSING_PROGRAM_NAME, NULL, &process, &error);
+
+    return spawned == ProcessSpawnNotFound && process == NULL && process_count() == 0 &&
+           process_current() == NULL &&
+           phys_snapshot_equal(phys_snapshot(context->allocator), before);
+}
+
+/*
+ * The runs are the spec's A/B/A. Each is a new process: a PID none of the
+ * earlier ones had, a directory of its own loaded while it runs, and the only
+ * process there is, since the one before it was reaped. After each reap free
+ * memory is exactly what it was before the first spawn, and A's second run
+ * ends as its first did, placed where its first was. A program that faults
+ * counts as ending, which is what "a fault does not prevent later process
+ * creation" asks of the one after it.
+ */
+static void run_sequence_checks(const SuiteContext *context)
+{
+    static const char *const names[PROCESS_SEQUENCE_RUNS] = {
+        BOOT_APPLICATION_MODULE_NAME, NEXT_PROGRAM_NAME, BOOT_APPLICATION_MODULE_NAME};
+    static Placement placements[PROCESS_SEQUENCE_RUNS];
+    process_outcome_t outcomes[PROCESS_SEQUENCE_RUNS];
+    uint32_t exit_codes[PROCESS_SEQUENCE_RUNS];
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    bool spawned_all = true;
+    bool fresh_pids = true;
+    bool private_roots = true;
+    bool returned = true;
+    uint32_t last_pid = 0;
+
+    qemu_test_check("spawn_missing_refused", is_missing_spawn_refused(context));
+
+    for (int run = 0; run < PROCESS_SEQUENCE_RUNS; run++) {
+        Win32Process *process;
+        pe_error_t error = PeOk;
+
+        process_spawn_error_t spawned = process_spawn_boot_object(
+            context->catalog, context->allocator, names[run], NULL, &process, &error);
+
+        if (spawned != ProcessSpawnOk) {
+            if (spawned == ProcessSpawnLoadFailed) {
+                report_import_error(error);
+                reap_program();
+            }
+            spawned_all = false;
+            break;
+        }
+
+        uint32_t pid = process_id(process);
+        uint32_t root = process_space()->directory;
+        Thread *thread = process_primary_thread(process);
+        PhysRange stack = {thread->stack_base, thread->stack_size};
+
+        private_roots = private_roots && process_count() == 1 &&
+                        root != paging_kernel_space()->directory && cpu_read_cr3() == root;
+        fresh_pids = fresh_pids && pid > last_pid;
+        last_pid = pid;
+
+        placements[run] = placement_of_run();
+        run_program(stack);
+        outcomes[run] = program_outcome;
+        exit_codes[run] = process_exit_code();
+
+        private_roots = private_roots && program_space_loaded;
+
+        serial_write("PROCESS_RUN: pid=");
+        serial_write_dec(pid);
+        serial_write(" name=");
+        serial_write(names[run]);
+        serial_write(" exit=");
+        serial_write_hex8(exit_codes[run]);
+        serial_write(" image=");
+        serial_write_hex8(placements[run].image);
+        serial_write(" cr3=");
+        serial_write_hex8(root);
+        serial_putc('\n');
+
+        size_t left_mapped = reap_program();
+        PhysSnapshot after = phys_snapshot(context->allocator);
+
+        report_phys("after_reap", after);
+        returned = returned && left_mapped == 0 && phys_snapshot_equal(after, baseline) &&
+                   process_count() == 0 && cpu_read_cr3() == paging_kernel_space()->directory;
+    }
+
+    bool ended = spawned_all;
+
+    for (int run = 0; ended && run < PROCESS_SEQUENCE_RUNS; run++) {
+        ended = outcomes[run] == ProcessExited || outcomes[run] == ProcessFaulted;
+    }
+
+    qemu_test_check("sequence_ended", ended);
+    qemu_test_check("sequence_distinct_pids", spawned_all && fresh_pids);
+    qemu_test_check("sequence_private_root", spawned_all && private_roots);
+    qemu_test_check("sequence_frames", spawned_all && returned);
+    qemu_test_check("sequence_same_again", ended && outcomes[2] == outcomes[0] &&
+                                               exit_codes[2] == exit_codes[0] &&
+                                               placement_equal(&placements[2], &placements[0]));
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+}
+
+/*
  * Whatever a suite left of the program's address space goes when the suite
  * ends, with the kernel's directory loaded again. A program that was entered
  * has to have run under a directory of its own (ADR-054).
@@ -4138,6 +4260,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_seh_checks(context);
     } else if (strcmp(name, K32_RING3_SUITE) == 0) {
         run_ring3_checks(context);
+    } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {
+        run_sequence_checks(context);
     } else if (strcmp(name, K32_ENVIRONMENT_SUITE) == 0) {
         run_environment_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {

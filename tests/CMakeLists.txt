@@ -2366,6 +2366,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             PROFILE minimal
             DEFINES FAULT=${fault_number}
             OUT_VARIABLE fault_fixture)
+        if(fault_name STREQUAL "null_read")
+            set(FOREVER95_APP_RING3_NULL_FIXTURE "${fault_fixture}")
+        endif()
 
         forever95_add_qemu_test(
             NAME process.ring3_${fault_name}
@@ -2392,6 +2395,65 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "FAIL_REASON:")
     endforeach()
+
+    # TG15's acceptance (spec section 18.5): A, B and A again in one boot, each
+    # a new process with its own PID and directory, reaped before the next,
+    # with every frame back after each. B is the real explicit-DLL program, so
+    # the module registry has to start empty in each process for A's second
+    # run to be placed like its first. The second test makes A a program that
+    # faults, so creation carries on after a fault, twice (ADR-059).
+    set(FOREVER95_SEQUENCE_EXPECT
+        "TEST_BEGIN: process.sequence"
+        "CHECK: spawn_missing_refused PASS"
+        "CHECK: sequence_ended PASS"
+        "CHECK: sequence_distinct_pids PASS"
+        "CHECK: sequence_private_root PASS"
+        "CHECK: sequence_frames PASS"
+        "CHECK: sequence_same_again PASS"
+        "CHECK: boot_objects_intact PASS"
+        "TEST_RESULT: PASS")
+
+    forever95_add_qemu_test(
+        NAME process.sequence.hello
+        SUITE process.sequence
+        APP "${FOREVER95_PLAIN_APP}"
+        NEXT_APP "${FOREVER95_VC2_D02LOAD}"
+        LIBRARIES "${FOREVER95_VC2_D02LIB}"
+        LABELS "process;historical;dll"
+        EXPECT
+            ${FOREVER95_SEQUENCE_EXPECT}
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "APP_STDOUT: W95T|D02LOAD|PASS|handle=0x10000000"
+            "PROCESS_RUN: pid=1 name=APP.EXE exit=00000000 image=00400000"
+            "PROCESS_RUN: pid=2 name=NEXT.EXE exit=00000000 image=00400000"
+            "PROCESS_RUN: pid=3 name=APP.EXE exit=00000000 image=00400000"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME process.sequence.fault
+        SUITE process.sequence
+        APP "${FOREVER95_APP_RING3_NULL_FIXTURE}"
+        NEXT_APP "${FOREVER95_PLAIN_APP}"
+        LABELS "process;mm"
+        EXPECT
+            ${FOREVER95_SEQUENCE_EXPECT}
+            "USER_EXCEPTION: pid=1 tid="
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "USER_EXCEPTION: pid=3 tid="
+            "PROCESS_EXIT: pid=3 reason=exception code=C0000005"
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "PROCESS_RUN: pid=2 name=NEXT.EXE exit=00000000 image=00400000"
+            "PROCESS_RUN: pid=3 name=APP.EXE exit=C0000005"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 endif()
 
 if(FOREVER95_AUDIT_PE_FILES AND FOREVER95_FIXTURE_OBJDUMP)
