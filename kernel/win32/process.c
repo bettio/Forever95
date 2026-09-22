@@ -76,7 +76,7 @@ static ModuleRegistry process_module_registry;
  */
 #define PROCESS_IMAGE_PATH "C:\\APP.EXE"
 
-static char process_command_line_text[] = PROCESS_IMAGE_PATH;
+static const char process_command_line_text[] = PROCESS_IMAGE_PATH;
 static char process_module_path_text[] = PROCESS_IMAGE_PATH;
 
 /*
@@ -84,8 +84,24 @@ static char process_module_path_text[] = PROCESS_IMAGE_PATH;
  * block. The trailing NUL the compiler adds is that empty entry, so the block
  * ends in two zero bytes without one being written here twice.
  */
-static char process_environment_block[] = "PATH=C:\\\0"
-                                          "TEMP=C:\\TEMP\0";
+static const char process_environment_block[] = "PATH=C:\\\0"
+                                                "TEMP=C:\\TEMP\0";
+
+/*
+ * The program is handed pointers to its command line and environment, so both
+ * live in its own memory rather than the kernel's: one page of a reservation
+ * just below the thread blocks, where lowest-fit placement never reaches, so
+ * no DLL, stack or allocation moves for it (ADR-057). Each process gets fresh
+ * copies, which it may change in place.
+ */
+#define PARAMETERS_COMMAND_LINE PROCESS_PARAMETERS_BASE
+#define PARAMETERS_ENVIRONMENT (PROCESS_PARAMETERS_BASE + sizeof(process_command_line_text))
+
+_Static_assert(PROCESS_PARAMETERS_BASE + PROCESS_PARAMETERS_SIZE == THREAD_TIB_AREA_BASE,
+               "the process parameters sit just below the thread blocks");
+_Static_assert(sizeof(process_command_line_text) + sizeof(process_environment_block) <=
+                   VM_PAGE_SIZE,
+               "the process parameters fit their page");
 
 void process_startup(void);
 
@@ -240,6 +256,26 @@ const Win32HandleEntry *process_find_handle(uint32_t handle)
     return win32_handle_lookup(&process_handles, handle);
 }
 
+/* Written through their own addresses: the space is the loaded one by now. */
+static bool place_parameters(AddressSpace *space)
+{
+    uint32_t base;
+
+    if (address_space_reserve(space, PROCESS_PARAMETERS_BASE, PROCESS_PARAMETERS_SIZE,
+                              RegionReservation, PAGE_READWRITE, &base) != RegionsOk ||
+        address_space_commit(space, base, VM_PAGE_SIZE, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk) {
+        return false;
+    }
+
+    memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, process_command_line_text,
+           sizeof(process_command_line_text));
+    memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, process_environment_block,
+           sizeof(process_environment_block));
+
+    return true;
+}
+
 bool process_create_space(PhysAllocator *allocator)
 {
     if (process_has_space) {
@@ -253,7 +289,7 @@ bool process_create_space(PhysAllocator *allocator)
     process_has_space = true;
     paging_activate(&process_address_space_state.vm);
 
-    return true;
+    return place_parameters(&process_address_space_state);
 }
 
 size_t process_destroy_space(void)
@@ -306,7 +342,7 @@ ModuleRegistry *process_modules(void)
 
 char *process_command_line(void)
 {
-    return process_command_line_text;
+    return (char *) (uintptr_t) PARAMETERS_COMMAND_LINE;
 }
 
 const char *process_module_path(void)
@@ -316,7 +352,7 @@ const char *process_module_path(void)
 
 char *process_environment(void)
 {
-    return process_environment_block;
+    return (char *) (uintptr_t) PARAMETERS_ENVIRONMENT;
 }
 
 uint32_t process_image_base(void)

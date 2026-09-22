@@ -1909,6 +1909,21 @@ static void run_metadata_checks(const SuiteContext *context)
     const size_t metadata_checks_len = sizeof(metadata_checks) / sizeof(metadata_checks[0]);
 
     run_self_checking_application(context, metadata_checks, metadata_checks_len);
+
+    /*
+     * The program was handed both pointers, so both have to be in its own
+     * memory, in one page it may write, and nowhere the kernel keeps its own
+     * data (ADR-057).
+     */
+    uint32_t command_line = (uint32_t) (uintptr_t) k32_GetCommandLineA();
+    uint32_t environment = (uint32_t) (uintptr_t) k32_GetEnvironmentStrings();
+    uint32_t flags = 0;
+
+    qemu_test_check("process_params_in_arena",
+                    command_line == PROCESS_PARAMETERS_BASE && environment > command_line &&
+                        environment < PROCESS_PARAMETERS_BASE + VM_PAGE_SIZE &&
+                        vm_lookup(process_space(), command_line, NULL, &flags) &&
+                        flags == (VmPagePresent | VmPageWritable | VmPageUser));
 }
 
 /*

@@ -23,6 +23,13 @@ extern "C" {
 #include "thread_pool.h"
 #include "vm.h"
 
+/*
+ * The reservation holding the command line and environment block, just below
+ * the thread blocks at the top of the private arena (ADR-057).
+ */
+#define PROCESS_PARAMETERS_BASE 0x7FFD0000U
+#define PROCESS_PARAMETERS_SIZE 0x00010000U
+
 typedef enum
 {
     ProcessExited,
@@ -188,8 +195,8 @@ RegionMap *process_memory(void);
 /**
  * @brief The command line the program sees
  *
- * Process owned, stable, and never freed. Writable, because a program is
- * entitled to parse it in place.
+ * In the program's own memory, stable, and never freed while the space
+ * lasts. Writable, because a program is entitled to parse it in place.
  */
 char *process_command_line(void);
 
@@ -200,6 +207,8 @@ const char *process_module_path(void);
 
 /**
  * @brief The environment block, as NAME=VALUE entries ending in a second NUL
+ *
+ * In the program's own memory, beside the command line.
  */
 char *process_environment(void);
 

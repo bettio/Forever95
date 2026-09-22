@@ -1278,6 +1278,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: module_invalid PASS"
             "CHECK: stack_balance PASS"
             "CHECK: kernel_stack_restored PASS"
+            "CHECK: process_params_in_arena PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
