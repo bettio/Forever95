@@ -1649,23 +1649,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # A committed page with no access is not present, so reading it faults
-    # (ADR-055). An application fault still stops the kernel, so this is a
-    # negative test: the fault has to be a page fault, on a read from ring 3,
-    # of a page that is not present, in the private arena.
+    # (ADR-055): a page fault, on a read from ring 3, of a page that is not
+    # present, in the private arena. The fault ends that program and nothing
+    # else, so a second program then runs to its own exit in the same boot,
+    # and every frame of the first has come back in between (ADR-058).
     forever95_add_qemu_test(
         NAME mm.noaccess_fault
-        SUITE k32.exitprocess
+        SUITE process.fault_then_run
         APP "${FOREVER95_APP_NOACCESS_FIXTURE}"
-        LABELS "mm;negative"
-        EXPECT_FAILURE
+        NEXT_APP "${FOREVER95_APP_FIXTURE}"
+        LABELS "mm;process"
         EXPECT
             "APP: entered"
-            "CPU_EXCEPTION: #PF"
-            "ERROR_CODE: 00000004"
+            "USER_EXCEPTION: pid=1 tid="
+            " vector=0E eip="
+            " error=00000004 cr2="
             "access=read present=0 cpl=3 region=private"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+            "CHECK: next_program_found PASS"
+            "CHECK: first_faulted PASS"
+            "CHECK: fault_reclaimed PASS"
+            "APP_STDOUT: FOREVER95-DATA-MARKER"
+            "APP_EXIT: 42"
+            "CHECK: good_after_fault PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
         REJECT
-            "APP_EXIT:"
-            "TEST_RESULT: PASS")
+            "CPU_EXCEPTION:"
+            "PANIC:"
+            "FAIL_REASON:")
 
     # M12: SEH registration as compiled code does it, through FS. The chain head
     # is printed before and after, and the filter's two diagnostics are matched

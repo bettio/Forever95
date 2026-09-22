@@ -10,6 +10,9 @@
 # APP.EXE, on both boot paths: the kernel finds modules by those names once
 # there is more than one.
 #
+# NEXT_APP names a second program for a suite that runs two in one boot. It
+# goes in as a module called NEXT.EXE.
+#
 # LIBRARIES lists DLL files, each packaged as a further module named after its
 # own file name (ADR-042), which is why those names must be the ones the
 # program imports. MEMORY is the guest RAM in MiB; the default is the
@@ -20,7 +23,7 @@
 # one every test runs on (ADR-053).
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;INPUT;MEMORY;ALSO_CPU"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE" "NAME;SUITE;APP;NEXT_APP;INPUT;MEMORY;ALSO_CPU"
         "EXPECT;REJECT;LABELS;LIBRARIES" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -65,6 +68,9 @@ function(forever95_add_qemu_test)
         if(TEST_APP)
             string(APPEND FOREVER95_MODULE_LINE "    module /boot/APP.EXE APP.EXE\n")
         endif()
+        if(TEST_NEXT_APP)
+            string(APPEND FOREVER95_MODULE_LINE "    module /boot/NEXT.EXE NEXT.EXE\n")
+        endif()
         if(TEST_INPUT)
             string(APPEND FOREVER95_MODULE_LINE "    module /boot/STDIN.TXT STDIN.TXT\n")
         endif()
@@ -81,6 +87,12 @@ function(forever95_add_qemu_test)
             set(copy_app_command
                 ${CMAKE_COMMAND} -E copy "${TEST_APP}" "${iso_root}/boot/APP.EXE")
             list(APPEND iso_inputs "${TEST_APP}")
+        endif()
+        set(copy_next_command ${CMAKE_COMMAND} -E true)
+        if(TEST_NEXT_APP)
+            set(copy_next_command
+                ${CMAKE_COMMAND} -E copy "${TEST_NEXT_APP}" "${iso_root}/boot/NEXT.EXE")
+            list(APPEND iso_inputs "${TEST_NEXT_APP}")
         endif()
         set(copy_input_command ${CMAKE_COMMAND} -E true)
         if(TEST_INPUT)
@@ -100,6 +112,7 @@ function(forever95_add_qemu_test)
             COMMAND ${CMAKE_COMMAND} -E copy
                     $<TARGET_FILE:kernel.elf> "${iso_root}/boot/kernel.elf"
             COMMAND ${copy_app_command}
+            COMMAND ${copy_next_command}
             COMMAND ${copy_input_command}
             ${copy_library_commands}
             COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
@@ -124,10 +137,13 @@ function(forever95_add_qemu_test)
         # A lone application keeps its bare path, the way it always has been
         # passed, since the kernel takes a single module as the program.
         set(initrd "")
-        if(TEST_APP AND (TEST_INPUT OR TEST_LIBRARIES))
+        if(TEST_APP AND (TEST_NEXT_APP OR TEST_INPUT OR TEST_LIBRARIES))
             set(initrd "${TEST_APP} APP.EXE")
         elseif(TEST_APP)
             set(initrd "${TEST_APP}")
+        endif()
+        if(TEST_NEXT_APP)
+            string(APPEND initrd ",${TEST_NEXT_APP} NEXT.EXE")
         endif()
         if(TEST_INPUT)
             string(APPEND initrd ",${TEST_INPUT} STDIN.TXT")

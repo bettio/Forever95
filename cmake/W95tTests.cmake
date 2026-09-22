@@ -19,7 +19,8 @@ set(FOREVER95_W95T_REJECT
     "K32_UNIMPLEMENTED:"
     "APP: fault"
     "PANIC:"
-    "CPU_EXCEPTION:")
+    "CPU_EXCEPTION:"
+    "USER_EXCEPTION:")
 
 # forever95_add_w95t_test adds w95t.<id> for REF/OSR2/BIN/<ID>.EXE.
 #

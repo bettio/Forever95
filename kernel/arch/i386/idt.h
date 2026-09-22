@@ -33,6 +33,9 @@ extern "C" {
 
 typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
+/* Never returns: a fault in ring 3 ends whatever was running there. */
+typedef void (*idt_user_fault_handler_t)(const TrapFrame *frame, uint32_t cr2);
+
 /**
  * @brief Install handlers for the CPU exception vectors
  */
@@ -73,6 +76,25 @@ bool idt_expected_frame(TrapFrame *frame_out);
  * @param handler Called with the frame of every INT 30h
  */
 void idt_set_syscall_handler(idt_syscall_handler_t handler);
+
+/**
+ * @brief Name the function that takes over an exception raised in ring 3
+ *
+ * An exception in ring 0 is the kernel's own failure and stays fatal. One
+ * raised by a program is that program's, and goes to this handler instead,
+ * which must not return (protected-runtime spec section 15).
+ *
+ * @param handler Called with the frame and, for a page fault, CR2
+ */
+void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
+
+/**
+ * @brief Spell out a page fault's error code and address on the log
+ *
+ * The PAGE_FAULT line the fault report prints, for a handler that reports a
+ * program's page fault itself.
+ */
+void idt_report_page_fault(const TrapFrame *frame, uint32_t cr2);
 
 #endif /* __ASSEMBLER__ */
 

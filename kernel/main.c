@@ -21,6 +21,7 @@
 #include "phys.h"
 #include "physmap.h"
 #include "pic.h"
+#include "process.h"
 #include "qemu_test.h"
 #include "serial.h"
 #include "suites.h"
@@ -220,6 +221,7 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     tss_init();
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
+    idt_set_user_fault_handler(process_fault);
     pic_init();
 
     qemu_test_check("gdt", gdt_is_installed());

@@ -20,6 +20,7 @@ PASS_MARKER = "TEST_RESULT: PASS"
 FAIL_MARKER = "TEST_RESULT: FAIL"
 PANIC_MARKER = "PANIC:"
 EXCEPTION_MARKER = "CPU_EXCEPTION:"
+USER_EXCEPTION_MARKER = "USER_EXCEPTION:"
 
 
 def build_command(args):
@@ -102,7 +103,7 @@ def evaluate(output, timed_out, expect, reject, expect_failure):
     def asserted(marker):
         return any(marker in wanted for wanted in expect)
 
-    for marker in (FAIL_MARKER, PANIC_MARKER, EXCEPTION_MARKER):
+    for marker in (FAIL_MARKER, PANIC_MARKER, EXCEPTION_MARKER, USER_EXCEPTION_MARKER):
         if marker in output and not asserted(marker) and not expect_failure:
             failures.append(f"guest reported {marker}")
 

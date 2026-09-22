@@ -140,6 +140,7 @@ static void (*const irq_stubs[PIC_VECTORS_LEN])(void) = {
 void syscall_stub(void);
 
 static idt_syscall_handler_t syscall_handler;
+static idt_user_fault_handler_t user_fault_handler;
 
 static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
 {
@@ -157,7 +158,7 @@ static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attr
  * can be read without the Intel manual: what was attempted, whether a page
  * was there at all, from which ring, and which arena the address is in.
  */
-static void report_page_fault(const TrapFrame *frame, uint32_t cr2)
+void idt_report_page_fault(const TrapFrame *frame, uint32_t cr2)
 {
     serial_write("PAGE_FAULT: cr2=");
     serial_write_hex8(cr2);
@@ -196,7 +197,7 @@ static void report_fault(const TrapFrame *frame)
         serial_write_hex8(cr2);
         serial_putc('\n');
 
-        report_page_fault(frame, cr2);
+        idt_report_page_fault(frame, cr2);
     }
 }
 
@@ -211,6 +212,15 @@ void exception_handle(const TrapFrame *frame)
         qemu_test_check("idt_dispatch", true);
 
         return;
+    }
+
+    /*
+     * The selector the CPU pushed says which ring was running, so a fault in
+     * the kernel is never mistaken for a program's (protected-runtime spec
+     * section 23, invariant 12).
+     */
+    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) != 0 && user_fault_handler != NULL) {
+        user_fault_handler(frame, frame->vector == PAGE_FAULT_VECTOR ? cpu_read_cr2() : 0);
     }
 
     report_fault(frame);
@@ -237,6 +247,11 @@ void trap_dispatch(TrapFrame *frame)
 void idt_set_syscall_handler(idt_syscall_handler_t handler)
 {
     syscall_handler = handler;
+}
+
+void idt_set_user_fault_handler(idt_user_fault_handler_t handler)
+{
+    user_fault_handler = handler;
 }
 
 void idt_init(void)

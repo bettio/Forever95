@@ -142,6 +142,11 @@
 
 #define PROCESS_REPEAT_CYCLES 3
 
+#define FAULT_THEN_RUN_SUITE "process.fault_then_run"
+
+/* The module a two-program boot names its second program by. */
+#define NEXT_PROGRAM_NAME "NEXT.EXE"
+
 /* More than the M17 program has, and a table with more is a failed check. */
 #define RELOC_SITES_CAPACITY 128
 
@@ -1693,7 +1698,8 @@ static bool is_process_space_loaded(void)
            cpu_read_cr3() == space->directory;
 }
 
-static bool start_program(const SuiteContext *context, PhysRange *stack_out)
+static bool start_program_object(const SuiteContext *context, const BootObject *program,
+                                 PhysRange *stack_out)
 {
     const BootObject *application;
 
@@ -1701,7 +1707,8 @@ static bool start_program(const SuiteContext *context, PhysRange *stack_out)
         return false;
     }
 
-    pe_error_t error = load_application(context, application, stack_out);
+    pe_error_t error =
+        load_application(context, program != NULL ? program : application, stack_out);
 
     if (error != PeOk) {
         report_import_error(error);
@@ -1711,6 +1718,11 @@ static bool start_program(const SuiteContext *context, PhysRange *stack_out)
     program_ready_memory = phys_snapshot(context->allocator);
 
     return true;
+}
+
+static bool start_program(const SuiteContext *context, PhysRange *stack_out)
+{
+    return start_program_object(context, NULL, stack_out);
 }
 
 /*
@@ -1835,6 +1847,9 @@ static bool imports_use_thunks(uint32_t *kernel32_slots)
     return clean;
 }
 
+/* How the last program run ended. */
+static process_outcome_t program_outcome;
+
 static bool run_program(PhysRange stack)
 {
     uint32_t esp_before = cpu_stack_pointer();
@@ -1850,6 +1865,8 @@ static bool run_program(PhysRange stack)
 
     Thread *thread = thread_current();
     process_outcome_t outcome = process_run_image(thread, loaded_image.entry_point);
+
+    program_outcome = outcome;
 
     program_space_loaded = program_space_loaded && is_process_space_loaded();
 
@@ -3978,6 +3995,42 @@ static void run_repeat_checks(const SuiteContext *context)
 }
 
 /*
+ * TG14: a program that faults in ring 3 ends, and only it. Its space is
+ * reclaimed like any other's, to the byte, and a second program then loads
+ * and runs to its own exit in the same boot.
+ */
+static void run_fault_then_run_checks(const SuiteContext *context)
+{
+    const BootObject *next = boot_objects_find(context->catalog, NEXT_PROGRAM_NAME);
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    PhysRange stack;
+
+    qemu_test_check("next_program_found", next != NULL);
+
+    bool faulted =
+        start_program(context, &stack) && !run_program(stack) && program_outcome == ProcessFaulted;
+
+    qemu_test_check("first_faulted", faulted);
+
+    uint32_t tid = thread_current() != NULL ? thread_current()->tid : 0;
+    size_t left_mapped = process_destroy_space();
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_fault", after);
+    qemu_test_check("fault_reclaimed", left_mapped == 0 && phys_snapshot_equal(after, baseline) &&
+                                           tid != 0 && thread_find(tid) == NULL &&
+                                           cpu_read_cr3() == paging_kernel_space()->directory);
+
+    if (next == NULL) {
+        return;
+    }
+
+    bool exited = start_program_object(context, next, &stack) && run_program(stack);
+
+    qemu_test_check("good_after_fault", exited && program_outcome == ProcessExited);
+}
+
+/*
  * Whatever a suite left of the program's address space goes when the suite
  * ends, with the kernel's directory loaded again. A program that was entered
  * has to have run under a directory of its own (ADR-054).
@@ -4035,6 +4088,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_page_fault_reserved_check();
     } else if (strcmp(name, KERNEL_STACK_GUARD_SUITE) == 0) {
         run_kernel_stack_guard_check();
+    } else if (strcmp(name, FAULT_THEN_RUN_SUITE) == 0) {
+        run_fault_then_run_checks(context);
     } else if (strcmp(name, CONTEXT_SWITCH_SUITE) == 0) {
         run_context_switch_checks(context);
     } else if (strcmp(name, INPUT_MODULE_SUITE) == 0) {

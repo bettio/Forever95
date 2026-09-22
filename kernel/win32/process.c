@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "char_device.h"
 #include "handles.h"
+#include "idt.h"
 #include "k32_image.h"
 #include "k32_registry.h"
 #include "kernel32.h"
@@ -31,6 +32,7 @@ struct Win32Process
     uint32_t exit_code;
     bool running;
     bool failed;
+    bool faulted;
     bool detaching;
 };
 
@@ -529,6 +531,7 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
 {
     process_state.exit_code = 0;
     process_state.failed = false;
+    process_state.faulted = false;
     process_state.detaching = false;
     process_state.running = true;
 
@@ -541,6 +544,10 @@ process_outcome_t process_run_image(Thread *thread, uint32_t entry)
     thread_run(thread);
 
     process_state.running = false;
+
+    if (process_state.faulted) {
+        return ProcessFaulted;
+    }
 
     return process_state.failed ? ProcessFailed : ProcessExited;
 }
@@ -626,6 +633,104 @@ __attribute__((noreturn)) void process_abort(const char *reason)
      * none: the program did not terminate, it was stopped.
      */
     process_state.failed = true;
+
+    thread_exit();
+}
+
+/* The process is the only one there is until process objects exist (TG15). */
+#define PROCESS_ID 1U
+
+#define VECTOR_DIVIDE_ERROR 0x00U
+#define VECTOR_INVALID_OPCODE 0x06U
+#define VECTOR_GENERAL_PROTECTION 0x0DU
+#define VECTOR_PAGE_FAULT 0x0EU
+
+/*
+ * Exception codes as Win32 reports them. A #GP with a privileged or port
+ * instruction at the faulting address is the one case told apart: it is what
+ * a program trying cli, sti, hlt or in/out gets on Windows 95.
+ */
+#define STATUS_ACCESS_VIOLATION 0xC0000005U
+#define STATUS_ILLEGAL_INSTRUCTION 0xC000001DU
+#define STATUS_INTEGER_DIVIDE_BY_ZERO 0xC0000094U
+#define STATUS_PRIVILEGED_INSTRUCTION 0xC0000096U
+
+static bool is_privileged_opcode(uint8_t opcode)
+{
+    return opcode == 0xFA || opcode == 0xFB || opcode == 0xF4 ||
+           (opcode >= 0xE4 && opcode <= 0xE7) || (opcode >= 0xEC && opcode <= 0xEF) ||
+           (opcode >= 0x6C && opcode <= 0x6F);
+}
+
+static uint32_t exception_code(const TrapFrame *frame)
+{
+    uint8_t opcode;
+
+    switch (frame->vector) {
+    case VECTOR_DIVIDE_ERROR:
+        return STATUS_INTEGER_DIVIDE_BY_ZERO;
+
+    case VECTOR_INVALID_OPCODE:
+        return STATUS_ILLEGAL_INSTRUCTION;
+
+    case VECTOR_GENERAL_PROTECTION:
+        if (process_space() != NULL &&
+            user_copy_from(process_space(), &opcode, frame->eip, sizeof(opcode)) &&
+            is_privileged_opcode(opcode)) {
+            return STATUS_PRIVILEGED_INSTRUCTION;
+        }
+        return STATUS_ACCESS_VIOLATION;
+
+    default:
+        return STATUS_ACCESS_VIOLATION;
+    }
+}
+
+static void write_hex2(uint32_t value)
+{
+    static const char digits[] = "0123456789ABCDEF";
+
+    serial_putc(digits[(value >> 4) & 0xFU]);
+    serial_putc(digits[value & 0xFU]);
+}
+
+__attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr2)
+{
+    const Thread *thread = thread_current();
+    uint32_t code = exception_code(frame);
+
+    process_flush_output();
+
+    serial_write("USER_EXCEPTION: pid=");
+    serial_write_dec(PROCESS_ID);
+    serial_write(" tid=");
+    serial_write_dec(thread != NULL ? thread->tid : 0);
+    serial_write(" vector=");
+    write_hex2(frame->vector);
+    serial_write(" eip=");
+    serial_write_hex8(frame->eip);
+    serial_write(" error=");
+    serial_write_hex8(frame->error_code);
+    serial_write(" cr2=");
+    serial_write_hex8(cr2);
+    serial_putc('\n');
+
+    if (frame->vector == VECTOR_PAGE_FAULT) {
+        idt_report_page_fault(frame, cr2);
+    }
+
+    serial_write("PROCESS_EXIT: pid=");
+    serial_write_dec(PROCESS_ID);
+    serial_write(" reason=exception code=");
+    serial_write_hex8(code);
+    serial_putc('\n');
+
+    if (!process_state.running) {
+        panic("a ring 3 exception was raised with no process running");
+    }
+
+    process_state.exit_code = code;
+    process_state.faulted = true;
 
     thread_exit();
 }

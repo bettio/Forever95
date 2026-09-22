@@ -34,7 +34,8 @@ extern "C" {
 typedef enum
 {
     ProcessExited,
-    ProcessFailed
+    ProcessFailed,
+    ProcessFaulted
 } process_outcome_t;
 
 /**
@@ -294,7 +295,8 @@ void process_flush_output(void);
  *
  * @param thread The process's primary thread, not yet run
  * @param entry ImageBase + AddressOfEntryPoint
- * @return ProcessExited, or ProcessFailed if the program reached an entry
+ * @return ProcessExited, ProcessFaulted if it raised an exception, or
+ *         ProcessFailed if the program reached an entry
  *         point that exists only so that images load
  */
 process_outcome_t process_run_image(Thread *thread, uint32_t entry);
@@ -328,6 +330,20 @@ uint32_t process_exit_code(void);
  * the call and where the program was entered is abandoned.
  */
 void process_exit(uint32_t code);
+
+/**
+ * @brief End the process for an exception its code raised in ring 3
+ *
+ * The program's own failure, not the kernel's: the fault is reported with
+ * USER_EXCEPTION: and PROCESS_EXIT: (protected-runtime spec section 15.2), the
+ * process ends with the exception code as its status, and the kernel carries
+ * on. No DLL hears about it, and no handler of the program's runs: SEH is
+ * later work (section 15.4).
+ *
+ * @param frame The frame the exception arrived with
+ * @param cr2 The faulting address, for a page fault
+ */
+__attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr2);
 
 /**
  * @brief Report a Win32 entry point that exists only so images load
