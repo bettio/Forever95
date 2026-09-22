@@ -67,23 +67,25 @@ typedef enum
 } thread_error_t;
 
 /**
- * @brief Create a process's first thread, with everything it owns
+ * @brief Create a thread of a process, with everything it owns
  *
  * Takes a pool slot, maps the slot's kernel stack, reserves and commits a user
- * stack, and commits a thread block page, which is filled in through its own
- * address: the process's space must be the loaded one.
+ * stack, and commits the first free thread block page, which is filled in
+ * through its own address: the process's space must be the loaded one. The
+ * first thread of a process is its primary one; any other is created the same
+ * way and owns the same things.
  *
- * The stack takes the lowest free slot in the private arena, so this runs
- * after the program and its DLLs are placed, which leaves their preferred
- * bases and the slots just above the program to them (ADR-054).
+ * The stack takes the lowest free slot in the private arena, so the primary
+ * thread is created after the program and its DLLs are placed, which leaves
+ * their preferred bases and the slots just above the program to them
+ * (ADR-054).
  *
  * @param process The owning process
  * @param space Its private arena
  * @param[out] thread_out Receives the thread, ThreadNew
  * @return ThreadOk, or why nothing was created
  */
-thread_error_t thread_create_primary(Win32Process *process, AddressSpace *space,
-                                     Thread **thread_out);
+thread_error_t thread_create(Win32Process *process, AddressSpace *space, Thread **thread_out);
 
 /**
  * @brief Give back everything a thread owns, then its slot

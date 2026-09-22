@@ -1496,12 +1496,74 @@ static uint32_t live_ring0_stack(void)
     return esp0;
 }
 
+/*
+ * Left alive on purpose: reaping the process has to destroy every thread it
+ * has, not only the current one (finish_program).
+ */
+static uint32_t second_thread_tid;
+static KernelStack second_thread_kernel_stack;
+
+/*
+ * A second thread of the same process owns its own copy of everything the
+ * first one does: the next kernel stack slot, the next thread block page, and
+ * a user stack of its own in the same arena.
+ */
+static void run_second_thread_checks(const Thread *primary)
+{
+    Thread *thread;
+
+    if (thread_create(process_current(), process_address_space(), &thread) != ThreadOk) {
+        qemu_test_check("thread_second", false);
+        return;
+    }
+
+    PhysRange stack = {thread->stack_base, thread->stack_size};
+    PhysRange block = {thread->tib, VM_PAGE_SIZE};
+    uint32_t flags;
+
+    serial_write("DEBUG: second_thread_block=");
+    serial_write_hex8(thread->tib);
+    serial_putc('\n');
+    write_debug_range("second_kernel_stack",
+                      (PhysRange) {thread->kernel_stack.base,
+                                   thread->kernel_stack.top - thread->kernel_stack.base});
+
+    qemu_test_check("thread_second",
+                    thread->tid != primary->tid && thread_find(thread->tid) == thread &&
+                        thread->state == ThreadNew && thread->process == primary->process);
+    qemu_test_check("thread_second_kernel_stack",
+                    is_kernel_stack_slot(thread->kernel_stack) &&
+                        thread->kernel_stack.base ==
+                            primary->kernel_stack.base + KERNEL_STACK_SLOT_SIZE);
+    qemu_test_check("thread_second_block",
+                    thread->tib == THREAD_TIB_AREA_BASE + VM_PAGE_SIZE &&
+                        regions_is_committed(process_memory(), block) &&
+                        vm_lookup(process_space(), thread->tib, NULL, &flags) &&
+                        flags == (VmPagePresent | VmPageWritable | VmPageUser));
+    qemu_test_check("thread_second_stack",
+                    stack.size == THREAD_STACK_SIZE &&
+                        regions_is_committed(process_memory(), stack) &&
+                        (stack.base >= primary->stack_base + primary->stack_size ||
+                         stack.base + stack.size <= primary->stack_base));
+
+    /* Its block describes its own stack, and the first thread's is untouched. */
+    const Win32ThreadBlock *second = (const Win32ThreadBlock *) (uintptr_t) thread->tib;
+    qemu_test_check("thread_second_tib", second->exception_list == 0xFFFFFFFFU &&
+                                             second->stack_high == stack.base + stack.size &&
+                                             second->stack_low == stack.base &&
+                                             second->last_error == ERROR_SUCCESS &&
+                                             read_thread_field(4) != second->stack_high);
+
+    second_thread_tid = thread->tid;
+    second_thread_kernel_stack = thread->kernel_stack;
+}
+
 static void run_thread_checks(const SuiteContext *context)
 {
     Thread *thread;
 
     if (!prepare_modules(context, NULL) ||
-        thread_create_primary(process_current(), process_address_space(), &thread) != ThreadOk) {
+        thread_create(process_current(), process_address_space(), &thread) != ThreadOk) {
         qemu_test_check("app_stack", false);
         return;
     }
@@ -1544,6 +1606,8 @@ static void run_thread_checks(const SuiteContext *context)
     thread_set_last_error(ERROR_INVALID_PARAMETER);
     qemu_test_check("last_error_per_thread", read_thread_field(12) == ERROR_INVALID_PARAMETER &&
                                                  thread_last_error() == ERROR_INVALID_PARAMETER);
+
+    run_second_thread_checks(thread);
 }
 
 /*
@@ -4401,6 +4465,13 @@ static void finish_program(const SuiteContext *context)
         qemu_test_check("thread_destroyed",
                         thread_find(tid) == NULL && thread_current() == NULL &&
                             !vm_lookup(paging_kernel_space(), kernel_stack.base, NULL, NULL));
+    }
+
+    if (second_thread_tid != 0) {
+        qemu_test_check(
+            "thread_second_destroyed",
+            thread_find(second_thread_tid) == NULL &&
+                !vm_lookup(paging_kernel_space(), second_thread_kernel_stack.base, NULL, NULL));
     }
 
     if (program_entered) {

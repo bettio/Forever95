@@ -642,7 +642,7 @@ void process_flush_output(void)
 thread_error_t process_create_primary_thread(void)
 {
     Win32Process *process = current();
-    thread_error_t error = thread_create_primary(process, &process->space, &process->primary);
+    thread_error_t error = thread_create(process, &process->space, &process->primary);
 
     if (error == ThreadOk) {
         thread_make_current(process->primary);

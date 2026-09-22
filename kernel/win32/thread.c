@@ -102,8 +102,7 @@ static void fill_block(Thread *thread)
     block->last_error = ERROR_SUCCESS;
 }
 
-thread_error_t thread_create_primary(Win32Process *process, AddressSpace *space,
-                                     Thread **thread_out)
+thread_error_t thread_create(Win32Process *process, AddressSpace *space, Thread **thread_out)
 {
     Thread *thread;
 
