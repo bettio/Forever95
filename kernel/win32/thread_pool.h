@@ -52,7 +52,9 @@ typedef enum
 {
     ThreadWaitNone,
     ThreadWaitThread,
-    ThreadWaitSection
+    ThreadWaitSection,
+    /* GetMessageA with nothing to retrieve, until a message or a timer's time (ADR-073). */
+    ThreadWaitMessage
 } thread_wait_kind_t;
 
 /*

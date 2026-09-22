@@ -1,0 +1,263 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "gui_queue.h"
+
+#include <stddef.h>
+
+#include "libk.h"
+
+void gui_queue_init(GuiQueue *queue, uint32_t pid, uint32_t tid)
+{
+    memset(queue, 0, sizeof(*queue));
+    queue->used = true;
+    queue->pid = pid;
+    queue->tid = tid;
+    queue->next_thread_timer = GUI_QUEUE_THREAD_TIMER_BASE;
+}
+
+bool gui_queue_post(GuiQueue *queue, const MSG *message)
+{
+    if (queue->posted_count == GUI_QUEUE_POSTED_CAPACITY) {
+        return false;
+    }
+
+    uint32_t slot = (queue->posted_head + queue->posted_count) % GUI_QUEUE_POSTED_CAPACITY;
+
+    queue->posted[slot] = *message;
+    queue->posted_count++;
+
+    return true;
+}
+
+void gui_queue_quit(GuiQueue *queue, uint32_t code)
+{
+    if (!queue->quit) {
+        queue->quit = true;
+        queue->quit_code = code;
+    }
+}
+
+static GuiTimer *find_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id)
+{
+    for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
+        GuiTimer *timer = &queue->timers[index];
+
+        if (timer->used && timer->hwnd == hwnd && timer->id == id) {
+            return timer;
+        }
+    }
+
+    return NULL;
+}
+
+static uint32_t thread_timer_id(GuiQueue *queue)
+{
+    for (;;) {
+        uint32_t id = queue->next_thread_timer++;
+
+        if (id != 0 && find_timer(queue, 0, id) == NULL) {
+            return id;
+        }
+    }
+}
+
+bool gui_queue_set_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id, uint32_t procedure,
+                         uint32_t period, uint32_t now, uint32_t *id_out)
+{
+    GuiTimer *timer = hwnd != 0 ? find_timer(queue, hwnd, id) : NULL;
+
+    for (uint32_t index = 0; timer == NULL && index < GUI_QUEUE_TIMER_CAPACITY; index++) {
+        if (!queue->timers[index].used) {
+            timer = &queue->timers[index];
+        }
+    }
+
+    if (timer == NULL) {
+        return false;
+    }
+
+    if (hwnd == 0) {
+        id = thread_timer_id(queue);
+    }
+    if (period == 0) {
+        period = 1;
+    }
+
+    timer->used = true;
+    timer->hwnd = hwnd;
+    timer->id = id;
+    timer->procedure = procedure;
+    timer->period = period;
+    timer->due = now + period;
+    *id_out = id;
+
+    return true;
+}
+
+bool gui_queue_kill_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id)
+{
+    GuiTimer *timer = find_timer(queue, hwnd, id);
+
+    if (timer == NULL) {
+        return false;
+    }
+
+    timer->used = false;
+
+    return true;
+}
+
+void gui_queue_kill_window_timers(GuiQueue *queue, uint32_t hwnd)
+{
+    for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
+        if (queue->timers[index].used && queue->timers[index].hwnd == hwnd) {
+            queue->timers[index].used = false;
+        }
+    }
+}
+
+/* Ticks wrap; a due time within half the range behind now has passed. */
+static bool has_passed(uint32_t due, uint32_t now)
+{
+    return (int32_t) (now - due) >= 0;
+}
+
+bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out)
+{
+    bool found = false;
+
+    for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
+        const GuiTimer *timer = &queue->timers[index];
+
+        if (timer->used && (!found || (int32_t) (timer->due - *due_out) < 0)) {
+            *due_out = timer->due;
+            found = true;
+        }
+    }
+
+    return found;
+}
+
+bool gui_update_pending(const GuiWindow *window)
+{
+    return window->update.right > window->update.left && window->update.bottom > window->update.top;
+}
+
+static bool in_range(const GuiFilter *filter, uint32_t message)
+{
+    return (filter->first == 0 && filter->last == 0) ||
+           (message >= filter->first && message <= filter->last);
+}
+
+/* A window filter takes that window's messages only, and no thread message. */
+static bool allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message)
+{
+    return (filter->hwnd == 0 || filter->hwnd == hwnd) && in_range(filter, message);
+}
+
+static bool take_posted(GuiQueue *queue, const GuiFilter *filter, MSG *out)
+{
+    for (uint32_t offset = 0; offset < queue->posted_count; offset++) {
+        uint32_t slot = (queue->posted_head + offset) % GUI_QUEUE_POSTED_CAPACITY;
+
+        if (!allows(filter, queue->posted[slot].hwnd, queue->posted[slot].message)) {
+            continue;
+        }
+
+        *out = queue->posted[slot];
+
+        /* Close the gap, keeping the rest in the order they were posted. */
+        for (uint32_t later = offset; later + 1 < queue->posted_count; later++) {
+            uint32_t to = (queue->posted_head + later) % GUI_QUEUE_POSTED_CAPACITY;
+            uint32_t from = (queue->posted_head + later + 1) % GUI_QUEUE_POSTED_CAPACITY;
+
+            queue->posted[to] = queue->posted[from];
+        }
+        queue->posted_count--;
+
+        return true;
+    }
+
+    return false;
+}
+
+/* The oldest window first: the one lowest in the stack paints first. */
+static GuiWindow *paint_candidate(const GuiQueue *queue, GuiWindows *windows,
+                                  const GuiFilter *filter)
+{
+    GuiWindow *best = NULL;
+    uint32_t cursor = 0;
+
+    for (GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
+         window = gui_window_next(windows, &cursor)) {
+        if (window->owner_tid == queue->tid && window->visible && gui_update_pending(window) &&
+            allows(filter, window->hwnd, WM_PAINT) &&
+            (best == NULL || window->sequence < best->sequence)) {
+            best = window;
+        }
+    }
+
+    return best;
+}
+
+static GuiTimer *due_timer(GuiQueue *queue, const GuiFilter *filter, uint32_t now)
+{
+    GuiTimer *best = NULL;
+
+    for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
+        GuiTimer *timer = &queue->timers[index];
+
+        if (timer->used && has_passed(timer->due, now) && allows(filter, timer->hwnd, WM_TIMER) &&
+            (best == NULL || (int32_t) (timer->due - best->due) < 0)) {
+            best = timer;
+        }
+    }
+
+    return best;
+}
+
+bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
+                    uint32_t time, MSG *out)
+{
+    memset(out, 0, sizeof(*out));
+
+    if (take_posted(queue, filter, out)) {
+        return true;
+    }
+
+    if (queue->quit && in_range(filter, WM_QUIT)) {
+        queue->quit = false;
+        out->message = WM_QUIT;
+        out->wParam = queue->quit_code;
+        out->time = time;
+        return true;
+    }
+
+    GuiWindow *painted = paint_candidate(queue, windows, filter);
+
+    if (painted != NULL) {
+        out->hwnd = painted->hwnd;
+        out->message = WM_PAINT;
+        out->time = time;
+        return true;
+    }
+
+    GuiTimer *timer = due_timer(queue, filter, now);
+
+    if (timer != NULL) {
+        /* Whatever it missed is not owed: the next one is a period from now. */
+        timer->due = now + timer->period;
+        out->hwnd = timer->hwnd;
+        out->message = WM_TIMER;
+        out->wParam = timer->id;
+        out->lParam = timer->procedure;
+        out->time = time;
+        return true;
+    }
+
+    return false;
+}

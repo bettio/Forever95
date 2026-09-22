@@ -70,6 +70,7 @@ void test_device_map(void);
 void test_lfb(void);
 void test_gui_ops(void);
 void test_gui_window(void);
+void test_gui_queue(void);
 
 void test_regions(void);
 void test_address_space(void);

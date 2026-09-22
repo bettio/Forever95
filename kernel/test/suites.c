@@ -152,6 +152,7 @@
 #define W95T_RUN_SUITE "w95t.run"
 #define GUI_CLASS_PROBE_SUITE "gui.class_probe"
 #define GUI_CREATE_SUITE "gui.create"
+#define GUI_MESSAGES_SUITE "gui.messages"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -5544,11 +5545,33 @@ static const StatusCheck gui_create_checks[] = {
 
 #define GUI_CREATE_CHECKS_LEN (sizeof(gui_create_checks) / sizeof(gui_create_checks[0]))
 
-/* One program, every window rule it checks, and nothing of it left afterwards. */
-static void run_gui_create_checks(const SuiteContext *context)
+static const StatusCheck gui_message_checks[] = {
+    {"gui_timer_ids", APP_GUI_TIMER_IDS},
+    {"gui_posted_then_quit", APP_GUI_POSTED_THEN_QUIT},
+    {"gui_timer_fires", APP_GUI_TIMER_FIRES},
+    {"gui_timer_proc", APP_GUI_TIMER_PROC},
+    {"gui_woken", APP_GUI_WOKEN},
+    {"gui_refusals", APP_GUI_REFUSALS},
+};
+
+#define GUI_MESSAGE_CHECKS_LEN (sizeof(gui_message_checks) / sizeof(gui_message_checks[0]))
+
+/* One program, every rule it checks, and nothing of it left afterwards. */
+static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
+                                  size_t checks_len)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
-    Win32Process *process = run_status_program(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);
+    Win32Process *process = run_status_program(context, checks, checks_len);
+    const SchedulerStats *stats = scheduler_stats();
+
+    /* How often GetMessageA waited, and was woken or timed out: it has to have. */
+    serial_write("DEBUG: blocks=");
+    serial_write_dec(stats->blocks);
+    serial_write(" wakes=");
+    serial_write_dec(stats->wakes);
+    serial_write(" timeouts=");
+    serial_write_dec(stats->timeouts);
+    serial_putc('\n');
 
     if (process != NULL) {
         check_reaped(context, &process, 1, baseline);
@@ -6125,7 +6148,9 @@ void suites_run(const char *name, const SuiteContext *context)
     else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
         run_gui_class_probe_checks(context);
     } else if (strcmp(name, GUI_CREATE_SUITE) == 0) {
-        run_gui_create_checks(context);
+        run_gui_status_checks(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MESSAGES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_message_checks, GUI_MESSAGE_CHECKS_LEN);
     } else {
         gfx_suites_run(name, context);
     }

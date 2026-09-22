@@ -1,0 +1,144 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_QUEUE_H_
+#define _GUI_QUEUE_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "gui_window.h"
+#include "user32_abi.h"
+
+/*
+ * A thread's messages. They are kinds of state, not one queue
+ * (documents/02 §11): posted messages are a FIFO of copies; a quit is a flag
+ * with a code; a paint is derived from a window's update region whenever it
+ * is asked for; a timer is a due time that keeps no count of what it missed.
+ *
+ * GetMessageA takes them in the order Windows 95 was measured handing them
+ * out (Q04QUIT, Q05TIMER): posted messages first, window and thread messages
+ * together in the order they were posted, then the quit, then a paint, then a
+ * timer. A quit is retrieved once; of two posted before, the first code wins.
+ * A timer that fell behind fires once, not once per period it missed.
+ */
+#define GUI_QUEUE_POSTED_CAPACITY 64U
+#define GUI_QUEUE_TIMER_CAPACITY 16U
+
+/* Where the ids Windows gives timers without a window start (Q05TIMER). */
+#define GUI_QUEUE_THREAD_TIMER_BASE 0x80U
+
+typedef struct GuiTimer
+{
+    bool used;
+    uint32_t hwnd;
+    uint32_t id;
+    uint32_t procedure;
+    uint32_t period;
+    uint32_t due;
+} GuiTimer;
+
+typedef struct GuiQueue
+{
+    bool used;
+    uint32_t tid;
+    uint32_t pid;
+    MSG posted[GUI_QUEUE_POSTED_CAPACITY];
+    uint32_t posted_head;
+    uint32_t posted_count;
+    bool quit;
+    uint32_t quit_code;
+    GuiTimer timers[GUI_QUEUE_TIMER_CAPACITY];
+    uint32_t next_thread_timer;
+} GuiQueue;
+
+/* What GetMessageA's last three arguments ask for; all zero asks for anything. */
+typedef struct GuiFilter
+{
+    uint32_t hwnd;
+    uint32_t first;
+    uint32_t last;
+} GuiFilter;
+
+/**
+ * @brief Make an empty queue for a thread
+ */
+void gui_queue_init(GuiQueue *queue, uint32_t pid, uint32_t tid);
+
+/**
+ * @brief Post a copy of a message
+ *
+ * @return false when the queue is full; nothing already posted is lost
+ */
+bool gui_queue_post(GuiQueue *queue, const MSG *message);
+
+/**
+ * @brief Ask the thread to quit
+ *
+ * A quit already asked for and not yet retrieved keeps its code.
+ */
+void gui_queue_quit(GuiQueue *queue, uint32_t code);
+
+/**
+ * @brief Start or restart a timer
+ *
+ * A timer of the same window and id is replaced. With no window the id is
+ * the queue's to choose, and the chosen one is returned.
+ *
+ * @param period How many ticks apart it fires, at least 1
+ * @param now The tick it starts at
+ * @param[out] id_out Receives the timer's id, which a window's timer may have as 0
+ * @return false when the queue has no room
+ */
+bool gui_queue_set_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id, uint32_t procedure,
+                         uint32_t period, uint32_t now, uint32_t *id_out);
+
+/**
+ * @brief Stop a timer
+ *
+ * @return false when there was none
+ */
+bool gui_queue_kill_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id);
+
+/**
+ * @brief Stop every timer of a window
+ */
+void gui_queue_kill_window_timers(GuiQueue *queue, uint32_t hwnd);
+
+/**
+ * @brief The tick the next timer is due at
+ *
+ * @return false when no timer runs
+ */
+bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out);
+
+/**
+ * @brief Take the next message the filter allows, without waiting
+ *
+ * @param windows Where a paint is looked for: a visible window of the queue's
+ * thread whose update region is not empty
+ * @param now The current tick, which timers are measured against
+ * @param time What to stamp a synthesized message's time with
+ * @param[out] out Receives the message
+ * @return false when nothing is there to take
+ */
+bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
+                    uint32_t time, MSG *out);
+
+/**
+ * @brief Whether a window's update region has anything in it
+ */
+bool gui_update_pending(const GuiWindow *window);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_QUEUE_H_ */

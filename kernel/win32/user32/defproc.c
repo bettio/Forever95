@@ -162,6 +162,11 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
         case WM_CLOSE:
             user32_destroy_window(&call, hWnd);
             break;
+        case WM_PAINT:
+            /* Painting nothing still validates, so the paint is not asked for again. */
+            memset(&window->update, 0, sizeof(window->update));
+            window->update_erase = false;
+            break;
         case WM_ERASEBKGND:
             result = window->background != 0 ? TRUE : FALSE;
             break;

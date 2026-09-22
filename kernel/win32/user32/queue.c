@@ -1,0 +1,321 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "user32.h"
+
+#include "gui_queue.h"
+#include "libk.h"
+#include "process.h"
+#include "scheduler.h"
+#include "thread.h"
+#include "user32_internal.h"
+#include "wait_queue.h"
+
+/*
+ * One queue per thread that has used messages, made the first time it does.
+ * A queue outlives its thread until the process is reaped: TIDs are never
+ * reused in a boot, so a finished thread's queue can never be mistaken for
+ * another's.
+ */
+#define QUEUE_CAPACITY 16U
+
+/* The PIT's period, which timers are rounded up to. */
+#define MILLISECONDS_PER_TICK 10U
+
+static GuiQueue queues[QUEUE_CAPACITY];
+static WaitQueue waiting[QUEUE_CAPACITY];
+
+static GuiQueue *queue_of(uint32_t pid, uint32_t tid, bool create)
+{
+    GuiQueue *free_slot = NULL;
+
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        if (queues[index].used && queues[index].tid == tid) {
+            return &queues[index];
+        }
+        if (!queues[index].used && free_slot == NULL) {
+            free_slot = &queues[index];
+        }
+    }
+
+    if (!create || free_slot == NULL) {
+        return NULL;
+    }
+
+    gui_queue_init(free_slot, pid, tid);
+    wait_queue_init(&waiting[free_slot - queues]);
+
+    return free_slot;
+}
+
+static GuiQueue *caller_queue(const GuiCall *call, bool create)
+{
+    return queue_of(call->context.pid, call->context.tid, create);
+}
+
+/* A thread waiting in GetMessageA for this queue runs again, to look. */
+static void wake(GuiQueue *queue)
+{
+    Thread *waiter = wait_queue_pop(&waiting[queue - queues]);
+
+    if (waiter != NULL) {
+        scheduler_wake(waiter, 0);
+    }
+}
+
+void user32_queue_changed(uint32_t tid)
+{
+    GuiQueue *queue = queue_of(0, tid, false);
+
+    if (queue != NULL) {
+        wake(queue);
+    }
+}
+
+void user32_kill_window_timers(const GuiWindow *window)
+{
+    GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, false);
+
+    if (queue != NULL) {
+        gui_queue_kill_window_timers(queue, window->hwnd);
+    }
+}
+
+void user32_release_queues(uint32_t pid)
+{
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        if (queues[index].used && queues[index].pid == pid) {
+            memset(&queues[index], 0, sizeof(queues[index]));
+        }
+    }
+}
+
+uint32_t user32_live_queues(void)
+{
+    uint32_t live = 0;
+
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        live += queues[index].used ? 1U : 0U;
+    }
+
+    return live;
+}
+
+static uint32_t message_time(void)
+{
+    return scheduler_ticks() * MILLISECONDS_PER_TICK;
+}
+
+/*
+ * Nothing retrievable blocks the thread until something is posted to it, a
+ * window of its is invalidated, or its next timer is due. The GUI lock is
+ * released first: another thread must be able to post while this one waits
+ * (documents/13 §15).
+ */
+LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
+{
+    GuiCall call;
+    GuiFilter filter = {hWnd, wMsgFilterMin, wMsgFilterMax};
+    MSG message;
+    LONG result = -1;
+
+    gui_gateway_enter(&call, GuiOpGetMessage);
+
+    GuiQueue *queue = caller_queue(&call, true);
+
+    if (queue == NULL || !process_user_writable(lpMsg, sizeof(*lpMsg)) ||
+        (hWnd != 0 && user32_window(hWnd) == NULL)) {
+        gui_gateway_leave(&call);
+        return -1;
+    }
+
+    for (;;) {
+        gui_lock();
+        bool taken = gui_queue_take(queue, &user32_desktop()->windows, &filter, scheduler_ticks(),
+                                    message_time(), &message);
+        uint32_t due = 0;
+        bool timed = !taken && gui_queue_next_due(queue, &due);
+        gui_unlock();
+
+        if (taken) {
+            break;
+        }
+
+        ThreadWait *wait = &call.context.thread->wait;
+
+        wait_queue_push(&waiting[queue - queues], call.context.thread);
+        wait->kind = ThreadWaitMessage;
+        wait->target = 0;
+        wait->timed_out = false;
+        wait->has_deadline = timed;
+        wait->deadline = due;
+        gui_gateway_block(&call);
+    }
+
+    if (process_copy_out(lpMsg, &message, sizeof(message))) {
+        result = message.message == WM_QUIT ? 0 : 1;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+/*
+ * A window's message goes to the thread that owns it, whichever process that
+ * is (Q08SCOPE); no window at all posts to the caller's own thread (Q04QUIT).
+ */
+BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
+{
+    GuiCall call;
+    GuiQueue *queue;
+    BOOL posted = FALSE;
+
+    gui_gateway_enter(&call, GuiOpPostMessage);
+
+    if (hWnd == 0) {
+        queue = caller_queue(&call, true);
+    } else {
+        const GuiWindow *window = user32_window(hWnd);
+
+        queue = window != NULL ? queue_of(window->owner_pid, window->owner_tid, true) : NULL;
+    }
+
+    if (queue != NULL) {
+        MSG message = {hWnd, Msg, wParam, lParam, message_time(), {0, 0}};
+
+        gui_lock();
+        posted = gui_queue_post(queue, &message) ? TRUE : FALSE;
+        gui_unlock();
+
+        if (posted) {
+            wake(queue);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return posted;
+}
+
+void WINAPI u32_PostQuitMessage(LONG nExitCode)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpPostQuit);
+
+    GuiQueue *queue = caller_queue(&call, true);
+
+    if (queue != NULL) {
+        gui_queue_quit(queue, (uint32_t) nExitCode);
+    }
+
+    gui_gateway_leave(&call);
+}
+
+/*
+ * A window's timer is the caller's own window's, and SetTimer answers with
+ * its id, or 1 for an id of 0, as Windows 95 does; a timer with no window
+ * gets an id chosen here (Q05TIMER). Periods are rounded up to the tick.
+ */
+DWORD WINAPI u32_SetTimer(DWORD hWnd, DWORD nIDEvent, DWORD uElapse, DWORD lpTimerFunc)
+{
+    GuiCall call;
+    uint32_t id = 0;
+    DWORD result = 0;
+
+    gui_gateway_enter(&call, GuiOpSetTimer);
+
+    const GuiWindow *window = hWnd != 0 ? user32_window(hWnd) : NULL;
+    GuiQueue *queue = NULL;
+
+    if (hWnd == 0 || (window != NULL && window->owner_tid == call.context.tid)) {
+        queue = caller_queue(&call, true);
+    }
+
+    uint32_t period = (uElapse + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
+
+    if (queue != NULL &&
+        gui_queue_set_timer(queue, hWnd, nIDEvent, lpTimerFunc, period, scheduler_ticks(), &id)) {
+        result = hWnd != 0 && id == 0 ? 1 : id;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent)
+{
+    GuiCall call;
+    BOOL killed = FALSE;
+
+    gui_gateway_enter(&call, GuiOpKillTimer);
+
+    GuiQueue *queue = caller_queue(&call, false);
+
+    if (queue != NULL && gui_queue_kill_timer(queue, hWnd, uIDEvent)) {
+        killed = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return killed;
+}
+
+/*
+ * A window with something to paint is sent WM_PAINT now, and nothing
+ * otherwise; either way the answer is TRUE for a window (Q03PAINT).
+ */
+BOOL WINAPI u32_UpdateWindow(DWORD hWnd)
+{
+    GuiCall call;
+    BOOL updated = FALSE;
+
+    gui_gateway_enter(&call, GuiOpUpdateWindow);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        updated = TRUE;
+
+        if (window->visible && gui_update_pending(window)) {
+            user32_send(&call, hWnd, WM_PAINT, 0, 0, NULL);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return updated;
+}
+
+/*
+ * The procedure is the window's as it is now, and only for the thread that
+ * owns it; a message for no window, or for a window that is gone, calls
+ * nothing. A WM_TIMER that carries a TIMERPROC goes to that.
+ */
+uint32_t user32_dispatch_target(uint32_t msg_address)
+{
+    GuiCall call;
+    MSG message;
+    uint32_t target = 0;
+
+    gui_gateway_enter(&call, GuiOpDispatchTarget);
+
+    if (process_copy_in(&message, (const void *) (uintptr_t) msg_address, sizeof(message))) {
+        const GuiWindow *window = user32_window(message.hwnd);
+
+        if (message.message == WM_TIMER && message.lParam != 0) {
+            target = message.lParam;
+        } else if (window != NULL && window->owner_tid == call.context.tid) {
+            target = window->wndproc;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return target;
+}

@@ -250,6 +250,11 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         state->focus = 0;
     }
 
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        user32_kill_window_timers(window);
+    }
+
     gui_window_free(&state->windows, hwnd);
 
     return true;
@@ -487,11 +492,13 @@ void user32_release_process(uint32_t pid)
 
     gui_window_release_owner(&state->windows, pid);
     gui_class_release_owner(&state->classes, pid);
+    user32_release_queues(pid);
 }
 
 uint32_t user32_live_objects(void)
 {
     User32Desktop *state = user32_desktop();
 
-    return gui_window_live(&state->windows) + gui_class_live(&state->classes);
+    return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
+           user32_live_queues();
 }

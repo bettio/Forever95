@@ -1,0 +1,257 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+
+#include "gui_queue.h"
+
+#define PID 4U
+#define TID 40U
+#define OTHER_TID 41U
+#define MARK 0x0501U
+
+static GuiQueue queue;
+static GuiWindows windows;
+static const GuiFilter anything = {0, 0, 0};
+
+static void reset(void)
+{
+    gui_queue_init(&queue, PID, TID);
+    gui_windows_init(&windows);
+}
+
+static void post(uint32_t hwnd, uint32_t message, uint32_t wparam)
+{
+    MSG posted = {hwnd, message, wparam, 0, 0, {0, 0}};
+
+    gui_queue_post(&queue, &posted);
+}
+
+static GuiWindow *visible_window(uint32_t tid)
+{
+    GuiWindow *window = gui_window_create(&windows, PID, tid);
+
+    window->visible = true;
+
+    return window;
+}
+
+static void invalidate(GuiWindow *window)
+{
+    window->update.left = 0;
+    window->update.top = 0;
+    window->update.right = 10;
+    window->update.bottom = 10;
+}
+
+static uint32_t take(const GuiFilter *filter, uint32_t now, MSG *message)
+{
+    if (!gui_queue_take(&queue, &windows, filter, now, now * 10, message)) {
+        return 0;
+    }
+    return message->message;
+}
+
+/*
+ * Everything pending at once comes out posted first, window and thread
+ * messages in the order posted, then the quit, then the paint, then the
+ * timer (Q04QUIT, Q05TIMER).
+ */
+static void test_order(void)
+{
+    MSG message;
+    uint32_t id;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    gui_queue_set_timer(&queue, window->hwnd, 1, 0, 5, 0, &id);
+    invalidate(window);
+    post(window->hwnd, MARK, 1);
+    gui_queue_quit(&queue, 7);
+    post(window->hwnd, MARK, 2);
+    post(0, MARK, 3);
+
+    host_expect("first posted first", take(&anything, 10, &message) == MARK && message.wParam == 1);
+    host_expect("then the next posted",
+                take(&anything, 10, &message) == MARK && message.wParam == 2);
+    host_expect("a thread message in its turn",
+                take(&anything, 10, &message) == MARK && message.wParam == 3 && message.hwnd == 0);
+    host_expect("then the quit, before the paint", take(&anything, 10, &message) == WM_QUIT &&
+                                                       message.wParam == 7 && message.hwnd == 0);
+    host_expect("then the paint",
+                take(&anything, 10, &message) == WM_PAINT && message.hwnd == window->hwnd);
+    host_expect("the paint is asked for again while not validated",
+                take(&anything, 10, &message) == WM_PAINT);
+
+    memset(&window->update, 0, sizeof(window->update));
+    host_expect("then the timer", take(&anything, 10, &message) == WM_TIMER &&
+                                      message.wParam == 1 && message.hwnd == window->hwnd);
+    host_expect("and then nothing", take(&anything, 10, &message) == 0);
+}
+
+/* A quit is state: retrieved once, and the first code asked for wins (Q04QUIT). */
+static void test_quit(void)
+{
+    MSG message;
+
+    reset();
+    gui_queue_quit(&queue, 8);
+    gui_queue_quit(&queue, 9);
+
+    host_expect("the first code wins",
+                take(&anything, 0, &message) == WM_QUIT && message.wParam == 8);
+    host_expect("a quit is retrieved once", take(&anything, 0, &message) == 0);
+
+    gui_queue_quit(&queue, 10);
+    host_expect("a later quit is a new one",
+                take(&anything, 0, &message) == WM_QUIT && message.wParam == 10);
+}
+
+/* A timer that fell behind fires once, not once per period missed (Q05TIMER). */
+static void test_timer_coalescing(void)
+{
+    MSG message;
+    uint32_t id;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    gui_queue_set_timer(&queue, window->hwnd, 5, 0, 5, 0, &id);
+
+    host_expect("not due early", take(&anything, 4, &message) == 0);
+    host_expect("due on time", take(&anything, 60, &message) == WM_TIMER);
+    host_expect("ten periods missed make one message", take(&anything, 60, &message) == 0);
+    host_expect("the next is a period from when it fired",
+                take(&anything, 64, &message) == 0 && take(&anything, 65, &message) == WM_TIMER);
+
+    uint32_t due = 0;
+
+    host_expect("the next due time is known", gui_queue_next_due(&queue, &due) && due == 70);
+}
+
+static void test_timers(void)
+{
+    MSG message;
+    uint32_t id = 99;
+    uint32_t first;
+    uint32_t second;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    host_expect("a window's timer keeps its id",
+                gui_queue_set_timer(&queue, window->hwnd, 5, 0, 10, 0, &id) && id == 5);
+    host_expect("setting it again replaces it",
+                gui_queue_set_timer(&queue, window->hwnd, 5, 0, 20, 0, &id) &&
+                    take(&anything, 10, &message) == 0 &&
+                    take(&anything, 20, &message) == WM_TIMER);
+    host_expect("a window's timer may be 0",
+                gui_queue_set_timer(&queue, window->hwnd, 0, 0, 10, 0, &id) && id == 0);
+    host_expect("a thread's timers get ids of their own",
+                gui_queue_set_timer(&queue, 0, 0, 0, 10, 0, &first) &&
+                    gui_queue_set_timer(&queue, 0, 0, 0, 10, 0, &second) && first != 0 &&
+                    second != 0 && first != second);
+
+    host_expect("killed once", gui_queue_kill_timer(&queue, window->hwnd, 5));
+    host_expect("not twice", !gui_queue_kill_timer(&queue, window->hwnd, 5));
+    host_expect("nor one that never was", !gui_queue_kill_timer(&queue, window->hwnd, 999));
+
+    gui_queue_kill_window_timers(&queue, window->hwnd);
+    host_expect("a window's timers die with it", !gui_queue_kill_timer(&queue, window->hwnd, 0));
+    host_expect("but not the thread's", gui_queue_kill_timer(&queue, 0, first));
+
+    host_expect("a TIMERPROC travels in lParam",
+                gui_queue_set_timer(&queue, window->hwnd, 9, 0x401234, 1, 0, &id) &&
+                    take(&anything, 1, &message) == WM_TIMER && message.lParam == 0x401234);
+
+    reset();
+    for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
+        gui_queue_set_timer(&queue, 0, 0, 0, 10, 0, &id);
+    }
+    host_expect("the timer table fills, then refuses",
+                !gui_queue_set_timer(&queue, 0, 0, 0, 10, 0, &id));
+}
+
+static void test_filters(void)
+{
+    MSG message;
+
+    reset();
+
+    GuiWindow *mine = visible_window(TID);
+    GuiWindow *other = visible_window(TID);
+    GuiFilter only_other = {other->hwnd, 0, 0};
+    GuiFilter only_paint = {0, WM_PAINT, WM_PAINT};
+
+    post(mine->hwnd, MARK, 1);
+    post(other->hwnd, MARK, 2);
+    post(0, MARK, 3);
+
+    host_expect("a window filter takes that window's message, out of turn",
+                take(&only_other, 0, &message) == MARK && message.wParam == 2);
+    host_expect("and nothing else", take(&only_other, 0, &message) == 0);
+    host_expect("a range passes over what it excludes", take(&only_paint, 0, &message) == 0);
+    host_expect("which is still there, in order",
+                take(&anything, 0, &message) == MARK && message.wParam == 1 &&
+                    take(&anything, 0, &message) == MARK && message.wParam == 3);
+
+    invalidate(other);
+    invalidate(mine);
+    host_expect("the oldest window paints first",
+                take(&only_paint, 0, &message) == WM_PAINT && message.hwnd == mine->hwnd);
+
+    GuiWindow *foreign = visible_window(OTHER_TID);
+
+    memset(&mine->update, 0, sizeof(mine->update));
+    memset(&other->update, 0, sizeof(other->update));
+    invalidate(foreign);
+    host_expect("another thread's window never paints here", take(&anything, 0, &message) == 0);
+
+    foreign->visible = false;
+    invalidate(mine);
+    mine->visible = false;
+    host_expect("nor does a hidden one", take(&anything, 0, &message) == 0);
+}
+
+/* A full queue refuses the next post and loses nothing it holds. */
+static void test_overflow(void)
+{
+    MSG message;
+    uint32_t taken = 0;
+
+    reset();
+    for (uint32_t index = 0; index < GUI_QUEUE_POSTED_CAPACITY; index++) {
+        MSG posted = {0, MARK, index, 0, 0, {0, 0}};
+
+        host_expect("a post fits", gui_queue_post(&queue, &posted));
+    }
+
+    MSG extra = {0, MARK, 999, 0, 0, {0, 0}};
+
+    host_expect("one more is refused", !gui_queue_post(&queue, &extra));
+
+    while (take(&anything, 0, &message) == MARK) {
+        host_expect("in order, and none overwritten", message.wParam == taken);
+        taken++;
+    }
+    host_expect_u32("every post came back", taken, GUI_QUEUE_POSTED_CAPACITY);
+}
+
+void test_gui_queue(void)
+{
+    test_order();
+    test_quit();
+    test_timer_coalescing();
+    test_timers();
+    test_filters();
+    test_overflow();
+}

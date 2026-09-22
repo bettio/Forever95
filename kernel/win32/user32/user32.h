@@ -24,20 +24,32 @@ extern "C" {
     X(RegisterClassA)                                                                              \
     X(CreateWindowExA)                                                                             \
     X(ShowWindow)                                                                                  \
+    X(UpdateWindow)                                                                                \
     X(DestroyWindow)                                                                               \
+    X(GetMessageA)                                                                                 \
     X(TranslateMessage)                                                                            \
+    X(PostQuitMessage)                                                                             \
     X(DefWindowProcA)                                                                              \
-    X(LoadCursorA)
+    X(SetTimer)                                                                                    \
+    X(KillTimer)                                                                                   \
+    X(LoadCursorA)                                                                                 \
+    X(PostMessageA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
                                  DWORD dwStyle, LONG X, LONG Y, LONG nWidth, LONG nHeight,
                                  DWORD hWndParent, DWORD hMenu, DWORD hInstance, DWORD lpParam);
 BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow);
+BOOL WINAPI u32_UpdateWindow(DWORD hWnd);
 BOOL WINAPI u32_DestroyWindow(DWORD hWnd);
+LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
+void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
+DWORD WINAPI u32_SetTimer(DWORD hWnd, DWORD nIDEvent, DWORD uElapse, DWORD lpTimerFunc);
+BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent);
 DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName);
+BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
 
 /**
  * @brief What DispatchMessageA should call for the program's MSG (SYSCALL_DISPATCH_TARGET)
@@ -56,7 +68,8 @@ uint32_t user32_dispatch_target(uint32_t msg_address);
 void user32_release_process(uint32_t pid);
 
 /**
- * @brief How many windows and classes exist, which an empty desktop has none of
+ * @brief How many windows, classes and message queues exist, which an empty
+ * desktop has none of
  */
 uint32_t user32_live_objects(void);
 

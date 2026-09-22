@@ -27,24 +27,6 @@ BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg)
     return translated;
 }
 
-uint32_t user32_dispatch_target(uint32_t msg_address)
-{
-    GuiCall call;
-    MSG message;
-    uint32_t target = 0;
-
-    gui_gateway_enter(&call, GuiOpDispatchTarget);
-
-    if (process_copy_in(&message, (const void *) (uintptr_t) msg_address, sizeof(message)) &&
-        message.message == WM_TIMER && message.lParam != 0) {
-        target = message.lParam;
-    }
-
-    gui_gateway_leave(&call);
-
-    return target;
-}
-
 void user32_class_probe(void)
 {
     GuiCall call;

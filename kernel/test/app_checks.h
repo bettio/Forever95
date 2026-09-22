@@ -459,4 +459,16 @@
 #define APP_GUI_CLOSE_DESTROYS 0x0800
 #define APP_GUI_CURSORS 0x1000
 
+/*
+ * The gui.messages test (TG22): messages come out in Windows 95's order, and
+ * timers, TIMERPROCs and a post from another thread behave as it measured
+ * (Q04QUIT, Q05TIMER).
+ */
+#define APP_GUI_TIMER_IDS 0x0001
+#define APP_GUI_POSTED_THEN_QUIT 0x0002
+#define APP_GUI_TIMER_FIRES 0x0004
+#define APP_GUI_TIMER_PROC 0x0008
+#define APP_GUI_WOKEN 0x0010
+#define APP_GUI_REFUSALS 0x0020
+
 #endif /* _APP_CHECKS_H_ */

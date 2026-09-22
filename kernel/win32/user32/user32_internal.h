@@ -70,6 +70,26 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                       uint32_t *result_out);
 
 /**
+ * @brief Wake the thread if it waits in GetMessageA, so it looks again
+ */
+void user32_queue_changed(uint32_t tid);
+
+/**
+ * @brief Stop every timer a window has, which dies with it
+ */
+void user32_kill_window_timers(const GuiWindow *window);
+
+/**
+ * @brief Forget the message queues of a process's threads
+ */
+void user32_release_queues(uint32_t pid);
+
+/**
+ * @brief How many message queues exist
+ */
+uint32_t user32_live_queues(void);
+
+/**
  * @brief Destroy a window as DestroyWindow does, sending what it sends
  *
  * @return false when the caller may not: no such window, one of another
