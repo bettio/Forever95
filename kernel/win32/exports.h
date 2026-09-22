@@ -21,10 +21,10 @@ extern "C" {
  * what any of these entry points do. The address is the export's user-mode
  * thunk, which enters the kernel through the syscall gate.
  *
- * @param dll_name NUL-terminated DLL name taken from the image
+ * @param dll_name NUL-terminated DLL name with its extension, any case
  * @param symbol_name NUL-terminated undecorated symbol name
  * @param[out] address_out Receives the address on success
- * @return true when KERNEL32 provides the symbol
+ * @return true when a system DLL of that name provides the symbol
  */
 bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_t *address_out);
 

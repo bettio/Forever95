@@ -25,14 +25,6 @@ extern "C" {
 #define MODULES_NAME_SIZE 64
 
 /*
- * Where Windows 95 maps KERNEL32, and so the handle its name stands for. The
- * synthetic KERNEL32's image is mapped there, so the handle is its base like
- * any module's; the registry still never loads or frees it (ADR-045,
- * ADR-057).
- */
-#define MODULES_KERNEL32_HANDLE 0xBFF70000U
-
-/*
  * What the registry needs from whoever owns memory. Placing an image means
  * validating the file as a DLL, choosing where it goes, mapping it there and
  * relocating it, and making the region map aware of it; taking it away undoes
@@ -49,8 +41,14 @@ typedef struct
     bool (*source)(void *context, const char *canonical, PhysRange *file_out);
     pe_error_t (*map)(void *context, PhysRange file, PeHeaders *headers, PhysRange *image);
     void (*unmap)(void *context, PhysRange image);
-    /* The synthetic KERNEL32, whose image the kernel maps into every process. */
-    bool (*kernel32)(const char *symbol_name, uint32_t *address_out);
+    /*
+     * The system DLLs, whose images the kernel maps into every process
+     * (ADR-072). False when canonical names none of them. Otherwise *found_out
+     * says whether it exports symbol_name, and *address_out receives where;
+     * a NULL symbol_name, an ordinal, is never found.
+     */
+    bool (*system)(const char *canonical, const char *symbol_name, uint32_t *address_out,
+                   bool *found_out);
     void *context;
 } ModuleLoader;
 

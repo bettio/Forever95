@@ -22,8 +22,10 @@ import sys
 TEST_SYMBOL = re.compile(r"^(qemu_test_|suites_|context_probe|run_.*_checks$)")
 
 # The public prefixes of kernel/gfx, kernel/display, and what only they need:
-# the hash and the device window.
-GUI_SYMBOL = re.compile(r"^(gfx_|memfb_|lfb_|display_|sha256_|device_map_|paging_device_map)")
+# the hash and the device window; and of the GUI's Win32 side: USER32, GDI32
+# and the window system behind them (ADR-072).
+GUI_SYMBOL = re.compile(
+    r"^(gfx_|memfb_|lfb_|display_|sha256_|device_map_|paging_device_map|user32_|gdi32_|gui_)")
 
 PROFILES = {
     "test": ("PROFILE_AUDIT", "test_symbols", TEST_SYMBOL),

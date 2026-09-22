@@ -8,17 +8,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "exports.h"
-#include "k32_image.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "modules.h"
 #include "process.h"
 #include "process_env.h"
+#include "system_dlls.h"
 #include "thread.h"
-
-_Static_assert(MODULES_KERNEL32_HANDLE == K32_IMAGE_BASE,
-               "KERNEL32's handle is the base of its image");
 
 /*
  * The longest name the program can hand in. Nothing in the module catalog has
@@ -69,8 +65,10 @@ DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
     }
 
     if (modules_canonical_name(name, canonical)) {
-        if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
-            return MODULES_KERNEL32_HANDLE;
+        const SysDllImage *system = system_dll_named(canonical);
+
+        if (system != NULL) {
+            return system->base;
         }
 
         if (names_program(canonical)) {
@@ -91,10 +89,10 @@ DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
 
 /*
  * A name whose upper sixteen bits are zero is an ordinal, which is how Win32
- * packs both into one argument. KERNEL32 has names only, as Windows 95's does
- * for GetProcAddress, and the program's own image is never searched: the
- * handles that work are the ones LoadLibraryA and the program's imports hand
- * out (ADR-045).
+ * packs both into one argument. The system DLLs have names only, as Windows
+ * 95's KERNEL32 does for GetProcAddress, and the program's own image is never
+ * searched: the handles that work are the ones LoadLibraryA and the program's
+ * imports hand out (ADR-045).
  */
 DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
 {
@@ -107,8 +105,10 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
         return 0;
     }
 
-    if (hModule == MODULES_KERNEL32_HANDLE) {
-        if (!by_ordinal && win32_resolve_export(PE_SUPPORTED_DLL_NAME, name, &address)) {
+    const SysDllImage *system = system_dll_at(hModule);
+
+    if (system != NULL) {
+        if (!by_ordinal && system_dll_export(system, name, &address)) {
             return address;
         }
 
@@ -174,10 +174,12 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         return 0;
     }
 
-    /* Neither KERNEL32 nor the program can be loaded, or unloaded; both simply are. */
+    /* Neither a system DLL nor the program can be loaded, or unloaded; both simply are. */
     if (modules_canonical_name(name, canonical)) {
-        if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
-            return MODULES_KERNEL32_HANDLE;
+        const SysDllImage *system = system_dll_named(canonical);
+
+        if (system != NULL) {
+            return system->base;
         }
 
         if (names_program(canonical)) {
@@ -198,7 +200,7 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
 
 BOOL WINAPI k32_FreeLibrary(DWORD hLibModule)
 {
-    if (hLibModule == MODULES_KERNEL32_HANDLE || hLibModule == process_image_base()) {
+    if (system_dll_at(hLibModule) != NULL || hLibModule == process_image_base()) {
         return TRUE;
     }
 

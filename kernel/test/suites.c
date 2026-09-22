@@ -39,6 +39,7 @@
 #include "scheduler.h"
 #include "serial.h"
 #include "syscall.h"
+#include "system_dlls.h"
 #include "thread.h"
 #include "user_startup.h"
 
@@ -994,11 +995,20 @@ static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *expo
     return true;
 }
 
-/* Nothing else lives in the system-DLL arena yet, around the image or after it. */
-static bool is_rest_of_system_dll_arena_empty(const VmSpace *space, uint32_t image_size)
+/*
+ * The system DLLs' images are all that lives in the system-DLL arena: every
+ * page of each is mapped, and nothing around or between them.
+ */
+static bool is_rest_of_system_dll_arena_empty(const VmSpace *space)
 {
     for (uint32_t va = VM_SYSTEM_DLL_BASE; va < PHYSMAP_BASE; va += VM_PAGE_SIZE) {
-        bool in_image = va >= K32_IMAGE_BASE && va - K32_IMAGE_BASE < image_size;
+        bool in_image = false;
+
+        for (uint32_t index = 0; index < system_dll_count(); index++) {
+            uint32_t base = system_dll(index)->base;
+
+            in_image = in_image || (va >= base && va - base < system_dll_size(index));
+        }
 
         if (vm_lookup(space, va, NULL, NULL) != in_image) {
             return false;
@@ -1018,8 +1028,8 @@ static void run_k32_image_checks(const VmSpace *space)
     }
 
     qemu_test_check("k32_thunks_decode", are_k32_thunks_sound(&headers, &exports));
-    qemu_test_check("system_dll_arena",
-                    is_rest_of_system_dll_arena_empty(space, headers.size_of_image));
+    qemu_test_check("system_dll_arena", system_dll_size(0) == headers.size_of_image &&
+                                            is_rest_of_system_dll_arena_empty(space));
 }
 
 /*

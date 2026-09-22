@@ -6,35 +6,16 @@
 
 #include "exports.h"
 
-#include <stddef.h>
-
-#include "k32_image.h"
-#include "k32_registry.h"
-#include "libk.h"
+#include "system_dlls.h"
 
 /*
  * The names are undecorated: a real KERNEL32 exports WriteFile rather than
  * WriteFile@20 despite the calling convention, and the loader keys resolution
- * on the plain string (ADR-014).
- *
- * What a name resolves to is its thunk in the image at 0xBFF70000, never the
- * kernel function behind it. A program reaches KERNEL32 only through the
- * syscall gate, whether through its import table or GetProcAddress
- * (ADR-057).
+ * on the plain string (ADR-014). Only the DLL name folds case.
  */
 bool win32_resolve_export(const char *dll_name, const char *symbol_name, uint32_t *address_out)
 {
-    if (libk_strcasecmp(dll_name, "KERNEL32.DLL") != 0) {
-        return false;
-    }
+    const SysDllImage *dll = system_dll_named(dll_name);
 
-    /* Exported names are matched exactly; only the DLL name folds case. */
-    uint32_t id;
-    if (!k32_registry_find(symbol_name, &id)) {
-        return false;
-    }
-
-    *address_out = k32_image_thunk_address(id);
-
-    return true;
+    return dll != NULL && system_dll_export(dll, symbol_name, address_out);
 }

@@ -122,6 +122,8 @@ add_library(forever95_core OBJECT
     kernel/win32/handles.c
     kernel/win32/k32_image.c
     kernel/win32/k32_registry.c
+    kernel/win32/sysdll_image.c
+    kernel/win32/system_dlls.c
     kernel/win32/kernel32/exception.c
     kernel/win32/kernel32/io.c
     kernel/win32/kernel32/memory.c
@@ -175,10 +177,14 @@ if(FOREVER95_GUI)
         kernel/gfx/surface.c
         kernel/gfx/text.c
         kernel/libk/sha256.c
-        kernel/mm/device_map.c)
+        kernel/mm/device_map.c
+        kernel/win32/gdi32/gdi32_registry.c
+        kernel/win32/user32/user32_registry.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx
+        kernel/win32/gdi32
+        kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")
     add_dependencies(forever95_core gfx_font)
 endif()

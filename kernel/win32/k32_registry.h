@@ -90,9 +90,6 @@ extern "C" {
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
-/* The largest count above, WideCharToMultiByte's eight arguments. */
-#define K32_REGISTRY_MAX_ARG_BYTES 32U
-
 /* PRABI-1 §14 gives KERNEL32 the IDs from 0x0000 to 0x0FFF. */
 #define K32_REGISTRY_ID_LIMIT 0x1000U
 

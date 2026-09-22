@@ -10,8 +10,12 @@
 #include <string.h>
 
 #include "format.h"
+#include "gdi32_registry.h"
 #include "k32_image.h"
 #include "k32_registry.h"
+#include "sha256.h"
+#include "sysdll_image.h"
+#include "user32_registry.h"
 #include "user_startup.h"
 
 static uint8_t image[K32_IMAGE_MAX_SIZE];
@@ -60,6 +64,82 @@ static void test_valid_image(void)
                 headers.data_directory[IMAGE_DIRECTORY_ENTRY_BASERELOC].Size == 0);
 
     host_expect("too small a buffer is refused", build(0x1000, &size) == K32ImageTooSmall);
+}
+
+/*
+ * The builder became generic in TG22 without KERNEL32 changing by a byte:
+ * this is the image the KERNEL32-only builder made from the same registry and
+ * the same stand-in startup code. A registry change moves it on purpose.
+ */
+#define K32_IMAGE_SHA256 "b031f42c3ea561492e9c0787f2dee6ec7a251890f755efa322964ada2a1e855f"
+
+static void test_bytes_pinned(void)
+{
+    uint32_t size = 0;
+    uint8_t digest[SHA256_DIGEST_SIZE];
+    char hex[SHA256_HEX_SIZE];
+
+    Sha256 hash;
+
+    build(sizeof(image), &size);
+    sha256_init(&hash);
+    sha256_update(&hash, image, size);
+    sha256_final(&hash, digest);
+    sha256_to_hex(digest, hex);
+    host_expect_string("KERNEL32's bytes are the ones before the builder was shared", hex,
+                       K32_IMAGE_SHA256);
+}
+
+/*
+ * USER32 and GDI32 as the kernel describes them, rebuilt here from the same
+ * registries: each is a DLL at Windows 95's address whose every thunk enters
+ * its own namespace.
+ */
+static void check_gui_dll(const char *what, const char *export_name, uint32_t base,
+                          uint32_t first_id, uint32_t count, const char *(*name)(uint32_t),
+                          uint32_t (*arg_bytes)(uint32_t))
+{
+    SysDllImage dll = {
+        .export_name = export_name,
+        .base = base,
+        .first_id = first_id,
+        .count = count,
+        .name = name,
+        .arg_bytes = arg_bytes,
+    };
+    uint32_t size = 0;
+    PeHeaders headers;
+    PeExports exports;
+    char message[160];
+
+    snprintf(message, sizeof(message), "%s builds", what);
+    host_expect(message, sysdll_image_build(&dll, image, sizeof(image), &size) == SysDllImageOk);
+    snprintf(message, sizeof(message), "%s is a DLL at its base", what);
+    host_expect(message, pe_validate(image, size, PeImageLibrary, &headers) == PeOk &&
+                             headers.image_base == base);
+    pe_exports_read(headers.data_directory[0], image, size, &exports);
+
+    for (uint32_t index = 0; index < count; index++) {
+        uint32_t rva = 0;
+
+        snprintf(message, sizeof(message), "%s!%s enters with ID %X", what, name(index),
+                 first_id + index);
+        host_expect(message,
+                    pe_exports_find_name(&exports, image, name(index), &rva) == PeExportFound &&
+                        base + rva == sysdll_image_thunk_address(&dll, index) &&
+                        thunk_decodes(image + rva, first_id + index, arg_bytes(index)));
+    }
+}
+
+static void test_gui_dlls(void)
+{
+    check_gui_dll("USER32", "USER32.dll", USER32_IMAGE_BASE, 0x1000, user32_registry_count(),
+                  user32_registry_name, user32_registry_arg_bytes);
+    check_gui_dll("GDI32", "GDI32.dll", GDI32_IMAGE_BASE, 0x2000, gdi32_registry_count(),
+                  gdi32_registry_name, gdi32_registry_arg_bytes);
+    host_expect("the three images do not overlap",
+                USER32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= K32_IMAGE_BASE &&
+                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= USER32_IMAGE_BASE);
 }
 
 static void test_every_export(void)
@@ -127,6 +207,8 @@ static void test_user_code(void)
 void test_k32_image(void)
 {
     test_valid_image();
+    test_bytes_pinned();
     test_every_export();
     test_user_code();
+    test_gui_dlls();
 }

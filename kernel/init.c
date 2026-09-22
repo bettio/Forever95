@@ -14,7 +14,6 @@
 #include "fpu.h"
 #include "gdt.h"
 #include "idt.h"
-#include "k32_image.h"
 #include "libk.h"
 #include "multiboot1.h"
 #include "paging.h"
@@ -26,6 +25,7 @@
 #include "scheduler.h"
 #include "serial.h"
 #include "syscall.h"
+#include "system_dlls.h"
 #include "tss.h"
 
 /* Long enough for a host path on QEMU's direct path plus a few words. */
@@ -34,10 +34,6 @@
 /* Laid down by the linker at either end of the kernel stack in .bss. */
 extern uint8_t kernel_stack_bottom[];
 extern uint8_t kernel_stack_top[];
-
-/* Assembled into the kernel, run only from the KERNEL32 image (user_startup.h). */
-extern const uint8_t user_startup_code[];
-extern const uint8_t user_startup_code_end[];
 
 static bool is_word_break(char c)
 {
@@ -161,9 +157,13 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
     bool kernel_stacks = (stacks & VmPagePresent) != 0 && (stacks & VmPageUser) == 0 &&
                          !vm_lookup(space, VM_KERNEL_STACKS_BASE, NULL, NULL);
 
-    /* KERNEL32's thunks: open to programs, and read-only for them. */
-    bool thunks =
-        vm_lookup(space, K32_IMAGE_BASE, NULL, &flags) && flags == (VmPagePresent | VmPageUser);
+    /* The system DLLs' thunks: open to programs, and read-only for them. */
+    bool thunks = true;
+
+    for (uint32_t index = 0; index < system_dll_count(); index++) {
+        thunks = thunks && vm_lookup(space, system_dll(index)->base, NULL, &flags) &&
+                 flags == (VmPagePresent | VmPageUser);
+    }
 
     bool sound = kernel && physmap && kernel_stacks && thunks && !vm_lookup(space, 0, NULL, NULL) &&
                  !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
@@ -261,11 +261,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                                               boot_memory_kernel_range()) == BootObjectsOk);
 
     PhysRange kernel_image = boot_memory_kernel_range();
-    bool kernel_space =
-        paging_build_kernel_space(&boot->allocator, kernel_image) &&
-        k32_image_install(paging_kernel_space(), user_startup_code,
-                          (uint32_t) (user_startup_code_end - user_startup_code)) == K32ImageOk &&
-        is_kernel_space_sound(kernel_image);
+    bool kernel_space = paging_build_kernel_space(&boot->allocator, kernel_image) &&
+                        system_dlls_install(paging_kernel_space()) &&
+                        is_kernel_space_sound(kernel_image);
     report("kernel_space", kernel_space);
 
     /* Enabling paging on a directory that failed its checks would only crash. */

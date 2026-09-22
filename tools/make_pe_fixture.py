@@ -625,8 +625,10 @@ def mutate(input_path, defect, output_path):
         at = image.section(".data")["at"]
         image.put_u32(at + 16, 0x400)
     elif defect == "unknown-dll":
+        # A name no system DLL has: GDI32, the first choice, became one when
+        # the GUI arrived.
         at = image.import_dll_name_offset()
-        write_c_string(data, at, "GDI32.dll", len("KERNEL32.dll"))
+        write_c_string(data, at, "MISSING.dll", len("KERNEL32.dll"))
     elif defect == "unknown-symbol":
         # The specification's own example payload, and the same length as the
         # name it replaces, so nothing else in the table has to move.

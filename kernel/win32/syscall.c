@@ -15,6 +15,7 @@
 #include "panic.h"
 #include "process.h"
 #include "scheduler.h"
+#include "syscall_limits.h"
 #include "thread.h"
 #include "user_access.h"
 #include "user_startup.h"
@@ -260,7 +261,7 @@ void syscall_dispatch(TrapFrame *frame)
 
     /* Above the return address the program's call pushed on its way into the thunk. */
     uint32_t arguments_at = trap_frame_interrupted_esp(frame) + sizeof(uint32_t);
-    uint32_t arguments[K32_REGISTRY_MAX_ARG_BYTES / sizeof(uint32_t)];
+    uint32_t arguments[SYSCALL_MAX_ARG_BYTES / sizeof(uint32_t)];
     const VmSpace *space = process_space();
 
     if (space == NULL || !user_copy_from(space, arguments, arguments_at, arg_bytes)) {

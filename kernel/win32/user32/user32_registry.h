@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _USER32_REGISTRY_H_
+#define _USER32_REGISTRY_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * The USER32 names a program may import, with the bytes of arguments each
+ * __stdcall callee removes. The first set is what the preserved window
+ * programs import through U02PAINT, plus PostMessageA and InvalidateRect,
+ * which the posted queue and the update region cannot be tested without
+ * (ADR-072).
+ *
+ * A name's position is its index in USER32's syscall namespace, baked into
+ * its thunk, so names are only ever appended.
+ */
+#define USER32_EXPORTS(X)                                                                          \
+    X(RegisterClassA, 4)                                                                           \
+    X(CreateWindowExA, 48)                                                                         \
+    X(ShowWindow, 8)                                                                               \
+    X(UpdateWindow, 4)                                                                             \
+    X(DestroyWindow, 4)                                                                            \
+    X(GetMessageA, 16)                                                                             \
+    X(TranslateMessage, 4)                                                                         \
+    X(DispatchMessageA, 4)                                                                         \
+    X(PostQuitMessage, 4)                                                                          \
+    X(DefWindowProcA, 16)                                                                          \
+    X(GetClientRect, 8)                                                                            \
+    X(BeginPaint, 8)                                                                               \
+    X(EndPaint, 8)                                                                                 \
+    X(SetTimer, 16)                                                                                \
+    X(KillTimer, 8)                                                                                \
+    X(LoadCursorA, 8)                                                                              \
+    X(PostMessageA, 16)                                                                            \
+    X(InvalidateRect, 12)
+
+/* Windows 95's USER32 lives here, as Q07HANDL measured. */
+#define USER32_IMAGE_BASE 0xBFF60000U
+
+/**
+ * @brief Number of registered USER32 names
+ */
+uint32_t user32_registry_count(void);
+
+/**
+ * @brief Name registered at an index, or NULL
+ */
+const char *user32_registry_name(uint32_t index);
+
+/**
+ * @brief Argument bytes the callee at an index removes
+ */
+uint32_t user32_registry_arg_bytes(uint32_t index);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _USER32_REGISTRY_H_ */

@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "libk.h"
+#include "syscall_limits.h"
 
 typedef struct
 {
@@ -30,7 +31,7 @@ _Static_assert(0 KERNEL32_HISTORICAL(K32_REGISTRY_COUNT_ENTRY) == 17,
 _Static_assert(ENTRIES_LEN < K32_REGISTRY_ID_LIMIT, "KERNEL32 outgrew its syscall namespace");
 
 #define K32_REGISTRY_CHECK_BYTES(name, arg_bytes)                                                  \
-    _Static_assert((arg_bytes) % 4 == 0 && (arg_bytes) <= K32_REGISTRY_MAX_ARG_BYTES,              \
+    _Static_assert((arg_bytes) % 4 == 0 && (arg_bytes) <= SYSCALL_MAX_ARG_BYTES,                   \
                    #name " removes a whole number of dwords, within the maximum");
 
 KERNEL32_EXPORTS(K32_REGISTRY_CHECK_BYTES)

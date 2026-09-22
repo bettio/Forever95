@@ -8,10 +8,10 @@
 
 #include "app_load.h"
 #include "boot_info.h"
-#include "exports.h"
 #include "handle_table.h"
 #include "libk.h"
 #include "modules.h"
+#include "system_dlls.h"
 #include "thread.h"
 
 /*
@@ -65,9 +65,18 @@ static void unmap_library(void *context, PhysRange image)
     app_unmap_library(process_address_space_of(context), image);
 }
 
-static bool resolve_kernel32(const char *symbol_name, uint32_t *address_out)
+static bool resolve_system(const char *canonical, const char *symbol_name, uint32_t *address_out,
+                           bool *found_out)
 {
-    return win32_resolve_export(PE_SUPPORTED_DLL_NAME, symbol_name, address_out);
+    const SysDllImage *dll = system_dll_named(canonical);
+
+    if (dll == NULL) {
+        return false;
+    }
+
+    *found_out = symbol_name != NULL && system_dll_export(dll, symbol_name, address_out);
+
+    return true;
 }
 
 static bool image_name(const BootObject *program, char *name, size_t name_size)
@@ -112,7 +121,7 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
 
     library_catalog = catalog;
 
-    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_kernel32,
+    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_system,
                                  *process_out};
 
     modules_init(process_modules_of(*process_out), &loader);

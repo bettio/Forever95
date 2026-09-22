@@ -73,6 +73,9 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/tls.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/k32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/k32_image.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/sysdll_image.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/user32/user32_registry.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32/gdi32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/process_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
@@ -110,6 +113,8 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/mm"
                 -I "${CMAKE_SOURCE_DIR}/kernel/pe"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32"
+                -I "${CMAKE_SOURCE_DIR}/kernel/win32/user32"
+                -I "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
@@ -1167,7 +1172,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # One malformed image per rejection the import walk is required to make.
     set(pe_import_defects
-        "unknown_dll|unknown-dll|DLL_NOT_FOUND GDI32.DLL"
+        "unknown_dll|unknown-dll|DLL_NOT_FOUND MISSING.DLL"
         "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA"
         "ordinal_import|ordinal-import|ORDINAL_IMPORT_UNSUPPORTED"
         "bad_import_rva|bad-import-rva|BAD_RVA"
@@ -3490,7 +3495,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 endif()
 
 # A Windows GUI program is loaded only by a kernel built with the GUI: a
-# serial kernel refuses U09TIME as it always has.
+# serial kernel refuses U09TIME as it always has. A GUI kernel resolves its
+# imports against the synthetic USER32 and stops it at the first USER32 call
+# with no body behind it, LoadCursorA.
 forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIME.EXE"
     "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
 if(FOREVER95_GUI)
@@ -3502,11 +3509,11 @@ if(FOREVER95_GUI)
         LABELS "pe;negative"
         EXPECT_FAILURE
         EXPECT
-            "PE_ERROR: DLL_NOT_FOUND USER32.DLL"
+            "APP: entered"
+            "APP: fault syscall 0000100F"
             "TEST_RESULT: FAIL"
         REJECT
-            "PE_ERROR: NOT_CUI"
-            "APP: entered")
+            "PE_ERROR:")
 else()
     forever95_add_qemu_test(
         NAME pe.gui_program

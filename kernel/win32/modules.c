@@ -303,15 +303,14 @@ pe_error_t modules_resolve_import(void *context, const char *dll_name, const cha
         return error;
     }
 
-    if (strcmp(canonical, PE_SUPPORTED_DLL_NAME) == 0) {
-        if (symbol_name == NULL) {
-            error = PeOrdinalImportUnsupported;
-        } else if (!registry->loader.kernel32(symbol_name, address_out)) {
-            error = PeUnknownImport;
-        } else {
+    bool found;
+
+    if (registry->loader.system(canonical, symbol_name, address_out, &found)) {
+        if (found) {
             return PeOk;
         }
 
+        error = symbol_name == NULL ? PeOrdinalImportUnsupported : PeUnknownImport;
         record_failure(registry, canonical, symbol_name, ordinal);
         return error;
     }
