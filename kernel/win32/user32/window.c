@@ -240,7 +240,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     }
 
     window->visible = false;
-    user32_uncover(window->window);
+    user32_uncover(call, window->window);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
     deactivate(call, hwnd);
 }
@@ -261,7 +261,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         window = user32_window(hwnd);
         if (window != NULL) {
             window->visible = false;
-            user32_uncover(window->window);
+            user32_uncover(call, window->window);
         }
 
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
@@ -533,7 +533,7 @@ void user32_release_process(uint32_t pid)
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
-        user32_uncover(exposed[index]);
+        user32_uncover(NULL, exposed[index]);
     }
 
     gui_class_release_owner(&state->classes, pid);

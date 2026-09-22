@@ -220,6 +220,12 @@ static void test_filters(void)
     invalidate(mine);
     mine->visible = false;
     host_expect("nor does a hidden one", take(&anything, 0, &message) == 0);
+
+    memset(&mine->update, 0, sizeof(mine->update));
+    mine->visible = true;
+    mine->frame_dirty = true;
+    host_expect("an uncovered frame alone is a paint",
+                take(&anything, 0, &message) == WM_PAINT && message.hwnd == mine->hwnd);
 }
 
 /* A full queue refuses the next post and loses nothing it holds. */

@@ -75,14 +75,17 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
 void user32_end_paint(const GuiCall *call, uint32_t hdc);
 
 /**
- * @brief Give the desktop back the place a window was
+ * @brief Repaint what a window leaves showing where it was
  *
- * The window must already be hidden or gone. Only the desktop is repainted
- * here, where no window is.
+ * The window must already be hidden or gone. The desktop is painted where no
+ * window is; every window that shows there is invalidated, and told: a
+ * window of the calling thread now, any other when it next paints.
  *
+ * @param call The operation that uncovered the area, or NULL when no thread
+ *             did, as when a process's windows go with it
  * @param area The window's rectangle, in screen coordinates
  */
-void user32_uncover(RECT area);
+void user32_uncover(const GuiCall *call, RECT area);
 
 /**
  * @brief Paint the desktop's colour over what of an area no window covers

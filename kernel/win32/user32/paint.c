@@ -16,6 +16,14 @@
 /* What WM_GETTEXT is sent with when the frame needs the title. */
 #define CAPTION_TEXT_SIZE 256U
 
+/*
+ * WM_NCPAINT's wParam when only part of the frame needs drawing: a region
+ * handle, which Windows 95 passes there instead of 1 (Q09EXPOS, rgn=set).
+ * There are no GDI regions yet, so it names none, and DefWindowProcA draws
+ * the whole frame through the visible region either way (FOREVER95_CHOICE).
+ */
+#define NCPAINT_PART_REGION 0x05A2U
+
 GfxSurface *user32_surface(void)
 {
     return display_desktop();
@@ -185,6 +193,16 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
         return 0;
     }
 
+    if (window->frame_dirty) {
+        window->frame_dirty = false;
+        user32_send(call, hwnd, WM_NCPAINT, NCPAINT_PART_REGION, 0, NULL);
+
+        window = user32_window(hwnd);
+        if (window == NULL) {
+            return 0;
+        }
+    }
+
     bool erase_pending = window->update_erase;
 
     if (erase_pending) {
@@ -223,9 +241,93 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
     }
 }
 
-void user32_uncover(RECT area)
+/* The frame and background of an uncovered window of the caller's own, now. */
+static void repair_now(const GuiCall *call, uint32_t hwnd)
 {
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->frame_dirty) {
+        window->frame_dirty = false;
+        user32_send(call, hwnd, WM_NCPAINT, NCPAINT_PART_REGION, 0, NULL);
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
+    }
+}
+
+/*
+ * Every window the area now shows gets what it shows of the area added to
+ * its update region, which is reported as its bounding box, with an erase;
+ * a window whose frame shows there is marked for WM_NCPAINT too. The whole
+ * state changes before any window is told, since telling one calls into its
+ * program.
+ *
+ * Windows 95 tells a window of the calling thread at once, from inside the
+ * operation that uncovered it (Q09EXPOS, destroy_b), and one whose thread is
+ * elsewhere, as when the covering process exited, when it next paints
+ * (child_runs). A thread that is not running cannot be called into, so every
+ * other thread's window is told the second way (ADR-077).
+ */
+void user32_uncover(const GuiCall *call, RECT area)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t uncovered[GUI_WINDOW_CAPACITY];
+    uint32_t uncovered_count = 0;
+
     user32_paint_desktop(area);
+
+    gui_lock();
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *window = gui_window_at_depth(windows, depth);
+        GuiRegion shown;
+        GuiRegion frame;
+
+        if (window == NULL) {
+            break;
+        }
+
+        user32_visible(window, area, &shown);
+        if (gui_region_is_empty(&shown)) {
+            continue;
+        }
+
+        RECT client_part = gui_rect_intersect(gui_region_bounds(&shown), window->client);
+
+        if (!gui_rect_is_empty(client_part)) {
+            window->update =
+                gui_rect_union(window->update, gui_rect_offset(client_part, -window->client.left,
+                                                               -window->client.top));
+            window->update_erase = true;
+        }
+
+        frame = shown;
+        gui_region_subtract(&frame, window->client);
+        if (!gui_region_is_empty(&frame)) {
+            window->frame_dirty = true;
+        }
+
+        uncovered[uncovered_count++] = window->hwnd;
+    }
+    gui_unlock();
+
+    for (uint32_t index = 0; index < uncovered_count; index++) {
+        const GuiWindow *window = user32_window(uncovered[index]);
+
+        if (window == NULL) {
+            continue;
+        }
+
+        if (call != NULL && window->owner_tid == call->context.tid) {
+            repair_now(call, uncovered[index]);
+        } else {
+            user32_queue_changed(window->owner_tid);
+        }
+    }
 }
 
 DWORD WINAPI u32_BeginPaint(DWORD hWnd, PAINTSTRUCT *lpPaint)

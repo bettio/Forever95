@@ -144,7 +144,8 @@ bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out)
 
 bool gui_update_pending(const GuiWindow *window)
 {
-    return window->update.right > window->update.left && window->update.bottom > window->update.top;
+    return window->frame_dirty || (window->update.right > window->update.left &&
+                                   window->update.bottom > window->update.top);
 }
 
 static bool in_range(const GuiFilter *filter, uint32_t message)

@@ -583,6 +583,14 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t stack_size,
 static void end(Win32Process *process)
 {
     thread_stop_others(process, thread_current());
+#ifdef CONFIG_GUI
+    /*
+     * Its windows leave the screen as it ends, not when the controller reaps
+     * it, so what they covered is repainted while the process only waits to
+     * be reaped (Q09EXPOS, child_runs).
+     */
+    user32_release_process(process_id(process));
+#endif
     process->running = false;
     set_state(process, ProcessSlotExited);
 }

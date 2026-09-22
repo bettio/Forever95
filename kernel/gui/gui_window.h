@@ -59,6 +59,12 @@ typedef struct GuiWindow
     /* The update region, in client coordinates, as its bounding box. */
     RECT update;
     bool update_erase;
+    /*
+     * Part of the frame was uncovered while the window's thread was not the
+     * one running, so it could not be told then: its next BeginPaint sends
+     * WM_NCPAINT first (Q09EXPOS, child_runs).
+     */
+    bool frame_dirty;
 } GuiWindow;
 
 typedef struct GuiWindows
