@@ -71,6 +71,13 @@ extern "C" {
  */
 #define SYSCALL_YIELD 0xF005
 
+/*
+ * The timer ticks since boot, in EAX. Private and for tests only: a program
+ * cannot see time pass otherwise, and GetTickCount has no measured need
+ * yet (ADR-061).
+ */
+#define SYSCALL_TICKS 0xF007
+
 #ifdef __cplusplus
 }
 #endif

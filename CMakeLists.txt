@@ -59,6 +59,7 @@ add_executable(kernel.elf
     kernel/arch/i386/idt.c
     kernel/arch/i386/paging.c
     kernel/arch/i386/pic.c
+    kernel/arch/i386/pit.c
     kernel/arch/i386/serial.c
     kernel/arch/i386/trap_return.S
     kernel/arch/i386/tss.c

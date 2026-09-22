@@ -22,8 +22,10 @@
 #include "phys.h"
 #include "physmap.h"
 #include "pic.h"
+#include "pit.h"
 #include "process.h"
 #include "qemu_test.h"
+#include "scheduler.h"
 #include "serial.h"
 #include "suites.h"
 #include "syscall.h"
@@ -223,13 +225,16 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
+    idt_set_timer_handler(scheduler_tick);
     pic_init();
     fpu_init();
+    pit_init();
+    pic_unmask(PIT_IRQ_LINE);
 
     qemu_test_check("gdt", gdt_is_installed());
     qemu_test_check("gdt_prabi", is_descriptor_table_prabi());
     qemu_test_check("idt", idt_is_installed());
-    qemu_test_check("pic", pic_is_masked());
+    qemu_test_check("pic", pic_open_lines() == (1U << PIT_IRQ_LINE));
     qemu_test_check("x87_present", fpu_is_present());
     qemu_test_check("stack", is_stack_in_bounds());
 

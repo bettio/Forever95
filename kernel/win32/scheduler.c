@@ -25,6 +25,9 @@
 static RunQueue run_queue;
 static SchedulerStats stats;
 
+/* Never reset, unlike the statistics. */
+static uint32_t ticks;
+
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
 
@@ -180,6 +183,21 @@ void scheduler_leave(void)
 
     keep_fpu(current);
     context_switch(&current->context, &runner_context);
+}
+
+void scheduler_tick(const TrapFrame *frame)
+{
+    ticks++;
+    stats.ticks++;
+
+    if ((TRAP_FRAME_SELECTOR(frame->cs) & 3U) == 0) {
+        stats.kernel_ticks++;
+    }
+}
+
+uint32_t scheduler_ticks(void)
+{
+    return ticks;
 }
 
 const SchedulerStats *scheduler_stats(void)

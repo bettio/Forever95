@@ -37,6 +37,10 @@ typedef struct
     /* How many switches had to load another process's directory. */
     uint32_t space_loads;
 
+    /* Timer ticks, and how many of them found the CPU in ring 0. */
+    uint32_t ticks;
+    uint32_t kernel_ticks;
+
     /* The TID each switch went to, oldest first once it has wrapped. */
     uint32_t trace[SCHEDULER_TRACE_LEN];
 } SchedulerStats;
@@ -84,6 +88,22 @@ void scheduler_yield(const TrapFrame *frame);
  * returns from here when it is run again.
  */
 void scheduler_leave(void);
+
+/**
+ * @brief Count a timer tick
+ *
+ * Every gate is an interrupt gate, so the kernel runs with interrupts off and
+ * a tick can only ever interrupt a program. One that found the CPU in ring 0
+ * is counted apart, as the evidence that the kernel was preempted.
+ *
+ * @param frame The interrupted state
+ */
+void scheduler_tick(const TrapFrame *frame);
+
+/**
+ * @brief Ticks since boot
+ */
+uint32_t scheduler_ticks(void);
 
 /**
  * @brief What the scheduler has done since the last reset

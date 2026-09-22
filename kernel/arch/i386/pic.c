@@ -25,6 +25,13 @@
 
 #define MASK_ALL 0xFF
 
+/* OCW2: non-specific end of interrupt. OCW3: the next read of the command port is the ISR. */
+#define OCW2_END_OF_INTERRUPT 0x20
+#define OCW3_READ_IN_SERVICE 0x0B
+
+#define LINES_PER_CONTROLLER 8U
+#define SPURIOUS_LINE 7U
+
 /*
  * An 8259 needs a moment between initialization words on real hardware; a
  * write to an unused port is the conventional delay.
@@ -52,7 +59,48 @@ void pic_init(void)
     write_slowly(SLAVE_DATA, MASK_ALL);
 }
 
-bool pic_is_masked(void)
+void pic_unmask(uint32_t line)
 {
-    return ioport_inb(MASTER_DATA) == MASK_ALL && ioport_inb(SLAVE_DATA) == MASK_ALL;
+    uint16_t data = line < LINES_PER_CONTROLLER ? MASTER_DATA : SLAVE_DATA;
+    uint8_t bit = (uint8_t) (1U << (line % LINES_PER_CONTROLLER));
+
+    ioport_outb(data, (uint8_t) (ioport_inb(data) & ~bit));
+}
+
+uint16_t pic_open_lines(void)
+{
+    uint16_t masked = (uint16_t) (ioport_inb(MASTER_DATA) | (ioport_inb(SLAVE_DATA) << 8));
+
+    return (uint16_t) ~masked;
+}
+
+void pic_end_of_interrupt(uint32_t line)
+{
+    if (line >= LINES_PER_CONTROLLER) {
+        ioport_outb(SLAVE_COMMAND, OCW2_END_OF_INTERRUPT);
+    }
+
+    ioport_outb(MASTER_COMMAND, OCW2_END_OF_INTERRUPT);
+}
+
+static bool in_service(uint16_t command, uint32_t line)
+{
+    ioport_outb(command, OCW3_READ_IN_SERVICE);
+
+    return (ioport_inb(command) & (1U << line)) != 0;
+}
+
+bool pic_spurious(uint32_t line)
+{
+    if (line == SPURIOUS_LINE) {
+        return !in_service(MASTER_COMMAND, SPURIOUS_LINE);
+    }
+
+    if (line == LINES_PER_CONTROLLER + SPURIOUS_LINE && !in_service(SLAVE_COMMAND, SPURIOUS_LINE)) {
+        /* The master did see the slave's request on its cascade line. */
+        ioport_outb(MASTER_COMMAND, OCW2_END_OF_INTERRUPT);
+        return true;
+    }
+
+    return false;
 }

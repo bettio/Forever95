@@ -71,8 +71,9 @@ EXCEPTION_STUB_WITH_ERROR 30
 EXCEPTION_STUB_NO_ERROR 31
 
 /*
- * The remapped PIC's vectors. Every line is masked, so reaching one of these
- * is as unexpected as any exception and is reported the same way.
+ * The remapped PIC's vectors. The dispatcher serves the timer's and drops a
+ * spurious one; every other line is masked, so reaching it is as unexpected
+ * as any exception and is reported the same way.
  */
 .irp vector, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47
 EXCEPTION_STUB_NO_ERROR \vector

@@ -1,0 +1,30 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "pit.h"
+
+#include "ioport.h"
+
+#define CHANNEL0_DATA 0x40
+#define MODE_COMMAND 0x43
+
+/* Channel 0, low byte then high byte, mode 2 (rate generator), binary. */
+#define CHANNEL0_RATE_GENERATOR 0x34
+
+/* The 8254's input clock on a PC, in Hz. */
+#define INPUT_HZ 1193182U
+
+/* Rounded to the nearest count, so the rate is as close to the nominal one as it gets. */
+#define DIVISOR ((INPUT_HZ + PIT_TICK_HZ / 2) / PIT_TICK_HZ)
+
+_Static_assert(DIVISOR > 1 && DIVISOR <= 0xFFFF, "the divisor fits the 16-bit counter");
+
+void pit_init(void)
+{
+    ioport_outb(MODE_COMMAND, CHANNEL0_RATE_GENERATOR);
+    ioport_outb(CHANNEL0_DATA, (uint8_t) (DIVISOR & 0xFF));
+    ioport_outb(CHANNEL0_DATA, (uint8_t) (DIVISOR >> 8));
+}

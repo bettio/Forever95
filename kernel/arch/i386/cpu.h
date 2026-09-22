@@ -90,6 +90,9 @@ static inline void cpu_flush_tlb(void)
 /* EFLAGS.IF: maskable interrupts are delivered. */
 #define CPU_EFLAGS_INTERRUPT 0x00000200U
 
+/* EFLAGS.RF: the next instruction's debug faults are suppressed. */
+#define CPU_EFLAGS_RESUME 0x00010000U
+
 /**
  * @brief Read EFLAGS
  */

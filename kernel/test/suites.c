@@ -206,6 +206,9 @@
 #define SCHED_X87_SUITE "sched.x87"
 #define SCHED_X87_RUNS 2U
 
+/* TG17: the PIT ticking under a program, and never while the kernel runs. */
+#define TIMER_TICK_SUITE "timer.tick"
+
 /* What Win32 calls the page fault a read of page 0 raises. */
 #define SCHED_ACCESS_VIOLATION 0xC0000005U
 
@@ -1802,6 +1805,10 @@ static void check_memory_returned(const SuiteContext *context)
  * own kernel stack, which is where the gate puts the call that ends it. A
  * call-style entry would have brought the kernel's own selectors and flags
  * along.
+ *
+ * RF is not compared. A timer tick taken before the program's first
+ * instruction pushes it, and QEMU keeps it set to the end of the block of
+ * code the startup code's first call is in: it is the CPU's, not the frame's.
  */
 static void check_entered_through_frame(const Thread *thread, PhysRange stack)
 {
@@ -1821,7 +1828,8 @@ static void check_entered_through_frame(const Thread *thread, PhysRange stack)
         "entered_via_trap_frame",
         thread->state == ThreadTerminated && thread == thread_current() && thread->frame != NULL &&
             (uint32_t) (uintptr_t) thread->frame == thread->kernel_stack.top - sizeof(TrapFrame) &&
-            entry.esp == stack.base + stack.size && entry.eflags == THREAD_INITIAL_EFLAGS &&
+            entry.esp == stack.base + stack.size &&
+            (entry.eflags & ~CPU_EFLAGS_RESUME) == THREAD_INITIAL_EFLAGS &&
             entry.cs == GDT_SELECTOR_USER_CODE && entry.ss == GDT_SELECTOR_USER_DATA &&
             entry.fs == GDT_SELECTOR_THREAD_DATA &&
             thread->context.esp >= thread->kernel_stack.base &&
@@ -4709,6 +4717,54 @@ static void run_sched_x87_checks(const SuiteContext *context)
     }
 }
 
+/*
+ * One program, nothing else queued: every tick lands while it runs, since
+ * the kernel never has interrupts on. A tick that found ring 0 would mean the
+ * kernel can be interrupted, and so preempted (spec section 11.3).
+ */
+static void run_timer_tick_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+
+    scheduler_reset_stats();
+
+    Win32Process *process = spawn_named(context, BOOT_APPLICATION_MODULE_NAME);
+
+    if (process == NULL) {
+        qemu_test_check("timer_spawned", false);
+        return;
+    }
+
+    process_queue(process);
+    scheduler_run();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: timer ticks=");
+    serial_write_dec(stats->ticks);
+    serial_write(" kernel_ticks=");
+    serial_write_dec(stats->kernel_ticks);
+    serial_putc('\n');
+
+    process_make_current(process);
+    uint32_t status = process_exit_code();
+    bool signed_status =
+        process_outcome(process) == ProcessExited && APP_CHECKS_HAS_SIGNATURE(status);
+
+    qemu_test_check("timer_program_advanced",
+                    signed_status && (APP_CHECKS_BITS(status) & APP_TICKS_ADVANCED) != 0);
+    qemu_test_check("timer_program_monotonic",
+                    signed_status && (APP_CHECKS_BITS(status) & APP_TICKS_MONOTONIC) != 0);
+    qemu_test_check("timer_ticks", stats->ticks >= APP_TICKS_WANTED);
+    qemu_test_check("timer_kernel_ticks", stats->kernel_ticks == 0);
+
+    size_t left_mapped = process_reap(process);
+
+    qemu_test_check("timer_frames",
+                    left_mapped == 0 && process_count() == 0 &&
+                        phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
+}
+
 /* The first word of a process's sentinel page, read through its tables without loading them. */
 static bool sched_word(const Win32Process *process, uint32_t *word_out)
 {
@@ -5120,6 +5176,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_fault_other_runs_checks(context);
     } else if (strcmp(name, SCHED_X87_SUITE) == 0) {
         run_sched_x87_checks(context);
+    } else if (strcmp(name, TIMER_TICK_SUITE) == 0) {
+        run_timer_tick_checks(context);
     } else if (strcmp(name, PROCESS_POOL_FULL_SUITE) == 0) {
         run_pool_full_checks(context);
     } else if (strcmp(name, PROCESS_SEQUENCE_SUITE) == 0) {

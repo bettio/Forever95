@@ -2750,6 +2750,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # TG17's timer (spec section 11.4): the PIT ticks while a program spins,
+    # and never finds the kernel running.
+    forever95_build_pe_fixture(
+        NAME app_ticks
+        SOURCE app_ticks.c
+        DEF kernel32_ticks.def
+        PROFILE minimal
+        OUT_VARIABLE ticks_fixture)
+
+    forever95_add_qemu_test(
+        NAME timer.tick
+        ALSO_CPU 486
+        APP "${ticks_fixture}"
+        LABELS "sched"
+        EXPECT
+            "TEST_BEGIN: timer.tick"
+            "CHECK: timer_program_advanced PASS"
+            "CHECK: timer_program_monotonic PASS"
+            "CHECK: timer_ticks PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "CHECK: timer_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"

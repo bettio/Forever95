@@ -21,6 +21,7 @@ extern "C" {
 #ifndef __ASSEMBLER__
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /**
  * @brief Move both controllers off the exception vectors and mask every line
@@ -32,9 +33,35 @@ extern "C" {
 void pic_init(void);
 
 /**
- * @brief Check that both interrupt mask registers read back all ones
+ * @brief Let one line through
+ *
+ * @param line IRQ 0 to 15
  */
-bool pic_is_masked(void);
+void pic_unmask(uint32_t line);
+
+/**
+ * @brief The lines let through, one bit per IRQ, read back from both mask registers
+ */
+uint16_t pic_open_lines(void);
+
+/**
+ * @brief Tell the controllers an interrupt on a line has been served
+ *
+ * @param line IRQ 0 to 15; a line on the slave needs both controllers told
+ */
+void pic_end_of_interrupt(uint32_t line);
+
+/**
+ * @brief Whether an interrupt on a line was spurious, dealt with if it was
+ *
+ * An 8259 that loses a request before acknowledging it delivers its lowest
+ * priority vector with nothing in service. Such an interrupt must not be
+ * acknowledged, except to the master for one the slave raised.
+ *
+ * @param line IRQ 0 to 15
+ * @return true if the interrupt was spurious and nothing else is to be done
+ */
+bool pic_spurious(uint32_t line);
 
 #endif /* __ASSEMBLER__ */
 

@@ -303,4 +303,14 @@
 #define APP_X87_ARGUMENT 0x0010
 #define APP_X87_EMPTIED 0x0020
 
+/*
+ * The timer.tick test (TG17): the program spins in ring 3 until the tick
+ * count it reads through the private SYSCALL_TICKS has moved on by
+ * APP_TICKS_WANTED, which it can only do if the timer is running.
+ */
+#define APP_TICKS_WANTED 5UL
+
+#define APP_TICKS_ADVANCED 0x0001
+#define APP_TICKS_MONOTONIC 0x0002
+
 #endif /* _APP_CHECKS_H_ */

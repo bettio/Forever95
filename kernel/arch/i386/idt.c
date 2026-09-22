@@ -10,6 +10,7 @@
 #include "gdt.h"
 #include "libk.h"
 #include "pic.h"
+#include "pit.h"
 #include "qemu_test.h"
 #include "serial.h"
 #include "trap_frame.h"
@@ -141,6 +142,7 @@ void syscall_stub(void);
 
 static idt_syscall_handler_t syscall_handler;
 static idt_user_fault_handler_t user_fault_handler;
+static idt_timer_handler_t timer_handler;
 
 static void set_gate(size_t vector, void (*handler)(void), uint8_t type_and_attributes)
 {
@@ -234,10 +236,35 @@ void exception_handle(const TrapFrame *frame)
 
 void trap_dispatch(TrapFrame *frame);
 
+/*
+ * Every line but the timer's is masked, so any other interrupt is as
+ * unexpected as an exception, unless the controller made it up.
+ */
+static bool serve_interrupt(const TrapFrame *frame)
+{
+    uint32_t line = frame->vector - PIC_VECTOR_BASE;
+
+    if (frame->vector < PIC_VECTOR_BASE || line >= PIC_VECTORS_LEN) {
+        return false;
+    }
+
+    if (line == PIT_IRQ_LINE && timer_handler != NULL) {
+        pic_end_of_interrupt(line);
+        timer_handler(frame);
+        return true;
+    }
+
+    return pic_spurious(line);
+}
+
 void trap_dispatch(TrapFrame *frame)
 {
     if (frame->vector == IDT_SYSCALL_VECTOR && syscall_handler != NULL) {
         syscall_handler(frame);
+        return;
+    }
+
+    if (serve_interrupt(frame)) {
         return;
     }
 
@@ -247,6 +274,11 @@ void trap_dispatch(TrapFrame *frame)
 void idt_set_syscall_handler(idt_syscall_handler_t handler)
 {
     syscall_handler = handler;
+}
+
+void idt_set_timer_handler(idt_timer_handler_t handler)
+{
+    timer_handler = handler;
 }
 
 void idt_set_user_fault_handler(idt_user_fault_handler_t handler)
