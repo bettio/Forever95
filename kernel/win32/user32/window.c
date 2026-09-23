@@ -60,6 +60,7 @@ User32Desktop *user32_desktop(void)
         memset(&desktop, 0, sizeof(desktop));
         gui_windows_init(&desktop.windows);
         gui_dcs_init(&desktop.dcs);
+        gui_gdi_init(&desktop.gdi);
         user32_register_system_classes(&desktop.classes);
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
@@ -1172,6 +1173,7 @@ void user32_release_process(uint32_t pid)
     }
 
     gui_dc_release_owner(&state->dcs, pid);
+    gui_gdi_release_owner(&state->gdi, pid);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
@@ -1187,7 +1189,7 @@ uint32_t user32_live_objects(void)
     User32Desktop *state = user32_desktop();
 
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
-           gui_dc_live(&state->dcs) + user32_live_queues();
+           gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) + user32_live_queues();
 }
 
 /*

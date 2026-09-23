@@ -75,6 +75,7 @@ void test_gui_paint(void);
 void test_gui_region(void);
 void test_gui_input(void);
 void test_gui_keyboard(void);
+void test_gui_gdi(void);
 void test_input_ring(void);
 void test_ps2_keyboard(void);
 void test_ps2_mouse(void);
@@ -106,6 +107,7 @@ void test_reloc(void);
 
 void test_gfx_surface(void);
 void test_gfx_draw(void);
+void test_gfx_shape(void);
 void test_gfx_hash(void);
 void test_gfx_text(void);
 void test_gfx_cursor(void);

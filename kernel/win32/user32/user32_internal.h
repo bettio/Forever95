@@ -18,6 +18,7 @@ extern "C" {
 #include "gui_class.h"
 #include "gui_dc.h"
 #include "gui_gateway.h"
+#include "gui_gdi.h"
 #include "gui_input.h"
 #include "gui_keyboard.h"
 #include "gui_queue.h"
@@ -33,6 +34,8 @@ typedef struct User32Desktop
     GuiClassTable classes;
     GuiWindows windows;
     GuiDcs dcs;
+    /* The pens and brushes programs created; the stock ones need no slot. */
+    GuiGdiObjects gdi;
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;

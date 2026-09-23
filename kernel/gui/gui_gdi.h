@@ -1,0 +1,129 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_GDI_H_
+#define _GUI_GDI_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "object_pool.h"
+#include "surface.h"
+
+/*
+ * Pens and brushes (ADR-091). The stock ones have the handles Windows 95
+ * gave them, 0x5AE + 4 * index for GetStockObject's indexes 0 to 8
+ * (Q07HANDL), and belong to nobody. A created one lives in a fixed pool with
+ * its creator as owner and a handle shaped like a DC's but based at 0x600 and
+ * tagged 3:
+ *
+ *   bits 31..16  the slot's generation
+ *   bits 15..0   0x600 + 4 * slot + 3
+ *
+ * so it is never taken for a window, a DC or a stock object. Deleting an
+ * object a DC still has selected, or a stock object, succeeds and changes
+ * nothing: the selected one is deleted by the next DeleteObject after it
+ * is deselected (Q14GDI delete_selected, delete_again).
+ */
+#define GUI_GDI_CAPACITY 64U
+
+#define GUI_OBJECT_PEN 3U
+#define GUI_OBJECT_BRUSH 4U
+
+/* GetStockObject's indexes this module knows, and their handles. */
+#define GUI_STOCK_WHITE_BRUSH 0U
+#define GUI_STOCK_LTGRAY_BRUSH 1U
+#define GUI_STOCK_GRAY_BRUSH 2U
+#define GUI_STOCK_DKGRAY_BRUSH 3U
+#define GUI_STOCK_BLACK_BRUSH 4U
+#define GUI_STOCK_NULL_BRUSH 5U
+#define GUI_STOCK_WHITE_PEN 6U
+#define GUI_STOCK_BLACK_PEN 7U
+#define GUI_STOCK_NULL_PEN 8U
+#define GUI_STOCK_COUNT 9U
+
+#define GUI_STOCK_HANDLE(index) (0x5AEU + 4U * (index))
+
+typedef enum
+{
+    GuiGdiPen = 1,
+    GuiGdiBrush
+} gui_gdi_kind_t;
+
+typedef struct GuiGdiObject
+{
+    uint32_t handle;
+    gui_gdi_kind_t kind;
+    /* False for NULL_PEN, NULL_BRUSH and a PS_NULL pen: they draw nothing. */
+    bool visible;
+    /* A pen's width in pixels, 1 for a cosmetic one; 0 for a brush. */
+    uint32_t width;
+    GfxColor color;
+} GuiGdiObject;
+
+typedef struct GuiGdiObjects
+{
+    ObjectPool pool;
+    ObjectPoolSlot slots[GUI_GDI_CAPACITY];
+    GuiGdiObject storage[GUI_GDI_CAPACITY];
+} GuiGdiObjects;
+
+/**
+ * @brief Empty the table; the stock objects need no slot
+ */
+void gui_gdi_init(GuiGdiObjects *objects);
+
+/**
+ * @brief GetStockObject's handle for @p index, or 0 for an index not known here
+ */
+uint32_t gui_gdi_stock(uint32_t index);
+
+/**
+ * @brief The object a handle names, stock or created, or false
+ */
+bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *object_out);
+
+/**
+ * @brief A new pen: @p width 0 is a one-pixel pen, and a PS_NULL one draws nothing
+ *
+ * @return Its handle, or 0 when the table is full
+ */
+uint32_t gui_gdi_create_pen(GuiGdiObjects *objects, uint32_t owner_pid, bool visible,
+                            uint32_t width, GfxColor color);
+
+/**
+ * @brief A new solid brush; black is the stock black brush (Q14GDI)
+ *
+ * @return Its handle, or 0 when the table is full
+ */
+uint32_t gui_gdi_create_brush(GuiGdiObjects *objects, uint32_t owner_pid, GfxColor color);
+
+/**
+ * @brief DeleteObject: whether it succeeded
+ *
+ * @param selected Whether any DC has the object selected, which keeps it
+ */
+bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected);
+
+/**
+ * @brief Free every object a process created
+ */
+uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid);
+
+/**
+ * @brief How many created objects are held
+ */
+uint32_t gui_gdi_live(const GuiGdiObjects *objects);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_GDI_H_ */

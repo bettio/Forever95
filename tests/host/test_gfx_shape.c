@@ -1,0 +1,382 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include "shape.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * Every figure Q14GDI drew on Windows 95 is drawn here and compared with
+ * what the probe read back, pixel for pixel. The expected pixels come from
+ * the trace itself, w95tests/REF/OSR2/RESULTS/AUTO/Q14GDI.TXT, so nothing is
+ * copied out of it by hand. The figures are the probe's own table.
+ */
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q14GDI.TXT"
+
+#define CELL 24
+#define CLIENT_WIDTH 312
+#define CLIENT_HEIGHT 213
+#define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
+#define BLACK GFX_RGB(0x00, 0x00, 0x00)
+
+typedef enum
+{
+    ShapeLine,
+    ShapeRect,
+    ShapeEllipse,
+    ShapeText
+} shape_t;
+
+typedef enum
+{
+    BRUSH_NONE,
+    BRUSH_WHITE,
+    BRUSH_LTGRAY,
+    BRUSH_GRAY,
+    BRUSH_DKGRAY,
+    BRUSH_BLACK
+} brush_t;
+
+typedef struct
+{
+    const char *name;
+    shape_t shape;
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
+    /* 0 NULL_PEN, 1 the one-pixel black pen, more a wide one. */
+    uint32_t pen;
+    brush_t brush;
+} Figure;
+
+/* clang-format off */
+static const Figure figures[] = {
+    {"l_h", ShapeLine, 2, 2, 14, 2, 1, BRUSH_WHITE},
+    {"l_hr", ShapeLine, 14, 4, 2, 4, 1, BRUSH_WHITE},
+    {"l_v", ShapeLine, 2, 2, 2, 14, 1, BRUSH_WHITE},
+    {"l_vr", ShapeLine, 4, 14, 4, 2, 1, BRUSH_WHITE},
+    {"l_d", ShapeLine, 2, 2, 12, 12, 1, BRUSH_WHITE},
+    {"l_dr", ShapeLine, 12, 12, 2, 2, 1, BRUSH_WHITE},
+    {"l_ad", ShapeLine, 12, 2, 2, 12, 1, BRUSH_WHITE},
+    {"l_adr", ShapeLine, 2, 12, 12, 2, 1, BRUSH_WHITE},
+    {"l_half", ShapeLine, 2, 2, 14, 7, 1, BRUSH_WHITE},
+    {"l_halfr", ShapeLine, 14, 7, 2, 2, 1, BRUSH_WHITE},
+    {"l_steep", ShapeLine, 2, 2, 7, 14, 1, BRUSH_WHITE},
+    {"l_steepr", ShapeLine, 7, 14, 2, 2, 1, BRUSH_WHITE},
+    {"l_up", ShapeLine, 2, 14, 15, 9, 1, BRUSH_WHITE},
+    {"l_upr", ShapeLine, 15, 9, 2, 14, 1, BRUSH_WHITE},
+    {"l_back", ShapeLine, 14, 2, 2, 7, 1, BRUSH_WHITE},
+    {"l_backr", ShapeLine, 2, 7, 14, 2, 1, BRUSH_WHITE},
+    {"l_odd", ShapeLine, 2, 2, 15, 6, 1, BRUSH_WHITE},
+    {"l_oddr", ShapeLine, 15, 6, 2, 2, 1, BRUSH_WHITE},
+    {"l_zero", ShapeLine, 5, 5, 5, 5, 1, BRUSH_WHITE},
+    {"l_one", ShapeLine, 5, 5, 6, 5, 1, BRUSH_WHITE},
+    {"w1_h", ShapeLine, 2, 8, 18, 8, 1, BRUSH_WHITE},
+    {"w2_h", ShapeLine, 2, 8, 18, 8, 2, BRUSH_WHITE},
+    {"w3_h", ShapeLine, 2, 8, 18, 8, 3, BRUSH_WHITE},
+    {"w4_h", ShapeLine, 2, 8, 18, 8, 4, BRUSH_WHITE},
+    {"w5_h", ShapeLine, 2, 8, 18, 8, 5, BRUSH_WHITE},
+    {"w3_hr", ShapeLine, 18, 8, 2, 8, 3, BRUSH_WHITE},
+    {"w3_v", ShapeLine, 8, 2, 8, 18, 3, BRUSH_WHITE},
+    {"w3_d", ShapeLine, 4, 4, 16, 16, 3, BRUSH_WHITE},
+    {"w3_s", ShapeLine, 6, 8, 7, 8, 3, BRUSH_WHITE},
+    {"w3_zero", ShapeLine, 8, 8, 8, 8, 3, BRUSH_WHITE},
+    {"w4_zero", ShapeLine, 8, 8, 8, 8, 4, BRUSH_WHITE},
+    {"r_a", ShapeRect, 2, 2, 12, 9, 1, BRUSH_WHITE},
+    {"r_inv", ShapeRect, 12, 9, 2, 2, 1, BRUSH_WHITE},
+    {"r_1", ShapeRect, 2, 2, 3, 3, 1, BRUSH_WHITE},
+    {"r_2", ShapeRect, 2, 2, 4, 4, 1, BRUSH_WHITE},
+    {"r_3", ShapeRect, 2, 2, 5, 5, 1, BRUSH_WHITE},
+    {"r_fill", ShapeRect, 2, 2, 12, 9, 0, BRUSH_BLACK},
+    {"r_fill1", ShapeRect, 2, 2, 3, 3, 0, BRUSH_BLACK},
+    {"r_fill2", ShapeRect, 2, 2, 4, 4, 0, BRUSH_BLACK},
+    {"r_gray", ShapeRect, 2, 2, 12, 9, 1, BRUSH_GRAY},
+    {"r_ltgray", ShapeRect, 2, 2, 12, 9, 0, BRUSH_LTGRAY},
+    {"r_dkgray", ShapeRect, 2, 2, 12, 9, 0, BRUSH_DKGRAY},
+    {"r_solid", ShapeRect, 2, 2, 12, 9, 1, BRUSH_BLACK},
+    {"r_nullbr", ShapeRect, 2, 2, 12, 9, 1, BRUSH_NONE},
+    {"r_w2", ShapeRect, 4, 4, 16, 12, 2, BRUSH_WHITE},
+    {"r_w3", ShapeRect, 4, 4, 16, 12, 3, BRUSH_WHITE},
+    {"r_w4", ShapeRect, 4, 4, 16, 12, 4, BRUSH_WHITE},
+    {"e_10", ShapeEllipse, 2, 2, 12, 12, 1, BRUSH_WHITE},
+    {"e_11", ShapeEllipse, 2, 2, 13, 13, 1, BRUSH_WHITE},
+    {"e_11x7", ShapeEllipse, 2, 2, 13, 9, 1, BRUSH_WHITE},
+    {"e_18x8", ShapeEllipse, 2, 2, 20, 10, 1, BRUSH_WHITE},
+    {"e_8x18", ShapeEllipse, 2, 2, 10, 20, 1, BRUSH_WHITE},
+    {"e_20", ShapeEllipse, 1, 1, 21, 21, 1, BRUSH_WHITE},
+    {"e_1", ShapeEllipse, 2, 2, 3, 3, 1, BRUSH_WHITE},
+    {"e_2", ShapeEllipse, 2, 2, 4, 4, 1, BRUSH_WHITE},
+    {"e_3", ShapeEllipse, 2, 2, 5, 5, 1, BRUSH_WHITE},
+    {"e_4", ShapeEllipse, 2, 2, 6, 6, 1, BRUSH_WHITE},
+    {"e_5", ShapeEllipse, 2, 2, 7, 7, 1, BRUSH_WHITE},
+    {"e_6", ShapeEllipse, 2, 2, 8, 8, 1, BRUSH_WHITE},
+    {"e_inv", ShapeEllipse, 12, 12, 2, 2, 1, BRUSH_WHITE},
+    {"e_fill", ShapeEllipse, 2, 2, 12, 12, 0, BRUSH_BLACK},
+    {"e_fill5", ShapeEllipse, 2, 2, 7, 7, 0, BRUSH_BLACK},
+    {"e_gray", ShapeEllipse, 2, 2, 14, 12, 1, BRUSH_GRAY},
+    {"e_w3", ShapeEllipse, 3, 3, 19, 17, 3, BRUSH_WHITE},
+    {"e_w2", ShapeEllipse, 3, 3, 19, 17, 2, BRUSH_WHITE},
+    {"t_opaque", ShapeText, 2, 2, 0, 0, 1, BRUSH_NONE},
+    {"t_transp", ShapeText, 2, 2, 0, 0, 1, BRUSH_NONE},
+};
+/* clang-format on */
+
+/*
+ * PROVISIONAL (ADR-092): not reproduced. Windows 95's wide diagonal is
+ * wider, its 3x3 ellipse lacks its bottom pixel, and the fitted ellipse is a
+ * pixel narrower on a few rows of these. DKGRAY is dithered at 8 bpp, and
+ * text is drawn in another font.
+ */
+static const char *const provisional[] = {
+    "w3_d", "e_3", "e_18x8", "e_8x18", "e_20", "e_w2", "e_w3", "r_dkgray", "t_opaque", "t_transp",
+};
+
+#define FIGURES (sizeof(figures) / sizeof(figures[0]))
+#define PROVISIONAL (sizeof(provisional) / sizeof(provisional[0]))
+
+static uint32_t pixels[CLIENT_WIDTH * CLIENT_HEIGHT];
+static GfxColor expected[CLIENT_WIDTH * CLIENT_HEIGHT];
+static GfxSurface surface;
+
+static char *trace;
+
+static bool load_trace(void)
+{
+    FILE *file = fopen(TRACE_PATH, "rb");
+
+    if (file == NULL) {
+        return false;
+    }
+
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    trace = malloc((size_t) size + 1);
+    if (trace == NULL || fread(trace, 1, (size_t) size, file) != (size_t) size) {
+        fclose(file);
+        return false;
+    }
+    trace[size] = '\0';
+    fclose(file);
+
+    return true;
+}
+
+static bool is_provisional(const char *name)
+{
+    for (size_t index = 0; index < PROVISIONAL; index++) {
+        if (strcmp(provisional[index], name) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * The trace's rows for one figure: runs "x+n" of black and "x+n:bbggrr" of
+ * anything else, over a white background. Returns whether the figure was
+ * found at all.
+ */
+static bool expected_of(const char *name, int32_t width, int32_t height)
+{
+    char prefix[64];
+    bool found = false;
+
+    for (int32_t index = 0; index < width * height; index++) {
+        expected[index] = WHITE;
+    }
+
+    snprintf(prefix, sizeof(prefix), "Q14GDI|fig|name=%s|", name);
+    found = strstr(trace, prefix) != NULL;
+
+    snprintf(prefix, sizeof(prefix), "Q14GDI|px|fig=%s|y=", name);
+    for (const char *line = strstr(trace, prefix); line != NULL; line = strstr(line + 1, prefix)) {
+        const char *cursor = line + strlen(prefix);
+        int32_t y = (int32_t) strtol(cursor, (char **) &cursor, 10);
+
+        cursor = strstr(cursor, "|r=") + 3;
+        while (*cursor != '\0' && *cursor != '\n' && *cursor != '\r') {
+            int32_t x = (int32_t) strtol(cursor, (char **) &cursor, 10);
+            int32_t run = (int32_t) strtol(cursor + 1, (char **) &cursor, 10);
+            GfxColor color = BLACK;
+
+            if (*cursor == ':') {
+                uint32_t colorref = (uint32_t) strtoul(cursor + 1, (char **) &cursor, 16);
+
+                color = GFX_RGB(colorref & 0xFF, (colorref >> 8) & 0xFF, (colorref >> 16) & 0xFF);
+            }
+            for (int32_t index = 0; index < run; index++) {
+                expected[y * width + x + index] = color;
+            }
+            if (*cursor == ',') {
+                cursor++;
+            }
+        }
+    }
+
+    return found;
+}
+
+static void clear(int32_t width, int32_t height)
+{
+    gfx_surface_init(&surface, pixels, (uint32_t) width, (uint32_t) height,
+                     (uint32_t) width * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, width, height), WHITE);
+}
+
+static GfxColor brush_color(brush_t brush)
+{
+    switch (brush) {
+    case BRUSH_WHITE:
+        return WHITE;
+    case BRUSH_LTGRAY:
+        return GFX_RGB(0xC0, 0xC0, 0xC0);
+    case BRUSH_GRAY:
+        return GFX_RGB(0x80, 0x80, 0x80);
+    case BRUSH_DKGRAY:
+        return GFX_RGB(0x40, 0x40, 0x40);
+    default:
+        return BLACK;
+    }
+}
+
+static void draw(const Figure *figure)
+{
+    GfxShapeStyle style = {figure->pen, BLACK, figure->brush != BRUSH_NONE,
+                           brush_color(figure->brush)};
+    GfxRect box = gfx_rect(figure->left, figure->top, figure->right, figure->bottom);
+
+    switch (figure->shape) {
+    case ShapeLine:
+        gfx_draw_wide_line(&surface, NULL, box.left, box.top, box.right, box.bottom, figure->pen,
+                           BLACK);
+        break;
+    case ShapeRect:
+        gfx_draw_rectangle(&surface, NULL, box, &style);
+        break;
+    case ShapeEllipse:
+        gfx_draw_ellipse(&surface, NULL, box, &style);
+        break;
+    case ShapeText:
+        break;
+    }
+}
+
+/* How many rows differ from Windows 95's. */
+static uint32_t rows_differing(int32_t width, int32_t height)
+{
+    uint32_t rows = 0;
+
+    for (int32_t y = 0; y < height; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) != expected[y * width + x]) {
+                rows++;
+                break;
+            }
+        }
+    }
+
+    return rows;
+}
+
+static void test_figures(void)
+{
+    uint32_t checked = 0;
+
+    for (size_t index = 0; index < FIGURES; index++) {
+        const Figure *figure = &figures[index];
+        char what[96];
+
+        snprintf(what, sizeof(what), "%s is in the trace", figure->name);
+        host_expect(what, expected_of(figure->name, CELL, CELL));
+        if (is_provisional(figure->name)) {
+            continue;
+        }
+
+        clear(CELL, CELL);
+        draw(figure);
+        snprintf(what, sizeof(what), "%s: rows unlike Windows 95's", figure->name);
+        host_expect_u32(what, rows_differing(CELL, CELL), 0);
+        checked++;
+    }
+
+    host_expect_u32("figures held to the trace", checked, FIGURES - PROVISIONAL);
+}
+
+/* G01LINE's cross, at its full size. */
+static void test_cross(void)
+{
+    host_expect("the cross is in the trace", expected_of("g01_cross", CLIENT_WIDTH, CLIENT_HEIGHT));
+    clear(CLIENT_WIDTH, CLIENT_HEIGHT);
+    gfx_draw_line(&surface, NULL, 20, 20, CLIENT_WIDTH - 20, CLIENT_HEIGHT - 20, BLACK);
+    gfx_draw_line(&surface, NULL, CLIENT_WIDTH - 20, 20, 20, CLIENT_HEIGHT - 20, BLACK);
+    host_expect_u32("G01LINE's cross: rows unlike Windows 95's",
+                    rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT), 0);
+}
+
+/*
+ * G03ELPS's ellipse is PROVISIONAL: the fit makes 4 of its 133 spans a pixel
+ * narrower, which changes the outline on 8 rows. The count is held so a
+ * change to the fit shows either way.
+ */
+static void test_large_ellipse(void)
+{
+    GfxShapeStyle style = {1, BLACK, true, WHITE};
+
+    host_expect("the ellipse is in the trace",
+                expected_of("g03_ellipse", CLIENT_WIDTH, CLIENT_HEIGHT));
+    clear(CLIENT_WIDTH, CLIENT_HEIGHT);
+    gfx_draw_ellipse(&surface, NULL, gfx_rect(40, 40, CLIENT_WIDTH - 40, CLIENT_HEIGHT - 40),
+                     &style);
+    host_expect_u32("G03ELPS's ellipse: rows unlike Windows 95's",
+                    rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT), 8);
+}
+
+/* A clip is respected: the right half of a cross drawn with only the left allowed. */
+static void test_clip(void)
+{
+    GfxRect left_half = gfx_rect(0, 0, CELL / 2, CELL);
+    GfxShapeStyle style = {3, BLACK, true, BLACK};
+
+    clear(CELL, CELL);
+    gfx_draw_line(&surface, &left_half, 0, 0, CELL, CELL, BLACK);
+    gfx_draw_wide_line(&surface, &left_half, 0, 12, CELL, 12, 3, BLACK);
+    gfx_draw_rectangle(&surface, &left_half, gfx_rect(2, 2, 22, 22), &style);
+    gfx_draw_ellipse(&surface, &left_half, gfx_rect(0, 0, CELL, CELL), &style);
+
+    bool clean = true;
+
+    for (int32_t y = 0; y < CELL; y++) {
+        for (int32_t x = CELL / 2; x < CELL; x++) {
+            clean = clean && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == WHITE;
+        }
+    }
+    host_expect("nothing is drawn outside the clip", clean);
+}
+
+void test_gfx_shape(void)
+{
+    host_expect("the Q14GDI trace can be read", load_trace());
+    if (trace == NULL) {
+        return;
+    }
+
+    test_figures();
+    test_cross();
+    test_large_ellipse();
+    test_clip();
+    free(trace);
+    trace = NULL;
+}

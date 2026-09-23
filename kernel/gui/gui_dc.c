@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+#include "gui_gdi.h"
+
 #define HDC_BASE 0x0400U
 #define HDC_TAG 1U
 #define HDC_INDEX_SHIFT 2U
@@ -59,6 +61,10 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->text_color = GFX_RGB(0x00, 0x00, 0x00);
     dc->background_color = GFX_RGB(0xFF, 0xFF, 0xFF);
     dc->background_mode = GUI_BK_OPAQUE;
+    dc->pen = gui_gdi_stock(GUI_STOCK_BLACK_PEN);
+    dc->brush = gui_gdi_stock(GUI_STOCK_WHITE_BRUSH);
+    dc->position_x = 0;
+    dc->position_y = 0;
 
     return dc;
 }
@@ -84,6 +90,19 @@ bool gui_dc_free(GuiDcs *dcs, uint32_t hdc)
 uint32_t gui_dc_release_owner(GuiDcs *dcs, uint32_t owner_pid)
 {
     return object_pool_release_owner(&dcs->pool, owner_pid, NULL, NULL);
+}
+
+bool gui_dc_selects(const GuiDcs *dcs, uint32_t object)
+{
+    for (uint32_t index = 0; index < GUI_DC_CAPACITY; index++) {
+        const GuiDc *dc = &dcs->storage[index];
+
+        if (dcs->slots[index].used && (dc->pen == object || dc->brush == object)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 uint32_t gui_dc_live(const GuiDcs *dcs)

@@ -47,6 +47,11 @@ typedef struct GuiDc
     GfxColor text_color;
     GfxColor background_color;
     uint32_t background_mode;
+    /* The selected pen and brush, and where LineTo draws from (client coordinates). */
+    uint32_t pen;
+    uint32_t brush;
+    int32_t position_x;
+    int32_t position_y;
 } GuiDc;
 
 typedef struct GuiDcs
@@ -64,7 +69,8 @@ void gui_dcs_init(GuiDcs *dcs);
 /**
  * @brief A new DC for a window, with Windows 95's defaults
  *
- * Black text on white, drawn opaque (Q06METR).
+ * Black text on white, drawn opaque (Q06METR), with the black pen, the
+ * white brush and the position at the client's origin (Q14GDI).
  *
  * @return The DC, or NULL when the table is full
  */
@@ -85,6 +91,11 @@ bool gui_dc_free(GuiDcs *dcs, uint32_t hdc);
  * @brief Give back every DC a process holds
  */
 uint32_t gui_dc_release_owner(GuiDcs *dcs, uint32_t owner_pid);
+
+/**
+ * @brief Whether any DC has @p object selected as its pen or its brush
+ */
+bool gui_dc_selects(const GuiDcs *dcs, uint32_t object);
 
 /**
  * @brief How many DCs are held

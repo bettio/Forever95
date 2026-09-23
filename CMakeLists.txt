@@ -173,6 +173,7 @@ if(FOREVER95_GUI)
         kernel/display/lfb.c
         kernel/display/memfb.c
         kernel/gfx/draw.c
+        kernel/gfx/shape.c
         kernel/gfx/font.c
         kernel/gfx/hash.c
         kernel/gfx/surface.c
@@ -182,6 +183,7 @@ if(FOREVER95_GUI)
         kernel/mm/device_map.c
         kernel/gui/gui_class.c
         kernel/gui/gui_dc.c
+        kernel/gui/gui_gdi.c
         kernel/gui/gui_frame.c
         kernel/gui/gui_input.c
         kernel/gui/gui_keyboard.c
