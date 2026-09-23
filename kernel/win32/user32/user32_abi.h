@@ -165,6 +165,16 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WM_CTLCOLORDLG 0x0136U
 #define WM_CTLCOLORSCROLLBAR 0x0137U
 #define WM_CTLCOLORSTATIC 0x0138U
+#define WM_SETCURSOR 0x0020U
+#define WM_MOUSEACTIVATE 0x0021U
+#define WM_NCHITTEST 0x0084U
+#define WM_NCMOUSEMOVE 0x00A0U
+#define WM_NCLBUTTONDOWN 0x00A1U
+#define WM_NCLBUTTONUP 0x00A2U
+#define WM_MOUSEMOVE 0x0200U
+#define WM_LBUTTONDOWN 0x0201U
+#define WM_LBUTTONUP 0x0202U
+#define WM_CAPTURECHANGED 0x0215U
 #define WM_TIMER 0x0113U
 #define WM_USER 0x0400U
 
@@ -174,6 +184,29 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define SW_SHOW 5U
 #define WA_INACTIVE 0U
 #define WA_ACTIVE 1U
+
+/* The buttons and keys held, as a mouse message's wParam gives them. */
+#define MK_LBUTTON 0x0001U
+#define MK_RBUTTON 0x0002U
+#define MK_SHIFT 0x0004U
+#define MK_CONTROL 0x0008U
+#define MK_MBUTTON 0x0010U
+
+/* What WM_NCHITTEST answers. */
+#define HTTRANSPARENT ((uint32_t) (-1))
+#define HTNOWHERE 0U
+#define HTCLIENT 1U
+#define HTCAPTION 2U
+#define HTBORDER 18U
+
+/* What WM_MOUSEACTIVATE answers. */
+#define MA_ACTIVATE 1U
+#define MA_ACTIVATEANDEAT 2U
+#define MA_NOACTIVATE 3U
+#define MA_NOACTIVATEANDEAT 4U
+
+/* A button's notification in WM_COMMAND. */
+#define BN_CLICKED 0U
 
 /* The styles the first windows use. */
 #define WS_OVERLAPPED 0x00000000U

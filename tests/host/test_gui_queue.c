@@ -51,7 +51,9 @@ static void invalidate(GuiWindow *window)
 
 static uint32_t take(const GuiFilter *filter, uint32_t now, MSG *message)
 {
-    if (!gui_queue_take(&queue, &windows, filter, now, now * 10, message)) {
+    bool input;
+
+    if (!gui_queue_take(&queue, &windows, filter, now, now * 10, message, &input)) {
         return 0;
     }
     return message->message;
@@ -252,6 +254,63 @@ static void test_child_paint(void)
     host_expect("nothing while the parent is hidden", take(&anything, 0, &message) == 0);
 }
 
+static void input(uint32_t hwnd, uint32_t message, int32_t x, int32_t y)
+{
+    MSG raw = {hwnd, message, 0, 0, 0, {x, y}};
+
+    gui_queue_input(&queue, &raw);
+}
+
+/*
+ * Input comes after posted messages and before the quit; a move after a move
+ * to one window replaces it; a full queue drops the newest.
+ */
+static void test_input(void)
+{
+    MSG message;
+    bool raw;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    invalidate(window);
+    gui_queue_quit(&queue, 3);
+    input(window->hwnd, WM_MOUSEMOVE, 1, 1);
+    input(window->hwnd, WM_MOUSEMOVE, 2, 2);
+    input(window->hwnd, WM_LBUTTONDOWN, 2, 2);
+    input(window->hwnd, WM_MOUSEMOVE, 3, 3);
+    post(window->hwnd, MARK, 1);
+
+    host_expect("the posted message first", take(&anything, 0, &message) == MARK);
+    host_expect("then the input, marked raw",
+                gui_queue_take(&queue, &windows, &anything, 0, 0, &message, &raw) &&
+                    message.message == WM_MOUSEMOVE && raw);
+    host_expect("the two moves as one, the later", message.pt.x == 2);
+    host_expect("then the press",
+                take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 2);
+    host_expect("a move after a press is its own",
+                take(&anything, 0, &message) == WM_MOUSEMOVE && message.pt.x == 3);
+    host_expect("then the quit", take(&anything, 0, &message) == WM_QUIT);
+    host_expect("then the paint", take(&anything, 0, &message) == WM_PAINT);
+
+    GuiWindow *other = visible_window(TID);
+
+    memset(&window->update, 0, sizeof(window->update));
+    input(window->hwnd, WM_MOUSEMOVE, 4, 4);
+    input(other->hwnd, WM_MOUSEMOVE, 5, 5);
+    host_expect("moves to two windows stay two",
+                take(&anything, 0, &message) == WM_MOUSEMOVE && message.hwnd == window->hwnd &&
+                    take(&anything, 0, &message) == WM_MOUSEMOVE && message.hwnd == other->hwnd);
+
+    for (uint32_t index = 0; index < GUI_QUEUE_INPUT_CAPACITY + 2; index++) {
+        input(window->hwnd, index % 2 == 0 ? WM_LBUTTONDOWN : WM_LBUTTONUP, (int32_t) index, 0);
+    }
+    host_expect_u32("a full queue drops the newest", queue.input_dropped, 2);
+    host_expect("and keeps the oldest",
+                take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 0);
+}
+
 /* A full queue refuses the next post and loses nothing it holds. */
 static void test_overflow(void)
 {
@@ -314,6 +373,7 @@ void test_gui_queue(void)
     test_timers();
     test_filters();
     test_child_paint();
+    test_input();
     test_overflow();
     test_notices();
 }

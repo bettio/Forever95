@@ -177,22 +177,69 @@ static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
 
 static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
-    User32Desktop *state = user32_desktop();
-
-    if ((wparam & 0xFFFFU) != WA_INACTIVE && state->focus != hwnd) {
-        uint32_t previous = state->focus;
-        const GuiWindow *had_focus = user32_window(previous);
-
-        state->focus = hwnd;
-        if (had_focus == NULL || had_focus->owner_tid != call->context.tid) {
-            previous = 0;
-        } else {
-            user32_send(call, previous, WM_KILLFOCUS, hwnd, 0, NULL);
-        }
-        user32_send(call, hwnd, WM_SETFOCUS, previous, 0, NULL);
+    if ((wparam & 0xFFFFU) != WA_INACTIVE) {
+        user32_set_focus(call, hwnd);
     }
 
     return 0;
+}
+
+static bool holds(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+/*
+ * Where on a window a point on the screen is: its client, its caption or its
+ * frame; which part of the frame, and the caption's buttons, are not told
+ * apart yet (PROVISIONAL).
+ */
+static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
+{
+    int32_t x = (int16_t) (lparam & 0xFFFFU);
+    int32_t y = (int16_t) (lparam >> 16);
+
+    if (holds(window->client, x, y)) {
+        return HTCLIENT;
+    }
+    if (!holds(window->window, x, y)) {
+        return HTNOWHERE;
+    }
+    if ((window->style & WS_CAPTION) == WS_CAPTION && y < window->client.top &&
+        y >= window->client.top - GUI_FRAME_CAPTION) {
+        return HTCAPTION;
+    }
+
+    return HTBORDER;
+}
+
+/*
+ * A child lets its parent answer first, for WM_MOUSEACTIVATE and
+ * WM_SETCURSOR both; a parent that has nothing to say leaves it to the child.
+ */
+static uint32_t ask_parent(const GuiCall *call, const GuiWindow *window, uint32_t message,
+                           uint32_t wparam, uint32_t lparam)
+{
+    uint32_t answer = 0;
+
+    if (window->parent != 0) {
+        user32_send(call, window->parent, message, wparam, lparam, &answer);
+    }
+
+    return answer;
+}
+
+/*
+ * The parent is asked first, as Win32's is; either way the cursor is the
+ * arrow, the one shape there is so far, and the message is answered as
+ * handled.
+ */
+static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
+                             uint32_t lparam)
+{
+    (void) ask_parent(call, window, WM_SETCURSOR, wparam, lparam);
+
+    return TRUE;
 }
 
 /*
@@ -236,6 +283,18 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         break;
     case WM_SETTEXT:
         result = on_settext(call, window, hwnd, lparam);
+        break;
+    case WM_NCHITTEST:
+        result = on_nchittest(window, lparam);
+        break;
+    case WM_MOUSEACTIVATE:
+        result = ask_parent(call, window, message, wparam, lparam);
+        if (result == 0) {
+            result = MA_ACTIVATE;
+        }
+        break;
+    case WM_SETCURSOR:
+        result = on_setcursor(call, window, wparam, lparam);
         break;
     case WM_CLOSE:
         user32_destroy_window(call, hwnd);

@@ -141,6 +141,32 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
     }
 }
 
+void user32_queue_input(const GuiWindow *window, const MSG *input)
+{
+    GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, true);
+
+    if (queue == NULL) {
+        return;
+    }
+
+    gui_lock();
+    bool queued = gui_queue_input(queue, input);
+    gui_unlock();
+
+    if (queued) {
+        wake(queue);
+    }
+}
+
+/* Where the pointer is now, for a message made rather than posted. */
+static POINT pointer_now(void)
+{
+    const GuiPointer *pointer = &user32_desktop()->pointer;
+    POINT point = {pointer->x, pointer->y};
+
+    return point;
+}
+
 /*
  * The oldest notice goes to its window's procedure, if the window is still
  * the thread's: one destroyed since it was left names nothing, and its
@@ -202,11 +228,14 @@ static uint32_t message_time(void)
 }
 
 /*
- * What another thread left for this one's windows is delivered first, each
- * notice to its window's procedure, whatever the filter asks for, as sent
- * messages are. Then nothing retrievable blocks the thread until something
- * is posted to it, a window of its is invalidated, a notice is left, or its
- * next timer is due. The GUI lock is released first: another thread must be
+ * Pointer input waiting in the machine's ring is routed first: this is a
+ * safe point. What another thread left for this one's windows is delivered
+ * next, each notice to its window's procedure, whatever the filter asks for,
+ * as sent messages are. Pointer input taken is made into its window's
+ * message here, on the window's own thread, and may come to nothing. Then
+ * nothing retrievable blocks the thread until something is posted to it,
+ * input is routed to it, a window of its is invalidated, a notice is left,
+ * or its next timer is due. The GUI lock is released first: another thread must be
  * able to post while this one waits (documents/13 §15).
  */
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
@@ -227,18 +256,29 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
     }
 
     for (;;) {
+        bool raw = false;
+
+        user32_route_input();
+
         if (deliver_notice(&call, queue)) {
             continue;
         }
 
         gui_lock();
         bool taken = gui_queue_take(queue, &user32_desktop()->windows, &filter, scheduler_ticks(),
-                                    message_time(), &message);
+                                    message_time(), &message, &raw);
         uint32_t due = 0;
         bool timed = !taken && gui_queue_next_due(queue, &due);
         gui_unlock();
 
+        if (taken && raw && !user32_cook_input(&call, &message)) {
+            continue;
+        }
         if (taken) {
+            if (!raw && (message.message == WM_QUIT || message.message == WM_PAINT ||
+                         message.message == WM_TIMER)) {
+                message.pt = pointer_now();
+            }
             break;
         }
 
@@ -285,7 +325,7 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     }
 
     if (queue != NULL) {
-        MSG message = {hWnd, Msg, wParam, lParam, message_time(), {0, 0}};
+        MSG message = {hWnd, Msg, wParam, lParam, message_time(), pointer_now()};
 
         gui_lock();
         posted = gui_queue_post(queue, &message) ? TRUE : FALSE;

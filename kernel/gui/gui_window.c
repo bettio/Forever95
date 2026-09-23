@@ -380,6 +380,46 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
     }
 }
 
+static bool holds(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y)
+{
+    GuiWindow *found = NULL;
+
+    for (uint32_t depth = 0; depth < windows->order_len && found == NULL; depth++) {
+        GuiWindow *window = &windows->storage[windows->order[depth]];
+
+        if (window->visible && holds(window->window, x, y)) {
+            found = window;
+        }
+    }
+
+    while (found != NULL && holds(found->client, x, y)) {
+        GuiWindow *hit = NULL;
+
+        for (uint32_t depth = 0; hit == NULL; depth++) {
+            GuiWindow *child = gui_window_child_at(windows, found, depth);
+
+            if (child == NULL) {
+                break;
+            }
+            if (child->visible && holds(child->window, x, y)) {
+                hit = child;
+            }
+        }
+
+        if (hit == NULL) {
+            break;
+        }
+        found = hit;
+    }
+
+    return found;
+}
+
 void gui_window_desktop_region(GuiWindows *windows, RECT area, RECT screen, GuiRegion *region_out)
 {
     gui_region_init(region_out, gui_rect_intersect(area, screen));

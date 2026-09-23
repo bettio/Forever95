@@ -182,6 +182,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_class.c
         kernel/gui/gui_dc.c
         kernel/gui/gui_frame.c
+        kernel/gui/gui_input.c
         kernel/gui/gui_ops.c
         kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
@@ -198,6 +199,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/cursor.c
         kernel/win32/user32/defproc.c
         kernel/win32/user32/gui_gateway.c
+        kernel/win32/user32/input.c
         kernel/win32/user32/message.c
         kernel/win32/user32/paint.c
         kernel/win32/user32/queue.c

@@ -120,6 +120,10 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         paint_static(call, hwnd);
         return 0;
 
+    case WM_NCHITTEST:
+        /* A label lets the pointer through to what is under it. */
+        return HTTRANSPARENT;
+
     case WM_SETTEXT: {
         uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
         GuiWindow *window = user32_window(hwnd);
@@ -173,6 +177,17 @@ static void paint_button(const GuiCall *call, uint32_t hwnd)
     user32_end_paint(call, hdc);
 }
 
+/* Whether a point in the button's client coordinates is on it. */
+static bool on_button(uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    int32_t x = (int16_t) (lparam & 0xFFFFU);
+    int32_t y = (int16_t) (lparam >> 16);
+
+    return window != NULL && x >= 0 && y >= 0 && x < window->client.right - window->client.left &&
+           y < window->client.bottom - window->client.top;
+}
+
 /* Sets or clears state bits, and repaints when that changes anything. */
 static void button_state(uint32_t hwnd, uint32_t bits, bool set)
 {
@@ -188,6 +203,47 @@ static void button_state(uint32_t hwnd, uint32_t bits, bool set)
         window->control_state = state;
         redraw(hwnd);
     }
+}
+
+/*
+ * A press takes the capture, so the button hears where the pointer goes
+ * until it is released, and the focus, and pushes the button in.
+ */
+static uint32_t button_press(const GuiCall *call, uint32_t hwnd)
+{
+    user32_desktop()->capture = hwnd;
+    user32_set_focus(call, hwnd);
+    button_state(hwnd, BST_PUSHED, true);
+
+    return 0;
+}
+
+/*
+ * A release gives the capture back and lets the button out; released on the
+ * button, it tells its parent it was clicked, with its id and
+ * BN_CLICKED (PROVISIONAL until measured).
+ */
+static uint32_t button_release(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || state->capture != hwnd) {
+        return 0;
+    }
+
+    bool clicked = (window->control_state & BST_PUSHED) != 0 && on_button(hwnd, lparam);
+    uint32_t parent = window->parent;
+    uint32_t command = (window->id & 0xFFFFU) | ((uint32_t) BN_CLICKED << 16);
+
+    state->capture = 0;
+    button_state(hwnd, BST_PUSHED, false);
+
+    if (clicked && parent != 0) {
+        user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
+    }
+
+    return 0;
 }
 
 static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
@@ -225,6 +281,22 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case BM_SETSTATE:
         button_state(hwnd, BST_PUSHED, wparam != 0);
+        return 0;
+
+    case WM_LBUTTONDOWN:
+        return button_press(call, hwnd);
+
+    case WM_MOUSEMOVE:
+        if (user32_desktop()->capture == hwnd) {
+            button_state(hwnd, BST_PUSHED, on_button(hwnd, lparam));
+        }
+        return 0;
+
+    case WM_LBUTTONUP:
+        return button_release(call, hwnd, lparam);
+
+    case WM_CAPTURECHANGED:
+        button_state(hwnd, BST_PUSHED, false);
         return 0;
 
     default:

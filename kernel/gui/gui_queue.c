@@ -33,6 +33,28 @@ bool gui_queue_post(GuiQueue *queue, const MSG *message)
     return true;
 }
 
+bool gui_queue_input(GuiQueue *queue, const MSG *input)
+{
+    if (input->message == WM_MOUSEMOVE && queue->input_count != 0) {
+        uint32_t tail = (queue->input_head + queue->input_count - 1) % GUI_QUEUE_INPUT_CAPACITY;
+
+        if (queue->input[tail].message == WM_MOUSEMOVE && queue->input[tail].hwnd == input->hwnd) {
+            queue->input[tail] = *input;
+            return true;
+        }
+    }
+
+    if (queue->input_count == GUI_QUEUE_INPUT_CAPACITY) {
+        queue->input_dropped++;
+        return false;
+    }
+
+    queue->input[(queue->input_head + queue->input_count) % GUI_QUEUE_INPUT_CAPACITY] = *input;
+    queue->input_count++;
+
+    return true;
+}
+
 void gui_queue_quit(GuiQueue *queue, uint32_t code)
 {
     if (!queue->quit) {
@@ -249,12 +271,38 @@ static GuiTimer *due_timer(GuiQueue *queue, const GuiFilter *filter, uint32_t no
     return best;
 }
 
+/* Input is taken in order: what the filter passes over waits in front of the rest. */
+static bool take_input(GuiQueue *queue, const GuiFilter *filter, MSG *out)
+{
+    if (queue->input_count == 0) {
+        return false;
+    }
+
+    const MSG *oldest = &queue->input[queue->input_head];
+
+    if (!allows(filter, oldest->hwnd, oldest->message)) {
+        return false;
+    }
+
+    *out = *oldest;
+    queue->input_head = (queue->input_head + 1) % GUI_QUEUE_INPUT_CAPACITY;
+    queue->input_count--;
+
+    return true;
+}
+
 bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
-                    uint32_t time, MSG *out)
+                    uint32_t time, MSG *out, bool *input_out)
 {
     memset(out, 0, sizeof(*out));
+    *input_out = false;
 
     if (take_posted(queue, filter, out)) {
+        return true;
+    }
+
+    if (take_input(queue, filter, out)) {
+        *input_out = true;
         return true;
     }
 

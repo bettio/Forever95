@@ -274,7 +274,7 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
 }
 
 /* The frame and background of an uncovered window of the caller's own, now. */
-static void repair_now(const GuiCall *call, uint32_t hwnd)
+void user32_repair_now(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -360,7 +360,7 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
         }
 
         if (call != NULL && window->owner_tid == call->context.tid) {
-            repair_now(call, uncovered[index]);
+            user32_repair_now(call, uncovered[index]);
         } else {
             user32_queue_changed(window->owner_tid);
         }

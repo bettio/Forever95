@@ -234,6 +234,15 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
                                GuiRegion *region_out);
 
 /**
+ * @brief The window a point on the screen is over: the top visible window
+ *        whose rectangle holds it, then the top child holding it, and so on
+ *        down, a child only where its parent's client is
+ *
+ * @return NULL where only the desktop is
+ */
+GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y);
+
+/**
  * @brief What of an area the desktop shows: the area on the screen, less
  *        every visible top-level window
  *
