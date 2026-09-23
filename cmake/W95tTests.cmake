@@ -36,10 +36,36 @@ set(FOREVER95_W95T_REJECT
 #   SKIP   regular expressions: reference lines that match are not asserted,
 #          for a value that depends on the machine, such as how many mouse
 #          messages a probe happened to see.
+#   TOGGLED pairs of a virtual key, as the four hex digits a trace prints it
+#          with, and the name a probe's key state lines give it, or - for
+#          none: the reference machine had pressed that key an odd number of
+#          times before the probe ran, so its toggle bit reads the other way
+#          in every key state line, in its own field and in vk= after a
+#          message for it.
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
+#   TIMEOUT seconds, as for forever95_add_qemu_test.
+
+# The value of @p field in @p line with its toggle bit, the lowest, flipped.
+function(forever95_w95t_flip_toggle line_variable field)
+    set(line "${${line_variable}}")
+    if(line MATCHES "\\|${field}=0x([0-9A-F]+)([01])(\\||$)")
+        set(digits "${CMAKE_MATCH_1}")
+        set(bit "${CMAKE_MATCH_2}")
+        if(bit STREQUAL "0")
+            set(flipped "1")
+        else()
+            set(flipped "0")
+        endif()
+        string(REPLACE "|${field}=0x${digits}${bit}" "|${field}=0x${digits}${flipped}" line
+            "${line}")
+    endif()
+    set(${line_variable} "${line}" PARENT_SCOPE)
+endfunction()
+
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "" "UNTIL;MEMORY;ALSO_CPU" "LINES;REPLACE;SKIP" ${ARGN})
+    cmake_parse_arguments(W95T "" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED"
+        ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
         forever95_local_binary(program "apps/w95t/${id}.EXE" "${expected_sha256}")
@@ -101,6 +127,12 @@ function(forever95_add_w95t_test id expected_sha256)
     if(replace_odd)
         message(FATAL_ERROR "W95T ${id}: REPLACE takes pairs")
     endif()
+    list(LENGTH W95T_TOGGLED toggled_length)
+    math(EXPR toggled_odd "${toggled_length} % 2")
+    if(toggled_odd)
+        message(FATAL_ERROR "W95T ${id}: TOGGLED takes pairs")
+    endif()
+    set(last_key "")
 
     foreach(line IN LISTS lines)
         set(skipped FALSE)
@@ -111,6 +143,24 @@ function(forever95_add_w95t_test id expected_sha256)
         endforeach()
         if(skipped)
             continue()
+        endif()
+
+        if(line MATCHES "\\|D\\|(SYS)?KEY(DOWN|UP)\\|[^|]*\\|w=([0-9A-F]+)\\|")
+            set(last_key "${CMAKE_MATCH_3}")
+        elseif(line MATCHES "\\|ks\\|")
+            set(toggled_index 0)
+            while(toggled_index LESS toggled_length)
+                list(GET W95T_TOGGLED ${toggled_index} toggled_vk)
+                math(EXPR toggled_index "${toggled_index} + 1")
+                list(GET W95T_TOGGLED ${toggled_index} toggled_field)
+                math(EXPR toggled_index "${toggled_index} + 1")
+                if(NOT toggled_field STREQUAL "-")
+                    forever95_w95t_flip_toggle(line "${toggled_field}")
+                endif()
+                if(last_key STREQUAL toggled_vk)
+                    forever95_w95t_flip_toggle(line "vk")
+                endif()
+            endwhile()
         endif()
 
         set(replace_index 0)
@@ -195,6 +245,9 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(DEFINED W95T_ALSO_CPU)
         list(APPEND test_arguments ALSO_CPU "${W95T_ALSO_CPU}")
+    endif()
+    if(DEFINED W95T_TIMEOUT)
+        list(APPEND test_arguments TIMEOUT "${W95T_TIMEOUT}")
     endif()
 
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")

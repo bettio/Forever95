@@ -20,7 +20,8 @@
 # LIBRARIES lists DLL files, each packaged as a further module named after its
 # own file name (ADR-042), which is why those names must be the ones the
 # program imports. MEMORY is the guest RAM in MiB; the default is the
-# harness's 64.
+# harness's 64. TIMEOUT is the harness's timeout in seconds, for a program
+# that runs longer than the default by design; CTest's grows with it.
 #
 # ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
 # <NAME>.<model>, labelled cpu<model>. QEMU's default model is otherwise the
@@ -137,7 +138,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -170,8 +171,15 @@ function(forever95_add_qemu_test)
         set(next_arguments " -- ${TEST_NEXT_ARGS}")
     endif()
 
+    set(timeout ${FOREVER95_TEST_TIMEOUT_SECONDS})
+    set(ctest_timeout ${FOREVER95_CTEST_TIMEOUT_SECONDS})
+    if(TEST_TIMEOUT)
+        set(timeout ${TEST_TIMEOUT})
+        math(EXPR ctest_timeout "${TEST_TIMEOUT} + ${FOREVER95_CTEST_TIMEOUT_SECONDS} - ${FOREVER95_TEST_TIMEOUT_SECONDS}")
+    endif()
+
     set(harness_args
-        --timeout ${FOREVER95_TEST_TIMEOUT_SECONDS}
+        --timeout ${timeout}
         --qemu "${FOREVER95_QEMU}")
 
     if(TEST_EXPECT_FAILURE)
@@ -269,7 +277,7 @@ function(forever95_add_qemu_test)
                 --log "${log_dir}/${TEST_NAME}.log" ${harness_args})
 
     set_tests_properties(${TEST_NAME} PROPERTIES
-        TIMEOUT ${FOREVER95_CTEST_TIMEOUT_SECONDS}
+        TIMEOUT ${ctest_timeout}
         LABELS "qemu;${TEST_LABELS}")
 
     if(TEST_ALSO_CPU)
@@ -280,7 +288,7 @@ function(forever95_add_qemu_test)
                     --log "${log_dir}/${twin}.log" --cpu "${TEST_ALSO_CPU}" ${harness_args})
 
         set_tests_properties(${twin} PROPERTIES
-            TIMEOUT ${FOREVER95_CTEST_TIMEOUT_SECONDS}
+            TIMEOUT ${ctest_timeout}
             LABELS "qemu;cpu${TEST_ALSO_CPU};${TEST_LABELS}")
     endif()
 endfunction()

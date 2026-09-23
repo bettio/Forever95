@@ -3666,6 +3666,20 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # Space clicks the button that has the focus, as a click on it does.
+    forever95_add_qemu_test(
+        NAME gui.key_button
+        SUITE gui.click
+        DIRECT
+        APP "${FOREVER95_W95T_U07BCMD}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_space_u07bcmd.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=Clicks: 2"
+            "APP_EXIT: 0"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
     # The same on the screen GRUB set up, held for QEMU's own screenshot.
     forever95_add_qemu_test(
         NAME gui.click_screendump
@@ -3836,6 +3850,17 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q11CLICK
         "738faf650af6aa93852905fc8a843003b269d15373d081292f9f5d9e8c02afc4"
         ${probe_environment})
+    # Keys pressed by the probe itself with keybd_event: every key message,
+    # character, key state, focus change and system command Windows 95 made
+    # of them, held line for line. Every key's toggle bit counts its
+    # presses, and the reference machine's Shift and Enter had been pressed
+    # an odd number of times since it booted, as typing a command line does.
+    # Its seventeen timer steps take ten seconds.
+    forever95_add_w95t_test(Q13KEYS
+        "460bee92ef776b8d1b5a12d867f7cfc89f9d9f8fd42ccc2cc2d98435bd8bc50e"
+        ${probe_environment}
+        TOGGLED 0010 shift 000D -
+        TIMEOUT 20)
 else()
     forever95_add_qemu_test(
         NAME pe.gui_program

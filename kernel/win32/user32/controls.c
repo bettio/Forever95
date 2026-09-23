@@ -38,6 +38,9 @@
 #define BST_PUSHED 0x0004U
 #define BST_FOCUS 0x0008U
 #define BUTTON_MOUSE_HELD 0x0060U
+/* Space holds the button down; kept above what BM_GETSTATE answers. */
+#define BUTTON_KEY_HELD 0x00010000U
+#define BUTTON_STATE_VISIBLE 0x0000FFFFU
 
 #define BM_GETSTATE 0x00F2U
 #define BM_SETSTATE 0x00F3U
@@ -279,6 +282,56 @@ static uint32_t button_release(const GuiCall *call, uint32_t hwnd, uint32_t lpar
     return 0;
 }
 
+/*
+ * Space is the keyboard's click: its press pushes the button in and its
+ * release lets it out and tells the parent, as a click let go over it does;
+ * Enter does nothing to a push button (Q13KEYS, button). A repeat, or a
+ * press while the mouse holds the button, changes nothing. Whether Space
+ * takes the capture too is not observable here (PROVISIONAL: it does not).
+ */
+static uint32_t button_key_down(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
+                                uint32_t lparam)
+{
+    uint32_t state = button_state(hwnd);
+
+    if (wparam == VK_SPACE && (lparam & GUI_KEY_PREVIOUS) == 0 &&
+        (state & (BUTTON_MOUSE_HELD | BUTTON_KEY_HELD)) == 0) {
+        set_button_state(hwnd, BUTTON_KEY_HELD, true);
+        push(call, hwnd, true);
+    }
+
+    return 0;
+}
+
+static uint32_t button_key_up(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (wparam != VK_SPACE || window == NULL || (window->control_state & BUTTON_KEY_HELD) == 0) {
+        return 0;
+    }
+
+    uint32_t parent = window->parent;
+    uint32_t command = (window->id & 0xFFFFU) | ((uint32_t) BN_CLICKED << 16);
+
+    set_button_state(hwnd, BUTTON_KEY_HELD, false);
+    push(call, hwnd, false);
+    if (parent != 0) {
+        user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
+    }
+
+    return 0;
+}
+
+/* Losing the focus with Space held lets the button out, with no click (PROVISIONAL). */
+static void button_let_go(const GuiCall *call, uint32_t hwnd)
+{
+    if ((button_state(hwnd) & BUTTON_KEY_HELD) != 0) {
+        set_button_state(hwnd, BUTTON_KEY_HELD, false);
+        push(call, hwnd, false);
+    }
+}
+
 static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                  uint32_t wparam, uint32_t lparam)
 {
@@ -304,12 +357,13 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         return 0;
 
     case WM_KILLFOCUS:
+        button_let_go(call, hwnd);
         set_button_state(hwnd, BST_FOCUS, false);
         draw_now(call, hwnd, draw_button);
         return 0;
 
     case BM_GETSTATE:
-        return button_state(hwnd);
+        return button_state(hwnd) & BUTTON_STATE_VISIBLE;
 
     case BM_SETSTATE:
         set_button_state(hwnd, BST_PUSHED, wparam != 0);
@@ -328,6 +382,12 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
     case WM_CAPTURECHANGED:
         set_button_state(hwnd, BUTTON_MOUSE_HELD, false);
         return 0;
+
+    case WM_KEYDOWN:
+        return button_key_down(call, hwnd, wparam, lparam);
+
+    case WM_KEYUP:
+        return button_key_up(call, hwnd, wparam);
 
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
