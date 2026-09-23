@@ -408,7 +408,6 @@ static void run_fault_report_check(void)
  * vector reaches the registry exactly as that line would (ADR-079).
  */
 #define IRQ_TEST_LINE 5U
-#define IRQ_UNREGISTERED_LINE 6U
 
 typedef struct
 {
@@ -439,7 +438,7 @@ static void run_irq_dispatch_checks(void)
                     irq_register(IRQ_TEST_LINE, irq_probe_handler, &probe) == IrqTaken);
     qemu_test_check("irq_register_bad_line",
                     irq_register(IRQ_LINES, irq_probe_handler, &probe) == IrqBadLine &&
-                        irq_register(IRQ_UNREGISTERED_LINE, NULL, NULL) == IrqBadLine);
+                        irq_register(IRQ_TEST_LINE + 1, NULL, NULL) == IrqBadLine);
     qemu_test_check("irq_register_keeps_mask", pic_open_lines() == open_before);
     qemu_test_check("irq_timer_registered", irq_register(0, irq_probe_handler, &probe) == IrqTaken);
 
@@ -463,10 +462,15 @@ static void run_irq_dispatch_checks(void)
     qemu_test_check("irq_mask", pic_open_lines() == open_before);
 }
 
-/* A line nobody registered must be closed and reported, never ignored. */
+/*
+ * A line nobody registered must be closed and reported, never ignored. It is
+ * opened first, since every line starts masked and a mask left alone would
+ * prove nothing.
+ */
 static void run_irq_unregistered_check(void)
 {
-    __asm__ __volatile__("int $0x26" : : : "memory");
+    irq_unmask(IRQ_TEST_LINE);
+    __asm__ __volatile__("int $0x25" : : : "memory");
 }
 
 /*

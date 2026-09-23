@@ -250,8 +250,9 @@ forever95_add_qemu_test(
     REJECT
         "TEST_RESULT: PASS")
 
-# The IRQ registry, driven by software interrupts to a line no device uses
-# (ADR-079). An unregistered line is masked before the fault is reported.
+# The IRQ registry, driven by software interrupts to line 5, which no device
+# uses (ADR-079). An unregistered line, opened first, is masked before the
+# fault is reported.
 forever95_add_qemu_test(
     NAME irq.dispatch
     APP "${FOREVER95_MODULE_PROBE}"
@@ -280,7 +281,7 @@ forever95_add_qemu_test(
     EXPECT_FAILURE
     EXPECT
         "CPU_EXCEPTION: #IRQ"
-        "IRQ_LINE: 6 open="
+        "IRQ_LINE: 5 masked=1 open="
     REJECT
         "TEST_RESULT: PASS")
 

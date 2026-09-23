@@ -193,9 +193,12 @@ static void report_fault(const TrapFrame *frame)
     serial_putc('\n');
 
     if (frame->vector - PIC_VECTOR_BASE < PIC_VECTORS_LEN) {
-        /* The line has been masked by now; the mask shows it cannot fire again. */
+        /* The line has been masked by now, and the controller's mask shows it cannot fire again. */
+        uint32_t line = frame->vector - PIC_VECTOR_BASE;
+
         serial_write("IRQ_LINE: ");
-        serial_write_dec(frame->vector - PIC_VECTOR_BASE);
+        serial_write_dec(line);
+        serial_write((pic_open_lines() & (1U << line)) == 0 ? " masked=1" : " masked=0");
         serial_write(" open=");
         serial_write_hex8(pic_open_lines());
         serial_putc('\n');
