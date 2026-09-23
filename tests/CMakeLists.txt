@@ -3656,6 +3656,13 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # For a person to boot and click: the runtime kernel runs the unchanged
+    # U07BCMD, which waits for them, counting its button's clicks in its
+    # title. Nothing tests it; the tests above do the same with the host's
+    # clicks.
+    forever95_add_hand_image(
+        NAME hand.u07bcmd
+        APP "${FOREVER95_W95T_U07BCMD}")
     forever95_add_qemu_test(
         NAME gui.click_none
         SUITE gui.click

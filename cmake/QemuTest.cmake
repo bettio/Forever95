@@ -50,6 +50,92 @@
 # kernel with no test controller. EVENTS_EXACT holds the guest's INPUT_EVENT
 # lines to a file of them, in order, as STDOUT_EXACT does for program output.
 
+# forever95_build_boot_image makes the GRUB image a test boots, or one to
+# boot by hand: the kernel, its command line and its modules, each module
+# named as the kernel finds it. APP_ARGUMENTS and NEXT_ARGUMENTS are the
+# module line's tail, " -- ..." or nothing.
+function(forever95_build_boot_image)
+    cmake_parse_arguments(IMAGE ""
+        "NAME;KERNEL;COMMAND_LINE;APP;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE"
+        "LIBRARIES" ${ARGN})
+
+    set(library_names "")
+    foreach(library IN LISTS IMAGE_LIBRARIES)
+        get_filename_component(library_name "${library}" NAME)
+        list(APPEND library_names "${library_name}")
+    endforeach()
+
+    set(iso_root "${CMAKE_BINARY_DIR}/tests/iso/${IMAGE_NAME}")
+    set(iso_file "${CMAKE_BINARY_DIR}/tests/${IMAGE_NAME}.iso")
+
+    set(FOREVER95_KERNEL_FILE "${IMAGE_KERNEL}")
+    set(FOREVER95_COMMAND_LINE "${IMAGE_COMMAND_LINE}")
+    set(FOREVER95_MODULE_LINE "")
+    if(IMAGE_APP)
+        string(APPEND FOREVER95_MODULE_LINE
+            "    module /boot/APP.EXE APP.EXE${IMAGE_APP_ARGUMENTS}\n")
+    endif()
+    if(IMAGE_NEXT_APP)
+        string(APPEND FOREVER95_MODULE_LINE
+            "    module /boot/NEXT.EXE NEXT.EXE${IMAGE_NEXT_ARGUMENTS}\n")
+    endif()
+    if(IMAGE_INPUT)
+        string(APPEND FOREVER95_MODULE_LINE "    module /boot/STDIN.TXT STDIN.TXT\n")
+    endif()
+    foreach(library_name IN LISTS library_names)
+        string(APPEND FOREVER95_MODULE_LINE
+            "    module /boot/${library_name} ${library_name}\n")
+    endforeach()
+    configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
+        "${iso_root}/boot/grub/grub.cfg" @ONLY)
+
+    set(iso_inputs ${IMAGE_KERNEL} "${iso_root}/boot/grub/grub.cfg")
+    set(copy_app_command ${CMAKE_COMMAND} -E true)
+    if(IMAGE_APP)
+        set(copy_app_command
+            ${CMAKE_COMMAND} -E copy "${IMAGE_APP}" "${iso_root}/boot/APP.EXE")
+        list(APPEND iso_inputs "${IMAGE_APP}")
+    endif()
+    set(copy_next_command ${CMAKE_COMMAND} -E true)
+    if(IMAGE_NEXT_APP)
+        set(copy_next_command
+            ${CMAKE_COMMAND} -E copy "${IMAGE_NEXT_APP}" "${iso_root}/boot/NEXT.EXE")
+        list(APPEND iso_inputs "${IMAGE_NEXT_APP}")
+    endif()
+    set(copy_input_command ${CMAKE_COMMAND} -E true)
+    if(IMAGE_INPUT)
+        set(copy_input_command
+            ${CMAKE_COMMAND} -E copy "${IMAGE_INPUT}" "${iso_root}/boot/STDIN.TXT")
+        list(APPEND iso_inputs "${IMAGE_INPUT}")
+    endif()
+    set(copy_library_commands "")
+    foreach(library library_name IN ZIP_LISTS IMAGE_LIBRARIES library_names)
+        list(APPEND copy_library_commands
+            COMMAND ${CMAKE_COMMAND} -E copy "${library}" "${iso_root}/boot/${library_name}")
+        list(APPEND iso_inputs "${library}")
+    endforeach()
+
+    add_custom_command(
+        OUTPUT "${iso_file}"
+        COMMAND ${CMAKE_COMMAND} -E copy
+                $<TARGET_FILE:${IMAGE_KERNEL}> "${iso_root}/boot/${IMAGE_KERNEL}"
+        COMMAND ${copy_app_command}
+        COMMAND ${copy_next_command}
+        COMMAND ${copy_input_command}
+        ${copy_library_commands}
+        COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
+                "${FOREVER95_GRUB_MKRESCUE}" -d "${FOREVER95_GRUB_MODULE_DIR}"
+                -o "${iso_file}" "${iso_root}"
+        DEPENDS ${iso_inputs}
+        COMMENT "Building boot image for ${IMAGE_NAME}"
+        VERBATIM)
+
+    add_custom_target(${IMAGE_NAME}_image DEPENDS "${iso_file}")
+    add_dependencies(images ${IMAGE_NAME}_image)
+
+    set(${IMAGE_OUT_VARIABLE} "${iso_file}" PARENT_SCOPE)
+endfunction()
+
 function(forever95_add_qemu_test)
     cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP" ${ARGN})
@@ -135,73 +221,17 @@ function(forever95_add_qemu_test)
     endforeach()
 
     if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT)
-        set(iso_root "${CMAKE_BINARY_DIR}/tests/iso/${TEST_NAME}")
-        set(iso_file "${CMAKE_BINARY_DIR}/tests/${TEST_NAME}.iso")
-
-        set(FOREVER95_KERNEL_FILE "${TEST_KERNEL}")
-        set(FOREVER95_COMMAND_LINE "${TEST_COMMAND_LINE}")
-        set(FOREVER95_MODULE_LINE "")
-        if(TEST_APP)
-            string(APPEND FOREVER95_MODULE_LINE
-                "    module /boot/APP.EXE APP.EXE${app_arguments}\n")
-        endif()
-        if(TEST_NEXT_APP)
-            string(APPEND FOREVER95_MODULE_LINE
-                "    module /boot/NEXT.EXE NEXT.EXE${next_arguments}\n")
-        endif()
-        if(TEST_INPUT)
-            string(APPEND FOREVER95_MODULE_LINE "    module /boot/STDIN.TXT STDIN.TXT\n")
-        endif()
-        foreach(library_name IN LISTS library_names)
-            string(APPEND FOREVER95_MODULE_LINE
-                "    module /boot/${library_name} ${library_name}\n")
-        endforeach()
-        configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
-            "${iso_root}/boot/grub/grub.cfg" @ONLY)
-
-        set(iso_inputs ${TEST_KERNEL} "${iso_root}/boot/grub/grub.cfg")
-        set(copy_app_command ${CMAKE_COMMAND} -E true)
-        if(TEST_APP)
-            set(copy_app_command
-                ${CMAKE_COMMAND} -E copy "${TEST_APP}" "${iso_root}/boot/APP.EXE")
-            list(APPEND iso_inputs "${TEST_APP}")
-        endif()
-        set(copy_next_command ${CMAKE_COMMAND} -E true)
-        if(TEST_NEXT_APP)
-            set(copy_next_command
-                ${CMAKE_COMMAND} -E copy "${TEST_NEXT_APP}" "${iso_root}/boot/NEXT.EXE")
-            list(APPEND iso_inputs "${TEST_NEXT_APP}")
-        endif()
-        set(copy_input_command ${CMAKE_COMMAND} -E true)
-        if(TEST_INPUT)
-            set(copy_input_command
-                ${CMAKE_COMMAND} -E copy "${TEST_INPUT}" "${iso_root}/boot/STDIN.TXT")
-            list(APPEND iso_inputs "${TEST_INPUT}")
-        endif()
-        set(copy_library_commands "")
-        foreach(library library_name IN ZIP_LISTS TEST_LIBRARIES library_names)
-            list(APPEND copy_library_commands
-                COMMAND ${CMAKE_COMMAND} -E copy "${library}" "${iso_root}/boot/${library_name}")
-            list(APPEND iso_inputs "${library}")
-        endforeach()
-
-        add_custom_command(
-            OUTPUT "${iso_file}"
-            COMMAND ${CMAKE_COMMAND} -E copy
-                    $<TARGET_FILE:${TEST_KERNEL}> "${iso_root}/boot/${TEST_KERNEL}"
-            COMMAND ${copy_app_command}
-            COMMAND ${copy_next_command}
-            COMMAND ${copy_input_command}
-            ${copy_library_commands}
-            COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
-                    "${FOREVER95_GRUB_MKRESCUE}" -d "${FOREVER95_GRUB_MODULE_DIR}"
-                    -o "${iso_file}" "${iso_root}"
-            DEPENDS ${iso_inputs}
-            COMMENT "Building boot image for ${TEST_NAME}"
-            VERBATIM)
-
-        add_custom_target(${TEST_NAME}_image DEPENDS "${iso_file}")
-        add_dependencies(images ${TEST_NAME}_image)
+        forever95_build_boot_image(
+            NAME "${TEST_NAME}"
+            KERNEL "${TEST_KERNEL}"
+            COMMAND_LINE "${TEST_COMMAND_LINE}"
+            APP "${TEST_APP}"
+            APP_ARGUMENTS "${app_arguments}"
+            NEXT_APP "${TEST_NEXT_APP}"
+            NEXT_ARGUMENTS "${next_arguments}"
+            INPUT "${TEST_INPUT}"
+            LIBRARIES ${TEST_LIBRARIES}
+            OUT_VARIABLE iso_file)
 
         list(APPEND harness_args --iso "${iso_file}")
     else()
@@ -265,4 +295,27 @@ function(forever95_add_runtime_test)
         COMMAND_LINE exit=qemu
         DONE_MARKER "RUN: done"
         REJECT "TEST_BEGIN:" "CHECK:" "BOOT_FAILED:")
+endfunction()
+
+# forever95_add_hand_image makes an image nobody tests, for a person to boot
+# and use: the runtime kernel and one program, which waits for them.
+function(forever95_add_hand_image)
+    cmake_parse_arguments(HAND "" "NAME;APP;ARGS" "" ${ARGN})
+
+    if(NOT FOREVER95_CAN_BUILD_ISO)
+        return()
+    endif()
+
+    set(app_arguments "")
+    if(HAND_ARGS)
+        set(app_arguments " -- ${HAND_ARGS}")
+    endif()
+
+    forever95_build_boot_image(
+        NAME "${HAND_NAME}"
+        KERNEL forever95.elf
+        COMMAND_LINE ""
+        APP "${HAND_APP}"
+        APP_ARGUMENTS "${app_arguments}"
+        OUT_VARIABLE iso_file)
 endfunction()
