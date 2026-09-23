@@ -16,6 +16,7 @@
 
 #include "address_space.h"
 #include "frames.h"
+#include "irq.h"
 #include "libk.h"
 #include "process.h"
 #include "regions.h"
@@ -71,7 +72,15 @@ static regions_error_t commit_span(AddressSpace *space, uint32_t address, uint32
         return RegionsInvalidAddress;
     }
 
-    return address_space_commit(space, address, size, protection, flags);
+    /*
+     * Every page committed is zeroed, and a large commit takes longer than a
+     * tick. The program's own space is all it touches (ADR-079).
+     */
+    irq_window_enter();
+    regions_error_t result = address_space_commit(space, address, size, protection, flags);
+    irq_window_leave();
+
+    return result;
 }
 
 void *WINAPI k32_VirtualAlloc(void *lpAddress, SIZE_T dwSize, DWORD flAllocationType,

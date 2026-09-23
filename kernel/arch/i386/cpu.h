@@ -106,6 +106,17 @@ static inline uint32_t cpu_read_eflags(void)
 }
 
 /**
+ * @brief Enable maskable interrupts on the current CPU
+ *
+ * Only an interruptible section may do this (ADR-079); cpu_idle() is the
+ * other place interrupts come on.
+ */
+static inline void cpu_enable_interrupts(void)
+{
+    __asm__ __volatile__("sti" ::: "memory");
+}
+
+/**
  * @brief Disable maskable interrupts on the current CPU
  */
 static inline void cpu_disable_interrupts(void)

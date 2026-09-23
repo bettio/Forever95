@@ -11,6 +11,7 @@
 #include "cpu.h"
 #include "fpu.h"
 #include "gdt.h"
+#include "irq.h"
 #include "libk.h"
 #include "panic.h"
 #include "process.h"
@@ -289,6 +290,21 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 
     ticks++;
     stats.ticks++;
+
+    if (irq_window_is_open()) {
+        /*
+         * The work in the section may be in the middle of anything but the
+         * tick counters, so waits are left alone. The next tick outside one
+         * expires them, at most a tick late, since a deadline is a bound
+         * (ADR-079). A program's quantum spent in its call is still spent.
+         */
+        stats.window_ticks++;
+        Thread *current = thread_current();
+        if (current != NULL && current->state == ThreadRunning) {
+            reschedule = true;
+        }
+        return;
+    }
 
     thread_expire_deadlines(ticks);
 

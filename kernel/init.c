@@ -258,8 +258,12 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
         serial_write_dec(ignored_kib);
         serial_putc('\n');
     }
-    report("boot_objects", boot_objects_build(&boot->catalog, &boot->boot_info, &boot->allocator,
-                                              boot_memory_kernel_range()) == BootObjectsOk);
+    /* Copying every module can take many ticks, and nothing here is a top half's (ADR-079). */
+    irq_window_enter();
+    boot_objects_error_t objects = boot_objects_build(&boot->catalog, &boot->boot_info,
+                                                      &boot->allocator, boot_memory_kernel_range());
+    irq_window_leave();
+    report("boot_objects", objects == BootObjectsOk);
 
     PhysRange kernel_image = boot_memory_kernel_range();
     bool kernel_space = paging_build_kernel_space(&boot->allocator, kernel_image) &&

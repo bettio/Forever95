@@ -277,6 +277,27 @@ forever95_add_qemu_test(
     REJECT
         "TEST_RESULT: PASS")
 
+# Ticks are no longer lost during long kernel work (ADR-079): a second of
+# work, timed by the RTC, sees none with interrupts off and about a hundred
+# in an interruptible section, and none of them is a preemption of the kernel.
+forever95_add_qemu_test(
+    NAME timer.kernel_work
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "sched;irq"
+    ALSO_CPU 486
+    EXPECT
+        "CHECK: kernel_work_rtc PASS"
+        "CHECK: kernel_work_ticks_lost_when_closed PASS"
+        "CHECK: kernel_work_ticks_kept_when_open PASS"
+        "CHECK: kernel_work_window_ticks PASS"
+        "CHECK: kernel_work_kernel_ticks PASS"
+        "CHECK: kernel_work_closed_again PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:"
+        "FAIL")
+
 forever95_add_qemu_test(
     NAME boot.module
     LABELS "boot"

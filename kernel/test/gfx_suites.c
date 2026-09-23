@@ -7,10 +7,12 @@
 #include "gfx_suites.h"
 
 #include "boot_memory.h"
+#include "cpu.h"
 #include "display.h"
 #include "gfx_scene.h"
 #include "hash.h"
 #include "ioport.h"
+#include "irq.h"
 #include "libk.h"
 #include "memfb.h"
 #include "paging.h"
@@ -44,7 +46,9 @@ static void hex_of(const GfxSurface *surface, char hex[SHA256_HEX_SIZE])
 {
     uint8_t digest[SHA256_DIGEST_SIZE];
 
+    irq_window_enter();
     gfx_surface_hash(surface, digest);
+    irq_window_leave();
     sha256_to_hex(digest, hex);
 }
 
@@ -231,9 +235,10 @@ static void discard_serial_input(void)
 
 /*
  * The frame stays on the screen until the host has captured it (ADR-070).
- * The host answers on the serial line, which is polled: the kernel runs with
- * interrupts off and COM1's line stays masked. A byte typed at a terminal
- * does as well.
+ * The host answers on the serial line, which COM1's masked line leaves to be
+ * polled, once per tick with interrupts on, so the wait loses no ticks
+ * however long the host takes (ADR-079). A byte typed at a terminal does as
+ * well.
  */
 void gfx_suites_wait_for_capture(const char *scene)
 {
@@ -243,8 +248,11 @@ void gfx_suites_wait_for_capture(const char *scene)
     serial_write(scene);
     serial_putc('\n');
 
+    irq_window_enter();
     while ((ioport_inb(COM1_LINE_STATUS) & LINE_STATUS_DATA_READY) == 0) {
+        cpu_halt();
     }
+    irq_window_leave();
 
     discard_serial_input();
 }

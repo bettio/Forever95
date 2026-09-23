@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+#include "cpu.h"
+#include "panic.h"
 #include "pic.h"
 
 #define CASCADE_LINE 2U
@@ -22,6 +24,8 @@ typedef struct
 
 /* The controllers are one per machine, and so is the table naming their lines. */
 static IrqLine lines[IRQ_LINES];
+
+static uint32_t window_depth;
 
 irq_result_t irq_register(uint32_t line, irq_handler_t handler, void *context)
 {
@@ -93,4 +97,27 @@ bool irq_serve(const TrapFrame *frame)
 uint32_t irq_served(uint32_t line)
 {
     return line < IRQ_LINES ? lines[line].served : 0;
+}
+
+void irq_window_enter(void)
+{
+    if (window_depth++ == 0) {
+        cpu_enable_interrupts();
+    }
+}
+
+void irq_window_leave(void)
+{
+    if (window_depth == 0) {
+        panic("an interruptible section was left that was never entered");
+    }
+
+    if (--window_depth == 0) {
+        cpu_disable_interrupts();
+    }
+}
+
+bool irq_window_is_open(void)
+{
+    return window_depth != 0;
 }

@@ -19,6 +19,7 @@
 #include "frames.h"
 #include "gdt.h"
 #include "idt.h"
+#include "ioport.h"
 #include "irq.h"
 #include "k32_image.h"
 #include "kernel32.h"
@@ -255,6 +256,7 @@
 
 /* TG17: the PIT ticking under a program, and never while the kernel runs. */
 #define TIMER_TICK_SUITE "timer.tick"
+#define TIMER_KERNEL_WORK_SUITE "timer.kernel_work"
 
 /*
  * TG18: a program that makes its own threads through CreateThread, and the
@@ -5054,6 +5056,111 @@ static void run_timer_tick_checks(const SuiteContext *context)
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 
+/*
+ * The RTC is a clock the PIT does not drive, so it can tell whether ticks
+ * went missing. Only its seconds register is read; selecting it through
+ * port 0x70 leaves NMIs enabled.
+ */
+#define CMOS_INDEX 0x70
+#define CMOS_DATA 0x71
+#define CMOS_SECONDS 0x00
+#define CMOS_STATUS_A 0x0A
+#define CMOS_UPDATE_IN_PROGRESS 0x80
+#define KERNEL_WORK_SIZE 0x10000U
+#define KERNEL_WORK_TICKS_WANTED 50U
+#define KERNEL_WORK_TICKS_LIMIT 150U
+/* Far more rounds of work than one second of a slow 486 can run. */
+#define KERNEL_WORK_ROUNDS_LIMIT 2000000U
+
+static uint8_t kernel_work_buffer[KERNEL_WORK_SIZE];
+
+static uint8_t cmos_read(uint8_t reg)
+{
+    ioport_outb(CMOS_INDEX, reg);
+    return ioport_inb(CMOS_DATA);
+}
+
+static uint8_t rtc_seconds(void)
+{
+    while ((cmos_read(CMOS_STATUS_A) & CMOS_UPDATE_IN_PROGRESS) != 0) {
+    }
+
+    return cmos_read(CMOS_SECONDS);
+}
+
+/*
+ * Long kernel work from one RTC second to the next, the scheduler's tick
+ * count read either side of it. Returns false if the second never ended.
+ */
+static bool work_one_second(uint32_t *ticks_out)
+{
+    uint8_t start = rtc_seconds();
+    uint32_t rounds = 0;
+
+    /* Start on an edge, so the span measured is one whole second. */
+    while (rtc_seconds() == start) {
+        memset(kernel_work_buffer, (int) rounds, sizeof(kernel_work_buffer));
+        if (++rounds == KERNEL_WORK_ROUNDS_LIMIT) {
+            return false;
+        }
+    }
+
+    uint8_t second = rtc_seconds();
+    uint32_t before = scheduler_ticks();
+
+    while (rtc_seconds() == second) {
+        memset(kernel_work_buffer, (int) rounds, sizeof(kernel_work_buffer));
+        if (++rounds == 2U * KERNEL_WORK_ROUNDS_LIMIT) {
+            return false;
+        }
+    }
+
+    *ticks_out = scheduler_ticks() - before;
+    return true;
+}
+
+/*
+ * The lost ticks of the protected runtime, and their fix (ADR-079). A second
+ * of kernel work with interrupts off sees no tick at all: the controller
+ * latches one and delivers it afterwards. The same work in an interruptible
+ * section sees about a hundred, and none of them counts as the kernel being
+ * preempted.
+ */
+static void run_timer_kernel_work_checks(void)
+{
+    uint32_t closed_ticks = 0;
+    uint32_t open_ticks = 0;
+
+    scheduler_reset_stats();
+
+    bool closed_measured = work_one_second(&closed_ticks);
+
+    irq_window_enter();
+    bool open_measured = work_one_second(&open_ticks);
+    irq_window_leave();
+
+    const SchedulerStats *stats = scheduler_stats();
+
+    serial_write("DEBUG: kernel_work closed_ticks=");
+    serial_write_dec(closed_ticks);
+    serial_write(" open_ticks=");
+    serial_write_dec(open_ticks);
+    serial_write(" window_ticks=");
+    serial_write_dec(stats->window_ticks);
+    serial_write(" kernel_ticks=");
+    serial_write_dec(stats->kernel_ticks);
+    serial_putc('\n');
+
+    qemu_test_check("kernel_work_rtc", closed_measured && open_measured);
+    qemu_test_check("kernel_work_ticks_lost_when_closed", closed_ticks <= 1);
+    qemu_test_check("kernel_work_ticks_kept_when_open", open_ticks >= KERNEL_WORK_TICKS_WANTED &&
+                                                            open_ticks <= KERNEL_WORK_TICKS_LIMIT);
+    qemu_test_check("kernel_work_window_ticks", stats->window_ticks >= open_ticks);
+    qemu_test_check("kernel_work_kernel_ticks", stats->kernel_ticks == 0);
+    qemu_test_check("kernel_work_closed_again",
+                    !irq_window_is_open() && (cpu_read_eflags() & 0x200U) == 0);
+}
+
 /* The first word of a process's sentinel page, read through its tables without loading them. */
 static bool sched_word(const Win32Process *process, uint32_t *word_out)
 {
@@ -6423,6 +6530,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sched_preempt_checks(context, 1);
     } else if (strcmp(name, SCHED_PREEMPT_PROCESSES_SUITE) == 0) {
         run_sched_preempt_checks(context, 2);
+    } else if (strcmp(name, TIMER_KERNEL_WORK_SUITE) == 0) {
+        run_timer_kernel_work_checks();
     } else if (strcmp(name, TIMER_TICK_SUITE) == 0) {
         run_timer_tick_checks(context);
     } else if (strcmp(name, THREAD_API_SUITE) == 0) {

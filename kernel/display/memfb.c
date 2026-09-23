@@ -6,6 +6,7 @@
 
 #include "memfb.h"
 
+#include "irq.h"
 #include "libk.h"
 #include "physmap.h"
 
@@ -24,7 +25,9 @@ memfb_result_t memfb_create(PhysAllocator *allocator, uint32_t width, uint32_t h
     }
 
     uint8_t *pixels = phys_to_virt(range.base);
+    irq_window_enter();
     memset(pixels, 0, range.size);
+    irq_window_leave();
 
     gfx_surface_init(&out->surface, pixels, width, height, pitch, gfx_format_xrgb8888());
     out->range = range;

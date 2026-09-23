@@ -46,13 +46,15 @@ typedef struct
     uint32_t space_loads;
 
     /*
-     * Timer ticks; how many found the kernel at work in ring 0, which is
-     * never meant to happen; and how many found it idle, waiting for a
-     * deadline with nothing to run.
+     * Timer ticks; how many found the kernel at work in ring 0 outside an
+     * interruptible section, which is never meant to happen; how many found
+     * it idle, waiting for a deadline with nothing to run; and how many found
+     * it inside a section of long work (ADR-079).
      */
     uint32_t ticks;
     uint32_t kernel_ticks;
     uint32_t idle_ticks;
+    uint32_t window_ticks;
     /* Waits a tick ended because their deadline had passed. */
     uint32_t timeouts;
 
@@ -145,8 +147,9 @@ void scheduler_leave(void);
  * @brief Count a timer tick
  *
  * Every gate is an interrupt gate, so the kernel runs with interrupts off and
- * a tick can only ever interrupt a program. One that found the CPU in ring 0
- * is counted apart, as the evidence that the kernel was preempted.
+ * a tick can only interrupt a program, the idle loop or an interruptible
+ * section. One that found the CPU in ring 0 anywhere else is counted apart,
+ * as the evidence that the kernel was preempted.
  *
  * It is the timer line's top half (irq_handler_t).
  *
