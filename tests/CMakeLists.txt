@@ -4013,6 +4013,20 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             "RUN: done")
 
+    # Escape during a live drag leaves the window where it was: its close box
+    # is still there to be clicked (ADR-095).
+    forever95_add_runtime_test(
+        NAME runtime.gui_window_escape
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/drag_escape_close_u01empty.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     # A click where no window is goes nowhere, and what follows it still
     # reaches its window: the close box ends the program.
     forever95_add_runtime_test(

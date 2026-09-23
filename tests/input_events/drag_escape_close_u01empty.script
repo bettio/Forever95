@@ -1,0 +1,13 @@
+# U01EMPTY's caption dragged 60 right and 30 down, but Escape is
+# pressed before the button is let go, so the window stays where it was;
+# its close box is then clicked there, at 346,53, which ends the program
+# only if the drag was cancelled. The keys come one at a time, so the loop
+# sees Escape while no pointer record waits.
+move -180 -188
+press left
+move 60 30
+down esc
+up esc
+release left
+move 146 -29
+click left
