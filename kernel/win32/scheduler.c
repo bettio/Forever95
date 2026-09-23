@@ -152,11 +152,21 @@ void scheduler_remove(const Thread *thread)
     run_queue_remove(&run_queue, thread);
 }
 
+static bool (*source_waiting)(void);
+static void (*source_route)(void);
+
+void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void))
+{
+    source_waiting = waiting;
+    source_route = route;
+}
+
 /*
  * The one place the kernel runs with interrupts on: between two switches, on
  * the controller's own stack, with no work half done. A tick here only moves
  * time on and may end a wait; it never switches, since it did not come from
- * ring 3.
+ * ring 3. Input that arrived while idle is routed here, once interrupts are
+ * off again.
  */
 static void run_until_none_can(void)
 {
@@ -168,13 +178,19 @@ static void run_until_none_can(void)
             continue;
         }
 
-        if (!thread_any_deadline()) {
+        bool input = source_waiting != NULL && source_waiting();
+
+        if (!input && !thread_any_deadline()) {
             return;
         }
 
         idling = true;
         cpu_idle();
         idling = false;
+
+        if (source_route != NULL) {
+            source_route();
+        }
     }
 }
 

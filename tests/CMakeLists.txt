@@ -3678,6 +3678,23 @@ if(FOREVER95_GUI)
             "GUI: desktop memfb 640x480"
             ${scene_mvp1_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # The kernel without the test controller waits while a window program
+    # waits for its user, and routes what the user does: U06BUTN's button is
+    # clicked before its own timer closes it, and it counts the click.
+    forever95_add_runtime_test(
+        NAME runtime.gui_click
+        APP "${FOREVER95_W95T_U06BUTN}"
+        ARGS "/auto"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_u06butn.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "APP_STDOUT: W95T|U06BUTN|PASS|clicks=1"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     # The kernel without the test controller runs the same window program,
     # with its arguments, from the module line, and stops when it quits.
     forever95_add_runtime_test(

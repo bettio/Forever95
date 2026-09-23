@@ -185,7 +185,8 @@ def inject_input(process, qmp_socket, batches, deadline):
     process.stdin.flush()
 
 
-def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None):
+def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None,
+              input_ready=INPUT_READY_MARKER):
     """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
@@ -214,7 +215,7 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
                 except (OSError, RuntimeError, ValueError) as error:
                     screendump_errors.append(f"screendump failed: {error}")
             if (input_batches is not None and not injected
-                    and INPUT_READY_MARKER.encode() in b"".join(chunks)):
+                    and input_ready.encode() in b"".join(chunks)):
                 injected = True
                 try:
                     inject_input(process, qmp_socket, input_batches, deadline)
@@ -411,6 +412,9 @@ def main():
     parser.add_argument("--input-script", metavar="FILE",
                         help="input to inject through QMP once the guest prints "
                              f"{INPUT_READY_MARKER}")
+    parser.add_argument("--input-ready", default=INPUT_READY_MARKER, metavar="LINE",
+                        help="what the guest prints when it is ready for the input; "
+                             "a kernel without the test controller says it its own way")
     parser.add_argument("--events-exact", metavar="FILE",
                         help="the guest's INPUT_EVENT lines, in order and nothing else")
     parser.add_argument("--done-marker", default=PASS_MARKER,
@@ -446,7 +450,7 @@ def main():
     command = build_command(args)
     try:
         output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
-                                                args.qmp_socket, input_batches)
+                                                args.qmp_socket, input_batches, args.input_ready)
     finally:
         if socket_dir:
             for name in os.listdir(socket_dir):
@@ -475,8 +479,8 @@ def main():
     if args.stdout_exact:
         failures += check_stdout(output, args.stdout_exact, args.stdout_skip)
 
-    if input_batches is not None and INPUT_READY_MARKER not in output:
-        failures.append(f"missing {INPUT_READY_MARKER}")
+    if input_batches is not None and args.input_ready not in output:
+        failures.append(f"missing {args.input_ready}")
 
     if args.events_exact:
         failures += check_stdout(output, args.events_exact, [], EVENT_PREFIX, "input event",

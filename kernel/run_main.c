@@ -16,6 +16,11 @@
 #include "serial.h"
 #include "shutdown.h"
 
+#ifdef CONFIG_GUI
+#include "scheduler.h"
+#include "user32.h"
+#endif
+
 /*
  * A kernel without the test controller runs APP.EXE once and stops. The
  * word below on the command line lets the harness end QEMU once it has;
@@ -91,6 +96,22 @@ static void run_application(void)
     process_reap(process);
 }
 
+#ifdef CONFIG_GUI
+/* Said once, the first time the program waits for its user. */
+static bool waiting_for_user(void)
+{
+    static bool said;
+    bool waiting = user32_any_waiting();
+
+    if (waiting && !said) {
+        said = true;
+        serial_write_line("RUN: waiting for input");
+    }
+
+    return waiting;
+}
+#endif
+
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr);
 
 void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
@@ -100,6 +121,12 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
         kernel_command_has_word(multiboot_magic, multiboot_info_addr, EXIT_QEMU_WORD));
 
     kernel_init(multiboot_magic, multiboot_info_addr, report_failure, &boot);
+
+#ifdef CONFIG_GUI
+    /* A window program waits for its user here, however long that takes. */
+    scheduler_set_input_source(waiting_for_user, user32_route_input);
+#endif
+
     run_application();
 
     serial_write_line("RUN: done");

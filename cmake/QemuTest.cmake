@@ -46,11 +46,12 @@
 #
 # INPUT_SCRIPT names a file of keys, moves and clicks. The harness injects it
 # through QMP when the guest prints INPUT_READY, then sends a byte on the
-# serial line (ADR-081). EVENTS_EXACT holds the guest's INPUT_EVENT lines to
-# a file of them, in order, as STDOUT_EXACT does for program output.
+# serial line (ADR-081); INPUT_READY names another line to wait for, for a
+# kernel with no test controller. EVENTS_EXACT holds the guest's INPUT_EVENT
+# lines to a file of them, in order, as STDOUT_EXACT does for program output.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;EVENTS_EXACT"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -104,6 +105,9 @@ function(forever95_add_qemu_test)
     endif()
     if(TEST_INPUT_SCRIPT)
         list(APPEND harness_args --input-script "${TEST_INPUT_SCRIPT}")
+    endif()
+    if(TEST_INPUT_READY)
+        list(APPEND harness_args --input-ready "${TEST_INPUT_READY}")
     endif()
     if(TEST_EVENTS_EXACT)
         list(APPEND harness_args --events-exact "${TEST_EVENTS_EXACT}")

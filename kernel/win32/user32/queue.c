@@ -114,6 +114,17 @@ static void wake(GuiQueue *queue)
     }
 }
 
+bool user32_any_waiting(void)
+{
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        if (queues[index].used && waiting[index].count != 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void user32_queue_changed(uint32_t tid)
 {
     GuiQueue *queue = queue_of(0, tid, false);

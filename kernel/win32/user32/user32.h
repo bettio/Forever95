@@ -81,6 +81,11 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString);
 uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address);
 
 /**
+ * @brief Whether a thread waits in GetMessageA, for what input could bring
+ */
+bool user32_any_waiting(void);
+
+/**
  * @brief The title of the window on top of every other, for a test to report
  *
  * @return false when there is no window

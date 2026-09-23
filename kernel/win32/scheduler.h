@@ -83,6 +83,17 @@ void scheduler_remove(const Thread *thread);
 void scheduler_run(void);
 
 /**
+ * @brief Keep a run going while threads wait for input
+ *
+ * With a source set, a run does not end while @p waiting says a thread waits
+ * for something input could bring: the kernel idles, and after each
+ * interrupt @p route takes what arrived, at that safe point, and wakes whom
+ * it concerns. Only the runtime kernel sets one. A test's run still ends
+ * once every thread waits, so the test can act (ADR-083).
+ */
+void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void));
+
+/**
  * @brief Run one thread, from the controller, until it stops with nothing queued
  */
 void scheduler_enter(Thread *thread);
