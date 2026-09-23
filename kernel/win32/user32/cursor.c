@@ -9,6 +9,9 @@
 #include "draw.h"
 #include "gui_frame.h"
 #include "gui_gateway.h"
+#include "libk.h"
+#include "process.h"
+#include "scheduler.h"
 #include "user32_internal.h"
 
 /*
@@ -67,6 +70,58 @@ static bool touches_outline(RECT bounds)
     return outline_shown && !gui_rect_is_empty(gui_rect_intersect(bounds, outline));
 }
 
+/*
+ * The caret (ADR-097): one for the system, owned by the window with the
+ * focus that made it, inverted over the screen like the outline and taken
+ * off and put back around any drawing under it. It blinks every 530
+ * milliseconds, Windows 95's GetCaretBlinkTime, where blinking is asked for;
+ * the test kernel leaves it lit so that a frame does not depend on when it
+ * is taken.
+ */
+#define CARET_BLINK_TICKS 53U
+
+typedef struct Caret
+{
+    uint32_t owner;
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+    bool lit;
+    /* Where it is inverted on the screen now, when drawn. */
+    bool drawn;
+    RECT screen;
+    uint32_t toggled_at;
+} Caret;
+
+static Caret caret;
+static POINT caret_position;
+static bool caret_blinks;
+static bool caret_hidden_for_drawing;
+
+static bool touches_caret(RECT bounds)
+{
+    return caret.drawn && !gui_rect_is_empty(gui_rect_intersect(bounds, caret.screen));
+}
+
+static void caret_draw(GfxSurface *surface);
+
+static void invert_caret(GfxSurface *surface)
+{
+    GfxRect rect =
+        gfx_rect(caret.screen.left, caret.screen.top, caret.screen.right, caret.screen.bottom);
+    uint32_t mask = gfx_surface_pack(surface, GFX_RGB(0xFF, 0xFF, 0xFF));
+    GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+
+        for (int32_t x = area.left; x < area.right; x++) {
+            row[x] ^= mask;
+        }
+    }
+}
+
 void user32_draw_begin(const GuiRegion *region)
 {
     User32Desktop *state = user32_desktop();
@@ -87,6 +142,11 @@ void user32_draw_begin(const GuiRegion *region)
         invert_outline(surface);
         outline_hidden_for_drawing = true;
     }
+    if (touches_caret(bounds)) {
+        invert_caret(surface);
+        caret.drawn = false;
+        caret_hidden_for_drawing = true;
+    }
 }
 
 void user32_draw_end(void)
@@ -98,6 +158,11 @@ void user32_draw_end(void)
         return;
     }
 
+    if (caret_hidden_for_drawing && surface != NULL) {
+        caret_hidden_for_drawing = false;
+        caret_draw(surface);
+    }
+    caret_hidden_for_drawing = false;
     if (outline_hidden_for_drawing && surface != NULL) {
         invert_outline(surface);
     }
@@ -189,4 +254,115 @@ DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName)
     gui_gateway_leave(&call);
 
     return cursor;
+}
+
+/* The caret goes on where its window's client is now, if it is lit and shown. */
+static void caret_draw(GfxSurface *surface)
+{
+    const GuiWindow *window = user32_window(caret.owner);
+
+    if (caret.drawn || !caret.lit || window == NULL ||
+        !gui_window_shown(&user32_desktop()->windows, window)) {
+        return;
+    }
+
+    RECT screen = {window->client.left + caret.x, window->client.top + caret.y,
+                   window->client.left + caret.x + caret.width,
+                   window->client.top + caret.y + caret.height};
+
+    caret.screen = gui_rect_intersect(screen, window->client);
+    caret.drawn = true;
+    invert_caret(surface);
+}
+
+static void caret_undraw(GfxSurface *surface)
+{
+    if (caret.drawn) {
+        invert_caret(surface);
+        caret.drawn = false;
+    }
+}
+
+/* Changed inside a drawing, so that the cursor and the outline stay whole. */
+static void caret_change(uint32_t owner, int32_t x, int32_t y, int32_t width, int32_t height,
+                         bool lit)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion area;
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+
+    if (surface != NULL) {
+        gui_region_init(&area, screen);
+        user32_draw_begin(&area);
+        caret_undraw(surface);
+    }
+
+    caret.owner = owner;
+    caret.x = x;
+    caret.y = y;
+    caret.width = width;
+    caret.height = height;
+    caret.lit = lit;
+    caret.toggled_at = scheduler_ticks();
+
+    if (surface != NULL) {
+        caret_draw(surface);
+        caret_hidden_for_drawing = false;
+        user32_draw_end();
+    }
+}
+
+void user32_caret_create(uint32_t owner, int32_t width, int32_t height)
+{
+    caret_change(owner, caret_position.x, caret_position.y, width, height, true);
+}
+
+void user32_caret_destroy(uint32_t owner)
+{
+    if (caret.owner == owner) {
+        caret_change(0, caret.x, caret.y, 0, 0, false);
+    }
+}
+
+void user32_caret_move(uint32_t owner, int32_t x, int32_t y)
+{
+    caret_position.x = x;
+    caret_position.y = y;
+    if (caret.owner == owner) {
+        caret_change(owner, x, y, caret.width, caret.height, true);
+    }
+}
+
+POINT user32_caret_position(void)
+{
+    return caret_position;
+}
+
+void user32_set_caret_blink(bool blinks)
+{
+    caret_blinks = blinks;
+}
+
+void user32_caret_blink(void)
+{
+    if (!caret_blinks || caret.owner == 0 ||
+        scheduler_ticks() - caret.toggled_at < CARET_BLINK_TICKS) {
+        return;
+    }
+
+    caret_change(caret.owner, caret.x, caret.y, caret.width, caret.height, !caret.lit);
+}
+
+BOOL WINAPI u32_GetCaretPos(POINT *lpPoint)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGetCaretPos);
+
+    POINT position = caret_position;
+    BOOL result = process_copy_out(lpPoint, &position, sizeof(position)) ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return result;
 }

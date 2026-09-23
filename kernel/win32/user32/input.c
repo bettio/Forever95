@@ -183,6 +183,7 @@ void user32_route_input(void)
     }
 
     wake_head_owner();
+    user32_caret_blink();
 }
 
 /*

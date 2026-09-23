@@ -119,6 +119,14 @@ extern "C" {
  */
 #define SYSCALL_CLASS_PROCEDURE 0xF00C
 
+/*
+ * IsDialogMessageA's part in the kernel, entered from USER32's own code: ECX
+ * is the dialog and EDX the program's MSG; EAX comes back 0 when the message
+ * is not the dialog's, 1 when the dialog took it, 2 when USER32's code is to
+ * dispatch it (ADR-098). A kernel without the GUI refuses it.
+ */
+#define SYSCALL_DIALOG_MESSAGE 0xF00D
+
 #ifdef __cplusplus
 }
 #endif

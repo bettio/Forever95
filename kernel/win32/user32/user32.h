@@ -18,7 +18,8 @@ extern "C" {
 /*
  * The USER32 exports that have a body, which the syscall table is built from.
  * An export with none is refused at the gate like an unknown ID;
- * DispatchMessageA never needs one, since it runs in USER32's own code.
+ * DispatchMessageA and IsDialogMessageA never need one, since they run in
+ * USER32's own code.
  */
 #define USER32_BODIES(X)                                                                           \
     X(RegisterClassA)                                                                              \
@@ -51,7 +52,9 @@ extern "C" {
     X(GetWindowTextA)                                                                              \
     X(GetDC)                                                                                       \
     X(ReleaseDC)                                                                                   \
-    X(GetWindowDC)
+    X(GetWindowDC)                                                                                 \
+    X(GetCaretPos)                                                                                 \
+    X(SendMessageA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -86,6 +89,18 @@ LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount);
 DWORD WINAPI u32_GetDC(DWORD hWnd);
 LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC);
 DWORD WINAPI u32_GetWindowDC(DWORD hWnd);
+BOOL WINAPI u32_GetCaretPos(POINT *lpPoint);
+DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
+
+/**
+ * @brief IsDialogMessageA's part in the kernel (SYSCALL_DIALOG_MESSAGE): 0 when
+ *        the message is not the dialog's, 1 when the dialog took it, 2 when
+ *        USER32's code is to dispatch it
+ */
+uint32_t user32_dialog_message(uint32_t dialog, uint32_t message_address);
+
+/* Blink the caret where the kernel runs a person's programs; the test kernel leaves it lit. */
+void user32_set_caret_blink(bool blinks);
 
 /**
  * @brief A system class's window procedure, entered from its stub in USER32

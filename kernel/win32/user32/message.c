@@ -21,27 +21,37 @@
  * answer is TRUE for every key message, press or release, whether or not a
  * character came of it, and FALSE for anything else (Q13KEYS).
  */
+bool user32_translate(const GuiCall *call, const MSG *message)
+{
+    uint32_t value = 0;
+
+    if (!gui_keyboard_is_key_message(message->message)) {
+        return false;
+    }
+
+    if ((message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN) &&
+        message->wParam < GUI_KEY_COUNT &&
+        gui_keyboard_char(user32_desktop()->key_state, message->wParam, &value)) {
+        MSG character = *message;
+
+        character.message = message->message == WM_KEYDOWN ? WM_CHAR : WM_SYSCHAR;
+        character.wParam = value;
+        (void) user32_post(call, &character);
+    }
+
+    return true;
+}
+
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg)
 {
     GuiCall call;
     MSG message;
-    uint32_t value = 0;
     BOOL translated = FALSE;
 
     gui_gateway_enter(&call, GuiOpTranslateMessage);
 
-    if (process_copy_in(&message, lpMsg, sizeof(message)) &&
-        gui_keyboard_is_key_message(message.message)) {
-        translated = TRUE;
-        if ((message.message == WM_KEYDOWN || message.message == WM_SYSKEYDOWN) &&
-            message.wParam < GUI_KEY_COUNT &&
-            gui_keyboard_char(user32_desktop()->key_state, message.wParam, &value)) {
-            MSG character = message;
-
-            character.message = message.message == WM_KEYDOWN ? WM_CHAR : WM_SYSCHAR;
-            character.wParam = value;
-            (void) user32_post(&call, &character);
-        }
+    if (process_copy_in(&message, lpMsg, sizeof(message))) {
+        translated = user32_translate(&call, &message) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);

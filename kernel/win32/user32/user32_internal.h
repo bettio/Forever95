@@ -297,7 +297,26 @@ void user32_move_cursor(void);
 /* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
 uint32_t user32_arrow_cursor(void);
 
-/* Register BUTTON and STATIC, with no owner. */
+/* A key press's character posted, as TranslateMessage does; false for anything but a key. */
+bool user32_translate(const GuiCall *call, const MSG *message);
+
+/* The EDIT class's procedure. */
+uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               uint32_t wparam, uint32_t lparam);
+
+/*
+ * The caret: made by the window with the focus, placed in its client
+ * coordinates, and taken away; GetCaretPos's answer stays where it was put.
+ */
+void user32_caret_create(uint32_t owner, int32_t width, int32_t height);
+void user32_caret_destroy(uint32_t owner);
+void user32_caret_move(uint32_t owner, int32_t x, int32_t y);
+POINT user32_caret_position(void);
+
+/* Blink the caret if it is time, at a safe point. */
+void user32_caret_blink(void);
+
+/* Register BUTTON, STATIC and EDIT, with no owner. */
 void user32_register_system_classes(GuiClassTable *classes);
 
 /* DefWindowProcA, for USER32's own procedures to fall back on. */

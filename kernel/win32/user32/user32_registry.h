@@ -61,7 +61,10 @@ extern "C" {
     X(GetWindowTextA, 12)                                                                          \
     X(GetDC, 4)                                                                                    \
     X(ReleaseDC, 8)                                                                                \
-    X(GetWindowDC, 4)
+    X(GetWindowDC, 4)                                                                              \
+    X(GetCaretPos, 4)                                                                              \
+    X(SendMessageA, 16)                                                                            \
+    X(IsDialogMessageA, 8)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -89,9 +89,7 @@ void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area)
 
 static int32_t frame_width(const GuiWindow *window)
 {
-    RECT client = gui_frame_client(window->style, window->window);
-
-    return client.left - window->window.left;
+    return gui_frame_width(window->style);
 }
 
 /* A raised edge: light on the top and left, dark on the bottom and right. */
@@ -350,10 +348,25 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
     } else if (frame == 1) {
         gfx_frame_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
+
+    /*
+     * A client edge is sunken: shadow grey above and left, white below and
+     * right, and inside it black and light grey (Q16EDIT).
+     */
+    if ((window->ex_style & WS_EX_CLIENTEDGE) != 0) {
+        GfxRect edge = to_gfx(client);
+        GfxRect inside = gfx_rect(edge.left + 1, edge.top + 1, edge.right - 1, edge.bottom - 1);
+
+        raised_edge(surface, &limit, edge, gui_system_color(GUI_COLOR_BTNSHADOW),
+                    gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+        raised_edge(surface, &limit, inside, gui_system_color(GUI_COLOR_3DDKSHADOW),
+                    gui_system_color(GUI_COLOR_3DLIGHT));
+    }
 }
 
-/* Where the focus rectangle sits, inside the button's edges (Q12BUTN). */
+/* Where the focus rectangle sits, inside the button's edges (Q12BUTN, Q16EDIT). */
 #define BUTTON_FOCUS_INSET 3
+#define DEFAULT_FOCUS_INSET 4
 
 static void dot(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, GfxColor color)
 {
@@ -382,10 +395,13 @@ static void dotted_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, 
 }
 
 static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const char *label,
-                      bool pushed, bool focused)
+                      bool pushed, bool focused, bool is_default)
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
-    GfxRect outer = to_gfx(rect);
+    GfxRect whole = to_gfx(rect);
+    GfxRect outer = is_default
+                        ? gfx_rect(whole.left + 1, whole.top + 1, whole.right - 1, whole.bottom - 1)
+                        : whole;
     GfxRect inner = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
     GfxColor white = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
     GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
@@ -397,6 +413,9 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     int32_t text_x = rect.left + ((rect.right - rect.left) - (int32_t) (length * font->width)) / 2;
     int32_t text_y = rect.top + ((rect.bottom - rect.top) - (int32_t) font->height) / 2;
 
+    if (is_default) {
+        gfx_frame_rect(surface, &limit, whole, black);
+    }
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     if (pushed) {
         raised_edge(surface, &limit, outer, black, white);
@@ -409,7 +428,13 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, font, label, length,
                   gui_system_color(GUI_COLOR_BTNTEXT), NULL);
 
-    if (focused) {
+    if (focused && is_default) {
+        gfx_frame_rect(surface, &limit,
+                       gfx_rect(whole.left + DEFAULT_FOCUS_INSET, whole.top + DEFAULT_FOCUS_INSET,
+                                whole.right - DEFAULT_FOCUS_INSET,
+                                whole.bottom - DEFAULT_FOCUS_INSET),
+                       gui_system_color(GUI_COLOR_BTNTEXT));
+    } else if (focused) {
         dotted_rect(surface, &limit,
                     gfx_rect(outer.left + BUTTON_FOCUS_INSET, outer.top + BUTTON_FOCUS_INSET,
                              outer.right - BUTTON_FOCUS_INSET, outer.bottom - BUTTON_FOCUS_INSET),
@@ -418,11 +443,11 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
 }
 
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
-                      bool pushed, bool focused)
+                      bool pushed, bool focused, bool is_default)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         button_in(surface, gui_rect_intersect(visible->rects[index], screen_of(surface)), rect,
-                  label, pushed, focused);
+                  label, pushed, focused, is_default);
     }
 }
 

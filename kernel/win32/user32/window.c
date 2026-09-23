@@ -1058,7 +1058,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
     window->style = style;
     window->ex_style = gui_frame_ex_style(style, dwExStyle);
     window->window = placed;
-    window->client = gui_frame_client(style, placed);
+    window->client = gui_frame_client_ex(style, window->ex_style, placed);
 
     CREATESTRUCTA create = {
         .lpCreateParams = lpParam,
@@ -1472,7 +1472,7 @@ void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32
     user32_visible(window, old, &shown_before);
 
     window->window = placed;
-    window->client = gui_frame_client(window->style, placed);
+    window->client = gui_frame_client_ex(window->style, window->ex_style, placed);
     carry_children(window, window->client.left - old_client.left,
                    window->client.top - old_client.top);
     if (raised) {

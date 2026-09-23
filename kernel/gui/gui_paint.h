@@ -41,6 +41,8 @@ extern "C" {
 #define GUI_COLOR_WINDOW 5U
 #define GUI_COLOR_WINDOWFRAME 6U
 #define GUI_COLOR_WINDOWTEXT 8U
+#define GUI_COLOR_HIGHLIGHT 13U
+#define GUI_COLOR_HIGHLIGHTTEXT 14U
 #define GUI_COLOR_CAPTIONTEXT 9U
 #define GUI_COLOR_BTNFACE 15U
 #define GUI_COLOR_BTNSHADOW 16U
@@ -104,10 +106,11 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
  * Raised, the outer edge is white above and left and black below and right,
  * the inner one light and shadow grey. Pushed, the edges are sunken and the
  * label moves a pixel down and right. The focus rectangle is three pixels
- * in (Q10CHILD, Q12BUTN).
+ * in (Q10CHILD, Q12BUTN). The default button has a black frame around all
+ * of that, and its focus rectangle is solid, four pixels in (Q16EDIT).
  */
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
-                      bool pushed, bool focused);
+                      bool pushed, bool focused, bool is_default);
 
 /**
  * @brief Fill a rectangle, both it and the clip in screen coordinates

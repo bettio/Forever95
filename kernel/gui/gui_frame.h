@@ -85,6 +85,17 @@ int32_t gui_frame_width(uint32_t style);
  */
 RECT gui_frame_client(uint32_t style, RECT window);
 
+/*
+ * WS_EX_CLIENTEDGE: a sunken edge 2 pixels wide inside the frame and the
+ * caption, around the client (Q16EDIT).
+ */
+#define GUI_FRAME_CLIENT_EDGE 2
+
+/**
+ * @brief The client rectangle, with the extended style's client edge too
+ */
+RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window);
+
 /**
  * @brief Where CW_USEDEFAULT puts the nth top-level window
  */

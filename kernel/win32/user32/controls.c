@@ -14,11 +14,10 @@
 #include "user32_internal.h"
 
 /*
- * The system's window classes (ADR-082). Their procedures run here, on the
- * thread that owns the window, entered from stubs in USER32's own code, so
- * that a class's procedure is an address a program can call, compare and
- * keep, as it can with Windows 95's. What they send and draw is what
- * Windows 95's did (Q10CHILD, Q11CLICK, Q12BUTN, ADR-085).
+ * The system's window classes (ADR-082; EDIT, ADR-097, is in edit.c). Their procedures run here, on
+ * the thread that owns the window, entered from stubs in USER32's own code, so that a class's
+ * procedure is an address a program can call, compare and keep, as it can with Windows 95's. What
+ * they send and draw is what Windows 95's did (Q10CHILD, Q11CLICK, Q12BUTN, ADR-085).
  */
 
 #define CS_VREDRAW 0x0001U
@@ -29,6 +28,8 @@
 /* BUTTON's style was measured (Q12BUTN); STATIC's was not (PROVISIONAL). */
 #define STATIC_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 #define BUTTON_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
+/* EDIT's was not measured either (PROVISIONAL). */
+#define EDIT_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 
 /*
  * A button's state, as BM_GETSTATE answers it. While the mouse holds it
@@ -44,6 +45,13 @@
 
 #define BM_GETSTATE 0x00F2U
 #define BM_SETSTATE 0x00F3U
+#define BM_SETSTYLE 0x00F4U
+
+/* A button's kind, the low four bits of its style. */
+#define BUTTON_TYPE_MASK 0x0000000FU
+
+/* What a control answers WM_GETDLGCODE with (Q16EDIT). */
+#define DLGC_STATIC 0x0100U
 
 static uint32_t procedure_address(uint32_t offset)
 {
@@ -66,6 +74,10 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.style = BUTTON_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_BUTTON_PROC);
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "BUTTON", &entry);
+
+    entry.style = EDIT_CLASS_STYLE;
+    entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);
+    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "EDIT", &entry);
 }
 
 /*
@@ -132,7 +144,8 @@ static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     user32_draw_begin(&visible);
     gui_paint_button(surface, &visible, window->window, window->title,
                      (window->control_state & BST_PUSHED) != 0,
-                     (window->control_state & BST_FOCUS) != 0);
+                     (window->control_state & BST_FOCUS) != 0,
+                     (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON);
     user32_draw_end();
 }
 
@@ -177,6 +190,9 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
     case WM_NCHITTEST:
         /* A label lets the pointer through to what is under it. */
         return HTTRANSPARENT;
+
+    case WM_GETDLGCODE:
+        return DLGC_STATIC;
 
     case WM_SETTEXT: {
         uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
@@ -332,6 +348,28 @@ static void button_let_go(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/*
+ * A push button made the default or not: the style changes and, when asked,
+ * the button is invalidated to be drawn from its next WM_PAINT (Q16EDIT,
+ * tab2).
+ */
+static uint32_t button_set_style(uint32_t hwnd, uint32_t style, bool redraw)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return 0;
+    }
+
+    window->style = (window->style & ~BUTTON_TYPE_MASK) | (style & BUTTON_TYPE_MASK);
+    if (redraw) {
+        user32_invalidate(window, window->window, true, false);
+        user32_queue_changed(window->owner_tid);
+    }
+
+    return 0;
+}
+
 static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                  uint32_t wparam, uint32_t lparam)
 {
@@ -364,6 +402,16 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case BM_GETSTATE:
         return button_state(hwnd) & BUTTON_STATE_VISIBLE;
+
+    case WM_GETDLGCODE: {
+        const GuiWindow *window = user32_window(hwnd);
+        bool is_default = window != NULL && (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON;
+
+        return DLGC_BUTTON | (is_default ? DLGC_DEFPUSHBUTTON : DLGC_UNDEFPUSHBUTTON);
+    }
+
+    case BM_SETSTYLE:
+        return button_set_style(hwnd, wparam, lparam != 0);
 
     case BM_SETSTATE:
         set_button_state(hwnd, BST_PUSHED, wparam != 0);
@@ -420,6 +468,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
             case USER32_CLASS_BUTTON:
                 result =
                     button_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
+                break;
+            case USER32_CLASS_EDIT:
+                result = user32_edit_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                               arguments[3]);
                 break;
             default:
                 result = user32_def_window_proc(&call, arguments[0], arguments[1], arguments[2],

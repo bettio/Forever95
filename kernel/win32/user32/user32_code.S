@@ -69,6 +69,35 @@ user32_code:
     int $IDT_SYSCALL_VECTOR
     ret $16
 
+.org USER32_CODE_EDIT_PROC, 0xCC
+    movl $SYSCALL_CLASS_PROCEDURE, %eax
+    movl $USER32_CLASS_EDIT, %ecx
+    int $IDT_SYSCALL_VECTOR
+    ret $16
+
+/*
+ * BOOL IsDialogMessageA(HWND dialog, MSG *msg), __stdcall.
+ *
+ * The kernel does the dialog's part: 0 is not the dialog's message, 1 is
+ * taken, 2 is to be dispatched here, as DispatchMessageA would, the key
+ * already translated (ADR-098).
+ */
+.org USER32_CODE_IS_DIALOG_MESSAGE, 0xCC
+    pushl %ebp
+    movl %esp, %ebp
+    movl 8(%ebp), %ecx
+    movl 12(%ebp), %edx
+    movl $SYSCALL_DIALOG_MESSAGE, %eax
+    int $IDT_SYSCALL_VECTOR
+    cmpl $2, %eax
+    jne 1f
+    pushl 12(%ebp)
+    call user32_code + USER32_CODE_DISPATCH_MESSAGE
+    movl $1, %eax
+1:
+    popl %ebp
+    ret $8
+
 .org USER32_CODE_SIZE, 0xCC
 .globl user32_code_end
 user32_code_end:

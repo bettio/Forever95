@@ -40,6 +40,12 @@ uint32_t user32_registry_arg_bytes(uint32_t index)
 
 uint32_t user32_registry_user_entry(uint32_t index)
 {
-    return index == User32IndexDispatchMessageA ? USER32_CODE_DISPATCH_MESSAGE
-                                                : SYSDLL_IMAGE_THUNKED;
+    switch (index) {
+    case User32IndexDispatchMessageA:
+        return USER32_CODE_DISPATCH_MESSAGE;
+    case User32IndexIsDialogMessageA:
+        return USER32_CODE_IS_DIALOG_MESSAGE;
+    default:
+        return SYSDLL_IMAGE_THUNKED;
+    }
 }

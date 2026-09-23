@@ -233,7 +233,7 @@ static void test_button(void)
 
     reset();
     gui_region_init(&visible, rect);
-    gui_paint_button(&surface, &visible, rect, "OK", false, false);
+    gui_paint_button(&surface, &visible, rect, "OK", false, false, false);
 
     expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
     expect_pixel("its bottom right is black", 239, 131, BLACK);
@@ -257,7 +257,7 @@ static void test_button(void)
     host_expect("in the middle", first_x > 160 && first_x < 170);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, "OK", true, false);
+    gui_paint_button(&surface, &visible, rect, "OK", true, false, false);
     expect_pixel("pushed, the outer top left is black", 100, 100, BLACK);
     expect_pixel("and its bottom right white", 239, 131, WHITE);
     expect_pixel("the inner top left shadow", 101, 101, SHADOW);
@@ -275,7 +275,7 @@ static void test_button(void)
     host_expect_u32("the label moves right by one", (uint32_t) (pushed_first_x - first_x), 1);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, "", false, true);
+    gui_paint_button(&surface, &visible, rect, "", false, true, false);
     expect_pixel("the focus rectangle is three in, its dots on even offsets", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
     expect_pixel("down its left side too", 103, 104, BLACK);
@@ -286,7 +286,7 @@ static void test_button(void)
 
     reset();
     gui_region_init(&corner, (RECT) {100, 100, 120, 110});
-    gui_paint_button(&surface, &corner, rect, "OK", false, false);
+    gui_paint_button(&surface, &corner, rect, "OK", false, false, false);
     expect_pixel("drawn inside the region", 110, 105, LIGHT);
     expect_pixel("and nowhere else", 130, 115, SENTINEL);
 }

@@ -309,6 +309,35 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 /* A button's notification in WM_COMMAND. */
 #define BN_CLICKED 0U
 
+/* A push button's kinds. */
+#define BS_PUSHBUTTON 0x00000000U
+#define BS_DEFPUSHBUTTON 0x00000001U
+
+/* An edit control's notifications in WM_COMMAND. */
+#define EN_SETFOCUS 0x0100U
+#define EN_KILLFOCUS 0x0200U
+#define EN_CHANGE 0x0300U
+#define EN_UPDATE 0x0400U
+
+/* An edit control's messages. */
+#define EM_GETSEL 0x00B0U
+#define EM_SETSEL 0x00B1U
+
+/* What WM_GETDLGCODE answers, and what a dialog asks its window. */
+#define WM_GETDLGCODE 0x0087U
+#define DLGC_WANTARROWS 0x0001U
+#define DLGC_WANTTAB 0x0002U
+#define DLGC_WANTALLKEYS 0x0004U
+#define DLGC_HASSETSEL 0x0008U
+#define DLGC_DEFPUSHBUTTON 0x0010U
+#define DLGC_UNDEFPUSHBUTTON 0x0020U
+#define DLGC_WANTCHARS 0x0080U
+#define DLGC_BUTTON 0x2000U
+#define DM_GETDEFID 0x0400U
+#define DC_HASDEFID 0x534BU
+#define IDOK 1U
+#define IDCANCEL 2U
+
 /* The window styles. */
 #define WS_OVERLAPPED 0x00000000U
 #define WS_POPUP 0x80000000U
@@ -324,6 +353,7 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WS_MAXIMIZEBOX 0x00010000U
 #define WS_MAXIMIZE 0x01000000U
 #define WS_EX_WINDOWEDGE 0x00000100U
+#define WS_EX_CLIENTEDGE 0x00000200U
 
 /* The stock cursors a program may ask for with no instance. */
 #define IDC_ARROW 32512U

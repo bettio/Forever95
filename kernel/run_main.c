@@ -125,6 +125,7 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
 #ifdef CONFIG_GUI
     /* A window program waits for its user here, however long that takes. */
     scheduler_set_input_source(waiting_for_user, user32_route_input);
+    user32_set_caret_blink(true);
 #endif
 
     run_application();
