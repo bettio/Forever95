@@ -185,6 +185,9 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WM_TIMER 0x0113U
 #define WM_USER 0x0400U
 
+/* GetDesktopWindow's answer, Windows 95's (Q07HANDL). */
+#define USER32_DESKTOP_WINDOW 0x00000080U
+
 /* PeekMessageA's options. */
 #define PM_NOREMOVE 0x0000U
 #define PM_REMOVE 0x0001U

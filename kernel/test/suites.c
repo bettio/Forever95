@@ -167,6 +167,7 @@
 #define GUI_MESSAGES_SUITE "gui.messages"
 #define GUI_FRAME_SUITE "gui.frame"
 #define GUI_EDGES_SUITE "gui.edges"
+#define GUI_QUERIES_SUITE "gui.queries"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
 #define GUI_GDI_SCREENDUMP_SUITE "gui.gdi_screendump"
@@ -5833,6 +5834,15 @@ static const StatusCheck gui_edge_checks[] = {
 
 #define GUI_EDGE_CHECKS_LEN (sizeof(gui_edge_checks) / sizeof(gui_edge_checks[0]))
 
+static const StatusCheck gui_query_checks[] = {
+    {"gui_query_capture", APP_GUI_QUERY_CAPTURE}, {"gui_query_map", APP_GUI_QUERY_MAP},
+    {"gui_query_peek", APP_GUI_QUERY_PEEK},       {"gui_query_update", APP_GUI_QUERY_UPDATE},
+    {"gui_query_class", APP_GUI_QUERY_CLASS},     {"gui_query_call", APP_GUI_QUERY_CALL},
+    {"gui_query_names", APP_GUI_QUERY_NAMES},
+};
+
+#define GUI_QUERY_CHECKS_LEN (sizeof(gui_query_checks) / sizeof(gui_query_checks[0]))
+
 static const StatusCheck gui_uncover_checks[] = {
     {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
     {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
@@ -6869,6 +6879,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_message_checks, GUI_MESSAGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_QUERIES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_query_checks, GUI_QUERY_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {

@@ -4366,6 +4366,24 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q11CLICK
         "738faf650af6aa93852905fc8a843003b269d15373d081292f9f5d9e8c02afc4"
         ${probe_environment})
+    # Child windows, STATIC and BUTTON, read back through the screen's DC.
+    # Their text is drawn in another font here, so the scans that cross it
+    # and the counts of inked pixels are left out; every edge and face stays.
+    forever95_add_w95t_test(Q10CHILD
+        "2a4d7963b864c3b8705ad578ac583b2a521a5af6e961b7cde34139d6e11474d2"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+        SKIP "\\|mouse\\|" "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|")
+    # A BUTTON superclassed through GetClassInfoA and CallWindowProcA, pressed,
+    # released, dragged off and back by the probe's own mouse_event: every
+    # message, state and pixel of the button's edges, held line for line. The
+    # scans across its caption, which is drawn in another font here, are left
+    # out: the row through the text and the column down its middle.
+    forever95_add_w95t_test(Q12BUTN
+        "a0d602a6c7e551e1c711a859cfbcc20530eb65b8f0b82ee362055d0912eae79c"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+        SKIP "\\|mouse\\|" "\\|run\\|scan=row\\|at=[0-9]+,99\\|" "\\|run\\|scan=col\\|"
+             "\\|ink\\|"
+        TIMEOUT 30)
     # Keys pressed by the probe itself with keybd_event: every key message,
     # character, key state, focus change and system command Windows 95 made
     # of them, held line for line. Every key's toggle bit counts its
@@ -4774,6 +4792,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_edge_stale_dc PASS"
             "CHECK: gui_edge_refused PASS"
             "CHECK: gui_edge_outside PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # TG27: what a program asks about its own windows, and the calls no probe
+    # of Windows 95 reached: SetCapture, ReleaseCapture, ScreenToClient and
+    # PeekMessageA's PM_NOREMOVE.
+    forever95_build_pe_fixture(
+        NAME app_gui_queries
+        SOURCE app_gui_queries.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_queries.def
+        PROFILE minimal
+        OUT_VARIABLE gui_queries_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.queries
+        ALSO_CPU 486
+        APP "${gui_queries_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.queries"
+            "CHECK: thread_exited PASS"
+            "CHECK: gui_query_capture PASS"
+            "CHECK: gui_query_map PASS"
+            "CHECK: gui_query_peek PASS"
+            "CHECK: gui_query_update PASS"
+            "CHECK: gui_query_class PASS"
+            "CHECK: gui_query_call PASS"
+            "CHECK: gui_query_names PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

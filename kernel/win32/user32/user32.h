@@ -55,7 +55,17 @@ extern "C" {
     X(GetWindowDC)                                                                                 \
     X(GetCaretPos)                                                                                 \
     X(SendMessageA)                                                                                \
-    X(PeekMessageA)
+    X(PeekMessageA)                                                                                \
+    X(GetActiveWindow)                                                                             \
+    X(GetCapture)                                                                                  \
+    X(SetCapture)                                                                                  \
+    X(ReleaseCapture)                                                                              \
+    X(GetDlgCtrlID)                                                                                \
+    X(GetDesktopWindow)                                                                            \
+    X(GetUpdateRect)                                                                               \
+    X(ClientToScreen)                                                                              \
+    X(ScreenToClient)                                                                              \
+    X(GetClassInfoA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -68,6 +78,16 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
 
 BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax,
                              DWORD wRemoveMsg);
+DWORD WINAPI u32_GetActiveWindow(void);
+DWORD WINAPI u32_GetCapture(void);
+DWORD WINAPI u32_SetCapture(DWORD hWnd);
+BOOL WINAPI u32_ReleaseCapture(void);
+LONG WINAPI u32_GetDlgCtrlID(DWORD hWnd);
+DWORD WINAPI u32_GetDesktopWindow(void);
+BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase);
+BOOL WINAPI u32_ClientToScreen(DWORD hWnd, POINT *lpPoint);
+BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint);
+BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASSA *lpWndClass);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

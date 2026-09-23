@@ -31,6 +31,9 @@
 /* EDIT's was not measured either (PROVISIONAL). */
 #define EDIT_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 
+/* GetClassInfoA's cbWndExtra for BUTTON; STATIC's and EDIT's were not measured. */
+#define BUTTON_WINDOW_EXTRA 6
+
 /*
  * A button's state, as BM_GETSTATE answers it. While the mouse holds it
  * down Windows 95 also shows two bits of its own, 0x20 and 0x40, whatever
@@ -71,10 +74,13 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.cursor = user32_arrow_cursor();
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "STATIC", &entry);
 
+    /* Where Windows 95's button keeps its state (Q12BUTN). */
     entry.style = BUTTON_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_BUTTON_PROC);
+    entry.window_extra = BUTTON_WINDOW_EXTRA;
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "BUTTON", &entry);
 
+    entry.window_extra = 0;
     entry.style = EDIT_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "EDIT", &entry);

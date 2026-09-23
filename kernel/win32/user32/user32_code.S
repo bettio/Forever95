@@ -98,6 +98,23 @@ user32_code:
     popl %ebp
     ret $8
 
+/*
+ * CallWindowProcA(procedure, hwnd, message, wParam, lParam) is the procedure
+ * called with the last four: its address comes off the stack and the
+ * procedure returns straight to the caller, taking its four arguments. A
+ * NULL procedure answers 0.
+ */
+.org USER32_CODE_CALL_WINDOW_PROC, 0xCC
+    popl %eax
+    popl %ecx
+    pushl %eax
+    testl %ecx, %ecx
+    jz 1f
+    jmp *%ecx
+1:
+    xorl %eax, %eax
+    ret $16
+
 .org USER32_CODE_SIZE, 0xCC
 .globl user32_code_end
 user32_code_end:

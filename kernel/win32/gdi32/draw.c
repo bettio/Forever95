@@ -55,14 +55,12 @@ static GfxShapeStyle style_of(const GuiDc *dc)
 static void draw(const GuiDc *dc, const Shape *shape)
 {
     GfxSurface *surface = user32_surface();
-    const GuiWindow *window = user32_window(dc->hwnd);
     GuiRegion visible;
 
-    if (surface == NULL || window == NULL) {
+    if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }
 
-    user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     for (uint32_t index = 0; index < visible.count; index++) {
         GfxRect limit = to_gfx(visible.rects[index]);
@@ -160,16 +158,14 @@ DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
 
     const GuiDc *dc = gdi32_own_dc(&call, hdc);
     GfxSurface *surface = user32_surface();
-    const GuiWindow *window = dc != NULL ? user32_window(dc->hwnd) : NULL;
 
-    if (surface != NULL && window != NULL) {
+    if (surface != NULL && dc != NULL) {
         int32_t x = dc->origin_x + nXPos;
         int32_t y = dc->origin_y + nYPos;
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 
-        user32_visible(window, gui_rect_intersect(dc->clip, point), &visible);
-        if (visible.count != 0) {
+        if (user32_dc_visible(dc, point, &visible) && visible.count != 0) {
             user32_draw_begin(&visible);
             colour = gdi32_colorref(gfx_surface_read(surface, (uint32_t) x, (uint32_t) y));
             user32_draw_end();

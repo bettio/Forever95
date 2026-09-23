@@ -49,6 +49,24 @@ void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out)
     gui_region_intersect(region_out, limit);
 }
 
+bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
+{
+    if (dc->hwnd == 0) {
+        gui_region_init(region_out, gui_rect_intersect(dc->clip, limit));
+        return true;
+    }
+
+    const GuiWindow *window = user32_window(dc->hwnd);
+
+    if (window == NULL) {
+        return false;
+    }
+
+    user32_visible(window, gui_rect_intersect(dc->clip, limit), region_out);
+
+    return true;
+}
+
 void user32_paint_desktop(RECT area)
 {
     GfxSurface *surface = user32_surface();
@@ -517,16 +535,28 @@ BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect)
 }
 
 /*
- * A DC over the whole client of one of the caller's own windows. NULL, the
- * screen's DC, and another thread's window are refused (PROVISIONAL).
+ * A DC over the whole client of one of the caller's own windows, or with
+ * NULL the screen's, which reaches over every window (Q06METR, Q10CHILD and
+ * Q12BUTN read pixels through it). Another thread's window is refused
+ * (PROVISIONAL).
  */
 DWORD WINAPI u32_GetDC(DWORD hWnd)
 {
     GuiCall call;
+    DWORD hdc = 0;
 
     gui_gateway_enter(&call, GuiOpGetDC);
 
-    DWORD hdc = user32_window_dc(&call, hWnd);
+    GfxSurface *surface = user32_surface();
+
+    if (hWnd != 0) {
+        hdc = user32_window_dc(&call, hWnd);
+    } else if (surface != NULL) {
+        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid, 0, 0,
+                                  0, screen_rect(surface));
+
+        hdc = dc != NULL ? dc->hdc : 0;
+    }
 
     gui_gateway_leave(&call);
 

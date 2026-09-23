@@ -14,8 +14,9 @@
  * message and the kernel makes no call into the program for it
  * (documents/02 §12.2, ADR-072). The system classes' window procedures are
  * here too, since a class's procedure has to be an address a program can
- * call; each enters the kernel with its class named (ADR-082). Included by
- * assembly, so macros only.
+ * call; each enters the kernel with its class named (ADR-082).
+ * CallWindowProcA only has to call a procedure, so it is here and never
+ * enters the kernel. Included by assembly, so macros only.
  */
 
 /* Offsets into the code. */
@@ -24,7 +25,8 @@
 #define USER32_CODE_BUTTON_PROC 0x50
 #define USER32_CODE_EDIT_PROC 0x60
 #define USER32_CODE_IS_DIALOG_MESSAGE 0x70
-#define USER32_CODE_SIZE 0xA0
+#define USER32_CODE_CALL_WINDOW_PROC 0xA0
+#define USER32_CODE_SIZE 0xC0
 
 /* Which system class a procedure stub names, in ECX. */
 #define USER32_CLASS_STATIC 1

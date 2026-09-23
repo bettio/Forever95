@@ -556,3 +556,43 @@ void user32_release_capture(const GuiCall *call)
     user32_send(call, held, WM_CAPTURECHANGED, 0, 0, NULL);
     user32_pointer_moved_under();
 }
+
+/*
+ * Every pointer message goes to the window until the capture is let go.
+ * A window that held it is told it went, naming the one that took it; the
+ * answer is the window that held it. Only the caller's own windows can take
+ * it (PROVISIONAL: nothing measured asks for another thread's).
+ */
+DWORD WINAPI u32_SetCapture(DWORD hWnd)
+{
+    GuiCall call;
+    DWORD previous = 0;
+
+    gui_gateway_enter(&call, GuiOpCapture);
+
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && window->owner_tid == call.context.tid) {
+        previous = user32_window(state->capture) != NULL ? state->capture : 0;
+        state->capture = hWnd;
+        if (previous != 0 && previous != hWnd) {
+            user32_send(&call, previous, WM_CAPTURECHANGED, 0, hWnd, NULL);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+BOOL WINAPI u32_ReleaseCapture(void)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpCapture);
+    user32_release_capture(&call);
+    gui_gateway_leave(&call);
+
+    return TRUE;
+}

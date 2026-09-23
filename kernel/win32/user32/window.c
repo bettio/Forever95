@@ -916,6 +916,10 @@ DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass)
         entry.instance = description.hInstance;
         entry.cursor = description.hCursor;
         entry.background = description.hbrBackground;
+        entry.icon = description.hIcon;
+        entry.menu_name = description.lpszMenuName;
+        entry.class_extra = description.cbClsExtra;
+        entry.window_extra = description.cbWndExtra;
         atom = gui_class_register(&user32_desktop()->classes, call.context.pid, name, &entry);
     }
 
@@ -1579,4 +1583,163 @@ uint32_t user32_visible_windows(void)
     }
 
     return visible;
+}
+
+/* The caller's own active window; another thread's is none of its business. */
+DWORD WINAPI u32_GetActiveWindow(void)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(state->active);
+    DWORD active = window != NULL && window->owner_tid == call.context.tid ? state->active : 0;
+
+    gui_gateway_leave(&call);
+
+    return active;
+}
+
+/* Only a window of the caller's is its capture (Q10CHILD, Q12BUTN). */
+DWORD WINAPI u32_GetCapture(void)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(state->capture);
+    DWORD capture = window != NULL && window->owner_tid == call.context.tid ? state->capture : 0;
+
+    gui_gateway_leave(&call);
+
+    return capture;
+}
+
+/* A child's id; a top-level window's is its menu, which no window has here. */
+LONG WINAPI u32_GetDlgCtrlID(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+    LONG id = window != NULL ? (LONG) window->id : 0;
+
+    gui_gateway_leave(&call);
+
+    return id;
+}
+
+/*
+ * Windows 95's desktop window is 0x80 (Q07HANDL). Nothing here takes it as a
+ * window yet: it is a name a program can compare and hand back
+ * (PROVISIONAL).
+ */
+DWORD WINAPI u32_GetDesktopWindow(void)
+{
+    return USER32_DESKTOP_WINDOW;
+}
+
+/*
+ * The update region's bounding box in client coordinates, and whether there
+ * is one. bErase is not acted on: nothing measured asks for the erase it
+ * would send (PROVISIONAL).
+ */
+BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase)
+{
+    GuiCall call;
+    BOOL result = FALSE;
+    RECT update;
+
+    (void) bErase;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        memset(&update, 0, sizeof(update));
+        result = gui_update_pending(window) ? TRUE : FALSE;
+        if (result) {
+            update = window->update;
+        }
+        if (lpRect != NULL && !process_copy_out(lpRect, &update, sizeof(update))) {
+            result = FALSE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+/* A point moved between the window's client area and the screen, either way. */
+static BOOL map_point(DWORD hWnd, POINT *lpPoint, int32_t sign)
+{
+    GuiCall call;
+    BOOL result = FALSE;
+    POINT point;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && process_copy_in(&point, lpPoint, sizeof(point))) {
+        point.x += sign * window->client.left;
+        point.y += sign * window->client.top;
+        result = process_copy_out(lpPoint, &point, sizeof(point)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+BOOL WINAPI u32_ClientToScreen(DWORD hWnd, POINT *lpPoint)
+{
+    return map_point(hWnd, lpPoint, 1);
+}
+
+BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint)
+{
+    return map_point(hWnd, lpPoint, -1);
+}
+
+/*
+ * The class as it was registered, the system's included (Q12BUTN reads
+ * BUTTON's to superclass it). The instance is not compared: a program's
+ * class is found by its name alone (PROVISIONAL).
+ */
+BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASSA *lpWndClass)
+{
+    GuiCall call;
+    BOOL result = FALSE;
+    WNDCLASSA description;
+
+    (void) hInstance;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiClass *found = find_class(&call, lpClassName);
+
+    if (found != NULL) {
+        memset(&description, 0, sizeof(description));
+        description.style = found->style;
+        description.lpfnWndProc = found->wndproc;
+        description.cbClsExtra = found->class_extra;
+        description.cbWndExtra = found->window_extra;
+        description.hInstance = found->instance;
+        description.hIcon = found->icon;
+        description.hCursor = found->cursor;
+        description.hbrBackground = found->background;
+        description.lpszMenuName = found->menu_name;
+        description.lpszClassName = (uint32_t) (uintptr_t) lpClassName;
+        result = process_copy_out(lpWndClass, &description, sizeof(description)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
 }

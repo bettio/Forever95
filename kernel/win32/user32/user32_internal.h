@@ -242,6 +242,13 @@ bool user32_cook_input(const GuiCall *call, MSG *message);
 bool user32_post(const GuiCall *call, const MSG *message);
 
 /*
+ * What a DC can reach of the screen within @p limit at this moment: its
+ * window's visible part, or for the screen's own DC everything under its
+ * clip; false when its window is gone.
+ */
+bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out);
+
+/*
  * Around every drawing: the cursor is taken off the screen where the drawing
  * may reach and put back afterwards, so what it covered is never kept stale.
  */

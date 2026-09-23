@@ -527,6 +527,18 @@
 #define APP_GUI_EDGE_OUTSIDE 0x0010
 
 /*
+ * The gui.queries test (TG27): what a program asks about its own windows,
+ * and the capture, PeekMessageA and CallWindowProcA.
+ */
+#define APP_GUI_QUERY_CAPTURE 0x0001
+#define APP_GUI_QUERY_MAP 0x0002
+#define APP_GUI_QUERY_PEEK 0x0004
+#define APP_GUI_QUERY_UPDATE 0x0008
+#define APP_GUI_QUERY_CLASS 0x0010
+#define APP_GUI_QUERY_CALL 0x0020
+#define APP_GUI_QUERY_NAMES 0x0040
+
+/*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.
  */

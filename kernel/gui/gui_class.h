@@ -43,6 +43,10 @@ typedef struct GuiClass
     uint32_t instance;
     uint32_t cursor;
     uint32_t background;
+    uint32_t icon;
+    uint32_t menu_name;
+    int32_t class_extra;
+    int32_t window_extra;
 } GuiClass;
 
 typedef struct GuiClassTable

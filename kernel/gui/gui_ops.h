@@ -76,7 +76,9 @@ typedef enum
     X(GuiOpGetCaretPos, GuiClassSyncQuery)                                                         \
     X(GuiOpSendMessage, GuiClassSyncMutation | GuiClassClientCallback)                             \
     X(GuiOpDialogMessage, GuiClassSyncMutation | GuiClassAsyncPost | GuiClassClientCallback)       \
-    X(GuiOpPeekMessage, GuiClassSyncMutation | GuiClassClientCallback)
+    X(GuiOpPeekMessage, GuiClassSyncMutation | GuiClassClientCallback)                             \
+    X(GuiOpQuery, GuiClassSyncQuery)                                                               \
+    X(GuiOpCapture, GuiClassSyncMutation | GuiClassClientCallback)
 
 #define GUI_OP_ENUM(op, classes) op,
 

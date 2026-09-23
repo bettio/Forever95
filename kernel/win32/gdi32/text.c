@@ -42,14 +42,12 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
     if (dc != NULL && dc->owner_tid == call.context.tid &&
         process_copy_in(text, lpString, length)) {
         GfxSurface *surface = user32_surface();
-        const GuiWindow *window = user32_window(dc->hwnd);
+        GuiRegion visible;
 
-        if (surface != NULL && window != NULL) {
+        if (surface != NULL && user32_dc_visible(dc, dc->clip, &visible)) {
             const GfxColor *background =
                 dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
-            GuiRegion visible;
 
-            user32_visible(window, dc->clip, &visible);
             user32_draw_begin(&visible);
             gui_paint_text(surface, &visible, dc->origin_x + nXStart, dc->origin_y + nYStart, text,
                            length, dc->text_color, background);

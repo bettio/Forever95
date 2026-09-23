@@ -45,6 +45,8 @@ uint32_t user32_registry_user_entry(uint32_t index)
         return USER32_CODE_DISPATCH_MESSAGE;
     case User32IndexIsDialogMessageA:
         return USER32_CODE_IS_DIALOG_MESSAGE;
+    case User32IndexCallWindowProcA:
+        return USER32_CODE_CALL_WINDOW_PROC;
     default:
         return SYSDLL_IMAGE_THUNKED;
     }
