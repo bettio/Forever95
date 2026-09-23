@@ -220,6 +220,13 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd);
  */
 void user32_activate(const GuiCall *call, uint32_t hwnd);
 
+/*
+ * Move, size or raise one of the caller's windows as SetWindowPos does, with
+ * SWP_* @p flags; WM_SIZE, if sent, carries @p size_type.
+ */
+void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
+                         uint32_t size_type);
+
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
@@ -251,6 +258,33 @@ void user32_draw_end(void);
  * a window is raised or the capture let go (Q11CLICK, Q12BUTN).
  */
 void user32_pointer_moved_under(void);
+
+/*
+ * The next pointer record for a modal loop, taken from the system's queue
+ * past any key, or else an Escape pressed (@p escape_out); false when
+ * neither waits.
+ */
+bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out);
+
+/* Wait, in a blocking operation, until the caller's queue or input changes. */
+void user32_wait_for_input(const GuiCall *call);
+
+/* Show a drag outline over @p rect, replacing any shown, or take it away. */
+void user32_show_outline(RECT rect);
+void user32_hide_outline(void);
+
+/* Draw a window's caption buttons again, as they are held down or not. */
+void user32_paint_caption_buttons(uint32_t hwnd);
+
+/*
+ * DefWindowProcA's WM_SYSCOMMAND for what a modal loop does; false when it
+ * is not one, or cannot be run from @p call's operation.
+ */
+bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t command,
+                                 uint32_t lparam);
+
+/* DefWindowProcA's WM_NCLBUTTONDOWN: what pressing that part of the frame asks for. */
+void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam);
 
 /* Let go of the capture, telling the window that held it. */
 void user32_release_capture(const GuiCall *call);

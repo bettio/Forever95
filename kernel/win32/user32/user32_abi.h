@@ -271,6 +271,10 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WMSZ_BOTTOMLEFT 7U
 #define WMSZ_BOTTOMRIGHT 8U
 
+/* SetWindowPos's flags that say what is to stay as it is. */
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+
 /* WM_SIZE's wParam. */
 #define SIZE_RESTORED 0U
 #define SIZE_MAXIMIZED 2U

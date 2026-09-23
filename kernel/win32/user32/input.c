@@ -223,6 +223,44 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
     }
 }
 
+/*
+ * A modal loop takes the pointer's records, past any key waiting before one,
+ * as Windows 95's move loop reads the mouse first: a key typed before the
+ * button was let go is left for afterwards (Q15NCWIN, move_escape). Only
+ * with no pointer record waiting is a key looked at, and only Escape taken.
+ */
+bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out)
+{
+    GuiInputQueue *input = &user32_desktop()->input;
+
+    *escape_out = false;
+    user32_route_input();
+
+    for (uint32_t index = 0; gui_input_queue_at(input, index) != NULL; index++) {
+        const GuiInputRecord *record = gui_input_queue_at(input, index);
+
+        if (!gui_keyboard_is_key_message(record->message)) {
+            *record_out = *record;
+            gui_input_queue_remove(input, index);
+            return true;
+        }
+    }
+
+    for (uint32_t index = 0; gui_input_queue_at(input, index) != NULL; index++) {
+        const GuiInputRecord *record = gui_input_queue_at(input, index);
+
+        if ((record->message == WM_KEYDOWN || record->message == WM_SYSKEYDOWN) &&
+            record->vk == VK_ESCAPE) {
+            *record_out = *record;
+            gui_input_queue_remove(input, index);
+            *escape_out = true;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /* A press in a child's client, told to its parents in theirs. */
 static void notify_press(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
 {

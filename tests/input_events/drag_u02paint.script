@@ -1,0 +1,9 @@
+# From the middle of the screen, 320,240, onto U02PAINT's caption, whose
+# window is at 40,40: its caption runs from 44,44 to 356,61, so 140,52 is on
+# it, clear of the icon and the buttons. The drag goes 120 right and 60
+# down in two steps, so the window ends at 160,100.
+move -180 -188
+press left
+move 60 30
+move 60 30
+release left

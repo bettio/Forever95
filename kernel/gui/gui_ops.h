@@ -45,6 +45,7 @@ typedef enum
     X(GuiOpDispatchTarget, GuiClassSyncQuery)                                                      \
     X(GuiOpPostQuit, GuiClassSyncMutation)                                                         \
     X(GuiOpDefWindowProc, GuiClassSyncMutation | GuiClassClientCallback)                           \
+    X(GuiOpTrack, GuiClassSyncMutation | GuiClassBlockingWait | GuiClassClientCallback)            \
     X(GuiOpGetClientRect, GuiClassSyncQuery)                                                       \
     X(GuiOpBeginPaint, GuiClassSyncQuery | GuiClassSyncMutation | GuiClassClientCallback)          \
     X(GuiOpEndPaint, GuiClassSyncMutation)                                                         \

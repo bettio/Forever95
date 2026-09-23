@@ -6,6 +6,8 @@
 
 #include "draw.h"
 
+#include "libk.h"
+
 static int32_t max_i32(int32_t a, int32_t b)
 {
     return a > b ? a : b;
@@ -91,4 +93,46 @@ void gfx_frame_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxC
     gfx_draw_hline(surface, clip, rect.left, rect.right, rect.bottom - 1, color);
     gfx_draw_vline(surface, clip, rect.left, rect.top + 1, rect.bottom - 1, color);
     gfx_draw_vline(surface, clip, rect.right - 1, rect.top + 1, rect.bottom - 1, color);
+}
+
+void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect)
+{
+    GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+    if (clip != NULL) {
+        area = gfx_rect_intersect(area, *clip);
+    }
+
+    uint32_t mask = gfx_surface_pack(surface, GFX_RGB(0xFF, 0xFF, 0xFF));
+
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+
+        for (int32_t x = area.left + ((area.left + y) & 1); x < area.right; x += 2) {
+            row[x] ^= mask;
+        }
+    }
+}
+
+void gfx_copy_rect(GfxSurface *surface, GfxRect source, int32_t dx, int32_t dy)
+{
+    GfxRect bounds = gfx_surface_bounds(surface);
+    GfxRect from = gfx_rect_intersect(source, bounds);
+    GfxRect to = gfx_rect_intersect(
+        gfx_rect(from.left + dx, from.top + dy, from.right + dx, from.bottom + dy), bounds);
+
+    if (gfx_rect_is_empty(to)) {
+        return;
+    }
+
+    uint32_t span = (uint32_t) (to.right - to.left) * GFX_BYTES_PER_PIXEL;
+    int32_t rows = to.bottom - to.top;
+
+    /* Moving down, the rows go bottom first, so none is read after it is written. */
+    for (int32_t index = 0; index < rows; index++) {
+        int32_t y = dy > 0 ? to.bottom - 1 - index : to.top + index;
+        uint32_t *target = gfx_surface_row(surface, (uint32_t) y) + to.left;
+        const uint32_t *origin = gfx_surface_row(surface, (uint32_t) (y - dy)) + (to.left - dx);
+
+        memmove(target, origin, span);
+    }
 }

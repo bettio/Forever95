@@ -83,6 +83,20 @@ void gfx_draw_vline(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t
  */
 void gfx_frame_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color);
 
+/**
+ * @brief Invert every other pixel of @p rect, those whose x + y is even
+ *
+ * A halftone XOR, as a drag outline is drawn: drawn twice, it is gone.
+ */
+void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect);
+
+/**
+ * @brief Copy what is in @p source to the same rectangle moved by dx, dy
+ *
+ * The two may overlap. Only what lies on the surface at both ends is copied.
+ */
+void gfx_copy_rect(GfxSurface *surface, GfxRect source, int32_t dx, int32_t dy);
+
 #ifdef __cplusplus
 }
 #endif

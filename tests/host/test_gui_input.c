@@ -206,6 +206,36 @@ static void test_system_queue(void)
     host_expect("the oldest kept", gui_input_queue_peek(&queue)->x == 0);
 }
 
+/* A record taken from the middle leaves the rest in order, across the wrap. */
+static void test_system_queue_remove(void)
+{
+    GuiInputQueue queue;
+    GuiInputRecord made;
+
+    gui_input_queue_init(&queue);
+    queue.head = GUI_INPUT_QUEUE_CAPACITY - 2;
+    for (int32_t index = 0; index < 5; index++) {
+        made = record(index % 2 == 0 ? WM_LBUTTONDOWN : WM_LBUTTONUP, index);
+        gui_input_queue_push(&queue, &made);
+    }
+
+    host_expect("a record behind the front", gui_input_queue_at(&queue, 3)->x == 3);
+    host_expect("none past the end", gui_input_queue_at(&queue, 5) == NULL);
+    gui_input_queue_remove(&queue, 1);
+    gui_input_queue_remove(&queue, 7);
+    host_expect_u32("one fewer", queue.count, 4);
+
+    bool ordered = true;
+    int32_t expected[] = {0, 2, 3, 4};
+
+    for (uint32_t index = 0; index < 4; index++) {
+        ordered = ordered && gui_input_queue_at(&queue, index)->x == expected[index];
+    }
+    host_expect("the rest keep their order", ordered);
+    gui_input_queue_remove(&queue, 0);
+    host_expect("taking the front is a pop", gui_input_queue_peek(&queue)->x == 2);
+}
+
 static GuiInputRecord key_record(uint32_t message, uint32_t vk, uint32_t lparam)
 {
     GuiInputRecord made = {message, 0, 0, 0, 0, vk, lparam};
@@ -260,5 +290,6 @@ void test_gui_input(void)
     test_pointer();
     test_hit();
     test_system_queue();
+    test_system_queue_remove();
     test_key_repeats();
 }

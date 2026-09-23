@@ -289,6 +289,21 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     caption_buttons_in(surface, window, &bar_limit);
 }
 
+void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
+                               const GuiRegion *visible)
+{
+    if ((window->style & WS_CAPTION) != WS_CAPTION) {
+        return;
+    }
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        GfxRect limit = to_gfx(gui_rect_intersect(
+            gui_rect_intersect(visible->rects[index], screen_of(surface)), window->window));
+
+        caption_buttons_in(surface, window, &limit);
+    }
+}
+
 void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                        const GuiRegion *visible)
 {

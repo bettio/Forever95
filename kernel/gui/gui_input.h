@@ -101,6 +101,19 @@ const GuiInputRecord *gui_input_queue_peek(const GuiInputQueue *queue);
 void gui_input_queue_pop(GuiInputQueue *queue);
 
 /**
+ * @brief The record @p index places behind the front, or NULL
+ */
+const GuiInputRecord *gui_input_queue_at(const GuiInputQueue *queue, uint32_t index);
+
+/**
+ * @brief Take out the record @p index places behind the front, keeping the
+ *        others in their order
+ *
+ * A modal loop takes the pointer's records past keys it leaves for later.
+ */
+void gui_input_queue_remove(GuiInputQueue *queue, uint32_t index);
+
+/**
  * @brief Put the pointer in the middle of the screen, nothing held
  */
 void gui_pointer_init(GuiPointer *pointer, RECT screen);

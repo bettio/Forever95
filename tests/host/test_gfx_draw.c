@@ -245,6 +245,100 @@ static void test_overdraw(void)
     host_expect_u32("the second alone", gfx_surface_read(&surface, 11, 11), COLOR);
 }
 
+/* A pattern in which every pixel says where it is, so a copy's source shows. */
+static void paint_positions(void)
+{
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            gfx_fill_rect(&surface, NULL, gfx_rect(x, y, x + 1, y + 1),
+                          GFX_RGB(0x10, (uint32_t) y, (uint32_t) x));
+        }
+    }
+}
+
+static GfxColor position(int32_t x, int32_t y)
+{
+    return GFX_RGB(0x10, (uint32_t) y, (uint32_t) x);
+}
+
+/*
+ * A copy lands whole whichever way it moves, overlapping its source or not,
+ * leaves the rest alone, and copies nothing from or to off the surface.
+ */
+static void test_copy(void)
+{
+    static const int32_t moves[][2] = {{3, 2}, {-3, -2}, {2, -1}, {-2, 1}, {0, 1}, {1, 0}};
+
+    for (uint32_t index = 0; index < sizeof(moves) / sizeof(moves[0]); index++) {
+        int32_t dx = moves[index][0];
+        int32_t dy = moves[index][1];
+        GfxRect source = gfx_rect(4, 3, 10, 8);
+        bool right = true;
+
+        reset();
+        paint_positions();
+        gfx_copy_rect(&surface, source, dx, dy);
+
+        for (int32_t y = 0; y < HEIGHT; y++) {
+            for (int32_t x = 0; x < WIDTH; x++) {
+                bool moved = inside(source, x - dx, y - dy);
+                GfxColor expected = moved ? position(x - dx, y - dy) : position(x, y);
+
+                right = right && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == expected;
+            }
+        }
+        for (int32_t y = 0; y < HEIGHT; y++) {
+            right = right && storage[y * STRIDE + WIDTH] == SENTINEL &&
+                    storage[y * STRIDE + WIDTH + 1] == SENTINEL;
+        }
+
+        char message[64];
+
+        snprintf(message, sizeof(message), "a copy moved by %d,%d", dx, dy);
+        host_expect(message, right);
+    }
+
+    reset();
+    paint_positions();
+    gfx_copy_rect(&surface, gfx_rect(-4, -4, 4, 4), 10, 6);
+    host_expect("a copy from off the surface takes only what is on it",
+                gfx_surface_read(&surface, 10, 6) == position(0, 0) &&
+                    gfx_surface_read(&surface, 9, 5) == position(9, 5));
+    gfx_copy_rect(&surface, gfx_rect(12, 8, 16, 12), 3, 3);
+    host_expect("a copy off the surface writes nothing past it",
+                storage[11 * STRIDE + WIDTH] == SENTINEL);
+}
+
+/* Every other pixel, by x + y, is inverted, and doing it again undoes it. */
+static void test_halftone(void)
+{
+    GfxRect area = gfx_rect(2, 1, 9, 6);
+    GfxRect clip = gfx_rect(0, 0, 8, HEIGHT);
+    bool right = true;
+
+    reset();
+    gfx_fill_rect(&surface, NULL, gfx_surface_bounds(&surface), COLOR);
+    gfx_invert_halftone(&surface, &clip, area);
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            bool inverted = inside(area, x, y) && inside(clip, x, y) && (x + y) % 2 == 0;
+            GfxColor expected = inverted ? (COLOR ^ 0x00FFFFFFU) : COLOR;
+
+            right = right && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == expected;
+        }
+    }
+    host_expect("the halftone inverts the even pixels inside the clip", right);
+
+    gfx_invert_halftone(&surface, &clip, area);
+    right = true;
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            right = right && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == COLOR;
+        }
+    }
+    host_expect("the halftone drawn twice is gone", right);
+}
+
 void test_gfx_draw(void)
 {
     test_rect_ops();
@@ -254,4 +348,6 @@ void test_gfx_draw(void)
     test_lines();
     test_frame();
     test_overdraw();
+    test_copy();
+    test_halftone();
 }

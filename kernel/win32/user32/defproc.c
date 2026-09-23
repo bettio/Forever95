@@ -192,7 +192,7 @@ static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
  * or F10 let go, becomes WM_SYSCOMMAND(SC_KEYMENU) to the same window, a
  * child's too, with the character or 0 (Q13KEYS). A character with no Alt,
  * as keys make with no window focused, asks for nothing. What the menu then
- * does with the request is not built: WM_SYSCOMMAND is answered 0
+ * does with the request is not built: SC_KEYMENU is answered 0
  * (PROVISIONAL).
  */
 static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
@@ -203,6 +203,27 @@ static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, u
     } else if (message == WM_SYSKEYUP && (wparam == VK_MENU || wparam == VK_F10)) {
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, 0, NULL);
     }
+}
+
+/*
+ * A top-level window whose size may change asks what its limits are
+ * (Q15NCWIN: WM_GETMINMAXINFO comes from inside WM_WINDOWPOSCHANGING). What
+ * the program answers is not enforced (PROVISIONAL).
+ */
+static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
+                                 uint32_t lparam)
+{
+    WINDOWPOS position;
+
+    if (window->parent != 0 ||
+        !process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position)) ||
+        (position.flags & SWP_NOSIZE) != 0) {
+        return;
+    }
+
+    MINMAXINFO limits = gui_frame_minmax(window->style);
+
+    user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
 }
 
 /* Where on a window a point on the screen is, as Windows 95 answers it (Q15NCWIN). */
@@ -286,6 +307,9 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case WM_NCHITTEST:
         result = on_nchittest(window, lparam);
         break;
+    case WM_WINDOWPOSCHANGING:
+        on_windowposchanging(call, window, hwnd, lparam);
+        break;
     case WM_MOUSEACTIVATE:
         result = ask_parent(call, window, message, wparam, lparam);
         if (result == 0) {
@@ -316,6 +340,12 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case WM_SYSKEYUP:
         ask_for_menu(call, hwnd, message, wparam, lparam);
         break;
+    case WM_NCLBUTTONDOWN:
+        user32_caption_pressed(call, hwnd, wparam, lparam);
+        break;
+    case WM_SYSCOMMAND:
+        (void) user32_track_system_command(call, hwnd, wparam, lparam);
+        break;
     default:
         break;
     }
@@ -327,7 +357,9 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
 {
     GuiCall call;
 
-    gui_gateway_enter(&call, GuiOpDefWindowProc);
+    /* A press on the frame and a system command may run a modal loop, which blocks. */
+    gui_gateway_enter(&call, Msg == WM_NCLBUTTONDOWN || Msg == WM_SYSCOMMAND ? GuiOpTrack
+                                                                             : GuiOpDefWindowProc);
 
     uint32_t result = user32_def_window_proc(&call, hWnd, Msg, wParam, lParam);
 

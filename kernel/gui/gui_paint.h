@@ -92,6 +92,12 @@ void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char 
                        const GuiRegion *visible);
 
 /**
+ * @brief Draw only the caption's buttons, as holding one down changes them
+ */
+void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
+                               const GuiRegion *visible);
+
+/**
  * @brief Draw a push button over @p rect: its face, its 3-D edges, its label
  *        in the middle, and a dotted focus rectangle when it has the focus
  *

@@ -221,6 +221,26 @@ static uint32_t message_time(void)
     return scheduler_ticks() * MILLISECONDS_PER_TICK;
 }
 
+void user32_wait_for_input(const GuiCall *call)
+{
+    GuiQueue *queue = caller_queue(call, true);
+
+    if (queue == NULL) {
+        return;
+    }
+
+    notice_settled();
+
+    ThreadWait *wait = &call->context.thread->wait;
+
+    wait_queue_push(&waiting[queue - queues], call->context.thread);
+    wait->kind = ThreadWaitMessage;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = false;
+    gui_gateway_block(call);
+}
+
 /*
  * Pointer input waiting in the machine's ring is routed first: this is a
  * safe point. What another thread left for this one's windows is delivered

@@ -29,10 +29,13 @@
 #define SWP_RAISED 0x1803U
 
 /* SetWindowPos's flags, as MoveWindow sends them (Q09EXPOS, move_away 00 and 09). */
-#define SWP_NOSIZE 0x0001U
-#define SWP_NOMOVE 0x0002U
 #define SWP_NOREDRAW 0x0008U
+#define SWP_FRAMECHANGED 0x0020U
 #define SWP_MOVED 0x0014U
+
+/* What Windows 95 adds to WM_WINDOWPOSCHANGED when the client kept its size or place. */
+#define SWP_NOCLIENTSIZE 0x0800U
+#define SWP_NOCLIENTMOVE 0x1000U
 #define SWP_DESTROYING 0x0097U
 #define SWP_DESTROYED 0x1897U
 
@@ -1252,19 +1255,6 @@ DWORD WINAPI u32_GetTopWindow(DWORD hWnd)
     return top;
 }
 
-/*
- * What MoveWindow sends, in Windows 95's order (Q09EXPOS, move_away):
- * WM_WINDOWPOSCHANGING with the new geometry, WM_GETMINMAXINFO when the size
- * changes, WM_NCCALCSIZE with the new rectangle, the window's own frame and
- * background when it is redrawn, then what it uncovered is told, then
- * WM_WINDOWPOSCHANGED, WM_MOVE and WM_SIZE. A window it moves over is told
- * nothing (move_back).
- *
- * The screen's bits are never copied along, so a window moved without a
- * redraw is still repainted, later, from its next paint (FOREVER95_CHOICE).
- * Another thread's window would need the send between threads, and is
- * refused (PROVISIONAL).
- */
 /* A window's children, and theirs, stay where they were on it. */
 static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
 {
@@ -1283,32 +1273,171 @@ static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
     }
 }
 
-static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
+/*
+ * WM_WINDOWPOSCHANGING is the program's to change: what comes back is where
+ * the window goes, but for what the flags hold still.
+ */
+static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
 {
     GuiWindow *window = user32_window(hwnd);
+    RECT placed_there = as_placed(window, placed);
+    WINDOWPOS position;
+    uint32_t address = 0;
+
+    memset(&position, 0, sizeof(position));
+    position.hwnd = hwnd;
+    position.flags = flags;
+    position.x = placed_there.left;
+    position.y = placed_there.top;
+    position.cx = placed_there.right - placed_there.left;
+    position.cy = placed_there.bottom - placed_there.top;
+
+    if (!user32_send_with(call, hwnd, WM_WINDOWPOSCHANGING, 0, &position, sizeof(position),
+                          &address, NULL) ||
+        !process_copy_in(&position, (const void *) (uintptr_t) address, sizeof(position))) {
+        return placed;
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return placed;
+    }
+
+    RECT asked = as_placed(window, window->window);
+
+    if ((flags & SWP_NOMOVE) == 0) {
+        asked = gui_rect_offset(asked, position.x - asked.left, position.y - asked.top);
+    }
+    if ((flags & SWP_NOSIZE) == 0) {
+        asked.right = asked.left + position.cx;
+        asked.bottom = asked.top + position.cy;
+    }
+
+    return gui_rect_offset(asked, placed.left - placed_there.left, placed.top - placed_there.top);
+}
+
+/*
+ * A window moved and not resized takes its pixels along, as Windows 95
+ * copies them, so it is not asked to paint again (Q15NCWIN, move): what of
+ * it showed before and shows now is copied, and the rest of what shows now
+ * is invalidated.
+ */
+static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_before)
+{
+    GfxSurface *surface = user32_surface();
+    int32_t dx = window->window.left - old.left;
+    int32_t dy = window->window.top - old.top;
+    GuiRegion shown_now;
+    GuiRegion missing;
+
+    user32_visible(window, window->window, &shown_now);
+    missing = shown_now;
+
+    for (uint32_t index = 0; index < shown_before->count; index++) {
+        RECT from = shown_before->rects[index];
+        RECT to = gui_rect_offset(from, dx, dy);
+        GuiRegion landing = shown_now;
+
+        gui_region_intersect(&landing, to);
+        for (uint32_t part = 0; part < landing.count; part++) {
+            RECT target = landing.rects[part];
+            RECT source = gui_rect_offset(target, -dx, -dy);
+            GuiRegion drawn;
+
+            gui_region_init(&drawn, gui_rect_union(source, target));
+            if (surface != NULL) {
+                user32_draw_begin(&drawn);
+                gfx_copy_rect(surface,
+                              gfx_rect(source.left, source.top, source.right, source.bottom), dx,
+                              dy);
+                user32_draw_end();
+            }
+            gui_region_subtract(&missing, target);
+        }
+    }
+
+    if (!gui_region_is_empty(&missing)) {
+        RECT bounds = gui_region_bounds(&missing);
+
+        user32_invalidate(window, bounds, true, true);
+        GuiRegion frame = missing;
+
+        gui_region_subtract(&frame, window->client);
+        if (!gui_region_is_empty(&frame)) {
+            window->frame_dirty = true;
+        }
+    }
+}
+
+/* What WM_WINDOWPOSCHANGED adds to the flags asked with: what did not change (Q15NCWIN). */
+static uint32_t changed_flags(uint32_t flags, bool moved, bool sized, bool raised, RECT old_client,
+                              RECT client)
+{
+    if (!moved) {
+        flags |= SWP_NOMOVE;
+    }
+    if (!sized) {
+        flags |= SWP_NOSIZE;
+    }
+    if (!raised) {
+        flags |= SWP_NOZORDER;
+    }
+    if (old_client.right - old_client.left == client.right - client.left &&
+        old_client.bottom - old_client.top == client.bottom - client.top) {
+        flags |= SWP_NOCLIENTSIZE;
+    }
+    if (old_client.left == client.left && old_client.top == client.top) {
+        flags |= SWP_NOCLIENTMOVE;
+    }
+
+    return flags;
+}
+
+/*
+ * What SetWindowPos does, in Windows 95's order (Q09EXPOS, Q15NCWIN):
+ * WM_WINDOWPOSCHANGING with the new geometry, which DefWindowProcA answers
+ * with WM_GETMINMAXINFO when the size may change; nothing more when nothing
+ * would change; WM_NCCALCSIZE when the size may change or the frame did;
+ * the window's own frame and background when it is redrawn, then what it
+ * uncovered is told, then WM_WINDOWPOSCHANGED, WM_MOVE and WM_SIZE.
+ *
+ * A window that keeps its size takes its pixels along; one that changes
+ * size or frame is drawn again, now when it is redrawn and otherwise from
+ * its next paint. Another thread's window would need the send between
+ * threads, and is refused by the callers (PROVISIONAL).
+ */
+void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
+                         uint32_t size_type)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    placed = ask_placement(call, hwnd, placed, flags);
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
     RECT old = window->window;
     RECT old_client = window->client;
     bool moved = old.left != placed.left || old.top != placed.top;
     bool sized = old.right - old.left != placed.right - placed.left ||
                  old.bottom - old.top != placed.bottom - placed.top;
-    uint32_t flags = SWP_MOVED | (moved ? 0 : SWP_NOMOVE) | (sized ? 0 : SWP_NOSIZE) |
-                     (repaint ? 0 : SWP_NOREDRAW);
+    bool raised =
+        (flags & SWP_NOZORDER) == 0 && !is_child(window) && gui_window_depth(windows, window) != 0;
+    bool reframed = (flags & SWP_FRAMECHANGED) != 0;
 
-    RECT placed_there = as_placed(window, placed);
-
-    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGING, &placed_there, flags);
-
-    window = user32_window(hwnd);
-    if (sized && window != NULL) {
-        MINMAXINFO limits = gui_frame_minmax(window->style);
-
-        user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+    if (!moved && !sized && !raised && !reframed) {
+        return;
     }
 
-    window = user32_window(hwnd);
-    if (window != NULL) {
+    if ((flags & SWP_NOSIZE) == 0 || reframed) {
         NCCALCSIZE_PARAMS sizes = {
-            {placed_there, as_placed(window, old), as_placed(window, old_client)}, 0};
+            {as_placed(window, placed), as_placed(window, old), as_placed(window, old_client)}, 0};
 
         user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
     }
@@ -1318,29 +1447,45 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
         return;
     }
 
+    bool was_shown = gui_window_shown(windows, window);
+    GuiRegion shown_before;
+
+    user32_visible(window, old, &shown_before);
+
     window->window = placed;
     window->client = gui_frame_client(window->style, placed);
     carry_children(window, window->client.left - old_client.left,
                    window->client.top - old_client.top);
+    if (raised) {
+        gui_window_raise(windows, window);
+    }
 
-    if (gui_window_shown(&user32_desktop()->windows, window)) {
-        user32_invalidate(window, window->window, true, true);
-        window->frame_dirty = true;
+    if (gui_window_shown(windows, window)) {
+        bool redraw = (flags & SWP_NOREDRAW) == 0;
 
-        if (repaint) {
-            window->frame_dirty = false;
-            user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+        if (!sized && !reframed && was_shown) {
+            carry_bits(window, old, &shown_before);
+        } else {
+            user32_invalidate(window, window->window, true, true);
+            window->frame_dirty = true;
 
-            window = user32_window(hwnd);
-            if (window != NULL && user32_erase(call, hwnd)) {
+            if (redraw) {
+                window->frame_dirty = false;
+                user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+
                 window = user32_window(hwnd);
-                if (window != NULL) {
-                    window->update_erase = false;
+                if (window != NULL && user32_erase(call, hwnd)) {
+                    window = user32_window(hwnd);
+                    if (window != NULL) {
+                        window->update_erase = false;
+                    }
                 }
             }
         }
 
-        user32_uncover(call, old, hwnd);
+        if (moved || sized) {
+            user32_uncover(call, old, hwnd);
+        }
     }
 
     window = user32_window(hwnd);
@@ -1353,12 +1498,13 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
     uint32_t size = pack(client.right - client.left, client.bottom - client.top);
     uint32_t origin = pack(client.left, client.top);
 
-    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where, flags);
+    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where,
+                       changed_flags(flags, moved, sized, raised, old_client, window->client));
     if (moved) {
         user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
     }
     if (sized) {
-        user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
+        user32_send(call, hwnd, WM_SIZE, size_type, size, NULL);
     }
 }
 
@@ -1378,7 +1524,8 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
         if (parent != NULL) {
             placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
         }
-        move(&call, hWnd, placed, bRepaint != FALSE);
+        user32_place_window(&call, hWnd, placed, SWP_MOVED | (bRepaint != FALSE ? 0 : SWP_NOREDRAW),
+                            SIZE_RESTORED);
         moved = TRUE;
     }
 

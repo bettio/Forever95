@@ -141,6 +141,28 @@ void gui_input_queue_pop(GuiInputQueue *queue)
     }
 }
 
+const GuiInputRecord *gui_input_queue_at(const GuiInputQueue *queue, uint32_t index)
+{
+    if (index >= queue->count) {
+        return NULL;
+    }
+
+    return &queue->records[(queue->head + index) % GUI_INPUT_QUEUE_CAPACITY];
+}
+
+void gui_input_queue_remove(GuiInputQueue *queue, uint32_t index)
+{
+    if (index >= queue->count) {
+        return;
+    }
+
+    for (uint32_t later = index + 1; later < queue->count; later++) {
+        queue->records[(queue->head + later - 1) % GUI_INPUT_QUEUE_CAPACITY] =
+            queue->records[(queue->head + later) % GUI_INPUT_QUEUE_CAPACITY];
+    }
+    queue->count--;
+}
+
 uint32_t gui_pointer_message(gui_pointer_change_t change)
 {
     switch (change) {

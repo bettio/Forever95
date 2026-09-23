@@ -6,6 +6,8 @@
 
 #include "user32.h"
 
+#include "draw.h"
+#include "gui_frame.h"
 #include "gui_gateway.h"
 #include "user32_internal.h"
 
@@ -34,6 +36,37 @@ static const uint32_t stock_cursors[] = {
 static uint32_t drawing_depth;
 static bool hidden_for_drawing;
 
+/*
+ * A drag outline is drawn over everything, the cursor aside, by inverting
+ * a halftone band as wide as a sizing frame (PROVISIONAL: its pixels could
+ * not be read back on Windows 95, whose screen is locked while it drags).
+ * Like the cursor, it is taken off before anything is drawn under it and put
+ * back after, so nothing drawn meanwhile is left inverted.
+ */
+static RECT outline;
+static bool outline_shown;
+static bool outline_hidden_for_drawing;
+
+static void invert_outline(GfxSurface *surface)
+{
+    int32_t width = GUI_FRAME_THICK;
+    GfxRect band[4] = {
+        gfx_rect(outline.left, outline.top, outline.right, outline.top + width),
+        gfx_rect(outline.left, outline.bottom - width, outline.right, outline.bottom),
+        gfx_rect(outline.left, outline.top + width, outline.left + width, outline.bottom - width),
+        gfx_rect(outline.right - width, outline.top + width, outline.right, outline.bottom - width),
+    };
+
+    for (uint32_t index = 0; index < 4; index++) {
+        gfx_invert_halftone(surface, NULL, band[index]);
+    }
+}
+
+static bool touches_outline(RECT bounds)
+{
+    return outline_shown && !gui_rect_is_empty(gui_rect_intersect(bounds, outline));
+}
+
 void user32_draw_begin(const GuiRegion *region)
 {
     User32Desktop *state = user32_desktop();
@@ -50,6 +83,10 @@ void user32_draw_begin(const GuiRegion *region)
         gfx_cursor_hide(&state->cursor, surface);
         hidden_for_drawing = true;
     }
+    if (touches_outline(bounds)) {
+        invert_outline(surface);
+        outline_hidden_for_drawing = true;
+    }
 }
 
 void user32_draw_end(void)
@@ -61,10 +98,53 @@ void user32_draw_end(void)
         return;
     }
 
+    if (outline_hidden_for_drawing && surface != NULL) {
+        invert_outline(surface);
+    }
+    outline_hidden_for_drawing = false;
     if (hidden_for_drawing && surface != NULL) {
         gfx_cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
     }
     hidden_for_drawing = false;
+}
+
+/* Drawn and taken away between user32_draw_begin and end, so the cursor stays whole. */
+static void toggle_outline(RECT rect)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion area;
+
+    if (surface == NULL) {
+        return;
+    }
+
+    gui_region_init(&area, rect);
+    user32_draw_begin(&area);
+    outline = rect;
+    invert_outline(surface);
+    user32_draw_end();
+}
+
+void user32_show_outline(RECT rect)
+{
+    if (outline_shown && outline.left == rect.left && outline.top == rect.top &&
+        outline.right == rect.right && outline.bottom == rect.bottom) {
+        return;
+    }
+
+    user32_hide_outline();
+    toggle_outline(rect);
+    outline_shown = true;
+}
+
+void user32_hide_outline(void)
+{
+    if (!outline_shown) {
+        return;
+    }
+
+    outline_shown = false;
+    toggle_outline(outline);
 }
 
 void user32_move_cursor(void)

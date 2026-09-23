@@ -1,0 +1,9 @@
+# From the middle of the screen, 320,240, onto the bottom right corner of
+# U02PAINT's window at 40,40 320x240, whose last pixel is 359,279: 358,278
+# is in the corner's zone. The drag goes 80 right and 60 down, so the
+# window becomes 400x300.
+move 38 38
+press left
+move 40 30
+move 40 30
+release left

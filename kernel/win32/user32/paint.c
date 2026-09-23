@@ -163,6 +163,22 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     user32_draw_end();
 }
 
+void user32_paint_caption_buttons(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+
+    if (window == NULL || !window->visible || surface == NULL) {
+        return;
+    }
+
+    user32_visible(window, window->window, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_caption_buttons(surface, window, &visible);
+    user32_draw_end();
+}
+
 /*
  * A DC over the part of the client that needs painting, clipped to the
  * screen. What covers the window is taken out at each drawing call instead,

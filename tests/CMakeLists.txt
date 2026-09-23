@@ -38,6 +38,8 @@ set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "dbf410659f80a02c272428813e0117741e8bb3509
 set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "3917fbc39e2cfcfd9d6379359149d995a773c669381e312da339a6d5795bde2f")
 set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "530a695a0f5819a0aa8599e08affa2bd1fcde67e75a646be3eee428be1255b18")
 set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "e16de2cf7c32560f53a2d3702de67293a2843b02f22ec1cdf8dfd2cd7b6c0a02")
+set(FOREVER95_SCENE_DRAG_SHA256 "9c4817aa8c8487cf58e06784bdfce8b2b090db226b447ebe05924506c2c0d8b4")
+set(FOREVER95_SCENE_SIZE_SHA256 "45ba1dc22807f19310300308750d7fdd7467fbe7520c80b80c71cadd5b540418")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3686,6 +3688,72 @@ if(FOREVER95_GUI)
             "GUI_FRAME_HASH: scene=click fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CLICK_COUNT_SHA256}"
             "APP_EXIT: 0"
             ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    # A window moved and sized with the mouse (ADR-095): U02PAINT's caption
+    # dragged, and its corner, each held to its frame.
+    forever95_historical_binary(FOREVER95_W95T_U02PAINT_HAND "w95tests/REF/OSR2/BIN/U02PAINT.EXE"
+        "32e5601e7dea9ff0d3db8e58137bb713b5dbd6eb7e0f4a513de7140ed0330d9e")
+    set(window_expect
+        "APP_EXIT: 0"
+        "CHECK: click_program_waited PASS"
+        "CHECK: click_program_waited_again PASS"
+        "CHECK: click_close_requested PASS"
+        "CHECK: click_program_exited PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    forever95_add_qemu_test(
+        NAME gui.drag
+        SUITE gui.window
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/drag_u02paint.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_DRAG_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.drag_screendump
+        SUITE gui.window_screendump
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/drag_u02paint.script"
+        SCREENDUMP "${FOREVER95_SCENE_DRAG_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_READY: scene=window"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.size_screendump
+        SUITE gui.window_screendump
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/size_u02paint.script"
+        SCREENDUMP "${FOREVER95_SCENE_SIZE_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_READY: scene=window"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.size
+        SUITE gui.window
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/size_u02paint.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SIZE_SHA256}"
+            ${window_expect}
         REJECT ${FOREVER95_W95T_REJECT})
     # Space clicks the button that has the focus, as a click on it does.
     forever95_add_qemu_test(

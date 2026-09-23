@@ -37,18 +37,22 @@ static void test_table(void)
 }
 
 /*
- * Only GetMessageA may block, and the operations that run program code are
- * the ones Windows 95 was seen calling a window procedure from (Q01, Q03).
+ * Only GetMessageA and DefWindowProcA's modal loops, which wait for the
+ * mouse while a window is moved, sized or its caption button held (ADR-095),
+ * may block; the operations that run program code are the ones Windows 95
+ * was seen calling a window procedure from (Q01, Q03, Q15).
  */
 static void test_classes(void)
 {
     for (uint32_t op = 0; op < GuiOpCount; op++) {
         char what[128];
 
-        snprintf(what, sizeof(what), "%s blocks only if it is GetMessage",
+        snprintf(what, sizeof(what), "%s blocks only if it is GetMessage or a modal loop",
                  gui_op_name((gui_op_t) op));
-        host_expect(what, gui_op_may_block((gui_op_t) op) == (op == GuiOpGetMessage));
+        host_expect(what,
+                    gui_op_may_block((gui_op_t) op) == (op == GuiOpGetMessage || op == GuiOpTrack));
     }
+    host_expect("a modal loop calls back", gui_op_may_call_back(GuiOpTrack));
 
     host_expect("CreateWindowEx calls back", gui_op_may_call_back(GuiOpCreateWindow));
     host_expect("ShowWindow calls back", gui_op_may_call_back(GuiOpShowWindow));

@@ -182,6 +182,9 @@
 #define GUI_TYPE_SUITE "gui.type"
 #define GUI_TYPE_SCREENDUMP_SUITE "gui.type_screendump"
 #define GUI_TYPE_SCENE "type"
+#define GUI_WINDOW_SUITE "gui.window"
+#define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
+#define GUI_WINDOW_SCENE "window"
 #define GUI_CLICK_TITLE_SIZE 128U
 
 /*
@@ -6804,6 +6807,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_TYPE_SCENE, false);
     } else if (strcmp(name, GUI_TYPE_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_TYPE_SCENE, true);
+    } else if (strcmp(name, GUI_WINDOW_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_WINDOW_SCENE, false);
+    } else if (strcmp(name, GUI_WINDOW_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_WINDOW_SCENE, true);
     } else if (!gfx_suites_run(name, context)) {
         input_suites_run(name, context);
     }
