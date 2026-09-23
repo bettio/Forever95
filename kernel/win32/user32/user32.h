@@ -50,7 +50,8 @@ extern "C" {
     X(keybd_event)                                                                                 \
     X(GetWindowTextA)                                                                              \
     X(GetDC)                                                                                       \
-    X(ReleaseDC)
+    X(ReleaseDC)                                                                                   \
+    X(GetWindowDC)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -84,6 +85,7 @@ void WINAPI u32_keybd_event(DWORD bVk, DWORD bScan, DWORD dwFlags, DWORD dwExtra
 LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount);
 DWORD WINAPI u32_GetDC(DWORD hWnd);
 LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC);
+DWORD WINAPI u32_GetWindowDC(DWORD hWnd);
 
 /**
  * @brief A system class's window procedure, entered from its stub in USER32

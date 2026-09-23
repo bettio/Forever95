@@ -60,7 +60,8 @@ extern "C" {
     X(keybd_event, 16)                                                                             \
     X(GetWindowTextA, 12)                                                                          \
     X(GetDC, 4)                                                                                    \
-    X(ReleaseDC, 8)
+    X(ReleaseDC, 8)                                                                                \
+    X(GetWindowDC, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

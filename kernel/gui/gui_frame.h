@@ -31,20 +31,30 @@ extern "C" {
 
 /* SM_CYCAPTION: an 18-pixel caption and the line below it. */
 #define GUI_FRAME_CAPTION 19
+#define GUI_FRAME_CAPTION_BAR 18
+
+/*
+ * The caption's buttons: 16x14, 2 pixels below the caption's top, the close
+ * box 2 pixels from the frame, the maximize button 2 pixels left of it and
+ * minimize against that (Q15NCWIN). Each is hit across SM_CXSIZE, 18 pixels,
+ * counted from the frame inwards, and the system menu's icon across 18 from
+ * the left.
+ */
+#define GUI_CAPTION_BUTTON_WIDTH 16
+#define GUI_CAPTION_BUTTON_HEIGHT 14
+#define GUI_CAPTION_BUTTON_INSET 2
+#define GUI_CAPTION_ZONE 18
 
 /* Where CW_USEDEFAULT puts the first window, and how far each next one moves. */
 #define GUI_DEFAULT_WIDTH 480
 #define GUI_DEFAULT_HEIGHT 321
 #define GUI_DEFAULT_CASCADE 22
 
-/* WM_GETMINMAXINFO's defaults for a sizeable window: the frame just off screen. */
-#define GUI_MINMAX_MAX_WIDTH (GUI_SCREEN_WIDTH + 2 * GUI_FRAME_THICK)
-#define GUI_MINMAX_MAX_HEIGHT (GUI_SCREEN_HEIGHT + 2 * GUI_FRAME_THICK)
-#define GUI_MINMAX_MAX_POSITION (-GUI_FRAME_THICK)
+/* WM_GETMINMAXINFO's track limits, whatever the frame (Q06METR, Q15NCWIN). */
 #define GUI_MINMAX_MIN_TRACK_WIDTH 112
 #define GUI_MINMAX_MIN_TRACK_HEIGHT 27
-#define GUI_MINMAX_MAX_TRACK_WIDTH (GUI_MINMAX_MAX_WIDTH + GUI_FRAME_THICK)
-#define GUI_MINMAX_MAX_TRACK_HEIGHT (GUI_MINMAX_MAX_HEIGHT + GUI_FRAME_THICK)
+#define GUI_MINMAX_MAX_TRACK_WIDTH (GUI_SCREEN_WIDTH + 3 * GUI_FRAME_THICK)
+#define GUI_MINMAX_MAX_TRACK_HEIGHT (GUI_SCREEN_HEIGHT + 3 * GUI_FRAME_THICK)
 
 /* CW_USEDEFAULT, as CreateWindowExA receives it. */
 #define GUI_USE_DEFAULT ((int32_t) 0x80000000)
@@ -64,6 +74,9 @@ uint32_t gui_frame_top_level_style(uint32_t style);
  */
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style);
 
+/** @brief The frame's width for a style: 4, 3, 1 or 0 */
+int32_t gui_frame_width(uint32_t style);
+
 /**
  * @brief The client rectangle a window rectangle leaves for a style
  *
@@ -76,6 +89,45 @@ RECT gui_frame_client(uint32_t style, RECT window);
  * @brief Where CW_USEDEFAULT puts the nth top-level window
  */
 RECT gui_frame_default_window(uint32_t nth);
+
+/**
+ * @brief What WM_GETMINMAXINFO proposes for a style
+ *
+ * Maximized, the frame lies just off the screen, so the maximized size and
+ * position follow the frame's width (Q15NCWIN: 648x488 at -4,-4 for a
+ * sizing frame, 646x486 at -3,-3 for a dialog frame). The track limits do
+ * not.
+ */
+MINMAXINFO gui_frame_minmax(uint32_t style);
+
+/** @brief Where a caption's buttons are drawn; an absent one is empty. */
+typedef struct GuiCaptionButtons
+{
+    RECT close;
+    RECT maximize;
+    RECT minimize;
+} GuiCaptionButtons;
+
+/**
+ * @brief Where a window's caption buttons are drawn, in the window's own
+ *        coordinates
+ *
+ * A caption has buttons only with a system menu: the close box always, and
+ * the maximize and minimize buttons both when the style asks for either
+ * (PROVISIONAL: only both together were measured).
+ */
+GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window);
+
+/**
+ * @brief Which part of a window a point on the screen is on, as
+ *        DefWindowProcA's WM_NCHITTEST answers (Q15NCWIN)
+ *
+ * A sizing frame's corners reach the caption's height plus the frame along
+ * both edges; a dialog frame or a border is HTBORDER all round. In the
+ * caption, the system menu's icon and each button are hit across their
+ * zones. A maximized window answers the same.
+ */
+uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x, int32_t y);
 
 #ifdef __cplusplus
 }

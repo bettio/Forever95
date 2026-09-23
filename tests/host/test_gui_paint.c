@@ -118,11 +118,9 @@ static void test_caption(void)
     gui_paint_caption(&surface, &window, "U02PAINT", true, &whole);
     expect_pixel("activation repaints it navy", 300, 50, NAVY);
 
+    expect_pixel("the system menu's icon, before the title", 55, 47, BLACK);
+    expect_pixel("the caption around the icon", 45, 45, NAVY);
     for (int32_t y = 44; y < 62; y++) {
-        for (int32_t x = 44; x < 62; x++) {
-            host_expect("no ink before the title's place",
-                        gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == NAVY);
-        }
         for (int32_t x = 62; x < 62 + 8 * 6; x++) {
             inked += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == WHITE ? 1U : 0U;
         }

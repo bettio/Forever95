@@ -6,6 +6,10 @@
 
 #include "gui_frame.h"
 
+#include <stdbool.h>
+
+#include "libk.h"
+
 #define WS_DLGFRAME 0x00400000U
 
 uint32_t gui_frame_top_level_style(uint32_t style)
@@ -26,7 +30,7 @@ uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style)
     return ex_style;
 }
 
-static int32_t frame_width(uint32_t style)
+int32_t gui_frame_width(uint32_t style)
 {
     if ((style & WS_THICKFRAME) != 0) {
         return GUI_FRAME_THICK;
@@ -43,7 +47,7 @@ static int32_t frame_width(uint32_t style)
 
 RECT gui_frame_client(uint32_t style, RECT window)
 {
-    int32_t frame = frame_width(style);
+    int32_t frame = gui_frame_width(style);
     RECT client = {
         window.left + frame,
         window.top + frame,
@@ -70,4 +74,135 @@ RECT gui_frame_default_window(uint32_t nth)
     RECT window = {offset, offset, offset + GUI_DEFAULT_WIDTH, offset + GUI_DEFAULT_HEIGHT};
 
     return window;
+}
+
+MINMAXINFO gui_frame_minmax(uint32_t style)
+{
+    int32_t frame = gui_frame_width(style);
+    MINMAXINFO limits = {
+        .ptMaxSize = {GUI_SCREEN_WIDTH + 2 * frame, GUI_SCREEN_HEIGHT + 2 * frame},
+        .ptMaxPosition = {-frame, -frame},
+        .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
+        .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
+    };
+
+    return limits;
+}
+
+static bool has_caption(uint32_t style)
+{
+    return (style & WS_CAPTION) == WS_CAPTION;
+}
+
+static bool has_close(uint32_t style)
+{
+    return has_caption(style) && (style & WS_SYSMENU) != 0;
+}
+
+static bool has_min_max(uint32_t style)
+{
+    return has_close(style) && (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) != 0;
+}
+
+static RECT button_left_of(int32_t right, int32_t top)
+{
+    RECT button = {right - GUI_CAPTION_BUTTON_WIDTH, top, right, top + GUI_CAPTION_BUTTON_HEIGHT};
+
+    return button;
+}
+
+GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window)
+{
+    GuiCaptionButtons buttons;
+    int32_t frame = gui_frame_width(style);
+    int32_t width = window.right - window.left;
+    int32_t top = frame + GUI_CAPTION_BUTTON_INSET;
+
+    memset(&buttons, 0, sizeof(buttons));
+    if (!has_close(style)) {
+        return buttons;
+    }
+
+    buttons.close = button_left_of(width - frame - GUI_CAPTION_BUTTON_INSET, top);
+    if (has_min_max(style)) {
+        buttons.maximize = button_left_of(buttons.close.left - GUI_CAPTION_BUTTON_INSET, top);
+        buttons.minimize = button_left_of(buttons.maximize.left, top);
+    }
+
+    return buttons;
+}
+
+static bool holds(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+/* Which edge or corner of a sizing frame, from how near each edge the point is. */
+static uint32_t sizing_hit(RECT window, int32_t frame, int32_t x, int32_t y)
+{
+    int32_t corner = frame + GUI_FRAME_CAPTION_BAR;
+    bool near_left = x < window.left + corner;
+    bool near_right = x >= window.right - corner;
+    bool near_top = y < window.top + corner;
+    bool near_bottom = y >= window.bottom - corner;
+
+    if (y < window.top + frame) {
+        return near_left ? HTTOPLEFT : near_right ? HTTOPRIGHT : HTTOP;
+    }
+    if (y >= window.bottom - frame) {
+        return near_left ? HTBOTTOMLEFT : near_right ? HTBOTTOMRIGHT : HTBOTTOM;
+    }
+    if (x < window.left + frame) {
+        return near_top ? HTTOPLEFT : near_bottom ? HTBOTTOMLEFT : HTLEFT;
+    }
+
+    return near_top ? HTTOPRIGHT : near_bottom ? HTBOTTOMRIGHT : HTRIGHT;
+}
+
+/* Counted from the frame inwards, each zone as wide as SM_CXSIZE. */
+static uint32_t caption_hit(uint32_t style, RECT window, int32_t frame, int32_t x)
+{
+    int32_t from_right = window.right - frame - x;
+
+    if (!has_close(style)) {
+        return HTCAPTION;
+    }
+    if (x < window.left + frame + GUI_CAPTION_ZONE) {
+        return HTSYSMENU;
+    }
+    if (from_right <= GUI_CAPTION_ZONE) {
+        return HTCLOSE;
+    }
+    if (has_min_max(style) && from_right <= 2 * GUI_CAPTION_ZONE) {
+        return HTMAXBUTTON;
+    }
+    if (has_min_max(style) && from_right <= 3 * GUI_CAPTION_ZONE) {
+        return HTMINBUTTON;
+    }
+
+    return HTCAPTION;
+}
+
+uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x, int32_t y)
+{
+    int32_t frame = gui_frame_width(style);
+
+    if (!holds(window, x, y)) {
+        return HTNOWHERE;
+    }
+    if (holds(client, x, y)) {
+        return HTCLIENT;
+    }
+
+    RECT inside = {window.left + frame, window.top + frame, window.right - frame,
+                   window.bottom - frame};
+
+    if (!holds(inside, x, y)) {
+        return (style & WS_THICKFRAME) != 0 ? sizing_hit(window, frame, x, y) : HTBORDER;
+    }
+    if (has_caption(style) && y < client.top) {
+        return caption_hit(style, window, frame, x);
+    }
+
+    return HTBORDER;
 }

@@ -27,9 +27,9 @@ extern "C" {
  * the surface and to the region it is given, in screen coordinates, which
  * is only ever what the window system says can be seen (ADR-076).
  *
- * The first frame is deliberately plain: the frame, the caption and the
- * title, with Windows 95's metrics and colours but none of its buttons or
- * icon (documents/01 A8, ADR-074).
+ * The frame, the caption and the title have Windows 95's metrics and
+ * colours (ADR-074); the caption's icon and buttons are its pixels, as the
+ * reference machine drew them (Q15NCWIN, ADR-094).
  */
 
 /* The system colours a program can name, COLOR_SCROLLBAR to COLOR_INFOBK. */

@@ -498,6 +498,38 @@ DWORD WINAPI u32_GetDC(DWORD hWnd)
     return hdc;
 }
 
+/*
+ * A DC over the whole window, frame and caption included, with (0, 0) at
+ * its top left. As for GetDC, only the caller's own windows (PROVISIONAL).
+ */
+DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
+{
+    GuiCall call;
+    DWORD hdc = 0;
+
+    gui_gateway_enter(&call, GuiOpGetDC);
+
+    const GuiWindow *window = user32_window(hWnd);
+    GfxSurface *surface = user32_surface();
+
+    if (window != NULL && window->owner_tid == call.context.tid) {
+        RECT clip = window->window;
+
+        if (surface != NULL) {
+            clip = gui_rect_intersect(clip, screen_rect(surface));
+        }
+
+        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid,
+                                  window->hwnd, window->window.left, window->window.top, clip);
+
+        hdc = dc != NULL ? dc->hdc : 0;
+    }
+
+    gui_gateway_leave(&call);
+
+    return hdc;
+}
+
 LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
 {
     GuiCall call;

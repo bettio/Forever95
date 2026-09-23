@@ -248,15 +248,51 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define VK_OEM_6 0xDDU
 #define VK_OEM_7 0xDEU
 
-/* What the system menu is asked for by the keyboard, in WM_SYSCOMMAND. */
+/*
+ * What WM_SYSCOMMAND asks for. The low four bits carry where the request
+ * came from: the hit test for SC_MOVE, the edge (WMSZ_*) for SC_SIZE.
+ */
+#define SC_SIZE 0xF000U
+#define SC_MOVE 0xF010U
+#define SC_MINIMIZE 0xF020U
+#define SC_MAXIMIZE 0xF030U
+#define SC_CLOSE 0xF060U
 #define SC_KEYMENU 0xF100U
+#define SC_RESTORE 0xF120U
+#define SC_COMMAND_MASK 0xFFF0U
+
+/* WM_SIZING's wParam and SC_SIZE's low bits: which edge is dragged. */
+#define WMSZ_LEFT 1U
+#define WMSZ_RIGHT 2U
+#define WMSZ_TOP 3U
+#define WMSZ_TOPLEFT 4U
+#define WMSZ_TOPRIGHT 5U
+#define WMSZ_BOTTOM 6U
+#define WMSZ_BOTTOMLEFT 7U
+#define WMSZ_BOTTOMRIGHT 8U
+
+/* WM_SIZE's wParam. */
+#define SIZE_RESTORED 0U
+#define SIZE_MAXIMIZED 2U
 
 /* What WM_NCHITTEST answers. */
 #define HTTRANSPARENT ((uint32_t) (-1))
 #define HTNOWHERE 0U
 #define HTCLIENT 1U
 #define HTCAPTION 2U
+#define HTSYSMENU 3U
+#define HTMINBUTTON 8U
+#define HTMAXBUTTON 9U
+#define HTLEFT 10U
+#define HTRIGHT 11U
+#define HTTOP 12U
+#define HTTOPLEFT 13U
+#define HTTOPRIGHT 14U
+#define HTBOTTOM 15U
+#define HTBOTTOMLEFT 16U
+#define HTBOTTOMRIGHT 17U
 #define HTBORDER 18U
+#define HTCLOSE 20U
 
 /* What WM_MOUSEACTIVATE answers. */
 #define MA_ACTIVATE 1U
@@ -267,7 +303,7 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 /* A button's notification in WM_COMMAND. */
 #define BN_CLICKED 0U
 
-/* The styles the first windows use. */
+/* The window styles. */
 #define WS_OVERLAPPED 0x00000000U
 #define WS_POPUP 0x80000000U
 #define WS_CHILD 0x40000000U
@@ -278,6 +314,9 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WS_BORDER 0x00800000U
 #define WS_SYSMENU 0x00080000U
 #define WS_THICKFRAME 0x00040000U
+#define WS_MINIMIZEBOX 0x00020000U
+#define WS_MAXIMIZEBOX 0x00010000U
+#define WS_MAXIMIZE 0x01000000U
 #define WS_EX_WINDOWEDGE 0x00000100U
 
 /* The stock cursors a program may ask for with no instance. */

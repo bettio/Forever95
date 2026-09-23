@@ -1,0 +1,368 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gui_frame.h"
+#include "gui_paint.h"
+
+/*
+ * A window's frame as Q15NCWIN measured it on Windows 95: every point of its
+ * hit-test grids, and every pixel it read back of the frames' corners and
+ * caption buttons, straight from the trace in
+ * w95tests/REF/OSR2/RESULTS/AUTO/Q15NCWIN.TXT. Nothing is copied out of it
+ * by hand.
+ */
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q15NCWIN.TXT"
+
+#define WIDTH 640
+#define HEIGHT 480
+#define SENTINEL 0x00A5A5A5U
+#define LINE_SIZE 160
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000U
+#define WS_DIALOG_CAPTION 0x00C80000U
+
+static uint32_t storage[WIDTH * HEIGHT];
+static GfxSurface surface;
+
+typedef struct Probed
+{
+    const char *name;
+    uint32_t style;
+    RECT window;
+} Probed;
+
+static const Probed probed[] = {
+    {"a", WS_OVERLAPPEDWINDOW, {40, 40, 360, 280}},
+    {"d", WS_DIALOG_CAPTION, {380, 40, 600, 190}},
+    /* The reference machine's taskbar made its maximized window 460 high. */
+    {"max", WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, {-4, -4, 644, 456}},
+};
+
+#define PROBED_COUNT (sizeof(probed) / sizeof(probed[0]))
+
+static const Probed *probed_named(const char *name)
+{
+    for (uint32_t index = 0; index < PROBED_COUNT; index++) {
+        if (strcmp(probed[index].name, name) == 0) {
+            return &probed[index];
+        }
+    }
+
+    return NULL;
+}
+
+/* The value after "|key=" in a trace line, up to the next '|', in @p out. */
+static bool field(const char *line, const char *key, char *out, size_t size)
+{
+    char pattern[16];
+    const char *start;
+    size_t length = 0;
+
+    snprintf(pattern, sizeof(pattern), "|%s=", key);
+    start = strstr(line, pattern);
+    if (start == NULL) {
+        return false;
+    }
+    start += strlen(pattern);
+    while (start[length] != '\0' && start[length] != '|' && start[length] != '\n' &&
+           length + 1 < size) {
+        length++;
+    }
+    memcpy(out, start, length);
+    out[length] = '\0';
+
+    return true;
+}
+
+/* A row of characters split over r0, r1 and r2. */
+static void row_of(const char *line, char *out, size_t size)
+{
+    static const char *const keys[] = {"r0", "r1", "r2"};
+
+    out[0] = '\0';
+    for (uint32_t index = 0; index < 3; index++) {
+        char part[32];
+
+        if (field(line, keys[index], part, sizeof(part))) {
+            strncat(out, part, size - strlen(out) - 1);
+        }
+    }
+}
+
+/* The grid's offsets along one side, as the probe visits them. */
+static int32_t grid_offset(int32_t index, int32_t size)
+{
+    if (index < 32) {
+        return index - 1;
+    }
+    if (index == 32) {
+        return size / 2;
+    }
+
+    return size - (65 - index) + 1;
+}
+
+static char hit_char(uint32_t hit)
+{
+    static const char codes[] = "ET0cCSgmhvnxlrtabudeBOXH";
+    int32_t index = (int32_t) hit + 2;
+
+    if (index < 0 || index >= (int32_t) (sizeof(codes) - 1)) {
+        return '?';
+    }
+
+    return codes[index];
+}
+
+static void check_grid_row(const char *line, uint32_t *points, uint32_t *wrong)
+{
+    char name[8];
+    char y_text[8];
+    char row[80];
+    const Probed *window;
+
+    if (!field(line, "w", name, sizeof(name)) || !field(line, "y", y_text, sizeof(y_text))) {
+        return;
+    }
+    window = probed_named(name);
+    if (window == NULL) {
+        return;
+    }
+
+    RECT client = gui_frame_client(window->style, window->window);
+    int32_t y = atoi(y_text);
+    int32_t width = window->window.right - window->window.left;
+
+    row_of(line, row, sizeof(row));
+    for (int32_t column = 0; column < (int32_t) strlen(row); column++) {
+        int32_t x = grid_offset(column, width);
+        uint32_t hit = gui_frame_hit_test(window->style, window->window, client,
+                                          window->window.left + x, window->window.top + y);
+
+        (*points)++;
+        if (hit_char(hit) != row[column]) {
+            if (*wrong < 5) {
+                printf("    %s at %d,%d: %c, Windows 95 %c\n", name, x, y, hit_char(hit),
+                       row[column]);
+            }
+            (*wrong)++;
+        }
+    }
+}
+
+static GfxColor colour_of(char code, bool *known)
+{
+    *known = true;
+    switch (code) {
+    case 'K':
+        return GFX_RGB(0x00, 0x00, 0x00);
+    case 'N':
+        return GFX_RGB(0x00, 0x00, 0x80);
+    case 'G':
+        return GFX_RGB(0x80, 0x80, 0x80);
+    case 'S':
+        return GFX_RGB(0xC0, 0xC0, 0xC0);
+    case 'W':
+        return GFX_RGB(0xFF, 0xFF, 0xFF);
+    case 'T':
+        return GFX_RGB(0x00, 0x80, 0x80);
+    case 'r':
+        return GFX_RGB(0xFF, 0x00, 0x00);
+    case 'l':
+        return GFX_RGB(0x00, 0xFF, 0x00);
+    case 'b':
+        return GFX_RGB(0x00, 0x00, 0xFF);
+    case 'y':
+        return GFX_RGB(0xFF, 0xFF, 0x00);
+    default:
+        *known = false;
+        return 0;
+    }
+}
+
+static void paint(const Probed *probe, bool active)
+{
+    GuiWindow window;
+    GuiRegion whole;
+
+    for (uint32_t index = 0; index < WIDTH * HEIGHT; index++) {
+        storage[index] = SENTINEL;
+    }
+    gfx_surface_init(&surface, storage, WIDTH, HEIGHT, WIDTH * GFX_BYTES_PER_PIXEL,
+                     gfx_format_xrgb8888());
+
+    memset(&window, 0, sizeof(window));
+    window.style = probe->style;
+    window.window = probe->window;
+    window.client = gui_frame_client(window.style, window.window);
+    gui_region_init(&whole, window.window);
+    gui_paint_frame(&surface, &window, "", active, &whole);
+}
+
+/*
+ * The frame's pixels, outside the client and short of where Windows 95's
+ * title starts, 22 pixels in: the title is drawn in another font here. The
+ * system menu's icon is Forever95's own, so its box is left out too.
+ */
+static void check_pixel_row(const Probed *probe, const char *line, uint32_t *pixels,
+                            uint32_t *wrong)
+{
+    char x_text[8];
+    char y_text[8];
+    char row[80];
+
+    if (!field(line, "x", x_text, sizeof(x_text)) || !field(line, "y", y_text, sizeof(y_text))) {
+        return;
+    }
+
+    RECT client = gui_frame_client(probe->style, probe->window);
+    int32_t left = atoi(x_text);
+    int32_t y = atoi(y_text);
+
+    row_of(line, row, sizeof(row));
+    for (int32_t column = 0; column < (int32_t) strlen(row); column++) {
+        int32_t x = left + column;
+        int32_t screen_x = probe->window.left + x;
+        int32_t screen_y = probe->window.top + y;
+        bool known;
+        GfxColor expected = colour_of(row[column], &known);
+        bool in_client = screen_x >= client.left && screen_x < client.right &&
+                         screen_y >= client.top && screen_y < client.bottom;
+        bool in_title = x >= 22 && y < client.top - probe->window.top &&
+                        x < probe->window.right - probe->window.left - 64;
+        int32_t frame = gui_frame_width(probe->style);
+        bool in_icon = x >= frame + 2 && x < frame + 18 && y >= frame + 2 && y < frame + 16;
+
+        if (!known || in_client || in_title || in_icon) {
+            continue;
+        }
+
+        GfxColor actual = gfx_surface_read(&surface, (uint32_t) screen_x, (uint32_t) screen_y);
+
+        (*pixels)++;
+        if (actual != expected) {
+            if (*wrong < 5) {
+                printf("    %s at %d,%d: %06X, Windows 95 %06X\n", probe->name, x, y, actual,
+                       expected);
+            }
+            (*wrong)++;
+        }
+    }
+}
+
+/*
+ * The probe read each window's frame twice: a first inactive and d active,
+ * then a active and d inactive; the maximized window once, active.
+ */
+static void test_trace(const char *trace)
+{
+    char line[LINE_SIZE];
+    const char *cursor = trace;
+    uint32_t points = 0;
+    uint32_t wrong_hits = 0;
+    uint32_t pixels = 0;
+    uint32_t wrong_pixels = 0;
+    uint32_t pixel_blocks = 0;
+    const Probed *painting = NULL;
+
+    while (*cursor != '\0') {
+        size_t length = strcspn(cursor, "\n");
+
+        if (length >= sizeof(line)) {
+            length = sizeof(line) - 1;
+        }
+        memcpy(line, cursor, length);
+        line[length] = '\0';
+        cursor += length + (cursor[length] == '\n' ? 1 : 0);
+
+        if (strncmp(line, "Q15NCWIN|ht|", 12) == 0) {
+            check_grid_row(line, &points, &wrong_hits);
+        } else if (strncmp(line, "Q15NCWIN|pixels|", 16) == 0) {
+            char name[8];
+
+            if (field(line, "w", name, sizeof(name))) {
+                painting = probed_named(name);
+                /* Blocks 0 and 3 are inactive: a first, d second. */
+                paint(painting, pixel_blocks != 0 && pixel_blocks != 3);
+                pixel_blocks++;
+            }
+        } else if (strncmp(line, "Q15NCWIN|px|w=max|", 18) == 0) {
+            if (painting != probed_named("max")) {
+                painting = probed_named("max");
+                paint(painting, true);
+            }
+            check_pixel_row(painting, line, &pixels, &wrong_pixels);
+        } else if (strncmp(line, "Q15NCWIN|px|", 12) == 0 && painting != NULL) {
+            check_pixel_row(painting, line, &pixels, &wrong_pixels);
+        }
+    }
+
+    host_expect_u32("hit-test points in the trace", points > 3 * 65 * 60 ? 1 : 0, 1);
+    host_expect_u32("hit-test points unlike Windows 95's", wrong_hits, 0);
+    host_expect_u32("frame pixels compared", pixels > 5000 ? 1 : 0, 1);
+    host_expect_u32("frame pixels unlike Windows 95's", wrong_pixels, 0);
+}
+
+static char *load_trace(void)
+{
+    FILE *file = fopen(TRACE_PATH, "rb");
+    char *text;
+    long size;
+
+    if (file == NULL) {
+        return NULL;
+    }
+    fseek(file, 0, SEEK_END);
+    size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    text = malloc((size_t) size + 1);
+    if (text != NULL && fread(text, 1, (size_t) size, file) != (size_t) size) {
+        free(text);
+        text = NULL;
+    }
+    if (text != NULL) {
+        text[size] = '\0';
+    }
+    fclose(file);
+
+    return text;
+}
+
+/* A caption with no system menu has no buttons and is caption all along. */
+static void test_no_system_menu(void)
+{
+    RECT window = {0, 0, 200, 100};
+    uint32_t style = WS_CAPTION | WS_THICKFRAME;
+    RECT client = gui_frame_client(style, window);
+    GuiCaptionButtons buttons = gui_frame_caption_buttons(style, window);
+
+    host_expect("no close box without a system menu", gui_rect_is_empty(buttons.close));
+    host_expect_u32("its caption's right end", gui_frame_hit_test(style, window, client, 190, 10),
+                    HTCAPTION);
+    host_expect_u32("its caption's left end", gui_frame_hit_test(style, window, client, 8, 10),
+                    HTCAPTION);
+}
+
+void test_gui_frame(void)
+{
+    char *trace = load_trace();
+
+    host_expect("the Q15NCWIN trace can be read", trace != NULL);
+    if (trace != NULL) {
+        test_trace(trace);
+        free(trace);
+    }
+    test_no_system_menu();
+}

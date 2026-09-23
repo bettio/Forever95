@@ -82,6 +82,8 @@ typedef struct GuiWindow
      * (Q10CHILD, Q11CLICK), even with no frame to draw.
      */
     bool frame_whole;
+    /* The caption button held down while the mouse tracks it, as its HT code, or 0. */
+    uint32_t caption_pushed;
 } GuiWindow;
 
 typedef struct GuiWindows

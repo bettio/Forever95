@@ -117,6 +117,155 @@ static RECT caption_rect(const GuiWindow *window)
     return caption;
 }
 
+/*
+ * A small bitmap, one character per pixel: '.' leaves what is under it, and
+ * each other character is a colour (see bitmap_color).
+ */
+typedef struct GuiBitmap
+{
+    int32_t width;
+    int32_t height;
+    const char *const *rows;
+} GuiBitmap;
+
+static GfxColor bitmap_color(char code)
+{
+    switch (code) {
+    case 'r':
+        return GFX_RGB(0xFF, 0x00, 0x00);
+    case 'l':
+        return GFX_RGB(0x00, 0xFF, 0x00);
+    case 'b':
+        return GFX_RGB(0x00, 0x00, 0xFF);
+    case 'y':
+        return GFX_RGB(0xFF, 0xFF, 0x00);
+    case 'W':
+        return GFX_RGB(0xFF, 0xFF, 0xFF);
+    case 'T':
+        return GFX_RGB(0x00, 0x80, 0x80);
+    default:
+        return GFX_RGB(0x00, 0x00, 0x00);
+    }
+}
+
+static void bitmap_in(GfxSurface *surface, const GfxRect *clip, const GuiBitmap *bitmap, int32_t x,
+                      int32_t y)
+{
+    for (int32_t row = 0; row < bitmap->height; row++) {
+        for (int32_t column = 0; column < bitmap->width; column++) {
+            char code = bitmap->rows[row][column];
+
+            if (code != '.') {
+                gfx_fill_rect(surface, clip,
+                              gfx_rect(x + column, y + row, x + column + 1, y + row + 1),
+                              bitmap_color(code));
+            }
+        }
+    }
+}
+
+/*
+ * The system menu's icon for a class with none: Forever95's own, a small
+ * window, where Windows 95 drew its logo. It takes the place and size the
+ * reference machine's did, 2 pixels into the caption (Q15NCWIN); where it
+ * is transparent the caption shows through.
+ */
+static const char *const icon_rows[] = {
+    "................", ".KKKKKKKKKKKKKK.", ".KTTTTTTTTTTTTK.", ".KTTTTTTTTTTTTK.",
+    ".KKKKKKKKKKKKKK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.",
+    ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.",
+    ".KKKKKKKKKKKKKK.", "................",
+};
+static const GuiBitmap caption_icon = {16, 14, icon_rows};
+
+#define CAPTION_ICON_INSET 2
+
+/* The caption buttons' glyphs, black, placed inside their 16x14 button (Q15NCWIN). */
+typedef struct GuiGlyph
+{
+    int32_t x;
+    int32_t y;
+    GuiBitmap bitmap;
+} GuiGlyph;
+
+static const char *const close_rows[] = {
+    "KK....KK", ".KK..KK.", "..KKKK..", "...KK...", "..KKKK..", ".KK..KK.", "KK....KK",
+};
+static const char *const minimize_rows[] = {"KKKKKK", "KKKKKK"};
+static const char *const maximize_rows[] = {
+    "KKKKKKKKK", "KKKKKKKKK", "K.......K", "K.......K", "K.......K",
+    "K.......K", "K.......K", "K.......K", "KKKKKKKKK",
+};
+static const char *const restore_rows[] = {
+    "..KKKKKK", "..KKKKKK", "..K....K", "KKKKKK.K", "KKKKKK.K",
+    "K....KKK", "K....K..", "K....K..", "KKKKKK..",
+};
+
+static const GuiGlyph close_glyph = {4, 3, {8, 7, close_rows}};
+static const GuiGlyph minimize_glyph = {4, 9, {6, 2, minimize_rows}};
+static const GuiGlyph maximize_glyph = {3, 2, {9, 9, maximize_rows}};
+static const GuiGlyph restore_glyph = {3, 2, {8, 9, restore_rows}};
+
+static void raised_edge(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor light,
+                        GfxColor dark);
+
+/*
+ * A caption button is a push button's face and edges with a glyph on it.
+ * Held down it is sunken and the glyph moves a pixel down and right, as a
+ * push button's label does (PROVISIONAL: never measured).
+ */
+static void caption_button_in(GfxSurface *surface, const GfxRect *limit, RECT rect,
+                              const GuiGlyph *glyph, bool pushed)
+{
+    GfxRect outer = to_gfx(rect);
+    GfxRect inner = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
+    GfxColor white = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
+    GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
+    GfxColor light = gui_system_color(GUI_COLOR_3DLIGHT);
+    GfxColor shadow = gui_system_color(GUI_COLOR_BTNSHADOW);
+    int32_t shift = pushed ? 1 : 0;
+
+    gfx_fill_rect(surface, limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
+    if (pushed) {
+        raised_edge(surface, limit, outer, black, white);
+        raised_edge(surface, limit, inner, shadow, light);
+    } else {
+        raised_edge(surface, limit, outer, white, black);
+        raised_edge(surface, limit, inner, light, shadow);
+    }
+    bitmap_in(surface, limit, &glyph->bitmap, rect.left + glyph->x + shift,
+              rect.top + glyph->y + shift);
+}
+
+static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, const GfxRect *limit)
+{
+    GuiCaptionButtons buttons = gui_frame_caption_buttons(window->style, window->window);
+    int32_t x = window->window.left;
+    int32_t y = window->window.top;
+    const GuiGlyph *maximize =
+        (window->style & WS_MAXIMIZE) != 0 ? &restore_glyph : &maximize_glyph;
+
+    if (!gui_rect_is_empty(buttons.minimize)) {
+        caption_button_in(surface, limit, gui_rect_offset(buttons.minimize, x, y), &minimize_glyph,
+                          window->caption_pushed == HTMINBUTTON);
+        caption_button_in(surface, limit, gui_rect_offset(buttons.maximize, x, y), maximize,
+                          window->caption_pushed == HTMAXBUTTON);
+    }
+    if (!gui_rect_is_empty(buttons.close)) {
+        caption_button_in(surface, limit, gui_rect_offset(buttons.close, x, y), &close_glyph,
+                          window->caption_pushed == HTCLOSE);
+    }
+}
+
+/* The title stops short of the leftmost button. */
+static int32_t title_right(const GuiWindow *window, RECT caption)
+{
+    GuiCaptionButtons buttons = gui_frame_caption_buttons(window->style, window->window);
+    RECT leftmost = !gui_rect_is_empty(buttons.minimize) ? buttons.minimize : buttons.close;
+
+    return gui_rect_is_empty(leftmost) ? caption.right : window->window.left + leftmost.left;
+}
+
 static void caption_in(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                        RECT limit)
 {
@@ -126,12 +275,18 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     GfxColor ink = gui_system_color(active ? GUI_COLOR_CAPTIONTEXT : GUI_COLOR_INACTIVECAPTIONTEXT);
     const GfxFont *font = gfx_font_system();
     int32_t text_top = caption.top + (GUI_CAPTION_BAR - (int32_t) font->height) / 2;
+    RECT text_area = {caption.left, caption.top, title_right(window, caption), caption.bottom};
     GfxRect bar_limit = to_gfx(clip);
-    GfxRect text_limit = to_gfx(gui_rect_intersect(clip, caption));
+    GfxRect text_limit = to_gfx(gui_rect_intersect(clip, text_area));
 
     gfx_fill_rect(surface, &bar_limit, to_gfx(caption), bar);
+    if ((window->style & WS_SYSMENU) != 0) {
+        bitmap_in(surface, &bar_limit, &caption_icon, caption.left + CAPTION_ICON_INSET,
+                  caption.top + CAPTION_ICON_INSET);
+    }
     gfx_draw_text(surface, &text_limit, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, font, title,
                   (uint32_t) strlen(title), ink, NULL);
+    caption_buttons_in(surface, window, &bar_limit);
 }
 
 void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,

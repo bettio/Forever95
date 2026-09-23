@@ -7,35 +7,37 @@
 # it changes only when the scene, the renderer or the font does; a new value
 # is looked at before it goes in (ADR-070).
 # Scene B, U02PAINT's window (ADR-074); inspected as a PNG before it was pinned.
-set(FOREVER95_SCENE_MVP1_SHA256 "94c594497e7fc49bddb6a1408f8fa14ccc76e7172cabaa1ff058adcdf67ad0f0")
+set(FOREVER95_SCENE_MVP1_SHA256 "049cbc30becd8b18ee7e8912a82218e0010b0ff2d76b2505c881a939bb22ab72")
 # Scenes C and D, two processes' windows overlapping and the lower one alone
 # again, repainted (ADR-078); both inspected as PNGs before they were pinned.
-set(FOREVER95_SCENE_MVP2_C_SHA256 "9b5f5361dd913b88f51a6aa04ea03c78e185ac3aa64b6afcd8ec112cf593ea1a")
-set(FOREVER95_SCENE_MVP2_D_SHA256 "25010fe2d31942733d9c6510d1a0e4f69ad90acd293818817202f817bb3b33b1")
+set(FOREVER95_SCENE_MVP2_C_SHA256 "9516069b137e39ba089551dff7a6ec6facc755cb8816adcdc928ace2cb9951e6")
+set(FOREVER95_SCENE_MVP2_D_SHA256 "78675ba451f01858c5d4dabcd7f364de29018b07a97b873012ece0db16ec6257")
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
 # gui.uncover's frame once b is hidden and a has the foreground back.
 # The click scenes (TG25): U06BUTN after its button was clicked, U07BCMD
 # after two clicks, and the lower of two processes' windows clicked to the
 # front; the arrow is in each, where the host left it.
-set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "6b882a3fe9cd30ab9f7ce305f66ab3d8d1ea301efd9468ca4a55c6c230a18430")
-set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "926e42825eda453125bb3f65f6ac35afcd5e14040521feb1b64a2530427ab2f7")
-set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "ba4f2632a63ea81b7ace913bcec9e246c8b8575483e57072d0b94fd0c21f07d7")
+set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "b759cfbd4ddf91145310b8dda675f8ec5645aafd4c4ba71a4fd49f00b4066424")
+set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "d76160a298e33c9eef749d82743768f964a12ad52cbadc76b44aaeb7efb4fc8f")
+set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "09a62aae8557aee66d20a91f5506374a0021288053133b71c0936c6213ca94c8")
 # The typed scene (TG26): U10KEY with "Hi!" typed into its title, and no
 # cursor, since nothing moved the pointer.
-set(FOREVER95_SCENE_TYPE_SHA256 "532d65108b37f66f679bbf2b97ccee6e24a8cd785a4527ba68c3c88f3648e8e8")
-set(FOREVER95_SCENE_UNCOVER_SHA256 "9507e53832b26a379a6ab3e454d91fd98554a9bdca23608d0c39b5af86143a6a")
-set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "2aebfde4e7214bcbcdbc4907475cabe715a0588cbacc36ab38762b7650650c36")
+set(FOREVER95_SCENE_TYPE_SHA256 "3c669dbae700f6039e17d17cba5a59e01e12489dc6a95d3be34fd621c87c38f1")
+set(FOREVER95_SCENE_UNCOVER_SHA256 "de6deb54ef0472f6e44af43764cd16efa1e73a310d79e03fc91c8a3c16476952")
+set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41e775593b83bd13a4b688a51f5")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
 # they were pinned.
-set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "82a5edcf02991fa6c14a0c93bba88f37e66510231568c55a0282593c4d732e69")
-set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "326430116db08392d77cf18e69cee34ec006ee60d2dee12d34a8bfe64d0d53d5")
-set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "bb383f26ab18ad11e56c45ae5c819895aabb28d56387608f7a3f3291b06e8ba7")
-set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "74c51c24592360465a1ae1744265c9a0872171210ae53538be312c444ba59ba0")
-set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "850a2fa11776407dd77b3e27c9ab82a7089cef9d7f5f3f20509b79883b85282b")
-set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "e57949b572dc9101d401800cd4c6ad18ec24ea7293bbbf920e0f883cceb8e580")
-set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "3fa0ec22ebcdaaa14dfe6f197b95f393b264b5004ebd375f5c484642817e35ec")
-set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "75b501cd9be506a05e667ecea9947889e4d7e5588ec9a94b7793c852934c4a6f")
+# Every scene but A was pinned again when captions gained Windows 95's icon
+# and buttons (ADR-094), each looked at again first.
+set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
+set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "d3bdb81faec2842087fca1406444c77949f582b4855e6e853769a1db9fcc0b6e")
+set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "d88156bc28e2c64914438ba947c36028b644ffdd1301303599f5e11fb314f88e")
+set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "447e864f4ef32fd8eababa53e86625498ba87304eb25d79567226b8ddd3a0696")
+set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "dbf410659f80a02c272428813e0117741e8bb3509153996429916c59f970b036")
+set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "3917fbc39e2cfcfd9d6379359149d995a773c669381e312da339a6d5795bde2f")
+set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "530a695a0f5819a0aa8599e08affa2bd1fcde67e75a646be3eee428be1255b18")
+set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "e16de2cf7c32560f53a2d3702de67293a2843b02f22ec1cdf8dfd2cd7b6c0a02")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -84,6 +86,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_paint.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_frame.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
@@ -150,7 +153,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

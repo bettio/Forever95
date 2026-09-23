@@ -205,33 +205,13 @@ static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, u
     }
 }
 
-static bool holds(RECT rect, int32_t x, int32_t y)
-{
-    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
-}
-
-/*
- * Where on a window a point on the screen is: its client, its caption or its
- * frame; which part of the frame, and the caption's buttons, are not told
- * apart yet (PROVISIONAL).
- */
+/* Where on a window a point on the screen is, as Windows 95 answers it (Q15NCWIN). */
 static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
 {
     int32_t x = (int16_t) (lparam & 0xFFFFU);
     int32_t y = (int16_t) (lparam >> 16);
 
-    if (holds(window->client, x, y)) {
-        return HTCLIENT;
-    }
-    if (!holds(window->window, x, y)) {
-        return HTNOWHERE;
-    }
-    if ((window->style & WS_CAPTION) == WS_CAPTION && y < window->client.top &&
-        y >= window->client.top - GUI_FRAME_CAPTION) {
-        return HTCAPTION;
-    }
-
-    return HTBORDER;
+    return gui_frame_hit_test(window->style, window->window, window->client, x, y);
 }
 
 /*

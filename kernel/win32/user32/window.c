@@ -1055,12 +1055,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
         .lpszClass = (uint32_t) (uintptr_t) lpClassName,
         .dwExStyle = window->ex_style,
     };
-    MINMAXINFO limits = {
-        .ptMaxSize = {GUI_MINMAX_MAX_WIDTH, GUI_MINMAX_MAX_HEIGHT},
-        .ptMaxPosition = {GUI_MINMAX_MAX_POSITION, GUI_MINMAX_MAX_POSITION},
-        .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
-        .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
-    };
+    MINMAXINFO limits = gui_frame_minmax(window->style);
     RECT proposed = placed;
 
     if (parent == NULL) {
@@ -1303,13 +1298,9 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
 
     send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGING, &placed_there, flags);
 
-    if (sized && user32_window(hwnd) != NULL) {
-        MINMAXINFO limits = {
-            .ptMaxSize = {GUI_MINMAX_MAX_WIDTH, GUI_MINMAX_MAX_HEIGHT},
-            .ptMaxPosition = {GUI_MINMAX_MAX_POSITION, GUI_MINMAX_MAX_POSITION},
-            .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
-            .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
-        };
+    window = user32_window(hwnd);
+    if (sized && window != NULL) {
+        MINMAXINFO limits = gui_frame_minmax(window->style);
 
         user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
     }
