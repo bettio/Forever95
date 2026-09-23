@@ -115,6 +115,17 @@ and none needed stopping, but case 12 (a block written past its end, then
 another allocation) ended its child with exit code `0xFFFFFFFF` before it
 could print its line, which is why the trace has no `case` line for it.
 
+## The resource probe (ninth capture)
+
+Q18RES was built and run, the first W95T program with a resource script (RC,
+then CVTRES). Its binary, map and results join the ones above; every other
+rebuilt binary was again left out. All 79 automatic tests passed. It presses
+its own keys with `keybd_event`, so the run was made with the host's pointer
+out of the guest's window and no typing.
+
+The probe writes and then deletes a `[W95TQ18]` section of WIN.INI. Handle
+values and atoms are on `raw` lines and belong to that boot.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
