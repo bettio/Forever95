@@ -171,6 +171,7 @@
 #define GUI_MVP2_FAULT_SUITE "gui.mvp2_fault"
 #define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
 #define GUI_CLICK_SUITE "gui.click"
+#define GUI_MOUSE_EVENT_SUITE "gui.mouse_event"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_SCENE "click"
 #define GUI_CLICK_TITLE_SIZE 128U
@@ -5779,6 +5780,18 @@ static const StatusCheck gui_uncover_checks[] = {
 #define GUI_UNCOVER_CHECKS_LEN (sizeof(gui_uncover_checks) / sizeof(gui_uncover_checks[0]))
 
 /* One program, every rule it checks, and nothing of it left afterwards. */
+static const StatusCheck gui_mouse_checks[] = {
+    {"gui_mouse_absolute", APP_GUI_MOUSE_ABSOLUTE},
+    {"gui_mouse_relative", APP_GUI_MOUSE_RELATIVE},
+    {"gui_mouse_parentnotify", APP_GUI_MOUSE_PARENTNOTIFY},
+    {"gui_mouse_activated", APP_GUI_MOUSE_ACTIVATED},
+    {"gui_mouse_command", APP_GUI_MOUSE_COMMAND},
+    {"gui_mouse_captured", APP_GUI_MOUSE_CAPTURED},
+    {"gui_mouse_released_off", APP_GUI_MOUSE_RELEASED_OFF},
+};
+
+#define GUI_MOUSE_CHECKS_LEN (sizeof(gui_mouse_checks) / sizeof(gui_mouse_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -6679,6 +6692,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, true);
+    } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
         run_gui_click_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_SCREENDUMP_SUITE) == 0) {

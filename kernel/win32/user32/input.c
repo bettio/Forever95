@@ -10,6 +10,7 @@
 #include "input_ring.h"
 #include "input_system.h"
 #include "libk.h"
+#include "scheduler.h"
 #include "user32_internal.h"
 
 /*
@@ -24,6 +25,16 @@
  */
 
 #define MILLISECONDS_PER_TICK 10U
+
+/* mouse_event's flags. */
+#define MOUSEEVENTF_MOVE 0x0001U
+#define MOUSEEVENTF_LEFTDOWN 0x0002U
+#define MOUSEEVENTF_LEFTUP 0x0004U
+#define MOUSEEVENTF_RIGHTDOWN 0x0008U
+#define MOUSEEVENTF_RIGHTUP 0x0010U
+#define MOUSEEVENTF_MIDDLEDOWN 0x0020U
+#define MOUSEEVENTF_MIDDLEUP 0x0040U
+#define MOUSEEVENTF_ABSOLUTE 0x8000U
 
 static uint32_t pack(int32_t low, int32_t high)
 {
@@ -170,4 +181,75 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     }
 
     return user32_window(hwnd) != NULL;
+}
+
+/* A second producer beside the devices' top halves, with interrupts off, so never beside one. */
+static void produce(InputEvent *event)
+{
+    event->timestamp_ticks = scheduler_ticks();
+    (void) input_ring_push(input_system_ring(), event);
+}
+
+static void produce_button(uint8_t button, bool pressed)
+{
+    InputEvent event;
+
+    memset(&event, 0, sizeof(event));
+    event.type = InputPointerButton;
+    event.u.button.button = button;
+    event.u.button.pressed = pressed ? 1 : 0;
+    produce(&event);
+}
+
+/*
+ * What a program says the mouse did goes into the machine's input ring, as
+ * the devices' own reports do, and comes out of it the same way: at the
+ * caller's next GetMessageA, as Windows 95 has it wait in the system's queue.
+ * A move comes first, then each button, in the order the flags are listed;
+ * an absolute move places the pointer at a fraction of the screen, and a
+ * relative one moves it with no acceleration (ADR-086).
+ */
+void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, DWORD dwExtraInfo)
+{
+    GuiCall call;
+    InputEvent event;
+
+    (void) cButtons;
+    (void) dwExtraInfo;
+    gui_gateway_enter(&call, GuiOpMouseEvent);
+
+    if ((dwFlags & MOUSEEVENTF_MOVE) != 0) {
+        memset(&event, 0, sizeof(event));
+        if ((dwFlags & MOUSEEVENTF_ABSOLUTE) != 0) {
+            event.type = InputPointerAbsolute;
+            event.u.absolute.x = (uint16_t) dx;
+            event.u.absolute.y = (uint16_t) dy;
+        } else {
+            event.type = InputPointerMove;
+            event.u.move.dx = (int32_t) dx;
+            event.u.move.dy = (int32_t) dy;
+        }
+        produce(&event);
+    }
+
+    if ((dwFlags & MOUSEEVENTF_LEFTDOWN) != 0) {
+        produce_button(InputButtonLeft, true);
+    }
+    if ((dwFlags & MOUSEEVENTF_LEFTUP) != 0) {
+        produce_button(InputButtonLeft, false);
+    }
+    if ((dwFlags & MOUSEEVENTF_RIGHTDOWN) != 0) {
+        produce_button(InputButtonRight, true);
+    }
+    if ((dwFlags & MOUSEEVENTF_RIGHTUP) != 0) {
+        produce_button(InputButtonRight, false);
+    }
+    if ((dwFlags & MOUSEEVENTF_MIDDLEDOWN) != 0) {
+        produce_button(InputButtonMiddle, true);
+    }
+    if ((dwFlags & MOUSEEVENTF_MIDDLEUP) != 0) {
+        produce_button(InputButtonMiddle, false);
+    }
+
+    gui_gateway_leave(&call);
 }

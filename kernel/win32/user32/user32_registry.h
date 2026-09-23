@@ -48,7 +48,8 @@ extern "C" {
     X(GetWindowRect, 8)                                                                            \
     X(GetTopWindow, 4)                                                                             \
     X(MoveWindow, 24)                                                                              \
-    X(SetWindowTextA, 8)
+    X(SetWindowTextA, 8)                                                                           \
+    X(mouse_event, 20)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

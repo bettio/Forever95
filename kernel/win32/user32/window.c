@@ -271,10 +271,11 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
 
 /*
  * The window becomes the foreground one and goes on top. DefWindowProcA's
- * WM_ACTIVATE then gives it the focus.
+ * WM_ACTIVATE then gives it the focus. @p how is WA_ACTIVE, or WA_CLICKACTIVE
+ * when a click did it, as Win32 tells the two apart.
  */
 static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previous,
-                            uint32_t previous_tid)
+                            uint32_t previous_tid, uint32_t how)
 {
     User32Desktop *state = user32_desktop();
     GuiWindow *window = user32_window(hwnd);
@@ -294,7 +295,7 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
     }
 
     tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
-    tell(call, hwnd, WM_ACTIVATE, WA_ACTIVE, named);
+    tell(call, hwnd, WM_ACTIVATE, how, named);
 }
 
 /* The topmost visible window but one, which takes the foreground when it goes. */
@@ -365,7 +366,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
         send_window_pos(call, next, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
     }
 
-    gain_foreground(call, next, hwnd, tid);
+    gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
 }
 
 /* What of a window is covered: its rectangle less what shows of it. */
@@ -421,7 +422,7 @@ void user32_activate(const GuiCall *call, uint32_t hwnd)
     bool frame_covered = false;
     RECT covered = covered_bounds(window, &frame_covered);
 
-    gain_foreground(call, hwnd, previous, previous_tid);
+    gain_foreground(call, hwnd, previous, previous_tid, WA_CLICKACTIVE);
 
     window = user32_window(hwnd);
     if (window == NULL) {
@@ -547,7 +548,7 @@ static void show(const GuiCall *call, uint32_t hwnd)
     user32_invalidate(window, window->window, true, true);
 
     if (state->active != hwnd) {
-        gain_foreground(call, hwnd, previous, previous_tid);
+        gain_foreground(call, hwnd, previous, previous_tid, WA_ACTIVE);
     }
 
     /* The frame and the background are drawn now, from inside ShowWindow (Q01CREAT). */

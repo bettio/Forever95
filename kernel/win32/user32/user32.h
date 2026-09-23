@@ -42,7 +42,8 @@ extern "C" {
     X(GetWindowRect)                                                                               \
     X(GetTopWindow)                                                                                \
     X(MoveWindow)                                                                                  \
-    X(SetWindowTextA)
+    X(SetWindowTextA)                                                                              \
+    X(mouse_event)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -68,6 +69,7 @@ BOOL WINAPI u32_GetWindowRect(DWORD hWnd, RECT *lpRect);
 DWORD WINAPI u32_GetTopWindow(DWORD hWnd);
 BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight, BOOL bRepaint);
 BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString);
+void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, DWORD dwExtraInfo);
 
 /**
  * @brief A system class's window procedure, entered from its stub in USER32

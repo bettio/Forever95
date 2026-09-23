@@ -4082,6 +4082,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A program works its own mouse with mouse_event: placed absolutely and
+    # moved relatively, a child and a button clicked, a press dragged off.
+    forever95_build_pe_fixture(
+        NAME app_gui_mouse
+        SOURCE app_gui_mouse.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_mouse.def
+        PROFILE minimal
+        OUT_VARIABLE gui_mouse_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.mouse_event
+        ALSO_CPU 486
+        APP "${gui_mouse_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.mouse_event"
+            "CHECK: gui_mouse_absolute PASS"
+            "CHECK: gui_mouse_relative PASS"
+            "CHECK: gui_mouse_parentnotify PASS"
+            "CHECK: gui_mouse_activated PASS"
+            "CHECK: gui_mouse_command PASS"
+            "CHECK: gui_mouse_captured PASS"
+            "CHECK: gui_mouse_released_off PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # MVP-2: two processes' windows at once, placed where Q09EXPOS put its
     # two. The lower one waits; the upper one comes up over its corner and
     # closes itself, twice, the second time as a process launched while the

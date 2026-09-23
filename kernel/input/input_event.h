@@ -24,6 +24,7 @@ typedef enum
     InputKey,
     InputPointerMove,
     InputPointerButton,
+    InputPointerAbsolute,
 } input_event_type_t;
 
 typedef enum
@@ -69,6 +70,16 @@ typedef struct
     uint8_t pressed;
 } InputButtonEvent;
 
+/*
+ * A place on the screen whatever its size: each axis from 0 at one edge to
+ * 65535 at the other, as a tablet or a program placing the pointer gives it.
+ */
+typedef struct
+{
+    uint16_t x;
+    uint16_t y;
+} InputAbsoluteEvent;
+
 typedef struct
 {
     input_event_type_t type;
@@ -78,6 +89,7 @@ typedef struct
         InputKeyEvent key;
         InputMoveEvent move;
         InputButtonEvent button;
+        InputAbsoluteEvent absolute;
     } u;
 } InputEvent;
 

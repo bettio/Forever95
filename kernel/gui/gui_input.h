@@ -51,7 +51,8 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen);
  * @brief Follow one device event
  *
  * A move that ends where the pointer already was changes nothing, and
- * neither does a key or another button than the left.
+ * neither does a key or another button than the left. A place given
+ * absolutely is the pixel its fraction of the screen falls in.
  *
  * @return What happened that a window should hear about
  */

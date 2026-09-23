@@ -54,6 +54,24 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
         return GuiPointerMoved;
     }
 
+    case InputPointerAbsolute: {
+        int32_t width = screen.right - screen.left;
+        int32_t height = screen.bottom - screen.top;
+        int32_t x =
+            screen.left + (int32_t) (((uint32_t) event->u.absolute.x * (uint32_t) width) >> 16);
+        int32_t y =
+            screen.top + (int32_t) (((uint32_t) event->u.absolute.y * (uint32_t) height) >> 16);
+
+        pointer->seen = true;
+        if (x == pointer->x && y == pointer->y) {
+            return GuiPointerNothing;
+        }
+
+        pointer->x = x;
+        pointer->y = y;
+        return GuiPointerMoved;
+    }
+
     case InputPointerButton: {
         uint32_t key = key_of(event->u.button.button);
         uint32_t keys = event->u.button.pressed ? pointer->keys | key : pointer->keys & ~key;

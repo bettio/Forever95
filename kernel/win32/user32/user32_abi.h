@@ -184,6 +184,7 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define SW_SHOW 5U
 #define WA_INACTIVE 0U
 #define WA_ACTIVE 1U
+#define WA_CLICKACTIVE 2U
 
 /* The buttons and keys held, as a mouse message's wParam gives them. */
 #define MK_LBUTTON 0x0001U

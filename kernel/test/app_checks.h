@@ -494,6 +494,18 @@
 #define APP_GUI_UNCOVER_HIDDEN_GONE 0x0040
 
 /*
+ * The gui.mouse_event test (TG25): a program works its own mouse with
+ * mouse_event and its windows are told what Win32 tells them.
+ */
+#define APP_GUI_MOUSE_ABSOLUTE 0x0001
+#define APP_GUI_MOUSE_RELATIVE 0x0002
+#define APP_GUI_MOUSE_PARENTNOTIFY 0x0004
+#define APP_GUI_MOUSE_ACTIVATED 0x0008
+#define APP_GUI_MOUSE_COMMAND 0x0010
+#define APP_GUI_MOUSE_CAPTURED 0x0020
+#define APP_GUI_MOUSE_RELEASED_OFF 0x0040
+
+/*
  * The gui.mvp2 tests (TG23): two processes' windows overlapping. Both roles
  * report CLASS and PAINTED. The upper window reports FOUND_OTHER,
  * POSTED_OTHER, OTHER_KEPT, ON_TOP and INVALIDATED_OTHER; the lower one

@@ -136,6 +136,12 @@ static void report_event(const InputEvent *event)
         serial_write(" dy=");
         write_signed(event->u.move.dy);
         break;
+    case InputPointerAbsolute:
+        serial_write("absolute x=");
+        serial_write_dec(event->u.absolute.x);
+        serial_write(" y=");
+        serial_write_dec(event->u.absolute.y);
+        break;
     case InputPointerButton:
         serial_write("button ");
         serial_write(button_name(event->u.button.button));

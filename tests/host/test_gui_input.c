@@ -82,6 +82,26 @@ static void test_pointer(void)
                 gui_pointer_apply(&pointer, &event, screen) == GuiPointerReleased &&
                     pointer.keys == MK_RBUTTON);
 
+    InputEvent place;
+
+    memset(&place, 0, sizeof(place));
+    place.type = InputPointerAbsolute;
+    place.u.absolute.x = 0;
+    place.u.absolute.y = 0;
+    host_expect("an absolute place at one corner",
+                gui_pointer_apply(&pointer, &place, screen) == GuiPointerMoved && pointer.x == 0 &&
+                    pointer.y == 0);
+    place.u.absolute.x = 65535;
+    place.u.absolute.y = 65535;
+    gui_pointer_apply(&pointer, &place, screen);
+    host_expect("the other", pointer.x == 639 && pointer.y == 479);
+    place.u.absolute.x = (uint16_t) ((134U * 65536U + 32768U) / 640U);
+    place.u.absolute.y = (uint16_t) ((99U * 65536U + 32768U) / 480U);
+    gui_pointer_apply(&pointer, &place, screen);
+    host_expect("the middle of a pixel is that pixel", pointer.x == 134 && pointer.y == 99);
+    host_expect("again is nothing",
+                gui_pointer_apply(&pointer, &place, screen) == GuiPointerNothing);
+
     host_expect_u32("a move is WM_MOUSEMOVE", gui_pointer_message(GuiPointerMoved), WM_MOUSEMOVE);
     host_expect_u32("a press WM_LBUTTONDOWN", gui_pointer_message(GuiPointerPressed),
                     WM_LBUTTONDOWN);
