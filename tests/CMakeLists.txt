@@ -79,6 +79,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_run_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_wait_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_object_pool.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_heap.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_char_device.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_reloc.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_codepage.c"
@@ -130,6 +131,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/wait_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/object_pool.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/heap.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
@@ -164,7 +166,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
