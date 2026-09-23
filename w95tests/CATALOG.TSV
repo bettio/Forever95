@@ -84,3 +84,5 @@ Q13KEYS	EXE	PROBE	YES	RAW	GUI	USER32	key messages, TranslateMessage, focus	OUT\B
 Q14GDI	EXE	PROBE	YES	RAW	GUI	GDI32	pen, brush, line, rectangle and ellipse pixels, object calls	OUT\BIN\Q14GDI.EXE	SRC\PROBE\Q14GDI.C	REF\OSR2\AUTO\Q14GDI.TXT	conformance probe, GetPixel
 Q15NCWIN	EXE	PROBE	YES	RAW	GUI	USER32	frame hit test, caption buttons, move, size, maximize, close	OUT\BIN\Q15NCWIN.EXE	SRC\PROBE\Q15NCWIN.C	REF\OSR2\AUTO\Q15NCWIN.TXT	conformance probe, mouse_event, keybd_event
 Q16EDIT	EXE	PROBE	YES	RAW	GUI	USER32	EDIT control, sunken edge, dialog keys, default button	OUT\BIN\Q16EDIT.EXE	SRC\PROBE\Q16EDIT.C	REF\OSR2\AUTO\Q16EDIT.TXT	conformance probe, keybd_event, mouse_event
+Q17HEAP	EXE	PROBE	YES	RAW	CON	KERNEL32	process heap, Global and Local memory, MultiByteToWideChar, SetEnvironmentVariableA	OUT\BIN\Q17HEAP.EXE	SRC\PROBE\Q17HEAP.C	REF\OSR2\AUTO\Q17HEAP.TXT	conformance probe
+Q17BAD	EXE	PROBE	YES	RAW	CON	KERNEL32	heap, Global and Local calls with wrong arguments, one child process each	OUT\BIN\Q17BAD.EXE	SRC\PROBE\Q17BAD.C	REF\OSR2\AUTO\Q17BAD.TXT	conformance probe, CreateProcessA
