@@ -15,6 +15,12 @@ set(FOREVER95_SCENE_MVP2_D_SHA256 "25010fe2d31942733d9c6510d1a0e4f69ad90acd29381
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
 # gui.uncover's frame once b is hidden and a has the foreground back.
+# The click scenes (TG25): U06BUTN after its button was clicked, U07BCMD
+# after two clicks, and the lower of two processes' windows clicked to the
+# front; the arrow is in each, where the host left it.
+set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "6b882a3fe9cd30ab9f7ce305f66ab3d8d1ea301efd9468ca4a55c6c230a18430")
+set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "926e42825eda453125bb3f65f6ac35afcd5e14040521feb1b64a2530427ab2f7")
+set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "ba4f2632a63ea81b7ace913bcec9e246c8b8575483e57072d0b94fd0c21f07d7")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "9507e53832b26a379a6ab3e454d91fd98554a9bdca23608d0c39b5af86143a6a")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "2aebfde4e7214bcbcdbc4907475cabe715a0588cbacc36ab38762b7650650c36")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
@@ -3636,6 +3642,7 @@ if(FOREVER95_GUI)
         EXPECT
             "INPUT_READY:"
             "GUI_TOP_WINDOW: title=U06BUTN"
+            "GUI_FRAME_HASH: scene=click fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CLICK_BUTTON_SHA256}"
             "APP_EXIT: 0"
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
@@ -3653,6 +3660,22 @@ if(FOREVER95_GUI)
         EXPECT
             "INPUT_READY:"
             "GUI_TOP_WINDOW: title=Clicks: 2"
+            "GUI_FRAME_HASH: scene=click fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CLICK_COUNT_SHA256}"
+            "APP_EXIT: 0"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    # The same on the screen GRUB set up, held for QEMU's own screenshot.
+    forever95_add_qemu_test(
+        NAME gui.click_screendump
+        SUITE gui.click_screendump
+        APP "${FOREVER95_W95T_U07BCMD}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_u07bcmd_twice.script"
+        SCREENDUMP "${FOREVER95_SCENE_CLICK_COUNT_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=Clicks: 2"
+            "GUI_FRAME_READY: scene=click"
             "APP_EXIT: 0"
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
@@ -4178,6 +4201,26 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: click_upper_left_app PASS"
             "CHECK: click_upper_deactivated PASS"
             "CHECK: click_upper_below PASS"
+            "GUI_FRAME_HASH: scene=click_activate fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CLICK_ACTIVATE_SHA256}"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME gui.click_activate_screendump
+        APP "${gui_click_fixture}"
+        ARGS "40 40 lower"
+        NEXT_APP "${gui_click_fixture}"
+        NEXT_ARGS "200 120 upper"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_lower.script"
+        SCREENDUMP "${FOREVER95_SCENE_CLICK_ACTIVATE_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=click_activate"
+            "CHECK: click_lower_activated PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

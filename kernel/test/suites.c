@@ -174,6 +174,7 @@
 #define GUI_MOUSE_EVENT_SUITE "gui.mouse_event"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
+#define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
 #define GUI_CLICK_ACTIVATE_SCENE "click_activate"
 #define GUI_CLICK_SCENE "click"
 #define GUI_CLICK_TITLE_SIZE 128U
@@ -6126,7 +6127,7 @@ static const StatusCheck click_upper_checks[] = {
  * as another application's doing. The frame is then the lower window on
  * top, whole.
  */
-static void run_gui_click_activate_checks(const SuiteContext *context)
+static void run_gui_click_activate_checks(const SuiteContext *context, bool held)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     Win32Process *processes[2] = {NULL, NULL};
@@ -6159,6 +6160,9 @@ static void run_gui_click_activate_checks(const SuiteContext *context)
                         process_outcome(processes[1]) == ProcessStalled);
     if (display_desktop() != NULL) {
         gfx_suites_report_frame(GUI_CLICK_ACTIVATE_SCENE, display_desktop());
+        if (held) {
+            gfx_suites_wait_for_capture(GUI_CLICK_ACTIVATE_SCENE);
+        }
     }
 
     qemu_test_check("click_close_requested",
@@ -6772,7 +6776,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
-        run_gui_click_activate_checks(context);
+        run_gui_click_activate_checks(context, false);
+    } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {
+        run_gui_click_activate_checks(context, true);
     } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
         run_gui_click_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_SCREENDUMP_SUITE) == 0) {
