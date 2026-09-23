@@ -164,6 +164,10 @@
 #define APP_WCTMB_LAST_ERROR 0x1000
 #define APP_WCTMB_STACK_BALANCE 0x2000
 
+/* The same program's checks of the other direction and of CompareStringA (TG27). */
+#define APP_MBTOWC 0x4000
+#define APP_COMPARE_STRING 0x8000
+
 /* k32.vprotect, one bit per check the VirtualProtect and VirtualQuery program makes. */
 #define APP_VPROT_READONLY 0x0001
 #define APP_VPROT_RESTORE 0x0002
@@ -246,6 +250,9 @@
 #define APP_ENV_FREED 0x0100
 #define APP_ENV_IN_PLACE 0x0200
 #define APP_ENV_STACK_BALANCE 0x0400
+#define APP_ENV_SET 0x0800
+#define APP_ENV_DELETE 0x1000
+#define APP_ENV_SET_REFUSALS 0x2000
 
 /*
  * k32.heap (ADR-099), one bit per check the process heap program makes; the

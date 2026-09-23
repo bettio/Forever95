@@ -41,6 +41,16 @@ bool codepage_is_supported(uint32_t code_page);
  */
 bool codepage_from_unicode(uint32_t code_page, uint16_t character, uint8_t *byte_out);
 
+/**
+ * @brief The UTF-16 code unit a byte stands for in a code page
+ *
+ * Every byte of both pages stands for something, so this fails only for a
+ * code page that is not one of the two.
+ *
+ * @param code_page CODEPAGE_ANSI or CODEPAGE_OEM
+ */
+bool codepage_to_unicode(uint32_t code_page, uint8_t byte, uint16_t *character_out);
+
 #ifdef __cplusplus
 }
 #endif

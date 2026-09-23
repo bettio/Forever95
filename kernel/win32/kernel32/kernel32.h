@@ -173,6 +173,14 @@ SIZE_T WINAPI k32_LocalSize(DWORD hMem);
 
 UINT WINAPI k32_LocalFlags(DWORD hMem);
 
+int WINAPI k32_MultiByteToWideChar(UINT CodePage, DWORD dwFlags, const char *lpMultiByteStr,
+                                   int cbMultiByte, WCHAR *lpWideCharStr, int cchWideChar);
+
+BOOL WINAPI k32_SetEnvironmentVariableA(const char *lpName, const char *lpValue);
+
+int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpString1, int cchCount1,
+                              const char *lpString2, int cchCount2);
+
 #ifdef __cplusplus
 }
 #endif

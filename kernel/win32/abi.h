@@ -201,6 +201,26 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 #define WC_DEFAULTCHAR 0x00000040
 #define WC_COMPOSITECHECK 0x00000200
 
+/*
+ * The MultiByteToWideChar flags. Neither page has composed forms or glyph
+ * variants to choose between, so they change nothing (Q17HEAP).
+ */
+#define MB_PRECOMPOSED 0x00000001
+#define MB_COMPOSITE 0x00000002
+#define MB_USEGLYPHCHARS 0x00000004
+#define MB_ERR_INVALID_CHARS 0x00000008
+
+/* CompareStringA's flags and answers. */
+#define NORM_IGNORECASE 0x00000001
+#define NORM_IGNORENONSPACE 0x00000002
+#define NORM_IGNORESYMBOLS 0x00000004
+#define SORT_STRINGSORT 0x00001000
+#define NORM_IGNOREKANATYPE 0x00010000
+#define NORM_IGNOREWIDTH 0x00020000
+#define CSTR_LESS_THAN 1
+#define CSTR_EQUAL 2
+#define CSTR_GREATER_THAN 3
+
 #define MEM_COMMIT 0x00001000
 #define MEM_RESERVE 0x00002000
 #define MEM_DECOMMIT 0x00004000

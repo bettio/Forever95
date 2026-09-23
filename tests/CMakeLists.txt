@@ -1668,6 +1668,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: wctomb_bad_buffers PASS"
             "CHECK: wctomb_last_error PASS"
             "CHECK: stack_balance PASS"
+            "CHECK: mbtowc PASS"
+            "CHECK: compare_string PASS"
             "CHECK: kernel_stack_restored PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -2417,6 +2419,9 @@ forever95_add_w95t_test(C04ARGV
         "arg 2 = two"
         "arg 3 = three"
         "W95T|C04ARGV|PASS|argc=4|a1=one|a2=two")
+forever95_add_w95t_test(C05ENV
+    "5f4d28650dcf1c11f17823215b9128031a5ce1c39f4955bca0807e286369ddad"
+    ALSO_CPU 486)
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
@@ -2532,6 +2537,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: env_freed PASS"
             "CHECK: env_in_place PASS"
             "CHECK: env_stack_balance PASS"
+            "CHECK: env_set PASS"
+            "CHECK: env_delete PASS"
+            "CHECK: env_set_refusals PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -2616,7 +2624,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "process;win32"
         EXPECT
             ${FOREVER95_REPEAT_EXPECT}
-            "APP_EXIT: 4183427071"
+            "APP_EXIT: 4183441407"
         REJECT
             "APP: fault"
             "FAIL_REASON:"

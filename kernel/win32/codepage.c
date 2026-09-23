@@ -20,7 +20,8 @@
  * 1252 is ISO 8859-1 from 0xA0 upwards and differs only in the 0x80-0x9F block.
  * The five bytes the published table leaves undefined map to the C1 control
  * with the same number, as the Windows table has them, so that every byte
- * converts to something and back.
+ * converts to something and back. 0x80 is one of them here: Windows 95 predates
+ * the euro, and turned 0x80 into U+0080 (Q17HEAP).
  */
 #define CODEPAGE_ANSI_BLOCK_END 0xA0
 
@@ -31,7 +32,7 @@
  */
 /* clang-format off */
 static const uint16_t codepage_ansi_block[CODEPAGE_ANSI_BLOCK_END - CODEPAGE_ASCII_END] = {
-    /* 0x80 */ 0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+    /* 0x80 */ 0x0080, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
     /* 0x88 */ 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
     /* 0x90 */ 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
     /* 0x98 */ 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
@@ -97,6 +98,28 @@ bool codepage_from_unicode(uint32_t code_page, uint16_t character, uint8_t *byte
         return search_block(codepage_oem_upper,
                             sizeof(codepage_oem_upper) / sizeof(codepage_oem_upper[0]), character,
                             byte_out);
+
+    default:
+        return false;
+    }
+}
+
+bool codepage_to_unicode(uint32_t code_page, uint8_t byte, uint16_t *character_out)
+{
+    if (byte < CODEPAGE_ASCII_END) {
+        *character_out = byte;
+        return true;
+    }
+
+    switch (code_page) {
+    case CODEPAGE_ANSI:
+        *character_out =
+            byte >= CODEPAGE_ANSI_BLOCK_END ? byte : codepage_ansi_block[byte - CODEPAGE_ASCII_END];
+        return true;
+
+    case CODEPAGE_OEM:
+        *character_out = codepage_oem_upper[byte - CODEPAGE_ASCII_END];
+        return true;
 
     default:
         return false;

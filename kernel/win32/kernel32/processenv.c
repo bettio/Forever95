@@ -37,7 +37,24 @@ char *WINAPI k32_GetEnvironmentStrings(void)
  * than read where it is. Single CPU, and the kernel is never preempted, so one
  * copy serves every call.
  */
-static char environment_copy[PROCESS_ENVIRONMENT_SIZE + 1];
+static char environment_copy[PROCESS_ENVIRONMENT_SIZE + 2];
+
+/*
+ * A block a program overwrote may have lost its terminators. Two are put
+ * back past its end, so that a walk that finishes the last entry finds the
+ * end of the block, and never the byte after the copy.
+ */
+static bool copy_environment(void)
+{
+    if (!user_copy_from(process_space(), environment_copy,
+                        (uint32_t) (uintptr_t) process_env_block(), PROCESS_ENVIRONMENT_SIZE)) {
+        return false;
+    }
+    environment_copy[PROCESS_ENVIRONMENT_SIZE] = '\0';
+    environment_copy[PROCESS_ENVIRONMENT_SIZE + 1] = '\0';
+
+    return true;
+}
 
 static char fold_case(char c)
 {
@@ -92,15 +109,11 @@ DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWO
         return 0;
     }
 
-    if (!user_copy_from(process_space(), environment_copy,
-                        (uint32_t) (uintptr_t) process_env_block(), PROCESS_ENVIRONMENT_SIZE)) {
+    if (!copy_environment()) {
         thread_set_last_error(ERROR_NOACCESS);
 
         return 0;
     }
-
-    /* A block a program overwrote may have lost its terminator. */
-    environment_copy[PROCESS_ENVIRONMENT_SIZE] = '\0';
 
     for (const char *entry = environment_copy; *entry != '\0'; entry += strlen(entry) + 1) {
         const char *value = entry_value(entry, name);
@@ -139,6 +152,107 @@ DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWO
  * as long as the process does, so there is nothing to free. Windows 95's own
  * answer for a pointer it never handed out has not been measured.
  */
+/* Where the new block is put together before it replaces the program's. */
+static char environment_next[PROCESS_ENVIRONMENT_SIZE];
+
+static bool append(size_t *used, const char *text, size_t length)
+{
+    if (length > sizeof(environment_next) - *used) {
+        return false;
+    }
+    memcpy(&environment_next[*used], text, length);
+    *used += length;
+
+    return true;
+}
+
+/*
+ * The block is edited where GetEnvironmentStrings hands it out, so a pointer
+ * a program took earlier sees the change, as on Windows 95 (Q17HEAP). A
+ * variable that exists keeps its place and the spelling of its name, in
+ * whatever case it is set; a new one goes at the end. An empty value removes
+ * the variable, as NULL does. Setting an empty name succeeds and changes
+ * nothing.
+ */
+BOOL WINAPI k32_SetEnvironmentVariableA(const char *lpName, const char *lpValue)
+{
+    static char name[PROCESS_ENVIRONMENT_SIZE];
+    static char value[PROCESS_ENVIRONMENT_SIZE];
+
+    if (lpName == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    value[0] = '\0';
+
+    user_access_result_t name_result = process_user_string(name, sizeof(name), lpName);
+    user_access_result_t value_result =
+        lpValue == NULL ? UserAccessOk : process_user_string(value, sizeof(value), lpValue);
+
+    if (name_result == UserAccessFault || value_result == UserAccessFault) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
+    if (name_result == UserAccessTooLong || value_result == UserAccessTooLong) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+        return FALSE;
+    }
+    if (name[0] == '\0') {
+        return TRUE;
+    }
+    if (!copy_environment()) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
+
+    size_t value_length = strlen(value);
+    size_t used = 0;
+    bool placed = false;
+
+    for (const char *entry = environment_copy; *entry != '\0'; entry += strlen(entry) + 1) {
+        const char *current = entry_value(entry, name);
+        bool fits = true;
+
+        if (current == NULL) {
+            fits = append(&used, entry, strlen(entry) + 1);
+        } else if (!placed && value_length > 0) {
+            fits = append(&used, entry, (size_t) (current - entry)) &&
+                   append(&used, value, value_length + 1);
+            placed = true;
+        }
+        if (!fits) {
+            thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+            return FALSE;
+        }
+    }
+
+    static const char equals = '=';
+    static const char end = '\0';
+
+    if ((!placed && value_length > 0 &&
+         !(append(&used, name, strlen(name)) && append(&used, &equals, 1) &&
+           append(&used, value, value_length + 1))) ||
+        !append(&used, &end, 1)) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+        return FALSE;
+    }
+
+    if (!process_copy_out(process_env_block(), environment_next, (uint32_t) used)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 BOOL WINAPI k32_FreeEnvironmentStringsA(char *lpszEnvironmentBlock)
 {
     (void) lpszEnvironmentBlock;

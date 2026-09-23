@@ -25,7 +25,7 @@ typedef struct
 static const Mapping ansi_mappings[] = {
     {0x0041, 0x41}, /* LATIN CAPITAL LETTER A */
     {0x007F, 0x7F}, /* the last byte both pages share with ASCII */
-    {0x20AC, 0x80}, /* EURO SIGN */
+    {0x0080, 0x80}, /* undefined on Windows 95, which predates the euro (Q17HEAP) */
     {0x201A, 0x82}, /* SINGLE LOW-9 QUOTATION MARK */
     {0x0152, 0x8C}, /* LATIN CAPITAL LIGATURE OE */
     {0x017D, 0x8E}, /* LATIN CAPITAL LETTER Z WITH CARON */
@@ -57,7 +57,7 @@ static const Mapping oem_mappings[] = {
 };
 
 /* Characters one page has and the other lacks, and some neither has. */
-static const uint16_t ansi_unmapped[] = {0x0080, 0x0100, 0x03B1, 0x2591, 0x263A, 0xFFFF};
+static const uint16_t ansi_unmapped[] = {0x20AC, 0x0100, 0x03B1, 0x2591, 0x263A, 0xFFFF};
 static const uint16_t oem_unmapped[] = {0x0080, 0x00A4, 0x00C0, 0x20AC, 0x263A, 0xFFFF};
 
 static void expect_mappings(const char *what, uint32_t code_page, const Mapping *mappings,
@@ -114,8 +114,38 @@ static void expect_bijection(const char *what, uint32_t code_page)
     host_expect_u32(what, distinct, 256);
 }
 
+/*
+ * Every byte back to its character and on to the same byte again, and the
+ * characters Q17HEAP's MultiByteToWideChar gave for its seven bytes.
+ */
+static void expect_round_trip(const char *what, uint32_t code_page, const uint16_t expected[7])
+{
+    static const uint8_t probe_bytes[] = {0x41, 0xE9, 0x82, 0x80, 0x81, 0x9F, 0xFF};
+
+    for (uint32_t value = 0; value <= 0xFF; value++) {
+        uint16_t character = 0;
+        uint8_t back = 0;
+
+        host_expect(what, codepage_to_unicode(code_page, (uint8_t) value, &character) &&
+                              codepage_from_unicode(code_page, character, &back) &&
+                              back == (uint8_t) value);
+    }
+    for (uint32_t i = 0; i < sizeof(probe_bytes); i++) {
+        uint16_t character = 0;
+
+        (void) codepage_to_unicode(code_page, probe_bytes[i], &character);
+        host_expect_u32(what, character, expected[i]);
+    }
+}
+
 void test_codepage(void)
 {
+    static const uint16_t windows95_ansi[] = {0x0041, 0x00E9, 0x201A, 0x0080,
+                                              0x0081, 0x0178, 0x00FF};
+    static const uint16_t windows95_oem[] = {0x0041, 0x0398, 0x00E9, 0x00C7,
+                                             0x00FC, 0x0192, 0x00A0};
+    uint16_t character = 0x1234;
+
     host_expect("1252 is supported", codepage_is_supported(CODEPAGE_ANSI));
     host_expect("437 is supported", codepage_is_supported(CODEPAGE_OEM));
     host_expect("932 is not", !codepage_is_supported(932));
@@ -133,6 +163,11 @@ void test_codepage(void)
 
     expect_bijection("1252 is one to one", CODEPAGE_ANSI);
     expect_bijection("437 is one to one", CODEPAGE_OEM);
+
+    expect_round_trip("1252 bytes to characters", CODEPAGE_ANSI, windows95_ansi);
+    expect_round_trip("437 bytes to characters", CODEPAGE_OEM, windows95_oem);
+    host_expect("no characters from an unsupported page",
+                !codepage_to_unicode(932, 0xE9, &character) && character == 0x1234);
 
     uint8_t byte = 0x5A;
 

@@ -2793,6 +2793,8 @@ static void run_widechar_checks(const SuiteContext *context)
         {"wctomb_bad_buffers", APP_WCTMB_BAD_BUFFERS},
         {"wctomb_last_error", APP_WCTMB_LAST_ERROR},
         {"stack_balance", APP_WCTMB_STACK_BALANCE},
+        {"mbtowc", APP_MBTOWC},
+        {"compare_string", APP_COMPARE_STRING},
     };
     const size_t widechar_checks_len = sizeof(widechar_checks) / sizeof(widechar_checks[0]);
 
@@ -3274,6 +3276,9 @@ static void run_environment_checks(const SuiteContext *context)
         {"env_freed", APP_ENV_FREED},
         {"env_in_place", APP_ENV_IN_PLACE},
         {"env_stack_balance", APP_ENV_STACK_BALANCE},
+        {"env_set", APP_ENV_SET},
+        {"env_delete", APP_ENV_DELETE},
+        {"env_set_refusals", APP_ENV_SET_REFUSALS},
     };
 
     run_self_checking_application(context, environment_checks,

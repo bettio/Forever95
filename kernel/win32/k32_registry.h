@@ -107,7 +107,10 @@ extern "C" {
     X(LocalLock, 4)                                                                                \
     X(LocalUnlock, 4)                                                                              \
     X(LocalSize, 4)                                                                                \
-    X(LocalFlags, 4)
+    X(LocalFlags, 4)                                                                               \
+    X(MultiByteToWideChar, 24)                                                                     \
+    X(SetEnvironmentVariableA, 8)                                                                  \
+    X(CompareStringA, 24)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

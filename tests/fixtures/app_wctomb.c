@@ -22,7 +22,16 @@ __declspec(dllimport) int __stdcall WideCharToMultiByte(unsigned int CodePage,
                                                         int cchWideChar, char *lpMultiByteStr,
                                                         int cbMultiByte, const char *lpDefaultChar,
                                                         int *lpUsedDefaultChar);
+__declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int CodePage,
+                                                        unsigned long dwFlags,
+                                                        const char *lpMultiByteStr, int cbMultiByte,
+                                                        unsigned short *lpWideCharStr,
+                                                        int cchWideChar);
+__declspec(dllimport) int __stdcall CompareStringA(unsigned long Locale, unsigned long dwCmpFlags,
+                                                   const char *lpString1, int cchCount1,
+                                                   const char *lpString2, int cchCount2);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define CP_ACP 0
 #define CP_OEMCP 1
@@ -40,6 +49,13 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_INVALID_FLAGS 1004
 
+#define MB_PRECOMPOSED 0x00000001
+#define NORM_IGNORECASE 0x00000001
+#define CSTR_LESS_THAN 1
+#define CSTR_EQUAL 2
+#define CSTR_GREATER_THAN 3
+#define UNTOUCHED 0x20005A5AUL
+
 #define FILL 0xCC
 
 /* Larger than any result, so the bytes after one can be checked untouched. */
@@ -50,6 +66,9 @@ static const unsigned short hello[] = {'H', 'E', 'L', 'L', 'O', 0};
 #define HELLO_UNITS 5
 
 static const unsigned short e_acute[] = {0x00E9};
+static const unsigned short low_quote[] = {0x201A};
+
+/* Windows 95's 1252 has no euro: its byte 0x80 stands for U+0080 (Q17HEAP). */
 static const unsigned short euro[] = {0x20AC};
 
 /* WHITE SMILING FACE, which neither code page has a byte for. */
@@ -184,8 +203,9 @@ static int check_cp1252(void)
 {
     unsigned char byte;
 
-    return convert_one(CP_ACP, euro, &byte) && byte == 0x80 &&
-           convert_one(CODE_PAGE_ANSI, euro, &byte) && byte == 0x80;
+    return convert_one(CP_ACP, low_quote, &byte) && byte == 0x82 &&
+           convert_one(CODE_PAGE_ANSI, low_quote, &byte) && byte == 0x82 &&
+           convert_one(CP_ACP, euro, &byte) && byte == '?';
 }
 
 /*
@@ -300,6 +320,72 @@ static void report_byte(void *out, const char *label, unsigned char byte)
     app_report(out, label, text + 6);
 }
 
+/*
+ * Q17HEAP's MultiByteToWideChar: every byte of both pages, the length with
+ * and without the terminator, the size query, and a short buffer filled as
+ * far as it goes before the call fails.
+ */
+static int check_multibyte(void)
+{
+    static const unsigned char bytes[] = {0x41, 0xE9, 0x82, 0x80, 0x81, 0x9F, 0xFF};
+    static const unsigned short ansi[] = {0x0041, 0x00E9, 0x201A, 0x0080, 0x0081, 0x0178, 0x00FF};
+    static const unsigned short oem[] = {0x0041, 0x0398, 0x00E9, 0x00C7, 0x00FC, 0x0192, 0x00A0};
+    unsigned short wide[8];
+    int results[6];
+    unsigned long errors[3];
+    int ok;
+
+    app_fill(wide, 0, sizeof(wide));
+    CALL(results[0] = MultiByteToWideChar(CP_ACP, 0, (const char *) bytes, 7, wide, 8));
+    ok = results[0] == 7 && app_bytes_equal(wide, ansi, sizeof(ansi)) && wide[7] == 0;
+    CALL(results[0] = MultiByteToWideChar(CP_OEMCP, MB_PRECOMPOSED, (const char *) bytes, 7, wide,
+                                          8));
+    ok = ok && results[0] == 7 && app_bytes_equal(wide, oem, sizeof(oem));
+
+    CALL(results[1] = MultiByteToWideChar(CP_ACP, 0, "abc", -1, 0, 0));
+    CALL(results[2] = MultiByteToWideChar(CP_ACP, 0, "abc", 3, 0, 0));
+    app_fill(wide, 0xFF, sizeof(wide));
+    CALL(results[3] = MultiByteToWideChar(CP_ACP, 0, "abc", -1, wide, 8));
+    ok = ok && results[1] == 4 && results[2] == 3 && results[3] == 4 && wide[0] == 'a' &&
+         wide[3] == 0 && wide[4] == 0xFFFF;
+
+    app_fill(wide, 0, sizeof(wide));
+    SetLastError(UNTOUCHED);
+    CALL(results[4] = MultiByteToWideChar(CP_ACP, 0, "abcdef", -1, wide, 2));
+    CALL(errors[0] = GetLastError());
+    ok = ok && results[4] == 0 && errors[0] == ERROR_INSUFFICIENT_BUFFER && wide[0] == 'a' &&
+         wide[1] == 'b' && wide[2] == 0;
+
+    CALL(results[5] = MultiByteToWideChar(CP_ACP, 0x80, "abc", 3, wide, 8));
+    CALL(errors[1] = GetLastError());
+    CALL(results[5] = results[5] | MultiByteToWideChar(1250, 0, "abc", 3, wide, 8) |
+                      MultiByteToWideChar(CP_ACP, 0, "abc", 0, wide, 8));
+    CALL(errors[2] = GetLastError());
+
+    return ok && errors[1] == ERROR_INVALID_FLAGS && results[5] == 0 &&
+           errors[2] == ERROR_INVALID_PARAMETER;
+}
+
+/*
+ * Which strings are equal, with case ignored or not, as a program asks that
+ * looks for a variable's name.
+ */
+static int check_compare(void)
+{
+    int results[6];
+
+    CALL(results[0] = CompareStringA(0, NORM_IGNORECASE, "ComSpec", -1, "COMSPEC", -1));
+    CALL(results[1] = CompareStringA(0, 0, "ComSpec", -1, "COMSPEC", -1));
+    CALL(results[2] = CompareStringA(0, NORM_IGNORECASE, "PATH", 4, "PATHEXT", 4));
+    CALL(results[3] = CompareStringA(0, NORM_IGNORECASE, "PATH", -1, "PATHEXT", -1));
+    CALL(results[4] = CompareStringA(0, NORM_IGNORECASE, "\xE9t\xE9", -1, "\xC9T\xC9", -1));
+    CALL(results[5] = CompareStringA(0, NORM_IGNORECASE, 0, -1, "A", -1));
+
+    return results[0] == CSTR_EQUAL && results[1] != CSTR_EQUAL && results[1] != 0 &&
+           results[2] == CSTR_EQUAL && results[3] == CSTR_LESS_THAN && results[4] == CSTR_EQUAL &&
+           results[5] == 0 && GetLastError() == ERROR_INVALID_PARAMETER;
+}
+
 void mainCRTStartup(void)
 {
     void *out;
@@ -368,6 +454,14 @@ void mainCRTStartup(void)
 
     report_byte(out, "E-ACUTE-OEM=", oem);
     report_byte(out, "E-ACUTE-ANSI=", ansi);
+
+    if (check_multibyte()) {
+        checks |= APP_MBTOWC;
+    }
+
+    if (check_compare()) {
+        checks |= APP_COMPARE_STRING;
+    }
 
     if (stack_balanced) {
         checks |= APP_WCTMB_STACK_BALANCE;

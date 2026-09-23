@@ -24,7 +24,10 @@ __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA(const char
 __declspec(dllimport) int __stdcall FreeEnvironmentStringsA(char *lpszEnvironmentBlock);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName, const char *lpValue);
 
+#define ERROR_NOT_ENOUGH_MEMORY 8
+#define ERROR_INVALID_PARAMETER 87
 #define ERROR_ENVVAR_NOT_FOUND 203
 #define ERROR_NOACCESS 998
 
@@ -46,6 +49,119 @@ static int stack_balanced = 1;
 #define CALL(expression)                                                                           \
     (before_call = app_stack_pointer(), (expression));                                             \
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
+
+/* Whether an entry of the block starts with text. */
+static int block_has(const char *block, const char *text)
+{
+    unsigned long length = app_strlen(text);
+
+    while (*block != '\0') {
+        if (app_bytes_equal(block, text, length)) {
+            return 1;
+        }
+        block += app_strlen(block) + 1;
+    }
+
+    return 0;
+}
+
+static unsigned long block_size(const char *block)
+{
+    const char *at = block;
+
+    while (*at != '\0') {
+        at += app_strlen(at) + 1;
+    }
+
+    return (unsigned long) (at - block) + 1;
+}
+
+/*
+ * Q17HEAP's answers: a new variable is found under any case; set again in
+ * another case it keeps its first spelling; the block GetEnvironmentStrings
+ * gave out earlier is the one that changes.
+ */
+static int check_set(char *block)
+{
+    char buffer[16];
+    unsigned long result;
+    int set[3];
+    char *again;
+
+    CALL(set[0] = SetEnvironmentVariableA("F95VAR", "one"));
+    app_fill(buffer, 'X', sizeof(buffer));
+    CALL(result = GetEnvironmentVariableA("f95var", buffer, sizeof(buffer)));
+    if (!set[0] || result != 3 || !app_text_equal(buffer, "one") || !block_has(block, "F95VAR=one")) {
+        return 0;
+    }
+
+    CALL(set[1] = SetEnvironmentVariableA("f95var", "two"));
+    CALL(set[2] = SetEnvironmentVariableA("PATH", "E:\\"));
+    CALL(again = GetEnvironmentStrings());
+    app_fill(buffer, 'X', sizeof(buffer));
+    CALL(result = GetEnvironmentVariableA("F95VAR", buffer, sizeof(buffer)));
+
+    /* PATH was the first entry, and it still is. */
+    return set[1] && set[2] && again == block && result == 3 && app_text_equal(buffer, "two") &&
+           block_has(block, "F95VAR=two") && !block_has(block, "f95var") &&
+           app_bytes_equal(block, "PATH=E:\\", 9);
+}
+
+/* An empty value removes a variable as NULL does; an empty name changes nothing. */
+static int check_delete(char *block)
+{
+    char buffer[16];
+    unsigned long result;
+    unsigned long error;
+    unsigned long size_before;
+    int set[4];
+
+    CALL(set[0] = SetEnvironmentVariableA("F95VAR", ""));
+    SetLastError(UNTOUCHED_ERROR);
+    CALL(result = GetEnvironmentVariableA("F95VAR", buffer, sizeof(buffer)));
+    CALL(error = GetLastError());
+    if (!set[0] || result != 0 || error != ERROR_ENVVAR_NOT_FOUND || block_has(block, "F95VAR")) {
+        return 0;
+    }
+
+    CALL(set[1] = SetEnvironmentVariableA("F95GONE", "x"));
+    CALL(set[2] = SetEnvironmentVariableA("F95GONE", 0));
+    CALL(set[3] = SetEnvironmentVariableA("F95NEVER", 0));
+    size_before = block_size(block);
+    SetLastError(UNTOUCHED_ERROR);
+    CALL(result = SetEnvironmentVariableA("", "v"));
+    CALL(error = GetLastError());
+
+    return set[1] && set[2] && set[3] && !block_has(block, "F95GONE") && result &&
+           error == UNTOUCHED_ERROR && block_size(block) == size_before;
+}
+
+/* Larger than the whole block; static, as a page of stack would need a probe. */
+static char large[4096];
+
+static int check_set_refusals(char *block)
+{
+    unsigned long size_before = block_size(block);
+    unsigned long error[4];
+    int set[4];
+
+    app_fill(large, 'L', sizeof(large) - 1);
+    large[sizeof(large) - 1] = '\0';
+
+    SetLastError(UNTOUCHED_ERROR);
+    CALL(set[0] = SetEnvironmentVariableA(0, "x"));
+    CALL(error[0] = GetLastError());
+    CALL(set[1] = SetEnvironmentVariableA(BAD_NAME, "x"));
+    CALL(error[1] = GetLastError());
+    CALL(set[2] = SetEnvironmentVariableA("F95BAD", BAD_NAME));
+    CALL(error[2] = GetLastError());
+    CALL(set[3] = SetEnvironmentVariableA("F95LARGE", large));
+    CALL(error[3] = GetLastError());
+
+    return !set[0] && error[0] == ERROR_INVALID_PARAMETER && !set[1] && error[1] == ERROR_NOACCESS &&
+           !set[2] && error[2] == ERROR_NOACCESS && !set[3] && error[3] == ERROR_NOT_ENOUGH_MEMORY &&
+           block_size(block) == size_before && !block_has(block, "F95");
+}
 
 void mainCRTStartup(void)
 {
@@ -127,6 +243,16 @@ void mainCRTStartup(void)
         if (result == 3 && app_text_equal(buffer, "D:\\")) {
             checks |= APP_ENV_IN_PLACE;
         }
+    }
+
+    if (check_set(block)) {
+        checks |= APP_ENV_SET;
+    }
+    if (check_delete(block)) {
+        checks |= APP_ENV_DELETE;
+    }
+    if (check_set_refusals(block)) {
+        checks |= APP_ENV_SET_REFUSALS;
     }
 
     if (stack_balanced) {

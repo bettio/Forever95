@@ -204,3 +204,219 @@ int WINAPI k32_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const WCHAR *lp
 
     return (int) length;
 }
+
+#define MB_ACCEPTED_FLAGS (MB_PRECOMPOSED | MB_COMPOSITE | MB_USEGLYPHCHARS | MB_ERR_INVALID_CHARS)
+
+/*
+ * Every byte becomes one unit. Unlike WideCharToMultiByte, a result that
+ * does not fit is written as far as it goes and then refused, as Windows 95
+ * did (Q17HEAP's mb_small): the caller gets 0 and ERROR_INSUFFICIENT_BUFFER
+ * with the start of the text in its buffer.
+ */
+int WINAPI k32_MultiByteToWideChar(UINT CodePage, DWORD dwFlags, const char *lpMultiByteStr,
+                                   int cbMultiByte, WCHAR *lpWideCharStr, int cchWideChar)
+{
+    UINT code_page = resolve_code_page(CodePage);
+
+    if (!codepage_is_supported(code_page)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    if ((dwFlags & ~MB_ACCEPTED_FLAGS) != 0) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return 0;
+    }
+
+    if (lpMultiByteStr == NULL || cbMultiByte == 0 || cbMultiByte < -1 || cchWideChar < 0 ||
+        (cchWideChar > 0 && lpWideCharStr == NULL)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    /* -1 means through the terminator, which is converted like any other byte. */
+    uint32_t length = (uint32_t) cbMultiByte;
+
+    if (cbMultiByte == -1) {
+        length = 0;
+
+        char byte;
+
+        do {
+            if (!process_copy_in(&byte, &lpMultiByteStr[length], 1)) {
+                thread_set_last_error(ERROR_NOACCESS);
+
+                return 0;
+            }
+
+            length++;
+        } while (byte != '\0');
+    }
+
+    if (cchWideChar == 0) {
+        if (!process_user_readable(lpMultiByteStr, length)) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+
+        return (int) length;
+    }
+
+    uint32_t fits = length < (uint32_t) cchWideChar ? length : (uint32_t) cchWideChar;
+
+    if (!process_user_readable(lpMultiByteStr, fits) ||
+        !process_user_writable(lpWideCharStr, fits * sizeof(WCHAR))) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+
+    char bytes[NLS_CHUNK_UNITS];
+    WCHAR units[NLS_CHUNK_UNITS];
+
+    for (uint32_t done = 0; done < fits;) {
+        uint32_t count = fits - done < NLS_CHUNK_UNITS ? fits - done : NLS_CHUNK_UNITS;
+
+        if (!process_copy_in(bytes, &lpMultiByteStr[done], count)) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+
+        for (uint32_t index = 0; index < count; index++) {
+            (void) codepage_to_unicode(code_page, (uint8_t) bytes[index], &units[index]);
+        }
+
+        if (!process_copy_out(&lpWideCharStr[done], units, count * sizeof(WCHAR))) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+
+        done += count;
+    }
+
+    if (fits < length) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
+    }
+
+    return (int) length;
+}
+
+#define CS_ACCEPTED_FLAGS                                                                          \
+    (NORM_IGNORECASE | NORM_IGNORENONSPACE | NORM_IGNORESYMBOLS | SORT_STRINGSORT |                \
+     NORM_IGNOREKANATYPE | NORM_IGNOREWIDTH)
+
+/* The capital a 1252 letter has, or the byte itself. */
+static uint8_t fold_1252(uint8_t byte)
+{
+    if ((byte >= 'a' && byte <= 'z') || (byte >= 0xE0 && byte <= 0xFE && byte != 0xF7)) {
+        return (uint8_t) (byte - 0x20);
+    }
+    if (byte == 0x9A || byte == 0x9C || byte == 0x9E) {
+        return (uint8_t) (byte - 0x10);
+    }
+
+    return byte == 0xFF ? 0x9F : byte;
+}
+
+/* The string's length: its count, or up to its terminator for -1. */
+static bool string_length(const char *text, int count, uint32_t *length_out)
+{
+    if (count >= 0) {
+        *length_out = (uint32_t) count;
+        return process_user_readable(text, (uint32_t) count);
+    }
+
+    uint32_t length = 0;
+    char byte;
+
+    for (;;) {
+        if (!process_copy_in(&byte, &text[length], 1)) {
+            return false;
+        }
+        if (byte == '\0') {
+            break;
+        }
+        length++;
+    }
+    *length_out = length;
+
+    return true;
+}
+
+/*
+ * What the C runtime's getenv needs, and all it is asked for so far: two
+ * strings compared a byte at a time, with case folded under
+ * NORM_IGNORECASE, the shorter one first when one is the other's start.
+ * Windows 95 sorts by word weights rather than by code, so which of two
+ * different strings comes first is PROVISIONAL; which strings are equal is
+ * not (ADR-100). The locale is not consulted: there is only one.
+ */
+int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpString1, int cchCount1,
+                              const char *lpString2, int cchCount2)
+{
+    (void) Locale;
+
+    if ((dwCmpFlags & ~CS_ACCEPTED_FLAGS) != 0) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return 0;
+    }
+
+    uint32_t length1;
+    uint32_t length2;
+
+    if (lpString1 == NULL || lpString2 == NULL || cchCount1 < -1 || cchCount2 < -1) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (!string_length(lpString1, cchCount1, &length1) ||
+        !string_length(lpString2, cchCount2, &length2)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+
+    uint32_t common = length1 < length2 ? length1 : length2;
+    bool fold = (dwCmpFlags & NORM_IGNORECASE) != 0;
+    char chunk1[NLS_CHUNK_UNITS];
+    char chunk2[NLS_CHUNK_UNITS];
+
+    for (uint32_t done = 0; done < common;) {
+        uint32_t count = common - done < NLS_CHUNK_UNITS ? common - done : NLS_CHUNK_UNITS;
+
+        if (!process_copy_in(chunk1, &lpString1[done], count) ||
+            !process_copy_in(chunk2, &lpString2[done], count)) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+        for (uint32_t index = 0; index < count; index++) {
+            uint8_t a = (uint8_t) chunk1[index];
+            uint8_t b = (uint8_t) chunk2[index];
+
+            if (fold) {
+                a = fold_1252(a);
+                b = fold_1252(b);
+            }
+            if (a != b) {
+                return a < b ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
+            }
+        }
+        done += count;
+    }
+
+    if (length1 == length2) {
+        return CSTR_EQUAL;
+    }
+
+    return length1 < length2 ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
+}
