@@ -3781,6 +3781,38 @@ if(FOREVER95_GUI)
             "GUI: display multiboot-fb")
 endif()
 
+# Input (ADR-080, ADR-081): a GUI build brings up the PS/2 controller and
+# opens both its lines at boot, on either boot path.
+if(FOREVER95_GUI)
+    forever95_add_qemu_test(
+        NAME input.ps2
+        SUITE boot.serial
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "input;irq"
+        ALSO_CPU 486
+        EXPECT
+            "INPUT: ps2 controller=1 keyboard=1 mouse=1"
+            "CHECK: pic PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "BOOT_FAILED:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME input.ps2_direct
+        SUITE boot.serial
+        DIRECT
+        APP "${FOREVER95_MODULE_PROBE}"
+        LABELS "input;irq"
+        EXPECT
+            "INPUT: ps2 controller=1 keyboard=1 mouse=1"
+            "CHECK: pic PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "BOOT_FAILED:"
+            "CPU_EXCEPTION:")
+endif()
+
 # The window system (ADR-072 onwards): only a GUI build has one.
 if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # Every GUI operation declares the synchronization classes it may use,

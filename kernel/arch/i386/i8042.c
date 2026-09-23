@@ -1,0 +1,265 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "i8042.h"
+
+#include <stddef.h>
+
+#include "ioport.h"
+#include "irq.h"
+
+#define DATA_PORT 0x60
+#define STATUS_PORT 0x64
+#define COMMAND_PORT 0x64
+
+#define STATUS_OUTPUT_FULL 0x01U
+#define STATUS_INPUT_FULL 0x02U
+#define STATUS_FROM_MOUSE 0x20U
+
+#define COMMAND_READ_CONFIG 0x20U
+#define COMMAND_WRITE_CONFIG 0x60U
+#define COMMAND_DISABLE_MOUSE 0xA7U
+#define COMMAND_ENABLE_MOUSE 0xA8U
+#define COMMAND_DISABLE_KEYBOARD 0xADU
+#define COMMAND_ENABLE_KEYBOARD 0xAEU
+#define COMMAND_TO_MOUSE 0xD4U
+
+#define CONFIG_KEYBOARD_IRQ 0x01U
+#define CONFIG_MOUSE_IRQ 0x02U
+#define CONFIG_KEYBOARD_CLOCK_OFF 0x10U
+#define CONFIG_MOUSE_CLOCK_OFF 0x20U
+#define CONFIG_TRANSLATE 0x40U
+
+#define DEVICE_SET_DEFAULTS 0xF6U
+#define DEVICE_ENABLE_REPORTING 0xF4U
+#define DEVICE_ACK 0xFAU
+
+/*
+ * Polls, not a clock: the controller answers within microseconds when it is
+ * there at all, and these are far longer than that on any 386.
+ */
+#define POLL_LIMIT 100000U
+#define FLUSH_LIMIT 64U
+
+/* More bytes than one interrupt can have queued, so a top half is bounded. */
+#define DRAIN_LIMIT 16U
+
+typedef struct
+{
+    InputRing *ring;
+    i8042_clock_t clock;
+    Ps2Keyboard keyboard;
+    Ps2Mouse mouse;
+    uint32_t keyboard_bytes;
+    uint32_t mouse_bytes;
+} I8042;
+
+/* There is one controller, and its top halves need it from interrupt context. */
+static I8042 controller;
+
+static bool wait_writable(void)
+{
+    for (uint32_t i = 0; i < POLL_LIMIT; i++) {
+        if ((ioport_inb(STATUS_PORT) & STATUS_INPUT_FULL) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool wait_readable(void)
+{
+    for (uint32_t i = 0; i < POLL_LIMIT; i++) {
+        if ((ioport_inb(STATUS_PORT) & STATUS_OUTPUT_FULL) != 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool command(uint8_t value)
+{
+    if (!wait_writable()) {
+        return false;
+    }
+
+    ioport_outb(COMMAND_PORT, value);
+    return true;
+}
+
+static bool write_data(uint8_t value)
+{
+    if (!wait_writable()) {
+        return false;
+    }
+
+    ioport_outb(DATA_PORT, value);
+    return true;
+}
+
+static bool read_data(uint8_t *out)
+{
+    if (!wait_readable()) {
+        return false;
+    }
+
+    *out = ioport_inb(DATA_PORT);
+    return true;
+}
+
+static void flush(void)
+{
+    for (uint32_t i = 0; i < FLUSH_LIMIT; i++) {
+        if ((ioport_inb(STATUS_PORT) & STATUS_OUTPUT_FULL) == 0) {
+            return;
+        }
+        (void) ioport_inb(DATA_PORT);
+    }
+}
+
+/* A device command answered by an acknowledgement, the mouse's through the controller. */
+static bool device_command(bool to_mouse, uint8_t value)
+{
+    if (to_mouse && !command(COMMAND_TO_MOUSE)) {
+        return false;
+    }
+
+    uint8_t answer;
+
+    return write_data(value) && read_data(&answer) && answer == DEVICE_ACK;
+}
+
+static void push(InputEvent *event)
+{
+    event->timestamp_ticks = controller.clock();
+    input_ring_push(controller.ring, event);
+}
+
+static void feed(uint8_t status, uint8_t byte)
+{
+    if ((status & STATUS_FROM_MOUSE) != 0) {
+        InputEvent events[PS2_MOUSE_EVENTS_MAX];
+
+        controller.mouse_bytes++;
+        size_t count = ps2_mouse_feed(&controller.mouse, byte, events);
+        for (size_t i = 0; i < count; i++) {
+            push(&events[i]);
+        }
+        return;
+    }
+
+    InputEvent event = {0};
+
+    controller.keyboard_bytes++;
+    if (ps2_keyboard_feed(&controller.keyboard, byte, &event.u.key) == Ps2KeyboardKey) {
+        event.type = InputKey;
+        push(&event);
+    }
+}
+
+/*
+ * Both lines share the one output buffer, whose status says which device a
+ * byte came from, so either line's interrupt drains whatever is there.
+ */
+static void top_half(uint32_t line, void *context, const TrapFrame *frame)
+{
+    (void) line;
+    (void) context;
+    (void) frame;
+
+    for (uint32_t i = 0; i < DRAIN_LIMIT; i++) {
+        uint8_t status = ioport_inb(STATUS_PORT);
+
+        if ((status & STATUS_OUTPUT_FULL) == 0) {
+            return;
+        }
+
+        feed(status, ioport_inb(DATA_PORT));
+    }
+}
+
+I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
+{
+    I8042Devices devices = {false, false, false};
+    uint8_t config;
+
+    controller.ring = ring;
+    controller.clock = clock;
+    ps2_keyboard_init(&controller.keyboard);
+    ps2_mouse_init(&controller.mouse);
+
+    /* Quiet both devices, so nothing they send is taken for an answer. */
+    if (!command(COMMAND_DISABLE_KEYBOARD) || !command(COMMAND_DISABLE_MOUSE)) {
+        return devices;
+    }
+    flush();
+
+    if (!command(COMMAND_READ_CONFIG) || !read_data(&config)) {
+        return devices;
+    }
+
+    /* Interrupts stay off in the controller until both devices are set up. */
+    config &= (uint8_t) ~(CONFIG_KEYBOARD_IRQ | CONFIG_MOUSE_IRQ | CONFIG_KEYBOARD_CLOCK_OFF |
+                          CONFIG_MOUSE_CLOCK_OFF);
+    config |= CONFIG_TRANSLATE;
+
+    if (!command(COMMAND_WRITE_CONFIG) || !write_data(config)) {
+        return devices;
+    }
+    devices.controller = true;
+
+    devices.keyboard =
+        command(COMMAND_ENABLE_KEYBOARD) && device_command(false, DEVICE_ENABLE_REPORTING);
+    devices.mouse = command(COMMAND_ENABLE_MOUSE) && device_command(true, DEVICE_SET_DEFAULTS) &&
+                    device_command(true, DEVICE_ENABLE_REPORTING);
+
+    if (devices.keyboard) {
+        config |= CONFIG_KEYBOARD_IRQ;
+    }
+    if (devices.mouse) {
+        config |= CONFIG_MOUSE_IRQ;
+    }
+
+    if (!command(COMMAND_WRITE_CONFIG) || !write_data(config)) {
+        devices.keyboard = false;
+        devices.mouse = false;
+        return devices;
+    }
+    flush();
+
+    if (devices.keyboard) {
+        irq_register(I8042_KEYBOARD_IRQ, top_half, NULL);
+        irq_unmask(I8042_KEYBOARD_IRQ);
+    }
+    if (devices.mouse) {
+        irq_register(I8042_MOUSE_IRQ, top_half, NULL);
+        irq_unmask(I8042_MOUSE_IRQ);
+    }
+
+    return devices;
+}
+
+const Ps2Keyboard *i8042_keyboard(void)
+{
+    return &controller.keyboard;
+}
+
+const Ps2Mouse *i8042_mouse(void)
+{
+    return &controller.mouse;
+}
+
+uint32_t i8042_keyboard_bytes(void)
+{
+    return controller.keyboard_bytes;
+}
+
+uint32_t i8042_mouse_bytes(void)
+{
+    return controller.mouse_bytes;
+}

@@ -10,6 +10,8 @@
 #include "cpu.h"
 #ifdef CONFIG_GUI
 #include "display.h"
+#include "i8042.h"
+#include "input_system.h"
 #endif
 #include "fpu.h"
 #include "gdt.h"
@@ -240,11 +242,34 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     pit_init();
     irq_register(PIT_IRQ_LINE, scheduler_tick, NULL);
     irq_unmask(PIT_IRQ_LINE);
+    uint16_t lines_wanted = 1U << PIT_IRQ_LINE;
+
+#ifdef CONFIG_GUI
+    /*
+     * The lines are open from boot, whether or not anything reads input, so
+     * every GUI run shows that a key or a move cannot upset it (ADR-081).
+     */
+    I8042Devices input = i8042_init(input_system_ring(), scheduler_ticks);
+    serial_write("INPUT: ps2 controller=");
+    serial_write_dec(input.controller ? 1 : 0);
+    serial_write(" keyboard=");
+    serial_write_dec(input.keyboard ? 1 : 0);
+    serial_write(" mouse=");
+    serial_write_dec(input.mouse ? 1 : 0);
+    serial_putc('\n');
+
+    if (input.keyboard) {
+        lines_wanted |= 1U << I8042_KEYBOARD_IRQ;
+    }
+    if (input.mouse) {
+        lines_wanted |= (1U << I8042_MOUSE_IRQ) | (1U << 2);
+    }
+#endif
 
     report("gdt", gdt_is_installed());
     report("gdt_prabi", is_descriptor_table_prabi());
     report("idt", idt_is_installed());
-    report("pic", pic_open_lines() == (1U << PIT_IRQ_LINE));
+    report("pic", pic_open_lines() == lines_wanted);
     report("x87_present", fpu_is_present());
     report("stack", is_stack_in_bounds());
 
