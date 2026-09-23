@@ -4348,6 +4348,18 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q04QUIT
         "ab3e7da42cfb3daae8cb2f64b9297142504dcca57b62f2eba481979e11e76db9"
         ${probe_environment})
+    # Timers, held line for line but for what the clock decides. Windows 95
+    # counts time in 55 ms ticks, so the intervals it measured with
+    # GetTickCount are longer than asked for; here they come out exact, and
+    # neither is left in. Its window-less timers had other ids, and the one
+    # the probe set without a procedure brought no WM_TIMER within 120 ms,
+    # which one measurement cannot explain: those lines are left out too.
+    forever95_add_w95t_test(Q05TIMER
+        "9ae7f2ecf104075e3970a60510a092e2784194e490201d322fdcf0ba3030e562"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "first=0x00000082|second=0x0000009C" "first=0x00000080|second=0x00000081"
+        SKIP "\\|mouse\\|" "\\|interval\\|" "\\|thread_(wm_)?timer\\|"
+        TIMEOUT 30)
     # Clicks made by the probe itself with mouse_event, in absolute
     # coordinates: every hit test, activation, cursor, notification and
     # button command a click caused on Windows 95, held line for line.

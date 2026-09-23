@@ -54,7 +54,8 @@ extern "C" {
     X(ReleaseDC)                                                                                   \
     X(GetWindowDC)                                                                                 \
     X(GetCaretPos)                                                                                 \
-    X(SendMessageA)
+    X(SendMessageA)                                                                                \
+    X(PeekMessageA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -64,6 +65,9 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow);
 BOOL WINAPI u32_UpdateWindow(DWORD hWnd);
 BOOL WINAPI u32_DestroyWindow(DWORD hWnd);
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax);
+
+BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax,
+                             DWORD wRemoveMsg);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

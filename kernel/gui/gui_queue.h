@@ -189,6 +189,17 @@ bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
                     uint32_t time, MSG *out, bool *input_out);
 
 /**
+ * @brief Find what gui_queue_take would take next, and leave it there
+ *
+ * Input is not looked at: a record is only made into its window's message
+ * once taken.
+ *
+ * @return false when nothing but input, if anything, is there
+ */
+bool gui_queue_look(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
+                    uint32_t time, MSG *out);
+
+/**
  * @brief Whether a window's update region has anything in it
  */
 bool gui_update_pending(const GuiWindow *window);

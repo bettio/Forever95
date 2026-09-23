@@ -257,11 +257,53 @@ void user32_wait_for_input(const GuiCall *call)
  * safe point. What another thread left for this one's windows is delivered
  * next, each notice to its window's procedure, whatever the filter asks for,
  * as sent messages are. Pointer input taken is made into its window's
- * message here, on the window's own thread, and may come to nothing. Then
- * nothing retrievable blocks the thread until something is posted to it,
- * input is routed to it, a window of its is invalidated, a notice is left,
- * or its next timer is due. The GUI lock is released first: another thread must be
- * able to post while this one waits (documents/13 §15).
+ * message here, on the window's own thread, and may come to nothing. The
+ * answer is whether a message came out, and if not, the tick the next timer
+ * is due at, if one runs.
+ */
+static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool remove, MSG *out,
+                 bool *timed_out, uint32_t *due_out)
+{
+    for (;;) {
+        bool raw = false;
+        bool taken;
+
+        user32_route_input();
+
+        if (deliver_notice(call, queue)) {
+            continue;
+        }
+
+        user32_claim_input(call, queue);
+
+        gui_lock();
+        if (remove) {
+            taken = gui_queue_take(queue, &user32_desktop()->windows, filter, scheduler_ticks(),
+                                   message_time(), out, &raw);
+        } else {
+            taken = gui_queue_look(queue, &user32_desktop()->windows, filter, scheduler_ticks(),
+                                   message_time(), out);
+        }
+        *timed_out = !taken && gui_queue_next_due(queue, due_out);
+        gui_unlock();
+
+        if (taken && raw && !user32_cook_input(call, out)) {
+            continue;
+        }
+        if (taken && !raw &&
+            (out->message == WM_QUIT || out->message == WM_PAINT || out->message == WM_TIMER)) {
+            out->pt = pointer_now();
+        }
+
+        return taken;
+    }
+}
+
+/*
+ * With nothing retrievable the thread blocks until something is posted to
+ * it, input is routed to it, a window of its is invalidated, a notice is
+ * left, or its next timer is due. The GUI lock is released first: another
+ * thread must be able to post while this one waits (documents/13 §15).
  */
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
 {
@@ -269,6 +311,8 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
     GuiFilter filter = {hWnd, wMsgFilterMin, wMsgFilterMax};
     MSG message;
     LONG result = -1;
+    bool timed;
+    uint32_t due = 0;
 
     gui_gateway_enter(&call, GuiOpGetMessage);
 
@@ -280,35 +324,7 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
         return -1;
     }
 
-    for (;;) {
-        bool raw = false;
-
-        user32_route_input();
-
-        if (deliver_notice(&call, queue)) {
-            continue;
-        }
-
-        user32_claim_input(&call, queue);
-
-        gui_lock();
-        bool taken = gui_queue_take(queue, &user32_desktop()->windows, &filter, scheduler_ticks(),
-                                    message_time(), &message, &raw);
-        uint32_t due = 0;
-        bool timed = !taken && gui_queue_next_due(queue, &due);
-        gui_unlock();
-
-        if (taken && raw && !user32_cook_input(&call, &message)) {
-            continue;
-        }
-        if (taken) {
-            if (!raw && (message.message == WM_QUIT || message.message == WM_PAINT ||
-                         message.message == WM_TIMER)) {
-                message.pt = pointer_now();
-            }
-            break;
-        }
-
+    while (!look(&call, queue, &filter, true, &message, &timed, &due)) {
         notice_settled();
 
         ThreadWait *wait = &call.context.thread->wait;
@@ -324,6 +340,43 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
 
     if (process_copy_out(lpMsg, &message, sizeof(message))) {
         result = message.message == WM_QUIT ? 0 : 1;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+/*
+ * GetMessageA's look, once, without waiting. PM_NOREMOVE leaves what it
+ * finds where it is, and does not look at pointer input, which is only made
+ * into its window's message once taken (PROVISIONAL: nothing measured asks).
+ * PM_NOYIELD changes nothing: the call never gives the CPU away.
+ */
+BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax,
+                             DWORD wRemoveMsg)
+{
+    GuiCall call;
+    GuiFilter filter = {hWnd, wMsgFilterMin, wMsgFilterMax};
+    MSG message;
+    BOOL result = FALSE;
+    bool timed;
+    uint32_t due;
+
+    gui_gateway_enter(&call, GuiOpPeekMessage);
+
+    GuiQueue *queue = caller_queue(&call, true);
+
+    if (queue == NULL || !process_user_writable(lpMsg, sizeof(*lpMsg)) ||
+        (hWnd != 0 && user32_window(hWnd) == NULL)) {
+        gui_gateway_leave(&call);
+        return FALSE;
+    }
+
+    if (look(&call, queue, &filter, (wRemoveMsg & PM_REMOVE) != 0, &message, &timed, &due)) {
+        result = process_copy_out(lpMsg, &message, sizeof(message)) ? TRUE : FALSE;
+    } else {
+        notice_settled();
     }
 
     gui_gateway_leave(&call);

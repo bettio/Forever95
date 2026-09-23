@@ -313,6 +313,48 @@ static void test_input(void)
 }
 
 /* A full queue refuses the next post and loses nothing it holds. */
+static uint32_t look(uint32_t now, MSG *message)
+{
+    if (!gui_queue_look(&queue, &windows, &anything, now, now * 10, message)) {
+        return 0;
+    }
+    return message->message;
+}
+
+/*
+ * PM_NOREMOVE: each kind is seen where take would find it and is still there
+ * afterwards, a timer's due time included; input is never looked at.
+ */
+static void test_look(void)
+{
+    MSG message;
+    uint32_t id;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    gui_queue_set_timer(&queue, window->hwnd, 1, 0, 5, 0, &id);
+    post(window->hwnd, MARK, 1);
+    gui_queue_quit(&queue, 7);
+
+    host_expect("the posted message is seen", look(10, &message) == MARK && message.wParam == 1);
+    host_expect("and seen again", look(10, &message) == MARK);
+    host_expect("and still taken", take(&anything, 10, &message) == MARK);
+    host_expect("the quit is seen", look(10, &message) == WM_QUIT && message.wParam == 7);
+    host_expect("and still taken once", take(&anything, 10, &message) == WM_QUIT &&
+                                            take(&anything, 10, &message) == WM_TIMER);
+
+    host_expect("a timer seen early is not due", look(14, &message) == 0);
+    host_expect("a timer seen when due", look(15, &message) == WM_TIMER);
+    host_expect("keeps its due time", take(&anything, 15, &message) == WM_TIMER);
+
+    input(window->hwnd, WM_MOUSEMOVE, 1, 1);
+    host_expect("input is not looked at", look(16, &message) == 0);
+    invalidate(window);
+    host_expect("the paint behind it is", look(16, &message) == WM_PAINT);
+}
+
 static void test_overflow(void)
 {
     MSG message;
@@ -375,6 +417,7 @@ void test_gui_queue(void)
     test_filters();
     test_child_paint();
     test_input();
+    test_look();
     test_overflow();
     test_notices();
 }

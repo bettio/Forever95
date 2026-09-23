@@ -185,6 +185,11 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WM_TIMER 0x0113U
 #define WM_USER 0x0400U
 
+/* PeekMessageA's options. */
+#define PM_NOREMOVE 0x0000U
+#define PM_REMOVE 0x0001U
+#define PM_NOYIELD 0x0002U
+
 /* ShowWindow's commands and WM_ACTIVATE's states. */
 #define SW_HIDE 0U
 #define SW_SHOWNORMAL 1U
