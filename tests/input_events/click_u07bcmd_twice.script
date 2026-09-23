@@ -1,0 +1,7 @@
+# U07BCMD's button, like U06BUTN's, is 64,83 to 204,115 on the screen. Two
+# clicks from the middle of the screen, the second 40 pixels to the left of
+# the first, where a double click could not be read into them.
+move -186 -141
+click left
+move -40 0
+click left

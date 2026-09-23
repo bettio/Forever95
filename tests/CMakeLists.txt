@@ -3639,6 +3639,23 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # U07BCMD counts its button's clicks in its own title.
+    forever95_historical_binary(FOREVER95_W95T_U07BCMD "w95tests/REF/OSR2/BIN/U07BCMD.EXE"
+        "f32a7973f4f2ae09bc6a337005fb8e0e0e87eaa02512d6f0e8516a56edad0097")
+    forever95_add_qemu_test(
+        NAME gui.click_count
+        SUITE gui.click
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U07BCMD}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_u07bcmd_twice.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=Clicks: 2"
+            "APP_EXIT: 0"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
     forever95_add_qemu_test(
         NAME gui.click_none
         SUITE gui.click
