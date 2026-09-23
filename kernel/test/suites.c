@@ -177,6 +177,9 @@
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
 #define GUI_CLICK_ACTIVATE_SCENE "click_activate"
 #define GUI_CLICK_SCENE "click"
+#define GUI_TYPE_SUITE "gui.type"
+#define GUI_TYPE_SCREENDUMP_SUITE "gui.type_screendump"
+#define GUI_TYPE_SCENE "type"
 #define GUI_CLICK_TITLE_SIZE 128U
 
 /*
@@ -6049,13 +6052,14 @@ static const Mvp2Variant mvp2_fault = {"mvp2_fault_c", "mvp2_fault_d", 1, true, 
 static const Mvp2Variant mvp2_u02paint = {"mvp2_u02_c", "mvp2_u02_d", 1, false, false, false};
 
 /*
- * A window program clicked by the host (ADR-083). It runs until it waits in
- * GetMessageA; then the host injects its script, which the router takes at
- * this safe point, and the program runs until it waits again. Its windows
- * are then asked to close, and what it made of the input is its exit code,
- * which the test holds to what the program says a click means.
+ * A window program clicked or typed into by the host (ADR-083, ADR-088). It
+ * runs until it waits in GetMessageA; then the host injects its script,
+ * which the router takes at this safe point, and the program runs until it
+ * waits again. Its windows are then asked to close, and what it made of the
+ * input is its exit code, which the test holds to what the program says
+ * the input means. The frame is reported as @p scene.
  */
-static void run_gui_click_checks(const SuiteContext *context, bool held)
+static void run_gui_input_checks(const SuiteContext *context, const char *scene, bool held)
 {
     char title[GUI_CLICK_TITLE_SIZE];
 
@@ -6086,9 +6090,9 @@ static void run_gui_click_checks(const SuiteContext *context, bool held)
         serial_write_line(title);
     }
     if (display_desktop() != NULL) {
-        gfx_suites_report_frame(GUI_CLICK_SCENE, display_desktop());
+        gfx_suites_report_frame(scene, display_desktop());
         if (held) {
-            gfx_suites_wait_for_capture(GUI_CLICK_SCENE);
+            gfx_suites_wait_for_capture(scene);
         }
     }
 
@@ -6780,9 +6784,13 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {
         run_gui_click_activate_checks(context, true);
     } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
-        run_gui_click_checks(context, false);
+        run_gui_input_checks(context, GUI_CLICK_SCENE, false);
     } else if (strcmp(name, GUI_CLICK_SCREENDUMP_SUITE) == 0) {
-        run_gui_click_checks(context, true);
+        run_gui_input_checks(context, GUI_CLICK_SCENE, true);
+    } else if (strcmp(name, GUI_TYPE_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_TYPE_SCENE, false);
+    } else if (strcmp(name, GUI_TYPE_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_TYPE_SCENE, true);
     } else if (!gfx_suites_run(name, context)) {
         input_suites_run(name, context);
     }

@@ -185,8 +185,13 @@ def inject_input(process, qmp_socket, batches, deadline):
             time.sleep(INPUT_PACING_SECONDS)
     finally:
         qmp.close()
-    process.stdin.write(b"\n")
-    process.stdin.flush()
+    # The input may have ended the guest already, as a program that quits on
+    # a key does, and then nothing is left to read that it is complete.
+    try:
+        process.stdin.write(b"\n")
+        process.stdin.flush()
+    except BrokenPipeError:
+        pass
 
 
 def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None,
@@ -240,7 +245,11 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
     reader.join(timeout=5)
     process.stdout.close()
     if process.stdin:
-        process.stdin.close()
+        # A byte the guest ended too early to read is still buffered here.
+        try:
+            process.stdin.close()
+        except BrokenPipeError:
+            pass
 
     output = b"".join(chunks).decode("utf-8", errors="replace")
     return output, timed_out, screendump_errors

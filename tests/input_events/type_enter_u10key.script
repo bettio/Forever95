@@ -1,0 +1,5 @@
+# "Hi", then Enter, which ends U10KEY on its press: the guest has stopped
+# before a release could be sent.
+tap shift h
+tap i
+down ret

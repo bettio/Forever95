@@ -21,6 +21,9 @@ set(FOREVER95_SCENE_MVP2_D_SHA256 "25010fe2d31942733d9c6510d1a0e4f69ad90acd29381
 set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "6b882a3fe9cd30ab9f7ce305f66ab3d8d1ea301efd9468ca4a55c6c230a18430")
 set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "926e42825eda453125bb3f65f6ac35afcd5e14040521feb1b64a2530427ab2f7")
 set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "ba4f2632a63ea81b7ace913bcec9e246c8b8575483e57072d0b94fd0c21f07d7")
+# The typed scene (TG26): U10KEY with "Hi!" typed into its title, and no
+# cursor, since nothing moved the pointer.
+set(FOREVER95_SCENE_TYPE_SHA256 "532d65108b37f66f679bbf2b97ccee6e24a8cd785a4527ba68c3c88f3648e8e8")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "9507e53832b26a379a6ab3e454d91fd98554a9bdca23608d0c39b5af86143a6a")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "2aebfde4e7214bcbcdbc4907475cabe715a0588cbacc36ab38762b7650650c36")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
@@ -3727,7 +3730,6 @@ if(FOREVER95_GUI)
         "0930441440c1db3d1157aa3b048e74963519ed3b6f51f07efe1696eb25f02ad8")
     forever95_add_qemu_test(
         NAME gui.type
-        SUITE gui.click
         DIRECT
         ALSO_CPU 486
         APP "${FOREVER95_W95T_U10KEY}"
@@ -3736,6 +3738,22 @@ if(FOREVER95_GUI)
         EXPECT
             "INPUT_READY:"
             "GUI_TOP_WINDOW: title=Hi!"
+            "GUI_FRAME_HASH: scene=type fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_TYPE_SHA256}"
+            "APP_STDOUT: W95T|U10KEY|PASS|downs=5|chars=3|ups=5|text=Hi!"
+            "APP_EXIT: 0"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    # The same on the screen GRUB set up, held for QEMU's own screenshot.
+    forever95_add_qemu_test(
+        NAME gui.type_screendump
+        APP "${FOREVER95_W95T_U10KEY}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/type_u10key.script"
+        SCREENDUMP "${FOREVER95_SCENE_TYPE_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=Hi!"
+            "GUI_FRAME_READY: scene=type"
             "APP_STDOUT: W95T|U10KEY|PASS|downs=5|chars=3|ups=5|text=Hi!"
             "APP_EXIT: 0"
             ${click_expect}
@@ -3743,7 +3761,7 @@ if(FOREVER95_GUI)
     # Nothing typed, the program says so and exits 1.
     forever95_add_qemu_test(
         NAME gui.type_none
-        SUITE gui.click
+        SUITE gui.type
         DIRECT
         APP "${FOREVER95_W95T_U10KEY}"
         INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/nothing.script"
@@ -3798,6 +3816,26 @@ if(FOREVER95_GUI)
             "RUN: exited"
             "APP_EXIT: 0"
             "RUN: done")
+
+    # The runtime kernel waits for keys too: U10KEY, without /auto, is typed
+    # into and ended by Enter, exiting 0 with the text it was given.
+    forever95_add_runtime_test(
+        NAME runtime.gui_type
+        APP "${FOREVER95_W95T_U10KEY}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/type_enter_u10key.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "APP_STDOUT: W95T|U10KEY|PASS|downs=4|chars=3|ups=3|text=Hi"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+    # For a person to boot and type into: the runtime kernel runs the
+    # unchanged U10KEY, whose title shows what is typed until Enter ends it.
+    forever95_add_hand_image(
+        NAME hand.u10key
+        APP "${FOREVER95_W95T_U10KEY}")
 
     # The kernel without the test controller runs the same window program,
     # with its arguments, from the module line, and stops when it quits.
