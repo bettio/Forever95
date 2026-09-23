@@ -9,3 +9,7 @@
 
 # Raw Windows 95 disk images (supplied out of band, never committed).
 *.img
+
+# Programs taken from a Windows 95 installation. They are not ours to
+# publish, so they stay on this machine; the build uses them when present.
+/local/

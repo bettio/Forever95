@@ -4128,6 +4128,17 @@ if(FOREVER95_GUI)
         NAME hand.u10key
         APP "${FOREVER95_W95T_U10KEY}")
 
+    # Windows 95's own Calculator, copied by hand from an installation into
+    # local/ and never committed. Nothing holds it to a verdict yet: the
+    # image shows how far it gets for a person watching.
+    set(FOREVER95_CALC_EXE "${PROJECT_SOURCE_DIR}/local/CALC.EXE"
+        CACHE FILEPATH "Windows 95 CALC.EXE, for the hand.calc image")
+    if(EXISTS "${FOREVER95_CALC_EXE}")
+        forever95_add_hand_image(
+            NAME hand.calc
+            APP "${FOREVER95_CALC_EXE}")
+    endif()
+
     # The kernel without the test controller runs the same window program,
     # with its arguments, from the module line, and stops when it quits.
     forever95_add_runtime_test(
