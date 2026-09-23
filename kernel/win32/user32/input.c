@@ -41,6 +41,31 @@ static uint32_t pack(int32_t low, int32_t high)
     return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
 }
 
+/* The window a record is for, decided now: the capture's holder, or what is under it. */
+static const GuiWindow *target_of(const GuiInputRecord *record)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *target = user32_window(state->capture);
+
+    if (target == NULL) {
+        state->capture = 0;
+        target = gui_window_from_point(&state->windows, record->x, record->y);
+    }
+
+    return target;
+}
+
+/* Whoever the front of the system's queue is for is woken to take it. */
+static void wake_head_owner(void)
+{
+    const GuiInputRecord *head = gui_input_queue_peek(&user32_desktop()->input);
+    const GuiWindow *target = head != NULL ? target_of(head) : NULL;
+
+    if (target != NULL) {
+        user32_queue_changed(target->owner_tid);
+    }
+}
+
 void user32_route_input(void)
 {
     User32Desktop *state = user32_desktop();
@@ -55,28 +80,71 @@ void user32_route_input(void)
             continue;
         }
 
-        int32_t x = state->pointer.x;
-        int32_t y = state->pointer.y;
-        const GuiWindow *target = user32_window(state->capture);
-
-        if (target == NULL) {
-            state->capture = 0;
-            target = gui_window_from_point(&state->windows, x, y);
-        }
-        if (target == NULL) {
-            continue;
-        }
-
-        MSG input = {
-            target->hwnd,
+        GuiInputRecord record = {
             message,
+            state->pointer.x,
+            state->pointer.y,
             state->pointer.keys,
-            pack(x, y),
             event.timestamp_ticks * MILLISECONDS_PER_TICK,
-            {x, y},
         };
 
-        user32_queue_input(target, &input);
+        (void) gui_input_queue_push(&state->input, &record);
+    }
+
+    wake_head_owner();
+}
+
+/*
+ * One record at a time, and only when it is for one of the caller's own
+ * windows: a thread that takes its record and acts on it, taking the
+ * capture say, has done so before the next one is placed (ADR-083). A
+ * record for another thread's window waits for that thread, which is woken.
+ */
+void user32_claim_input(const GuiCall *call, GuiQueue *queue)
+{
+    GuiInputQueue *input = &user32_desktop()->input;
+
+    if (queue->input_count != 0) {
+        return;
+    }
+
+    for (const GuiInputRecord *head = gui_input_queue_peek(input); head != NULL;
+         head = gui_input_queue_peek(input)) {
+        const GuiWindow *target = target_of(head);
+
+        if (target == NULL) {
+            gui_input_queue_pop(input);
+            continue;
+        }
+        if (target->owner_tid != call->context.tid) {
+            user32_queue_changed(target->owner_tid);
+            return;
+        }
+
+        MSG claimed = {
+            target->hwnd,           head->message, head->keys,
+            pack(head->x, head->y), head->time,    {head->x, head->y},
+        };
+
+        gui_lock();
+        (void) gui_queue_input(queue, &claimed);
+        gui_unlock();
+        gui_input_queue_pop(input);
+        wake_head_owner();
+        return;
+    }
+}
+
+/* A press in a child's client, told to its parents in theirs. */
+static void notify_press(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
+
+    if (parent != NULL) {
+        user32_notify_parents(call, hwnd, WM_LBUTTONDOWN,
+                              pack(x - parent->client.left, y - parent->client.top));
     }
 }
 
@@ -106,14 +174,14 @@ static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit)
 }
 
 /*
- * What Windows sends on the way to delivering a mouse message: WM_NCHITTEST,
- * passed on to the parent while a window answers HTTRANSPARENT; for a press,
+ * What Windows 95 sends on the way to delivering a mouse message (Q11CLICK,
+ * Q12BUTN): WM_NCHITTEST, passed on to the parent while a window answers
+ * HTTRANSPARENT; for a press, WM_PARENTNOTIFY to a child's parents, then
  * WM_MOUSEACTIVATE and the activation it asks for; then WM_SETCURSOR. A
- * window holding the capture is asked none of it: the message is its client's
- * wherever the pointer is. A press in a child's client tells its parents
- * with WM_PARENTNOTIFY. Elsewhere than a client the message is the
- * non-client one, with the hit test in wParam and the point on the screen
- * (PROVISIONAL until measured).
+ * window holding the capture is asked none of it: the message is its
+ * client's wherever the pointer is. Elsewhere than a client the message is
+ * the non-client one, with the hit test in wParam and the point on the
+ * screen.
  */
 bool user32_cook_input(const GuiCall *call, MSG *message)
 {
@@ -147,6 +215,9 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
             hwnd = parent->hwnd;
         }
 
+        if (raw == WM_LBUTTONDOWN && hit == HTCLIENT) {
+            notify_press(call, hwnd, x, y);
+        }
         if (raw == WM_LBUTTONDOWN && !mouse_activate(call, hwnd, hit)) {
             return false;
         }
@@ -166,21 +237,9 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         return true;
     }
 
-    int32_t client_x = x - window->client.left;
-    int32_t client_y = y - window->client.top;
+    message->lParam = pack(x - window->client.left, y - window->client.top);
 
-    message->lParam = pack(client_x, client_y);
-
-    if (raw == WM_LBUTTONDOWN && window->parent != 0) {
-        const GuiWindow *parent = gui_window_parent(&state->windows, window);
-
-        if (parent != NULL) {
-            user32_notify_parents(call, hwnd, WM_LBUTTONDOWN,
-                                  pack(x - parent->client.left, y - parent->client.top));
-        }
-    }
-
-    return user32_window(hwnd) != NULL;
+    return true;
 }
 
 /* A second producer beside the devices' top halves, with interrupts off, so never beside one. */
@@ -252,4 +311,40 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
     }
 
     gui_gateway_leave(&call);
+}
+
+void user32_pointer_moved_under(void)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiPointer *pointer = &state->pointer;
+
+    /* Before the pointer has been heard from there is no pointer to move. */
+    if (!pointer->seen) {
+        return;
+    }
+
+    GuiInputRecord record = {
+        WM_MOUSEMOVE,
+        pointer->x,
+        pointer->y,
+        pointer->keys,
+        scheduler_ticks() * MILLISECONDS_PER_TICK,
+    };
+
+    (void) gui_input_queue_push(&state->input, &record);
+    wake_head_owner();
+}
+
+void user32_release_capture(const GuiCall *call)
+{
+    User32Desktop *state = user32_desktop();
+    uint32_t held = state->capture;
+
+    if (held == 0) {
+        return;
+    }
+
+    state->capture = 0;
+    user32_send(call, held, WM_CAPTURECHANGED, 0, 0, NULL);
+    user32_pointer_moved_under();
 }

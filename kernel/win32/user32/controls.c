@@ -17,21 +17,27 @@
  * The system's window classes (ADR-082). Their procedures run here, on the
  * thread that owns the window, entered from stubs in USER32's own code, so
  * that a class's procedure is an address a program can call, compare and
- * keep, as it can with Windows 95's.
+ * keep, as it can with Windows 95's. What they send and draw is what
+ * Windows 95's did (Q10CHILD, Q11CLICK, Q12BUTN, ADR-085).
  */
 
-/* A class's style, as the stock classes have it (PROVISIONAL until measured). */
 #define CS_VREDRAW 0x0001U
 #define CS_HREDRAW 0x0002U
 #define CS_DBLCLKS 0x0008U
 #define CS_PARENTDC 0x0080U
 
+/* BUTTON's style was measured (Q12BUTN); STATIC's was not (PROVISIONAL). */
 #define STATIC_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 #define BUTTON_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
 
-/* A button's state, as BM_GETSTATE answers it. */
+/*
+ * A button's state, as BM_GETSTATE answers it. While the mouse holds it
+ * down Windows 95 also shows two bits of its own, 0x20 and 0x40, whatever
+ * the button looks like (Q12BUTN: 0x6C held, 0x68 dragged off).
+ */
 #define BST_PUSHED 0x0004U
 #define BST_FOCUS 0x0008U
+#define BUTTON_MOUSE_HELD 0x0060U
 
 #define BM_GETSTATE 0x00F2U
 #define BM_SETSTATE 0x00F3U
@@ -59,32 +65,15 @@ void user32_register_system_classes(GuiClassTable *classes)
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "BUTTON", &entry);
 }
 
-/* The window is painted again, from its own thread's next message. */
-static void redraw(uint32_t hwnd)
-{
-    GuiWindow *window = user32_window(hwnd);
-
-    if (window != NULL) {
-        user32_invalidate(window, window->window, false, false);
-        user32_queue_changed(window->owner_tid);
-    }
-}
-
 /*
  * A static control fills itself with the brush its parent answers
- * WM_CTLCOLORSTATIC with, and writes its text from its top left in the
- * colours the parent chose (PROVISIONAL until measured).
+ * WM_CTLCOLORSTATIC with and writes its text from its top left in the
+ * colours the parent chose, all over its rectangle, with no border
+ * (Q10CHILD).
  */
-static void paint_static(const GuiCall *call, uint32_t hwnd)
+static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
-    PAINTSTRUCT paint;
-    uint32_t hdc = user32_begin_paint(call, hwnd, &paint);
     uint32_t brush = 0;
-
-    if (hdc == 0) {
-        return;
-    }
-
     const GuiWindow *window = user32_window(hwnd);
 
     if (window != NULL && window->parent != 0) {
@@ -95,68 +84,31 @@ static void paint_static(const GuiCall *call, uint32_t hwnd)
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
 
-    if (window != NULL && dc != NULL && surface != NULL) {
-        GfxColor fill;
-        GuiRegion visible;
-
-        if (!gui_brush_color(brush, &fill)) {
-            fill = gui_system_color(GUI_COLOR_BTNFACE);
-        }
-
-        user32_visible(window, dc->clip, &visible);
-        user32_draw_begin(&visible);
-        gui_paint_fill(surface, &visible, window->client, fill);
-        gui_paint_text(surface, &visible, window->client.left, window->client.top, window->title,
-                       (uint32_t) strlen(window->title), dc->text_color, NULL);
-        user32_draw_end();
-    }
-
-    user32_end_paint(call, hdc);
-}
-
-static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
-                                 uint32_t wparam, uint32_t lparam)
-{
-    switch (message) {
-    case WM_PAINT:
-        paint_static(call, hwnd);
-        return 0;
-
-    case WM_NCHITTEST:
-        /* A label lets the pointer through to what is under it. */
-        return HTTRANSPARENT;
-
-    case WM_SETTEXT: {
-        uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
-        GuiWindow *window = user32_window(hwnd);
-
-        if (window != NULL) {
-            user32_invalidate(window, window->window, true, false);
-            user32_queue_changed(window->owner_tid);
-        }
-
-        return result;
-    }
-
-    default:
-        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
-    }
-}
-
-/*
- * A push button asks its parent for colours as every control does, then
- * draws itself in the system's, as Windows 95's push buttons ignore the
- * brush (PROVISIONAL until measured).
- */
-static void paint_button(const GuiCall *call, uint32_t hwnd)
-{
-    PAINTSTRUCT paint;
-    uint32_t hdc = user32_begin_paint(call, hwnd, &paint);
-
-    if (hdc == 0) {
+    if (window == NULL || dc == NULL || surface == NULL) {
         return;
     }
 
+    GfxColor fill;
+    GuiRegion visible;
+
+    if (!gui_brush_color(brush, &fill)) {
+        fill = gui_system_color(GUI_COLOR_BTNFACE);
+    }
+
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_fill(surface, &visible, window->client, fill);
+    gui_paint_text(surface, &visible, window->client.left, window->client.top, window->title,
+                   (uint32_t) strlen(window->title), dc->text_color, NULL);
+    user32_draw_end();
+}
+
+/*
+ * A button asks its parent for colours as every control does, then draws
+ * itself in the system's, as Windows 95's push buttons ignore the brush.
+ */
+static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
     const GuiWindow *window = user32_window(hwnd);
 
     if (window != NULL && window->parent != 0) {
@@ -167,18 +119,72 @@ static void paint_button(const GuiCall *call, uint32_t hwnd)
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
 
-    if (window != NULL && dc != NULL && surface != NULL) {
-        GuiRegion visible;
-
-        user32_visible(window, dc->clip, &visible);
-        user32_draw_begin(&visible);
-        gui_paint_button(surface, &visible, window->window, window->title,
-                         (window->control_state & BST_PUSHED) != 0,
-                         (window->control_state & BST_FOCUS) != 0);
-        user32_draw_end();
+    if (window == NULL || dc == NULL || surface == NULL) {
+        return;
     }
 
-    user32_end_paint(call, hdc);
+    GuiRegion visible;
+
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_button(surface, &visible, window->window, window->title,
+                     (window->control_state & BST_PUSHED) != 0,
+                     (window->control_state & BST_FOCUS) != 0);
+    user32_draw_end();
+}
+
+typedef void (*control_draw_t)(const GuiCall *call, uint32_t hwnd, uint32_t hdc);
+
+static void paint(const GuiCall *call, uint32_t hwnd, control_draw_t draw)
+{
+    PAINTSTRUCT painted;
+    uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
+
+    if (hdc != 0) {
+        draw(call, hwnd, hdc);
+        user32_end_paint(call, hdc);
+    }
+}
+
+/* A control changed redraws itself at once, not from a WM_PAINT (Q10CHILD, Q12BUTN). */
+static void draw_now(const GuiCall *call, uint32_t hwnd, control_draw_t draw)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t hdc;
+
+    if (window == NULL || !gui_window_shown(&user32_desktop()->windows, window)) {
+        return;
+    }
+
+    hdc = user32_window_dc(call, hwnd);
+    if (hdc != 0) {
+        draw(call, hwnd, hdc);
+        user32_end_paint(call, hdc);
+    }
+}
+
+static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                 uint32_t wparam, uint32_t lparam)
+{
+    switch (message) {
+    case WM_PAINT:
+        paint(call, hwnd, draw_static);
+        return 0;
+
+    case WM_NCHITTEST:
+        /* A label lets the pointer through to what is under it. */
+        return HTTRANSPARENT;
+
+    case WM_SETTEXT: {
+        uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
+
+        draw_now(call, hwnd, draw_static);
+        return result;
+    }
+
+    default:
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
+    }
 }
 
 /* Whether a point in the button's client coordinates is on it. */
@@ -192,56 +198,79 @@ static bool on_button(uint32_t hwnd, uint32_t lparam)
            y < window->client.bottom - window->client.top;
 }
 
-/* Sets or clears state bits, and repaints when that changes anything. */
-static void button_state(uint32_t hwnd, uint32_t bits, bool set)
+static uint32_t button_state(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL ? window->control_state : 0;
+}
+
+/* Sets or clears state bits; the caller redraws if the look changed. */
+static void set_button_state(uint32_t hwnd, uint32_t bits, bool set)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL) {
-        return;
-    }
-
-    uint32_t state = set ? window->control_state | bits : window->control_state & ~bits;
-
-    if (state != window->control_state) {
-        window->control_state = state;
-        redraw(hwnd);
+    if (window != NULL) {
+        window->control_state = set ? window->control_state | bits : window->control_state & ~bits;
     }
 }
 
+/* Pushed in or let out, through BM_SETSTATE, as Windows 95's button does it. */
+static void push(const GuiCall *call, uint32_t hwnd, bool pushed)
+{
+    user32_send(call, hwnd, BM_SETSTATE, pushed ? TRUE : FALSE, 0, NULL);
+}
+
 /*
- * A press takes the capture, so the button hears where the pointer goes
- * until it is released, and the focus, and pushes the button in.
+ * A press takes the focus, which draws the focus rectangle, then pushes the
+ * button in, and holds the capture so that the button hears where the
+ * pointer goes until it is released (Q12BUTN, down).
  */
 static uint32_t button_press(const GuiCall *call, uint32_t hwnd)
 {
-    user32_desktop()->capture = hwnd;
     user32_set_focus(call, hwnd);
-    button_state(hwnd, BST_PUSHED, true);
+    push(call, hwnd, true);
+    set_button_state(hwnd, BUTTON_MOUSE_HELD, true);
+    user32_desktop()->capture = hwnd;
+
+    return 0;
+}
+
+/* Under the capture, the button is pushed in only while the pointer is on it. */
+static uint32_t button_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    bool pushed = (button_state(hwnd) & BST_PUSHED) != 0;
+
+    if (user32_desktop()->capture == hwnd && on_button(hwnd, lparam) != pushed) {
+        push(call, hwnd, !pushed);
+    }
 
     return 0;
 }
 
 /*
- * A release gives the capture back and lets the button out; released on the
- * button, it tells its parent it was clicked, with its id and
- * BN_CLICKED (PROVISIONAL until measured).
+ * A release lets the button out and gives the capture back, and only then,
+ * if it was let go of over the button, tells the parent it was clicked,
+ * with its id and BN_CLICKED (Q12BUTN, up and up_out).
  */
 static uint32_t button_release(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
 {
-    User32Desktop *state = user32_desktop();
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || state->capture != hwnd) {
+    if (window == NULL || user32_desktop()->capture != hwnd) {
         return 0;
     }
 
-    bool clicked = (window->control_state & BST_PUSHED) != 0 && on_button(hwnd, lparam);
+    bool pushed = (window->control_state & BST_PUSHED) != 0;
+    bool clicked = pushed && on_button(hwnd, lparam);
     uint32_t parent = window->parent;
     uint32_t command = (window->id & 0xFFFFU) | ((uint32_t) BN_CLICKED << 16);
 
-    state->capture = 0;
-    button_state(hwnd, BST_PUSHED, false);
+    if (pushed) {
+        push(call, hwnd, false);
+    }
+    set_button_state(hwnd, BUTTON_MOUSE_HELD, false);
+    user32_release_capture(call);
 
     if (clicked && parent != 0) {
         user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
@@ -255,52 +284,49 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 {
     switch (message) {
     case WM_PAINT:
-        paint_button(call, hwnd);
+        paint(call, hwnd, draw_button);
         return 0;
 
     case WM_ERASEBKGND:
-        /* The face is drawn with the rest of the button. */
+        /* The face is drawn with the rest of the button (Q12BUTN answers 1). */
         return TRUE;
 
     case WM_SETTEXT: {
         uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
 
-        redraw(hwnd);
+        draw_now(call, hwnd, draw_button);
         return result;
     }
 
     case WM_SETFOCUS:
-        button_state(hwnd, BST_FOCUS, true);
+        set_button_state(hwnd, BST_FOCUS, true);
+        draw_now(call, hwnd, draw_button);
         return 0;
 
     case WM_KILLFOCUS:
-        button_state(hwnd, BST_FOCUS | BST_PUSHED, false);
+        set_button_state(hwnd, BST_FOCUS, false);
+        draw_now(call, hwnd, draw_button);
         return 0;
 
-    case BM_GETSTATE: {
-        const GuiWindow *window = user32_window(hwnd);
-
-        return window != NULL ? window->control_state : 0;
-    }
+    case BM_GETSTATE:
+        return button_state(hwnd);
 
     case BM_SETSTATE:
-        button_state(hwnd, BST_PUSHED, wparam != 0);
+        set_button_state(hwnd, BST_PUSHED, wparam != 0);
+        draw_now(call, hwnd, draw_button);
         return 0;
 
     case WM_LBUTTONDOWN:
         return button_press(call, hwnd);
 
     case WM_MOUSEMOVE:
-        if (user32_desktop()->capture == hwnd) {
-            button_state(hwnd, BST_PUSHED, on_button(hwnd, lparam));
-        }
-        return 0;
+        return button_track(call, hwnd, lparam);
 
     case WM_LBUTTONUP:
         return button_release(call, hwnd, lparam);
 
     case WM_CAPTURECHANGED:
-        button_state(hwnd, BST_PUSHED, false);
+        set_button_state(hwnd, BUTTON_MOUSE_HELD, false);
         return 0;
 
     default:
@@ -349,22 +375,22 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
 }
 
 /*
- * The window is sent WM_SETTEXT with the program's own string, and the
- * answer is its procedure's. Only the caller's own windows can be told
+ * The window is sent WM_SETTEXT with the program's own string. Windows 95's
+ * DefWindowProcA answers that with 0 (Q10CHILD), so the answer here is
+ * whether the window was told at all. Only the caller's own windows can be
  * (PROVISIONAL: Windows 95 sends to another thread's).
  */
 BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
 {
     GuiCall call;
-    uint32_t result = 0;
 
     gui_gateway_enter(&call, GuiOpSetWindowText);
 
-    if (!user32_send(&call, hWnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, &result)) {
-        result = 0;
-    }
+    BOOL told = user32_send(&call, hWnd, WM_SETTEXT, 0, (uint32_t) (uintptr_t) lpString, NULL)
+                    ? TRUE
+                    : FALSE;
 
     gui_gateway_leave(&call);
 
-    return result != 0 ? TRUE : FALSE;
+    return told;
 }

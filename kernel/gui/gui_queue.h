@@ -26,9 +26,9 @@ extern "C" {
  * GetMessageA takes them in the order Windows 95 was measured handing them
  * out (Q04QUIT, Q05TIMER): posted messages first, window and thread messages
  * together in the order they were posted, then the quit, then a paint, then a
- * timer. Pointer input comes after posted messages and before the quit
- * (PROVISIONAL until measured). A quit is retrieved once; of two posted before, the first code
- * wins. A timer that fell behind fires once, not once per period it missed.
+ * timer. Pointer input comes after the quit and before a paint (Q11CLICK). A quit is retrieved
+ * once; of two posted before, the first code wins. A timer that fell behind fires once, not once
+ * per period it missed.
  */
 #define GUI_QUEUE_POSTED_CAPACITY 64U
 #define GUI_QUEUE_TIMER_CAPACITY 16U

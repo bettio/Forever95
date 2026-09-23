@@ -152,23 +152,6 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
     }
 }
 
-void user32_queue_input(const GuiWindow *window, const MSG *input)
-{
-    GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, true);
-
-    if (queue == NULL) {
-        return;
-    }
-
-    gui_lock();
-    bool queued = gui_queue_input(queue, input);
-    gui_unlock();
-
-    if (queued) {
-        wake(queue);
-    }
-}
-
 /* Where the pointer is now, for a message made rather than posted. */
 static POINT pointer_now(void)
 {
@@ -274,6 +257,8 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
         if (deliver_notice(&call, queue)) {
             continue;
         }
+
+        user32_claim_input(&call, queue);
 
         gui_lock();
         bool taken = gui_queue_take(queue, &user32_desktop()->windows, &filter, scheduler_ticks(),

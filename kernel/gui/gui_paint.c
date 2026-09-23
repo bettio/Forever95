@@ -182,22 +182,31 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
     }
 }
 
-/* Where the focus rectangle sits, inside the button's edges. */
-#define BUTTON_FOCUS_INSET 4
+/* Where the focus rectangle sits, inside the button's edges (Q12BUTN). */
+#define BUTTON_FOCUS_INSET 3
 
-/* Every other pixel, as the dotted rectangle of the focus is drawn. */
-static void dotted_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color)
+static void dot(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, GfxColor color)
 {
-    for (int32_t x = rect.left; x < rect.right; x += 2) {
-        gfx_fill_rect(surface, clip, gfx_rect(x, rect.top, x + 1, rect.top + 1), color);
-        if (((x - rect.left) + (rect.bottom - 1 - rect.top)) % 2 == 0) {
-            gfx_fill_rect(surface, clip, gfx_rect(x, rect.bottom - 1, x + 1, rect.bottom), color);
+    gfx_fill_rect(surface, clip, gfx_rect(x, y, x + 1, y + 1), color);
+}
+
+/*
+ * The focus rectangle's dots fall on even offsets from the button's top
+ * left along every edge, as Windows 95 drew them (Q12BUTN).
+ */
+static void dotted_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, int32_t origin_x,
+                        int32_t origin_y, GfxColor color)
+{
+    for (int32_t x = rect.left; x < rect.right; x++) {
+        if ((x - origin_x) % 2 == 0) {
+            dot(surface, clip, x, rect.top, color);
+            dot(surface, clip, x, rect.bottom - 1, color);
         }
     }
-    for (int32_t y = rect.top; y < rect.bottom; y += 2) {
-        gfx_fill_rect(surface, clip, gfx_rect(rect.left, y, rect.left + 1, y + 1), color);
-        if (((y - rect.top) + (rect.right - 1 - rect.left)) % 2 == 0) {
-            gfx_fill_rect(surface, clip, gfx_rect(rect.right - 1, y, rect.right, y + 1), color);
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        if ((y - origin_y) % 2 == 0) {
+            dot(surface, clip, rect.left, y, color);
+            dot(surface, clip, rect.right - 1, y, color);
         }
     }
 }
@@ -234,7 +243,7 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
         dotted_rect(surface, &limit,
                     gfx_rect(outer.left + BUTTON_FOCUS_INSET, outer.top + BUTTON_FOCUS_INSET,
                              outer.right - BUTTON_FOCUS_INSET, outer.bottom - BUTTON_FOCUS_INSET),
-                    gui_system_color(GUI_COLOR_BTNTEXT));
+                    outer.left, outer.top, gui_system_color(GUI_COLOR_BTNTEXT));
     }
 }
 

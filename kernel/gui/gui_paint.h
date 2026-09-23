@@ -97,7 +97,8 @@ void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char 
  *
  * Raised, the outer edge is white above and left and black below and right,
  * the inner one light and shadow grey. Pushed, the edges are sunken and the
- * label moves a pixel down and right (PROVISIONAL until measured).
+ * label moves a pixel down and right. The focus rectangle is three pixels
+ * in (Q10CHILD, Q12BUTN).
  */
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
                       bool pushed, bool focused);

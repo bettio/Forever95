@@ -194,8 +194,9 @@ bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
 
 bool gui_update_pending(const GuiWindow *window)
 {
-    return window->frame_dirty || (window->update.right > window->update.left &&
-                                   window->update.bottom > window->update.top);
+    return window->frame_dirty || window->frame_whole ||
+           (window->update.right > window->update.left &&
+            window->update.bottom > window->update.top);
 }
 
 static bool in_range(const GuiFilter *filter, uint32_t message)
@@ -301,16 +302,16 @@ bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
         return true;
     }
 
-    if (take_input(queue, filter, out)) {
-        *input_out = true;
-        return true;
-    }
-
     if (queue->quit && in_range(filter, WM_QUIT)) {
         queue->quit = false;
         out->message = WM_QUIT;
         out->wParam = queue->quit_code;
         out->time = time;
+        return true;
+    }
+
+    if (take_input(queue, filter, out)) {
+        *input_out = true;
         return true;
     }
 

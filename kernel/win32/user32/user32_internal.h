@@ -19,6 +19,7 @@ extern "C" {
 #include "gui_dc.h"
 #include "gui_gateway.h"
 #include "gui_input.h"
+#include "gui_queue.h"
 #include "gui_window.h"
 #include "surface.h"
 
@@ -37,6 +38,8 @@ typedef struct User32Desktop
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;
+    /* Pointer input waiting for the thread whose window it turns out to be for. */
+    GuiInputQueue input;
     /* Drawn once the pointer has first been heard from (ADR-084). */
     GfxCursor cursor;
 } User32Desktop;
@@ -79,6 +82,12 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
  */
 void user32_end_paint(const GuiCall *call, uint32_t hdc);
 
+/*
+ * A DC over the whole of a window's client, for drawing outside a paint, as
+ * a control redraws itself at once; user32_end_paint gives it back.
+ */
+uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd);
+
 /**
  * @brief Repaint what a window leaves showing where it was
  *
@@ -92,11 +101,17 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc);
  * @param except A window that is not told, having just been repainted
  *               whole because it moved; 0 for none
  */
-void user32_uncover(const GuiCall *call, RECT area, uint32_t except);
+/*
+ * An area of the screen a window no longer covers, because it was hidden,
+ * destroyed or moved: every window below it that shows there repaints it.
+ * @p gone is the window that went, or 0 when it is gone already.
+ */
+void user32_uncover(const GuiCall *call, RECT area, uint32_t gone);
 
 /*
  * Add what an area of the screen covers of a window's client to its update
- * region, and with @p children the same for every visible child, and theirs.
+ * region, and with @p children the same for every visible child it reaches,
+ * and theirs, whose whole frame is then owed too.
  */
 void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children);
 
@@ -199,8 +214,8 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 /* Tell a child's parents about it, as WM_PARENTNOTIFY does. */
 void user32_notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam);
 
-/* Queue raw pointer input for the thread that owns its window. */
-void user32_queue_input(const GuiWindow *window, const MSG *input);
+/* Take the front of the system's input, if it is for one of the caller's windows. */
+void user32_claim_input(const GuiCall *call, GuiQueue *queue);
 
 /* Make raw input into what its window is told, on the window's own thread. */
 bool user32_cook_input(const GuiCall *call, MSG *message);
@@ -211,6 +226,16 @@ bool user32_cook_input(const GuiCall *call, MSG *message);
  */
 void user32_draw_begin(const GuiRegion *region);
 void user32_draw_end(void);
+
+/*
+ * What is under the pointer has changed: a move to where it already is
+ * goes in behind the input already waiting, as Windows 95 makes one after
+ * a window is raised or the capture let go (Q11CLICK, Q12BUTN).
+ */
+void user32_pointer_moved_under(void);
+
+/* Let go of the capture, telling the window that held it. */
+void user32_release_capture(const GuiCall *call);
 
 /* Put the cursor where the pointer is now. */
 void user32_move_cursor(void);
@@ -224,9 +249,6 @@ void user32_register_system_classes(GuiClassTable *classes);
 /* DefWindowProcA, for USER32's own procedures to fall back on. */
 uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                 uint32_t wparam, uint32_t lparam);
-
-/* Draw a window's caption again from the title it holds, asking it nothing. */
-void user32_paint_caption(const GuiCall *call, uint32_t hwnd);
 
 #ifdef __cplusplus
 }

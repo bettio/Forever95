@@ -76,6 +76,12 @@ typedef struct GuiWindow
      * WM_NCPAINT first (Q09EXPOS, child_runs).
      */
     bool frame_dirty;
+    /*
+     * The whole frame is owed: the next BeginPaint sends WM_NCPAINT(1), as a
+     * child's first paint and a child invalidated with its parent do
+     * (Q10CHILD, Q11CLICK), even with no frame to draw.
+     */
+    bool frame_whole;
 } GuiWindow;
 
 typedef struct GuiWindows

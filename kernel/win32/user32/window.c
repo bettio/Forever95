@@ -23,6 +23,7 @@
 #define SWP_SHOWING_FIRST 0x0043U
 #define SWP_SHOWING_SECOND 0x0003U
 #define SWP_SHOWN 0x1847U
+#define SWP_NOZORDER 0x0004U
 #define SWP_HIDING 0x0083U
 #define SWP_HIDDEN 0x1887U
 #define SWP_RAISED 0x1803U
@@ -65,6 +66,7 @@ User32Desktop *user32_desktop(void)
 
         gui_pointer_init(&desktop.pointer, bounds);
         gfx_cursor_init(&desktop.cursor, gfx_cursor_arrow());
+        gui_input_queue_init(&desktop.input);
         desktop_ready = true;
 
         GfxSurface *surface = user32_surface();
@@ -369,8 +371,8 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
 }
 
-/* What of a window is covered: its rectangle less what shows of it. */
-static RECT covered_bounds(const GuiWindow *window, bool *frame_covered_out)
+/* What of a window is covered, as the bounding box of its rectangle less what shows of it. */
+static RECT covered_bounds(const GuiWindow *window)
 {
     GuiRegion shown;
     GuiRegion covered;
@@ -382,18 +384,16 @@ static RECT covered_bounds(const GuiWindow *window, bool *frame_covered_out)
         gui_region_subtract(&covered, shown.rects[index]);
     }
 
-    GuiRegion frame = covered;
-
-    gui_region_subtract(&frame, window->client);
-    *frame_covered_out = !gui_region_is_empty(&frame);
-
     return gui_region_bounds(&covered);
 }
 
 /*
- * A click activates the window it lands in, as SetActiveWindow would: the
- * foreground window gives way, the clicked one is raised and told, and what
- * was covered of it is drawn again at once (PROVISIONAL until measured).
+ * A click activates the window it lands in, as Windows 95 hands the
+ * foreground on (Q11CLICK, click_a): the foreground window gives way; the
+ * clicked one is asked for its palette and raised, its frame drawn active
+ * and whole and what was covered of it erased, all before it is told it is
+ * active, by WA_CLICKACTIVE. What was covered is painted from its next
+ * WM_PAINT. The pointer then moves over what has changed under it.
  */
 void user32_activate(const GuiCall *call, uint32_t hwnd)
 {
@@ -419,23 +419,28 @@ void user32_activate(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    bool frame_covered = false;
-    RECT covered = covered_bounds(window, &frame_covered);
+    RECT covered = covered_bounds(window);
 
-    gain_foreground(call, hwnd, previous, previous_tid, WA_CLICKACTIVE);
-
-    window = user32_window(hwnd);
-    if (window == NULL) {
-        return;
-    }
-
+    gui_window_raise(&state->windows, window);
+    window->active = true;
     if (!gui_rect_is_empty(covered)) {
         user32_invalidate(window, covered, true, true);
-        window->frame_dirty = window->frame_dirty || frame_covered;
-        user32_repair_now(call, hwnd);
+    }
+    window->frame_dirty = false;
+    window->frame_whole = false;
+    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+
+    window = user32_window(hwnd);
+    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
     }
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+    gain_foreground(call, hwnd, previous, previous_tid, WA_CLICKACTIVE);
+    user32_pointer_moved_under();
 }
 
 void user32_set_focus(const GuiCall *call, uint32_t hwnd)
@@ -520,6 +525,14 @@ static void show(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
+    /*
+     * A window already on top keeps its place: SWP_NOZORDER is in what it is
+     * told afterwards only then (Q11CLICK, where it was not; Q01CREAT).
+     */
+    uint32_t shown_flags = shown != NULL && gui_window_depth(&state->windows, shown) == 0
+                               ? SWP_SHOWN
+                               : SWP_SHOWN & ~SWP_NOZORDER;
+
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
 
@@ -562,7 +575,7 @@ static void show(const GuiCall *call, uint32_t hwnd)
         }
     }
 
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN);
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, shown_flags);
 
     window = user32_window(hwnd);
     if (window == NULL) {
@@ -592,7 +605,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
 
     window->visible = false;
     if (was_shown) {
-        user32_uncover(call, window->window, 0);
+        user32_uncover(call, window->window, hwnd);
     }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
     hand_on_foreground(call, hwnd);
@@ -739,7 +752,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 
             window->visible = false;
             if (was_shown) {
-                user32_uncover(call, window->window, 0);
+                user32_uncover(call, window->window, hwnd);
             }
         }
 
@@ -751,6 +764,54 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
     free_family(call, hwnd);
 
     return true;
+}
+
+/* A new child's size and place, then its parents' notice of it (Q10CHILD). */
+static void announce_child(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    RECT client = as_placed(window, window->client);
+
+    user32_send(call, hwnd, WM_SIZE, 0,
+                pack(client.right - client.left, client.bottom - client.top), NULL);
+    user32_send(call, hwnd, WM_MOVE, 0, pack(client.left, client.top), NULL);
+    notify_parents(call, hwnd, WM_CREATE);
+}
+
+/*
+ * A child created visible under a parent that is not shown yet is only told
+ * WM_SHOWWINDOW; it is drawn, frame first, when its parent is (Q10CHILD).
+ * Under a parent already on the screen it is shown as ShowWindow shows a
+ * child (PROVISIONAL: never measured).
+ */
+static void show_new_child(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
+
+    if (parent != NULL && gui_window_shown(&user32_desktop()->windows, parent)) {
+        show_child(call, hwnd);
+        return;
+    }
+
+    user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
+
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->visible = true;
+        window->frame_whole = true;
+        user32_invalidate(window, window->window, true, true);
+    }
 }
 
 /* A resource number is a name whose upper sixteen bits are zero. */
@@ -850,8 +911,9 @@ static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent
  * The messages CreateWindowExA sends a top-level window, and only those:
  * WM_GETMINMAXINFO, WM_NCCREATE, WM_NCCALCSIZE and WM_CREATE, the last two
  * with one CREATESTRUCTA at one address (Q01CREAT). A child is not asked for
- * its limits, and its parent hears of it once it exists (PROVISIONAL until
- * measured). The window may be destroyed by any of them, so it is looked up
+ * its limits, is told its size and place after WM_CREATE, and then its
+ * parent hears of it (Q10CHILD). WM_NCCALCSIZE's rectangle is on the screen
+ * for both. The window may be destroyed by any of them, so it is looked up
  * again after each.
  */
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -947,7 +1009,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
         .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
         .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
     };
-    RECT proposed = asked;
+    RECT proposed = placed;
 
     if (parent == NULL) {
         user32_send_with(&call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
@@ -973,11 +1035,15 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
     }
 
     if (user32_window(hwnd) != NULL && parent != NULL) {
-        notify_parents(&call, hwnd, WM_CREATE);
+        announce_child(&call, hwnd);
     }
 
     if (user32_window(hwnd) != NULL && (dwStyle & WS_VISIBLE) != 0) {
-        show(&call, hwnd);
+        if (parent != NULL) {
+            show_new_child(&call, hwnd);
+        } else {
+            show(&call, hwnd);
+        }
     }
 
     gui_gateway_leave(&call);

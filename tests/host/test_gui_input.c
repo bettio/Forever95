@@ -99,8 +99,8 @@ static void test_pointer(void)
     place.u.absolute.y = (uint16_t) ((99U * 65536U + 32768U) / 480U);
     gui_pointer_apply(&pointer, &place, screen);
     host_expect("the middle of a pixel is that pixel", pointer.x == 134 && pointer.y == 99);
-    host_expect("again is nothing",
-                gui_pointer_apply(&pointer, &place, screen) == GuiPointerNothing);
+    host_expect("placed there again, it is still a move",
+                gui_pointer_apply(&pointer, &place, screen) == GuiPointerMoved);
 
     host_expect_u32("a move is WM_MOUSEMOVE", gui_pointer_message(GuiPointerMoved), WM_MOUSEMOVE);
     host_expect_u32("a press WM_LBUTTONDOWN", gui_pointer_message(GuiPointerPressed),
@@ -163,8 +163,52 @@ static void test_hit(void)
                 gui_window_from_point(&windows, 300, 250) == NULL);
 }
 
+static GuiInputRecord record(uint32_t message, int32_t x)
+{
+    GuiInputRecord made = {message, x, 0, 0, 0};
+
+    return made;
+}
+
+/* The system's queue keeps order, merges moves in a row and drops the newest when full. */
+static void test_system_queue(void)
+{
+    GuiInputQueue queue;
+    GuiInputRecord made;
+
+    gui_input_queue_init(&queue);
+    host_expect("empty", gui_input_queue_peek(&queue) == NULL);
+
+    made = record(WM_MOUSEMOVE, 1);
+    gui_input_queue_push(&queue, &made);
+    made = record(WM_MOUSEMOVE, 2);
+    gui_input_queue_push(&queue, &made);
+    made = record(WM_LBUTTONDOWN, 2);
+    gui_input_queue_push(&queue, &made);
+    made = record(WM_MOUSEMOVE, 3);
+    gui_input_queue_push(&queue, &made);
+
+    host_expect("two moves in a row are one, the later",
+                gui_input_queue_peek(&queue)->message == WM_MOUSEMOVE &&
+                    gui_input_queue_peek(&queue)->x == 2);
+    gui_input_queue_pop(&queue);
+    host_expect("then the press", gui_input_queue_peek(&queue)->message == WM_LBUTTONDOWN);
+    gui_input_queue_pop(&queue);
+    host_expect("a move after a press is its own", gui_input_queue_peek(&queue)->x == 3);
+    gui_input_queue_pop(&queue);
+    host_expect("and then nothing", gui_input_queue_peek(&queue) == NULL);
+
+    for (uint32_t index = 0; index < GUI_INPUT_QUEUE_CAPACITY + 3; index++) {
+        made = record(index % 2 == 0 ? WM_LBUTTONDOWN : WM_LBUTTONUP, (int32_t) index);
+        gui_input_queue_push(&queue, &made);
+    }
+    host_expect_u32("full, the newest are lost", queue.dropped, 3);
+    host_expect("the oldest kept", gui_input_queue_peek(&queue)->x == 0);
+}
+
 void test_gui_input(void)
 {
     test_pointer();
     test_hit();
+    test_system_queue();
 }

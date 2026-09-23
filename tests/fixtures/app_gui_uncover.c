@@ -300,7 +300,8 @@ static const Entry show_a[] = {
     {'a', WM_NCPAINT, WHOLE},
     {'a', WM_GETTEXT, 0},
     {'a', WM_ERASEBKGND, 0},
-    {'a', WM_WINDOWPOSCHANGED, 0x1847},
+    /* Not 0x1847: b was made after a, so a was not on top (setup 21). */
+    {'a', WM_WINDOWPOSCHANGED, 0x1843},
     {'a', WM_SIZE, 0},
     {'a', WM_MOVE, 0},
     {'a', WM_PAINT, 0},
@@ -324,7 +325,8 @@ static const Entry show_b[] = {
     {'b', WM_NCPAINT, WHOLE},
     {'b', WM_GETTEXT, 0},
     {'b', WM_ERASEBKGND, 0},
-    {'b', WM_WINDOWPOSCHANGED, 0x1847},
+    /* Nor was b, once a had been shown and raised (setup 40). */
+    {'b', WM_WINDOWPOSCHANGED, 0x1843},
     {'b', WM_SIZE, 0},
     {'b', WM_MOVE, 0},
     {'b', WM_PAINT, 0},

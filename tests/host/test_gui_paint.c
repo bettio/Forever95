@@ -278,9 +278,11 @@ static void test_button(void)
 
     reset();
     gui_paint_button(&surface, &visible, rect, "", false, true);
-    expect_pixel("the focus rectangle starts four in", 104, 104, BLACK);
-    expect_pixel("dotted", 105, 104, LIGHT);
-    expect_pixel("down its left side too", 104, 106, BLACK);
+    expect_pixel("the focus rectangle is three in, its dots on even offsets", 104, 103, BLACK);
+    expect_pixel("dotted", 105, 103, LIGHT);
+    expect_pixel("down its left side too", 103, 104, BLACK);
+    expect_pixel("and on its right, at 136 in", 236, 104, BLACK);
+    expect_pixel("and its bottom, at 28 down", 104, 128, BLACK);
 
     GuiRegion corner;
 

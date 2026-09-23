@@ -262,8 +262,9 @@ static void input(uint32_t hwnd, uint32_t message, int32_t x, int32_t y)
 }
 
 /*
- * Input comes after posted messages and before the quit; a move after a move
- * to one window replaces it; a full queue drops the newest.
+ * Input comes after posted messages and the quit, and before a paint
+ * (Q11CLICK); a move after a move to one window replaces it; a full queue
+ * drops the newest.
  */
 static void test_input(void)
 {
@@ -283,6 +284,7 @@ static void test_input(void)
     post(window->hwnd, MARK, 1);
 
     host_expect("the posted message first", take(&anything, 0, &message) == MARK);
+    host_expect("then the quit", take(&anything, 0, &message) == WM_QUIT);
     host_expect("then the input, marked raw",
                 gui_queue_take(&queue, &windows, &anything, 0, 0, &message, &raw) &&
                     message.message == WM_MOUSEMOVE && raw);
@@ -291,7 +293,6 @@ static void test_input(void)
                 take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 2);
     host_expect("a move after a press is its own",
                 take(&anything, 0, &message) == WM_MOUSEMOVE && message.pt.x == 3);
-    host_expect("then the quit", take(&anything, 0, &message) == WM_QUIT);
     host_expect("then the paint", take(&anything, 0, &message) == WM_PAINT);
 
     GuiWindow *other = visible_window(TID);

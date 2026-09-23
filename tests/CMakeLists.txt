@@ -3764,6 +3764,12 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q04QUIT
         "ab3e7da42cfb3daae8cb2f64b9297142504dcca57b62f2eba481979e11e76db9"
         ${probe_environment})
+    # Clicks made by the probe itself with mouse_event, in absolute
+    # coordinates: every hit test, activation, cursor, notification and
+    # button command a click caused on Windows 95, held line for line.
+    forever95_add_w95t_test(Q11CLICK
+        "738faf650af6aa93852905fc8a843003b269d15373d081292f9f5d9e8c02afc4"
+        ${probe_environment})
 else()
     forever95_add_qemu_test(
         NAME pe.gui_program

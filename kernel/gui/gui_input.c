@@ -62,11 +62,8 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
         int32_t y =
             screen.top + (int32_t) (((uint32_t) event->u.absolute.y * (uint32_t) height) >> 16);
 
+        /* Placed where it already is, it still moves (Q11CLICK, click_a). */
         pointer->seen = true;
-        if (x == pointer->x && y == pointer->y) {
-            return GuiPointerNothing;
-        }
-
         pointer->x = x;
         pointer->y = y;
         return GuiPointerMoved;
@@ -88,6 +85,49 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
 
     default:
         return GuiPointerNothing;
+    }
+}
+
+void gui_input_queue_init(GuiInputQueue *queue)
+{
+    queue->head = 0;
+    queue->count = 0;
+    queue->dropped = 0;
+}
+
+bool gui_input_queue_push(GuiInputQueue *queue, const GuiInputRecord *record)
+{
+    if (record->message == WM_MOUSEMOVE && queue->count != 0) {
+        GuiInputRecord *tail =
+            &queue->records[(queue->head + queue->count - 1) % GUI_INPUT_QUEUE_CAPACITY];
+
+        if (tail->message == WM_MOUSEMOVE) {
+            *tail = *record;
+            return true;
+        }
+    }
+
+    if (queue->count == GUI_INPUT_QUEUE_CAPACITY) {
+        queue->dropped++;
+        return false;
+    }
+
+    queue->records[(queue->head + queue->count) % GUI_INPUT_QUEUE_CAPACITY] = *record;
+    queue->count++;
+
+    return true;
+}
+
+const GuiInputRecord *gui_input_queue_peek(const GuiInputQueue *queue)
+{
+    return queue->count != 0 ? &queue->records[queue->head] : NULL;
+}
+
+void gui_input_queue_pop(GuiInputQueue *queue)
+{
+    if (queue->count != 0) {
+        queue->head = (queue->head + 1) % GUI_INPUT_QUEUE_CAPACITY;
+        queue->count--;
     }
 }
 

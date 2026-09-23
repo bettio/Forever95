@@ -93,7 +93,8 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
         if (child == NULL) {
             return;
         }
-        if (child->visible) {
+        if (child->visible && !gui_rect_is_empty(gui_rect_intersect(area, child->window))) {
+            child->frame_whole = true;
             user32_invalidate(child, area, erase, true);
         }
     }
@@ -135,7 +136,11 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
         return;
     }
 
-    ask_title(call, hwnd, title, sizeof(title));
+    /* Only a caption shows the title, so only a window with one is asked for it (Q11CLICK). */
+    title[0] = '\0';
+    if ((window->style & WS_CAPTION) == WS_CAPTION) {
+        ask_title(call, hwnd, title, sizeof(title));
+    }
 
     window = user32_window(hwnd);
     GfxSurface *surface = user32_surface();
@@ -158,25 +163,6 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     user32_draw_end();
 }
 
-void user32_paint_caption(const GuiCall *call, uint32_t hwnd)
-{
-    const GuiWindow *window = user32_window(hwnd);
-    GfxSurface *surface = user32_surface();
-
-    (void) call;
-    if (window == NULL || surface == NULL ||
-        !gui_window_shown(&user32_desktop()->windows, window)) {
-        return;
-    }
-
-    GuiRegion visible;
-
-    user32_visible(window, window->window, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_caption(surface, window, window->title, window->active, &visible);
-    user32_draw_end();
-}
-
 /*
  * A DC over the part of the client that needs painting, clipped to the
  * screen. What covers the window is taken out at each drawing call instead,
@@ -193,6 +179,19 @@ static GuiDc *paint_dc(const GuiCall *call, const GuiWindow *window, RECT client
 
     return gui_dc_create(&user32_desktop()->dcs, call->context.pid, call->context.tid, window->hwnd,
                          window->client.left, window->client.top, clip);
+}
+
+uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->owner_tid != call->context.tid) {
+        return 0;
+    }
+
+    GuiDc *dc = paint_dc(call, window, client_size(window));
+
+    return dc != NULL ? dc->hdc : 0;
 }
 
 bool user32_erase(const GuiCall *call, uint32_t hwnd)
@@ -231,9 +230,12 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
         return 0;
     }
 
-    if (window->frame_dirty) {
+    if (window->frame_whole || window->frame_dirty) {
+        uint32_t region = window->frame_whole ? 1 : NCPAINT_PART_REGION;
+
+        window->frame_whole = false;
         window->frame_dirty = false;
-        user32_send(call, hwnd, WM_NCPAINT, NCPAINT_PART_REGION, 0, NULL);
+        user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
 
         window = user32_window(hwnd);
         if (window == NULL) {
@@ -298,19 +300,6 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     }
 }
 
-/*
- * Every window the area now shows gets what it shows of the area added to
- * its update region, which is reported as its bounding box, with an erase;
- * a window whose frame shows there is marked for WM_NCPAINT too. The whole
- * state changes before any window is told, since telling one calls into its
- * program.
- *
- * Windows 95 tells a window of the calling thread at once, from inside the
- * operation that uncovered it (Q09EXPOS, destroy_b), and one whose thread is
- * elsewhere, as when the covering process exited, when it next paints
- * (child_runs). A thread that is not running cannot be called into, so every
- * other thread's window is told the second way (ADR-077).
- */
 /* Whether @p window is @p ancestor or sits on it. */
 static bool within(GuiWindows *windows, const GuiWindow *window, uint32_t ancestor)
 {
@@ -323,11 +312,27 @@ static bool within(GuiWindows *windows, const GuiWindow *window, uint32_t ancest
     return false;
 }
 
-void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
+/*
+ * Every window below the one that went that the area now shows gets what
+ * it shows of the area added to its update region, which is reported as its
+ * bounding box, with an erase; a window whose frame shows there is marked
+ * for WM_NCPAINT too. The whole state changes before any window is told,
+ * since telling one calls into its program.
+ *
+ * Windows 95 tells a window of the calling thread at once, from inside the
+ * operation that uncovered it (Q09EXPOS, destroy_b), and one whose thread is
+ * elsewhere, as when the covering process exited, when it next paints
+ * (child_runs). A thread that is not running cannot be called into, so every
+ * other thread's window is told the second way (ADR-077).
+ */
+void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t uncovered[GUI_WINDOW_CAPACITY];
     uint32_t uncovered_count = 0;
+    const GuiWindow *gone_window = gone != 0 ? user32_window(gone) : NULL;
+    uint32_t gone_depth =
+        gone_window != NULL ? gui_window_depth(windows, gui_window_root(windows, gone_window)) : 0;
 
     user32_paint_desktop(area);
 
@@ -337,7 +342,9 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
         GuiRegion shown;
         GuiRegion frame;
 
-        if (except != 0 && within(windows, window, except)) {
+        /* A window above the one that went was never covered by it (Q11CLICK, destroy). */
+        if (gui_window_depth(windows, gui_window_root(windows, window)) < gone_depth ||
+            (gone != 0 && within(windows, window, gone))) {
             continue;
         }
 

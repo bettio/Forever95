@@ -42,6 +42,57 @@ typedef enum
     GuiPointerReleased,
 } gui_pointer_change_t;
 
+/*
+ * The system's queue of pointer input (ADR-083). Each record is a move or
+ * a left button change where the pointer was when it happened; which window
+ * it is for is decided only when a thread takes it, as Windows 95 decides
+ * it at the head of its system queue, so a capture taken by one message
+ * holds for the next (Q11CLICK, press_out). A move after a move replaces
+ * it; when the queue is full the newest is lost and counted.
+ */
+#define GUI_INPUT_QUEUE_CAPACITY 64U
+
+typedef struct GuiInputRecord
+{
+    /* WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP. */
+    uint32_t message;
+    int32_t x;
+    int32_t y;
+    /* The MK_* bits held after it. */
+    uint32_t keys;
+    uint32_t time;
+} GuiInputRecord;
+
+typedef struct GuiInputQueue
+{
+    GuiInputRecord records[GUI_INPUT_QUEUE_CAPACITY];
+    uint32_t head;
+    uint32_t count;
+    uint32_t dropped;
+} GuiInputQueue;
+
+/**
+ * @brief Empty the queue
+ */
+void gui_input_queue_init(GuiInputQueue *queue);
+
+/**
+ * @brief Add a record behind the others, or in place of a move at the back
+ *
+ * @return false when the queue was full and the record is lost
+ */
+bool gui_input_queue_push(GuiInputQueue *queue, const GuiInputRecord *record);
+
+/**
+ * @brief The record at the front, or NULL
+ */
+const GuiInputRecord *gui_input_queue_peek(const GuiInputQueue *queue);
+
+/**
+ * @brief Drop the record at the front
+ */
+void gui_input_queue_pop(GuiInputQueue *queue);
+
 /**
  * @brief Put the pointer in the middle of the screen, nothing held
  */
@@ -50,9 +101,10 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen);
 /**
  * @brief Follow one device event
  *
- * A move that ends where the pointer already was changes nothing, and
- * neither does a key or another button than the left. A place given
- * absolutely is the pixel its fraction of the screen falls in.
+ * A relative move that ends where the pointer already was changes nothing,
+ * and neither does a key or another button than the left. A place given
+ * absolutely is the pixel its fraction of the screen falls in, and is a
+ * move even when the pointer is there already, as Windows 95 makes one.
  *
  * @return What happened that a window should hear about
  */

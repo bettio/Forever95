@@ -138,8 +138,9 @@ static void on_paint(const GuiCall *call, uint32_t hwnd)
  * setup 35-36); another application's lost it when it lost the foreground.
  */
 /*
- * The title is kept, and a caption on the screen is drawn again with it
- * (PROVISIONAL until measured).
+ * The title is kept, and a caption on the screen is drawn again, asking the
+ * window for its title as the frame always does. Windows 95 answers 0
+ * (Q10CHILD).
  */
 static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t text)
 {
@@ -151,10 +152,10 @@ static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd
 
     if (gui_window_shown(&user32_desktop()->windows, window) &&
         (window->style & WS_CAPTION) == WS_CAPTION) {
-        user32_paint_caption(call, hwnd);
+        user32_paint_nonclient(call, hwnd, true);
     }
 
-    return TRUE;
+    return 0;
 }
 
 /*
@@ -232,16 +233,14 @@ static uint32_t ask_parent(const GuiCall *call, const GuiWindow *window, uint32_
 }
 
 /*
- * The parent is asked first, as Win32's is; either way the cursor is the
- * arrow, the one shape there is so far, and the message is answered as
- * handled.
+ * The parent is asked first, and its TRUE is the answer; otherwise the
+ * cursor is set, to the arrow, the one shape there is so far, and the
+ * answer is 0, as Windows 95's (Q11CLICK).
  */
 static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                              uint32_t lparam)
 {
-    (void) ask_parent(call, window, WM_SETCURSOR, wparam, lparam);
-
-    return TRUE;
+    return ask_parent(call, window, WM_SETCURSOR, wparam, lparam) != 0 ? TRUE : 0;
 }
 
 /*
