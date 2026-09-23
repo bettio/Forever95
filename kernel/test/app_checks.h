@@ -506,6 +506,20 @@
 #define APP_GUI_MOUSE_RELEASED_OFF 0x0040
 
 /*
+ * The gui.click_activate test (TG25): two processes' windows, the lower one
+ * clicked by the host. The lower one reports ACTIVATED, APP_BACK, PRESSED,
+ * REPAINTED and STACKED (on top); the upper one LEFT_APP, DEACTIVATED and
+ * STACKED (not on top).
+ */
+#define APP_GUI_CLICK_ACTIVATED 0x0001
+#define APP_GUI_CLICK_APP_BACK 0x0002
+#define APP_GUI_CLICK_PRESSED 0x0004
+#define APP_GUI_CLICK_REPAINTED 0x0008
+#define APP_GUI_CLICK_STACKED 0x0010
+#define APP_GUI_CLICK_LEFT_APP 0x0020
+#define APP_GUI_CLICK_DEACTIVATED 0x0040
+
+/*
  * The gui.mvp2 tests (TG23): two processes' windows overlapping. Both roles
  * report CLASS and PAINTED. The upper window reports FOUND_OTHER,
  * POSTED_OTHER, OTHER_KEPT, ON_TOP and INVALIDATED_OTHER; the lower one

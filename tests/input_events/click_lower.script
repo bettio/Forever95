@@ -1,0 +1,4 @@
+# From the middle of the screen, 320,240, to 100,100: in the lower window's
+# client, which starts at 44,63, and clear of the upper window at 200,120.
+move -220 -140
+click left

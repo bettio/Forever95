@@ -173,6 +173,8 @@
 #define GUI_CLICK_SUITE "gui.click"
 #define GUI_MOUSE_EVENT_SUITE "gui.mouse_event"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
+#define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
+#define GUI_CLICK_ACTIVATE_SCENE "click_activate"
 #define GUI_CLICK_SCENE "click"
 #define GUI_CLICK_TITLE_SIZE 128U
 
@@ -6099,6 +6101,81 @@ static void run_gui_click_checks(const SuiteContext *context, bool held)
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+static const StatusCheck click_lower_checks[] = {
+    {"click_lower_activated", APP_GUI_CLICK_ACTIVATED},
+    {"click_lower_app_back", APP_GUI_CLICK_APP_BACK},
+    {"click_lower_pressed", APP_GUI_CLICK_PRESSED},
+    {"click_lower_repainted", APP_GUI_CLICK_REPAINTED},
+    {"click_lower_on_top", APP_GUI_CLICK_STACKED},
+};
+
+#define CLICK_LOWER_CHECKS_LEN (sizeof(click_lower_checks) / sizeof(click_lower_checks[0]))
+
+static const StatusCheck click_upper_checks[] = {
+    {"click_upper_left_app", APP_GUI_CLICK_LEFT_APP},
+    {"click_upper_deactivated", APP_GUI_CLICK_DEACTIVATED},
+    {"click_upper_below", APP_GUI_CLICK_STACKED},
+};
+
+#define CLICK_UPPER_CHECKS_LEN (sizeof(click_upper_checks) / sizeof(click_upper_checks[0]))
+
+/*
+ * Two processes' windows, the lower one clicked by the host where the upper
+ * one does not cover it (ADR-083). The click is taken by the lower one's
+ * thread, which activates its window; the upper one's thread hears of it
+ * as another application's doing. The frame is then the lower window on
+ * top, whole.
+ */
+static void run_gui_click_activate_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2] = {NULL, NULL};
+    InputEvent stale;
+
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] != NULL) {
+        process_queue(processes[0]);
+        scheduler_run();
+        processes[1] = spawn_named(context, second_program);
+    }
+    if (processes[1] == NULL) {
+        qemu_test_check("click_spawned", false);
+        return;
+    }
+
+    process_queue(processes[1]);
+    scheduler_run();
+    qemu_test_check("click_programs_waited", process_outcome(processes[0]) == ProcessStalled &&
+                                                 process_outcome(processes[1]) == ProcessStalled);
+
+    while (input_ring_pop(input_system_ring(), &stale)) {
+    }
+
+    input_suites_await_host();
+    user32_route_input();
+    scheduler_run();
+    qemu_test_check("click_programs_waited_again",
+                    process_outcome(processes[0]) == ProcessStalled &&
+                        process_outcome(processes[1]) == ProcessStalled);
+    if (display_desktop() != NULL) {
+        gfx_suites_report_frame(GUI_CLICK_ACTIVATE_SCENE, display_desktop());
+    }
+
+    qemu_test_check("click_close_requested",
+                    user32_request_close(process_id(processes[0])) == 1 &&
+                        user32_request_close(process_id(processes[1])) == 1);
+    scheduler_run();
+
+    qemu_test_check("click_programs_exited", process_outcome(processes[0]) == ProcessExited &&
+                                                 process_outcome(processes[1]) == ProcessExited);
+    report_status_checks(click_lower_checks, CLICK_LOWER_CHECKS_LEN,
+                         process_exit_code_of(processes[0]));
+    report_status_checks(click_upper_checks, CLICK_UPPER_CHECKS_LEN,
+                         process_exit_code_of(processes[1]));
+    check_reaped(context, processes, 2, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 /*
  * A program that makes a GUI query block. The gateway has to stop the kernel
  * before the block happens, so reaching the end of the run is the failure.
@@ -6694,6 +6771,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
+        run_gui_click_activate_checks(context);
     } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
         run_gui_click_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_SCREENDUMP_SUITE) == 0) {

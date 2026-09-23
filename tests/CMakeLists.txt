@@ -4113,6 +4113,48 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
+    # by the host where the upper one does not cover it.
+    forever95_build_pe_fixture(
+        NAME app_gui_click
+        SOURCE app_gui_click.c
+        DEF kernel32_gui_click.def
+        LIBRARIES user32_click.def
+        PROFILE minimal
+        OUT_VARIABLE gui_click_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.click_activate
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_click_fixture}"
+        ARGS "40 40 lower"
+        NEXT_APP "${gui_click_fixture}"
+        NEXT_ARGS "200 120 upper"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_lower.script"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.click_activate"
+            "INPUT_READY:"
+            "CHECK: click_programs_waited PASS"
+            "CHECK: click_programs_waited_again PASS"
+            "CHECK: click_close_requested PASS"
+            "CHECK: click_programs_exited PASS"
+            "CHECK: click_lower_activated PASS"
+            "CHECK: click_lower_app_back PASS"
+            "CHECK: click_lower_pressed PASS"
+            "CHECK: click_lower_repainted PASS"
+            "CHECK: click_lower_on_top PASS"
+            "CHECK: click_upper_left_app PASS"
+            "CHECK: click_upper_deactivated PASS"
+            "CHECK: click_upper_below PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # MVP-2: two processes' windows at once, placed where Q09EXPOS put its
     # two. The lower one waits; the upper one comes up over its corner and
     # closes itself, twice, the second time as a process launched while the
