@@ -1,0 +1,24 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GlobalAlloc@8
+GlobalLock@4
+GlobalUnlock@4
+GlobalFree@4
+GlobalReAlloc@12
+GlobalSize@4
+GlobalCompact@4
+GlobalFlags@4
+GlobalHandle@4
+LocalAlloc@8
+LocalFree@4
+LocalReAlloc@12
+LocalLock@4
+LocalUnlock@4
+LocalSize@4
+LocalFlags@4
+GetProcessHeap@0
+HeapSize@12
+VirtualQuery@12
+GetLastError@0
+SetLastError@4
+ExitProcess@4

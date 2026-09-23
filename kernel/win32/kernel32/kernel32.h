@@ -141,6 +141,38 @@ BOOL WINAPI k32_HeapFree(DWORD hHeap, DWORD dwFlags, void *lpMem);
 
 SIZE_T WINAPI k32_HeapSize(DWORD hHeap, DWORD dwFlags, const void *lpMem);
 
+DWORD WINAPI k32_GlobalAlloc(UINT uFlags, SIZE_T dwBytes);
+
+void *WINAPI k32_GlobalLock(DWORD hMem);
+
+BOOL WINAPI k32_GlobalUnlock(DWORD hMem);
+
+DWORD WINAPI k32_GlobalFree(DWORD hMem);
+
+DWORD WINAPI k32_GlobalReAlloc(DWORD hMem, SIZE_T dwBytes, UINT uFlags);
+
+SIZE_T WINAPI k32_GlobalSize(DWORD hMem);
+
+SIZE_T WINAPI k32_GlobalCompact(DWORD dwMinFree);
+
+UINT WINAPI k32_GlobalFlags(DWORD hMem);
+
+DWORD WINAPI k32_GlobalHandle(const void *pMem);
+
+DWORD WINAPI k32_LocalAlloc(UINT uFlags, SIZE_T uBytes);
+
+DWORD WINAPI k32_LocalFree(DWORD hMem);
+
+DWORD WINAPI k32_LocalReAlloc(DWORD hMem, SIZE_T uBytes, UINT uFlags);
+
+void *WINAPI k32_LocalLock(DWORD hMem);
+
+BOOL WINAPI k32_LocalUnlock(DWORD hMem);
+
+SIZE_T WINAPI k32_LocalSize(DWORD hMem);
+
+UINT WINAPI k32_LocalFlags(DWORD hMem);
+
 #ifdef __cplusplus
 }
 #endif

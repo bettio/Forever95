@@ -132,6 +132,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/wait_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/object_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/heap.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/global_memory.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
@@ -166,7 +167,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2393,6 +2394,12 @@ forever95_add_w95t_test(M04VQRY
 forever95_add_w95t_test(M05HEAP
     "a36492c0b7fcd35109148be27e70475241c736f5db506ac7845ae75e6c71c441"
     ALSO_CPU 486)
+forever95_add_w95t_test(M07GLOB
+    "ee941118a3c2dd7a36e6c1f9a43a4b874951e68f3d4c6b3e8789388927b72041"
+    ALSO_CPU 486)
+forever95_add_w95t_test(M08LOCL
+    "213bb4eb7cadfd7601a5a06ee7fbe3a5ef4299be692c64f8629391ee72436898"
+    ALSO_CPU 486)
 # How much memory a machine has and uses is a note about that machine, so only
 # the verdict is held to Windows 95's.
 forever95_add_w95t_test(M09MEMST
@@ -2501,6 +2508,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_HEAP_CORRUPT_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_global
+        SOURCE app_global.c
+        DEF kernel32_global.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_GLOBAL_FIXTURE)
+
     forever95_add_qemu_test(
         NAME k32.environment
         APP "${FOREVER95_APP_ENV_FIXTURE}"
@@ -2544,6 +2558,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: heap_refusals PASS"
             "CHECK: heap_header PASS"
             "CHECK: heap_threads PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # TG27: Global and Local memory, one allocator apart from the process
+    # heap, held to Q17HEAP and Q17BAD (ADR-100).
+    forever95_add_qemu_test(
+        NAME k32.global
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_GLOBAL_FIXTURE}"
+        LABELS "win32;mm"
+        EXPECT
+            "TEST_BEGIN: k32.global"
+            "CHECK: global_fixed PASS"
+            "CHECK: global_moveable PASS"
+            "CHECK: global_realloc PASS"
+            "CHECK: global_discarded PASS"
+            "CHECK: global_refusals PASS"
+            "CHECK: global_local PASS"
+            "CHECK: global_compact PASS"
             "CHECK: stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "CHECK: space_destroyed PASS"

@@ -91,7 +91,23 @@ extern "C" {
     X(HeapAlloc, 12)                                                                               \
     X(HeapReAlloc, 16)                                                                             \
     X(HeapFree, 12)                                                                                \
-    X(HeapSize, 12)
+    X(HeapSize, 12)                                                                                \
+    X(GlobalAlloc, 8)                                                                              \
+    X(GlobalLock, 4)                                                                               \
+    X(GlobalUnlock, 4)                                                                             \
+    X(GlobalFree, 4)                                                                               \
+    X(GlobalReAlloc, 12)                                                                           \
+    X(GlobalSize, 4)                                                                               \
+    X(GlobalCompact, 4)                                                                            \
+    X(GlobalFlags, 4)                                                                              \
+    X(GlobalHandle, 4)                                                                             \
+    X(LocalAlloc, 8)                                                                               \
+    X(LocalFree, 4)                                                                                \
+    X(LocalReAlloc, 12)                                                                            \
+    X(LocalLock, 4)                                                                                \
+    X(LocalUnlock, 4)                                                                              \
+    X(LocalSize, 4)                                                                                \
+    X(LocalFlags, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

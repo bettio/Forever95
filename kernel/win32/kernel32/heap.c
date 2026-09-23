@@ -13,6 +13,7 @@
 
 #include "kernel32.h"
 
+#include "execution_context.h"
 #include "heap.h"
 #include "process.h"
 #include "thread.h"
@@ -119,10 +120,16 @@ BOOL WINAPI k32_HeapFree(DWORD hHeap, DWORD dwFlags, void *lpMem)
     return failed(heap_free(heap, (uint32_t) (uintptr_t) lpMem)) ? FALSE : TRUE;
 }
 
-/* Windows 95 answers 0 for a block it does not know, not the -1 of later Windows. */
+/*
+ * Windows 95 answers 0 for a block it does not know, not the -1 of later
+ * Windows, and sizes a fixed Global block through the process heap's handle
+ * too (Q17HEAP). Global memory that was never used is not made for this.
+ */
 SIZE_T WINAPI k32_HeapSize(DWORD hHeap, DWORD dwFlags, const void *lpMem)
 {
     Heap *heap = named_heap(hHeap);
+    Win32Process *process = process_current();
+    uint32_t address = (uint32_t) (uintptr_t) lpMem;
     uint32_t size;
 
     (void) dwFlags;
@@ -131,9 +138,16 @@ SIZE_T WINAPI k32_HeapSize(DWORD hHeap, DWORD dwFlags, const void *lpMem)
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
-    if (failed(heap_size(heap, (uint32_t) (uintptr_t) lpMem, &size))) {
-        return 0;
+    if (heap_size(heap, address, &size) == HeapOk) {
+        return size;
     }
 
-    return size;
+    GlobalMemory *global = process_global_memory_of(process);
+
+    if (global->ready && heap_size(&global->heap, address, &size) == HeapOk) {
+        return size;
+    }
+    thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+    return 0;
 }

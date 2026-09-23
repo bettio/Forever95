@@ -6,6 +6,7 @@
 
 #include "host_test.h"
 
+#include "global_memory.h"
 #include "heap.h"
 
 #include <string.h>
@@ -420,4 +421,219 @@ void test_heap(void)
     test_segments();
     test_corruption();
     test_fuzz();
+}
+
+static GlobalMemory global;
+
+static void global_reset(void)
+{
+    memset(&window, 0xCD, sizeof(window.bytes));
+    memset(window.committed, 0, sizeof(window.committed));
+    window.next_reserve = WINDOW_BASE;
+    window.refused = 0;
+    window.commits = 0;
+
+    host_expect("created", global_memory_create(&global, &window_memory, 0x100000));
+}
+
+static uint32_t global_new(uint32_t flags, uint32_t size)
+{
+    uint32_t handle = 0;
+
+    host_expect_u32("allocated", global_alloc(&global, flags, size, &handle), GlobalOk);
+
+    return handle;
+}
+
+static uint32_t global_flags_of(uint32_t handle)
+{
+    uint32_t flags = 0xFFFFFFFF;
+
+    host_expect_u32("flags read", global_flags(&global, handle, &flags), GlobalOk);
+
+    return flags;
+}
+
+/* Q17HEAP's fixed block: the handle is the pointer, and locks count nothing. */
+static void test_global_fixed(void)
+{
+    global_reset();
+
+    uint32_t fixed = global_new(0, 128);
+    uint32_t pointer = 0;
+    uint32_t size = 0;
+    uint32_t handle = 0;
+    bool locked = true;
+
+    host_expect_u32("a multiple of 4", fixed & 3U, 0);
+    host_expect_u32("locked", global_lock(&global, fixed, &pointer), GlobalOk);
+    host_expect_u32("to itself", pointer, fixed);
+    host_expect_u32("sized", global_size(&global, fixed, &size), GlobalOk);
+    host_expect_u32("at the size asked", size, 128);
+    host_expect_u32("no lock count", global_flags_of(fixed), 0);
+    host_expect_u32("unlocked", global_unlock(&global, fixed, &locked), GlobalOk);
+    host_expect("and never locked", !locked);
+    host_expect_u32("its handle", global_handle(&global, fixed, &handle), GlobalOk);
+    host_expect_u32("is itself", handle, fixed);
+
+    uint32_t after = global_new(0, 16);
+    uint32_t grown = 0;
+
+    host_expect_u32("blocked in place", global_realloc(&global, fixed, 4096, 0, &grown),
+                    GlobalNotInPlace);
+    host_expect_u32("moves when allowed",
+                    global_realloc(&global, fixed, 4096, GLOBAL_FLAG_MOVEABLE, &grown), GlobalOk);
+    host_expect("somewhere else", grown != fixed);
+    host_expect_u32("still fixed", grown & 3U, 0);
+    host_expect_u32("the old one is gone", global_free(&global, fixed), GlobalInvalidHandle);
+    host_expect_u32("the new one frees", global_free(&global, grown), GlobalOk);
+    host_expect_u32("and the other", global_free(&global, after), GlobalOk);
+
+    host_expect_u32("a zero-sized fixed block is the smallest",
+                    global_size(&global, global_new(0, 0), &size), GlobalOk);
+    host_expect_u32("of 12 bytes", size, 12);
+    host_expect_u32("unknown flags", global_alloc(&global, 0x8000, 16, &handle), GlobalBadFlags);
+    host_expect_u32("nothing refused", window.refused, 0);
+}
+
+/* Q17HEAP's moveable block: a slot address + 2, the block stored at it. */
+static void test_global_moveable(void)
+{
+    global_reset();
+
+    uint32_t moveable = global_new(GLOBAL_FLAG_MOVEABLE, 128);
+    uint32_t pointer = 0;
+    uint32_t again = 0;
+    uint32_t handle = 0;
+    uint32_t size = 0;
+    bool locked = false;
+
+    host_expect_u32("2 past a multiple of 4", moveable & 3U, 2);
+    host_expect_u32("unlocked at first", global_flags_of(moveable), 0);
+    host_expect_u32("locked", global_lock(&global, moveable, &pointer), GlobalOk);
+    host_expect("to a block", pointer != 0 && pointer != moveable);
+    host_expect_u32("whose address is at the handle", word_at(moveable), pointer);
+    host_expect_u32("and whose slot is in front of it", word_at(pointer - 4), moveable - 2);
+    host_expect_u32("a lock of one", global_flags_of(moveable), 1);
+    host_expect_u32("in the byte at handle + 5",
+                    window.bytes[moveable + GLOBAL_LOCK_OFFSET - WINDOW_BASE], 1);
+    host_expect_u32("locked again", global_lock(&global, moveable, &again), GlobalOk);
+    host_expect_u32("to the same block", again, pointer);
+    host_expect_u32("a lock of two", global_flags_of(moveable), 2);
+    host_expect_u32("the block names its handle", global_handle(&global, pointer, &handle),
+                    GlobalOk);
+    host_expect_u32("this one", handle, moveable);
+    host_expect_u32("sized without its prefix", global_size(&global, moveable, &size), GlobalOk);
+    host_expect_u32("at the size asked", size, 128);
+
+    host_expect_u32("unlocked once", global_unlock(&global, moveable, &locked), GlobalOk);
+    host_expect("still locked", locked);
+    host_expect_u32("unlocked twice", global_unlock(&global, moveable, &locked), GlobalOk);
+    host_expect("no longer", !locked);
+    host_expect_u32("unlocked when not locked", global_unlock(&global, moveable, &locked),
+                    GlobalOk);
+    host_expect("still not", !locked);
+    host_expect_u32("a count that does not go below 0", global_flags_of(moveable), 0);
+
+    /* Unlocked, it moves and keeps its handle; locked, it stays unless told. */
+    memset(&window.bytes[pointer - WINDOW_BASE], 0x3C, 128);
+    uint32_t after = global_new(0, 16);
+    uint32_t out = 0;
+
+    host_expect_u32("grown", global_realloc(&global, moveable, 4096, GLOBAL_FLAG_ZEROINIT, &out),
+                    GlobalOk);
+    host_expect_u32("under the same handle", out, moveable);
+    host_expect_u32("locked", global_lock(&global, moveable, &pointer), GlobalOk);
+    host_expect("the body kept", holds(pointer, 128, 0x3C));
+    host_expect("the gain cleared", holds(pointer + 128, 4096 - 128, 0));
+    host_expect_u32("the handle follows the block", word_at(moveable), pointer);
+
+    uint32_t blocker = global_new(0, 8192);
+    host_expect_u32("locked and blocked", global_realloc(&global, moveable, 16384, 0, &out),
+                    GlobalNotInPlace);
+    host_expect_u32("free to move with the flag",
+                    global_realloc(&global, moveable, 16384, GLOBAL_FLAG_MOVEABLE, &out), GlobalOk);
+
+    host_expect_u32("freed while locked", global_free(&global, moveable), GlobalOk);
+    host_expect_u32("freed again", global_free(&global, moveable), GlobalFreedHandle);
+    host_expect_u32("locked once freed", global_lock(&global, moveable, &pointer),
+                    GlobalFreedHandle);
+    host_expect_u32("sized once freed", global_size(&global, moveable, &size), GlobalFreedHandle);
+    host_expect_u32("the next moveable block reuses the slot", global_new(GLOBAL_FLAG_MOVEABLE, 64),
+                    moveable);
+
+    host_expect_u32("other", global_free(&global, after), GlobalOk);
+    host_expect_u32("blocker", global_free(&global, blocker), GlobalOk);
+    host_expect_u32("nothing refused", window.refused, 0);
+}
+
+static void test_global_discarded_and_refusals(void)
+{
+    global_reset();
+
+    uint32_t empty = global_new(GLOBAL_FLAG_MOVEABLE, 0);
+    uint32_t pointer = 0xFFFFFFFF;
+    uint32_t size = 0xFFFFFFFF;
+    uint32_t handle;
+    uint32_t out;
+
+    host_expect_u32("discarded from the start", global_flags_of(empty), GLOBAL_DISCARDED);
+    host_expect_u32("locked", global_lock(&global, empty, &pointer), GlobalOk);
+    host_expect_u32("to nothing", pointer, 0);
+    host_expect_u32("still no lock", global_flags_of(empty), GLOBAL_DISCARDED);
+    host_expect_u32("sized", global_size(&global, empty, &size), GlobalOk);
+    host_expect_u32("empty", size, 0);
+    host_expect_u32("given a block", global_realloc(&global, empty, 32, 0, &out), GlobalOk);
+    host_expect_u32("no longer discarded", global_flags_of(empty), 0);
+    host_expect_u32("freed", global_free(&global, empty), GlobalOk);
+
+    host_expect_u32("a stack pointer", global_free(&global, 0x00100000), GlobalInvalidHandle);
+    host_expect_u32("a bogus handle", global_lock(&global, 0x12345678, &pointer),
+                    GlobalInvalidHandle);
+    host_expect_u32("2 past a multiple of 4 but no slot",
+                    global_lock(&global, 0x00500002, &pointer), GlobalInvalidHandle);
+    host_expect_u32("NULL", global_size(&global, 0, &size), GlobalInvalidHandle);
+    host_expect_u32("no handle for a stray pointer", global_handle(&global, 0x00100000, &handle),
+                    GlobalInvalidHandle);
+
+    /* A slot written over is refused, never followed. */
+    uint32_t moveable = global_new(GLOBAL_FLAG_MOVEABLE, 32);
+    put_word(moveable, 0x00100000);
+    host_expect_u32("a slot pointing away", global_lock(&global, moveable, &pointer),
+                    GlobalInvalidHandle);
+
+    /* Or at another slot's block: that block's back pointer names its own slot. */
+    uint32_t other = global_new(GLOBAL_FLAG_MOVEABLE, 32);
+    put_word(moveable, word_at(other));
+    host_expect_u32("a slot pointing at another block", global_lock(&global, moveable, &pointer),
+                    GlobalInvalidHandle);
+    host_expect_u32("nothing refused", window.refused, 0);
+}
+
+static void test_global_many(void)
+{
+    uint32_t handles[GLOBAL_TABLES * GLOBAL_SLOTS_PER_TABLE];
+    uint32_t handle;
+
+    global_reset();
+    for (uint32_t i = 0; i < GLOBAL_TABLES * GLOBAL_SLOTS_PER_TABLE; i++) {
+        handles[i] = 0;
+        if (global_alloc(&global, GLOBAL_FLAG_MOVEABLE, 8, &handles[i]) != GlobalOk) {
+            break;
+        }
+    }
+    host_expect("every slot handed out", handles[GLOBAL_TABLES * GLOBAL_SLOTS_PER_TABLE - 1] != 0);
+    host_expect_u32("then no more", global_alloc(&global, GLOBAL_FLAG_MOVEABLE, 8, &handle),
+                    GlobalNoMemory);
+    host_expect_u32("one back", global_free(&global, handles[100]), GlobalOk);
+    host_expect_u32("and it is reused", global_new(GLOBAL_FLAG_MOVEABLE, 8), handles[100]);
+    host_expect_u32("nothing refused", window.refused, 0);
+}
+
+void test_global_memory(void)
+{
+    test_global_fixed();
+    test_global_moveable();
+    test_global_discarded_and_refusals();
+    test_global_many();
 }

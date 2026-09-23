@@ -130,6 +130,7 @@
 /* TG15: the environment lookups, over a block the program owns. */
 #define K32_ENVIRONMENT_SUITE "k32.environment"
 #define K32_HEAP_SUITE "k32.heap"
+#define K32_GLOBAL_SUITE "k32.global"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3116,6 +3117,19 @@ static void run_heap_checks(const SuiteContext *context)
 
     run_self_checking_application(context, heap_checks,
                                   sizeof(heap_checks) / sizeof(heap_checks[0]));
+}
+
+static void run_global_checks(const SuiteContext *context)
+{
+    static const AppCheck global_checks[] = {
+        {"global_fixed", APP_GLOBAL_FIXED},       {"global_moveable", APP_GLOBAL_MOVEABLE},
+        {"global_realloc", APP_GLOBAL_REALLOC},   {"global_discarded", APP_GLOBAL_DISCARDED},
+        {"global_refusals", APP_GLOBAL_REFUSALS}, {"global_local", APP_GLOBAL_LOCAL},
+        {"global_compact", APP_GLOBAL_COMPACT},   {"stack_balance", APP_GLOBAL_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, global_checks,
+                                  sizeof(global_checks) / sizeof(global_checks[0]));
 }
 
 static void run_sysinfo_checks(const SuiteContext *context)
@@ -6726,6 +6740,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sysinfo_checks(context);
     } else if (strcmp(name, K32_HEAP_SUITE) == 0) {
         run_heap_checks(context);
+    } else if (strcmp(name, K32_GLOBAL_SUITE) == 0) {
+        run_global_checks(context);
     } else if (strcmp(name, K32_VPROTECT_SUITE) == 0) {
         run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {

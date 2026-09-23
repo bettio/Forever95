@@ -19,6 +19,7 @@ extern "C" {
 #include "app_load.h"
 #include "execution_context.h"
 #include "format.h"
+#include "global_memory.h"
 #include "heap.h"
 #include "modules.h"
 #include "phys.h"
@@ -173,6 +174,18 @@ bool process_heap_create(Win32Process *process);
  * @brief The running process's heap handle, its first segment's base, or 0
  */
 uint32_t process_heap_handle(void);
+
+/**
+ * @brief A process's Global and Local memory, not ready until first used
+ */
+GlobalMemory *process_global_memory_of(Win32Process *process);
+
+/**
+ * @brief The running process's Global and Local memory, made on first use
+ *
+ * @return NULL when there is no running process or no room for its heap
+ */
+GlobalMemory *process_global_memory(void);
 
 /**
  * @brief Whether the program may read a range it handed the kernel

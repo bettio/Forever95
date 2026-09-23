@@ -127,6 +127,7 @@ add_library(forever95_core OBJECT
     kernel/win32/system_dlls.c
     kernel/win32/kernel32/exception.c
     kernel/win32/kernel32/heap.c
+    kernel/win32/kernel32/global.c
     kernel/win32/kernel32/io.c
     kernel/win32/kernel32/memory.c
     kernel/win32/kernel32/nls.c
@@ -140,6 +141,7 @@ add_library(forever95_core OBJECT
     kernel/win32/process_env.c
     kernel/win32/process_heap.c
     kernel/win32/heap.c
+    kernel/win32/global_memory.c
     kernel/win32/process_pool.c
     kernel/win32/process_report.c
     kernel/win32/process_spawn.c

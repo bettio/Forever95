@@ -19,6 +19,12 @@
 #define PROCESS_HEAP_DEFAULT_RESERVE 0x100000U
 
 /*
+ * Windows 95 kept Global and Local blocks well away from the process heap,
+ * in a heap of their own (Q17HEAP). Its size was not measured.
+ */
+#define GLOBAL_MEMORY_RESERVE 0x100000U
+
+/*
  * Every block is read and written through the running program's page
  * tables (ADR-065), so a heap can only be walked by its own process. At
  * creation nothing is read or written, only reserved and committed.
@@ -76,4 +82,25 @@ uint32_t process_heap_handle(void)
     const Heap *heap = process_heap();
 
     return heap == NULL ? 0 : heap->segments[0].base;
+}
+
+GlobalMemory *process_global_memory(void)
+{
+    Win32Process *process = process_current();
+
+    if (process == NULL) {
+        return NULL;
+    }
+
+    GlobalMemory *global = process_global_memory_of(process);
+
+    if (!global->ready) {
+        const HeapMemory memory = {process, heap_read, heap_write, heap_commit, heap_reserve};
+
+        if (!global_memory_create(global, &memory, GLOBAL_MEMORY_RESERVE)) {
+            return NULL;
+        }
+    }
+
+    return global;
 }

@@ -55,6 +55,9 @@ struct Win32Process
     /* The process heap, once the process has one: none has no segment (ADR-099). */
     Heap heap;
 
+    /* Global and Local memory, made on first use (ADR-100). */
+    GlobalMemory global;
+
     ModuleRegistry modules;
 
     TlsSlots tls;
@@ -433,6 +436,11 @@ AddressSpace *process_address_space_of(Win32Process *process)
 Heap *process_heap_of(Win32Process *process)
 {
     return &process->heap;
+}
+
+GlobalMemory *process_global_memory_of(Win32Process *process)
+{
+    return &process->global;
 }
 
 Heap *process_heap(void)
