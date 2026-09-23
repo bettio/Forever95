@@ -70,6 +70,28 @@ as a checkerboard of 808080 and 000000. The probe's rows for it are also cut
 short, because a row of single-pixel runs is longer than the probe's buffer;
 nothing else it draws comes near that length.
 
+## The window-management probe (sixth capture)
+
+Q15NCWIN was built and run. Its binary, map and result join the ones above;
+every other rebuilt binary was again left out. All 74 automatic tests passed,
+and the other results matched the captured ones apart from the same
+run-dependent notes.
+
+The probe drags, sizes and closes its windows itself with `mouse_event` and
+`keybd_event`, so the run was made with the host's pointer kept out of the
+guest's window. The guest runs Explorer, whose taskbar takes the bottom 28
+pixels of the screen: a maximized window is 648x460, not the 648x488 that
+WM_GETMINMAXINFO proposes before the taskbar is known. The first attempt at
+this capture wrote every hit-test and pixel row as one value, and the trace
+writer keeps only 24 characters of a value; the probe now splits them.
+
+The rows of the frames' top left corners that the system menu's icon
+crosses (`px|w=a` and `px|w=d`, `y=3` to `y=21`, `x=0`) are left out of
+the recorded trace: for a class with no icon, Windows 95 drew its logo
+there, and the trace spelled it out pixel by pixel. No test compares
+those rows; the title crosses them too, and it is drawn in another font
+here.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
