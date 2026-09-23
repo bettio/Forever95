@@ -118,6 +118,7 @@ add_library(forever95_core OBJECT
     kernel/pe/resource.c
     kernel/pe/validate.c
     kernel/win32/codepage.c
+    kernel/win32/profile.c
     kernel/win32/execution_context.c
     kernel/win32/exports.c
     kernel/win32/handle_table.c
@@ -134,6 +135,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/nls.c
     kernel/win32/kernel32/process.c
     kernel/win32/kernel32/processenv.c
+    kernel/win32/kernel32/profile.c
     kernel/win32/kernel32/stubs.c
     kernel/win32/kernel32/loader.c
     kernel/win32/kernel32/sync.c

@@ -1,0 +1,87 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _PROFILE_H_
+#define _PROFILE_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * WIN.INI, as GetProfileIntA, GetProfileStringA and WriteProfileStringA see
+ * it (ADR-105). There is no file: the profile starts empty at boot, every
+ * process shares it as they share WIN.INI, and what a program writes is
+ * there for the rest of the boot. Section and key names are compared
+ * without regard to ASCII case, and a value is kept without its trailing
+ * spaces but with its leading ones (Q18RES).
+ */
+#define PROFILE_ENTRIES 64U
+#define PROFILE_NAME_SIZE 64U
+#define PROFILE_VALUE_SIZE 256U
+
+typedef struct ProfileEntry
+{
+    bool used;
+    char section[PROFILE_NAME_SIZE];
+    char key[PROFILE_NAME_SIZE];
+    char value[PROFILE_VALUE_SIZE];
+} ProfileEntry;
+
+typedef struct Profile
+{
+    ProfileEntry entries[PROFILE_ENTRIES];
+} Profile;
+
+void profile_init(Profile *profile);
+
+/**
+ * @brief A key's value, or NULL when the section has no such key
+ */
+const char *profile_get(const Profile *profile, const char *section, const char *key);
+
+/**
+ * @brief Set a key's value, adding the key if it is new
+ *
+ * @return false when the profile is full or a name or the value does not fit
+ */
+bool profile_set(Profile *profile, const char *section, const char *key, const char *value);
+
+void profile_delete_key(Profile *profile, const char *section, const char *key);
+
+void profile_delete_section(Profile *profile, const char *section);
+
+/**
+ * @brief A section's keys, each followed by a NUL, then one more NUL
+ *
+ * Only whole keys are written, as many as leave room for the last NUL;
+ * a section with no keys is a lone NUL. Nothing is written when @p size is 0.
+ *
+ * @return How many bytes precede the last NUL
+ */
+uint32_t profile_keys(const Profile *profile, const char *section, char *out, uint32_t size);
+
+/**
+ * @brief Copy as much of @p text as fits with a NUL
+ *
+ * @return How many characters were copied, the NUL left out
+ */
+uint32_t profile_copy(const char *text, char *out, uint32_t size);
+
+/**
+ * @brief A value read as GetProfileIntA reads it: its leading decimal digits,
+ *        after any spaces and a minus sign, or 0 when there are none
+ */
+int32_t profile_int(const char *text);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _PROFILE_H_ */

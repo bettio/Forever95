@@ -42,6 +42,7 @@ static const Suite suites[] = {
     {"object_pool", test_object_pool},
     {"heap", test_heap},
     {"global_memory", test_global_memory},
+    {"profile", test_profile},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
     {"codepage", test_codepage},

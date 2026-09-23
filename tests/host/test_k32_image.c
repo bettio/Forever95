@@ -71,9 +71,10 @@ static void test_valid_image(void)
  * The builder became generic in TG22 without KERNEL32 changing by a byte:
  * this was then the image the KERNEL32-only builder made from the same
  * registry and the same stand-in startup code. A registry change moves it on
- * purpose, as the heap group's names and the time and lstr ones did.
+ * purpose, as the heap group's names, the time and lstr ones and the profile
+ * calls did.
  */
-#define K32_IMAGE_SHA256 "a87e7f2af08ad7848c508cc177f810cbea22b9b36de78d0f682718bfbca08188"
+#define K32_IMAGE_SHA256 "772208839e1105be2e780aa87a0daf52fb516f282e936e088fbb2c7913f82778"
 
 static void test_bytes_pinned(void)
 {

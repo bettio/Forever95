@@ -116,7 +116,10 @@ extern "C" {
     X(lstrlenA, 4)                                                                                 \
     X(lstrcpyA, 8)                                                                                 \
     X(lstrcatA, 8)                                                                                 \
-    X(lstrcmpA, 8)
+    X(lstrcmpA, 8)                                                                                 \
+    X(GetProfileIntA, 12)                                                                          \
+    X(GetProfileStringA, 20)                                                                       \
+    X(WriteProfileStringA, 12)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
