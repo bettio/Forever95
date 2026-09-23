@@ -81,3 +81,4 @@ Q11CLICK	EXE	PROBE	YES	RAW	GUI	USER32	click routing and activation	OUT\BIN\Q11CL
 Q12BUTN	EXE	PROBE	YES	RAW	GUI	USER32	push button internals and pixels	OUT\BIN\Q12BUTN.EXE	SRC\PROBE\Q12BUTN.C	REF\OSR2\AUTO\Q12BUTN.TXT	measurement probe, mouse_event
 Q13KEYS	EXE	PROBE	YES	RAW	GUI	USER32	key messages, TranslateMessage, focus	OUT\BIN\Q13KEYS.EXE	SRC\PROBE\Q13KEYS.C	REF\OSR2\AUTO\Q13KEYS.TXT	conformance probe, keybd_event
 Q14GDI	EXE	PROBE	YES	RAW	GUI	GDI32	pen, brush, line, rectangle and ellipse pixels, object calls	OUT\BIN\Q14GDI.EXE	SRC\PROBE\Q14GDI.C	REF\OSR2\AUTO\Q14GDI.TXT	conformance probe, GetPixel
+Q15NCWIN	EXE	PROBE	YES	RAW	GUI	USER32	frame hit test, caption buttons, move, size, maximize, close	OUT\BIN\Q15NCWIN.EXE	SRC\PROBE\Q15NCWIN.C	REF\OSR2\AUTO\Q15NCWIN.TXT	conformance probe, mouse_event, keybd_event

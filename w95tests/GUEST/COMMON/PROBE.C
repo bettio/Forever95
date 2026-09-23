@@ -566,6 +566,14 @@ void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lpa
             probe_window("l", (HWND) lparam);
             break;
 
+        case 0x0214: /* WM_SIZING */
+        case 0x0216: /* WM_MOVING */
+            probe_u32("w", (DWORD) wparam);
+            if (lparam != 0) {
+                probe_rect("rc", (const RECT *) lparam);
+            }
+            break;
+
         default:
             if (probe_is_ctlcolor(message)) {
                 probe_set("dc", (const void *) wparam);
@@ -675,6 +683,7 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0112, "SYSCOMMAND"},
     {0x0113, "TIMER"},
     {0x0116, "INITMENU"},
+    {0x0117, "INITMENUPOPUP"},
     {0x011F, "MENUSELECT"},
     {0x0121, "ENTERIDLE"},
     {0x0132, "CTLCOLORMSGBOX"},
@@ -689,7 +698,11 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0202, "LBUTTONUP"},
     {0x0203, "LBUTTONDBLCLK"},
     {0x0210, "PARENTNOTIFY"},
+    {0x0211, "ENTERMENULOOP"},
+    {0x0212, "EXITMENULOOP"},
+    {0x0214, "SIZING"},
     {0x0215, "CAPTURECHANGED"},
+    {0x0216, "MOVING"},
     {0x0231, "ENTERSIZEMOVE"},
     {0x0232, "EXITSIZEMOVE"},
     {0x030F, "QUERYNEWPALETTE"},
