@@ -115,6 +115,7 @@ add_library(forever95_core OBJECT
     kernel/pe/map.c
     kernel/pe/reloc.c
     kernel/pe/exports.c
+    kernel/pe/resource.c
     kernel/pe/validate.c
     kernel/win32/codepage.c
     kernel/win32/execution_context.c

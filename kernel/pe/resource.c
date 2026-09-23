@@ -1,0 +1,276 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "resource.h"
+
+#include "libk.h"
+
+#define DIRECTORY_SIZE 16
+#define DIRECTORY_NAMED_OFFSET 12
+#define DIRECTORY_ID_OFFSET 14
+#define ENTRY_SIZE 8
+#define DATA_ENTRY_SIZE 16
+#define SUBDIRECTORY_FLAG 0x80000000U
+#define NAME_STRING_FLAG 0x80000000U
+#define STRINGS_PER_BLOCK 16
+
+static bool read_bytes(const PeResourceSource *source, uint32_t offset, void *out, uint32_t size)
+{
+    if (offset > source->directory_size || size > source->directory_size - offset) {
+        return false;
+    }
+
+    return source->read(source->context, source->directory_rva + offset, out, size);
+}
+
+static bool read_u16(const PeResourceSource *source, uint32_t offset, uint16_t *out)
+{
+    return read_bytes(source, offset, out, sizeof(*out));
+}
+
+static bool read_u32(const PeResourceSource *source, uint32_t offset, uint32_t *out)
+{
+    return read_bytes(source, offset, out, sizeof(*out));
+}
+
+static char ascii_upper(uint16_t character)
+{
+    if (character >= 'a' && character <= 'z') {
+        return (char) (character - 'a' + 'A');
+    }
+
+    return (char) character;
+}
+
+/* A directory's name entry against a wanted name, case folded for ASCII only. */
+static pe_resource_lookup_t name_matches(const PeResourceSource *source, uint32_t offset,
+                                         const char *wanted, bool *matches)
+{
+    uint16_t length;
+
+    if (!read_u16(source, offset, &length)) {
+        return PeResourceBroken;
+    }
+
+    size_t wanted_length = strlen(wanted);
+
+    *matches = false;
+    if (length == 0 || length != wanted_length) {
+        return PeResourceFound;
+    }
+
+    for (uint16_t i = 0; i < length; i++) {
+        uint16_t character;
+
+        if (!read_u16(source, offset + 2 + 2U * i, &character)) {
+            return PeResourceBroken;
+        }
+        if (character > 0x7F || ascii_upper(character) != ascii_upper((uint8_t) wanted[i])) {
+            return PeResourceFound;
+        }
+    }
+
+    *matches = true;
+
+    return PeResourceFound;
+}
+
+/*
+ * Find one entry of the directory at @p offset. Named entries come first,
+ * then numbered ones, as the format requires; a name is only looked for among
+ * the first and a number among the second.
+ */
+static pe_resource_lookup_t find_entry(const PeResourceSource *source, uint32_t offset,
+                                       const PeResourceName *wanted, uint32_t *target)
+{
+    uint16_t named;
+    uint16_t numbered;
+
+    if (!read_u16(source, offset + DIRECTORY_NAMED_OFFSET, &named) ||
+        !read_u16(source, offset + DIRECTORY_ID_OFFSET, &numbered)) {
+        return PeResourceBroken;
+    }
+
+    uint32_t first = wanted->by_id ? named : 0;
+    uint32_t count = wanted->by_id ? numbered : named;
+
+    for (uint32_t i = first; i < first + count; i++) {
+        uint32_t entry = offset + DIRECTORY_SIZE + i * ENTRY_SIZE;
+        uint32_t name;
+
+        if (!read_u32(source, entry, &name) || !read_u32(source, entry + 4, target)) {
+            return PeResourceBroken;
+        }
+
+        if (wanted->by_id) {
+            if ((name & NAME_STRING_FLAG) == 0 && name == wanted->id) {
+                return PeResourceFound;
+            }
+            continue;
+        }
+
+        if ((name & NAME_STRING_FLAG) == 0) {
+            continue;
+        }
+
+        bool matches;
+        pe_resource_lookup_t read =
+            name_matches(source, name & ~NAME_STRING_FLAG, wanted->name, &matches);
+
+        if (read != PeResourceFound) {
+            return read;
+        }
+        if (matches) {
+            return PeResourceFound;
+        }
+    }
+
+    return PeResourceMissing;
+}
+
+/* The first entry of a language directory, whatever the language. */
+static pe_resource_lookup_t first_entry(const PeResourceSource *source, uint32_t offset,
+                                        uint32_t *target)
+{
+    uint16_t named;
+    uint16_t numbered;
+
+    if (!read_u16(source, offset + DIRECTORY_NAMED_OFFSET, &named) ||
+        !read_u16(source, offset + DIRECTORY_ID_OFFSET, &numbered)) {
+        return PeResourceBroken;
+    }
+    if (named + numbered == 0) {
+        return PeResourceMissing;
+    }
+
+    return read_u32(source, offset + DIRECTORY_SIZE + 4, target) ? PeResourceFound
+                                                                 : PeResourceBroken;
+}
+
+PeResourceName pe_resource_id(uint16_t id)
+{
+    PeResourceName name;
+
+    memset(&name, 0, sizeof(name));
+    name.by_id = true;
+    name.id = id;
+
+    return name;
+}
+
+PeResourceName pe_resource_named(const char *text)
+{
+    PeResourceName name;
+
+    memset(&name, 0, sizeof(name));
+
+    if (text[0] == '#') {
+        uint32_t value = 0;
+        size_t i = 1;
+
+        while (text[i] >= '0' && text[i] <= '9' && value <= 0xFFFFU) {
+            value = value * 10 + (uint32_t) (text[i] - '0');
+            i++;
+        }
+        if (i > 1 && text[i] == '\0' && value <= 0xFFFFU) {
+            return pe_resource_id((uint16_t) value);
+        }
+    }
+
+    size_t length = strlen(text);
+
+    /* Left empty, a name too long to store matches nothing: no entry is unnamed. */
+    if (length > PE_RESOURCE_NAME_MAX) {
+        return name;
+    }
+
+    memcpy(name.name, text, length + 1);
+
+    return name;
+}
+
+pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeResourceName *type,
+                                      const PeResourceName *name, PeResourceData *out)
+{
+    uint32_t target;
+    pe_resource_lookup_t found;
+
+    if (source->directory_size == 0) {
+        return PeResourceMissing;
+    }
+
+    found = find_entry(source, 0, type, &target);
+    if (found != PeResourceFound) {
+        return found;
+    }
+    if ((target & SUBDIRECTORY_FLAG) == 0) {
+        return PeResourceBroken;
+    }
+
+    found = find_entry(source, target & ~SUBDIRECTORY_FLAG, name, &target);
+    if (found != PeResourceFound) {
+        return found;
+    }
+    if ((target & SUBDIRECTORY_FLAG) == 0) {
+        return PeResourceBroken;
+    }
+
+    found = first_entry(source, target & ~SUBDIRECTORY_FLAG, &target);
+    if (found != PeResourceFound) {
+        return found;
+    }
+    if ((target & SUBDIRECTORY_FLAG) != 0) {
+        return PeResourceBroken;
+    }
+
+    uint32_t rva;
+    uint32_t size;
+
+    if (!read_u32(source, target, &rva) || !read_u32(source, target + 4, &size) ||
+        (uint64_t) rva + size > UINT32_MAX) {
+        return PeResourceBroken;
+    }
+
+    out->rva = rva;
+    out->size = size;
+
+    return PeResourceFound;
+}
+
+pe_resource_lookup_t pe_resource_string(const PeResourceSource *source, uint16_t id,
+                                        uint32_t *text_rva, uint16_t *length)
+{
+    PeResourceName type = pe_resource_id(PE_RESOURCE_STRING);
+    PeResourceName block = pe_resource_id((uint16_t) (id / STRINGS_PER_BLOCK + 1));
+    PeResourceData data;
+    pe_resource_lookup_t found = pe_resource_find(source, &type, &block, &data);
+
+    if (found != PeResourceFound) {
+        return found;
+    }
+
+    uint32_t offset = 0;
+
+    for (uint32_t entry = 0; entry <= (uint32_t) (id % STRINGS_PER_BLOCK); entry++) {
+        uint16_t count;
+
+        if (offset + 2 > data.size ||
+            !source->read(source->context, data.rva + offset, &count, sizeof(count))) {
+            return PeResourceBroken;
+        }
+        if (entry == id % STRINGS_PER_BLOCK) {
+            if (2U * count > data.size - offset - 2) {
+                return PeResourceBroken;
+            }
+            *text_rva = data.rva + offset + 2;
+            *length = count;
+            return PeResourceFound;
+        }
+        offset += 2 + 2U * count;
+    }
+
+    return PeResourceMissing;
+}

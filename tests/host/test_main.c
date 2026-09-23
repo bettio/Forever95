@@ -46,6 +46,7 @@ static const Suite suites[] = {
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},
+    {"pe_resource", test_pe_resource},
     {"k32_registry", test_k32_registry},
     {"k32_image", test_k32_image},
     {"gfx_surface", test_gfx_surface},

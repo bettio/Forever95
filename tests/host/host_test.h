@@ -70,6 +70,8 @@ void test_global_memory(void);
 
 void test_device_map(void);
 void test_lfb(void);
+void test_pe_resource(void);
+
 void test_gui_ops(void);
 void test_gui_window(void);
 void test_gui_queue(void);

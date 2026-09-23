@@ -1,0 +1,124 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _RESOURCE_H_
+#define _RESOURCE_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#define IMAGE_DIRECTORY_ENTRY_RESOURCE 2
+
+/* The resource types a program asks for by number (MAKEINTRESOURCE). */
+#define PE_RESOURCE_CURSOR 1
+#define PE_RESOURCE_ICON 3
+#define PE_RESOURCE_MENU 4
+#define PE_RESOURCE_DIALOG 5
+#define PE_RESOURCE_STRING 6
+#define PE_RESOURCE_ACCELERATOR 9
+#define PE_RESOURCE_GROUP_CURSOR 12
+#define PE_RESOURCE_GROUP_ICON 14
+
+/* The longest resource name looked up; longer ones are never found. */
+#define PE_RESOURCE_NAME_MAX 64
+
+/**
+ * @brief Read bytes of the image at an RVA
+ *
+ * The resource walk never follows a pointer into the image itself: a
+ * program's image is program memory, which the kernel copies and never
+ * follows (ADR-065), and a host test reads a file the same way.
+ *
+ * @return false when any of the bytes cannot be read
+ */
+typedef bool (*pe_resource_read_t)(void *context, uint32_t rva, void *out, uint32_t size);
+
+typedef struct
+{
+    pe_resource_read_t read;
+    void *context;
+    uint32_t directory_rva;
+    uint32_t directory_size;
+} PeResourceSource;
+
+/*
+ * How a program names a type or a resource: a number, or a string that is
+ * compared without regard to ASCII case, as FindResource does.
+ */
+typedef struct
+{
+    bool by_id;
+    uint16_t id;
+    char name[PE_RESOURCE_NAME_MAX + 1];
+} PeResourceName;
+
+typedef struct
+{
+    uint32_t rva;
+    uint32_t size;
+} PeResourceData;
+
+typedef enum
+{
+    PeResourceFound,
+    PeResourceMissing,
+    PeResourceBroken
+} pe_resource_lookup_t;
+
+/**
+ * @brief Name a resource by number
+ */
+PeResourceName pe_resource_id(uint16_t id);
+
+/**
+ * @brief Name a resource by a NUL-terminated string
+ *
+ * "#123" names resource 123, as the Win32 resource calls read it. A name
+ * too long to be stored names nothing.
+ */
+PeResourceName pe_resource_named(const char *name);
+
+/**
+ * @brief Find a resource's data by type and name, in its first language
+ *
+ * Every directory, entry and name is read through the source and checked
+ * against the resource directory's bounds before it is used; the tree has
+ * exactly three levels, so a directory that points back at itself is simply
+ * read as the wrong level and refused.
+ *
+ * @param source The image's resource directory and how to read it
+ * @param type The resource type
+ * @param name The resource
+ * @param[out] out Where the data lies, valid only on PeResourceFound
+ * @return PeResourceFound, PeResourceMissing, or PeResourceBroken when the
+ * directory cannot be read or does not hold together
+ */
+pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeResourceName *type,
+                                      const PeResourceName *name, PeResourceData *out);
+
+/**
+ * @brief Find string @p id of the string table
+ *
+ * Strings are stored sixteen to a block, block @c id/16+1, each as a length
+ * and that many UTF-16 characters with no terminator. An empty entry is a
+ * string of length 0, which is how a missing one reads.
+ *
+ * @param[out] text_rva Where the characters start
+ * @param[out] length How many UTF-16 characters there are
+ */
+pe_resource_lookup_t pe_resource_string(const PeResourceSource *source, uint16_t id,
+                                        uint32_t *text_rva, uint16_t *length);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _RESOURCE_H_ */
