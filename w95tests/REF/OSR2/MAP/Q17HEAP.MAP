@@ -1,0 +1,166 @@
+ Q17HEAP
+
+ Timestamp is 6ab437af (Wed Sep 23 21:33:51 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00004066H .text                   CODE
+ 0002:00000000 00000904H .bss                    DATA
+ 0003:00000000 00000330H .rdata                  DATA
+ 0004:00000000 00001052H .data                   DATA
+ 0005:00000000 00000014H .idata$2                DATA
+ 0005:00000014 00000014H .idata$3                DATA
+ 0005:00000028 00000094H .idata$4                DATA
+ 0005:000000bc 00000094H .idata$5                DATA
+ 0005:00000150 00000248H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:000028bd       _w95t_entry                004038bd f Q17HEAP.OBJ
+ 0001:00002cb6       _probe_begin               00403cb6 f PROBE.OBJ
+ 0001:00002cdd       _probe_start               00403cdd f PROBE.OBJ
+ 0001:00002d16       _probe_str                 00403d16 f PROBE.OBJ
+ 0001:00002d39       _probe_u32                 00403d39 f PROBE.OBJ
+ 0001:00002d5c       _probe_s32                 00403d5c f PROBE.OBJ
+ 0001:00002d7f       _probe_hex                 00403d7f f PROBE.OBJ
+ 0001:00002da2       _probe_rect                00403da2 f PROBE.OBJ
+ 0001:00002e12       _probe_point               00403e12 f PROBE.OBJ
+ 0001:00002e4b       _probe_window              00403e4b f PROBE.OBJ
+ 0001:00002e77       _probe_set                 00403e77 f PROBE.OBJ
+ 0001:00002eb1       _probe_end                 00403eb1 f PROBE.OBJ
+ 0001:00002ec1       _probe_name_window         00403ec1 f PROBE.OBJ
+ 0001:00003080       _probe_phase               00404080 f PROBE.OBJ
+ 0001:000030b6       _probe_trace_mouse         004040b6 f PROBE.OBJ
+ 0001:00003559       _probe_trace               00404559 f PROBE.OBJ
+ 0001:00003c23       _probe_result              00404c23 f PROBE.OBJ
+ 0001:00003caa       _probe_message_name        00404caa f PROBE.OBJ
+ 0001:00003cff       _probe_check               00404cff f PROBE.OBJ
+ 0001:00003d39       _probe_zero                00404d39 f PROBE.OBJ
+ 0001:00003e2c       _probe_has_argument        00404e2c f PROBE.OBJ
+ 0001:00003e5c       _probe_argument_hex        00404e5c f PROBE.OBJ
+ 0001:00003f22       _probe_exit                00404f22 f PROBE.OBJ
+ 0001:00003f69       _probe_finish              00404f69 f PROBE.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 0040a000   kernel32:KERNEL32.dll
+ 0005:00000014       NULL_IMPORT_DESCRIPTOR     0040a014   kernel32:KERNEL32.dll
+ 0005:000000bc       __imp__LocalFree@4         0040a0bc   kernel32:KERNEL32.dll
+ 0005:000000c0       __imp__GetLastError@0      0040a0c0   kernel32:KERNEL32.dll
+ 0005:000000c4       __imp__VirtualQuery@12     0040a0c4   kernel32:KERNEL32.dll
+ 0005:000000c8       __imp__GetProcessHeap@0    0040a0c8   kernel32:KERNEL32.dll
+ 0005:000000cc       __imp__GetModuleHandleA@4  0040a0cc   kernel32:KERNEL32.dll
+ 0005:000000d0       __imp__HeapFree@12         0040a0d0   kernel32:KERNEL32.dll
+ 0005:000000d4       __imp__HeapSize@12         0040a0d4   kernel32:KERNEL32.dll
+ 0005:000000d8       __imp__HeapAlloc@12        0040a0d8   kernel32:KERNEL32.dll
+ 0005:000000dc       __imp__HeapReAlloc@16      0040a0dc   kernel32:KERNEL32.dll
+ 0005:000000e0       __imp__GlobalFlags@4       0040a0e0   kernel32:KERNEL32.dll
+ 0005:000000e4       __imp__GlobalFree@4        0040a0e4   kernel32:KERNEL32.dll
+ 0005:000000e8       __imp__GlobalSize@4        0040a0e8   kernel32:KERNEL32.dll
+ 0005:000000ec       __imp__GlobalReAlloc@12    0040a0ec   kernel32:KERNEL32.dll
+ 0005:000000f0       __imp__GlobalAlloc@8       0040a0f0   kernel32:KERNEL32.dll
+ 0005:000000f4       __imp__GlobalUnlock@4      0040a0f4   kernel32:KERNEL32.dll
+ 0005:000000f8       __imp__GlobalHandle@4      0040a0f8   kernel32:KERNEL32.dll
+ 0005:000000fc       __imp__GlobalLock@4        0040a0fc   kernel32:KERNEL32.dll
+ 0005:00000100       __imp__GlobalCompact@4     0040a100   kernel32:KERNEL32.dll
+ 0005:00000104       __imp__SetLastError@4      0040a104   kernel32:KERNEL32.dll
+ 0005:00000108       __imp__LocalSize@4         0040a108   kernel32:KERNEL32.dll
+ 0005:0000010c       __imp__LocalReAlloc@12     0040a10c   kernel32:KERNEL32.dll
+ 0005:00000110       __imp__LocalUnlock@4       0040a110   kernel32:KERNEL32.dll
+ 0005:00000114       __imp__LocalFlags@4        0040a114   kernel32:KERNEL32.dll
+ 0005:00000118       __imp__LocalLock@4         0040a118   kernel32:KERNEL32.dll
+ 0005:0000011c       __imp__LocalAlloc@8        0040a11c   kernel32:KERNEL32.dll
+ 0005:00000120       __imp__MultiByteToWideChar@24 0040a120   kernel32:KERNEL32.dll
+ 0005:00000124       __imp__GetOEMCP@0          0040a124   kernel32:KERNEL32.dll
+ 0005:00000128       __imp__GetACP@0            0040a128   kernel32:KERNEL32.dll
+ 0005:0000012c       __imp__GetEnvironmentVariableA@12 0040a12c   kernel32:KERNEL32.dll
+ 0005:00000130       __imp__SetEnvironmentVariableA@8 0040a130   kernel32:KERNEL32.dll
+ 0005:00000134       __imp__FreeEnvironmentStringsA@4 0040a134   kernel32:KERNEL32.dll
+ 0005:00000138       __imp__GetEnvironmentStrings@0 0040a138   kernel32:KERNEL32.dll
+ 0005:0000013c       __imp__WriteFile@20        0040a13c   kernel32:KERNEL32.dll
+ 0005:00000140       __imp__GetStdHandle@4      0040a140   kernel32:KERNEL32.dll
+ 0005:00000144       __imp__GetCommandLineA@0   0040a144   kernel32:KERNEL32.dll
+ 0005:00000148       __imp__ExitProcess@4       0040a148   kernel32:KERNEL32.dll
+ 0005:0000014c       \177KERNEL32_NULL_THUNK_DATA 0040a14c   kernel32:KERNEL32.dll
+
+ entry point at        0001:000028bd
+
+ Static symbols
+
+ 0001:00002920       _probe_putc                00403920 f PROBE.OBJ
+ 0001:0000295c       _probe_puts                0040395c f PROBE.OBJ
+ 0001:000029a2       _probe_put_u32             004039a2 f PROBE.OBJ
+ 0001:00002a29       _probe_put_s32             00403a29 f PROBE.OBJ
+ 0001:00002a67       _probe_put_hex_digits      00403a67 f PROBE.OBJ
+ 0001:00002ab4       _probe_put_hex             00403ab4 f PROBE.OBJ
+ 0001:00002ada       _probe_put_text            00403ada f PROBE.OBJ
+ 0001:00002b5b       _probe_write               00403b5b f PROBE.OBJ
+ 0001:00002bb4       _probe_key                 00403bb4 f PROBE.OBJ
+ 0001:00002bdf       _probe_window_name         00403bdf f PROBE.OBJ
+ 0001:00002c4f       _probe_put_value           00403c4f f PROBE.OBJ
+ 0001:00002f49       _probe_write_order         00403f49 f PROBE.OBJ
+ 0001:000030c9       _probe_is_mouse            004040c9 f PROBE.OBJ
+ 0001:0000314e       _probe_trace_head          0040414e f PROBE.OBJ
+ 0001:000031bc       _probe_put_message         004041bc f PROBE.OBJ
+ 0001:00003241       _probe_is_ctlcolor         00404241 f PROBE.OBJ
+ 0001:00003277       _probe_lparam_point        00404277 f PROBE.OBJ
+ 0001:000032a3       _probe_is_key              004042a3 f PROBE.OBJ
+ 0001:000032d9       _probe_key_message         004042d9 f PROBE.OBJ
+ 0001:000033cc       _probe_generic             004043cc f PROBE.OBJ
+ 0001:00003409       _probe_create_struct       00404409 f PROBE.OBJ
+ 0001:00003d77       _probe_find_argument       00404d77 f PROBE.OBJ
+ 0001:00000000       _q17_off                   00401000 f Q17HEAP.OBJ
+ 0001:0000002d       _q17_arm                   0040102d f Q17HEAP.OBJ
+ 0001:00000043       _q17_error                 00401043 f Q17HEAP.OBJ
+ 0001:00000062       _q17_in_heap               00401062 f Q17HEAP.OBJ
+ 0001:000000b9       _q17_committed             004010b9 f Q17HEAP.OBJ
+ 0001:00000105       _q17_fill                  00401105 f Q17HEAP.OBJ
+ 0001:0000013f       _q17_word                  0040113f f Q17HEAP.OBJ
+ 0001:0000018c       _q17_peek                  0040118c f Q17HEAP.OBJ
+ 0001:0000026a       _q17_where                 0040126a f Q17HEAP.OBJ
+ 0001:000004fa       _q17_layout                004014fa f Q17HEAP.OBJ
+ 0001:00000752       _q17_reuse                 00401752 f Q17HEAP.OBJ
+ 0001:00000ba4       _q17_holds                 00401ba4 f Q17HEAP.OBJ
+ 0001:00000bfe       _q17_realloc_line          00401bfe f Q17HEAP.OBJ
+ 0001:00000cc3       _q17_realloc               00401cc3 f Q17HEAP.OBJ
+ 0001:00000f3a       _q17_limits                00401f3a f Q17HEAP.OBJ
+ 0001:0000109f       _q17_global_line           0040209f f Q17HEAP.OBJ
+ 0001:00001108       _q17_flags_line            00402108 f Q17HEAP.OBJ
+ 0001:0000114d       _q17_global_fixed          0040214d f Q17HEAP.OBJ
+ 0001:00001429       _q17_global_moveable       00402429 f Q17HEAP.OBJ
+ 0001:00001b19       _q17_global_misc           00402b19 f Q17HEAP.OBJ
+ 0001:00001df3       _q17_local                 00402df3 f Q17HEAP.OBJ
+ 0001:0000216b       _q17_mb_line               0040316b f Q17HEAP.OBJ
+ 0001:00002208       _q17_multibyte             00403208 f Q17HEAP.OBJ
+ 0001:0000253c       _q17_block_has             0040353c f Q17HEAP.OBJ
+ 0001:000025d4       _q17_get                   004035d4 f Q17HEAP.OBJ
+ 0001:00002640       _q17_set                   00403640 f Q17HEAP.OBJ
+ 0001:0000268b       _q17_environment           0040368b f Q17HEAP.OBJ
+
+FIXUPS: 37a1 16 11 e 11 e 8 1e 12 14 12 14 17 12 17 22 8 5 5 5 5 5 5 5
+FIXUPS: 38f9 5 5 5 fffffbdf 5 5 24 11 8 5 b1 8 1c 11 11 8 5 13 1a 11 8
+FIXUPS: 3682 2b 12 12 16 1b 11 e 11 e 8 1e 12 17 fffffb77 8 5 b 8 24 11
+FIXUPS: 336f 8 5 b 8 24 11 16 14 16 8 5 5 24 11 8 5 5 27 11 8 5 5 27 11
+FIXUPS: 30ad 34 8 5 15 a 18 18 18 8 5 19 8 25 11 39 d 18 14 14 8 f 12 f
+FIXUPS: 3286 8 22 11 8 5 5 22 fffffa3e 8 5 5 1a 15 8 5 19 1a 15 8 5 34
+FIXUPS: 2e25 d 14 34 34 3c 8 5 1b 30 14 34 34 41 34 8 23 34 fffff943 18
+FIXUPS: 29f5 5 19 17 15 14 34 34 34 8 5 4f 27 15 25 14 8 1d 2d 1d 2c 8
+FIXUPS: 2c8e c e 34 8 19 a 16 fffff9aa 19 8 19 8 a 18 8 15 8 12 1e 1b 34
+FIXUPS: 27d7 5 27 1a 1d 2c 22 2c 8 1d 1e 1b 34 41 8 5 1f a fffffab0 18
+FIXUPS: 249d 8 9 17 15 13 14 8 5 17 c e 14 18 22 3c 8 5 18 17 15 16 14
+FIXUPS: 264c e 13 1a 1b 18 8 fffffb08 18 20 22 18 8 5 19 15 1e c e 1b 34
+FIXUPS: 2306 5 15 1e c e 1b 34 14 8 5 15 a 18 8 5 27 1e fffffb34 e 3c 8
+FIXUPS: 1fdc 18 8 a 20 8 5 5 20 15 8 5 30 c e c e 14 8 5 14 11 18 8 13
+FIXUPS: 2175 20 1a fffff9b6 8 9f c e 3a 3c 11 8 5 69 29 8 31 8 31 1c 10
+FIXUPS: 1df8 13 e 8 1a 8 2b 18 31 18 2b 4a 20 15 fffff8e0 c e 8 2f c e
+FIXUPS: 18df 22 14 25 14 25 14 8 1a 32 c e 22 14 25 14 8 4e c e 1b 8 39
+FIXUPS: 1b3c e fffff99f 8 3c 2a 18 10 e 34 18 8 5 13 a 18 24 8 5 3c 36
+FIXUPS: 16c8 18 24 8 5 30 8e 36 13 d c e c fffff9e3 14 17 8 3c 2a 13 21
+FIXUPS: 130c 8 a 14 14 14 14 8 b 27 19 16 11 8 1d 39 17 11 11 11 11 8 1e
+FIXUPS: 14d8 3786 c 19 16 8 196 33 c4 d 13 8 29 d 13 8 14 e 1a 26 e d e
+FIXUPS: 504b 8 ffffc003 14a c e 19 17 1c 14 3628 20 16 11 16 12 d 14 12
+FIXUPS: 48f5 19 33 11 1b 19 11 16 16 1b 11 19 11 30 c 31 c 11 18 15 14a
+FIXUPS: 4c3b 17 fffff886 19 13 14 2d 2f 64 c a c 9 21 17 29 1b 1b 14 16
+FIXUPS: 46df 16 16 22 26 16 11 16 28 16 16 21 16 16 fffff963 c a 20 19
+FIXUPS: 420f 13 13 62 57 e 16 d 16 17 17 17 17 1b 14 18 c d c 26 1b 14
+FIXUPS: 4466 8 a 21 17 fffff947 f 17 c a c 17 c 9 17 23 13 c3 a e a c a
+FIXUPS: 3ff0 13 15 13 1f a e d 8 10 d4 a 17 e fffff807 2e 59 24 e 11 48
+FIXUPS: 3ac0 e 7c 73 c a c1 16 4a a c 17 c 17 c 17 c 17 c 17 e a f a f

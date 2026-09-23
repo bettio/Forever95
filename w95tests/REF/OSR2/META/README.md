@@ -104,6 +104,17 @@ so the run was made with the host's pointer kept out of the guest's window.
 The EDIT's caret blinks on a system timer that GetMessageA hands out as
 message 0x0118 (WM_SYSTIMER), at points that depend on timing.
 
+## The heap probes (eighth capture)
+
+Q17HEAP and Q17BAD were built and run. Their binaries, maps and results join
+the ones above; every other rebuilt binary was again left out. All 78 automatic
+tests passed.
+
+Q17BAD runs each of its cases in a child process. None of them faulted,
+and none needed stopping, but case 12 (a block written past its end, then
+another allocation) ended its child with exit code `0xFFFFFFFF` before it
+could print its line, which is why the trace has no `case` line for it.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
