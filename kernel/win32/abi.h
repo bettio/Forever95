@@ -220,6 +220,7 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 #define CSTR_LESS_THAN 1
 #define CSTR_EQUAL 2
 #define CSTR_GREATER_THAN 3
+#define LOCALE_USER_DEFAULT 0x00000400
 
 #define MEM_COMMIT 0x00001000
 #define MEM_RESERVE 0x00002000

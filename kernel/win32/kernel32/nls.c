@@ -420,3 +420,79 @@ int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpStri
 
     return length1 < length2 ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
 }
+
+/* Program memory to program memory, through the kernel's own chunk. */
+static bool copy_within(char *dest, const char *source, uint32_t count)
+{
+    char chunk[NLS_CHUNK_UNITS];
+
+    for (uint32_t done = 0; done < count;) {
+        uint32_t step = count - done < NLS_CHUNK_UNITS ? count - done : NLS_CHUNK_UNITS;
+
+        if (!process_copy_in(chunk, &source[done], step) ||
+            !process_copy_out(&dest[done], chunk, step)) {
+            return false;
+        }
+        done += step;
+    }
+
+    return true;
+}
+
+/*
+ * The lstr calls catch a bad pointer on Windows 95 rather than fault, and
+ * answer as for no string: 0, or NULL. They leave the last error alone.
+ */
+int WINAPI k32_lstrlenA(const char *lpString)
+{
+    uint32_t length;
+
+    if (lpString == NULL || !string_length(lpString, -1, &length)) {
+        return 0;
+    }
+
+    return (int) length;
+}
+
+char *WINAPI k32_lstrcpyA(char *lpString1, const char *lpString2)
+{
+    uint32_t length;
+
+    if (lpString1 == NULL || lpString2 == NULL || !string_length(lpString2, -1, &length) ||
+        !copy_within(lpString1, lpString2, length + 1)) {
+        return NULL;
+    }
+
+    return lpString1;
+}
+
+char *WINAPI k32_lstrcatA(char *lpString1, const char *lpString2)
+{
+    uint32_t start;
+    uint32_t length;
+
+    if (lpString1 == NULL || lpString2 == NULL || !string_length(lpString1, -1, &start) ||
+        !string_length(lpString2, -1, &length) ||
+        !copy_within(&lpString1[start], lpString2, length + 1)) {
+        return NULL;
+    }
+
+    return lpString1;
+}
+
+/*
+ * CompareStringA's answer moved to below, at and above zero, so its order is
+ * as PROVISIONAL as that one's. A NULL or unreadable string compares as an
+ * empty one.
+ */
+int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2)
+{
+    bool first_empty = k32_lstrlenA(lpString1) == 0;
+    bool second_empty = k32_lstrlenA(lpString2) == 0;
+
+    if (first_empty || second_empty) {
+        return first_empty == second_empty ? 0 : (first_empty ? -1 : 1);
+    }
+
+    return k32_CompareStringA(LOCALE_USER_DEFAULT, 0, lpString1, -1, lpString2, -1) - CSTR_EQUAL;
+}

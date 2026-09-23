@@ -2568,6 +2568,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # TG27: the lstr calls, which answer as for no string when handed a bad
+    # one, as Windows 95's do, rather than fault.
+    forever95_build_pe_fixture(
+        NAME app_lstr
+        SOURCE app_lstr.c
+        DEF kernel32_lstr.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LSTR_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.lstr
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_LSTR_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.lstr"
+            "CHECK: lstr_length PASS"
+            "CHECK: lstr_copy PASS"
+            "CHECK: lstr_join PASS"
+            "CHECK: lstr_compare PASS"
+            "CHECK: lstr_last_error PASS"
+            "CHECK: lstr_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # TG27: the process heap, held to what Windows 95 answered Q17HEAP and
     # Q17BAD (ADR-099), with two threads allocating at once.
     forever95_add_qemu_test(
@@ -3397,6 +3427,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: timeout_waited PASS"
             "CHECK: timeout_still_active PASS"
             "CHECK: timeout_signalled PASS"
+            "CHECK: sleep_slept PASS"
+            "CHECK: sleep_tick_count PASS"
+            "CHECK: sleep_zero PASS"
+            "CHECK: sleep_order PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -15,6 +15,11 @@
  * worker still active. A second worker returns after a few turns and is
  * waited for with a long timeout, which it beats. ExitProcess ends the first
  * worker, still blocked.
+ *
+ * Then Sleep: with the first worker still blocked, a sleep only the timer can
+ * end lasts at least the ticks it rounds up to, and GetTickCount moves by
+ * ten milliseconds a tick with it. Sleep(0) returns. Two more workers sleep
+ * for different times and note the order they woke in: the shorter first.
  */
 
 #include "app_checks.h"
@@ -28,6 +33,8 @@ __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
 #define STILL_ACTIVE 0x00000103UL
 #define WAIT_OBJECT_0 0x00000000UL
@@ -44,7 +51,13 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
 #define SECOND_WORKER_TURNS 4UL
 #define SECOND_WORKER_CODE 7UL
 
+/* The sleepers' times, far enough apart that no preemption reorders them. */
+#define LONG_SLEEP 80UL
+#define SHORT_SLEEP 20UL
+
 static void *volatile own_handle;
+static volatile unsigned long woken[2];
+static volatile unsigned long woken_count;
 static volatile unsigned long first_waiting;
 
 static void yield(void)
@@ -88,6 +101,56 @@ static unsigned long __stdcall returns_soon(void *argument)
     }
 
     return SECOND_WORKER_CODE;
+}
+
+static unsigned long __stdcall sleeps(void *argument)
+{
+    unsigned long milliseconds = (unsigned long) argument;
+
+    Sleep(milliseconds);
+    woken[woken_count++] = milliseconds;
+
+    return 0;
+}
+
+static unsigned long check_sleep(void)
+{
+    unsigned long bits = 0;
+    unsigned long before = ticks();
+    unsigned long count_before = GetTickCount();
+    unsigned long waited;
+    unsigned long counted;
+    void *long_sleeper;
+    void *short_sleeper;
+
+    Sleep(APP_TIMEOUT_MILLISECONDS);
+    waited = ticks() - before;
+    counted = GetTickCount() - count_before;
+
+    if (waited >= APP_TIMEOUT_TICKS) {
+        bits |= APP_TIMEOUT_SLEPT;
+    }
+    if (count_before / 10 >= before && counted >= APP_TIMEOUT_TICKS * 10 && counted % 10 == 0 &&
+        counted <= (ticks() - before) * 10) {
+        bits |= APP_TIMEOUT_TICK_COUNT;
+    }
+
+    before = ticks();
+    Sleep(0);
+    if (ticks() - before < APP_TIMEOUT_TICKS) {
+        bits |= APP_TIMEOUT_SLEEP_ZERO;
+    }
+
+    long_sleeper = CreateThread(0, 0, sleeps, (void *) LONG_SLEEP, 0, 0);
+    short_sleeper = CreateThread(0, 0, sleeps, (void *) SHORT_SLEEP, 0, 0);
+    if (long_sleeper != 0 && short_sleeper != 0 &&
+        WaitForSingleObject(long_sleeper, LONG_TIMEOUT) == WAIT_OBJECT_0 &&
+        WaitForSingleObject(short_sleeper, LONG_TIMEOUT) == WAIT_OBJECT_0 && woken_count == 2 &&
+        woken[0] == SHORT_SLEEP && woken[1] == LONG_SLEEP) {
+        bits |= APP_TIMEOUT_SLEEP_ORDER;
+    }
+
+    return bits;
 }
 
 void mainCRTStartup(void)
@@ -134,6 +197,8 @@ void mainCRTStartup(void)
         code == SECOND_WORKER_CODE) {
         bits |= APP_TIMEOUT_SIGNALLED;
     }
+
+    bits |= check_sleep();
 
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

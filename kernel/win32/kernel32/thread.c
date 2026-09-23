@@ -9,6 +9,7 @@
 #include "handle_table.h"
 #include "process.h"
 #include "scheduler.h"
+#include "syscall.h"
 #include "thread.h"
 #include "tls.h"
 
@@ -118,6 +119,17 @@ BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
 /* The timer's period, which is what a timeout is counted in (ADR-061). */
 #define MILLISECONDS_PER_TICK 10U
 
+/* Rounded up, so a wait never gives up on fewer ticks than asked for. */
+static uint32_t ticks_for(DWORD milliseconds)
+{
+    if (milliseconds == INFINITE) {
+        return THREAD_NO_DEADLINE;
+    }
+
+    return milliseconds / MILLISECONDS_PER_TICK +
+           (milliseconds % MILLISECONDS_PER_TICK != 0 ? 1 : 0);
+}
+
 /*
  * Only a thread is a waitable object here (spec section 12.4), and it is
  * signalled once it has ended. Waiting for the calling thread itself is
@@ -141,12 +153,32 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
         return WAIT_TIMEOUT;
     }
 
-    uint32_t ticks = dwMilliseconds == INFINITE
-                         ? THREAD_NO_DEADLINE
-                         : dwMilliseconds / MILLISECONDS_PER_TICK +
-                               (dwMilliseconds % MILLISECONDS_PER_TICK != 0 ? 1 : 0);
+    return thread_wait_for_end(target, ticks_for(dwMilliseconds)) ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
+}
 
-    return thread_wait_for_end(target, ticks) ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
+/*
+ * Sleep(0) gives the rest of the quantum to whichever thread is next, and
+ * returns at once when there is none. Any other time is rounded up to whole
+ * ticks, so a thread never wakes early; INFINITE never wakes it at all.
+ */
+void WINAPI k32_Sleep(DWORD dwMilliseconds)
+{
+    if (dwMilliseconds == 0) {
+        scheduler_yield(syscall_frame());
+        return;
+    }
+
+    thread_sleep(ticks_for(dwMilliseconds));
+}
+
+/*
+ * Milliseconds since boot, counted by the timer: it moves in steps of one
+ * tick, 10 ms, where Windows 95's moves in finer ones (Q05TIMER measured a
+ * 248 ms interval). Nothing measured depends on the finer step.
+ */
+DWORD WINAPI k32_GetTickCount(void)
+{
+    return scheduler_ticks() * MILLISECONDS_PER_TICK;
 }
 
 _Static_assert(THREAD_TLS_SLOTS == TLS_MINIMUM_AVAILABLE, "a thread holds a value for every slot");

@@ -181,6 +181,18 @@ BOOL WINAPI k32_SetEnvironmentVariableA(const char *lpName, const char *lpValue)
 int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpString1, int cchCount1,
                               const char *lpString2, int cchCount2);
 
+void WINAPI k32_Sleep(DWORD dwMilliseconds);
+
+DWORD WINAPI k32_GetTickCount(void);
+
+int WINAPI k32_lstrlenA(const char *lpString);
+
+char *WINAPI k32_lstrcpyA(char *lpString1, const char *lpString2);
+
+char *WINAPI k32_lstrcatA(char *lpString1, const char *lpString2);
+
+int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2);
+
 #ifdef __cplusplus
 }
 #endif

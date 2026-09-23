@@ -54,7 +54,9 @@ typedef enum
     ThreadWaitThread,
     ThreadWaitSection,
     /* GetMessageA with nothing to retrieve, until a message or a timer's time (ADR-073). */
-    ThreadWaitMessage
+    ThreadWaitMessage,
+    /* Sleep, until its time, which is all that ends it. */
+    ThreadWaitSleep
 } thread_wait_kind_t;
 
 /*

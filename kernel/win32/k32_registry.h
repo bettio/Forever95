@@ -110,7 +110,13 @@ extern "C" {
     X(LocalFlags, 4)                                                                               \
     X(MultiByteToWideChar, 24)                                                                     \
     X(SetEnvironmentVariableA, 8)                                                                  \
-    X(CompareStringA, 24)
+    X(CompareStringA, 24)                                                                          \
+    X(Sleep, 4)                                                                                    \
+    X(GetTickCount, 0)                                                                             \
+    X(lstrlenA, 4)                                                                                 \
+    X(lstrcpyA, 8)                                                                                 \
+    X(lstrcatA, 8)                                                                                 \
+    X(lstrcmpA, 8)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

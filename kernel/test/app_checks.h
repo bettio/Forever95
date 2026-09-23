@@ -415,6 +415,19 @@
 #define APP_TIMEOUT_STILL_ACTIVE 0x0004
 #define APP_TIMEOUT_SIGNALLED 0x0008
 #define APP_TIMEOUT_POLLED 0x0010
+/* k32.lstr, one bit per check the lstr program makes (TG27). */
+#define APP_LSTR_LENGTH 0x0001
+#define APP_LSTR_COPY 0x0002
+#define APP_LSTR_JOIN 0x0004
+#define APP_LSTR_COMPARE 0x0008
+#define APP_LSTR_LAST_ERROR 0x0010
+#define APP_LSTR_STACK_BALANCE 0x0020
+
+/* The same program's Sleep and GetTickCount checks (TG27). */
+#define APP_TIMEOUT_SLEPT 0x0020
+#define APP_TIMEOUT_TICK_COUNT 0x0040
+#define APP_TIMEOUT_SLEEP_ZERO 0x0080
+#define APP_TIMEOUT_SLEEP_ORDER 0x0100
 
 /*
  * The thread.tls test (TG18): two threads with values of their own in the

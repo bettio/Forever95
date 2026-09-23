@@ -405,6 +405,18 @@ bool thread_wait_for_end(Thread *target, uint32_t ticks)
     return !wait->timed_out;
 }
 
+void thread_sleep(uint32_t ticks)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait->kind = ThreadWaitSleep;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
+    scheduler_block();
+}
+
 static void section_queues_init(void)
 {
     if (!section_queues_ready) {

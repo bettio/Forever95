@@ -251,6 +251,16 @@ bool thread_others_live(const Win32Process *process, const Thread *thread);
 bool thread_wait_for_end(Thread *target, uint32_t ticks);
 
 /**
+ * @brief Block the running thread, from inside the gate, for a number of ticks
+ *
+ * Nothing but the time wakes it. With THREAD_NO_DEADLINE it waits until its
+ * process ends.
+ *
+ * @param ticks How many ticks to wait, or THREAD_NO_DEADLINE
+ */
+void thread_sleep(uint32_t ticks);
+
+/**
  * @brief Queue the running thread for a critical section it has to wait for
  *
  * The caller blocks it once the section is written back with the name this

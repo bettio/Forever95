@@ -131,6 +131,7 @@
 #define K32_ENVIRONMENT_SUITE "k32.environment"
 #define K32_HEAP_SUITE "k32.heap"
 #define K32_GLOBAL_SUITE "k32.global"
+#define K32_LSTR_SUITE "k32.lstr"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3285,6 +3286,21 @@ static void run_environment_checks(const SuiteContext *context)
                                   sizeof(environment_checks) / sizeof(environment_checks[0]));
 }
 
+static void run_lstr_checks(const SuiteContext *context)
+{
+    static const AppCheck lstr_checks[] = {
+        {"lstr_length", APP_LSTR_LENGTH},
+        {"lstr_copy", APP_LSTR_COPY},
+        {"lstr_join", APP_LSTR_JOIN},
+        {"lstr_compare", APP_LSTR_COMPARE},
+        {"lstr_last_error", APP_LSTR_LAST_ERROR},
+        {"lstr_stack_balance", APP_LSTR_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, lstr_checks,
+                                  sizeof(lstr_checks) / sizeof(lstr_checks[0]));
+}
+
 /*
  * Entry points called by the kernel itself run on the program's primary
  * thread, which is the one whose last error they set, before the program is
@@ -5633,6 +5649,10 @@ static const StatusCheck timeout_checks[] = {
     {"timeout_waited", APP_TIMEOUT_WAITED},
     {"timeout_still_active", APP_TIMEOUT_STILL_ACTIVE},
     {"timeout_signalled", APP_TIMEOUT_SIGNALLED},
+    {"sleep_slept", APP_TIMEOUT_SLEPT},
+    {"sleep_tick_count", APP_TIMEOUT_TICK_COUNT},
+    {"sleep_zero", APP_TIMEOUT_SLEEP_ZERO},
+    {"sleep_order", APP_TIMEOUT_SLEEP_ORDER},
 };
 
 #define TIMEOUT_CHECKS_LEN (sizeof(timeout_checks) / sizeof(timeout_checks[0]))
@@ -6807,6 +6827,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sequence_checks(context);
     } else if (strcmp(name, K32_ENVIRONMENT_SUITE) == 0) {
         run_environment_checks(context);
+    } else if (strcmp(name, K32_LSTR_SUITE) == 0) {
+        run_lstr_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {
