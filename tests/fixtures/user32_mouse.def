@@ -12,3 +12,4 @@ SetTimer@16
 KillTimer@8
 GetTopWindow@4
 mouse_event@20
+keybd_event@16

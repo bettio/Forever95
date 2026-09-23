@@ -4265,6 +4265,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_mouse_command PASS"
             "CHECK: gui_mouse_captured PASS"
             "CHECK: gui_mouse_released_off PASS"
+            "CHECK: gui_mouse_shift PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

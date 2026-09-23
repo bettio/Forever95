@@ -12,7 +12,8 @@
  * it, over its lower right corner, so a starts inactive. The pointer is
  * placed on the child absolutely and moved on relatively, the child is
  * clicked, which activates a, the button is clicked, and then pressed and
- * dragged off onto the child before it is released. One bit per thing the
+ * dragged off onto the child before it is released. Last, it holds Shift
+ * down with keybd_event, and a move tells the child so. One bit per thing the
  * windows were told as they should have been, with the app_checks signature
  * (ADR-029).
  */
@@ -68,6 +69,8 @@ __declspec(dllimport) void *__stdcall GetTopWindow(void *hWnd);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long cButtons,
                                                  unsigned long dwExtraInfo);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
 
 #define WM_ACTIVATE 0x0006U
 #define WM_TIMER 0x0113U
@@ -90,6 +93,10 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 #define MOUSEEVENTF_LEFTDOWN 0x0002UL
 #define MOUSEEVENTF_LEFTUP 0x0004UL
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define KEYEVENTF_KEYUP 0x0002UL
+#define VK_SHIFT 0x10
+#define SCAN_SHIFT 0x2A
+#define MK_SHIFT 0x0004U
 
 #define PUMP_TIMER 7U
 #define PUMP_MS 50U
@@ -111,6 +118,7 @@ static int hit_seen;
 static int moved_after_hit;
 static int kid_moves;
 static long kid_last_move;
+static unsigned int kid_last_keys;
 static int commands;
 static unsigned int command_wparam;
 static long command_lparam;
@@ -134,6 +142,7 @@ static long __stdcall kid_proc(void *hwnd, unsigned int message, unsigned int wp
     } else if (message == WM_MOUSEMOVE) {
         kid_moves++;
         kid_last_move = lparam;
+        kid_last_keys = wparam;
         if (hit_seen && lparam == PACK(70, 30)) {
             moved_after_hit = 1;
         }
@@ -262,6 +271,18 @@ void mainCRTStartup(void)
     pump();
     if (commands == 1) {
         bits |= APP_GUI_MOUSE_RELEASED_OFF;
+    }
+
+    keybd_event(VK_SHIFT, SCAN_SHIFT, 0, 0);
+    mouse_event(MOUSEEVENTF_MOVE, 1, 0, 0, 0);
+    pump();
+    if (kid_last_keys == MK_SHIFT) {
+        keybd_event(VK_SHIFT, SCAN_SHIFT, KEYEVENTF_KEYUP, 0);
+        mouse_event(MOUSEEVENTF_MOVE, 1, 0, 0, 0);
+        pump();
+        if (kid_last_keys == 0) {
+            bits |= APP_GUI_MOUSE_SHIFT;
+        }
     }
 
     DestroyWindow(window_b);
