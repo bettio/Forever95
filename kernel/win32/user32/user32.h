@@ -47,7 +47,10 @@ extern "C" {
     X(GetFocus)                                                                                    \
     X(SetFocus)                                                                                    \
     X(GetKeyState)                                                                                 \
-    X(keybd_event)
+    X(keybd_event)                                                                                 \
+    X(GetWindowTextA)                                                                              \
+    X(GetDC)                                                                                       \
+    X(ReleaseDC)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -78,6 +81,9 @@ DWORD WINAPI u32_GetFocus(void);
 DWORD WINAPI u32_SetFocus(DWORD hWnd);
 LONG WINAPI u32_GetKeyState(LONG nVirtKey);
 void WINAPI u32_keybd_event(DWORD bVk, DWORD bScan, DWORD dwFlags, DWORD dwExtraInfo);
+LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount);
+DWORD WINAPI u32_GetDC(DWORD hWnd);
+LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC);
 
 /**
  * @brief A system class's window procedure, entered from its stub in USER32

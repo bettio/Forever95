@@ -3904,6 +3904,40 @@ if(FOREVER95_GUI)
         ${probe_environment}
         TOGGLED 0010 shift 000D -
         TIMEOUT 20)
+    # The probe's own drawing read back with GetPixel: every figure's pixels
+    # and every object call's answer, held line for line. The figures whose
+    # pixels are PROVISIONAL (ADR-092) are left out on both sides: a wide
+    # diagonal, the 3x3 ellipse and the ellipses the fit draws a pixel narrower
+    # on a few rows, DKGRAY_BRUSH, dithered at the reference machine's 8 bpp,
+    # and text, which is drawn in another font here.
+    forever95_add_w95t_test(Q14GDI
+        "4a7c4895dcaf3711849b08e2b71ac20f13a77cad281bc5de8ab157277b426ece"
+        SKIP "\\|mouse\\|"
+             "\\|px\\|fig=(w3_d|e_3|e_18x8|e_8x18|e_20|e_w2|e_w3|r_dkgray|t_opaque|t_transp|g03_ellipse)\\|"
+        TIMEOUT 60)
+
+    # The G programs draw with pens and brushes, and say only that their
+    # calls returned.
+    forever95_add_w95t_test(G01LINE
+        "6f17b4d665d85f9da2c2c37a28184a586e7e826c59c9ad989987bb58fc535f1a")
+    forever95_add_w95t_test(G02RECT
+        "34d7b7aa5109d5b27380457f7216e5a3cc677fd9cabec9392cff66e7c00557e6")
+    forever95_add_w95t_test(G03ELPS
+        "76dd6e164df7d2ae893bbf1814761fba239261b735e33e9127d3d3b2a5849021")
+    forever95_add_w95t_test(G04TEXT
+        "101398c8451d7236f1e73e7061d50c14f318b69f6f20f0167ba58265772018df")
+    forever95_add_w95t_test(G05PEN
+        "f0dded8a1685d02fc3a864826903ff2af11cd3f02ccdf1e5cb62cc09e7e36199")
+    forever95_add_w95t_test(G06BRSH
+        "267f383db15a80536f1136a78dea5e37129e8727f14ae73a81e674d1c9029d88")
+    forever95_add_w95t_test(G08TCOL
+        "5ed87fb3e72b54ad2a9e269370cd7c0979a66f2ecb99a7941b8c9d03afc1cafa")
+    forever95_add_w95t_test(G15OBJ
+        "4dda6a37c34fb5f9ad1802ac4106ff2308127b5af5ab257c1461acc3d9643f4a")
+
+    # SetWindowTextA and GetWindowTextA from inside WM_CREATE.
+    forever95_add_w95t_test(U03TITLE
+        "13b6d36e88137c850f799f67a9aa7b5836d57e256e40e89cb39e4c6aa8ca16a9")
 else()
     forever95_add_qemu_test(
         NAME pe.gui_program

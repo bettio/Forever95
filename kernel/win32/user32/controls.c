@@ -454,3 +454,44 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
 
     return told;
 }
+
+/*
+ * The caller's own window is sent WM_GETTEXT with the program's buffer, as
+ * U03TITLE's round trip goes through its procedure; another thread's title is
+ * copied as it is kept (PROVISIONAL: Windows 95 sends to it). The answer is
+ * the length copied, without the NUL.
+ */
+LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount)
+{
+    GuiCall call;
+    uint32_t length = 0;
+
+    gui_gateway_enter(&call, GuiOpGetWindowText);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && nMaxCount > 0) {
+        if (window->owner_tid == call.context.tid) {
+            if (!user32_send(&call, hWnd, WM_GETTEXT, (uint32_t) nMaxCount,
+                             (uint32_t) (uintptr_t) lpString, &length)) {
+                length = 0;
+            }
+        } else {
+            char text[GUI_WINDOW_TITLE_SIZE];
+
+            length = (uint32_t) strlen(window->title);
+            if (length > (uint32_t) nMaxCount - 1) {
+                length = (uint32_t) nMaxCount - 1;
+            }
+            memcpy(text, window->title, length);
+            text[length] = '\0';
+            if (!process_copy_out(lpString, text, length + 1)) {
+                length = 0;
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return (LONG) length;
+}

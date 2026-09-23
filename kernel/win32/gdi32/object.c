@@ -1,0 +1,183 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "gdi32.h"
+
+#include "gdi32_internal.h"
+#include "gui_gateway.h"
+#include "process.h"
+#include "user32_internal.h"
+
+#define PS_NULL 5U
+
+/* What SetBkMode leaves: anything but OPAQUE reads back as TRANSPARENT (Q14GDI bkmode). */
+#define OPAQUE_MODE GUI_BK_OPAQUE
+
+GfxColor gdi32_color(DWORD colorref)
+{
+    return GFX_RGB(colorref & 0xFFU, (colorref >> 8) & 0xFFU, (colorref >> 16) & 0xFFU);
+}
+
+DWORD gdi32_colorref(GfxColor color)
+{
+    return GFX_COLOR_RED(color) | (GFX_COLOR_GREEN(color) << 8) | (GFX_COLOR_BLUE(color) << 16);
+}
+
+GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc)
+{
+    GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+
+    return dc != NULL && dc->owner_tid == call->context.tid ? dc : NULL;
+}
+
+/*
+ * PS_NULL draws nothing; every other style is drawn solid (PROVISIONAL: only
+ * PS_SOLID was measured). A width of 0 is a one-pixel pen, as is a negative
+ * one here (PROVISIONAL).
+ */
+DWORD WINAPI g32_CreatePen(LONG fnPenStyle, LONG nWidth, DWORD crColor)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD pen =
+        gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid, (DWORD) fnPenStyle != PS_NULL,
+                           nWidth > 0 ? (DWORD) nWidth : 1, gdi32_color(crColor));
+
+    gui_gateway_leave(&call);
+
+    return pen;
+}
+
+DWORD WINAPI g32_CreateSolidBrush(DWORD crColor)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD brush =
+        gui_gdi_create_brush(&user32_desktop()->gdi, call.context.pid, gdi32_color(crColor));
+
+    gui_gateway_leave(&call);
+
+    return brush;
+}
+
+/* Every failure here leaves the last error alone (Q14GDI). */
+DWORD WINAPI g32_GetStockObject(LONG fnObject)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD object = fnObject >= 0 ? gui_gdi_stock((uint32_t) fnObject) : 0;
+
+    gui_gateway_leave(&call);
+
+    return object;
+}
+
+/* The previous object of the same kind comes back. */
+DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
+{
+    GuiCall call;
+    GuiGdiObject object;
+    DWORD previous = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && gui_gdi_find(&user32_desktop()->gdi, hgdiobj, &object)) {
+        uint32_t *slot = object.kind == GuiGdiPen ? &dc->pen : &dc->brush;
+
+        previous = *slot;
+        *slot = hgdiobj;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+DWORD WINAPI g32_DeleteObject(DWORD hObject)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    User32Desktop *state = user32_desktop();
+    BOOL deleted =
+        gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject)) ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return deleted;
+}
+
+DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor)
+{
+    GuiCall call;
+    DWORD previous = CLR_INVALID;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        previous = gdi32_colorref(dc->text_color);
+        dc->text_color = gdi32_color(crColor);
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+DWORD WINAPI g32_SetBkMode(DWORD hdc, LONG iBkMode)
+{
+    GuiCall call;
+    DWORD previous = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        previous = dc->background_mode;
+        dc->background_mode = (DWORD) iBkMode == OPAQUE_MODE ? GUI_BK_OPAQUE : GUI_BK_TRANSPARENT;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+/* The position is in the DC's own coordinates; the old one is written only when asked for. */
+BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
+{
+    GuiCall call;
+    BOOL moved = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        POINT previous = {dc->position_x, dc->position_y};
+
+        if (lpPoint == NULL || process_copy_out(lpPoint, &previous, sizeof(previous))) {
+            dc->position_x = X;
+            dc->position_y = Y;
+            moved = TRUE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return moved;
+}

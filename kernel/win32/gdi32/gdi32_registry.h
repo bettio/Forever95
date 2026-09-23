@@ -17,9 +17,24 @@ extern "C" {
 /*
  * The GDI32 names a program may import, as USER32's are listed
  * (user32_registry.h): U02PAINT draws its text and nothing else (ADR-072).
- * Names are only ever appended.
+ * The pens, brushes and shapes came with the G programs and Q14GDI, which
+ * reads its own drawing back with GetPixel (ADR-093). Names are only ever
+ * appended.
  */
-#define GDI32_EXPORTS(X) X(TextOutA, 20)
+#define GDI32_EXPORTS(X)                                                                           \
+    X(TextOutA, 20)                                                                                \
+    X(MoveToEx, 16)                                                                                \
+    X(LineTo, 12)                                                                                  \
+    X(Rectangle, 20)                                                                               \
+    X(Ellipse, 20)                                                                                 \
+    X(CreatePen, 12)                                                                               \
+    X(CreateSolidBrush, 4)                                                                         \
+    X(SelectObject, 8)                                                                             \
+    X(DeleteObject, 4)                                                                             \
+    X(GetStockObject, 4)                                                                           \
+    X(SetTextColor, 8)                                                                             \
+    X(SetBkMode, 8)                                                                                \
+    X(GetPixel, 12)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

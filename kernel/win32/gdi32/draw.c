@@ -1,0 +1,182 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "gdi32.h"
+
+#include "gdi32_internal.h"
+#include "gui_gateway.h"
+#include "shape.h"
+#include "user32_internal.h"
+
+typedef enum
+{
+    ShapeLine,
+    ShapeRectangle,
+    ShapeEllipse
+} shape_kind_t;
+
+typedef struct Shape
+{
+    shape_kind_t kind;
+    /* In screen coordinates. */
+    GfxRect box;
+    GfxShapeStyle style;
+} Shape;
+
+static GfxRect to_gfx(RECT rect)
+{
+    return gfx_rect(rect.left, rect.top, rect.right, rect.bottom);
+}
+
+/* The DC's pen and brush as the rasterizer wants them. */
+static GfxShapeStyle style_of(const GuiDc *dc)
+{
+    GfxShapeStyle style = {0, 0, false, 0};
+    GuiGdiObject object;
+    GuiGdiObjects *gdi = &user32_desktop()->gdi;
+
+    if (gui_gdi_find(gdi, dc->pen, &object) && object.visible) {
+        style.pen_width = object.width;
+        style.pen = object.color;
+    }
+
+    if (gui_gdi_find(gdi, dc->brush, &object) && object.visible) {
+        style.has_brush = true;
+        style.brush = object.color;
+    }
+
+    return style;
+}
+
+/* What is visible of the DC's window at this moment, as every drawing call clips to. */
+static void draw(const GuiDc *dc, const Shape *shape)
+{
+    GfxSurface *surface = user32_surface();
+    const GuiWindow *window = user32_window(dc->hwnd);
+    GuiRegion visible;
+
+    if (surface == NULL || window == NULL) {
+        return;
+    }
+
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    for (uint32_t index = 0; index < visible.count; index++) {
+        GfxRect limit = to_gfx(visible.rects[index]);
+
+        switch (shape->kind) {
+        case ShapeLine:
+            gfx_draw_wide_line(surface, &limit, shape->box.left, shape->box.top, shape->box.right,
+                               shape->box.bottom, shape->style.pen_width, shape->style.pen);
+            break;
+        case ShapeRectangle:
+            gfx_draw_rectangle(surface, &limit, shape->box, &shape->style);
+            break;
+        case ShapeEllipse:
+            gfx_draw_ellipse(surface, &limit, shape->box, &shape->style);
+            break;
+        }
+    }
+    user32_draw_end();
+}
+
+/* The position moves to the end even when the pen draws nothing. */
+BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        Shape shape = {ShapeLine,
+                       gfx_rect(dc->origin_x + dc->position_x, dc->origin_y + dc->position_y,
+                                dc->origin_x + nXEnd, dc->origin_y + nYEnd),
+                       style_of(dc)};
+
+        if (shape.style.pen_width != 0) {
+            draw(dc, &shape);
+        }
+        dc->position_x = nXEnd;
+        dc->position_y = nYEnd;
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+static BOOL draw_box(shape_kind_t kind, DWORD hdc, LONG left, LONG top, LONG right, LONG bottom)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        Shape shape = {kind,
+                       gfx_rect(dc->origin_x + left, dc->origin_y + top, dc->origin_x + right,
+                                dc->origin_y + bottom),
+                       style_of(dc)};
+
+        draw(dc, &shape);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+BOOL WINAPI g32_Rectangle(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                          LONG nBottomRect)
+{
+    return draw_box(ShapeRectangle, hdc, nLeftRect, nTopRect, nRightRect, nBottomRect);
+}
+
+BOOL WINAPI g32_Ellipse(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect)
+{
+    return draw_box(ShapeEllipse, hdc, nLeftRect, nTopRect, nRightRect, nBottomRect);
+}
+
+/*
+ * What the screen holds under a point of the DC that can be seen; anything
+ * else is CLR_INVALID. The cursor is taken off first, so it is never read.
+ */
+DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
+{
+    GuiCall call;
+    DWORD colour = CLR_INVALID;
+
+    gui_gateway_enter(&call, GuiOpGetPixel);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    GfxSurface *surface = user32_surface();
+    const GuiWindow *window = dc != NULL ? user32_window(dc->hwnd) : NULL;
+
+    if (surface != NULL && window != NULL) {
+        int32_t x = dc->origin_x + nXPos;
+        int32_t y = dc->origin_y + nYPos;
+        RECT point = {x, y, x + 1, y + 1};
+        GuiRegion visible;
+
+        user32_visible(window, gui_rect_intersect(dc->clip, point), &visible);
+        if (visible.count != 0) {
+            user32_draw_begin(&visible);
+            colour = gdi32_colorref(gfx_surface_read(surface, (uint32_t) x, (uint32_t) y));
+            user32_draw_end();
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return colour;
+}

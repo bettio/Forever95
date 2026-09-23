@@ -23,7 +23,8 @@ extern "C" {
  * IsWindow, GetWindowRect, GetTopWindow and MoveWindow (Q08SCOPE, Q09EXPOS).
  * SetWindowTextA and mouse_event came with the controls and the clicks
  * (U07BCMD, Q11CLICK), and GetFocus, SetFocus, GetKeyState and keybd_event
- * with the keyboard (Q13KEYS).
+ * with the keyboard (Q13KEYS). GetWindowTextA came with U03TITLE, and GetDC
+ * and ReleaseDC with Q14GDI, which reads its own drawing back.
  *
  * A name's position is its index in USER32's syscall namespace, baked into
  * its thunk, so names are only ever appended.
@@ -56,7 +57,10 @@ extern "C" {
     X(GetFocus, 0)                                                                                 \
     X(SetFocus, 4)                                                                                 \
     X(GetKeyState, 4)                                                                              \
-    X(keybd_event, 16)
+    X(keybd_event, 16)                                                                             \
+    X(GetWindowTextA, 12)                                                                          \
+    X(GetDC, 4)                                                                                    \
+    X(ReleaseDC, 8)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

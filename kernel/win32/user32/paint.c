@@ -480,3 +480,39 @@ BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect)
 
     return result;
 }
+
+/*
+ * A DC over the whole client of one of the caller's own windows. NULL, the
+ * screen's DC, and another thread's window are refused (PROVISIONAL).
+ */
+DWORD WINAPI u32_GetDC(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGetDC);
+
+    DWORD hdc = user32_window_dc(&call, hWnd);
+
+    gui_gateway_leave(&call);
+
+    return hdc;
+}
+
+LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
+{
+    GuiCall call;
+    LONG released = 0;
+
+    gui_gateway_enter(&call, GuiOpReleaseDC);
+
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hDC);
+
+    if (dc != NULL && dc->hwnd == hWnd && dc->owner_tid == call.context.tid) {
+        gui_dc_free(&user32_desktop()->dcs, hDC);
+        released = 1;
+    }
+
+    gui_gateway_leave(&call);
+
+    return released;
+}
