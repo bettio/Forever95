@@ -188,6 +188,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_region.c
         kernel/gui/gui_window.c
         kernel/input/input_ring.c
+        kernel/input/ps2_keyboard.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
         kernel/win32/user32/cursor.c
