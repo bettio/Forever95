@@ -1,0 +1,76 @@
+ U11FORM
+
+ Timestamp is 6ab40e5c (Wed Sep 23 18:37:32 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000d39H .text                   CODE
+ 0002:00000000 00000494H .bss                    DATA
+ 0003:00000000 00000011H .rdata                  DATA
+ 0004:00000000 00000131H .data                   DATA
+ 0005:00000000 00000028H .idata$2                DATA
+ 0005:00000028 00000014H .idata$3                DATA
+ 0005:0000003c 00000064H .idata$4                DATA
+ 0005:000000a0 00000064H .idata$5                DATA
+ 0005:00000104 00000190H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000483       _w95t_entry                00401483 f U11FORM.OBJ
+ 0001:000007d0       _rawtest_begin             004017d0 f RAWTEST.OBJ
+ 0001:00000830       _rawtest_check             00401830 f RAWTEST.OBJ
+ 0001:0000086a       _rawtest_check_u32         0040186a f RAWTEST.OBJ
+ 0001:0000088f       _rawtest_note_u32          0040188f f RAWTEST.OBJ
+ 0001:000008c6       _rawtest_note_hex          004018c6 f RAWTEST.OBJ
+ 0001:000008fd       _rawtest_note_str          004018fd f RAWTEST.OBJ
+ 0001:00000cbc       _rawtest_finish            00401cbc f RAWTEST.OBJ
+ 0001:00000d09       _rawtest_skip              00401d09 f RAWTEST.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00405000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00405014   user32:USER32.dll
+ 0005:00000028       NULL_IMPORT_DESCRIPTOR     00405028   kernel32:KERNEL32.dll
+ 0005:000000a0       __imp__GetModuleHandleA@4  004050a0   kernel32:KERNEL32.dll
+ 0005:000000a4       __imp__ExitProcess@4       004050a4   kernel32:KERNEL32.dll
+ 0005:000000a8       __imp__WriteFile@20        004050a8   kernel32:KERNEL32.dll
+ 0005:000000ac       __imp__GetStdHandle@4      004050ac   kernel32:KERNEL32.dll
+ 0005:000000b0       __imp__GetCommandLineA@0   004050b0   kernel32:KERNEL32.dll
+ 0005:000000b4       \177KERNEL32_NULL_THUNK_DATA 004050b4   kernel32:KERNEL32.dll
+ 0005:000000b8       __imp__SetWindowTextA@8    004050b8   user32:USER32.dll
+ 0005:000000bc       __imp__GetWindowTextA@12   004050bc   user32:USER32.dll
+ 0005:000000c0       __imp__CreateWindowExA@48  004050c0   user32:USER32.dll
+ 0005:000000c4       __imp__DefWindowProcA@16   004050c4   user32:USER32.dll
+ 0005:000000c8       __imp__PostQuitMessage@4   004050c8   user32:USER32.dll
+ 0005:000000cc       __imp__DestroyWindow@4     004050cc   user32:USER32.dll
+ 0005:000000d0       __imp__KillTimer@8         004050d0   user32:USER32.dll
+ 0005:000000d4       __imp__DispatchMessageA@4  004050d4   user32:USER32.dll
+ 0005:000000d8       __imp__TranslateMessage@4  004050d8   user32:USER32.dll
+ 0005:000000dc       __imp__IsDialogMessageA@8  004050dc   user32:USER32.dll
+ 0005:000000e0       __imp__GetMessageA@16      004050e0   user32:USER32.dll
+ 0005:000000e4       __imp__SetTimer@16         004050e4   user32:USER32.dll
+ 0005:000000e8       __imp__PostMessageA@16     004050e8   user32:USER32.dll
+ 0005:000000ec       __imp__SetFocus@4          004050ec   user32:USER32.dll
+ 0005:000000f0       __imp__UpdateWindow@4      004050f0   user32:USER32.dll
+ 0005:000000f4       __imp__ShowWindow@8        004050f4   user32:USER32.dll
+ 0005:000000f8       __imp__RegisterClassA@4    004050f8   user32:USER32.dll
+ 0005:000000fc       __imp__LoadCursorA@8       004050fc   user32:USER32.dll
+ 0005:00000100       \177USER32_NULL_THUNK_DATA 00405100   user32:USER32.dll
+
+ entry point at        0001:00000483
+
+ Static symbols
+
+ 0001:00000670       _rawtest_putc              00401670 f RAWTEST.OBJ
+ 0001:000006af       _rawtest_puts              004016af f RAWTEST.OBJ
+ 0001:000006f5       _rawtest_put_u32           004016f5 f RAWTEST.OBJ
+ 0001:0000077c       _rawtest_put_hex           0040177c f RAWTEST.OBJ
+ 0001:00000934       _rawtest_emit              00401934 f RAWTEST.OBJ
+ 0001:00000000       _u11_has_auto              00401000 f U11FORM.OBJ
+ 0001:0000009e       _u11_append                0040109e f U11FORM.OBJ
+ 0001:000000ef       _u11_same                  004010ef f U11FORM.OBJ
+ 0001:0000014c       _u11_ok                    0040114c f U11FORM.OBJ
+ 0001:00000222       _u11_child                 00401222 f U11FORM.OBJ
+ 0001:00000272       _u11_create_children       00401272 f U11FORM.OBJ
+ 0001:0000036b       _u11_proc@16               0040136b f U11FORM.OBJ
+
+FIXUPS: 130e 2b 26 29 1d e8 194 13 17 9 8 88 2e 59 20 34 59 c 5f 15 c a
+FIXUPS: 18ba 15 c a c 15 c a c 3aa 1c f 26 a fffff46e 22 1c 1d a1 23 29
