@@ -26,6 +26,16 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "ba4f2632a63ea81b7ace913bcec9e246c8b85
 set(FOREVER95_SCENE_TYPE_SHA256 "532d65108b37f66f679bbf2b97ccee6e24a8cd785a4527ba68c3c88f3648e8e8")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "9507e53832b26a379a6ab3e454d91fd98554a9bdca23608d0c39b5af86143a6a")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "2aebfde4e7214bcbcdbc4907475cabe715a0588cbacc36ab38762b7650650c36")
+# The G programs' frames (ADR-092), one each; all inspected as PNGs before
+# they were pinned.
+set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "82a5edcf02991fa6c14a0c93bba88f37e66510231568c55a0282593c4d732e69")
+set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "326430116db08392d77cf18e69cee34ec006ee60d2dee12d34a8bfe64d0d53d5")
+set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "bb383f26ab18ad11e56c45ae5c819895aabb28d56387608f7a3f3291b06e8ba7")
+set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "74c51c24592360465a1ae1744265c9a0872171210ae53538be312c444ba59ba0")
+set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "850a2fa11776407dd77b3e27c9ab82a7089cef9d7f5f3f20509b79883b85282b")
+set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "e57949b572dc9101d401800cd4c6ad18ec24ea7293bbbf920e0f883cceb8e580")
+set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "3fa0ec22ebcdaaa14dfe6f197b95f393b264b5004ebd375f5c484642817e35ec")
+set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "75b501cd9be506a05e667ecea9947889e4d7e5588ec9a94b7793c852934c4a6f")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3916,24 +3926,68 @@ if(FOREVER95_GUI)
              "\\|px\\|fig=(w3_d|e_3|e_18x8|e_8x18|e_20|e_w2|e_w3|r_dkgray|t_opaque|t_transp|g03_ellipse)\\|"
         TIMEOUT 60)
 
-    # The G programs draw with pens and brushes, and say only that their
-    # calls returned.
-    forever95_add_w95t_test(G01LINE
-        "6f17b4d665d85f9da2c2c37a28184a586e7e826c59c9ad989987bb58fc535f1a")
-    forever95_add_w95t_test(G02RECT
-        "34d7b7aa5109d5b27380457f7216e5a3cc677fd9cabec9392cff66e7c00557e6")
-    forever95_add_w95t_test(G03ELPS
-        "76dd6e164df7d2ae893bbf1814761fba239261b735e33e9127d3d3b2a5849021")
-    forever95_add_w95t_test(G04TEXT
-        "101398c8451d7236f1e73e7061d50c14f318b69f6f20f0167ba58265772018df")
-    forever95_add_w95t_test(G05PEN
+    # The G programs draw with pens and brushes and say only that their calls
+    # returned; what they drew is each held to its own frame (ADR-092), drawn
+    # into a memfb and on the 486. G01LINE's cross and G05PEN's wide line are
+    # Windows 95's pixels, measured by Q14GDI; the others are built from the
+    # rules Q14GDI measured.
+    set(gdi_programs
+        G01LINE "6f17b4d665d85f9da2c2c37a28184a586e7e826c59c9ad989987bb58fc535f1a"
+        G02RECT "34d7b7aa5109d5b27380457f7216e5a3cc677fd9cabec9392cff66e7c00557e6"
+        G03ELPS "76dd6e164df7d2ae893bbf1814761fba239261b735e33e9127d3d3b2a5849021"
+        G04TEXT "101398c8451d7236f1e73e7061d50c14f318b69f6f20f0167ba58265772018df"
+        G05PEN "f0dded8a1685d02fc3a864826903ff2af11cd3f02ccdf1e5cb62cc09e7e36199"
+        G06BRSH "267f383db15a80536f1136a78dea5e37129e8727f14ae73a81e674d1c9029d88"
+        G08TCOL "5ed87fb3e72b54ad2a9e269370cd7c0979a66f2ecb99a7941b8c9d03afc1cafa"
+        G15OBJ "4dda6a37c34fb5f9ad1802ac4106ff2308127b5af5ab257c1461acc3d9643f4a")
+    list(LENGTH gdi_programs gdi_length)
+    math(EXPR gdi_last "${gdi_length} - 1")
+    foreach(gdi_index RANGE 0 ${gdi_last} 2)
+        list(GET gdi_programs ${gdi_index} gdi_id)
+        math(EXPR gdi_hash_index "${gdi_index} + 1")
+        list(GET gdi_programs ${gdi_hash_index} gdi_hash)
+        string(TOLOWER "${gdi_id}" gdi_name)
+
+        forever95_add_w95t_test(${gdi_id} "${gdi_hash}")
+        forever95_historical_binary(gdi_program "w95tests/REF/OSR2/BIN/${gdi_id}.EXE" "${gdi_hash}")
+        forever95_add_qemu_test(
+            NAME gui.gdi.${gdi_name}
+            SUITE gui.gdi
+            DIRECT
+            ALSO_CPU 486
+            APP "${gdi_program}"
+            ARGS "/auto"
+            LABELS "gui;gfx;historical"
+            EXPECT
+                "APP_STDOUT: W95T|${gdi_id}|PASS"
+                "APP_EXIT: 0"
+                "GUI_FRAME_HASH: scene=gdi fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_GDI_${gdi_id}_SHA256}"
+                "CHECK: frame_captured PASS"
+                "CHECK: process_exited PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+    endforeach()
+
+    # G05PEN's wide line on the screen GRUB set up, where QEMU's own
+    # screenshot has to agree with the memfb's hash.
+    forever95_historical_binary(FOREVER95_W95T_G05PEN "w95tests/REF/OSR2/BIN/G05PEN.EXE"
         "f0dded8a1685d02fc3a864826903ff2af11cd3f02ccdf1e5cb62cc09e7e36199")
-    forever95_add_w95t_test(G06BRSH
-        "267f383db15a80536f1136a78dea5e37129e8727f14ae73a81e674d1c9029d88")
-    forever95_add_w95t_test(G08TCOL
-        "5ed87fb3e72b54ad2a9e269370cd7c0979a66f2ecb99a7941b8c9d03afc1cafa")
-    forever95_add_w95t_test(G15OBJ
-        "4dda6a37c34fb5f9ad1802ac4106ff2308127b5af5ab257c1461acc3d9643f4a")
+    forever95_add_qemu_test(
+        NAME gui.gdi_screendump
+        APP "${FOREVER95_W95T_G05PEN}"
+        ARGS "/auto"
+        SCREENDUMP "${FOREVER95_SCENE_GDI_G05PEN_SHA256}"
+        LABELS "gui;gfx;historical"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=gdi"
+            "APP_STDOUT: W95T|G05PEN|PASS"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=gdi fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_GDI_G05PEN_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
 
     # SetWindowTextA and GetWindowTextA from inside WM_CREATE.
     forever95_add_w95t_test(U03TITLE

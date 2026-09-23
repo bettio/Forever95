@@ -165,6 +165,8 @@
 #define GUI_FRAME_SUITE "gui.frame"
 #define GUI_EDGES_SUITE "gui.edges"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
+#define GUI_GDI_SUITE "gui.gdi"
+#define GUI_GDI_SCREENDUMP_SUITE "gui.gdi_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
@@ -5858,9 +5860,14 @@ static void run_gui_uncover_checks(const SuiteContext *context)
     qemu_test_check("frame_captured", uncover_captured);
 }
 
-/* Scene B: what the program drew, once the desktop has settled (ADR-074). */
+/*
+ * Scene B: what the program drew, once the desktop has settled (ADR-074).
+ * A G program's frame is the same, drawn with pens and brushes (ADR-092).
+ */
 #define GUI_FRAME_SCENE "mvp1"
+#define GUI_GDI_SCENE "gdi"
 
+static const char *frame_scene;
 static bool frame_captured;
 static bool frame_held;
 
@@ -5873,10 +5880,10 @@ static bool capture_frame(void)
     }
 
     frame_captured = true;
-    gfx_suites_report_frame(GUI_FRAME_SCENE, surface);
+    gfx_suites_report_frame(frame_scene, surface);
 
     if (frame_held) {
-        gfx_suites_wait_for_capture(GUI_FRAME_SCENE);
+        gfx_suites_wait_for_capture(frame_scene);
     }
 
     return true;
@@ -5887,7 +5894,7 @@ static bool capture_frame(void)
  * time it waits for a message with everything painted, and, for the
  * screendump, held until the host has it.
  */
-static void run_gui_frame_checks(const SuiteContext *context, bool held)
+static void run_gui_frame_checks(const SuiteContext *context, const char *scene, bool held)
 {
     PhysRange stack;
 
@@ -5896,6 +5903,7 @@ static void run_gui_frame_checks(const SuiteContext *context, bool held)
         return;
     }
 
+    frame_scene = scene;
     frame_captured = false;
     frame_held = held;
     user32_on_settled(capture_frame);
@@ -6775,9 +6783,13 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_MVP2_U02PAINT_SUITE) == 0) {
         run_gui_mvp2_checks(context, &mvp2_u02paint);
     } else if (strcmp(name, GUI_FRAME_SUITE) == 0) {
-        run_gui_frame_checks(context, false);
+        run_gui_frame_checks(context, GUI_FRAME_SCENE, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {
-        run_gui_frame_checks(context, true);
+        run_gui_frame_checks(context, GUI_FRAME_SCENE, true);
+    } else if (strcmp(name, GUI_GDI_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_GDI_SCENE, false);
+    } else if (strcmp(name, GUI_GDI_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_GDI_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
