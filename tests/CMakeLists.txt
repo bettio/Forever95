@@ -124,6 +124,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_input.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_input.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_keyboard.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_keyboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_input_ring.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/input_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_keyboard.c"
@@ -131,7 +133,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_region gui_input input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_region gui_input gui_keyboard input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

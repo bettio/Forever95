@@ -175,6 +175,13 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WM_LBUTTONDOWN 0x0201U
 #define WM_LBUTTONUP 0x0202U
 #define WM_CAPTURECHANGED 0x0215U
+#define WM_KEYDOWN 0x0100U
+#define WM_KEYUP 0x0101U
+#define WM_CHAR 0x0102U
+#define WM_SYSKEYDOWN 0x0104U
+#define WM_SYSKEYUP 0x0105U
+#define WM_SYSCHAR 0x0106U
+#define WM_SYSCOMMAND 0x0112U
 #define WM_TIMER 0x0113U
 #define WM_USER 0x0400U
 
@@ -192,6 +199,57 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define MK_SHIFT 0x0004U
 #define MK_CONTROL 0x0008U
 #define MK_MBUTTON 0x0010U
+
+/* The virtual keys the keyboard makes on a US layout. */
+#define VK_BACK 0x08U
+#define VK_TAB 0x09U
+#define VK_CLEAR 0x0CU
+#define VK_RETURN 0x0DU
+#define VK_SHIFT 0x10U
+#define VK_CONTROL 0x11U
+#define VK_MENU 0x12U
+#define VK_PAUSE 0x13U
+#define VK_CAPITAL 0x14U
+#define VK_ESCAPE 0x1BU
+#define VK_SPACE 0x20U
+#define VK_PRIOR 0x21U
+#define VK_NEXT 0x22U
+#define VK_END 0x23U
+#define VK_HOME 0x24U
+#define VK_LEFT 0x25U
+#define VK_UP 0x26U
+#define VK_RIGHT 0x27U
+#define VK_DOWN 0x28U
+#define VK_SNAPSHOT 0x2CU
+#define VK_INSERT 0x2DU
+#define VK_DELETE 0x2EU
+#define VK_LWIN 0x5BU
+#define VK_RWIN 0x5CU
+#define VK_APPS 0x5DU
+#define VK_NUMPAD0 0x60U
+#define VK_MULTIPLY 0x6AU
+#define VK_ADD 0x6BU
+#define VK_SUBTRACT 0x6DU
+#define VK_DECIMAL 0x6EU
+#define VK_DIVIDE 0x6FU
+#define VK_F1 0x70U
+#define VK_F10 0x79U
+#define VK_NUMLOCK 0x90U
+#define VK_SCROLL 0x91U
+#define VK_OEM_1 0xBAU
+#define VK_OEM_PLUS 0xBBU
+#define VK_OEM_COMMA 0xBCU
+#define VK_OEM_MINUS 0xBDU
+#define VK_OEM_PERIOD 0xBEU
+#define VK_OEM_2 0xBFU
+#define VK_OEM_3 0xC0U
+#define VK_OEM_4 0xDBU
+#define VK_OEM_5 0xDCU
+#define VK_OEM_6 0xDDU
+#define VK_OEM_7 0xDEU
+
+/* What the system menu is asked for by the keyboard, in WM_SYSCOMMAND. */
+#define SC_KEYMENU 0xF100U
 
 /* What WM_NCHITTEST answers. */
 #define HTTRANSPARENT ((uint32_t) (-1))

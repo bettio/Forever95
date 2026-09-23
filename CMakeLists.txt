@@ -184,6 +184,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_dc.c
         kernel/gui/gui_frame.c
         kernel/gui/gui_input.c
+        kernel/gui/gui_keyboard.c
         kernel/gui/gui_ops.c
         kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
