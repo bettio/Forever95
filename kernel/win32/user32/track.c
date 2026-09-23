@@ -134,7 +134,8 @@ static bool wait_for_drag(const GuiCall *call, uint32_t hwnd, POINT start)
 
 /*
  * SC_MOVE from the mouse: GETMINMAXINFO and ENTERSIZEMOVE, then WM_MOVING
- * each time the outline would move, the program free to change where it
+ * each time the outline would move, the first time at once since the
+ * pointer has already moved, the program free to change where it
  * goes; at the release the capture goes, the window moves with SWP_NOSIZE,
  * and EXITSIZEMOVE ends it (Q15NCWIN, move). Escape leaves the window where
  * it was (PROVISIONAL: the probe's Escape came after its release).
@@ -166,11 +167,11 @@ static void track_move(const GuiCall *call, uint32_t hwnd, POINT start)
     bool escape;
 
     hold_capture(hwnd);
-    for (bool first = true;; first = false) {
+    for (;;) {
         POINT now = pointer_now();
         RECT wanted = gui_rect_offset(original, now.x - start.x, now.y - start.y);
 
-        if (first || !same_rect(wanted, last)) {
+        if (!same_rect(wanted, last)) {
             last = ask_rect(call, hwnd, WM_MOVING, 9, wanted);
             user32_show_outline(last);
         }
