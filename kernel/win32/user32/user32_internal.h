@@ -262,6 +262,9 @@ void user32_pointer_moved_under(void);
  */
 bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out);
 
+/* Wake every thread waiting on any queue, to look again. */
+void user32_wake_all_queues(void);
+
 /* Wait, in a blocking operation, until the caller's queue or input changes. */
 void user32_wait_for_input(const GuiCall *call);
 

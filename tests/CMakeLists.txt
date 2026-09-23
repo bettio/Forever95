@@ -4013,6 +4013,20 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             "RUN: done")
 
+    # A click where no window is goes nowhere, and what follows it still
+    # reaches its window: the close box ends the program.
+    forever95_add_runtime_test(
+        NAME runtime.gui_desktop_click
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/desktop_close_u01empty.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     # The runtime kernel waits for keys too: U10KEY, without /auto, is typed
     # into and ended by Enter, exiting 0 with the text it was given.
     forever95_add_runtime_test(

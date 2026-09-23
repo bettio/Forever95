@@ -1,0 +1,7 @@
+# A click on the desktop, where no window is, at 600,400, then on the close
+# box of U01EMPTY's window at 40,40, at 346,53: the first goes nowhere and
+# must not hold up the second.
+move 280 160
+click left
+move -254 -347
+click left

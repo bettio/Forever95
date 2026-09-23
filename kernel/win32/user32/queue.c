@@ -114,6 +114,17 @@ static void wake(GuiQueue *queue)
     }
 }
 
+void user32_wake_all_queues(void)
+{
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        if (queues[index].used) {
+            while (waiting[index].count != 0) {
+                wake(&queues[index]);
+            }
+        }
+    }
+}
+
 bool user32_any_waiting(void)
 {
     for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {

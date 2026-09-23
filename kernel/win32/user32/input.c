@@ -90,7 +90,14 @@ static const GuiWindow *target_of(const GuiInputRecord *record, uint32_t *messag
     return target;
 }
 
-/* Whoever the front of the system's queue is for is woken to take it. */
+/*
+ * Whoever the front of the system's queue is for is woken to take it. A
+ * record under no window, a click on the desktop, is still decided only when
+ * a thread comes to take it, since a capture taken meanwhile would make it
+ * that window's; so every waiting thread is woken, and the first to look
+ * drops it if it is still no window's. Otherwise nothing would ever come for
+ * it, and everything behind it would wait.
+ */
 static void wake_head_owner(void)
 {
     const GuiInputRecord *head = gui_input_queue_peek(&user32_desktop()->input);
@@ -99,6 +106,8 @@ static void wake_head_owner(void)
 
     if (target != NULL) {
         user32_queue_changed(target->owner_tid);
+    } else if (head != NULL) {
+        user32_wake_all_queues();
     }
 }
 
