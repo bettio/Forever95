@@ -75,6 +75,7 @@ void test_gui_paint(void);
 void test_gui_region(void);
 void test_input_ring(void);
 void test_ps2_keyboard(void);
+void test_ps2_mouse(void);
 
 void test_regions(void);
 void test_address_space(void);

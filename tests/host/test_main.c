@@ -61,6 +61,7 @@ static const Suite suites[] = {
     {"gui_region", test_gui_region},
     {"input_ring", test_input_ring},
     {"ps2_keyboard", test_ps2_keyboard},
+    {"ps2_mouse", test_ps2_mouse},
 };
 /* clang-format on */
 
