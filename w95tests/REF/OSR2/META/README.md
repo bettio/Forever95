@@ -45,6 +45,18 @@ Q11CLICK and Q12BUTN place the pointer themselves with `mouse_event`, in
 absolute coordinates, so the run was made with the host's pointer kept out of
 the guest's window.
 
+## The keyboard probe (fourth capture)
+
+Q13KEYS and U10KEY were built and run. Their binaries, maps and results join
+the ones above; every other rebuilt binary was again left out. All 72 automatic
+tests passed, and the other results matched the captured ones apart from the
+same run-dependent notes.
+
+Q13KEYS presses its keys itself with `keybd_event`, so the run was made with
+nothing typed into the guest's window. What GetKeyState reports in the low
+bit of a key that is not a lock key depends on how often it was pressed
+since boot (Shift reads 0x0001 before the probe first presses it).
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
