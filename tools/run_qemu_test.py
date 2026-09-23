@@ -41,6 +41,7 @@ GOLDEN_MISMATCH = "screendump does not match the golden hash"
 # The guest's input protocol (ADR-081): it says it is ready, the host injects
 # the script through QMP and then sends one byte on the serial line.
 INPUT_READY_MARKER = "INPUT_READY:"
+INPUT_PACING_SECONDS = 0.03
 EVENT_PREFIX = "INPUT_EVENT: "
 
 
@@ -173,12 +174,15 @@ def inject_input(process, qmp_socket, batches, deadline):
     """Send the script once the guest is ready, then tell it the input is complete.
 
     Each batch is one input-send-event, which QEMU follows with a sync, so a
-    mouse step becomes a packet of its own.
+    mouse step becomes a packet of its own. QEMU's PS/2 device queues only 16
+    bytes, and drops what does not fit, so the batches are paced to let a
+    guest slowed by a loaded host take each one first.
     """
     qmp = Qmp(qmp_socket, deadline)
     try:
         for events in batches:
             qmp.execute("input-send-event", {"events": events})
+            time.sleep(INPUT_PACING_SECONDS)
     finally:
         qmp.close()
     process.stdin.write(b"\n")
