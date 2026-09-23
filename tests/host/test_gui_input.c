@@ -165,7 +165,7 @@ static void test_hit(void)
 
 static GuiInputRecord record(uint32_t message, int32_t x)
 {
-    GuiInputRecord made = {message, x, 0, 0, 0};
+    GuiInputRecord made = {message, x, 0, 0, 0, 0, 0};
 
     return made;
 }
@@ -206,9 +206,59 @@ static void test_system_queue(void)
     host_expect("the oldest kept", gui_input_queue_peek(&queue)->x == 0);
 }
 
+static GuiInputRecord key_record(uint32_t message, uint32_t vk, uint32_t lparam)
+{
+    GuiInputRecord made = {message, 0, 0, 0, 0, vk, lparam};
+
+    return made;
+}
+
+/*
+ * A key pressed again while its press waits adds a repeat to it, keeping
+ * the rest of the first lParam (Q13KEYS, repeat); anything between ends it.
+ */
+static void test_key_repeats(void)
+{
+    GuiInputQueue queue;
+    GuiInputRecord made;
+
+    gui_input_queue_init(&queue);
+    made = key_record(WM_KEYDOWN, 'A', 0x001E0001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_KEYDOWN, 'A', 0x401E0001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_KEYDOWN, 'A', 0x401E0001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_KEYDOWN, 'B', 0x00300001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_KEYUP, 'B', 0xC0300001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_KEYUP, 'B', 0xC0300001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_SYSKEYDOWN, 'B', 0x20300001U);
+    gui_input_queue_push(&queue, &made);
+    made = key_record(WM_KEYDOWN, 'B', 0x40300001U);
+    gui_input_queue_push(&queue, &made);
+
+    host_expect_u32("three presses are one with a count of 3", gui_input_queue_peek(&queue)->lparam,
+                    0x001E0003U);
+    gui_input_queue_pop(&queue);
+    host_expect_u32("another key is its own", gui_input_queue_peek(&queue)->vk, 'B');
+    gui_input_queue_pop(&queue);
+    gui_input_queue_pop(&queue);
+    host_expect_u32("a release is never merged", gui_input_queue_peek(&queue)->message, WM_KEYUP);
+    gui_input_queue_pop(&queue);
+    host_expect_u32("a system press is not merged with a plain one",
+                    gui_input_queue_peek(&queue)->lparam, 0x20300001U);
+    gui_input_queue_pop(&queue);
+    host_expect_u32("and the plain one after it stays", gui_input_queue_peek(&queue)->lparam,
+                    0x40300001U);
+}
+
 void test_gui_input(void)
 {
     test_pointer();
     test_hit();
     test_system_queue();
+    test_key_repeats();
 }

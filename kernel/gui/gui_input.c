@@ -95,14 +95,24 @@ void gui_input_queue_init(GuiInputQueue *queue)
     queue->dropped = 0;
 }
 
+static bool is_key_press(uint32_t message)
+{
+    return message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+}
+
 bool gui_input_queue_push(GuiInputQueue *queue, const GuiInputRecord *record)
 {
-    if (record->message == WM_MOUSEMOVE && queue->count != 0) {
+    if (queue->count != 0) {
         GuiInputRecord *tail =
             &queue->records[(queue->head + queue->count - 1) % GUI_INPUT_QUEUE_CAPACITY];
 
-        if (tail->message == WM_MOUSEMOVE) {
+        if (record->message == WM_MOUSEMOVE && tail->message == WM_MOUSEMOVE) {
             *tail = *record;
+            return true;
+        }
+        if (is_key_press(record->message) && tail->message == record->message &&
+            tail->vk == record->vk && (tail->lparam & 0xFFFFU) != 0xFFFFU) {
+            tail->lparam++;
             return true;
         }
     }

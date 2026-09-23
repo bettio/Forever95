@@ -133,11 +133,6 @@ static void on_paint(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
- * Activation gives the window the keyboard focus. The window that had it is
- * told first, naming the new one, when it is the same thread's (Q09EXPOS,
- * setup 35-36); another application's lost it when it lost the foreground.
- */
-/*
  * The title is kept, and a caption on the screen is drawn again, asking the
  * window for its title as the frame always does. Windows 95 answers 0
  * (Q10CHILD).
@@ -178,6 +173,11 @@ static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
     return face + 1;
 }
 
+/*
+ * Activation gives the window the keyboard focus. The window that had it is
+ * told first, naming the new one, when it is the same thread's (Q09EXPOS,
+ * setup 35-36); another application's lost it when it lost the foreground.
+ */
 static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     if ((wparam & 0xFFFFU) != WA_INACTIVE) {
@@ -185,6 +185,24 @@ static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
     }
 
     return 0;
+}
+
+/*
+ * The keyboard asks for the menu: a character with Alt held, or Alt alone
+ * or F10 let go, becomes WM_SYSCOMMAND(SC_KEYMENU) to the same window, a
+ * child's too, with the character or 0 (Q13KEYS). A character with no Alt,
+ * as keys make with no window focused, asks for nothing. What the menu then
+ * does with the request is not built: WM_SYSCOMMAND is answered 0
+ * (PROVISIONAL).
+ */
+static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                         uint32_t lparam)
+{
+    if (message == WM_SYSCHAR && (lparam & GUI_KEY_CONTEXT) != 0) {
+        user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, wparam, NULL);
+    } else if (message == WM_SYSKEYUP && (wparam == VK_MENU || wparam == VK_F10)) {
+        user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, 0, NULL);
+    }
 }
 
 static bool holds(RECT rect, int32_t x, int32_t y)
@@ -313,6 +331,10 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case WM_QUERYOPEN:
     case WM_QUERYENDSESSION:
         result = TRUE;
+        break;
+    case WM_SYSCHAR:
+    case WM_SYSKEYUP:
+        ask_for_menu(call, hwnd, message, wparam, lparam);
         break;
     default:
         break;

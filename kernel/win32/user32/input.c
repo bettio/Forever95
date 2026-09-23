@@ -14,11 +14,13 @@
 #include "user32_internal.h"
 
 /*
- * Pointer input, from the machine's input ring to a window's procedure
- * (ADR-083). Routing happens only at a safe point, in normal kernel context
- * with interrupts off: the pointer moves, the window under it or the one
- * holding the capture is found, and the event waits in that window's
- * thread's queue. The rest happens on that thread, in its own GetMessageA,
+ * Input, from the machine's input ring to a window's procedure (ADR-083,
+ * ADR-088). Routing happens only at a safe point, in normal kernel context
+ * with interrupts off: the pointer moves or the keyboard's state changes,
+ * and the event waits in the system's queue, becoming its message there.
+ * Which window it is for is decided when it reaches the front: the one
+ * under the pointer or holding the capture, or for a key the one with the
+ * focus. The rest happens on that window's thread, in its own GetMessageA,
  * because everything the window is asked on the way is a message to its
  * procedure: the hit test, the activation and the cursor. The router itself
  * never calls a program (documents/11 §8).
@@ -41,10 +43,43 @@ static uint32_t pack(int32_t low, int32_t high)
     return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
 }
 
-/* The window a record is for, decided now: the capture's holder, or what is under it. */
-static const GuiWindow *target_of(const GuiInputRecord *record)
+/*
+ * A key is for the window with the focus. With none, it is for the active
+ * window, as a system key whatever Alt is doing (Q13KEYS, no_focus).
+ */
+static const GuiWindow *key_target(uint32_t *message)
 {
     User32Desktop *state = user32_desktop();
+    const GuiWindow *target = user32_window(state->focus);
+
+    if (target != NULL) {
+        return target;
+    }
+
+    target = user32_window(state->active);
+    if (*message == WM_KEYDOWN) {
+        *message = WM_SYSKEYDOWN;
+    } else if (*message == WM_KEYUP) {
+        *message = WM_SYSKEYUP;
+    }
+
+    return target;
+}
+
+/*
+ * The window a record is for, decided now: the capture's holder, or what is
+ * under it, or for a key where the focus is. @p message receives the
+ * message the window is to get.
+ */
+static const GuiWindow *target_of(const GuiInputRecord *record, uint32_t *message)
+{
+    User32Desktop *state = user32_desktop();
+
+    *message = record->message;
+    if (gui_keyboard_is_key_message(record->message)) {
+        return key_target(message);
+    }
+
     const GuiWindow *target = user32_window(state->capture);
 
     if (target == NULL) {
@@ -59,11 +94,51 @@ static const GuiWindow *target_of(const GuiInputRecord *record)
 static void wake_head_owner(void)
 {
     const GuiInputRecord *head = gui_input_queue_peek(&user32_desktop()->input);
-    const GuiWindow *target = head != NULL ? target_of(head) : NULL;
+    uint32_t message = 0;
+    const GuiWindow *target = head != NULL ? target_of(head, &message) : NULL;
 
     if (target != NULL) {
         user32_queue_changed(target->owner_tid);
     }
+}
+
+/* Shift and Ctrl as a mouse message's wParam has them, from the keyboard as it is now. */
+static uint32_t modifier_keys(void)
+{
+    const uint8_t *keys = user32_desktop()->keyboard.state;
+    uint32_t bits = 0;
+
+    if ((keys[VK_SHIFT] & GUI_KEY_DOWN) != 0) {
+        bits |= MK_SHIFT;
+    }
+    if ((keys[VK_CONTROL] & GUI_KEY_DOWN) != 0) {
+        bits |= MK_CONTROL;
+    }
+
+    return bits;
+}
+
+/* A key's message is decided as it happens, from the keyboard as it is then. */
+static void route_key(const InputEvent *event)
+{
+    User32Desktop *state = user32_desktop();
+    GuiKeyStroke stroke;
+
+    if (!gui_keyboard_apply(&state->keyboard, &event->u.key, &stroke)) {
+        return;
+    }
+
+    GuiInputRecord record = {
+        stroke.message,
+        state->pointer.x,
+        state->pointer.y,
+        0,
+        event->timestamp_ticks * MILLISECONDS_PER_TICK,
+        stroke.vk,
+        stroke.lparam,
+    };
+
+    (void) gui_input_queue_push(&state->input, &record);
 }
 
 void user32_route_input(void)
@@ -73,6 +148,11 @@ void user32_route_input(void)
     InputEvent event;
 
     while (input_ring_pop(input_system_ring(), &event)) {
+        if (event.type == InputKey) {
+            route_key(&event);
+            continue;
+        }
+
         uint32_t message = gui_pointer_message(gui_pointer_apply(&state->pointer, &event, screen));
 
         user32_move_cursor();
@@ -84,8 +164,10 @@ void user32_route_input(void)
             message,
             state->pointer.x,
             state->pointer.y,
-            state->pointer.keys,
+            state->pointer.keys | modifier_keys(),
             event.timestamp_ticks * MILLISECONDS_PER_TICK,
+            0,
+            0,
         };
 
         (void) gui_input_queue_push(&state->input, &record);
@@ -110,7 +192,8 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
 
     for (const GuiInputRecord *head = gui_input_queue_peek(input); head != NULL;
          head = gui_input_queue_peek(input)) {
-        const GuiWindow *target = target_of(head);
+        uint32_t message = 0;
+        const GuiWindow *target = target_of(head, &message);
 
         if (target == NULL) {
             gui_input_queue_pop(input);
@@ -122,9 +205,14 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
         }
 
         MSG claimed = {
-            target->hwnd,           head->message, head->keys,
-            pack(head->x, head->y), head->time,    {head->x, head->y},
+            target->hwnd,           message,    head->keys,
+            pack(head->x, head->y), head->time, {head->x, head->y},
         };
+
+        if (gui_keyboard_is_key_message(message)) {
+            claimed.wParam = head->vk;
+            claimed.lParam = head->lparam;
+        }
 
         gui_lock();
         (void) gui_queue_input(queue, &claimed);
@@ -192,6 +280,15 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     int32_t y = message->pt.y;
     uint32_t hit = HTCLIENT;
     const GuiWindow *window = user32_window(hwnd);
+
+    /*
+     * A key message is the window's as it is; retrieving it is what moves
+     * the key state the program reads (Q13KEYS).
+     */
+    if (gui_keyboard_is_key_message(raw)) {
+        gui_keyboard_retrieve(state->key_state, raw, message->wParam, message->lParam);
+        return window != NULL && window->owner_tid == call->context.tid;
+    }
 
     if (window == NULL || window->owner_tid != call->context.tid) {
         return false;
@@ -327,8 +424,10 @@ void user32_pointer_moved_under(void)
         WM_MOUSEMOVE,
         pointer->x,
         pointer->y,
-        pointer->keys,
+        pointer->keys | modifier_keys(),
         scheduler_ticks() * MILLISECONDS_PER_TICK,
+        0,
+        0,
     };
 
     (void) gui_input_queue_push(&state->input, &record);

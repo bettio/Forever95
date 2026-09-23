@@ -304,33 +304,40 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
  * A window's message goes to the thread that owns it, whichever process that
  * is (Q08SCOPE); no window at all posts to the caller's own thread (Q04QUIT).
  */
-BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
+bool user32_post(const GuiCall *call, const MSG *message)
 {
-    GuiCall call;
     GuiQueue *queue;
-    BOOL posted = FALSE;
+    bool posted = false;
 
-    gui_gateway_enter(&call, GuiOpPostMessage);
-
-    if (hWnd == 0) {
-        queue = caller_queue(&call, true);
+    if (message->hwnd == 0) {
+        queue = caller_queue(call, true);
     } else {
-        const GuiWindow *window = user32_window(hWnd);
+        const GuiWindow *window = user32_window(message->hwnd);
 
         queue = window != NULL ? queue_of(window->owner_pid, window->owner_tid, true) : NULL;
     }
 
     if (queue != NULL) {
-        MSG message = {hWnd, Msg, wParam, lParam, message_time(), pointer_now()};
-
         gui_lock();
-        posted = gui_queue_post(queue, &message) ? TRUE : FALSE;
+        posted = gui_queue_post(queue, message);
         gui_unlock();
 
         if (posted) {
             wake(queue);
         }
     }
+
+    return posted;
+}
+
+BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
+{
+    GuiCall call;
+    MSG message = {hWnd, Msg, wParam, lParam, message_time(), pointer_now()};
+
+    gui_gateway_enter(&call, GuiOpPostMessage);
+
+    BOOL posted = user32_post(&call, &message) ? TRUE : FALSE;
 
     gui_gateway_leave(&call);
 

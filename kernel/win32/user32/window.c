@@ -67,6 +67,7 @@ User32Desktop *user32_desktop(void)
         gui_pointer_init(&desktop.pointer, bounds);
         gfx_cursor_init(&desktop.cursor, gfx_cursor_arrow());
         gui_input_queue_init(&desktop.input);
+        gui_keyboard_init(&desktop.keyboard);
         desktop_ready = true;
 
         GfxSurface *surface = user32_surface();

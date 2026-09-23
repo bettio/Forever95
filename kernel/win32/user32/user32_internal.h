@@ -19,6 +19,7 @@ extern "C" {
 #include "gui_dc.h"
 #include "gui_gateway.h"
 #include "gui_input.h"
+#include "gui_keyboard.h"
 #include "gui_queue.h"
 #include "gui_window.h"
 #include "surface.h"
@@ -38,8 +39,16 @@ typedef struct User32Desktop
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;
-    /* Pointer input waiting for the thread whose window it turns out to be for. */
+    /* Input waiting for the thread whose window it turns out to be for. */
     GuiInputQueue input;
+    /* The keyboard as the devices report it, which each key's message is decided from. */
+    GuiKeyboard keyboard;
+    /*
+     * The keyboard as the programs have seen it: advanced past each key
+     * message as it is retrieved, which is what GetKeyState reads and what
+     * TranslateMessage makes a character from (Q13KEYS).
+     */
+    uint8_t key_state[GUI_KEY_COUNT];
     /* Drawn once the pointer has first been heard from (ADR-084). */
     GfxCursor cursor;
 } User32Desktop;
@@ -219,6 +228,12 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue);
 
 /* Make raw input into what its window is told, on the window's own thread. */
 bool user32_cook_input(const GuiCall *call, MSG *message);
+
+/*
+ * Post a message to the thread of the window it names, or to the caller's
+ * for none, as PostMessageA does.
+ */
+bool user32_post(const GuiCall *call, const MSG *message);
 
 /*
  * Around every drawing: the cursor is taken off the screen where the drawing

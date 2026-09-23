@@ -1,0 +1,4 @@
+# "Hi!": Shift with h, then i, then Shift with 1.
+tap shift h
+tap i
+tap shift 1

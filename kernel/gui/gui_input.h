@@ -43,24 +43,30 @@ typedef enum
 } gui_pointer_change_t;
 
 /*
- * The system's queue of pointer input (ADR-083). Each record is a move or
- * a left button change where the pointer was when it happened; which window
- * it is for is decided only when a thread takes it, as Windows 95 decides
- * it at the head of its system queue, so a capture taken by one message
- * holds for the next (Q11CLICK, press_out). A move after a move replaces
- * it; when the queue is full the newest is lost and counted.
+ * The system's queue of input (ADR-083, ADR-088). Each record is a move or
+ * a left button change where the pointer was when it happened, or a key;
+ * which window it is for is decided only when a thread takes it, as Windows
+ * 95 decides it at the head of its system queue, so a capture taken by one
+ * message holds for the next (Q11CLICK, press_out), and a key goes where the
+ * focus is by then. A move after a move replaces it, and a key pressed again
+ * while its press still waits only counts one more repeat in it, keeping
+ * its first lParam otherwise (Q13KEYS, repeat); when the queue is full the
+ * newest is lost and counted.
  */
 #define GUI_INPUT_QUEUE_CAPACITY 64U
 
 typedef struct GuiInputRecord
 {
-    /* WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP. */
+    /* WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP, or a key's message. */
     uint32_t message;
     int32_t x;
     int32_t y;
     /* The MK_* bits held after it. */
     uint32_t keys;
     uint32_t time;
+    /* A key's virtual key and lParam. */
+    uint32_t vk;
+    uint32_t lparam;
 } GuiInputRecord;
 
 typedef struct GuiInputQueue
@@ -77,7 +83,8 @@ typedef struct GuiInputQueue
 void gui_input_queue_init(GuiInputQueue *queue);
 
 /**
- * @brief Add a record behind the others, or in place of a move at the back
+ * @brief Add a record behind the others, in place of a move at the back, or
+ *        as one more repeat of the same key's press at the back
  *
  * @return false when the queue was full and the record is lost
  */

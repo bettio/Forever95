@@ -3702,6 +3702,47 @@ if(FOREVER95_GUI)
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
 
+    # The first program that takes typed input: U10KEY puts what it is typed
+    # in its title. With /auto nobody types, on Windows 95 either.
+    forever95_add_w95t_test(U10KEY
+        "0930441440c1db3d1157aa3b048e74963519ed3b6f51f07efe1696eb25f02ad8")
+    # Without /auto the host types into it. Each key reaches its window as
+    # WM_KEYDOWN, TranslateMessage makes the WM_CHAR, then WM_KEYUP comes,
+    # and the program exits 0 only if it saw that order and typed something.
+    forever95_historical_binary(FOREVER95_W95T_U10KEY "w95tests/REF/OSR2/BIN/U10KEY.EXE"
+        "0930441440c1db3d1157aa3b048e74963519ed3b6f51f07efe1696eb25f02ad8")
+    forever95_add_qemu_test(
+        NAME gui.type
+        SUITE gui.click
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U10KEY}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/type_u10key.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=Hi!"
+            "APP_STDOUT: W95T|U10KEY|PASS|downs=5|chars=3|ups=5|text=Hi!"
+            "APP_EXIT: 0"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    # Nothing typed, the program says so and exits 1.
+    forever95_add_qemu_test(
+        NAME gui.type_none
+        SUITE gui.click
+        DIRECT
+        APP "${FOREVER95_W95T_U10KEY}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/nothing.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=U10KEY"
+            "APP_STDOUT: W95T|U10KEY|FAIL|check=2|reason=typed|downs=0|chars=0|ups=0|text=-"
+            "APP_EXIT: 1"
+            ${click_expect}
+        REJECT "PE_ERROR:" "K32_UNIMPLEMENTED:" "APP: fault" "PANIC:" "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # Scene B (ADR-074): U02PAINT's desktop, window and text once everything
     # is painted, held to one hash whether it was drawn into a memfb on the
     # direct path, which has no screen, or onto the screen GRUB set up, where
