@@ -3992,6 +3992,13 @@ if(FOREVER95_GUI)
     # SetWindowTextA and GetWindowTextA from inside WM_CREATE.
     forever95_add_w95t_test(U03TITLE
         "13b6d36e88137c850f799f67a9aa7b5836d57e256e40e89cb39e4c6aa8ca16a9")
+    # A window's creation refused at WM_NCCREATE and at WM_CREATE: every
+    # message it got, held line for line, like the other probes. IsWindow
+    # answers TRUE where Windows 95 gave a junk non-zero value (Q07HANDL).
+    forever95_add_w95t_test(Q02CFAIL
+        "1fb091a98e9306ff6fa5a5a87fd78713e6bb29fb54c5b1991b2de0a48de6c2cd"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "is_window=2178913524" "is_window=1"
+        SKIP "\\|mouse\\|")
 else()
     forever95_add_qemu_test(
         NAME pe.gui_program
