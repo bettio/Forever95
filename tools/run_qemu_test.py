@@ -327,8 +327,12 @@ def check_screendump(output, path, golden):
 STDOUT_PREFIX = "APP_STDOUT: "
 
 
+PROBE_ORDER = re.compile(r"\|order\|")
+PROBE_INDEX = re.compile(r"^([^|]+\|[^|]+\|)[0-9][0-9]\|([SGDRP]\|)")
+
+
 def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="program",
-                 reference="Windows 95 printed"):
+                 reference="Windows 95 printed", unindex=False):
     """Hold the program's output lines to a file of them, in order.
 
     Each line of the file is "=" and the whole line, or "^" and a prefix the
@@ -341,6 +345,9 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
     actual = [line[len(prefix):] for line in output.splitlines()
               if line.startswith(prefix)]
     actual = [line for line in actual if not any(p.search(line) for p in patterns)]
+    if unindex:
+        actual = [PROBE_INDEX.sub(r"\1\2", line) for line in actual
+                  if not PROBE_ORDER.search(line)]
     wanted = Path(expected_path).read_text(encoding="latin-1").splitlines()
 
     for index, line in enumerate(wanted):
@@ -422,6 +429,8 @@ def main():
                         help="the program's APP_STDOUT lines, in order and nothing else")
     parser.add_argument("--stdout-skip", action="append", default=[], metavar="REGEX",
                         help="program lines that --stdout-exact leaves out (repeatable)")
+    parser.add_argument("--stdout-unindex", action="store_true",
+                        help="drop probe order lines and message indices before --stdout-exact")
     parser.add_argument("--input-script", metavar="FILE",
                         help="input to inject through QMP once the guest prints "
                              f"{INPUT_READY_MARKER}")
@@ -490,7 +499,8 @@ def main():
                          args.expect_failure, args.done_marker)
 
     if args.stdout_exact:
-        failures += check_stdout(output, args.stdout_exact, args.stdout_skip)
+        failures += check_stdout(output, args.stdout_exact, args.stdout_skip,
+                                 unindex=args.stdout_unindex)
 
     if input_batches is not None and args.input_ready not in output:
         failures.append(f"missing {args.input_ready}")

@@ -45,6 +45,11 @@ set(FOREVER95_W95T_REJECT
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 #   TIMEOUT seconds, as for forever95_add_qemu_test.
+#   UNINDEX for a probe whose traced messages include some that come at
+#          points that depend on timing, such as the caret's WM_SYSTIMER:
+#          both sides lose each traced message's index within its phase and
+#          the phases' order lines, so that SKIP can leave those messages out
+#          and the rest is still held in order.
 
 # The value of @p field in @p line with its toggle bit, the lowest, flipped.
 function(forever95_w95t_flip_toggle line_variable field)
@@ -64,7 +69,7 @@ function(forever95_w95t_flip_toggle line_variable field)
 endfunction()
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED"
+    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED"
         ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
@@ -144,6 +149,13 @@ function(forever95_add_w95t_test id expected_sha256)
         if(skipped)
             continue()
         endif()
+        if(W95T_UNINDEX)
+            if(line MATCHES "\\|order\\|")
+                continue()
+            endif()
+            string(REGEX REPLACE "^([^|]+\\|[^|]+\\|)[0-9][0-9]\\|([SGDRP]\\|)" "\\1\\2" line
+                "${line}")
+        endif()
 
         if(line MATCHES "\\|D\\|(SYS)?KEY(DOWN|UP)\\|[^|]*\\|w=([0-9A-F]+)\\|")
             set(last_key "${CMAKE_MATCH_3}")
@@ -189,7 +201,11 @@ function(forever95_add_w95t_test id expected_sha256)
             endif()
         endif()
 
-        list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
+        # An unindexed line no longer appears as the program prints it, so only
+        # the in-order check below holds it.
+        if(NOT W95T_UNINDEX)
+            list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
+        endif()
         list(APPEND exact_lines "=${line}")
     endforeach()
 
@@ -253,6 +269,9 @@ function(forever95_add_w95t_test id expected_sha256)
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
     if(W95T_SKIP)
         list(APPEND test_arguments STDOUT_SKIP ${W95T_SKIP})
+    endif()
+    if(W95T_UNINDEX)
+        list(APPEND test_arguments STDOUT_UNINDEX)
     endif()
 
     forever95_add_qemu_test(

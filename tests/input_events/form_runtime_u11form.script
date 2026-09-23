@@ -1,0 +1,8 @@
+# "World" typed and Enter pressed, then Escape to end the program.
+tap shift w
+tap o
+tap r
+tap l
+tap d
+tap ret
+down esc

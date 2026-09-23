@@ -28,6 +28,8 @@ set(FOREVER95_SCENE_UNCOVER_SHA256 "de6deb54ef0472f6e44af43764cd16efa1e73a310d79
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41e775593b83bd13a4b688a51f5")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
 # they were pinned.
+# The form (ADR-097, ADR-098): U11FORM with "World" typed and Enter pressed,
+# inspected as a PNG before it was pinned.
 # The window scenes (ADR-095, ADR-096): U02PAINT dragged, sized, maximized,
 # and maximized and restored, U01EMPTY's close box let go of elsewhere; each
 # inspected as a PNG before it was pinned.
@@ -46,6 +48,7 @@ set(FOREVER95_SCENE_SIZE_SHA256 "45ba1dc22807f19310300308750d7fdd7467fbe7520c80b
 set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "d17fda6738062d0c2143c9629e398434c6f87b0add77ae0c88f9e0fc0325a505")
 set(FOREVER95_SCENE_MAXIMIZE_SHA256 "896d20038fb5a9b7cdfd7b41a9726cdf7b23e7dfef9a674b97843edb33de965b")
 set(FOREVER95_SCENE_RESTORE_SHA256 "95f8a06a34cc42f7039000c23b18199af415a238d2080d3501f8763dfa09f496")
+set(FOREVER95_SCENE_FORM_SHA256 "59ea758c289cf3d6da72d1847c256560ec5f498a364be7b79b798f3d8756cc0b")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3850,6 +3853,55 @@ if(FOREVER95_GUI)
             "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_RESTORE_SHA256}"
             ${window_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # A form (ADR-097, ADR-098): the unchanged U11FORM typed into and its
+    # default button pressed with Enter, its frame pinned; and Escape, which
+    # presses Cancel and ends it.
+    forever95_historical_binary(FOREVER95_W95T_U11FORM_HAND "w95tests/REF/OSR2/BIN/U11FORM.EXE"
+        "1848aa3927fe4e03443154237d4c733fa0d200021846001be5ca11618fd59b5c")
+    forever95_add_qemu_test(
+        NAME gui.form
+        SUITE gui.window
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/form_u11form.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=Forever95"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_FORM_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.form_screendump
+        SUITE gui.window_screendump
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/form_u11form.script"
+        SCREENDUMP "${FOREVER95_SCENE_FORM_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=Forever95"
+            "GUI_FRAME_READY: scene=window"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.form_escape
+        SUITE gui.close
+        DIRECT
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/form_escape_u11form.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            ${close_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    # For a person to boot and try: the runtime kernel runs the unchanged
+    # U11FORM, which waits for them.
+    forever95_add_hand_image(
+        NAME hand.u11form
+        APP "${FOREVER95_W95T_U11FORM_HAND}")
+
     # Space clicks the button that has the focus, as a click on it does.
     forever95_add_qemu_test(
         NAME gui.key_button
@@ -4041,6 +4093,21 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             "RUN: done")
 
+    # The runtime kernel's user fills in the form: "World" and Enter, then
+    # Escape ends it, each key reaching the text box or the dialog keys as
+    # it comes.
+    forever95_add_runtime_test(
+        NAME runtime.gui_form
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/form_runtime_u11form.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     # The runtime kernel waits for keys too: U10KEY, without /auto, is typed
     # into and ended by Enter, exiting 0 with the text it was given.
     forever95_add_runtime_test(
@@ -4152,6 +4219,28 @@ if(FOREVER95_GUI)
              "\\|ht\\|w=max\\|y=(2[0-9][0-9]|4[0-9][0-9])\\|"
              "\\|px\\|w=(a|d)\\|y=([3-9]|1[0-9]|2[01])\\|x=0\\|"
         TIMEOUT 60)
+
+    # A form's text box, sunken edge, default button and dialog keys (ADR-097,
+    # ADR-098), typed into and clicked by the probe itself: every message its
+    # window was sent, every GetMessageA, and every selection and focus, held
+    # in order. The caret blinks on WM_SYSTIMER (0x0118) at points that depend
+    # on timing, so those messages, the order lines and the per-phase indices
+    # are left out on both sides, and so is IsDialogMessageA's answer line,
+    # which follows every message alike. Where the font decides a caret
+    # position or a pixel (Windows 95's system font against Spleen here), the
+    # line is left out too: the caret after "Ab c" and after two Lefts, and the
+    # rows the text crosses in the EDIT and on the buttons.
+    forever95_add_w95t_test(Q16EDIT
+        "0f93a7a6a742ab44f0d7f14ca8032675e81a8bd8295c03289977f4bc38932434"
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+        SKIP "\\|mouse\\|" "\\|0118\\|" "\\|idm\\|"
+             "\\|caret\\|at=(typed|left)\\|"
+             "\\|px\\|w=edit_text\\|y=([2-9]|1[0-9]|2[01])\\|"
+             "\\|px\\|w=(ok|cancel|ok_tab2|cancel_tab2)\\|y=([5-9]|1[0-7])\\|"
+        TIMEOUT 60)
+    forever95_add_w95t_test(U11FORM
+        "1848aa3927fe4e03443154237d4c733fa0d200021846001be5ca11618fd59b5c")
 
     # The G programs draw with pens and brushes and say only that their calls
     # returned; what they drew is each held to its own frame (ADR-092), drawn

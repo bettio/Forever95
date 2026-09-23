@@ -1,0 +1,8 @@
+# U11FORM starts with its text box focused: "World" is typed into it and
+# Enter presses the default OK button, which writes the greeting.
+tap shift w
+tap o
+tap r
+tap l
+tap d
+tap ret
