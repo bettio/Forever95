@@ -22,6 +22,15 @@ extern "C" {
  */
 bool input_suites_run(const char *name, const SuiteContext *context);
 
+/**
+ * @brief Tell the host the guest is ready for its input, and wait for all of it
+ *
+ * Prints INPUT_READY:, then waits in an interruptible section for the
+ * host's byte on COM1 and until the devices have been quiet a while. What
+ * arrived is left in the input ring.
+ */
+void input_suites_await_host(void);
+
 #ifdef __cplusplus
 }
 #endif

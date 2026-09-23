@@ -47,7 +47,9 @@
 
 #ifdef CONFIG_GUI
 #include "gfx_suites.h"
+#include "input_ring.h"
 #include "input_suites.h"
+#include "input_system.h"
 
 #ifdef CONFIG_GUI
 #include "display.h"
@@ -168,6 +170,7 @@
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
 #define GUI_MVP2_FAULT_SUITE "gui.mvp2_fault"
 #define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
+#define GUI_CLICK_SUITE "gui.click"
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -6027,6 +6030,46 @@ static const Mvp2Variant mvp2_fault = {"mvp2_fault_c", "mvp2_fault_d", 1, true, 
 static const Mvp2Variant mvp2_u02paint = {"mvp2_u02_c", "mvp2_u02_d", 1, false, false, false};
 
 /*
+ * A window program clicked by the host (ADR-083). It runs until it waits in
+ * GetMessageA; then the host injects its script, which the router takes at
+ * this safe point, and the program runs until it waits again. Its windows
+ * are then asked to close, and what it made of the input is its exit code,
+ * which the test holds to what the program says a click means.
+ */
+static void run_gui_click_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process = spawn_named(context, first_program);
+    InputEvent stale;
+
+    if (process == NULL) {
+        qemu_test_check("click_spawned", false);
+        return;
+    }
+
+    process_queue(process);
+    scheduler_run();
+    qemu_test_check("click_program_waited", process_outcome(process) == ProcessStalled);
+
+    /* Whatever the devices said before the test is not its input. */
+    while (input_ring_pop(input_system_ring(), &stale)) {
+    }
+
+    input_suites_await_host();
+    user32_route_input();
+    scheduler_run();
+    qemu_test_check("click_program_waited_again", process_outcome(process) == ProcessStalled);
+    qemu_test_check("click_close_requested", user32_request_close(process_id(process)) == 1);
+
+    scheduler_run();
+
+    qemu_test_check("click_program_exited", process_outcome(process) == ProcessExited);
+    process_report_exit(process);
+    check_reaped(context, &process, 1, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
+/*
  * A program that makes a GUI query block. The gateway has to stop the kernel
  * before the block happens, so reaching the end of the run is the failure.
  */
@@ -6619,6 +6662,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, true);
+    } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
+        run_gui_click_checks(context);
     } else if (!gfx_suites_run(name, context)) {
         input_suites_run(name, context);
     }

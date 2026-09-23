@@ -74,6 +74,13 @@ static void wait_for_input(void)
     discard_serial_input();
 }
 
+void input_suites_await_host(void)
+{
+    discard_serial_input();
+    serial_write_line("INPUT_READY:");
+    wait_for_input();
+}
+
 static void write_hex(uint32_t value, uint32_t digits)
 {
     static const char hex[] = "0123456789ABCDEF";
@@ -160,10 +167,7 @@ static void run_input_events_checks(void)
     Ps2Keyboard keyboard_before = *i8042_keyboard();
     Ps2Mouse mouse_before = *i8042_mouse();
 
-    discard_serial_input();
-    serial_write_line("INPUT_READY:");
-
-    wait_for_input();
+    input_suites_await_host();
 
     uint32_t count = 0;
     uint32_t last_stamp = 0;

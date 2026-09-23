@@ -1,0 +1,5 @@
+# From the middle of the screen, 320,240, onto U06BUTN's button, whose
+# window is at 40,40 with its client at 44,63: the button is 20,20 140x32 in
+# the client, so 64,83 to 204,115 on the screen, and its middle 134,99.
+move -186 -141
+click left

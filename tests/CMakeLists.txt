@@ -3612,6 +3612,43 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(U07BCMD
         "f32a7973f4f2ae09bc6a337005fb8e0e0e87eaa02512d6f0e8516a56edad0097")
 
+    # The unchanged U06BUTN, without /auto, is clicked by the host: it exits 0
+    # only if its button told it BN_CLICKED, and 1 when nothing touched it.
+    forever95_historical_binary(FOREVER95_W95T_U06BUTN "w95tests/REF/OSR2/BIN/U06BUTN.EXE"
+        "2193d7817fae4c1c5b1e93da38ebd3a963e50cc8a0899c4254dec68fa4ae7941")
+    set(click_expect
+        "CHECK: click_program_waited PASS"
+        "CHECK: click_program_waited_again PASS"
+        "CHECK: click_close_requested PASS"
+        "CHECK: click_program_exited PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    forever95_add_qemu_test(
+        NAME gui.click_button
+        SUITE gui.click
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U06BUTN}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/click_u06butn.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "APP_EXIT: 0"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.click_none
+        SUITE gui.click
+        DIRECT
+        APP "${FOREVER95_W95T_U06BUTN}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/nothing.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "APP_EXIT: 1"
+            ${click_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+
     # Scene B (ADR-074): U02PAINT's desktop, window and text once everything
     # is painted, held to one hash whether it was drawn into a memfb on the
     # direct path, which has no screen, or onto the screen GRUB set up, where

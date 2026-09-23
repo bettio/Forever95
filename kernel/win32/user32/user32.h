@@ -81,6 +81,14 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString);
 uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address);
 
 /**
+ * @brief Route what the input ring holds to the windows' threads
+ *
+ * Only at a safe point: in normal kernel context, with interrupts off and
+ * no GUI state half changed (ADR-083). The threads are woken to take it.
+ */
+void user32_route_input(void);
+
+/**
  * @brief What DispatchMessageA should call for the program's MSG (SYSCALL_DISPATCH_TARGET)
  *
  * @param msg_address The MSG's address in the program

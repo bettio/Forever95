@@ -199,9 +199,6 @@ void user32_notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t wparam, 
 /* Queue raw pointer input for the thread that owns its window. */
 void user32_queue_input(const GuiWindow *window, const MSG *input);
 
-/* Drain the input ring into the threads' queues: only at a safe point. */
-void user32_route_input(void);
-
 /* Make raw input into what its window is told, on the window's own thread. */
 bool user32_cook_input(const GuiCall *call, MSG *message);
 
