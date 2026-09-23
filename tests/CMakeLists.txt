@@ -2390,6 +2390,9 @@ forever95_add_w95t_test(M03VPROT
 forever95_add_w95t_test(M04VQRY
     "489060a58d1a3f8a8347ee6b3e6a7915f7b3210a6cfc201a3ddb7ba38233620f"
     ALSO_CPU 486)
+forever95_add_w95t_test(M05HEAP
+    "a36492c0b7fcd35109148be27e70475241c736f5db506ac7845ae75e6c71c441"
+    ALSO_CPU 486)
 # How much memory a machine has and uses is a note about that machine, so only
 # the verdict is held to Windows 95's.
 forever95_add_w95t_test(M09MEMST
@@ -2484,6 +2487,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_ENV_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_heap
+        SOURCE app_heap.c
+        DEF kernel32_heap.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_HEAP_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_heap_corrupt
+        SOURCE app_heap_corrupt.c
+        DEF kernel32_heap_corrupt.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_HEAP_CORRUPT_FIXTURE)
+
     forever95_add_qemu_test(
         NAME k32.environment
         APP "${FOREVER95_APP_ENV_FIXTURE}"
@@ -2506,6 +2523,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "APP: fault"
             "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # TG27: the process heap, held to what Windows 95 answered Q17HEAP and
+    # Q17BAD (ADR-099), with two threads allocating at once.
+    forever95_add_qemu_test(
+        NAME k32.heap
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_HEAP_FIXTURE}"
+        LABELS "win32;mm"
+        EXPECT
+            "TEST_BEGIN: k32.heap"
+            "CHECK: heap_handle PASS"
+            "CHECK: heap_sizes PASS"
+            "CHECK: heap_reuse PASS"
+            "CHECK: heap_zero PASS"
+            "CHECK: heap_realloc PASS"
+            "CHECK: heap_big PASS"
+            "CHECK: heap_refusals PASS"
+            "CHECK: heap_header PASS"
+            "CHECK: heap_threads PASS"
+            "CHECK: stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # A heap written over ends its process with 0xFFFFFFFF, as Windows 95
+    # ended Q17BAD's case 12; the program's own exit would be 1.
+    forever95_add_runtime_test(
+        NAME runtime.heap_corrupt
+        APP "${FOREVER95_APP_HEAP_CORRUPT_FIXTURE}"
+        LABELS "runtime;win32;mm"
+        EXPECT
+            "APP: entered"
+            "RUN: exited"
+            "APP_EXIT: 4294967295"
+            "RUN: done"
+        REJECT
             "PANIC:"
             "CPU_EXCEPTION:")
 

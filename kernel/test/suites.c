@@ -129,6 +129,7 @@
 
 /* TG15: the environment lookups, over a block the program owns. */
 #define K32_ENVIRONMENT_SUITE "k32.environment"
+#define K32_HEAP_SUITE "k32.heap"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3101,6 +3102,20 @@ static void check_memory_status(const SuiteContext *context)
     qemu_test_check("memstatus_virtual",
                     status.dwTotalVirtual == arena &&
                         status.dwAvailVirtual == arena - reserved_bytes(process_memory()));
+}
+
+static void run_heap_checks(const SuiteContext *context)
+{
+    static const AppCheck heap_checks[] = {
+        {"heap_handle", APP_HEAP_HANDLE},     {"heap_sizes", APP_HEAP_SIZES},
+        {"heap_reuse", APP_HEAP_REUSE},       {"heap_zero", APP_HEAP_ZERO},
+        {"heap_realloc", APP_HEAP_REALLOC},   {"heap_big", APP_HEAP_BIG},
+        {"heap_refusals", APP_HEAP_REFUSALS}, {"heap_header", APP_HEAP_HEADER},
+        {"heap_threads", APP_HEAP_THREADS},   {"stack_balance", APP_HEAP_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, heap_checks,
+                                  sizeof(heap_checks) / sizeof(heap_checks[0]));
 }
 
 static void run_sysinfo_checks(const SuiteContext *context)
@@ -6709,6 +6724,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_virtual_alloc_checks(context);
     } else if (strcmp(name, K32_SYSINFO_SUITE) == 0) {
         run_sysinfo_checks(context);
+    } else if (strcmp(name, K32_HEAP_SUITE) == 0) {
+        run_heap_checks(context);
     } else if (strcmp(name, K32_VPROTECT_SUITE) == 0) {
         run_vprotect_checks(context);
     } else if (strcmp(name, K32_SEH_SUITE) == 0) {

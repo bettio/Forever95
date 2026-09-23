@@ -131,6 +131,16 @@ void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 
 void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 
+DWORD WINAPI k32_GetProcessHeap(void);
+
+void *WINAPI k32_HeapAlloc(DWORD hHeap, DWORD dwFlags, SIZE_T dwBytes);
+
+void *WINAPI k32_HeapReAlloc(DWORD hHeap, DWORD dwFlags, void *lpMem, SIZE_T dwBytes);
+
+BOOL WINAPI k32_HeapFree(DWORD hHeap, DWORD dwFlags, void *lpMem);
+
+SIZE_T WINAPI k32_HeapSize(DWORD hHeap, DWORD dwFlags, const void *lpMem);
+
 #ifdef __cplusplus
 }
 #endif

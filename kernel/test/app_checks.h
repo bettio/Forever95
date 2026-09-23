@@ -248,6 +248,21 @@
 #define APP_ENV_STACK_BALANCE 0x0400
 
 /*
+ * k32.heap (ADR-099), one bit per check the process heap program makes; the
+ * values come from Q17HEAP and Q17BAD.
+ */
+#define APP_HEAP_HANDLE 0x0001
+#define APP_HEAP_SIZES 0x0002
+#define APP_HEAP_REUSE 0x0004
+#define APP_HEAP_ZERO 0x0008
+#define APP_HEAP_REALLOC 0x0010
+#define APP_HEAP_BIG 0x0020
+#define APP_HEAP_REFUSALS 0x0040
+#define APP_HEAP_HEADER 0x0080
+#define APP_HEAP_THREADS 0x0100
+#define APP_HEAP_STACK_BALANCE 0x0200
+
+/*
  * process.isolation, one bit per check each of the two TG15 programs makes
  * after handing the CPU back: its page at APP_ISOLATION_ADDRESS, the same
  * address in both, the registers the gate preserves, and its DLL's own count.

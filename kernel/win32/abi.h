@@ -57,6 +57,7 @@ typedef uint16_t WCHAR;
 #define ERROR_PROC_NOT_FOUND 127
 #define ERROR_BAD_EXE_FORMAT 193
 #define ERROR_ENVVAR_NOT_FOUND 203
+#define ERROR_LOCKED 212
 #define ERROR_NO_MORE_ITEMS 259
 #define ERROR_INVALID_ADDRESS 487
 #define ERROR_NOACCESS 998
@@ -207,6 +208,15 @@ _Static_assert(offsetof(CPINFO, LeadByte) == 6, "LeadByte follows the two defaul
 #define MEM_FREE 0x00010000
 #define MEM_PRIVATE 0x00020000
 #define MEM_IMAGE 0x01000000
+
+/*
+ * The heap flags. HEAP_NO_SERIALIZE changes nothing: a KERNEL32 body is never
+ * interrupted by another thread (ADR-099).
+ */
+#define HEAP_NO_SERIALIZE 0x00000001
+#define HEAP_GENERATE_EXCEPTIONS 0x00000004
+#define HEAP_ZERO_MEMORY 0x00000008
+#define HEAP_REALLOC_IN_PLACE_ONLY 0x00000010
 
 /*
  * What GetSystemInfo fills in. dwOemId is the first two fields read as one,

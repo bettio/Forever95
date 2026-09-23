@@ -19,6 +19,7 @@ extern "C" {
 #include "app_load.h"
 #include "execution_context.h"
 #include "format.h"
+#include "heap.h"
 #include "modules.h"
 #include "phys.h"
 #include "process_pool.h"
@@ -145,6 +146,33 @@ AddressSpace *process_address_space(void);
  * @brief A process's private arena
  */
 AddressSpace *process_address_space_of(Win32Process *process);
+
+/**
+ * @brief A process's heap, with no segment until process_heap_create made it
+ */
+Heap *process_heap_of(Win32Process *process);
+
+/**
+ * @brief The running process's heap, or NULL when there is no such process or
+ * it has no heap
+ */
+Heap *process_heap(void);
+
+/**
+ * @brief Reserve a process's heap as Windows 95 does, after its image and
+ * static DLLs and before its stack: what the EXE's header asks for plus
+ * 64 KiB, with the header's commit committed (ADR-099)
+ *
+ * Controller code, so it names its process.
+ *
+ * @return false when the space has no room for it
+ */
+bool process_heap_create(Win32Process *process);
+
+/**
+ * @brief The running process's heap handle, its first segment's base, or 0
+ */
+uint32_t process_heap_handle(void);
 
 /**
  * @brief Whether the program may read a range it handed the kernel

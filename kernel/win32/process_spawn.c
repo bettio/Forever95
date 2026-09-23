@@ -169,7 +169,11 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
         return ProcessSpawnLoadFailed;
     }
 
-    if (process_create_primary_thread(process) != ThreadOk) {
+    /*
+     * Windows 95 places the heap after the image and its static DLLs and
+     * before the stack (Q17HEAP): D13RELO's moved DLL keeps its address.
+     */
+    if (!process_heap_create(process) || process_create_primary_thread(process) != ThreadOk) {
         process_reap(process);
         return ProcessSpawnNoMemory;
     }

@@ -1,0 +1,79 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "process.h"
+
+#include "abi.h"
+#include "execution_context.h"
+#include "irq.h"
+
+/*
+ * Windows 95 reserves the header's count and 64 KiB more for the process
+ * heap, in one allocation (Q17HEAP), and a linker that wrote no count gets
+ * the 1 MiB every VC++ 2.0 program asks for.
+ */
+#define PROCESS_HEAP_EXTRA 0x10000U
+#define PROCESS_HEAP_DEFAULT_RESERVE 0x100000U
+
+/*
+ * Every block is read and written through the running program's page
+ * tables (ADR-065), so a heap can only be walked by its own process. At
+ * creation nothing is read or written, only reserved and committed.
+ */
+static bool heap_read(void *context, uint32_t address, void *buffer, uint32_t size)
+{
+    return process_current() == context &&
+           process_copy_in(buffer, (const void *) (uintptr_t) address, size);
+}
+
+static bool heap_write(void *context, uint32_t address, const void *buffer, uint32_t size)
+{
+    return process_current() == context &&
+           process_copy_out((void *) (uintptr_t) address, buffer, size);
+}
+
+static bool heap_commit(void *context, uint32_t address, uint32_t size)
+{
+    AddressSpace *space = process_address_space_of(context);
+
+    /* Every page committed is zeroed; a large block takes longer than a tick (ADR-079). */
+    irq_window_enter();
+    regions_error_t error =
+        address_space_commit(space, address, size, PAGE_READWRITE, VmPageWritable | VmPageUser);
+    irq_window_leave();
+
+    return error == RegionsOk;
+}
+
+static bool heap_reserve(void *context, uint32_t size, uint32_t *base_out)
+{
+    return address_space_reserve(process_address_space_of(context), 0, size, RegionReservation,
+                                 PAGE_READWRITE, base_out) == RegionsOk;
+}
+
+bool process_heap_create(Win32Process *process)
+{
+    const PeHeaders *headers = &process_loaded_image_of(process)->headers;
+    const HeapMemory memory = {process, heap_read, heap_write, heap_commit, heap_reserve};
+    uint32_t reserve = headers->size_of_heap_reserve;
+    uint32_t base;
+
+    if (reserve == 0) {
+        reserve = PROCESS_HEAP_DEFAULT_RESERVE;
+    }
+    reserve =
+        ((reserve + PROCESS_HEAP_EXTRA - 1U) & ~(PROCESS_HEAP_EXTRA - 1U)) + PROCESS_HEAP_EXTRA;
+
+    return heap_create(process_heap_of(process), &memory, reserve, headers->size_of_heap_commit,
+                       &base);
+}
+
+uint32_t process_heap_handle(void)
+{
+    const Heap *heap = process_heap();
+
+    return heap == NULL ? 0 : heap->segments[0].base;
+}

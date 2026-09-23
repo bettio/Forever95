@@ -86,7 +86,12 @@ extern "C" {
     X(TlsSetValue, 8)                                                                              \
     X(InitializeCriticalSection, 4)                                                                \
     X(EnterCriticalSection, 4)                                                                     \
-    X(LeaveCriticalSection, 4)
+    X(LeaveCriticalSection, 4)                                                                     \
+    X(GetProcessHeap, 0)                                                                           \
+    X(HeapAlloc, 12)                                                                               \
+    X(HeapReAlloc, 16)                                                                             \
+    X(HeapFree, 12)                                                                                \
+    X(HeapSize, 12)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

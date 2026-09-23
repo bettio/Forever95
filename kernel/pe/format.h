@@ -63,6 +63,8 @@ extern "C" {
 #define PE_OPT_SIZE_OF_IMAGE_OFFSET 56
 #define PE_OPT_SIZE_OF_HEADERS_OFFSET 60
 #define PE_OPT_SUBSYSTEM_OFFSET 68
+#define PE_OPT_SIZE_OF_HEAP_RESERVE_OFFSET 80
+#define PE_OPT_SIZE_OF_HEAP_COMMIT_OFFSET 84
 #define PE_OPT_NUMBER_OF_RVA_AND_SIZES_OFFSET 92
 #define PE_OPT_DATA_DIRECTORY_OFFSET 96
 
@@ -254,6 +256,12 @@ _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfHeaders) == PE_OPT_SIZE_O
                "SizeOfHeaders offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, Subsystem) == PE_OPT_SUBSYSTEM_OFFSET,
                "Subsystem offset");
+_Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfHeapReserve) ==
+                   PE_OPT_SIZE_OF_HEAP_RESERVE_OFFSET,
+               "SizeOfHeapReserve offset");
+_Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfHeapCommit) ==
+                   PE_OPT_SIZE_OF_HEAP_COMMIT_OFFSET,
+               "SizeOfHeapCommit offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, DataDirectory) == PE_OPT_DATA_DIRECTORY_OFFSET,
                "DataDirectory offset");
 _Static_assert(offsetof(IMAGE_SECTION_HEADER, VirtualSize) == PE_SECTION_VIRTUAL_SIZE_OFFSET,
@@ -394,6 +402,9 @@ typedef struct
     uint32_t file_alignment;
     uint32_t size_of_image;
     uint32_t size_of_headers;
+    /* What the process heap reserves and commits at first; only an EXE's count. */
+    uint32_t size_of_heap_reserve;
+    uint32_t size_of_heap_commit;
     uint32_t number_of_rva_and_sizes;
     IMAGE_DATA_DIRECTORY data_directory[IMAGE_NUMBEROF_DIRECTORY_ENTRIES];
     PeSection sections[PE_MAX_SECTIONS];

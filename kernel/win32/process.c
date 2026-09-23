@@ -52,6 +52,9 @@ struct Win32Process
     AddressSpace space;
     bool has_space;
 
+    /* The process heap, once the process has one: none has no segment (ADR-099). */
+    Heap heap;
+
     ModuleRegistry modules;
 
     TlsSlots tls;
@@ -425,6 +428,18 @@ AddressSpace *process_address_space(void)
 AddressSpace *process_address_space_of(Win32Process *process)
 {
     return &process->space;
+}
+
+Heap *process_heap_of(Win32Process *process)
+{
+    return &process->heap;
+}
+
+Heap *process_heap(void)
+{
+    Win32Process *process = process_current();
+
+    return process == NULL || process->heap.segments_len == 0 ? NULL : &process->heap;
 }
 
 LoadedImage *process_loaded_image(void)
