@@ -1,0 +1,82 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q18RES's resources, shaped like the Calculator's: strings spread over
+ * several blocks, an icon, a class menu with popups, a popup menu of its own,
+ * a dialog template with a private class and MS Sans Serif 8, and an
+ * accelerator table with each kind of entry. No header is included, so the
+ * styles are spelled as numbers. RC runs in C:\W95T and opens the icon from
+ * there, so its path starts at the tree's root.
+ */
+
+STRINGTABLE
+BEGIN
+    0 "Zero"
+    1 "One"
+    2 "Hello"
+    5 "Tab\there"
+    17 "Seventeen"
+    40 "Forty"
+END
+
+Q18ICON ICON "SRC\\PROBE\\Q18RES.ICO"
+2 ICON "SRC\\PROBE\\Q18RES.ICO"
+
+Q18MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Open\tCtrl+O", 201
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", 202
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Alpha", 301, CHECKED
+        MENUITEM "&Beta", 302, GRAYED
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About", 401
+    END
+END
+
+4 MENU
+BEGIN
+    POPUP ""
+    BEGIN
+        MENUITEM "&What's This?", 8
+    END
+END
+
+/* WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | DS_3DLOOK; FONT adds DS_SETFONT. */
+Q18DLG DIALOG -32768, 0, 200, 100
+STYLE 0x00CA0004
+CAPTION "Q18"
+CLASS "W95T_Q18"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "Hex", 121, "Button", 0x00000004, 10, 10, 35, 10
+    CONTROL "Dec", 122, "Button", 0x00000004, 50, 10, 35, 10
+    CONTROL "Oct", 123, "Button", 0x00000004, 90, 10, 35, 10
+    CONTROL "Inv", 125, "Button", 0x00010003, 10, 30, 34, 10
+    CONTROL "Hyp", 126, "Button", 0x00010003, 50, 30, 34, 10
+    CONTROL "", 401, "Static", 0x00020000, 10, 50, 18, 10
+    CONTROL "", 402, "Static", 0x00020001, 40, 50, 18, 10
+    CONTROL "7", 403, "Static", 0x00020002, 70, 50, 50, 8
+END
+
+Q18ACC ACCELERATORS
+BEGIN
+    "A", 501
+    "b", 502
+    "^D", 507
+    0x71, 503, VIRTKEY
+    "C", 504, VIRTKEY, CONTROL
+    "V", 505, VIRTKEY, SHIFT, CONTROL
+    0x72, 506, VIRTKEY, ALT
+    "N", 301, VIRTKEY, CONTROL
+    "G", 302, VIRTKEY, CONTROL
+END

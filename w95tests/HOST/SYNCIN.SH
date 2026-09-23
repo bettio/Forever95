@@ -52,7 +52,7 @@ echo "SYNCIN: staging (LF -> CRLF for text) ..."
 ( cd "$ROOT/GUEST" && find . -type f | sed 's#^\./##' | while IFS= read -r f; do
     mkdir -p "$STAGE/$(dirname -- "$f")"
     case "$f" in
-        *.C|*.CPP|*.H|*.DEF|*.LST|*.TXT|*.TSV|*.BAT|MAKEFILE)
+        *.C|*.CPP|*.H|*.DEF|*.LST|*.TXT|*.TSV|*.BAT|*.RC|MAKEFILE)
             sed 's/$/\r/' "$f" > "$STAGE/$f" ;;
         *)
             cp -- "$f" "$STAGE/$f" ;;

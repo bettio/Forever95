@@ -3,3 +3,5 @@
 *.DLL binary
 *.LIB binary
 *.OBJ binary
+*.ICO binary
+*.RES binary

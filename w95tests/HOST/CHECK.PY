@@ -19,7 +19,9 @@ ROOT = os.path.dirname(HERE)
 GUEST = os.path.join(ROOT, "GUEST")
 ROOTDIR = os.path.join(ROOT, "ROOT")
 
-TEXT_EXT = {".BAT", ".C", ".CPP", ".H", ".DEF", ".LST", ".TXT", ".TSV"}
+TEXT_EXT = {".BAT", ".C", ".CPP", ".H", ".DEF", ".LST", ".TXT", ".TSV", ".RC"}
+# Copied into the image byte for byte; SYNCIN.SH must agree.
+BINARY_EXT = {".ICO"}
 NO_TAB_EXEMPT = {"MAKEFILE"}
 
 errors = []
@@ -104,6 +106,8 @@ def is_8_3_upper(name):
 def check_text_file(full, rel):
     name = os.path.basename(full)
     ext = os.path.splitext(name)[1].upper()
+    if ext in BINARY_EXT:
+        return
     if name != "MAKEFILE" and ext not in TEXT_EXT:
         fail("unknown extension (teach the staging list): %s" % rel)
         return
@@ -270,6 +274,29 @@ def compile_check(view):
                 if token in text and "from the" not in text:
                     fail("banned %r in raw fixture %s" % (token, rel))
 
+def rc_check():
+    """
+    The guest's RC.EXE is the one that counts, but llvm-rc catches a syntax
+    error or a missing file here, before a round trip through the guest.
+    The guest runs RC in the tree's root, so paths in a script start there
+    and are spelled with doubled backslashes; they become slashes here.
+    """
+    for dirpath, _, filenames in os.walk(os.path.join(GUEST, "SRC")):
+        for name in filenames:
+            if name.endswith(".RC"):
+                full = os.path.join(dirpath, name)
+                with open(full) as handle:
+                    text = handle.read().replace("\\\\", "/")
+                work = tempfile.mkdtemp()
+                script = os.path.join(work, name)
+                with open(script, "w") as handle:
+                    handle.write(text)
+                out = os.path.join(work, "w95t.res")
+                result = subprocess.run(["llvm-rc-21", "-fo", out, script],
+                                        capture_output=True, text=True, cwd=GUEST)
+                if result.returncode != 0:
+                    fail("bad RC %s: %s" % (name, (result.stdout + result.stderr)[:400]))
+
 def def_check():
     for dirpath, _, filenames in os.walk(os.path.join(GUEST, "SRC", "DLL")):
         for name in filenames:
@@ -304,6 +331,7 @@ def main():
     check_batch(os.path.join(ROOTDIR, "MAKEALL.BAT"), "ROOT/MAKEALL.BAT")
     check_makefile(os.path.join(GUEST, "MAKEFILE"))
     check_consistency()
+    rc_check()
 
     if image:
         include_dir = extract_headers_from_image(image)
