@@ -372,6 +372,32 @@ static void probe_lparam_point(LPARAM lparam)
     probe_point("pt", (long) (short) LOWORD(lparam), (long) (short) HIWORD(lparam));
 }
 
+static int probe_is_key(UINT message)
+{
+    return message >= WM_KEYFIRST && message <= 0x0107;
+}
+
+/* A key message's lParam packs six fields; split, a trace reads without a
+ * table and a changed bit names itself. */
+static void probe_key_message(WPARAM wparam, LPARAM lparam)
+{
+    DWORD bits = (DWORD) lparam;
+
+    probe_key("w");
+    probe_put_hex_digits((DWORD) wparam, 4);
+    probe_u32("rep", bits & 0xFFFF);
+    probe_key("scan");
+    probe_put_hex_digits((bits >> 16) & 0xFF, 2);
+    probe_u32("ext", (bits >> 24) & 1);
+    probe_u32("ctx", (bits >> 29) & 1);
+    probe_u32("prev", (bits >> 30) & 1);
+    probe_u32("up", (bits >> 31) & 1);
+    if (((bits >> 25) & 0xF) != 0) {
+        probe_key("rsv");
+        probe_put_hex_digits((bits >> 25) & 0xF, 1);
+    }
+}
+
 static void probe_generic(WPARAM wparam, LPARAM lparam)
 {
     probe_key("w");
@@ -550,6 +576,8 @@ void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lpa
             } else if (message >= WM_NCMOUSEMOVE && message <= 0x00A9) {
                 probe_s32("hit", (long) (short) LOWORD(wparam));
                 probe_lparam_point(lparam);
+            } else if (probe_is_key(message)) {
+                probe_key_message(wparam, lparam);
             } else {
                 probe_generic(wparam, lparam);
             }
@@ -638,6 +666,11 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0100, "KEYDOWN"},
     {0x0101, "KEYUP"},
     {0x0102, "CHAR"},
+    {0x0103, "DEADCHAR"},
+    {0x0104, "SYSKEYDOWN"},
+    {0x0105, "SYSKEYUP"},
+    {0x0106, "SYSCHAR"},
+    {0x0107, "SYSDEADCHAR"},
     {0x0111, "COMMAND"},
     {0x0112, "SYSCOMMAND"},
     {0x0113, "TIMER"},
