@@ -84,6 +84,7 @@ void test_gui_input(void);
 void test_gui_keyboard(void);
 void test_gui_gdi(void);
 void test_gui_menu(void);
+void test_gui_dialog(void);
 void test_input_ring(void);
 void test_ps2_keyboard(void);
 void test_ps2_mouse(void);
