@@ -182,6 +182,71 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
     }
 }
 
+/* Where the focus rectangle sits, inside the button's edges. */
+#define BUTTON_FOCUS_INSET 4
+
+/* Every other pixel, as the dotted rectangle of the focus is drawn. */
+static void dotted_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color)
+{
+    for (int32_t x = rect.left; x < rect.right; x += 2) {
+        gfx_fill_rect(surface, clip, gfx_rect(x, rect.top, x + 1, rect.top + 1), color);
+        if (((x - rect.left) + (rect.bottom - 1 - rect.top)) % 2 == 0) {
+            gfx_fill_rect(surface, clip, gfx_rect(x, rect.bottom - 1, x + 1, rect.bottom), color);
+        }
+    }
+    for (int32_t y = rect.top; y < rect.bottom; y += 2) {
+        gfx_fill_rect(surface, clip, gfx_rect(rect.left, y, rect.left + 1, y + 1), color);
+        if (((y - rect.top) + (rect.right - 1 - rect.left)) % 2 == 0) {
+            gfx_fill_rect(surface, clip, gfx_rect(rect.right - 1, y, rect.right, y + 1), color);
+        }
+    }
+}
+
+static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const char *label,
+                      bool pushed, bool focused)
+{
+    GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
+    GfxRect outer = to_gfx(rect);
+    GfxRect inner = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
+    GfxColor white = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
+    GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
+    GfxColor light = gui_system_color(GUI_COLOR_3DLIGHT);
+    GfxColor shadow = gui_system_color(GUI_COLOR_BTNSHADOW);
+    const GfxFont *font = gfx_font_system();
+    uint32_t length = (uint32_t) strlen(label);
+    int32_t shift = pushed ? 1 : 0;
+    int32_t text_x = rect.left + ((rect.right - rect.left) - (int32_t) (length * font->width)) / 2;
+    int32_t text_y = rect.top + ((rect.bottom - rect.top) - (int32_t) font->height) / 2;
+
+    gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
+    if (pushed) {
+        raised_edge(surface, &limit, outer, black, white);
+        raised_edge(surface, &limit, inner, shadow, light);
+    } else {
+        raised_edge(surface, &limit, outer, white, black);
+        raised_edge(surface, &limit, inner, light, shadow);
+    }
+
+    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, font, label, length,
+                  gui_system_color(GUI_COLOR_BTNTEXT), NULL);
+
+    if (focused) {
+        dotted_rect(surface, &limit,
+                    gfx_rect(outer.left + BUTTON_FOCUS_INSET, outer.top + BUTTON_FOCUS_INSET,
+                             outer.right - BUTTON_FOCUS_INSET, outer.bottom - BUTTON_FOCUS_INSET),
+                    gui_system_color(GUI_COLOR_BTNTEXT));
+    }
+}
+
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
+                      bool pushed, bool focused)
+{
+    for (uint32_t index = 0; index < visible->count; index++) {
+        button_in(surface, gui_rect_intersect(visible->rects[index], screen_of(surface)), rect,
+                  label, pushed, focused);
+    }
+}
+
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                      const GuiRegion *visible)
 {

@@ -27,6 +27,14 @@
 #define CS_PARENTDC 0x0080U
 
 #define STATIC_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
+#define BUTTON_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
+
+/* A button's state, as BM_GETSTATE answers it. */
+#define BST_PUSHED 0x0004U
+#define BST_FOCUS 0x0008U
+
+#define BM_GETSTATE 0x00F2U
+#define BM_SETSTATE 0x00F3U
 
 static uint32_t procedure_address(uint32_t offset)
 {
@@ -45,6 +53,21 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.instance = USER32_IMAGE_BASE;
     entry.cursor = user32_arrow_cursor();
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "STATIC", &entry);
+
+    entry.style = BUTTON_CLASS_STYLE;
+    entry.wndproc = procedure_address(USER32_CODE_BUTTON_PROC);
+    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "BUTTON", &entry);
+}
+
+/* The window is painted again, from its own thread's next message. */
+static void redraw(uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        user32_invalidate(window, window->window, false, false);
+        user32_queue_changed(window->owner_tid);
+    }
 }
 
 /*
@@ -115,6 +138,101 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 }
 
 /*
+ * A push button asks its parent for colours as every control does, then
+ * draws itself in the system's, as Windows 95's push buttons ignore the
+ * brush (PROVISIONAL until measured).
+ */
+static void paint_button(const GuiCall *call, uint32_t hwnd)
+{
+    PAINTSTRUCT paint;
+    uint32_t hdc = user32_begin_paint(call, hwnd, &paint);
+
+    if (hdc == 0) {
+        return;
+    }
+
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->parent != 0) {
+        user32_send(call, window->parent, WM_CTLCOLORBTN, hdc, hwnd, NULL);
+    }
+
+    window = user32_window(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = user32_surface();
+
+    if (window != NULL && dc != NULL && surface != NULL) {
+        GuiRegion visible;
+
+        user32_visible(window, dc->clip, &visible);
+        gui_paint_button(surface, &visible, window->window, window->title,
+                         (window->control_state & BST_PUSHED) != 0,
+                         (window->control_state & BST_FOCUS) != 0);
+    }
+
+    user32_end_paint(call, hdc);
+}
+
+/* Sets or clears state bits, and repaints when that changes anything. */
+static void button_state(uint32_t hwnd, uint32_t bits, bool set)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    uint32_t state = set ? window->control_state | bits : window->control_state & ~bits;
+
+    if (state != window->control_state) {
+        window->control_state = state;
+        redraw(hwnd);
+    }
+}
+
+static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                 uint32_t wparam, uint32_t lparam)
+{
+    switch (message) {
+    case WM_PAINT:
+        paint_button(call, hwnd);
+        return 0;
+
+    case WM_ERASEBKGND:
+        /* The face is drawn with the rest of the button. */
+        return TRUE;
+
+    case WM_SETTEXT: {
+        uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
+
+        redraw(hwnd);
+        return result;
+    }
+
+    case WM_SETFOCUS:
+        button_state(hwnd, BST_FOCUS, true);
+        return 0;
+
+    case WM_KILLFOCUS:
+        button_state(hwnd, BST_FOCUS | BST_PUSHED, false);
+        return 0;
+
+    case BM_GETSTATE: {
+        const GuiWindow *window = user32_window(hwnd);
+
+        return window != NULL ? window->control_state : 0;
+    }
+
+    case BM_SETSTATE:
+        button_state(hwnd, BST_PUSHED, wparam != 0);
+        return 0;
+
+    default:
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
+    }
+}
+
+/*
  * A procedure serves only its own thread's windows, as every window
  * procedure runs on the thread that owns the window; anything else is
  * answered 0.
@@ -136,6 +254,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
             case USER32_CLASS_STATIC:
                 result =
                     static_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
+                break;
+            case USER32_CLASS_BUTTON:
+                result =
+                    button_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
                 break;
             default:
                 result = user32_def_window_proc(&call, arguments[0], arguments[1], arguments[2],

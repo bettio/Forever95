@@ -3603,6 +3603,12 @@ if(FOREVER95_GUI)
     # A STATIC child made from inside WM_CREATE, before its parent is shown.
     forever95_add_w95t_test(U05CHILD
         "7e67eef20d81f7da49cb28a624ffcfe39f98921a504ab9348020a718b2268fa3")
+    # A push button child; with /auto nobody clicks it, on Windows 95 either.
+    forever95_add_w95t_test(U06BUTN
+        "2193d7817fae4c1c5b1e93da38ebd3a963e50cc8a0899c4254dec68fa4ae7941")
+    # A push button, and SetWindowTextA on the parent from inside WM_CREATE.
+    forever95_add_w95t_test(U07BCMD
+        "f32a7973f4f2ae09bc6a337005fb8e0e0e87eaa02512d6f0e8516a56edad0097")
 
     # Scene B (ADR-074): U02PAINT's desktop, window and text once everything
     # is painted, held to one hash whether it was drawn into a memfb on the

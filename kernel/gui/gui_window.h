@@ -53,6 +53,11 @@ typedef struct GuiWindow
     uint32_t parent;
     /* A child's id: the hMenu it was created with. */
     uint32_t id;
+    /*
+     * What a system class's procedure keeps about the window: a button's BST_*
+     * state.
+     */
+    uint32_t control_state;
     /* Both in screen coordinates, a child's too. */
     RECT window;
     RECT client;

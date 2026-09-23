@@ -227,6 +227,70 @@ static void test_dcs(void)
     host_expect_u32("and only its", gui_dc_live(&dcs), 1);
 }
 
+/* A push button's edges, face and label, raised, pushed and focused. */
+static void test_button(void)
+{
+    RECT rect = {100, 100, 240, 132};
+    GuiRegion visible;
+
+    reset();
+    gui_region_init(&visible, rect);
+    gui_paint_button(&surface, &visible, rect, "OK", false, false);
+
+    expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
+    expect_pixel("its bottom right is black", 239, 131, BLACK);
+    expect_pixel("the inner edge's top left is light", 101, 101, LIGHT);
+    expect_pixel("its bottom right is shadow", 238, 130, SHADOW);
+    expect_pixel("the face", 110, 110, LIGHT);
+    expect_pixel("nothing outside", 99, 99, SENTINEL);
+
+    uint32_t inked = 0;
+    int32_t first_x = 240;
+
+    for (int32_t y = 102; y < 130; y++) {
+        for (int32_t x = 102; x < 238; x++) {
+            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == BLACK) {
+                inked++;
+                first_x = x < first_x ? x : first_x;
+            }
+        }
+    }
+    host_expect("the label is drawn", inked > 0);
+    host_expect("in the middle", first_x > 160 && first_x < 170);
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, "OK", true, false);
+    expect_pixel("pushed, the outer top left is black", 100, 100, BLACK);
+    expect_pixel("and its bottom right white", 239, 131, WHITE);
+    expect_pixel("the inner top left shadow", 101, 101, SHADOW);
+
+    int32_t pushed_first_x = 240;
+
+    for (int32_t y = 102; y < 130; y++) {
+        for (int32_t x = 102; x < 238; x++) {
+            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == BLACK &&
+                x < pushed_first_x) {
+                pushed_first_x = x;
+            }
+        }
+    }
+    host_expect_u32("the label moves right by one", (uint32_t) (pushed_first_x - first_x), 1);
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, "", false, true);
+    expect_pixel("the focus rectangle starts four in", 104, 104, BLACK);
+    expect_pixel("dotted", 105, 104, LIGHT);
+    expect_pixel("down its left side too", 104, 106, BLACK);
+
+    GuiRegion corner;
+
+    reset();
+    gui_region_init(&corner, (RECT) {100, 100, 120, 110});
+    gui_paint_button(&surface, &corner, rect, "OK", false, false);
+    expect_pixel("drawn inside the region", 110, 105, LIGHT);
+    expect_pixel("and nowhere else", 130, 115, SENTINEL);
+}
+
 void test_gui_paint(void)
 {
     test_frame_pixels();
@@ -235,4 +299,5 @@ void test_gui_paint(void)
     test_desktop_and_brushes();
     test_rects();
     test_dcs();
+    test_button();
 }
