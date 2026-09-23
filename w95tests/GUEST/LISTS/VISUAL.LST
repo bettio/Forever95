@@ -6,6 +6,7 @@ U04GEOM|OUT\BIN\U04GEOM.EXE|A 320 by 240 window. Close it.
 U05CHILD|OUT\BIN\U05CHILD.EXE|A window with a small child label inside. Close it.
 U06BUTN|OUT\BIN\U06BUTN.EXE|Click the button once, then close the window.
 U07BCMD|OUT\BIN\U07BCMD.EXE|Click the button a few times; the title counts them. Then close.
+U11FORM|OUT\BIN\U11FORM.EXE|Type a name, press Tab and Enter, or click OK; Cancel closes.
 U08MSG|OUT\BIN\U08MSG.EXE|A message box appears. Click OK.
 U09TIME|OUT\BIN\U09TIME.EXE|A window that closes itself after about a second.
 G01LINE|OUT\BIN\G01LINE.EXE|A window drawing a diagonal cross. Close it.
