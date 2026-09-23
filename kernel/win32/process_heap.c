@@ -54,10 +54,11 @@ static bool heap_commit(void *context, uint32_t address, uint32_t size)
     return error == RegionsOk;
 }
 
+/* Reserved with no access, as VirtualQuery showed Windows 95's heap (Q17HEAP). */
 static bool heap_reserve(void *context, uint32_t size, uint32_t *base_out)
 {
     return address_space_reserve(process_address_space_of(context), 0, size, RegionReservation,
-                                 PAGE_READWRITE, base_out) == RegionsOk;
+                                 PAGE_NOACCESS, base_out) == RegionsOk;
 }
 
 bool process_heap_create(Win32Process *process)

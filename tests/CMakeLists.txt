@@ -2422,6 +2422,26 @@ forever95_add_w95t_test(C04ARGV
 forever95_add_w95t_test(C05ENV
     "5f4d28650dcf1c11f17823215b9128031a5ce1c39f4955bca0807e286369ddad"
     ALSO_CPU 486)
+# The process heap, Global and Local memory, MultiByteToWideChar and
+# SetEnvironmentVariableA, held line for line to what Windows 95 answered
+# (ADR-099, ADR-100). Where it put things is its own: its small blocks
+# came from the last 64 KiB of the heap's reservation, so their offsets
+# are 0x100000 higher there, and its Global heap and handle table lay
+# elsewhere. Those lines, the bytes around each header and a freed
+# block's list links are left out; every size, answer and last error is
+# held.
+forever95_add_w95t_test(Q17HEAP
+    "e53d67270b0926cd46964862ce56eafb9a789d6bff7431f72cd8122a6eee2b15"
+    REPLACE "|regions=4" "|regions=2"
+            "off=0x00100" "off=0x00000"
+            "a=0x00100" "a=0x00000" "b=0x00100" "b=0x00000" "c=0x00100" "c=0x00000"
+    SKIP "\\|mouse\\|"
+         "\\|(heap_region|alloc|reuse_same)\\|"
+         "\\|(header|freed_header|big_header|gfixed_header|gmove_header)\\|"
+         "\\|(gfixed|gfixed_empty|gfixed_realloc_moveable|lfixed|gmove|lmove)\\|"
+         "\\|(gmove_entry|gmove_entry_locked|gmove_lock|lmove_lock)\\|"
+    ALSO_CPU 486)
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
