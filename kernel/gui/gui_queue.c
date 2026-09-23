@@ -194,7 +194,7 @@ bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
 
 bool gui_update_pending(const GuiWindow *window)
 {
-    return window->frame_dirty || window->frame_whole ||
+    return window->frame_dirty || window->frame_whole || window->paint_owed ||
            (window->update.right > window->update.left &&
             window->update.bottom > window->update.top);
 }

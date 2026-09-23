@@ -1,0 +1,5 @@
+# From the middle of the screen, 320,240, onto the close box of U01EMPTY's
+# window at 40,40 320x240: the box is 16x14 from 298,6 in the window, so its
+# middle is 346,53 on the screen. A click there closes the window.
+move 26 -187
+click left

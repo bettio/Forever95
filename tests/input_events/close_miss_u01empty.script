@@ -1,0 +1,6 @@
+# The close box pressed, as in close_u01empty.script, then let go 200 to the
+# left and 100 down, in the client: the window stays.
+move 26 -187
+press left
+move -200 100
+release left

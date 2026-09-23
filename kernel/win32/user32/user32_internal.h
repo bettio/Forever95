@@ -218,14 +218,10 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd);
  * window that had it is told first, then it goes on top, and what was
  * covered of it is drawn again.
  */
-void user32_activate(const GuiCall *call, uint32_t hwnd);
+void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how);
 
-/*
- * Move, size or raise one of the caller's windows as SetWindowPos does, with
- * SWP_* @p flags; WM_SIZE, if sent, carries @p size_type.
- */
-void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
-                         uint32_t size_type);
+/* Move, size or raise one of the caller's windows as SetWindowPos does, with SWP_* @p flags. */
+void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
 
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
@@ -282,6 +278,9 @@ void user32_paint_caption_buttons(uint32_t hwnd);
  */
 bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t command,
                                  uint32_t lparam);
+
+/* WM_GETMINMAXINFO's limits for a window, as its program answers them. */
+MINMAXINFO user32_min_max_info(const GuiCall *call, uint32_t hwnd);
 
 /* DefWindowProcA's WM_NCLBUTTONDOWN: what pressing that part of the frame asks for. */
 void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam);

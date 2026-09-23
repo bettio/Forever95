@@ -82,8 +82,15 @@ typedef struct GuiWindow
      * (Q10CHILD, Q11CLICK), even with no frame to draw.
      */
     bool frame_whole;
+    /*
+     * Invalidated with no client to paint: WM_PAINT is still owed, with an
+     * empty rcPaint (Q15NCWIN, size_corner).
+     */
+    bool paint_owed;
     /* The caption button held down while the mouse tracks it, as its HT code, or 0. */
     uint32_t caption_pushed;
+    /* Where a maximized window goes back to, in screen coordinates. */
+    RECT restored;
 } GuiWindow;
 
 typedef struct GuiWindows

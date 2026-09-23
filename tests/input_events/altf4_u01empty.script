@@ -1,0 +1,4 @@
+# Alt+F4 on U01EMPTY, whose window is the active one. Nothing is let go:
+# the program ends on the press.
+down alt
+down f4

@@ -30,7 +30,6 @@
 
 /* SetWindowPos's flags, as MoveWindow sends them (Q09EXPOS, move_away 00 and 09). */
 #define SWP_NOREDRAW 0x0008U
-#define SWP_FRAMECHANGED 0x0020U
 #define SWP_MOVED 0x0014U
 
 /* What Windows 95 adds to WM_WINDOWPOSCHANGED when the client kept its size or place. */
@@ -322,6 +321,29 @@ static uint32_t next_foreground(uint32_t leaving)
     }
 }
 
+/* What of a window is covered, as the bounding box of its rectangle less what shows of it. */
+static RECT covered_bounds(const GuiWindow *window)
+{
+    GuiRegion shown;
+    GuiRegion covered;
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+
+    gui_window_visible_region(&user32_desktop()->windows, window, screen, &shown);
+    gui_region_init(&covered, gui_rect_intersect(window->window, screen));
+    for (uint32_t index = 0; index < shown.count; index++) {
+        gui_region_subtract(&covered, shown.rects[index]);
+    }
+
+    return gui_region_bounds(&covered);
+}
+
+/* Whether anything shown lies over the window, or the rectangle @p gone did. */
+static bool overlapped(const GuiWindow *window, RECT gone)
+{
+    return !gui_rect_is_empty(covered_bounds(window)) ||
+           !gui_rect_is_empty(gui_rect_intersect(gone, window->window));
+}
+
 /*
  * A window that is hidden or destroyed while in the foreground hands it to
  * the next window down. One of the same thread is brought to the top as
@@ -351,22 +373,29 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     }
 
     if (owner_tid_of(next) == call->context.tid) {
+        const GuiWindow *leaving = user32_window(hwnd);
+        RECT left_behind = leaving != NULL ? leaving->window : (RECT) {0, 0, 0, 0};
+
         user32_send(call, next, WM_QUERYNEWPALETTE, 0, 0, NULL);
         send_window_pos(call, next, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
 
-        /* Its frame is redrawn active, before it is told it is (destroy_b 09-13). */
+        /*
+         * Where the window that went lay over it, its frame is redrawn
+         * active before it is told it is (Q09EXPOS, destroy_b 09-13);
+         * otherwise WM_NCACTIVATE redraws its caption (Q15NCWIN, close).
+         */
         GuiWindow *window = user32_window(next);
 
-        if (window != NULL) {
+        if (window != NULL && overlapped(window, left_behind)) {
             window->active = true;
-        }
-        user32_send(call, next, WM_NCPAINT, 1, 0, NULL);
+            user32_send(call, next, WM_NCPAINT, 1, 0, NULL);
 
-        window = user32_window(next);
-        if (window != NULL && gui_update_pending(window) && user32_erase(call, next)) {
             window = user32_window(next);
-            if (window != NULL) {
-                window->update_erase = false;
+            if (window != NULL && gui_update_pending(window) && user32_erase(call, next)) {
+                window = user32_window(next);
+                if (window != NULL) {
+                    window->update_erase = false;
+                }
             }
         }
 
@@ -376,31 +405,16 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
 }
 
-/* What of a window is covered, as the bounding box of its rectangle less what shows of it. */
-static RECT covered_bounds(const GuiWindow *window)
-{
-    GuiRegion shown;
-    GuiRegion covered;
-    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
-
-    gui_window_visible_region(&user32_desktop()->windows, window, screen, &shown);
-    gui_region_init(&covered, gui_rect_intersect(window->window, screen));
-    for (uint32_t index = 0; index < shown.count; index++) {
-        gui_region_subtract(&covered, shown.rects[index]);
-    }
-
-    return gui_region_bounds(&covered);
-}
-
 /*
  * A click activates the window it lands in, as Windows 95 hands the
  * foreground on (Q11CLICK, click_a): the foreground window gives way; the
  * clicked one is asked for its palette and raised, its frame drawn active
  * and whole and what was covered of it erased, all before it is told it is
  * active, by WA_CLICKACTIVE. What was covered is painted from its next
- * WM_PAINT. The pointer then moves over what has changed under it.
+ * WM_PAINT. The pointer then moves over what has changed under it. @p how
+ * is what WM_ACTIVATE says did it.
  */
-void user32_activate(const GuiCall *call, uint32_t hwnd)
+void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 {
     User32Desktop *state = user32_desktop();
     GuiWindow *window = user32_window(hwnd);
@@ -427,24 +441,26 @@ void user32_activate(const GuiCall *call, uint32_t hwnd)
     RECT covered = covered_bounds(window);
 
     gui_window_raise(&state->windows, window);
-    window->active = true;
-    if (!gui_rect_is_empty(covered)) {
-        user32_invalidate(window, covered, true, true);
-    }
-    window->frame_dirty = false;
-    window->frame_whole = false;
-    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
 
-    window = user32_window(hwnd);
-    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+    /* A window nothing lay over has its caption redrawn by WM_NCACTIVATE (Q15NCWIN, activate_a). */
+    if (!gui_rect_is_empty(covered)) {
+        window->active = true;
+        user32_invalidate(window, covered, true, true);
+        window->frame_dirty = false;
+        window->frame_whole = false;
+        user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+
         window = user32_window(hwnd);
-        if (window != NULL) {
-            window->update_erase = false;
+        if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+            window = user32_window(hwnd);
+            if (window != NULL) {
+                window->update_erase = false;
+            }
         }
     }
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
-    gain_foreground(call, hwnd, previous, previous_tid, WA_CLICKACTIVE);
+    gain_foreground(call, hwnd, previous, previous_tid, how);
     user32_pointer_moved_under();
 }
 
@@ -1284,13 +1300,16 @@ static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint3
     WINDOWPOS position;
     uint32_t address = 0;
 
+    /* Asked to change neither, the caller gave no geometry, and none is passed (move_still). */
     memset(&position, 0, sizeof(position));
     position.hwnd = hwnd;
     position.flags = flags;
-    position.x = placed_there.left;
-    position.y = placed_there.top;
-    position.cx = placed_there.right - placed_there.left;
-    position.cy = placed_there.bottom - placed_there.top;
+    if ((flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) {
+        position.x = placed_there.left;
+        position.y = placed_there.top;
+        position.cx = placed_there.right - placed_there.left;
+        position.cy = placed_there.bottom - placed_there.top;
+    }
 
     if (!user32_send_with(call, hwnd, WM_WINDOWPOSCHANGING, 0, &position, sizeof(position),
                           &address, NULL) ||
@@ -1399,15 +1418,15 @@ static uint32_t changed_flags(uint32_t flags, bool moved, bool sized, bool raise
  * with WM_GETMINMAXINFO when the size may change; nothing more when nothing
  * would change; WM_NCCALCSIZE when the size may change or the frame did;
  * the window's own frame and background when it is redrawn, then what it
- * uncovered is told, then WM_WINDOWPOSCHANGED, WM_MOVE and WM_SIZE.
+ * uncovered is told, then WM_WINDOWPOSCHANGED, which DefWindowProcA answers
+ * with WM_MOVE and WM_SIZE.
  *
  * A window that keeps its size takes its pixels along; one that changes
  * size or frame is drawn again, now when it is redrawn and otherwise from
  * its next paint. Another thread's window would need the send between
  * threads, and is refused by the callers (PROVISIONAL).
  */
-void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
-                         uint32_t size_type)
+void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindow *window = user32_window(hwnd);
@@ -1494,18 +1513,12 @@ void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32
     }
 
     RECT where = as_placed(window, window->window);
-    RECT client = as_placed(window, window->client);
-    uint32_t size = pack(client.right - client.left, client.bottom - client.top);
-    uint32_t origin = pack(client.left, client.top);
 
     send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where,
                        changed_flags(flags, moved, sized, raised, old_client, window->client));
-    if (moved) {
-        user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
-    }
-    if (sized) {
-        user32_send(call, hwnd, WM_SIZE, size_type, size, NULL);
-    }
+
+    /* What is under the pointer may have changed, so it moves over it again (Q15NCWIN, reset). */
+    user32_pointer_moved_under();
 }
 
 BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight, BOOL bRepaint)
@@ -1524,8 +1537,8 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
         if (parent != NULL) {
             placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
         }
-        user32_place_window(&call, hWnd, placed, SWP_MOVED | (bRepaint != FALSE ? 0 : SWP_NOREDRAW),
-                            SIZE_RESTORED);
+        user32_place_window(&call, hWnd, placed,
+                            SWP_MOVED | (bRepaint != FALSE ? 0 : SWP_NOREDRAW));
         moved = TRUE;
     }
 

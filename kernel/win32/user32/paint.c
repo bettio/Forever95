@@ -77,6 +77,10 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
     GuiWindows *windows = &user32_desktop()->windows;
     RECT part = gui_rect_intersect(area, window->client);
 
+    if (gui_rect_is_empty(window->client) &&
+        !gui_rect_is_empty(gui_rect_intersect(area, window->window))) {
+        window->paint_owed = true;
+    }
     if (!gui_rect_is_empty(part)) {
         window->update = gui_rect_union(
             window->update, gui_rect_offset(part, -window->client.left, -window->client.top));
@@ -279,6 +283,7 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     }
 
     memset(&window->update, 0, sizeof(window->update));
+    window->paint_owed = false;
     memset(paint, 0, sizeof(*paint));
     paint->hdc = dc->hdc;
     paint->fErase = erase_pending ? TRUE : FALSE;
@@ -302,9 +307,12 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && window->frame_dirty) {
+    if (window != NULL && (window->frame_whole || window->frame_dirty)) {
+        uint32_t region = window->frame_whole ? 1 : NCPAINT_PART_REGION;
+
+        window->frame_whole = false;
         window->frame_dirty = false;
-        user32_send(call, hwnd, WM_NCPAINT, NCPAINT_PART_REGION, 0, NULL);
+        user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
     }
 
     window = user32_window(hwnd);
@@ -371,9 +379,20 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
 
         user32_invalidate(window, gui_region_bounds(&shown), true, false);
 
+        /*
+         * A top-level window the area held whole has its whole frame drawn
+         * again, with WM_NCPAINT(1) (Q15NCWIN, restore); part of one, the
+         * part.
+         */
         frame = shown;
         gui_region_subtract(&frame, window->client);
-        if (!gui_region_is_empty(&frame)) {
+        RECT held = gui_rect_intersect(area, window->window);
+
+        if (window->parent == 0 && held.left == window->window.left &&
+            held.top == window->window.top && held.right == window->window.right &&
+            held.bottom == window->window.bottom) {
+            window->frame_whole = true;
+        } else if (!gui_region_is_empty(&frame)) {
             window->frame_dirty = true;
         }
 

@@ -1,0 +1,9 @@
+# U01EMPTY's caption dragged 120 right and 60 down, as drag_u02paint.script
+# drags U02PAINT's, then its close box clicked where it went: 466,113.
+move -180 -188
+press left
+move 60 30
+move 60 30
+release left
+move 206 1
+click left

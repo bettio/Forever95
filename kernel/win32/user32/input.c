@@ -292,8 +292,10 @@ static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit)
     uint32_t answer = MA_ACTIVATE;
 
     user32_send(call, hwnd, WM_MOUSEACTIVATE, top, pack((int32_t) hit, WM_LBUTTONDOWN), &answer);
+    /* Only a click in a client is WA_CLICKACTIVE; one on the frame is WA_ACTIVE (Q15NCWIN, close).
+     */
     if (answer == MA_ACTIVATE || answer == MA_ACTIVATEANDEAT) {
-        user32_activate(call, top);
+        user32_activate(call, top, hit == HTCLIENT ? WA_CLICKACTIVE : WA_ACTIVE);
     }
 
     return answer != MA_ACTIVATEANDEAT && answer != MA_NOACTIVATEANDEAT;
@@ -353,7 +355,11 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         if (raw == WM_LBUTTONDOWN && hit == HTCLIENT) {
             notify_press(call, hwnd, x, y);
         }
-        if (raw == WM_LBUTTONDOWN && !mouse_activate(call, hwnd, hit)) {
+        /*
+         * The active window itself is not asked, a child of it is (Q15NCWIN,
+         * move; Q11CLICK, click_kid).
+         */
+        if (raw == WM_LBUTTONDOWN && hwnd != state->active && !mouse_activate(call, hwnd, hit)) {
             return false;
         }
 

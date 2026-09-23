@@ -12,6 +12,11 @@
 #include "process.h"
 #include "user32_internal.h"
 
+static uint32_t pack(int32_t low, int32_t high)
+{
+    return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
+}
+
 /* A title longer than the window keeps is cut, not refused. */
 static void copy_title(GuiWindow *window, uint32_t address)
 {
@@ -205,6 +210,100 @@ static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, u
     }
 }
 
+/* What a maximize and a restore add to SWP_FRAMECHANGED (Q15NCWIN). */
+#define SWP_STATECHANGED 0x8000U
+
+/*
+ * A window is maximized where WM_GETMINMAXINFO says, its frame just off the
+ * screen, and remembers where it was; its caption shows the restore button
+ * before it moves (Q15NCWIN, maximize). There is no taskbar, so it takes the
+ * whole screen.
+ */
+static void maximize(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->parent != 0 || (window->style & WS_MAXIMIZE) != 0) {
+        return;
+    }
+
+    MINMAXINFO limits = user32_min_max_info(call, hwnd);
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    RECT placed = {limits.ptMaxPosition.x, limits.ptMaxPosition.y,
+                   limits.ptMaxPosition.x + limits.ptMaxSize.x,
+                   limits.ptMaxPosition.y + limits.ptMaxSize.y};
+
+    window->restored = window->window;
+    window->style |= WS_MAXIMIZE;
+    user32_paint_nonclient(call, hwnd, true);
+    user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
+}
+
+static void restore(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (window->style & WS_MAXIMIZE) == 0) {
+        return;
+    }
+
+    window->style &= ~WS_MAXIMIZE;
+    user32_paint_nonclient(call, hwnd, true);
+
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        user32_place_window(call, hwnd, window->restored, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    }
+}
+
+/*
+ * What the system menu's commands do, from the caption's buttons, the
+ * keyboard or the program itself: SC_CLOSE sends WM_CLOSE, maximize and
+ * restore change the window's place, and SC_MOVE and SC_SIZE from the mouse
+ * run their loops (Q15NCWIN). Minimizing is not built: with no taskbar there
+ * is nowhere for the window to go (PROVISIONAL).
+ */
+static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    switch (wparam & SC_COMMAND_MASK) {
+    case SC_CLOSE:
+        user32_send(call, hwnd, WM_CLOSE, 0, 0, NULL);
+        break;
+    case SC_MAXIMIZE:
+        maximize(call, hwnd);
+        break;
+    case SC_RESTORE:
+        restore(call, hwnd);
+        break;
+    default:
+        (void) user32_track_system_command(call, hwnd, wparam, lparam);
+        break;
+    }
+}
+
+/*
+ * Alt+F4 posts SC_CLOSE to the top-level window, which is how it reaches the
+ * program: as a message it retrieves (Q15NCWIN, altf4).
+ */
+static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
+                          uint32_t lparam)
+{
+    if (wparam != VK_F4 || (lparam & GUI_KEY_CONTEXT) == 0) {
+        return;
+    }
+
+    const GuiPointer *pointer = &user32_desktop()->pointer;
+    const GuiWindow *top = gui_window_root(&user32_desktop()->windows, window);
+    MSG close = {top->hwnd, WM_SYSCOMMAND, SC_CLOSE, 0, 0, {pointer->x, pointer->y}};
+
+    (void) user32_post(call, &close);
+}
+
 /*
  * A top-level window whose size may change asks what its limits are
  * (Q15NCWIN: WM_GETMINMAXINFO comes from inside WM_WINDOWPOSCHANGING). What
@@ -224,6 +323,39 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
     MINMAXINFO limits = gui_frame_minmax(window->style);
 
     user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+}
+
+/*
+ * A window that moved or changed size is told so, from here: WM_MOVE with
+ * its client's new place, then WM_SIZE with its new size and whether it is
+ * maximized, both a child's in its parent's client (Q15NCWIN, where they
+ * come from inside WM_WINDOWPOSCHANGED).
+ */
+static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
+                                uint32_t lparam)
+{
+    WINDOWPOS position;
+
+    if (!process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position))) {
+        return;
+    }
+
+    const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
+    int32_t origin_x = parent != NULL ? parent->client.left : 0;
+    int32_t origin_y = parent != NULL ? parent->client.top : 0;
+    RECT client = window->client;
+    uint32_t size_type = (window->style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED : SIZE_RESTORED;
+
+    if ((position.flags & SWP_NOMOVE) == 0) {
+        user32_send(call, hwnd, WM_MOVE, 0, pack(client.left - origin_x, client.top - origin_y),
+                    NULL);
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL && (position.flags & SWP_NOSIZE) == 0) {
+        user32_send(call, hwnd, WM_SIZE, size_type,
+                    pack(client.right - client.left, client.bottom - client.top), NULL);
+    }
 }
 
 /* Where on a window a point on the screen is, as Windows 95 answers it (Q15NCWIN). */
@@ -254,12 +386,19 @@ static uint32_t ask_parent(const GuiCall *call, const GuiWindow *window, uint32_
 /*
  * The parent is asked first, and its TRUE is the answer; otherwise the
  * cursor is set, to the arrow, the one shape there is so far, and the
- * answer is 0, as Windows 95's (Q11CLICK).
+ * answer is 0, as Windows 95's (Q11CLICK), but over a sizing border, where
+ * Windows 95 sets a sizing arrow and answers TRUE (Q15NCWIN).
  */
 static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                              uint32_t lparam)
 {
-    return ask_parent(call, window, WM_SETCURSOR, wparam, lparam) != 0 ? TRUE : 0;
+    uint32_t hit = lparam & 0xFFFFU;
+
+    if (ask_parent(call, window, WM_SETCURSOR, wparam, lparam) != 0) {
+        return TRUE;
+    }
+
+    return hit >= HTLEFT && hit <= HTBOTTOMRIGHT ? TRUE : 0;
 }
 
 /*
@@ -310,6 +449,9 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case WM_WINDOWPOSCHANGING:
         on_windowposchanging(call, window, hwnd, lparam);
         break;
+    case WM_WINDOWPOSCHANGED:
+        on_windowposchanged(call, window, hwnd, lparam);
+        break;
     case WM_MOUSEACTIVATE:
         result = ask_parent(call, window, message, wparam, lparam);
         if (result == 0) {
@@ -344,7 +486,10 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         user32_caption_pressed(call, hwnd, wparam, lparam);
         break;
     case WM_SYSCOMMAND:
-        (void) user32_track_system_command(call, hwnd, wparam, lparam);
+        on_syscommand(call, hwnd, wparam, lparam);
+        break;
+    case WM_SYSKEYDOWN:
+        on_syskeydown(call, window, wparam, lparam);
         break;
     default:
         break;

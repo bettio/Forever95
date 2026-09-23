@@ -28,6 +28,9 @@ set(FOREVER95_SCENE_UNCOVER_SHA256 "de6deb54ef0472f6e44af43764cd16efa1e73a310d79
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41e775593b83bd13a4b688a51f5")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
 # they were pinned.
+# The window scenes (ADR-095, ADR-096): U02PAINT dragged, sized, maximized,
+# and maximized and restored, U01EMPTY's close box let go of elsewhere; each
+# inspected as a PNG before it was pinned.
 # Every scene but A was pinned again when captions gained Windows 95's icon
 # and buttons (ADR-094), each looked at again first.
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
@@ -40,6 +43,9 @@ set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "530a695a0f5819a0aa8599e08affa2bd1fcde67e
 set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "e16de2cf7c32560f53a2d3702de67293a2843b02f22ec1cdf8dfd2cd7b6c0a02")
 set(FOREVER95_SCENE_DRAG_SHA256 "9c4817aa8c8487cf58e06784bdfce8b2b090db226b447ebe05924506c2c0d8b4")
 set(FOREVER95_SCENE_SIZE_SHA256 "45ba1dc22807f19310300308750d7fdd7467fbe7520c80b80c71cadd5b540418")
+set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "d17fda6738062d0c2143c9629e398434c6f87b0add77ae0c88f9e0fc0325a505")
+set(FOREVER95_SCENE_MAXIMIZE_SHA256 "896d20038fb5a9b7cdfd7b41a9726cdf7b23e7dfef9a674b97843edb33de965b")
+set(FOREVER95_SCENE_RESTORE_SHA256 "95f8a06a34cc42f7039000c23b18199af415a238d2080d3501f8763dfa09f496")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -3755,6 +3761,95 @@ if(FOREVER95_GUI)
             "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SIZE_SHA256}"
             ${window_expect}
         REJECT ${FOREVER95_W95T_REJECT})
+    # A window closed with the mouse or the keyboard (ADR-096): the unchanged
+    # U01EMPTY's close box clicked, and Alt+F4, each ending it with exit code
+    # 0; its close box pressed and let go elsewhere, which leaves it be; and
+    # U02PAINT maximized by its button, then restored by its own.
+    forever95_historical_binary(FOREVER95_W95T_U01EMPTY_HAND "w95tests/REF/OSR2/BIN/U01EMPTY.EXE"
+        "6d7610e687fd7888e126f0496119e11acb37acaaf58fc30fa6367fdd3a28a3de")
+    set(close_expect
+        "CHECK: close_program_waited PASS"
+        "CHECK: close_program_exited PASS"
+        "CHECK: close_no_window_left PASS"
+        "APP_EXIT: 0"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    forever95_add_qemu_test(
+        NAME gui.close_box
+        SUITE gui.close
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/close_u01empty.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            ${close_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.close_alt_f4
+        SUITE gui.close
+        DIRECT
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/altf4_u01empty.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            ${close_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.close_miss
+        SUITE gui.window
+        DIRECT
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/close_miss_u01empty.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=U01EMPTY"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CLOSE_MISS_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.maximize
+        SUITE gui.window
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/maximize_u02paint.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MAXIMIZE_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.maximize_screendump
+        SUITE gui.window_screendump
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/maximize_u02paint.script"
+        SCREENDUMP "${FOREVER95_SCENE_MAXIMIZE_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_READY: scene=window"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.restore
+        SUITE gui.window
+        DIRECT
+        APP "${FOREVER95_W95T_U02PAINT_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/restore_u02paint.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=U02PAINT"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_RESTORE_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
     # Space clicks the button that has the focus, as a click on it does.
     forever95_add_qemu_test(
         NAME gui.key_button
@@ -3903,6 +3998,21 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             "RUN: done")
 
+    # The runtime kernel's user moves a window and closes it: U01EMPTY's
+    # caption is dragged and then its close box clicked where it went, each
+    # gesture's loop waiting for the next record as it comes (ADR-095).
+    forever95_add_runtime_test(
+        NAME runtime.gui_window
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/drag_close_u01empty.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     # The runtime kernel waits for keys too: U10KEY, without /auto, is typed
     # into and ended by Enter, exiting 0 with the text it was given.
     forever95_add_runtime_test(
@@ -3995,6 +4105,24 @@ if(FOREVER95_GUI)
         "4a7c4895dcaf3711849b08e2b71ac20f13a77cad281bc5de8ab157277b426ece"
         SKIP "\\|mouse\\|"
              "\\|px\\|fig=(w3_d|e_3|e_18x8|e_8x18|e_20|e_w2|e_w3|r_dkgray|t_opaque|t_transp|g03_ellipse)\\|"
+        TIMEOUT 60)
+
+    # The probe's own drags, caption buttons and Alt+F4 with mouse_event and
+    # keybd_event, and its reads of the frame through DefWindowProcA and
+    # GetPixel: every hit test, frame pixel and message Windows 95 made of
+    # them, held line for line (ADR-094..096). The reference machine had a
+    # taskbar 28 pixels high, so its maximized window was 648x460 where it is
+    # 648x488 here, and the bottom rows of that window's hit-test grid are at
+    # other offsets; the host test holds those. Caption text is drawn in
+    # another font here, so the rows of the frame's corner it crosses are
+    # left out too.
+    forever95_add_w95t_test(Q15NCWIN
+        "69135ed7888f8b21920af95f29939809814193966307ac5075499cbdf0db9187"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "648,460" "648,488" "644,456" "644,484" "640,433" "640,461"
+        SKIP "\\|mouse\\|"
+             "\\|ht\\|w=max\\|y=(2[0-9][0-9]|4[0-9][0-9])\\|"
+             "\\|px\\|w=(a|d)\\|y=([3-9]|1[0-9]|2[01])\\|x=0\\|"
         TIMEOUT 60)
 
     # The G programs draw with pens and brushes and say only that their calls

@@ -233,6 +233,7 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define VK_DECIMAL 0x6EU
 #define VK_DIVIDE 0x6FU
 #define VK_F1 0x70U
+#define VK_F4 0x73U
 #define VK_F10 0x79U
 #define VK_NUMLOCK 0x90U
 #define VK_SCROLL 0x91U
@@ -271,9 +272,10 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WMSZ_BOTTOMLEFT 7U
 #define WMSZ_BOTTOMRIGHT 8U
 
-/* SetWindowPos's flags that say what is to stay as it is. */
+/* SetWindowPos's flags that say what is to stay as it is, or that the frame changed. */
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
+#define SWP_FRAMECHANGED 0x0020U
 
 /* WM_SIZE's wParam. */
 #define SIZE_RESTORED 0U

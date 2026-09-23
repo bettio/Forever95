@@ -145,7 +145,7 @@ static void track_move(const GuiCall *call, uint32_t hwnd, POINT start)
         const GuiWindow *window = user32_window(hwnd);
 
         if (window != NULL) {
-            user32_place_window(call, hwnd, window->window, SWP_TO_TOP, SIZE_RESTORED);
+            user32_place_window(call, hwnd, window->window, SWP_TO_TOP);
         }
         return;
     }
@@ -191,7 +191,7 @@ static void track_move(const GuiCall *call, uint32_t hwnd, POINT start)
     user32_hide_outline();
     user32_release_capture(call);
     if (!cancelled && !same_rect(last, original)) {
-        user32_place_window(call, hwnd, last, SWP_NOSIZE, SIZE_RESTORED);
+        user32_place_window(call, hwnd, last, SWP_NOSIZE);
     }
     user32_send(call, hwnd, WM_EXITSIZEMOVE, 0, 0, NULL);
 }
@@ -290,7 +290,7 @@ static void track_size(const GuiCall *call, uint32_t hwnd, uint32_t edge, POINT 
     user32_hide_outline();
     user32_release_capture(call);
     if (!cancelled) {
-        user32_place_window(call, hwnd, last, 0, SIZE_RESTORED);
+        user32_place_window(call, hwnd, last, 0);
     }
     user32_send(call, hwnd, WM_EXITSIZEMOVE, 0, 0, NULL);
 }
@@ -321,22 +321,104 @@ bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t co
     }
 }
 
+static uint32_t pack(int32_t low, int32_t high)
+{
+    return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
+}
+
+/* The button is drawn again only when it changes. */
+static void push_button(uint32_t hwnd, uint32_t hit)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->caption_pushed != hit) {
+        window->caption_pushed = hit;
+        user32_paint_caption_buttons(hwnd);
+    }
+}
+
+/*
+ * A caption button held down is pushed while the pointer is over it and
+ * raised while it is not; letting go over it is what presses it. Nothing is
+ * sent until the capture goes (Q15NCWIN, close_out). What it looks like
+ * pushed was not measured (PROVISIONAL); Escape lets it go unpressed.
+ */
+static bool track_caption_button(const GuiCall *call, uint32_t hwnd, uint32_t hit)
+{
+    GuiInputRecord record;
+    bool escape;
+    bool inside = true;
+
+    hold_capture(hwnd);
+    push_button(hwnd, hit);
+    for (;;) {
+        if (!next_input(call, hwnd, &record, &escape)) {
+            return false;
+        }
+
+        const GuiWindow *window = user32_window(hwnd);
+        POINT now = pointer_now();
+
+        inside = !escape && gui_frame_hit_test(window->style, window->window, window->client, now.x,
+                                               now.y) == hit;
+        push_button(hwnd, inside ? hit : 0);
+        if (escape || record.message == WM_LBUTTONUP) {
+            break;
+        }
+    }
+
+    push_button(hwnd, 0);
+    user32_release_capture(call);
+
+    return inside;
+}
+
+static uint32_t button_command(const GuiWindow *window, uint32_t hit)
+{
+    switch (hit) {
+    case HTCLOSE:
+        return SC_CLOSE;
+    case HTMINBUTTON:
+        return SC_MINIMIZE;
+    default:
+        return (window->style & WS_MAXIMIZE) != 0 ? SC_RESTORE : SC_MAXIMIZE;
+    }
+}
+
 /*
  * A press on the caption asks to move the window, and one on a sizing
  * border to size it by that edge, both as WM_SYSCOMMAND with the point
- * (Q15NCWIN). A maximized window does neither (drag_max).
+ * (Q15NCWIN); a maximized window does neither (drag_max). A caption button
+ * pressed and let go over it asks for what it is for, with the point it
+ * was let go at (close, maximize, restore).
  */
 void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || (window->style & WS_MAXIMIZE) != 0) {
+    if (window == NULL) {
         return;
     }
 
-    if (hit == HTCAPTION) {
+    bool maximized = (window->style & WS_MAXIMIZE) != 0;
+
+    if (hit == HTCAPTION && !maximized) {
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, lparam, NULL);
-    } else if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT) {
+    } else if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT && !maximized) {
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_SIZE | (hit - HTLEFT + WMSZ_LEFT), lparam, NULL);
+    } else if ((hit == HTCLOSE || hit == HTMAXBUTTON || hit == HTMINBUTTON) &&
+               gui_op_may_block(call->op) && track_caption_button(call, hwnd, hit)) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            POINT now = pointer_now();
+
+            user32_send(call, hwnd, WM_SYSCOMMAND, button_command(window, hit), pack(now.x, now.y),
+                        NULL);
+        }
     }
+}
+
+MINMAXINFO user32_min_max_info(const GuiCall *call, uint32_t hwnd)
+{
+    return ask_limits(call, hwnd);
 }

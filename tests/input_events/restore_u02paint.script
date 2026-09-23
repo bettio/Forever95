@@ -1,0 +1,7 @@
+# U02PAINT maximized, as in maximize_u02paint.script, then its restore
+# button clicked: maximized the window is at -4,-4 648x488, so the button's
+# middle is 612,9 on the screen.
+move 8 -187
+click left
+move 284 -44
+click left

@@ -185,6 +185,7 @@
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
+#define GUI_CLOSE_SUITE "gui.close"
 #define GUI_CLICK_TITLE_SIZE 128U
 
 /*
@@ -6118,6 +6119,39 @@ static void run_gui_input_checks(const SuiteContext *context, const char *scene,
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+/*
+ * A window program the host closes with the mouse or the keyboard, as its
+ * user would (ADR-096): after the input it has ended on its own, with no
+ * window left to ask.
+ */
+static void run_gui_close_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *process = spawn_named(context, first_program);
+    InputEvent stale;
+
+    if (process == NULL) {
+        qemu_test_check("close_spawned", false);
+        return;
+    }
+
+    process_queue(process);
+    scheduler_run();
+    qemu_test_check("close_program_waited", process_outcome(process) == ProcessStalled);
+
+    while (input_ring_pop(input_system_ring(), &stale)) {
+    }
+
+    input_suites_await_host();
+    user32_route_input();
+    scheduler_run();
+    qemu_test_check("close_program_exited", process_outcome(process) == ProcessExited);
+    qemu_test_check("close_no_window_left", user32_visible_windows() == 0);
+    process_report_exit(process);
+    check_reaped(context, &process, 1, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 static const StatusCheck click_lower_checks[] = {
     {"click_lower_activated", APP_GUI_CLICK_ACTIVATED},
     {"click_lower_app_back", APP_GUI_CLICK_APP_BACK},
@@ -6811,6 +6845,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_WINDOW_SCENE, false);
     } else if (strcmp(name, GUI_WINDOW_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_WINDOW_SCENE, true);
+    } else if (strcmp(name, GUI_CLOSE_SUITE) == 0) {
+        run_gui_close_checks(context);
     } else if (!gfx_suites_run(name, context)) {
         input_suites_run(name, context);
     }
