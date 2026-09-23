@@ -194,6 +194,7 @@ if(FOREVER95_GUI)
         kernel/arch/i386/i8042.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
+        kernel/win32/user32/controls.c
         kernel/win32/user32/cursor.c
         kernel/win32/user32/defproc.c
         kernel/win32/user32/gui_gateway.c

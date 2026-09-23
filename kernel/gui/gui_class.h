@@ -18,14 +18,18 @@ extern "C" {
  * Window classes. Windows 95 keeps a program's classes to its own process:
  * two processes may each register the same name, and neither can create a
  * window from the other's (Q08SCOPE). Names are compared ignoring ASCII case
- * (Q07HANDL). The system classes a later group adds (BUTTON, STATIC) will sit
- * beside these with no owner.
+ * (Q07HANDL). The system's own classes, BUTTON and STATIC, sit beside these
+ * with no owner: every process can create their windows, and a class a
+ * process registers under one of their names is the one it gets.
  */
 #define GUI_CLASS_CAPACITY 32U
 #define GUI_CLASS_NAME_SIZE 64U
 
 /* Atoms come from the range Windows gives string atoms, 0xC000 upwards. */
 #define GUI_CLASS_ATOM_BASE 0xC000U
+
+/* The owner of a system class. */
+#define GUI_CLASS_SYSTEM 0U
 
 typedef struct GuiClass
 {
@@ -57,12 +61,12 @@ uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char
                             const GuiClass *description);
 
 /**
- * @brief The process's class of that name, or NULL
+ * @brief The process's class of that name, or else the system's, or NULL
  */
 const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name);
 
 /**
- * @brief The process's class with that atom, or NULL
+ * @brief The process's class with that atom, or else the system's, or NULL
  */
 const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom);
 
@@ -75,6 +79,8 @@ uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid);
 
 /**
  * @brief How many classes are registered, by every process together
+ *
+ * The system's classes are not counted: they outlive every process.
  */
 uint32_t gui_class_live(const GuiClassTable *table);
 

@@ -176,6 +176,19 @@ uint32_t user32_live_queues(void);
  */
 bool user32_destroy_window(const GuiCall *call, uint32_t hwnd);
 
+/* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
+uint32_t user32_arrow_cursor(void);
+
+/* Register BUTTON and STATIC, with no owner. */
+void user32_register_system_classes(GuiClassTable *classes);
+
+/* DefWindowProcA, for USER32's own procedures to fall back on. */
+uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                uint32_t wparam, uint32_t lparam);
+
+/* Draw a window's caption again from the title it holds, asking it nothing. */
+void user32_paint_caption(const GuiCall *call, uint32_t hwnd);
+
 #ifdef __cplusplus
 }
 #endif

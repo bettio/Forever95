@@ -58,7 +58,9 @@ typedef enum
     X(GuiOpIsWindow, GuiClassSyncQuery)                                                            \
     X(GuiOpGetWindowRect, GuiClassSyncQuery)                                                       \
     X(GuiOpGetTopWindow, GuiClassSyncQuery)                                                        \
-    X(GuiOpMoveWindow, GuiClassSyncMutation | GuiClassClientCallback)
+    X(GuiOpMoveWindow, GuiClassSyncMutation | GuiClassClientCallback)                              \
+    X(GuiOpSetWindowText, GuiClassSyncMutation | GuiClassClientCallback)                           \
+    X(GuiOpClassProcedure, GuiClassSyncMutation | GuiClassClientCallback)
 
 #define GUI_OP_ENUM(op, classes) op,
 

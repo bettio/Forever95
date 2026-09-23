@@ -110,6 +110,15 @@ extern "C" {
  */
 #define SYSCALL_GUI_CLASS_PROBE 0xF00B
 
+/*
+ * The window procedure of a system class, BUTTON or STATIC, entered from its
+ * ring 3 stub in USER32's own code: ECX names the class, and the four
+ * arguments are on the stack above the return address, as they are for an
+ * export. EAX comes back as the procedure's answer. A kernel without the GUI
+ * refuses it.
+ */
+#define SYSCALL_CLASS_PROCEDURE 0xF00C
+
 #ifdef __cplusplus
 }
 #endif

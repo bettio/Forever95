@@ -25,6 +25,11 @@ static const uint32_t stock_cursors[] = {
  * the IDC_ constants reach it. A program's own cursors live in its resources,
  * which nothing reads yet, so those are not found (PROVISIONAL, ADR-072).
  */
+uint32_t user32_arrow_cursor(void)
+{
+    return CURSOR_HANDLE_BASE;
+}
+
 DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName)
 {
     GuiCall call;

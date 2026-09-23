@@ -43,7 +43,6 @@
 #define SWP_CHILD_EXTRA 0x0014U
 
 #define WS_EX_NOPARENTNOTIFY 0x00000004U
-#define WM_PARENTNOTIFY 0x0210U
 
 #define WM_QUERYNEWPALETTE 0x030FU
 
@@ -60,6 +59,7 @@ User32Desktop *user32_desktop(void)
         memset(&desktop, 0, sizeof(desktop));
         gui_windows_init(&desktop.windows);
         gui_dcs_init(&desktop.dcs);
+        user32_register_system_classes(&desktop.classes);
         desktop_ready = true;
 
         GfxSurface *surface = user32_surface();

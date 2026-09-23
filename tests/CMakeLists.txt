@@ -3600,6 +3600,9 @@ if(FOREVER95_GUI)
     # is shown.
     forever95_add_w95t_test(U04GEOM
         "201cb6b5db10fbe2265c45f7b29f9dab668c2598ed7053b0fa2826607ea4f8c8")
+    # A STATIC child made from inside WM_CREATE, before its parent is shown.
+    forever95_add_w95t_test(U05CHILD
+        "7e67eef20d81f7da49cb28a624ffcfe39f98921a504ab9348020a718b2268fa3")
 
     # Scene B (ADR-074): U02PAINT's desktop, window and text once everything
     # is painted, held to one hash whether it was drawn into a memfb on the

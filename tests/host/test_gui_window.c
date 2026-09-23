@@ -66,6 +66,34 @@ static void test_class_scope(void)
                 gui_class_register(&classes, PID_A, "W95T_U09", &entry) != 0);
 }
 
+/* The system's classes serve every process, unless one registers the name itself. */
+static void test_system_classes(void)
+{
+    GuiClass system = describe(0xBFF60100);
+    GuiClass own = describe(0x401000);
+
+    memset(&classes, 0, sizeof(classes));
+
+    uint16_t button = gui_class_register(&classes, GUI_CLASS_SYSTEM, "BUTTON", &system);
+
+    host_expect("the system registers BUTTON", button != 0);
+    host_expect("any process finds it, in any case",
+                gui_class_find(&classes, PID_A, "button") != NULL &&
+                    gui_class_find(&classes, PID_B, "Button")->wndproc == 0xBFF60100);
+    host_expect("by its atom too", gui_class_find_atom(&classes, PID_A, button) != NULL);
+    host_expect_u32("it is not a process's", gui_class_live(&classes), 0);
+
+    host_expect("a process may register the name",
+                gui_class_register(&classes, PID_A, "BUTTON", &own) != 0);
+    host_expect("and gets its own", gui_class_find(&classes, PID_A, "BUTTON")->wndproc == 0x401000);
+    host_expect("while others keep the system's",
+                gui_class_find(&classes, PID_B, "BUTTON")->wndproc == 0xBFF60100);
+
+    gui_class_release_owner(&classes, PID_A);
+    host_expect("the system's outlives the process",
+                gui_class_find(&classes, PID_A, "BUTTON")->wndproc == 0xBFF60100);
+}
+
 static void test_class_full(void)
 {
     GuiClass entry = describe(1);
@@ -456,6 +484,7 @@ static void test_frame(void)
 void test_gui_window(void)
 {
     test_class_scope();
+    test_system_classes();
     test_class_full();
     test_window_handles();
     test_slot_reuse();

@@ -12,12 +12,21 @@
  * (user32_code.S): DispatchMessageA asks the kernel what to call, then calls
  * it itself, so a window procedure runs on the thread that dispatched its
  * message and the kernel makes no call into the program for it
- * (documents/02 §12.2, ADR-072). Included by assembly, so macros only.
+ * (documents/02 §12.2, ADR-072). The system classes' window procedures are
+ * here too, since a class's procedure has to be an address a program can
+ * call; each enters the kernel with its class named (ADR-082). Included by
+ * assembly, so macros only.
  */
 
 /* Offsets into the code. */
 #define USER32_CODE_DISPATCH_MESSAGE 0x00
-#define USER32_CODE_SIZE 0x40
+#define USER32_CODE_STATIC_PROC 0x40
+#define USER32_CODE_BUTTON_PROC 0x50
+#define USER32_CODE_SIZE 0x60
+
+/* Which system class a procedure stub names, in ECX. */
+#define USER32_CLASS_STATIC 1
+#define USER32_CLASS_BUTTON 2
 
 /* The one message DispatchMessageA looks at itself. */
 #define USER32_WM_TIMER 0x0113

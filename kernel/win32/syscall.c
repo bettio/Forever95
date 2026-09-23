@@ -246,6 +246,18 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         }
         user32_class_probe();
         return;
+
+    case SYSCALL_CLASS_PROCEDURE: {
+        /* The procedure may send to the program's windows, which calls back into it. */
+        Thread *thread = thread_current();
+        TrapFrame *outer = thread->serving;
+
+        thread->serving = frame;
+        frame->eax = user32_class_procedure(frame->ecx,
+                                            trap_frame_interrupted_esp(frame) + sizeof(uint32_t));
+        thread->serving = outer;
+        return;
+    }
 #endif
 
     case USER_STARTUP_SYSCALL_THREAD_RETURNED:

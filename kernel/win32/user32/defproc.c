@@ -135,6 +135,46 @@ static void on_paint(const GuiCall *call, uint32_t hwnd)
  * told first, naming the new one, when it is the same thread's (Q09EXPOS,
  * setup 35-36); another application's lost it when it lost the foreground.
  */
+/*
+ * The title is kept, and a caption on the screen is drawn again with it
+ * (PROVISIONAL until measured).
+ */
+static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t text)
+{
+    if (text == 0) {
+        window->title[0] = '\0';
+    } else {
+        copy_title(window, text);
+    }
+
+    if (gui_window_shown(&user32_desktop()->windows, window) &&
+        (window->style & WS_CAPTION) == WS_CAPTION) {
+        user32_paint_caption(call, hwnd);
+    }
+
+    return TRUE;
+}
+
+/*
+ * A control asks its parent how to colour itself, and a parent that does not
+ * say gets the 3-D face with window text on it, or the window colour for an
+ * edit or a list box. The brush is a system colour's, named as a class brush
+ * names one (FOREVER95_CHOICE: there are no GDI brushes yet).
+ */
+static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
+{
+    GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    uint32_t face = message == WM_CTLCOLOREDIT || message == WM_CTLCOLORLISTBOX ? GUI_COLOR_WINDOW
+                                                                                : GUI_COLOR_BTNFACE;
+
+    if (dc != NULL && dc->owner_tid == call->context.tid) {
+        dc->text_color = gui_system_color(GUI_COLOR_WINDOWTEXT);
+        dc->background_color = gui_system_color(face);
+    }
+
+    return face + 1;
+}
+
 static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     User32Desktop *state = user32_desktop();
@@ -161,56 +201,73 @@ static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
  * title's length for WM_GETTEXTLENGTH, and 0 for the rest, WM_CLOSE having
  * destroyed the window first.
  */
+uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                uint32_t wparam, uint32_t lparam)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t result = 0;
+
+    if (window == NULL) {
+        return 0;
+    }
+
+    if (message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC) {
+        return on_ctlcolor(call, message, wparam);
+    }
+
+    switch (message) {
+    case WM_NCCREATE:
+        result = on_nccreate(window, lparam);
+        break;
+    case WM_NCCALCSIZE:
+        result = on_nccalcsize(window, lparam);
+        break;
+    case WM_NCACTIVATE:
+        result = on_ncactivate(call, window, hwnd, wparam);
+        break;
+    case WM_ACTIVATE:
+        result = on_activate(call, hwnd, wparam);
+        break;
+    case WM_GETTEXT:
+        result = on_gettext(window, wparam, lparam);
+        break;
+    case WM_GETTEXTLENGTH:
+        result = (uint32_t) strlen(window->title);
+        break;
+    case WM_SETTEXT:
+        result = on_settext(call, window, hwnd, lparam);
+        break;
+    case WM_CLOSE:
+        user32_destroy_window(call, hwnd);
+        break;
+    case WM_NCPAINT:
+        user32_paint_nonclient(call, hwnd, false);
+        break;
+    case WM_PAINT:
+        /* Painting nothing still validates, so the paint is not asked for again. */
+        on_paint(call, hwnd);
+        break;
+    case WM_ERASEBKGND:
+        result = on_erasebkgnd(call, window, wparam);
+        break;
+    case WM_QUERYOPEN:
+    case WM_QUERYENDSESSION:
+        result = TRUE;
+        break;
+    default:
+        break;
+    }
+
+    return result;
+}
+
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 {
     GuiCall call;
-    uint32_t result = 0;
 
     gui_gateway_enter(&call, GuiOpDefWindowProc);
 
-    GuiWindow *window = user32_window(hWnd);
-
-    if (window != NULL) {
-        switch (Msg) {
-        case WM_NCCREATE:
-            result = on_nccreate(window, lParam);
-            break;
-        case WM_NCCALCSIZE:
-            result = on_nccalcsize(window, lParam);
-            break;
-        case WM_NCACTIVATE:
-            result = on_ncactivate(&call, window, hWnd, wParam);
-            break;
-        case WM_ACTIVATE:
-            result = on_activate(&call, hWnd, wParam);
-            break;
-        case WM_GETTEXT:
-            result = on_gettext(window, wParam, lParam);
-            break;
-        case WM_GETTEXTLENGTH:
-            result = (uint32_t) strlen(window->title);
-            break;
-        case WM_CLOSE:
-            user32_destroy_window(&call, hWnd);
-            break;
-        case WM_NCPAINT:
-            user32_paint_nonclient(&call, hWnd, false);
-            break;
-        case WM_PAINT:
-            /* Painting nothing still validates, so the paint is not asked for again. */
-            on_paint(&call, hWnd);
-            break;
-        case WM_ERASEBKGND:
-            result = on_erasebkgnd(&call, window, wParam);
-            break;
-        case WM_QUERYOPEN:
-        case WM_QUERYENDSESSION:
-            result = TRUE;
-            break;
-        default:
-            break;
-        }
-    }
+    uint32_t result = user32_def_window_proc(&call, hWnd, Msg, wParam, lParam);
 
     gui_gateway_leave(&call);
 
