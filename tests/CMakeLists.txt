@@ -113,9 +113,11 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_paint.c"
-        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c")
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dc.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_input_ring.c"
+        "${CMAKE_SOURCE_DIR}/kernel/input/input_ring.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_region)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw sha256 gfx_hash gfx_text gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_region input_ring)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -146,6 +148,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/test"
                 -I "${CMAKE_SOURCE_DIR}/kernel/display"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gui"
+                -I "${CMAKE_SOURCE_DIR}/kernel/input"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${FOREVER95_FONT_INC}"

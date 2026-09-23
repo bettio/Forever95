@@ -187,6 +187,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_queue.c
         kernel/gui/gui_region.c
         kernel/gui/gui_window.c
+        kernel/input/input_ring.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
         kernel/win32/user32/cursor.c
@@ -202,6 +203,7 @@ if(FOREVER95_GUI)
         kernel/display
         kernel/gfx
         kernel/gui
+        kernel/input
         kernel/win32/gdi32
         kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")

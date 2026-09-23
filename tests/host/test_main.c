@@ -59,6 +59,7 @@ static const Suite suites[] = {
     {"gui_queue", test_gui_queue},
     {"gui_paint", test_gui_paint},
     {"gui_region", test_gui_region},
+    {"input_ring", test_input_ring},
 };
 /* clang-format on */
 
