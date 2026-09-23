@@ -217,22 +217,20 @@ static bool take_posted(GuiQueue *queue, const GuiFilter *filter, MSG *out)
 /*
  * The top window first: USER looks for a window to paint from the top of the
  * stack down (Q09EXPOS, where the window moved away painted before the one
- * it uncovered).
+ * it uncovered), and a parent before its children, which draw over it.
  */
 static GuiWindow *paint_candidate(const GuiQueue *queue, GuiWindows *windows,
                                   const GuiFilter *filter)
 {
-    for (uint32_t depth = 0;; depth++) {
-        GuiWindow *window = gui_window_at_depth(windows, depth);
-
-        if (window == NULL) {
-            return NULL;
-        }
-        if (window->owner_tid == queue->tid && window->visible && gui_update_pending(window) &&
-            allows(filter, window->hwnd, WM_PAINT)) {
+    for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
+         window = gui_window_next_in_paint_order(windows, window)) {
+        if (window->owner_tid == queue->tid && gui_window_shown(windows, window) &&
+            gui_update_pending(window) && allows(filter, window->hwnd, WM_PAINT)) {
             return window;
         }
     }
+
+    return NULL;
 }
 
 static GuiTimer *due_timer(GuiQueue *queue, const GuiFilter *filter, uint32_t now)

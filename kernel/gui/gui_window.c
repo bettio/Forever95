@@ -46,6 +46,7 @@ void gui_windows_init(GuiWindows *windows)
     object_pool_init(&windows->pool, windows->slots, windows->storage, sizeof(GuiWindow),
                      GUI_WINDOW_CAPACITY);
     windows->order_len = 0;
+    windows->children_len = 0;
     windows->default_placed = 0;
 }
 
@@ -54,17 +55,23 @@ static uint32_t slot_of(const GuiWindows *windows, const GuiWindow *window)
     return (uint32_t) (window - windows->storage);
 }
 
-static void unlink(GuiWindows *windows, uint32_t slot)
+static uint32_t drop(uint8_t *list, uint32_t length, uint32_t slot)
 {
     uint32_t kept = 0;
 
-    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
-        if (windows->order[depth] != slot) {
-            windows->order[kept++] = windows->order[depth];
+    for (uint32_t depth = 0; depth < length; depth++) {
+        if (list[depth] != slot) {
+            list[kept++] = list[depth];
         }
     }
 
-    windows->order_len = kept;
+    return kept;
+}
+
+static void unlink(GuiWindows *windows, uint32_t slot)
+{
+    windows->order_len = drop(windows->order, windows->order_len, slot);
+    windows->children_len = drop(windows->children, windows->children_len, slot);
 }
 
 static void link_on_top(GuiWindows *windows, uint32_t slot)
@@ -72,6 +79,13 @@ static void link_on_top(GuiWindows *windows, uint32_t slot)
     memmove(&windows->order[1], &windows->order[0], windows->order_len);
     windows->order[0] = (uint8_t) slot;
     windows->order_len++;
+}
+
+static void link_child_on_top(GuiWindows *windows, uint32_t slot)
+{
+    memmove(&windows->children[1], &windows->children[0], windows->children_len);
+    windows->children[0] = (uint8_t) slot;
+    windows->children_len++;
 }
 
 GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid)
@@ -89,6 +103,121 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
     link_on_top(windows, ref.index);
 
     return window;
+}
+
+GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid,
+                                   const GuiWindow *parent)
+{
+    ObjectPoolRef ref;
+    uint32_t parent_hwnd = parent->hwnd;
+    GuiWindow *window = object_pool_alloc(&windows->pool, GUI_OBJECT_WINDOW, owner_pid, &ref);
+
+    if (window == NULL) {
+        return NULL;
+    }
+
+    window->hwnd = handle_of(ref);
+    window->owner_pid = owner_pid;
+    window->owner_tid = owner_tid;
+    window->parent = parent_hwnd;
+    windows->children[windows->children_len++] = (uint8_t) ref.index;
+
+    return window;
+}
+
+GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window)
+{
+    return window->parent != 0 ? gui_window_find(windows, window->parent) : NULL;
+}
+
+GuiWindow *gui_window_root(GuiWindows *windows, const GuiWindow *window)
+{
+    GuiWindow *root = (GuiWindow *) window;
+
+    for (GuiWindow *parent = gui_window_parent(windows, root); parent != NULL;
+         parent = gui_window_parent(windows, root)) {
+        root = parent;
+    }
+
+    return root;
+}
+
+GuiWindow *gui_window_child_at(GuiWindows *windows, const GuiWindow *parent, uint32_t depth)
+{
+    for (uint32_t index = 0; index < windows->children_len; index++) {
+        GuiWindow *child = &windows->storage[windows->children[index]];
+
+        if (child->parent == parent->hwnd && depth-- == 0) {
+            return child;
+        }
+    }
+
+    return NULL;
+}
+
+/* A child whose parent is gone is never seen: nothing would clip or paint it. */
+bool gui_window_shown(GuiWindows *windows, const GuiWindow *window)
+{
+    while (window != NULL && window->visible) {
+        if (window->parent == 0) {
+            return true;
+        }
+        window = gui_window_parent(windows, window);
+    }
+
+    return false;
+}
+
+/* The next sibling below @p window in its family, or NULL. */
+static GuiWindow *sibling_below(GuiWindows *windows, const GuiWindow *window)
+{
+    bool found = false;
+
+    if (window->parent == 0) {
+        uint32_t depth = gui_window_depth(windows, window);
+
+        return gui_window_at_depth(windows, depth + 1);
+    }
+
+    for (uint32_t index = 0; index < windows->children_len; index++) {
+        GuiWindow *child = &windows->storage[windows->children[index]];
+
+        if (child->parent != window->parent) {
+            continue;
+        }
+        if (found) {
+            return child;
+        }
+        found = child == window;
+    }
+
+    return NULL;
+}
+
+GuiWindow *gui_window_next_in_paint_order(GuiWindows *windows, const GuiWindow *window)
+{
+    if (window == NULL) {
+        return gui_window_at_depth(windows, 0);
+    }
+
+    GuiWindow *first_child = gui_window_child_at(windows, window, 0);
+
+    if (first_child != NULL) {
+        return first_child;
+    }
+
+    for (const GuiWindow *node = window; node != NULL; node = gui_window_parent(windows, node)) {
+        GuiWindow *below = sibling_below(windows, node);
+
+        if (below != NULL) {
+            return below;
+        }
+        if (node->parent == 0) {
+            return NULL;
+        }
+    }
+
+    return NULL;
 }
 
 GuiWindow *gui_window_find(GuiWindows *windows, uint32_t hwnd)
@@ -159,7 +288,11 @@ void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
     uint32_t slot = slot_of(windows, window);
 
     unlink(windows, slot);
-    link_on_top(windows, slot);
+    if (window->parent == 0) {
+        link_on_top(windows, slot);
+    } else {
+        link_child_on_top(windows, slot);
+    }
 }
 
 GuiWindow *gui_window_at_depth(GuiWindows *windows, uint32_t depth)
@@ -167,6 +300,7 @@ GuiWindow *gui_window_at_depth(GuiWindows *windows, uint32_t depth)
     return depth < windows->order_len ? &windows->storage[windows->order[depth]] : NULL;
 }
 
+/* Among top-level windows; a child's depth is past the bottom. */
 uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window)
 {
     uint32_t slot = slot_of(windows, window);
@@ -179,22 +313,69 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window)
     return depth;
 }
 
+/* Take out every shown sibling stacked above @p window. */
+static void subtract_siblings_above(GuiWindows *windows, const GuiWindow *window, GuiRegion *region)
+{
+    for (uint32_t index = 0; index < windows->children_len; index++) {
+        const GuiWindow *above = &windows->storage[windows->children[index]];
+
+        if (above == window) {
+            return;
+        }
+        if (above->parent == window->parent && gui_window_shown(windows, above)) {
+            gui_region_subtract(region, above->window);
+        }
+    }
+}
+
 void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
                                GuiRegion *region_out)
 {
     RECT nothing = {0, 0, 0, 0};
 
-    gui_region_init(region_out,
-                    window->visible ? gui_rect_intersect(window->window, screen) : nothing);
+    if (!gui_window_shown(windows, window)) {
+        gui_region_init(region_out, nothing);
+        return;
+    }
+
+    RECT rect = gui_rect_intersect(window->window, screen);
+    const GuiWindow *node = window;
+
+    for (const GuiWindow *parent = gui_window_parent(windows, node); parent != NULL;
+         parent = gui_window_parent(windows, parent)) {
+        rect = gui_rect_intersect(rect, parent->client);
+    }
+
+    gui_region_init(region_out, rect);
+
+    while (node->parent != 0) {
+        if ((node->style & WS_CLIPSIBLINGS) != 0) {
+            subtract_siblings_above(windows, node, region_out);
+        }
+        node = gui_window_parent(windows, node);
+    }
 
     for (uint32_t depth = 0; depth < windows->order_len; depth++) {
         const GuiWindow *above = &windows->storage[windows->order[depth]];
 
-        if (above == window) {
+        if (above == node) {
             break;
         }
         if (above->visible) {
             gui_region_subtract(region_out, above->window);
+        }
+    }
+
+    if ((window->style & WS_CLIPCHILDREN) != 0) {
+        for (uint32_t depth = 0;; depth++) {
+            const GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+            if (child == NULL) {
+                break;
+            }
+            if (child->visible) {
+                gui_region_subtract(region_out, child->window);
+            }
         }
     }
 }

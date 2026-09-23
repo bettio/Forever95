@@ -52,7 +52,7 @@ static bool work_pending_anywhere(void)
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
-        if (window->visible && gui_update_pending(window)) {
+        if (gui_window_shown(windows, window) && gui_update_pending(window)) {
             return true;
         }
     }
@@ -366,9 +366,37 @@ BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent)
     return killed;
 }
 
+/* The window's paint, then its children's, each sent only if it is owed. */
+static void update_family(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t children[GUI_WINDOW_CAPACITY];
+    uint32_t count = 0;
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && gui_window_shown(windows, window) && gui_update_pending(window)) {
+        user32_send(call, hwnd, WM_PAINT, 0, 0, NULL);
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    for (const GuiWindow *child = gui_window_child_at(windows, window, 0); child != NULL;
+         child = gui_window_child_at(windows, window, count)) {
+        children[count++] = child->hwnd;
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        update_family(call, children[index]);
+    }
+}
+
 /*
  * A window with something to paint is sent WM_PAINT now, and nothing
- * otherwise; either way the answer is TRUE for a window (Q03PAINT).
+ * otherwise; either way the answer is TRUE for a window (Q03PAINT). Its
+ * children are brought up to date after it (PROVISIONAL until measured).
  */
 BOOL WINAPI u32_UpdateWindow(DWORD hWnd)
 {
@@ -381,10 +409,7 @@ BOOL WINAPI u32_UpdateWindow(DWORD hWnd)
 
     if (window != NULL) {
         updated = TRUE;
-
-        if (window->visible && gui_update_pending(window)) {
-            user32_send(&call, hWnd, WM_PAINT, 0, 0, NULL);
-        }
+        update_family(&call, hWnd);
     }
 
     gui_gateway_leave(&call);
@@ -428,7 +453,7 @@ uint32_t user32_request_close(uint32_t pid)
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
-        if (window->owner_pid != pid || !window->visible) {
+        if (window->owner_pid != pid || !window->visible || window->parent != 0) {
             continue;
         }
 

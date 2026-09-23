@@ -19,7 +19,7 @@ extern "C" {
 #include "user32_abi.h"
 
 /*
- * Top-level windows. An HWND is global: any process may name any window, and
+ * Windows, top-level and child. An HWND is global: any process may name any window, and
  * each operation decides what a foreign one may do (documents/02 §6.1,
  * Q08SCOPE). It is never a pointer:
  *
@@ -49,10 +49,15 @@ typedef struct GuiWindow
     uint32_t style;
     uint32_t ex_style;
     uint32_t background;
-    /* Both in screen coordinates. */
+    /* The parent's HWND, or 0 for a top-level window. */
+    uint32_t parent;
+    /* A child's id: the hMenu it was created with. */
+    uint32_t id;
+    /* Both in screen coordinates, a child's too. */
     RECT window;
     RECT client;
     char title[GUI_WINDOW_TITLE_SIZE];
+    /* WS_VISIBLE: a child is seen only while every window above it is too. */
     bool visible;
     /* Whether its caption is drawn active: what WM_NCACTIVATE last said. */
     bool active;
@@ -80,6 +85,13 @@ typedef struct GuiWindows
      */
     uint8_t order[GUI_WINDOW_CAPACITY];
     uint32_t order_len;
+    /*
+     * Every child window, as slot indices from the top down. A child is
+     * stacked among its siblings only: its parent's place in the system's
+     * order is where the whole family sits.
+     */
+    uint8_t children[GUI_WINDOW_CAPACITY];
+    uint32_t children_len;
     /* How many windows CW_USEDEFAULT has placed since the desktop was empty. */
     uint32_t default_placed;
 } GuiWindows;
@@ -97,6 +109,49 @@ void gui_windows_init(GuiWindows *windows);
  * @return The window, its hwnd already set, or NULL when the table is full
  */
 GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid);
+
+/**
+ * @brief A new, zeroed child window of a parent
+ *
+ * It goes below its siblings, as Win32 links a new child last, so that
+ * controls stay in the order they were created.
+ *
+ * @return The window, its hwnd and parent already set, or NULL when the
+ * table is full
+ */
+GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid,
+                                   const GuiWindow *parent);
+
+/**
+ * @brief A window's parent, or NULL for a top-level window or an orphan
+ */
+GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief The top-level window a window belongs to; itself when it is one
+ */
+GuiWindow *gui_window_root(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief A parent's child at a depth among its siblings, 0 being the top
+ *
+ * @return The child, or NULL past the bottom
+ */
+GuiWindow *gui_window_child_at(GuiWindows *windows, const GuiWindow *parent, uint32_t depth);
+
+/**
+ * @brief Whether a window can be seen at all: it and every parent visible
+ */
+bool gui_window_shown(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief The next window after @p window in painting order, or NULL
+ *
+ * Top-level windows from the top of the stack down, each followed by its
+ * children, depth first and each family from the top down: a parent is
+ * painted before what sits on it. Start with NULL.
+ */
+GuiWindow *gui_window_next_in_paint_order(GuiWindows *windows, const GuiWindow *window);
 
 /**
  * @brief The window an HWND names, or NULL
@@ -142,7 +197,7 @@ uint32_t gui_window_live(const GuiWindows *windows);
 uint32_t gui_window_default_place(GuiWindows *windows);
 
 /**
- * @brief Put a window on top of every other
+ * @brief Put a window on top of every other, or a child on top of its siblings
  */
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
 
@@ -162,8 +217,11 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
  * @brief What of a window can be seen: its rectangle on the screen, less
  *        every visible window above it
  *
- * Empty for a hidden window. Computed afresh on each call, since any
- * callback may move or destroy what is above.
+ * A child is also kept inside every parent's client area. Siblings above it
+ * are taken out when it has WS_CLIPSIBLINGS, and its own children when it
+ * has WS_CLIPCHILDREN; otherwise it draws over them, as Windows 95's do, and
+ * they repaint. Empty for a window that is not shown. Computed afresh on
+ * each call, since any callback may move or destroy what is above.
  *
  * @param screen The screen's rectangle
  */
@@ -172,7 +230,7 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
 
 /**
  * @brief What of an area the desktop shows: the area on the screen, less
- *        every visible window
+ *        every visible top-level window
  *
  * Where a window went, only this is painted with the desktop's colour; what
  * the windows under it show there, they repaint themselves.

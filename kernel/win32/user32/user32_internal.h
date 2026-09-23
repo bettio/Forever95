@@ -87,6 +87,12 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc);
  */
 void user32_uncover(const GuiCall *call, RECT area, uint32_t except);
 
+/*
+ * Add what an area of the screen covers of a window's client to its update
+ * region, and with @p children the same for every visible child, and theirs.
+ */
+void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children);
+
 /**
  * @brief Paint the desktop's colour over what of an area no window covers
  */

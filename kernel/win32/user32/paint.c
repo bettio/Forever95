@@ -70,6 +70,33 @@ static RECT client_size(const GuiWindow *window)
     return client;
 }
 
+void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    RECT part = gui_rect_intersect(area, window->client);
+
+    if (!gui_rect_is_empty(part)) {
+        window->update = gui_rect_union(
+            window->update, gui_rect_offset(part, -window->client.left, -window->client.top));
+        window->update_erase = window->update_erase || erase;
+    }
+
+    if (!children) {
+        return;
+    }
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+        if (child->visible) {
+            user32_invalidate(child, area, erase, true);
+        }
+    }
+}
+
 /* A rectangle in the client's coordinates, moved to the screen's. */
 static RECT to_screen(const GuiWindow *window, RECT rect)
 {
@@ -261,6 +288,18 @@ static void repair_now(const GuiCall *call, uint32_t hwnd)
  * (child_runs). A thread that is not running cannot be called into, so every
  * other thread's window is told the second way (ADR-077).
  */
+/* Whether @p window is @p ancestor or sits on it. */
+static bool within(GuiWindows *windows, const GuiWindow *window, uint32_t ancestor)
+{
+    for (; window != NULL; window = gui_window_parent(windows, window)) {
+        if (window->hwnd == ancestor) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -270,15 +309,12 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
     user32_paint_desktop(area);
 
     gui_lock();
-    for (uint32_t depth = 0;; depth++) {
-        GuiWindow *window = gui_window_at_depth(windows, depth);
+    for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
+         window = gui_window_next_in_paint_order(windows, window)) {
         GuiRegion shown;
         GuiRegion frame;
 
-        if (window == NULL) {
-            break;
-        }
-        if (window->hwnd == except) {
+        if (except != 0 && within(windows, window, except)) {
             continue;
         }
 
@@ -287,14 +323,7 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t except)
             continue;
         }
 
-        RECT client_part = gui_rect_intersect(gui_region_bounds(&shown), window->client);
-
-        if (!gui_rect_is_empty(client_part)) {
-            window->update =
-                gui_rect_union(window->update, gui_rect_offset(client_part, -window->client.left,
-                                                               -window->client.top));
-            window->update_erase = true;
-        }
+        user32_invalidate(window, gui_region_bounds(&shown), true, false);
 
         frame = shown;
         gui_region_subtract(&frame, window->client);
@@ -362,7 +391,8 @@ BOOL WINAPI u32_EndPaint(DWORD hWnd, const PAINTSTRUCT *lpPaint)
 
 /*
  * The update region grows to hold the rectangle, clipped to the client, and
- * an erase asked for once stays asked for until BeginPaint. Any process may
+ * an erase asked for once stays asked for until BeginPaint. A child is
+ * invalidated along with its parent where the parent draws over it. Any process may
  * invalidate any window (Q08SCOPE); its owner is woken to paint it.
  */
 BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase)
@@ -379,9 +409,10 @@ BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase)
         RECT client = client_size(window);
         RECT added = lpRect == NULL ? client : gui_rect_intersect(rect, client);
 
+        /* Children are part of the area unless the window clips them out. */
         gui_lock();
-        window->update = gui_rect_union(window->update, added);
-        window->update_erase = window->update_erase || bErase;
+        user32_invalidate(window, to_screen(window, added), bErase != FALSE,
+                          (window->style & WS_CLIPCHILDREN) == 0);
         gui_unlock();
 
         invalidated = TRUE;

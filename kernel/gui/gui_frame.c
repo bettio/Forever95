@@ -10,7 +10,7 @@
 
 uint32_t gui_frame_top_level_style(uint32_t style)
 {
-    if ((style & WS_POPUP) == 0) {
+    if ((style & (WS_POPUP | WS_CHILD)) == 0) {
         style |= WS_CAPTION;
     }
 

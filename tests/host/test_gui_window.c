@@ -298,6 +298,121 @@ static void test_visible_region(void)
                 region.count == 1 && region.rects[0].right == 640 && region.rects[0].bottom == 480);
 }
 
+static GuiWindow *child_of(GuiWindow *parent, RECT rect, uint32_t style)
+{
+    GuiWindow *window = gui_window_create_child(&windows, parent->owner_pid, TID_A, parent);
+
+    window->window = rect;
+    window->client = rect;
+    window->style = style;
+    window->visible = true;
+
+    return window;
+}
+
+/* A new child goes below its siblings; a family paints parent first. */
+static void test_children(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *a = shown(PID_A, (RECT) {40, 40, 360, 280});
+    GuiWindow *b = shown(PID_B, (RECT) {400, 40, 600, 200});
+
+    a->client = (RECT) {44, 63, 356, 276};
+
+    GuiWindow *first = child_of(a, (RECT) {54, 73, 174, 103}, 0);
+    GuiWindow *second = child_of(a, (RECT) {64, 113, 204, 145}, 0);
+    GuiWindow *nested = child_of(first, (RECT) {60, 80, 70, 90}, 0);
+
+    host_expect("a child is not in the system's order",
+                gui_window_at_depth(&windows, 0) == b && gui_window_at_depth(&windows, 1) == a &&
+                    gui_window_at_depth(&windows, 2) == NULL);
+    host_expect("children in the order they were made",
+                gui_window_child_at(&windows, a, 0) == first &&
+                    gui_window_child_at(&windows, a, 1) == second &&
+                    gui_window_child_at(&windows, a, 2) == NULL);
+    host_expect("a child knows its parent",
+                gui_window_parent(&windows, first) == a && gui_window_parent(&windows, a) == NULL &&
+                    gui_window_root(&windows, nested) == a && gui_window_root(&windows, a) == a);
+
+    host_expect("paint order: the top window alone",
+                gui_window_next_in_paint_order(&windows, NULL) == b &&
+                    gui_window_next_in_paint_order(&windows, b) == a);
+    host_expect("then a parent before its children, depth first",
+                gui_window_next_in_paint_order(&windows, a) == first &&
+                    gui_window_next_in_paint_order(&windows, first) == nested &&
+                    gui_window_next_in_paint_order(&windows, nested) == second &&
+                    gui_window_next_in_paint_order(&windows, second) == NULL);
+
+    gui_window_raise(&windows, second);
+    host_expect("a raised child goes on top of its siblings only",
+                gui_window_child_at(&windows, a, 0) == second &&
+                    gui_window_child_at(&windows, a, 1) == first &&
+                    gui_window_at_depth(&windows, 0) == b);
+
+    a->visible = false;
+    host_expect("a hidden parent hides its children",
+                !gui_window_shown(&windows, first) && !gui_window_shown(&windows, nested));
+    a->visible = true;
+    host_expect("and shows them again", gui_window_shown(&windows, nested));
+
+    gui_window_free(&windows, a->hwnd);
+    host_expect("an orphan is never seen",
+                !gui_window_shown(&windows, first) && gui_window_parent(&windows, first) == NULL);
+}
+
+/* A child is cut to its parent's client and to what covers the family. */
+static void test_child_region(void)
+{
+    RECT screen = {0, 0, 640, 480};
+    GuiRegion region;
+
+    gui_windows_init(&windows);
+
+    GuiWindow *a = shown(PID_A, (RECT) {40, 40, 360, 280});
+
+    a->client = (RECT) {44, 63, 356, 276};
+
+    GuiWindow *wide = child_of(a, (RECT) {300, 70, 400, 90}, 0);
+    GuiWindow *low = child_of(a, (RECT) {50, 100, 150, 150}, WS_CLIPSIBLINGS);
+    GuiWindow *high = child_of(a, (RECT) {120, 120, 200, 170}, 0);
+
+    gui_window_raise(&windows, high);
+
+    gui_window_visible_region(&windows, wide, screen, &region);
+    host_expect("a child is cut to its parent's client",
+                region.count == 1 && region.rects[0].right == 356);
+
+    gui_window_visible_region(&windows, low, screen, &region);
+    host_expect("WS_CLIPSIBLINGS takes out a sibling above",
+                gui_region_contains(&region, 50, 100) && !gui_region_contains(&region, 130, 130));
+    gui_window_visible_region(&windows, high, screen, &region);
+    host_expect("and the one above keeps the overlap", gui_region_contains(&region, 130, 130));
+
+    low->style = 0;
+    gui_window_visible_region(&windows, low, screen, &region);
+    host_expect("without it the child draws over its sibling",
+                gui_region_contains(&region, 130, 130));
+
+    gui_window_visible_region(&windows, a, screen, &region);
+    host_expect("a parent draws over its children", gui_region_contains(&region, 60, 110));
+    a->style = WS_CLIPCHILDREN;
+    gui_window_visible_region(&windows, a, screen, &region);
+    host_expect("unless it has WS_CLIPCHILDREN",
+                !gui_region_contains(&region, 60, 110) && gui_region_contains(&region, 60, 200));
+
+    GuiWindow *cover = shown(PID_B, (RECT) {100, 0, 640, 480});
+
+    gui_window_visible_region(&windows, low, screen, &region);
+    host_expect("a window over the family covers the child",
+                gui_region_contains(&region, 50, 100) && !gui_region_contains(&region, 100, 100));
+
+    cover->visible = false;
+    high->visible = false;
+    gui_window_visible_region(&windows, high, screen, &region);
+    host_expect("a hidden child is not seen", gui_region_is_empty(&region));
+}
+
 static void expect_client(const char *what, uint32_t style, RECT expected)
 {
     RECT window = {40, 40, 360, 280};
@@ -323,6 +438,8 @@ static void test_frame(void)
                     gui_frame_top_level_style(WS_OVERLAPPED), WS_CAPTION);
     host_expect_u32("a pop-up keeps what it asked for", gui_frame_top_level_style(WS_POPUP),
                     WS_POPUP);
+    host_expect_u32("so does a child", gui_frame_top_level_style(WS_CHILD), WS_CHILD);
+    expect_client("a child with no border is all client", WS_CHILD, (RECT) {40, 40, 360, 280});
     host_expect_u32("a captioned window gains the window edge",
                     gui_frame_ex_style(WS_OVERLAPPEDWINDOW, 0), WS_EX_WINDOWEDGE);
     host_expect_u32("a bare pop-up does not", gui_frame_ex_style(WS_POPUP, 0), 0);
@@ -346,5 +463,7 @@ void test_gui_window(void)
     test_stacking();
     test_default_places();
     test_visible_region();
+    test_children();
+    test_child_region();
     test_frame();
 }

@@ -35,6 +35,16 @@
 #define SWP_DESTROYING 0x0097U
 #define SWP_DESTROYED 0x1897U
 
+/*
+ * A child is shown and hidden without activation or a change of its place
+ * among its siblings: SWP_NOACTIVATE and SWP_NOZORDER on top of a top-level
+ * window's flags (PROVISIONAL until measured).
+ */
+#define SWP_CHILD_EXTRA 0x0014U
+
+#define WS_EX_NOPARENTNOTIFY 0x00000004U
+#define WM_PARENTNOTIFY 0x0210U
+
 #define WM_QUERYNEWPALETTE 0x030FU
 
 static User32Desktop desktop;
@@ -108,6 +118,23 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                         result_out);
 }
 
+/* A child's place is given in its parent's client coordinates, as Win32 does. */
+static RECT as_placed(const GuiWindow *window, RECT rect)
+{
+    const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
+
+    if (parent == NULL) {
+        return rect;
+    }
+
+    return gui_rect_offset(rect, -parent->client.left, -parent->client.top);
+}
+
+static bool is_child(const GuiWindow *window)
+{
+    return window->parent != 0;
+}
+
 static void send_window_pos_at(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                const RECT *placed, uint32_t flags)
 {
@@ -140,9 +167,10 @@ static void send_window_pos(const GuiCall *call, uint32_t hwnd, uint32_t message
         return;
     }
 
-    RECT where = window->window;
+    RECT where = as_placed(window, window->window);
 
-    send_window_pos_at(call, hwnd, message, placed ? &where : NULL, flags);
+    send_window_pos_at(call, hwnd, message, placed ? &where : NULL,
+                       is_child(window) ? flags | SWP_CHILD_EXTRA : flags);
 }
 
 static uint32_t pack(int32_t low, int32_t high)
@@ -340,9 +368,62 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
  * (Q01CREAT). WM_QUERYNEWPALETTE comes from a palette display, which the
  * reference machine had; it is sent as it was, and DefWindowProcA ignores it.
  */
+/*
+ * A child is shown in place: no activation and no palette, and its frame and
+ * background are drawn now only when its parent can be seen, since otherwise
+ * showing the parent draws them (PROVISIONAL until measured).
+ */
+static void show_child(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
+
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    window->visible = true;
+    user32_invalidate(window, window->window, true, true);
+
+    if (gui_window_shown(windows, window)) {
+        user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+
+        window = user32_window(hwnd);
+        if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
+            window = user32_window(hwnd);
+            if (window != NULL) {
+                window->update_erase = false;
+            }
+        }
+    }
+
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN);
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    RECT client = as_placed(window, window->client);
+    uint32_t size = pack(client.right - client.left, client.bottom - client.top);
+
+    user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
+    user32_send(call, hwnd, WM_MOVE, 0, pack(client.left, client.top), NULL);
+}
+
 static void show(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
+    const GuiWindow *shown = user32_window(hwnd);
+
+    if (shown != NULL && is_child(shown)) {
+        show_child(call, hwnd);
+        return;
+    }
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
@@ -369,11 +450,7 @@ static void show(const GuiCall *call, uint32_t hwnd)
     }
 
     window->visible = true;
-    window->update.left = 0;
-    window->update.top = 0;
-    window->update.right = window->client.right - window->client.left;
-    window->update.bottom = window->client.bottom - window->client.top;
-    window->update_erase = true;
+    user32_invalidate(window, window->window, true, true);
 
     if (state->active != hwnd) {
         gain_foreground(call, hwnd, previous, previous_tid);
@@ -416,39 +493,96 @@ static void hide(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
+    bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
+
     window->visible = false;
-    user32_uncover(call, window->window, 0);
+    if (was_shown) {
+        user32_uncover(call, window->window, 0);
+    }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
     hand_on_foreground(call, hwnd);
 }
 
-bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
+/*
+ * A child tells its parent it was created or is going, and so does each
+ * parent above it that is itself a child, until one asks not to
+ * (WS_EX_NOPARENTNOTIFY) or the top-level window has been told
+ * (PROVISIONAL until measured).
+ */
+static void notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t event)
 {
-    GuiWindow *window = user32_window(hwnd);
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
-        return false;
+    if (window == NULL) {
+        return;
     }
 
-    window->destroying = true;
+    uint32_t wparam = event | (window->id << 16);
+    uint32_t child = window->hwnd;
 
-    if (window->visible) {
-        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_DESTROYING);
+    while (window != NULL && is_child(window) && (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
+        const GuiWindow *parent = gui_window_parent(windows, window);
 
-        window = user32_window(hwnd);
-        if (window != NULL) {
-            window->visible = false;
-            user32_uncover(call, window->window, 0);
+        if (parent == NULL) {
+            return;
         }
 
-        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
+        uint32_t parent_hwnd = parent->hwnd;
+
+        user32_send(call, parent_hwnd, WM_PARENTNOTIFY, wparam, child, NULL);
+        window = user32_window(parent_hwnd);
+    }
+}
+
+/* WM_DESTROY goes to a window, then to each of its children, parents first. */
+static void send_destroy(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t children[GUI_WINDOW_CAPACITY];
+    uint32_t count = 0;
+
+    user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
+
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
     }
 
-    hand_on_foreground(call, hwnd);
-    user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
-    user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
+    for (const GuiWindow *child = gui_window_child_at(windows, window, 0); child != NULL;
+         child = gui_window_child_at(windows, window, count)) {
+        children[count++] = child->hwnd;
+    }
 
+    for (uint32_t index = 0; index < count; index++) {
+        send_destroy(call, children[index]);
+    }
+}
+
+/*
+ * The children go first, each told WM_NCDESTROY before its parent is, and
+ * then the window itself.
+ */
+static void free_family(const GuiCall *call, uint32_t hwnd)
+{
     User32Desktop *state = user32_desktop();
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    for (const GuiWindow *child = gui_window_child_at(&state->windows, window, 0); child != NULL;
+         child = gui_window_child_at(&state->windows, window, 0)) {
+        free_family(call, child->hwnd);
+        window = user32_window(hwnd);
+        if (window == NULL) {
+            return;
+        }
+    }
+
+    user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
 
     if (state->focus == hwnd) {
         state->focus = 0;
@@ -460,6 +594,60 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
     }
 
     gui_window_free(&state->windows, hwnd);
+}
+
+static void mark_destroying(GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    window->destroying = true;
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+        mark_destroying(child);
+    }
+}
+
+bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
+        return false;
+    }
+
+    notify_parents(call, hwnd, WM_DESTROY);
+
+    window = user32_window(hwnd);
+    if (window == NULL || window->destroying) {
+        return false;
+    }
+
+    mark_destroying(window);
+
+    if (window->visible) {
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_DESTROYING);
+
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
+
+            window->visible = false;
+            if (was_shown) {
+                user32_uncover(call, window->window, 0);
+            }
+        }
+
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
+    }
+
+    hand_on_foreground(call, hwnd);
+    send_destroy(call, hwnd);
+    free_family(call, hwnd);
 
     return true;
 }
@@ -533,11 +721,37 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
 }
 
 /*
- * The messages CreateWindowExA sends, and only those: WM_GETMINMAXINFO,
- * WM_NCCREATE, WM_NCCALCSIZE and WM_CREATE, the last two with one
- * CREATESTRUCTA at one address (Q01CREAT). The window may be destroyed by any
- * of them, so it is looked up again after each. Child windows are a later
- * group's, and are refused.
+ * The parent a new window will have: a WS_CHILD window needs one, of the
+ * caller's own process (PROVISIONAL: Win32 allows another's). A top-level
+ * window with an owner is not supported yet, and is refused.
+ */
+static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent,
+                       GuiWindow **parent_out)
+{
+    *parent_out = NULL;
+
+    if ((style & WS_CHILD) == 0) {
+        return hwnd_parent == 0;
+    }
+
+    GuiWindow *parent = user32_window(hwnd_parent);
+
+    if (parent == NULL || parent->owner_pid != call->context.pid || parent->destroying) {
+        return false;
+    }
+
+    *parent_out = parent;
+
+    return true;
+}
+
+/*
+ * The messages CreateWindowExA sends a top-level window, and only those:
+ * WM_GETMINMAXINFO, WM_NCCREATE, WM_NCCALCSIZE and WM_CREATE, the last two
+ * with one CREATESTRUCTA at one address (Q01CREAT). A child is not asked for
+ * its limits, and its parent hears of it once it exists (PROVISIONAL until
+ * measured). The window may be destroyed by any of them, so it is looked up
+ * again after each.
  */
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
                                  DWORD dwStyle, LONG X, LONG Y, LONG nWidth, LONG nHeight,
@@ -550,10 +764,14 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
     gui_gateway_enter(&call, GuiOpCreateWindow);
 
     const GuiClass *window_class = find_class(&call, lpClassName);
+    GuiWindow *parent = NULL;
     GuiWindow *window = NULL;
 
-    if (window_class != NULL && hWndParent == 0) {
-        window = gui_window_create(&state->windows, call.context.pid, call.context.tid);
+    if (window_class != NULL && parent_for(&call, dwStyle, hWndParent, &parent)) {
+        window = parent != NULL
+                     ? gui_window_create_child(&state->windows, call.context.pid, call.context.tid,
+                                               parent)
+                     : gui_window_create(&state->windows, call.context.pid, call.context.tid);
     }
 
     if (window == NULL) {
@@ -562,6 +780,17 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
     }
 
     uint32_t style = gui_frame_top_level_style(dwStyle & ~WS_VISIBLE);
+
+    /* A child has no default place: Win32 puts it at 0,0 with no size. */
+    if (parent != NULL && X == GUI_USE_DEFAULT) {
+        X = 0;
+        Y = 0;
+    }
+    if (parent != NULL && nWidth == GUI_USE_DEFAULT) {
+        nWidth = 0;
+        nHeight = 0;
+    }
+
     RECT placed = {X, Y, X + nWidth, Y + nHeight};
 
     if (X == GUI_USE_DEFAULT || nWidth == GUI_USE_DEFAULT) {
@@ -581,6 +810,12 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
     }
 
     uint32_t hwnd = window->hwnd;
+    RECT asked = placed;
+
+    if (parent != NULL) {
+        placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
+        window->id = hMenu;
+    }
 
     window->class_atom = window_class->atom;
     window->wndproc = window_class->wndproc;
@@ -596,10 +831,10 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
         .hInstance = hInstance,
         .hMenu = hMenu,
         .hwndParent = hWndParent,
-        .cy = placed.bottom - placed.top,
-        .cx = placed.right - placed.left,
-        .y = placed.top,
-        .x = placed.left,
+        .cy = asked.bottom - asked.top,
+        .cx = asked.right - asked.left,
+        .y = asked.top,
+        .x = asked.left,
         .style = dwStyle,
         .lpszName = (uint32_t) (uintptr_t) lpWindowName,
         .lpszClass = (uint32_t) (uintptr_t) lpClassName,
@@ -611,9 +846,11 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
         .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
         .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
     };
-    RECT proposed = placed;
+    RECT proposed = asked;
 
-    user32_send_with(&call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+    if (parent == NULL) {
+        user32_send_with(&call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+    }
 
     result = 0;
     if (user32_window(hwnd) != NULL) {
@@ -632,6 +869,10 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
         user32_send_with(&call, hwnd, WM_CREATE, 0, &create, sizeof(create), NULL, &result) &&
         result == 0xFFFFFFFFU && user32_window(hwnd) != NULL) {
         abandon(&call, hwnd, true);
+    }
+
+    if (user32_window(hwnd) != NULL && parent != NULL) {
+        notify_parents(&call, hwnd, WM_CREATE);
     }
 
     if (user32_window(hwnd) != NULL && (dwStyle & WS_VISIBLE) != 0) {
@@ -701,7 +942,7 @@ void user32_release_process(uint32_t pid)
     /* Every window goes before any is uncovered, so none is uncovered onto another. */
     for (GuiWindow *window = gui_window_next(&state->windows, &cursor); window != NULL;
          window = gui_window_next(&state->windows, &cursor)) {
-        if (window->owner_pid == pid && window->visible) {
+        if (window->owner_pid == pid && window->visible && !is_child(window)) {
             exposed[exposed_count++] = window->window;
         }
     }
@@ -765,8 +1006,7 @@ BOOL WINAPI u32_GetWindowRect(DWORD hWnd, RECT *lpRect)
 
 /*
  * The desktop's top child is the top of the stacking order, hidden windows
- * included. Top-level windows have no children yet, so any window answers
- * NULL.
+ * included; a window's is the top of its children.
  */
 DWORD WINAPI u32_GetTopWindow(DWORD hWnd)
 {
@@ -775,11 +1015,16 @@ DWORD WINAPI u32_GetTopWindow(DWORD hWnd)
 
     gui_gateway_enter(&call, GuiOpGetTopWindow);
 
-    if (hWnd == 0) {
-        const GuiWindow *window = gui_window_at_depth(&user32_desktop()->windows, 0);
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *parent = hWnd != 0 ? user32_window(hWnd) : NULL;
+    const GuiWindow *window = NULL;
 
-        top = window != NULL ? window->hwnd : 0;
+    if (hWnd == 0) {
+        window = gui_window_at_depth(windows, 0);
+    } else if (parent != NULL) {
+        window = gui_window_child_at(windows, parent, 0);
     }
+    top = window != NULL ? window->hwnd : 0;
 
     gui_gateway_leave(&call);
 
@@ -799,6 +1044,24 @@ DWORD WINAPI u32_GetTopWindow(DWORD hWnd)
  * Another thread's window would need the send between threads, and is
  * refused (PROVISIONAL).
  */
+/* A window's children, and theirs, stay where they were on it. */
+static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+
+        child->window = gui_rect_offset(child->window, dx, dy);
+        child->client = gui_rect_offset(child->client, dx, dy);
+        carry_children(child, dx, dy);
+    }
+}
+
 static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -810,7 +1073,9 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
     uint32_t flags = SWP_MOVED | (moved ? 0 : SWP_NOMOVE) | (sized ? 0 : SWP_NOSIZE) |
                      (repaint ? 0 : SWP_NOREDRAW);
 
-    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGING, &placed, flags);
+    RECT placed_there = as_placed(window, placed);
+
+    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGING, &placed_there, flags);
 
     if (sized && user32_window(hwnd) != NULL) {
         MINMAXINFO limits = {
@@ -823,8 +1088,10 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
         user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
     }
 
-    if (user32_window(hwnd) != NULL) {
-        NCCALCSIZE_PARAMS sizes = {{placed, old, old_client}, 0};
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        NCCALCSIZE_PARAMS sizes = {
+            {placed_there, as_placed(window, old), as_placed(window, old_client)}, 0};
 
         user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
     }
@@ -836,13 +1103,11 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
 
     window->window = placed;
     window->client = gui_frame_client(window->style, placed);
+    carry_children(window, window->client.left - old_client.left,
+                   window->client.top - old_client.top);
 
-    if (window->visible) {
-        window->update.left = 0;
-        window->update.top = 0;
-        window->update.right = window->client.right - window->client.left;
-        window->update.bottom = window->client.bottom - window->client.top;
-        window->update_erase = true;
+    if (gui_window_shown(&user32_desktop()->windows, window)) {
+        user32_invalidate(window, window->window, true, true);
         window->frame_dirty = true;
 
         if (repaint) {
@@ -866,10 +1131,10 @@ static void move(const GuiCall *call, uint32_t hwnd, RECT placed, bool repaint)
         return;
     }
 
-    RECT where = window->window;
-    uint32_t size = pack(window->client.right - window->client.left,
-                         window->client.bottom - window->client.top);
-    uint32_t origin = pack(window->client.left, window->client.top);
+    RECT where = as_placed(window, window->window);
+    RECT client = as_placed(window, window->client);
+    uint32_t size = pack(client.right - client.left, client.bottom - client.top);
+    uint32_t origin = pack(client.left, client.top);
 
     send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where, flags);
     if (moved) {
@@ -890,8 +1155,12 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
     const GuiWindow *window = user32_window(hWnd);
 
     if (window != NULL && window->owner_tid == call.context.tid && !window->destroying) {
+        const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
         RECT placed = {X, Y, X + nWidth, Y + nHeight};
 
+        if (parent != NULL) {
+            placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
+        }
         move(&call, hWnd, placed, bRepaint != FALSE);
         moved = TRUE;
     }
@@ -901,6 +1170,7 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
     return moved;
 }
 
+/* Top-level windows on the screen; children come and go with them. */
 uint32_t user32_visible_windows(void)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -909,7 +1179,7 @@ uint32_t user32_visible_windows(void)
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
-        visible += window->visible ? 1U : 0U;
+        visible += window->visible && !is_child(window) ? 1U : 0U;
     }
 
     return visible;

@@ -228,6 +228,30 @@ static void test_filters(void)
                 take(&anything, 0, &message) == WM_PAINT && message.hwnd == mine->hwnd);
 }
 
+/* A parent paints before its children, and a child of a hidden parent never. */
+static void test_child_paint(void)
+{
+    MSG message;
+
+    reset();
+
+    GuiWindow *parent = visible_window(TID);
+    GuiWindow *child = gui_window_create_child(&windows, PID, TID, parent);
+
+    child->visible = true;
+    invalidate(child);
+    invalidate(parent);
+    host_expect("the parent first",
+                take(&anything, 0, &message) == WM_PAINT && message.hwnd == parent->hwnd);
+
+    memset(&parent->update, 0, sizeof(parent->update));
+    host_expect("then the child",
+                take(&anything, 0, &message) == WM_PAINT && message.hwnd == child->hwnd);
+
+    parent->visible = false;
+    host_expect("nothing while the parent is hidden", take(&anything, 0, &message) == 0);
+}
+
 /* A full queue refuses the next post and loses nothing it holds. */
 static void test_overflow(void)
 {
@@ -289,6 +313,7 @@ void test_gui_queue(void)
     test_timer_coalescing();
     test_timers();
     test_filters();
+    test_child_paint();
     test_overflow();
     test_notices();
 }

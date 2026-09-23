@@ -53,7 +53,7 @@ extern "C" {
  * @brief The style a top-level window really has
  *
  * A top-level window that is not a pop-up always has a caption, whatever it
- * asked for, as in Win32.
+ * asked for, as in Win32. A child keeps the style it asked for.
  */
 uint32_t gui_frame_top_level_style(uint32_t style);
 
