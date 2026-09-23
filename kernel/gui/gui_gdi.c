@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+#include "gui_paint.h"
+
 #define GDI_BASE 0x0600U
 #define GDI_TAG 3U
 #define GDI_INDEX_SHIFT 2U
@@ -26,6 +28,16 @@ static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
     {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_PEN), GuiGdiPen, true, 1, GFX_RGB(0xFF, 0xFF, 0xFF)},
     {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_PEN), GuiGdiPen, true, 1, GFX_RGB(0x00, 0x00, 0x00)},
     {GUI_STOCK_HANDLE(GUI_STOCK_NULL_PEN), GuiGdiPen, false, 1, GFX_RGB(0x00, 0x00, 0x00)},
+    /* Then 9 to 17 (Q07HANDL): the fonts' handles are Windows 95's, from another range. */
+    {GUI_STOCK_HANDLE(9U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x088U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x08CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x090U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x094U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x098U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {GUI_STOCK_HANDLE(10U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x09CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {0x110U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
 };
 
 static uint32_t handle_of(ObjectPoolRef ref)
@@ -48,15 +60,31 @@ static bool ref_of(uint32_t handle, ObjectPoolRef *ref)
     return ref->index < GUI_GDI_CAPACITY;
 }
 
-static const GuiGdiObject *stock_of(uint32_t handle)
+static bool is_system_brush(uint32_t handle)
+{
+    return handle >= GUI_SYSTEM_BRUSH_BASE && handle < GUI_SYSTEM_BRUSH(GUI_SYSTEM_COLORS) &&
+           (handle - GUI_SYSTEM_BRUSH_BASE) % 4U == 0;
+}
+
+/* A stock object or a system colour's brush: nobody's, and never deleted. */
+static bool fixed_of(uint32_t handle, GuiGdiObject *object_out)
 {
     for (uint32_t index = 0; index < GUI_STOCK_COUNT; index++) {
         if (stock[index].handle == handle) {
-            return &stock[index];
+            *object_out = stock[index];
+            return true;
         }
     }
 
-    return NULL;
+    if (is_system_brush(handle)) {
+        GuiGdiObject brush = {handle, GuiGdiBrush, true, 0,
+                              gui_system_color((handle - GUI_SYSTEM_BRUSH_BASE) / 4U)};
+
+        *object_out = brush;
+        return true;
+    }
+
+    return false;
 }
 
 static GuiGdiObject *created_of(const GuiGdiObjects *objects, uint32_t handle)
@@ -85,13 +113,18 @@ uint32_t gui_gdi_stock(uint32_t index)
     return index < GUI_STOCK_COUNT ? stock[index].handle : 0;
 }
 
+uint32_t gui_gdi_system_brush(uint32_t index)
+{
+    return index < GUI_SYSTEM_COLORS ? GUI_SYSTEM_BRUSH(index) : 0;
+}
+
 bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *object_out)
 {
-    const GuiGdiObject *object = stock_of(handle);
-
-    if (object == NULL) {
-        object = created_of(objects, handle);
+    if (fixed_of(handle, object_out)) {
+        return true;
     }
+
+    const GuiGdiObject *object = created_of(objects, handle);
 
     if (object == NULL) {
         return false;
@@ -149,7 +182,9 @@ static void free_created(GuiGdiObjects *objects, uint32_t handle)
 
 bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected)
 {
-    if (stock_of(handle) != NULL) {
+    GuiGdiObject fixed;
+
+    if (fixed_of(handle, &fixed)) {
         return true;
     }
 

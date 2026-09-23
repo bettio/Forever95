@@ -6,6 +6,10 @@
 
 #include "gdi32.h"
 
+#include "font.h"
+#include "gdi32_internal.h"
+#include "libk.h"
+
 #include "gui_gateway.h"
 #include "gui_paint.h"
 #include "process.h"
@@ -59,4 +63,115 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
     gui_gateway_leave(&call);
 
     return drawn;
+}
+
+/*
+ * The system font's metrics, which are Spleen's, not Windows 95's System:
+ * a program that lays out text by them lays it out for what is drawn here
+ * (ADR-074). It is a fixed-pitch face, so TMPF_FIXED_PITCH is clear, which
+ * is how TEXTMETRIC says fixed.
+ */
+BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
+{
+    GuiCall call;
+    BOOL answered = FALSE;
+    TEXTMETRICA metrics;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    if (gdi32_own_dc(&call, hdc) != NULL) {
+        const GfxFont *font = gfx_font_system();
+
+        memset(&metrics, 0, sizeof(metrics));
+        metrics.tmHeight = font->height;
+        metrics.tmAscent = font->ascent;
+        metrics.tmDescent = font->height - font->ascent;
+        metrics.tmAveCharWidth = font->width;
+        metrics.tmMaxCharWidth = font->width;
+        metrics.tmWeight = FW_NORMAL;
+        metrics.tmDigitizedAspectX = SCREEN_DPI;
+        metrics.tmDigitizedAspectY = SCREEN_DPI;
+        metrics.tmFirstChar = ' ';
+        metrics.tmLastChar = 0xFF;
+        metrics.tmDefaultChar = '?';
+        metrics.tmBreakChar = ' ';
+        metrics.tmPitchAndFamily = FF_MODERN;
+        metrics.tmCharSet = ANSI_CHARSET;
+        answered = process_copy_out(lptm, &metrics, sizeof(metrics)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answered;
+}
+
+/* Every cell is the same width, so a string's extent is its length in cells. */
+BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
+{
+    GuiCall call;
+    BOOL answered = FALSE;
+
+    (void) lpString;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    if (gdi32_own_dc(&call, hdc) != NULL && cbString >= 0) {
+        const GfxFont *font = gfx_font_system();
+        SIZE size = {cbString * font->width, font->height};
+
+        answered = process_copy_out(lpSize, &size, sizeof(size)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answered;
+}
+
+/*
+ * What the screen is, for any DC on it: its size, its depth, one plane and
+ * 96 dots per inch (Q06METR; the reference machine's depth was 8, this one's
+ * is 32). NUMCOLORS is -1 above 8 bits, as Win32 says. Anything else was not
+ * measured and answers 0 (PROVISIONAL).
+ */
+LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
+{
+    GuiCall call;
+    LONG answer = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    GfxSurface *surface = user32_surface();
+
+    if (gdi32_own_dc(&call, hdc) != NULL && surface != NULL) {
+        switch (nIndex) {
+        case TECHNOLOGY:
+            answer = DT_RASDISPLAY;
+            break;
+        case HORZRES:
+            answer = (LONG) surface->width;
+            break;
+        case VERTRES:
+            answer = (LONG) surface->height;
+            break;
+        case BITSPIXEL:
+            answer = SCREEN_BITS_PER_PIXEL;
+            break;
+        case PLANES:
+            answer = 1;
+            break;
+        case NUMCOLORS:
+            answer = -1;
+            break;
+        case LOGPIXELSX:
+        case LOGPIXELSY:
+            answer = SCREEN_DPI;
+            break;
+        default:
+            break;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
 }

@@ -99,6 +99,23 @@ __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall ScreenToClient(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall GetClassInfoA(void *hInstance, const char *lpClassName,
                                                   WNDCLASSA *lpWndClass);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
+__declspec(dllimport) unsigned long __stdcall GetSysColor(int nIndex);
+__declspec(dllimport) void *__stdcall GetSysColorBrush(int nIndex);
+__declspec(dllimport) int __stdcall AdjustWindowRect(RECT *lpRect, unsigned long dwStyle, int bMenu);
+__declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned long crColor);
+__declspec(dllimport) unsigned long __stdcall GetBkColor(void *hdc);
+__declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
+__declspec(dllimport) int __stdcall GetTextExtentPointA(void *hdc, const char *lpString, int c,
+                                                        POINT *lpSize);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
+__declspec(dllimport) int __stdcall DeleteObject(void *hObject);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall TextOutA(void *hdc, int nXStart, int nYStart,
+                                            const char *lpString, int cchString);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) long __stdcall CallWindowProcA(WNDPROC lpPrevWndFunc, void *hWnd,
                                                      unsigned int Msg, unsigned int wParam,
                                                      long lParam);
@@ -117,6 +134,16 @@ __declspec(dllimport) long __stdcall CallWindowProcA(WNDPROC lpPrevWndFunc, void
 #define CHILD_ID 55
 #define CALLED_ANSWER 0x1234L
 #define DESKTOP_WINDOW ((void *) 0x80)
+#define SM_CXSCREEN 0
+#define SM_CYCAPTION 4
+#define COLOR_BTNFACE 15
+#define BITSPIXEL 12
+#define LOGPIXELSY 90
+#define WHITE_BRUSH 0
+#define SYSTEM_FONT 13
+#define RED 0x000000FFUL
+#define WHITE 0x00FFFFFFUL
+#define LTGRAY 0x00C0C0C0UL
 
 /* What the windows were told of the capture: who heard, and whom it names. */
 static void *capture_told[4];
@@ -250,6 +277,33 @@ static unsigned long check_call(void *window)
     return 0;
 }
 
+/* The screen, the system colours and a DC's background, down to a pixel. */
+static unsigned long check_gdi(void *window)
+{
+    RECT rect = {0, 0, 320, 240};
+    POINT extent = {0, 0};
+    void *dc = GetDC(window);
+    void *face = GetSysColorBrush(COLOR_BTNFACE);
+    int ok = dc != 0 && face != 0;
+
+    ok = ok && GetSystemMetrics(SM_CXSCREEN) == 640 && GetSystemMetrics(SM_CYCAPTION) == 19 &&
+         GetSystemMetrics(-1) == 0 && GetSysColor(COLOR_BTNFACE) == LTGRAY;
+    ok = ok && AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, 0) && rect.left == -4 &&
+         rect.top == -23 && rect.right == 324 && rect.bottom == 244;
+    ok = ok && GetDeviceCaps(dc, BITSPIXEL) == 32 && GetDeviceCaps(dc, LOGPIXELSY) == 96;
+    ok = ok && GetTextExtentPointA(dc, "abc", 3, &extent) && extent.x == 18 && extent.y == 12;
+    ok = ok && SelectObject(dc, face) == GetStockObject(WHITE_BRUSH) && DeleteObject(face) &&
+         SelectObject(dc, GetStockObject(WHITE_BRUSH)) == face;
+    ok = ok && SelectObject(dc, GetStockObject(SYSTEM_FONT)) == GetStockObject(SYSTEM_FONT);
+    ok = ok && SetBkColor(dc, RED) == WHITE && GetBkColor(dc) == RED && TextOutA(dc, 0, 0, " ", 1) &&
+         GetPixel(dc, 0, 0) == RED;
+    if (dc != 0) {
+        ReleaseDC(window, dc);
+    }
+
+    return ok ? APP_GUI_QUERY_GDI : 0;
+}
+
 static unsigned long check_names(void *window, void *child)
 {
     if (GetDlgCtrlID(child) == CHILD_ID && GetDlgCtrlID(window) == 0 &&
@@ -292,6 +346,7 @@ void mainCRTStartup(void)
         bits |= check_update(window);
         bits |= check_class();
         bits |= check_call(window);
+        bits |= check_gdi(window);
         DestroyWindow(window);
     }
 

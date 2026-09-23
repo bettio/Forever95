@@ -47,14 +47,35 @@ extern "C" {
 #define GUI_STOCK_WHITE_PEN 6U
 #define GUI_STOCK_BLACK_PEN 7U
 #define GUI_STOCK_NULL_PEN 8U
-#define GUI_STOCK_COUNT 9U
+#define GUI_STOCK_OEM_FIXED_FONT 10U
+#define GUI_STOCK_ANSI_FIXED_FONT 11U
+#define GUI_STOCK_ANSI_VAR_FONT 12U
+#define GUI_STOCK_SYSTEM_FONT 13U
+#define GUI_STOCK_DEVICE_DEFAULT_FONT 14U
+#define GUI_STOCK_DEFAULT_PALETTE 15U
+#define GUI_STOCK_SYSTEM_FIXED_FONT 16U
+#define GUI_STOCK_DEFAULT_GUI_FONT 17U
+#define GUI_STOCK_COUNT 18U
 
+/* The brushes, pens, index 9 and the palette are here; the fonts are not (Q07HANDL). */
 #define GUI_STOCK_HANDLE(index) (0x5AEU + 4U * (index))
+
+/*
+ * GetSysColorBrush's brushes, one per system colour, which like the stock
+ * objects are nobody's and are never deleted. Windows 95's values were not
+ * measured; these are clear of every other GDI handle.
+ */
+#define GUI_SYSTEM_BRUSH_BASE 0x0800U
+#define GUI_SYSTEM_BRUSH(index) (GUI_SYSTEM_BRUSH_BASE + 4U * (index))
 
 typedef enum
 {
     GuiGdiPen = 1,
-    GuiGdiBrush
+    GuiGdiBrush,
+    /* A font can be selected, but text is drawn in the one font there is. */
+    GuiGdiFont,
+    /* Stock object 9 and DEFAULT_PALETTE: handles a program can hold, nothing more. */
+    GuiGdiOther
 } gui_gdi_kind_t;
 
 typedef struct GuiGdiObject
@@ -84,6 +105,8 @@ void gui_gdi_init(GuiGdiObjects *objects);
  * @brief GetStockObject's handle for @p index, or 0 for an index not known here
  */
 uint32_t gui_gdi_stock(uint32_t index);
+
+uint32_t gui_gdi_system_brush(uint32_t index);
 
 /**
  * @brief The object a handle names, stock or created, or false

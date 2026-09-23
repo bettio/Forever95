@@ -63,6 +63,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->background_mode = GUI_BK_OPAQUE;
     dc->pen = gui_gdi_stock(GUI_STOCK_BLACK_PEN);
     dc->brush = gui_gdi_stock(GUI_STOCK_WHITE_BRUSH);
+    dc->font = gui_gdi_stock(GUI_STOCK_SYSTEM_FONT);
     dc->position_x = 0;
     dc->position_y = 0;
 
@@ -97,7 +98,8 @@ bool gui_dc_selects(const GuiDcs *dcs, uint32_t object)
     for (uint32_t index = 0; index < GUI_DC_CAPACITY; index++) {
         const GuiDc *dc = &dcs->storage[index];
 
-        if (dcs->slots[index].used && (dc->pen == object || dc->brush == object)) {
+        if (dcs->slots[index].used &&
+            (dc->pen == object || dc->brush == object || dc->font == object)) {
             return true;
         }
     }

@@ -34,7 +34,16 @@ extern "C" {
     X(GetStockObject, 4)                                                                           \
     X(SetTextColor, 8)                                                                             \
     X(SetBkMode, 8)                                                                                \
-    X(GetPixel, 12)
+    X(GetPixel, 12)                                                                                \
+    X(GetTextColor, 4)                                                                             \
+    X(GetBkColor, 4)                                                                               \
+    X(SetBkColor, 8)                                                                               \
+    X(GetBkMode, 4)                                                                                \
+    X(GetTextAlign, 4)                                                                             \
+    X(GetMapMode, 4)                                                                               \
+    X(GetDeviceCaps, 8)                                                                            \
+    X(GetTextMetricsA, 8)                                                                          \
+    X(GetTextExtentPointA, 16)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

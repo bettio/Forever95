@@ -15,6 +15,59 @@ extern "C" {
 #include "gdi32_registry.h"
 #include "user32_abi.h"
 
+/* GetTextExtentPointA's answer. */
+typedef struct
+{
+    LONG cx;
+    LONG cy;
+} SIZE;
+
+/* GetTextMetricsA's answer, laid out as the SDK has it. */
+typedef struct
+{
+    LONG tmHeight;
+    LONG tmAscent;
+    LONG tmDescent;
+    LONG tmInternalLeading;
+    LONG tmExternalLeading;
+    LONG tmAveCharWidth;
+    LONG tmMaxCharWidth;
+    LONG tmWeight;
+    LONG tmOverhang;
+    LONG tmDigitizedAspectX;
+    LONG tmDigitizedAspectY;
+    uint8_t tmFirstChar;
+    uint8_t tmLastChar;
+    uint8_t tmDefaultChar;
+    uint8_t tmBreakChar;
+    uint8_t tmItalic;
+    uint8_t tmUnderlined;
+    uint8_t tmStruckOut;
+    uint8_t tmPitchAndFamily;
+    uint8_t tmCharSet;
+} TEXTMETRICA;
+
+_Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56");
+
+#define FW_NORMAL 400
+#define FF_MODERN 0x30U
+#define ANSI_CHARSET 0U
+
+/* GetDeviceCaps's indexes that have an answer, and its one technology. */
+#define TECHNOLOGY 2
+#define HORZRES 8
+#define VERTRES 10
+#define BITSPIXEL 12
+#define PLANES 14
+#define NUMCOLORS 24
+#define LOGPIXELSX 88
+#define LOGPIXELSY 90
+#define DT_RASDISPLAY 1
+
+/* The screen: 32 bits a pixel is the one depth a surface has, and 96 dpi (Q06METR). */
+#define SCREEN_BITS_PER_PIXEL 32
+#define SCREEN_DPI 96
+
 /*
  * The GDI32 exports that have a body, which the syscall table is built from;
  * one with none is refused at the gate like an unknown ID (user32.h).
@@ -32,7 +85,16 @@ extern "C" {
     X(GetStockObject)                                                                              \
     X(SetTextColor)                                                                                \
     X(SetBkMode)                                                                                   \
-    X(GetPixel)
+    X(GetPixel)                                                                                    \
+    X(GetTextColor)                                                                                \
+    X(GetBkColor)                                                                                  \
+    X(SetBkColor)                                                                                  \
+    X(GetBkMode)                                                                                   \
+    X(GetTextAlign)                                                                                \
+    X(GetMapMode)                                                                                  \
+    X(GetDeviceCaps)                                                                               \
+    X(GetTextMetricsA)                                                                             \
+    X(GetTextExtentPointA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -50,6 +112,15 @@ DWORD WINAPI g32_GetStockObject(LONG fnObject);
 DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor);
 DWORD WINAPI g32_SetBkMode(DWORD hdc, LONG iBkMode);
 DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos);
+DWORD WINAPI g32_GetTextColor(DWORD hdc);
+DWORD WINAPI g32_GetBkColor(DWORD hdc);
+DWORD WINAPI g32_SetBkColor(DWORD hdc, DWORD crColor);
+DWORD WINAPI g32_GetBkMode(DWORD hdc);
+DWORD WINAPI g32_GetTextAlign(DWORD hdc);
+LONG WINAPI g32_GetMapMode(DWORD hdc);
+LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex);
+BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm);
+BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize);
 
 #ifdef __cplusplus
 }

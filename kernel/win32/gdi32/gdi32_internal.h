@@ -19,6 +19,11 @@ extern "C" {
 /* What SetTextColor and GetPixel answer when they have nothing to answer. */
 #define CLR_INVALID 0xFFFFFFFFU
 
+/* GetTextAlign's failure, and the one alignment and mapping mode there are. */
+#define GDI_ERROR 0xFFFFFFFFU
+#define TA_LEFT_TOP 0U
+#define MM_TEXT 1
+
 /* A COLORREF (0x00BBGGRR) as a colour, and back. */
 GfxColor gdi32_color(DWORD colorref);
 DWORD gdi32_colorref(GfxColor color);

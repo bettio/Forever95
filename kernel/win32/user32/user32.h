@@ -65,7 +65,11 @@ extern "C" {
     X(GetUpdateRect)                                                                               \
     X(ClientToScreen)                                                                              \
     X(ScreenToClient)                                                                              \
-    X(GetClassInfoA)
+    X(GetClassInfoA)                                                                               \
+    X(GetSystemMetrics)                                                                            \
+    X(GetSysColor)                                                                                 \
+    X(GetSysColorBrush)                                                                            \
+    X(AdjustWindowRect)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -88,6 +92,10 @@ BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase);
 BOOL WINAPI u32_ClientToScreen(DWORD hWnd, POINT *lpPoint);
 BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint);
 BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASSA *lpWndClass);
+LONG WINAPI u32_GetSystemMetrics(LONG nIndex);
+DWORD WINAPI u32_GetSysColor(LONG nIndex);
+DWORD WINAPI u32_GetSysColorBrush(LONG nIndex);
+BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

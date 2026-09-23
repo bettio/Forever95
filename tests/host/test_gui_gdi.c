@@ -25,8 +25,27 @@ static void test_stock(void)
     host_expect_u32("BLACK_BRUSH", gui_gdi_stock(GUI_STOCK_BLACK_BRUSH), 0x5BE);
     host_expect_u32("BLACK_PEN", gui_gdi_stock(GUI_STOCK_BLACK_PEN), 0x5CA);
     host_expect_u32("NULL_PEN", gui_gdi_stock(GUI_STOCK_NULL_PEN), 0x5CE);
-    host_expect_u32("a font is not known here", gui_gdi_stock(13), 0);
+    host_expect_u32("SYSTEM_FONT is Windows 95's (Q07HANDL)", gui_gdi_stock(GUI_STOCK_SYSTEM_FONT),
+                    0x94);
+    host_expect_u32("DEFAULT_PALETTE", gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), 0x5D6);
+    host_expect_u32("DEFAULT_GUI_FONT", gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT), 0x110);
+    host_expect_u32("18 is not known", gui_gdi_stock(18), 0);
     host_expect_u32("nor is 99", gui_gdi_stock(99), 0);
+    host_expect("a stock font is a font",
+                gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_ANSI_VAR_FONT), &object) &&
+                    object.kind == GuiGdiFont);
+    host_expect("the palette is something else",
+                gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), &object) &&
+                    object.kind == GuiGdiOther);
+    host_expect("a system colour's brush paints it",
+                gui_gdi_find(&objects, gui_gdi_system_brush(13), &object) &&
+                    object.kind == GuiGdiBrush && object.visible &&
+                    object.color == GFX_RGB(0x00, 0x00, 0x80));
+    host_expect_u32("there is none past the last colour", gui_gdi_system_brush(25), 0);
+    host_expect("nor between two", !gui_gdi_find(&objects, gui_gdi_system_brush(3) + 1, &object));
+    host_expect("deleting one does nothing",
+                gui_gdi_delete(&objects, gui_gdi_system_brush(5), false) &&
+                    gui_gdi_find(&objects, gui_gdi_system_brush(5), &object));
 
     host_expect("GRAY_BRUSH is found",
                 gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_GRAY_BRUSH), &object));

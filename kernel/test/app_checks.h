@@ -537,6 +537,7 @@
 #define APP_GUI_QUERY_CLASS 0x0010
 #define APP_GUI_QUERY_CALL 0x0020
 #define APP_GUI_QUERY_NAMES 0x0040
+#define APP_GUI_QUERY_GDI 0x0080
 
 /*
  * The gui.uncover test (TG23): two windows of one process, each of

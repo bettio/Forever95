@@ -21,3 +21,9 @@ ClientToScreen@8
 ScreenToClient@8
 GetClassInfoA@12
 CallWindowProcA@20
+GetDC@4
+ReleaseDC@8
+GetSystemMetrics@4
+GetSysColor@4
+GetSysColorBrush@4
+AdjustWindowRect@12

@@ -5838,7 +5838,7 @@ static const StatusCheck gui_query_checks[] = {
     {"gui_query_capture", APP_GUI_QUERY_CAPTURE}, {"gui_query_map", APP_GUI_QUERY_MAP},
     {"gui_query_peek", APP_GUI_QUERY_PEEK},       {"gui_query_update", APP_GUI_QUERY_UPDATE},
     {"gui_query_class", APP_GUI_QUERY_CLASS},     {"gui_query_call", APP_GUI_QUERY_CALL},
-    {"gui_query_names", APP_GUI_QUERY_NAMES},
+    {"gui_query_names", APP_GUI_QUERY_NAMES},     {"gui_query_gdi", APP_GUI_QUERY_GDI},
 };
 
 #define GUI_QUERY_CHECKS_LEN (sizeof(gui_query_checks) / sizeof(gui_query_checks[0]))

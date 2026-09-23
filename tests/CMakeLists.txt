@@ -99,6 +99,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_paint.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_frame.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_metrics.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
@@ -149,6 +150,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_ops.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_class.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_frame.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_metrics.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
@@ -167,7 +169,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory char_device reloc codepage exports k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -4366,6 +4368,39 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q11CLICK
         "738faf650af6aa93852905fc8a843003b269d15373d081292f9f5d9e8c02afc4"
         ${probe_environment})
+    # Metrics, colours, a DC's defaults and the frame's pixels. The reference
+    # machine had a 28-pixel taskbar, which shortened SM_CYFULLSCREEN and
+    # SM_CYMAXIMIZED, an 8-bit display, and its console window behind the
+    # probe's, where the pixels read just outside the frame show the desktop
+    # here. Text is drawn in another font, so its metrics, its extent, what it
+    # inked and the caption's title are left out.
+    forever95_add_w95t_test(Q06METR
+        "3d9b70162f05a9fb138261bbab3806c15cd8ff762c03b3c99a8040df4eeff331"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "|m4=640|m5=433" "|m4=640|m5=461" "|m1=648|m2=460" "|m1=648|m2=488"
+                "|bits=8|" "|bits=32|"
+                "at=70,38|p0=0x00808080|p1=0x00000000" "at=70,38|p0=0x00808000|p1=0x00808000"
+                "at=330,38|p0=0x00808080|p1=0x00000000" "at=330,38|p0=0x00808000|p1=0x00808000"
+                "at=38,83|p0=0x00FFFFFF|p1=0x00FFFFFF" "at=38,83|p0=0x00808000|p1=0x00808000"
+                "at=360,52|p0=0x00FFFFFF|p1=0x00FFFFFF|p2=0x00FFFFFF|p3=0x00FFFFFF"
+                "at=360,52|p0=0x00808000|p1=0x00808000|p2=0x00808000|p3=0x00808000"
+        SKIP "\\|mouse\\|" "\\|(textmetric|extent|textout)\\|"
+             "\\|scan=down_left\\|at=70,(46|50|54)\\|"
+        TIMEOUT 30)
+    # Handles, and what the window calls say about windows that are gone.
+    # Every handle's value depends on what the machine had made before:
+    # atoms, windows, DCs and cursors are replaced by this kernel's, and the
+    # relations between them (a new window is never an old one's handle, the
+    # arrow is the same arrow twice) are what is held.
+    forever95_add_w95t_test(Q07HANDL
+        "343d8d127dc5a379a9f2500328dabe16f970c6d38eaedcf0ae5537ef9c171df4"
+        REPLACE "ret=0x0000C174" "ret=0x0000C003" "ret=0x0000C179" "ret=0x0000C004"
+                "hwnd=0x00000288" "hwnd=0x00000282" "hwnd=0x0000028C" "hwnd=0x00000286"
+                "hwnd=0x00000290" "hwnd=0x0000028A" "hwnd=0x00000294" "hwnd=0x0000028E"
+                "window=0x000005FE|screen=0x000005FA" "window=0x00000409|screen=0x0000040D"
+                "arrow=0x0000151E|arrow_again=0x0000151E|ibeam=0x00001516"
+                "arrow=0x00001500|arrow_again=0x00001500|ibeam=0x00001504"
+        SKIP "\\|mouse\\|")
     # Child windows, STATIC and BUTTON, read back through the screen's DC.
     # Their text is drawn in another font here, so the scans that cross it
     # and the counts of inked pixels are left out; every edge and face stays.
@@ -4801,12 +4836,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # TG27: what a program asks about its own windows, and the calls no probe
     # of Windows 95 reached: SetCapture, ReleaseCapture, ScreenToClient and
-    # PeekMessageA's PM_NOREMOVE.
+    # PeekMessageA's PM_NOREMOVE, and the GDI32 calls Windows 95's Calculator
+    # needs that no probe measured: SetBkColor and GetSysColorBrush.
     forever95_build_pe_fixture(
         NAME app_gui_queries
         SOURCE app_gui_queries.c
         DEF kernel32_gui.def
-        LIBRARIES user32_queries.def
+        LIBRARIES user32_queries.def gdi32_queries.def
         PROFILE minimal
         OUT_VARIABLE gui_queries_fixture)
 
@@ -4825,6 +4861,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_query_class PASS"
             "CHECK: gui_query_call PASS"
             "CHECK: gui_query_names PASS"
+            "CHECK: gui_query_gdi PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

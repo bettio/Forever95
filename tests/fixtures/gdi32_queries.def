@@ -1,0 +1,11 @@
+LIBRARY GDI32.dll
+EXPORTS
+SetBkColor@8
+GetBkColor@4
+GetDeviceCaps@8
+GetTextExtentPointA@16
+SelectObject@8
+DeleteObject@4
+GetStockObject@4
+TextOutA@20
+GetPixel@12

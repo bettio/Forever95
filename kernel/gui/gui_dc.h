@@ -50,6 +50,7 @@ typedef struct GuiDc
     /* The selected pen and brush, and where LineTo draws from (client coordinates). */
     uint32_t pen;
     uint32_t brush;
+    uint32_t font;
     int32_t position_x;
     int32_t position_y;
 } GuiDc;

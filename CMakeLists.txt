@@ -192,6 +192,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_frame.c
         kernel/gui/gui_input.c
         kernel/gui/gui_keyboard.c
+        kernel/gui/gui_metrics.c
         kernel/gui/gui_ops.c
         kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
@@ -219,6 +220,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/queue.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
+        kernel/win32/user32/metrics.c
         kernel/win32/user32/window.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display

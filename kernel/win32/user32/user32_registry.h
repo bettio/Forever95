@@ -76,7 +76,11 @@ extern "C" {
     X(ClientToScreen, 8)                                                                           \
     X(ScreenToClient, 8)                                                                           \
     X(GetClassInfoA, 12)                                                                           \
-    X(CallWindowProcA, 20)
+    X(CallWindowProcA, 20)                                                                         \
+    X(GetSystemMetrics, 4)                                                                         \
+    X(GetSysColor, 4)                                                                              \
+    X(GetSysColorBrush, 4)                                                                         \
+    X(AdjustWindowRect, 12)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

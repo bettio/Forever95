@@ -75,6 +75,7 @@ void test_gui_window(void);
 void test_gui_queue(void);
 void test_gui_paint(void);
 void test_gui_frame(void);
+void test_gui_metrics(void);
 void test_gui_region(void);
 void test_gui_input(void);
 void test_gui_keyboard(void);

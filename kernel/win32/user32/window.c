@@ -1639,6 +1639,11 @@ LONG WINAPI u32_GetDlgCtrlID(DWORD hWnd)
  */
 DWORD WINAPI u32_GetDesktopWindow(void)
 {
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+    gui_gateway_leave(&call);
+
     return USER32_DESKTOP_WINDOW;
 }
 
