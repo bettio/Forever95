@@ -114,7 +114,9 @@ static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint
         GuiRegion visible;
 
         user32_visible(window, dc->clip, &visible);
+        user32_draw_begin(&visible);
         gui_paint_fill(surface, &visible, dc->clip, color);
+        user32_draw_end();
     }
 
     return TRUE;

@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "cursor.h"
 #include "gui_class.h"
 #include "gui_dc.h"
 #include "gui_gateway.h"
@@ -36,6 +37,8 @@ typedef struct User32Desktop
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;
+    /* Drawn once the pointer has first been heard from (ADR-084). */
+    GfxCursor cursor;
 } User32Desktop;
 
 /**
@@ -201,6 +204,16 @@ void user32_queue_input(const GuiWindow *window, const MSG *input);
 
 /* Make raw input into what its window is told, on the window's own thread. */
 bool user32_cook_input(const GuiCall *call, MSG *message);
+
+/*
+ * Around every drawing: the cursor is taken off the screen where the drawing
+ * may reach and put back afterwards, so what it covered is never kept stale.
+ */
+void user32_draw_begin(const GuiRegion *region);
+void user32_draw_end(void);
+
+/* Put the cursor where the pointer is now. */
+void user32_move_cursor(void);
 
 /* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
 uint32_t user32_arrow_cursor(void);

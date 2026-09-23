@@ -59,7 +59,9 @@ void user32_paint_desktop(RECT area)
     }
 
     gui_window_desktop_region(&user32_desktop()->windows, area, screen_rect(surface), &shown);
+    user32_draw_begin(&shown);
     gui_paint_desktop(surface, &shown);
+    user32_draw_end();
 }
 
 static RECT client_size(const GuiWindow *window)
@@ -147,11 +149,13 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
 
     user32_visible(window, window->window, &visible);
 
+    user32_draw_begin(&visible);
     if (caption_only) {
         gui_paint_caption(surface, window, title, active, &visible);
     } else {
         gui_paint_frame(surface, window, title, active, &visible);
     }
+    user32_draw_end();
 }
 
 void user32_paint_caption(const GuiCall *call, uint32_t hwnd)
@@ -168,7 +172,9 @@ void user32_paint_caption(const GuiCall *call, uint32_t hwnd)
     GuiRegion visible;
 
     user32_visible(window, window->window, &visible);
+    user32_draw_begin(&visible);
     gui_paint_caption(surface, window, window->title, window->active, &visible);
+    user32_draw_end();
 }
 
 /*

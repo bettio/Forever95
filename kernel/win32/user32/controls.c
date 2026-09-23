@@ -104,9 +104,11 @@ static void paint_static(const GuiCall *call, uint32_t hwnd)
         }
 
         user32_visible(window, dc->clip, &visible);
+        user32_draw_begin(&visible);
         gui_paint_fill(surface, &visible, window->client, fill);
         gui_paint_text(surface, &visible, window->client.left, window->client.top, window->title,
                        (uint32_t) strlen(window->title), dc->text_color, NULL);
+        user32_draw_end();
     }
 
     user32_end_paint(call, hdc);
@@ -169,9 +171,11 @@ static void paint_button(const GuiCall *call, uint32_t hwnd)
         GuiRegion visible;
 
         user32_visible(window, dc->clip, &visible);
+        user32_draw_begin(&visible);
         gui_paint_button(surface, &visible, window->window, window->title,
                          (window->control_state & BST_PUSHED) != 0,
                          (window->control_state & BST_FOCUS) != 0);
+        user32_draw_end();
     }
 
     user32_end_paint(call, hdc);

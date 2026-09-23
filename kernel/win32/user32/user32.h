@@ -81,6 +81,13 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString);
 uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address);
 
 /**
+ * @brief The title of the window on top of every other, for a test to report
+ *
+ * @return false when there is no window
+ */
+bool user32_top_window_title(char *out, uint32_t size);
+
+/**
  * @brief Route what the input ring holds to the windows' threads
  *
  * Only at a safe point: in normal kernel context, with interrupts off and

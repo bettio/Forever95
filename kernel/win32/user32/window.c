@@ -61,9 +61,10 @@ User32Desktop *user32_desktop(void)
         gui_dcs_init(&desktop.dcs);
         user32_register_system_classes(&desktop.classes);
 
-        RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+        RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
 
-        gui_pointer_init(&desktop.pointer, screen);
+        gui_pointer_init(&desktop.pointer, bounds);
+        gfx_cursor_init(&desktop.cursor, gfx_cursor_arrow());
         desktop_ready = true;
 
         GfxSurface *surface = user32_surface();
@@ -1273,6 +1274,25 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
     gui_gateway_leave(&call);
 
     return moved;
+}
+
+bool user32_top_window_title(char *out, uint32_t size)
+{
+    const GuiWindow *window = gui_window_at_depth(&user32_desktop()->windows, 0);
+
+    if (window == NULL || size == 0) {
+        return false;
+    }
+
+    size_t length = strlen(window->title);
+
+    if (length >= size) {
+        length = size - 1;
+    }
+    memcpy(out, window->title, length);
+    out[length] = '\0';
+
+    return true;
 }
 
 /* Top-level windows on the screen; children come and go with them. */

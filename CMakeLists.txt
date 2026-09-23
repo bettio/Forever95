@@ -177,6 +177,7 @@ if(FOREVER95_GUI)
         kernel/gfx/hash.c
         kernel/gfx/surface.c
         kernel/gfx/text.c
+        kernel/gfx/cursor.c
         kernel/libk/sha256.c
         kernel/mm/device_map.c
         kernel/gui/gui_class.c

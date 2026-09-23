@@ -50,8 +50,10 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
             GuiRegion visible;
 
             user32_visible(window, dc->clip, &visible);
+            user32_draw_begin(&visible);
             gui_paint_text(surface, &visible, dc->origin_x + nXStart, dc->origin_y + nYStart, text,
                            length, dc->text_color, background);
+            user32_draw_end();
         }
         drawn = TRUE;
     }

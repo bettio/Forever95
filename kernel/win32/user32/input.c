@@ -39,6 +39,7 @@ void user32_route_input(void)
     while (input_ring_pop(input_system_ring(), &event)) {
         uint32_t message = gui_pointer_message(gui_pointer_apply(&state->pointer, &event, screen));
 
+        user32_move_cursor();
         if (message == 0) {
             continue;
         }

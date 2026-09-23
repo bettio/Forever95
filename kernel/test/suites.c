@@ -171,6 +171,9 @@
 #define GUI_MVP2_FAULT_SUITE "gui.mvp2_fault"
 #define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
 #define GUI_CLICK_SUITE "gui.click"
+#define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
+#define GUI_CLICK_SCENE "click"
+#define GUI_CLICK_TITLE_SIZE 128U
 
 /*
  * The same program, three times in one boot: each run gets a new address
@@ -6036,8 +6039,10 @@ static const Mvp2Variant mvp2_u02paint = {"mvp2_u02_c", "mvp2_u02_d", 1, false, 
  * are then asked to close, and what it made of the input is its exit code,
  * which the test holds to what the program says a click means.
  */
-static void run_gui_click_checks(const SuiteContext *context)
+static void run_gui_click_checks(const SuiteContext *context, bool held)
 {
+    char title[GUI_CLICK_TITLE_SIZE];
+
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     Win32Process *process = spawn_named(context, first_program);
     InputEvent stale;
@@ -6059,6 +6064,18 @@ static void run_gui_click_checks(const SuiteContext *context)
     user32_route_input();
     scheduler_run();
     qemu_test_check("click_program_waited_again", process_outcome(process) == ProcessStalled);
+
+    if (user32_top_window_title(title, sizeof(title))) {
+        serial_write("GUI_TOP_WINDOW: title=");
+        serial_write_line(title);
+    }
+    if (display_desktop() != NULL) {
+        gfx_suites_report_frame(GUI_CLICK_SCENE, display_desktop());
+        if (held) {
+            gfx_suites_wait_for_capture(GUI_CLICK_SCENE);
+        }
+    }
+
     qemu_test_check("click_close_requested", user32_request_close(process_id(process)) == 1);
 
     scheduler_run();
@@ -6663,7 +6680,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, true);
     } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
-        run_gui_click_checks(context);
+        run_gui_click_checks(context, false);
+    } else if (strcmp(name, GUI_CLICK_SCREENDUMP_SUITE) == 0) {
+        run_gui_click_checks(context, true);
     } else if (!gfx_suites_run(name, context)) {
         input_suites_run(name, context);
     }

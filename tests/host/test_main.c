@@ -51,6 +51,7 @@ static const Suite suites[] = {
     {"sha256", test_sha256},
     {"gfx_hash", test_gfx_hash},
     {"gfx_text", test_gfx_text},
+    {"gfx_cursor", test_gfx_cursor},
     {"gfx_scene", test_gfx_scene},
     {"device_map", test_device_map},
     {"lfb", test_lfb},
