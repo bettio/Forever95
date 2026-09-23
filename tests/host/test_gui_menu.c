@@ -1,0 +1,347 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * Menus, icons and accelerator tables built from Q18RES's own resources, as
+ * RC laid them out on Windows 95, and held call by call to what Windows 95
+ * answered in Q18RES's menus, icons and made-up TranslateAcceleratorA steps.
+ */
+
+#include "host_test.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "format.h"
+#include "gui_menu.h"
+#include "gui_resource.h"
+#include "resource.h"
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define Q18RES_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/../../BIN/Q18RES.EXE"
+
+#define OWNER 7U
+#define OTHER_OWNER 8U
+#define INSTANCE 0x00400000U
+
+#define WM_KEYDOWN 0x0100U
+#define WM_KEYUP 0x0101U
+#define WM_CHAR 0x0102U
+#define WM_SYSKEYDOWN 0x0104U
+#define WM_SYSCHAR 0x0106U
+#define WM_TIMER 0x0113U
+
+#define MF_BYCOMMAND 0x0000U
+#define MF_ENABLED 0x0000U
+#define MF_UNCHECKED 0x0000U
+
+typedef struct
+{
+    uint8_t *bytes;
+    uint32_t size;
+    PeResourceSource source;
+} Image;
+
+static bool image_read(void *context, uint32_t rva, void *out, uint32_t size)
+{
+    const Image *image = context;
+
+    if (rva > image->size || size > image->size - rva) {
+        return false;
+    }
+
+    memcpy(out, image->bytes + rva, size);
+
+    return true;
+}
+
+static bool load_q18res(Image *image)
+{
+    static uint8_t raw[1 << 20];
+    FILE *file = fopen(Q18RES_PATH, "rb");
+
+    if (file == NULL) {
+        return false;
+    }
+
+    size_t size = fread(raw, 1, sizeof(raw), file);
+    PeHeaders headers;
+
+    fclose(file);
+
+    if (pe_validate(raw, (uint32_t) size, PeImageWindowsExecutable, &headers) != PeOk) {
+        return false;
+    }
+
+    image->size = headers.size_of_image;
+    image->bytes = calloc(1, image->size);
+    if (image->bytes == NULL ||
+        pe_map_image(&headers, raw, (uint32_t) size, image->bytes, image->size) != PeOk) {
+        return false;
+    }
+
+    image->source.read = image_read;
+    image->source.context = image;
+    image->source.directory_rva =
+        headers.data_directory[IMAGE_DIRECTORY_ENTRY_RESOURCE].VirtualAddress;
+    image->source.directory_size = headers.data_directory[IMAGE_DIRECTORY_ENTRY_RESOURCE].Size;
+
+    return true;
+}
+
+static const uint8_t *resource(const Image *image, uint16_t type, PeResourceName name,
+                               PeResourceData *data)
+{
+    PeResourceName type_name = pe_resource_id(type);
+
+    if (pe_resource_find(&image->source, &type_name, &name, data) != PeResourceFound) {
+        return NULL;
+    }
+
+    return image->bytes + data->rva;
+}
+
+static GuiMenus menus;
+
+static void expect_answer(const char *what, uint32_t answer, uint32_t expected)
+{
+    host_expect_u32(what, answer, expected);
+}
+
+/* Q18RES's "menus" phase, in its order, with Windows 95's answers. */
+static void test_menu_calls(const Image *image)
+{
+    PeResourceData data;
+    const uint8_t *bytes = resource(image, 4, pe_resource_named("Q18MENU"), &data);
+
+    host_expect("Q18MENU is there", bytes != NULL);
+    if (bytes == NULL) {
+        return;
+    }
+
+    gui_menus_init(&menus);
+
+    uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
+
+    host_expect("menu loaded", menu != 0);
+    host_expect_u32("menu, File, View, Help", gui_menu_live(&menus), 4);
+
+    uint32_t file = gui_menu_submenu(&menus, menu, 0);
+    uint32_t view = gui_menu_submenu(&menus, menu, 1);
+
+    host_expect("p0", file != 0);
+    host_expect("p1", view != 0);
+    host_expect("p2", gui_menu_submenu(&menus, menu, 2) != 0);
+    host_expect("p3", gui_menu_submenu(&menus, menu, 3) == 0);
+    host_expect("item", gui_menu_submenu(&menus, file, 0) == 0);
+    host_expect("sep", gui_menu_submenu(&menus, file, 1) == 0);
+    host_expect("same", gui_menu_submenu(&menus, menu, 1) == view);
+    host_expect_string("an item's text", gui_menu_find(&menus, file)->items[0].text,
+                       "&Open\tCtrl+O");
+    host_expect("the separator",
+                (gui_menu_find(&menus, file)->items[1].flags & GUI_MF_SEPARATOR) != 0);
+
+    expect_answer("check_301_off", gui_menu_check(&menus, menu, 301, MF_UNCHECKED), 8);
+    expect_answer("check_301_off_again", gui_menu_check(&menus, menu, 301, MF_UNCHECKED), 0);
+    expect_answer("check_301_on", gui_menu_check(&menus, menu, 301, GUI_MF_CHECKED), 0);
+    expect_answer("check_301_view", gui_menu_check(&menus, view, 301, GUI_MF_CHECKED), 8);
+    expect_answer("check_999", gui_menu_check(&menus, menu, 999, GUI_MF_CHECKED), GUI_MENU_NO_ITEM);
+    expect_answer("check_pos_1",
+                  gui_menu_check(&menus, view, 1, GUI_MF_BYPOSITION | GUI_MF_CHECKED), 0);
+    expect_answer("check_pos_1_off", gui_menu_check(&menus, view, 1, GUI_MF_BYPOSITION), 8);
+    expect_answer("check_pos_5",
+                  gui_menu_check(&menus, view, 5, GUI_MF_BYPOSITION | GUI_MF_CHECKED),
+                  GUI_MENU_NO_ITEM);
+    expect_answer("check_popup",
+                  gui_menu_check(&menus, menu, 1, GUI_MF_BYPOSITION | GUI_MF_CHECKED), 0);
+    expect_answer("check_popup_off", gui_menu_check(&menus, menu, 1, GUI_MF_BYPOSITION), 8);
+    expect_answer("check_sep", gui_menu_check(&menus, file, 1, GUI_MF_BYPOSITION | GUI_MF_CHECKED),
+                  0);
+    expect_answer("check_sep_off", gui_menu_check(&menus, file, 1, GUI_MF_BYPOSITION), 8);
+
+    expect_answer("enable_302", gui_menu_enable(&menus, menu, 302, MF_ENABLED), 1);
+    expect_answer("disable_302", gui_menu_enable(&menus, menu, 302, GUI_MF_DISABLED), 0);
+    expect_answer("gray_302", gui_menu_enable(&menus, menu, 302, GUI_MF_GRAYED), 2);
+    expect_answer("gray_302_again", gui_menu_enable(&menus, menu, 302, GUI_MF_GRAYED), 3);
+    expect_answer("enable_999", gui_menu_enable(&menus, menu, 999, MF_ENABLED), GUI_MENU_NO_ITEM);
+    expect_answer("gray_popup", gui_menu_enable(&menus, menu, 0, GUI_MF_BYPOSITION | GUI_MF_GRAYED),
+                  0);
+    expect_answer("enable_popup", gui_menu_enable(&menus, menu, 0, GUI_MF_BYPOSITION), 1);
+    expect_answer("enable_pos_9", gui_menu_enable(&menus, menu, 9, GUI_MF_BYPOSITION),
+                  GUI_MENU_NO_ITEM);
+    expect_answer("check_after_gray", gui_menu_check(&menus, menu, 302, GUI_MF_CHECKED), 0);
+    expect_answer("enable_after_check", gui_menu_enable(&menus, menu, 302, MF_ENABLED), 3);
+
+    uint32_t popup_menu =
+        gui_menu_load(&menus, OWNER, resource(image, 4, pe_resource_id(4), &data), data.size);
+
+    host_expect("loadmenu_number", popup_menu != 0);
+    host_expect("loadmenu_number p0", gui_menu_submenu(&menus, popup_menu, 0) != 0);
+    host_expect("loadmenu_number p1", gui_menu_submenu(&menus, popup_menu, 1) == 0);
+
+    host_expect("destroy", gui_menu_destroy(&menus, menu));
+    host_expect("destroy_again", !gui_menu_destroy(&menus, menu));
+    host_expect("destroy_sub_after", !gui_menu_destroy(&menus, view));
+    host_expect("destroy_popup", gui_menu_destroy(&menus, popup_menu));
+    host_expect("destroy_null", !gui_menu_destroy(&menus, 0));
+    host_expect_u32("nothing left", gui_menu_live(&menus), 0);
+}
+
+/* The dialog's own copy of the menu, as TranslateAcceleratorA finds commands in it. */
+static void test_command_popup(const Image *image)
+{
+    PeResourceData data;
+    const uint8_t *bytes = resource(image, 4, pe_resource_named("Q18MENU"), &data);
+    uint32_t popup;
+    uint32_t position;
+    uint32_t flags;
+
+    gui_menus_init(&menus);
+
+    uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
+
+    host_expect("301 is in the menu",
+                gui_menu_command_popup(&menus, menu, 301, &popup, &position, &flags));
+    host_expect("in View", popup == gui_menu_submenu(&menus, menu, 1));
+    host_expect_u32("View's position", position, 1);
+    host_expect_u32("checked, as the template says", flags & GUI_MF_CHECKED, GUI_MF_CHECKED);
+    host_expect("302 is in the menu",
+                gui_menu_command_popup(&menus, menu, 302, &popup, &position, &flags));
+    host_expect_u32("grayed, as the template says", flags & GUI_MF_ENABLE_MASK, GUI_MF_GRAYED);
+    host_expect("504 is not",
+                !gui_menu_command_popup(&menus, menu, 504, &popup, &position, &flags));
+
+    gui_menu_release_owner(&menus, OWNER);
+    host_expect_u32("released with its owner", gui_menu_live(&menus), 0);
+}
+
+static void test_broken_templates(void)
+{
+    /* One popup that is never ended, then one item past the end of the bytes. */
+    static const uint8_t unended[] = {0, 0, 0, 0, 0x10, 0, 'A', 0, 0, 0, 0, 0, 1, 0, 'B', 0};
+    static const uint8_t extended[] = {1, 0, 4, 0, 0, 0, 0, 0};
+
+    gui_menus_init(&menus);
+    host_expect("an unended popup is refused",
+                gui_menu_load(&menus, OWNER, unended, sizeof(unended)) == 0);
+    host_expect("an extended template is refused",
+                gui_menu_load(&menus, OWNER, extended, sizeof(extended)) == 0);
+    host_expect_u32("nothing left behind", gui_menu_live(&menus), 0);
+
+    /* Popups nested deeper than a menu may be. */
+    static uint8_t deep[4 + 6 * (GUI_MENU_DEPTH + 1) + 6];
+    uint32_t offset = 4;
+
+    memset(deep, 0, sizeof(deep));
+    for (uint32_t level = 0; level <= GUI_MENU_DEPTH; level++) {
+        deep[offset] = 0x90;
+        deep[offset + 2] = 'P';
+        offset += 6;
+    }
+    deep[offset] = 0x80;
+    deep[offset + 2] = 7;
+    host_expect("too deep is refused", gui_menu_load(&menus, OWNER, deep, sizeof(deep)) == 0);
+    host_expect_u32("nothing left behind either", gui_menu_live(&menus), 0);
+}
+
+static GuiResources resources;
+
+static void expect_match(const GuiAccelTable *table, const char *what, uint32_t message,
+                         uint32_t wparam, GuiModifiers held, int expected)
+{
+    uint16_t command = 0;
+    bool matched = gui_accel_match(table, message, wparam, held, &command);
+
+    if (expected < 0) {
+        host_expect(what, !matched);
+    } else {
+        host_expect(what, matched);
+        host_expect_u32(what, command, (uint32_t) expected);
+    }
+}
+
+static void test_accelerators(const Image *image)
+{
+    PeResourceData data;
+    const uint8_t *bytes = resource(image, 9, pe_resource_named("Q18ACC"), &data);
+
+    gui_resources_init(&resources);
+
+    uint32_t handle = gui_accel_create(&resources, OWNER, INSTANCE, data.rva, bytes, data.size);
+    const GuiAccelTable *table = gui_accel_find(&resources, handle);
+
+    host_expect("table made", table != NULL);
+    if (table == NULL) {
+        return;
+    }
+    host_expect_u32("nine entries", table->count, 9);
+    host_expect_u32("loaded again is the same",
+                    gui_accel_loaded(&resources, OWNER, INSTANCE, data.rva), handle);
+    host_expect_u32("not another process's",
+                    gui_accel_loaded(&resources, OTHER_OWNER, INSTANCE, data.rva), 0);
+
+    GuiModifiers none = {false, false, false};
+    GuiModifiers control = {false, true, false};
+    GuiModifiers control_shift = {true, true, false};
+    GuiModifiers alt = {false, false, true};
+
+    expect_match(table, "f2_down", WM_KEYDOWN, 0x71, none, 503);
+    expect_match(table, "f2_up", WM_KEYUP, 0x71, none, -1);
+    expect_match(table, "f2_sys", WM_SYSKEYDOWN, 0x71, none, 503);
+    expect_match(table, "char_A", WM_CHAR, 'A', none, 501);
+    expect_match(table, "char_a", WM_CHAR, 'a', none, -1);
+    expect_match(table, "char_b", WM_CHAR, 'b', none, 502);
+    expect_match(table, "char_ctrl_d", WM_CHAR, 4, none, 507);
+    expect_match(table, "syschar_A", WM_SYSCHAR, 'A', none, 501);
+    expect_match(table, "key_A", WM_KEYDOWN, 'A', none, -1);
+    expect_match(table, "key_C_plain", WM_KEYDOWN, 'C', none, -1);
+    expect_match(table, "f3_plain", WM_KEYDOWN, 0x72, none, -1);
+    expect_match(table, "f3_sys_alt, Alt not held", WM_SYSKEYDOWN, 0x72, none, -1);
+    expect_match(table, "timer", WM_TIMER, 77, none, -1);
+    expect_match(table, "Ctrl+C", WM_KEYDOWN, 'C', control, 504);
+    expect_match(table, "Ctrl+N", WM_KEYDOWN, 'N', control, 301);
+    expect_match(table, "Ctrl+Shift+V", WM_KEYDOWN, 'V', control_shift, 505);
+    expect_match(table, "Ctrl+V without Shift", WM_KEYDOWN, 'V', control, -1);
+    expect_match(table, "Alt+F3", WM_SYSKEYDOWN, 0x72, alt, 506);
+    expect_match(table, "Ctrl+F2 is not F2", WM_KEYDOWN, 0x71, control, -1);
+
+    host_expect("a handle that is not a table", gui_accel_find(&resources, handle + 4) == NULL);
+    host_expect("no bytes, no table",
+                gui_accel_create(&resources, OWNER, INSTANCE, 0x1234, bytes, 4) == 0);
+
+    bool created;
+    uint32_t icon = gui_icon_load(&resources, OWNER, INSTANCE, 0x100, &created);
+
+    host_expect("an icon made", icon != 0 && created);
+    host_expect_u32("the same resource again",
+                    gui_icon_load(&resources, OWNER, INSTANCE, 0x100, &created), icon);
+    host_expect("not made again", !created);
+    host_expect("another resource is another icon",
+                gui_icon_load(&resources, OWNER, INSTANCE, 0x200, &created) != icon);
+    host_expect_u32("two icons held", gui_icon_owned(&resources, OWNER), 2);
+    host_expect("IDI_APPLICATION", gui_icon_system(32512) != 0);
+    host_expect("past the system icons", gui_icon_system(32512 + GUI_IDI_COUNT) == 0);
+
+    host_expect_u32("released with the owner", gui_resources_release_owner(&resources, OWNER), 3);
+    host_expect_u32("nothing live", gui_resources_live(&resources), 0);
+}
+
+void test_gui_menu(void)
+{
+    static Image image;
+
+    host_expect("Q18RES.EXE loads", load_q18res(&image));
+    if (image.bytes == NULL) {
+        return;
+    }
+
+    test_menu_calls(&image);
+    test_command_popup(&image);
+    test_broken_templates();
+    test_accelerators(&image);
+}

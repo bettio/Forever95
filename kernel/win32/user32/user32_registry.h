@@ -80,7 +80,19 @@ extern "C" {
     X(GetSystemMetrics, 4)                                                                         \
     X(GetSysColor, 4)                                                                              \
     X(GetSysColorBrush, 4)                                                                         \
-    X(AdjustWindowRect, 12)
+    X(AdjustWindowRect, 12)                                                                        \
+    X(LoadStringA, 16)                                                                             \
+    X(LoadIconA, 8)                                                                                \
+    X(LoadAcceleratorsA, 8)                                                                        \
+    X(TranslateAcceleratorA, 12)                                                                   \
+    X(LoadMenuA, 8)                                                                                \
+    X(GetMenu, 4)                                                                                  \
+    X(GetSubMenu, 8)                                                                               \
+    X(CheckMenuItem, 12)                                                                           \
+    X(EnableMenuItem, 12)                                                                          \
+    X(DestroyMenu, 4)                                                                              \
+    X(IsIconic, 4)                                                                                 \
+    X(SetRect, 20)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

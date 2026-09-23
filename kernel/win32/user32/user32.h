@@ -69,7 +69,19 @@ extern "C" {
     X(GetSystemMetrics)                                                                            \
     X(GetSysColor)                                                                                 \
     X(GetSysColorBrush)                                                                            \
-    X(AdjustWindowRect)
+    X(AdjustWindowRect)                                                                            \
+    X(LoadStringA)                                                                                 \
+    X(LoadIconA)                                                                                   \
+    X(LoadAcceleratorsA)                                                                           \
+    X(TranslateAcceleratorA)                                                                       \
+    X(LoadMenuA)                                                                                   \
+    X(GetMenu)                                                                                     \
+    X(GetSubMenu)                                                                                  \
+    X(CheckMenuItem)                                                                               \
+    X(EnableMenuItem)                                                                              \
+    X(DestroyMenu)                                                                                 \
+    X(IsIconic)                                                                                    \
+    X(SetRect)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -96,6 +108,18 @@ LONG WINAPI u32_GetSystemMetrics(LONG nIndex);
 DWORD WINAPI u32_GetSysColor(LONG nIndex);
 DWORD WINAPI u32_GetSysColorBrush(LONG nIndex);
 BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu);
+LONG WINAPI u32_LoadStringA(DWORD hInstance, DWORD uID, char *lpBuffer, LONG cchBufferMax);
+DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName);
+DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName);
+BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg);
+DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName);
+DWORD WINAPI u32_GetMenu(DWORD hWnd);
+DWORD WINAPI u32_GetSubMenu(DWORD hMenu, LONG nPos);
+DWORD WINAPI u32_CheckMenuItem(DWORD hMenu, DWORD uIDCheckItem, DWORD uCheck);
+BOOL WINAPI u32_EnableMenuItem(DWORD hMenu, DWORD uIDEnableItem, DWORD uEnable);
+BOOL WINAPI u32_DestroyMenu(DWORD hMenu);
+BOOL WINAPI u32_IsIconic(DWORD hWnd);
+BOOL WINAPI u32_SetRect(RECT *lprc, LONG xLeft, LONG yTop, LONG xRight, LONG yBottom);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

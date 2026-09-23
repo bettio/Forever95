@@ -193,11 +193,13 @@ if(FOREVER95_GUI)
         kernel/gui/gui_frame.c
         kernel/gui/gui_input.c
         kernel/gui/gui_keyboard.c
+        kernel/gui/gui_menu.c
         kernel/gui/gui_metrics.c
         kernel/gui/gui_ops.c
         kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
         kernel/gui/gui_region.c
+        kernel/gui/gui_resource.c
         kernel/gui/gui_window.c
         kernel/input/input_ring.c
         kernel/input/ps2_keyboard.c
@@ -219,6 +221,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/message.c
         kernel/win32/user32/paint.c
         kernel/win32/user32/queue.c
+        kernel/win32/user32/resource.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
         kernel/win32/user32/metrics.c

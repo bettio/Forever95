@@ -1,0 +1,417 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "user32.h"
+
+#include "codepage.h"
+#include "gui_menu.h"
+#include "gui_resource.h"
+#include "libk.h"
+#include "modules.h"
+#include "process.h"
+#include "resource.h"
+#include "user32_internal.h"
+
+/*
+ * What a program keeps in its resources: strings, icons, menus and
+ * accelerator tables (ADR-103). An HINSTANCE is the base of the program's
+ * image or of one of its DLLs, and the resources are read from the image
+ * through the program's own addresses, copied a piece at a time and never
+ * followed (ADR-065). Every answer here is Windows 95's as Q18RES measured
+ * it, and none of these calls touches the last error, apart from the one
+ * case LoadIconA notes.
+ */
+
+#define WM_INITMENU 0x0116U
+#define WM_INITMENUPOPUP 0x0117U
+
+/* A resource larger than this is refused rather than copied (PROVISIONAL). */
+#define RESOURCE_BYTES_MAX 4096U
+
+/* LoadStringA copies through a buffer this big, a piece at a time. */
+#define STRING_CHUNK 64U
+
+#define CODE_PAGE_ANSI 1252U
+
+static uint8_t resource_bytes[RESOURCE_BYTES_MAX];
+
+static bool read_image(void *context, uint32_t rva, void *out, uint32_t size)
+{
+    uint32_t base = (uint32_t) (uintptr_t) context;
+
+    if ((uint64_t) base + rva + size > 0x100000000ULL) {
+        return false;
+    }
+
+    return process_copy_in(out, (const void *) (uintptr_t) (base + rva), size);
+}
+
+bool user32_resources(uint32_t instance, PeResourceSource *source_out)
+{
+    const PeHeaders *headers = NULL;
+
+    if (instance == 0) {
+        return false;
+    }
+
+    if (instance == process_image_base()) {
+        headers = &process_loaded_image()->headers;
+    } else {
+        const Module *module = modules_find_handle(process_modules(), instance);
+
+        if (module != NULL) {
+            headers = &module->headers;
+        }
+    }
+
+    if (headers == NULL) {
+        return false;
+    }
+
+    const IMAGE_DATA_DIRECTORY *directory =
+        &headers->data_directory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
+
+    source_out->read = read_image;
+    source_out->context = (void *) (uintptr_t) instance;
+    source_out->directory_rva = directory->VirtualAddress;
+    source_out->directory_size = directory->Size;
+
+    return true;
+}
+
+bool user32_resource_name(const char *pointer, PeResourceName *name_out)
+{
+    char text[PE_RESOURCE_NAME_MAX + 2];
+
+    if (((uint32_t) (uintptr_t) pointer & 0xFFFF0000U) == 0) {
+        *name_out = pe_resource_id((uint16_t) (uintptr_t) pointer);
+        return true;
+    }
+
+    switch (process_user_string(text, sizeof(text), pointer)) {
+    case UserAccessOk:
+        *name_out = pe_resource_named(text);
+        return true;
+
+    case UserAccessTooLong:
+        /* No resource has a name that long, so this one names nothing. */
+        *name_out = pe_resource_named("");
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
+                          PeResourceData *data_out)
+{
+    PeResourceSource source;
+    PeResourceName type_name = pe_resource_id(type);
+    PeResourceName resource;
+
+    return user32_resources(instance, &source) && user32_resource_name(name, &resource) &&
+           pe_resource_find(&source, &type_name, &resource, data_out) == PeResourceFound;
+}
+
+const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
+                                     PeResourceData *data_out)
+{
+    if (!user32_resource_find(instance, type, name, data_out) ||
+        data_out->size > RESOURCE_BYTES_MAX ||
+        !read_image((void *) (uintptr_t) instance, data_out->rva, resource_bytes, data_out->size)) {
+        return NULL;
+    }
+
+    return resource_bytes;
+}
+
+static bool flush_string(char *buffer, uint32_t written, const char *chunk, uint32_t length)
+{
+    return length == 0 || process_copy_out(buffer + written, chunk, length);
+}
+
+/*
+ * At most cchBufferMax - 1 characters and a NUL; the answer leaves out the
+ * NUL. With no room at all nothing is written, and a string that is not
+ * there is an empty one.
+ */
+LONG WINAPI u32_LoadStringA(DWORD hInstance, DWORD uID, char *lpBuffer, LONG cchBufferMax)
+{
+    GuiCall call;
+    PeResourceSource source;
+    uint32_t text_rva = 0;
+    uint16_t length = 0;
+    LONG copied = 0;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (cchBufferMax <= 0) {
+        gui_gateway_leave(&call);
+        return 0;
+    }
+
+    if (!user32_resources(hInstance, &source) ||
+        pe_resource_string(&source, (uint16_t) uID, &text_rva, &length) != PeResourceFound) {
+        length = 0;
+    }
+
+    uint32_t wanted = length < (uint32_t) cchBufferMax - 1 ? length : (uint32_t) cchBufferMax - 1;
+    char chunk[STRING_CHUNK];
+    uint32_t in_chunk = 0;
+    bool written = true;
+
+    for (uint32_t index = 0; index < wanted && written; index++) {
+        uint16_t character;
+        uint8_t byte;
+
+        if (!read_image((void *) (uintptr_t) hInstance, text_rva + 2U * index, &character,
+                        sizeof(character))) {
+            wanted = index;
+            break;
+        }
+        if (!codepage_from_unicode(CODE_PAGE_ANSI, character, &byte)) {
+            byte = '?';
+        }
+
+        chunk[in_chunk++] = (char) byte;
+        if (in_chunk == sizeof(chunk)) {
+            written = flush_string(lpBuffer, index + 1 - in_chunk, chunk, in_chunk);
+            in_chunk = 0;
+        }
+    }
+
+    chunk[in_chunk++] = '\0';
+    if (written && flush_string(lpBuffer, wanted + 1 - in_chunk, chunk, in_chunk)) {
+        copied = (LONG) wanted;
+    }
+
+    gui_gateway_leave(&call);
+
+    return copied;
+}
+
+/*
+ * The same icon resource loaded twice is the same handle (Q18RES). Windows
+ * 95 left the last error 0 after the first icon the probe loaded and alone
+ * after every other, a second new icon included; that is kept as seen: the
+ * first icon a process loads clears the last error.
+ */
+DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName)
+{
+    GuiCall call;
+    User32Desktop *state = user32_desktop();
+    uint32_t handle = 0;
+    PeResourceData data;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (hInstance == 0) {
+        uint32_t id = (uint32_t) (uintptr_t) lpIconName;
+
+        handle = (id & 0xFFFF0000U) == 0 ? gui_icon_system(id) : 0;
+    } else if (user32_resource_find(hInstance, PE_RESOURCE_GROUP_ICON, lpIconName, &data)) {
+        bool first = gui_icon_owned(&state->resources, call.context.pid) == 0;
+        bool created;
+
+        handle = gui_icon_load(&state->resources, call.context.pid, hInstance, data.rva, &created);
+        if (handle != 0 && created && first) {
+            thread_set_last_error(0);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
+DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName)
+{
+    GuiCall call;
+    User32Desktop *state = user32_desktop();
+    uint32_t handle = 0;
+    PeResourceData data;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (user32_resource_find(hInstance, PE_RESOURCE_ACCELERATOR, lpTableName, &data)) {
+        handle = gui_accel_loaded(&state->resources, call.context.pid, hInstance, data.rva);
+
+        const uint8_t *bytes =
+            handle == 0
+                ? user32_resource_bytes(hInstance, PE_RESOURCE_ACCELERATOR, lpTableName, &data)
+                : NULL;
+
+        if (bytes != NULL) {
+            handle = gui_accel_create(&state->resources, call.context.pid, hInstance, data.rva,
+                                      bytes, data.size);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
+static bool key_down(const User32Desktop *state, uint32_t vk)
+{
+    return (state->key_state[vk] & GUI_KEY_DOWN) != 0;
+}
+
+/*
+ * The modifiers are the ones the program's key state says are held, not the
+ * message's own bits: a made-up WM_SYSKEYDOWN with the Alt bit set did not
+ * match an ALT entry (Q18RES). A command that is an item of the window's
+ * menu first has the menu readied with WM_INITMENU and its popup with
+ * WM_INITMENUPOPUP, and a grayed or disabled item then sends nothing more,
+ * although the message still counts as translated.
+ */
+BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg)
+{
+    GuiCall call;
+    User32Desktop *state = user32_desktop();
+    MSG message;
+    uint16_t command;
+    BOOL translated = FALSE;
+
+    gui_gateway_enter(&call, GuiOpTranslateAccelerator);
+
+    const GuiAccelTable *table = gui_accel_find(&state->resources, hAccTable);
+    GuiModifiers modifiers = {key_down(state, VK_SHIFT), key_down(state, VK_CONTROL),
+                              key_down(state, VK_MENU)};
+
+    if (table == NULL || user32_window(hWnd) == NULL ||
+        !process_copy_in(&message, lpMsg, sizeof(message)) ||
+        !gui_accel_match(table, message.message, message.wParam, modifiers, &command)) {
+        gui_gateway_leave(&call);
+        return FALSE;
+    }
+
+    translated = TRUE;
+
+    uint32_t menu = user32_window(hWnd)->menu;
+    uint32_t popup;
+    uint32_t position;
+    uint32_t item_flags = 0;
+
+    if (menu != 0 &&
+        gui_menu_command_popup(&state->menus, menu, command, &popup, &position, &item_flags)) {
+        user32_send(&call, hWnd, WM_INITMENU, menu, 0, NULL);
+        if (popup != 0) {
+            user32_send(&call, hWnd, WM_INITMENUPOPUP, popup, position & 0xFFFFU, NULL);
+        }
+    }
+
+    if ((item_flags & GUI_MF_ENABLE_MASK) == 0) {
+        user32_send(&call, hWnd, WM_COMMAND, (uint32_t) command | (1U << 16), 0, NULL);
+    }
+
+    gui_gateway_leave(&call);
+
+    return translated;
+}
+
+DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName)
+{
+    GuiCall call;
+    PeResourceData data;
+    uint32_t handle = 0;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    const uint8_t *bytes = user32_resource_bytes(hInstance, PE_RESOURCE_MENU, lpMenuName, &data);
+
+    if (bytes != NULL) {
+        handle = gui_menu_load(&user32_desktop()->menus, call.context.pid, bytes, data.size);
+    }
+
+    gui_gateway_leave(&call);
+
+    return handle;
+}
+
+DWORD WINAPI u32_GetMenu(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+    uint32_t menu = window != NULL ? window->menu : 0;
+
+    gui_gateway_leave(&call);
+
+    return menu;
+}
+
+DWORD WINAPI u32_GetSubMenu(DWORD hMenu, LONG nPos)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t submenu =
+        nPos < 0 ? 0 : gui_menu_submenu(&user32_desktop()->menus, hMenu, (uint32_t) nPos);
+
+    gui_gateway_leave(&call);
+
+    return submenu;
+}
+
+DWORD WINAPI u32_CheckMenuItem(DWORD hMenu, DWORD uIDCheckItem, DWORD uCheck)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    uint32_t before = gui_menu_check(&user32_desktop()->menus, hMenu, uIDCheckItem, uCheck);
+
+    gui_gateway_leave(&call);
+
+    return before;
+}
+
+BOOL WINAPI u32_EnableMenuItem(DWORD hMenu, DWORD uIDEnableItem, DWORD uEnable)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    uint32_t before = gui_menu_enable(&user32_desktop()->menus, hMenu, uIDEnableItem, uEnable);
+
+    gui_gateway_leave(&call);
+
+    return (BOOL) before;
+}
+
+BOOL WINAPI u32_DestroyMenu(DWORD hMenu)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    BOOL destroyed = gui_menu_destroy(&user32_desktop()->menus, hMenu) ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return destroyed;
+}
+
+/* Nothing here is ever minimized yet (PROVISIONAL, as minimizing is). */
+BOOL WINAPI u32_IsIconic(DWORD hWnd)
+{
+    (void) hWnd;
+
+    return FALSE;
+}
+
+/* Windows 95 answers -1, not TRUE, and puts the four values in as given (Q18RES). */
+BOOL WINAPI u32_SetRect(RECT *lprc, LONG xLeft, LONG yTop, LONG xRight, LONG yBottom)
+{
+    RECT rect = {xLeft, yTop, xRight, yBottom};
+
+    return process_copy_out(lprc, &rect, sizeof(rect)) ? (BOOL) -1 : FALSE;
+}

@@ -21,8 +21,11 @@ extern "C" {
 #include "gui_gdi.h"
 #include "gui_input.h"
 #include "gui_keyboard.h"
+#include "gui_menu.h"
 #include "gui_queue.h"
+#include "gui_resource.h"
 #include "gui_window.h"
+#include "resource.h"
 #include "surface.h"
 
 /*
@@ -36,6 +39,9 @@ typedef struct User32Desktop
     GuiDcs dcs;
     /* The pens and brushes programs created; the stock ones need no slot. */
     GuiGdiObjects gdi;
+    /* Icons and accelerator tables loaded from resources, and menus. */
+    GuiResources resources;
+    GuiMenus menus;
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
@@ -325,6 +331,23 @@ void user32_caret_blink(void);
 
 /* Register BUTTON, STATIC and EDIT, with no owner. */
 void user32_register_system_classes(GuiClassTable *classes);
+
+/* The resource directory of the program's image or DLL at @p instance. */
+bool user32_resources(uint32_t instance, PeResourceSource *source_out);
+
+/* A resource name a program passed: a number, or a string copied in. */
+bool user32_resource_name(const char *pointer, PeResourceName *name_out);
+
+/* Where a resource of the module at @p instance lies. */
+bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
+                          PeResourceData *data_out);
+
+/*
+ * A resource's bytes, copied into a buffer that the next call reuses, or
+ * NULL when it is not there or too large to copy.
+ */
+const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
+                                     PeResourceData *data_out);
 
 /* DefWindowProcA, for USER32's own procedures to fall back on. */
 uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t message,
