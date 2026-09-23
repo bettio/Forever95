@@ -57,6 +57,19 @@ nothing typed into the guest's window. What GetKeyState reports in the low
 bit of a key that is not a lock key depends on how often it was pressed
 since boot (Shift reads 0x0001 before the probe first presses it).
 
+## The GDI probe (fifth capture)
+
+Q14GDI was built and run. Its binary, map and result join the ones above; every
+other rebuilt binary was again left out. All 73 automatic tests passed, and the
+other results matched the captured ones apart from the same run-dependent
+notes.
+
+The reference display is 256 colours (Q06METR's `bits=8`), so a brush whose
+colour is not one of the static twenty is dithered: DKGRAY_BRUSH reads back
+as a checkerboard of 808080 and 000000. The probe's rows for it are also cut
+short, because a row of single-pixel runs is longer than the probe's buffer;
+nothing else it draws comes near that length.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
