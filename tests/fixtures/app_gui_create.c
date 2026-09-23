@@ -64,6 +64,7 @@ __declspec(dllimport) void *__stdcall LoadCursorA(void *hInstance, const char *l
 #define WM_CREATE 0x0001U
 #define WM_DESTROY 0x0002U
 #define WM_SIZE 0x0005U
+#define WM_SETTEXT 0x000CU
 #define WM_GETTEXT 0x000DU
 #define WM_GETTEXTLENGTH 0x000EU
 #define WM_CLOSE 0x0010U
@@ -259,9 +260,13 @@ static unsigned long check_lifetime(void)
         bits |= APP_GUI_TITLE;
     }
 
+    /* WM_SETTEXT keeps the text and answers 0, as Windows 95's did (Q10CHILD). */
     if (DefWindowProcA(window, WM_QUERYOPEN, 0, 0) == 1 &&
         DefWindowProcA(window, WM_CREATE, 0, 0) == 0 &&
-        DefWindowProcA(window, 0x0400U, 1, 2) == 0) {
+        DefWindowProcA(window, 0x0400U, 1, 2) == 0 &&
+        DefWindowProcA(window, WM_SETTEXT, 0, (long) "F95") == 0 &&
+        DefWindowProcA(window, WM_GETTEXTLENGTH, 0, 0) == 3 &&
+        DefWindowProcA(window, WM_SETTEXT, 0, (long) TITLE) == 0) {
         bits |= APP_GUI_DEFAULTS;
     }
 
