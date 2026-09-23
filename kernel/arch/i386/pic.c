@@ -67,6 +67,14 @@ void pic_unmask(uint32_t line)
     ioport_outb(data, (uint8_t) (ioport_inb(data) & ~bit));
 }
 
+void pic_mask(uint32_t line)
+{
+    uint16_t data = line < LINES_PER_CONTROLLER ? MASTER_DATA : SLAVE_DATA;
+    uint8_t bit = (uint8_t) (1U << (line % LINES_PER_CONTROLLER));
+
+    ioport_outb(data, (uint8_t) (ioport_inb(data) | bit));
+}
+
 uint16_t pic_open_lines(void)
 {
     uint16_t masked = (uint16_t) (ioport_inb(MASTER_DATA) | (ioport_inb(SLAVE_DATA) << 8));

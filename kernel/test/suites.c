@@ -19,6 +19,7 @@
 #include "frames.h"
 #include "gdt.h"
 #include "idt.h"
+#include "irq.h"
 #include "k32_image.h"
 #include "kernel32.h"
 #include "kernel_context.h"
@@ -55,6 +56,9 @@
 #define EXCEPTION_SUITE "boot.exception"
 
 #define FAULT_SUITE "boot.fault"
+
+#define IRQ_DISPATCH_SUITE "irq.dispatch"
+#define IRQ_UNREGISTERED_SUITE "irq.unregistered"
 #define PAGE_FAULT_NULL_SUITE "mm.page_fault_null"
 #define PAGE_FAULT_RESERVED_SUITE "mm.page_fault_reserved"
 #define KERNEL_STACK_GUARD_SUITE "mm.kstack_guard"
@@ -394,6 +398,72 @@ static void run_idt_dispatch_check(void)
 static void run_fault_report_check(void)
 {
     __asm__ __volatile__("ud2");
+}
+
+/*
+ * No device sits on line 5 of a QEMU pc, so a software interrupt to its
+ * vector reaches the registry exactly as that line would (ADR-079).
+ */
+#define IRQ_TEST_LINE 5U
+#define IRQ_UNREGISTERED_LINE 6U
+
+typedef struct
+{
+    uint32_t calls;
+    uint32_t line;
+    uint32_t vector;
+    uint32_t cpl;
+} IrqProbe;
+
+static void irq_probe_handler(uint32_t line, void *context, const TrapFrame *frame)
+{
+    IrqProbe *probe = context;
+
+    probe->calls++;
+    probe->line = line;
+    probe->vector = frame->vector;
+    probe->cpl = TRAP_FRAME_SELECTOR(frame->cs) & 3U;
+}
+
+static void run_irq_dispatch_checks(void)
+{
+    IrqProbe probe = {0};
+    uint16_t open_before = pic_open_lines();
+
+    qemu_test_check("irq_register",
+                    irq_register(IRQ_TEST_LINE, irq_probe_handler, &probe) == IrqOk);
+    qemu_test_check("irq_register_taken",
+                    irq_register(IRQ_TEST_LINE, irq_probe_handler, &probe) == IrqTaken);
+    qemu_test_check("irq_register_bad_line",
+                    irq_register(IRQ_LINES, irq_probe_handler, &probe) == IrqBadLine &&
+                        irq_register(IRQ_UNREGISTERED_LINE, NULL, NULL) == IrqBadLine);
+    qemu_test_check("irq_register_keeps_mask", pic_open_lines() == open_before);
+    qemu_test_check("irq_timer_registered", irq_register(0, irq_probe_handler, &probe) == IrqTaken);
+
+    __asm__ __volatile__("int $0x25" : : : "memory");
+
+    qemu_test_check("irq_handler_called", probe.calls == 1 && irq_served(IRQ_TEST_LINE) == 1);
+    qemu_test_check("irq_handler_arguments", probe.line == IRQ_TEST_LINE &&
+                                                 probe.vector == PIC_VECTOR_BASE + IRQ_TEST_LINE &&
+                                                 probe.cpl == 0);
+
+    /* A slave line is useless without the master's cascade line open. */
+    irq_unmask(12);
+    uint16_t open_slave = pic_open_lines();
+    if ((open_before & (1U << 12)) == 0) {
+        irq_mask(12);
+    }
+    if ((open_before & (1U << 2)) == 0) {
+        irq_mask(2);
+    }
+    qemu_test_check("irq_unmask_cascade", (open_slave & 0x1004U) == 0x1004U);
+    qemu_test_check("irq_mask", pic_open_lines() == open_before);
+}
+
+/* A line nobody registered must be closed and reported, never ignored. */
+static void run_irq_unregistered_check(void)
+{
+    __asm__ __volatile__("int $0x26" : : : "memory");
 }
 
 /*
@@ -6265,6 +6335,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_idt_dispatch_check();
     } else if (strcmp(name, FAULT_SUITE) == 0) {
         run_fault_report_check();
+    } else if (strcmp(name, IRQ_DISPATCH_SUITE) == 0) {
+        run_irq_dispatch_checks();
+    } else if (strcmp(name, IRQ_UNREGISTERED_SUITE) == 0) {
+        run_irq_unregistered_check();
     } else if (strcmp(name, PAGE_FAULT_NULL_SUITE) == 0) {
         run_page_fault_null_check();
     } else if (strcmp(name, PAGE_FAULT_RESERVED_SUITE) == 0) {

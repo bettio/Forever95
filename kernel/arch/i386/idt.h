@@ -33,8 +33,6 @@ extern "C" {
 
 typedef void (*idt_syscall_handler_t)(TrapFrame *frame);
 
-typedef void (*idt_timer_handler_t)(const TrapFrame *frame);
-
 typedef void (*idt_user_return_handler_t)(const TrapFrame *frame);
 
 /* Never returns: a fault in ring 3 ends whatever was running there. */
@@ -91,16 +89,6 @@ void idt_set_syscall_handler(idt_syscall_handler_t handler);
  * @param handler Called with the frame and, for a page fault, CR2
  */
 void idt_set_user_fault_handler(idt_user_fault_handler_t handler);
-
-/**
- * @brief Name the function that serves the timer's line
- *
- * The line is acknowledged before the handler runs. With no handler named, a
- * timer interrupt is reported like any unexpected one.
- *
- * @param handler Called with the frame of every tick
- */
-void idt_set_timer_handler(idt_timer_handler_t handler);
 
 /**
  * @brief Name the function every return to ring 3 goes through

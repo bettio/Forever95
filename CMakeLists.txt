@@ -84,6 +84,7 @@ add_library(forever95_core OBJECT
     kernel/arch/i386/fpu.c
     kernel/arch/i386/gdt.c
     kernel/arch/i386/idt.c
+    kernel/arch/i386/irq.c
     kernel/arch/i386/paging.c
     kernel/arch/i386/pic.c
     kernel/arch/i386/pit.c

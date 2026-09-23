@@ -40,6 +40,13 @@ void pic_init(void);
 void pic_unmask(uint32_t line);
 
 /**
+ * @brief Stop one line
+ *
+ * @param line IRQ 0 to 15
+ */
+void pic_mask(uint32_t line);
+
+/**
  * @brief The lines let through, one bit per IRQ, read back from both mask registers
  */
 uint16_t pic_open_lines(void);

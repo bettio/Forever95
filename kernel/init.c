@@ -14,6 +14,7 @@
 #include "fpu.h"
 #include "gdt.h"
 #include "idt.h"
+#include "irq.h"
 #include "libk.h"
 #include "multiboot1.h"
 #include "paging.h"
@@ -233,12 +234,12 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
-    idt_set_timer_handler(scheduler_tick);
     idt_set_user_return_handler(scheduler_preempt);
     pic_init();
     fpu_init();
     pit_init();
-    pic_unmask(PIT_IRQ_LINE);
+    irq_register(PIT_IRQ_LINE, scheduler_tick, NULL);
+    irq_unmask(PIT_IRQ_LINE);
 
     report("gdt", gdt_is_installed());
     report("gdt_prabi", is_descriptor_table_prabi());

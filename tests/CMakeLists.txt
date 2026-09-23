@@ -243,6 +243,40 @@ forever95_add_qemu_test(
     REJECT
         "TEST_RESULT: PASS")
 
+# The IRQ registry, driven by software interrupts to a line no device uses
+# (ADR-079). An unregistered line is masked before the fault is reported.
+forever95_add_qemu_test(
+    NAME irq.dispatch
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "boot;irq"
+    ALSO_CPU 486
+    EXPECT
+        "CHECK: irq_register PASS"
+        "CHECK: irq_register_taken PASS"
+        "CHECK: irq_register_bad_line PASS"
+        "CHECK: irq_register_keeps_mask PASS"
+        "CHECK: irq_timer_registered PASS"
+        "CHECK: irq_handler_called PASS"
+        "CHECK: irq_handler_arguments PASS"
+        "CHECK: irq_unmask_cascade PASS"
+        "CHECK: irq_mask PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:"
+        "FAIL")
+
+forever95_add_qemu_test(
+    NAME irq.unregistered
+    APP "${FOREVER95_MODULE_PROBE}"
+    LABELS "boot;irq;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "CPU_EXCEPTION: #IRQ"
+        "IRQ_LINE: 6 open="
+    REJECT
+        "TEST_RESULT: PASS")
+
 forever95_add_qemu_test(
     NAME boot.module
     LABELS "boot"

@@ -282,8 +282,11 @@ void scheduler_leave(void)
     context_switch(&current->context, &runner_context);
 }
 
-void scheduler_tick(const TrapFrame *frame)
+void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 {
+    (void) line;
+    (void) context;
+
     ticks++;
     stats.ticks++;
 

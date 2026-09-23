@@ -148,9 +148,13 @@ void scheduler_leave(void);
  * a tick can only ever interrupt a program. One that found the CPU in ring 0
  * is counted apart, as the evidence that the kernel was preempted.
  *
+ * It is the timer line's top half (irq_handler_t).
+ *
+ * @param line The timer's IRQ line
+ * @param context Unused
  * @param frame The interrupted state
  */
-void scheduler_tick(const TrapFrame *frame);
+void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame);
 
 /**
  * @brief Ticks since boot
