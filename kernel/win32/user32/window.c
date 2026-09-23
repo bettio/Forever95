@@ -131,6 +131,20 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                         result_out);
 }
 
+RECT user32_client_of(const GuiWindow *window, RECT placed)
+{
+    RECT client = gui_frame_client_ex(window->style, window->ex_style, placed);
+
+    if (window->menu != 0) {
+        client.top += GUI_MENU_BAR_HEIGHT;
+        if (client.top > client.bottom) {
+            client.top = client.bottom;
+        }
+    }
+
+    return client;
+}
+
 /* A child's place is given in its parent's client coordinates, as Win32 does. */
 static RECT as_placed(const GuiWindow *window, RECT rect)
 {
@@ -778,6 +792,9 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     window = user32_window(hwnd);
     if (window != NULL) {
         user32_kill_window_timers(window);
+        if (window->menu != 0) {
+            gui_menu_destroy(&state->menus, window->menu);
+        }
     }
 
     gui_window_free(&state->windows, hwnd);
@@ -899,30 +916,94 @@ static bool copy_name(char *out, size_t out_size, const char *name)
     return process_user_string(out, out_size, name) == UserAccessOk;
 }
 
+/*
+ * The class's menu is copied as it is registered, as Windows 95 keeps its
+ * own copy of the name (Q18RES: GetClassInfoA answers another pointer). A
+ * name that cannot be read or does not fit leaves the class with no menu.
+ */
+static void copy_menu_name(GuiClass *entry, uint32_t menu_name)
+{
+    entry->menu_name = menu_name;
+
+    if (menu_name == 0) {
+        return;
+    }
+
+    if ((menu_name & 0xFFFF0000U) == 0) {
+        entry->menu_by_id = true;
+        entry->menu_id = (uint16_t) menu_name;
+        return;
+    }
+
+    if (copy_name(entry->menu_text, sizeof(entry->menu_text),
+                  (const char *) (uintptr_t) menu_name)) {
+        entry->menu_by_id = false;
+        entry->has_menu_text = true;
+    }
+}
+
+static uint16_t register_class(const GuiCall *call, const WNDCLASSA *description,
+                               uint32_t icon_small)
+{
+    GuiClass entry;
+    char name[GUI_CLASS_NAME_SIZE];
+
+    if (is_atom((const char *) (uintptr_t) description->lpszClassName) ||
+        !copy_name(name, sizeof(name), (const char *) (uintptr_t) description->lpszClassName)) {
+        return 0;
+    }
+
+    memset(&entry, 0, sizeof(entry));
+    entry.style = description->style;
+    entry.wndproc = description->lpfnWndProc;
+    entry.instance = description->hInstance;
+    entry.cursor = description->hCursor;
+    entry.background = description->hbrBackground;
+    entry.icon = description->hIcon;
+    entry.icon_small = icon_small;
+    entry.class_extra = description->cbClsExtra;
+    entry.window_extra = description->cbWndExtra;
+    copy_menu_name(&entry, description->lpszMenuName);
+
+    return gui_class_register(&user32_desktop()->classes, call->context.pid, name, &entry);
+}
+
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass)
 {
     GuiCall call;
     WNDCLASSA description;
-    GuiClass entry;
-    char name[GUI_CLASS_NAME_SIZE];
     uint16_t atom = 0;
 
     gui_gateway_enter(&call, GuiOpRegisterClass);
 
-    if (process_copy_in(&description, lpWndClass, sizeof(description)) &&
-        !is_atom((const char *) (uintptr_t) description.lpszClassName) &&
-        copy_name(name, sizeof(name), (const char *) (uintptr_t) description.lpszClassName)) {
-        memset(&entry, 0, sizeof(entry));
-        entry.style = description.style;
-        entry.wndproc = description.lpfnWndProc;
-        entry.instance = description.hInstance;
-        entry.cursor = description.hCursor;
-        entry.background = description.hbrBackground;
-        entry.icon = description.hIcon;
-        entry.menu_name = description.lpszMenuName;
-        entry.class_extra = description.cbClsExtra;
-        entry.window_extra = description.cbWndExtra;
-        atom = gui_class_register(&user32_desktop()->classes, call.context.pid, name, &entry);
+    if (process_copy_in(&description, lpWndClass, sizeof(description))) {
+        atom = register_class(&call, &description, 0);
+    }
+
+    gui_gateway_leave(&call);
+
+    return atom;
+}
+
+/* A structure of any other size is refused, the last error untouched (Q18RES). */
+DWORD WINAPI u32_RegisterClassExA(const WNDCLASSEXA *lpWndClass)
+{
+    GuiCall call;
+    WNDCLASSEXA extended;
+    uint16_t atom = 0;
+
+    gui_gateway_enter(&call, GuiOpRegisterClass);
+
+    if (process_copy_in(&extended, lpWndClass, sizeof(extended)) &&
+        extended.cbSize == sizeof(WNDCLASSEXA)) {
+        WNDCLASSA description = {
+            extended.style,         extended.lpfnWndProc,   extended.cbClsExtra,
+            extended.cbWndExtra,    extended.hInstance,     extended.hIcon,
+            extended.hCursor,       extended.hbrBackground, extended.lpszMenuName,
+            extended.lpszClassName,
+        };
+
+        atom = register_class(&call, &description, extended.hIconSm);
     }
 
     gui_gateway_leave(&call);
@@ -985,6 +1066,74 @@ static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent
 }
 
 /*
+ * A top-level window gets the menu it was given, or else its class's,
+ * loaded from the class's module; a handle that is no menu gives it none
+ * (PROVISIONAL).
+ */
+static uint32_t menu_for(const GuiCall *call, const GuiClass *window_class, uint32_t menu)
+{
+    if (menu != 0) {
+        return gui_menu_find(&user32_desktop()->menus, menu) != NULL ? menu : 0;
+    }
+
+    if (window_class->menu_by_id) {
+        PeResourceName name = pe_resource_id(window_class->menu_id);
+
+        return user32_load_menu(call, window_class->instance, &name);
+    }
+
+    if (window_class->has_menu_text) {
+        PeResourceName name = pe_resource_named(window_class->menu_text);
+
+        return user32_load_menu(call, window_class->instance, &name);
+    }
+
+    return 0;
+}
+
+/*
+ * CREATESTRUCTA, and when the window is a dialog's, the title and class
+ * names it points at, laid out for where the call will put them.
+ */
+typedef struct CreatePayload
+{
+    CREATESTRUCTA create;
+    char names[2 * GUI_WINDOW_TITLE_SIZE];
+} CreatePayload;
+
+static uint32_t lay_out_names(CreatePayload *payload, const User32Create *request)
+{
+    if (request->name == NULL) {
+        payload->create.lpszName = request->name_address;
+        payload->create.lpszClass = request->class_address;
+        return sizeof(CREATESTRUCTA);
+    }
+
+    uint32_t name_length = (uint32_t) strlen(request->name) + 1;
+    uint32_t class_length = (uint32_t) strlen(request->class_name) + 1;
+
+    if (name_length > GUI_WINDOW_TITLE_SIZE) {
+        name_length = GUI_WINDOW_TITLE_SIZE;
+    }
+    if (class_length > GUI_WINDOW_TITLE_SIZE) {
+        class_length = GUI_WINDOW_TITLE_SIZE;
+    }
+
+    memcpy(payload->names, request->name, name_length);
+    payload->names[name_length - 1] = '\0';
+    memcpy(payload->names + name_length, request->class_name, class_length);
+    payload->names[name_length + class_length - 1] = '\0';
+
+    uint32_t size = (uint32_t) sizeof(CREATESTRUCTA) + name_length + class_length;
+    uint32_t address = process_call_user_payload_address(size);
+
+    payload->create.lpszName = address + sizeof(CREATESTRUCTA);
+    payload->create.lpszClass = address + sizeof(CREATESTRUCTA) + name_length;
+
+    return size;
+}
+
+/*
  * The messages CreateWindowExA sends a top-level window, and only those:
  * WM_GETMINMAXINFO, WM_NCCREATE, WM_NCCALCSIZE and WM_CREATE, the last two
  * with one CREATESTRUCTA at one address (Q01CREAT). A child is not asked for
@@ -993,29 +1142,27 @@ static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent
  * for both. The window may be destroyed by any of them, so it is looked up
  * again after each.
  */
-DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
-                                 DWORD dwStyle, LONG X, LONG Y, LONG nWidth, LONG nHeight,
-                                 DWORD hWndParent, DWORD hMenu, DWORD hInstance, DWORD lpParam)
+uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
 {
-    GuiCall call;
     User32Desktop *state = user32_desktop();
+    const GuiClass *window_class = request->window_class;
+    uint32_t dwStyle = request->style;
+    int32_t X = request->x;
+    int32_t Y = request->y;
+    int32_t nWidth = request->width;
+    int32_t nHeight = request->height;
     uint32_t result;
-
-    gui_gateway_enter(&call, GuiOpCreateWindow);
-
-    const GuiClass *window_class = find_class(&call, lpClassName);
     GuiWindow *parent = NULL;
     GuiWindow *window = NULL;
 
-    if (window_class != NULL && parent_for(&call, dwStyle, hWndParent, &parent)) {
+    if (window_class != NULL && parent_for(call, dwStyle, request->parent, &parent)) {
         window = parent != NULL
-                     ? gui_window_create_child(&state->windows, call.context.pid, call.context.tid,
-                                               parent)
-                     : gui_window_create(&state->windows, call.context.pid, call.context.tid);
+                     ? gui_window_create_child(&state->windows, call->context.pid,
+                                               call->context.tid, parent)
+                     : gui_window_create(&state->windows, call->context.pid, call->context.tid);
     }
 
     if (window == NULL) {
-        gui_gateway_leave(&call);
         return 0;
     }
 
@@ -1054,73 +1201,110 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
 
     if (parent != NULL) {
         placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
-        window->id = hMenu;
+        window->id = request->menu;
+    } else {
+        window->menu = menu_for(call, window_class, request->menu);
+        window = user32_window(hwnd);
     }
 
     window->class_atom = window_class->atom;
     window->wndproc = window_class->wndproc;
     window->background = window_class->background;
-    window->instance = hInstance;
+    window->instance = request->instance;
     window->style = style;
-    window->ex_style = gui_frame_ex_style(style, dwExStyle);
+    window->ex_style = gui_frame_ex_style(style, request->ex_style);
     window->window = placed;
-    window->client = gui_frame_client_ex(style, window->ex_style, placed);
+    window->client = user32_client_of(window, placed);
 
-    CREATESTRUCTA create = {
-        .lpCreateParams = lpParam,
-        .hInstance = hInstance,
-        .hMenu = hMenu,
-        .hwndParent = hWndParent,
-        .cy = asked.bottom - asked.top,
-        .cx = asked.right - asked.left,
-        .y = asked.top,
-        .x = asked.left,
-        .style = dwStyle,
-        .lpszName = (uint32_t) (uintptr_t) lpWindowName,
-        .lpszClass = (uint32_t) (uintptr_t) lpClassName,
-        .dwExStyle = window->ex_style,
-    };
+    CreatePayload payload;
+
+    memset(&payload, 0, sizeof(payload));
+    payload.create.lpCreateParams = request->param;
+    payload.create.hInstance = request->instance;
+    payload.create.hMenu = parent != NULL ? request->menu : window->menu;
+    payload.create.hwndParent = request->parent;
+    payload.create.cy = asked.bottom - asked.top;
+    payload.create.cx = asked.right - asked.left;
+    payload.create.y = asked.top;
+    payload.create.x = asked.left;
+    payload.create.style = dwStyle;
+    payload.create.dwExStyle = window->ex_style;
+
+    uint32_t payload_size = lay_out_names(&payload, request);
     MINMAXINFO limits = gui_frame_minmax(window->style);
     RECT proposed = placed;
 
     if (parent == NULL) {
-        user32_send_with(&call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+        user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
     }
 
     result = 0;
     if (user32_window(hwnd) != NULL) {
-        user32_send_with(&call, hwnd, WM_NCCREATE, 0, &create, sizeof(create), NULL, &result);
+        user32_send_with(call, hwnd, WM_NCCREATE, 0, &payload, payload_size, NULL, &result);
     }
 
     if (user32_window(hwnd) != NULL && result == 0) {
-        abandon(&call, hwnd, false);
+        abandon(call, hwnd, false);
     }
 
     if (user32_window(hwnd) != NULL) {
-        user32_send_with(&call, hwnd, WM_NCCALCSIZE, 0, &proposed, sizeof(proposed), NULL, NULL);
+        user32_send_with(call, hwnd, WM_NCCALCSIZE, 0, &proposed, sizeof(proposed), NULL, NULL);
     }
 
     if (user32_window(hwnd) != NULL &&
-        user32_send_with(&call, hwnd, WM_CREATE, 0, &create, sizeof(create), NULL, &result) &&
+        user32_send_with(call, hwnd, WM_CREATE, 0, &payload, payload_size, NULL, &result) &&
         result == 0xFFFFFFFFU && user32_window(hwnd) != NULL) {
-        abandon(&call, hwnd, true);
+        abandon(call, hwnd, true);
     }
 
     if (user32_window(hwnd) != NULL && parent != NULL) {
-        announce_child(&call, hwnd);
+        announce_child(call, hwnd);
     }
 
     if (user32_window(hwnd) != NULL && (dwStyle & WS_VISIBLE) != 0) {
         if (parent != NULL) {
-            show_new_child(&call, hwnd);
+            show_new_child(call, hwnd);
         } else {
-            show(&call, hwnd);
+            show(call, hwnd);
         }
     }
 
+    return user32_window(hwnd) != NULL ? hwnd : 0;
+}
+
+DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
+                                 DWORD dwStyle, LONG X, LONG Y, LONG nWidth, LONG nHeight,
+                                 DWORD hWndParent, DWORD hMenu, DWORD hInstance, DWORD lpParam)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpCreateWindow);
+
+    User32Create request = {
+        .ex_style = dwExStyle,
+        .window_class = find_class(&call, lpClassName),
+        .style = dwStyle,
+        .x = X,
+        .y = Y,
+        .width = nWidth,
+        .height = nHeight,
+        .parent = hWndParent,
+        .menu = hMenu,
+        .instance = hInstance,
+        .param = lpParam,
+        .name_address = (uint32_t) (uintptr_t) lpWindowName,
+        .class_address = (uint32_t) (uintptr_t) lpClassName,
+    };
+    uint32_t hwnd = user32_create_window(&call, &request);
+
     gui_gateway_leave(&call);
 
-    return user32_window(hwnd) != NULL ? hwnd : 0;
+    return hwnd;
+}
+
+void user32_show_window(const GuiCall *call, uint32_t hwnd)
+{
+    show(call, hwnd);
 }
 
 BOOL WINAPI u32_DestroyWindow(DWORD hWnd)
@@ -1482,7 +1666,7 @@ void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32
     user32_visible(window, old, &shown_before);
 
     window->window = placed;
-    window->client = gui_frame_client_ex(window->style, window->ex_style, placed);
+    window->client = user32_client_of(window, placed);
     carry_children(window, window->client.left - old_client.left,
                    window->client.top - old_client.top);
     if (raised) {

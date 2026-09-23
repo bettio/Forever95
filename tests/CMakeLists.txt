@@ -35,6 +35,10 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41
 # inspected as a PNG before it was pinned.
 # Every scene but A was pinned again when captions gained Windows 95's icon
 # and buttons (ADR-094), each looked at again first.
+# The dialog (ADR-104): Q18RES's template dialog as first shown, with its
+# menu bar, check boxes and radio buttons, inspected as a PNG before it was
+# pinned.
+set(FOREVER95_SCENE_DIALOG_SHA256 "488f10572c3f0d14b36d1be57505edbb1d754fd4fe4b4bf4c54976474847610f")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "d3bdb81faec2842087fca1406444c77949f582b4855e6e853769a1db9fcc0b6e")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "d88156bc28e2c64914438ba947c36028b644ffdd1301303599f5e11fb314f88e")
@@ -4490,6 +4494,24 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(U11FORM
         "1848aa3927fe4e03443154237d4c733fa0d200021846001be5ca11618fd59b5c")
 
+    # Resources, a menu bar and a dialog made from a template with a class of
+    # its own, as the Calculator's WinMain uses them (ADR-103, ADR-104), held
+    # line for line and pixel for pixel. Handles and atoms are on raw lines,
+    # which are left out. What is left is decided by the machine: the reference
+    # machine's cascade put the dialog at 44,44 where an empty desktop here
+    # puts it at 0,0; it numbered the dialog's menu and popup in a way of its
+    # own, and its GetClassInfoA answered a copy of the menu's name where this
+    # one answers the program's own pointer (PROVISIONAL).
+    forever95_add_w95t_test(Q18RES
+        "e0a2cac28cddff32f931758f31de555e294c6f03f8018649e9d6322673d4f446"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "pos=44,44" "pos=0,0" "rc=44,44,350,232" "rc=0,0,306,188"
+                "origin=47,85" "origin=3,41" "pos=47,85" "pos=3,41"
+                "menu_same=0" "menu_same=1"
+                "w=0x00000224" "w=0x00002019" "w=0x0000022C" "w=0x00002021"
+        SKIP "\\|mouse\\|" "\\|raw\\|"
+        ALSO_CPU 486)
+
     # The G programs draw with pens and brushes and say only that their calls
     # returned; what they drew is each held to its own frame (ADR-092), drawn
     # into a memfb and on the 486. G01LINE's cross and G05PEN's wide line are
@@ -4532,6 +4554,41 @@ if(FOREVER95_GUI)
                 "TEST_RESULT: PASS"
             REJECT ${FOREVER95_W95T_REJECT})
     endforeach()
+
+    # Q18RES's dialog from its template, as it first waits for a message: the
+    # frame, the menu bar, the radio buttons and check boxes (ADR-104), in a
+    # memfb and on the 486, and on the screen GRUB set up.
+    forever95_historical_binary(FOREVER95_W95T_Q18RES "w95tests/REF/OSR2/BIN/Q18RES.EXE"
+        "e0a2cac28cddff32f931758f31de555e294c6f03f8018649e9d6322673d4f446")
+    forever95_add_qemu_test(
+        NAME gui.dialog
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_Q18RES}"
+        LABELS "gui;gfx;historical"
+        EXPECT
+            "APP_STDOUT: W95T|Q18RES|PASS"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=dialog fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_DIALOG_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.dialog_screendump
+        APP "${FOREVER95_W95T_Q18RES}"
+        SCREENDUMP "${FOREVER95_SCENE_DIALOG_SHA256}"
+        LABELS "gui;gfx;historical"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=dialog"
+            "APP_STDOUT: W95T|Q18RES|PASS"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=dialog fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_DIALOG_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
 
     # G05PEN's wide line on the screen GRUB set up, where QEMU's own
     # screenshot has to agree with the memfb's hash.

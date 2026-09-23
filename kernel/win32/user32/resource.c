@@ -106,27 +106,57 @@ bool user32_resource_name(const char *pointer, PeResourceName *name_out)
     }
 }
 
-bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
-                          PeResourceData *data_out)
+static bool find_named(uint32_t instance, uint16_t type, const PeResourceName *name,
+                       PeResourceData *data_out)
 {
     PeResourceSource source;
     PeResourceName type_name = pe_resource_id(type);
-    PeResourceName resource;
 
-    return user32_resources(instance, &source) && user32_resource_name(name, &resource) &&
-           pe_resource_find(&source, &type_name, &resource, data_out) == PeResourceFound;
+    return user32_resources(instance, &source) &&
+           pe_resource_find(&source, &type_name, name, data_out) == PeResourceFound;
 }
 
-const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
-                                     PeResourceData *data_out)
+bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
+                          PeResourceData *data_out)
 {
-    if (!user32_resource_find(instance, type, name, data_out) ||
-        data_out->size > RESOURCE_BYTES_MAX ||
+    PeResourceName resource;
+
+    return user32_resource_name(name, &resource) && find_named(instance, type, &resource, data_out);
+}
+
+const uint8_t *user32_resource_bytes_named(uint32_t instance, uint16_t type,
+                                           const PeResourceName *name, PeResourceData *data_out)
+{
+    if (!find_named(instance, type, name, data_out) || data_out->size > RESOURCE_BYTES_MAX ||
         !read_image((void *) (uintptr_t) instance, data_out->rva, resource_bytes, data_out->size)) {
         return NULL;
     }
 
     return resource_bytes;
+}
+
+const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
+                                     PeResourceData *data_out)
+{
+    PeResourceName resource;
+
+    if (!user32_resource_name(name, &resource)) {
+        return NULL;
+    }
+
+    return user32_resource_bytes_named(instance, type, &resource, data_out);
+}
+
+uint32_t user32_load_menu(const GuiCall *call, uint32_t instance, const PeResourceName *name)
+{
+    PeResourceData data;
+    const uint8_t *bytes = user32_resource_bytes_named(instance, PE_RESOURCE_MENU, name, &data);
+
+    if (bytes == NULL) {
+        return 0;
+    }
+
+    return gui_menu_load(&user32_desktop()->menus, call->context.pid, bytes, data.size);
 }
 
 static bool flush_string(char *buffer, uint32_t written, const char *chunk, uint32_t length)
@@ -317,15 +347,14 @@ BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lp
 DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName)
 {
     GuiCall call;
-    PeResourceData data;
     uint32_t handle = 0;
 
     gui_gateway_enter(&call, GuiOpMenu);
 
-    const uint8_t *bytes = user32_resource_bytes(hInstance, PE_RESOURCE_MENU, lpMenuName, &data);
+    PeResourceName name;
 
-    if (bytes != NULL) {
-        handle = gui_menu_load(&user32_desktop()->menus, call.context.pid, bytes, data.size);
+    if (user32_resource_name(lpMenuName, &name)) {
+        handle = user32_load_menu(&call, hInstance, &name);
     }
 
     gui_gateway_leave(&call);

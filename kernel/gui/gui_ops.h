@@ -81,7 +81,9 @@ typedef enum
     X(GuiOpCapture, GuiClassSyncMutation | GuiClassClientCallback)                                 \
     X(GuiOpLoadResource, GuiClassSyncMutation)                                                     \
     X(GuiOpTranslateAccelerator, GuiClassSyncQuery | GuiClassClientCallback)                       \
-    X(GuiOpMenu, GuiClassSyncMutation)
+    X(GuiOpMenu, GuiClassSyncMutation)                                                             \
+    X(GuiOpCreateDialog, GuiClassSyncMutation | GuiClassClientCallback)                            \
+    X(GuiOpDialogItem, GuiClassSyncMutation | GuiClassClientCallback)
 
 #define GUI_OP_ENUM(op, classes) op,
 

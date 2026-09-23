@@ -124,6 +124,23 @@ static Win32Process *current(void)
  * would push them, with the startup code's callback return as the return
  * address (ADR-058).
  */
+/* Where a call's payload goes: just below the program's stack, word aligned. */
+static uint32_t payload_top(const TrapFrame *caller, uint32_t payload_size)
+{
+    return (caller->user_esp - payload_size) & ~(uint32_t) (sizeof(uint32_t) - 1);
+}
+
+uint32_t process_call_user_payload_address(uint32_t payload_size)
+{
+    const TrapFrame *caller = syscall_frame();
+
+    if (caller == NULL) {
+        panic("a call into the program was due outside the syscall gate");
+    }
+
+    return payload_top(caller, payload_size);
+}
+
 bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t count,
                             const void *payload, uint32_t payload_size, size_t payload_argument,
                             uint32_t *payload_address_out, uint32_t *result_out)
@@ -146,7 +163,7 @@ bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t coun
     memcpy(&words[1], arguments, count * sizeof(words[0]));
 
     if (payload != NULL) {
-        top = (top - payload_size) & ~(uint32_t) (sizeof(uint32_t) - 1);
+        top = payload_top(caller, payload_size);
 
         if (!user_copy_to(process_space(), top, payload, payload_size)) {
             process_abort("syscall stack");

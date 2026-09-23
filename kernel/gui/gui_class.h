@@ -44,7 +44,13 @@ typedef struct GuiClass
     uint32_t cursor;
     uint32_t background;
     uint32_t icon;
+    uint32_t icon_small;
+    /* lpszMenuName as the program gave it, and the name copied from it. */
     uint32_t menu_name;
+    bool menu_by_id;
+    bool has_menu_text;
+    uint16_t menu_id;
+    char menu_text[GUI_CLASS_NAME_SIZE];
     int32_t class_extra;
     int32_t window_extra;
 } GuiClass;

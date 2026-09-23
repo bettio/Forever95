@@ -55,7 +55,7 @@ static uint32_t on_nccalcsize(const GuiWindow *window, uint32_t lparam)
     RECT rect;
 
     if (process_copy_in(&rect, (const void *) (uintptr_t) lparam, sizeof(rect))) {
-        rect = gui_frame_client_ex(window->style, window->ex_style, rect);
+        rect = user32_client_of(window, rect);
         (void) process_copy_out((void *) (uintptr_t) lparam, &rect, sizeof(rect));
     }
 

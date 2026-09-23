@@ -349,6 +349,50 @@ bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
 const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
                                      PeResourceData *data_out);
 
+/* The same, for a name already copied in. */
+const uint8_t *user32_resource_bytes_named(uint32_t instance, uint16_t type,
+                                           const PeResourceName *name, PeResourceData *data_out);
+
+/* A menu loaded from the module at @p instance for the caller's process, or 0. */
+uint32_t user32_load_menu(const GuiCall *call, uint32_t instance, const PeResourceName *name);
+
+/* A window's client rectangle for a window rectangle: inside the frame, below any menu bar. */
+RECT user32_client_of(const GuiWindow *window, RECT placed);
+
+/*
+ * What a window is made from. The names CREATESTRUCTA points at are the
+ * program's own strings, or, when @p name is set, copies of @p name and
+ * @p class_name that travel with it, as a dialog's do.
+ */
+typedef struct User32Create
+{
+    uint32_t ex_style;
+    const GuiClass *window_class;
+    uint32_t style;
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+    uint32_t parent;
+    /* A child's id, or a top-level window's menu. */
+    uint32_t menu;
+    uint32_t instance;
+    uint32_t param;
+    uint32_t name_address;
+    uint32_t class_address;
+    const char *name;
+    const char *class_name;
+} User32Create;
+
+/* CreateWindowExA's work; the window, or 0. */
+uint32_t user32_create_window(const GuiCall *call, const User32Create *request);
+
+/* Show a window as ShowWindow does, for the caller's own window. */
+void user32_show_window(const GuiCall *call, uint32_t hwnd);
+
+/* A dialog's child with a control id, or 0. */
+uint32_t user32_dialog_item(uint32_t dialog, uint32_t id);
+
 /* DefWindowProcA, for USER32's own procedures to fall back on. */
 uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                 uint32_t wparam, uint32_t lparam);

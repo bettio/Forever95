@@ -463,3 +463,155 @@ void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *t
 
     gui_paint_caption(surface, window, title, active, visible);
 }
+
+#define CHECK_MARK_SIZE 13
+
+/* The tick: three pixels in each of seven columns, two steps down and four up. */
+static bool tick_at(int32_t x, int32_t y)
+{
+    int32_t top = x < 2 ? x + 2 : 6 - x;
+
+    return x >= 0 && x < 7 && y >= top && y < top + 3;
+}
+
+/*
+ * What each pixel of a check box or a radio button is, both 13 pixels square:
+ * 'G' shadow, 'K' dark shadow, 'W' highlight, 'L' light, 'w' the inside, 'k'
+ * the mark on it, and '.' what is under it. The box is a sunken edge of two
+ * lines with the tick in it, the radio button two rings and a dot round a
+ * point between the pixels, dark towards the upper left and lit towards the
+ * lower right. The look is Windows 95's (Q18RES), apart from the radio
+ * button's dot, which the probe never saw checked (PROVISIONAL).
+ */
+static char check_box_at(int32_t x, int32_t y)
+{
+    int32_t dark = x < y ? x : y;
+    int32_t lit = CHECK_MARK_SIZE - 1 - (x > y ? x : y);
+
+    if (dark >= 2 && lit >= 2) {
+        return tick_at(x - 3, y - 3) ? 'k' : 'w';
+    }
+    /* The lit lines have the corners where the two meet. */
+    if (lit <= dark) {
+        return lit == 0 ? 'W' : 'L';
+    }
+
+    return dark == 0 ? 'G' : 'K';
+}
+
+static char radio_at(int32_t x, int32_t y)
+{
+    /* Everything is doubled here, since the middle lies between two pixels. */
+    int32_t across = 2 * x - 13;
+    int32_t down = 2 * y - 11;
+    int32_t away = across * across + down * down;
+    bool lit = across + down > 0 || (across + down == 0 && down > 0);
+
+    if (away > 130) {
+        return '.';
+    }
+    if (away > 98) {
+        return lit ? 'W' : 'G';
+    }
+    if (away > 58) {
+        return lit ? 'L' : 'K';
+    }
+
+    return away > 10 ? 'w' : 'k';
+}
+
+static GfxColor check_color(char code, bool checked, bool *draw)
+{
+    *draw = true;
+
+    switch (code) {
+    case 'G':
+        return gui_system_color(GUI_COLOR_BTNSHADOW);
+    case 'K':
+        return gui_system_color(GUI_COLOR_3DDKSHADOW);
+    case 'W':
+        return gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
+    case 'L':
+        return gui_system_color(GUI_COLOR_3DLIGHT);
+    case 'k':
+        return gui_system_color(checked ? GUI_COLOR_WINDOWTEXT : GUI_COLOR_WINDOW);
+    case 'w':
+        return gui_system_color(GUI_COLOR_WINDOW);
+    default:
+        *draw = false;
+        return gui_system_color(GUI_COLOR_WINDOW);
+    }
+}
+
+void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
+                          bool radio, uint32_t check)
+{
+    char (*at)(int32_t x, int32_t y) = radio ? radio_at : check_box_at;
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        GfxRect clip = to_gfx(gui_rect_intersect(visible->rects[index], screen_of(surface)));
+
+        for (int32_t row = 0; row < CHECK_MARK_SIZE; row++) {
+            for (int32_t column = 0; column < CHECK_MARK_SIZE; column++) {
+                bool draw;
+                GfxColor color = check_color(at(column, row), check != 0, &draw);
+
+                if (draw) {
+                    gfx_fill_rect(surface, &clip,
+                                  gfx_rect(x + column, y + row, x + column + 1, y + row + 1),
+                                  color);
+                }
+            }
+        }
+    }
+}
+
+/* An item's text without its '&' marks, as it is shown. */
+static uint32_t shown_text(const char *text, char *out, uint32_t out_size)
+{
+    uint32_t length = 0;
+
+    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t' && length + 1 < out_size;
+         index++) {
+        if (text[index] == '&' && text[index + 1] != '&') {
+            continue;
+        }
+        if (text[index] == '&') {
+            index++;
+        }
+        out[length++] = text[index];
+    }
+
+    out[length] = '\0';
+
+    return length;
+}
+
+#define MENU_BAR_PADDING 6
+#define MENU_BAR_TEXT_TOP 3
+
+void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
+                        const GuiMenu *menu)
+{
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT clip_rect =
+            gui_rect_intersect(gui_rect_intersect(visible->rects[index], bar), screen_of(surface));
+        GuiRegion clip;
+        int32_t x = bar.left;
+
+        gui_region_init(&clip, clip_rect);
+        gui_paint_fill(surface, &clip, bar, gui_system_color(GUI_COLOR_MENU));
+
+        for (uint32_t position = 0; menu != NULL && position < menu->count; position++) {
+            const GuiMenuItem *item = &menu->items[position];
+            char text[GUI_MENU_TEXT_SIZE];
+            uint32_t length = shown_text(item->text, text, sizeof(text));
+            bool grayed = (item->flags & GUI_MF_GRAYED) != 0;
+
+            gui_paint_text(
+                surface, &clip, x + MENU_BAR_PADDING, bar.top + MENU_BAR_TEXT_TOP, text, length,
+                gui_system_color(grayed ? GUI_COLOR_GRAYTEXT : GUI_COLOR_MENUTEXT), NULL);
+            x += 2 * MENU_BAR_PADDING + (int32_t) length * gfx_font_system()->width;
+        }
+    }
+}

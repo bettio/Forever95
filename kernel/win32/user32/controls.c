@@ -6,6 +6,7 @@
 
 #include "user32.h"
 
+#include "font.h"
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
@@ -46,12 +47,36 @@
 #define BUTTON_KEY_HELD 0x00010000U
 #define BUTTON_STATE_VISIBLE 0x0000FFFFU
 
+/* A check box's or a radio button's check, the low two bits of its state. */
+#define BST_CHECK_MASK 0x0003U
+
+#define BM_GETCHECK 0x00F0U
+#define BM_SETCHECK 0x00F1U
 #define BM_GETSTATE 0x00F2U
 #define BM_SETSTATE 0x00F3U
 #define BM_SETSTYLE 0x00F4U
 
 /* A button's kind, the low four bits of its style. */
 #define BUTTON_TYPE_MASK 0x0000000FU
+#define BS_CHECKBOX 0x00000002U
+#define BS_AUTOCHECKBOX 0x00000003U
+#define BS_RADIOBUTTON 0x00000004U
+#define BS_3STATE 0x00000005U
+#define BS_AUTO3STATE 0x00000006U
+#define BS_AUTORADIOBUTTON 0x00000009U
+
+#define WS_GROUP 0x00020000U
+
+/* The check mark's box, and the space between it and the label (PROVISIONAL). */
+#define CHECK_MARK_SIZE 13
+#define CHECK_LABEL_GAP 4
+
+#define DLGC_RADIOBUTTON 0x0040U
+
+/* A static control's kind, the low bits of its style. */
+#define STATIC_TYPE_MASK 0x0000001FU
+#define SS_CENTER 0x00000001U
+#define SS_RIGHT 0x00000002U
 
 /* What a control answers WM_GETDLGCODE with (Q16EDIT). */
 #define DLGC_STATIC 0x0100U
@@ -88,9 +113,11 @@ void user32_register_system_classes(GuiClassTable *classes)
 
 /*
  * A static control fills itself with the brush its parent answers
- * WM_CTLCOLORSTATIC with and writes its text from its top left in the
- * colours the parent chose, all over its rectangle, with no border
- * (Q10CHILD).
+ * WM_CTLCOLORSTATIC with and writes its text from its top, at the left,
+ * in the middle or at the right as SS_LEFT, SS_CENTER or SS_RIGHT say, in
+ * the colours the parent chose, all over its rectangle, with no border
+ * (Q10CHILD). The other kinds of static are drawn as text too
+ * (PROVISIONAL).
  */
 static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
@@ -116,10 +143,84 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
+    uint32_t length = (uint32_t) strlen(window->title);
+    int32_t spare = window->client.right - window->client.left -
+                    (int32_t) length * (int32_t) gfx_font_system()->width;
+    int32_t x = window->client.left;
+
+    if ((window->style & STATIC_TYPE_MASK) == SS_CENTER) {
+        x += spare / 2;
+    } else if ((window->style & STATIC_TYPE_MASK) == SS_RIGHT) {
+        x += spare;
+    }
+
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     gui_paint_fill(surface, &visible, window->client, fill);
-    gui_paint_text(surface, &visible, window->client.left, window->client.top, window->title,
+    gui_paint_text(surface, &visible, x, window->client.top, window->title, length, dc->text_color,
+                   NULL);
+    user32_draw_end();
+}
+
+static uint32_t button_type(const GuiWindow *window)
+{
+    return window != NULL ? window->style & BUTTON_TYPE_MASK : BS_PUSHBUTTON;
+}
+
+static bool is_radio(uint32_t type)
+{
+    return type == BS_RADIOBUTTON || type == BS_AUTORADIOBUTTON;
+}
+
+static bool is_three_state(uint32_t type)
+{
+    return type == BS_3STATE || type == BS_AUTO3STATE;
+}
+
+static bool is_check(uint32_t type)
+{
+    return type == BS_CHECKBOX || type == BS_AUTOCHECKBOX || is_radio(type) || is_three_state(type);
+}
+
+/*
+ * A check box or a radio button asks its parent with WM_CTLCOLORSTATIC, as
+ * Windows 95's do (Q18RES), fills itself with that brush, and draws its box
+ * or circle at the left, centred down, with its label beside it.
+ */
+static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    uint32_t brush = 0;
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->parent != 0) {
+        user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
+    }
+
+    window = user32_window(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = user32_surface();
+
+    if (window == NULL || dc == NULL || surface == NULL) {
+        return;
+    }
+
+    GfxColor fill;
+    GuiRegion visible;
+    int32_t height = window->client.bottom - window->client.top;
+    int32_t font_height = (int32_t) gfx_font_system()->height;
+
+    if (!gui_brush_color(brush, &fill)) {
+        fill = gui_system_color(GUI_COLOR_BTNFACE);
+    }
+
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_fill(surface, &visible, window->client, fill);
+    gui_paint_check_mark(surface, &visible, window->client.left,
+                         window->client.top + (height - CHECK_MARK_SIZE) / 2,
+                         is_radio(button_type(window)), window->control_state & BST_CHECK_MASK);
+    gui_paint_text(surface, &visible, window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP,
+                   window->client.top + (height - font_height) / 2, window->title,
                    (uint32_t) strlen(window->title), dc->text_color, NULL);
     user32_draw_end();
 }
@@ -131,6 +232,11 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     const GuiWindow *window = user32_window(hwnd);
+
+    if (is_check(button_type(window))) {
+        draw_check(call, hwnd, hdc);
+        return;
+    }
 
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLORBTN, hdc, hwnd, NULL);
@@ -273,6 +379,65 @@ static uint32_t button_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam
     return 0;
 }
 
+/* The radio buttons of a group: from the control with WS_GROUP to the next one. */
+static void uncheck_group(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
+    uint32_t start = 0;
+    uint32_t depth = 0;
+
+    if (parent == NULL) {
+        return;
+    }
+
+    for (const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+         sibling != NULL && sibling->hwnd != hwnd;
+         sibling = gui_window_child_at(windows, parent, ++depth)) {
+        if ((sibling->style & WS_GROUP) != 0) {
+            start = depth;
+        }
+    }
+
+    for (depth = start;; depth++) {
+        const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+
+        if (sibling == NULL || (depth > start && (sibling->style & WS_GROUP) != 0)) {
+            return;
+        }
+        if (sibling->hwnd != hwnd && button_type(sibling) == BS_AUTORADIOBUTTON &&
+            (sibling->control_state & BST_CHECK_MASK) != 0) {
+            user32_send(call, sibling->hwnd, BM_SETCHECK, 0, 0, NULL);
+        }
+    }
+}
+
+/*
+ * A click: an automatic check box or radio button checks itself first, as
+ * its own procedure does, then the parent is told (PROVISIONAL: the order
+ * was not measured).
+ */
+static void click(const GuiCall *call, uint32_t hwnd, uint32_t parent, uint32_t command)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t type = button_type(window);
+    uint32_t check = window != NULL ? window->control_state & BST_CHECK_MASK : 0;
+
+    if (type == BS_AUTOCHECKBOX) {
+        user32_send(call, hwnd, BM_SETCHECK, check == 0 ? 1U : 0U, 0, NULL);
+    } else if (type == BS_AUTO3STATE) {
+        user32_send(call, hwnd, BM_SETCHECK, (check + 1U) % 3U, 0, NULL);
+    } else if (type == BS_AUTORADIOBUTTON) {
+        user32_send(call, hwnd, BM_SETCHECK, 1, 0, NULL);
+        uncheck_group(call, hwnd);
+    }
+
+    if (parent != 0) {
+        user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
+    }
+}
+
 /*
  * A release lets the button out and gives the capture back, and only then,
  * if it was let go of over the button, tells the parent it was clicked,
@@ -297,8 +462,8 @@ static uint32_t button_release(const GuiCall *call, uint32_t hwnd, uint32_t lpar
     set_button_state(hwnd, BUTTON_MOUSE_HELD, false);
     user32_release_capture(call);
 
-    if (clicked && parent != 0) {
-        user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
+    if (clicked) {
+        click(call, hwnd, parent, command);
     }
 
     return 0;
@@ -338,9 +503,7 @@ static uint32_t button_key_up(const GuiCall *call, uint32_t hwnd, uint32_t wpara
 
     set_button_state(hwnd, BUTTON_KEY_HELD, false);
     push(call, hwnd, false);
-    if (parent != 0) {
-        user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
-    }
+    click(call, hwnd, parent, command);
 
     return 0;
 }
@@ -371,6 +534,29 @@ static uint32_t button_set_style(uint32_t hwnd, uint32_t style, bool redraw)
     if (redraw) {
         user32_invalidate(window, window->window, true, false);
         user32_queue_changed(window->owner_tid);
+    }
+
+    return 0;
+}
+
+/*
+ * Only a three-state button keeps 2; any other check box or radio button
+ * reads any non-zero check as 1 (Q18RES). A push button keeps nothing.
+ */
+static uint32_t button_set_check(const GuiCall *call, uint32_t hwnd, uint32_t check)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t type = button_type(window);
+
+    if (!is_check(type)) {
+        return 0;
+    }
+
+    uint32_t kept = is_three_state(type) ? (check > 2U ? 2U : check) : (check != 0 ? 1U : 0U);
+
+    if ((window->control_state & BST_CHECK_MASK) != kept) {
+        window->control_state = (window->control_state & ~BST_CHECK_MASK) | kept;
+        draw_now(call, hwnd, draw_button);
     }
 
     return 0;
@@ -411,10 +597,20 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case WM_GETDLGCODE: {
         const GuiWindow *window = user32_window(hwnd);
-        bool is_default = window != NULL && (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON;
+        uint32_t type = button_type(window);
 
-        return DLGC_BUTTON | (is_default ? DLGC_DEFPUSHBUTTON : DLGC_UNDEFPUSHBUTTON);
+        if (is_check(type)) {
+            return DLGC_BUTTON | (is_radio(type) ? DLGC_RADIOBUTTON : 0);
+        }
+
+        return DLGC_BUTTON | (type == BS_DEFPUSHBUTTON ? DLGC_DEFPUSHBUTTON : DLGC_UNDEFPUSHBUTTON);
     }
+
+    case BM_GETCHECK:
+        return is_check(button_type(user32_window(hwnd))) ? button_state(hwnd) & BST_CHECK_MASK : 0;
+
+    case BM_SETCHECK:
+        return button_set_check(call, hwnd, wparam);
 
     case BM_SETSTYLE:
         return button_set_style(hwnd, wparam, lparam != 0);

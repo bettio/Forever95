@@ -92,7 +92,14 @@ extern "C" {
     X(EnableMenuItem, 12)                                                                          \
     X(DestroyMenu, 4)                                                                              \
     X(IsIconic, 4)                                                                                 \
-    X(SetRect, 20)
+    X(SetRect, 20)                                                                                 \
+    X(RegisterClassExA, 4)                                                                         \
+    X(CreateDialogParamA, 20)                                                                      \
+    X(MapDialogRect, 8)                                                                            \
+    X(GetDlgItem, 8)                                                                               \
+    X(SetDlgItemTextA, 12)                                                                         \
+    X(CheckRadioButton, 16)                                                                        \
+    X(CheckDlgButton, 12)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

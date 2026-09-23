@@ -81,7 +81,14 @@ extern "C" {
     X(EnableMenuItem)                                                                              \
     X(DestroyMenu)                                                                                 \
     X(IsIconic)                                                                                    \
-    X(SetRect)
+    X(SetRect)                                                                                     \
+    X(RegisterClassExA)                                                                            \
+    X(CreateDialogParamA)                                                                          \
+    X(MapDialogRect)                                                                               \
+    X(GetDlgItem)                                                                                  \
+    X(SetDlgItemTextA)                                                                             \
+    X(CheckRadioButton)                                                                            \
+    X(CheckDlgButton)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -120,6 +127,15 @@ BOOL WINAPI u32_EnableMenuItem(DWORD hMenu, DWORD uIDEnableItem, DWORD uEnable);
 BOOL WINAPI u32_DestroyMenu(DWORD hMenu);
 BOOL WINAPI u32_IsIconic(DWORD hWnd);
 BOOL WINAPI u32_SetRect(RECT *lprc, LONG xLeft, LONG yTop, LONG xRight, LONG yBottom);
+DWORD WINAPI u32_RegisterClassExA(const WNDCLASSEXA *lpWndClass);
+DWORD WINAPI u32_CreateDialogParamA(DWORD hInstance, const char *lpTemplateName, DWORD hWndParent,
+                                    DWORD lpDialogFunc, DWORD dwInitParam);
+BOOL WINAPI u32_MapDialogRect(DWORD hDlg, RECT *lpRect);
+DWORD WINAPI u32_GetDlgItem(DWORD hDlg, LONG nIDDlgItem);
+BOOL WINAPI u32_SetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, const char *lpString);
+BOOL WINAPI u32_CheckRadioButton(DWORD hDlg, LONG nIDFirstButton, LONG nIDLastButton,
+                                 LONG nIDCheckButton);
+BOOL WINAPI u32_CheckDlgButton(DWORD hDlg, LONG nIDButton, DWORD uCheck);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

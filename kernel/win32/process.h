@@ -267,6 +267,15 @@ bool process_call_user_with(uint32_t eip, const uint32_t *arguments, size_t coun
                             uint32_t *payload_address_out, uint32_t *result_out);
 
 /**
+ * @brief Where the next process_call_user_with from this syscall will put a
+ *        payload of @p payload_size bytes
+ *
+ * A payload that points into itself, such as a CREATESTRUCTA and the
+ * strings it names, is laid out for this address before the call.
+ */
+uint32_t process_call_user_payload_address(uint32_t payload_size);
+
+/**
  * @brief Copy a string the program handed the kernel
  *
  * @see user_copy_string

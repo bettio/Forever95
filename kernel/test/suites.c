@@ -171,6 +171,8 @@
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
 #define GUI_GDI_SCREENDUMP_SUITE "gui.gdi_screendump"
+#define GUI_DIALOG_SUITE "gui.dialog"
+#define GUI_DIALOG_SCREENDUMP_SUITE "gui.dialog_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
@@ -5934,6 +5936,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
  */
 #define GUI_FRAME_SCENE "mvp1"
 #define GUI_GDI_SCENE "gdi"
+#define GUI_DIALOG_SCENE "dialog"
 
 static const char *frame_scene;
 static bool frame_captured;
@@ -6899,6 +6902,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_GDI_SCENE, false);
     } else if (strcmp(name, GUI_GDI_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_GDI_SCENE, true);
+    } else if (strcmp(name, GUI_DIALOG_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_DIALOG_SCENE, false);
+    } else if (strcmp(name, GUI_DIALOG_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_DIALOG_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {

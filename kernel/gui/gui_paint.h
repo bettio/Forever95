@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_menu.h"
 #include "gui_region.h"
 #include "gui_window.h"
 #include "surface.h"
@@ -38,14 +39,17 @@ extern "C" {
 #define GUI_COLOR_BACKGROUND 1U
 #define GUI_COLOR_ACTIVECAPTION 2U
 #define GUI_COLOR_INACTIVECAPTION 3U
+#define GUI_COLOR_MENU 4U
 #define GUI_COLOR_WINDOW 5U
 #define GUI_COLOR_WINDOWFRAME 6U
+#define GUI_COLOR_MENUTEXT 7U
 #define GUI_COLOR_WINDOWTEXT 8U
 #define GUI_COLOR_HIGHLIGHT 13U
 #define GUI_COLOR_HIGHLIGHTTEXT 14U
 #define GUI_COLOR_CAPTIONTEXT 9U
 #define GUI_COLOR_BTNFACE 15U
 #define GUI_COLOR_BTNSHADOW 16U
+#define GUI_COLOR_GRAYTEXT 17U
 #define GUI_COLOR_BTNTEXT 18U
 #define GUI_COLOR_INACTIVECAPTIONTEXT 19U
 #define GUI_COLOR_BTNHIGHLIGHT 20U
@@ -111,6 +115,26 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
  */
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
                       bool pushed, bool focused, bool is_default);
+
+/**
+ * @brief Draw a check box's box, or a radio button's circle, with its top
+ *        left at x, y: 13 by 13 pixels, the lines as Windows 95 draws them
+ *        (Q18RES)
+ *
+ * @param check BST_UNCHECKED, BST_CHECKED or BST_INDETERMINATE; an
+ *              indeterminate box is drawn checked (PROVISIONAL)
+ */
+void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
+                          bool radio, uint32_t check);
+
+/**
+ * @brief Draw a menu bar over @p bar: the menu's colour and each item's text
+ *        from the left, grayed ones in the grayed text colour
+ *
+ * Where each item goes and how wide it is was not measured (PROVISIONAL).
+ */
+void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
+                        const GuiMenu *menu);
 
 /**
  * @brief Fill a rectangle, both it and the clip in screen coordinates

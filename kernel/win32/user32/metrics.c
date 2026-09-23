@@ -8,6 +8,7 @@
 
 #include "gdi32.h"
 #include "gdi32_internal.h"
+#include "gui_frame.h"
 #include "gui_gdi.h"
 #include "gui_metrics.h"
 #include "gui_paint.h"
@@ -59,22 +60,20 @@ DWORD WINAPI u32_GetSysColorBrush(LONG nIndex)
     return brush;
 }
 
-/*
- * The window rectangle a client rectangle needs, for a window with no menu:
- * there are no menus here, so bMenu changes nothing (PROVISIONAL).
- */
+/* The window rectangle a client rectangle needs; a menu bar adds its height. */
 BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu)
 {
     GuiCall call;
     BOOL adjusted = FALSE;
     RECT rect;
 
-    (void) bMenu;
-
     gui_gateway_enter(&call, GuiOpQuery);
 
     if (process_copy_in(&rect, lpRect, sizeof(rect))) {
         rect = gui_metrics_adjust(dwStyle, 0, rect);
+        if (bMenu) {
+            rect.top -= GUI_MENU_BAR_HEIGHT;
+        }
         adjusted = process_copy_out(lpRect, &rect, sizeof(rect)) ? TRUE : FALSE;
     }
 

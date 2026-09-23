@@ -55,6 +55,9 @@ typedef struct GuiWindow
     uint32_t id;
     /* A top-level window's menu, or 0. */
     uint32_t menu;
+    /* A dialog's base units, which MapDialogRect converts with; 0 for any other window. */
+    int32_t dialog_base_x;
+    int32_t dialog_base_y;
     /*
      * What a system class's procedure keeps about the window: a button's BST_*
      * state.

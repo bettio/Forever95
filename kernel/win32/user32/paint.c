@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "display.h"
+#include "gui_frame.h"
 #include "gui_paint.h"
 #include "gui_queue.h"
 #include "libk.h"
@@ -181,6 +182,14 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
         gui_paint_caption(surface, window, title, active, &visible);
     } else {
         gui_paint_frame(surface, window, title, active, &visible);
+        if (window->menu != 0) {
+            RECT frame_client = gui_frame_client(window->style, window->window);
+            RECT bar = {frame_client.left, frame_client.top, frame_client.right,
+                        frame_client.top + GUI_MENU_BAR_HEIGHT};
+
+            gui_paint_menu_bar(surface, &visible, bar,
+                               gui_menu_find(&user32_desktop()->menus, window->menu));
+        }
     }
     user32_draw_end();
 }

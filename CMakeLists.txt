@@ -191,6 +191,7 @@ if(FOREVER95_GUI)
         kernel/mm/device_map.c
         kernel/gui/gui_class.c
         kernel/gui/gui_dc.c
+        kernel/gui/gui_dialog.c
         kernel/gui/gui_gdi.c
         kernel/gui/gui_frame.c
         kernel/gui/gui_input.c

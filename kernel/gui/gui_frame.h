@@ -29,6 +29,9 @@ extern "C" {
 #define GUI_FRAME_DIALOG 3
 #define GUI_FRAME_BORDER 1
 
+/* SM_CYMENU: a menu bar, which takes its height from the client (Q18RES). */
+#define GUI_MENU_BAR_HEIGHT 19
+
 /* SM_CYCAPTION: an 18-pixel caption and the line below it. */
 #define GUI_FRAME_CAPTION 19
 #define GUI_FRAME_CAPTION_BAR 18

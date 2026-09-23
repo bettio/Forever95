@@ -62,6 +62,22 @@ typedef struct
 
 typedef struct
 {
+    uint32_t cbSize;
+    uint32_t style;
+    uint32_t lpfnWndProc;
+    int32_t cbClsExtra;
+    int32_t cbWndExtra;
+    uint32_t hInstance;
+    uint32_t hIcon;
+    uint32_t hCursor;
+    uint32_t hbrBackground;
+    uint32_t lpszMenuName;
+    uint32_t lpszClassName;
+    uint32_t hIconSm;
+} WNDCLASSEXA;
+
+typedef struct
+{
     uint32_t lpCreateParams;
     uint32_t hInstance;
     uint32_t hMenu;
@@ -120,6 +136,7 @@ _Static_assert(sizeof(MSG) == 28, "MSG is 28 bytes");
 _Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
 _Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
 _Static_assert(offsetof(WNDCLASSA, lpszClassName) == 36, "the class name is last");
+_Static_assert(sizeof(WNDCLASSEXA) == 48, "WNDCLASSEXA is 48 bytes");
 _Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");
 _Static_assert(offsetof(CREATESTRUCTA, cy) == 16, "the size comes before the position");
 _Static_assert(offsetof(CREATESTRUCTA, dwExStyle) == 44, "the extended style is last");
