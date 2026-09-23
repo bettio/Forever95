@@ -35,7 +35,8 @@
  * sequence. Pointers are never printed: a window is null, one of the names the
  * probe gave it, or "other", and a pointer argument is "set" or "null".
  * Mouse messages depend on where the pointer happens to be, so they are left
- * out of traces and only counted.
+ * out of traces and only counted, unless a probe that places the pointer
+ * itself asks for them with probe_trace_mouse().
  *
  * No line exceeds 120 characters and none contains ';'.
  */
@@ -93,6 +94,14 @@ void probe_phase(const char *name);
  * arguments decoded; the rest are printed in hex.
  */
 void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+
+/**
+ * @brief Trace mouse messages too, from now on, instead of only counting them.
+ *
+ * Only a probe that puts the pointer where it wants it with mouse_event can
+ * expect the same mouse messages on every run.
+ */
+void probe_trace_mouse(int enabled);
 
 /** @brief Trace a WndProc's return value for the message just handled. */
 void probe_result(UINT message, LRESULT result);

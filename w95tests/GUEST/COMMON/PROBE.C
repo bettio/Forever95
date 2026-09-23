@@ -48,6 +48,7 @@ static ProbeOrder probe_order[PROBE_ORDER_CAP];
 static DWORD probe_order_len;
 static int probe_order_overflow;
 static DWORD probe_mouse;
+static int probe_mouse_traced;
 static const void *probe_last_create;
 
 static void probe_putc(char value)
@@ -317,6 +318,11 @@ void probe_phase(const char *name)
     probe_order_overflow = 0;
 }
 
+void probe_trace_mouse(int enabled)
+{
+    probe_mouse_traced = enabled;
+}
+
 static int probe_is_mouse(UINT message)
 {
     if (message == WM_SETCURSOR || message == WM_MOUSEACTIVATE || message == WM_NCHITTEST) {
@@ -356,6 +362,16 @@ static void probe_put_message(UINT message)
     }
 }
 
+static int probe_is_ctlcolor(UINT message)
+{
+    return message >= 0x0132 && message <= 0x0138;
+}
+
+static void probe_lparam_point(LPARAM lparam)
+{
+    probe_point("pt", (long) (short) LOWORD(lparam), (long) (short) HIWORD(lparam));
+}
+
 static void probe_generic(WPARAM wparam, LPARAM lparam)
 {
     probe_key("w");
@@ -392,7 +408,7 @@ static void probe_create_struct(const CREATESTRUCTA *create)
 
 void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
-    if (probe_is_mouse(message)) {
+    if (!probe_mouse_traced && probe_is_mouse(message)) {
         probe_mouse++;
         return;
     }
@@ -491,8 +507,52 @@ void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lpa
             probe_u32("w", (DWORD) wparam);
             break;
 
+        case WM_NCHITTEST:
+            probe_lparam_point(lparam);
+            break;
+
+        case WM_SETCURSOR:
+        case WM_MOUSEACTIVATE:
+            probe_window("w", (HWND) wparam);
+            probe_s32("hit", (long) (short) LOWORD(lparam));
+            probe_key("msg");
+            probe_put_message(HIWORD(lparam));
+            break;
+
+        case WM_PARENTNOTIFY:
+            probe_key("event");
+            probe_put_message(LOWORD(wparam));
+            probe_u32("id", (DWORD) HIWORD(wparam));
+            if (LOWORD(wparam) == WM_CREATE || LOWORD(wparam) == WM_DESTROY) {
+                probe_window("l", (HWND) lparam);
+            } else {
+                probe_lparam_point(lparam);
+            }
+            break;
+
+        case WM_COMMAND:
+            probe_u32("id", (DWORD) LOWORD(wparam));
+            probe_u32("code", (DWORD) HIWORD(wparam));
+            probe_window("l", (HWND) lparam);
+            break;
+
+        case 0x0215: /* WM_CAPTURECHANGED, newer than these headers */
+            probe_window("l", (HWND) lparam);
+            break;
+
         default:
-            probe_generic(wparam, lparam);
+            if (probe_is_ctlcolor(message)) {
+                probe_set("dc", (const void *) wparam);
+                probe_window("l", (HWND) lparam);
+            } else if (message >= WM_MOUSEFIRST && message <= WM_MOUSELAST) {
+                probe_u32("keys", (DWORD) wparam);
+                probe_lparam_point(lparam);
+            } else if (message >= WM_NCMOUSEMOVE && message <= 0x00A9) {
+                probe_s32("hit", (long) (short) LOWORD(wparam));
+                probe_lparam_point(lparam);
+            } else {
+                probe_generic(wparam, lparam);
+            }
             break;
     }
     probe_write();
@@ -500,12 +560,17 @@ void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lpa
 
 void probe_result(UINT message, LRESULT result)
 {
-    if (probe_is_mouse(message)) {
+    if (!probe_mouse_traced && probe_is_mouse(message)) {
         return;
     }
     probe_trace_head('R');
     probe_put_message(message);
-    probe_hex("r", (DWORD) result);
+    /* A control's colour answer is a brush, whose value is the system's. */
+    if (probe_is_ctlcolor(message)) {
+        probe_set("r", (const void *) result);
+    } else {
+        probe_hex("r", (DWORD) result);
+    }
     probe_write();
 }
 
@@ -536,11 +601,16 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0015, "SYSCOLORCHANGE"},
     {0x0018, "SHOWWINDOW"},
     {0x001C, "ACTIVATEAPP"},
+    {0x0020, "SETCURSOR"},
+    {0x0021, "MOUSEACTIVATE"},
     {0x001F, "CANCELMODE"},
     {0x0022, "CHILDACTIVATE"},
     {0x0024, "GETMINMAXINFO"},
     {0x0026, "PAINTICON"},
     {0x0027, "ICONERASEBKGND"},
+    {0x0028, "NEXTDLGCTL"},
+    {0x0030, "SETFONT"},
+    {0x0031, "GETFONT"},
     {0x0046, "WINDOWPOSCHANGING"},
     {0x0047, "WINDOWPOSCHANGED"},
     {0x007B, "CONTEXTMENU"},
@@ -551,18 +621,41 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0081, "NCCREATE"},
     {0x0082, "NCDESTROY"},
     {0x0083, "NCCALCSIZE"},
+    {0x0084, "NCHITTEST"},
     {0x0085, "NCPAINT"},
     {0x0086, "NCACTIVATE"},
     {0x0087, "GETDLGCODE"},
     {0x0088, "SYNCPAINT"},
+    {0x00A0, "NCMOUSEMOVE"},
+    {0x00A1, "NCLBUTTONDOWN"},
+    {0x00A2, "NCLBUTTONUP"},
+    {0x00A3, "NCLBUTTONDBLCLK"},
+    {0x00F0, "BM_GETCHECK"},
+    {0x00F1, "BM_SETCHECK"},
+    {0x00F2, "BM_GETSTATE"},
+    {0x00F3, "BM_SETSTATE"},
+    {0x00F4, "BM_SETSTYLE"},
     {0x0100, "KEYDOWN"},
     {0x0101, "KEYUP"},
     {0x0102, "CHAR"},
+    {0x0111, "COMMAND"},
     {0x0112, "SYSCOMMAND"},
     {0x0113, "TIMER"},
     {0x0116, "INITMENU"},
     {0x011F, "MENUSELECT"},
     {0x0121, "ENTERIDLE"},
+    {0x0132, "CTLCOLORMSGBOX"},
+    {0x0133, "CTLCOLOREDIT"},
+    {0x0134, "CTLCOLORLISTBOX"},
+    {0x0135, "CTLCOLORBTN"},
+    {0x0136, "CTLCOLORDLG"},
+    {0x0137, "CTLCOLORSCROLLBAR"},
+    {0x0138, "CTLCOLORSTATIC"},
+    {0x0200, "MOUSEMOVE"},
+    {0x0201, "LBUTTONDOWN"},
+    {0x0202, "LBUTTONUP"},
+    {0x0203, "LBUTTONDBLCLK"},
+    {0x0210, "PARENTNOTIFY"},
     {0x0215, "CAPTURECHANGED"},
     {0x0231, "ENTERSIZEMOVE"},
     {0x0232, "EXITSIZEMOVE"},
