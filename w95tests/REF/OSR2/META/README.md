@@ -27,14 +27,23 @@ differ from the captured ones only in their link timestamp and were not
 substituted; their 58 results matched the captured ones, apart from the
 machine-dependent notes of M09MEMST (free memory) and T01THRD (a thread id).
 
-A probe's output is a trace, not a check (`DOC/TESTFMT.MD`). Q09EXPOS reports
-`FAIL exit=3`: some of its `order` lines, which pack sixteen messages after a
-long phase name, ran past the writer's 120-character limit and were cut. The
-per-message lines above them are complete and contiguous, so nothing was lost;
-only the summary lines are short.
-The writer now wraps an order line early instead; the lines that already
-fitted come out as before. The reference above predates that change and
-stays as it was captured until the probe is run again.
+A probe's output is a trace, not a check (`DOC/TESTFMT.MD`). Q09EXPOS first
+reported `FAIL exit=3`: some of its `order` lines, which packed sixteen
+messages after a long phase name, ran past the writer's 120-character limit
+and were cut. The writer now wraps an order line early instead.
+
+## The Q probes (third capture)
+
+Q10CHILD, Q11CLICK and Q12BUTN were built and run, and Q09EXPOS again with the
+wrapping writer. Those four binaries, their maps and their results replace or
+join the ones above; every other rebuilt binary was again left out. All 70
+automatic tests passed. The other results matched the captured ones apart from
+notes that depend on the run: handle values, the junk IsWindow returns, timer
+intervals, free memory and a thread id.
+
+Q11CLICK and Q12BUTN place the pointer themselves with `mouse_event`, in
+absolute coordinates, so the run was made with the host's pointer kept out of
+the guest's window.
 
 ## Reproducibility
 

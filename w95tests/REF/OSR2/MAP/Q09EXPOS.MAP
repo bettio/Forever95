@@ -1,14 +1,14 @@
  Q09EXPOS
 
- Timestamp is 6ab1bfb1 (Tue Sep 22 00:37:21 2026)
+ Timestamp is 6ab39c91 (Wed Sep 23 10:32:01 2026)
 
  Preferred load address is 00400000
 
  Start         Length     Name                   Class
- 0001:00000000 00001cfcH .text                   CODE
- 0002:00000000 00000928H .bss                    DATA
- 0003:00000000 000001c9H .rdata                  DATA
- 0004:00000000 0000054eH .data                   DATA
+ 0001:00000000 00001f1cH .text                   CODE
+ 0002:00000000 0000092cH .bss                    DATA
+ 0003:00000000 000002a9H .rdata                  DATA
+ 0004:00000000 0000070aH .data                   DATA
  0005:00000000 00000028H .idata$2                DATA
  0005:00000028 00000014H .idata$3                DATA
  0005:0000003c 00000070H .idata$4                DATA
@@ -30,18 +30,19 @@
  0001:00000ca7       _probe_set                 00401ca7 f PROBE.OBJ
  0001:00000ce1       _probe_end                 00401ce1 f PROBE.OBJ
  0001:00000cf1       _probe_name_window         00401cf1 f PROBE.OBJ
- 0001:00000e9f       _probe_phase               00401e9f f PROBE.OBJ
- 0001:000011da       _probe_trace               004021da f PROBE.OBJ
- 0001:000016b9       _probe_result              004026b9 f PROBE.OBJ
- 0001:00001709       _probe_message_name        00402709 f PROBE.OBJ
- 0001:0000175e       _probe_check               0040275e f PROBE.OBJ
- 0001:00001798       _probe_zero                00402798 f PROBE.OBJ
- 0001:0000188b       _probe_has_argument        0040288b f PROBE.OBJ
- 0001:000018bb       _probe_argument_hex        004028bb f PROBE.OBJ
- 0001:00001981       _probe_exit                00402981 f PROBE.OBJ
- 0001:000019c8       _probe_finish              004029c8 f PROBE.OBJ
- 0001:00001ad0       _probe_format_hex          00402ad0 f PROBESP.OBJ
- 0001:00001b2c       _probe_spawn_self          00402b2c f PROBESP.OBJ
+ 0001:00000eb0       _probe_phase               00401eb0 f PROBE.OBJ
+ 0001:00000ee6       _probe_trace_mouse         00401ee6 f PROBE.OBJ
+ 0001:00001260       _probe_trace               00402260 f PROBE.OBJ
+ 0001:000018ab       _probe_result              004028ab f PROBE.OBJ
+ 0001:00001932       _probe_message_name        00402932 f PROBE.OBJ
+ 0001:00001987       _probe_check               00402987 f PROBE.OBJ
+ 0001:000019c1       _probe_zero                004029c1 f PROBE.OBJ
+ 0001:00001ab4       _probe_has_argument        00402ab4 f PROBE.OBJ
+ 0001:00001ae4       _probe_argument_hex        00402ae4 f PROBE.OBJ
+ 0001:00001baa       _probe_exit                00402baa f PROBE.OBJ
+ 0001:00001bf1       _probe_finish              00402bf1 f PROBE.OBJ
+ 0001:00001cf0       _probe_format_hex          00402cf0 f PROBESP.OBJ
+ 0001:00001d4c       _probe_spawn_self          00402d4c f PROBESP.OBJ
  0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00406000   kernel32:KERNEL32.dll
  0005:00000014       USER32_IMPORT_DESCRIPTOR   00406014   user32:USER32.dll
  0005:00000028       NULL_IMPORT_DESCRIPTOR     00406028   kernel32:KERNEL32.dll
@@ -90,12 +91,14 @@
  0001:00000a0f       _probe_window_name         00401a0f f PROBE.OBJ
  0001:00000a7f       _probe_put_value           00401a7f f PROBE.OBJ
  0001:00000d79       _probe_write_order         00401d79 f PROBE.OBJ
- 0001:00000ed5       _probe_is_mouse            00401ed5 f PROBE.OBJ
- 0001:00000f5a       _probe_trace_head          00401f5a f PROBE.OBJ
- 0001:00000fc8       _probe_put_message         00401fc8 f PROBE.OBJ
- 0001:0000104d       _probe_generic             0040204d f PROBE.OBJ
- 0001:0000108a       _probe_create_struct       0040208a f PROBE.OBJ
- 0001:000017d6       _probe_find_argument       004027d6 f PROBE.OBJ
+ 0001:00000ef9       _probe_is_mouse            00401ef9 f PROBE.OBJ
+ 0001:00000f7e       _probe_trace_head          00401f7e f PROBE.OBJ
+ 0001:00000fec       _probe_put_message         00401fec f PROBE.OBJ
+ 0001:00001071       _probe_is_ctlcolor         00402071 f PROBE.OBJ
+ 0001:000010a7       _probe_lparam_point        004020a7 f PROBE.OBJ
+ 0001:000010d3       _probe_generic             004020d3 f PROBE.OBJ
+ 0001:00001110       _probe_create_struct       00402110 f PROBE.OBJ
+ 0001:000019ff       _probe_find_argument       004029ff f PROBE.OBJ
  0001:00000000       _q09_create                00401000 f Q09EXPOS.OBJ
  0001:00000047       _q09_show                  00401047 f Q09EXPOS.OBJ
  0001:00000078       _q09_top                   00401078 f Q09EXPOS.OBJ
@@ -104,12 +107,14 @@
  0001:0000032e       _q09_proc@16               0040132e f Q09EXPOS.OBJ
  0001:000004eb       _q09_loop                  004014eb f Q09EXPOS.OBJ
 
-FIXUPS: 1716 2a fffffac0 20 1e 8 4e 37 b4 25 11 11 11 8 43 3a 12 8 7 a2
-FIXUPS: 1567 d 7c 14 14 1b 7 d 11 19 43 22 10 13 119d 33 c4 d 13 8 29 d
-FIXUPS: 29fe 8 14 e 1a 26 e d e 19 8 ffffe5a4 2e 16 8 61 9 29 a 1e 14 18
-FIXUPS: 119b 34 10a8 21 17 29 1b 1b 14 16 1b 16 16 22 26 16 11 16 28 16
-FIXUPS: 2458 21 16 16 11 20 16 15 1af 14 17 c 11 8 fffff888 e a c a 20
-FIXUPS: 1fef 2c 13 13 18 c d c 26 1b 14 14 8 a 21 17 28 19 13 14 2d 22
-FIXUPS: 224c c a c fffff9a0 f a f 17 c a c 17 c 9 17 23 13 c3 a e a c a
-FIXUPS: 1e0f 13 15 13 1f a e d 8 10 c1 a d03 e ffffeb3f 2e 59 24 e 11 48
-FIXUPS: 18f0 e 7c 73 c a c1 16 4a a c 17 c 17 c 17 c 17 c 17 e a f
+FIXUPS: 13b5 11 11 8 43 3a 12 8 7 a2 48 d 7c 14 14 1b 7 d 11 19 43 22 10
+FIXUPS: 16f9 1d 2a 14e7 8 14 e 1a 26 e d e 19 8 ffffe37b 2e 16 8 61 9 29
+FIXUPS: 113f 1e 14 18 12 34 31 20 1e 8 4e 37 b4 25 1258 19 33 11 1b 19
+FIXUPS: 269e 16 11 19 11 30 c 31 c 15 125 21 17 c c 19 16 8 196 33 c4 d
+FIXUPS: 2bd6 8 29 d fffff6ed 9 21 17 29 1b 1b 14 16 1b 16 16 22 26 16 11
+FIXUPS: 2497 28 16 16 21 16 16 11 20 16 11 16 12 d 14 12 fffff9c1 e a c
+FIXUPS: 1fda 20 19 2c 13 13 62 18 c d c 26 1b 14 14 8 a 21 17 28 19 13
+FIXUPS: 221f 2d 2f 64 c a fffff919 f a f 17 c a c 17 c 9 17 23 13 c3 a
+FIXUPS: 1dc3 a c a 3d 13 15 13 1f a e d 8 10 d4 a eff e ffffe91f 2e 59
+FIXUPS: 186c e 11 48 1d e 7c 73 c a c1 16 4a a c 17 c 17 c 17 c 17 c 17
+FIXUPS: 1beb a f
