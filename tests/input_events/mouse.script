@@ -1,0 +1,12 @@
+# A move each way, then each button pressed and released.
+move 10 0
+move -7 0
+move 0 5
+move 0 -12
+click left
+click right
+click middle
+# A button held across a move, as a drag would.
+press left
+move 3 4
+release left

@@ -1,0 +1,13 @@
+# A letter, the same letter shifted, and each modifier on its own.
+tap a
+tap shift a
+tap ctrl
+tap ctrl_r
+tap alt
+tap alt_r
+# Extended keys, and Enter against keypad Enter.
+tap left
+tap right
+tap ret
+tap kp_enter
+tap backspace

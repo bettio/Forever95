@@ -1,0 +1,13 @@
+=move dx=10 dy=0
+=move dx=-7 dy=0
+=move dx=0 dy=5
+=move dx=0 dy=-12
+=button left down
+=button left up
+=button right down
+=button right up
+=button middle down
+=button middle up
+=button left down
+=move dx=3 dy=4
+=button left up

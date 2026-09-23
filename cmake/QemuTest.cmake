@@ -43,9 +43,14 @@
 # (ADR-070). GOLDEN_MISMATCH expects the screenshot to differ from that hash
 # and nothing else to fail. A test with SCREENDUMP takes no ALSO_CPU twin,
 # which would write the same file.
+#
+# INPUT_SCRIPT names a file of keys, moves and clicks. The harness injects it
+# through QMP when the guest prints INPUT_READY, then sends a byte on the
+# serial line (ADR-081). EVENTS_EXACT holds the guest's INPUT_EVENT lines to
+# a file of them, in order, as STDOUT_EXACT does for program output.
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;EVENTS_EXACT"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -96,6 +101,12 @@ function(forever95_add_qemu_test)
         foreach(pattern IN LISTS TEST_STDOUT_SKIP)
             list(APPEND harness_args --stdout-skip "${pattern}")
         endforeach()
+    endif()
+    if(TEST_INPUT_SCRIPT)
+        list(APPEND harness_args --input-script "${TEST_INPUT_SCRIPT}")
+    endif()
+    if(TEST_EVENTS_EXACT)
+        list(APPEND harness_args --events-exact "${TEST_EVENTS_EXACT}")
     endif()
     if(TEST_SCREENDUMP)
         list(APPEND harness_args

@@ -3811,6 +3811,32 @@ if(FOREVER95_GUI)
         REJECT
             "BOOT_FAILED:"
             "CPU_EXCEPTION:")
+
+    # Keys and mouse steps injected through QMP come back as generic events,
+    # each in order and nothing else: QEMU's keyboard speaks set 2, so this
+    # also shows the controller's translation to set 1 is on.
+    foreach(device IN ITEMS keyboard mouse)
+        forever95_add_qemu_test(
+            NAME input.${device}
+            SUITE input.events
+            APP "${FOREVER95_MODULE_PROBE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/${device}.script"
+            EVENTS_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/${device}.events"
+            LABELS "input"
+            ALSO_CPU 486
+            EXPECT
+                "INPUT_READY:"
+                "CHECK: input_events PASS"
+                "CHECK: input_dropped PASS"
+                "CHECK: input_keyboard_in_step PASS"
+                "CHECK: input_mouse_in_step PASS"
+                "CHECK: input_timestamps PASS"
+                "CHECK: input_kernel_ticks PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "FAIL"
+                "CPU_EXCEPTION:")
+    endforeach()
 endif()
 
 # The window system (ADR-072 onwards): only a GUI build has one.

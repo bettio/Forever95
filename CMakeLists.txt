@@ -237,7 +237,8 @@ target_include_directories(kernel.elf PRIVATE kernel/test)
 if(FOREVER95_GUI)
     target_sources(kernel.elf PRIVATE
         kernel/test/gfx_scene.c
-        kernel/test/gfx_suites.c)
+        kernel/test/gfx_suites.c
+        kernel/test/input_suites.c)
 endif()
 
 # dev-serial: no test controller linked at all (ADR-063).

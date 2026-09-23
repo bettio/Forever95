@@ -47,6 +47,7 @@
 
 #ifdef CONFIG_GUI
 #include "gfx_suites.h"
+#include "input_suites.h"
 
 #ifdef CONFIG_GUI
 #include "display.h"
@@ -6614,8 +6615,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, false);
     } else if (strcmp(name, GUI_FRAME_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, true);
-    } else {
-        gfx_suites_run(name, context);
+    } else if (!gfx_suites_run(name, context)) {
+        input_suites_run(name, context);
     }
 #endif
 

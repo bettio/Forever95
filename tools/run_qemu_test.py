@@ -38,6 +38,11 @@ FRAME_HASH_LINE = re.compile(r"GUI_FRAME_HASH: scene=(\S+) fmt=rgb24 w=(\d+) h=(
 FRAME_READY_LINE = re.compile(r"GUI_FRAME_READY: scene=(\S+)")
 GOLDEN_MISMATCH = "screendump does not match the golden hash"
 
+# The guest's input protocol (ADR-081): it says it is ready, the host injects
+# the script through QMP and then sends one byte on the serial line.
+INPUT_READY_MARKER = "INPUT_READY:"
+EVENT_PREFIX = "INPUT_EVENT: "
+
 
 def build_command(args):
     command = [
@@ -73,7 +78,7 @@ def build_command(args):
 
 
 class Qmp:
-    """Just enough of the QEMU Machine Protocol to take a screenshot."""
+    """Just enough of the QEMU Machine Protocol to take a screenshot and inject input."""
 
     def __init__(self, path, deadline):
         while True:
@@ -123,7 +128,64 @@ def take_screendump(process, qmp_socket, path, deadline):
     process.stdin.flush()
 
 
-def run_guest(command, timeout, screendump=None, qmp_socket=None):
+def key_event(qcode, down):
+    return {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": qcode}}}
+
+
+def button_event(button, down):
+    return {"type": "btn", "data": {"down": down, "button": button}}
+
+
+def read_input_script(path):
+    """Return one input-send-event batch per script step.
+
+    Each line is a verb and its arguments; '#' starts a comment:
+      down QCODE / up QCODE / tap QCODE...   keys, by QEMU qcode; tap presses
+                                            them in order and releases them
+                                            in reverse, as a chord
+      move DX DY                            relative motion, y down
+      press BUTTON / release BUTTON / click BUTTON
+    """
+    batches = []
+    for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        words = raw.split("#", 1)[0].split()
+        if not words:
+            continue
+        verb, rest = words[0], words[1:]
+        if verb in ("down", "up") and len(rest) == 1:
+            batches.append([key_event(rest[0], verb == "down")])
+        elif verb == "tap" and rest:
+            batches += [[key_event(key, True)] for key in rest]
+            batches += [[key_event(key, False)] for key in reversed(rest)]
+        elif verb == "move" and len(rest) == 2:
+            batches.append([{"type": "rel", "data": {"axis": "x", "value": int(rest[0])}},
+                            {"type": "rel", "data": {"axis": "y", "value": int(rest[1])}}])
+        elif verb in ("press", "release") and len(rest) == 1:
+            batches.append([button_event(rest[0], verb == "press")])
+        elif verb == "click" and len(rest) == 1:
+            batches += [[button_event(rest[0], True)], [button_event(rest[0], False)]]
+        else:
+            raise ValueError(f"{path}:{number}: cannot read: {raw}")
+    return batches
+
+
+def inject_input(process, qmp_socket, batches, deadline):
+    """Send the script once the guest is ready, then tell it the input is complete.
+
+    Each batch is one input-send-event, which QEMU follows with a sync, so a
+    mouse step becomes a packet of its own.
+    """
+    qmp = Qmp(qmp_socket, deadline)
+    try:
+        for events in batches:
+            qmp.execute("input-send-event", {"events": events})
+    finally:
+        qmp.close()
+    process.stdin.write(b"\n")
+    process.stdin.flush()
+
+
+def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None):
     """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
@@ -134,7 +196,7 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None):
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        stdin=subprocess.PIPE if screendump else subprocess.DEVNULL,
+        stdin=subprocess.PIPE if screendump or input_batches is not None else subprocess.DEVNULL,
     )
 
     chunks = []
@@ -142,6 +204,7 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None):
 
     def drain():
         captured = False
+        injected = False
         for chunk in iter(lambda: process.stdout.read1(4096), b""):
             chunks.append(chunk)
             if screendump and not captured and FRAME_READY_MARKER.encode() in b"".join(chunks):
@@ -150,6 +213,13 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None):
                     take_screendump(process, qmp_socket, screendump, deadline)
                 except (OSError, RuntimeError, ValueError) as error:
                     screendump_errors.append(f"screendump failed: {error}")
+            if (input_batches is not None and not injected
+                    and INPUT_READY_MARKER.encode() in b"".join(chunks)):
+                injected = True
+                try:
+                    inject_input(process, qmp_socket, input_batches, deadline)
+                except (OSError, RuntimeError, ValueError) as error:
+                    screendump_errors.append(f"input injection failed: {error}")
 
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
@@ -243,7 +313,8 @@ def check_screendump(output, path, golden):
 STDOUT_PREFIX = "APP_STDOUT: "
 
 
-def check_stdout(output, expected_path, skips):
+def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="program",
+                 reference="Windows 95 printed"):
     """Hold the program's output lines to a file of them, in order.
 
     Each line of the file is "=" and the whole line, or "^" and a prefix the
@@ -253,22 +324,22 @@ def check_stdout(output, expected_path, skips):
     not be there at all; this can.
     """
     patterns = [re.compile(skip) for skip in skips]
-    actual = [line[len(STDOUT_PREFIX):] for line in output.splitlines()
-              if line.startswith(STDOUT_PREFIX)]
+    actual = [line[len(prefix):] for line in output.splitlines()
+              if line.startswith(prefix)]
     actual = [line for line in actual if not any(p.search(line) for p in patterns)]
     wanted = Path(expected_path).read_text(encoding="latin-1").splitlines()
 
     for index, line in enumerate(wanted):
         if index >= len(actual):
-            return [f"program output ended at line {index + 1}, before: {line[1:]}"]
+            return [f"{source} output ended at line {index + 1}, before: {line[1:]}"]
         matched = actual[index].startswith(line[1:]) if line.startswith("^") \
             else actual[index] == line[1:]
         if not matched:
-            return [f"program output line {index + 1} is: {actual[index]}",
-                    f"where Windows 95 printed: {line[1:]}"]
+            return [f"{source} output line {index + 1} is: {actual[index]}",
+                    f"where {reference}: {line[1:]}"]
 
     if len(actual) > len(wanted):
-        return [f"program output has a line past the reference: {actual[len(wanted)]}"]
+        return [f"{source} output has a line past the reference: {actual[len(wanted)]}"]
 
     return []
 
@@ -337,6 +408,11 @@ def main():
                         help="the program's APP_STDOUT lines, in order and nothing else")
     parser.add_argument("--stdout-skip", action="append", default=[], metavar="REGEX",
                         help="program lines that --stdout-exact leaves out (repeatable)")
+    parser.add_argument("--input-script", metavar="FILE",
+                        help="input to inject through QMP once the guest prints "
+                             f"{INPUT_READY_MARKER}")
+    parser.add_argument("--events-exact", metavar="FILE",
+                        help="the guest's INPUT_EVENT lines, in order and nothing else")
     parser.add_argument("--done-marker", default=PASS_MARKER,
                         help="what the guest prints when it has finished well; a "
                              "kernel without the test controller has no verdict "
@@ -349,20 +425,28 @@ def main():
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
 
+    input_batches = None
+    if args.input_script:
+        try:
+            input_batches = read_input_script(args.input_script)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+
     socket_dir = None
     args.qmp_socket = None
-    if args.screendump:
+    if args.screendump or input_batches is not None:
         # A Unix socket path is short, which a build tree's path may not be.
         socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
         args.qmp_socket = os.path.join(socket_dir, "qmp.sock")
+    if args.screendump:
         screendump = Path(args.screendump)
         screendump.parent.mkdir(parents=True, exist_ok=True)
         screendump.unlink(missing_ok=True)
 
     command = build_command(args)
     try:
-        output, timed_out, failures = run_guest(command, args.timeout,
-                                                args.screendump, args.qmp_socket)
+        output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
+                                                args.qmp_socket, input_batches)
     finally:
         if socket_dir:
             for name in os.listdir(socket_dir):
@@ -390,6 +474,13 @@ def main():
 
     if args.stdout_exact:
         failures += check_stdout(output, args.stdout_exact, args.stdout_skip)
+
+    if input_batches is not None and INPUT_READY_MARKER not in output:
+        failures.append(f"missing {INPUT_READY_MARKER}")
+
+    if args.events_exact:
+        failures += check_stdout(output, args.events_exact, [], EVENT_PREFIX, "input event",
+                                 "the expected file has")
 
     if args.expect_golden_mismatch:
         if failures == [GOLDEN_MISMATCH]:
