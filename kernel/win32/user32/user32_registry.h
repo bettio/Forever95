@@ -21,6 +21,9 @@ extern "C" {
  * which the posted queue and the update region cannot be tested without
  * (ADR-072). TG23 added what two processes' windows are tested with:
  * IsWindow, GetWindowRect, GetTopWindow and MoveWindow (Q08SCOPE, Q09EXPOS).
+ * SetWindowTextA and mouse_event came with the controls and the clicks
+ * (U07BCMD, Q11CLICK), and GetFocus, SetFocus, GetKeyState and keybd_event
+ * with the keyboard (Q13KEYS).
  *
  * A name's position is its index in USER32's syscall namespace, baked into
  * its thunk, so names are only ever appended.
@@ -49,7 +52,11 @@ extern "C" {
     X(GetTopWindow, 4)                                                                             \
     X(MoveWindow, 24)                                                                              \
     X(SetWindowTextA, 8)                                                                           \
-    X(mouse_event, 20)
+    X(mouse_event, 20)                                                                             \
+    X(GetFocus, 0)                                                                                 \
+    X(SetFocus, 4)                                                                                 \
+    X(GetKeyState, 4)                                                                              \
+    X(keybd_event, 16)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

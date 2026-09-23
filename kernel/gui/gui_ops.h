@@ -61,7 +61,11 @@ typedef enum
     X(GuiOpMoveWindow, GuiClassSyncMutation | GuiClassClientCallback)                              \
     X(GuiOpSetWindowText, GuiClassSyncMutation | GuiClassClientCallback)                           \
     X(GuiOpClassProcedure, GuiClassSyncMutation | GuiClassClientCallback)                          \
-    X(GuiOpMouseEvent, GuiClassAsyncPost)
+    X(GuiOpMouseEvent, GuiClassAsyncPost)                                                          \
+    X(GuiOpGetFocus, GuiClassSyncQuery)                                                            \
+    X(GuiOpSetFocus, GuiClassSyncMutation | GuiClassClientCallback)                                \
+    X(GuiOpGetKeyState, GuiClassSyncQuery)                                                         \
+    X(GuiOpKeybdEvent, GuiClassAsyncPost)
 
 #define GUI_OP_ENUM(op, classes) op,
 

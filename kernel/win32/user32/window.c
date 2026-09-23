@@ -465,6 +465,56 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
+ * The focus as the caller's thread sees it: its own window's, or none when
+ * another thread's window has it, as each Windows 95 queue has its own.
+ */
+DWORD WINAPI u32_GetFocus(void)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGetFocus);
+
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(state->focus);
+    DWORD focus = window != NULL && window->owner_tid == call.context.tid ? state->focus : 0;
+
+    gui_gateway_leave(&call);
+
+    return focus;
+}
+
+/*
+ * The window that had the focus is told first, naming the new one, then the
+ * new one, naming the old; NULL takes the focus from everything (Q13KEYS,
+ * no_focus, kid, button). Only the caller's own windows can be given it,
+ * and giving it to a window in an inactive top-level window does not
+ * activate that one (PROVISIONAL). The answer is the window that had it,
+ * if it was the caller's.
+ */
+DWORD WINAPI u32_SetFocus(DWORD hWnd)
+{
+    GuiCall call;
+    DWORD previous = 0;
+
+    gui_gateway_enter(&call, GuiOpSetFocus);
+
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *had_focus = user32_window(state->focus);
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (hWnd == 0 || (window != NULL && window->owner_tid == call.context.tid)) {
+        if (had_focus != NULL && had_focus->owner_tid == call.context.tid) {
+            previous = state->focus;
+        }
+        user32_set_focus(&call, hWnd);
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+/*
  * What ShowWindow sends a hidden window it shows, in Windows 95's order
  * (Q01CREAT). WM_QUERYNEWPALETTE comes from a palette display, which the
  * reference machine had; it is sent as it was, and DefWindowProcA ignores it.

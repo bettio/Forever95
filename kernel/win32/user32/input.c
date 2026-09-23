@@ -410,6 +410,61 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
     gui_gateway_leave(&call);
 }
 
+/* keybd_event's flags. */
+#define KEYEVENTF_EXTENDEDKEY 0x0001U
+#define KEYEVENTF_KEYUP 0x0002U
+
+/*
+ * What a program says a key did goes into the machine's input ring, as the
+ * keyboard's own reports do, and comes out at the next safe point the same
+ * way. The key is the one its virtual key names; the scan code the program
+ * gave, extended if it said so, is what the message's lParam carries, as
+ * Windows 95's did (Q13KEYS). A virtual key no key on the keyboard gives is
+ * dropped.
+ */
+void WINAPI u32_keybd_event(DWORD bVk, DWORD bScan, DWORD dwFlags, DWORD dwExtraInfo)
+{
+    GuiCall call;
+    InputEvent event;
+
+    (void) dwExtraInfo;
+    gui_gateway_enter(&call, GuiOpKeybdEvent);
+
+    uint16_t usage = gui_keyboard_usage(bVk & 0xFFU);
+
+    if (usage != 0) {
+        memset(&event, 0, sizeof(event));
+        event.type = InputKey;
+        event.u.key.usage = usage;
+        event.u.key.scan = (uint16_t) (bScan & 0xFFU);
+        if ((dwFlags & KEYEVENTF_EXTENDEDKEY) != 0) {
+            event.u.key.scan |= 0xE000U;
+        }
+        event.u.key.pressed = (dwFlags & KEYEVENTF_KEYUP) != 0 ? 0 : 1;
+        produce(&event);
+    }
+
+    gui_gateway_leave(&call);
+}
+
+/*
+ * A key as the caller has seen it, from the messages it has retrieved: the
+ * top bit while it is down, the low bit its toggle, as a SHORT (Q13KEYS).
+ */
+LONG WINAPI u32_GetKeyState(LONG nVirtKey)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGetKeyState);
+
+    uint8_t state = user32_desktop()->key_state[(uint32_t) nVirtKey & 0xFFU];
+    LONG answer = (LONG) (int8_t) state;
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 void user32_pointer_moved_under(void)
 {
     User32Desktop *state = user32_desktop();
