@@ -1,0 +1,40 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q20MENU's menus, shaped like the Calculator's: a class menu of three
+ * popups with a grayed item, a checked item and separators, and a popup menu
+ * of its own for TrackPopupMenuEx.
+ */
+
+Q20MENU MENU
+BEGIN
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Copy\tCtrl+C", 300
+        MENUITEM "&Paste\tCtrl+V", 301, GRAYED
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Scientific", 310
+        MENUITEM "S&tandard", 311, CHECKED
+        MENUITEM SEPARATOR
+        MENUITEM "&Digit grouping", 312
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Help Topics", 320
+        MENUITEM SEPARATOR
+        MENUITEM "&About Q20", 321
+    END
+END
+
+4 MENU
+BEGIN
+    POPUP ""
+    BEGIN
+        MENUITEM "&What's This?", 330
+        MENUITEM "&Second", 331
+    END
+END
