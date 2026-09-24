@@ -920,6 +920,37 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
     thread_exit();
 }
 
+__attribute__((noreturn)) void process_raise(uint32_t code)
+{
+    const Thread *thread = thread_current();
+
+    flush_output();
+
+    serial_write("USER_EXCEPTION: pid=");
+    serial_write_dec(process_id(current()));
+    serial_write(" tid=");
+    serial_write_dec(thread != NULL ? thread->tid : 0);
+    serial_write(" raised code=");
+    serial_write_hex8(code);
+    serial_putc('\n');
+
+    serial_write("PROCESS_EXIT: pid=");
+    serial_write_dec(process_id(current()));
+    serial_write(" reason=exception code=");
+    serial_write_hex8(code);
+    serial_putc('\n');
+
+    if (!current()->running) {
+        panic("an exception was raised with no process running");
+    }
+
+    current()->exit_code = code;
+    current()->faulted = true;
+    end(current());
+
+    thread_exit();
+}
+
 __attribute__((noreturn)) void process_unimplemented(const char *name)
 {
     flush_output();

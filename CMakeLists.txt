@@ -213,8 +213,10 @@ if(FOREVER95_GUI)
         kernel/win32/gdi32/text.c
         kernel/win32/gdi32/object.c
         kernel/win32/gdi32/draw.c
+        kernel/win32/user32/clipboard.c
         kernel/win32/user32/controls.c
         kernel/win32/user32/cursor.c
+        kernel/win32/user32/draw.c
         kernel/win32/user32/defproc.c
         kernel/win32/user32/gui_gateway.c
         kernel/win32/user32/input.c
@@ -225,6 +227,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/paint.c
         kernel/win32/user32/queue.c
         kernel/win32/user32/resource.c
+        kernel/win32/user32/system.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
         kernel/win32/user32/metrics.c

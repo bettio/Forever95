@@ -350,6 +350,10 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 
 /* What WM_GETDLGCODE answers, and what a dialog asks its window. */
 #define WM_GETDLGCODE 0x0087U
+#define WM_CUT 0x0300U
+#define WM_COPY 0x0301U
+#define WM_PASTE 0x0302U
+#define WM_CLEAR 0x0303U
 #define DLGC_WANTARROWS 0x0001U
 #define DLGC_WANTTAB 0x0002U
 #define DLGC_WANTALLKEYS 0x0004U

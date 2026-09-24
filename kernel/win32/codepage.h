@@ -51,6 +51,15 @@ bool codepage_from_unicode(uint32_t code_page, uint16_t character, uint8_t *byte
  */
 bool codepage_to_unicode(uint32_t code_page, uint8_t byte, uint16_t *character_out);
 
+/**
+ * @brief The capital a 1252 letter has, or the byte itself
+ *
+ * The case pairs of code page 1252, as CharUpperA and CompareStringA's
+ * NORM_IGNORECASE use them: ASCII, the accented letters, and the three pairs
+ * and the Y with diaeresis at 0x8A-0x9F (Q19DRAW).
+ */
+uint8_t codepage_upper_1252(uint8_t byte);
+
 #ifdef __cplusplus
 }
 #endif

@@ -88,7 +88,17 @@ extern "C" {
     X(GetDlgItem)                                                                                  \
     X(SetDlgItemTextA)                                                                             \
     X(CheckRadioButton)                                                                            \
-    X(CheckDlgButton)
+    X(CheckDlgButton)                                                                              \
+    X(FillRect)                                                                                    \
+    X(CharUpperA)                                                                                  \
+    X(MessageBeep)                                                                                 \
+    X(SetCursor)                                                                                   \
+    X(ShowCursor)                                                                                  \
+    X(WinHelpA)                                                                                    \
+    X(OpenClipboard)                                                                               \
+    X(CloseClipboard)                                                                              \
+    X(IsClipboardFormatAvailable)                                                                  \
+    X(GetClipboardData)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -136,6 +146,16 @@ BOOL WINAPI u32_SetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, const char *lpStrin
 BOOL WINAPI u32_CheckRadioButton(DWORD hDlg, LONG nIDFirstButton, LONG nIDLastButton,
                                  LONG nIDCheckButton);
 BOOL WINAPI u32_CheckDlgButton(DWORD hDlg, LONG nIDButton, DWORD uCheck);
+LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr);
+char *WINAPI u32_CharUpperA(char *lpsz);
+BOOL WINAPI u32_MessageBeep(DWORD uType);
+DWORD WINAPI u32_SetCursor(DWORD hCursor);
+LONG WINAPI u32_ShowCursor(BOOL bShow);
+BOOL WINAPI u32_WinHelpA(DWORD hWndMain, const char *lpszHelp, DWORD uCommand, DWORD dwData);
+BOOL WINAPI u32_OpenClipboard(DWORD hWndNewOwner);
+BOOL WINAPI u32_CloseClipboard(void);
+BOOL WINAPI u32_IsClipboardFormatAvailable(DWORD format);
+DWORD WINAPI u32_GetClipboardData(DWORD uFormat);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

@@ -105,6 +105,8 @@ void WINAPI k32_GetSystemInfo(SYSTEM_INFO *lpSystemInfo);
 void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer);
 
 LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo);
+void WINAPI k32_RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
+                               DWORD nNumberOfArguments, const DWORD *lpArguments);
 
 DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
                               void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId);

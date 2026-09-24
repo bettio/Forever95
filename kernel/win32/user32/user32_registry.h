@@ -99,7 +99,17 @@ extern "C" {
     X(GetDlgItem, 8)                                                                               \
     X(SetDlgItemTextA, 12)                                                                         \
     X(CheckRadioButton, 16)                                                                        \
-    X(CheckDlgButton, 12)
+    X(CheckDlgButton, 12)                                                                          \
+    X(FillRect, 12)                                                                                \
+    X(CharUpperA, 4)                                                                               \
+    X(MessageBeep, 4)                                                                              \
+    X(SetCursor, 4)                                                                                \
+    X(ShowCursor, 4)                                                                               \
+    X(WinHelpA, 16)                                                                                \
+    X(OpenClipboard, 4)                                                                            \
+    X(CloseClipboard, 0)                                                                           \
+    X(IsClipboardFormatAvailable, 4)                                                               \
+    X(GetClipboardData, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

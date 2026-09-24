@@ -51,3 +51,19 @@ LONG WINAPI k32_UnhandledExceptionFilter(EXCEPTION_POINTERS *ExceptionInfo)
 
     return EXCEPTION_EXECUTE_HANDLER;
 }
+
+/*
+ * The program's own exception, as the C runtime raises one for a floating
+ * point error it has unmasked. No handler of the program's is asked first
+ * (there is no SEH dispatch), so it ends the process as unhandled; the
+ * arguments are not read.
+ */
+void WINAPI k32_RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
+                               DWORD nNumberOfArguments, const DWORD *lpArguments)
+{
+    (void) dwExceptionFlags;
+    (void) nNumberOfArguments;
+    (void) lpArguments;
+
+    process_raise(dwExceptionCode);
+}

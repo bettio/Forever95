@@ -111,7 +111,7 @@ static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint
     GfxColor color;
 
     if (dc == NULL || dc->owner_tid != call->context.tid ||
-        !gui_brush_color(window->background, &color)) {
+        !user32_brush_color(window->background, &color)) {
         return FALSE;
     }
 

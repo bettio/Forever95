@@ -304,8 +304,16 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
 /* Let go of the capture, telling the window that held it. */
 void user32_release_capture(const GuiCall *call);
 
-/* Put the cursor where the pointer is now. */
+/* Put the cursor where the pointer is now, unless ShowCursor has hidden it. */
 void user32_move_cursor(void);
+
+/**
+ * @brief The colour a brush paints: a handle (stock, a system colour's or a
+ * created one) or a system colour index plus one
+ *
+ * @return False for a brush that paints nothing or is not one
+ */
+bool user32_brush_color(uint32_t brush, GfxColor *color_out);
 
 /* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
 uint32_t user32_arrow_cursor(void);

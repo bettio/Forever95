@@ -536,6 +536,17 @@ void process_end_thread(uint32_t code);
 __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr2);
 
 /**
+ * @brief End the process for an exception it raised itself (RaiseException)
+ *
+ * Reported and ended like a fault, with the raised code as the status. The
+ * program's own handlers are not asked first: there is no SEH dispatch yet
+ * (PROVISIONAL), so every raised exception is treated as unhandled.
+ *
+ * @param code The exception code the program raised
+ */
+__attribute__((noreturn)) void process_raise(uint32_t code);
+
+/**
  * @brief Report a Win32 entry point that exists only so images load
  *
  * Emits "K32_UNIMPLEMENTED: <name>" and ends the process as a failure. It

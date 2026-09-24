@@ -125,3 +125,15 @@ bool codepage_to_unicode(uint32_t code_page, uint8_t byte, uint16_t *character_o
         return false;
     }
 }
+
+uint8_t codepage_upper_1252(uint8_t byte)
+{
+    if ((byte >= 'a' && byte <= 'z') || (byte >= 0xE0 && byte <= 0xFE && byte != 0xF7)) {
+        return (uint8_t) (byte - 0x20);
+    }
+    if (byte == 0x9A || byte == 0x9C || byte == 0x9E) {
+        return (uint8_t) (byte - 0x10);
+    }
+
+    return byte == 0xFF ? 0x9F : byte;
+}

@@ -313,19 +313,6 @@ int WINAPI k32_MultiByteToWideChar(UINT CodePage, DWORD dwFlags, const char *lpM
     (NORM_IGNORECASE | NORM_IGNORENONSPACE | NORM_IGNORESYMBOLS | SORT_STRINGSORT |                \
      NORM_IGNOREKANATYPE | NORM_IGNOREWIDTH)
 
-/* The capital a 1252 letter has, or the byte itself. */
-static uint8_t fold_1252(uint8_t byte)
-{
-    if ((byte >= 'a' && byte <= 'z') || (byte >= 0xE0 && byte <= 0xFE && byte != 0xF7)) {
-        return (uint8_t) (byte - 0x20);
-    }
-    if (byte == 0x9A || byte == 0x9C || byte == 0x9E) {
-        return (uint8_t) (byte - 0x10);
-    }
-
-    return byte == 0xFF ? 0x9F : byte;
-}
-
 /* The string's length: its count, or up to its terminator for -1. */
 static bool string_length(const char *text, int count, uint32_t *length_out)
 {
@@ -404,8 +391,8 @@ int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpStri
             uint8_t b = (uint8_t) chunk2[index];
 
             if (fold) {
-                a = fold_1252(a);
-                b = fold_1252(b);
+                a = codepage_upper_1252(a);
+                b = codepage_upper_1252(b);
             }
             if (a != b) {
                 return a < b ? CSTR_LESS_THAN : CSTR_GREATER_THAN;

@@ -139,7 +139,7 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     GfxColor fill;
     GuiRegion visible;
 
-    if (!gui_brush_color(brush, &fill)) {
+    if (!user32_brush_color(brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
@@ -209,7 +209,7 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t height = window->client.bottom - window->client.top;
     int32_t font_height = (int32_t) gfx_font_system()->height;
 
-    if (!gui_brush_color(brush, &fill)) {
+    if (!user32_brush_color(brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 

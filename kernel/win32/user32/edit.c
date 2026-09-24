@@ -85,7 +85,7 @@ static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
     }
-    if (!gui_brush_color(brush, &fill)) {
+    if (!user32_brush_color(brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_WINDOW);
     }
 
@@ -446,6 +446,22 @@ static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
     return TRUE;
 }
 
+/*
+ * There is no clipboard (PROVISIONAL): WM_CUT and WM_CLEAR take the selection
+ * out, WM_COPY and WM_PASTE do nothing. The Calculator copies its display
+ * through a hidden box this way.
+ */
+static uint32_t on_clear(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && has_selection(window) && delete_range(window, 0, 0)) {
+        changed(call, hwnd);
+    }
+
+    return 0;
+}
+
 static uint32_t on_erase(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     fill_client(hwnd, hdc, ask_colours(call, hwnd, hdc));
@@ -477,6 +493,12 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_set_selection(call, hwnd, wparam, lparam);
     case WM_SETTEXT:
         return on_set_text(call, hwnd, wparam, lparam);
+    case WM_CUT:
+    case WM_CLEAR:
+        return on_clear(call, hwnd);
+    case WM_COPY:
+    case WM_PASTE:
+        return 0;
     case WM_ERASEBKGND:
         return on_erase(call, hwnd, wparam);
     case WM_PAINT:

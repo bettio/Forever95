@@ -2542,6 +2542,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_HEAP_FIXTURE)
 
+    # TG27: RaiseException with no SEH dispatch, unhandled at once.
+    forever95_build_pe_fixture(
+        NAME app_raise
+        SOURCE app_raise.c
+        DEF kernel32_raise.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_RAISE_FIXTURE)
+
     forever95_build_pe_fixture(
         NAME app_heap_corrupt
         SOURCE app_heap_corrupt.c
@@ -3797,6 +3805,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
             "RUN: faulted"
             "RUN: done")
+
+    forever95_add_runtime_test(
+        NAME runtime.raise
+        APP "${FOREVER95_APP_RAISE_FIXTURE}"
+        LABELS "runtime;win32"
+        EXPECT
+            "USER_EXCEPTION: pid=1 tid="
+            " raised code=C000008E"
+            "PROCESS_EXIT: pid=1 reason=exception code=C000008E"
+            "RUN: faulted"
+            "RUN: done"
+        REJECT
+            "APP_EXIT: 1"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 
     forever95_add_runtime_test(
         NAME runtime.no_app

@@ -40,6 +40,19 @@ static uint32_t drawing_depth;
 static bool hidden_for_drawing;
 
 /*
+ * SetCursor's cursor and ShowCursor's count, which shows the cursor from 0
+ * up (Q19DRAW). Only the arrow has a shape, so any other cursor is drawn as
+ * the arrow (PROVISIONAL); a NULL one hides it.
+ */
+static uint32_t current_cursor = CURSOR_HANDLE_BASE;
+static int32_t display_count;
+
+static bool cursor_wanted(void)
+{
+    return display_count >= 0 && current_cursor != 0;
+}
+
+/*
  * A drag outline is drawn over everything, the cursor aside, by inverting
  * a halftone band as wide as a sizing frame (PROVISIONAL: its pixels could
  * not be read back on Windows 95, whose screen is locked while it drags).
@@ -220,6 +233,10 @@ void user32_move_cursor(void)
     if (surface == NULL || !state->pointer.seen) {
         return;
     }
+    if (!cursor_wanted()) {
+        gfx_cursor_hide(&state->cursor, surface);
+        return;
+    }
     if (state->cursor.shown && state->cursor.x == state->pointer.x &&
         state->cursor.y == state->pointer.y) {
         return;
@@ -232,6 +249,39 @@ void user32_move_cursor(void)
 uint32_t user32_arrow_cursor(void)
 {
     return CURSOR_HANDLE_BASE;
+}
+
+DWORD WINAPI u32_SetCursor(DWORD hCursor)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpCursor);
+
+    uint32_t previous = current_cursor;
+
+    current_cursor = hCursor;
+    user32_move_cursor();
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+LONG WINAPI u32_ShowCursor(BOOL bShow)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpCursor);
+
+    display_count += bShow ? 1 : -1;
+
+    LONG count = display_count;
+
+    user32_move_cursor();
+
+    gui_gateway_leave(&call);
+
+    return count;
 }
 
 DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName)

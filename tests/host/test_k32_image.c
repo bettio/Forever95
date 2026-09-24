@@ -74,7 +74,7 @@ static void test_valid_image(void)
  * purpose, as the heap group's names, the time and lstr ones and the profile
  * calls did.
  */
-#define K32_IMAGE_SHA256 "772208839e1105be2e780aa87a0daf52fb516f282e936e088fbb2c7913f82778"
+#define K32_IMAGE_SHA256 "1bfe059e09c4f371b47e943d69eac059fac9f7d1d6dce670865172b4a7bf9b70"
 
 static void test_bytes_pinned(void)
 {
