@@ -305,14 +305,72 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
  * left, or its next timer is due. The GUI lock is released first: another
  * thread must be able to post while this one waits (documents/13 §15).
  */
+/* GetMessageA's wait: look, and block until something comes or a timer is due. */
+static void wait_message(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, MSG *message)
+{
+    bool timed;
+    uint32_t due = 0;
+
+    while (!look(call, queue, filter, true, message, &timed, &due)) {
+        notice_settled();
+
+        ThreadWait *wait = &call->context.thread->wait;
+
+        wait_queue_push(&waiting[queue - queues], call->context.thread);
+        wait->kind = ThreadWaitMessage;
+        wait->target = 0;
+        wait->timed_out = false;
+        wait->has_deadline = timed;
+        wait->deadline = due;
+        gui_gateway_block(call);
+    }
+}
+
+bool user32_get_message(GuiCall *call, MSG *message_out)
+{
+    GuiFilter filter = {0, 0, 0};
+    GuiQueue *queue = caller_queue(call, true);
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    wait_message(call, queue, &filter, message_out);
+
+    return message_out->message != WM_QUIT;
+}
+
+/*
+ * DispatchMessageA's work done in the kernel, for a modal loop the kernel
+ * runs: the procedure as dispatch_target finds it, called on this thread.
+ */
+uint32_t user32_dispatch(const GuiCall *call, const MSG *message)
+{
+    const GuiWindow *window = user32_window(message->hwnd);
+    uint32_t arguments[4] = {message->hwnd, message->message, message->wParam, message->lParam};
+    uint32_t target = 0;
+    uint32_t result = 0;
+
+    if (message->message == WM_TIMER && message->lParam != 0) {
+        target = message->lParam;
+        arguments[3] = message->time;
+    } else if (window != NULL && window->owner_tid == call->context.tid) {
+        target = window->wndproc;
+    }
+
+    if (target != 0 && !gui_gateway_call_back(call, target, arguments, NULL, 0, 3, NULL, &result)) {
+        process_abort("window procedure depth");
+    }
+
+    return result;
+}
+
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
 {
     GuiCall call;
     GuiFilter filter = {hWnd, wMsgFilterMin, wMsgFilterMax};
     MSG message;
     LONG result = -1;
-    bool timed;
-    uint32_t due = 0;
 
     gui_gateway_enter(&call, GuiOpGetMessage);
 
@@ -324,19 +382,7 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
         return -1;
     }
 
-    while (!look(&call, queue, &filter, true, &message, &timed, &due)) {
-        notice_settled();
-
-        ThreadWait *wait = &call.context.thread->wait;
-
-        wait_queue_push(&waiting[queue - queues], call.context.thread);
-        wait->kind = ThreadWaitMessage;
-        wait->target = 0;
-        wait->timed_out = false;
-        wait->has_deadline = timed;
-        wait->deadline = due;
-        gui_gateway_block(&call);
-    }
+    wait_message(&call, queue, &filter, &message);
 
     if (process_copy_out(lpMsg, &message, sizeof(message))) {
         result = message.message == WM_QUIT ? 0 : 1;
@@ -426,6 +472,15 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     gui_gateway_leave(&call);
 
     return posted;
+}
+
+void user32_post_quit(const GuiCall *call, uint32_t code)
+{
+    GuiQueue *queue = caller_queue(call, true);
+
+    if (queue != NULL) {
+        gui_queue_quit(queue, code);
+    }
 }
 
 void WINAPI u32_PostQuitMessage(LONG nExitCode)

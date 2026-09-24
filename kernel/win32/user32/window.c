@@ -43,8 +43,6 @@
  */
 #define SWP_CHILD_EXTRA 0x0014U
 
-#define WS_EX_NOPARENTNOTIFY 0x00000004U
-
 #define WM_QUERYNEWPALETTE 0x030FU
 
 static User32Desktop desktop;
@@ -389,6 +387,11 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     if (owner_tid_of(next) == call->context.tid) {
         const GuiWindow *leaving = user32_window(hwnd);
         RECT left_behind = leaving != NULL ? leaving->window : (RECT) {0, 0, 0, 0};
+        /*
+         * A window that kept what was under it put it back: the next is
+         * neither repainted nor told it moved (Q21MBOX, a box's owner).
+         */
+        bool restored = leaving != NULL && leaving->bits_saved;
 
         user32_send(call, next, WM_QUERYNEWPALETTE, 0, 0, NULL);
         send_window_pos(call, next, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
@@ -400,7 +403,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
          */
         GuiWindow *window = user32_window(next);
 
-        if (window != NULL && overlapped(window, left_behind)) {
+        if (window != NULL && !restored && overlapped(window, left_behind)) {
             window->active = true;
             user32_send(call, next, WM_NCPAINT, 1, 0, NULL);
 
@@ -413,7 +416,9 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
             }
         }
 
-        send_window_pos(call, next, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+        if (!restored) {
+            send_window_pos(call, next, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+        }
     }
 
     gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
@@ -642,6 +647,7 @@ static void show(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
+    user32_save_bits(window);
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
 
@@ -689,7 +695,7 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
 
     window->visible = false;
-    if (was_shown) {
+    if (was_shown && !user32_restore_bits(window)) {
         user32_uncover(call, window->window, hwnd);
     }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
@@ -839,7 +845,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
             bool was_shown = gui_window_shown(&user32_desktop()->windows, window);
 
             window->visible = false;
-            if (was_shown) {
+            if (was_shown && !user32_restore_bits(window)) {
                 user32_uncover(call, window->window, hwnd);
             }
         }
@@ -1320,6 +1326,15 @@ BOOL WINAPI u32_DestroyWindow(DWORD hWnd)
 }
 
 /* The answer is whether the window was visible before. */
+void user32_show(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && !window->visible) {
+        show(call, hwnd);
+    }
+}
+
 BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 {
     GuiCall call;
@@ -1929,6 +1944,57 @@ BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, 
  * and takes the capture back from it; enabling it only tells it. A disabled child lets the pointer
  * through to its parent, and a disabled top-level window gets none (input.c).
  */
+/* Whether the focus is on the window or one of its children. */
+static bool holds_focus(uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (const GuiWindow *window = user32_window(user32_desktop()->focus); window != NULL;
+         window = gui_window_parent(windows, window)) {
+        if (window->hwnd == hwnd) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return false;
+    }
+
+    User32Desktop *state = user32_desktop();
+    bool was_disabled = (window->style & WS_DISABLED) != 0;
+
+    if (!enable) {
+        /*
+         * Disabling again cancels any mode again, and tells nothing more
+         * (Q19DRAW); the focus leaves a window as it is disabled (Q21MBOX).
+         */
+        user32_send(call, hwnd, WM_CANCELMODE, 0, 0, NULL);
+        if (!was_disabled && holds_focus(hwnd)) {
+            user32_set_focus(call, 0);
+        }
+        window = user32_window(hwnd);
+        if (window != NULL && !was_disabled) {
+            window->style |= WS_DISABLED;
+            if (state->capture == hwnd) {
+                state->capture = 0;
+            }
+            user32_send(call, hwnd, WM_ENABLE, FALSE, 0, NULL);
+        }
+    } else if (was_disabled) {
+        window->style &= ~WS_DISABLED;
+        user32_send(call, hwnd, WM_ENABLE, TRUE, 0, NULL);
+    }
+
+    return was_disabled;
+}
+
 BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable)
 {
     GuiCall call;
@@ -1936,27 +2002,11 @@ BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable)
 
     gui_gateway_enter(&call, GuiOpEnableWindow);
 
-    GuiWindow *window = user32_window(hWnd);
+    const GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && window->owner_tid == call.context.tid) {
-        User32Desktop *state = user32_desktop();
-
-        was_disabled = (window->style & WS_DISABLED) != 0 ? (BOOL) (WS_DISABLED >> 24) : FALSE;
-        if (bEnable == FALSE) {
-            /* Disabling again cancels any mode again, and tells nothing more (Q19DRAW). */
-            user32_send(&call, hWnd, WM_CANCELMODE, 0, 0, NULL);
-            window = user32_window(hWnd);
-            if (window != NULL && was_disabled == FALSE) {
-                window->style |= WS_DISABLED;
-                if (state->capture == hWnd) {
-                    state->capture = 0;
-                }
-                user32_send(&call, hWnd, WM_ENABLE, FALSE, 0, NULL);
-            }
-        } else if (bEnable != FALSE && was_disabled != FALSE) {
-            window->style &= ~WS_DISABLED;
-            user32_send(&call, hWnd, WM_ENABLE, TRUE, 0, NULL);
-        }
+    if (window != NULL && window->owner_tid == call.context.tid &&
+        user32_enable_window(&call, hWnd, bEnable != FALSE)) {
+        was_disabled = (BOOL) (WS_DISABLED >> 24);
     }
 
     gui_gateway_leave(&call);

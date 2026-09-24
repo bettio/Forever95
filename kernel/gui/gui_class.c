@@ -49,6 +49,35 @@ static const GuiClass *find_owned_atom(const GuiClassTable *table, uint32_t owne
     return NULL;
 }
 
+uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const char *name,
+                                 const GuiClass *description, uint16_t atom)
+{
+    size_t length = strlen(name);
+
+    if (length == 0 || length >= GUI_CLASS_NAME_SIZE ||
+        find_owned(table, owner_pid, name) != NULL) {
+        return 0;
+    }
+
+    for (uint32_t slot = GUI_CLASS_CAPACITY; slot-- > 0;) {
+        GuiClass *entry = &table->classes[slot];
+
+        if (entry->used) {
+            continue;
+        }
+
+        *entry = *description;
+        entry->used = true;
+        entry->owner_pid = owner_pid;
+        entry->atom = atom;
+        memcpy(entry->name, name, length + 1);
+
+        return entry->atom;
+    }
+
+    return 0;
+}
+
 uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char *name,
                             const GuiClass *description)
 {

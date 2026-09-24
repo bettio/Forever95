@@ -133,6 +133,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/sysdll_image.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/user32/user32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32/gdi32_registry.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/shell32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/process_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
@@ -210,6 +211,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/user32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32"
+                -I "${CMAKE_SOURCE_DIR}/kernel/win32/shell32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
@@ -1137,7 +1139,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_syscall_bad.c
         DEF kernel32_exit.def
         PROFILE minimal
-        DEFINES BAD_SYSCALL_ID=0x3000
+        DEFINES BAD_SYSCALL_ID=0x4000
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
@@ -1955,8 +1957,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # An ID nothing answers to stops the program, whether it is past the end
-    # of KERNEL32's functions or in a namespace with none (0x3000: USER32 and
-    # GDI32 own the two before it in a GUI build). So does the startup
+    # of KERNEL32's functions or in a namespace with none (0x4000: USER32,
+    # GDI32 and SHELL32 own the three before it in a GUI build). So does the startup
     # code's callback return when the kernel made no call into the program:
     # there is nothing to go back to. Returning from the gate would let the
     # program exit normally, so APP_EXIT: fails all three.
@@ -1969,7 +1971,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             set(reason "APP: fault syscall 0000F001")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
-            set(reason "APP: fault syscall 00003000")
+            set(reason "APP: fault syscall 00004000")
         endif()
 
         forever95_add_qemu_test(
@@ -4576,6 +4578,40 @@ if(FOREVER95_GUI)
         SKIP "\\|px\\|" "\\|pxq\\|" "\\|popup\\|f=edit\\|w=null\\|"
         ALSO_CPU 486)
 
+    # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
+    # font, which is not Windows 95's, so they are left out; its text's control
+    # is held where the font changes it. Handles are Windows 95's own there.
+    # Where the pointer ends after a click on a box follows where the box put
+    # its button, and whether Windows 95 then told the next box's disabled
+    # owner of the pointer depended on a record still pending after a click
+    # (mb_yesno, mb_calc), so those lines are left out too, and the indices
+    # with them.
+    forever95_add_w95t_test(Q21MBOX
+        "91d8e52810a9866c3c688edc529736cdfcc30cc8a6b8dda10a323e518e942061"
+        UNINDEX
+        REPLACE "after=other|pos=0,0|size=0,0|flags=0x00000043"
+                "after=null|pos=0,0|size=0,0|flags=0x00000043"
+                "after=other|pos=0,0|size=0,0|flags=0x00000003"
+                "after=null|pos=0,0|size=0,0|flags=0x00000003"
+                "after=other|pos=40,40|size=360,240|flags=0x00001847"
+                "after=null|pos=40,40|size=360,240|flags=0x00001847" "|l=tid" "|l=0"
+                "l=0x0000035C" "l=0x00000286" "l=0x00000368" "l=0x00000292"
+                "l=0x0000037C" "l=0x000002A2" "l=0x0000038C" "l=0x000002AE"
+                "l=0x000003A0" "l=0x000002BE" "l=0x000003AC" "l=0x000002CA"
+                "l=0x000003B8" "l=0x000002D6"
+                "rc=62,42,175,57|focus=no|t=Cannot" "rc=62,42,202,57|focus=no|t=Cannot"
+                "rc=62,42,131,57|focus=no|t=Out" "rc=62,42,148,57|focus=no|t=Out"
+                "rc=62,42,173,57|focus=no|t=Yes" "rc=62,42,172,57|focus=no|t=Yes"
+                "rc=14,33,176,61|focus=no|t=First" "rc=14,33,226,61|focus=no|t=First"
+                "rc=14,33,91,48|focus=no|t=Click" "rc=14,33,112,48|focus=no|t=Click"
+                "rc=62,42,149,57|focus=no|t=Cannot start" "rc=62,42,178,57|focus=no|t=Cannot start"
+        SKIP "\\|px\\|" "\\|pxq\\|" "\\|box\\|rc=" "\\|box_client\\|"
+             "\\|box_item\\|i=(ok|cancel|yes|no)\\|"
+             "\\|settle\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|NCMOUSEMOVE|MOUSEMOVE)\\|"
+             "\\|mb_[a-z_]+\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=-2\\|msg=MOUSEMOVE"
+             "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|"
+        ALSO_CPU 486)
+
     # The G programs draw with pens and brushes and say only that their calls
     # returned; what they drew is each held to its own frame (ADR-092), drawn
     # into a memfb and on the 486. G01LINE's cross and G05PEN's wide line are
@@ -4991,6 +5027,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_query_call PASS"
             "CHECK: gui_query_names PASS"
             "CHECK: gui_query_gdi PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # TG27: SHELL32's about box and MessageBoxA, answered from the keyboard,
+    # with nothing of Windows 95's to hold them to beyond Q21MBOX.
+    forever95_build_pe_fixture(
+        NAME app_gui_about
+        SOURCE app_gui_about.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_about.def shell32_about.def
+        PROFILE minimal
+        OUT_VARIABLE gui_about_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.about
+        ALSO_CPU 486
+        APP "${gui_about_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.about"
+            "CHECK: thread_exited PASS"
+            "CHECK: gui_about_answer PASS"
+            "CHECK: gui_about_escape PASS"
+            "CHECK: gui_about_enter PASS"
+            "CHECK: gui_about_owner PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

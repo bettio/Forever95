@@ -61,6 +61,16 @@ typedef struct GuiClassTable
 } GuiClassTable;
 
 /**
+ * @brief Register a class under an atom of its own, in the last free slot
+ *
+ * For a class whose atom is a number, as Windows 95's dialog class is
+ * #32770, so the atoms the slots give programs' classes stay where they
+ * were (Q07HANDL).
+ */
+uint16_t gui_class_register_atom(GuiClassTable *table, uint32_t owner_pid, const char *name,
+                                 const GuiClass *description, uint16_t atom);
+
+/**
  * @brief Register a class for a process
  *
  * @param description Everything but the owner, name and atom, which are set here

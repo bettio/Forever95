@@ -25,6 +25,13 @@
 #define CS_HREDRAW 0x0002U
 #define CS_DBLCLKS 0x0008U
 #define CS_PARENTDC 0x0080U
+#define CS_SAVEBITS 0x0800U
+
+/* How far apart a static's lines are, as Windows 95's font puts them (Q21MBOX). */
+#define STATIC_LINE_HEIGHT 13
+
+/* What a dialog keeps in its window: DWL_MSGRESULT, DWL_DLGPROC and DWL_USER, and room. */
+#define DLGWINDOWEXTRA 30
 
 /* BUTTON's style was measured (Q12BUTN); STATIC's was not (PROVISIONAL). */
 #define STATIC_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
@@ -109,6 +116,14 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.style = EDIT_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "EDIT", &entry);
+
+    /* The dialog class, which message boxes are made of: the face colour behind them. */
+    entry.style = CS_SAVEBITS;
+    entry.wndproc = procedure_address(USER32_CODE_DIALOG_PROC);
+    entry.background = GUI_COLOR_BTNFACE + 1;
+    entry.window_extra = DLGWINDOWEXTRA;
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_DIALOG_CLASS, &entry,
+                                   USER32_DIALOG_ATOM);
 }
 
 /*
@@ -143,22 +158,42 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
-    uint32_t length = (uint32_t) strlen(window->title);
-    int32_t spare = window->client.right - window->client.left -
-                    (int32_t) length * (int32_t) gfx_font_system()->width;
-    int32_t x = window->client.left;
-
-    if ((window->style & STATIC_TYPE_MASK) == SS_CENTER) {
-        x += spare / 2;
-    } else if ((window->style & STATIC_TYPE_MASK) == SS_RIGHT) {
-        x += spare;
-    }
-
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     gui_paint_fill(surface, &visible, window->client, fill);
-    gui_paint_text(surface, &visible, x, window->client.top, window->title, length, dc->text_color,
-                   NULL);
+
+    /* A line each up to a line feed, 13 pixels apart, as a message box's text is (Q21MBOX). */
+    const char *line = window->title;
+    int32_t y = window->client.top;
+
+    for (;;) {
+        uint32_t length = 0;
+
+        while (line[length] != '\0' && line[length] != '\n' && line[length] != '\r') {
+            length++;
+        }
+
+        int32_t spare = window->client.right - window->client.left -
+                        (int32_t) length * (int32_t) gfx_font_system()->width;
+        int32_t x = window->client.left;
+
+        if ((window->style & STATIC_TYPE_MASK) == SS_CENTER) {
+            x += spare / 2;
+        } else if ((window->style & STATIC_TYPE_MASK) == SS_RIGHT) {
+            x += spare;
+        }
+        gui_paint_text(surface, &visible, x, y, line, length, dc->text_color, NULL);
+
+        line += length;
+        if (*line == '\r') {
+            line++;
+        }
+        if (*line != '\n') {
+            break;
+        }
+        line++;
+        y += STATIC_LINE_HEIGHT;
+    }
     user32_draw_end();
 }
 
@@ -674,6 +709,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
             case USER32_CLASS_EDIT:
                 result = user32_edit_procedure(&call, arguments[0], arguments[1], arguments[2],
                                                arguments[3]);
+                break;
+            case USER32_CLASS_DIALOG:
+                result = user32_message_box_procedure(&call, arguments[0], arguments[1],
+                                                      arguments[2], arguments[3]);
                 break;
             default:
                 result = user32_def_window_proc(&call, arguments[0], arguments[1], arguments[2],

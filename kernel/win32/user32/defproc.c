@@ -406,6 +406,10 @@ static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint3
     if (ask_parent(call, window, WM_SETCURSOR, wparam, lparam) != 0) {
         return TRUE;
     }
+    /* A press on a window a message box disabled brings the box forward (Q21MBOX). */
+    if (hit == (uint16_t) HTERROR && (lparam >> 16) == WM_LBUTTONDOWN) {
+        user32_message_box_to_front(call, window->hwnd);
+    }
 
     return hit >= HTLEFT && hit <= HTBOTTOMRIGHT ? TRUE : 0;
 }

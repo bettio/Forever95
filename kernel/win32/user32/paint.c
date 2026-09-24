@@ -195,6 +195,80 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     user32_draw_end();
 }
 
+/*
+ * CS_SAVEBITS: one window at a time keeps the pixels under it from when it
+ * is shown, and puts them back when it is hidden or goes, so the windows it
+ * covered are not asked to paint (Q21MBOX: a message box's owner is not).
+ * What they drew under it meanwhile is lost (PROVISIONAL).
+ */
+#define CS_SAVEBITS 0x0800U
+#define SAVED_BITS_WIDTH 400
+#define SAVED_BITS_HEIGHT 300
+
+static uint32_t saved_bits[SAVED_BITS_WIDTH * SAVED_BITS_HEIGHT];
+static uint32_t saved_bits_owner;
+static RECT saved_bits_rect;
+
+static void copy_bits(RECT rect, bool restore)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion area;
+
+    if (surface == NULL) {
+        return;
+    }
+
+    RECT kept = gui_rect_intersect(rect, screen_rect(surface));
+
+    gui_region_init(&area, kept);
+    user32_draw_begin(&area);
+    for (int32_t y = kept.top; y < kept.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+        uint32_t *copy = &saved_bits[(y - rect.top) * SAVED_BITS_WIDTH];
+
+        for (int32_t x = kept.left; x < kept.right; x++) {
+            if (restore) {
+                row[x] = copy[x - rect.left];
+            } else {
+                copy[x - rect.left] = row[x];
+            }
+        }
+    }
+    user32_draw_end();
+}
+
+void user32_save_bits(GuiWindow *window)
+{
+    RECT rect = window->window;
+
+    window->bits_saved = false;
+    if ((window->class_style & CS_SAVEBITS) == 0 || window->parent != 0 || saved_bits_owner != 0 ||
+        rect.right - rect.left > SAVED_BITS_WIDTH || rect.bottom - rect.top > SAVED_BITS_HEIGHT) {
+        return;
+    }
+
+    copy_bits(rect, false);
+    saved_bits_owner = window->hwnd;
+    saved_bits_rect = rect;
+    window->bits_saved = true;
+}
+
+bool user32_restore_bits(const GuiWindow *window)
+{
+    if (saved_bits_owner == 0 || saved_bits_owner != window->hwnd) {
+        return false;
+    }
+
+    saved_bits_owner = 0;
+    if (!gui_rect_equal(saved_bits_rect, window->window)) {
+        return false;
+    }
+
+    copy_bits(saved_bits_rect, true);
+
+    return true;
+}
+
 RECT user32_menu_bar_rect(const GuiWindow *window)
 {
     RECT frame_client = gui_frame_client(window->style, window->window);

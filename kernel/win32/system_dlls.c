@@ -15,6 +15,7 @@
 
 #ifdef CONFIG_GUI
 #include "gdi32_registry.h"
+#include "shell32_registry.h"
 #include "user32_registry.h"
 #endif
 
@@ -32,6 +33,7 @@ typedef enum
 #ifdef CONFIG_GUI
     SystemDllUser32,
     SystemDllGdi32,
+    SystemDllShell32,
 #endif
     SystemDllCount
 } system_dll_index_t;
@@ -71,6 +73,14 @@ static void describe(void)
         .count = gdi32_registry_count(),
         .name = gdi32_registry_name,
         .arg_bytes = gdi32_registry_arg_bytes,
+    };
+    dlls[SystemDllShell32] = (SysDllImage) {
+        .export_name = "SHELL32.dll",
+        .base = SHELL32_IMAGE_BASE,
+        .first_id = 3 * SYSCALL_NAMESPACE_SIZE,
+        .count = shell32_registry_count(),
+        .name = shell32_registry_name,
+        .arg_bytes = shell32_registry_arg_bytes,
     };
 #endif
 

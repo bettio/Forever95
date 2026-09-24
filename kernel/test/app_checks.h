@@ -540,6 +540,15 @@
 #define APP_GUI_QUERY_GDI 0x0080
 
 /*
+ * The gui.about test (TG27): ShellAboutA and MessageBoxA answered from the
+ * keyboard, and the owner given the foreground back.
+ */
+#define APP_GUI_ABOUT_ANSWER 0x0001
+#define APP_GUI_ABOUT_ESCAPE 0x0002
+#define APP_GUI_ABOUT_ENTER 0x0004
+#define APP_GUI_ABOUT_OWNER 0x0008
+
+/*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.
  */

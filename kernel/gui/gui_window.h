@@ -46,6 +46,8 @@ typedef struct GuiWindow
     uint16_t class_atom;
     /* The class's CS_ style, which decides what a change of size repaints. */
     uint32_t class_style;
+    /* It kept the pixels under it when shown (CS_SAVEBITS), to put back when it goes. */
+    bool bits_saved;
     uint32_t wndproc;
     uint32_t instance;
     uint32_t style;

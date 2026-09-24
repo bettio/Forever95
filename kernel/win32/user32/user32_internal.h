@@ -324,9 +324,79 @@ bool user32_peek_input(GuiInputRecord *record_out);
 void user32_drop_input(void);
 
 /**
+ * @brief GetMessageA's work for a loop the kernel runs: the next message,
+ *        waiting for one; false for WM_QUIT
+ */
+bool user32_get_message(GuiCall *call, MSG *message_out);
+
+/**
+ * @brief DispatchMessageA's work for a loop the kernel runs
+ */
+uint32_t user32_dispatch(const GuiCall *call, const MSG *message);
+
+/**
+ * @brief IsDialogMessageA's work: 0 not the dialog's, 1 taken, 2 to dispatch
+ *
+ * @param message_address The message in the program's memory, for
+ *        WM_GETDLGCODE's lParam, or 0 when there is none
+ */
+uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *message,
+                           uint32_t message_address);
+
+/* The dialog class's name and atom, Windows 95's: the name is the atom's number. */
+#define USER32_DIALOG_CLASS "#32770"
+#define USER32_DIALOG_ATOM 32770U
+
+/**
+ * @brief The dialog class's procedure: a message box's
+ */
+uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                      uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief A message box's whole life: made, run modally and gone
+ *
+ * @return The button pressed, as MessageBoxA answers it, or 0
+ */
+uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
+                            uint32_t type);
+
+/**
+ * @brief A press on a disabled window whose message box is up brings the box
+ *        forward (Q21MBOX, mb_owner_click)
+ */
+void user32_message_box_to_front(const GuiCall *call, uint32_t owner);
+
+/**
+ * @brief ShowWindow's showing, for a window the kernel made
+ */
+void user32_show(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief PostQuitMessage's work, for a loop the kernel runs that met WM_QUIT
+ */
+void user32_post_quit(const GuiCall *call, uint32_t code);
+
+/**
+ * @brief EnableWindow's work, telling the window; answers whether it was disabled
+ */
+bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable);
+
+/**
  * @brief DefWindowProcA's SC_MOUSEMENU: the menu bar's loop, from a press on it
  */
 void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam);
+
+/**
+ * @brief Keep what is under a window of a CS_SAVEBITS class as it is shown
+ */
+void user32_save_bits(GuiWindow *window);
+
+/**
+ * @brief Put back what a window kept under it; false when it kept nothing,
+ *        or moved since, and what it covered has to be painted again
+ */
+bool user32_restore_bits(const GuiWindow *window);
 
 /**
  * @brief The menu bar's rectangle on the screen, empty for a window with none

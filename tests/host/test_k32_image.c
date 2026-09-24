@@ -14,6 +14,7 @@
 #include "k32_image.h"
 #include "k32_registry.h"
 #include "sha256.h"
+#include "shell32_registry.h"
 #include "sysdll_image.h"
 #include "user32_code.h"
 #include "user32_registry.h"
@@ -151,13 +152,16 @@ static void test_gui_dlls(void)
                   user32_registry_name, user32_registry_arg_bytes, user32_registry_user_entry);
     check_gui_dll("GDI32", "GDI32.dll", GDI32_IMAGE_BASE, 0x2000, gdi32_registry_count(),
                   gdi32_registry_name, gdi32_registry_arg_bytes, NULL);
+    check_gui_dll("SHELL32", "SHELL32.dll", SHELL32_IMAGE_BASE, 0x3000, shell32_registry_count(),
+                  shell32_registry_name, shell32_registry_arg_bytes, NULL);
     host_expect("DispatchMessageA is the one export that is code",
                 user32_registry_user_entry(User32IndexDispatchMessageA) ==
                         USER32_CODE_DISPATCH_MESSAGE &&
                     user32_registry_user_entry(User32IndexGetMessageA) == SYSDLL_IMAGE_THUNKED);
-    host_expect("the three images do not overlap",
+    host_expect("the four images do not overlap",
                 USER32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= K32_IMAGE_BASE &&
-                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= USER32_IMAGE_BASE);
+                    SHELL32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= USER32_IMAGE_BASE &&
+                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= SHELL32_IMAGE_BASE);
 }
 
 static void test_every_export(void)

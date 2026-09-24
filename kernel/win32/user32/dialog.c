@@ -246,6 +246,36 @@ static uint32_t key_down(const GuiCall *call, uint32_t dialog, const MSG *messag
     return DIALOG_DISPATCH;
 }
 
+/* From Wine's IsDialogMessageW (user32/dialog.c), changed from September 2026 on. */
+uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *message,
+                           uint32_t message_address)
+{
+    const GuiWindow *window = user32_window(dialog);
+
+    if (window == NULL || window->owner_tid != call->context.tid ||
+        !in_dialog(message->hwnd, dialog)) {
+        return DIALOG_NOT_MINE;
+    }
+
+    switch (message->message) {
+    case WM_KEYDOWN:
+        return key_down(call, dialog, message, message_address);
+    case WM_CHAR:
+        /* A character only Tab, Enter or Escape would make belongs to the dialog. */
+        return message->wParam == '\t' || message->wParam == '\r' || message->wParam == 0x1B
+                   ? DIALOG_TAKEN
+                   : DIALOG_DISPATCH;
+    case WM_LBUTTONDOWN:
+        /* The default frame is settled before the control takes the focus (Q16EDIT, click). */
+        if (message->hwnd != user32_desktop()->focus && message->hwnd != dialog) {
+            follow_default(call, dialog, user32_desktop()->focus, message->hwnd);
+        }
+        return DIALOG_DISPATCH;
+    default:
+        return DIALOG_DISPATCH;
+    }
+}
+
 uint32_t user32_dialog_message(uint32_t dialog, uint32_t message_address)
 {
     GuiCall call;
@@ -254,32 +284,8 @@ uint32_t user32_dialog_message(uint32_t dialog, uint32_t message_address)
 
     gui_gateway_enter(&call, GuiOpDialogMessage);
 
-    const GuiWindow *window = user32_window(dialog);
-
-    if (window != NULL && window->owner_tid == call.context.tid &&
-        process_copy_in(&message, (const void *) (uintptr_t) message_address, sizeof(message)) &&
-        in_dialog(message.hwnd, dialog)) {
-        switch (message.message) {
-        case WM_KEYDOWN:
-            result = key_down(&call, dialog, &message, message_address);
-            break;
-        case WM_CHAR:
-            /* A character only Tab, Enter or Escape would make belongs to the dialog. */
-            result = message.wParam == '\t' || message.wParam == '\r' || message.wParam == 0x1B
-                         ? DIALOG_TAKEN
-                         : DIALOG_DISPATCH;
-            break;
-        case WM_LBUTTONDOWN:
-            /* The default frame is settled before the control takes the focus (Q16EDIT, click). */
-            if (message.hwnd != user32_desktop()->focus && message.hwnd != dialog) {
-                follow_default(&call, dialog, user32_desktop()->focus, message.hwnd);
-            }
-            result = DIALOG_DISPATCH;
-            break;
-        default:
-            result = DIALOG_DISPATCH;
-            break;
-        }
+    if (process_copy_in(&message, (const void *) (uintptr_t) message_address, sizeof(message))) {
+        result = user32_dialog_key(&call, dialog, &message, message_address);
     }
 
     gui_gateway_leave(&call);
@@ -308,7 +314,6 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     return result;
 }
 
-#define WS_EX_NOPARENTNOTIFY 0x00000004U
 #define WS_EX_CONTROLPARENT 0x00010000U
 #define BM_SETCHECK 0x00F1U
 

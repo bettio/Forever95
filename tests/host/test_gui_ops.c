@@ -49,10 +49,11 @@ static void test_classes(void)
 
         snprintf(what, sizeof(what), "%s blocks only if it is GetMessage or a modal loop",
                  gui_op_name((gui_op_t) op));
-        host_expect(what,
-                    gui_op_may_block((gui_op_t) op) == (op == GuiOpGetMessage || op == GuiOpTrack));
+        host_expect(what, gui_op_may_block((gui_op_t) op) ==
+                              (op == GuiOpGetMessage || op == GuiOpTrack || op == GuiOpMessageBox));
     }
     host_expect("a modal loop calls back", gui_op_may_call_back(GuiOpTrack));
+    host_expect("a message box's loop calls back", gui_op_may_call_back(GuiOpMessageBox));
 
     host_expect("CreateWindowEx calls back", gui_op_may_call_back(GuiOpCreateWindow));
     host_expect("ShowWindow calls back", gui_op_may_call_back(GuiOpShowWindow));

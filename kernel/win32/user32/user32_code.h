@@ -26,12 +26,14 @@
 #define USER32_CODE_EDIT_PROC 0x60
 #define USER32_CODE_IS_DIALOG_MESSAGE 0x70
 #define USER32_CODE_CALL_WINDOW_PROC 0xA0
-#define USER32_CODE_SIZE 0xC0
+#define USER32_CODE_DIALOG_PROC 0xC0
+#define USER32_CODE_SIZE 0xD0
 
 /* Which system class a procedure stub names, in ECX. */
 #define USER32_CLASS_STATIC 1
 #define USER32_CLASS_BUTTON 2
 #define USER32_CLASS_EDIT 3
+#define USER32_CLASS_DIALOG 4
 
 /* The one message DispatchMessageA looks at itself. */
 #define USER32_WM_TIMER 0x0113
