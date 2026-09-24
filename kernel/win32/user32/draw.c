@@ -8,6 +8,7 @@
 
 #include "draw.h"
 #include "gdi32_internal.h"
+#include "gui_edge.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
 #include "gui_paint.h"
@@ -83,4 +84,76 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
     gui_gateway_leave(&call);
 
     return filled;
+}
+
+typedef enum
+{
+    ShapeEdge,
+    ShapeFrameControl
+} shape_kind_t;
+
+/*
+ * DrawEdge and DrawFrameControl: the figure drawn into every visible piece of
+ * the DC's window, in screen coordinates, and the rectangle as the drawing
+ * moved it written back in the DC's coordinates.
+ */
+static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first, uint32_t second)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+    RECT rect;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+
+    if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
+        RECT screen = {dc->origin_x + rect.left, dc->origin_y + rect.top, dc->origin_x + rect.right,
+                       dc->origin_y + rect.bottom};
+        RECT moved = screen;
+        bool shown =
+            surface != NULL && user32_dc_visible(dc, dc->clip, &visible) && visible.count != 0;
+
+        if (shown) {
+            user32_draw_begin(&visible);
+        }
+        /* With nothing visible the figure is still worked out, for its answer and rectangle. */
+        for (uint32_t index = 0; index < (shown ? visible.count : 1); index++) {
+            GfxSurface *target = shown ? surface : NULL;
+            RECT piece = shown ? visible.rects[index] : screen;
+            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+
+            moved = screen;
+            drawn = kind == ShapeEdge
+                        ? gui_edge_draw(target, &limit, &moved, first, second)
+                        : gui_edge_frame_control(target, &limit, &moved, first, second);
+        }
+        if (shown) {
+            user32_draw_end();
+        }
+
+        if (moved.left != screen.left || moved.top != screen.top || moved.right != screen.right ||
+            moved.bottom != screen.bottom) {
+            RECT back = {moved.left - dc->origin_x, moved.top - dc->origin_y,
+                         moved.right - dc->origin_x, moved.bottom - dc->origin_y};
+
+            (void) process_copy_out(lprc, &back, sizeof(back));
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+BOOL WINAPI u32_DrawEdge(DWORD hdc, RECT *qrc, DWORD edge, DWORD grfFlags)
+{
+    return draw_shape(ShapeEdge, hdc, qrc, edge, grfFlags);
+}
+
+BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uState)
+{
+    return draw_shape(ShapeFrameControl, hdc, lprc, uType, uState);
 }

@@ -10,6 +10,7 @@
 
 #include "draw.h"
 #include "font.h"
+#include "gui_edge.h"
 #include "gui_frame.h"
 #include "libk.h"
 #include "text.h"
@@ -92,14 +93,13 @@ static int32_t frame_width(const GuiWindow *window)
     return gui_frame_width(window->style);
 }
 
-/* A raised edge: light on the top and left, dark on the bottom and right. */
-static void raised_edge(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor light,
-                        GfxColor dark)
+/* DrawEdge's rings all round a rectangle: every 3D edge the window system draws is one. */
+static void edge_in(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t edge,
+                    uint32_t flags)
 {
-    gfx_draw_hline(surface, clip, rect.left, rect.right - 1, rect.top, light);
-    gfx_draw_vline(surface, clip, rect.left, rect.top, rect.bottom - 1, light);
-    gfx_draw_hline(surface, clip, rect.left, rect.right, rect.bottom - 1, dark);
-    gfx_draw_vline(surface, clip, rect.right - 1, rect.top, rect.bottom, dark);
+    RECT box = {rect.left, rect.top, rect.right, rect.bottom};
+
+    (void) gui_edge_draw(surface, clip, &box, edge, GUI_BF_RECT | flags);
 }
 
 static RECT caption_rect(const GuiWindow *window)
@@ -204,8 +204,8 @@ static const GuiGlyph minimize_glyph = {4, 9, {6, 2, minimize_rows}};
 static const GuiGlyph maximize_glyph = {3, 2, {9, 9, maximize_rows}};
 static const GuiGlyph restore_glyph = {3, 2, {8, 9, restore_rows}};
 
-static void raised_edge(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor light,
-                        GfxColor dark);
+static void edge_in(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t edge,
+                    uint32_t flags);
 
 /*
  * A caption button is a push button's face and edges with a glyph on it.
@@ -216,21 +216,10 @@ static void caption_button_in(GfxSurface *surface, const GfxRect *limit, RECT re
                               const GuiGlyph *glyph, bool pushed)
 {
     GfxRect outer = to_gfx(rect);
-    GfxRect inner = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
-    GfxColor white = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
-    GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
-    GfxColor light = gui_system_color(GUI_COLOR_3DLIGHT);
-    GfxColor shadow = gui_system_color(GUI_COLOR_BTNSHADOW);
     int32_t shift = pushed ? 1 : 0;
 
     gfx_fill_rect(surface, limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
-    if (pushed) {
-        raised_edge(surface, limit, outer, black, white);
-        raised_edge(surface, limit, inner, shadow, light);
-    } else {
-        raised_edge(surface, limit, outer, white, black);
-        raised_edge(surface, limit, inner, light, shadow);
-    }
+    edge_in(surface, limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
     bitmap_in(surface, limit, &glyph->bitmap, rect.left + glyph->x + shift,
               rect.top + glyph->y + shift);
 }
@@ -328,7 +317,6 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
     int32_t frame = frame_width(window);
 
     if (frame >= 2) {
-        GfxRect inner = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
         RECT above_client = {window->window.left, window->window.top, window->window.right,
                              client.top};
         RECT left_of_client = {window->window.left, client.top, client.left, client.bottom};
@@ -341,10 +329,7 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
         gfx_fill_rect(surface, &limit, to_gfx(left_of_client), face);
         gfx_fill_rect(surface, &limit, to_gfx(right_of_client), face);
         gfx_fill_rect(surface, &limit, to_gfx(below_client), face);
-        raised_edge(surface, &limit, outer, gui_system_color(GUI_COLOR_3DLIGHT),
-                    gui_system_color(GUI_COLOR_3DDKSHADOW));
-        raised_edge(surface, &limit, inner, gui_system_color(GUI_COLOR_BTNHIGHLIGHT),
-                    gui_system_color(GUI_COLOR_BTNSHADOW));
+        edge_in(surface, &limit, outer, GUI_EDGE_RAISED, 0);
     } else if (frame == 1) {
         gfx_frame_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
@@ -354,13 +339,7 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
      * right, and inside it black and light grey (Q16EDIT).
      */
     if ((window->ex_style & WS_EX_CLIENTEDGE) != 0) {
-        GfxRect edge = to_gfx(client);
-        GfxRect inside = gfx_rect(edge.left + 1, edge.top + 1, edge.right - 1, edge.bottom - 1);
-
-        raised_edge(surface, &limit, edge, gui_system_color(GUI_COLOR_BTNSHADOW),
-                    gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
-        raised_edge(surface, &limit, inside, gui_system_color(GUI_COLOR_3DDKSHADOW),
-                    gui_system_color(GUI_COLOR_3DLIGHT));
+        edge_in(surface, &limit, to_gfx(client), GUI_EDGE_SUNKEN, 0);
     }
 }
 
@@ -402,11 +381,7 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     GfxRect outer = is_default
                         ? gfx_rect(whole.left + 1, whole.top + 1, whole.right - 1, whole.bottom - 1)
                         : whole;
-    GfxRect inner = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
-    GfxColor white = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
     GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
-    GfxColor light = gui_system_color(GUI_COLOR_3DLIGHT);
-    GfxColor shadow = gui_system_color(GUI_COLOR_BTNSHADOW);
     const GfxFont *font = gfx_font_system();
     uint32_t length = (uint32_t) strlen(label);
     int32_t shift = pushed ? 1 : 0;
@@ -417,13 +392,7 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
         gfx_frame_rect(surface, &limit, whole, black);
     }
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
-    if (pushed) {
-        raised_edge(surface, &limit, outer, black, white);
-        raised_edge(surface, &limit, inner, shadow, light);
-    } else {
-        raised_edge(surface, &limit, outer, white, black);
-        raised_edge(surface, &limit, inner, light, shadow);
-    }
+    edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
 
     gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, font, label, length,
                   gui_system_color(GUI_COLOR_BTNTEXT), NULL);

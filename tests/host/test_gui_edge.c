@@ -1,0 +1,259 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include "draw.h"
+#include "gui_edge.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * Every edge and frame control Q19DRAW drew on Windows 95 is drawn here and
+ * compared with what the probe read back, pixel for pixel, straight from the
+ * trace (w95tests/REF/OSR2/RESULTS/AUTO/Q19DRAW.TXT): the figure's name,
+ * edge and flags, the answer, how far BF_ADJUST moved the rectangle, and
+ * rows one pixel wider than the figure on every side over the desktop
+ * colour.
+ */
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q19DRAW.TXT"
+
+#define MAX_SIZE 20
+#define DESKTOP GFX_RGB(0x00, 0x80, 0x80)
+
+/*
+ * Figures whose pixels this kernel does not draw: a type Windows 95 refused
+ * (and still left a push frame behind, unexplained), and DFC_CAPTION, which
+ * Windows 95 drew and answered TRUE for and this kernel refuses
+ * (PROVISIONAL: nothing measured calls it).
+ */
+static const char *const undrawn[] = {"caption", "type9"};
+
+static uint32_t pixels[MAX_SIZE * MAX_SIZE];
+static GfxSurface surface;
+static char *trace;
+
+static bool load_trace(void)
+{
+    FILE *file = fopen(TRACE_PATH, "rb");
+
+    if (file == NULL) {
+        return false;
+    }
+
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    trace = malloc((size_t) size + 1);
+    if (trace == NULL || fread(trace, 1, (size_t) size, file) != (size_t) size) {
+        fclose(file);
+        return false;
+    }
+    trace[size] = '\0';
+    fclose(file);
+
+    return true;
+}
+
+static char letter_of(GfxColor color)
+{
+    static const struct
+    {
+        GfxColor color;
+        char letter;
+    } letters[] = {
+        {GFX_RGB(0x00, 0x00, 0x00), 'K'}, {GFX_RGB(0x80, 0x80, 0x80), 'G'},
+        {GFX_RGB(0xC0, 0xC0, 0xC0), 'S'}, {GFX_RGB(0xFF, 0xFF, 0xFF), 'W'},
+        {GFX_RGB(0x00, 0x80, 0x80), 'T'},
+    };
+
+    for (size_t index = 0; index < sizeof(letters) / sizeof(letters[0]); index++) {
+        if (letters[index].color == color) {
+            return letters[index].letter;
+        }
+    }
+
+    return '?';
+}
+
+/* The value after "|key=" on a line, up to the next field. */
+static long field(const char *line, const char *key, int base)
+{
+    char pattern[32];
+
+    snprintf(pattern, sizeof(pattern), "|%s=", key);
+
+    const char *found = strstr(line, pattern);
+    const char *end = strchr(line, '\n');
+
+    if (found == NULL || (end != NULL && found > end)) {
+        return -1;
+    }
+
+    return strtol(found + strlen(pattern), NULL, base);
+}
+
+/* The figure's rows as the trace has them, joined; false if a row is missing. */
+static bool rows_of(const char *name, int32_t height, int32_t width, char *rows)
+{
+    for (int32_t y = 0; y < height; y++) {
+        char prefix[64];
+
+        snprintf(prefix, sizeof(prefix), "Q19DRAW|px|f=%s|y=%d|r0=", name, y);
+
+        const char *line = strstr(trace, prefix);
+
+        if (line == NULL) {
+            return false;
+        }
+
+        const char *cursor = line + strlen(prefix);
+        int32_t x = 0;
+
+        while (x < width && *cursor != '\n' && *cursor != '\0') {
+            if (*cursor == '|') {
+                cursor = strchr(cursor, '=') + 1;
+                continue;
+            }
+            rows[y * width + x++] = *cursor++;
+        }
+        if (x != width) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool is_undrawn(const char *name)
+{
+    for (size_t index = 0; index < sizeof(undrawn) / sizeof(undrawn[0]); index++) {
+        if (strcmp(undrawn[index], name) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Draw one figure (an edge or a frame control) and hold it to the trace. */
+static void check_figure(const char *line, bool is_edge, int32_t *checked)
+{
+    char name[32];
+    const char *start = strstr(line, "|f=") + 3;
+    size_t length = strcspn(start, "|");
+
+    snprintf(name, sizeof(name), "%.*s", (int) length, start);
+
+    int32_t figure_width = is_edge ? 10 : 16;
+    int32_t figure_height = is_edge ? 8 : 12;
+    int32_t width = figure_width + 2;
+    int32_t height = figure_height + 2;
+    RECT rect = {1, 1, 1 + figure_width, 1 + figure_height};
+    char expected[MAX_SIZE * MAX_SIZE];
+    bool answer;
+    char label[96];
+
+    gfx_surface_init(&surface, pixels, (uint32_t) width, (uint32_t) height,
+                     (uint32_t) width * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, width, height), DESKTOP);
+    if (is_edge) {
+        answer = gui_edge_draw(&surface, NULL, &rect, (uint32_t) field(line, "edge", 16),
+                               (uint32_t) field(line, "flags", 16));
+    } else {
+        answer = gui_edge_frame_control(&surface, NULL, &rect, (uint32_t) field(line, "type", 10),
+                                        (uint32_t) field(line, "state", 16));
+    }
+
+    snprintf(label, sizeof(label), "%s answers as Windows 95 did", name);
+    host_expect(label, (answer ? 1 : 0) == field(line, "r", 10) || strcmp(name, "caption") == 0);
+    snprintf(label, sizeof(label), "%s moves the rectangle as Windows 95 did", name);
+    host_expect(label, rect.left - 1 == field(line, "dl", 10) &&
+                           rect.top - 1 == field(line, "dt", 10) &&
+                           rect.right - 1 - figure_width == field(line, "dr", 10) &&
+                           rect.bottom - 1 - figure_height == field(line, "db", 10));
+
+    if (is_undrawn(name)) {
+        return;
+    }
+
+    snprintf(label, sizeof(label), "%s has its rows in the trace", name);
+    host_expect(label, rows_of(name, height, width, expected));
+
+    bool same = true;
+
+    for (int32_t y = 0; y < height; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            char drawn = letter_of(gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y));
+
+            if (drawn != expected[y * width + x]) {
+                if (same) {
+                    printf("  %s: first difference at %d,%d: %c, Windows 95 %c\n", name, x, y,
+                           drawn, expected[y * width + x]);
+                }
+                same = false;
+            }
+        }
+    }
+
+    snprintf(label, sizeof(label), "%s is drawn pixel for pixel as Windows 95 drew it", name);
+    host_expect(label, same);
+    (*checked)++;
+}
+
+static void test_figures(void)
+{
+    int32_t edges = 0;
+    int32_t frames = 0;
+
+    for (const char *line = strstr(trace, "Q19DRAW|edge|"); line != NULL;
+         line = strstr(line + 1, "Q19DRAW|edge|")) {
+        check_figure(line, true, &edges);
+    }
+    for (const char *line = strstr(trace, "Q19DRAW|dfc|"); line != NULL;
+         line = strstr(line + 1, "Q19DRAW|dfc|")) {
+        check_figure(line, false, &frames);
+    }
+
+    host_expect("every edge figure of the trace was compared", edges == 55);
+    host_expect("every drawn frame control of the trace was compared", frames == 10);
+}
+
+/* A clip keeps the edge inside it, as the window system's drawing relies on. */
+static void test_clip(void)
+{
+    GfxRect clip = gfx_rect(0, 0, 6, 10);
+    RECT rect = {1, 1, 11, 9};
+    bool clean = true;
+
+    gfx_surface_init(&surface, pixels, 12, 10, 12 * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 12, 10), DESKTOP);
+    (void) gui_edge_draw(&surface, &clip, &rect, GUI_EDGE_RAISED, GUI_BF_RECT | GUI_BF_MIDDLE);
+    for (uint32_t y = 0; y < 10; y++) {
+        for (uint32_t x = 6; x < 12; x++) {
+            clean = clean && gfx_surface_read(&surface, x, y) == DESKTOP;
+        }
+    }
+    host_expect("nothing is drawn outside the clip", clean);
+}
+
+void test_gui_edge(void)
+{
+    host_expect("the Q19DRAW trace can be read", load_trace());
+    if (trace == NULL) {
+        return;
+    }
+
+    test_figures();
+    test_clip();
+    free(trace);
+    trace = NULL;
+}

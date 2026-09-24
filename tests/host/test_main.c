@@ -64,6 +64,7 @@ static const Suite suites[] = {
     {"gui_window", test_gui_window},
     {"gui_queue", test_gui_queue},
     {"gui_paint", test_gui_paint},
+    {"gui_edge", test_gui_edge},
     {"gui_frame", test_gui_frame},
     {"gui_metrics", test_gui_metrics},
     {"gui_region", test_gui_region},
