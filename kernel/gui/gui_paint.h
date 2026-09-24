@@ -129,12 +129,29 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 
 /**
  * @brief Draw a menu bar over @p bar: the menu's colour and each item's text
- *        from the left, grayed ones in the grayed text colour
+ *        from the left, its mnemonic underlined, grayed ones embossed
  *
- * Where each item goes and how wide it is was not measured (PROVISIONAL).
+ * Each item is where gui_menu_bar_item puts it (Q20MENU). The item at
+ * @p highlighted, if any, is filled with the highlight colour, its text in
+ * the highlight text colour.
+ *
+ * @param highlighted A position, or GUI_MENU_NO_POSITION
  */
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
-                        const GuiMenu *menu);
+                        const GuiMenu *menu, uint32_t highlighted);
+
+/**
+ * @brief Draw a popup menu at @p popup, as gui_menu_popup_size sized it
+ *
+ * A raised frame over the menu's colour, then each item: its check mark,
+ * its label with the mnemonic underlined and its accelerator in a column of
+ * its own, embossed when grayed; a separator as a shadow line over a
+ * highlight line. The item at @p selected is highlighted (Q20MENU).
+ *
+ * @param selected A position, or GUI_MENU_NO_POSITION
+ */
+void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,
+                          const GuiMenu *menu, uint32_t selected);
 
 /**
  * @brief Fill a rectangle, both it and the clip in screen coordinates

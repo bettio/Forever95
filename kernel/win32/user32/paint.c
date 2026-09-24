@@ -185,14 +185,42 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     } else {
         gui_paint_frame(surface, window, title, active, &visible);
         if (window->menu != 0) {
-            RECT frame_client = gui_frame_client(window->style, window->window);
-            RECT bar = {frame_client.left, frame_client.top, frame_client.right,
-                        frame_client.top + GUI_MENU_BAR_HEIGHT};
+            RECT bar = user32_menu_bar_rect(window);
 
-            gui_paint_menu_bar(surface, &visible, bar,
-                               gui_menu_find(&user32_desktop()->menus, window->menu));
+            gui_paint_menu_bar(
+                surface, &visible, bar, gui_menu_find(&user32_desktop()->menus, window->menu),
+                window->menu_highlight != 0 ? window->menu_highlight - 1 : GUI_MENU_NO_POSITION);
         }
     }
+    user32_draw_end();
+}
+
+RECT user32_menu_bar_rect(const GuiWindow *window)
+{
+    RECT frame_client = gui_frame_client(window->style, window->window);
+    RECT bar = {frame_client.left, frame_client.top, frame_client.right,
+                frame_client.top + GUI_MENU_BAR_HEIGHT};
+
+    return window->menu != 0 ? bar : (RECT) {0, 0, 0, 0};
+}
+
+void user32_paint_menu_bar(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+
+    if (window == NULL || window->menu == 0 || !window->visible || surface == NULL) {
+        return;
+    }
+
+    RECT bar = user32_menu_bar_rect(window);
+
+    user32_visible(window, bar, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_menu_bar(
+        surface, &visible, bar, gui_menu_find(&user32_desktop()->menus, window->menu),
+        window->menu_highlight != 0 ? window->menu_highlight - 1 : GUI_MENU_NO_POSITION);
     user32_draw_end();
 }
 

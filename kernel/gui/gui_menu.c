@@ -358,3 +358,141 @@ uint32_t gui_menu_live(const GuiMenus *menus)
 {
     return object_pool_live(&menus->pool);
 }
+
+uint32_t gui_menu_label_length(const char *text)
+{
+    uint32_t length = 0;
+
+    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t'; index++) {
+        if (text[index] == '&' && text[index + 1] != '\0') {
+            index++;
+        }
+        length++;
+    }
+
+    return length;
+}
+
+const char *gui_menu_accelerator(const char *text)
+{
+    for (; *text != '\0'; text++) {
+        if (*text == '\t') {
+            return text + 1;
+        }
+    }
+
+    return NULL;
+}
+
+uint32_t gui_menu_accelerator_length(const char *text)
+{
+    const char *accelerator = gui_menu_accelerator(text);
+
+    return accelerator != NULL ? (uint32_t) strlen(accelerator) : 0;
+}
+
+char gui_menu_mnemonic(const char *text)
+{
+    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t'; index++) {
+        if (text[index] == '&') {
+            return text[index + 1] != '&' ? text[index + 1] : 0;
+        }
+    }
+
+    return 0;
+}
+
+RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, int32_t char_width)
+{
+    int32_t left = bar.left;
+
+    for (uint32_t index = 0; index < position && index < menu->count; index++) {
+        left += 2 * GUI_MENU_BAR_PADDING +
+                (int32_t) gui_menu_label_length(menu->items[index].text) * char_width;
+    }
+
+    int32_t width =
+        position < menu->count
+            ? 2 * GUI_MENU_BAR_PADDING +
+                  (int32_t) gui_menu_label_length(menu->items[position].text) * char_width
+            : 0;
+    RECT item = {left, bar.top, left + width, bar.top + GUI_MENU_BAR_ITEM_HEIGHT};
+
+    return item;
+}
+
+static bool holds(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, int32_t char_width)
+{
+    for (uint32_t position = 0; position < menu->count; position++) {
+        if (holds(gui_menu_bar_item(menu, bar, position, char_width), x, y)) {
+            return position;
+        }
+    }
+
+    return GUI_MENU_NO_POSITION;
+}
+
+static int32_t item_height(const GuiMenuItem *item)
+{
+    return (item->flags & GUI_MF_SEPARATOR) != 0 ? GUI_MENU_POPUP_SEPARATOR_HEIGHT
+                                                 : GUI_MENU_POPUP_ITEM_HEIGHT;
+}
+
+void gui_menu_popup_size(const GuiMenu *menu, int32_t char_width, int32_t *width_out,
+                         int32_t *height_out)
+{
+    int32_t height = 2 * GUI_MENU_POPUP_BORDER;
+    uint32_t label = 0;
+    uint32_t accelerator = 0;
+
+    for (uint32_t position = 0; position < menu->count; position++) {
+        const GuiMenuItem *item = &menu->items[position];
+        uint32_t item_label = gui_menu_label_length(item->text);
+        uint32_t item_accelerator = gui_menu_accelerator_length(item->text);
+
+        height += item_height(item);
+        label = item_label > label ? item_label : label;
+        accelerator = item_accelerator > accelerator ? item_accelerator : accelerator;
+    }
+
+    int32_t width = 2 * GUI_MENU_POPUP_BORDER + GUI_MENU_POPUP_TEXT_LEFT +
+                    (int32_t) label * char_width + GUI_MENU_POPUP_TEXT_RIGHT;
+
+    if (accelerator != 0) {
+        width += GUI_MENU_POPUP_ACCEL_GAP + (int32_t) accelerator * char_width;
+    }
+
+    *width_out = width;
+    *height_out = height;
+}
+
+RECT gui_menu_popup_item(const GuiMenu *menu, RECT popup, uint32_t position)
+{
+    int32_t top = popup.top + GUI_MENU_POPUP_BORDER;
+
+    for (uint32_t index = 0; index < position && index < menu->count; index++) {
+        top += item_height(&menu->items[index]);
+    }
+
+    int32_t height = position < menu->count ? item_height(&menu->items[position]) : 0;
+    RECT item = {popup.left + GUI_MENU_POPUP_BORDER, top, popup.right - GUI_MENU_POPUP_BORDER,
+                 top + height};
+
+    return item;
+}
+
+uint32_t gui_menu_popup_hit(const GuiMenu *menu, RECT popup, int32_t x, int32_t y)
+{
+    for (uint32_t position = 0; position < menu->count; position++) {
+        if (holds(gui_menu_popup_item(menu, popup, position), x, y)) {
+            return position;
+        }
+    }
+
+    return GUI_MENU_NO_POSITION;
+}

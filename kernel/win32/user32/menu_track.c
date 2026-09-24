@@ -1,0 +1,722 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "user32.h"
+
+#include "font.h"
+#include "gui_frame.h"
+#include "gui_gateway.h"
+#include "gui_paint.h"
+#include "libk.h"
+#include "process.h"
+#include "user32_internal.h"
+
+/*
+ * The menu loop (ADR-106): a menu bar pressed with the mouse, or a popup
+ * menu from TrackPopupMenuEx. Like the move loop it holds the capture and
+ * reads the system's queue itself, blocking while it is empty, and hands
+ * nothing out while it runs; unlike it, it reads the keyboard's records in
+ * their turn too, and leaves a press outside the menu in the queue for the
+ * window it lands on (Q20MENU, menu_outside). Each time the queue runs dry
+ * the owner is sent WM_ENTERIDLE, naming the popup open, if any.
+ *
+ * A popup is a window of the process's and of no thread's, so nothing is
+ * ever sent to it and nothing asks it to paint: the loop draws it. It keeps
+ * what was under it and puts it back when it goes, as Windows 95's menu
+ * class, which saves the bits under it, does: the windows under a menu are
+ * not asked to paint when it closes (Q20MENU).
+ */
+
+#define WM_INITMENU 0x0116U
+#define WM_INITMENUPOPUP 0x0117U
+#define WM_MENUSELECT 0x011FU
+#define WM_ENTERIDLE 0x0121U
+#define WM_ENTERMENULOOP 0x0211U
+#define WM_EXITMENULOOP 0x0212U
+
+#define MSGF_MENU 2U
+
+/* WM_MENUSELECT's flags, beside the item's own MF_GRAYED, MF_DISABLED and MF_CHECKED. */
+#define MF_HILITE 0x0080U
+#define MF_MOUSESELECT 0x8000U
+#define MENU_CLOSED 0xFFFFU
+
+#define TPM_CENTERALIGN 0x0004U
+#define TPM_RIGHTALIGN 0x0008U
+#define TPM_VCENTERALIGN 0x0010U
+#define TPM_BOTTOMALIGN 0x0020U
+#define TPM_RETURNCMD 0x0100U
+
+#define WS_POPUP 0x80000000U
+
+/* The most a popup keeps of what is under it; a larger one repaints what it covered. */
+#define MENU_SAVED_WIDTH 256
+#define MENU_SAVED_HEIGHT 400
+
+static uint32_t saved_pixels[MENU_SAVED_WIDTH * MENU_SAVED_HEIGHT];
+
+typedef enum
+{
+    MenuGoOn,
+    MenuCancelled,
+    MenuChosen
+} menu_outcome_t;
+
+typedef struct MenuLoop
+{
+    const GuiCall *call;
+    uint32_t owner;
+    /* The menu bar and its item open, or 0 and GUI_MENU_NO_POSITION for a popup menu alone. */
+    uint32_t bar;
+    uint32_t bar_item;
+    /* The popup menu open, its window and where it is, and its item selected. */
+    uint32_t popup;
+    uint32_t popup_window;
+    RECT popup_rect;
+    uint32_t selected;
+    bool saved;
+    /* The loop ended on a press outside the menu, left for the window it lands on. */
+    bool left_press;
+    /* The owner is told the loop is idle before the next record is read. */
+    bool idle_now;
+    uint16_t chosen;
+} MenuLoop;
+
+/* The command chosen reaches the owner as a posted WM_COMMAND, after the loop (Q20MENU). */
+static void post_command(const GuiCall *call, uint32_t hwnd, uint16_t command)
+{
+    MSG message;
+
+    memset(&message, 0, sizeof(message));
+    message.hwnd = hwnd;
+    message.message = WM_COMMAND;
+    message.wParam = command;
+    (void) user32_post(call, &message);
+}
+
+static uint32_t pack(uint32_t low, uint32_t high)
+{
+    return (low & 0xFFFFU) | (high << 16);
+}
+
+static GuiMenus *menus(void)
+{
+    return &user32_desktop()->menus;
+}
+
+static int32_t char_width(void)
+{
+    return (int32_t) gfx_font_system()->width;
+}
+
+static RECT bar_rect(const MenuLoop *loop)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+
+    return window != NULL ? user32_menu_bar_rect(window) : (RECT) {0, 0, 0, 0};
+}
+
+static void highlight_bar(const MenuLoop *loop, uint32_t position)
+{
+    GuiWindow *window = user32_window(loop->owner);
+
+    if (window == NULL || loop->bar == 0) {
+        return;
+    }
+
+    window->menu_highlight = position != GUI_MENU_NO_POSITION ? position + 1 : 0;
+    user32_paint_menu_bar(loop->owner);
+}
+
+/* Save or restore what a popup covers, row by row. */
+static void keep_pixels(RECT rect, bool restore)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion area;
+
+    if (surface == NULL) {
+        return;
+    }
+
+    RECT screen = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
+    RECT kept = gui_rect_intersect(rect, screen);
+
+    gui_region_init(&area, kept);
+    user32_draw_begin(&area);
+    for (int32_t y = kept.top; y < kept.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+        uint32_t *copy = &saved_pixels[(y - rect.top) * MENU_SAVED_WIDTH];
+
+        for (int32_t x = kept.left; x < kept.right; x++) {
+            if (restore) {
+                row[x] = copy[x - rect.left];
+            } else {
+                copy[x - rect.left] = row[x];
+            }
+        }
+    }
+    user32_draw_end();
+}
+
+static void draw_popup(const MenuLoop *loop)
+{
+    GfxSurface *surface = user32_surface();
+    const GuiWindow *window = user32_window(loop->popup_window);
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+    GuiRegion visible;
+
+    if (surface == NULL || window == NULL || menu == NULL) {
+        return;
+    }
+
+    user32_visible(window, window->window, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_menu_popup(surface, &visible, loop->popup_rect, menu, loop->selected);
+    user32_draw_end();
+}
+
+/*
+ * One popup window serves every menu a process opens, shown when a menu
+ * opens and hidden when it closes, as Windows 95's one menu window did: its
+ * handle is the same in each WM_ENTERIDLE (Q20MENU). It is the process's, so
+ * it goes with it, and no thread's.
+ */
+static uint32_t popup_window_hwnd;
+
+static GuiWindow *popup_window(const GuiCall *call)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindow *window = gui_window_find(windows, popup_window_hwnd);
+
+    if (window == NULL || window->owner_pid != call->context.pid) {
+        window = gui_window_create(windows, call->context.pid, 0);
+        popup_window_hwnd = window != NULL ? window->hwnd : 0;
+    } else {
+        gui_window_raise(windows, window);
+    }
+
+    return window;
+}
+
+/* A popup's window: on top of everything, the process's, and no thread's. */
+static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), popup);
+    int32_t width;
+    int32_t height;
+
+    if (menu == NULL) {
+        return false;
+    }
+
+    gui_menu_popup_size(menu, char_width(), &width, &height);
+    if ((align & TPM_CENTERALIGN) != 0) {
+        x -= width / 2;
+    } else if ((align & TPM_RIGHTALIGN) != 0) {
+        x -= width;
+    }
+    if ((align & TPM_VCENTERALIGN) != 0) {
+        y -= height / 2;
+    } else if ((align & TPM_BOTTOMALIGN) != 0) {
+        y -= height;
+    }
+    /* Kept on the screen, as a popup near its edge is moved in (PROVISIONAL). */
+    x = x + width > GUI_SCREEN_WIDTH ? GUI_SCREEN_WIDTH - width : x;
+    y = y + height > GUI_SCREEN_HEIGHT ? GUI_SCREEN_HEIGHT - height : y;
+    x = x < 0 ? 0 : x;
+    y = y < 0 ? 0 : y;
+
+    GuiWindow *window = popup_window(loop->call);
+
+    if (window == NULL) {
+        return false;
+    }
+
+    RECT rect = {x, y, x + width, y + height};
+
+    window->style = WS_POPUP;
+    window->window = rect;
+    window->client = rect;
+    window->visible = true;
+
+    loop->popup = popup;
+    loop->popup_window = window->hwnd;
+    loop->popup_rect = rect;
+    loop->selected = GUI_MENU_NO_POSITION;
+    loop->saved = width <= MENU_SAVED_WIDTH && height <= MENU_SAVED_HEIGHT;
+    if (loop->saved) {
+        keep_pixels(rect, false);
+    }
+    draw_popup(loop);
+
+    return true;
+}
+
+static void close_popup(MenuLoop *loop)
+{
+    if (loop->popup_window == 0) {
+        return;
+    }
+
+    RECT rect = loop->popup_rect;
+    GuiWindow *window = user32_window(loop->popup_window);
+
+    if (window != NULL) {
+        window->visible = false;
+    }
+    if (loop->saved) {
+        keep_pixels(rect, true);
+    } else {
+        user32_uncover(loop->call, rect, 0);
+    }
+    loop->popup = 0;
+    loop->popup_window = 0;
+    loop->selected = GUI_MENU_NO_POSITION;
+}
+
+static const GuiMenuItem *popup_item(const MenuLoop *loop, uint32_t position)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+    return menu != NULL && position < menu->count ? &menu->items[position] : NULL;
+}
+
+/*
+ * A popup's item selected: WM_MENUSELECT with its command, or its position
+ * for a popup item, its own state and MF_HILITE, and MF_MOUSESELECT when
+ * the mouse chose it (Q20MENU, menu_mouse and menu_grayed).
+ */
+static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
+{
+    const GuiMenuItem *item = popup_item(loop, position);
+
+    if (item == NULL || (item->flags & GUI_MF_SEPARATOR) != 0 || position == loop->selected) {
+        return;
+    }
+
+    loop->selected = position;
+    draw_popup(loop);
+
+    uint32_t state =
+        item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_CHECKED | GUI_MF_POPUP);
+    uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? position : item->id;
+
+    user32_send(loop->call, loop->owner, WM_MENUSELECT,
+                pack(which, state | MF_HILITE | (by_mouse ? MF_MOUSESELECT : 0)), loop->popup,
+                NULL);
+}
+
+/* A bar item selected: WM_MENUSELECT with its position (Q20MENU, menu_keys). */
+static void select_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
+{
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+
+    if (bar == NULL || position >= bar->count) {
+        return;
+    }
+
+    uint32_t state = bar->items[position].flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP);
+
+    loop->bar_item = position;
+    highlight_bar(loop, position);
+    user32_send(loop->call, loop->owner, WM_MENUSELECT,
+                pack(position, state | MF_HILITE | (by_mouse ? MF_MOUSESELECT : 0)), loop->bar,
+                NULL);
+}
+
+/* The bar item's popup, told first and opened under it. */
+static void open_bar_popup(MenuLoop *loop)
+{
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+    uint32_t popup = gui_menu_submenu(menus(), loop->bar, loop->bar_item);
+
+    if (bar == NULL || popup == 0) {
+        return;
+    }
+
+    RECT item = gui_menu_bar_item(bar, bar_rect(loop), loop->bar_item, char_width());
+
+    user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(loop->bar_item, 0), NULL);
+    (void) open_popup(loop, popup, item.left, item.bottom, 0);
+}
+
+/* Another bar item, by the mouse or by Left and Right: its popup replaces the one open. */
+static void move_to_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
+{
+    close_popup(loop);
+    select_bar_item(loop, position, by_mouse);
+    open_bar_popup(loop);
+}
+
+static bool holds(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+/*
+ * An item chosen: a command ends the loop with it; a grayed or disabled one
+ * ends it with nothing (Q20MENU, menu_grayed).
+ */
+static menu_outcome_t choose(MenuLoop *loop)
+{
+    const GuiMenuItem *item = popup_item(loop, loop->selected);
+
+    if (item == NULL) {
+        return MenuGoOn;
+    }
+    if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP)) != 0) {
+        return MenuCancelled;
+    }
+
+    loop->chosen = item->id;
+
+    return MenuChosen;
+}
+
+static uint32_t bar_hit(const MenuLoop *loop, int32_t x, int32_t y)
+{
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+
+    return bar != NULL ? gui_menu_bar_hit(bar, bar_rect(loop), x, y, char_width())
+                       : GUI_MENU_NO_POSITION;
+}
+
+/*
+ * The mouse: moving or pressing over an item selects it, and letting go over
+ * one chooses it; over another bar item it opens that one's popup. A press
+ * anywhere else ends the loop and is left for the window it lands on
+ * (Q20MENU).
+ */
+static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, bool *leave_out)
+{
+    const GuiMenu *popup = gui_menu_find(menus(), loop->popup);
+    uint32_t bar_position = bar_hit(loop, record->x, record->y);
+
+    *leave_out = false;
+    if (popup != NULL && holds(loop->popup_rect, record->x, record->y)) {
+        uint32_t position = gui_menu_popup_hit(popup, loop->popup_rect, record->x, record->y);
+
+        if (position != GUI_MENU_NO_POSITION) {
+            select_item(loop, position, true);
+            if (record->message == WM_LBUTTONUP && position == loop->selected) {
+                return choose(loop);
+            }
+        }
+        return MenuGoOn;
+    }
+
+    if (bar_position != GUI_MENU_NO_POSITION) {
+        if (bar_position != loop->bar_item ||
+            (loop->popup == 0 && record->message == WM_LBUTTONDOWN)) {
+            if (record->message != WM_LBUTTONUP) {
+                move_to_bar_item(loop, bar_position, true);
+            }
+            return MenuGoOn;
+        }
+        /*
+         * A press on the open bar item only makes Windows 95 go idle, even
+         * with the release queued behind it, and the release does nothing
+         * (menu_toggle).
+         */
+        if (record->message == WM_LBUTTONDOWN) {
+            loop->idle_now = true;
+        }
+        return MenuGoOn;
+    }
+
+    if (record->message == WM_LBUTTONDOWN) {
+        *leave_out = true;
+        loop->left_press = true;
+        return MenuCancelled;
+    }
+
+    return MenuGoOn;
+}
+
+/* The next or previous item that is not a separator, round the popup. */
+static uint32_t step(const MenuLoop *loop, bool forward)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+    if (menu == NULL || menu->count == 0) {
+        return GUI_MENU_NO_POSITION;
+    }
+
+    uint32_t position = loop->selected;
+
+    for (uint32_t tries = 0; tries < menu->count; tries++) {
+        if (position == GUI_MENU_NO_POSITION) {
+            position = forward ? 0 : menu->count - 1;
+        } else {
+            position =
+                forward ? (position + 1) % menu->count : (position + menu->count - 1) % menu->count;
+        }
+        if ((menu->items[position].flags & GUI_MF_SEPARATOR) == 0) {
+            return position;
+        }
+    }
+
+    return GUI_MENU_NO_POSITION;
+}
+
+static uint32_t mnemonic_item(const MenuLoop *loop, uint32_t vk)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+    for (uint32_t position = 0; menu != NULL && position < menu->count; position++) {
+        char mnemonic = gui_menu_mnemonic(menu->items[position].text);
+
+        if (mnemonic >= 'a' && mnemonic <= 'z') {
+            mnemonic = (char) (mnemonic - 'a' + 'A');
+        }
+        if (mnemonic != 0 && (uint32_t) (uint8_t) mnemonic == vk) {
+            return position;
+        }
+    }
+
+    return GUI_MENU_NO_POSITION;
+}
+
+/*
+ * The keyboard: Up and Down move through the popup, Left and Right across
+ * the bar, opening each popup with its first item selected, Enter chooses,
+ * and a mnemonic chooses its item. Esc closes the popup, leaving its bar
+ * item selected, and ends the loop when none is open (Q20MENU, menu_keys and
+ * menu_escape). Only presses count; a release is taken and forgotten.
+ */
+static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
+{
+    if (record->message != WM_KEYDOWN && record->message != WM_SYSKEYDOWN) {
+        return MenuGoOn;
+    }
+
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+
+    switch (record->vk) {
+    case VK_ESCAPE:
+        if (loop->popup != 0 && bar != NULL) {
+            close_popup(loop);
+            select_bar_item(loop, loop->bar_item, false);
+            return MenuGoOn;
+        }
+        return MenuCancelled;
+    case VK_UP:
+    case VK_DOWN:
+        if (loop->popup == 0 && bar != NULL) {
+            open_bar_popup(loop);
+        }
+        select_item(loop, step(loop, record->vk == VK_DOWN), false);
+        return MenuGoOn;
+    case VK_LEFT:
+    case VK_RIGHT:
+        if (bar != NULL && bar->count != 0) {
+            uint32_t next = record->vk == VK_RIGHT ? (loop->bar_item + 1) % bar->count
+                                                   : (loop->bar_item + bar->count - 1) % bar->count;
+
+            close_popup(loop);
+            select_bar_item(loop, loop->bar_item, false);
+            select_bar_item(loop, next, false);
+            open_bar_popup(loop);
+            select_item(loop, step(loop, true), false);
+        }
+        return MenuGoOn;
+    case VK_RETURN:
+        if (loop->popup == 0 && bar != NULL) {
+            open_bar_popup(loop);
+            select_item(loop, step(loop, true), false);
+            return MenuGoOn;
+        }
+        return loop->selected != GUI_MENU_NO_POSITION ? choose(loop) : MenuCancelled;
+    default: {
+        uint32_t position = mnemonic_item(loop, record->vk);
+
+        if (position == GUI_MENU_NO_POSITION) {
+            return MenuGoOn;
+        }
+        select_item(loop, position, false);
+        return choose(loop);
+    }
+    }
+}
+
+/*
+ * Read the queue until the loop ends, telling the owner each time it is
+ * idle; false when the owner went meanwhile.
+ */
+static menu_outcome_t run(MenuLoop *loop, bool popup_named)
+{
+    bool told_idle = false;
+
+    for (;;) {
+        GuiInputRecord record;
+
+        if (user32_window(loop->owner) == NULL) {
+            return MenuCancelled;
+        }
+        if (!user32_peek_input(&record)) {
+            if (!told_idle) {
+                told_idle = true;
+                user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
+                            popup_named ? loop->popup_window : 0, NULL);
+                continue;
+            }
+            user32_wait_for_input(loop->call);
+            continue;
+        }
+        told_idle = false;
+
+        menu_outcome_t outcome;
+
+        if (gui_keyboard_is_key_message(record.message)) {
+            user32_drop_input();
+            outcome = on_key(loop, &record);
+        } else {
+            bool leave = false;
+
+            outcome = on_pointer(loop, &record, &leave);
+            if (!leave) {
+                user32_drop_input();
+            }
+        }
+        if (outcome != MenuGoOn) {
+            return outcome;
+        }
+        if (loop->idle_now) {
+            loop->idle_now = false;
+            user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
+                        popup_named ? loop->popup_window : 0, NULL);
+        }
+    }
+}
+
+/*
+ * The loop ends as Windows 95's does (Q20MENU): the capture goes, the owner
+ * hears WM_MENUSELECT with no menu and WM_EXITMENULOOP, and only then does
+ * the menu go from the screen.
+ */
+static void finish(MenuLoop *loop, bool track)
+{
+    user32_release_capture(loop->call);
+    user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(0, MENU_CLOSED), 0, NULL);
+    user32_send(loop->call, loop->owner, WM_EXITMENULOOP, track ? TRUE : FALSE, 0, NULL);
+    close_popup(loop);
+    highlight_bar(loop, GUI_MENU_NO_POSITION);
+
+    /*
+     * The window under the pointer is hit-tested once as the loop goes, and
+     * three times when a press outside the menu ended it (Q20MENU,
+     * menu_outside); why three was not found.
+     */
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *under =
+        gui_window_from_point(&state->windows, state->pointer.x, state->pointer.y);
+    uint32_t times = loop->left_press ? 3 : 1;
+
+    for (uint32_t index = 0; under != NULL && index < times; index++) {
+        uint32_t hwnd = under->hwnd;
+
+        user32_send(loop->call, hwnd, WM_NCHITTEST, 0,
+                    pack((uint32_t) state->pointer.x, (uint32_t) state->pointer.y), NULL);
+        under = user32_window(hwnd);
+    }
+}
+
+/* What every loop starts with: WM_ENTERMENULOOP, the cursor, WM_INITMENU (Q20MENU). */
+static void start(MenuLoop *loop, uint32_t menu, bool track)
+{
+    user32_send(loop->call, loop->owner, WM_ENTERMENULOOP, track ? TRUE : FALSE, 0, NULL);
+    user32_desktop()->capture = loop->owner;
+    user32_send(loop->call, loop->owner, WM_SETCURSOR, loop->owner, pack(HTCAPTION, 0), NULL);
+    user32_send(loop->call, loop->owner, WM_INITMENU, menu, 0, NULL);
+}
+
+void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->menu == 0 || !gui_op_may_block(call->op)) {
+        return;
+    }
+
+    MenuLoop loop;
+
+    memset(&loop, 0, sizeof(loop));
+    loop.call = call;
+    loop.owner = hwnd;
+    loop.bar = window->menu;
+    loop.bar_item = GUI_MENU_NO_POSITION;
+    loop.selected = GUI_MENU_NO_POSITION;
+
+    int32_t x = (int16_t) (lparam & 0xFFFFU);
+    int32_t y = (int16_t) (lparam >> 16);
+    uint32_t position = bar_hit(&loop, x, y);
+
+    if (position == GUI_MENU_NO_POSITION) {
+        return;
+    }
+
+    start(&loop, loop.bar, false);
+    select_bar_item(&loop, position, true);
+    open_bar_popup(&loop);
+
+    menu_outcome_t outcome = run(&loop, true);
+
+    finish(&loop, false);
+    if (outcome == MenuChosen) {
+        post_command(call, hwnd, loop.chosen);
+    }
+}
+
+/*
+ * The popup opens with its top left at the point unless the flags say
+ * otherwise, and nothing selected. TPM_RETURNCMD answers the command, or 0;
+ * without it the command is posted and the answer is TRUE, or 0 when
+ * nothing was chosen (Q20MENU, track_*). Only the left button tracks
+ * (PROVISIONAL), and only the caller's own window can own the menu.
+ */
+BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
+                                 const void *lptpm)
+{
+    GuiCall call;
+    BOOL answer = FALSE;
+
+    (void) lptpm;
+
+    gui_gateway_enter(&call, GuiOpTrack);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && window->owner_tid == call.context.tid &&
+        gui_menu_find(menus(), hMenu) != NULL) {
+        MenuLoop loop;
+
+        memset(&loop, 0, sizeof(loop));
+        loop.call = &call;
+        loop.owner = hWnd;
+        loop.bar_item = GUI_MENU_NO_POSITION;
+        loop.selected = GUI_MENU_NO_POSITION;
+
+        start(&loop, hMenu, true);
+        user32_send(&call, hWnd, WM_INITMENUPOPUP, hMenu, 0, NULL);
+        if (open_popup(&loop, hMenu, x, y, uFlags)) {
+            menu_outcome_t outcome = run(&loop, false);
+
+            finish(&loop, true);
+            if (outcome == MenuChosen && (uFlags & TPM_RETURNCMD) != 0) {
+                answer = loop.chosen;
+            } else if (outcome == MenuChosen) {
+                post_command(&call, hWnd, loop.chosen);
+                answer = TRUE;
+            }
+        } else {
+            finish(&loop, true);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}

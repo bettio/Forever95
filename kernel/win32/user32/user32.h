@@ -102,7 +102,8 @@ extern "C" {
     X(DrawEdge)                                                                                    \
     X(DrawFrameControl)                                                                            \
     X(SetWindowPos)                                                                                \
-    X(EnableWindow)
+    X(EnableWindow)                                                                                \
+    X(TrackPopupMenuEx)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -165,6 +166,8 @@ BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uStat
 BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx, LONG cy,
                              DWORD uFlags);
 BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable);
+BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
+                                 const void *lptpm);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

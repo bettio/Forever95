@@ -57,6 +57,8 @@ typedef struct GuiWindow
     uint32_t id;
     /* A top-level window's menu, or 0. */
     uint32_t menu;
+    /* The menu bar item drawn highlighted, as its position plus one, or 0. */
+    uint32_t menu_highlight;
     /* A dialog's base units, which MapDialogRect converts with; 0 for any other window. */
     int32_t dialog_base_x;
     int32_t dialog_base_y;

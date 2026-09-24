@@ -284,6 +284,7 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define SC_MAXIMIZE 0xF030U
 #define SC_CLOSE 0xF060U
 #define SC_KEYMENU 0xF100U
+#define SC_MOUSEMENU 0xF090U
 #define SC_RESTORE 0xF120U
 #define SC_COMMAND_MASK 0xFFF0U
 
@@ -322,6 +323,7 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define HTNOWHERE 0U
 #define HTCLIENT 1U
 #define HTCAPTION 2U
+#define HTMENU 5U
 #define HTSYSMENU 3U
 #define HTMINBUTTON 8U
 #define HTMAXBUTTON 9U

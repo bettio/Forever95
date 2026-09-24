@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "object_pool.h"
+#include "user32_abi.h"
 
 /*
  * Menus as objects (ADR-103): a menu is a list of items, and a popup item
@@ -146,6 +147,74 @@ uint32_t gui_menu_enable(GuiMenus *menus, uint32_t handle, uint32_t item, uint32
  */
 bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, uint32_t *popup_out,
                             uint32_t *position_out, uint32_t *item_flags_out);
+
+/*
+ * Where a menu's items are on the screen (Q20MENU). A menu bar's items start
+ * at the client's left, each as wide as its text and 6 pixels either side,
+ * and 18 of the bar's 19 rows high. A popup is a raised frame and a pixel of
+ * face, 3 pixels in all on each side; its items are 17 pixels high and its
+ * separators 9, and an item's text starts 21 pixels in, past the check mark.
+ * Widths follow the font, which is not Windows 95's, so how wide a popup is
+ * and where its accelerators go are this kernel's (PROVISIONAL).
+ */
+#define GUI_MENU_BAR_ITEM_HEIGHT 18
+#define GUI_MENU_BAR_PADDING 6
+#define GUI_MENU_POPUP_BORDER 3
+#define GUI_MENU_POPUP_ITEM_HEIGHT 17
+#define GUI_MENU_POPUP_SEPARATOR_HEIGHT 9
+#define GUI_MENU_POPUP_TEXT_LEFT 21
+#define GUI_MENU_POPUP_ACCEL_GAP 12
+#define GUI_MENU_POPUP_TEXT_RIGHT 20
+
+/* What gui_menu_bar_hit and gui_menu_popup_hit answer for a point on no item. */
+#define GUI_MENU_NO_POSITION 0xFFFFFFFFU
+
+/**
+ * @brief How many characters an item's label shows: the text before any tab,
+ *        without the '&' that marks the mnemonic ("&&" shows one)
+ */
+uint32_t gui_menu_label_length(const char *text);
+
+/**
+ * @brief The accelerator's text, after the label's tab, or NULL for none
+ */
+const char *gui_menu_accelerator(const char *text);
+
+/**
+ * @brief How many characters follow the tab, the accelerator's text; 0 for none
+ */
+uint32_t gui_menu_accelerator_length(const char *text);
+
+/**
+ * @brief The mnemonic's character, as typed, or 0 for none
+ */
+char gui_menu_mnemonic(const char *text);
+
+/**
+ * @brief A menu bar item's rectangle, @p bar being the whole bar
+ */
+RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, int32_t char_width);
+
+/**
+ * @brief The bar item under a point, or GUI_MENU_NO_POSITION
+ */
+uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, int32_t char_width);
+
+/**
+ * @brief A popup's size for its items, in pixels
+ */
+void gui_menu_popup_size(const GuiMenu *menu, int32_t char_width, int32_t *width_out,
+                         int32_t *height_out);
+
+/**
+ * @brief An item's rectangle in a popup at @p popup, as it is highlighted
+ */
+RECT gui_menu_popup_item(const GuiMenu *menu, RECT popup, uint32_t position);
+
+/**
+ * @brief The popup item under a point, separators included, or GUI_MENU_NO_POSITION
+ */
+uint32_t gui_menu_popup_hit(const GuiMenu *menu, RECT popup, int32_t x, int32_t y);
 
 uint32_t gui_menu_release_owner(GuiMenus *menus, uint32_t owner_pid);
 

@@ -271,6 +271,42 @@ bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out)
     return false;
 }
 
+/*
+ * A menu's loop reads the system's queue in order, the mouse's records and
+ * the keyboard's alike, as Windows 95's does (Q20MENU): it looks at the
+ * next one, and takes it only if it is the menu's.
+ */
+bool user32_peek_input(GuiInputRecord *record_out)
+{
+    user32_route_input();
+
+    const GuiInputRecord *record = gui_input_queue_at(&user32_desktop()->input, 0);
+
+    if (record == NULL) {
+        return false;
+    }
+
+    *record_out = *record;
+
+    return true;
+}
+
+void user32_drop_input(void)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiInputRecord *record = gui_input_queue_at(&state->input, 0);
+
+    if (record == NULL) {
+        return;
+    }
+
+    /* A key the menu took was still pressed and let go, as GetKeyState tells it. */
+    if (gui_keyboard_is_key_message(record->message)) {
+        gui_keyboard_retrieve(state->key_state, record->message, record->vk, record->lparam);
+    }
+    gui_input_queue_remove(&state->input, 0);
+}
+
 /* A press in a child's client, told to its parents in theirs. */
 static void notify_press(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
 {

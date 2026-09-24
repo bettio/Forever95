@@ -280,6 +280,9 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
     case SC_RESTORE:
         restore(call, hwnd);
         break;
+    case SC_MOUSEMENU:
+        user32_menu_bar_track(call, hwnd, lparam);
+        break;
     default:
         (void) user32_track_system_command(call, hwnd, wparam, lparam);
         break;
@@ -359,10 +362,16 @@ static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, ui
 }
 
 /* Where on a window a point on the screen is, as Windows 95 answers it (Q15NCWIN). */
+/* The menu bar is its own part of the frame (Q20MENU, NCHITTEST answered HTMENU). */
 static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
 {
     int32_t x = (int16_t) (lparam & 0xFFFFU);
     int32_t y = (int16_t) (lparam >> 16);
+    RECT bar = user32_menu_bar_rect(window);
+
+    if (x >= bar.left && x < bar.right && y >= bar.top && y < bar.bottom) {
+        return HTMENU;
+    }
 
     return gui_frame_hit_test(window->style, window->window, window->client, x, y);
 }
@@ -483,7 +492,12 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         ask_for_menu(call, hwnd, message, wparam, lparam);
         break;
     case WM_NCLBUTTONDOWN:
-        user32_caption_pressed(call, hwnd, wparam, lparam);
+        /* A press on the menu bar asks for its loop as a system command (Q20MENU). */
+        if (wparam == HTMENU) {
+            user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOUSEMENU | HTMENU, lparam, NULL);
+        } else {
+            user32_caption_pressed(call, hwnd, wparam, lparam);
+        }
         break;
     case WM_SYSCOMMAND:
         on_syscommand(call, hwnd, wparam, lparam);

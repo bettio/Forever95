@@ -38,7 +38,7 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41
 # The dialog (ADR-104): Q18RES's template dialog as first shown, with its
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
-set(FOREVER95_SCENE_DIALOG_SHA256 "488f10572c3f0d14b36d1be57505edbb1d754fd4fe4b4bf4c54976474847610f")
+set(FOREVER95_SCENE_DIALOG_SHA256 "8dd7f79dbe52067095a39b6d22b3db2a1193701d8f5382af677ee0ef2ab15d6c")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "d3bdb81faec2842087fca1406444c77949f582b4855e6e853769a1db9fcc0b6e")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "d88156bc28e2c64914438ba947c36028b644ffdd1301303599f5e11fb314f88e")
@@ -4560,6 +4560,20 @@ if(FOREVER95_GUI)
                 "f=created|r=2602" "f=created|r=1" "f=zero|r=1526" "f=zero|r=1"
                 "f=inverted|r=2602" "f=inverted|r=1"
         SKIP "\\|f=caption\\|" "\\|px\\|f=type9\\|"
+        ALSO_CPU 486)
+
+    # The menu bar's loop and TrackPopupMenuEx (Q20MENU). Menu handles and the
+    # menu window's are Windows 95's own there, and a popup's width and every
+    # pixel row of the menus follow the font, which is not Windows 95's; one
+    # line prints what GetWindowRect(NULL) left on the probe's stack.
+    forever95_add_w95t_test(Q20MENU
+        "9208c5dd5de8193381f8a62636f328d6c5c922cd15183a9462087385d98a998b"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "0x00000244" "0x00002009" "0x00000248" "0x0000200D"
+                "0x0000024C" "0x00002011" "0x00000240" "0x00002005"
+                "l=0x00000088" "l=0x00000286"
+                "rc=44,81,153,121" "rc=44,81,169,121" "rc=74,81,187,147" "rc=80,81,211,147"
+        SKIP "\\|px\\|" "\\|pxq\\|" "\\|popup\\|f=edit\\|w=null\\|"
         ALSO_CPU 486)
 
     # The G programs draw with pens and brushes and say only that their calls

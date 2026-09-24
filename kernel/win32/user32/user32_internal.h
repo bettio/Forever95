@@ -312,6 +312,33 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
 /* Let go of the capture, telling the window that held it. */
 void user32_release_capture(const GuiCall *call);
 
+/**
+ * @brief The next input record waiting for any window, of any kind, left
+ *        where it is
+ */
+bool user32_peek_input(GuiInputRecord *record_out);
+
+/**
+ * @brief Take the record user32_peek_input saw; a key moves the key state
+ */
+void user32_drop_input(void);
+
+/**
+ * @brief DefWindowProcA's SC_MOUSEMENU: the menu bar's loop, from a press on it
+ */
+void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam);
+
+/**
+ * @brief The menu bar's rectangle on the screen, empty for a window with none
+ */
+RECT user32_menu_bar_rect(const GuiWindow *window);
+
+/**
+ * @brief Draw a window's menu bar again, as it is highlighted now, telling
+ *        the window nothing
+ */
+void user32_paint_menu_bar(uint32_t hwnd);
+
 /* Put the cursor where the pointer is now, unless ShowCursor has hidden it. */
 void user32_move_cursor(void);
 

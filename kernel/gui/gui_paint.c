@@ -536,17 +536,27 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 }
 
 /* An item's text without its '&' marks, as it is shown. */
-static uint32_t shown_text(const char *text, char *out, uint32_t out_size)
+#define MENU_TEXT_TOP 3
+#define MENU_CHECK_LEFT 6
+#define MENU_CHECK_TOP 5
+#define MENU_UNDERLINE_DROP 1
+
+/*
+ * An item's label as it shows: up to a tab, each '&' dropped but for "&&",
+ * and where the mnemonic is among what shows.
+ */
+static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int32_t *mnemonic_out)
 {
     uint32_t length = 0;
 
+    *mnemonic_out = -1;
     for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t' && length + 1 < out_size;
          index++) {
-        if (text[index] == '&' && text[index + 1] != '&') {
-            continue;
-        }
-        if (text[index] == '&') {
+        if (text[index] == '&' && text[index + 1] != '\0') {
             index++;
+            if (text[index] != '&' && *mnemonic_out < 0) {
+                *mnemonic_out = (int32_t) length;
+            }
         }
         out[length++] = text[index];
     }
@@ -556,31 +566,156 @@ static uint32_t shown_text(const char *text, char *out, uint32_t out_size)
     return length;
 }
 
-#define MENU_BAR_PADDING 6
-#define MENU_BAR_TEXT_TOP 3
+/* A label at x, y, its mnemonic underlined, in @p color. */
+static void menu_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                       const char *text, GfxColor color)
+{
+    const GfxFont *font = gfx_font_system();
+    char shown[GUI_MENU_TEXT_SIZE];
+    int32_t mnemonic;
+    uint32_t length = shown_label(text, shown, sizeof(shown), &mnemonic);
+
+    gui_paint_text(surface, clip, x, y, shown, length, color, NULL);
+    if (mnemonic >= 0) {
+        int32_t left = x + mnemonic * (int32_t) font->width;
+        RECT line = {left, y + font->ascent + MENU_UNDERLINE_DROP, left + (int32_t) font->width,
+                     y + font->ascent + MENU_UNDERLINE_DROP + 1};
+
+        gui_paint_fill(surface, clip, line, color);
+    }
+}
+
+/* Grayed text is embossed: highlight a pixel down and right, the shadow over it. */
+static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                      const char *text, bool grayed, bool selected, bool is_label)
+{
+    GfxColor color = gui_system_color(selected ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
+
+    if (grayed && !selected) {
+        if (is_label) {
+            menu_label(surface, clip, x + 1, y + 1, text, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+        } else {
+            gui_paint_text(surface, clip, x + 1, y + 1, text, (uint32_t) strlen(text),
+                           gui_system_color(GUI_COLOR_BTNHIGHLIGHT), NULL);
+        }
+        color = gui_system_color(GUI_COLOR_BTNSHADOW);
+    } else if (grayed) {
+        color = gui_system_color(GUI_COLOR_GRAYTEXT);
+    }
+
+    if (is_label) {
+        menu_label(surface, clip, x, y, text, color);
+    } else {
+        gui_paint_text(surface, clip, x, y, text, (uint32_t) strlen(text), color, NULL);
+    }
+}
 
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
-                        const GuiMenu *menu)
+                        const GuiMenu *menu, uint32_t highlighted)
 {
+    int32_t char_width = (int32_t) gfx_font_system()->width;
+
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip_rect =
             gui_rect_intersect(gui_rect_intersect(visible->rects[index], bar), screen_of(surface));
         GuiRegion clip;
-        int32_t x = bar.left;
 
         gui_region_init(&clip, clip_rect);
         gui_paint_fill(surface, &clip, bar, gui_system_color(GUI_COLOR_MENU));
 
         for (uint32_t position = 0; menu != NULL && position < menu->count; position++) {
             const GuiMenuItem *item = &menu->items[position];
-            char text[GUI_MENU_TEXT_SIZE];
-            uint32_t length = shown_text(item->text, text, sizeof(text));
+            RECT place = gui_menu_bar_item(menu, bar, position, char_width);
+            bool selected = position == highlighted;
+
+            if (selected) {
+                gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
+            }
+            menu_text(surface, &clip, place.left + GUI_MENU_BAR_PADDING, bar.top + MENU_TEXT_TOP,
+                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true);
+        }
+    }
+}
+
+/* The tick, where a checked item's text is not (Q20MENU, view). */
+static void menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                       GfxColor color)
+{
+    for (int32_t row = 0; row < 7; row++) {
+        for (int32_t column = 0; column < 7; column++) {
+            if (tick_at(column, row)) {
+                RECT dot = {x + column, y + row, x + column + 1, y + row + 1};
+
+                gui_paint_fill(surface, clip, dot, color);
+            }
+        }
+    }
+}
+
+void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,
+                          const GuiMenu *menu, uint32_t selected)
+{
+    const GfxFont *font = gfx_font_system();
+    uint32_t label_width = 0;
+
+    for (uint32_t position = 0; position < menu->count; position++) {
+        uint32_t length = gui_menu_label_length(menu->items[position].text);
+
+        label_width = length > label_width ? length : label_width;
+    }
+
+    int32_t accelerator_left =
+        GUI_MENU_POPUP_TEXT_LEFT + (int32_t) label_width * font->width + GUI_MENU_POPUP_ACCEL_GAP;
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT clip_rect = gui_rect_intersect(gui_rect_intersect(visible->rects[index], popup),
+                                            screen_of(surface));
+        GfxRect limit = to_gfx(clip_rect);
+        GuiRegion clip;
+
+        gui_region_init(&clip, clip_rect);
+        edge_in(surface, &limit, to_gfx(popup), GUI_EDGE_RAISED, GUI_BF_MIDDLE);
+        gui_paint_fill(surface, &clip,
+                       gui_rect_offset((RECT) {2, 2, popup.right - popup.left - 2,
+                                               popup.bottom - popup.top - 2},
+                                       popup.left, popup.top),
+                       gui_system_color(GUI_COLOR_MENU));
+
+        for (uint32_t position = 0; position < menu->count; position++) {
+            const GuiMenuItem *item = &menu->items[position];
+            RECT place = gui_menu_popup_item(menu, popup, position);
+            bool highlighted = position == selected;
             bool grayed = (item->flags & GUI_MF_GRAYED) != 0;
 
-            gui_paint_text(
-                surface, &clip, x + MENU_BAR_PADDING, bar.top + MENU_BAR_TEXT_TOP, text, length,
-                gui_system_color(grayed ? GUI_COLOR_GRAYTEXT : GUI_COLOR_MENUTEXT), NULL);
-            x += 2 * MENU_BAR_PADDING + (int32_t) length * gfx_font_system()->width;
+            if ((item->flags & GUI_MF_SEPARATOR) != 0) {
+                RECT shadow = {place.left, place.top + 3, place.right, place.top + 4};
+                RECT light = {place.left, place.top + 4, place.right, place.top + 5};
+
+                gui_paint_fill(surface, &clip, shadow, gui_system_color(GUI_COLOR_BTNSHADOW));
+                gui_paint_fill(surface, &clip, light, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+                continue;
+            }
+
+            if (highlighted) {
+                gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
+            }
+            if ((item->flags & GUI_MF_CHECKED) != 0) {
+                menu_check(
+                    surface, &clip, place.left + MENU_CHECK_LEFT, place.top + MENU_CHECK_TOP,
+                    gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT));
+            }
+
+            int32_t text_y = place.top + (GUI_MENU_POPUP_ITEM_HEIGHT - (int32_t) font->height) / 2;
+
+            menu_text(surface, &clip, place.left + GUI_MENU_POPUP_TEXT_LEFT, text_y, item->text,
+                      grayed, highlighted, true);
+
+            const char *tab = gui_menu_accelerator(item->text);
+
+            if (tab != NULL) {
+                menu_text(surface, &clip, place.left + accelerator_left, text_y, tab, grayed,
+                          highlighted, false);
+            }
         }
     }
 }
