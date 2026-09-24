@@ -1,0 +1,15 @@
+# Windows 95's Calculator from the keyboard, through its accelerators:
+# 12 + 30 = is 42; Esc clears; 79, Backspace takes the 9 back, * 6 = is 42.
+tap 1
+tap 2
+tap kp_add
+tap 3
+tap 0
+tap ret
+tap esc
+tap 7
+tap 9
+tap backspace
+tap kp_multiply
+tap 6
+tap ret

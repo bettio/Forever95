@@ -2064,6 +2064,26 @@ bool user32_top_window_title(char *out, uint32_t size)
     return true;
 }
 
+bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size)
+{
+    const GuiWindow *top = gui_window_at_depth(&user32_desktop()->windows, 0);
+    const GuiWindow *child = top != NULL ? user32_window(user32_dialog_item(top->hwnd, id)) : NULL;
+
+    if (child == NULL || size == 0) {
+        return false;
+    }
+
+    size_t length = strlen(child->title);
+
+    if (length >= size) {
+        length = size - 1;
+    }
+    memcpy(out, child->title, length);
+    out[length] = '\0';
+
+    return true;
+}
+
 /* Top-level windows on the screen; children come and go with them. */
 uint32_t user32_visible_windows(void)
 {

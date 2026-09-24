@@ -189,6 +189,11 @@
 #define GUI_TYPE_SUITE "gui.type"
 #define GUI_TYPE_SCREENDUMP_SUITE "gui.type_screendump"
 #define GUI_TYPE_SCENE "type"
+#define GUI_CALC_SUITE "gui.calc"
+#define GUI_CALC_SCREENDUMP_SUITE "gui.calc_screendump"
+#define GUI_CALC_SCENE "calc"
+/* The Calculator's display, the STATIC it writes each number into. */
+#define CALC_DISPLAY_ID 0x019EU
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
@@ -6149,7 +6154,8 @@ static const Mvp2Variant mvp2_u02paint = {"mvp2_u02_c", "mvp2_u02_d", 1, false, 
  * input is its exit code, which the test holds to what the program says
  * the input means. The frame is reported as @p scene.
  */
-static void run_gui_input_checks(const SuiteContext *context, const char *scene, bool held)
+static void run_gui_input_checks(const SuiteContext *context, const char *scene, bool held,
+                                 uint32_t shown_child)
 {
     char title[GUI_CLICK_TITLE_SIZE];
 
@@ -6177,6 +6183,12 @@ static void run_gui_input_checks(const SuiteContext *context, const char *scene,
 
     if (user32_top_window_title(title, sizeof(title))) {
         serial_write("GUI_TOP_WINDOW: title=");
+        serial_write_line(title);
+    }
+    if (shown_child != 0 && user32_top_window_child_text(shown_child, title, sizeof(title))) {
+        serial_write("GUI_CHILD_TEXT: id=");
+        serial_write_hex8(shown_child);
+        serial_write(" text=");
         serial_write_line(title);
     }
     if (display_desktop() != NULL) {
@@ -6925,17 +6937,21 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {
         run_gui_click_activate_checks(context, true);
     } else if (strcmp(name, GUI_CLICK_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_CLICK_SCENE, false);
+        run_gui_input_checks(context, GUI_CLICK_SCENE, false, 0);
     } else if (strcmp(name, GUI_CLICK_SCREENDUMP_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_CLICK_SCENE, true);
+        run_gui_input_checks(context, GUI_CLICK_SCENE, true, 0);
+    } else if (strcmp(name, GUI_CALC_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_CALC_SCENE, false, CALC_DISPLAY_ID);
+    } else if (strcmp(name, GUI_CALC_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_CALC_SCENE, true, CALC_DISPLAY_ID);
     } else if (strcmp(name, GUI_TYPE_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_TYPE_SCENE, false);
+        run_gui_input_checks(context, GUI_TYPE_SCENE, false, 0);
     } else if (strcmp(name, GUI_TYPE_SCREENDUMP_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_TYPE_SCENE, true);
+        run_gui_input_checks(context, GUI_TYPE_SCENE, true, 0);
     } else if (strcmp(name, GUI_WINDOW_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_WINDOW_SCENE, false);
+        run_gui_input_checks(context, GUI_WINDOW_SCENE, false, 0);
     } else if (strcmp(name, GUI_WINDOW_SCREENDUMP_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_WINDOW_SCENE, true);
+        run_gui_input_checks(context, GUI_WINDOW_SCENE, true, 0);
     } else if (strcmp(name, GUI_CLOSE_SUITE) == 0) {
         run_gui_close_checks(context);
     } else if (!gfx_suites_run(name, context)) {

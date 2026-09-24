@@ -1,0 +1,7 @@
+# Windows 95's Calculator switched to Scientific from its View menu: View is
+# at 52,31 on its menu bar, and Scientific is the first item of the popup
+# that opens under it. From the middle of the screen, 320,240.
+move -268 -209
+click left
+move 20 19
+click left

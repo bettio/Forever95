@@ -232,6 +232,12 @@ bool user32_any_waiting(void);
 bool user32_top_window_title(char *out, uint32_t size);
 
 /**
+ * @brief The text of the child with id @p id of the top window, for a test
+ *        to read what a program shows, such as the Calculator's display
+ */
+bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size);
+
+/**
  * @brief Route what the input ring holds to the windows' threads
  *
  * Only at a safe point: in normal kernel context, with interrupts off and

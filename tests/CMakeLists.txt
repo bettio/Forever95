@@ -4344,6 +4344,54 @@ if(FOREVER95_GUI)
         forever95_add_hand_image(
             NAME hand.calc
             APP "${FOREVER95_CALC_EXE}")
+
+        # The same Calculator used as a person would: sums clicked on its
+        # painted keys and typed through its accelerators, and its View menu,
+        # each held to what its display shows and to its frame. Closing it
+        # quits its help too, so it exits with 0.
+        # 12 + 30 = clicked, looked at before it was pinned.
+        set(FOREVER95_SCENE_CALC_SHA256
+            "fb2bbb1f54a7c10e7d052cab9055eb79e0ffe10e653f50dc6398e9b651731667")
+        foreach(calc_test IN ITEMS click keys menu)
+            if(calc_test STREQUAL "menu")
+                set(calc_expect "GUI_TOP_WINDOW: title=Calculator")
+            elseif(calc_test STREQUAL "click")
+                set(calc_expect "GUI_CHILD_TEXT: id=0000019E text= 42."
+                    "GUI_FRAME_HASH: scene=calc fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CALC_SHA256}")
+            else()
+                set(calc_expect "GUI_CHILD_TEXT: id=0000019E text= 42.")
+            endif()
+            forever95_add_qemu_test(
+                NAME gui.calc_${calc_test}
+                SUITE gui.calc
+                DIRECT
+                APP "${FOREVER95_CALC_EXE}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_${calc_test}.script"
+                TIMEOUT 30
+                LABELS "gui;input;calc"
+                EXPECT
+                    "INPUT_READY:"
+                    "GUI_TOP_WINDOW: title=Calculator"
+                    ${calc_expect}
+                    "CHECK: click_program_exited PASS"
+                    "APP_EXIT: 0"
+                    "CHECK: gui_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT ${FOREVER95_W95T_REJECT})
+        endforeach()
+        forever95_add_qemu_test(
+            NAME gui.calc_screendump
+            APP "${FOREVER95_CALC_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_click.script"
+            SCREENDUMP "${FOREVER95_SCENE_CALC_SHA256}"
+            TIMEOUT 30
+            LABELS "gui;gfx;input;calc"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "GUI_CHILD_TEXT: id=0000019E text= 42."
+                "GUI_FRAME_READY: scene=calc"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
     # The kernel without the test controller runs the same window program,

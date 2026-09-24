@@ -1,0 +1,16 @@
+# Windows 95's Calculator, Standard view, at the top left of the screen:
+# 1, 2, +, 3, 0, = clicked from the middle of the screen, 320,240. Its keys
+# are painted, not windows; 1 is at 83,207, and each is 40 pixels from the
+# next along a row and 34 from the next down a column.
+move -237 -33
+click left
+move 40 0
+click left
+move 80 34
+click left
+move -40 -34
+click left
+move -80 34
+click left
+move 160 0
+click left
