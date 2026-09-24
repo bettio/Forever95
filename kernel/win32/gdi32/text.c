@@ -66,11 +66,16 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
 }
 
 /*
- * The system font's metrics, which are Spleen's, not Windows 95's System:
- * a program that lays out text by them lays it out for what is drawn here
- * (ADR-074). It is a fixed-pitch face, so TMPF_FIXED_PITCH is clear, which
- * is how TEXTMETRIC says fixed.
+ * The system font's widths are Spleen's, not Windows 95's System: a program
+ * that lays text out by them lays it out for what is drawn here (ADR-074).
+ * Its heights are Windows 95's System font's (Q06METR), which programs space
+ * their rows by (the Calculator its whole button grid); Spleen's shorter
+ * glyphs sit in the top of that cell, the rest counting as internal leading.
+ * It is a fixed-pitch face, so TMPF_FIXED_PITCH is clear, which is how
+ * TEXTMETRIC says fixed.
  */
+#define SYSTEM_FONT_HEIGHT 16
+#define SYSTEM_FONT_ASCENT 13
 BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 {
     GuiCall call;
@@ -83,9 +88,10 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
         const GfxFont *font = gfx_font_system();
 
         memset(&metrics, 0, sizeof(metrics));
-        metrics.tmHeight = font->height;
-        metrics.tmAscent = font->ascent;
-        metrics.tmDescent = font->height - font->ascent;
+        metrics.tmHeight = SYSTEM_FONT_HEIGHT;
+        metrics.tmAscent = SYSTEM_FONT_ASCENT;
+        metrics.tmDescent = SYSTEM_FONT_HEIGHT - SYSTEM_FONT_ASCENT;
+        metrics.tmInternalLeading = SYSTEM_FONT_HEIGHT - (LONG) font->height;
         metrics.tmAveCharWidth = font->width;
         metrics.tmMaxCharWidth = font->width;
         metrics.tmWeight = FW_NORMAL;
