@@ -111,7 +111,9 @@ extern "C" {
     X(IsClipboardFormatAvailable, 4)                                                               \
     X(GetClipboardData, 4)                                                                         \
     X(DrawEdge, 16)                                                                                \
-    X(DrawFrameControl, 16)
+    X(DrawFrameControl, 16)                                                                        \
+    X(SetWindowPos, 28)                                                                            \
+    X(EnableWindow, 8)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

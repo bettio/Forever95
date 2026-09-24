@@ -17,14 +17,6 @@
 /* What WM_GETTEXT is sent with when the frame needs the title. */
 #define CAPTION_TEXT_SIZE 256U
 
-/*
- * WM_NCPAINT's wParam when only part of the frame needs drawing: a region
- * handle, which Windows 95 passes there instead of 1 (Q09EXPOS, rgn=set).
- * There are no GDI regions yet, so it names none, and DefWindowProcA draws
- * the whole frame through the visible region either way (FOREVER95_CHOICE).
- */
-#define NCPAINT_PART_REGION 0x05A2U
-
 GfxSurface *user32_surface(void)
 {
     return display_desktop();
@@ -116,8 +108,18 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
         if (child == NULL) {
             return;
         }
-        if (child->visible && !gui_rect_is_empty(gui_rect_intersect(area, child->window))) {
-            child->frame_whole = true;
+        /*
+         * A child is told of its frame from its BeginPaint: wholly when all of
+         * it was touched, by part otherwise (Q19DRAW, swp_top_noact).
+         */
+        RECT touched = gui_rect_intersect(area, child->window);
+
+        if (child->visible && !gui_rect_is_empty(touched)) {
+            if (gui_rect_equal(touched, child->window)) {
+                child->frame_whole = true;
+            } else {
+                child->frame_dirty = true;
+            }
             user32_invalidate(child, area, erase, true);
         }
     }
@@ -278,7 +280,7 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     }
 
     if (window->frame_whole || window->frame_dirty) {
-        uint32_t region = window->frame_whole ? 1 : NCPAINT_PART_REGION;
+        uint32_t region = window->frame_whole ? 1 : USER32_NCPAINT_PART_REGION;
 
         window->frame_whole = false;
         window->frame_dirty = false;
@@ -288,6 +290,19 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
         if (window == NULL) {
             return 0;
         }
+    }
+
+    /*
+     * What is painted is what needs it and can be seen: none of a window whose
+     * update lies under another has nothing erased and an empty rcPaint, and
+     * is validated all the same (Q19DRAW, swp_child).
+     */
+    GuiRegion seen;
+
+    user32_visible(window, to_screen(window, window->update), &seen);
+    if (gui_region_is_empty(&seen)) {
+        window->update_erase = false;
+        window->update = (RECT) {0, 0, 0, 0};
     }
 
     bool erase_pending = window->update_erase;
@@ -335,7 +350,7 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     GuiWindow *window = user32_window(hwnd);
 
     if (window != NULL && (window->frame_whole || window->frame_dirty)) {
-        uint32_t region = window->frame_whole ? 1 : NCPAINT_PART_REGION;
+        uint32_t region = window->frame_whole ? 1 : USER32_NCPAINT_PART_REGION;
 
         window->frame_whole = false;
         window->frame_dirty = false;
@@ -419,7 +434,8 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
             held.top == window->window.top && held.right == window->window.right &&
             held.bottom == window->window.bottom) {
             window->frame_whole = true;
-        } else if (!gui_region_is_empty(&frame)) {
+        } else if (!gui_region_is_empty(&frame) || window->parent != 0) {
+            /* A child hears of its frame even when it has none (Q19DRAW, swp_child_move). */
             window->frame_dirty = true;
         }
 
@@ -434,7 +450,11 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
             continue;
         }
 
-        if (call != NULL && window->owner_tid == call->context.tid) {
+        /*
+         * A child is repaired from its own BeginPaint, frame and background,
+         * even the caller's (Q19DRAW, swp_move and swp_hide).
+         */
+        if (call != NULL && window->owner_tid == call->context.tid && window->parent == 0) {
             user32_repair_now(call, uncovered[index]);
         } else {
             user32_queue_changed(window->owner_tid);

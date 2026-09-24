@@ -100,7 +100,9 @@ extern "C" {
     X(IsClipboardFormatAvailable)                                                                  \
     X(GetClipboardData)                                                                            \
     X(DrawEdge)                                                                                    \
-    X(DrawFrameControl)
+    X(DrawFrameControl)                                                                            \
+    X(SetWindowPos)                                                                                \
+    X(EnableWindow)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -160,6 +162,9 @@ BOOL WINAPI u32_IsClipboardFormatAvailable(DWORD format);
 DWORD WINAPI u32_GetClipboardData(DWORD uFormat);
 BOOL WINAPI u32_DrawEdge(DWORD hdc, RECT *qrc, DWORD edge, DWORD grfFlags);
 BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uState);
+BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx, LONG cy,
+                             DWORD uFlags);
+BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
 void WINAPI u32_PostQuitMessage(LONG nExitCode);
 DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);

@@ -4539,6 +4539,29 @@ if(FOREVER95_GUI)
         SKIP "\\|mouse\\|" "\\|raw\\|"
         ALSO_CPU 486)
 
+    # The Calculator's drawing and window calls (Q19DRAW): edges, frame
+    # controls, FillRect, SetWindowPos and EnableWindow. The reference had
+    # TSTRUN's console in the foreground and the taskbar on top (after=,
+    # l=tid, top=), and the app-starting cursor up when the probe began.
+    # FillRect's answers there are nonzero numbers of no evident meaning, and
+    # DFC_CAPTION is not drawn here (PROVISIONAL). What a child moved from
+    # partly under another window keeps of its pixels is not modelled
+    # (PROVISIONAL): Windows 95 left 10,10,60,30 of it to paint.
+    forever95_add_w95t_test(Q19DRAW
+        "3f479d338dbfc303d2f395b1cb8ac9d322e6833e091bae85a34f57225716cc22"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "rc=286,167,392,273|active=b|top=other" "rc=286,167,392,273|active=b|top=a"
+                "rc=10,10,60,30|active=b|top=other" "rc=16,27,60,30|active=b|top=b"
+                "|active=b|top=other" "|active=b|top=b"
+                "prev=other|back" "prev=arrow|back"
+                "f=color1|r=1726" "f=color1|r=1" "f=color0|r=1706" "f=color0|r=1"
+                "f=sysbrush|r=1562" "f=sysbrush|r=1" "f=stock|r=1470" "f=stock|r=1"
+                "f=white|r=1454" "f=white|r=1" "f=null_brush|r=1474" "f=null_brush|r=1"
+                "f=created|r=2602" "f=created|r=1" "f=zero|r=1526" "f=zero|r=1"
+                "f=inverted|r=2602" "f=inverted|r=1"
+        SKIP "\\|f=caption\\|" "\\|px\\|f=type9\\|"
+        ALSO_CPU 486)
+
     # The G programs draw with pens and brushes and say only that their calls
     # returned; what they drew is each held to its own frame (ADR-092), drawn
     # into a memfb and on the 486. G01LINE's cross and G05PEN's wide line are

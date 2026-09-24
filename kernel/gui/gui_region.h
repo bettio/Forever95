@@ -58,6 +58,11 @@ bool gui_rect_is_empty(RECT rect);
 RECT gui_rect_offset(RECT rect, int32_t dx, int32_t dy);
 
 /**
+ * @brief Whether two rectangles are the same four numbers
+ */
+bool gui_rect_equal(RECT a, RECT b);
+
+/**
  * @brief A region of one rectangle, or an empty one
  */
 void gui_region_init(GuiRegion *region, RECT rect);

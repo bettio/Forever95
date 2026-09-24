@@ -344,6 +344,17 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         return false;
     }
 
+    /*
+     * A disabled top-level window is told only that the pointer is over it,
+     * in error, and nothing is delivered (Q21MBOX, mb_owner_click).
+     */
+    const GuiWindow *root = gui_window_root(&state->windows, window);
+
+    if (state->capture != hwnd && root != NULL && (root->style & WS_DISABLED) != 0) {
+        user32_send(call, root->hwnd, WM_SETCURSOR, root->hwnd, pack(HTERROR, raw), NULL);
+        return false;
+    }
+
     if (state->capture != hwnd) {
         for (;;) {
             hit = HTNOWHERE;

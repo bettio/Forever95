@@ -411,7 +411,9 @@ GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y)
             }
         }
 
-        if (hit == NULL) {
+        /* A disabled child lets the pointer through to its parent (Q19DRAW, click_disabled_child).
+         */
+        if (hit == NULL || (hit->style & WS_DISABLED) != 0) {
             break;
         }
         found = hit;

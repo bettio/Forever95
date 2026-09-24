@@ -50,6 +50,11 @@ bool gui_rect_is_empty(RECT rect)
     return rect.right <= rect.left || rect.bottom <= rect.top;
 }
 
+bool gui_rect_equal(RECT a, RECT b)
+{
+    return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+}
+
 RECT gui_rect_offset(RECT rect, int32_t dx, int32_t dy)
 {
     RECT result = {rect.left + dx, rect.top + dy, rect.right + dx, rect.bottom + dy};

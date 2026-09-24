@@ -62,6 +62,14 @@ typedef struct User32Desktop
     GfxCursor cursor;
 } User32Desktop;
 
+/*
+ * WM_NCPAINT's wParam when only part of the frame needs drawing: a region
+ * handle, which Windows 95 passes there instead of 1 (Q09EXPOS, rgn=set).
+ * There are no GDI regions yet, so it names none, and DefWindowProcA draws
+ * the whole frame through the visible region either way (FOREVER95_CHOICE).
+ */
+#define USER32_NCPAINT_PART_REGION 0x05A2U
+
 /**
  * @brief The desktop, set up the first time it is asked for
  */

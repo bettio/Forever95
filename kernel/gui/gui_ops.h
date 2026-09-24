@@ -84,7 +84,8 @@ typedef enum
     X(GuiOpMenu, GuiClassSyncMutation)                                                             \
     X(GuiOpCreateDialog, GuiClassSyncMutation | GuiClassClientCallback)                            \
     X(GuiOpDialogItem, GuiClassSyncMutation | GuiClassClientCallback)                              \
-    X(GuiOpCursor, GuiClassSyncMutation)
+    X(GuiOpCursor, GuiClassSyncMutation)                                                           \
+    X(GuiOpEnableWindow, GuiClassSyncMutation | GuiClassClientCallback)
 
 #define GUI_OP_ENUM(op, classes) op,
 

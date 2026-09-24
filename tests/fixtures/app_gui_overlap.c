@@ -233,9 +233,10 @@ static void paint(void *hwnd)
                painted.fErase == 0 && inside_count == 3 && inside[0] == WM_NCPAINT &&
                inside[1] == WM_GETTEXT && inside[2] == WM_ERASEBKGND) {
         repaints_right++;
-    } else if (painted.rcPaint.left == UNDER_LEFT && painted.rcPaint.top == UNDER_TOP &&
-               painted.rcPaint.right == UNDER_RIGHT && painted.rcPaint.bottom == UNDER_BOTTOM &&
+    } else if (painted.rcPaint.left == 0 && painted.rcPaint.top == 0 &&
+               painted.rcPaint.right == 0 && painted.rcPaint.bottom == 0 &&
                painted.fErase == 0 && inside_count == 0) {
+        /* What needs painting lies wholly under the other: none of it is handed out (Q19DRAW). */
         covered_paints_right++;
     }
     paints++;

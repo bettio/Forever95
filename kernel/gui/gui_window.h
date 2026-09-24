@@ -44,6 +44,8 @@ typedef struct GuiWindow
     uint32_t owner_tid;
     /* The creating class, as its atom within the owner's classes. */
     uint16_t class_atom;
+    /* The class's CS_ style, which decides what a change of size repaints. */
+    uint32_t class_style;
     uint32_t wndproc;
     uint32_t instance;
     uint32_t style;
