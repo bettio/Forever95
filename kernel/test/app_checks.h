@@ -547,6 +547,7 @@
 #define APP_GUI_ABOUT_ESCAPE 0x0002
 #define APP_GUI_ABOUT_ENTER 0x0004
 #define APP_GUI_ABOUT_OWNER 0x0008
+#define APP_GUI_ABOUT_DIALOG_CLASS 0x0010
 
 /*
  * The gui.uncover test (TG23): two windows of one process, each of

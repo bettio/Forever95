@@ -5104,6 +5104,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_about_escape PASS"
             "CHECK: gui_about_enter PASS"
             "CHECK: gui_about_owner PASS"
+            "CHECK: gui_about_dialog_class PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

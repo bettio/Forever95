@@ -8,3 +8,4 @@ DefWindowProcA@16
 GetActiveWindow@0
 keybd_event@16
 MessageBoxA@16
+GetClassInfoA@12

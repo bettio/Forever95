@@ -10,7 +10,8 @@
  * The about box and message boxes, answered from the keyboard: each key is
  * queued before its box is up, and reaches the box's button once the box has
  * the focus. ShellAboutA answers TRUE once closed, Esc answers IDCANCEL, Enter
- * the default button, and the owner has the foreground back afterwards. One
+ * the default button, and the owner has the foreground back afterwards. The
+ * boxes' class, #32770, answers to its atom, 32770, as Windows 95's does. One
  * bit per rule that held, with the app_checks signature (ADR-029).
  */
 
@@ -42,6 +43,7 @@ typedef struct
 #define SCAN_RETURN 0x1C
 #define SCAN_ESCAPE 0x01
 #define KEYEVENTF_KEYUP 0x0002U
+#define DIALOG_ATOM 32770UL
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -61,6 +63,8 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
                                                 const char *lpCaption, unsigned int uType);
+__declspec(dllimport) int __stdcall GetClassInfoA(void *hInstance, const char *lpClassName,
+                                                  WNDCLASSA *lpWndClass);
 __declspec(dllimport) int __stdcall ShellAboutA(void *hWnd, const char *szApp,
                                                 const char *szOtherStuff, void *hIcon);
 
@@ -117,6 +121,10 @@ void mainCRTStartup(void)
 
         if (GetActiveWindow() == window) {
             bits |= APP_GUI_ABOUT_OWNER;
+        }
+        if (GetClassInfoA(0, (const char *) DIALOG_ATOM, &window_class) != 0 &&
+            window_class.lpfnWndProc != 0) {
+            bits |= APP_GUI_ABOUT_DIALOG_CLASS;
         }
         DestroyWindow(window);
     }
