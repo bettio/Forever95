@@ -126,6 +126,20 @@ out of the guest's window and no typing.
 The probe writes and then deletes a `[W95TQ18]` section of WIN.INI. Handle
 values and atoms are on `raw` lines and belong to that boot.
 
+## The Calculator probes (tenth capture)
+
+Q19DRAW, Q20MENU and Q21MBOX were built and run. Their binaries, maps and
+results join the ones above; every other rebuilt binary was again left out. All
+82 automatic tests passed. The probes move the pointer and press keys
+themselves, so the run was made with the host's pointer out of the guest's
+window and no typing.
+
+Two earlier runs of the same probes are not kept: in the first, Q20MENU
+still showed message boxes and waited for a WM_ENTERIDLE that a message box
+never sends; in the second, Q21MBOX clicked at a button looked up as IDOK,
+which a box with one button numbers IDCANCEL. Neither run's traces differ
+from this one's where they overlap.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE

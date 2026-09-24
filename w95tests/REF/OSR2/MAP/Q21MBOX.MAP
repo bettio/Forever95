@@ -1,0 +1,140 @@
+ Q21MBOX
+
+ Timestamp is 6ab4e1ee (Thu Sep 24 09:40:14 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 000025e6H .text                   CODE
+ 0002:00000000 0000091cH .bss                    DATA
+ 0003:00000000 000003a8H .rdata                  DATA
+ 0004:00000000 00000932H .data                   DATA
+ 0005:00000000 0000003cH .idata$2                DATA
+ 0005:0000003c 00000014H .idata$3                DATA
+ 0005:00000050 00000094H .idata$4                DATA
+ 0005:000000e4 00000094H .idata$5                DATA
+ 0005:00000178 0000022aH .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000d00       _w95t_entry                00401d00 f Q21MBOX.OBJ
+ 0001:00001236       _probe_begin               00402236 f PROBE.OBJ
+ 0001:0000125d       _probe_start               0040225d f PROBE.OBJ
+ 0001:00001296       _probe_str                 00402296 f PROBE.OBJ
+ 0001:000012b9       _probe_u32                 004022b9 f PROBE.OBJ
+ 0001:000012dc       _probe_s32                 004022dc f PROBE.OBJ
+ 0001:000012ff       _probe_hex                 004022ff f PROBE.OBJ
+ 0001:00001322       _probe_rect                00402322 f PROBE.OBJ
+ 0001:00001392       _probe_point               00402392 f PROBE.OBJ
+ 0001:000013cb       _probe_window              004023cb f PROBE.OBJ
+ 0001:000013f7       _probe_set                 004023f7 f PROBE.OBJ
+ 0001:00001431       _probe_end                 00402431 f PROBE.OBJ
+ 0001:00001441       _probe_name_window         00402441 f PROBE.OBJ
+ 0001:00001600       _probe_phase               00402600 f PROBE.OBJ
+ 0001:00001636       _probe_trace_mouse         00402636 f PROBE.OBJ
+ 0001:00001ad9       _probe_trace               00402ad9 f PROBE.OBJ
+ 0001:000021a3       _probe_result              004031a3 f PROBE.OBJ
+ 0001:0000222a       _probe_message_name        0040322a f PROBE.OBJ
+ 0001:0000227f       _probe_check               0040327f f PROBE.OBJ
+ 0001:000022b9       _probe_zero                004032b9 f PROBE.OBJ
+ 0001:000023ac       _probe_has_argument        004033ac f PROBE.OBJ
+ 0001:000023dc       _probe_argument_hex        004033dc f PROBE.OBJ
+ 0001:000024a2       _probe_exit                004034a2 f PROBE.OBJ
+ 0001:000024e9       _probe_finish              004034e9 f PROBE.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00407000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00407014   user32:USER32.dll
+ 0005:00000028       GDI32_IMPORT_DESCRIPTOR    00407028   gdi32:GDI32.dll
+ 0005:0000003c       NULL_IMPORT_DESCRIPTOR     0040703c   kernel32:KERNEL32.dll
+ 0005:000000e4       __imp__GetPixel@12         004070e4   gdi32:GDI32.dll
+ 0005:000000e8       \177GDI32_NULL_THUNK_DATA  004070e8   gdi32:GDI32.dll
+ 0005:000000ec       __imp__GetCommandLineA@0   004070ec   kernel32:KERNEL32.dll
+ 0005:000000f0       __imp__ExitProcess@4       004070f0   kernel32:KERNEL32.dll
+ 0005:000000f4       __imp__GetStdHandle@4      004070f4   kernel32:KERNEL32.dll
+ 0005:000000f8       __imp__WriteFile@20        004070f8   kernel32:KERNEL32.dll
+ 0005:000000fc       __imp__GetModuleHandleA@4  004070fc   kernel32:KERNEL32.dll
+ 0005:00000100       \177KERNEL32_NULL_THUNK_DATA 00407100   kernel32:KERNEL32.dll
+ 0005:00000104       __imp__PostQuitMessage@4   00407104   user32:USER32.dll
+ 0005:00000108       __imp__GetWindowDC@4       00407108   user32:USER32.dll
+ 0005:0000010c       __imp__GetWindowTextA@12   0040710c   user32:USER32.dll
+ 0005:00000110       __imp__GetWindowRect@8     00407110   user32:USER32.dll
+ 0005:00000114       __imp__GetDlgItem@8        00407114   user32:USER32.dll
+ 0005:00000118       __imp__GetClientRect@8     00407118   user32:USER32.dll
+ 0005:0000011c       __imp__GetFocus@0          0040711c   user32:USER32.dll
+ 0005:00000120       __imp__PostMessageA@16     00407120   user32:USER32.dll
+ 0005:00000124       __imp__GetActiveWindow@0   00407124   user32:USER32.dll
+ 0005:00000128       __imp__KillTimer@8         00407128   user32:USER32.dll
+ 0005:0000012c       __imp__keybd_event@16      0040712c   user32:USER32.dll
+ 0005:00000130       __imp__SetTimer@16         00407130   user32:USER32.dll
+ 0005:00000134       __imp__DestroyWindow@4     00407134   user32:USER32.dll
+ 0005:00000138       __imp__DefWindowProcA@16   00407138   user32:USER32.dll
+ 0005:0000013c       __imp__ReleaseDC@8         0040713c   user32:USER32.dll
+ 0005:00000140       __imp__EndPaint@8          00407140   user32:USER32.dll
+ 0005:00000144       __imp__BeginPaint@8        00407144   user32:USER32.dll
+ 0005:00000148       __imp__RegisterClassA@4    00407148   user32:USER32.dll
+ 0005:0000014c       __imp__LoadCursorA@8       0040714c   user32:USER32.dll
+ 0005:00000150       __imp__IsWindow@4          00407150   user32:USER32.dll
+ 0005:00000154       __imp__DispatchMessageA@4  00407154   user32:USER32.dll
+ 0005:00000158       __imp__TranslateMessage@4  00407158   user32:USER32.dll
+ 0005:0000015c       __imp__GetMessageA@16      0040715c   user32:USER32.dll
+ 0005:00000160       __imp__UpdateWindow@4      00407160   user32:USER32.dll
+ 0005:00000164       __imp__ShowWindow@8        00407164   user32:USER32.dll
+ 0005:00000168       __imp__CreateWindowExA@48  00407168   user32:USER32.dll
+ 0005:0000016c       __imp__mouse_event@20      0040716c   user32:USER32.dll
+ 0005:00000170       __imp__MessageBoxA@16      00407170   user32:USER32.dll
+ 0005:00000174       \177USER32_NULL_THUNK_DATA 00407174   user32:USER32.dll
+
+ entry point at        0001:00000d00
+
+ Static symbols
+
+ 0001:00000ea0       _probe_putc                00401ea0 f PROBE.OBJ
+ 0001:00000edc       _probe_puts                00401edc f PROBE.OBJ
+ 0001:00000f22       _probe_put_u32             00401f22 f PROBE.OBJ
+ 0001:00000fa9       _probe_put_s32             00401fa9 f PROBE.OBJ
+ 0001:00000fe7       _probe_put_hex_digits      00401fe7 f PROBE.OBJ
+ 0001:00001034       _probe_put_hex             00402034 f PROBE.OBJ
+ 0001:0000105a       _probe_put_text            0040205a f PROBE.OBJ
+ 0001:000010db       _probe_write               004020db f PROBE.OBJ
+ 0001:00001134       _probe_key                 00402134 f PROBE.OBJ
+ 0001:0000115f       _probe_window_name         0040215f f PROBE.OBJ
+ 0001:000011cf       _probe_put_value           004021cf f PROBE.OBJ
+ 0001:000014c9       _probe_write_order         004024c9 f PROBE.OBJ
+ 0001:00001649       _probe_is_mouse            00402649 f PROBE.OBJ
+ 0001:000016ce       _probe_trace_head          004026ce f PROBE.OBJ
+ 0001:0000173c       _probe_put_message         0040273c f PROBE.OBJ
+ 0001:000017c1       _probe_is_ctlcolor         004027c1 f PROBE.OBJ
+ 0001:000017f7       _probe_lparam_point        004027f7 f PROBE.OBJ
+ 0001:00001823       _probe_is_key              00402823 f PROBE.OBJ
+ 0001:00001859       _probe_key_message         00402859 f PROBE.OBJ
+ 0001:0000194c       _probe_generic             0040294c f PROBE.OBJ
+ 0001:00001989       _probe_create_struct       00402989 f PROBE.OBJ
+ 0001:000022f7       _probe_find_argument       004032f7 f PROBE.OBJ
+ 0001:00000000       _q21_absolute              00401000 f Q21MBOX.OBJ
+ 0001:00000020       _q21_move                  00401020 f Q21MBOX.OBJ
+ 0001:0000005e       _q21_click                 0040105e f Q21MBOX.OBJ
+ 0001:00000099       _q21_key                   00401099 f Q21MBOX.OBJ
+ 0001:000000c8       _q21_escape                004010c8 f Q21MBOX.OBJ
+ 0001:000000df       _q21_enter                 004010df f Q21MBOX.OBJ
+ 0001:000000f6       _q21_colour_char           004010f6 f Q21MBOX.OBJ
+ 0001:0000015c       _q21_pixels                0040115c f Q21MBOX.OBJ
+ 0001:00000348       _q21_box                   00401348 f Q21MBOX.OBJ
+ 0001:00000598       _q21_box_tick              00401598 f Q21MBOX.OBJ
+ 0001:0000086c       _q21_message_box           0040186c f Q21MBOX.OBJ
+ 0001:00000946       _q21_tick                  00401946 f Q21MBOX.OBJ
+ 0001:00000adf       _q21_proc@16               00401adf f Q21MBOX.OBJ
+ 0001:00000c95       _q21_register              00401c95 f Q21MBOX.OBJ
+
+FIXUPS: 1a56 12 56 4e 4f 25 11 11 11 8 36 35 53 96 a 8 f d 51 15 a 27 51
+FIXUPS: 1e6c 21 8 fffff7ca 26 8 10 8 10 8 10 8 10 3a 26 13 8 10 2a 13 8
+FIXUPS: 187a 71 11 11 14 14 8 47 20 20 20 20 20 20 fffff7b8 6e 5b d 14
+FIXUPS: 12f7 14 11 11 8 39 11 2d 8 18 11 8 1e 11 8 94 18 11 2a 11 8 37
+FIXUPS: 157e 38 13 11 8 1bfc c 19 16 8 196 33 c4 d 13 8 29 d 13 8 14 e
+FIXUPS: 3563 26 e d e 19 8 ffffda61 12 27 66 17 dc 11 14 1bd7 20 16 11
+FIXUPS: 2e1f 12 d 14 12 11 19 33 11 1b 19 11 16 16 1b 11 19 11 30 c 31
+FIXUPS: 3012 11 18 15 14a 21 17 fffff886 19 13 14 2d 2f 64 c a c 9 21 17
+FIXUPS: 2be4 1b 1b 14 16 1b 16 16 22 26 16 11 16 28 16 16 21 16 16 fffff963
+FIXUPS: 2720 a 20 19 2c 13 13 62 57 e 16 d 16 17 17 17 17 1b 14 18 c d
+FIXUPS: 297d 26 1b 14 14 8 a 21 17 fffff947 f 17 c a c 17 c 9 17 23 13
+FIXUPS: 24fb a e a c a 3d 13 15 13 1f a e d 8 10 d4 a 17 e fffff807 2e
+FIXUPS: 1f98 24 e 11 48 1d e 7c 73 c a c1 16 4a a c 17 c 17 c 17 c 17 c
+FIXUPS: 232d e a f a f

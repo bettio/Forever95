@@ -1,0 +1,152 @@
+ Q20MENU
+
+ Timestamp is 6ab4e1ed (Thu Sep 24 09:40:13 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00002786H .text                   CODE
+ 0002:00000000 00000924H .bss                    DATA
+ 0003:00000000 00000378H .rdata                  DATA
+ 0004:00000000 00000862H .data                   DATA
+ 0005:00000000 0000003cH .idata$2                DATA
+ 0005:0000003c 00000014H .idata$3                DATA
+ 0005:00000050 0000008cH .idata$4                DATA
+ 0005:000000dc 0000008cH .idata$5                DATA
+ 0005:00000168 00000202H .idata$6                DATA
+ 0006:00000000 00000098H .rsrc$01                DATA
+ 0006:000000a0 00000144H .rsrc$02                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000e4c       _w95t_entry                00401e4c f Q20MENU.OBJ
+ 0001:000013d6       _probe_begin               004023d6 f PROBE.OBJ
+ 0001:000013fd       _probe_start               004023fd f PROBE.OBJ
+ 0001:00001436       _probe_str                 00402436 f PROBE.OBJ
+ 0001:00001459       _probe_u32                 00402459 f PROBE.OBJ
+ 0001:0000147c       _probe_s32                 0040247c f PROBE.OBJ
+ 0001:0000149f       _probe_hex                 0040249f f PROBE.OBJ
+ 0001:000014c2       _probe_rect                004024c2 f PROBE.OBJ
+ 0001:00001532       _probe_point               00402532 f PROBE.OBJ
+ 0001:0000156b       _probe_window              0040256b f PROBE.OBJ
+ 0001:00001597       _probe_set                 00402597 f PROBE.OBJ
+ 0001:000015d1       _probe_end                 004025d1 f PROBE.OBJ
+ 0001:000015e1       _probe_name_window         004025e1 f PROBE.OBJ
+ 0001:000017a0       _probe_phase               004027a0 f PROBE.OBJ
+ 0001:000017d6       _probe_trace_mouse         004027d6 f PROBE.OBJ
+ 0001:00001c79       _probe_trace               00402c79 f PROBE.OBJ
+ 0001:00002343       _probe_result              00403343 f PROBE.OBJ
+ 0001:000023ca       _probe_message_name        004033ca f PROBE.OBJ
+ 0001:0000241f       _probe_check               0040341f f PROBE.OBJ
+ 0001:00002459       _probe_zero                00403459 f PROBE.OBJ
+ 0001:0000254c       _probe_has_argument        0040354c f PROBE.OBJ
+ 0001:0000257c       _probe_argument_hex        0040357c f PROBE.OBJ
+ 0001:00002642       _probe_exit                00403642 f PROBE.OBJ
+ 0001:00002689       _probe_finish              00403689 f PROBE.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00407000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00407014   user32:USER32.dll
+ 0005:00000028       GDI32_IMPORT_DESCRIPTOR    00407028   gdi32:GDI32.dll
+ 0005:0000003c       NULL_IMPORT_DESCRIPTOR     0040703c   kernel32:KERNEL32.dll
+ 0005:000000dc       __imp__GetPixel@12         004070dc   gdi32:GDI32.dll
+ 0005:000000e0       \177GDI32_NULL_THUNK_DATA  004070e0   gdi32:GDI32.dll
+ 0005:000000e4       __imp__GetCommandLineA@0   004070e4   kernel32:KERNEL32.dll
+ 0005:000000e8       __imp__ExitProcess@4       004070e8   kernel32:KERNEL32.dll
+ 0005:000000ec       __imp__GetStdHandle@4      004070ec   kernel32:KERNEL32.dll
+ 0005:000000f0       __imp__WriteFile@20        004070f0   kernel32:KERNEL32.dll
+ 0005:000000f4       __imp__GetModuleHandleA@4  004070f4   kernel32:KERNEL32.dll
+ 0005:000000f8       \177KERNEL32_NULL_THUNK_DATA 004070f8   kernel32:KERNEL32.dll
+ 0005:000000fc       __imp__RegisterClassA@4    004070fc   user32:USER32.dll
+ 0005:00000100       __imp__KillTimer@8         00407100   user32:USER32.dll
+ 0005:00000104       __imp__ReleaseDC@8         00407104   user32:USER32.dll
+ 0005:00000108       __imp__GetWindowDC@4       00407108   user32:USER32.dll
+ 0005:0000010c       __imp__GetDC@4             0040710c   user32:USER32.dll
+ 0005:00000110       __imp__GetWindowRect@8     00407110   user32:USER32.dll
+ 0005:00000114       __imp__TrackPopupMenuEx@24 00407114   user32:USER32.dll
+ 0005:00000118       __imp__GetSubMenu@8        00407118   user32:USER32.dll
+ 0005:0000011c       __imp__DestroyWindow@4     0040711c   user32:USER32.dll
+ 0005:00000120       __imp__keybd_event@16      00407120   user32:USER32.dll
+ 0005:00000124       __imp__PostQuitMessage@4   00407124   user32:USER32.dll
+ 0005:00000128       __imp__EndPaint@8          00407128   user32:USER32.dll
+ 0005:0000012c       __imp__BeginPaint@8        0040712c   user32:USER32.dll
+ 0005:00000130       __imp__SetTimer@16         00407130   user32:USER32.dll
+ 0005:00000134       __imp__LoadCursorA@8       00407134   user32:USER32.dll
+ 0005:00000138       __imp__IsWindow@4          00407138   user32:USER32.dll
+ 0005:0000013c       __imp__DestroyMenu@4       0040713c   user32:USER32.dll
+ 0005:00000140       __imp__DispatchMessageA@4  00407140   user32:USER32.dll
+ 0005:00000144       __imp__TranslateMessage@4  00407144   user32:USER32.dll
+ 0005:00000148       __imp__GetMessageA@16      00407148   user32:USER32.dll
+ 0005:0000014c       __imp__UpdateWindow@4      0040714c   user32:USER32.dll
+ 0005:00000150       __imp__ShowWindow@8        00407150   user32:USER32.dll
+ 0005:00000154       __imp__CreateWindowExA@48  00407154   user32:USER32.dll
+ 0005:00000158       __imp__LoadMenuA@8         00407158   user32:USER32.dll
+ 0005:0000015c       __imp__mouse_event@20      0040715c   user32:USER32.dll
+ 0005:00000160       __imp__DefWindowProcA@16   00407160   user32:USER32.dll
+ 0005:00000164       \177USER32_NULL_THUNK_DATA 00407164   user32:USER32.dll
+
+ entry point at        0001:00000e4c
+
+ Static symbols
+
+ 0001:00001040       _probe_putc                00402040 f PROBE.OBJ
+ 0001:0000107c       _probe_puts                0040207c f PROBE.OBJ
+ 0001:000010c2       _probe_put_u32             004020c2 f PROBE.OBJ
+ 0001:00001149       _probe_put_s32             00402149 f PROBE.OBJ
+ 0001:00001187       _probe_put_hex_digits      00402187 f PROBE.OBJ
+ 0001:000011d4       _probe_put_hex             004021d4 f PROBE.OBJ
+ 0001:000011fa       _probe_put_text            004021fa f PROBE.OBJ
+ 0001:0000127b       _probe_write               0040227b f PROBE.OBJ
+ 0001:000012d4       _probe_key                 004022d4 f PROBE.OBJ
+ 0001:000012ff       _probe_window_name         004022ff f PROBE.OBJ
+ 0001:0000136f       _probe_put_value           0040236f f PROBE.OBJ
+ 0001:00001669       _probe_write_order         00402669 f PROBE.OBJ
+ 0001:000017e9       _probe_is_mouse            004027e9 f PROBE.OBJ
+ 0001:0000186e       _probe_trace_head          0040286e f PROBE.OBJ
+ 0001:000018dc       _probe_put_message         004028dc f PROBE.OBJ
+ 0001:00001961       _probe_is_ctlcolor         00402961 f PROBE.OBJ
+ 0001:00001997       _probe_lparam_point        00402997 f PROBE.OBJ
+ 0001:000019c3       _probe_is_key              004029c3 f PROBE.OBJ
+ 0001:000019f9       _probe_key_message         004029f9 f PROBE.OBJ
+ 0001:00001aec       _probe_generic             00402aec f PROBE.OBJ
+ 0001:00001b29       _probe_create_struct       00402b29 f PROBE.OBJ
+ 0001:00002497       _probe_find_argument       00403497 f PROBE.OBJ
+ 0001:00000000       _q20_absolute              00401000 f Q20MENU.OBJ
+ 0001:00000020       _q20_move                  00401020 f Q20MENU.OBJ
+ 0001:0000005e       _q20_down                  0040105e f Q20MENU.OBJ
+ 0001:00000079       _q20_up                    00401079 f Q20MENU.OBJ
+ 0001:00000094       _q20_click                 00401094 f Q20MENU.OBJ
+ 0001:000000b9       _q20_key                   004010b9 f Q20MENU.OBJ
+ 0001:000000e8       _q20_escape                004010e8 f Q20MENU.OBJ
+ 0001:000000ff       _q20_enter                 004010ff f Q20MENU.OBJ
+ 0001:00000116       _q20_arm                   00401116 f Q20MENU.OBJ
+ 0001:0000015a       _q20_disarm                0040115a f Q20MENU.OBJ
+ 0001:0000018a       _q20_colour_char           0040118a f Q20MENU.OBJ
+ 0001:000001f0       _q20_pixels                004011f0 f Q20MENU.OBJ
+ 0001:000003dc       _q20_bar_pixels            004013dc f Q20MENU.OBJ
+ 0001:00000424       _q20_popup                 00401424 f Q20MENU.OBJ
+ 0001:000004ce       _q20_bar_y                 004014ce f Q20MENU.OBJ
+ 0001:000004f7       _q20_edit_x                004014f7 f Q20MENU.OBJ
+ 0001:00000520       _q20_click_first_item      00401520 f Q20MENU.OBJ
+ 0001:00000552       _q20_track_pixels          00401552 f Q20MENU.OBJ
+ 0001:00000599       _q20_menu_idle             00401599 f Q20MENU.OBJ
+ 0001:000008a5       _q20_idle_of               004018a5 f Q20MENU.OBJ
+ 0001:00000923       _q20_begin                 00401923 f Q20MENU.OBJ
+ 0001:0000094c       _q20_track                 0040194c f Q20MENU.OBJ
+ 0001:000009cc       _q20_tick                  004019cc f Q20MENU.OBJ
+ 0001:00000bff       _q20_proc@16               00401bff f Q20MENU.OBJ
+ 0001:00000de1       _q20_register              00401de1 f Q20MENU.OBJ
+
+FIXUPS: 2020 8 fffffaf3 16 14 11 19 12 12 60 39 4f 25 11 11 11 8 40 1c
+FIXUPS: 1d5d 21 47 96 a 8 25 d 77 22 a 29 8 39 47 fffff9d0 13 1d d f 8
+FIXUPS: 1a1d 6 14 8 6 6 14 8 6 6 14 8 6 6 14 8 6 6 14 8 6 6 14 8 6 6 fffffb64
+FIXUPS: 167f 9 b 11 18 c 18 8 a 6 6 29 d a 5 e d 14 d 138 13 11 8 12 18
+FIXUPS: 191a 14 30 3b 11 11 fffff8b0 14 11 6e 5b d 14 11 14 11 11 8 3f
+FIXUPS: 1441 11 11 11 8 3a 90 3b 43 d c 18 c 18 c 18 8 15 8 1d1c c 19 16
+FIXUPS: 33c1 196 33 c4 d 13 8 29 d 13 8 14 e 1a 26 e d e 19 8 ffffd8c1
+FIXUPS: 1046 5d 8 5 43 17 150 1d08 20 16 11 16 12 d 14 12 11 19 33 11 1b
+FIXUPS: 30a6 11 16 16 1b 11 19 11 30 c 31 c 11 18 15 14a 21 17 fffff886
+FIXUPS: 2c11 13 14 2d 2f 64 c a c 9 21 17 29 1b 1b 14 16 1b 16 16 22 26
+FIXUPS: 2e89 11 16 28 16 16 21 16 16 fffff963 c a 20 19 2c 13 13 62 57
+FIXUPS: 2a1c 16 d 16 17 17 17 17 1b 14 18 c d c 26 1b 14 14 8 a 21 17 fffff947
+FIXUPS: 2526 17 c a c 17 c 9 17 23 13 c3 a e a c a 3d 13 15 13 1f a e d
+FIXUPS: 2797 10 d4 a 17 e fffff807 2e 59 24 e 11 48 1d e 7c 73 c a c1 16
+FIXUPS: 2414 a c 17 c 17 c 17 c 17 c 17 e a f a f
