@@ -158,6 +158,20 @@ Registered message numbers and atoms are on `raw` lines and belong to that
 boot. Q25NLS's locale, date and time answers are the reference machine's
 U.S. English settings.
 
+## The text box and scroll bar probes (twelfth capture)
+
+Q22MEMO and Q23SCROL were built and run again, with the two fixes their first
+run called for. Their binaries, maps and results join the ones above; every
+other rebuilt binary was again left out, Q24FIND and Q25NLS among them. All 86
+automatic tests passed. Both probes move the pointer and press keys themselves,
+so the run was made with the host's pointer out of the guest's window and no
+typing.
+
+Where the two runs measured the same thing they agree. Q22MEMO's values are
+the same, line for line, and only its verdict changed. Q23SCROL differs only
+after the gestures that now work: the bars are where those gestures left
+them, and one caret timer message falls elsewhere.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
