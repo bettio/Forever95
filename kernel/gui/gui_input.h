@@ -51,9 +51,9 @@ typedef enum
  * focus is by then. A move after a move replaces it, and a key pressed again
  * while its press still waits only counts one more repeat in it, keeping
  * its first lParam otherwise (Q13KEYS, repeat); when the queue is full the
- * newest is lost and counted.
+ * newest is lost and counted. Like the ring, it holds a test's whole script.
  */
-#define GUI_INPUT_QUEUE_CAPACITY 64U
+#define GUI_INPUT_QUEUE_CAPACITY 256U
 
 typedef struct GuiInputRecord
 {

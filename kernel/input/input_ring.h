@@ -21,9 +21,10 @@ extern "C" {
  * Between the drivers' top halves and whatever consumes input (ADR-080).
  * One producer pushes from interrupt context and one consumer pops with
  * interrupts off, outside any interruptible section, so neither can see the
- * other half way through and no lock is needed.
+ * other half way through and no lock is needed. It holds a test's whole
+ * script, typed into a program before the program reads any of it.
  */
-#define INPUT_RING_CAPACITY 64U
+#define INPUT_RING_CAPACITY 256U
 
 typedef struct
 {
