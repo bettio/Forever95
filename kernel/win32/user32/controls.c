@@ -765,7 +765,7 @@ static uint32_t window_text(const GuiCall *call, uint32_t hWnd, char *lpString, 
                              (uint32_t) (uintptr_t) lpString, &length)) {
                 length = 0;
             }
-        } else {
+        } else if (!user32_memo_copy_out(hWnd, lpString, (uint32_t) nMaxCount, &length)) {
             char text[GUI_WINDOW_TITLE_SIZE];
 
             length = (uint32_t) strlen(window->title);

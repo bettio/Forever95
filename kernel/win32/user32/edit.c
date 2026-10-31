@@ -472,6 +472,12 @@ static uint32_t on_erase(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && (window->style & ES_MULTILINE) != 0) {
+        return user32_memo_procedure(call, hwnd, message, wparam, lparam);
+    }
+
     switch (message) {
     case WM_GETDLGCODE:
         return EDIT_DLGCODE;

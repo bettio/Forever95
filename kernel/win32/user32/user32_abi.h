@@ -357,10 +357,46 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define EN_KILLFOCUS 0x0200U
 #define EN_CHANGE 0x0300U
 #define EN_UPDATE 0x0400U
+#define EN_ERRSPACE 0x0500U
+#define EN_MAXTEXT 0x0501U
+#define EN_HSCROLL 0x0601U
+#define EN_VSCROLL 0x0602U
 
 /* An edit control's messages. */
 #define EM_GETSEL 0x00B0U
 #define EM_SETSEL 0x00B1U
+#define EM_GETRECT 0x00B2U
+#define EM_LINESCROLL 0x00B6U
+#define EM_SCROLLCARET 0x00B7U
+#define EM_GETMODIFY 0x00B8U
+#define EM_SETMODIFY 0x00B9U
+#define EM_GETLINECOUNT 0x00BAU
+#define EM_LINEINDEX 0x00BBU
+#define EM_GETHANDLE 0x00BDU
+#define EM_LINELENGTH 0x00C1U
+#define EM_REPLACESEL 0x00C2U
+#define EM_LIMITTEXT 0x00C5U
+#define EM_CANUNDO 0x00C6U
+#define EM_UNDO 0x00C7U
+#define EM_FMTLINES 0x00C8U
+#define EM_LINEFROMCHAR 0x00C9U
+#define EM_EMPTYUNDOBUFFER 0x00CDU
+#define EM_GETFIRSTVISIBLELINE 0x00CEU
+#define EM_GETLIMITTEXT 0x00D5U
+
+/* An edit control's styles. */
+#define ES_MULTILINE 0x00000004U
+#define ES_AUTOVSCROLL 0x00000040U
+#define ES_AUTOHSCROLL 0x00000080U
+#define ES_NOHIDESEL 0x00000100U
+
+/* A window's own scroll bars, which NP3 draws; an edit reads them as styles. */
+#define WS_HSCROLL 0x00100000U
+#define WS_VSCROLL 0x00200000U
+
+#define WM_SETREDRAW 0x000BU
+#define WM_SETFONT 0x0030U
+#define WM_GETFONT 0x0031U
 
 /* What WM_GETDLGCODE answers, and what a dialog asks its window. */
 #define WM_GETDLGCODE 0x0087U

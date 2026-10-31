@@ -245,6 +245,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/queue.c
         kernel/win32/user32/resource.c
         kernel/win32/user32/system.c
+        kernel/win32/user32/memo.c
         kernel/win32/wsprintf.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c

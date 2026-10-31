@@ -4544,9 +4544,10 @@ if(FOREVER95_GUI)
             NAME hand.notepad
             APP "${FOREVER95_NOTEPAD_EXE}")
 
-        # "Hi" in the text box, with no scroll bars yet, looked at before it was pinned.
+        # "Hi" in the text box, with no scroll bars yet and the caret as high as a
+        # line of SYSTEM_FIXED_FONT, looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "f4d7c2a5ccf81c0a35d6db04fc870f78a48a36614ba286871b07b8fd7e6ce99a")
+            "b6d0876c524a13b6b04597c2312361b4d01392f140858ade92fd055a7abb9b24")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -5425,6 +5426,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_find PASS"
             "CHECK: comdlg_title PASS"
             "CHECK: comdlg_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A multi-line EDIT made as Notepad makes its own, told what Q22MEMO told
+    # Windows 95's: its text past any title, its lines, its selection,
+    # typing and its limit, its flags, its font and rect, and EM_FMTLINES in
+    # a box that wraps. The parent counts what the box tells it.
+    forever95_build_pe_fixture(
+        NAME app_memo
+        SOURCE app_memo.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_memo.def gdi32_stock.def
+        PROFILE minimal
+        OUT_VARIABLE memo_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.memo
+        ALSO_CPU 486
+        APP "${memo_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.memo"
+            "CHECK: thread_exited PASS"
+            "CHECK: memo_text PASS"
+            "CHECK: memo_lines PASS"
+            "CHECK: memo_selection PASS"
+            "CHECK: memo_typing PASS"
+            "CHECK: memo_flags PASS"
+            "CHECK: memo_font_rect PASS"
+            "CHECK: memo_format_lines PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

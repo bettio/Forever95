@@ -618,6 +618,15 @@
 #define APP_COMDLG_TITLE 0x0004
 #define APP_COMDLG_STACK_BALANCE 0x0008
 
+/* gui.memo, one bit per check the memo program makes (NP2). */
+#define APP_MEMO_TEXT 0x0001
+#define APP_MEMO_LINES 0x0002
+#define APP_MEMO_SELECTION 0x0004
+#define APP_MEMO_TYPING 0x0008
+#define APP_MEMO_FLAGS 0x0010
+#define APP_MEMO_FONT_RECT 0x0020
+#define APP_MEMO_FORMAT_LINES 0x0040
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.

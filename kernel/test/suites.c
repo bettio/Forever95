@@ -177,6 +177,7 @@
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
+#define GUI_MEMO_SUITE "gui.memo"
 #define GUI_ABOUT_SUITE "gui.about"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
@@ -208,6 +209,9 @@
 #define GUI_NOTEPAD_SCENE "notepad"
 /* Notepad's text box, the one child of its window. */
 #define NOTEPAD_EDIT_ID 0x000FU
+/* Asked whether to save what was typed: Tab to No, then Space (HID usages). */
+static const uint16_t notepad_dont_save[] = {0x2B, 0x2C};
+#define NOTEPAD_DONT_SAVE_LEN (sizeof(notepad_dont_save) / sizeof(notepad_dont_save[0]))
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
@@ -5962,6 +5966,18 @@ static const StatusCheck gui_comdlg_checks[] = {
 
 #define GUI_COMDLG_CHECKS_LEN (sizeof(gui_comdlg_checks) / sizeof(gui_comdlg_checks[0]))
 
+static const StatusCheck gui_memo_checks[] = {
+    {"memo_text", APP_MEMO_TEXT},
+    {"memo_lines", APP_MEMO_LINES},
+    {"memo_selection", APP_MEMO_SELECTION},
+    {"memo_typing", APP_MEMO_TYPING},
+    {"memo_flags", APP_MEMO_FLAGS},
+    {"memo_font_rect", APP_MEMO_FONT_RECT},
+    {"memo_format_lines", APP_MEMO_FORMAT_LINES},
+};
+
+#define GUI_MEMO_CHECKS_LEN (sizeof(gui_memo_checks) / sizeof(gui_memo_checks[0]))
+
 static const StatusCheck gui_uncover_checks[] = {
     {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
     {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
@@ -6256,8 +6272,28 @@ static const Mvp2Variant mvp2_u02paint = {"mvp2_u02_c", "mvp2_u02_d", 1, false, 
  * input is its exit code, which the test holds to what the program says
  * the input means. The frame is reported as @p scene.
  */
-static void run_gui_input_checks(const SuiteContext *context, const char *scene, bool held,
-                                 uint32_t shown_child)
+/* A key pressed and let go, as the keyboard sends it: HID usages, as the decoders give them. */
+static void press_key(uint16_t usage)
+{
+    InputEvent event;
+
+    memset(&event, 0, sizeof(event));
+    event.type = InputKey;
+    event.u.key.usage = usage;
+    event.u.key.pressed = 1;
+    (void) input_ring_push(input_system_ring(), &event);
+    event.u.key.pressed = 0;
+    (void) input_ring_push(input_system_ring(), &event);
+}
+
+/*
+ * As run_gui_input_checks, but a program still waiting once asked to close
+ * has a question up, which @p answer answers, key by key: Notepad asks
+ * whether to save what was typed.
+ */
+static void run_gui_input_answered(const SuiteContext *context, const char *scene, bool held,
+                                   uint32_t shown_child, const uint16_t *answer,
+                                   uint32_t answer_length)
 {
     char title[GUI_CLICK_TITLE_SIZE];
 
@@ -6303,11 +6339,24 @@ static void run_gui_input_checks(const SuiteContext *context, const char *scene,
     qemu_test_check("click_close_requested", user32_request_close(process_id(process)) == 1);
 
     scheduler_run();
+    if (answer_length != 0 && process_outcome(process) == ProcessStalled) {
+        for (uint32_t index = 0; index < answer_length; index++) {
+            press_key(answer[index]);
+        }
+        user32_route_input();
+        scheduler_run();
+    }
 
     qemu_test_check("click_program_exited", process_outcome(process) == ProcessExited);
     process_report_exit(process);
     check_reaped(context, &process, 1, baseline);
     qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
+static void run_gui_input_checks(const SuiteContext *context, const char *scene, bool held,
+                                 uint32_t shown_child)
+{
+    run_gui_input_answered(context, scene, held, shown_child, NULL, 0);
 }
 
 /*
@@ -7026,6 +7075,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_shell_checks, GUI_SHELL_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMDLG_SUITE) == 0) {
         run_gui_status_checks(context, gui_comdlg_checks, GUI_COMDLG_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MEMO_SUITE) == 0) {
+        run_gui_status_checks(context, gui_memo_checks, GUI_MEMO_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {
@@ -7063,9 +7114,11 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_CALC_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_CALC_SCENE, true, CALC_DISPLAY_ID);
     } else if (strcmp(name, GUI_NOTEPAD_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_NOTEPAD_SCENE, false, NOTEPAD_EDIT_ID);
+        run_gui_input_answered(context, GUI_NOTEPAD_SCENE, false, NOTEPAD_EDIT_ID,
+                               notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
     } else if (strcmp(name, GUI_NOTEPAD_SCREENDUMP_SUITE) == 0) {
-        run_gui_input_checks(context, GUI_NOTEPAD_SCENE, true, NOTEPAD_EDIT_ID);
+        run_gui_input_answered(context, GUI_NOTEPAD_SCENE, true, NOTEPAD_EDIT_ID, notepad_dont_save,
+                               NOTEPAD_DONT_SAVE_LEN);
     } else if (strcmp(name, GUI_TYPE_SUITE) == 0) {
         run_gui_input_checks(context, GUI_TYPE_SCENE, false, 0);
     } else if (strcmp(name, GUI_TYPE_SCREENDUMP_SUITE) == 0) {

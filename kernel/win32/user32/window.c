@@ -802,6 +802,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
         }
     }
 
+    user32_memo_forget(hwnd);
     gui_window_free(&state->windows, hwnd);
 }
 
@@ -1042,6 +1043,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
         user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
     }
     user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
+    user32_memo_forget(hwnd);
     gui_window_free(&user32_desktop()->windows, hwnd);
 }
 
@@ -1395,6 +1397,7 @@ void user32_release_process(uint32_t pid)
     gui_gdi_release_owner(&state->gdi, pid);
     gui_resources_release_owner(&state->resources, pid);
     gui_menu_release_owner(&state->menus, pid);
+    user32_memo_release_owner(pid);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
@@ -1412,7 +1415,7 @@ uint32_t user32_live_objects(void)
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
            gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
            gui_resources_live(&state->resources) + gui_menu_live(&state->menus) +
-           user32_live_queues();
+           user32_live_queues() + user32_memo_live();
 }
 
 /*
@@ -2072,6 +2075,9 @@ bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size)
 
     if (child == NULL || size == 0) {
         return false;
+    }
+    if (user32_memo_text(child->hwnd, out, size)) {
+        return true;
     }
 
     size_t length = strlen(child->title);

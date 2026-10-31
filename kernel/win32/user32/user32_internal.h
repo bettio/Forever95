@@ -434,6 +434,41 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
  * The caret: made by the window with the focus, placed in its client
  * coordinates, and taken away; GetCaretPos's answer stays where it was put.
  */
+/**
+ * @brief A multi-line EDIT's window procedure (memo.c), which edit.c hands ES_MULTILINE boxes to
+ */
+uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief Gives a multi-line box's text back to the kernel; nothing for any other window
+ */
+void user32_memo_forget(uint32_t hwnd);
+
+/**
+ * @brief Gives back the text of every multi-line box a process had
+ */
+void user32_memo_release_owner(uint32_t pid);
+
+/**
+ * @brief How many multi-line boxes hold text, for the leak checks
+ */
+uint32_t user32_memo_live(void);
+
+/**
+ * @brief A multi-line box's text, cut to @p size with its NUL
+ *
+ * @return false for any other window
+ */
+bool user32_memo_text(uint32_t hwnd, char *out, uint32_t size);
+
+/**
+ * @brief A multi-line box's text into the program's buffer of @p room bytes, NUL included
+ *
+ * @return false for any other window
+ */
+bool user32_memo_copy_out(uint32_t hwnd, char *out, uint32_t room, uint32_t *length_out);
+
 void user32_caret_create(uint32_t owner, int32_t width, int32_t height);
 void user32_caret_destroy(uint32_t owner);
 void user32_caret_move(uint32_t owner, int32_t x, int32_t y);
