@@ -469,6 +469,16 @@ bool user32_memo_text(uint32_t hwnd, char *out, uint32_t size);
  */
 bool user32_memo_copy_out(uint32_t hwnd, char *out, uint32_t room, uint32_t *length_out);
 
+/**
+ * @brief Text cut or copied by an edit box, as the clipboard's CF_TEXT
+ */
+void user32_clipboard_put_text(const char *bytes, uint32_t length);
+
+/**
+ * @brief The clipboard's text, or NULL when it holds none
+ */
+const char *user32_clipboard_text(uint32_t *length_out);
+
 void user32_caret_create(uint32_t owner, int32_t width, int32_t height);
 void user32_caret_destroy(uint32_t owner);
 void user32_caret_move(uint32_t owner, int32_t x, int32_t y);

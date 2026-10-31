@@ -627,6 +627,18 @@
 #define APP_MEMO_FONT_RECT 0x0020
 #define APP_MEMO_FORMAT_LINES 0x0040
 
+/* gui.memo_keys, one bit per part the memo keys program works through (NP2). */
+#define APP_MEMO_KEYS_TYPE 0x0001
+#define APP_MEMO_KEYS_DELETE 0x0002
+#define APP_MEMO_KEYS_MOVES 0x0004
+#define APP_MEMO_KEYS_WORDS 0x0008
+#define APP_MEMO_KEYS_SHIFT 0x0010
+#define APP_MEMO_KEYS_PAGES 0x0020
+#define APP_MEMO_KEYS_CLIPBOARD 0x0040
+#define APP_MEMO_KEYS_UNDO 0x0080
+#define APP_MEMO_KEYS_MESSAGES 0x0100
+#define APP_MEMO_KEYS_DRAWS 0x0200
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.

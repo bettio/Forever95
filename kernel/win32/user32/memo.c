@@ -337,16 +337,40 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
     }
 }
 
+/* Whether a line slot shows with no text below the last line. */
+static bool blank_below(const GuiWindow *window, const Memo *memo)
+{
+    GuiTextLayout layout = layout_of(window, memo);
+
+    return memo->first_line + visible_lines(window, memo) >
+           gui_text_line_count(&memo->text, &layout);
+}
+
 /*
  * The whole client in the parent's colours, then the lines shown. The
  * selection shows with the focus or without it: Notepad's box is
  * ES_NOHIDESEL.
+ *
+ * Windows 95 draws only what changed, asking the parent for its colours each
+ * time; drawing the whole view, it asks once more for the blank below the
+ * text when blank lines show (Q22MEMO: twice with T1's 5 lines in 10, once
+ * with T2's 30). Here every draw is of the whole view, and @p whole says how
+ * many times to ask.
  */
-static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
 {
-    GfxColor fill = ask_colours(call, hwnd, hdc);
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
+    bool blank = whole && window != NULL && memo != NULL && blank_below(window, memo);
+    GfxColor fill = ask_colours(call, hwnd, hdc);
+
+    if (blank) {
+        (void) ask_colours(call, hwnd, hdc);
+    }
+
+    window = user32_window(hwnd);
+    memo = memo_of(hwnd);
+
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
 
@@ -386,7 +410,8 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     place_caret(hwnd);
 }
 
-static void redraw_now(const GuiCall *call, uint32_t hwnd)
+/* The box drawn at once through a DC of its own, unless WM_SETREDRAW turned drawing off. */
+static void draw_now(const GuiCall *call, uint32_t hwnd, bool whole)
 {
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
@@ -399,20 +424,27 @@ static void redraw_now(const GuiCall *call, uint32_t hwnd)
 
     hdc = user32_window_dc(call, hwnd);
     if (hdc != 0) {
-        draw(call, hwnd, hdc);
+        draw(call, hwnd, hdc, whole);
         user32_end_paint(call, hdc);
     }
 }
 
+/* What scrolling to the caret moved, for EN_VSCROLL and EN_HSCROLL. */
+#define MEMO_SCROLLED_LINES 0x1U
+#define MEMO_SCROLLED_SIDEWAYS 0x2U
+
 /* Lines and the offset moved so that the caret is in view (Q22MEMO scrollcaret: 203 of 270). */
-static void scroll_to_caret(uint32_t hwnd)
+static uint32_t scroll_to_caret(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
     Memo *memo = memo_of(hwnd);
 
     if (window == NULL || memo == NULL) {
-        return;
+        return 0;
     }
+
+    uint32_t first_before = memo->first_line;
+    int32_t offset_before = memo->x_offset;
 
     GuiTextLayout layout = layout_of(window, memo);
     RECT rect = format_rect(window, memo);
@@ -437,24 +469,97 @@ static void scroll_to_caret(uint32_t hwnd)
     while (step > 0 && x < memo->x_offset) {
         memo->x_offset = memo->x_offset > step ? memo->x_offset - step : 0;
     }
+
+    return (memo->first_line != first_before ? MEMO_SCROLLED_LINES : 0U) |
+           (memo->x_offset != offset_before ? MEMO_SCROLLED_SIDEWAYS : 0U);
 }
 
-/* A change to the text, told as Windows 95 tells it (Q22MEMO type_x): EN_UPDATE, the drawing,
- * EN_CHANGE. */
-static void changed(const GuiCall *call, uint32_t hwnd)
+/*
+ * A box that scrolled tells its parent so, then draws the whole view, as
+ * Windows 95 scrolls and repaints it (Q22MEMO cright_eol, pgdn1). Both ways
+ * at once is each in turn (PROVISIONAL: not measured).
+ */
+static void show_scrolled(const GuiCall *call, uint32_t hwnd, uint32_t scrolled)
+{
+    if ((scrolled & MEMO_SCROLLED_LINES) != 0) {
+        notify(call, hwnd, EN_VSCROLL);
+        draw_now(call, hwnd, true);
+    }
+    if ((scrolled & MEMO_SCROLLED_SIDEWAYS) != 0) {
+        notify(call, hwnd, EN_HSCROLL);
+        draw_now(call, hwnd, true);
+    }
+}
+
+/*
+ * A new selection redraws what it changes the look of, range by range: none
+ * when it is the same, one when an end stays or either is empty, two
+ * otherwise (Q22MEMO sel: 2,5 to 0,84 is two, 0,84 to 84,84 one, 2,5 to 2,5
+ * none). A box that hides its selection without the focus has none to show.
+ */
+static void show_selection_change(const GuiCall *call, uint32_t hwnd, uint32_t old_from,
+                                  uint32_t old_to)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (!focused(hwnd) && (window->style & ES_NOHIDESEL) == 0)) {
+        return;
+    }
+
+    uint32_t from = selection_start(window);
+    uint32_t to = selection_end(window);
+    uint32_t ranges = 2;
+
+    if ((old_from == old_to && from == to) || (old_from == from && old_to == to)) {
+        ranges = 0;
+    } else if (old_from == old_to || from == to || old_from == from || old_to == to) {
+        ranges = 1;
+    }
+    for (uint32_t range = 0; range < ranges; range++) {
+        draw_now(call, hwnd, false);
+    }
+}
+
+/*
+ * One change to the text, told as Windows 95 tells it: EN_UPDATE, the
+ * drawing, EN_CHANGE (Q22MEMO type_x). A change that scrolls says so between
+ * the first two (PROVISIONAL: not measured).
+ */
+static void edited(const GuiCall *call, uint32_t hwnd, uint32_t scrolled)
 {
     Memo *memo = memo_of(hwnd);
 
     if (memo != NULL) {
         memo->modified = true;
     }
-    scroll_to_caret(hwnd);
     notify(call, hwnd, EN_UPDATE);
-    redraw_now(call, hwnd);
+    show_scrolled(call, hwnd, scrolled);
+    draw_now(call, hwnd, false);
     notify(call, hwnd, EN_CHANGE);
 }
 
-/* The selection replaced by @p bytes, as typing or EM_REPLACESEL does; false when nothing fitted.
+/*
+ * Whatever takes text out leaves the box a WM_PAINT to come, as for the room
+ * a shorter text no longer covers (Q22MEMO del_first, back_bol, ctrl_x).
+ */
+static void leave_paint(uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window != NULL && memo != NULL && !memo->no_redraw) {
+        user32_invalidate(window, window->client, false, false);
+        user32_queue_changed(window->owner_tid);
+    }
+}
+
+/*
+ * The selection replaced by @p bytes, as typing, a paste and EM_REPLACESEL do;
+ * false when nothing fitted, which says EN_MAXTEXT alone (Q22MEMO limit).
+ *
+ * Windows 95 takes the selection out and then puts the new text in, each a
+ * change of its own (Q22MEMO replace_noundo: two rounds). Here the text is
+ * whole by the first.
  */
 static bool replace_selection(const GuiCall *call, uint32_t hwnd, const char *bytes, uint32_t count,
                               gui_text_undo_t undo)
@@ -467,8 +572,8 @@ static bool replace_selection(const GuiCall *call, uint32_t hwnd, const char *by
     }
 
     uint32_t from = selection_start(window);
-    uint32_t before = memo->text.length;
     uint32_t to = selection_end(window);
+    uint32_t before = memo->text.length;
     gui_text_change_t result = gui_text_replace(&memo->text, from, to, bytes, count, undo);
 
     if (result == GuiTextNoRoom) {
@@ -480,12 +585,318 @@ static bool replace_selection(const GuiCall *call, uint32_t hwnd, const char *by
 
     window->edit_anchor = from + inserted;
     window->edit_caret = from + inserted;
-    changed(call, hwnd);
+
+    uint32_t scrolled = scroll_to_caret(hwnd);
+
+    if (to != from) {
+        edited(call, hwnd, inserted == 0 ? scrolled : 0);
+    }
+    if (inserted != 0) {
+        edited(call, hwnd, scrolled);
+    }
+    if (to != from) {
+        leave_paint(hwnd);
+    }
     if (result == GuiTextLimited) {
         notify(call, hwnd, EN_MAXTEXT);
     }
 
     return true;
+}
+
+/* [from, to) taken out, as Backspace, Delete, a cut and WM_CLEAR do: one change. */
+static void delete_range(const GuiCall *call, uint32_t hwnd, uint32_t from, uint32_t to)
+{
+    GuiWindow *window = user32_window(hwnd);
+    Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL || from >= to) {
+        return;
+    }
+    gui_text_replace(&memo->text, from, to, NULL, 0, GuiTextUndoRecord);
+    window->edit_anchor = from;
+    window->edit_caret = from;
+    edited(call, hwnd, scroll_to_caret(hwnd));
+    leave_paint(hwnd);
+}
+
+static bool key_down(uint32_t vk)
+{
+    return (user32_desktop()->key_state[vk] & GUI_KEY_DOWN) != 0;
+}
+
+/* One character on from @p index, a CR LF counting as one. */
+static uint32_t step_right(const Memo *memo, uint32_t index)
+{
+    const char *bytes = memo->text.bytes;
+
+    if (index + 1 < memo->text.length && bytes[index] == '\r' && bytes[index + 1] == '\n') {
+        return index + 2;
+    }
+
+    return index < memo->text.length ? index + 1 : index;
+}
+
+static uint32_t step_left(const Memo *memo, uint32_t index)
+{
+    const char *bytes = memo->text.bytes;
+
+    if (index >= 2 && bytes[index - 2] == '\r' && bytes[index - 1] == '\n') {
+        return index - 2;
+    }
+
+    return index > 0 ? index - 1 : 0;
+}
+
+/*
+ * The caret moved to @p index; with Shift the anchor stays, so the selection
+ * follows. What the selection changed is drawn first, then whatever the move
+ * scrolled (Q22MEMO shift_down: a draw, EN_HSCROLL, the view).
+ */
+static void move_caret(const GuiCall *call, uint32_t hwnd, uint32_t index, bool extend)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    uint32_t old_from = selection_start(window);
+    uint32_t old_to = selection_end(window);
+
+    window->edit_caret = index;
+    if (!extend) {
+        window->edit_anchor = index;
+    }
+    show_selection_change(call, hwnd, old_from, old_to);
+    show_scrolled(call, hwnd, scroll_to_caret(hwnd));
+    place_caret(hwnd);
+}
+
+/* The index @p lines from the caret's, nearest its x; false when that is its own line. */
+static bool vertical_target(const GuiWindow *window, const Memo *memo, int32_t lines,
+                            uint32_t *index_out)
+{
+    GuiTextLayout layout = layout_of(window, memo);
+    GuiTextLine line;
+    GuiTextLine target;
+    uint32_t number = gui_text_line_of(&memo->text, &layout, window->edit_caret, &line);
+    int32_t x = gui_text_x_of(&memo->text, &layout, &line, window->edit_caret);
+    int32_t last = (int32_t) gui_text_line_count(&memo->text, &layout) - 1;
+    int32_t wanted = (int32_t) number + lines;
+
+    if (wanted < 0) {
+        wanted = 0;
+    }
+    if (wanted > last) {
+        wanted = last;
+    }
+    if (wanted == (int32_t) number) {
+        return false;
+    }
+    gui_text_line_at(&memo->text, &layout, (uint32_t) wanted, &target);
+    *index_out = gui_text_index_at(&memo->text, &layout, &target, x);
+
+    return true;
+}
+
+/*
+ * A page is one line fewer than the box shows. The view scrolls by as much
+ * first, said and drawn, then the caret moves by as many lines (Q22MEMO
+ * pgdn1: 9 of 10 lines, the caret from 0 to 81; shift_pgdn: EN_VSCROLL, the
+ * view, then the selection).
+ */
+static void page(const GuiCall *call, uint32_t hwnd, bool down, bool extend)
+{
+    GuiWindow *window = user32_window(hwnd);
+    Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return;
+    }
+
+    GuiTextLayout layout = layout_of(window, memo);
+    uint32_t shown = visible_lines(window, memo);
+    uint32_t lines = gui_text_line_count(&memo->text, &layout);
+    uint32_t step = shown > 1 ? shown - 1 : 1;
+    uint32_t last_first = lines > shown ? lines - shown : 0;
+    uint32_t first_before = memo->first_line;
+    uint32_t index;
+
+    if (down) {
+        memo->first_line =
+            memo->first_line + step > last_first ? last_first : memo->first_line + step;
+    } else {
+        memo->first_line = memo->first_line > step ? memo->first_line - step : 0;
+    }
+    if (memo->first_line != first_before) {
+        show_scrolled(call, hwnd, MEMO_SCROLLED_LINES);
+    }
+
+    window = user32_window(hwnd);
+    memo = memo_of(hwnd);
+    if (window != NULL && memo != NULL &&
+        vertical_target(window, memo, down ? (int32_t) step : -(int32_t) step, &index)) {
+        move_caret(call, hwnd, index, extend);
+    }
+}
+
+/* The selection, if any, put on the clipboard. */
+static void copy(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window != NULL && memo != NULL && window->edit_anchor != window->edit_caret) {
+        user32_clipboard_put_text(memo->text.bytes + selection_start(window),
+                                  selection_end(window) - selection_start(window));
+    }
+}
+
+/* The selection taken out, which EM_UNDO puts back. */
+static void clear(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        delete_range(call, hwnd, selection_start(window), selection_end(window));
+    }
+}
+
+static void cut(const GuiCall *call, uint32_t hwnd)
+{
+    copy(hwnd);
+    clear(call, hwnd);
+}
+
+/* The clipboard's text in place of the selection, as much as the limit lets in. */
+static void paste(const GuiCall *call, uint32_t hwnd)
+{
+    uint32_t length;
+    const char *bytes = user32_clipboard_text(&length);
+
+    if (bytes != NULL && length != 0) {
+        replace_selection(call, hwnd, bytes, length, GuiTextUndoRecord);
+    }
+}
+
+/* Backspace and Delete: the selection, or the character before or after the caret. */
+static void erase(const GuiCall *call, uint32_t hwnd, bool forward)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return;
+    }
+
+    uint32_t caret = window->edit_caret;
+
+    if (window->edit_anchor != caret) {
+        clear(call, hwnd);
+    } else if (forward) {
+        delete_range(call, hwnd, caret, step_right(memo, caret));
+    } else {
+        delete_range(call, hwnd, step_left(memo, caret), caret);
+    }
+}
+
+static void set_selection(uint32_t hwnd, uint32_t anchor, uint32_t caret)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        window->edit_anchor = anchor;
+        window->edit_caret = caret;
+    }
+}
+
+/* The selection set without scrolling, and drawn where it changed the look. */
+static void select_range(const GuiCall *call, uint32_t hwnd, uint32_t anchor, uint32_t caret)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    uint32_t old_from = selection_start(window);
+    uint32_t old_to = selection_end(window);
+
+    set_selection(hwnd, anchor, caret);
+    show_selection_change(call, hwnd, old_from, old_to);
+}
+
+/*
+ * EM_UNDO, WM_UNDO and Ctrl+Z: the change swapped back, which a second undo
+ * swaps again (Q22MEMO undo2/undo3). Windows 95 selects what it undoes, takes
+ * it out, puts back what it replaced and selects that, each step drawn or
+ * told as on its own (undo2, ctrl_z, ctrl_z2). Here the text is the undone
+ * one from the start.
+ */
+static uint32_t undo(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return FALSE;
+    }
+
+    uint32_t at = memo->text.undo_at;
+    uint32_t inserted = memo->text.undo_inserted;
+    uint32_t removed = memo->text.undo_removed;
+    uint32_t old_from = selection_start(window);
+    uint32_t old_to = selection_end(window);
+    uint32_t from;
+    uint32_t to;
+
+    if (!gui_text_undo(&memo->text, &from, &to)) {
+        return FALSE;
+    }
+
+    /* Taking out and putting in move the caret with no drawing of their own. */
+    set_selection(hwnd, at, at + inserted);
+    show_selection_change(call, hwnd, old_from, old_to);
+    if (inserted != 0) {
+        set_selection(hwnd, at, at);
+        edited(call, hwnd, 0);
+        leave_paint(hwnd);
+    }
+    set_selection(hwnd, at + removed, at + removed);
+    if (removed != 0) {
+        edited(call, hwnd, 0);
+    }
+    select_range(call, hwnd, from, to);
+    show_scrolled(call, hwnd, scroll_to_caret(hwnd));
+    place_caret(hwnd);
+
+    return TRUE;
+}
+
+/* The program's text, read into the kernel before it replaces the selection. */
+static char replacement[MEMO_TEXT_BYTES];
+
+static uint32_t on_replace_selection(const GuiCall *call, uint32_t hwnd, uint32_t can_undo,
+                                     uint32_t lparam)
+{
+    const char *source = (const char *) (uintptr_t) lparam;
+    uint32_t length = 0;
+
+    if (source != NULL) {
+        user_access_result_t copied = process_user_string(replacement, sizeof(replacement), source);
+
+        if (copied == UserAccessOk) {
+            length = (uint32_t) strlen(replacement);
+        } else if (copied == UserAccessTooLong &&
+                   process_copy_in(replacement, source, sizeof(replacement) - 1)) {
+            length = sizeof(replacement) - 1;
+        }
+    }
+    replace_selection(call, hwnd, replacement, length,
+                      can_undo != 0 ? GuiTextUndoRecord : GuiTextUndoNone);
+
+    return 0;
 }
 
 static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
@@ -498,29 +909,29 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     }
 
     if (character == VK_BACK) {
-        uint32_t caret = window->edit_caret;
-        uint32_t from = caret;
-
-        if (window->edit_anchor != caret) {
-            from = selection_start(window);
-            caret = selection_end(window);
-        } else if (caret >= 2 && memo->text.bytes[caret - 2] == '\r' &&
-                   memo->text.bytes[caret - 1] == '\n') {
-            from = caret - 2;
-        } else if (caret > 0) {
-            from = caret - 1;
-        }
-        if (from != caret && gui_text_replace(&memo->text, from, caret, NULL, 0,
-                                              GuiTextUndoRecord) != GuiTextNoRoom) {
-            window->edit_anchor = from;
-            window->edit_caret = from;
-            changed(call, hwnd);
-        }
+        erase(call, hwnd, false);
         return 0;
     }
     if (character == VK_RETURN) {
         replace_selection(call, hwnd, "\r\n", 2, GuiTextUndoTyping);
         return 0;
+    }
+    /* Ctrl+C, X, V and Z arrive as characters, and act there; Ctrl+A is nothing (Q22MEMO). */
+    switch (character) {
+    case 0x03U:
+        copy(hwnd);
+        return 0;
+    case 0x18U:
+        cut(call, hwnd);
+        return 0;
+    case 0x16U:
+        paste(call, hwnd);
+        return 0;
+    case 0x1AU:
+        undo(call, hwnd);
+        return 0;
+    default:
+        break;
     }
     if ((character < 0x20U && character != '\t') || character == 0x7FU) {
         return 0;
@@ -529,6 +940,75 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     char value = (char) character;
 
     replace_selection(call, hwnd, &value, 1, GuiTextUndoTyping);
+
+    return 0;
+}
+
+static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return 0;
+    }
+
+    GuiTextLayout layout = layout_of(window, memo);
+    bool shift = key_down(VK_SHIFT);
+    bool control = key_down(VK_CONTROL);
+    uint32_t caret = window->edit_caret;
+    uint32_t index;
+    GuiTextLine line;
+
+    switch (key) {
+    case VK_LEFT:
+        move_caret(call, hwnd,
+                   control ? gui_text_word_left(&memo->text, &layout, caret)
+                           : step_left(memo, caret),
+                   shift);
+        break;
+    case VK_RIGHT:
+        move_caret(call, hwnd,
+                   control ? gui_text_word_right(&memo->text, &layout, caret)
+                           : step_right(memo, caret),
+                   shift);
+        break;
+    case VK_UP:
+    case VK_DOWN:
+        /* Ctrl with them does nothing (Q22MEMO ctrl_down). */
+        if (!control && vertical_target(window, memo, key == VK_UP ? -1 : 1, &index)) {
+            move_caret(call, hwnd, index, shift);
+        }
+        break;
+    case VK_HOME:
+        gui_text_line_of(&memo->text, &layout, caret, &line);
+        move_caret(call, hwnd, control ? 0 : line.start, shift);
+        break;
+    case VK_END:
+        gui_text_line_of(&memo->text, &layout, caret, &line);
+        move_caret(call, hwnd, control ? memo->text.length : line.start + line.length, shift);
+        break;
+    case VK_PRIOR:
+    case VK_NEXT:
+        page(call, hwnd, key == VK_NEXT, shift);
+        break;
+    case VK_DELETE:
+        if (shift) {
+            cut(call, hwnd);
+        } else {
+            erase(call, hwnd, true);
+        }
+        break;
+    case VK_INSERT:
+        if (shift) {
+            paste(call, hwnd);
+        } else if (control) {
+            copy(hwnd);
+        }
+        break;
+    default:
+        break;
+    }
 
     return 0;
 }
@@ -593,18 +1073,18 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
     uint32_t length = memo->text.length;
 
     if ((int32_t) start == -1) {
-        window->edit_anchor = window->edit_caret;
+        select_range(call, hwnd, window->edit_caret, window->edit_caret);
     } else {
-        window->edit_anchor = start > length ? length : start;
-        window->edit_caret = (int32_t) end == -1 || end > length ? length : end;
+        select_range(call, hwnd, start > length ? length : start,
+                     (int32_t) end == -1 || end > length ? length : end);
     }
-    redraw_now(call, hwnd);
+    place_caret(hwnd);
 
     return 1;
 }
 
 /* Copied from the program up to its NUL, at most 65535 characters; the limit is not applied. */
-static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+static uint32_t on_set_text(uint32_t hwnd, uint32_t lparam)
 {
     GuiWindow *window = user32_window(hwnd);
     Memo *memo = memo_of(hwnd);
@@ -634,12 +1114,15 @@ static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
     memo->x_offset = 0;
     memo->modified = false;
 
-    redraw_now(call, hwnd);
-    window = user32_window(hwnd);
-    if (window != NULL) {
+    /*
+     * Nothing is drawn now: the box is left a WM_PAINT, unless WM_SETREDRAW
+     * turned drawing off (Q22MEMO settext, redraw_off).
+     */
+    if (!memo->no_redraw) {
         user32_invalidate(window, window->client, true, false);
         user32_queue_changed(window->owner_tid);
     }
+    place_caret(hwnd);
 
     return TRUE;
 }
@@ -856,8 +1339,27 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_kill_focus(call, hwnd);
     case WM_CHAR:
         return on_char(call, hwnd, wparam);
+    case WM_KEYDOWN:
+        return on_key_down(call, hwnd, wparam);
+    case EM_REPLACESEL:
+        return on_replace_selection(call, hwnd, wparam, lparam);
+    case EM_UNDO:
+    case WM_UNDO:
+        return undo(call, hwnd);
+    case WM_COPY:
+        copy(hwnd);
+        return 0;
+    case WM_CUT:
+        cut(call, hwnd);
+        return 0;
+    case WM_PASTE:
+        paste(call, hwnd);
+        return 0;
+    case WM_CLEAR:
+        clear(call, hwnd);
+        return 0;
     case WM_SETTEXT:
-        return on_set_text(call, hwnd, lparam);
+        return on_set_text(hwnd, lparam);
     case WM_GETTEXT:
         return on_get_text(hwnd, wparam, lparam);
     case WM_GETTEXTLENGTH:
@@ -865,7 +1367,7 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_SETFONT:
         memo->font = wparam;
         if (lparam != 0) {
-            redraw_now(call, hwnd);
+            draw_now(call, hwnd, true);
         }
         return 0;
     case WM_GETFONT:
@@ -907,7 +1409,7 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
 
         if (hdc != 0) {
-            draw(call, hwnd, hdc);
+            draw(call, hwnd, hdc, true);
             user32_end_paint(call, hdc);
         }
         return 0;

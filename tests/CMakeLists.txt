@@ -5467,6 +5467,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The same box worked with its own keys through a message loop, as
+    # Q22MEMO worked Windows 95's: typing and deleting across lines, the
+    # arrows with Ctrl and Shift, the page keys, the clipboard keys and
+    # messages, EM_REPLACESEL and EM_UNDO. The parent counts the box's
+    # notifications and how often it asks for its colours.
+    forever95_build_pe_fixture(
+        NAME app_memo_keys
+        SOURCE app_memo_keys.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_memo_keys.def
+        PROFILE minimal
+        OUT_VARIABLE memo_keys_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.memo_keys
+        ALSO_CPU 486
+        APP "${memo_keys_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.memo_keys"
+            "CHECK: thread_exited PASS"
+            "CHECK: memo_keys_type PASS"
+            "CHECK: memo_keys_delete PASS"
+            "CHECK: memo_keys_moves PASS"
+            "CHECK: memo_keys_words PASS"
+            "CHECK: memo_keys_shift PASS"
+            "CHECK: memo_keys_pages PASS"
+            "CHECK: memo_keys_clipboard PASS"
+            "CHECK: memo_keys_undo PASS"
+            "CHECK: memo_keys_messages PASS"
+            "CHECK: memo_keys_draws PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c
