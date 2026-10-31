@@ -134,6 +134,9 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/user32/user32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32/gdi32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/shell32_registry.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/comdlg32_registry.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/file_title.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_file_title.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/process_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
@@ -195,7 +198,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -222,6 +225,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/user32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/shell32"
+                -I "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
@@ -1149,7 +1153,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_syscall_bad.c
         DEF kernel32_exit.def
         PROFILE minimal
-        DEFINES BAD_SYSCALL_ID=0x4000
+        DEFINES BAD_SYSCALL_ID=0x5000
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
@@ -1967,8 +1971,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # An ID nothing answers to stops the program, whether it is past the end
-    # of KERNEL32's functions or in a namespace with none (0x4000: USER32,
-    # GDI32 and SHELL32 own the three before it in a GUI build). So does the startup
+    # of KERNEL32's functions or in a namespace with none (0x5000: USER32,
+    # GDI32, SHELL32 and COMDLG32 own the four before it in a GUI build). So does the startup
     # code's callback return when the kernel made no call into the program:
     # there is nothing to go back to. Returning from the gate would let the
     # program exit normally, so APP_EXIT: fails all three.
@@ -1981,7 +1985,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             set(reason "APP: fault syscall 0000F001")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
-            set(reason "APP: fault syscall 00004000")
+            set(reason "APP: fault syscall 00005000")
         endif()
 
         forever95_add_qemu_test(
@@ -5331,6 +5335,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_accept PASS"
             "CHECK: shell_no_drop PASS"
             "CHECK: shell_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Notepad's COMDLG32 calls: the dialogs cancelled with no error, no Find
+    # box yet, and GetFileTitleA.
+    forever95_build_pe_fixture(
+        NAME app_comdlg
+        SOURCE app_comdlg.c
+        DEF kernel32_exit.def
+        LIBRARIES comdlg32_notepad.def
+        PROFILE minimal
+        OUT_VARIABLE comdlg_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.comdlg
+        ALSO_CPU 486
+        APP "${comdlg_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.comdlg"
+            "CHECK: thread_exited PASS"
+            "CHECK: comdlg_cancelled PASS"
+            "CHECK: comdlg_find PASS"
+            "CHECK: comdlg_title PASS"
+            "CHECK: comdlg_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "comdlg32_registry.h"
 #include "format.h"
 #include "gdi32_registry.h"
 #include "k32_image.h"
@@ -156,6 +157,9 @@ static void test_gui_dlls(void)
                   gdi32_registry_name, gdi32_registry_arg_bytes, NULL);
     check_gui_dll("SHELL32", "SHELL32.dll", SHELL32_IMAGE_BASE, 0x3000, shell32_registry_count(),
                   shell32_registry_name, shell32_registry_arg_bytes, NULL);
+    check_gui_dll("COMDLG32", "COMDLG32.dll", COMDLG32_IMAGE_BASE, 0x4000,
+                  comdlg32_registry_count(), comdlg32_registry_name, comdlg32_registry_arg_bytes,
+                  NULL);
     host_expect("DispatchMessageA is the one export that is code",
                 user32_registry_user_entry(User32IndexDispatchMessageA) ==
                         USER32_CODE_DISPATCH_MESSAGE &&

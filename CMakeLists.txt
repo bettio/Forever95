@@ -224,6 +224,9 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/shell32_registry.c
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c
+        kernel/win32/comdlg32/comdlg32_registry.c
+        kernel/win32/comdlg32/dialogs.c
+        kernel/win32/comdlg32/file_title.c
         kernel/win32/user32/clipboard.c
         kernel/win32/user32/controls.c
         kernel/win32/user32/cursor.c
@@ -253,6 +256,7 @@ if(FOREVER95_GUI)
         kernel/input
         kernel/win32/gdi32
         kernel/win32/shell32
+        kernel/win32/comdlg32
         kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")
     add_dependencies(forever95_core gfx_font)

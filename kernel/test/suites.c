@@ -176,6 +176,7 @@
 #define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_SHELL_SUITE "gui.shell"
+#define GUI_COMDLG_SUITE "gui.comdlg"
 #define GUI_ABOUT_SUITE "gui.about"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
@@ -5947,6 +5948,15 @@ static const StatusCheck gui_shell_checks[] = {
 
 #define GUI_SHELL_CHECKS_LEN (sizeof(gui_shell_checks) / sizeof(gui_shell_checks[0]))
 
+static const StatusCheck gui_comdlg_checks[] = {
+    {"comdlg_cancelled", APP_COMDLG_CANCELLED},
+    {"comdlg_find", APP_COMDLG_FIND},
+    {"comdlg_title", APP_COMDLG_TITLE},
+    {"comdlg_stack_balance", APP_COMDLG_STACK_BALANCE},
+};
+
+#define GUI_COMDLG_CHECKS_LEN (sizeof(gui_comdlg_checks) / sizeof(gui_comdlg_checks[0]))
+
 static const StatusCheck gui_uncover_checks[] = {
     {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
     {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
@@ -7009,6 +7019,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_gdi_print_checks, GUI_GDI_PRINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {
         run_gui_status_checks(context, gui_shell_checks, GUI_SHELL_CHECKS_LEN);
+    } else if (strcmp(name, GUI_COMDLG_SUITE) == 0) {
+        run_gui_status_checks(context, gui_comdlg_checks, GUI_COMDLG_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {

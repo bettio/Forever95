@@ -14,6 +14,7 @@
 #include "user_startup.h"
 
 #ifdef CONFIG_GUI
+#include "comdlg32_registry.h"
 #include "gdi32_registry.h"
 #include "shell32_registry.h"
 #include "user32_registry.h"
@@ -34,6 +35,7 @@ typedef enum
     SystemDllUser32,
     SystemDllGdi32,
     SystemDllShell32,
+    SystemDllComdlg32,
 #endif
     SystemDllCount
 } system_dll_index_t;
@@ -81,6 +83,14 @@ static void describe(void)
         .count = shell32_registry_count(),
         .name = shell32_registry_name,
         .arg_bytes = shell32_registry_arg_bytes,
+    };
+    dlls[SystemDllComdlg32] = (SysDllImage) {
+        .export_name = "COMDLG32.dll",
+        .base = COMDLG32_IMAGE_BASE,
+        .first_id = 4 * SYSCALL_NAMESPACE_SIZE,
+        .count = comdlg32_registry_count(),
+        .name = comdlg32_registry_name,
+        .arg_bytes = comdlg32_registry_arg_bytes,
     };
 #endif
 
