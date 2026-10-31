@@ -404,6 +404,18 @@ static DWORD q22_send(UINT message, WPARAM wparam, LPARAM lparam)
     return (DWORD) SendMessageA(q22_e, message, wparam, lparam);
 }
 
+/*
+ * A line for what a call answered. The call is made before the line starts:
+ * one that makes e notify p would otherwise have the notification's trace
+ * line written over the half-built one.
+ */
+static void q22_answer(const char *name, const char *key, DWORD value)
+{
+    probe_start(name);
+    probe_hex(key, value);
+    probe_end();
+}
+
 static DWORD q22_fetch(void)
 {
     DWORD length;
@@ -431,7 +443,11 @@ static char q22_visible(char value)
     return value;
 }
 
-/* The text from @p from, at most 72 characters, or the last 48 for SHOW_TAIL. */
+/*
+ * The text from @p from, at most 72 characters, or the last 48 for SHOW_TAIL.
+ * The third 24 goes on a line of its own: with a long step name, one line
+ * would pass the trace writer's 120 characters.
+ */
 static void q22_text(const char *at, long from)
 {
     static const char *const keys[] = {"t0", "t1", "t2"};
@@ -449,6 +465,11 @@ static void q22_text(const char *at, long from)
     probe_str("at", at);
     probe_u32("from", start);
     for (part = 0; part < 3 && start < length; part++) {
+        if (part == 2) {
+            probe_end();
+            probe_start("text");
+            probe_str("at", at);
+        }
         for (index = 0; index < 24 && start < length; index++) {
             field[index] = q22_visible(q22_text_buffer[start]);
             start++;
@@ -989,10 +1010,12 @@ static void q22_line_from_char(const char *at, const long *chars, DWORD count)
 static int q22_settext(void)
 {
     static const long chars[] = {0, 9, 10, 11, 12, 16, 17, 18, 76, 77, 78, 79, 80, 81, 84, 85, -1};
+    DWORD result;
 
     probe_phase("settext");
+    result = (DWORD) SetWindowTextA(q22_e, q22_t1);
     probe_start("settext");
-    probe_u32("r", (DWORD) SetWindowTextA(q22_e, q22_t1));
+    probe_u32("r", result);
     probe_end();
     q22_reading("settext", 0);
     probe_check(q22_send(WM_GETTEXTLENGTH, 0, 0) == Q22_T1_LENGTH, "t1_length");
@@ -1008,6 +1031,7 @@ static int q22_sel(void)
 {
     static const long cases[][2] = {{2, 5}, {5, 2}, {0, -1}, {-1, 0}, {70, 200}, {200, 300}};
     DWORD index;
+    DWORD result;
 
     probe_phase("sel");
     for (index = 0; index < Q22_COUNT(cases); index++) {
@@ -1018,10 +1042,11 @@ static int q22_sel(void)
         name[2] = 'l';
         name[3] = (char) ('0' + index);
         name[4] = '\0';
+        result = q22_send(EM_SETSEL, (WPARAM) cases[index][0], (LPARAM) cases[index][1]);
         probe_start("setsel");
         probe_s32("a", cases[index][0]);
         probe_s32("b", cases[index][1]);
-        probe_hex("r", q22_send(EM_SETSEL, (WPARAM) cases[index][0], (LPARAM) cases[index][1]));
+        probe_hex("r", result);
         probe_end();
         q22_state(name);
         q22_caret(name);
@@ -1037,25 +1062,17 @@ static int q22_scrolling(void)
 {
     probe_phase("scrollcaret");
     q22_send(EM_SETSEL, 76, 76);
-    probe_start("scrollcaret");
-    probe_hex("r", q22_send(EM_SCROLLCARET, 0, 0));
-    probe_end();
+    q22_answer("scrollcaret", "r", q22_send(EM_SCROLLCARET, 0, 0));
     q22_reading("scrollcaret", Q22_SHOW_NONE);
     q22_send(EM_SETSEL, 0, 0);
     q22_send(EM_SCROLLCARET, 0, 0);
     q22_reading("scrollcaret_back", Q22_SHOW_NONE);
     probe_phase("linescroll");
-    probe_start("linescroll");
-    probe_hex("down2", q22_send(EM_LINESCROLL, 0, 2));
-    probe_end();
+    q22_answer("linescroll", "down2", q22_send(EM_LINESCROLL, 0, 2));
     q22_reading("linescroll_down2", Q22_SHOW_NONE);
-    probe_start("linescroll");
-    probe_hex("right5", q22_send(EM_LINESCROLL, 5, 0));
-    probe_end();
+    q22_answer("linescroll", "right5", q22_send(EM_LINESCROLL, 5, 0));
     q22_reading("linescroll_right5", Q22_SHOW_NONE);
-    probe_start("linescroll");
-    probe_hex("back", q22_send(EM_LINESCROLL, (WPARAM) -5, (LPARAM) -2));
-    probe_end();
+    q22_answer("linescroll", "back", q22_send(EM_LINESCROLL, (WPARAM) -5, (LPARAM) -2));
     q22_reading("linescroll_back", Q22_SHOW_NONE);
     return 1;
 }
@@ -1064,14 +1081,10 @@ static int q22_undo(void)
 {
     probe_phase("replace_noundo");
     q22_send(EM_SETSEL, 6, 10);
-    probe_start("replacesel");
-    probe_hex("r", q22_send(EM_REPLACESEL, 0, (LPARAM) "row"));
-    probe_end();
+    q22_answer("replacesel", "r", q22_send(EM_REPLACESEL, 0, (LPARAM) "row"));
     q22_reading("replace_noundo", 0);
     probe_phase("undo1");
-    probe_start("undo");
-    probe_hex("r", q22_send(EM_UNDO, 0, 0));
-    probe_end();
+    q22_answer("undo", "r", q22_send(EM_UNDO, 0, 0));
     q22_reading("undo1", 0);
     probe_phase("replace_undo");
     q22_set_text(1);
@@ -1079,14 +1092,10 @@ static int q22_undo(void)
     q22_send(EM_REPLACESEL, 1, (LPARAM) "row");
     q22_reading("replace_undo", 0);
     probe_phase("undo2");
-    probe_start("undo");
-    probe_hex("r", q22_send(EM_UNDO, 0, 0));
-    probe_end();
+    q22_answer("undo", "r", q22_send(EM_UNDO, 0, 0));
     q22_reading("undo2", 0);
     probe_phase("undo3");
-    probe_start("undo");
-    probe_hex("r", q22_send(EM_UNDO, 0, 0));
-    probe_end();
+    q22_answer("undo", "r", q22_send(EM_UNDO, 0, 0));
     q22_reading("undo3", 0);
     probe_phase("emptyundo");
     q22_send(EM_EMPTYUNDOBUFFER, 0, 0);
@@ -1351,9 +1360,7 @@ static int q22_wrap(void)
         return 1;
     }
     probe_name_window(wrapped, "w");
-    probe_start("wrap_settext");
-    probe_hex("r", (DWORD) SendMessageA(wrapped, WM_SETTEXT, 0, (LPARAM) bytes));
-    probe_end();
+    q22_answer("wrap_settext", "r", (DWORD) SendMessageA(wrapped, WM_SETTEXT, 0, (LPARAM) bytes));
     LocalUnlock(block);
     SendMessageA(wrapped, WM_SETFONT, (WPARAM) q22_font, FALSE);
     DestroyWindow(q22_e);
@@ -1374,9 +1381,7 @@ static int q22_wrap(void)
     q22_reading("wrap", Q22_SHOW_NONE);
     q22_lines("wrap");
     probe_phase("wrap_fmtlines");
-    probe_start("fmtlines");
-    probe_hex("r", q22_send(EM_FMTLINES, TRUE, 0));
-    probe_end();
+    q22_answer("fmtlines", "r", q22_send(EM_FMTLINES, TRUE, 0));
     q22_breaks("wrap_fmt");
     q22_text("wrap_fmt", 18);
     q22_send(EM_FMTLINES, FALSE, 0);
