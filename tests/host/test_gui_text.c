@@ -1,0 +1,250 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The multi-line EDIT's text, run with Windows 95's own metrics for
+ * Notepad's box (8-pixel cells of SYSTEM_FIXED_FONT, a 270-pixel format
+ * rect) so that its answers are the ones Q22MEMO read: T1's lines, the
+ * caret's columns, clicks, word moves, double-clicks, the wraps at 270 and
+ * 128 pixels with EM_FMTLINES's lengths, and EM_UNDO undoing and redoing.
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+
+#include "gui_text.h"
+
+#define T1                                                                                         \
+    "First line\r\n\tTab\r\nThe third line is long enough to scroll sideways in the "              \
+    "box\r\n\r\nend"
+
+static char bytes[1024];
+static char undo_bytes[1024];
+static GuiText text;
+static const GuiTextLayout unwrapped = {8, 0};
+static const GuiTextLayout wrapped = {8, 270};
+static const GuiTextLayout narrow = {8, 128};
+
+static void set(const char *value)
+{
+    gui_text_init(&text, bytes, sizeof(bytes), undo_bytes, sizeof(undo_bytes), 0xFFFF);
+    memcpy(bytes, value, strlen(value));
+    gui_text_reset(&text, (uint32_t) strlen(value));
+}
+
+static void expect_lines(const char *what, const GuiTextLayout *layout, const uint32_t *starts,
+                         const uint32_t *lengths, uint32_t count)
+{
+    GuiTextLine line;
+    uint32_t number = 0;
+
+    host_expect_u32(what, gui_text_line_count(&text, layout), count);
+    gui_text_first_line(&text, layout, &line);
+    do {
+        if (number < count) {
+            host_expect_u32(what, line.start, starts[number]);
+            host_expect_u32(what, line.length, lengths[number]);
+        }
+        number++;
+    } while (gui_text_next_line(&text, layout, &line));
+}
+
+/* EM_FMTLINES's text: every wrap marked CR CR LF, as the EDIT copies it out. */
+static void formatted(const GuiTextLayout *layout, char *out)
+{
+    GuiTextLine line;
+    uint32_t used = 0;
+
+    gui_text_first_line(&text, layout, &line);
+    do {
+        memcpy(out + used, bytes + line.start, line.next - line.start);
+        used += line.next - line.start;
+        if (line.soft) {
+            memcpy(out + used, "\r\r\n", 3);
+            used += 3;
+        }
+    } while (gui_text_next_line(&text, layout, &line));
+    out[used] = '\0';
+}
+
+static void test_t1_lines(void)
+{
+    static const uint32_t starts[] = {0, 12, 18, 79, 81};
+    static const uint32_t lengths[] = {10, 4, 59, 0, 3};
+    static const uint32_t chars[] = {0, 9, 10, 11, 12, 16, 17, 18, 76, 77, 78, 79, 80, 81, 84, 85};
+    static const uint32_t lines[] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 4};
+    GuiTextLine line;
+
+    set(T1);
+    host_expect_u32("T1 is 84 characters", text.length, 84);
+    expect_lines("T1's lines", &unwrapped, starts, lengths, 5);
+    for (uint32_t index = 0; index < sizeof(chars) / sizeof(chars[0]); index++) {
+        host_expect_u32("EM_LINEFROMCHAR", gui_text_line_of(&text, &unwrapped, chars[index], &line),
+                        lines[index]);
+    }
+
+    set("");
+    host_expect_u32("an empty box has a line", gui_text_line_count(&text, &unwrapped), 1);
+    set("abc\r\n");
+    host_expect_u32("a last CR LF starts an empty line", gui_text_line_count(&text, &unwrapped), 2);
+}
+
+/* Q22MEMO's caret: x is 1 + these, and a click at x lands on the nearer boundary. */
+static void test_columns(void)
+{
+    GuiTextLine line;
+
+    set(T1);
+    gui_text_line_at(&text, &unwrapped, 1, &line);
+    host_expect_u32("after the tab", (uint32_t) gui_text_x_of(&text, &unwrapped, &line, 13), 64);
+    host_expect_u32("the end of \\tTab", (uint32_t) gui_text_x_of(&text, &unwrapped, &line, 16),
+                    88);
+    host_expect_u32("down from x 40 into the tab", gui_text_index_at(&text, &unwrapped, &line, 40),
+                    13);
+    host_expect_u32("a click in the tab's first half",
+                    gui_text_index_at(&text, &unwrapped, &line, 17), 12);
+    gui_text_line_at(&text, &unwrapped, 2, &line);
+    host_expect_u32("down again, at x 64", gui_text_index_at(&text, &unwrapped, &line, 64), 26);
+    host_expect_u32("click_l2c3", gui_text_index_at(&text, &unwrapped, &line, 25), 21);
+    host_expect_u32("line 2's width", (uint32_t) gui_text_line_width(&text, &unwrapped, &line),
+                    472);
+    gui_text_line_at(&text, &unwrapped, 0, &line);
+    host_expect_u32("click_past_eol", gui_text_index_at(&text, &unwrapped, &line, 161), 10);
+    gui_text_line_at(&text, &unwrapped, 9, &line);
+    host_expect_u32("click_below is on the last line",
+                    gui_text_index_at(&text, &unwrapped, &line, 9), 82);
+}
+
+static void test_words(void)
+{
+    uint32_t from = 0;
+    uint32_t to = 0;
+
+    set(T1);
+    host_expect_u32("Ctrl+Right 18", gui_text_word_right(&text, &unwrapped, 18), 22);
+    host_expect_u32("Ctrl+Right 22", gui_text_word_right(&text, &unwrapped, 22), 28);
+    host_expect_u32("Ctrl+Right 28", gui_text_word_right(&text, &unwrapped, 28), 33);
+    host_expect_u32("Ctrl+Right stops at the line's end",
+                    gui_text_word_right(&text, &unwrapped, 74), 77);
+    host_expect_u32("then the next line", gui_text_word_right(&text, &unwrapped, 77), 79);
+    host_expect_u32("Ctrl+Left from a line's start", gui_text_word_left(&text, &unwrapped, 79), 77);
+    host_expect_u32("Ctrl+Left 33", gui_text_word_left(&text, &unwrapped, 33), 28);
+
+    gui_text_word_at(&text, &unwrapped, 24, &from, &to);
+    host_expect("dbl_third", from == 22 && to == 28);
+    gui_text_word_at(&text, &unwrapped, 27, &from, &to);
+    host_expect("dbl_space", from == 22 && to == 28);
+    gui_text_word_at(&text, &unwrapped, 12, &from, &to);
+    host_expect("dbl_tab is the CR LF before", from == 10 && to == 12);
+}
+
+static void test_wraps(void)
+{
+    static const uint32_t t1_starts[] = {0, 12, 18, 51, 79, 81};
+    static const uint32_t t1_lengths[] = {10, 4, 33, 26, 0, 3};
+    static const uint32_t long_starts[] = {0, 33};
+    static const uint32_t long_lengths[] = {33, 27};
+    static const uint32_t short_starts[] = {0, 32, 64, 96};
+    static const uint32_t short_lengths[] = {32, 32, 32, 24};
+    static const uint32_t narrow_starts[] = {0, 16, 32, 48, 64, 80, 96, 112};
+    static const uint32_t narrow_lengths[] = {16, 16, 16, 16, 16, 16, 16, 8};
+    char value[160];
+    char out[200];
+
+    set(T1);
+    expect_lines("wrap", &wrapped, t1_starts, t1_lengths, 6);
+    host_expect_u32("fmtlen wrap_fmt", gui_text_formatted_length(&text, &wrapped), 87);
+    formatted(&wrapped, out);
+    host_expect("the soft break at 51",
+                strncmp(out + 18, "The third line is long enough to \r\r\nscroll sideways", 51) ==
+                    0);
+
+    for (uint32_t index = 0; index < 60; index++) {
+        value[index] = (char) ('a' + index % 26);
+    }
+    value[60] = '\0';
+    set(value);
+    expect_lines("wrap_long_word", &wrapped, long_starts, long_lengths, 2);
+
+    for (uint32_t word = 0; word < 30; word++) {
+        memset(value + word * 4, 'a' + (int) (word % 26), 3);
+        value[word * 4 + 3] = ' ';
+    }
+    value[120] = '\0';
+    set(value);
+    expect_lines("wrap_short_words", &wrapped, short_starts, short_lengths, 4);
+    host_expect_u32("fmtlen wrap_short_fmt", gui_text_formatted_length(&text, &wrapped), 129);
+    formatted(&wrapped, out);
+    host_expect("soft breaks at 32, 67 and 102", strncmp(out + 32, "\r\r\n", 3) == 0 &&
+                                                     strncmp(out + 67, "\r\r\n", 3) == 0 &&
+                                                     strncmp(out + 102, "\r\r\n", 3) == 0);
+    expect_lines("wrap_narrow", &narrow, narrow_starts, narrow_lengths, 8);
+}
+
+static void test_undo(void)
+{
+    uint32_t from = 0;
+    uint32_t to = 0;
+
+    set(T1);
+    host_expect("REPLACESEL(TRUE)",
+                gui_text_replace(&text, 6, 10, "row", 3, GuiTextUndoRecord) == GuiTextChanged);
+    host_expect("First row", text.length == 83 && strncmp(bytes, "First row\r\n", 11) == 0);
+    host_expect("undo2 puts the line back", gui_text_undo(&text, &from, &to));
+    host_expect("undo2's selection", from == 6 && to == 10 && text.length == 84 &&
+                                         strncmp(bytes, "First line\r\n", 12) == 0);
+    host_expect("undo3 redoes", gui_text_undo(&text, &from, &to));
+    host_expect("undo3's selection", from == 6 && to == 9 && strncmp(bytes, "First row", 9) == 0);
+    host_expect("still one to undo", text.can_undo);
+
+    set(T1);
+    gui_text_replace(&text, 6, 10, "row", 3, GuiTextUndoNone);
+    host_expect("REPLACESEL(FALSE) leaves nothing to undo", !text.can_undo);
+    host_expect("so EM_UNDO answers 0", !gui_text_undo(&text, &from, &to));
+
+    set(T1);
+    gui_text_replace(&text, 84, 84, "x", 1, GuiTextUndoTyping);
+    gui_text_replace(&text, 85, 85, "y", 1, GuiTextUndoTyping);
+    host_expect("typing joins",
+                gui_text_undo(&text, &from, &to) && text.length == 84 && from == 84 && to == 84);
+    host_expect("and comes back selected", gui_text_undo(&text, &from, &to) && from == 84 &&
+                                               to == 86 && strncmp(bytes + 84, "xy", 2) == 0);
+}
+
+static void test_limit(void)
+{
+    set(T1);
+    text.limit = 86;
+    host_expect("a and b fit",
+                gui_text_replace(&text, 84, 84, "a", 1, GuiTextUndoTyping) == GuiTextChanged &&
+                    gui_text_replace(&text, 85, 85, "b", 1, GuiTextUndoTyping) == GuiTextChanged);
+    host_expect("c is EN_MAXTEXT alone",
+                gui_text_replace(&text, 86, 86, "c", 1, GuiTextUndoTyping) == GuiTextNoRoom &&
+                    text.length == 86);
+
+    set(T1);
+    text.limit = 86;
+    host_expect("what fits goes in",
+                gui_text_replace(&text, 84, 84, "abc", 3, GuiTextUndoRecord) == GuiTextLimited &&
+                    text.length == 86 && bytes[85] == 'b');
+
+    set(T1);
+    text.limit = 5;
+    host_expect("limit_replace: nothing fits",
+                gui_text_replace(&text, 0, 0, "row", 3, GuiTextUndoRecord) == GuiTextNoRoom &&
+                    text.length == 84);
+}
+
+void test_gui_text(void)
+{
+    test_t1_lines();
+    test_columns();
+    test_words();
+    test_wraps();
+    test_undo();
+    test_limit();
+}

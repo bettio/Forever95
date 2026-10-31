@@ -49,6 +49,7 @@ static const Suite suites[] = {
     {"wsprintf", test_wsprintf},
     {"gui_atom", test_gui_atom},
     {"file_title", test_file_title},
+    {"gui_text", test_gui_text},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
     {"codepage", test_codepage},

@@ -211,6 +211,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_resource.c
         kernel/gui/gui_window.c
         kernel/gui/gui_atom.c
+        kernel/gui/gui_text.c
         kernel/input/input_ring.c
         kernel/input/ps2_keyboard.c
         kernel/input/ps2_mouse.c
