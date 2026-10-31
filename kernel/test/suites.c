@@ -5980,13 +5980,22 @@ static const StatusCheck gui_memo_checks[] = {
 
 #define GUI_MEMO_CHECKS_LEN (sizeof(gui_memo_checks) / sizeof(gui_memo_checks[0]))
 
+/* One check to a line, in the order the program makes them; clang-format would pack them. */
+/* clang-format off */
 static const StatusCheck gui_memo_keys_checks[] = {
-    {"memo_keys_type", APP_MEMO_KEYS_TYPE},           {"memo_keys_delete", APP_MEMO_KEYS_DELETE},
-    {"memo_keys_moves", APP_MEMO_KEYS_MOVES},         {"memo_keys_words", APP_MEMO_KEYS_WORDS},
-    {"memo_keys_shift", APP_MEMO_KEYS_SHIFT},         {"memo_keys_pages", APP_MEMO_KEYS_PAGES},
-    {"memo_keys_clipboard", APP_MEMO_KEYS_CLIPBOARD}, {"memo_keys_undo", APP_MEMO_KEYS_UNDO},
-    {"memo_keys_messages", APP_MEMO_KEYS_MESSAGES},   {"memo_keys_draws", APP_MEMO_KEYS_DRAWS},
+    {"memo_keys_type", APP_MEMO_KEYS_TYPE},
+    {"memo_keys_delete", APP_MEMO_KEYS_DELETE},
+    {"memo_keys_moves", APP_MEMO_KEYS_MOVES},
+    {"memo_keys_words", APP_MEMO_KEYS_WORDS},
+    {"memo_keys_shift", APP_MEMO_KEYS_SHIFT},
+    {"memo_keys_pages", APP_MEMO_KEYS_PAGES},
+    {"memo_keys_clipboard", APP_MEMO_KEYS_CLIPBOARD},
+    {"memo_keys_undo", APP_MEMO_KEYS_UNDO},
+    {"memo_keys_messages", APP_MEMO_KEYS_MESSAGES},
+    {"memo_keys_draws", APP_MEMO_KEYS_DRAWS},
+    {"memo_keys_scrolling", APP_MEMO_KEYS_SCROLLING},
 };
+/* clang-format on */
 
 #define GUI_MEMO_KEYS_CHECKS_LEN (sizeof(gui_memo_keys_checks) / sizeof(gui_memo_keys_checks[0]))
 

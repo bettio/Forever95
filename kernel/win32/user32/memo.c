@@ -431,6 +431,39 @@ static void draw_now(const GuiCall *call, uint32_t hwnd, bool whole)
     }
 }
 
+/*
+ * How far the text may move sideways: until its widest line's end shows, a
+ * pixel short of the right edge, Windows 95's furthest (Q22MEMO scroll: 203
+ * for a 472-pixel line in 270). A box that wraps never moves, the spaces
+ * that ride past its edge included.
+ */
+static int32_t clamp_offset(const GuiWindow *window, const Memo *memo, int32_t offset)
+{
+    GuiTextLayout layout = layout_of(window, memo);
+    RECT rect = format_rect(window, memo);
+    int32_t furthest = gui_text_widest(&memo->text, &layout) - (rect.right - rect.left) + 1;
+
+    if (layout.width > 0) {
+        return 0;
+    }
+
+    if (offset > furthest) {
+        offset = furthest;
+    }
+
+    return offset > 0 ? offset : 0;
+}
+
+/* How far down the view may go: until the last line is the bottom one shown. */
+static uint32_t last_first_line(const GuiWindow *window, const Memo *memo)
+{
+    GuiTextLayout layout = layout_of(window, memo);
+    uint32_t lines = gui_text_line_count(&memo->text, &layout);
+    uint32_t shown = visible_lines(window, memo);
+
+    return lines > shown ? lines - shown : 0;
+}
+
 /* What scrolling to the caret moved, for EN_VSCROLL and EN_HSCROLL. */
 #define MEMO_SCROLLED_LINES 0x1U
 #define MEMO_SCROLLED_SIDEWAYS 0x2U
@@ -462,15 +495,26 @@ static uint32_t scroll_to_caret(uint32_t hwnd)
         memo->first_line = number - shown + 1;
     }
 
-    /* Sideways the text moves three quarters of the width at a time (PROVISIONAL: one case). */
-    int32_t step = (width * 3 + 3) / 4;
+    /*
+     * Off an edge, the caret is brought a third of the width in from it, by
+     * whole cells, as Windows' edit boxes do, and never further than the
+     * widest line allows (Q22MEMO scrollcaret: 203, as far as a 472-pixel
+     * line goes in 270).
+     */
+    int32_t at = x - memo->x_offset;
+    int32_t third = width / 3;
+    int32_t cell = layout.cell > 0 ? layout.cell : 1;
 
-    while (step > 0 && x - memo->x_offset > width) {
-        memo->x_offset += step;
+    if (at > width) {
+        int32_t cells = (at - width + third) / cell;
+
+        memo->x_offset += (cells > 0 ? cells : 1) * cell;
+    } else if (at < 0) {
+        int32_t cells = (third - at) / cell;
+
+        memo->x_offset -= (cells > 0 ? cells : 1) * cell;
     }
-    while (step > 0 && x < memo->x_offset) {
-        memo->x_offset = memo->x_offset > step ? memo->x_offset - step : 0;
-    }
+    memo->x_offset = clamp_offset(window, memo, memo->x_offset);
 
     return (memo->first_line != first_before ? MEMO_SCROLLED_LINES : 0U) |
            (memo->x_offset != offset_before ? MEMO_SCROLLED_SIDEWAYS : 0U);
@@ -717,11 +761,9 @@ static void page(const GuiCall *call, uint32_t hwnd, bool down, bool extend)
         return;
     }
 
-    GuiTextLayout layout = layout_of(window, memo);
     uint32_t shown = visible_lines(window, memo);
-    uint32_t lines = gui_text_line_count(&memo->text, &layout);
     uint32_t step = shown > 1 ? shown - 1 : 1;
-    uint32_t last_first = lines > shown ? lines - shown : 0;
+    uint32_t last_first = last_first_line(window, memo);
     uint32_t first_before = memo->first_line;
     uint32_t index;
 
@@ -1013,6 +1055,67 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
     }
 
     return 0;
+}
+
+/*
+ * EM_LINESCROLL: lines down and cells across, each held to how far the text
+ * goes, told and drawn as a scroll; it answers TRUE whatever moved (Q22MEMO
+ * linescroll: 2 lines of T1 in a 10-line box move nothing, 5 cells are 40
+ * pixels). The caret stays, parked if it is out of view.
+ */
+static uint32_t on_line_scroll(const GuiCall *call, uint32_t hwnd, int32_t cells, int32_t lines)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return TRUE;
+    }
+
+    GuiTextLayout layout = layout_of(window, memo);
+    int32_t first = (int32_t) memo->first_line + lines;
+    int32_t last_first = (int32_t) last_first_line(window, memo);
+    uint32_t first_before = memo->first_line;
+    int32_t offset_before = memo->x_offset;
+
+    memo->first_line = (uint32_t) (first < 0 ? 0 : first > last_first ? last_first : first);
+    memo->x_offset = clamp_offset(window, memo, memo->x_offset + cells * layout.cell);
+    show_scrolled(call, hwnd,
+                  (memo->first_line != first_before ? MEMO_SCROLLED_LINES : 0U) |
+                      (memo->x_offset != offset_before ? MEMO_SCROLLED_SIDEWAYS : 0U));
+    place_caret(hwnd);
+
+    return TRUE;
+}
+
+/* EM_SCROLLCARET brings the caret into view and answers TRUE (Q22MEMO scrollcaret). */
+static uint32_t on_scroll_caret(const GuiCall *call, uint32_t hwnd)
+{
+    show_scrolled(call, hwnd, scroll_to_caret(hwnd));
+    place_caret(hwnd);
+
+    return TRUE;
+}
+
+/*
+ * A box made smaller or larger keeps its first line and offset as far as
+ * they still fit; the drawing comes from the paint the change leaves
+ * (PROVISIONAL: what Windows 95 scrolls then was not measured).
+ */
+static void on_size(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return;
+    }
+
+    uint32_t last_first = last_first_line(window, memo);
+
+    memo->first_line = memo->first_line > last_first ? last_first : memo->first_line;
+    memo->x_offset = clamp_offset(window, memo, memo->x_offset);
+    place_caret(hwnd);
 }
 
 /*
@@ -1478,6 +1581,13 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_CAPTURECHANGED:
         memo->tracking = false;
         return 0;
+    case EM_SCROLLCARET:
+        return on_scroll_caret(call, hwnd);
+    case EM_LINESCROLL:
+        return on_line_scroll(call, hwnd, (int32_t) wparam, (int32_t) lparam);
+    case WM_SIZE:
+        on_size(hwnd);
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     case EM_REPLACESEL:
         return on_replace_selection(call, hwnd, wparam, lparam);
     case EM_UNDO:

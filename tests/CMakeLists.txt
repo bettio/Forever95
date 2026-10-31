@@ -5498,6 +5498,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: memo_keys_undo PASS"
             "CHECK: memo_keys_messages PASS"
             "CHECK: memo_keys_draws PASS"
+            "CHECK: memo_keys_scrolling PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

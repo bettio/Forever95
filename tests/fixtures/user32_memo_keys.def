@@ -15,4 +15,6 @@ DispatchMessageA@4
 SetTimer@16
 KillTimer@8
 GetUpdateRect@12
+GetCaretPos@4
+MoveWindow@24
 keybd_event@16

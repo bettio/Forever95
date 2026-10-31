@@ -74,6 +74,8 @@ typedef struct
 #define EN_CHANGE 0x0300U
 #define EN_UPDATE 0x0400U
 #define EN_MAXTEXT 0x0501U
+#define EN_HSCROLL 0x0601U
+#define EM_LINESCROLL 0x00B6U
 
 #define EDIT_ID 15
 #define WRAP_ID 16
@@ -107,6 +109,7 @@ static char text[2048];
 static unsigned long updates;
 static unsigned long changes;
 static unsigned long maxed;
+static unsigned long wrap_hscrolls;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
@@ -117,6 +120,9 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         updates += code == EN_UPDATE ? 1 : 0;
         changes += code == EN_CHANGE ? 1 : 0;
         maxed += code == EN_MAXTEXT ? 1 : 0;
+    }
+    if (message == WM_COMMAND && (wparam & 0xFFFF) == WRAP_ID && (wparam >> 16) == EN_HSCROLL) {
+        wrap_hscrolls++;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -268,7 +274,17 @@ static int check_format_lines(void)
     send(wrap, EM_FMTLINES, 0, 0);
     length[2] = send(wrap, WM_GETTEXTLENGTH, 0, 0);
 
-    return lines == 6 && length[0] == 120 && length[1] == 135 && marked && length[2] == 120;
+    /* It never moves sideways, however far the spaces typed at a line's end ride past its edge. */
+    SetWindowTextA(wrap, "a");
+    send(wrap, EM_SETSEL, 1, 1);
+    for (index = 0; index < 30; index++) {
+        send(wrap, WM_CHAR, ' ', 0);
+    }
+    send(wrap, EM_LINESCROLL, 5, 0);
+
+    return lines == 6 && length[0] == 120 && length[1] == 135 && marked && length[2] == 120 &&
+           send(wrap, WM_GETTEXTLENGTH, 0, 0) == 31 && send(wrap, EM_GETLINECOUNT, 0, 0) == 1 &&
+           wrap_hscrolls == 0;
 }
 
 void mainCRTStartup(void)

@@ -44,6 +44,12 @@ typedef struct
 
 typedef struct
 {
+    long x;
+    long y;
+} POINT;
+
+typedef struct
+{
     void *hwnd;
     unsigned int message;
     unsigned int wParam;
@@ -83,6 +89,8 @@ typedef struct
 #define EM_UNDO 0x00C7U
 #define EM_EMPTYUNDOBUFFER 0x00CDU
 #define EM_GETFIRSTVISIBLELINE 0x00CEU
+#define EM_LINESCROLL 0x00B6U
+#define EM_SCROLLCARET 0x00B7U
 #define EN_CHANGE 0x0300U
 #define EN_UPDATE 0x0400U
 #define EN_HSCROLL 0x0601U
@@ -140,6 +148,9 @@ __declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int n
                                                       unsigned int uElapse, void *lpTimerFunc);
 __declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
 __declspec(dllimport) int __stdcall GetUpdateRect(void *hWnd, RECT *lpRect, int bErase);
+__declspec(dllimport) int __stdcall GetCaretPos(POINT *lpPoint);
+__declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWidth, int nHeight,
+                                               int bRepaint);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 
@@ -569,6 +580,52 @@ static int check_draws(void)
     return drawn && GetUpdateRect(edit, &rect, 0) != 0;
 }
 
+static int caret_is(long x, long y)
+{
+    POINT point;
+
+    GetCaretPos(&point);
+    return point.x == x && point.y == y;
+}
+
+/*
+ * Q22MEMO scrollcaret and linescroll: off an edge the caret comes a third
+ * of the width in, by whole cells, no further than the widest line allows;
+ * EM_LINESCROLL answers TRUE whatever it moved. Here a line of T1 is 354
+ * pixels in 278, so the text goes at most 77 across. A box made taller
+ * keeps as much of its first line as still fits.
+ */
+static int check_scrolling(void)
+{
+    int across;
+    int lines;
+
+    start(t1, 0);
+    send(EM_SETSEL, 76, 76);
+    across = send(EM_SCROLLCARET, 0, 0) == 1 && hscrolls == 1 && colours == 2 &&
+             caret_is(1 + 348 - 77, 33);
+    send(EM_SETSEL, 0, 0);
+    across = across && send(EM_SCROLLCARET, 0, 0) == 1 && hscrolls == 2 && caret_is(1, 1);
+    across = across && send(EM_LINESCROLL, 0, 2) == 1 && hscrolls == 2 && vscrolls == 0 &&
+             colours == 4;
+    across = across && send(EM_LINESCROLL, 5, 0) == 1 && hscrolls == 3 && colours == 6 &&
+             caret_is(-20000, -20000);
+    across = across && send(EM_LINESCROLL, (unsigned int) -5, 0) == 1 && caret_is(1, 1);
+    send(EM_LINESCROLL, 100, 0);
+    across = across && send(EM_SETSEL, 77, 77) == 1 && caret_is(1 + 354 - 77, 33);
+
+    start(t2, 0);
+    lines = send(EM_LINESCROLL, 0, 25) == 1 && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 20 &&
+            vscrolls == 1 && colours == 1;
+    MoveWindow(edit, 0, 0, 280, 330, 1);
+    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10;
+    MoveWindow(edit, 0, 0, 280, 170, 1);
+    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10;
+    send(EM_LINESCROLL, 0, (long) -30);
+
+    return across && lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 0;
+}
+
 static void make_t2(void)
 {
     unsigned long used = 0;
@@ -649,6 +706,9 @@ void mainCRTStartup(void)
         }
         if (check_draws()) {
             bits |= APP_MEMO_KEYS_DRAWS;
+        }
+        if (check_scrolling()) {
+            bits |= APP_MEMO_KEYS_SCROLLING;
         }
     }
     DestroyWindow(window);

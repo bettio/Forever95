@@ -638,6 +638,7 @@
 #define APP_MEMO_KEYS_UNDO 0x0080
 #define APP_MEMO_KEYS_MESSAGES 0x0100
 #define APP_MEMO_KEYS_DRAWS 0x0200
+#define APP_MEMO_KEYS_SCROLLING 0x0400
 
 /* gui.memo_mouse, one bit per part the memo mouse program works through (NP2). */
 #define APP_MEMO_MOUSE_CLICKS 0x0001

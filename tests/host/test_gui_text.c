@@ -127,6 +127,10 @@ static void test_columns(void)
     gui_text_line_at(&text, &unwrapped, 9, &line);
     host_expect_u32("click_below is on the last line",
                     gui_text_index_at(&text, &unwrapped, &line, 9), 82);
+    host_expect_u32("h's range reaches the widest line",
+                    (uint32_t) gui_text_widest(&text, &unwrapped), 472);
+    host_expect_u32("wrapped, it is under the width", (uint32_t) gui_text_widest(&text, &wrapped),
+                    264);
 }
 
 static void test_words(void)

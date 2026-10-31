@@ -175,6 +175,11 @@ int32_t gui_text_line_width(const GuiText *text, const GuiTextLayout *layout,
                             const GuiTextLine *line);
 
 /**
+ * @brief The width of the widest line, in pixels: how far the text reaches
+ */
+int32_t gui_text_widest(const GuiText *text, const GuiTextLayout *layout);
+
+/**
  * @brief Where Ctrl+Right goes: the next word's start, the line's end on the
  * way, and from a line's end the next line's start
  */

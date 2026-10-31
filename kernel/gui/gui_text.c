@@ -285,6 +285,21 @@ int32_t gui_text_line_width(const GuiText *text, const GuiTextLayout *layout,
     return gui_text_x_of(text, layout, line, line->start + line->length);
 }
 
+int32_t gui_text_widest(const GuiText *text, const GuiTextLayout *layout)
+{
+    GuiTextLine line;
+    int32_t widest = 0;
+
+    gui_text_first_line(text, layout, &line);
+    do {
+        int32_t width = gui_text_line_width(text, layout, &line);
+
+        widest = width > widest ? width : widest;
+    } while (gui_text_next_line(text, layout, &line));
+
+    return widest;
+}
+
 /*
  * A character is passed once @p x is more than half a cell into it, a tab
  * too, however far it reaches (Q22MEMO drag_lines: 17 pixels into the
