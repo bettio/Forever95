@@ -489,7 +489,9 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_char(call, hwnd, wparam);
     case WM_KEYDOWN:
         return on_key_down(call, hwnd, wparam);
+    /* A double click is a second press (PROVISIONAL: Windows 95 selects a word). */
     case WM_LBUTTONDOWN:
+    case WM_LBUTTONDBLCLK:
         return on_button_down(call, hwnd, lparam);
     case WM_LBUTTONUP:
         return on_button_up(call, hwnd);

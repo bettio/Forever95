@@ -179,6 +179,7 @@
 #define GUI_COMDLG_SUITE "gui.comdlg"
 #define GUI_MEMO_SUITE "gui.memo"
 #define GUI_MEMO_KEYS_SUITE "gui.memo_keys"
+#define GUI_MEMO_MOUSE_SUITE "gui.memo_mouse"
 #define GUI_ABOUT_SUITE "gui.about"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
@@ -5989,6 +5990,17 @@ static const StatusCheck gui_memo_keys_checks[] = {
 
 #define GUI_MEMO_KEYS_CHECKS_LEN (sizeof(gui_memo_keys_checks) / sizeof(gui_memo_keys_checks[0]))
 
+static const StatusCheck gui_memo_mouse_checks[] = {
+    {"memo_mouse_clicks", APP_MEMO_MOUSE_CLICKS},
+    {"memo_mouse_drags", APP_MEMO_MOUSE_DRAGS},
+    {"memo_mouse_double_clicks", APP_MEMO_MOUSE_DOUBLE_CLICKS},
+    {"memo_mouse_timing", APP_MEMO_MOUSE_TIMING},
+    {"memo_mouse_button", APP_MEMO_MOUSE_BUTTON},
+    {"memo_mouse_caption", APP_MEMO_MOUSE_CAPTION},
+};
+
+#define GUI_MEMO_MOUSE_CHECKS_LEN (sizeof(gui_memo_mouse_checks) / sizeof(gui_memo_mouse_checks[0]))
+
 static const StatusCheck gui_uncover_checks[] = {
     {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
     {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
@@ -7090,6 +7102,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_memo_checks, GUI_MEMO_CHECKS_LEN);
     } else if (strcmp(name, GUI_MEMO_KEYS_SUITE) == 0) {
         run_gui_status_checks(context, gui_memo_keys_checks, GUI_MEMO_KEYS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MEMO_MOUSE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_memo_mouse_checks, GUI_MEMO_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {

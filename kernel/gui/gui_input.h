@@ -136,6 +136,33 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
  */
 uint32_t gui_pointer_message(gui_pointer_change_t change);
 
+/* What GetDoubleClickTime answers on Windows 95 (Q23SCROL). */
+#define GUI_DOUBLE_CLICK_MS 500U
+
+/* The press the next one is held against, to be the second of a double click. */
+typedef struct GuiDoubleClick
+{
+    /* The window it landed on, or 0 when no press is waiting for a second. */
+    uint32_t hwnd;
+    /* Where on the window: its hit-test code. */
+    uint32_t hit;
+    uint32_t time;
+    int32_t x;
+    int32_t y;
+} GuiDoubleClick;
+
+/**
+ * @brief Whether a press is the second of a double click
+ *
+ * It is when it lands on the same window and part as the press before it,
+ * within GUI_DOUBLE_CLICK_MS, and in a box of @p width by @p height around
+ * that press (SM_CXDOUBLECLK and SM_CYDOUBLECLK), whose right and bottom
+ * edges are outside it as in a RECT. Any other press is the one the next is
+ * held against; a second starts over, so a third is a press again.
+ */
+bool gui_double_click(GuiDoubleClick *last, uint32_t hwnd, uint32_t hit, uint32_t time, int32_t x,
+                      int32_t y, int32_t width, int32_t height);
+
 #ifdef __cplusplus
 }
 #endif

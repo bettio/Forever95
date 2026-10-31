@@ -61,6 +61,8 @@ typedef struct Memo
     bool format_lines;
     bool no_redraw;
     bool modified;
+    /* A press or double click holds the pointer, and a drag selects from it. */
+    bool tracking;
 } Memo;
 
 static Memo memos[MEMO_CAPACITY];
@@ -1013,6 +1015,130 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
     return 0;
 }
 
+/*
+ * Where a point in the client lands: on the line it is on, the last for one
+ * below the text, at the place a click puts the caret or on the character
+ * under it (Q22MEMO click_l2c3, click_past_eol, click_below, dbl_tab).
+ */
+static uint32_t index_at_point(const GuiWindow *window, const Memo *memo, uint32_t lparam,
+                               bool on_character)
+{
+    GuiTextLayout layout = layout_of(window, memo);
+    RECT rect = format_rect(window, memo);
+    int32_t height = line_height(memo);
+    int32_t x = (int16_t) (lparam & 0xFFFFU) - rect.left + memo->x_offset;
+    int32_t row = (int16_t) (lparam >> 16) - rect.top;
+    int32_t number = (int32_t) memo->first_line + (row >= 0 ? row : row - height + 1) / height;
+    GuiTextLine line;
+
+    gui_text_line_at(&memo->text, &layout, number > 0 ? (uint32_t) number : 0, &line);
+
+    return on_character ? gui_text_char_at(&memo->text, &layout, &line, x)
+                        : gui_text_index_at(&memo->text, &layout, &line, x);
+}
+
+/* The box holds the pointer until it is let go, so that a drag selects from here. */
+static void track(uint32_t hwnd)
+{
+    Memo *memo = memo_of(hwnd);
+
+    if (memo != NULL) {
+        memo->tracking = true;
+        user32_desktop()->capture = hwnd;
+    }
+}
+
+/*
+ * A press puts the caret where it lands, Shift keeping the anchor, and the
+ * box takes the focus if it has not (Q22MEMO click_l2c3, shift_click: the
+ * anchor is the last press's).
+ */
+static uint32_t on_button_down(const GuiCall *call, uint32_t hwnd, uint32_t keys, uint32_t lparam)
+{
+    if (!focused(hwnd)) {
+        user32_set_focus(call, hwnd);
+    }
+
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return 0;
+    }
+
+    uint32_t index = index_at_point(window, memo, lparam, false);
+
+    track(hwnd);
+    move_caret(call, hwnd, index, (keys & MK_SHIFT) != 0);
+
+    return 0;
+}
+
+/*
+ * A drag moves the caret and leaves the anchor at the press (Q22MEMO
+ * drag_l2, drag_lines). Past the box's edges it scrolls only as the pointer
+ * moves (PROVISIONAL: Windows 95 keeps scrolling on a timer).
+ */
+static uint32_t on_mouse_move(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL || !memo->tracking || user32_desktop()->capture != hwnd) {
+        return 0;
+    }
+
+    uint32_t index = index_at_point(window, memo, lparam, false);
+
+    if (index != window->edit_caret) {
+        move_caret(call, hwnd, index, true);
+    }
+
+    return 0;
+}
+
+static uint32_t on_button_up(const GuiCall *call, uint32_t hwnd)
+{
+    Memo *memo = memo_of(hwnd);
+
+    if (memo != NULL && memo->tracking) {
+        memo->tracking = false;
+        if (user32_desktop()->capture == hwnd) {
+            user32_release_capture(call);
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * A double click selects the word of the character it lands on and the
+ * spaces after it, the caret at their end (Q22MEMO dbl_third, dbl_space,
+ * dbl_tab). A drag from there goes by characters (PROVISIONAL: Windows 95
+ * may go by words).
+ */
+static uint32_t on_double_click(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return 0;
+    }
+
+    GuiTextLayout layout = layout_of(window, memo);
+    uint32_t from;
+    uint32_t to;
+
+    gui_text_word_at(&memo->text, &layout, index_at_point(window, memo, lparam, true), &from, &to);
+    track(hwnd);
+    select_range(call, hwnd, from, to);
+    show_scrolled(call, hwnd, scroll_to_caret(hwnd));
+    place_caret(hwnd);
+
+    return 0;
+}
+
 static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
 {
     const Memo *memo = memo_of(hwnd);
@@ -1341,6 +1467,17 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_char(call, hwnd, wparam);
     case WM_KEYDOWN:
         return on_key_down(call, hwnd, wparam);
+    case WM_LBUTTONDOWN:
+        return on_button_down(call, hwnd, wparam, lparam);
+    case WM_LBUTTONDBLCLK:
+        return on_double_click(call, hwnd, lparam);
+    case WM_MOUSEMOVE:
+        return on_mouse_move(call, hwnd, lparam);
+    case WM_LBUTTONUP:
+        return on_button_up(call, hwnd);
+    case WM_CAPTURECHANGED:
+        memo->tracking = false;
+        return 0;
     case EM_REPLACESEL:
         return on_replace_selection(call, hwnd, wparam, lparam);
     case EM_UNDO:

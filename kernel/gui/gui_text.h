@@ -154,10 +154,19 @@ int32_t gui_text_x_of(const GuiText *text, const GuiTextLayout *layout, const Gu
                       uint32_t index);
 
 /**
- * @brief The boundary of a line nearest to @p x, in pixels from its start
+ * @brief Where a click at @p x, in pixels from a line's start, puts the caret
  */
 uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
                            const GuiTextLine *line, int32_t x);
+
+/**
+ * @brief The character under @p x, or the line's end past its last
+ *
+ * A double-click takes the word of the character it lands on, where a click
+ * would have put the caret after it (Q22MEMO dbl_tab).
+ */
+uint32_t gui_text_char_at(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line,
+                          int32_t x);
 
 /**
  * @brief The width of a line's text, in pixels

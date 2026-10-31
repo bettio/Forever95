@@ -105,15 +105,25 @@ static void test_columns(void)
                     88);
     host_expect_u32("down from x 40 into the tab", gui_text_index_at(&text, &unwrapped, &line, 40),
                     13);
-    host_expect_u32("a click in the tab's first half",
-                    gui_text_index_at(&text, &unwrapped, &line, 17), 12);
+    host_expect_u32("drag_lines: 17 into the tab is after it",
+                    gui_text_index_at(&text, &unwrapped, &line, 17), 13);
+    host_expect_u32("half a cell into the tab is still before it",
+                    gui_text_index_at(&text, &unwrapped, &line, 4), 12);
+    host_expect_u32("dbl_tab lands on the tab", gui_text_char_at(&text, &unwrapped, &line, 17), 12);
     gui_text_line_at(&text, &unwrapped, 2, &line);
     host_expect_u32("down again, at x 64", gui_text_index_at(&text, &unwrapped, &line, 64), 26);
     host_expect_u32("click_l2c3", gui_text_index_at(&text, &unwrapped, &line, 25), 21);
+    host_expect_u32("dbl_third lands on i", gui_text_char_at(&text, &unwrapped, &line, 49), 24);
+    host_expect_u32("dbl_space lands on the space", gui_text_char_at(&text, &unwrapped, &line, 73),
+                    27);
+    host_expect_u32("a cell's last pixel is still on it",
+                    gui_text_char_at(&text, &unwrapped, &line, 55), 24);
     host_expect_u32("line 2's width", (uint32_t) gui_text_line_width(&text, &unwrapped, &line),
                     472);
     gui_text_line_at(&text, &unwrapped, 0, &line);
     host_expect_u32("click_past_eol", gui_text_index_at(&text, &unwrapped, &line, 161), 10);
+    host_expect_u32("past the end there is no character",
+                    gui_text_char_at(&text, &unwrapped, &line, 161), 10);
     gui_text_line_at(&text, &unwrapped, 9, &line);
     host_expect_u32("click_below is on the last line",
                     gui_text_index_at(&text, &unwrapped, &line, 9), 82);

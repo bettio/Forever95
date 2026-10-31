@@ -293,6 +293,45 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
  * Alt+F4 posts SC_CLOSE to the top-level window, which is how it reaches the
  * program: as a message it retrieves (Q15NCWIN, altf4).
  */
+/*
+ * A double click on the caption maximizes a window with a maximize box, or
+ * restores it, and one on the system menu's icon closes it. On a caption
+ * button, a scroll bar or the menu bar it is the press it also is; on a
+ * border it does nothing (PROVISIONAL: Windows 95's documented behaviour,
+ * not measured).
+ */
+static void on_nc_double_click(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    switch (hit) {
+    case HTCAPTION:
+        if ((window->style & WS_MAXIMIZEBOX) != 0) {
+            user32_send(call, hwnd, WM_SYSCOMMAND,
+                        (window->style & WS_MAXIMIZE) != 0 ? SC_RESTORE : SC_MAXIMIZE, lparam,
+                        NULL);
+        }
+        break;
+    case HTSYSMENU:
+        user32_send(call, hwnd, WM_SYSCOMMAND, SC_CLOSE, lparam, NULL);
+        break;
+    case HTMENU:
+    case HTHSCROLL:
+    case HTVSCROLL:
+    case HTMINBUTTON:
+    case HTMAXBUTTON:
+    case HTCLOSE:
+        (void) user32_def_window_proc(call, hwnd, WM_NCLBUTTONDOWN, hit, lparam);
+        break;
+    default:
+        break;
+    }
+}
+
 static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                           uint32_t lparam)
 {
@@ -503,6 +542,9 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
             user32_caption_pressed(call, hwnd, wparam, lparam);
         }
         break;
+    case WM_NCLBUTTONDBLCLK:
+        on_nc_double_click(call, hwnd, wparam, lparam);
+        break;
     case WM_SYSCOMMAND:
         on_syscommand(call, hwnd, wparam, lparam);
         break;
@@ -521,8 +563,10 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
     GuiCall call;
 
     /* A press on the frame and a system command may run a modal loop, which blocks. */
-    gui_gateway_enter(&call, Msg == WM_NCLBUTTONDOWN || Msg == WM_SYSCOMMAND ? GuiOpTrack
-                                                                             : GuiOpDefWindowProc);
+    gui_gateway_enter(&call,
+                      Msg == WM_NCLBUTTONDOWN || Msg == WM_NCLBUTTONDBLCLK || Msg == WM_SYSCOMMAND
+                          ? GuiOpTrack
+                          : GuiOpDefWindowProc);
 
     uint32_t result = user32_def_window_proc(&call, hWnd, Msg, wParam, lParam);
 

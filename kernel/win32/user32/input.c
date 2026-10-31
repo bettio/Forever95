@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "gui_frame.h"
+#include "gui_metrics.h"
 #include "input_ring.h"
 #include "input_system.h"
 #include "libk.h"
@@ -430,6 +431,18 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         return false;
     }
 
+    /*
+     * Only the message delivered is the double click: what was sent on the
+     * way still named the press (Q22MEMO dbl_third). A client gets one only
+     * if its class asks for them; the frame always does (bar_down2).
+     */
+    if (raw == WM_LBUTTONDOWN &&
+        gui_double_click(&state->double_click, hwnd, hit, message->time, x, y,
+                         gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK)) &&
+        (hit != HTCLIENT || (window->class_style & CS_DBLCLKS) != 0)) {
+        raw = WM_LBUTTONDBLCLK;
+    }
+
     message->hwnd = hwnd;
     if (hit != HTCLIENT) {
         message->message = raw - WM_MOUSEMOVE + WM_NCMOUSEMOVE;
@@ -437,6 +450,7 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         return true;
     }
 
+    message->message = raw;
     message->lParam = pack(x - window->client.left, y - window->client.top);
 
     return true;

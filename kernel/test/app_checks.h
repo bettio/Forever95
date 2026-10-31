@@ -639,6 +639,14 @@
 #define APP_MEMO_KEYS_MESSAGES 0x0100
 #define APP_MEMO_KEYS_DRAWS 0x0200
 
+/* gui.memo_mouse, one bit per part the memo mouse program works through (NP2). */
+#define APP_MEMO_MOUSE_CLICKS 0x0001
+#define APP_MEMO_MOUSE_DRAGS 0x0002
+#define APP_MEMO_MOUSE_DOUBLE_CLICKS 0x0004
+#define APP_MEMO_MOUSE_TIMING 0x0008
+#define APP_MEMO_MOUSE_BUTTON 0x0010
+#define APP_MEMO_MOUSE_CAPTION 0x0020
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.

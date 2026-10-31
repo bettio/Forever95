@@ -5505,6 +5505,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The same box worked with mouse_event, aimed at its cells as Q22MEMO
+    # aimed: clicks, drags, Shift+click and double clicks. Then double
+    # clicks in the router: a third, a late and a distant press, a push
+    # button clicked twice quickly, and the caption maximizing and restoring.
+    forever95_build_pe_fixture(
+        NAME app_memo_mouse
+        SOURCE app_memo_mouse.c
+        DEF kernel32_gui_sleep.def
+        LIBRARIES user32_memo_mouse.def
+        PROFILE minimal
+        OUT_VARIABLE memo_mouse_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.memo_mouse
+        ALSO_CPU 486
+        APP "${memo_mouse_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.memo_mouse"
+            "CHECK: thread_exited PASS"
+            "CHECK: memo_mouse_clicks PASS"
+            "CHECK: memo_mouse_drags PASS"
+            "CHECK: memo_mouse_double_clicks PASS"
+            "CHECK: memo_mouse_timing PASS"
+            "CHECK: memo_mouse_button PASS"
+            "CHECK: memo_mouse_caption PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c

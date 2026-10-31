@@ -285,6 +285,37 @@ static void test_key_repeats(void)
                     0x40300001U);
 }
 
+/* Windows 95's 500 ms and its 4 by 4 box (Q23SCROL, Q06METR), held to the window and its part. */
+static void test_double_click(void)
+{
+    GuiDoubleClick last;
+
+    memset(&last, 0, sizeof(last));
+    host_expect("a first press is not one", !gui_double_click(&last, 0x282, 1, 1000, 50, 50, 4, 4));
+    host_expect("the second is", gui_double_click(&last, 0x282, 1, 1490, 50, 50, 4, 4));
+    host_expect("a third starts over, however soon",
+                !gui_double_click(&last, 0x282, 1, 1495, 50, 50, 4, 4));
+    host_expect("and a fourth is the second again",
+                gui_double_click(&last, 0x282, 1, 1600, 51, 49, 4, 4));
+
+    host_expect("too late", !gui_double_click(&last, 0x282, 1, 2000, 50, 50, 4, 4) &&
+                                !gui_double_click(&last, 0x282, 1, 2500, 50, 50, 4, 4));
+    host_expect("but it counts from the late one",
+                gui_double_click(&last, 0x282, 1, 2600, 50, 50, 4, 4));
+
+    gui_double_click(&last, 0x282, 1, 3000, 50, 50, 4, 4);
+    host_expect("two to the left is inside", gui_double_click(&last, 0x282, 1, 3010, 48, 50, 4, 4));
+    gui_double_click(&last, 0x282, 1, 3100, 50, 50, 4, 4);
+    host_expect("two to the right is the box's right edge, outside",
+                !gui_double_click(&last, 0x282, 1, 3110, 52, 50, 4, 4));
+
+    gui_double_click(&last, 0x282, 1, 4000, 50, 50, 4, 4);
+    host_expect("another window is a first press",
+                !gui_double_click(&last, 0x2A2, 1, 4010, 50, 50, 4, 4));
+    gui_double_click(&last, 0x282, 2, 4100, 50, 50, 4, 4);
+    host_expect("so is another part", !gui_double_click(&last, 0x282, 1, 4110, 50, 50, 4, 4));
+}
+
 void test_gui_input(void)
 {
     test_pointer();
@@ -292,4 +323,5 @@ void test_gui_input(void)
     test_system_queue();
     test_system_queue_remove();
     test_key_repeats();
+    test_double_click();
 }

@@ -48,6 +48,8 @@ typedef struct User32Desktop
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;
+    /* The last press, which the next may make a double click. */
+    GuiDoubleClick double_click;
     /* Input waiting for the thread whose window it turns out to be for. */
     GuiInputQueue input;
     /* The keyboard as the devices report it, which each key's message is decided from. */

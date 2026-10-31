@@ -285,7 +285,11 @@ int32_t gui_text_line_width(const GuiText *text, const GuiTextLayout *layout,
     return gui_text_x_of(text, layout, line, line->start + line->length);
 }
 
-/* The boundary nearer to @p x: before a character up to its middle, after it past. */
+/*
+ * A character is passed once @p x is more than half a cell into it, a tab
+ * too, however far it reaches (Q22MEMO drag_lines: 17 pixels into the
+ * leading tab is after it, and so is Down from 40).
+ */
 uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
                            const GuiTextLine *line, int32_t x)
 {
@@ -293,12 +297,26 @@ uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
     int32_t left = 0;
 
     for (uint32_t at = line->start; at < end; at++) {
-        int32_t right = advance(layout, text->bytes[at], left);
-
-        if (x < left + (right - left + 1) / 2) {
+        if (x - left <= layout->cell / 2) {
             return at;
         }
-        left = right;
+        left = advance(layout, text->bytes[at], left);
+    }
+
+    return end;
+}
+
+uint32_t gui_text_char_at(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line,
+                          int32_t x)
+{
+    uint32_t end = line->start + line->length;
+    int32_t left = 0;
+
+    for (uint32_t at = line->start; at < end; at++) {
+        left = advance(layout, text->bytes[at], left);
+        if (x < left) {
+            return at;
+        }
     }
 
     return end;

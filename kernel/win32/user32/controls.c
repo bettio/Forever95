@@ -23,7 +23,6 @@
 
 #define CS_VREDRAW 0x0001U
 #define CS_HREDRAW 0x0002U
-#define CS_DBLCLKS 0x0008U
 #define CS_PARENTDC 0x0080U
 #define CS_SAVEBITS 0x0800U
 
@@ -36,7 +35,7 @@
 /* BUTTON's style was measured (Q12BUTN); STATIC's was not (PROVISIONAL). */
 #define STATIC_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 #define BUTTON_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
-/* EDIT's was not measured either (PROVISIONAL). */
+/* EDIT takes double clicks (Q22MEMO dbl_third); the rest of its style was not measured. */
 #define EDIT_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 
 /* GetClassInfoA's cbWndExtra for BUTTON; STATIC's and EDIT's were not measured. */
@@ -654,6 +653,23 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         set_button_state(hwnd, BST_PUSHED, wparam != 0);
         draw_now(call, hwnd, draw_button);
         return 0;
+
+    /*
+     * A radio button tells its parent of a double click; every other kind
+     * takes it as the press it also is, so two quick clicks are two
+     * (PROVISIONAL: Windows NT's rule, not measured on Windows 95).
+     */
+    case WM_LBUTTONDBLCLK:
+        if (is_radio(button_type(user32_window(hwnd)))) {
+            const GuiWindow *window = user32_window(hwnd);
+
+            if (window != NULL && window->parent != 0) {
+                user32_send(call, window->parent, WM_COMMAND,
+                            (window->id & 0xFFFFU) | (BN_DOUBLECLICKED << 16), hwnd, NULL);
+            }
+            return 0;
+        }
+        return button_press(call, hwnd);
 
     case WM_LBUTTONDOWN:
         return button_press(call, hwnd);

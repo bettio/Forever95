@@ -188,9 +188,11 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define WM_NCMOUSEMOVE 0x00A0U
 #define WM_NCLBUTTONDOWN 0x00A1U
 #define WM_NCLBUTTONUP 0x00A2U
+#define WM_NCLBUTTONDBLCLK 0x00A3U
 #define WM_MOUSEMOVE 0x0200U
 #define WM_LBUTTONDOWN 0x0201U
 #define WM_LBUTTONUP 0x0202U
+#define WM_LBUTTONDBLCLK 0x0203U
 #define WM_CAPTURECHANGED 0x0215U
 #define WM_KEYDOWN 0x0100U
 #define WM_KEYUP 0x0101U
@@ -325,6 +327,8 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define HTCLIENT 1U
 #define HTCAPTION 2U
 #define HTMENU 5U
+#define HTHSCROLL 6U
+#define HTVSCROLL 7U
 #define HTSYSMENU 3U
 #define HTMINBUTTON 8U
 #define HTMAXBUTTON 9U
@@ -345,8 +349,12 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define MA_NOACTIVATE 3U
 #define MA_NOACTIVATEANDEAT 4U
 
-/* A button's notification in WM_COMMAND. */
+/* A button's notifications in WM_COMMAND. */
 #define BN_CLICKED 0U
+#define BN_DOUBLECLICKED 5U
+
+/* A class that is sent double clicks in its windows' clients. */
+#define CS_DBLCLKS 0x0008U
 
 /* A push button's kinds. */
 #define BS_PUSHBUTTON 0x00000000U
