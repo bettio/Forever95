@@ -144,6 +144,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/profile.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_profile.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_calendar.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
@@ -185,7 +187,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2623,6 +2625,63 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "APP: fault"
             "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # GetLocalTime against a clock the harness starts at a known moment.
+    forever95_build_pe_fixture(
+        NAME app_localtime
+        SOURCE app_localtime.c
+        DEF kernel32_localtime.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LOCALTIME_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.localtime
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_LOCALTIME_FIXTURE}"
+        RTC 2026-10-31T13:05:09
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.localtime"
+            "CHECK: localtime_date PASS"
+            "CHECK: localtime_weekday PASS"
+            "CHECK: localtime_time PASS"
+            "CHECK: localtime_milliseconds PASS"
+            "CHECK: localtime_steady PASS"
+            "CHECK: localtime_exact_size PASS"
+            "CHECK: localtime_last_error PASS"
+            "CHECK: localtime_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The call cannot report failure, so a block in the kernel's half is a fault.
+    forever95_build_pe_fixture(
+        NAME app_localtime_bad
+        SOURCE app_localtime.c
+        DEF kernel32_localtime.def
+        PROFILE minimal
+        DEFINES BAD_BLOCK=1
+        OUT_VARIABLE FOREVER95_APP_LOCALTIME_BAD_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.localtime_bad_block
+        SUITE k32.localtime
+        APP "${FOREVER95_APP_LOCALTIME_BAD_FIXTURE}"
+        LABELS "win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "APP: fault GetLocalTime"
+            "CHECK: localtime_date FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:"
             "PANIC:"
             "CPU_EXCEPTION:")
 

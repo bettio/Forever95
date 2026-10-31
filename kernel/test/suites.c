@@ -38,6 +38,7 @@
 #include "process_spawn.h"
 #include "qemu_test.h"
 #include "regions.h"
+#include "rtc.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "syscall.h"
@@ -132,6 +133,7 @@
 #define K32_HEAP_SUITE "k32.heap"
 #define K32_GLOBAL_SUITE "k32.global"
 #define K32_LSTR_SUITE "k32.lstr"
+#define K32_LOCALTIME_SUITE "k32.localtime"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3295,6 +3297,23 @@ static void run_environment_checks(const SuiteContext *context)
                                   sizeof(environment_checks) / sizeof(environment_checks[0]));
 }
 
+static void run_localtime_checks(const SuiteContext *context)
+{
+    static const AppCheck localtime_checks[] = {
+        {"localtime_date", APP_LOCALTIME_DATE},
+        {"localtime_weekday", APP_LOCALTIME_WEEKDAY},
+        {"localtime_time", APP_LOCALTIME_TIME},
+        {"localtime_milliseconds", APP_LOCALTIME_MILLISECONDS},
+        {"localtime_steady", APP_LOCALTIME_STEADY},
+        {"localtime_exact_size", APP_LOCALTIME_EXACT_SIZE},
+        {"localtime_last_error", APP_LOCALTIME_LAST_ERROR},
+        {"localtime_stack_balance", APP_LOCALTIME_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, localtime_checks,
+                                  sizeof(localtime_checks) / sizeof(localtime_checks[0]));
+}
+
 static void run_lstr_checks(const SuiteContext *context)
 {
     static const AppCheck lstr_checks[] = {
@@ -5141,14 +5160,8 @@ static void run_timer_tick_checks(const SuiteContext *context)
 
 /*
  * The RTC is a clock the PIT does not drive, so it can tell whether ticks
- * went missing. Only its seconds register is read; selecting it through
- * port 0x70 leaves NMIs enabled.
+ * went missing. Only its seconds register is read.
  */
-#define CMOS_INDEX 0x70
-#define CMOS_DATA 0x71
-#define CMOS_SECONDS 0x00
-#define CMOS_STATUS_A 0x0A
-#define CMOS_UPDATE_IN_PROGRESS 0x80
 #define KERNEL_WORK_SIZE 0x10000U
 #define KERNEL_WORK_TICKS_WANTED 50U
 #define KERNEL_WORK_TICKS_LIMIT 150U
@@ -5157,18 +5170,9 @@ static void run_timer_tick_checks(const SuiteContext *context)
 
 static uint8_t kernel_work_buffer[KERNEL_WORK_SIZE];
 
-static uint8_t cmos_read(uint8_t reg)
-{
-    ioport_outb(CMOS_INDEX, reg);
-    return ioport_inb(CMOS_DATA);
-}
-
 static uint8_t rtc_seconds(void)
 {
-    while ((cmos_read(CMOS_STATUS_A) & CMOS_UPDATE_IN_PROGRESS) != 0) {
-    }
-
-    return cmos_read(CMOS_SECONDS);
+    return rtc_seconds_raw();
 }
 
 /*
@@ -6865,6 +6869,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_environment_checks(context);
     } else if (strcmp(name, K32_LSTR_SUITE) == 0) {
         run_lstr_checks(context);
+    } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
+        run_localtime_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

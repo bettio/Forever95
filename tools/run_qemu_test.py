@@ -59,6 +59,10 @@ def build_command(args):
     if args.cpu:
         command += ["-cpu", args.cpu]
 
+    # A clock started at a known moment, so a program's date can be checked.
+    if args.rtc:
+        command += ["-rtc", f"base={args.rtc}"]
+
     # -no-shutdown is deliberately absent. It suppresses the exit that
     # isa-debug-exit performs, so every test would run to its timeout instead
     # of terminating when the guest asks to.
@@ -410,6 +414,8 @@ def main():
     parser.add_argument("--append", help="kernel command line, when booting without GRUB")
     parser.add_argument("--memory", type=int, default=64)
     parser.add_argument("--cpu", help="QEMU CPU model; QEMU's default when absent")
+    parser.add_argument("--rtc", metavar="DATETIME",
+                        help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument("--log", required=True, help="where to save the serial log")
     parser.add_argument("--expect", action="append", default=[],

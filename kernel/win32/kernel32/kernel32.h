@@ -203,6 +203,8 @@ DWORD WINAPI k32_GetProfileStringA(const char *lpAppName, const char *lpKeyName,
 BOOL WINAPI k32_WriteProfileStringA(const char *lpAppName, const char *lpKeyName,
                                     const char *lpString);
 
+void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
+
 #ifdef __cplusplus
 }
 #endif

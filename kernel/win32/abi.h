@@ -331,6 +331,22 @@ _Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
 
 #define EXCEPTION_EXECUTE_HANDLER 1
 
+/* A date and time as GetLocalTime and the date and time formats take them. */
+typedef struct
+{
+    WORD wYear;
+    WORD wMonth;
+    WORD wDayOfWeek;
+    WORD wDay;
+    WORD wHour;
+    WORD wMinute;
+    WORD wSecond;
+    WORD wMilliseconds;
+} SYSTEMTIME;
+
+_Static_assert(sizeof(SYSTEMTIME) == 16, "the Win32 structure is eight WORDs");
+_Static_assert(offsetof(SYSTEMTIME, wDay) == 6, "the weekday comes before the day");
+
 /*
  * Every protection a Win32 program can name. The page tables enforce what an
  * 80386 can: no access, read-only and read-write, with no execute bit, so the

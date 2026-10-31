@@ -88,6 +88,7 @@ add_library(forever95_core OBJECT
     kernel/arch/i386/paging.c
     kernel/arch/i386/pic.c
     kernel/arch/i386/pit.c
+    kernel/arch/i386/rtc.c
     kernel/arch/i386/serial.c
     kernel/arch/i386/shutdown.c
     kernel/arch/i386/trap_return.S
@@ -117,6 +118,7 @@ add_library(forever95_core OBJECT
     kernel/pe/exports.c
     kernel/pe/resource.c
     kernel/pe/validate.c
+    kernel/win32/calendar.c
     kernel/win32/codepage.c
     kernel/win32/profile.c
     kernel/win32/execution_context.c
@@ -140,6 +142,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/loader.c
     kernel/win32/kernel32/sync.c
     kernel/win32/kernel32/thread.c
+    kernel/win32/kernel32/time.c
     kernel/win32/process.c
     kernel/win32/process_env.c
     kernel/win32/process_heap.c

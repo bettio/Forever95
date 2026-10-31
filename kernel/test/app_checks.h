@@ -423,6 +423,19 @@
 #define APP_LSTR_LAST_ERROR 0x0010
 #define APP_LSTR_STACK_BALANCE 0x0020
 
+/*
+ * k32.localtime, one bit per check the local time program makes (NP1). The
+ * harness starts the clock at 2026-10-31 13:05:09, a Saturday.
+ */
+#define APP_LOCALTIME_DATE 0x0001
+#define APP_LOCALTIME_WEEKDAY 0x0002
+#define APP_LOCALTIME_TIME 0x0004
+#define APP_LOCALTIME_MILLISECONDS 0x0008
+#define APP_LOCALTIME_STEADY 0x0010
+#define APP_LOCALTIME_EXACT_SIZE 0x0020
+#define APP_LOCALTIME_LAST_ERROR 0x0040
+#define APP_LOCALTIME_STACK_BALANCE 0x0080
+
 /* The same program's Sleep and GetTickCount checks (TG27). */
 #define APP_TIMEOUT_SLEPT 0x0020
 #define APP_TIMEOUT_TICK_COUNT 0x0040
