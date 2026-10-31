@@ -436,6 +436,17 @@
 #define APP_LOCALTIME_LAST_ERROR 0x0040
 #define APP_LOCALTIME_STACK_BALANCE 0x0080
 
+/* k32.locale, one bit per check the locale program makes (NP1). */
+#define APP_LOCALE_INFO 0x0001
+#define APP_LOCALE_INFO_SIZES 0x0002
+#define APP_LOCALE_INFO_REFUSALS 0x0004
+#define APP_LOCALE_DATES 0x0008
+#define APP_LOCALE_DATE_REFUSALS 0x0010
+#define APP_LOCALE_TIMES 0x0020
+#define APP_LOCALE_TIME_NOW 0x0040
+#define APP_LOCALE_LAST_ERROR 0x0080
+#define APP_LOCALE_STACK_BALANCE 0x0100
+
 /* The same program's Sleep and GetTickCount checks (TG27). */
 #define APP_TIMEOUT_SLEPT 0x0020
 #define APP_TIMEOUT_TICK_COUNT 0x0040

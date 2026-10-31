@@ -121,7 +121,10 @@ extern "C" {
     X(GetProfileStringA, 20)                                                                       \
     X(WriteProfileStringA, 12)                                                                     \
     X(RaiseException, 16)                                                                          \
-    X(GetLocalTime, 4)
+    X(GetLocalTime, 4)                                                                             \
+    X(GetLocaleInfoA, 16)                                                                          \
+    X(GetDateFormatA, 24)                                                                          \
+    X(GetTimeFormatA, 24)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

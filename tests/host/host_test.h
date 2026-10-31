@@ -69,6 +69,7 @@ void test_heap(void);
 void test_global_memory(void);
 void test_profile(void);
 void test_calendar(void);
+void test_locale(void);
 
 void test_device_map(void);
 void test_lfb(void);

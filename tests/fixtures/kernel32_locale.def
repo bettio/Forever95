@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetLocaleInfoA@16
+GetDateFormatA@24
+GetTimeFormatA@24
+GetLastError@0
+SetLastError@4
+ExitProcess@4

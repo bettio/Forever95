@@ -146,6 +146,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_profile.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_calendar.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/locale.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_locale.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
@@ -187,7 +189,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2652,6 +2654,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: localtime_exact_size PASS"
             "CHECK: localtime_last_error PASS"
             "CHECK: localtime_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The locale calls, as Notepad's Time/Date and Q25NLS call them.
+    forever95_build_pe_fixture(
+        NAME app_locale
+        SOURCE app_locale.c
+        DEF kernel32_locale.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_LOCALE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.locale
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_LOCALE_FIXTURE}"
+        RTC 2026-10-31T13:05:09
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.locale"
+            "CHECK: locale_info PASS"
+            "CHECK: locale_info_sizes PASS"
+            "CHECK: locale_info_refusals PASS"
+            "CHECK: locale_dates PASS"
+            "CHECK: locale_date_refusals PASS"
+            "CHECK: locale_times PASS"
+            "CHECK: locale_time_now PASS"
+            "CHECK: locale_last_error PASS"
+            "CHECK: locale_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

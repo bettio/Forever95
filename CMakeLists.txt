@@ -119,6 +119,7 @@ add_library(forever95_core OBJECT
     kernel/pe/resource.c
     kernel/pe/validate.c
     kernel/win32/calendar.c
+    kernel/win32/locale.c
     kernel/win32/codepage.c
     kernel/win32/profile.c
     kernel/win32/execution_context.c

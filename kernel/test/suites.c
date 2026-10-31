@@ -134,6 +134,7 @@
 #define K32_GLOBAL_SUITE "k32.global"
 #define K32_LSTR_SUITE "k32.lstr"
 #define K32_LOCALTIME_SUITE "k32.localtime"
+#define K32_LOCALE_SUITE "k32.locale"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3312,6 +3313,24 @@ static void run_localtime_checks(const SuiteContext *context)
 
     run_self_checking_application(context, localtime_checks,
                                   sizeof(localtime_checks) / sizeof(localtime_checks[0]));
+}
+
+static void run_locale_checks(const SuiteContext *context)
+{
+    static const AppCheck locale_checks[] = {
+        {"locale_info", APP_LOCALE_INFO},
+        {"locale_info_sizes", APP_LOCALE_INFO_SIZES},
+        {"locale_info_refusals", APP_LOCALE_INFO_REFUSALS},
+        {"locale_dates", APP_LOCALE_DATES},
+        {"locale_date_refusals", APP_LOCALE_DATE_REFUSALS},
+        {"locale_times", APP_LOCALE_TIMES},
+        {"locale_time_now", APP_LOCALE_TIME_NOW},
+        {"locale_last_error", APP_LOCALE_LAST_ERROR},
+        {"locale_stack_balance", APP_LOCALE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, locale_checks,
+                                  sizeof(locale_checks) / sizeof(locale_checks[0]));
 }
 
 static void run_lstr_checks(const SuiteContext *context)
@@ -6871,6 +6890,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_lstr_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
+    } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {
+        run_locale_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

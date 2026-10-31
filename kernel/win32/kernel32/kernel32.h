@@ -205,6 +205,19 @@ BOOL WINAPI k32_WriteProfileStringA(const char *lpAppName, const char *lpKeyName
 
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
+int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData);
+
+int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,
+                              const char *lpFormat, char *lpDateStr, int cchDate);
+
+int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpTime,
+                              const char *lpFormat, char *lpTimeStr, int cchTime);
+
+/**
+ * @brief The local time as GetLocalTime answers it, into kernel memory
+ */
+void kernel32_local_time(SYSTEMTIME *now);
+
 #ifdef __cplusplus
 }
 #endif

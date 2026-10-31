@@ -16,6 +16,8 @@
 #include "kernel32.h"
 
 #include "codepage.h"
+#include "libk.h"
+#include "locale.h"
 #include "process.h"
 #include "thread.h"
 
@@ -482,4 +484,171 @@ int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2)
     }
 
     return k32_CompareStringA(LOCALE_USER_DEFAULT, 0, lpString1, -1, lpString2, -1) - CSTR_EQUAL;
+}
+
+/* The longest picture, and the longest text, the format calls build (PROVISIONAL). */
+#define NLS_FORMAT_CAPACITY 256U
+#define NLS_ANSWER_PAD 4U
+
+/*
+ * What the locale calls hand back: the answer's bytes, NULs included, or for
+ * a size of 0 how many there are. A buffer too small gets nothing written
+ * (PROVISIONAL: Q25NLS saw only the answer). A text's bytes may be more than
+ * the text and its NUL, which a short local copies out as NULs.
+ */
+static int answer_bytes(const char *text, uint32_t needed, char *buffer, int size)
+{
+    char padded[NLS_ANSWER_PAD];
+    uint32_t length = (uint32_t) strlen(text);
+
+    if (size < 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (size == 0) {
+        return (int) needed;
+    }
+    if ((uint32_t) size < needed) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
+    }
+    if (buffer == NULL || !process_copy_out(buffer, text, length)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+    memset(padded, 0, sizeof(padded));
+    for (uint32_t done = length; done < needed;) {
+        uint32_t step = needed - done < sizeof(padded) ? needed - done : sizeof(padded);
+
+        if (!process_copy_out(&buffer[done], padded, step)) {
+            thread_set_last_error(ERROR_NOACCESS);
+
+            return 0;
+        }
+        done += step;
+    }
+
+    return (int) needed;
+}
+
+static int answer_text(const char *text, uint32_t length, char *buffer, int size)
+{
+    return answer_bytes(text, length + 1, buffer, size);
+}
+
+/*
+ * U.S. English for every name it has; any other locale is refused, where
+ * Windows 95 had the data (Q25NLS asked 0x0407, German). A type Windows 95
+ * did not know is ERROR_INVALID_FLAGS, as LOCALE_SYEARMONTH was there.
+ */
+int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData)
+{
+    if (!locale_known(Locale)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    uint32_t size;
+    const char *value = locale_value(LCType & ~LOCALE_NOUSEROVERRIDE, &size);
+
+    if (value == NULL) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return 0;
+    }
+
+    return answer_bytes(value, size, lpLCData, cchData);
+}
+
+/* The time the program gave, or the local time now for NULL. */
+static bool read_time(const SYSTEMTIME *given, LocaleTime *time)
+{
+    SYSTEMTIME copy;
+
+    if (given == NULL) {
+        kernel32_local_time(&copy);
+    } else if (!process_copy_in(&copy, given, sizeof(copy))) {
+        return false;
+    }
+
+    time->year = copy.wYear;
+    time->month = copy.wMonth;
+    time->day = copy.wDay;
+    time->hour = copy.wHour;
+    time->minute = copy.wMinute;
+    time->second = copy.wSecond;
+
+    return true;
+}
+
+typedef locale_format_t (*NlsFormatter)(const LocaleTime *time, uint32_t flags, const char *picture,
+                                        char *out, uint32_t capacity, uint32_t *length_out);
+
+static int format_answer(NlsFormatter formatter, DWORD Locale, DWORD dwFlags,
+                         const SYSTEMTIME *given, const char *lpFormat, char *buffer, int size)
+{
+    char picture[NLS_FORMAT_CAPACITY];
+    char text[NLS_FORMAT_CAPACITY];
+    LocaleTime time;
+    uint32_t length;
+
+    if (!locale_known(Locale)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (lpFormat != NULL) {
+        user_access_result_t copied = process_user_string(picture, sizeof(picture), lpFormat);
+
+        if (copied != UserAccessOk) {
+            thread_set_last_error(copied == UserAccessFault ? ERROR_NOACCESS
+                                                            : ERROR_INVALID_PARAMETER);
+
+            return 0;
+        }
+    }
+    if (!read_time(given, &time)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+
+    switch (
+        formatter(&time, dwFlags, lpFormat != NULL ? picture : NULL, text, sizeof(text), &length)) {
+    case LocaleFormatBadFlags:
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+
+        return 0;
+
+    case LocaleFormatBadTime:
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+
+    default:
+        break;
+    }
+    if (length >= sizeof(text)) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+
+        return 0;
+    }
+
+    return answer_text(text, length, buffer, size);
+}
+
+int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,
+                              const char *lpFormat, char *lpDateStr, int cchDate)
+{
+    return format_answer(locale_format_date, Locale, dwFlags, lpDate, lpFormat, lpDateStr, cchDate);
+}
+
+int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpTime,
+                              const char *lpFormat, char *lpTimeStr, int cchTime)
+{
+    return format_answer(locale_format_time, Locale, dwFlags, lpTime, lpFormat, lpTimeStr, cchTime);
 }
