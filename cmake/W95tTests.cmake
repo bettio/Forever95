@@ -68,6 +68,10 @@ function(forever95_w95t_flip_toggle line_variable field)
     set(${line_variable} "${line}" PARENT_SCOPE)
 endfunction()
 
+# What a bracket in a reference line is while the line is in a CMake list.
+set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
+set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
+
 function(forever95_add_w95t_test id expected_sha256)
     cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED"
         ${ARGN})
@@ -115,7 +119,13 @@ function(forever95_add_w95t_test id expected_sha256)
         if(output MATCHES ";")
             message(FATAL_ERROR "W95T ${id}: a ';' in the reference output would split a line")
         endif()
-        file(STRINGS "${output_file}" lines)
+        # A lone '[' or ']' would make a CMake list run that line into the
+        # ones after it (Q25NLS compares "["), so brackets travel as
+        # placeholders until the lines are written out.
+        string(REPLACE "[" "${FOREVER95_W95T_OPEN_BRACKET}" output "${output}")
+        string(REPLACE "]" "${FOREVER95_W95T_CLOSE_BRACKET}" output "${output}")
+        string(REGEX REPLACE "\n$" "" output "${output}")
+        string(REPLACE "\n" ";" lines "${output}")
     endif()
 
     string(TOLOWER "${id}" name)
@@ -202,8 +212,10 @@ function(forever95_add_w95t_test id expected_sha256)
         endif()
 
         # An unindexed line no longer appears as the program prints it, so only
-        # the in-order check below holds it.
-        if(NOT W95T_UNINDEX)
+        # the in-order check below holds it; so does a line with a bracket,
+        # which a marker cannot carry.
+        if(NOT W95T_UNINDEX AND NOT line MATCHES
+                                "${FOREVER95_W95T_OPEN_BRACKET}|${FOREVER95_W95T_CLOSE_BRACKET}")
             list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
         endif()
         list(APPEND exact_lines "=${line}")
@@ -217,6 +229,8 @@ function(forever95_add_w95t_test id expected_sha256)
     if(exact_lines)
         string(APPEND stdout_text "\n")
     endif()
+    string(REPLACE "${FOREVER95_W95T_OPEN_BRACKET}" "[" stdout_text "${stdout_text}")
+    string(REPLACE "${FOREVER95_W95T_CLOSE_BRACKET}" "]" stdout_text "${stdout_text}")
     file(WRITE "${stdout_file}" "${stdout_text}")
 
     if(mode STREQUAL "LINE" AND NOT verdict_found)

@@ -5,9 +5,10 @@
  */
 
 /*
- * The registered message names, with Q25NLS's relations: from 0xC000, the
- * same name the same number whatever its case, a new name a higher one, and
- * no number for "". Then the limits: the longest name kept, and a full table.
+ * The registered message names, with Q25NLS's relations: past the class
+ * atoms, the same name the same number whatever its case, a new name a
+ * higher one, and no number for "". Then the limits: the longest name kept,
+ * and a full table.
  */
 
 #include "host_test.h"
@@ -26,7 +27,8 @@ void test_gui_atom(void)
 
     uint16_t first = gui_atom_add(&table, "Q25_message");
 
-    host_expect_u32("the first number", first, 0xC000);
+    host_expect_u32("the first number", first, GUI_ATOM_FIRST);
+    host_expect("past the class atoms", first >= 0xC000 + 32);
     host_expect_u32("the same again", gui_atom_add(&table, "Q25_message"), first);
     host_expect_u32("the same in another case", gui_atom_add(&table, "q25_MESSAGE"), first);
     host_expect("another name, higher", gui_atom_add(&table, "Q25_other") > first);

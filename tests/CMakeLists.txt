@@ -4530,6 +4530,55 @@ if(FOREVER95_GUI)
             REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
+    # Windows 95's own Notepad, copied by hand into local/ and never
+    # committed, as CALC.EXE is. Its dialogs are COMDLG32's cancelled ones and
+    # there is no file system (ADR-110, ADR-111), so what it can do is its
+    # window, its menus and its text box. The test types into it, reads the
+    # box's text back and closes it.
+    set(FOREVER95_NOTEPAD_EXE "${PROJECT_SOURCE_DIR}/local/NOTEPAD.EXE"
+        CACHE FILEPATH "Windows 95 NOTEPAD.EXE, for the hand.notepad image")
+    if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
+        forever95_add_hand_image(
+            NAME hand.notepad
+            APP "${FOREVER95_NOTEPAD_EXE}")
+
+        # "Hi" in the text box, with no scroll bars yet, looked at before it was pinned.
+        set(FOREVER95_SCENE_NOTEPAD_SHA256
+            "f4d7c2a5ccf81c0a35d6db04fc870f78a48a36614ba286871b07b8fd7e6ce99a")
+
+        forever95_add_qemu_test(
+            NAME gui.notepad_start
+            SUITE gui.notepad
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_start.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                "GUI_CHILD_TEXT: id=0000000F text=Hi"
+                "GUI_FRAME_HASH: scene=notepad fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_NOTEPAD_SHA256}"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+        forever95_add_qemu_test(
+            NAME gui.notepad_screendump
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_start.script"
+            SCREENDUMP "${FOREVER95_SCENE_NOTEPAD_SHA256}"
+            TIMEOUT 30
+            LABELS "gui;gfx;input;notepad"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "GUI_CHILD_TEXT: id=0000000F text=Hi"
+                "GUI_FRAME_READY: scene=notepad"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
+    endif()
+
     # The kernel without the test controller runs the same window program,
     # with its arguments, from the module line, and stops when it quits.
     forever95_add_runtime_test(
@@ -4794,6 +4843,16 @@ if(FOREVER95_GUI)
              "\\|settle\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|NCMOUSEMOVE|MOUSEMOVE)\\|"
              "\\|mb_[a-z_]+\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=-2\\|msg=MOUSEMOVE"
              "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|"
+        ALSO_CPU 486)
+
+    # Q25NLS: the locale, date and time formats, the word sort, wsprintfA,
+    # RegisterWindowMessageA and GetFileTitleA Notepad's startup and Time/Date
+    # use, held line for line to what Windows 95 answered. This kernel has
+    # one locale, so the two German lines are left out (ADR-109); the raw
+    # numbers belong to the boot that made them.
+    forever95_add_w95t_test(Q25NLS
+        "0ae96e4b703480d7fd2f16b70612e15aca00bd89f87db041739a734f8919d371"
+        SKIP "\\|loc\\|n=de_" "\\|raw\\|"
         ALSO_CPU 486)
 
     # The G programs draw with pens and brushes and say only that their calls

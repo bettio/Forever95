@@ -113,8 +113,8 @@ static bool message_names_ready;
 /*
  * A name's number is the same for every program and every call, whatever
  * its case; "" has none and leaves the last error as it was (Q25NLS). The
- * numbers start at 0xC000, where Windows 95's did, though which number a
- * name gets depends on what was registered before it.
+ * numbers are in Windows 95's range, above the class atoms, though which
+ * number a name gets depends on what was registered before it.
  */
 UINT WINAPI u32_RegisterWindowMessageA(const char *lpString)
 {

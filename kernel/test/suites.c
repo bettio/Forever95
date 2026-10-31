@@ -203,6 +203,11 @@
 #define GUI_CALC_SCENE "calc"
 /* The Calculator's display, the STATIC it writes each number into. */
 #define CALC_DISPLAY_ID 0x019EU
+#define GUI_NOTEPAD_SUITE "gui.notepad"
+#define GUI_NOTEPAD_SCREENDUMP_SUITE "gui.notepad_screendump"
+#define GUI_NOTEPAD_SCENE "notepad"
+/* Notepad's text box, the one child of its window. */
+#define NOTEPAD_EDIT_ID 0x000FU
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
@@ -7057,6 +7062,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_CALC_SCENE, false, CALC_DISPLAY_ID);
     } else if (strcmp(name, GUI_CALC_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_CALC_SCENE, true, CALC_DISPLAY_ID);
+    } else if (strcmp(name, GUI_NOTEPAD_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_NOTEPAD_SCENE, false, NOTEPAD_EDIT_ID);
+    } else if (strcmp(name, GUI_NOTEPAD_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_NOTEPAD_SCENE, true, NOTEPAD_EDIT_ID);
     } else if (strcmp(name, GUI_TYPE_SUITE) == 0) {
         run_gui_input_checks(context, GUI_TYPE_SCENE, false, 0);
     } else if (strcmp(name, GUI_TYPE_SCREENDUMP_SUITE) == 0) {
