@@ -172,6 +172,7 @@
 #define GUI_EDGES_SUITE "gui.edges"
 #define GUI_QUERIES_SUITE "gui.queries"
 #define GUI_STRINGS_SUITE "gui.strings"
+#define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_ABOUT_SUITE "gui.about"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
@@ -5898,6 +5899,18 @@ static const StatusCheck gui_string_checks[] = {
 
 #define GUI_STRING_CHECKS_LEN (sizeof(gui_string_checks) / sizeof(gui_string_checks[0]))
 
+static const StatusCheck gui_window_checks[] = {
+    {"user_windows_longs", APP_USER_WINDOWS_LONGS},
+    {"user_windows_subclass", APP_USER_WINDOWS_SUBCLASS},
+    {"user_windows_items", APP_USER_WINDOWS_ITEMS},
+    {"user_windows_points", APP_USER_WINDOWS_POINTS},
+    {"user_windows_activation", APP_USER_WINDOWS_ACTIVATION},
+    {"user_windows_tabs", APP_USER_WINDOWS_TABS},
+    {"user_windows_end_dialog", APP_USER_WINDOWS_END_DIALOG},
+};
+
+#define GUI_WINDOW_CHECKS_LEN (sizeof(gui_window_checks) / sizeof(gui_window_checks[0]))
+
 static const StatusCheck gui_uncover_checks[] = {
     {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
     {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
@@ -6952,6 +6965,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_about_checks, GUI_ABOUT_CHECKS_LEN);
     } else if (strcmp(name, GUI_STRINGS_SUITE) == 0) {
         run_gui_status_checks(context, gui_string_checks, GUI_STRING_CHECKS_LEN);
+    } else if (strcmp(name, GUI_WINDOWS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_window_checks, GUI_WINDOW_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {

@@ -754,18 +754,14 @@ BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString)
  * copied as it is kept (PROVISIONAL: Windows 95 sends to it). The answer is
  * the length copied, without the NUL.
  */
-LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount)
+static uint32_t window_text(const GuiCall *call, uint32_t hWnd, char *lpString, LONG nMaxCount)
 {
-    GuiCall call;
     uint32_t length = 0;
-
-    gui_gateway_enter(&call, GuiOpGetWindowText);
-
     const GuiWindow *window = user32_window(hWnd);
 
     if (window != NULL && nMaxCount > 0) {
-        if (window->owner_tid == call.context.tid) {
-            if (!user32_send(&call, hWnd, WM_GETTEXT, (uint32_t) nMaxCount,
+        if (window->owner_tid == call->context.tid) {
+            if (!user32_send(call, hWnd, WM_GETTEXT, (uint32_t) nMaxCount,
                              (uint32_t) (uintptr_t) lpString, &length)) {
                 length = 0;
             }
@@ -782,6 +778,42 @@ LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount)
                 length = 0;
             }
         }
+    }
+
+    return length;
+}
+
+LONG WINAPI u32_GetWindowTextA(DWORD hWnd, char *lpString, LONG nMaxCount)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGetWindowText);
+
+    uint32_t length = window_text(&call, hWnd, lpString, nMaxCount);
+
+    gui_gateway_leave(&call);
+
+    return (LONG) length;
+}
+
+/*
+ * GetWindowTextA of the item. A dialog with no such item still gets an empty
+ * text in the buffer (PROVISIONAL: not measured).
+ */
+LONG WINAPI u32_GetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, char *lpString, LONG nMaxCount)
+{
+    GuiCall call;
+    uint32_t length = 0;
+    char nothing = '\0';
+
+    gui_gateway_enter(&call, GuiOpGetWindowText);
+
+    uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
+
+    if (hwnd != 0) {
+        length = window_text(&call, hwnd, lpString, nMaxCount);
+    } else if (nMaxCount > 0) {
+        process_copy_out(lpString, &nothing, 1);
     }
 
     gui_gateway_leave(&call);

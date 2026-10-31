@@ -7,6 +7,8 @@
 #include "user32.h"
 
 #include "draw.h"
+#include "font.h"
+#include "gdi32.h"
 #include "gdi32_internal.h"
 #include "gui_edge.h"
 #include "gui_gateway.h"
@@ -156,4 +158,81 @@ BOOL WINAPI u32_DrawEdge(DWORD hdc, RECT *qrc, DWORD edge, DWORD grfFlags)
 BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uState)
 {
     return draw_shape(ShapeFrameControl, hdc, lprc, uType, uState);
+}
+
+/* The most of a string, and of a list of stops, TabbedTextOutA takes (PROVISIONAL). */
+#define TABBED_TEXT_LIMIT 1024U
+#define TABBED_STOP_LIMIT 64U
+#define TABBED_DEFAULT_CELLS 8
+/* The height GetTextMetricsA gives the system font (Q06METR). */
+#define TABBED_TEXT_HEIGHT 16
+
+/* The next stop after @p position, measured from the origin. */
+static LONG next_stop(LONG position, const LONG *stops, uint32_t count, LONG cell)
+{
+    LONG interval = TABBED_DEFAULT_CELLS * cell;
+
+    if (count == 1 && stops[0] > 0) {
+        interval = stops[0];
+    } else if (count > 1) {
+        for (uint32_t index = 0; index < count; index++) {
+            if (stops[index] > position) {
+                return stops[index];
+            }
+        }
+    }
+
+    return (position / interval + 1) * interval;
+}
+
+/*
+ * The text is drawn a run at a time with TextOutA, each tab sending the next
+ * run to the next stop. With no stops, one falls every eight characters;
+ * with one, every that many pixels; with more, at each in turn, measured
+ * from nTabOrigin, and past the last as if there were none (PROVISIONAL: not
+ * measured). The answer is the extent: the width in the low word, the
+ * font's height in the high.
+ */
+DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
+                                LONG nTabPositions, const LONG *lpnTabStopPositions,
+                                LONG nTabOrigin)
+{
+    static char text[TABBED_TEXT_LIMIT];
+    LONG stops[TABBED_STOP_LIMIT];
+    uint32_t length = nCount < 0 ? 0 : (uint32_t) nCount;
+    uint32_t count = nTabPositions < 0 ? 0 : (uint32_t) nTabPositions;
+    LONG cell = (LONG) gfx_font_system()->width;
+    LONG x = X;
+    uint32_t start = 0;
+
+    if (length > TABBED_TEXT_LIMIT) {
+        length = TABBED_TEXT_LIMIT;
+    }
+    if (count > TABBED_STOP_LIMIT) {
+        count = TABBED_STOP_LIMIT;
+    }
+    if (lpnTabStopPositions == NULL) {
+        count = 0;
+    }
+    if (!process_copy_in(text, lpString, length) ||
+        (count != 0 && !process_copy_in(stops, lpnTabStopPositions, count * sizeof(stops[0])))) {
+        return 0;
+    }
+
+    for (uint32_t index = 0; index <= length; index++) {
+        if (index != length && text[index] != '\t') {
+            continue;
+        }
+        if (index > start &&
+            g32_TextOutA(hDC, x, Y, lpString + start, (LONG) (index - start)) == FALSE) {
+            return 0;
+        }
+        x += (LONG) (index - start) * cell;
+        if (index != length) {
+            x = nTabOrigin + next_stop(x - nTabOrigin, stops, count, cell);
+        }
+        start = index + 1;
+    }
+
+    return ((uint32_t) TABBED_TEXT_HEIGHT << 16) | ((uint32_t) (x - X) & 0xFFFFU);
 }

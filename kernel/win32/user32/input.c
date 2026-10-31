@@ -10,7 +10,9 @@
 #include "input_ring.h"
 #include "input_system.h"
 #include "libk.h"
+#include "process.h"
 #include "scheduler.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 /*
@@ -642,4 +644,23 @@ BOOL WINAPI u32_ReleaseCapture(void)
     gui_gateway_leave(&call);
 
     return TRUE;
+}
+
+/* Where the pointer is now, in screen coordinates, as the devices last moved it. */
+BOOL WINAPI u32_GetCursorPos(POINT *lpPoint)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    POINT point = {user32_desktop()->pointer.x, user32_desktop()->pointer.y};
+    BOOL answered = process_copy_out(lpPoint, &point, sizeof(point)) ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    if (!answered) {
+        thread_set_last_error(ERROR_NOACCESS);
+    }
+
+    return answered;
 }

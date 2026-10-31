@@ -120,7 +120,18 @@ extern "C" {
     X(CharPrevA, 8)                                                                                \
     X(RegisterWindowMessageA, 4)                                                                   \
     X(wvsprintfA, 12)                                                                              \
-    X(wsprintfA, 0)
+    X(wsprintfA, 0)                                                                                \
+    X(GetWindowLongA, 8)                                                                           \
+    X(SetWindowLongA, 12)                                                                          \
+    X(SendDlgItemMessageA, 20)                                                                     \
+    X(GetDlgItemTextA, 16)                                                                         \
+    X(GetCursorPos, 4)                                                                             \
+    X(ChildWindowFromPoint, 12)                                                                    \
+    X(GetLastActivePopup, 4)                                                                       \
+    X(SetForegroundWindow, 4)                                                                      \
+    X(TabbedTextOutA, 32)                                                                          \
+    X(GetSystemMenu, 8)                                                                            \
+    X(EndDialog, 8)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

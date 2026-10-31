@@ -105,6 +105,8 @@ typedef struct GuiWindow
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
     uint32_t edit_anchor;
     uint32_t edit_caret;
+    /* GWL_USERDATA: whatever the program keeps there. */
+    uint32_t user_data;
 } GuiWindow;
 
 typedef struct GuiWindows

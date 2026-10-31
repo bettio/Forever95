@@ -597,3 +597,40 @@ BOOL WINAPI u32_CheckDlgButton(DWORD hDlg, LONG nIDButton, DWORD uCheck)
 
     return TRUE;
 }
+
+/* SendMessageA to the item, or 0 when the dialog has none with that id. */
+DWORD WINAPI u32_SendDlgItemMessageA(DWORD hDlg, LONG nIDDlgItem, DWORD Msg, DWORD wParam,
+                                     DWORD lParam)
+{
+    GuiCall call;
+    uint32_t result = 0;
+
+    gui_gateway_enter(&call, GuiOpDialogItem);
+
+    uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
+
+    if (hwnd == 0 || !user32_send(&call, hwnd, Msg, wParam, lParam, &result)) {
+        result = 0;
+    }
+
+    gui_gateway_leave(&call);
+
+    return result;
+}
+
+/*
+ * There is no DialogBoxParamA, whose loop the result would end, so a dialog
+ * is only hidden, as Windows ends a modeless one, and the result is not kept
+ * (PROVISIONAL).
+ */
+BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult)
+{
+    (void) nResult;
+
+    if (u32_IsWindow(hDlg) == FALSE) {
+        return FALSE;
+    }
+    u32_ShowWindow(hDlg, SW_HIDE);
+
+    return TRUE;
+}

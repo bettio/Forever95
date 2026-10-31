@@ -5217,6 +5217,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The window and dialog calls Notepad imports: window longs and
+    # subclassing, items by id, the pointer, the child under a point, the
+    # foreground, text with tabs, and EndDialog.
+    forever95_build_pe_fixture(
+        NAME app_user_windows
+        SOURCE app_user_windows.c
+        DEF kernel32_gui_errors.def
+        LIBRARIES user32_windows.def
+        PROFILE minimal
+        OUT_VARIABLE user_windows_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.windows
+        ALSO_CPU 486
+        APP "${user_windows_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.windows"
+            "CHECK: thread_exited PASS"
+            "CHECK: user_windows_longs PASS"
+            "CHECK: user_windows_subclass PASS"
+            "CHECK: user_windows_items PASS"
+            "CHECK: user_windows_points PASS"
+            "CHECK: user_windows_activation PASS"
+            "CHECK: user_windows_tabs PASS"
+            "CHECK: user_windows_end_dialog PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c

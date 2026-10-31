@@ -583,6 +583,15 @@
 #define APP_USER_STRINGS_LAST_ERROR 0x0010
 #define APP_USER_STRINGS_STACK_BALANCE 0x0020
 
+/* gui.windows, one bit per check the USER32 windows program makes (NP1). */
+#define APP_USER_WINDOWS_LONGS 0x0001
+#define APP_USER_WINDOWS_SUBCLASS 0x0002
+#define APP_USER_WINDOWS_ITEMS 0x0004
+#define APP_USER_WINDOWS_POINTS 0x0008
+#define APP_USER_WINDOWS_ACTIVATION 0x0010
+#define APP_USER_WINDOWS_TABS 0x0020
+#define APP_USER_WINDOWS_END_DIALOG 0x0040
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.

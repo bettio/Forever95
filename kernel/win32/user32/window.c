@@ -11,6 +11,7 @@
 #include "gui_queue.h"
 #include "libk.h"
 #include "process.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 /*
@@ -2261,4 +2262,204 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
     gui_gateway_leave(&call);
 
     return result;
+}
+
+#define GWL_WNDPROC (-4)
+#define GWL_HINSTANCE (-6)
+#define GWL_HWNDPARENT (-8)
+#define GWL_ID (-12)
+#define GWL_STYLE (-16)
+#define GWL_EXSTYLE (-20)
+#define GWL_USERDATA (-21)
+
+#define ERROR_INVALID_WINDOW_HANDLE 1400U
+#define ERROR_INVALID_INDEX 1413U
+
+/* Where a GWL_ index is kept; NULL for one there is nothing behind. */
+static uint32_t *window_long(GuiWindow *window, LONG index)
+{
+    switch (index) {
+    case GWL_WNDPROC:
+        return &window->wndproc;
+    case GWL_HINSTANCE:
+        return &window->instance;
+    case GWL_HWNDPARENT:
+        return &window->parent;
+    case GWL_ID:
+        return &window->id;
+    case GWL_STYLE:
+        return &window->style;
+    case GWL_EXSTYLE:
+        return &window->ex_style;
+    case GWL_USERDATA:
+        return &window->user_data;
+    default:
+        return NULL;
+    }
+}
+
+/*
+ * Any window's values can be read. The window's extra bytes, the positive
+ * indexes, are not kept, so they are ERROR_INVALID_INDEX as for a class with
+ * none (PROVISIONAL).
+ */
+DWORD WINAPI u32_GetWindowLongA(DWORD hWnd, LONG nIndex)
+{
+    GuiCall call;
+    uint32_t value = 0;
+
+    gui_gateway_enter(&call, GuiOpWindowLong);
+
+    GuiWindow *window = user32_window(hWnd);
+    uint32_t *kept = window != NULL ? window_long(window, nIndex) : NULL;
+
+    if (window == NULL) {
+        thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
+    } else if (kept == NULL) {
+        thread_set_last_error(ERROR_INVALID_INDEX);
+    } else {
+        value = *kept;
+        /* The style is kept without WS_VISIBLE, which is the window's visibility. */
+        if (nIndex == GWL_STYLE && window->visible) {
+            value |= WS_VISIBLE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return value;
+}
+
+/*
+ * Only the caller's own windows can be changed. A new style keeps the
+ * window's visibility, which only ShowWindow and SetWindowPos change here,
+ * and a new parent is not taken (both PROVISIONAL). A new procedure is what
+ * every message the window gets from then on goes to, which is how a program
+ * subclasses a control. Windows 95's WM_STYLECHANGING and WM_STYLECHANGED
+ * are not sent (PROVISIONAL).
+ */
+DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
+{
+    GuiCall call;
+    uint32_t old = 0;
+
+    gui_gateway_enter(&call, GuiOpWindowLong);
+
+    GuiWindow *window = user32_window(hWnd);
+    uint32_t *kept = window != NULL ? window_long(window, nIndex) : NULL;
+
+    if (window == NULL) {
+        thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
+    } else if (window->owner_pid != call.context.pid) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+    } else if (kept == NULL) {
+        thread_set_last_error(ERROR_INVALID_INDEX);
+    } else {
+        old = *kept;
+        if (nIndex == GWL_STYLE) {
+            old |= window->visible ? WS_VISIBLE : 0U;
+            *kept = dwNewLong & ~WS_VISIBLE;
+        } else if (nIndex != GWL_HWNDPARENT) {
+            *kept = dwNewLong;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return old;
+}
+
+static bool point_in(RECT rect, LONG x, LONG y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+/*
+ * The point is in the parent's client coordinates. The parent's own children
+ * are looked at from the top down, hidden and disabled ones too; their
+ * children never are. A point in the parent but in no child is the parent,
+ * and one outside it is nothing (PROVISIONAL: not measured).
+ */
+DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
+{
+    GuiCall call;
+    uint32_t found = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    GuiWindow *parent = user32_window(hWndParent);
+
+    if (parent != NULL) {
+        LONG screen_x = parent->client.left + x;
+        LONG screen_y = parent->client.top + y;
+
+        if (point_in(parent->window, screen_x, screen_y)) {
+            GuiWindows *windows = &user32_desktop()->windows;
+            const GuiWindow *child;
+
+            found = hWndParent;
+            for (uint32_t depth = 0; (child = gui_window_child_at(windows, parent, depth)) != NULL;
+                 depth++) {
+                if (point_in(child->window, screen_x, screen_y)) {
+                    found = child->hwnd;
+                    break;
+                }
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return found;
+}
+
+/* No window keeps a list of its popups yet, so a window is its own last one (PROVISIONAL). */
+DWORD WINAPI u32_GetLastActivePopup(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t answer = user32_window(hWnd) != NULL ? hWnd : 0;
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/*
+ * The top-level window a window belongs to is activated, as a click would
+ * activate it. Only the caller's own windows can be (PROVISIONAL: on Windows
+ * 95 a program may bring another's forward).
+ */
+BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
+{
+    GuiCall call;
+    BOOL activated = FALSE;
+
+    gui_gateway_enter(&call, GuiOpActivate);
+
+    GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && window->owner_tid == call.context.tid) {
+        const GuiWindow *top = gui_window_root(&user32_desktop()->windows, window);
+
+        if (top->hwnd != user32_desktop()->active) {
+            user32_activate(&call, top->hwnd, WA_ACTIVE);
+        }
+        activated = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return activated;
+}
+
+/* There is no system menu to hand out yet (PROVISIONAL), so its items cannot be changed. */
+DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
+{
+    (void) hWnd;
+    (void) bRevert;
+
+    return 0;
 }

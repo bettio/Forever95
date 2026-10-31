@@ -108,7 +108,18 @@ extern "C" {
     X(CharNextA)                                                                                   \
     X(CharPrevA)                                                                                   \
     X(RegisterWindowMessageA)                                                                      \
-    X(wvsprintfA)
+    X(wvsprintfA)                                                                                  \
+    X(GetWindowLongA)                                                                              \
+    X(SetWindowLongA)                                                                              \
+    X(SendDlgItemMessageA)                                                                         \
+    X(GetDlgItemTextA)                                                                             \
+    X(GetCursorPos)                                                                                \
+    X(ChildWindowFromPoint)                                                                        \
+    X(GetLastActivePopup)                                                                          \
+    X(SetForegroundWindow)                                                                         \
+    X(TabbedTextOutA)                                                                              \
+    X(GetSystemMenu)                                                                               \
+    X(EndDialog)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -180,6 +191,31 @@ char *WINAPI u32_CharPrevA(const char *lpszStart, const char *lpszCurrent);
 UINT WINAPI u32_RegisterWindowMessageA(const char *lpString);
 
 int WINAPI u32_wvsprintfA(char *lpOutput, const char *lpFmt, const DWORD *arglist);
+
+DWORD WINAPI u32_GetWindowLongA(DWORD hWnd, LONG nIndex);
+
+DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong);
+
+DWORD WINAPI u32_SendDlgItemMessageA(DWORD hDlg, LONG nIDDlgItem, DWORD Msg, DWORD wParam,
+                                     DWORD lParam);
+
+LONG WINAPI u32_GetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, char *lpString, LONG nMaxCount);
+
+BOOL WINAPI u32_GetCursorPos(POINT *lpPoint);
+
+DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y);
+
+DWORD WINAPI u32_GetLastActivePopup(DWORD hWnd);
+
+BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd);
+
+DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
+                                LONG nTabPositions, const LONG *lpnTabStopPositions,
+                                LONG nTabOrigin);
+
+DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert);
+
+BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult);
 BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
                                  const void *lptpm);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);
