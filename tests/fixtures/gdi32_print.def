@@ -1,0 +1,18 @@
+LIBRARY GDI32.dll
+EXPORTS
+SelectObject@8
+DeleteObject@4
+CreateFontA@56
+GetTextCharset@4
+SetMapMode@8
+SetWindowExtEx@16
+SetViewportExtEx@16
+LPtoDP@12
+CreateDCA@16
+DeleteDC@4
+StartDocA@8
+StartPage@4
+EndPage@4
+EndDoc@4
+AbortDoc@4
+SetAbortProc@8

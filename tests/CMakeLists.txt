@@ -5250,6 +5250,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Notepad's printing calls with no printer, and CreateFontA's fourteen
+    # arguments through the gate.
+    forever95_build_pe_fixture(
+        NAME app_gdi_print
+        SOURCE app_gdi_print.c
+        DEF kernel32_exit.def
+        LIBRARIES user32_dc.def gdi32_print.def
+        PROFILE minimal
+        OUT_VARIABLE gdi_print_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.gdi_print
+        ALSO_CPU 486
+        APP "${gdi_print_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.gdi_print"
+            "CHECK: thread_exited PASS"
+            "CHECK: gdi_print_font PASS"
+            "CHECK: gdi_print_charset PASS"
+            "CHECK: gdi_print_mapping PASS"
+            "CHECK: gdi_print_printer PASS"
+            "CHECK: gdi_print_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c

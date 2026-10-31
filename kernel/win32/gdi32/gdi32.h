@@ -94,7 +94,21 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
     X(GetMapMode)                                                                                  \
     X(GetDeviceCaps)                                                                               \
     X(GetTextMetricsA)                                                                             \
-    X(GetTextExtentPointA)
+    X(GetTextExtentPointA)                                                                         \
+    X(CreateDCA)                                                                                   \
+    X(GetTextCharset)                                                                              \
+    X(DeleteDC)                                                                                    \
+    X(AbortDoc)                                                                                    \
+    X(StartPage)                                                                                   \
+    X(StartDocA)                                                                                   \
+    X(EndPage)                                                                                     \
+    X(SetAbortProc)                                                                                \
+    X(CreateFontA)                                                                                 \
+    X(LPtoDP)                                                                                      \
+    X(SetWindowExtEx)                                                                              \
+    X(SetMapMode)                                                                                  \
+    X(EndDoc)                                                                                      \
+    X(SetViewportExtEx)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -121,6 +135,24 @@ LONG WINAPI g32_GetMapMode(DWORD hdc);
 LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex);
 BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm);
 BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize);
+DWORD WINAPI g32_CreateFontA(LONG nHeight, LONG nWidth, LONG nEscapement, LONG nOrientation,
+                             LONG fnWeight, DWORD fdwItalic, DWORD fdwUnderline, DWORD fdwStrikeOut,
+                             DWORD fdwCharSet, DWORD fdwOutputPrecision, DWORD fdwClipPrecision,
+                             DWORD fdwQuality, DWORD fdwPitchAndFamily, const char *lpszFace);
+LONG WINAPI g32_GetTextCharset(DWORD hdc);
+LONG WINAPI g32_SetMapMode(DWORD hdc, LONG fnMapMode);
+BOOL WINAPI g32_SetWindowExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lpSize);
+BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lpSize);
+BOOL WINAPI g32_LPtoDP(DWORD hdc, POINT *lpPoints, LONG nCount);
+DWORD WINAPI g32_CreateDCA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,
+                           const void *lpInitData);
+BOOL WINAPI g32_DeleteDC(DWORD hdc);
+LONG WINAPI g32_StartDocA(DWORD hdc, const void *lpdi);
+LONG WINAPI g32_EndDoc(DWORD hdc);
+LONG WINAPI g32_StartPage(DWORD hdc);
+LONG WINAPI g32_EndPage(DWORD hdc);
+LONG WINAPI g32_AbortDoc(DWORD hdc);
+LONG WINAPI g32_SetAbortProc(DWORD hdc, DWORD lpAbortProc);
 
 #ifdef __cplusplus
 }

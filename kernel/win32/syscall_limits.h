@@ -9,8 +9,8 @@
 
 /*
  * The most argument bytes any system DLL export takes, which sizes the gate's
- * copy of them: CreateWindowExA's twelve arguments.
+ * copy of them: CreateFontA's fourteen arguments.
  */
-#define SYSCALL_MAX_ARG_BYTES 48U
+#define SYSCALL_MAX_ARG_BYTES 56U
 
 #endif /* _SYSCALL_LIMITS_H_ */

@@ -43,7 +43,21 @@ extern "C" {
     X(GetMapMode, 4)                                                                               \
     X(GetDeviceCaps, 8)                                                                            \
     X(GetTextMetricsA, 8)                                                                          \
-    X(GetTextExtentPointA, 16)
+    X(GetTextExtentPointA, 16)                                                                     \
+    X(CreateDCA, 16)                                                                               \
+    X(GetTextCharset, 4)                                                                           \
+    X(DeleteDC, 4)                                                                                 \
+    X(AbortDoc, 4)                                                                                 \
+    X(StartPage, 4)                                                                                \
+    X(StartDocA, 8)                                                                                \
+    X(EndPage, 4)                                                                                  \
+    X(SetAbortProc, 8)                                                                             \
+    X(CreateFontA, 56)                                                                             \
+    X(LPtoDP, 12)                                                                                  \
+    X(SetWindowExtEx, 16)                                                                          \
+    X(SetMapMode, 8)                                                                               \
+    X(EndDoc, 4)                                                                                   \
+    X(SetViewportExtEx, 16)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

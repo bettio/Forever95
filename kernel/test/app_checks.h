@@ -592,6 +592,13 @@
 #define APP_USER_WINDOWS_TABS 0x0020
 #define APP_USER_WINDOWS_END_DIALOG 0x0040
 
+/* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
+#define APP_GDI_PRINT_FONT 0x0001
+#define APP_GDI_PRINT_CHARSET 0x0002
+#define APP_GDI_PRINT_MAPPING 0x0004
+#define APP_GDI_PRINT_PRINTER 0x0008
+#define APP_GDI_PRINT_STACK_BALANCE 0x0010
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.
