@@ -222,6 +222,28 @@ int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpT
  */
 void kernel32_local_time(SYSTEMTIME *now);
 
+DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+                             void *lpSecurityAttributes, DWORD dwCreationDisposition,
+                             DWORD dwFlagsAndAttributes, DWORD hTemplateFile);
+
+BOOL WINAPI k32_DeleteFileA(const char *lpFileName);
+
+DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData);
+
+BOOL WINAPI k32_FindClose(DWORD hFindFile);
+
+DWORD WINAPI k32__lopen(const char *lpPathName, LONG iReadWrite);
+
+DWORD WINAPI k32__lcreat(const char *lpPathName, LONG iAttribute);
+
+DWORD WINAPI k32__lread(DWORD hFile, void *lpBuffer, DWORD uBytes);
+
+DWORD WINAPI k32__lwrite(DWORD hFile, const char *lpBuffer, DWORD uBytes);
+
+DWORD WINAPI k32__llseek(DWORD hFile, LONG lOffset, LONG iOrigin);
+
+DWORD WINAPI k32__lclose(DWORD hFile);
+
 #ifdef __cplusplus
 }
 #endif

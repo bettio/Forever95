@@ -449,6 +449,13 @@
 #define APP_LOCALE_LAST_ERROR 0x0080
 #define APP_LOCALE_STACK_BALANCE 0x0100
 
+/* k32.files, one bit per check the files program makes (NP1). */
+#define APP_FILES_OPEN 0x0001
+#define APP_FILES_CREATE 0x0002
+#define APP_FILES_NAMES 0x0004
+#define APP_FILES_HANDLES 0x0008
+#define APP_FILES_STACK_BALANCE 0x0010
+
 /* The same program's Sleep and GetTickCount checks (TG27). */
 #define APP_TIMEOUT_SLEPT 0x0020
 #define APP_TIMEOUT_TICK_COUNT 0x0040

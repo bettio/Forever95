@@ -1338,7 +1338,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # One malformed image per rejection the import walk is required to make.
     set(pe_import_defects
         "unknown_dll|unknown-dll|DLL_NOT_FOUND MISSING.DLL"
-        "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!CreateFileA"
+        "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!MissingName"
         "ordinal_import|ordinal-import|ORDINAL_IMPORT_UNSUPPORTED"
         "bad_import_rva|bad-import-rva|BAD_RVA"
         "unterminated_dll_name|unterminated-dll-name|UNTERMINATED_DLL_NAME"
@@ -2695,6 +2695,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: locale_time_now PASS"
             "CHECK: locale_last_error PASS"
             "CHECK: locale_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # No file system: opening is not found, creating is refused, and the
+    # 16-bit names still reach the standard handles.
+    forever95_build_pe_fixture(
+        NAME app_files
+        SOURCE app_files.c
+        DEF kernel32_files.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FILES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.files
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_FILES_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.files"
+            "APP_STDOUT: FILES-LWRITE"
+            "CHECK: files_open PASS"
+            "CHECK: files_create PASS"
+            "CHECK: files_names PASS"
+            "CHECK: files_handles PASS"
+            "CHECK: files_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

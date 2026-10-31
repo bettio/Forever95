@@ -126,7 +126,17 @@ extern "C" {
     X(GetDateFormatA, 24)                                                                          \
     X(GetTimeFormatA, 24)                                                                          \
     X(lstrcmpiA, 8)                                                                                \
-    X(lstrcpynA, 12)
+    X(lstrcpynA, 12)                                                                               \
+    X(CreateFileA, 28)                                                                             \
+    X(DeleteFileA, 4)                                                                              \
+    X(FindFirstFileA, 8)                                                                           \
+    X(FindClose, 4)                                                                                \
+    X(_lopen, 8)                                                                                   \
+    X(_lcreat, 8)                                                                                  \
+    X(_lread, 12)                                                                                  \
+    X(_lwrite, 12)                                                                                 \
+    X(_llseek, 12)                                                                                 \
+    X(_lclose, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

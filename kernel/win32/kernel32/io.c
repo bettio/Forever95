@@ -98,6 +98,11 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
     }
 }
 
+static bool write_device(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
+                         uint32_t *written_out);
+static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
+                        uint32_t *read_out);
+
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped)
 {
@@ -137,12 +142,30 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
         return FALSE;
     }
 
+    uint32_t written;
+
+    if (!write_device(hFile, lpBuffer, nNumberOfBytesToWrite, &written)) {
+        return FALSE;
+    }
+
+    if (!process_copy_out(lpNumberOfBytesWritten, &written, sizeof(written))) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool write_device(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
+                         uint32_t *written_out)
+{
     const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
-        return FALSE;
+        return false;
     }
 
     CharDevice *device = (CharDevice *) entry->object;
@@ -165,25 +188,21 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
         if (!process_copy_in(chunk, from + written, count)) {
             thread_set_last_error(ERROR_NOACCESS);
 
-            return FALSE;
+            return false;
         }
 
         if (char_device_write(device, chunk, count, &accepted) != CharDeviceOk) {
             thread_set_last_error(ERROR_ACCESS_DENIED);
 
-            return FALSE;
+            return false;
         }
 
         written += accepted;
     } while (written < nNumberOfBytesToWrite);
 
-    if (!process_copy_out(lpNumberOfBytesWritten, &written, sizeof(written))) {
-        thread_set_last_error(ERROR_NOACCESS);
+    *written_out = written;
 
-        return FALSE;
-    }
-
-    return TRUE;
+    return true;
 }
 
 BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
@@ -227,17 +246,37 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         return FALSE;
     }
 
+    if (!read_device(hFile, lpBuffer, nNumberOfBytesToRead, &read)) {
+        return FALSE;
+    }
+
+    /*
+     * The end of the input is a success with a count of zero, which is how a
+     * program reading redirected input learns it has all of it (ADR-034).
+     */
+    if (!process_copy_out(lpNumberOfBytesRead, &read, sizeof(read))) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead, uint32_t *read_out)
+{
     const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
-        return FALSE;
+        return false;
     }
 
     CharDevice *device = (CharDevice *) entry->object;
     uint8_t *to = (uint8_t *) lpBuffer;
     uint8_t chunk[IO_CHUNK_SIZE];
+    uint32_t read = 0;
 
     /*
      * A chunk that comes back short is where the device stopped, so the loop
@@ -252,13 +291,13 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         if (char_device_read(device, chunk, count, &got) != CharDeviceOk) {
             thread_set_last_error(ERROR_ACCESS_DENIED);
 
-            return FALSE;
+            return false;
         }
 
         if (!process_copy_out(to + read, chunk, got)) {
             thread_set_last_error(ERROR_NOACCESS);
 
-            return FALSE;
+            return false;
         }
 
         read += got;
@@ -268,17 +307,9 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         }
     }
 
-    /*
-     * The end of the input is a success with a count of zero, which is how a
-     * program reading redirected input learns it has all of it (ADR-034).
-     */
-    if (!process_copy_out(lpNumberOfBytesRead, &read, sizeof(read))) {
-        thread_set_last_error(ERROR_NOACCESS);
+    *read_out = read;
 
-        return FALSE;
-    }
-
-    return TRUE;
+    return true;
 }
 
 BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
@@ -325,4 +356,129 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
     thread_set_last_error(ERROR_INVALID_FUNCTION);
 
     return INVALID_SET_FILE_POINTER;
+}
+
+/*
+ * There is no file system yet (ADR-110, PROVISIONAL): nothing can be found,
+ * so opening anything is ERROR_FILE_NOT_FOUND, and nothing can be made, so
+ * creating anything is ERROR_ACCESS_DENIED. The handles that do exist, the
+ * standard ones, are still what the calls on a handle reach.
+ */
+#define CREATE_NEW 1U
+#define CREATE_ALWAYS 2U
+#define OPEN_ALWAYS 4U
+#define HFILE_ERROR ((DWORD) 0xFFFFFFFF)
+
+static bool path_readable(const char *path)
+{
+    char first;
+
+    return path != NULL && process_copy_in(&first, path, 1);
+}
+
+DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+                             void *lpSecurityAttributes, DWORD dwCreationDisposition,
+                             DWORD dwFlagsAndAttributes, DWORD hTemplateFile)
+{
+    (void) dwDesiredAccess;
+    (void) dwShareMode;
+    (void) lpSecurityAttributes;
+    (void) dwFlagsAndAttributes;
+    (void) hTemplateFile;
+
+    if (!path_readable(lpFileName)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+    } else if (dwCreationDisposition == CREATE_NEW || dwCreationDisposition == CREATE_ALWAYS ||
+               dwCreationDisposition == OPEN_ALWAYS) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+    } else {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+    }
+
+    return INVALID_HANDLE_VALUE;
+}
+
+BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
+{
+    thread_set_last_error(path_readable(lpFileName) ? ERROR_FILE_NOT_FOUND
+                                                    : ERROR_INVALID_PARAMETER);
+
+    return FALSE;
+}
+
+DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
+{
+    (void) lpFindFileData;
+
+    thread_set_last_error(path_readable(lpFileName) ? ERROR_FILE_NOT_FOUND
+                                                    : ERROR_INVALID_PARAMETER);
+
+    return INVALID_HANDLE_VALUE;
+}
+
+/* No search was ever started, so there is none to end. */
+BOOL WINAPI k32_FindClose(DWORD hFindFile)
+{
+    (void) hFindFile;
+
+    thread_set_last_error(ERROR_INVALID_HANDLE);
+
+    return FALSE;
+}
+
+DWORD WINAPI k32__lopen(const char *lpPathName, LONG iReadWrite)
+{
+    (void) iReadWrite;
+
+    thread_set_last_error(path_readable(lpPathName) ? ERROR_FILE_NOT_FOUND
+                                                    : ERROR_INVALID_PARAMETER);
+
+    return HFILE_ERROR;
+}
+
+DWORD WINAPI k32__lcreat(const char *lpPathName, LONG iAttribute)
+{
+    (void) iAttribute;
+
+    thread_set_last_error(path_readable(lpPathName) ? ERROR_ACCESS_DENIED
+                                                    : ERROR_INVALID_PARAMETER);
+
+    return HFILE_ERROR;
+}
+
+/* The 16-bit names for ReadFile and WriteFile, as Win32 keeps them: a count, or HFILE_ERROR. */
+DWORD WINAPI k32__lread(DWORD hFile, void *lpBuffer, DWORD uBytes)
+{
+    uint32_t read;
+
+    if (lpBuffer == NULL && uBytes != 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return HFILE_ERROR;
+    }
+
+    return read_device(hFile, lpBuffer, uBytes, &read) ? read : HFILE_ERROR;
+}
+
+DWORD WINAPI k32__lwrite(DWORD hFile, const char *lpBuffer, DWORD uBytes)
+{
+    uint32_t written;
+
+    if (lpBuffer == NULL && uBytes != 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return HFILE_ERROR;
+    }
+
+    return write_device(hFile, lpBuffer, uBytes, &written) ? written : HFILE_ERROR;
+}
+
+DWORD WINAPI k32__llseek(DWORD hFile, LONG lOffset, LONG iOrigin)
+{
+    return k32_SetFilePointer(hFile, lOffset, NULL, (DWORD) iOrigin);
+}
+
+DWORD WINAPI k32__lclose(DWORD hFile)
+{
+    return k32_CloseHandle(hFile) ? 0 : HFILE_ERROR;
 }

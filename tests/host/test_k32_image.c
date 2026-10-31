@@ -57,7 +57,8 @@ static void test_valid_image(void)
     PeHeaders headers;
 
     host_expect("built", build(sizeof(image), &size) == K32ImageOk);
-    host_expect_u32("headers and one section of thunks", size, 0x2000);
+    /* The names and the thunks passed a page with the file calls (NP1). */
+    host_expect_u32("headers and a section of thunks and names", size, 0x3000);
     host_expect("accepted as a DLL, read as its own file",
                 pe_validate(image, size, PeImageLibrary, &headers) == PeOk);
     host_expect_u32("at KERNEL32's address", headers.image_base, 0xBFF70000U);
@@ -73,9 +74,10 @@ static void test_valid_image(void)
  * this was then the image the KERNEL32-only builder made from the same
  * registry and the same stand-in startup code. A registry change moves it on
  * purpose, as the heap group's names, the time and lstr ones and the profile
- * calls did, and so do GetLocalTime, the locale calls and lstrcmpiA/lstrcpynA.
+ * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA and
+ * the file calls.
  */
-#define K32_IMAGE_SHA256 "0b0ebbee66a1551511a9af7827e5564fb5e3ca2d8015782b5f8a772b16769b07"
+#define K32_IMAGE_SHA256 "8f47576aebe4e430003712d4a8e5c677254d39c8d5ff4cfcc00b407ae3944391"
 
 static void test_bytes_pinned(void)
 {

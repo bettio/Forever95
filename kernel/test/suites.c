@@ -135,6 +135,7 @@
 #define K32_LSTR_SUITE "k32.lstr"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
+#define K32_FILES_SUITE "k32.files"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3334,6 +3335,20 @@ static void run_locale_checks(const SuiteContext *context)
 
     run_self_checking_application(context, locale_checks,
                                   sizeof(locale_checks) / sizeof(locale_checks[0]));
+}
+
+static void run_files_checks(const SuiteContext *context)
+{
+    static const AppCheck files_checks[] = {
+        {"files_open", APP_FILES_OPEN},
+        {"files_create", APP_FILES_CREATE},
+        {"files_names", APP_FILES_NAMES},
+        {"files_handles", APP_FILES_HANDLES},
+        {"files_stack_balance", APP_FILES_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, files_checks,
+                                  sizeof(files_checks) / sizeof(files_checks[0]));
 }
 
 static void run_lstr_checks(const SuiteContext *context)
@@ -6930,6 +6945,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {
         run_locale_checks(context);
+    } else if (strcmp(name, K32_FILES_SUITE) == 0) {
+        run_files_checks(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

@@ -630,10 +630,12 @@ def mutate(input_path, defect, output_path):
         at = image.import_dll_name_offset()
         write_c_string(data, at, "MISSING.dll", len("KERNEL32.dll"))
     elif defect == "unknown-symbol":
-        # The specification's own example payload, and the same length as the
-        # name it replaces, so nothing else in the table has to move.
+        # The same length as the name it replaces, so nothing else in the
+        # table has to move. The specification's own example, CreateFileA,
+        # became a real export with the file calls; no system DLL will ever
+        # export this one.
         at = image.import_symbol_name_offset(thunk=2)
-        write_c_string(data, at, "CreateFileA", len("ExitProcess"))
+        write_c_string(data, at, "MissingName", len("ExitProcess"))
     elif defect == "ordinal-import":
         image.put_u32(image.import_lookup_offset(), ORDINAL_FLAG | 1)
     elif defect == "bad-import-rva":
