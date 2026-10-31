@@ -562,6 +562,13 @@ void probe_trace(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lpa
             probe_window("l", (HWND) lparam);
             break;
 
+        case WM_HSCROLL:
+        case WM_VSCROLL:
+            probe_u32("code", (DWORD) LOWORD(wparam));
+            probe_u32("pos", (DWORD) HIWORD(wparam));
+            probe_window("l", (HWND) lparam);
+            break;
+
         case 0x0215: /* WM_CAPTURECHANGED, newer than these headers */
             probe_window("l", (HWND) lparam);
             break;
@@ -625,6 +632,7 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0007, "SETFOCUS"},
     {0x0008, "KILLFOCUS"},
     {0x000A, "ENABLE"},
+    {0x000B, "SETREDRAW"},
     {0x000C, "SETTEXT"},
     {0x000D, "GETTEXT"},
     {0x000E, "GETTEXTLENGTH"},
@@ -682,6 +690,8 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0111, "COMMAND"},
     {0x0112, "SYSCOMMAND"},
     {0x0113, "TIMER"},
+    {0x0114, "HSCROLL"},
+    {0x0115, "VSCROLL"},
     {0x0116, "INITMENU"},
     {0x0117, "INITMENUPOPUP"},
     {0x011F, "MENUSELECT"},
@@ -697,6 +707,9 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0201, "LBUTTONDOWN"},
     {0x0202, "LBUTTONUP"},
     {0x0203, "LBUTTONDBLCLK"},
+    {0x0204, "RBUTTONDOWN"},
+    {0x0205, "RBUTTONUP"},
+    {0x0206, "RBUTTONDBLCLK"},
     {0x0210, "PARENTNOTIFY"},
     {0x0211, "ENTERMENULOOP"},
     {0x0212, "EXITMENULOOP"},
@@ -705,6 +718,14 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0216, "MOVING"},
     {0x0231, "ENTERSIZEMOVE"},
     {0x0232, "EXITSIZEMOVE"},
+    {0x0300, "CUT"},
+    {0x0301, "COPY"},
+    {0x0302, "PASTE"},
+    {0x0303, "CLEAR"},
+    {0x0304, "UNDO"},
+    {0x0305, "RENDERFORMAT"},
+    {0x0306, "RENDERALLFORMATS"},
+    {0x0307, "DESTROYCLIPBOARD"},
     {0x030F, "QUERYNEWPALETTE"},
     {0x0311, "PALETTECHANGED"},
 };
