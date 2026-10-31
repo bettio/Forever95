@@ -34,9 +34,10 @@
  *   - arrow_click, arrow_hold, page_hold, thumb_drag, hbar_click,
  *     disabled_click: gestures with mouse_event. A held press is driven from
  *     inside the bar's own loop: each WM_VSCROLL counts, reads the bar at
- *     some point, and queues the release or the next move. A watchdog thread
- *     releases the button after 4 seconds, should the loop wait for more
- *     than it was given, and says so;
+ *     some point, and queues the release or the next move. That loop
+ *     dispatches the step timer too, so the next step waits for the loop's
+ *     SB_ENDSCROLL. A watchdog thread releases the button after 4 seconds,
+ *     should the loop wait for more than it was given, and says so;
  *   - dbl_client, apart, dbl_arrow, dbl_caption: double-clicks on the
  *     client, two clicks too far apart, a double-click on an arrow and one
  *     on the caption.
@@ -55,6 +56,7 @@
 #define Q23_TICK_MS 300
 #define Q23_TIMER 1
 #define Q23_WATCHDOG_MS 4000
+#define Q23_HOLD_LIMIT_MS 6000
 
 /* Newer than the VC++ 2.0 headers; USER32.LIB has the functions. */
 #define Q23_SIF_RANGE 0x0001
@@ -101,6 +103,7 @@ static int q23_depth;
 static int q23_dispatching;
 static DWORD q23_step;
 static int q23_gesture;
+static int q23_held;
 static DWORD q23_count;
 static DWORD q23_start_tick;
 static DWORD q23_last_tick;
@@ -166,6 +169,7 @@ static void q23_press(int gesture, long x, long y)
     DWORD id;
 
     q23_gesture = gesture;
+    q23_held = 1;
     q23_count = 0;
     q23_serial++;
     q23_live = q23_serial;
@@ -445,9 +449,22 @@ static void q23_bars_pixels(const char *at)
     ReleaseDC(q23_p, dc);
 }
 
+/*
+ * A line for what a call answered. The call is made before the line starts:
+ * one that shows or hides a bar sends p WM_SIZE and the rest, whose trace
+ * lines would otherwise be written over the half-built one.
+ */
+static void q23_answer(const char *name, const char *key, long value)
+{
+    probe_start(name);
+    probe_s32(key, value);
+    probe_end();
+}
+
 static void q23_set(const char *at, int bar, UINT mask, int low, int high, UINT page, int pos)
 {
     Q23ScrollInfo info;
+    long result;
 
     probe_zero(&info, sizeof(info));
     info.cbSize = sizeof(info);
@@ -456,10 +473,11 @@ static void q23_set(const char *at, int bar, UINT mask, int low, int high, UINT 
     info.nMax = high;
     info.nPage = page;
     info.nPos = pos;
+    result = (long) SetScrollInfo(q23_p, bar, &info, TRUE);
     probe_start("setinfo");
     probe_str("at", at);
     probe_hex("mask", mask);
-    probe_s32("r", (long) SetScrollInfo(q23_p, bar, &info, TRUE));
+    probe_s32("r", result);
     probe_end();
 }
 
@@ -495,16 +513,12 @@ static int q23_created(void)
 static int q23_range(void)
 {
     probe_phase("range");
-    probe_start("setrange");
-    probe_u32("r", (DWORD) SetScrollRange(q23_p, SB_VERT, 0, 50, TRUE));
-    probe_end();
+    q23_answer("setrange", "r", (long) SetScrollRange(q23_p, SB_VERT, 0, 50, TRUE));
     q23_info("range", SB_VERT);
     q23_column("range");
 
     probe_phase("pos");
-    probe_start("setpos");
-    probe_s32("r", (long) SetScrollPos(q23_p, SB_VERT, 25, TRUE));
-    probe_end();
+    q23_answer("setpos", "r", (long) SetScrollPos(q23_p, SB_VERT, 25, TRUE));
     q23_info("pos", SB_VERT);
     q23_column("pos");
 
@@ -551,16 +565,12 @@ static int q23_pagebig(void)
 static int q23_range0(void)
 {
     probe_phase("range0");
-    probe_start("setrange");
-    probe_u32("r", (DWORD) SetScrollRange(q23_p, SB_HORZ, 0, 0, TRUE));
-    probe_end();
+    q23_answer("setrange", "r", (long) SetScrollRange(q23_p, SB_HORZ, 0, 0, TRUE));
     q23_info("range0", SB_HORZ);
     q23_geometry("range0");
 
     probe_phase("range100");
-    probe_start("setrange");
-    probe_u32("r", (DWORD) SetScrollRange(q23_p, SB_HORZ, 0, 100, TRUE));
-    probe_end();
+    q23_answer("setrange", "r", (long) SetScrollRange(q23_p, SB_HORZ, 0, 100, TRUE));
     q23_info("range100", SB_HORZ);
     q23_geometry("range100");
     return 1;
@@ -568,10 +578,15 @@ static int q23_range0(void)
 
 static int q23_enable(void)
 {
+    DWORD first;
+    DWORD second;
+
     probe_phase("disable_both");
+    first = (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_DISABLE_BOTH);
+    second = (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_DISABLE_BOTH);
     probe_start("enable");
-    probe_u32("both", (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_DISABLE_BOTH));
-    probe_u32("again", (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_DISABLE_BOTH));
+    probe_u32("both", first);
+    probe_u32("again", second);
     probe_end();
     q23_info("disable_both", SB_VERT);
     q23_vbar_strip("disabled_top", 0, 18);
@@ -579,17 +594,17 @@ static int q23_enable(void)
     q23_column("disabled");
 
     probe_phase("disable_up");
+    first = (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_ENABLE_BOTH);
+    second = (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_DISABLE_UP);
     probe_start("enable");
-    probe_u32("enable", (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_ENABLE_BOTH));
-    probe_u32("up", (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_DISABLE_UP));
+    probe_u32("enable", first);
+    probe_u32("up", second);
     probe_end();
     q23_vbar_strip("up_off_top", 0, 18);
     q23_vbar_strip("up_off_bottom", q23_client.bottom - 18, q23_client.bottom);
 
     probe_phase("enable_both");
-    probe_start("enable");
-    probe_u32("enable", (DWORD) EnableScrollBar(q23_p, SB_VERT, ESB_ENABLE_BOTH));
-    probe_end();
+    q23_answer("enable", "enable", (long) EnableScrollBar(q23_p, SB_VERT, ESB_ENABLE_BOTH));
     q23_column("enabled");
     return 1;
 }
@@ -597,25 +612,17 @@ static int q23_enable(void)
 static int q23_show(void)
 {
     probe_phase("hide_v");
-    probe_start("show");
-    probe_u32("r", (DWORD) ShowScrollBar(q23_p, SB_VERT, FALSE));
-    probe_end();
+    q23_answer("show", "r", (long) ShowScrollBar(q23_p, SB_VERT, FALSE));
     q23_geometry("hide_v");
     q23_info("hide_v", SB_VERT);
     probe_phase("show_v");
-    probe_start("show");
-    probe_u32("r", (DWORD) ShowScrollBar(q23_p, SB_VERT, TRUE));
-    probe_end();
+    q23_answer("show", "r", (long) ShowScrollBar(q23_p, SB_VERT, TRUE));
     q23_geometry("show_v");
     probe_phase("hide_both");
-    probe_start("show");
-    probe_u32("r", (DWORD) ShowScrollBar(q23_p, SB_BOTH, FALSE));
-    probe_end();
+    q23_answer("show", "r", (long) ShowScrollBar(q23_p, SB_BOTH, FALSE));
     q23_geometry("hide_both");
     probe_phase("show_both");
-    probe_start("show");
-    probe_u32("r", (DWORD) ShowScrollBar(q23_p, SB_BOTH, TRUE));
-    probe_end();
+    q23_answer("show", "r", (long) ShowScrollBar(q23_p, SB_BOTH, TRUE));
     q23_geometry("show_both");
     return 1;
 }
@@ -887,6 +894,16 @@ static const Q23Step q23_steps[] = {
 
 static void q23_tick(void)
 {
+    /*
+     * The bar's own loop dispatches this timer while a press is held, so no
+     * step may start until the loop has said SB_ENDSCROLL. The limit is for a
+     * press that never reached a bar, whose loop then never ends one.
+     */
+    if (q23_held && GetTickCount() - q23_start_tick < Q23_HOLD_LIMIT_MS) {
+        return;
+    }
+    q23_held = 0;
+    q23_gesture = Q23_GESTURE_NONE;
     if (q23_step < sizeof(q23_steps) / sizeof(q23_steps[0]) && q23_steps[q23_step]()) {
         q23_step++;
     }
@@ -983,6 +1000,8 @@ static void q23_scrolled(int bar, WPARAM wparam)
             break;
     }
     if (code != SB_ENDSCROLL) {
+        long result = (long) SetScrollPos(q23_p, bar, (int) position, TRUE);
+
         q23_count++;
         probe_start("moved");
         probe_str("bar", bar == SB_VERT ? "v" : "h");
@@ -990,8 +1009,10 @@ static void q23_scrolled(int bar, WPARAM wparam)
         probe_s32("from", info.nPos);
         probe_s32("track", info.nTrackPos);
         probe_s32("to", position);
-        probe_s32("r", (long) SetScrollPos(q23_p, bar, (int) position, TRUE));
+        probe_s32("r", result);
         probe_end();
+    } else {
+        q23_held = 0;
     }
     q23_gesture_step(bar, code);
 }
