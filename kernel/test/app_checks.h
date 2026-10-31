@@ -422,6 +422,8 @@
 #define APP_LSTR_COMPARE 0x0008
 #define APP_LSTR_LAST_ERROR 0x0010
 #define APP_LSTR_STACK_BALANCE 0x0020
+#define APP_LSTR_WORD_SORT 0x0040
+#define APP_LSTR_COPY_LIMITED 0x0080
 
 /*
  * k32.localtime, one bit per check the local time program makes (NP1). The

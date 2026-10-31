@@ -3342,6 +3342,8 @@ static void run_lstr_checks(const SuiteContext *context)
         {"lstr_compare", APP_LSTR_COMPARE},
         {"lstr_last_error", APP_LSTR_LAST_ERROR},
         {"lstr_stack_balance", APP_LSTR_STACK_BALANCE},
+        {"lstr_word_sort", APP_LSTR_WORD_SORT},
+        {"lstr_copy_limited", APP_LSTR_COPY_LIMITED},
     };
 
     run_self_checking_application(context, lstr_checks,

@@ -195,6 +195,10 @@ char *WINAPI k32_lstrcatA(char *lpString1, const char *lpString2);
 
 int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2);
 
+int WINAPI k32_lstrcmpiA(const char *lpString1, const char *lpString2);
+
+char *WINAPI k32_lstrcpynA(char *lpString1, const char *lpString2, int iMaxLength);
+
 UINT WINAPI k32_GetProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault);
 
 DWORD WINAPI k32_GetProfileStringA(const char *lpAppName, const char *lpKeyName,

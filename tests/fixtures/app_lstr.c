@@ -9,8 +9,10 @@
  *
  * The lstr program: lengths, copies, joins and comparisons, including a
  * string that crosses a page into memory nobody mapped, and NULL or
- * unmapped arguments, which answer as for no string and never fault. It
- * reports what it found in its exit status (ADR-029).
+ * unmapped arguments, which answer as for no string and never fault. The
+ * comparisons follow the word sort, case folded or not, and the limited copy
+ * stops where it is told. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -20,6 +22,9 @@ __declspec(dllimport) int __stdcall lstrlenA(const char *lpString);
 __declspec(dllimport) char *__stdcall lstrcpyA(char *lpString1, const char *lpString2);
 __declspec(dllimport) char *__stdcall lstrcatA(char *lpString1, const char *lpString2);
 __declspec(dllimport) int __stdcall lstrcmpA(const char *lpString1, const char *lpString2);
+__declspec(dllimport) int __stdcall lstrcmpiA(const char *lpString1, const char *lpString2);
+__declspec(dllimport) char *__stdcall lstrcpynA(char *lpString1, const char *lpString2,
+                                                int iMaxLength);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -106,6 +111,43 @@ static int check_compare(void)
            answer[5] < 0 && answer[6] > 0;
 }
 
+/* The word sort Windows 95 compared with (Q25NLS), not the bytes' order. */
+static int check_word_sort(void)
+{
+    int answer[6];
+
+    CALL(answer[0] = lstrcmpA("a", "B"));
+    CALL(answer[1] = lstrcmpiA("abc", "ABC"));
+    CALL(answer[2] = lstrcmpA("abc", "ABC"));
+    CALL(answer[3] = lstrcmpiA("co-op", "coop"));
+    CALL(answer[4] = lstrcmpiA("\xE9", "f"));
+    CALL(answer[5] = lstrcmpiA(0, "a"));
+
+    return answer[0] < 0 && answer[1] == 0 && answer[2] < 0 && answer[3] > 0 && answer[4] < 0 &&
+           answer[5] < 0;
+}
+
+static int check_copy_limited(void)
+{
+    char *result[5];
+
+    app_fill(buffer, 'X', sizeof(buffer));
+    CALL(result[0] = lstrcpynA(buffer, "abcdef", 0));
+    int none = result[0] == buffer && buffer[0] == 'X';
+
+    CALL(result[1] = lstrcpynA(buffer, "abcdef", 3));
+    int three = result[1] == buffer && app_bytes_equal(buffer, "ab", 3) && buffer[3] == 'X';
+
+    CALL(result[2] = lstrcpynA(buffer, long_text, 100));
+    int long_copy = result[2] == buffer && app_bytes_equal(buffer, long_text, 99) &&
+                    buffer[99] == '\0' && buffer[100] == 'X';
+
+    CALL(result[3] = lstrcpynA(buffer, BAD_STRING, 10));
+    CALL(result[4] = lstrcpynA(0, "ab", 10));
+
+    return none && three && long_copy && result[3] == 0 && result[4] == 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -124,6 +166,12 @@ void mainCRTStartup(void)
     }
     if (check_compare()) {
         checks |= APP_LSTR_COMPARE;
+    }
+    if (check_word_sort()) {
+        checks |= APP_LSTR_WORD_SORT;
+    }
+    if (check_copy_limited()) {
+        checks |= APP_LSTR_COPY_LIMITED;
     }
 
     CALL(error = GetLastError());

@@ -124,7 +124,9 @@ extern "C" {
     X(GetLocalTime, 4)                                                                             \
     X(GetLocaleInfoA, 16)                                                                          \
     X(GetDateFormatA, 24)                                                                          \
-    X(GetTimeFormatA, 24)
+    X(GetTimeFormatA, 24)                                                                          \
+    X(lstrcmpiA, 8)                                                                                \
+    X(lstrcpynA, 12)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

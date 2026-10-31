@@ -19,6 +19,7 @@
 #include "libk.h"
 #include "locale.h"
 #include "process.h"
+#include "sort.h"
 #include "thread.h"
 
 UINT WINAPI k32_GetACP(void)
@@ -340,13 +341,17 @@ static bool string_length(const char *text, int count, uint32_t *length_out)
     return true;
 }
 
+static bool read_program(void *context, uint32_t offset, uint8_t *out, uint32_t count)
+{
+    return process_copy_in(out, (const char *) context + offset, count);
+}
+
 /*
- * What the C runtime's getenv needs, and all it is asked for so far: two
- * strings compared a byte at a time, with case folded under
- * NORM_IGNORECASE, the shorter one first when one is the other's start.
- * Windows 95 sorts by word weights rather than by code, so which of two
- * different strings comes first is PROVISIONAL; which strings are equal is
- * not (ADR-100). The locale is not consulted: there is only one.
+ * Windows' word sort, which Q25NLS held lstrcmpA, lstrcmpiA and this call to
+ * on Windows 95 (ADR-109): symbols, digits, then letters, accents
+ * after the plain letter, lower case before upper, and hyphens and
+ * apostrophes counting only between texts otherwise equal. The locale is not
+ * consulted: there is only one.
  */
 int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpString1, int cchCount1,
                               const char *lpString2, int cchCount2)
@@ -374,40 +379,21 @@ int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpStri
         return 0;
     }
 
-    uint32_t common = length1 < length2 ? length1 : length2;
-    bool fold = (dwCmpFlags & NORM_IGNORECASE) != 0;
-    char chunk1[NLS_CHUNK_UNITS];
-    char chunk2[NLS_CHUNK_UNITS];
+    SortText first = {read_program, (void *) lpString1, length1};
+    SortText second = {read_program, (void *) lpString2, length2};
 
-    for (uint32_t done = 0; done < common;) {
-        uint32_t count = common - done < NLS_CHUNK_UNITS ? common - done : NLS_CHUNK_UNITS;
-
-        if (!process_copy_in(chunk1, &lpString1[done], count) ||
-            !process_copy_in(chunk2, &lpString2[done], count)) {
-            thread_set_last_error(ERROR_NOACCESS);
-
-            return 0;
-        }
-        for (uint32_t index = 0; index < count; index++) {
-            uint8_t a = (uint8_t) chunk1[index];
-            uint8_t b = (uint8_t) chunk2[index];
-
-            if (fold) {
-                a = codepage_upper_1252(a);
-                b = codepage_upper_1252(b);
-            }
-            if (a != b) {
-                return a < b ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
-            }
-        }
-        done += count;
-    }
-
-    if (length1 == length2) {
+    switch (sort_compare(&first, &second, dwCmpFlags)) {
+    case SortLess:
+        return CSTR_LESS_THAN;
+    case SortEqual:
         return CSTR_EQUAL;
-    }
+    case SortGreater:
+        return CSTR_GREATER_THAN;
+    default:
+        thread_set_last_error(ERROR_NOACCESS);
 
-    return length1 < length2 ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
+        return 0;
+    }
 }
 
 /* Program memory to program memory, through the kernel's own chunk. */
@@ -474,7 +460,7 @@ char *WINAPI k32_lstrcatA(char *lpString1, const char *lpString2)
  * as PROVISIONAL as that one's. A NULL or unreadable string compares as an
  * empty one.
  */
-int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2)
+static int compare_strings(const char *lpString1, const char *lpString2, DWORD flags)
 {
     bool first_empty = k32_lstrlenA(lpString1) == 0;
     bool second_empty = k32_lstrlenA(lpString2) == 0;
@@ -483,7 +469,47 @@ int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2)
         return first_empty == second_empty ? 0 : (first_empty ? -1 : 1);
     }
 
-    return k32_CompareStringA(LOCALE_USER_DEFAULT, 0, lpString1, -1, lpString2, -1) - CSTR_EQUAL;
+    return k32_CompareStringA(LOCALE_USER_DEFAULT, flags, lpString1, -1, lpString2, -1) -
+           CSTR_EQUAL;
+}
+
+int WINAPI k32_lstrcmpA(const char *lpString1, const char *lpString2)
+{
+    return compare_strings(lpString1, lpString2, 0);
+}
+
+int WINAPI k32_lstrcmpiA(const char *lpString1, const char *lpString2)
+{
+    return compare_strings(lpString1, lpString2, NORM_IGNORECASE);
+}
+
+/*
+ * At most iMaxLength - 1 characters and a NUL. A count of 0 writes nothing
+ * and still answers the buffer, as Windows 95 did (Q25NLS).
+ */
+char *WINAPI k32_lstrcpynA(char *lpString1, const char *lpString2, int iMaxLength)
+{
+    uint32_t length;
+    char terminator = '\0';
+
+    if (lpString1 == NULL || lpString2 == NULL) {
+        return NULL;
+    }
+    if (iMaxLength <= 0) {
+        return lpString1;
+    }
+    if (!string_length(lpString2, -1, &length)) {
+        return NULL;
+    }
+    if (length > (uint32_t) iMaxLength - 1) {
+        length = (uint32_t) iMaxLength - 1;
+    }
+    if (!copy_within(lpString1, lpString2, length) ||
+        !process_copy_out(&lpString1[length], &terminator, 1)) {
+        return NULL;
+    }
+
+    return lpString1;
 }
 
 /* The longest picture, and the longest text, the format calls build (PROVISIONAL). */

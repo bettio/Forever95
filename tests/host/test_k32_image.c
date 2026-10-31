@@ -73,9 +73,9 @@ static void test_valid_image(void)
  * this was then the image the KERNEL32-only builder made from the same
  * registry and the same stand-in startup code. A registry change moves it on
  * purpose, as the heap group's names, the time and lstr ones and the profile
- * calls did, and so do GetLocalTime and the locale calls.
+ * calls did, and so do GetLocalTime, the locale calls and lstrcmpiA/lstrcpynA.
  */
-#define K32_IMAGE_SHA256 "b9ccead6e165a24a1639704944da625c7ba3103fd7264bc9201062441fbb5226"
+#define K32_IMAGE_SHA256 "0b0ebbee66a1551511a9af7827e5564fb5e3ca2d8015782b5f8a772b16769b07"
 
 static void test_bytes_pinned(void)
 {
