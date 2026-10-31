@@ -296,8 +296,9 @@ static bool key_down(const User32Desktop *state, uint32_t vk)
  * message's own bits: a made-up WM_SYSKEYDOWN with the Alt bit set did not
  * match an ALT entry (Q18RES). A command that is an item of the window's
  * menu first has the menu readied with WM_INITMENU and its popup with
- * WM_INITMENUPOPUP, and a grayed or disabled item then sends nothing more,
- * although the message still counts as translated.
+ * WM_INITMENUPOPUP, and an item grayed or disabled once they are answered
+ * then sends nothing more, although the message still counts as translated.
+ * Notepad enables Copy there only while text is selected.
  */
 BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg)
 {
@@ -332,6 +333,9 @@ BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lp
         user32_send(&call, hWnd, WM_INITMENU, menu, 0, NULL);
         if (popup != 0) {
             user32_send(&call, hWnd, WM_INITMENUPOPUP, popup, position & 0xFFFFU, NULL);
+        }
+        if (!gui_menu_command_popup(&state->menus, menu, command, &popup, &position, &item_flags)) {
+            item_flags = 0;
         }
     }
 

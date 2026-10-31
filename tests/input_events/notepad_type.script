@@ -2,7 +2,9 @@
 # text box, the second after a tab, and a third word typed and taken back
 # with Backspace. Up twice from the empty last line goes to the start of
 # the first, End to its end, where "!" goes in; Ctrl+End goes to the end of
-# the text, and "ok" goes there.
+# the text, and "ok" goes there. Shift+Home selects it, Ctrl+C (Notepad's
+# accelerator, which its Edit menu enables while text is selected) copies
+# it, and Shift+Ins (the box's own) pastes it after itself.
 down shift
 tap h
 up shift
@@ -35,3 +37,13 @@ tap end
 up ctrl
 tap o
 tap k
+down shift
+tap home
+up shift
+down ctrl
+tap c
+up ctrl
+tap end
+down shift
+tap insert
+up shift

@@ -4582,12 +4582,13 @@ if(FOREVER95_GUI)
             REJECT ${FOREVER95_W95T_REJECT})
 
         # Two lines typed, the second after a tab, a word taken back with
-        # Backspace, and more typed where the arrows, End and Ctrl+End put the
-        # caret: the box's text shows its CR, LF and tab as ~, ^ and >. The
-        # frame was looked at before it was pinned.
+        # Backspace, more typed where the arrows, End and Ctrl+End put the
+        # caret, and the last word copied with Notepad's Ctrl+C and pasted
+        # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
+        # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "34febfb3a42f71e74cf12e66e3382160f1111978a935833752f5607df48854fe")
-        set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^ok")
+            "c8113362993b6533c0d454f159eb931fd663f99d27adffef44f3343a4fa201d0")
+        set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
             NAME gui.notepad_type
