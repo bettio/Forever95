@@ -46,6 +46,8 @@ static const Suite suites[] = {
     {"calendar", test_calendar},
     {"locale", test_locale},
     {"sort", test_sort},
+    {"wsprintf", test_wsprintf},
+    {"gui_atom", test_gui_atom},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
     {"codepage", test_codepage},

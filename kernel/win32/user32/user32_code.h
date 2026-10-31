@@ -16,7 +16,9 @@
  * here too, since a class's procedure has to be an address a program can
  * call; each enters the kernel with its class named (ADR-082).
  * CallWindowProcA only has to call a procedure, so it is here and never
- * enters the kernel. Included by assembly, so macros only.
+ * enters the kernel. wsprintfA is here because its caller pops its
+ * arguments, which no thunk can do for it. Included by assembly, so macros
+ * only.
  */
 
 /* Offsets into the code. */
@@ -27,7 +29,11 @@
 #define USER32_CODE_IS_DIALOG_MESSAGE 0x70
 #define USER32_CODE_CALL_WINDOW_PROC 0xA0
 #define USER32_CODE_DIALOG_PROC 0xC0
-#define USER32_CODE_SIZE 0xD0
+#define USER32_CODE_WSPRINTF 0xD0
+#define USER32_CODE_SIZE 0xF0
+
+/* wvsprintfA's syscall, which wsprintfA's code enters by number (checked in system.c). */
+#define USER32_SYSCALL_WVSPRINTFA 0x1059
 
 /* Which system class a procedure stub names, in ECX. */
 #define USER32_CLASS_STATIC 1

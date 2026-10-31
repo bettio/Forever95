@@ -575,6 +575,14 @@
 #define APP_GUI_ABOUT_OWNER 0x0008
 #define APP_GUI_ABOUT_DIALOG_CLASS 0x0010
 
+/* gui.strings, one bit per check the USER32 strings program makes (NP1). */
+#define APP_USER_STRINGS_CHAR_STEPS 0x0001
+#define APP_USER_STRINGS_MESSAGE_NAMES 0x0002
+#define APP_USER_STRINGS_WSPRINTF 0x0004
+#define APP_USER_STRINGS_WVSPRINTF 0x0008
+#define APP_USER_STRINGS_LAST_ERROR 0x0010
+#define APP_USER_STRINGS_STACK_BALANCE 0x0020
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.

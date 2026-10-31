@@ -121,6 +121,26 @@ user32_code:
     int $IDT_SYSCALL_VECTOR
     ret $16
 
+/*
+ * int wsprintfA(char *output, const char *format, ...), __cdecl.
+ *
+ * As on Windows, this is wvsprintfA with the list of the arguments after the
+ * format: the inner call is that export's own syscall, entered with a
+ * return address on the stack as a thunk would have it, and the outer
+ * return leaves the arguments for the caller to take off.
+ */
+.org USER32_CODE_WSPRINTF, 0xCC
+    leal 12(%esp), %eax
+    pushl %eax
+    pushl 12(%esp)
+    pushl 12(%esp)
+    call 1f
+    ret
+1:
+    movl $USER32_SYSCALL_WVSPRINTFA, %eax
+    int $IDT_SYSCALL_VECTOR
+    ret $12
+
 .org USER32_CODE_SIZE, 0xCC
 .globl user32_code_end
 user32_code_end:

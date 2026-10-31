@@ -210,6 +210,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_region.c
         kernel/gui/gui_resource.c
         kernel/gui/gui_window.c
+        kernel/gui/gui_atom.c
         kernel/input/input_ring.c
         kernel/input/ps2_keyboard.c
         kernel/input/ps2_mouse.c
@@ -238,6 +239,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/queue.c
         kernel/win32/user32/resource.c
         kernel/win32/user32/system.c
+        kernel/win32/wsprintf.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
         kernel/win32/user32/metrics.c

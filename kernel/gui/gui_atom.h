@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _GUI_ATOM_H_
+#define _GUI_ATOM_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * The names RegisterWindowMessageA gives numbers to: one table for the whole
+ * machine, as every program that names a message gets the same number for
+ * it, and apart from the class atoms, as Windows 95 keeps it (Q25NLS gave a
+ * class's name a message number of its own). Names are matched without case
+ * and never forgotten. Pure, so the host tests it.
+ */
+
+#define GUI_ATOM_FIRST 0xC000U
+#define GUI_ATOM_CAPACITY 64U
+#define GUI_ATOM_NAME_SIZE 128U
+
+typedef struct GuiAtomTable
+{
+    uint32_t count;
+    char names[GUI_ATOM_CAPACITY][GUI_ATOM_NAME_SIZE];
+} GuiAtomTable;
+
+void gui_atom_init(GuiAtomTable *table);
+
+/**
+ * @brief The number a name has, given one now if it had none
+ *
+ * @return 0 for an empty name, one longer than the table keeps, or a full table
+ */
+uint16_t gui_atom_add(GuiAtomTable *table, const char *name);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _GUI_ATOM_H_ */

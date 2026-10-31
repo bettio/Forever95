@@ -150,6 +150,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_locale.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/sort.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_sort.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/wsprintf.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_wsprintf.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_atom.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_atom.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
@@ -191,7 +195,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -5182,6 +5186,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # TG27: SHELL32's about box and MessageBoxA, answered from the keyboard,
     # with nothing of Windows 95's to hold them to beyond Q21MBOX.
+    # CharNextA, CharPrevA, RegisterWindowMessageA and wsprintfA, whose
+    # caller pops the arguments itself.
+    forever95_build_pe_fixture(
+        NAME app_user_strings
+        SOURCE app_user_strings.c
+        DEF kernel32_last_error.def
+        LIBRARIES user32_strings.def
+        PROFILE minimal
+        OUT_VARIABLE user_strings_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.strings
+        ALSO_CPU 486
+        APP "${user_strings_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.strings"
+            "CHECK: thread_exited PASS"
+            "CHECK: user_strings_char_steps PASS"
+            "CHECK: user_strings_message_names PASS"
+            "CHECK: user_strings_wsprintf PASS"
+            "CHECK: user_strings_wvsprintf PASS"
+            "CHECK: user_strings_last_error PASS"
+            "CHECK: user_strings_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c

@@ -115,7 +115,12 @@ extern "C" {
     X(SetWindowPos, 28)                                                                            \
     X(EnableWindow, 8)                                                                             \
     X(TrackPopupMenuEx, 24)                                                                        \
-    X(MessageBoxA, 16)
+    X(MessageBoxA, 16)                                                                             \
+    X(CharNextA, 4)                                                                                \
+    X(CharPrevA, 8)                                                                                \
+    X(RegisterWindowMessageA, 4)                                                                   \
+    X(wvsprintfA, 12)                                                                              \
+    X(wsprintfA, 0)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
@@ -145,8 +150,9 @@ uint32_t user32_registry_arg_bytes(uint32_t index);
 /**
  * @brief Where in USER32's own code an export runs, or SYSDLL_IMAGE_THUNKED
  *
- * DispatchMessageA is the one export that is code rather than a thunk: it
- * calls the window procedure itself (user32_code.h).
+ * DispatchMessageA calls the window procedure itself, and wsprintfA, the one
+ * export whose caller pops its arguments, hands its list to wvsprintfA
+ * (user32_code.h).
  */
 uint32_t user32_registry_user_entry(uint32_t index);
 

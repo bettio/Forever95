@@ -1,0 +1,7 @@
+LIBRARY USER32.dll
+EXPORTS
+CharNextA@4
+CharPrevA@8
+RegisterWindowMessageA@4
+wvsprintfA@12
+wsprintfA
