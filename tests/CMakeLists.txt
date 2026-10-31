@@ -5310,6 +5310,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Notepad's SHELL32 calls: nothing can be started or dropped.
+    forever95_build_pe_fixture(
+        NAME app_shell
+        SOURCE app_shell.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_shell.def shell32_files.def
+        PROFILE minimal
+        OUT_VARIABLE shell_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.shell
+        ALSO_CPU 486
+        APP "${shell_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.shell"
+            "CHECK: thread_exited PASS"
+            "CHECK: shell_execute PASS"
+            "CHECK: shell_accept PASS"
+            "CHECK: shell_no_drop PASS"
+            "CHECK: shell_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c

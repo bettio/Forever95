@@ -17,9 +17,15 @@ extern "C" {
 /*
  * SHELL32's exports, as USER32's and GDI32's are listed: append only, each
  * name's place being its syscall ID within SHELL32's namespace. Only what a
- * measured program calls is here: the Calculator's about box.
+ * measured program calls is here: the Calculator's about box, and Notepad's
+ * calls for starting a program and for files dropped on it.
  */
-#define SHELL32_EXPORTS(X) X(ShellAboutA, 16)
+#define SHELL32_EXPORTS(X)                                                                         \
+    X(ShellAboutA, 16)                                                                             \
+    X(ShellExecuteA, 24)                                                                           \
+    X(DragAcceptFiles, 8)                                                                          \
+    X(DragQueryFileA, 16)                                                                          \
+    X(DragFinish, 4)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows

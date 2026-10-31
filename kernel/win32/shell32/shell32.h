@@ -15,9 +15,23 @@ extern "C" {
 #include "shell32_registry.h"
 
 /* The SHELL32 exports that have a body, which the syscall table is built from. */
-#define SHELL32_BODIES(X) X(ShellAboutA)
+#define SHELL32_BODIES(X)                                                                          \
+    X(ShellAboutA)                                                                                 \
+    X(ShellExecuteA)                                                                               \
+    X(DragAcceptFiles)                                                                             \
+    X(DragQueryFileA)                                                                              \
+    X(DragFinish)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
+
+DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
+                                const char *lpParameters, const char *lpDirectory, LONG nShowCmd);
+
+void WINAPI sh32_DragAcceptFiles(DWORD hWnd, BOOL fAccept);
+
+UINT WINAPI sh32_DragQueryFileA(DWORD hDrop, UINT iFile, char *lpszFile, UINT cch);
+
+void WINAPI sh32_DragFinish(DWORD hDrop);
 
 #ifdef __cplusplus
 }

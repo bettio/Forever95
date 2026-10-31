@@ -223,6 +223,7 @@ if(FOREVER95_GUI)
         kernel/win32/gdi32/draw.c
         kernel/win32/shell32/shell32_registry.c
         kernel/win32/shell32/about.c
+        kernel/win32/shell32/shell.c
         kernel/win32/user32/clipboard.c
         kernel/win32/user32/controls.c
         kernel/win32/user32/cursor.c
