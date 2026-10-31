@@ -1,0 +1,37 @@
+# Windows 95's Notepad as it starts with no file: two lines typed into its
+# text box, the second after a tab, and a third word typed and taken back
+# with Backspace. Up twice from the empty last line goes to the start of
+# the first, End to its end, where "!" goes in; Ctrl+End goes to the end of
+# the text, and "ok" goes there.
+down shift
+tap h
+up shift
+tap e
+tap l
+tap l
+tap o
+tap ret
+tap tab
+tap w
+tap o
+tap r
+tap l
+tap d
+tap ret
+tap b
+tap y
+tap e
+tap backspace
+tap backspace
+tap backspace
+tap up
+tap up
+tap end
+down shift
+tap 1
+up shift
+down ctrl
+tap end
+up ctrl
+tap o
+tap k

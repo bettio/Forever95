@@ -2049,9 +2049,22 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
     return moved;
 }
 
+/* The top window shown: a menu's popup, hidden once it closes, stays above the window it served. */
+static const GuiWindow *top_shown_window(void)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = gui_window_at_depth(windows, 0);
+
+    for (uint32_t depth = 1; window != NULL && !window->visible; depth++) {
+        window = gui_window_at_depth(windows, depth);
+    }
+
+    return window;
+}
+
 bool user32_top_window_title(char *out, uint32_t size)
 {
-    const GuiWindow *window = gui_window_at_depth(&user32_desktop()->windows, 0);
+    const GuiWindow *window = top_shown_window();
 
     if (window == NULL || size == 0) {
         return false;
@@ -2070,7 +2083,7 @@ bool user32_top_window_title(char *out, uint32_t size)
 
 bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size)
 {
-    const GuiWindow *top = gui_window_at_depth(&user32_desktop()->windows, 0);
+    const GuiWindow *top = top_shown_window();
     const GuiWindow *child = top != NULL ? user32_window(user32_dialog_item(top->hwnd, id)) : NULL;
 
     if (child == NULL || size == 0) {

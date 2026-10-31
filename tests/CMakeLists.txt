@@ -4580,6 +4580,86 @@ if(FOREVER95_GUI)
                 "GUI_FRAME_READY: scene=notepad"
                 "APP_EXIT: 0"
             REJECT ${FOREVER95_W95T_REJECT})
+
+        # Two lines typed, the second after a tab, a word taken back with
+        # Backspace, and more typed where the arrows, End and Ctrl+End put the
+        # caret: the box's text shows its CR, LF and tab as ~, ^ and >. The
+        # frame was looked at before it was pinned.
+        set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
+            "34febfb3a42f71e74cf12e66e3382160f1111978a935833752f5607df48854fe")
+        set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^ok")
+
+        forever95_add_qemu_test(
+            NAME gui.notepad_type
+            SUITE gui.notepad_type
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_type.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                "${notepad_typed}"
+                "GUI_FRAME_HASH: scene=notepad_type fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_NOTEPAD_TYPE_SHA256}"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+        forever95_add_qemu_test(
+            NAME gui.notepad_type_screendump
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_type.script"
+            SCREENDUMP "${FOREVER95_SCENE_NOTEPAD_TYPE_SHA256}"
+            TIMEOUT 30
+            LABELS "gui;gfx;input;notepad"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "${notepad_typed}"
+                "GUI_FRAME_READY: scene=notepad_type"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
+
+        # A line too long for the box, which scrolls along as it is typed, then
+        # Edit > Word Wrap, for which Notepad makes its box anew with the style
+        # that wraps and hands it the text, the caret at its start. The frame
+        # was looked at before it was pinned.
+        set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
+            "6e0150c78831cbd24c15276cc5abf315d146ec114a16b32e80020a025cceb765")
+        set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
+
+        forever95_add_qemu_test(
+            NAME gui.notepad_wrap
+            SUITE gui.notepad_wrap
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_wrap.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                "${notepad_wrapped}"
+                "GUI_FRAME_HASH: scene=notepad_wrap fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_NOTEPAD_WRAP_SHA256}"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+        forever95_add_qemu_test(
+            NAME gui.notepad_wrap_screendump
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_wrap.script"
+            SCREENDUMP "${FOREVER95_SCENE_NOTEPAD_WRAP_SHA256}"
+            TIMEOUT 30
+            LABELS "gui;gfx;input;notepad"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "${notepad_wrapped}"
+                "GUI_FRAME_READY: scene=notepad_wrap"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
     # The kernel without the test controller runs the same window program,

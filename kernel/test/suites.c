@@ -209,6 +209,12 @@
 #define GUI_NOTEPAD_SUITE "gui.notepad"
 #define GUI_NOTEPAD_SCREENDUMP_SUITE "gui.notepad_screendump"
 #define GUI_NOTEPAD_SCENE "notepad"
+#define GUI_NOTEPAD_TYPE_SUITE "gui.notepad_type"
+#define GUI_NOTEPAD_TYPE_SCREENDUMP_SUITE "gui.notepad_type_screendump"
+#define GUI_NOTEPAD_TYPE_SCENE "notepad_type"
+#define GUI_NOTEPAD_WRAP_SUITE "gui.notepad_wrap"
+#define GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE "gui.notepad_wrap_screendump"
+#define GUI_NOTEPAD_WRAP_SCENE "notepad_wrap"
 /* Notepad's text box, the one child of its window. */
 #define NOTEPAD_EDIT_ID 0x000FU
 /* Asked whether to save what was typed: Tab to No, then Space (HID usages). */
@@ -6323,6 +6329,19 @@ static void press_key(uint16_t usage)
  * has a question up, which @p answer answers, key by key: Notepad asks
  * whether to save what was typed.
  */
+/* A box's text on one line, CR, LF and a tab shown as ~, ^ and >, as the probes trace them. */
+static void serial_write_visible_line(const char *text)
+{
+    char shown[GUI_CLICK_TITLE_SIZE];
+    size_t length = 0;
+
+    for (; *text != '\0' && length + 1 < sizeof(shown); text++) {
+        shown[length++] = *text == '\r' ? '~' : *text == '\n' ? '^' : *text == '\t' ? '>' : *text;
+    }
+    shown[length] = '\0';
+    serial_write_line(shown);
+}
+
 static void run_gui_input_answered(const SuiteContext *context, const char *scene, bool held,
                                    uint32_t shown_child, const uint16_t *answer,
                                    uint32_t answer_length)
@@ -6359,7 +6378,7 @@ static void run_gui_input_answered(const SuiteContext *context, const char *scen
         serial_write("GUI_CHILD_TEXT: id=");
         serial_write_hex8(shown_child);
         serial_write(" text=");
-        serial_write_line(title);
+        serial_write_visible_line(title);
     }
     if (display_desktop() != NULL) {
         gfx_suites_report_frame(scene, display_desktop());
@@ -7155,6 +7174,16 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_NOTEPAD_SCREENDUMP_SUITE) == 0) {
         run_gui_input_answered(context, GUI_NOTEPAD_SCENE, true, NOTEPAD_EDIT_ID, notepad_dont_save,
                                NOTEPAD_DONT_SAVE_LEN);
+    } else if (strcmp(name, GUI_NOTEPAD_TYPE_SUITE) == 0 ||
+               strcmp(name, GUI_NOTEPAD_TYPE_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_NOTEPAD_TYPE_SCENE,
+                               strcmp(name, GUI_NOTEPAD_TYPE_SCREENDUMP_SUITE) == 0,
+                               NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
+    } else if (strcmp(name, GUI_NOTEPAD_WRAP_SUITE) == 0 ||
+               strcmp(name, GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_NOTEPAD_WRAP_SCENE,
+                               strcmp(name, GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE) == 0,
+                               NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
     } else if (strcmp(name, GUI_TYPE_SUITE) == 0) {
         run_gui_input_checks(context, GUI_TYPE_SCENE, false, 0);
     } else if (strcmp(name, GUI_TYPE_SCREENDUMP_SUITE) == 0) {
