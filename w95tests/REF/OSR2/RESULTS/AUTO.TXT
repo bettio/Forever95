@@ -80,4 +80,8 @@ Q18RES PASS exit=0
 Q19DRAW PASS exit=0
 Q20MENU PASS exit=0
 Q21MBOX PASS exit=0
-TSTRUN TOTAL passed=82 of=82
+Q22MEMO FAIL exit=3 expect=0 line=0 timeout=0
+Q23SCROL PASS exit=0
+Q24FIND PASS exit=0
+Q25NLS PASS exit=0
+TSTRUN TOTAL passed=85 of=86

@@ -140,6 +140,24 @@ never sends; in the second, Q21MBOX clicked at a button looked up as IDOK,
 which a box with one button numbers IDCANCEL. Neither run's traces differ
 from this one's where they overlap.
 
+## The Notepad probes (eleventh capture)
+
+Q24FIND and Q25NLS were built and run. Their binaries, maps and results join
+the ones above; every other rebuilt binary was again left out. 85 of the 86
+automatic tests passed. Q24FIND types and clicks for itself, so the run was
+made with the host's pointer out of the guest's window and no typing.
+
+Q22MEMO and Q23SCROL ran in the same pass and are not kept. Q22MEMO wrote
+one line a character longer than the trace writer's 120, so it ended with an
+overflow, TSTRUN's one FAIL, although every value it measured is in its
+trace. Q23SCROL's step timer was dispatched by the scroll bar's own loop
+while a press was held, so four of its gestures ran inside the one before
+them and measured nothing. Both will be run again.
+
+Registered message numbers and atoms are on `raw` lines and belong to that
+boot. Q25NLS's locale, date and time answers are the reference machine's
+U.S. English settings.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE

@@ -1,0 +1,141 @@
+Q25NLS|loc|n=ilanguage|lcid=0x00000400|t=0x00000001|size=128|r=5|err=0|v0=0409
+Q25NLS|loc|n=slanguage|lcid=0x00000400|t=0x00000002|size=128|r=24|err=0|v0=English (United States)
+Q25NLS|loc|n=sabbrevlang|lcid=0x00000400|t=0x00000003|size=128|r=4|err=0|v0=enu
+Q25NLS|loc|n=icountry|lcid=0x00000400|t=0x00000005|size=128|r=2|err=0|v0=1
+Q25NLS|loc|n=scountry|lcid=0x00000400|t=0x00000006|size=128|r=15|err=0|v0=United States
+Q25NLS|loc|n=idefcodepage|lcid=0x00000400|t=0x0000000B|size=128|r=4|err=0|v0=437
+Q25NLS|loc|n=slist|lcid=0x00000400|t=0x0000000C|size=128|r=2|err=0|v0=,
+Q25NLS|loc|n=imeasure|lcid=0x00000400|t=0x0000000D|size=128|r=2|err=0|v0=1
+Q25NLS|loc|n=sdecimal|lcid=0x00000400|t=0x0000000E|size=128|r=2|err=0|v0=.
+Q25NLS|loc|n=sthousand|lcid=0x00000400|t=0x0000000F|size=128|r=2|err=0|v0=,
+Q25NLS|loc|n=sdate|lcid=0x00000400|t=0x0000001D|size=128|r=2|err=0|v0=/
+Q25NLS|loc|n=stime|lcid=0x00000400|t=0x0000001E|size=128|r=2|err=0|v0=:
+Q25NLS|loc|n=sshortdate|lcid=0x00000400|t=0x0000001F|size=128|r=7|err=0|v0=M/d/yy
+Q25NLS|loc|n=slongdate|lcid=0x00000400|t=0x00000020|size=128|r=20|err=0|v0=dddd, MMMM dd, yyyy
+Q25NLS|loc|n=idate|lcid=0x00000400|t=0x00000021|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=ildate|lcid=0x00000400|t=0x00000022|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=itime|lcid=0x00000400|t=0x00000023|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=icentury|lcid=0x00000400|t=0x00000024|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=itlzero|lcid=0x00000400|t=0x00000025|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=idaylzero|lcid=0x00000400|t=0x00000026|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=imonlzero|lcid=0x00000400|t=0x00000027|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=s1159|lcid=0x00000400|t=0x00000028|size=128|r=3|err=0|v0=AM
+Q25NLS|loc|n=s2359|lcid=0x00000400|t=0x00000029|size=128|r=3|err=0|v0=PM
+Q25NLS|loc|n=sdayname1|lcid=0x00000400|t=0x0000002A|size=128|r=7|err=0|v0=Monday
+Q25NLS|loc|n=sdayname7|lcid=0x00000400|t=0x00000030|size=128|r=7|err=0|v0=Sunday
+Q25NLS|loc|n=sabbrevday1|lcid=0x00000400|t=0x00000031|size=128|r=4|err=0|v0=Mon
+Q25NLS|loc|n=smonthname1|lcid=0x00000400|t=0x00000038|size=128|r=8|err=0|v0=January
+Q25NLS|loc|n=smonthname12|lcid=0x00000400|t=0x00000043|size=128|r=9|err=0|v0=December
+Q25NLS|loc|n=sabbrevmonth1|lcid=0x00000400|t=0x00000044|size=128|r=4|err=0|v0=Jan
+Q25NLS|loc|n=senglanguage|lcid=0x00000400|t=0x00001001|size=128|r=8|err=0|v0=English
+Q25NLS|loc|n=sengcountry|lcid=0x00000400|t=0x00001002|size=128|r=14|err=0|v0=United States
+Q25NLS|loc|n=stimeformat|lcid=0x00000400|t=0x00001003|size=128|r=11|err=0|v0=h:mm:ss tt
+Q25NLS|loc|n=idefansicp|lcid=0x00000400|t=0x00001004|size=128|r=5|err=0|v0=1252
+Q25NLS|loc|n=itimemarkposn|lcid=0x00000400|t=0x00001005|size=128|r=2|err=0|v0=0
+Q25NLS|loc|n=syearmonth|lcid=0x00000400|t=0x00001006|size=128|r=0|err=1004
+Q25NLS|loc|n=icalendartype|lcid=0x00000400|t=0x00001009|size=128|r=2|err=0|v0=1
+Q25NLS|loc|n=ifirstday|lcid=0x00000400|t=0x0000100C|size=128|r=2|err=0|v0=6
+Q25NLS|loc|n=short_buffer|lcid=0x00000400|t=0x0000001F|size=2|r=0|err=122
+Q25NLS|loc|n=size_zero|lcid=0x00000400|t=0x0000001F|size=0|r=7|err=0
+Q25NLS|loc|n=unknown|lcid=0x00000400|t=0x00009999|size=128|r=0|err=1004
+Q25NLS|loc|n=system|lcid=0x00000800|t=0x0000000D|size=128|r=2|err=0|v0=1
+Q25NLS|loc|n=nooverride|lcid=0x00000400|t=0x8000001F|size=128|r=7|err=0|v0=M/d/yy
+Q25NLS|loc|n=en_us|lcid=0x00000409|t=0x0000001F|size=128|r=7|err=0|v0=M/d/yy
+Q25NLS|loc|n=de_de|lcid=0x00000407|t=0x0000001F|size=128|r=9|err=0|v0=dd.MM.yy
+Q25NLS|loc|n=de_day|lcid=0x00000407|t=0x0000002A|size=128|r=7|err=0|v0=Montag
+Q25NLS|date|n=short|f=0x00000001|r=8|err=0|v0=8/24/95
+Q25NLS|date|n=long|f=0x00000002|r=26|err=0|v0=Thursday, August 24, 199|v1=5
+Q25NLS|date|n=none|f=0x00000000|r=8|err=0|v0=8/24/95
+Q25NLS|date|n=pic_long|f=0x00000000|r=26|err=0|v0=Thursday, August 24, 199|v1=5
+Q25NLS|date|n=pic_short|f=0x00000000|r=14|err=0|v0=Thu Aug 24 95
+Q25NLS|date|n=pic_bare|f=0x00000000|r=7|err=0|v0=24/8/5
+Q25NLS|date|n=pic_yyy|f=0x00000000|r=12|err=0|v0=1995 August
+Q25NLS|date|n=pic_quote|f=0x00000000|r=14|err=0|v0=Day 24, 24th 
+Q25NLS|date|n=pic_era|f=0x00000000|r=6|err=0|v0= 1995
+Q25NLS|date|n=flags_and_pic|f=0x00000001|r=0|err=1004
+Q25NLS|date|n=size_zero|f=0x00000001|r=8|err=0
+Q25NLS|date|n=size_short|f=0x00000001|r=0|err=122
+Q25NLS|date|n=month13|f=0x00000001|r=0|err=87
+Q25NLS|date|n=feb31|f=0x00000001|r=0|err=87
+Q25NLS|date|n=weekday_wrong|f=0x00000002|r=26|err=0|v0=Thursday, August 24, 199|v1=5
+Q25NLS|date|n=midnight|f=0x00000001|r=8|err=0|v0=8/24/95
+Q25NLS|time|n=none|f=0x00000000|r=11|err=0|v0=1:05:09 PM
+Q25NLS|time|n=noseconds|f=0x00000002|r=8|err=0|v0=1:05 PM
+Q25NLS|time|n=nominutes|f=0x00000001|r=5|err=0|v0=1 PM
+Q25NLS|time|n=nomarker|f=0x00000004|r=8|err=0|v0=1:05:09
+Q25NLS|time|n=force24|f=0x00000008|r=12|err=0|v0=13:05:09 PM
+Q25NLS|time|n=noseconds24|f=0x0000000A|r=9|err=0|v0=13:05 PM
+Q25NLS|time|n=midnight|f=0x00000000|r=12|err=0|v0=12:00:00 AM
+Q25NLS|time|n=midnight_ns|f=0x00000002|r=9|err=0|v0=12:00 AM
+Q25NLS|time|n=noon|f=0x00000000|r=12|err=0|v0=12:00:00 PM
+Q25NLS|time|n=pic_full|f=0x00000000|r=12|err=0|v0=01:05:09 PM
+Q25NLS|time|n=pic_bare|f=0x00000000|r=9|err=0|v0=13:5:9 P
+Q25NLS|time|n=pic_word|f=0x00000000|r=14|err=0|v0=01 o'clock PM
+Q25NLS|time|n=flags_and_pic|f=0x00000002|r=3|err=0|v0=13
+Q25NLS|time|n=size_zero|f=0x00000002|r=8|err=0
+Q25NLS|time|n=size_short|f=0x00000002|r=0|err=122
+Q25NLS|time|n=hour24|f=0x00000000|r=0|err=87
+Q25NLS|cmp|n=0|a=a|b=B|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=1|a=B|b=a|i=1|c=1|is=1
+Q25NLS|cmp|n=2|a=abc|b=ABC|i=0|c=-1|is=0
+Q25NLS|cmp|n=3|a=abc|b=abd|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=4|a=abc|b=ab|i=1|c=1|is=1
+Q25NLS|cmp|n=5|a=|b=a|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=6|a=|b=|i=0|c=0|is=0
+Q25NLS|cmp|n=7|a=a|b=A|i=0|c=-1|is=0
+Q25NLS|cmp|n=8|a=A|b=a|i=0|c=1|is=0
+Q25NLS|cmp|n=9|a=a-b|b=ab|i=1|c=1|is=1
+Q25NLS|cmp|n=10|a=ab|b=a-b|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=11|a=co-op|b=coop|i=1|c=1|is=1
+Q25NLS|cmp|n=12|a=a'b|b=ab|i=1|c=1|is=1
+Q25NLS|cmp|n=13|a=_a|b=a|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=14|a=a|b=_a|i=1|c=1|is=1
+Q25NLS|cmp|n=15|a=1|b=a|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=16|a=a|b=1|i=1|c=1|is=1
+Q25NLS|cmp|n=17|a=Z|b=a|i=1|c=1|is=1
+Q25NLS|cmp|n=18|a=[|b=a|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=19|a=~7E|b=a|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=20|a= a|b=a|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=21|a=~E9|b=f|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=22|a=~E9|b=e|i=1|c=1|is=1
+Q25NLS|cmp|n=23|a=E|b=~E9|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=24|a=~C9|b=~E9|i=0|c=1|is=0
+Q25NLS|cmp|n=25|a=a~E9|b=aF|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=26|a=10|b=9|i=-1|c=-1|is=-1
+Q25NLS|cmp|n=27|a=a2|b=a10|i=1|c=1|is=1
+Q25NLS|cpyn|count=0|same=yes|t=XXXXXXXXXXXXXXX
+Q25NLS|cpyn|count=1|same=yes|t=
+Q25NLS|cpyn|count=3|same=yes|t=ab
+Q25NLS|cpyn|count=10|same=yes|t=abcdef
+Q25NLS|charnext|from0=1|from1=2|at_nul=2
+Q25NLS|charprev|at_start=0|from1=0|from2=1
+Q25NLS|fmt|n=dIU|r=16|v0=-5~7C-5~7C4294967291
+Q25NLS|fmt|n=hex|r=23|v0=ff~7CFF~7Cdeadbeef~7CDEA|v1=DBEEF
+Q25NLS|fmt|n=char|r=5|v0=A~7CA~7C
+Q25NLS|fmt|n=str|r=24|v0=abc~7Cab~7C  abc~7Cabc  |v1=~7C    a
+Q25NLS|fmt|n=width|r=29|v0=   42~7C42   ~7C00042~7C|v1=42   ~7C   42
+Q25NLS|fmt|n=zero_neg|r=18|v0=-0042~7C  -42~7C007~7C0~|v1=7C
+Q25NLS|fmt|n=alt|r=11|v0=0xff~7C0XFF~7C3
+Q25NLS|fmt|n=long|r=28|v0=-1~7C4294967295~7C-2~7C7|v1=0000~7C70000
+Q25NLS|fmt|n=percent|r=6|v0=100%~7C~7C
+Q25NLS|fmt|n=unknown|r=7|v0=e~7Cp~7Co~7Cq
+Q25NLS|fmt|n=flags|r=8|v0=+d~7C d~7C*d
+Q25NLS|fmt|n=wide|r=16|v0=wide~7Cwide~7Cnarrow
+Q25NLS|fmt|n=big|r=1024|v0=1                       |v1=                        |v2=                        
+Q25NLS|raw|first=0x0000CD9A|other=0x0000CEB1|atom=0x0000C174
+Q25NLS|rwm|range=C000-FFFF|again=same|case=same|other=higher|empty=0|empty_err=0|class=higher
+Q25NLS|title|n=path|r=0|t=FILE.TXT
+Q25NLS|title|n=bare|r=0|t=FILE.TXT
+Q25NLS|title|n=noext|r=0|t=README
+Q25NLS|title|n=long|r=0|t=Long Name.Text
+Q25NLS|title|n=drive|r=0|t=FILE.TXT
+Q25NLS|title|n=slash|r=0|t=FILE.TXT
+Q25NLS|title|n=dir|r=-1|t=XXXXXXXXXXXXXXXXXXXXXXXX
+Q25NLS|title|n=empty|r=-10|t=XXXXXXXXXXXXXXXXXXXXXXXX
+Q25NLS|title|n=wild|r=-12|t=XXXXXXXXXXXXXXXXXXXXXXXX
+Q25NLS|title|n=small|r=9|t=XXXXXXXXXXXXXXXXXXXXXXXX
+Q25NLS|title|n=untitled|r=0|t=Untitled
+Q25NLS|title_size|r=9
+Q25NLS|clock|sane=1
+Q25NLS|mouse|n=0
+W95T|Q25NLS|PASS
