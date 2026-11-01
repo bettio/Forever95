@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "font.h"
 #include "gui_dc.h"
 #include "gui_frame.h"
 #include "gui_paint.h"
@@ -291,6 +292,58 @@ static void test_button(void)
     expect_pixel("and nowhere else", 130, 115, SENTINEL);
 }
 
+/*
+ * A label's '&' is not drawn: "&Yes" is "Yes" with its Y underlined, one
+ * character wide on one row, and "&&" shows a single '&' with no underline.
+ */
+static void test_button_mnemonic(void)
+{
+    static uint32_t plain[WIDTH * HEIGHT];
+    RECT rect = {100, 100, 175, 123};
+    GuiRegion visible;
+    uint32_t changed = 0;
+    uint32_t not_black = 0;
+    int32_t row = -1;
+    bool one_row = true;
+    int32_t first_x = WIDTH;
+
+    gui_region_init(&visible, rect);
+    reset();
+    gui_paint_button(&surface, &visible, rect, "Yes", false, false, false);
+    memcpy(plain, storage, sizeof(plain));
+    reset();
+    gui_paint_button(&surface, &visible, rect, "&Yes", false, false, false);
+
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            uint32_t at = (uint32_t) (y * WIDTH + x);
+
+            if (storage[at] == plain[at]) {
+                continue;
+            }
+            changed++;
+            not_black += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) != BLACK ? 1 : 0;
+            one_row = one_row && (row < 0 || row == y);
+            row = y;
+            first_x = x < first_x ? x : first_x;
+        }
+    }
+    host_expect_u32("the underline is one character wide", changed, gfx_font_system()->width);
+    host_expect("on one row, in black, and nothing else changes", one_row && not_black == 0);
+
+    /* Three characters centred in 75 pixels start 28 in: the Y's cell. */
+    host_expect_u32("under the Y's cell", (uint32_t) first_x,
+                    (uint32_t) (rect.left + (75 - 3 * (int32_t) gfx_font_system()->width) / 2));
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, "A&&B", false, false, false);
+    memcpy(plain, storage, sizeof(plain));
+    reset();
+    gui_paint_button(&surface, &visible, rect, "A&B", false, false, false);
+    host_expect("a doubled '&' is one, not underlining",
+                memcmp(plain, storage, sizeof(plain)) != 0);
+}
+
 void test_gui_paint(void)
 {
     test_frame_pixels();
@@ -300,4 +353,5 @@ void test_gui_paint(void)
     test_rects();
     test_dcs();
     test_button();
+    test_button_mnemonic();
 }

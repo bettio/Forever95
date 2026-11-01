@@ -395,6 +395,59 @@ static void dotted_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, 
     }
 }
 
+/*
+ * A label as it shows: up to a tab, each '&' dropped but for "&&", and
+ * where the mnemonic is among what shows.
+ */
+static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int32_t *mnemonic_out)
+{
+    uint32_t length = 0;
+
+    *mnemonic_out = -1;
+    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t' && length + 1 < out_size;
+         index++) {
+        if (text[index] == '&' && text[index + 1] != '\0') {
+            index++;
+            if (text[index] != '&' && *mnemonic_out < 0) {
+                *mnemonic_out = (int32_t) length;
+            }
+        }
+        out[length++] = text[index];
+    }
+
+    out[length] = '\0';
+
+    return length;
+}
+
+/* How far below the font's baseline a mnemonic's underline is drawn. */
+#define LABEL_UNDERLINE_DROP 1
+
+/* A label's mnemonic underline under its character, @p mnemonic characters from x. */
+static GfxRect underline_of(int32_t x, int32_t y, int32_t mnemonic)
+{
+    const GfxFont *font = gfx_font_system();
+    int32_t left = x + mnemonic * (int32_t) font->width;
+    int32_t top = y + (int32_t) font->ascent + LABEL_UNDERLINE_DROP;
+
+    return gfx_rect(left, top, left + (int32_t) font->width, top + 1);
+}
+
+void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                     const char *text, GfxColor color)
+{
+    char shown[GUI_WINDOW_TITLE_SIZE];
+    int32_t mnemonic;
+    uint32_t length = shown_label(text, shown, sizeof(shown), &mnemonic);
+
+    gui_paint_text(surface, clip, x, y, shown, length, color, NULL);
+    if (mnemonic >= 0) {
+        GfxRect line = underline_of(x, y, mnemonic);
+
+        gui_paint_fill(surface, clip, (RECT) {line.left, line.top, line.right, line.bottom}, color);
+    }
+}
+
 static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const char *label,
                       bool pushed, bool focused, bool is_default)
 {
@@ -405,7 +458,9 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
                         : whole;
     GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
     const GfxFont *font = gfx_font_system();
-    uint32_t length = (uint32_t) strlen(label);
+    char shown[GUI_WINDOW_TITLE_SIZE];
+    int32_t mnemonic;
+    uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
     int32_t shift = pushed ? 1 : 0;
     int32_t text_x = rect.left + ((rect.right - rect.left) - (int32_t) (length * font->width)) / 2;
     int32_t text_y = rect.top + ((rect.bottom - rect.top) - (int32_t) font->height) / 2;
@@ -416,8 +471,12 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
 
-    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, font, label, length,
+    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, font, shown, length,
                   gui_system_color(GUI_COLOR_BTNTEXT), NULL);
+    if (mnemonic >= 0) {
+        gfx_fill_rect(surface, &limit, underline_of(text_x + shift, text_y + shift, mnemonic),
+                      gui_system_color(GUI_COLOR_BTNTEXT));
+    }
 
     if (focused && is_default) {
         gfx_frame_rect(surface, &limit,
@@ -700,55 +759,9 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
     }
 }
 
-/* An item's text without its '&' marks, as it is shown. */
 #define MENU_TEXT_TOP 3
 #define MENU_CHECK_LEFT 6
 #define MENU_CHECK_TOP 5
-#define MENU_UNDERLINE_DROP 1
-
-/*
- * An item's label as it shows: up to a tab, each '&' dropped but for "&&",
- * and where the mnemonic is among what shows.
- */
-static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int32_t *mnemonic_out)
-{
-    uint32_t length = 0;
-
-    *mnemonic_out = -1;
-    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t' && length + 1 < out_size;
-         index++) {
-        if (text[index] == '&' && text[index + 1] != '\0') {
-            index++;
-            if (text[index] != '&' && *mnemonic_out < 0) {
-                *mnemonic_out = (int32_t) length;
-            }
-        }
-        out[length++] = text[index];
-    }
-
-    out[length] = '\0';
-
-    return length;
-}
-
-/* A label at x, y, its mnemonic underlined, in @p color. */
-static void menu_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                       const char *text, GfxColor color)
-{
-    const GfxFont *font = gfx_font_system();
-    char shown[GUI_MENU_TEXT_SIZE];
-    int32_t mnemonic;
-    uint32_t length = shown_label(text, shown, sizeof(shown), &mnemonic);
-
-    gui_paint_text(surface, clip, x, y, shown, length, color, NULL);
-    if (mnemonic >= 0) {
-        int32_t left = x + mnemonic * (int32_t) font->width;
-        RECT line = {left, y + font->ascent + MENU_UNDERLINE_DROP, left + (int32_t) font->width,
-                     y + font->ascent + MENU_UNDERLINE_DROP + 1};
-
-        gui_paint_fill(surface, clip, line, color);
-    }
-}
 
 /* Grayed text is embossed: highlight a pixel down and right, the shadow over it. */
 static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
@@ -758,7 +771,8 @@ static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int
 
     if (grayed && !selected) {
         if (is_label) {
-            menu_label(surface, clip, x + 1, y + 1, text, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+            gui_paint_label(surface, clip, x + 1, y + 1, text,
+                            gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
         } else {
             gui_paint_text(surface, clip, x + 1, y + 1, text, (uint32_t) strlen(text),
                            gui_system_color(GUI_COLOR_BTNHIGHLIGHT), NULL);
@@ -769,7 +783,7 @@ static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int
     }
 
     if (is_label) {
-        menu_label(surface, clip, x, y, text, color);
+        gui_paint_label(surface, clip, x, y, text, color);
     } else {
         gui_paint_text(surface, clip, x, y, text, (uint32_t) strlen(text), color, NULL);
     }

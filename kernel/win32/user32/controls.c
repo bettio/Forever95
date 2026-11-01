@@ -257,9 +257,8 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     gui_paint_check_mark(surface, &visible, window->client.left,
                          window->client.top + (height - CHECK_MARK_SIZE) / 2,
                          is_radio(button_type(window)), window->control_state & BST_CHECK_MASK);
-    gui_paint_text(surface, &visible, window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP,
-                   window->client.top + (height - font_height) / 2, window->title,
-                   (uint32_t) strlen(window->title), dc->text_color, NULL);
+    gui_paint_label(surface, &visible, window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP,
+                    window->client.top + (height - font_height) / 2, window->title, dc->text_color);
     user32_draw_end();
 }
 

@@ -164,6 +164,14 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
                           const GuiMenu *menu, uint32_t selected);
 
 /**
+ * @brief Draw a control's or a menu item's label with its cell's top left at
+ * x, y: up to a tab, each '&' dropped but for "&&", the character after the
+ * first underlined
+ */
+void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                     const char *text, GfxColor color);
+
+/**
  * @brief Draw an icon with its top left at x, y, the screen showing through
  * its transparent pixels
  */
