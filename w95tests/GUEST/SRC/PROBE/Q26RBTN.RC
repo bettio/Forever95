@@ -1,0 +1,17 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q26RBTN's popup menu for TrackPopupMenuEx, shaped like the Calculator's
+ * "What's This?" menu.
+ */
+
+4 MENU
+BEGIN
+    POPUP ""
+    BEGIN
+        MENUITEM "&What's This?", 340
+        MENUITEM "&Second", 341
+    END
+END
