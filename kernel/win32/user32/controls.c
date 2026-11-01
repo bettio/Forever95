@@ -103,18 +103,18 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.wndproc = procedure_address(USER32_CODE_STATIC_PROC);
     entry.instance = USER32_IMAGE_BASE;
     entry.cursor = user32_arrow_cursor();
-    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "STATIC", &entry);
+    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Static", &entry);
 
     /* Where Windows 95's button keeps its state (Q12BUTN). */
     entry.style = BUTTON_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_BUTTON_PROC);
     entry.window_extra = BUTTON_WINDOW_EXTRA;
-    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "BUTTON", &entry);
+    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Button", &entry);
 
     entry.window_extra = 0;
     entry.style = EDIT_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);
-    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "EDIT", &entry);
+    (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Edit", &entry);
 
     /* The dialog class, which message boxes are made of: the face colour behind them. */
     entry.style = CS_SAVEBITS;

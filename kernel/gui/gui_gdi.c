@@ -40,6 +40,44 @@ static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
     {0x110U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
 };
 
+/*
+ * What GetObjectA says of the stock fonts: Windows 95's faces and heights,
+ * of which only DEFAULT_GUI_FONT's was measured, as the Find box's font
+ * (Q24FIND: MS Sans Serif, -11, weight 400); the others are PROVISIONAL.
+ * Text is drawn in the one font there is whichever is selected.
+ */
+typedef struct StockFont
+{
+    uint32_t index;
+    int32_t height;
+    int32_t weight;
+    uint8_t charset;
+    uint8_t pitch_and_family;
+    const char *face;
+} StockFont;
+
+#define FW_NORMAL 400
+#define FW_BOLD 700
+#define ANSI_CHARSET 0U
+#define OEM_CHARSET 255U
+#define FIXED_MODERN 0x31U
+#define VARIABLE_SWISS 0x22U
+
+static const StockFont stock_fonts[] = {
+    {GUI_STOCK_OEM_FIXED_FONT, 12, FW_NORMAL, OEM_CHARSET, FIXED_MODERN, "Terminal"},
+    {GUI_STOCK_ANSI_FIXED_FONT, 13, FW_NORMAL, ANSI_CHARSET, FIXED_MODERN, "Courier"},
+    {GUI_STOCK_ANSI_VAR_FONT, 13, FW_NORMAL, ANSI_CHARSET, VARIABLE_SWISS, "MS Sans Serif"},
+    {GUI_STOCK_SYSTEM_FONT, 16, FW_BOLD, ANSI_CHARSET, VARIABLE_SWISS, "System"},
+    {GUI_STOCK_DEVICE_DEFAULT_FONT, 16, FW_BOLD, ANSI_CHARSET, VARIABLE_SWISS, "System"},
+    {GUI_STOCK_SYSTEM_FIXED_FONT, 15, FW_NORMAL, ANSI_CHARSET, FIXED_MODERN, "Fixedsys"},
+    {GUI_STOCK_DEFAULT_GUI_FONT, -11, FW_NORMAL, ANSI_CHARSET, VARIABLE_SWISS, "MS Sans Serif"},
+};
+
+#define PS_SOLID 0U
+#define PS_NULL 5U
+#define BS_SOLID 0U
+#define BS_NULL 1U
+
 static uint32_t handle_of(ObjectPoolRef ref)
 {
     return (ref.generation << GDI_GENERATION_SHIFT) |
@@ -207,4 +245,67 @@ uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid)
 uint32_t gui_gdi_live(const GuiGdiObjects *objects)
 {
     return object_pool_live(&objects->pool);
+}
+
+static void put_u32(uint8_t *out, uint32_t offset, uint32_t value)
+{
+    out[offset] = (uint8_t) value;
+    out[offset + 1] = (uint8_t) (value >> 8);
+    out[offset + 2] = (uint8_t) (value >> 16);
+    out[offset + 3] = (uint8_t) (value >> 24);
+}
+
+static uint32_t colorref(GfxColor color)
+{
+    return GFX_COLOR_RED(color) | (GFX_COLOR_GREEN(color) << 8) | (GFX_COLOR_BLUE(color) << 16);
+}
+
+static uint32_t describe_font(uint32_t handle, uint8_t *out)
+{
+    for (uint32_t index = 0; index < sizeof(stock_fonts) / sizeof(stock_fonts[0]); index++) {
+        const StockFont *font = &stock_fonts[index];
+
+        if (gui_gdi_stock(font->index) != handle) {
+            continue;
+        }
+
+        put_u32(out, 0, (uint32_t) font->height);
+        put_u32(out, 16, (uint32_t) font->weight);
+        out[23] = font->charset;
+        out[27] = font->pitch_and_family;
+        for (uint32_t at = 0; font->face[at] != '\0' && at + 1 < GUI_LOGFONT_FACE_SIZE; at++) {
+            out[28 + at] = (uint8_t) font->face[at];
+        }
+        return GUI_LOGFONT_SIZE;
+    }
+
+    return 0;
+}
+
+uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t *out)
+{
+    GuiGdiObject object;
+
+    for (uint32_t index = 0; index < GUI_GDI_DESCRIPTION_SIZE; index++) {
+        out[index] = 0;
+    }
+    if (!gui_gdi_find(objects, handle, &object)) {
+        return 0;
+    }
+
+    switch (object.kind) {
+    case GuiGdiPen:
+        put_u32(out, 0, object.visible ? PS_SOLID : PS_NULL);
+        put_u32(out, 4, object.width);
+        put_u32(out, 12, colorref(object.color));
+        return GUI_LOGPEN_SIZE;
+    case GuiGdiBrush:
+        put_u32(out, 0, object.visible ? BS_SOLID : BS_NULL);
+        put_u32(out, 4, colorref(object.color));
+        return GUI_LOGBRUSH_SIZE;
+    case GuiGdiFont:
+        return describe_font(handle, out);
+    default:
+        return 0;
+    }
 }

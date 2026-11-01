@@ -135,7 +135,12 @@ extern "C" {
     X(SetClipboardData)                                                                            \
     X(GetClipboardOwner)                                                                           \
     X(CountClipboardFormats)                                                                       \
-    X(EnumClipboardFormats)
+    X(EnumClipboardFormats)                                                                        \
+    X(GetClassNameA)                                                                               \
+    X(GetWindow)                                                                                   \
+    X(IsWindowEnabled)                                                                             \
+    X(IsWindowVisible)                                                                             \
+    X(PtInRect)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -262,6 +267,11 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
 BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase);
 BOOL WINAPI u32_IsWindow(DWORD hWnd);
 BOOL WINAPI u32_GetWindowRect(DWORD hWnd, RECT *lpRect);
+LONG WINAPI u32_GetClassNameA(DWORD hWnd, char *lpClassName, LONG nMaxCount);
+DWORD WINAPI u32_GetWindow(DWORD hWnd, DWORD uCmd);
+BOOL WINAPI u32_IsWindowEnabled(DWORD hWnd);
+BOOL WINAPI u32_IsWindowVisible(DWORD hWnd);
+BOOL WINAPI u32_PtInRect(const RECT *lprc, LONG x, LONG y);
 DWORD WINAPI u32_GetTopWindow(DWORD hWnd);
 BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight, BOOL bRepaint);
 BOOL WINAPI u32_SetWindowTextA(DWORD hWnd, const char *lpString);

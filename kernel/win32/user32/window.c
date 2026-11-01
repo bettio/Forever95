@@ -1557,6 +1557,156 @@ DWORD WINAPI u32_GetTopWindow(DWORD hWnd)
     return top;
 }
 
+#define GW_HWNDFIRST 0U
+#define GW_HWNDLAST 1U
+#define GW_HWNDNEXT 2U
+#define GW_HWNDPREV 3U
+#define GW_OWNER 4U
+#define GW_CHILD 5U
+
+/* The window at @p depth among @p window's siblings, the top-level windows for one of those. */
+static const GuiWindow *sibling_at(GuiWindows *windows, const GuiWindow *window, uint32_t depth)
+{
+    const GuiWindow *parent = gui_window_parent(windows, window);
+
+    return parent != NULL ? gui_window_child_at(windows, parent, depth)
+                          : gui_window_at_depth(windows, depth);
+}
+
+static uint32_t sibling_depth(GuiWindows *windows, const GuiWindow *window)
+{
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *sibling = sibling_at(windows, window, depth);
+
+        if (sibling == NULL || sibling == window) {
+            return depth;
+        }
+    }
+}
+
+/*
+ * Siblings are in the stacking order, top first, hidden ones included, so a
+ * dialog's controls come in the order they were made (Q24FIND); the owner of
+ * a window that has none is NULL.
+ */
+DWORD WINAPI u32_GetWindow(DWORD hWnd, DWORD uCmd)
+{
+    GuiCall call;
+    const GuiWindow *found = NULL;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        uint32_t depth = sibling_depth(windows, window);
+
+        switch (uCmd) {
+        case GW_HWNDFIRST:
+            found = sibling_at(windows, window, 0);
+            break;
+        case GW_HWNDLAST:
+            for (uint32_t at = depth; sibling_at(windows, window, at) != NULL; at++) {
+                found = sibling_at(windows, window, at);
+            }
+            break;
+        case GW_HWNDNEXT:
+            found = sibling_at(windows, window, depth + 1);
+            break;
+        case GW_HWNDPREV:
+            found = depth > 0 ? sibling_at(windows, window, depth - 1) : NULL;
+            break;
+        case GW_CHILD:
+            found = gui_window_child_at(windows, window, 0);
+            break;
+        default:
+            break;
+        }
+    }
+
+    DWORD answer = found != NULL ? found->hwnd : 0;
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/* The class's name as it was registered: Windows 95's spelling for its own ("Button"). */
+LONG WINAPI u32_GetClassNameA(DWORD hWnd, char *lpClassName, LONG nMaxCount)
+{
+    GuiCall call;
+    LONG copied = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+    const GuiClass *window_class =
+        window != NULL
+            ? gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom)
+            : NULL;
+
+    if (window_class != NULL && nMaxCount > 0) {
+        char name[GUI_CLASS_NAME_SIZE];
+        uint32_t length = (uint32_t) strlen(window_class->name);
+
+        if (length > (uint32_t) nMaxCount - 1) {
+            length = (uint32_t) nMaxCount - 1;
+        }
+        memcpy(name, window_class->name, length);
+        name[length] = '\0';
+        if (process_copy_out(lpClassName, name, length + 1)) {
+            copied = (LONG) length;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return copied;
+}
+
+BOOL WINAPI u32_IsWindowEnabled(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+    BOOL enabled = window != NULL && (window->style & WS_DISABLED) == 0 ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return enabled;
+}
+
+/* Visible only while every parent is too. */
+BOOL WINAPI u32_IsWindowVisible(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hWnd);
+    BOOL visible = window != NULL && gui_window_shown(windows, window) ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return visible;
+}
+
+/* Left and top in, right and bottom out; a rectangle that cannot be read holds nothing. */
+BOOL WINAPI u32_PtInRect(const RECT *lprc, LONG x, LONG y)
+{
+    RECT rect;
+
+    if (!process_copy_in(&rect, lprc, sizeof(rect))) {
+        return FALSE;
+    }
+
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom ? TRUE : FALSE;
+}
+
 /* A window's children, and theirs, stay where they were on it. */
 static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
 {

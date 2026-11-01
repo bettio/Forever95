@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include <string.h>
+
 #include "host_test.h"
 
 #include "gui_dc.h"
@@ -158,6 +160,50 @@ static void test_dc_defaults(void)
                 !gui_dc_selects(&dcs, gui_gdi_stock(GUI_STOCK_BLACK_PEN)));
 }
 
+static uint32_t read_u32(const uint8_t *bytes, uint32_t offset)
+{
+    return (uint32_t) bytes[offset] | ((uint32_t) bytes[offset + 1] << 8) |
+           ((uint32_t) bytes[offset + 2] << 16) | ((uint32_t) bytes[offset + 3] << 24);
+}
+
+/* GetObjectA's LOGFONTA, LOGPEN and LOGBRUSH, byte for byte as a program reads them. */
+static void test_describe(void)
+{
+    uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
+
+    gui_gdi_init(&objects);
+
+    host_expect_u32("DEFAULT_GUI_FONT is a LOGFONTA",
+                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT), out), 60);
+    host_expect_u32("  -11 high (Q24FIND)", read_u32(out, 0), (uint32_t) -11);
+    host_expect_u32("  weight 400", read_u32(out, 16), 400);
+    host_expect("  MS Sans Serif", memcmp(out + 28, "MS Sans Serif", 14) == 0);
+    host_expect_u32("SYSTEM_FONT too",
+                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_SYSTEM_FONT), out), 60);
+    host_expect("  System, bold", memcmp(out + 28, "System", 7) == 0 && read_u32(out, 16) == 700);
+
+    uint32_t pen = gui_gdi_create_pen(&objects, PID, true, 2, GFX_RGB(0x12, 0x34, 0x56));
+
+    host_expect_u32("a pen is a LOGPEN", gui_gdi_describe(&objects, pen, out), 16);
+    host_expect_u32("  solid", read_u32(out, 0), 0);
+    host_expect_u32("  2 wide", read_u32(out, 4), 2);
+    host_expect_u32("  its COLORREF is blue-green-red", read_u32(out, 12), 0x563412);
+    host_expect_u32(
+        "NULL_PEN is PS_NULL",
+        (gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_NULL_PEN), out), read_u32(out, 0)), 5);
+    host_expect_u32("a brush is a LOGBRUSH",
+                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_GRAY_BRUSH), out), 12);
+    host_expect_u32("  of 808080", read_u32(out, 4), 0x808080);
+    host_expect_u32(
+        "NULL_BRUSH is BS_NULL",
+        (gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_NULL_BRUSH), out), read_u32(out, 0)),
+        1);
+    host_expect_u32("the palette is not described",
+                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), out), 0);
+    host_expect_u32("nor is nothing", gui_gdi_describe(&objects, 0x1234, out), 0);
+    host_expect("  which leaves zeros", read_u32(out, 0) == 0 && read_u32(out, 12) == 0);
+}
+
 void test_gui_gdi(void)
 {
     test_stock();
@@ -165,4 +211,5 @@ void test_gui_gdi(void)
     test_delete();
     test_owner_and_reuse();
     test_dc_defaults();
+    test_describe();
 }

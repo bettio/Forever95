@@ -5806,6 +5806,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_windows_activation PASS"
             "CHECK: user_windows_tabs PASS"
             "CHECK: user_windows_end_dialog PASS"
+            "CHECK: user_windows_queries PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -5836,6 +5837,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gdi_print_mapping PASS"
             "CHECK: gdi_print_printer PASS"
             "CHECK: gdi_print_stack_balance PASS"
+            "CHECK: gdi_print_objects PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

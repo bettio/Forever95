@@ -57,7 +57,8 @@ extern "C" {
     X(SetWindowExtEx, 16)                                                                          \
     X(SetMapMode, 8)                                                                               \
     X(EndDoc, 4)                                                                                   \
-    X(SetViewportExtEx, 16)
+    X(SetViewportExtEx, 16)                                                                        \
+    X(GetObjectA, 12)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

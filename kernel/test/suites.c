@@ -5970,6 +5970,7 @@ static const StatusCheck gui_window_checks[] = {
     {"user_windows_activation", APP_USER_WINDOWS_ACTIVATION},
     {"user_windows_tabs", APP_USER_WINDOWS_TABS},
     {"user_windows_end_dialog", APP_USER_WINDOWS_END_DIALOG},
+    {"user_windows_queries", APP_USER_WINDOWS_QUERIES},
 };
 
 #define GUI_WINDOW_CHECKS_LEN (sizeof(gui_window_checks) / sizeof(gui_window_checks[0]))
@@ -5980,6 +5981,7 @@ static const StatusCheck gui_gdi_print_checks[] = {
     {"gdi_print_mapping", APP_GDI_PRINT_MAPPING},
     {"gdi_print_printer", APP_GDI_PRINT_PRINTER},
     {"gdi_print_stack_balance", APP_GDI_PRINT_STACK_BALANCE},
+    {"gdi_print_objects", APP_GDI_PRINT_OBJECTS},
 };
 
 #define GUI_GDI_PRINT_CHECKS_LEN (sizeof(gui_gdi_print_checks) / sizeof(gui_gdi_print_checks[0]))

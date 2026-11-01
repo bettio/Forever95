@@ -140,6 +140,34 @@ DWORD WINAPI g32_DeleteObject(DWORD hObject)
     return deleted;
 }
 
+/*
+ * A pen as LOGPEN, a brush as LOGBRUSH, a font as LOGFONTA. With no buffer
+ * the answer is the size; a shorter buffer gets the start of it (PROVISIONAL:
+ * Q24FIND read only a whole font).
+ */
+LONG WINAPI g32_GetObjectA(DWORD hgdiobj, LONG cbBuffer, void *lpvObject)
+{
+    GuiCall call;
+    uint8_t description[GUI_GDI_DESCRIPTION_SIZE];
+    LONG answer = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    uint32_t size = gui_gdi_describe(&user32_desktop()->gdi, hgdiobj, description);
+
+    if (size != 0 && lpvObject == NULL) {
+        answer = (LONG) size;
+    } else if (size != 0 && cbBuffer > 0) {
+        uint32_t copied = (uint32_t) cbBuffer < size ? (uint32_t) cbBuffer : size;
+
+        answer = process_copy_out(lpvObject, description, copied) ? (LONG) copied : 0;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor)
 {
     GuiCall call;

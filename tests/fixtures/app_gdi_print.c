@@ -66,6 +66,39 @@ __declspec(dllimport) int __stdcall EndPage(void *hdc);
 __declspec(dllimport) int __stdcall EndDoc(void *hdc);
 __declspec(dllimport) int __stdcall AbortDoc(void *hdc);
 __declspec(dllimport) int __stdcall SetAbortProc(void *hdc, void *lpAbortProc);
+__declspec(dllimport) int __stdcall GetObjectA(void *hgdiobj, int cbBuffer, void *lpvObject);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) void *__stdcall CreatePen(int fnPenStyle, int nWidth,
+                                               unsigned long crColor);
+
+typedef struct
+{
+    long lfHeight;
+    long lfWidth;
+    long lfEscapement;
+    long lfOrientation;
+    long lfWeight;
+    unsigned char lfItalic;
+    unsigned char lfUnderline;
+    unsigned char lfStrikeOut;
+    unsigned char lfCharSet;
+    unsigned char lfOutPrecision;
+    unsigned char lfClipPrecision;
+    unsigned char lfQuality;
+    unsigned char lfPitchAndFamily;
+    char lfFaceName[32];
+} LOGFONTA;
+
+typedef struct
+{
+    unsigned int lopnStyle;
+    POINT lopnWidth;
+    unsigned long lopnColor;
+} LOGPEN;
+
+#define DEFAULT_GUI_FONT 17
+#define SYSTEM_FONT 13
+#define WHITE_BRUSH 0
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -135,6 +168,34 @@ static int check_printer(void *dc)
            answer[6] == SP_ERROR;
 }
 
+/*
+ * The dialog font as Windows 95 describes it (Q24FIND), a size asked with no
+ * buffer, a created pen read back, a brush's colour, and a handle that names
+ * nothing.
+ */
+static int check_objects(void)
+{
+    LOGFONTA font;
+    LOGPEN pen;
+    unsigned long brush[3];
+    int answer[5];
+    void *red;
+
+    CALL(answer[0] = GetObjectA(GetStockObject(DEFAULT_GUI_FONT), sizeof(font), &font));
+    CALL(answer[1] = GetObjectA(GetStockObject(SYSTEM_FONT), 0, 0));
+    CALL(red = CreatePen(0, 3, 0x0000FFUL));
+    CALL(answer[2] = GetObjectA(red, sizeof(pen), &pen));
+    CALL(answer[3] = GetObjectA(GetStockObject(WHITE_BRUSH), sizeof(brush), brush));
+    CALL(answer[4] = GetObjectA((void *) 0x1234, sizeof(pen), &pen));
+    DeleteObject(red);
+
+    return answer[0] == 60 && font.lfHeight == -11 && font.lfWeight == 400 &&
+           font.lfFaceName[0] == 'M' && font.lfFaceName[3] == 'S' && font.lfFaceName[13] == '\0' &&
+           answer[1] == 60 && answer[2] == 16 && pen.lopnStyle == 0 && pen.lopnWidth.x == 3 &&
+           pen.lopnColor == 0x0000FFUL && answer[3] == 12 && brush[0] == 0 &&
+           brush[1] == 0xFFFFFFUL && answer[4] == 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long bits = 0;
@@ -151,6 +212,9 @@ void mainCRTStartup(void)
     }
     if (check_printer(dc)) {
         bits |= APP_GDI_PRINT_PRINTER;
+    }
+    if (check_objects()) {
+        bits |= APP_GDI_PRINT_OBJECTS;
     }
     ReleaseDC(0, dc);
     if (stack_balanced) {

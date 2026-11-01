@@ -16,3 +16,6 @@ EndPage@4
 EndDoc@4
 AbortDoc@4
 SetAbortProc@8
+GetObjectA@12
+GetStockObject@4
+CreatePen@12

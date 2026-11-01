@@ -37,6 +37,14 @@ typedef struct
     long y;
 } POINT;
 
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -51,6 +59,12 @@ typedef struct
 #define GWL_EXSTYLE (-20)
 #define GWL_USERDATA (-21)
 #define EDIT_ID 42
+#define BUTTON_ID 43
+#define GW_HWNDFIRST 0
+#define GW_HWNDLAST 1
+#define GW_HWNDNEXT 2
+#define GW_HWNDPREV 3
+#define GW_CHILD 5
 #define ERROR_INVALID_WINDOW_HANDLE 1400UL
 #define ERROR_INVALID_INDEX 1413UL
 
@@ -91,9 +105,16 @@ __declspec(dllimport) long __stdcall TabbedTextOutA(void *hDC, int X, int Y, con
                                                    int nTabOrigin);
 __declspec(dllimport) void *__stdcall GetSystemMenu(void *hWnd, int bRevert);
 __declspec(dllimport) int __stdcall EndDialog(void *hDlg, int nResult);
+__declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall PtInRect(const RECT *lprc, POINT pt);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 
 static void *window;
 static void *edit;
+static void *button;
 static long subclassed_calls;
 static long original_procedure;
 
@@ -220,6 +241,56 @@ static int check_end_dialog(void)
            !EndDialog((void *) 0x1234, 1);
 }
 
+static int same_text(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+/*
+ * The classes' names as Windows 95 spells its own, cut to the buffer; the
+ * children in the order they were made; enabled and visible as their styles
+ * and their parents' say; and a rectangle's right and bottom edges outside it.
+ */
+static int check_queries(void)
+{
+    static const RECT rect = {10, 20, 30, 40};
+    POINT points[4] = {{10, 20}, {29, 39}, {30, 20}, {10, 40}};
+    char names[3][16];
+    int lengths[3];
+
+    lengths[0] = GetClassNameA(edit, names[0], sizeof(names[0]));
+    lengths[1] = GetClassNameA(button, names[1], 4);
+    lengths[2] = GetClassNameA(window, names[2], sizeof(names[2]));
+    int named = lengths[0] == 4 && same_text(names[0], "Edit") && lengths[1] == 3 &&
+                same_text(names[1], "But") && lengths[2] == 11 &&
+                same_text(names[2], "F95_WINDOWS") &&
+                GetClassNameA((void *) 0x1234, names[0], sizeof(names[0])) == 0;
+
+    int family = GetWindow(window, GW_CHILD) == edit && GetWindow(edit, GW_HWNDNEXT) == button &&
+                 GetWindow(button, GW_HWNDNEXT) == 0 && GetWindow(button, GW_HWNDPREV) == edit &&
+                 GetWindow(button, GW_HWNDFIRST) == edit && GetWindow(edit, GW_HWNDLAST) == button &&
+                 GetWindow(edit, GW_CHILD) == 0 && GetWindow((void *) 0x1234, GW_CHILD) == 0;
+
+    int enabled = IsWindowEnabled(edit) && !EnableWindow(button, 0) && !IsWindowEnabled(button) &&
+                  EnableWindow(button, 1) && IsWindowEnabled(button) &&
+                  !IsWindowEnabled((void *) 0x1234);
+
+    int visible = IsWindowVisible(window) && IsWindowVisible(edit) && !IsWindowVisible(button);
+    ShowWindow(window, 0);
+    visible = visible && !IsWindowVisible(edit) && !IsWindowVisible((void *) 0x1234);
+    ShowWindow(window, SW_SHOW);
+
+    int inside = PtInRect(&rect, points[0]) && PtInRect(&rect, points[1]) &&
+                 !PtInRect(&rect, points[2]) && !PtInRect(&rect, points[3]) &&
+                 !PtInRect((const RECT *) 0x1000, points[0]);
+
+    return named && family && enabled && visible && inside;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -241,9 +312,15 @@ void mainCRTStartup(void)
                              0, 0, GetModuleHandleA(0), 0);
     edit = CreateWindowExA(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 10, 10, 100, 24,
                            window, (void *) EDIT_ID, GetModuleHandleA(0), 0);
+    button = CreateWindowExA(0, "BUTTON", "b", WS_CHILD, 10, 40, 100, 24, window,
+                             (void *) BUTTON_ID, GetModuleHandleA(0), 0);
 
-    if (window != 0 && edit != 0) {
+    if (window != 0 && edit != 0 && button != 0) {
         ShowWindow(window, SW_SHOW);
+
+        if (check_queries()) {
+            bits |= APP_USER_WINDOWS_QUERIES;
+        }
 
         if (check_longs()) {
             bits |= APP_USER_WINDOWS_LONGS;

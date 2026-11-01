@@ -20,3 +20,9 @@ SetForegroundWindow@4
 TabbedTextOutA@32
 GetSystemMenu@8
 EndDialog@8
+GetClassNameA@12
+GetWindow@8
+IsWindowEnabled@4
+IsWindowVisible@4
+PtInRect@12
+EnableWindow@8

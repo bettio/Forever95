@@ -145,6 +145,23 @@ uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid);
  */
 uint32_t gui_gdi_live(const GuiGdiObjects *objects);
 
+/* GetObjectA's answers, laid out as LOGPEN, LOGBRUSH and LOGFONTA are. */
+#define GUI_LOGPEN_SIZE 16U
+#define GUI_LOGBRUSH_SIZE 12U
+#define GUI_LOGFONT_SIZE 60U
+#define GUI_LOGFONT_FACE_SIZE 32U
+#define GUI_GDI_DESCRIPTION_SIZE GUI_LOGFONT_SIZE
+
+/**
+ * @brief An object described as GetObjectA describes it
+ *
+ * @param out Room for GUI_GDI_DESCRIPTION_SIZE bytes, little-endian as the
+ * program reads them
+ * @return How many bytes the description takes, or 0 for a handle that names
+ * no pen, brush or font
+ */
+uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t *out);
+
 #ifdef __cplusplus
 }
 #endif

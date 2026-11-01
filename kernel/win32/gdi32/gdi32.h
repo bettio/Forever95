@@ -108,7 +108,8 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
     X(SetWindowExtEx)                                                                              \
     X(SetMapMode)                                                                                  \
     X(EndDoc)                                                                                      \
-    X(SetViewportExtEx)
+    X(SetViewportExtEx)                                                                            \
+    X(GetObjectA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -153,6 +154,7 @@ LONG WINAPI g32_StartPage(DWORD hdc);
 LONG WINAPI g32_EndPage(DWORD hdc);
 LONG WINAPI g32_AbortDoc(DWORD hdc);
 LONG WINAPI g32_SetAbortProc(DWORD hdc, DWORD lpAbortProc);
+LONG WINAPI g32_GetObjectA(DWORD hgdiobj, LONG cbBuffer, void *lpvObject);
 
 #ifdef __cplusplus
 }
