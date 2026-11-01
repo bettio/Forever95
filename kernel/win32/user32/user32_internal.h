@@ -418,6 +418,15 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
 void user32_message_box_to_front(const GuiCall *call, uint32_t owner);
 
 /**
+ * @brief The whole text a message box's text control draws, past its title's
+ *        128 bytes.
+ *
+ * @param hwnd A window.
+ * @return The box's laid-out text, or NULL when hwnd is not a box's text.
+ */
+const char *user32_message_box_text(uint32_t hwnd);
+
+/**
  * @brief ShowWindow's showing, for a window the kernel made
  */
 void user32_show(const GuiCall *call, uint32_t hwnd);

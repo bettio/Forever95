@@ -5915,7 +5915,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_about
         SOURCE app_gui_about.c
         DEF kernel32_gui.def
-        LIBRARIES user32_about.def shell32_about.def
+        LIBRARIES user32_about.def shell32_about.def gdi32_about.def
         PROFILE minimal
         OUT_VARIABLE gui_about_fixture)
 
@@ -5932,6 +5932,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_about_enter PASS"
             "CHECK: gui_about_owner PASS"
             "CHECK: gui_about_dialog_class PASS"
+            "CHECK: gui_about_long_text PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

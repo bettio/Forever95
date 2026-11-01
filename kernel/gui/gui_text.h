@@ -207,6 +207,20 @@ void gui_text_word_at(const GuiText *text, const GuiTextLayout *layout, uint32_t
  */
 uint32_t gui_text_formatted_length(const GuiText *text, const GuiTextLayout *layout);
 
+/**
+ * @brief Copies a message's text, breaking each line longer than a limit
+ *
+ * A line is broken at its last space before the limit, which becomes the
+ * line feed, or where it reaches the limit if it has no space. A text longer
+ * than out holds is cut. out is always terminated.
+ *
+ * @param out Where the text goes.
+ * @param out_size The size of out, at least 2.
+ * @param text The text, terminated.
+ * @param limit The most characters a line may have, at least 1.
+ */
+void gui_text_break_lines(char *out, uint32_t out_size, const char *text, uint32_t limit);
+
 #ifdef __cplusplus
 }
 #endif

@@ -581,6 +581,7 @@
 #define APP_GUI_ABOUT_ENTER 0x0004
 #define APP_GUI_ABOUT_OWNER 0x0008
 #define APP_GUI_ABOUT_DIALOG_CLASS 0x0010
+#define APP_GUI_ABOUT_LONG_TEXT 0x0020
 
 /* gui.strings, one bit per check the USER32 strings program makes (NP1). */
 #define APP_USER_STRINGS_CHAR_STEPS 0x0001

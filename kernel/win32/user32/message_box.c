@@ -10,6 +10,7 @@
 #include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_metrics.h"
+#include "gui_text.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
@@ -27,6 +28,12 @@
  * The layout follows what Q21MBOX measured, in pixels, for Windows 95's
  * font; this font's text is narrower or wider, so the box is sized for it
  * (PROVISIONAL). Icons take their place but are not drawn (PROVISIONAL).
+ *
+ * The text is the box's own, not its STATIC's 128-byte title: a program's
+ * messages run longer (Notepad's "Not enough memory" is 140 bytes). A line
+ * wider than five eighths of the screen is broken at its last space before
+ * that width (PROVISIONAL: Q21MBOX measured only lines broken by the
+ * program), and a text longer than the box keeps is cut.
  */
 
 #define MB_TYPEMASK 0x000FU
@@ -76,7 +83,9 @@
 #define TEXT_SLACK 8
 #define TEXT_BOX_RIGHT 10
 
-#define MESSAGE_BOX_TEXT_SIZE GUI_WINDOW_TITLE_SIZE
+#define MESSAGE_BOX_TEXT_SIZE 1024U
+/* The widest a line may be before it is broken, in pixels. */
+#define MESSAGE_BOX_LINE_LIMIT (GUI_SCREEN_WIDTH * 5 / 8)
 #define MESSAGE_BOX_CAPTION_SIZE 64U
 #define MESSAGE_BOX_BUTTONS 3U
 /* Boxes can open over boxes, one per nesting. */
@@ -93,6 +102,8 @@ typedef struct MessageBoxState
     bool lone_ok;
     bool done;
     uint32_t answer;
+    /* The text as laid out, broken into lines. */
+    char text[MESSAGE_BOX_TEXT_SIZE];
 } MessageBoxState;
 
 static MessageBoxState boxes[MESSAGE_BOX_DEPTH];
@@ -177,6 +188,20 @@ static void measure(const char *text, uint32_t *lines_out, uint32_t *widest_out)
     *widest_out = widest;
 }
 
+/* The text a message box's text control draws, or NULL for any other window. */
+const char *user32_message_box_text(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->id != MESSAGE_BOX_TEXT_ID) {
+        return NULL;
+    }
+
+    const MessageBoxState *state = state_of(window->parent);
+
+    return state != NULL ? state->text : NULL;
+}
+
 static uint32_t create_child(const GuiCall *call, uint32_t box, const char *class_name,
                              uint32_t style, RECT rect, uint32_t id, const char *text)
 {
@@ -213,6 +238,9 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
     uint32_t lines;
     uint32_t widest;
 
+    gui_text_break_lines(state->text, sizeof(state->text), text,
+                         MESSAGE_BOX_LINE_LIMIT / gfx_font_system()->width);
+    text = state->text;
     measure(text, &lines, &widest);
 
     int32_t text_left = icon ? ICON_TEXT_LEFT : MARGIN;
@@ -431,7 +459,8 @@ LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaptio
 
     text[0] = '\0';
     memcpy(caption, "Error", sizeof("Error"));
-    if (lpText != NULL && process_user_string(text, sizeof(text), lpText) != UserAccessOk) {
+    /* A text longer than the box keeps is shown cut. */
+    if (lpText != NULL && process_user_string(text, sizeof(text), lpText) == UserAccessFault) {
         text[0] = '\0';
     }
     if (lpCaption != NULL &&

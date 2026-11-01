@@ -253,8 +253,29 @@ static void test_limit(void)
                     text.length == 84);
 }
 
+static void test_break_lines(void)
+{
+    char out[32];
+
+    gui_text_break_lines(out, sizeof(out), "one two three", 8);
+    host_expect("break: at the last space", strcmp(out, "one two\nthree") == 0);
+
+    gui_text_break_lines(out, sizeof(out), "one two", 7);
+    host_expect("break: a line at the limit stays", strcmp(out, "one two") == 0);
+
+    gui_text_break_lines(out, sizeof(out), "abcdefgh", 3);
+    host_expect("break: no space, at the limit", strcmp(out, "abc\ndef\ngh") == 0);
+
+    gui_text_break_lines(out, sizeof(out), "ab cd\nef gh ij", 5);
+    host_expect("break: the program's own line feeds count", strcmp(out, "ab cd\nef gh\nij") == 0);
+
+    gui_text_break_lines(out, 8, "abcdefghijk", 20);
+    host_expect("break: cut to fit", strcmp(out, "abcdef") == 0);
+}
+
 void test_gui_text(void)
 {
+    test_break_lines();
     test_t1_lines();
     test_columns();
     test_words();

@@ -11,7 +11,11 @@
  * queued before its box is up, and reaches the box's button once the box has
  * the focus. ShellAboutA answers TRUE once closed, Esc answers IDCANCEL, Enter
  * the default button, and the owner has the foreground back afterwards. The
- * boxes' class, #32770, answers to its atom, 32770, as Windows 95's does. One
+ * boxes' class, #32770, answers to its atom, 32770, as Windows 95's does. A
+ * text longer than a window title, one line as Notepad's are, is laid out
+ * over several lines: the owner's timer, which the box's loop dispatches,
+ * measures the box's text control while it is up, reads its last line's
+ * pixels for ink, and then answers it. One
  * bit per rule that held, with the app_checks signature (ADR-029).
  */
 
@@ -44,6 +48,22 @@ typedef struct
 #define SCAN_ESCAPE 0x01
 #define KEYEVENTF_KEYUP 0x0002U
 #define DIALOG_ATOM 32770UL
+#define WM_TIMER 0x0113U
+#define MESSAGE_BOX_TEXT_ID 0xFFFF
+#define LONG_TEXT_TIMER 1U
+/* Three lines of 13 pixels and two over, as the text's control is made. */
+#define LONG_TEXT_MIN_HEIGHT 41
+#define LINE_HEIGHT 13
+/* The text's background: COLOR_BTNFACE, as GetPixel answers it. */
+#define FACE_COLOR 0x00C0C0C0UL
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -65,19 +85,72 @@ __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
                                                 const char *lpCaption, unsigned int uType);
 __declspec(dllimport) int __stdcall GetClassInfoA(void *hInstance, const char *lpClassName,
                                                   WNDCLASSA *lpWndClass);
+__declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int nIDEvent,
+                                                      unsigned int uElapse, void *lpTimerFunc);
+__declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
+__declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) int __stdcall ShellAboutA(void *hWnd, const char *szApp,
                                                 const char *szOtherStuff, void *hIcon);
 
-static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
-                                  long lparam)
+static const char long_text[] =
+    "This text is longer than a window title can hold, and it is one line, as a program's "
+    "own messages often are: the box has to lay it out over several lines of its own and "
+    "show all of it, the last words included, rather than leave its text control empty.";
+
+static volatile unsigned long long_text_height;
+static volatile unsigned long long_text_last_ink;
+
+/* How many pixels of the last line's band are not the background. */
+static unsigned long last_line_ink(void *text, long width, long height)
 {
-    return DefWindowProcA(hwnd, message, wparam, lparam);
+    void *hdc = GetDC(text);
+    unsigned long ink = 0;
+    long x;
+    long y;
+
+    if (hdc == 0) {
+        return 0;
+    }
+    for (y = height - LINE_HEIGHT - 2; y < height; y++) {
+        for (x = 0; x < width; x++) {
+            if (GetPixel(hdc, (int) x, (int) y) != FACE_COLOR) {
+                ink++;
+            }
+        }
+    }
+    ReleaseDC(text, hdc);
+
+    return ink;
 }
 
 static void press(unsigned char vk, unsigned char scan)
 {
     keybd_event(vk, scan, 0, 0);
     keybd_event(vk, scan, KEYEVENTF_KEYUP, 0);
+}
+
+static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    if (message == WM_TIMER && wparam == LONG_TEXT_TIMER) {
+        void *text = GetDlgItem(GetActiveWindow(), MESSAGE_BOX_TEXT_ID);
+        RECT rect;
+
+        KillTimer(hwnd, LONG_TEXT_TIMER);
+        if (text != 0 && GetWindowRect(text, &rect) != 0) {
+            long_text_height = (unsigned long) (rect.bottom - rect.top);
+            long_text_last_ink =
+                last_line_ink(text, rect.right - rect.left, rect.bottom - rect.top);
+        }
+        press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
 void mainCRTStartup(void)
@@ -117,6 +190,12 @@ void mainCRTStartup(void)
         press(VK_RETURN, SCAN_RETURN);
         if (MessageBoxA(window, "Two\nlines", 0, MB_YESNO) == IDYES) {
             bits |= APP_GUI_ABOUT_ENTER;
+        }
+
+        SetTimer(window, LONG_TEXT_TIMER, 10, 0);
+        if (MessageBoxA(window, long_text, "Long", 0) == 1 &&
+            long_text_height >= LONG_TEXT_MIN_HEIGHT && long_text_last_ink != 0) {
+            bits |= APP_GUI_ABOUT_LONG_TEXT;
         }
 
         if (GetActiveWindow() == window) {

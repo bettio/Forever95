@@ -9,3 +9,9 @@ GetActiveWindow@0
 keybd_event@16
 MessageBoxA@16
 GetClassInfoA@12
+SetTimer@16
+KillTimer@8
+GetDlgItem@8
+GetWindowRect@8
+GetDC@4
+ReleaseDC@8

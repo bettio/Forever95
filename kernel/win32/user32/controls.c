@@ -162,7 +162,11 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     gui_paint_fill(surface, &visible, window->client, fill);
 
     /* A line each up to a line feed, 13 pixels apart, as a message box's text is (Q21MBOX). */
-    const char *line = window->title;
+    const char *line = user32_message_box_text(hwnd);
+
+    if (line == NULL) {
+        line = window->title;
+    }
     int32_t y = window->client.top;
 
     for (;;) {
