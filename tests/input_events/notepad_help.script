@@ -1,0 +1,5 @@
+# Windows 95's Notepad's F1: the help box says help is not available and is
+# answered with Space; what is typed afterwards goes into the text box.
+tap f1
+tap spc
+tap a

@@ -1,0 +1,38 @@
+# Windows 95's Notepad's Edit commands from the keyboard and its menu:
+# "one" typed and taken back with Ctrl+Z; "two" typed, taken back with
+# Alt+Backspace and put back with it again; " three" after it; then Edit >
+# Select All and Delete, which Ctrl+Z undoes, and "." at the end. Edit is
+# at 57,31 on the menu bar and Select All at 90,154 in its popup. From the
+# middle of the screen, 320,240.
+tap o
+tap n
+tap e
+down ctrl
+tap z
+up ctrl
+tap t
+tap w
+tap o
+down alt
+tap backspace
+up alt
+down alt
+tap backspace
+up alt
+tap end
+tap spc
+tap t
+tap h
+tap r
+tap e
+tap e
+move -263 -209
+click left
+move 33 123
+click left
+tap delete
+down ctrl
+tap z
+tap end
+up ctrl
+tap dot

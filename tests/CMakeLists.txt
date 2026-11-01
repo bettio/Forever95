@@ -4627,6 +4627,102 @@ if(FOREVER95_GUI)
                 "TEST_RESULT: PASS"
             REJECT ${FOREVER95_W95T_REJECT})
 
+        # Notepad's own commands (NP5). Time/Date on a clock the test sets;
+        # Undo by Ctrl+Z and Alt+Backspace, Select All from the menu, Delete;
+        # File > New and File > Exit with the save prompt answered Cancel,
+        # Yes (whose Save As box is cancelled, so the text stays) and No; and
+        # F1, whose help box is answered before typing goes on.
+        set(notepad_answered_tests
+            time "RTC 2026-10-31T13:05:09" "1:05 PM 10/31/26"
+            edit - "two three."
+            new - "keep1"
+            new_no - "fresh"
+            help - "a")
+        while(notepad_answered_tests)
+            list(POP_FRONT notepad_answered_tests test_name test_rtc test_text)
+            set(test_rtc_args "")
+            if(NOT test_rtc STREQUAL "-")
+                separate_arguments(test_rtc_args UNIX_COMMAND "${test_rtc}")
+            endif()
+            forever95_add_qemu_test(
+                NAME gui.notepad_${test_name}
+                SUITE gui.notepad
+                DIRECT
+                APP "${FOREVER95_NOTEPAD_EXE}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_${test_name}.script"
+                ${test_rtc_args}
+                TIMEOUT 30
+                LABELS "gui;input;notepad"
+                EXPECT
+                    "INPUT_READY:"
+                    "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                    "GUI_CHILD_TEXT: id=0000000F text=${test_text}"
+                    "CHECK: click_program_exited PASS"
+                    "APP_EXIT: 0"
+                    "CHECK: gui_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT ${FOREVER95_W95T_REJECT})
+        endwhile()
+
+        # File > Exit: Yes keeps Notepad up (its Save As box is cancelled),
+        # No ends it.
+        forever95_add_qemu_test(
+            NAME gui.notepad_exit
+            SUITE gui.close
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_exit.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "CHECK: close_program_exited PASS"
+                "CHECK: close_no_window_left PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+
+        # Notepad as a person leaves it: a line, Enter, the time and date.
+        # The frame was looked at before it was pinned.
+        set(FOREVER95_SCENE_NOTEPAD_FINAL_SHA256
+            "75142792519058b35fbf631be1fa40a2c455cdd47aa2e35797e3a194bef3f057")
+        set(notepad_final "GUI_CHILD_TEXT: id=0000000F text=Notes~^1:05 PM 10/31/26")
+
+        forever95_add_qemu_test(
+            NAME gui.notepad_final
+            SUITE gui.notepad_final
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_final.script"
+            RTC 2026-10-31T13:05:09
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                "${notepad_final}"
+                "GUI_FRAME_HASH: scene=notepad_final fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_NOTEPAD_FINAL_SHA256}"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+        forever95_add_qemu_test(
+            NAME gui.notepad_final_screendump
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_final.script"
+            SCREENDUMP "${FOREVER95_SCENE_NOTEPAD_FINAL_SHA256}"
+            RTC 2026-10-31T13:05:09
+            TIMEOUT 30
+            LABELS "gui;gfx;input;notepad"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "${notepad_final}"
+                "GUI_FRAME_READY: scene=notepad_final"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
+
         # The clipboard between two programs: Notepad, then the Calculator
         # over its corner; 42 copied in the Calculator and pasted in Notepad,
         # as the Calculator copies it: its display without the decimal point.

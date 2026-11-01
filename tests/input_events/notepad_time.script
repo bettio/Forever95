@@ -1,0 +1,4 @@
+# Windows 95's Notepad's Time/Date (F5), on a clock the test sets to
+# 2026-10-31 13:05:09: the time and the date go in where the caret is, in
+# the one locale's short formats.
+tap f5

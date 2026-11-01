@@ -1,0 +1,9 @@
+# Windows 95's Notepad as a person leaves it: a line typed, Enter, and the
+# time and date from F5, on a clock the test sets to 2026-10-31 13:05:09.
+tap shift n
+tap o
+tap t
+tap e
+tap s
+tap ret
+tap f5

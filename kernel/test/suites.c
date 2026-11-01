@@ -223,6 +223,9 @@
 #define MEMO_SCROLL_EDIT_ID 15U
 #define GUI_NOTEPAD_SCROLL_SUITE "gui.notepad_scroll"
 #define GUI_NOTEPAD_CALC_SUITE "gui.notepad_calc"
+#define GUI_NOTEPAD_FINAL_SUITE "gui.notepad_final"
+#define GUI_NOTEPAD_FINAL_SCREENDUMP_SUITE "gui.notepad_final_screendump"
+#define GUI_NOTEPAD_FINAL_SCENE "notepad_final"
 #define GUI_NOTEPAD_SCROLL_SCREENDUMP_SUITE "gui.notepad_scroll_screendump"
 #define GUI_NOTEPAD_SCROLL_SCENE "notepad_scroll"
 /* Notepad's text box, the one child of its window. */
@@ -7365,6 +7368,11 @@ void suites_run(const char *name, const SuiteContext *context)
                strcmp(name, GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE) == 0) {
         run_gui_input_answered(context, GUI_NOTEPAD_WRAP_SCENE,
                                strcmp(name, GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE) == 0,
+                               NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
+    } else if (strcmp(name, GUI_NOTEPAD_FINAL_SUITE) == 0 ||
+               strcmp(name, GUI_NOTEPAD_FINAL_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_NOTEPAD_FINAL_SCENE,
+                               strcmp(name, GUI_NOTEPAD_FINAL_SCREENDUMP_SUITE) == 0,
                                NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
     } else if (strcmp(name, GUI_MEMO_SCROLL_SUITE) == 0 ||
                strcmp(name, GUI_MEMO_SCROLL_SCREENDUMP_SUITE) == 0) {
