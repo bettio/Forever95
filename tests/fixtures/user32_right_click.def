@@ -12,3 +12,5 @@ GetKeyState@4
 ClientToScreen@8
 GetWindowRect@8
 mouse_event@20
+keybd_event@16
+TranslateMessage@4

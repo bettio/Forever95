@@ -5904,6 +5904,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: right_click_double PASS"
             "CHECK: right_click_child PASS"
             "CHECK: right_click_non_client PASS"
+            "CHECK: right_click_context PASS"
+            "CHECK: right_click_context_child PASS"
+            "CHECK: right_click_context_only PASS"
+            "CHECK: right_click_context_keys PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

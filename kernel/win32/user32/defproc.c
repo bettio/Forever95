@@ -338,6 +338,11 @@ static void on_nc_double_click(const GuiCall *call, uint32_t hwnd, uint32_t hit,
 static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                           uint32_t lparam)
 {
+    /* Shift+F10 asks the window for its context menu, from the keyboard (Q26RBTN, keys_a). */
+    if (wparam == VK_F10 && (user32_desktop()->key_state[VK_SHIFT] & GUI_KEY_DOWN) != 0) {
+        user32_send(call, window->hwnd, WM_CONTEXTMENU, window->hwnd, CONTEXT_FROM_KEYBOARD, NULL);
+        return;
+    }
     if (wparam != VK_F4 || (lparam & GUI_KEY_CONTEXT) == 0) {
         return;
     }
@@ -434,6 +439,49 @@ static uint32_t ask_parent(const GuiCall *call, const GuiWindow *window, uint32_
     }
 
     return answer;
+}
+
+/*
+ * A right button let go in a client asks the window for its context menu,
+ * at the point on the screen (Q26RBTN, client_r); the middle button asks for
+ * nothing. A child's request goes on to its parent unchanged, still naming
+ * the child (child_r). A top-level window shows none; its caption's would be
+ * the system menu, which is not built (PROVISIONAL).
+ */
+static void on_rbuttonup(const GuiCall *call, const GuiWindow *window, uint32_t lparam)
+{
+    int32_t x = window->client.left + (int16_t) (lparam & 0xFFFFU);
+    int32_t y = window->client.top + (int16_t) (lparam >> 16);
+
+    user32_send(call, window->hwnd, WM_CONTEXTMENU, window->hwnd, pack(x, y), NULL);
+}
+
+/*
+ * A right press on the caption or its icon asks for the context menu at once,
+ * after a capture change that names no window (Q26RBTN, caption_r). A press
+ * on a border asks for nothing (border_r).
+ */
+static void on_ncrbuttondown(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    if (wparam != HTCAPTION && wparam != HTSYSMENU) {
+        return;
+    }
+
+    user32_send(call, hwnd, WM_CAPTURECHANGED, 0, 0, NULL);
+    user32_send(call, hwnd, WM_CONTEXTMENU, hwnd, lparam, NULL);
+}
+
+/* The Applications key asks too, once let go, by a posted request (Q26RBTN, apps_a). */
+static void on_keyup(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
+{
+    if (wparam != VK_APPS) {
+        return;
+    }
+
+    const GuiPointer *pointer = &user32_desktop()->pointer;
+    MSG request = {hwnd, WM_CONTEXTMENU, hwnd, CONTEXT_FROM_KEYBOARD, 0, {pointer->x, pointer->y}};
+
+    (void) user32_post(call, &request);
 }
 
 /*
@@ -555,6 +603,18 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         break;
     case WM_NCLBUTTONDBLCLK:
         on_nc_double_click(call, hwnd, wparam, lparam);
+        break;
+    case WM_RBUTTONUP:
+        on_rbuttonup(call, window, lparam);
+        break;
+    case WM_NCRBUTTONDOWN:
+        on_ncrbuttondown(call, hwnd, wparam, lparam);
+        break;
+    case WM_CONTEXTMENU:
+        (void) ask_parent(call, window, message, wparam, lparam);
+        break;
+    case WM_KEYUP:
+        on_keyup(call, hwnd, wparam);
         break;
     case WM_SYSCOMMAND:
         on_syscommand(call, hwnd, wparam, lparam);

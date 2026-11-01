@@ -20,7 +20,12 @@
  *   - a right click on the child: WM_PARENTNOTIFY and WM_MOUSEACTIVATE name
  *     WM_RBUTTONDOWN;
  *   - a right click on the left border: NCRBUTTONDOWN and NCRBUTTONUP with
- *     HTLEFT.
+ *     HTLEFT;
+ *   - DefWindowProcA's WM_CONTEXTMENU: one after each right release in the
+ *     client, at the screen point; the child's request also reaches the
+ *     window, still naming the child; none for the middle button or the
+ *     border; Shift+F10 sends one with -1, and the Applications key posts
+ *     one.
  * The clicks are all queued before the message loop runs; a timer, which
  * comes after every input record, ends it.
  */
@@ -89,6 +94,11 @@ typedef struct
 #define MK_MBUTTON 0x0010U
 #define VK_RBUTTON 0x02
 #define VK_MBUTTON 0x04
+#define VK_SHIFT 0x10
+#define VK_F10 0x79
+#define VK_APPS 0x5D
+#define KEYEVENTF_EXTENDEDKEY 0x0001UL
+#define KEYEVENTF_KEYUP 0x0002UL
 #define HTLEFT 10U
 #define MOUSEEVENTF_MOVE 0x0001UL
 #define MOUSEEVENTF_LEFTDOWN 0x0002UL
@@ -123,6 +133,9 @@ __declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int n
 __declspec(dllimport) short __stdcall GetKeyState(int nVirtKey);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
+__declspec(dllimport) int __stdcall TranslateMessage(const MSG *lpMsg);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
@@ -264,7 +277,55 @@ static const Entry *first(unsigned int message, unsigned int wparam)
     return 0;
 }
 
-static unsigned long check_buttons(void)
+/* @p screen is where the window's client starts on the screen. */
+static unsigned long check_context(POINT screen)
+{
+    Entry wanted[4];
+    unsigned long bits = 0;
+    int keyboard = 0;
+    int index;
+
+    wanted[0].who = 0;
+    wanted[0].message = WM_RBUTTONUP;
+    wanted[0].wparam = 0;
+    wanted[0].lparam = pack(250, 180);
+    wanted[1].who = 0;
+    wanted[1].message = WM_CONTEXTMENU;
+    wanted[1].wparam = (unsigned int) window;
+    wanted[1].lparam = pack(screen.x + 250, screen.y + 180);
+    if (has(wanted, 2)) {
+        bits |= APP_RIGHT_CLICK_CONTEXT;
+    }
+
+    wanted[0].who = 1;
+    wanted[0].message = WM_CONTEXTMENU;
+    wanted[0].wparam = (unsigned int) child;
+    wanted[0].lparam = pack(screen.x + 220 + 1 + 50, screen.y + 10 + 1 + 30);
+    wanted[1] = wanted[0];
+    wanted[1].who = 0;
+    if (has(wanted, 2)) {
+        bits |= APP_RIGHT_CLICK_CONTEXT_CHILD;
+    }
+
+    /* Five right releases in clients, the child's told twice; the keyboard's two come after. */
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == WM_CONTEXTMENU &&
+            log_entries[index].lparam == (long) 0xFFFFFFFFUL && log_entries[index].who == 0 &&
+            log_entries[index].wparam == (unsigned int) window) {
+            keyboard++;
+        }
+    }
+    if (count_of(WM_CONTEXTMENU) == 6 + keyboard) {
+        bits |= APP_RIGHT_CLICK_CONTEXT_ONLY;
+    }
+    if (keyboard == 2) {
+        bits |= APP_RIGHT_CLICK_CONTEXT_KEYS;
+    }
+
+    return bits;
+}
+
+static unsigned long check_buttons(POINT screen)
 {
     static const Entry right_click[] = {
         {0, WM_RBUTTONDOWN, MK_RBUTTON, 0, 0, 0},
@@ -343,7 +404,7 @@ static unsigned long check_buttons(void)
         }
     }
 
-    return bits;
+    return bits | check_context(screen);
 }
 
 void mainCRTStartup(void)
@@ -351,6 +412,7 @@ void mainCRTStartup(void)
     WNDCLASSA window_class;
     MSG message;
     RECT rect;
+    POINT origin;
     unsigned long bits;
 
     window_class.style = CS_DBLCLKS;
@@ -384,13 +446,23 @@ void mainCRTStartup(void)
     right(child, 50, 30);
     GetWindowRect(window, &rect);
     right(0, rect.left + 1, rect.top + 120);
+    keybd_event(VK_SHIFT, 0x2A, 0, 0);
+    keybd_event(VK_F10, 0x44, 0, 0);
+    keybd_event(VK_F10, 0x44, KEYEVENTF_KEYUP, 0);
+    keybd_event(VK_SHIFT, 0x2A, KEYEVENTF_KEYUP, 0);
+    keybd_event(VK_APPS, 0x5D, KEYEVENTF_EXTENDEDKEY, 0);
+    keybd_event(VK_APPS, 0x5D, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
     SetTimer(window, END_TIMER, END_MS, 0);
 
     while (!finished && GetMessageA(&message, 0, 0, 0) > 0) {
+        TranslateMessage(&message);
         DispatchMessageA(&message);
     }
 
-    bits = check_buttons();
+    origin.x = 0;
+    origin.y = 0;
+    ClientToScreen(window, &origin);
+    bits = check_buttons(origin);
     DestroyWindow(window);
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

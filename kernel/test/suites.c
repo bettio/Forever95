@@ -5999,6 +5999,10 @@ static const StatusCheck gui_right_click_checks[] = {
     {"right_click_double", APP_RIGHT_CLICK_DOUBLE},
     {"right_click_child", APP_RIGHT_CLICK_CHILD},
     {"right_click_non_client", APP_RIGHT_CLICK_NON_CLIENT},
+    {"right_click_context", APP_RIGHT_CLICK_CONTEXT},
+    {"right_click_context_child", APP_RIGHT_CLICK_CONTEXT_CHILD},
+    {"right_click_context_only", APP_RIGHT_CLICK_CONTEXT_ONLY},
+    {"right_click_context_keys", APP_RIGHT_CLICK_CONTEXT_KEYS},
 };
 
 #define GUI_RIGHT_CLICK_CHECKS_LEN                                                                 \
