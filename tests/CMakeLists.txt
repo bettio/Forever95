@@ -5078,9 +5078,7 @@ if(FOREVER95_GUI)
     # box a replacement that runs past the right edge only in the wider
     # font. Left out as unexplained (PROVISIONAL):
     # - a box created visible over its parent, where Windows 95 erased the
-    #   parent at once, and the focus going back and forth three times
-    #   between a destroyed box and its parent, whose WM_SETFOCUS gives it
-    #   back (wrap_command, bar_pixels);
+    #   parent at once (wrap_command, bar_pixels);
     # - a pointer move Windows 95 made up over the box's bar after a redraw
     #   (redraw_on, bar_pixels);
     # - how often a box just created asks for its colours before its first
@@ -5093,7 +5091,7 @@ if(FOREVER95_GUI)
         SKIP "\\|QUERYNEWPALETTE\\|" "\\|px\\|" "\\|font" "\\|caret\\|" "\\|0118\\|"
              "\\|scroll\\|" "\\|pt=" "\\|raw\\|"
              "\\|(line|lines|soft|fmtlen|text)\\|at=wrap"
-             "\\|(wrap_command|bar_pixels)\\|[0-9]+\\|[SR]\\|(SETFOCUS|KILLFOCUS|ERASEBKGND|COMMAND)\\|"
+             "\\|(wrap_command|bar_pixels)\\|[0-9]+\\|[SR]\\|ERASEBKGND\\|"
              "\\|(redraw_on|bar_pixels)\\|[0-9]+\\|[SR]\\|SETCURSOR\\|"
              "\\|bar_pixels\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT)\\|"
              "\\|handle\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT|COMMAND)\\|"

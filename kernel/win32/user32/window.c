@@ -376,15 +376,69 @@ static bool overlapped(const GuiWindow *window, RECT gone)
  * hears of it when it next looks for a message (PROVISIONAL: never measured
  * across threads).
  */
+/* Whether @p focus is @p hwnd or one of its children's, however deep. */
+static bool focus_within(uint32_t hwnd, uint32_t focus)
+{
+    for (uint32_t at = focus; at != 0;) {
+        const GuiWindow *window = user32_window(at);
+
+        if (window == NULL) {
+            return false;
+        }
+        if (at == hwnd) {
+            return true;
+        }
+        at = window->parent;
+    }
+
+    return false;
+}
+
+/*
+ * A child going with the focus in it hands the focus to its parent, which
+ * is told WM_SETFOCUS naming the child. A parent that gives it straight
+ * back (Notepad's does, to the box it is replacing) gets it again, three
+ * rounds in all, after which the focus is dropped with nobody told
+ * (Q22MEMO, wrap_command).
+ */
+#define FOCUS_HAND_BACK_ROUNDS 3U
+
+static void hand_on_focus(const GuiCall *call, uint32_t hwnd)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t parent = window != NULL ? window->parent : 0;
+
+    if (!focus_within(hwnd, state->focus)) {
+        return;
+    }
+    if (parent == 0 || owner_tid_of(parent) != call->context.tid) {
+        uint32_t focus = state->focus;
+
+        state->focus = 0;
+        user32_send(call, focus, WM_KILLFOCUS, 0, 0, NULL);
+        return;
+    }
+
+    for (uint32_t round = 0; round < FOCUS_HAND_BACK_ROUNDS; round++) {
+        uint32_t focus = state->focus;
+
+        state->focus = parent;
+        user32_send(call, focus, WM_KILLFOCUS, parent, 0, NULL);
+        user32_send(call, parent, WM_SETFOCUS, focus, 0, NULL);
+        if (!focus_within(hwnd, state->focus)) {
+            return;
+        }
+    }
+    state->focus = 0;
+}
+
 static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
 
     if (state->active != hwnd) {
-        if (state->focus == hwnd) {
-            state->focus = 0;
-            user32_send(call, hwnd, WM_KILLFOCUS, 0, 0, NULL);
-        }
+        hand_on_focus(call, hwnd);
         return;
     }
 
