@@ -5994,6 +5994,7 @@ static const StatusCheck gui_memo_checks[] = {
     {"memo_flags", APP_MEMO_FLAGS},
     {"memo_font_rect", APP_MEMO_FONT_RECT},
     {"memo_format_lines", APP_MEMO_FORMAT_LINES},
+    {"memo_bars", APP_MEMO_BARS},
 };
 
 #define GUI_MEMO_CHECKS_LEN (sizeof(gui_memo_checks) / sizeof(gui_memo_checks[0]))

@@ -9,6 +9,7 @@
 #include "font.h"
 #include "gui_gdi.h"
 #include "gui_paint.h"
+#include "gui_scrollbar.h"
 #include "gui_text.h"
 #include "libk.h"
 #include "phys.h"
@@ -1538,7 +1539,134 @@ static uint32_t on_limit(uint32_t hwnd, uint32_t wparam)
     return 0;
 }
 
+/*
+ * The box's own bars, as Windows 95's keeps them (Q22MEMO): the vertical
+ * one counts lines, a page being the lines shown and the position the
+ * first of them; the horizontal one counts pixels up to the widest line, a
+ * page being the format rectangle's width and the position the offset.
+ * Neither is ever hidden for having nothing to scroll; it is disabled
+ * instead. A bar the style does not ask for is left as it is: a box that
+ * wraps keeps a new bar's 0..100 (Q22MEMO wrap). A bar is drawn again only
+ * when it changed.
+ */
+static void set_bar(uint32_t hwnd, uint32_t bar, int32_t max, uint32_t page, int32_t pos)
+{
+    GuiWindow *window = user32_window(hwnd);
+    GuiScrollChange change = {GUI_SIF_RANGE | GUI_SIF_PAGE | GUI_SIF_POS | GUI_SIF_DISABLENOSCROLL,
+                              0, max, page, pos};
+    gui_scroll_visibility_t visibility;
+
+    if (window == NULL) {
+        return;
+    }
+
+    GuiScrollBar before = window->scroll[bar];
+
+    (void) gui_scrollbar_set(&window->scroll[bar], &change, &visibility);
+    if (memcmp(&before, &window->scroll[bar], sizeof(before)) != 0) {
+        user32_paint_scroll_bar(hwnd, bar);
+    }
+}
+
+static void update_bars(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return;
+    }
+
+    GuiTextLayout layout = layout_of(window, memo);
+    RECT rect = format_rect(window, memo);
+    uint32_t lines = gui_text_line_count(&memo->text, &layout);
+
+    if ((window->style & WS_VSCROLL) != 0) {
+        set_bar(hwnd, SB_VERT, lines > 0 ? (int32_t) lines - 1 : 0, visible_lines(window, memo),
+                (int32_t) memo->first_line);
+    }
+    window = user32_window(hwnd);
+    if (window != NULL && (window->style & WS_HSCROLL) != 0) {
+        set_bar(hwnd, SB_HORZ, gui_text_widest(&memo->text, &layout),
+                (uint32_t) (rect.right - rect.left), memo->x_offset);
+    }
+}
+
+/*
+ * A press on one of the box's bars scrolls it as EM_LINESCROLL would, by a
+ * line or a character, and tells its parent (Q22MEMO bar_down: EN_VSCROLL,
+ * first line 1; the left and right arrows move 8 pixels, a character of
+ * Windows 95's font). A page is the lines shown, or the format width
+ * (PROVISIONAL), and a thumb puts the first line or the offset where it
+ * says, as it moves (Q22MEMO thumb: first line 11).
+ */
+static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, bool vertical, uint32_t code,
+                          int32_t pos)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return 0;
+    }
+
+    GuiTextLayout layout = layout_of(window, memo);
+    RECT rect = format_rect(window, memo);
+    int32_t page = vertical ? (int32_t) visible_lines(window, memo)
+                            : (rect.right - rect.left) / (layout.cell > 0 ? layout.cell : 1);
+    int32_t now = vertical ? (int32_t) memo->first_line
+                           : memo->x_offset / (layout.cell > 0 ? layout.cell : 1);
+    int32_t steps = 0;
+
+    switch (code) {
+    case GUI_SB_LINEUP:
+        steps = -1;
+        break;
+    case GUI_SB_LINEDOWN:
+        steps = 1;
+        break;
+    case GUI_SB_PAGEUP:
+        steps = -page;
+        break;
+    case GUI_SB_PAGEDOWN:
+        steps = page;
+        break;
+    case GUI_SB_THUMBTRACK:
+    case GUI_SB_THUMBPOSITION:
+        steps = (vertical ? pos : pos / (layout.cell > 0 ? layout.cell : 1)) - now;
+        break;
+    case GUI_SB_TOP:
+        steps = -now;
+        break;
+    case GUI_SB_BOTTOM:
+        steps = vertical ? (int32_t) last_first_line(window, memo) - now
+                         : gui_text_widest(&memo->text, &layout);
+        break;
+    default:
+        return 0;
+    }
+
+    if (steps != 0) {
+        (void) on_line_scroll(call, hwnd, vertical ? 0 : steps, vertical ? steps : 0);
+    }
+
+    return 0;
+}
+
+static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               uint32_t wparam, uint32_t lparam);
+
 uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               uint32_t wparam, uint32_t lparam)
+{
+    uint32_t result = handle_message(call, hwnd, message, wparam, lparam);
+
+    update_bars(hwnd);
+
+    return result;
+}
+
+static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
     Memo *memo = memo_of(hwnd);
@@ -1581,6 +1709,10 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_CAPTURECHANGED:
         memo->tracking = false;
         return 0;
+    case WM_VSCROLL:
+    case WM_HSCROLL:
+        return on_scroll(call, hwnd, message == WM_VSCROLL, wparam & 0xFFFFU,
+                         (int16_t) (wparam >> 16));
     case EM_SCROLLCARET:
         return on_scroll_caret(call, hwnd);
     case EM_LINESCROLL:

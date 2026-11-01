@@ -9,3 +9,4 @@ SendMessageA@16
 SetWindowTextA@8
 GetWindowTextA@12
 SetFocus@4
+GetScrollInfo@12

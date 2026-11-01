@@ -76,6 +76,15 @@ typedef struct
 #define EN_MAXTEXT 0x0501U
 #define EN_HSCROLL 0x0601U
 #define EM_LINESCROLL 0x00B6U
+#define EM_GETFIRSTVISIBLELINE 0x00CEU
+#define EN_VSCROLL 0x0602U
+#define WM_HSCROLL 0x0114U
+#define WM_VSCROLL 0x0115U
+#define SB_HORZ 0
+#define SB_VERT 1
+#define SB_LINEDOWN 1
+#define SB_THUMBPOSITION 4
+#define SIF_ALL 0x0017U
 
 #define EDIT_ID 15
 #define WRAP_ID 16
@@ -99,6 +108,27 @@ __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, i
 __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 
+typedef struct
+{
+    unsigned int cbSize;
+    unsigned int fMask;
+    int nMin;
+    int nMax;
+    unsigned int nPage;
+    int nPos;
+    int nTrackPos;
+} SCROLLINFO;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} BOX_RECT;
+
+__declspec(dllimport) int __stdcall GetScrollInfo(void *hWnd, int fnBar, SCROLLINFO *lpsi);
+
 static const char t1[] =
     "First line\r\n\tTab\r\nThe third line is long enough to scroll sideways in the box\r\n\r\nend";
 
@@ -110,6 +140,8 @@ static unsigned long updates;
 static unsigned long changes;
 static unsigned long maxed;
 static unsigned long wrap_hscrolls;
+static unsigned long vscrolls;
+static unsigned long hscrolls;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
@@ -120,6 +152,8 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         updates += code == EN_UPDATE ? 1 : 0;
         changes += code == EN_CHANGE ? 1 : 0;
         maxed += code == EN_MAXTEXT ? 1 : 0;
+        vscrolls += code == EN_VSCROLL ? 1 : 0;
+        hscrolls += code == EN_HSCROLL ? 1 : 0;
     }
     if (message == WM_COMMAND && (wparam & 0xFFFF) == WRAP_ID && (wparam >> 16) == EN_HSCROLL) {
         wrap_hscrolls++;
@@ -130,6 +164,81 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
 static long send(void *box, unsigned int message, unsigned int wparam, long lparam)
 {
     return SendMessageA(box, message, wparam, lparam);
+}
+
+static SCROLLINFO bar_of(void *box, int bar)
+{
+    SCROLLINFO info;
+
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_ALL;
+    info.nMin = info.nMax = info.nPos = -1;
+    info.nPage = 0;
+    GetScrollInfo(box, bar, &info);
+    return info;
+}
+
+static int bar_is(void *box, int bar, int min, int max, unsigned int page, int pos)
+{
+    SCROLLINFO info = bar_of(box, bar);
+
+    return info.nMin == min && info.nMax == max && info.nPage == page && info.nPos == pos;
+}
+
+/*
+ * The box's own bars as Windows 95's box keeps them (Q22MEMO): an empty
+ * box's are 0..0 with a page of one; lines count lines and the widest line
+ * counts pixels, a page being what is shown; an arrow or a thumb on the
+ * box scrolls it and tells the parent. A box that wraps, with no bars,
+ * leaves a new bar's 0..100.
+ */
+static int check_bars(void)
+{
+    SCROLLINFO info;
+    BOX_RECT rect;
+    int ok = bar_is(edit, SB_VERT, 0, 0, 1, 0) && bar_is(edit, SB_HORZ, 0, 0, 1, 0);
+    unsigned int index;
+    long count;
+    long cell;
+
+    for (index = 0; index < 20; index++) {
+        text[index * 3] = 'a';
+        text[index * 3 + 1] = '\r';
+        text[index * 3 + 2] = '\n';
+    }
+    text[60] = 'z';
+    text[61] = '\0';
+    SetWindowTextA(edit, text);
+    count = send(edit, EM_GETLINECOUNT, 0, 0);
+    info = bar_of(edit, SB_VERT);
+    ok = ok && count == 21 && info.nMin == 0 && info.nMax == 20 && info.nPage > 1 &&
+         info.nPage < 21 && info.nPos == 0;
+
+    vscrolls = 0;
+    send(edit, WM_VSCROLL, SB_LINEDOWN, 0);
+    ok = ok && vscrolls == 1 && send(edit, EM_GETFIRSTVISIBLELINE, 0, 0) == 1 &&
+         bar_of(edit, SB_VERT).nPos == 1;
+    send(edit, WM_VSCROLL, (11 << 16) | SB_THUMBPOSITION, 0);
+    ok = ok && vscrolls == 2 && send(edit, EM_GETFIRSTVISIBLELINE, 0, 0) == 11 &&
+         bar_of(edit, SB_VERT).nPos == 11;
+
+    for (index = 0; index < 60; index++) {
+        text[index] = 'x';
+    }
+    text[60] = '\0';
+    SetWindowTextA(edit, text);
+    send(edit, EM_GETRECT, 0, (long) &rect);
+    hscrolls = 0;
+    send(edit, WM_HSCROLL, SB_LINEDOWN, 0);
+    info = bar_of(edit, SB_HORZ);
+    cell = info.nPos;
+    ok = ok && hscrolls == 1 && cell > 0 && info.nMax == 60 * cell &&
+         info.nPage == (unsigned int) (rect.right - rect.left) &&
+         bar_is(edit, SB_VERT, 0, 0, 1, 0);
+    ok = ok && bar_is(wrap, SB_HORZ, 0, 100, 0, 0);
+
+    SetWindowTextA(edit, "");
+    return ok;
 }
 
 static int check_text(void)
@@ -313,6 +422,9 @@ void mainCRTStartup(void)
     if (window != 0 && edit != 0 && wrap != 0) {
         ShowWindow(window, SW_SHOW);
 
+        if (check_bars()) {
+            bits |= APP_MEMO_BARS;
+        }
         if (check_text()) {
             bits |= APP_MEMO_TEXT;
         }

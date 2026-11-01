@@ -4546,11 +4546,11 @@ if(FOREVER95_GUI)
             NAME hand.notepad
             APP "${FOREVER95_NOTEPAD_EXE}")
 
-        # "Hi" in the text box, its scroll bars at a new bar's range and the
-        # caret as high as a line of SYSTEM_FIXED_FONT, looked at before it was
-        # pinned.
+        # "Hi" in the text box, both its scroll bars disabled with nothing to
+        # scroll, and the caret as high as a line of SYSTEM_FIXED_FONT, looked
+        # at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "8b8cdcc3b204b8aee006aabe9ea8dd74f80fab1f5e0148602de4eb68372c4060")
+            "c3831c6b1502db8deb271d5c657f395248e083c7cf98dac06648f70e8da568f2")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -4590,7 +4590,7 @@ if(FOREVER95_GUI)
         # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "f4ab91d9f78fa3b94250b46ea9e917a039af051dc8fdaa0b556786e49ebce9a8")
+            "259f42b86494b5849b7c79312dfc205e70c084cd3fd95de3dc81b4debe8bb10a")
         set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
@@ -4630,7 +4630,7 @@ if(FOREVER95_GUI)
         # that wraps and hands it the text, the caret at its start. The frame
         # was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
-            "e307d77a558a36787b7d5361a7e12ac96f30acca2adf8efa1d130438ded1fba2")
+            "15db4c976e65ff316022eb23bb4c6658ebeb5f4d216d10d410e8e395224122b7")
         set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
 
         forever95_add_qemu_test(
@@ -5606,6 +5606,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: memo_flags PASS"
             "CHECK: memo_font_rect PASS"
             "CHECK: memo_format_lines PASS"
+            "CHECK: memo_bars PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

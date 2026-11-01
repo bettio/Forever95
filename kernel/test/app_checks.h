@@ -634,6 +634,7 @@
 #define APP_MEMO_FLAGS 0x0010
 #define APP_MEMO_FONT_RECT 0x0020
 #define APP_MEMO_FORMAT_LINES 0x0040
+#define APP_MEMO_BARS 0x0080
 
 /* gui.memo_keys, one bit per part the memo keys program works through (NP2). */
 #define APP_MEMO_KEYS_TYPE 0x0001
