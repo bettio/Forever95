@@ -234,6 +234,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define SW_HIDE 0U
 #define SW_SHOWNORMAL 1U
 #define SW_SHOW 5U
+#define SW_RESTORE 9U
 #define WA_INACTIVE 0U
 #define WA_ACTIVE 1U
 #define WA_CLICKACTIVE 2U

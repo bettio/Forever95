@@ -419,6 +419,39 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
     }
 }
 
+/*
+ * A double click on the caption is a press too: the capture is held until
+ * the button is let go, which nothing else is told of, and only then does
+ * the window maximize or restore, with the caption's code in the command's
+ * low bits (Q23SCROL, dbl_caption). What a drag after the second press does
+ * was not measured; it is waited out (PROVISIONAL).
+ */
+void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (window->style & WS_MAXIMIZEBOX) == 0) {
+        return;
+    }
+    if (gui_op_may_block(call->op)) {
+        GuiInputRecord record;
+        bool escape;
+
+        hold_capture(hwnd);
+        while (next_input(call, hwnd, &record, &escape) && !escape &&
+               record.message != WM_LBUTTONUP) {
+        }
+        user32_release_capture(call);
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        uint32_t command = (window->style & WS_MAXIMIZE) != 0 ? SC_RESTORE : SC_MAXIMIZE;
+
+        user32_send(call, hwnd, WM_SYSCOMMAND, command | HTCAPTION, lparam, NULL);
+    }
+}
+
 MINMAXINFO user32_min_max_info(const GuiCall *call, uint32_t hwnd)
 {
     return ask_limits(call, hwnd);

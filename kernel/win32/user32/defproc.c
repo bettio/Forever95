@@ -244,7 +244,7 @@ static void maximize(const GuiCall *call, uint32_t hwnd)
     user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
 }
 
-static void restore(const GuiCall *call, uint32_t hwnd)
+void user32_restore_window(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -278,7 +278,7 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
         maximize(call, hwnd);
         break;
     case SC_RESTORE:
-        restore(call, hwnd);
+        user32_restore_window(call, hwnd);
         break;
     case SC_MOUSEMENU:
         user32_menu_bar_track(call, hwnd, lparam);
@@ -310,11 +310,7 @@ static void on_nc_double_click(const GuiCall *call, uint32_t hwnd, uint32_t hit,
 
     switch (hit) {
     case HTCAPTION:
-        if ((window->style & WS_MAXIMIZEBOX) != 0) {
-            user32_send(call, hwnd, WM_SYSCOMMAND,
-                        (window->style & WS_MAXIMIZE) != 0 ? SC_RESTORE : SC_MAXIMIZE, lparam,
-                        NULL);
-        }
+        user32_caption_double_clicked(call, hwnd, lparam);
         break;
     case HTSYSMENU:
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_CLOSE, lparam, NULL);

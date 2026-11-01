@@ -330,6 +330,12 @@ MINMAXINFO user32_min_max_info(const GuiCall *call, uint32_t hwnd);
 /* DefWindowProcA's WM_NCLBUTTONDOWN: what pressing that part of the frame asks for. */
 void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam);
 
+/** @brief A double click on the caption: held until let go, then maximize or restore */
+void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t lparam);
+
+/** @brief A maximized window back where it was, as SC_RESTORE and SW_RESTORE put it */
+void user32_restore_window(const GuiCall *call, uint32_t hwnd);
+
 /* Let go of the capture, telling the window that held it. */
 void user32_release_capture(const GuiCall *call);
 

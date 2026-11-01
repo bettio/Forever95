@@ -1365,6 +1365,10 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
             show(&call, hWnd);
         } else if (nCmdShow == SW_HIDE && window->visible) {
             hide(&call, hWnd);
+        } else if ((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
+                   (window->style & WS_MAXIMIZE) != 0) {
+            /* A shown maximized window goes back where it was (Q23SCROL, restore_window). */
+            user32_restore_window(&call, hWnd);
         }
     }
 

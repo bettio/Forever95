@@ -70,6 +70,9 @@ typedef struct
 #define ES_NOHIDESEL 0x0100UL
 #define BS_PUSHBUTTON 0x00000000UL
 #define SW_SHOW 5
+#define SW_RESTORE 9
+#define WM_SYSCOMMAND 0x0112U
+#define SC_MAXIMIZE 0xF030U
 #define COLOR_WINDOW 5
 #define GWL_STYLE (-16)
 
@@ -77,6 +80,7 @@ typedef struct
 #define WM_TIMER 0x0113U
 #define WM_CTLCOLOREDIT 0x0133U
 #define WM_LBUTTONDOWN 0x0201U
+#define WM_LBUTTONUP 0x0202U
 #define WM_LBUTTONDBLCLK 0x0203U
 #define EM_GETSEL 0x00B0U
 #define EM_SETSEL 0x00B1U
@@ -146,6 +150,7 @@ static unsigned long presses;
 static unsigned long doubles;
 static unsigned long parent_presses;
 static unsigned long parent_doubles;
+static unsigned long releases;
 static unsigned long clicked;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
@@ -167,7 +172,7 @@ static long send(unsigned int message, unsigned int wparam, long lparam)
 
 static void reset_counts(void)
 {
-    colours = presses = doubles = parent_presses = parent_doubles = clicked = 0;
+    colours = presses = doubles = parent_presses = parent_doubles = clicked = releases = 0;
 }
 
 /* Everything the pointer caused, before the timer comes round. */
@@ -184,6 +189,7 @@ static void pump(void)
             presses += message.message == WM_LBUTTONDOWN ? 1 : 0;
             doubles += message.message == WM_LBUTTONDBLCLK ? 1 : 0;
         }
+        releases += message.message == WM_LBUTTONUP ? 1 : 0;
         if (message.hwnd == window) {
             parent_presses += message.message == WM_LBUTTONDOWN ? 1 : 0;
             parent_doubles += message.message == WM_LBUTTONDBLCLK ? 1 : 0;
@@ -382,7 +388,12 @@ static int check_button(void)
     return clicked == 2 && parent_presses == 2 && parent_doubles == 0;
 }
 
-/* A double click on the caption maximizes the window, and another restores it. */
+/*
+ * A double click on the caption maximizes the window, and another restores
+ * it. Each press on the caption holds the pointer until it is let go, so
+ * neither release reaches the window that is under it afterwards.
+ * ShowWindow(SW_RESTORE) restores a maximized window too.
+ */
 static int check_caption(void)
 {
     RECT before;
@@ -390,6 +401,7 @@ static int check_caption(void)
     POINT point;
     int maximized;
 
+    reset_counts();
     GetWindowRect(window, &before);
     point.x = before.left + 100;
     point.y = before.top + 12;
@@ -400,6 +412,15 @@ static int check_caption(void)
     point.x = rect.left + 100;
     point.y = rect.top + 12;
     double_click_at(point);
+    GetWindowRect(window, &rect);
+    maximized = maximized && releases == 0 &&
+                (GetWindowLongA(window, GWL_STYLE) & WS_MAXIMIZE) == 0 &&
+                rect.left == before.left && rect.top == before.top &&
+                rect.right == before.right && rect.bottom == before.bottom;
+
+    SendMessageA(window, WM_SYSCOMMAND, SC_MAXIMIZE, 0);
+    maximized = maximized && (GetWindowLongA(window, GWL_STYLE) & WS_MAXIMIZE) != 0;
+    ShowWindow(window, SW_RESTORE);
     GetWindowRect(window, &rect);
 
     return maximized && (GetWindowLongA(window, GWL_STYLE) & WS_MAXIMIZE) == 0 &&
