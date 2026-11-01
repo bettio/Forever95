@@ -172,6 +172,19 @@ the same, line for line, and only its verdict changed. Q23SCROL differs only
 after the gestures that now work: the bars are where those gestures left
 them, and one caret timer message falls elsewhere.
 
+## The right button probe (thirteenth capture)
+
+Q26RBTN was built and run. Its binary, map and result join the ones above;
+every other rebuilt binary was again left out. All 87 automatic tests passed.
+The probe moves the pointer, clicks and presses keys itself, so the run was
+made with the host's pointer out of the guest's window and no typing.
+
+Its first five gestures (client_r, client_m, child_r, dbl_r and left_right)
+are traced under the phase name `settle`: the probe opened each phase and the
+next one in the same timer tick, so their messages arrived after the second.
+They are in order all the same, and the gestures are told apart by where they
+land. A context menu's pixels are the reference machine's font.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
