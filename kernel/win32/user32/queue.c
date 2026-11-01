@@ -607,7 +607,7 @@ BOOL WINAPI u32_KillTimer(DWORD hWnd, DWORD uIDEvent)
 }
 
 /* The window's paint, then its children's, each sent only if it is owed. */
-static void update_family(const GuiCall *call, uint32_t hwnd)
+void user32_update_family(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t children[GUI_WINDOW_CAPACITY];
@@ -629,7 +629,7 @@ static void update_family(const GuiCall *call, uint32_t hwnd)
     }
 
     for (uint32_t index = 0; index < count; index++) {
-        update_family(call, children[index]);
+        user32_update_family(call, children[index]);
     }
 }
 
@@ -649,7 +649,7 @@ BOOL WINAPI u32_UpdateWindow(DWORD hWnd)
 
     if (window != NULL) {
         updated = TRUE;
-        update_family(&call, hWnd);
+        user32_update_family(&call, hWnd);
     }
 
     gui_gateway_leave(&call);

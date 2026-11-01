@@ -9,8 +9,8 @@
  *
  * The common dialogs program: Notepad's six COMDLG32 calls. Open, Save As and
  * Page Setup are cancelled with no error, which is what keeps Notepad from
- * asking again; there is no Find box yet; and GetFileTitleA reads a path as
- * Windows 95 did. It reports what it found in its exit status (ADR-029).
+ * asking again; a Find structure that names no owner gets no box; and
+ * GetFileTitleA reads a path as Windows 95 did. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"

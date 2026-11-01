@@ -11,8 +11,10 @@
 #include "comdlg32.h"
 
 #include "file_title.h"
+#include "gui_gateway.h"
 #include "libk.h"
 #include "process.h"
+#include "user32_internal.h"
 
 /* MAX_PATH and its NUL. */
 #define TITLE_PATH_SIZE 261U
@@ -45,12 +47,51 @@ BOOL WINAPI cd32_PageSetupDlgA(void *lppsd)
     return FALSE;
 }
 
-/* No Find box yet (PROVISIONAL, until NP6): nothing is made, and nothing is wrong. */
+/* FINDREPLACEA's size, and the offsets of the fields FindTextA reads. */
+#define FINDREPLACE_SIZE 40U
+#define FINDREPLACE_OWNER 4U
+#define FINDREPLACE_FLAGS 12U
+#define FINDREPLACE_FIND_WHAT 16U
+#define FINDREPLACE_FIND_WHAT_LENGTH 24U
+
+/*
+ * The modeless Find box (ADR-122), owned by the window the structure names,
+ * which must be the caller's. A structure that is not FINDREPLACEA's size,
+ * names no window of the caller's, or has no buffer gets no box, and
+ * nothing more (PROVISIONAL: Q24FIND asked only with a good one, and
+ * CommDlgExtendedError stays 0).
+ */
 DWORD WINAPI cd32_FindTextA(void *lpfr)
 {
-    (void) lpfr;
+    GuiCall call;
+    uint8_t fields[FINDREPLACE_SIZE];
+    DWORD box = 0;
 
-    return 0;
+    gui_gateway_enter(&call, GuiOpFindText);
+
+    if (lpfr != NULL && process_copy_in(fields, lpfr, sizeof(fields))) {
+        uint32_t size;
+        uint16_t length;
+        User32FindRequest request;
+
+        memcpy(&size, fields, sizeof(size));
+        memcpy(&request.owner, fields + FINDREPLACE_OWNER, sizeof(request.owner));
+        memcpy(&request.flags, fields + FINDREPLACE_FLAGS, sizeof(request.flags));
+        memcpy(&request.find_what, fields + FINDREPLACE_FIND_WHAT, sizeof(request.find_what));
+        memcpy(&length, fields + FINDREPLACE_FIND_WHAT_LENGTH, sizeof(length));
+        request.find_what_length = length;
+
+        const GuiWindow *owner = user32_window(request.owner);
+
+        if (size == FINDREPLACE_SIZE && owner != NULL && owner->owner_tid == call.context.tid &&
+            request.find_what != 0) {
+            box = user32_find_box(&call, (uint32_t) (uintptr_t) lpfr, &request);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return box;
 }
 
 DWORD WINAPI cd32_CommDlgExtendedError(void)

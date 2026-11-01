@@ -5194,6 +5194,30 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Q24FIND: the Find box Notepad opens, held in order to what Windows 95
+    # did with it (ADR-122): FindTextA's box and its controls, typing, Enter,
+    # Alt+C, a click on Find Next, Alt+U, a click on the owner, SetFocus on
+    # the box, Escape, and a second box closed with Cancel. The reference
+    # had TSTRUN's console in the foreground, and the keys it injected carry
+    # a reserved bit this kernel's do not; the box's HWNDs and the
+    # registered message's number belong to the boot that made them. The
+    # caret's WM_SYSTIMER is not modelled, so it and the line
+    # IsDialogMessageA prints after each message are left out.
+    forever95_add_w95t_test(Q24FIND
+        "664d386c6d88923a7d5aea7fbd46511beb31fec8ebe85db7a20f4084ee027779"
+        UNINDEX
+        REPLACE "after=other|pos=0,0|size=0,0|flags=0x00000043"
+                "after=null|pos=0,0|size=0,0|flags=0x00000043"
+                "after=other|pos=0,0|size=0,0|flags=0x00000003"
+                "after=null|pos=0,0|size=0,0|flags=0x00000003"
+                "after=other|pos=40,40" "after=null|pos=40,40"
+                "|l=tid" "|l=0" "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
+                "S0018,S0046,S0046," "S0018,S0046,S030F,S0046,"
+                "|l=0x00000450" "|l=0x00000286" "|l=0x0000047C" "|l=0x000002B2"
+                ",G0118," ","
+        SKIP "\\|QUERYNEWPALETTE\\|" "\\|0118\\|" "\\|idm\\|" "\\|raw\\|"
+        ALSO_CPU 486)
+
     # Q25NLS: the locale, date and time formats, the word sort, wsprintfA,
     # RegisterWindowMessageA and GetFileTitleA Notepad's startup and Time/Date
     # use, held line for line to what Windows 95 answered. This kernel has
@@ -5907,7 +5931,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # Notepad's COMDLG32 calls: the dialogs cancelled with no error, no Find
-    # box yet, and GetFileTitleA.
+    # box for a structure that names no owner, and GetFileTitleA.
     forever95_build_pe_fixture(
         NAME app_comdlg
         SOURCE app_comdlg.c

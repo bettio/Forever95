@@ -83,7 +83,13 @@ typedef struct
  */
 #define THREAD_TLS_SLOTS 64U
 
-#define THREAD_USER_CALL_DEPTH 4
+/*
+ * How deep calls into the program may nest: a message box opened by the
+ * program from inside the Find box's notice is already six deep (Q24FIND's
+ * box, Notepad's "Cannot find"). The kernel stack's own reserve refuses a
+ * call before it runs out, whatever this allows.
+ */
+#define THREAD_USER_CALL_DEPTH 8
 
 /*
  * A kernel continuation waiting for a call into the program to come back:

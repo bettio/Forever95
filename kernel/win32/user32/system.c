@@ -200,6 +200,16 @@ static bool message_names_ready;
  * numbers are in Windows 95's range, above the class atoms, though which
  * number a name gets depends on what was registered before it.
  */
+uint32_t user32_register_message(const char *name)
+{
+    if (!message_names_ready) {
+        gui_atom_init(&message_names);
+        message_names_ready = true;
+    }
+
+    return gui_atom_add(&message_names, name);
+}
+
 UINT WINAPI u32_RegisterWindowMessageA(const char *lpString)
 {
     char name[GUI_ATOM_NAME_SIZE];
@@ -209,12 +219,8 @@ UINT WINAPI u32_RegisterWindowMessageA(const char *lpString)
 
         return 0;
     }
-    if (!message_names_ready) {
-        gui_atom_init(&message_names);
-        message_names_ready = true;
-    }
 
-    return gui_atom_add(&message_names, name);
+    return user32_register_message(name);
 }
 
 static bool read_argument(void *context, uint32_t index, uint32_t *value_out)
