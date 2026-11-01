@@ -627,6 +627,14 @@
 #define APP_GUI_CLIP_LEFT 0x0020
 
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
+/* The dialog mnemonics program (gui.dialog_keys). */
+#define APP_GUI_DIALOG_KEYS_CHECK 0x0001
+#define APP_GUI_DIALOG_KEYS_RADIO 0x0002
+#define APP_GUI_DIALOG_KEYS_LABEL 0x0004
+#define APP_GUI_DIALOG_KEYS_DISABLED 0x0008
+#define APP_GUI_DIALOG_KEYS_PUSH 0x0010
+#define APP_GUI_DIALOG_KEYS_GROUP 0x0020
+
 #define APP_GDI_PRINT_FONT 0x0001
 #define APP_GDI_PRINT_CHARSET 0x0002
 #define APP_GDI_PRINT_MAPPING 0x0004

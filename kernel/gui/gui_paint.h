@@ -138,6 +138,14 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
                           bool radio, uint32_t check);
 
 /**
+ * @brief Draw a group box: an etched frame from half the label's height down,
+ *        and the label over it eight pixels in, on @p fill (PROVISIONAL: no
+ *        probe has read a group box's pixels)
+ */
+void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rect,
+                         const char *label, GfxColor color, GfxColor fill);
+
+/**
  * @brief Draw a menu bar over @p bar: the menu's colour and each item's text
  *        from the left, its mnemonic underlined, grayed ones embossed
  *

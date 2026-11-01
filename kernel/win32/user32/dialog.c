@@ -10,9 +10,11 @@
 
 #include "user32.h"
 
+#include "codepage.h"
 #include "gui_dialog.h"
 #include "gui_frame.h"
 #include "gui_keyboard.h"
+#include "gui_menu.h"
 #include "gui_metrics.h"
 #include "libk.h"
 #include "process.h"
@@ -203,6 +205,109 @@ static void tab(const GuiCall *call, uint32_t dialog, bool backwards)
     follow_default(call, dialog, old, next);
 }
 
+#define BM_CLICK 0x00F5U
+#define SS_NOPREFIX 0x0080U
+
+/* The dialog's controls in the order they were made, and where the focus is among them. */
+static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capacity)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *parent = user32_window(dialog);
+    uint32_t found = 0;
+
+    for (uint32_t depth = 0; parent != NULL && found < capacity; depth++) {
+        const GuiWindow *child = gui_window_child_at(windows, parent, depth);
+
+        if (child == NULL) {
+            break;
+        }
+        controls[found++] = child->hwnd;
+    }
+
+    return found;
+}
+
+static bool can_take_focus(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL && window->visible && (window->style & WS_DISABLED) == 0;
+}
+
+/* The focus moved as Tab moves it: an edit's text all selected, the default frame following. */
+static void move_focus(const GuiCall *call, uint32_t dialog, uint32_t next)
+{
+    uint32_t old = user32_desktop()->focus;
+
+    if ((dialog_code(call, next, 0) & DLGC_HASSETSEL) != 0) {
+        user32_send(call, next, EM_SETSEL, 0, 0xFFFFFFFFU, NULL);
+    }
+    user32_set_focus(call, next);
+    follow_default(call, dialog, old, next);
+}
+
+/*
+ * A control's mnemonic typed, with Alt or, when the focus takes no
+ * characters, without: the controls are searched from the one after the
+ * focus, round to it. A label hands the focus to the control after it; a
+ * push button is clicked; a check box or radio button is given the focus
+ * and clicked (Q24FIND, Alt+C and Alt+U); anything else takes the focus.
+ * Hidden and disabled controls do not answer, nor does text with
+ * SS_NOPREFIX.
+ */
+static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
+{
+    uint32_t controls[GUI_WINDOW_CAPACITY];
+    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    uint32_t focus = user32_desktop()->focus;
+    uint32_t start = 0;
+
+    for (uint32_t index = 0; index < count; index++) {
+        if (controls[index] == focus) {
+            start = index + 1;
+        }
+    }
+
+    for (uint32_t step = 0; step < count; step++) {
+        uint32_t at = (start + step) % count;
+        const GuiWindow *control = user32_window(controls[at]);
+
+        if (control == NULL || !can_take_focus(controls[at])) {
+            continue;
+        }
+
+        uint32_t code = dialog_code(call, controls[at], 0);
+        char key = gui_menu_mnemonic(control->title);
+
+        if (key == 0 || ((code & DLGC_STATIC) != 0 && (control->style & SS_NOPREFIX) != 0) ||
+            codepage_upper_1252((uint8_t) key) != codepage_upper_1252((uint8_t) character)) {
+            continue;
+        }
+
+        if ((code & DLGC_STATIC) != 0) {
+            for (uint32_t next = 1; next < count; next++) {
+                uint32_t candidate = controls[(at + next) % count];
+
+                if (can_take_focus(candidate) &&
+                    (dialog_code(call, candidate, 0) & DLGC_STATIC) == 0) {
+                    move_focus(call, dialog, candidate);
+                    break;
+                }
+            }
+        } else if (push_button(code)) {
+            user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
+        } else if ((code & DLGC_BUTTON) != 0) {
+            follow_default(call, dialog, focus, controls[at]);
+            user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
+        } else {
+            move_focus(call, dialog, controls[at]);
+        }
+        return true;
+    }
+
+    return false;
+}
+
 /* WM_COMMAND to the dialog from the control with that id, as a click on it would send. */
 static void command(const GuiCall *call, uint32_t dialog, uint32_t id)
 {
@@ -262,9 +367,19 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
         return key_down(call, dialog, message, message_address);
     case WM_CHAR:
         /* A character only Tab, Enter or Escape would make belongs to the dialog. */
-        return message->wParam == '\t' || message->wParam == '\r' || message->wParam == 0x1B
-                   ? DIALOG_TAKEN
-                   : DIALOG_DISPATCH;
+        if (message->wParam == '\t' || message->wParam == '\r' || message->wParam == 0x1B) {
+            return DIALOG_TAKEN;
+        }
+        if ((dialog_code(call, user32_desktop()->focus, message_address) & DLGC_WANTCHARS) == 0 &&
+            mnemonic(call, dialog, message->wParam)) {
+            return DIALOG_TAKEN;
+        }
+        return DIALOG_DISPATCH;
+    case WM_SYSKEYDOWN:
+        (void) user32_translate(call, message);
+        return DIALOG_DISPATCH;
+    case WM_SYSCHAR:
+        return mnemonic(call, dialog, message->wParam) ? DIALOG_TAKEN : DIALOG_DISPATCH;
     case WM_LBUTTONDOWN:
         /* The default frame is settled before the control takes the focus (Q16EDIT, click). */
         if (message->hwnd != user32_desktop()->focus && message->hwnd != dialog) {

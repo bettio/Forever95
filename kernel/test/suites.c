@@ -176,6 +176,7 @@
 #define GUI_CLIPBOARD_SUITE "gui.clipboard"
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
+#define GUI_DIALOG_KEYS_SUITE "gui.dialog_keys"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
@@ -5976,6 +5977,17 @@ static const StatusCheck gui_window_checks[] = {
 
 #define GUI_WINDOW_CHECKS_LEN (sizeof(gui_window_checks) / sizeof(gui_window_checks[0]))
 
+static const StatusCheck gui_dialog_key_checks[] = {
+    {"dialog_keys_check", APP_GUI_DIALOG_KEYS_CHECK},
+    {"dialog_keys_radio", APP_GUI_DIALOG_KEYS_RADIO},
+    {"dialog_keys_label", APP_GUI_DIALOG_KEYS_LABEL},
+    {"dialog_keys_disabled", APP_GUI_DIALOG_KEYS_DISABLED},
+    {"dialog_keys_push", APP_GUI_DIALOG_KEYS_PUSH},
+    {"dialog_keys_group", APP_GUI_DIALOG_KEYS_GROUP},
+};
+
+#define GUI_DIALOG_KEY_CHECKS_LEN (sizeof(gui_dialog_key_checks) / sizeof(gui_dialog_key_checks[0]))
+
 static const StatusCheck gui_gdi_print_checks[] = {
     {"gdi_print_font", APP_GDI_PRINT_FONT},
     {"gdi_print_charset", APP_GDI_PRINT_CHARSET},
@@ -7306,6 +7318,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_string_checks, GUI_STRING_CHECKS_LEN);
     } else if (strcmp(name, GUI_WINDOWS_SUITE) == 0) {
         run_gui_status_checks(context, gui_window_checks, GUI_WINDOW_CHECKS_LEN);
+    } else if (strcmp(name, GUI_DIALOG_KEYS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_dialog_key_checks, GUI_DIALOG_KEY_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_PRINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_print_checks, GUI_GDI_PRINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {

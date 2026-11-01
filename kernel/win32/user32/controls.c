@@ -61,6 +61,7 @@
 #define BM_GETSTATE 0x00F2U
 #define BM_SETSTATE 0x00F3U
 #define BM_SETSTYLE 0x00F4U
+#define BM_CLICK 0x00F5U
 
 /* A button's kind, the low four bits of its style. */
 #define BUTTON_TYPE_MASK 0x0000000FU
@@ -69,6 +70,7 @@
 #define BS_RADIOBUTTON 0x00000004U
 #define BS_3STATE 0x00000005U
 #define BS_AUTO3STATE 0x00000006U
+#define BS_GROUPBOX 0x00000007U
 #define BS_AUTORADIOBUTTON 0x00000009U
 
 #define WS_GROUP 0x00020000U
@@ -83,9 +85,7 @@
 #define STATIC_TYPE_MASK 0x0000001FU
 #define SS_CENTER 0x00000001U
 #define SS_RIGHT 0x00000002U
-
-/* What a control answers WM_GETDLGCODE with (Q16EDIT). */
-#define DLGC_STATIC 0x0100U
+#define SS_NOPREFIX 0x00000080U
 
 static uint32_t procedure_address(uint32_t offset)
 {
@@ -125,13 +125,29 @@ void user32_register_system_classes(GuiClassTable *classes)
                                    USER32_DIALOG_ATOM);
 }
 
+/* How many characters a label shows: each '&' that marks a mnemonic, or doubles one, is not. */
+static uint32_t label_length(const char *text)
+{
+    uint32_t shown = 0;
+
+    for (uint32_t index = 0; text[index] != '\0'; index++) {
+        if (text[index] == '&' && text[index + 1] != '\0') {
+            index++;
+        }
+        shown++;
+    }
+
+    return shown;
+}
+
 /*
  * A static control fills itself with the brush its parent answers
  * WM_CTLCOLORSTATIC with and writes its text from its top, at the left,
  * in the middle or at the right as SS_LEFT, SS_CENTER or SS_RIGHT say, in
  * the colours the parent chose, all over its rectangle, with no border
- * (Q10CHILD). The other kinds of static are drawn as text too
- * (PROVISIONAL).
+ * (Q10CHILD). A one-line text underlines its mnemonic in place of the
+ * '&', unless SS_NOPREFIX says it has none (the Find box's "Fi&nd what:").
+ * The other kinds of static are drawn as text too (PROVISIONAL).
  */
 static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
@@ -176,8 +192,10 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
             length++;
         }
 
+        bool prefixed = (window->style & SS_NOPREFIX) == 0 && line[length] == '\0';
+        uint32_t shown = prefixed ? label_length(line) : length;
         int32_t spare = window->client.right - window->client.left -
-                        (int32_t) length * (int32_t) gfx_font_system()->width;
+                        (int32_t) shown * (int32_t) gfx_font_system()->width;
         int32_t x = window->client.left;
 
         if ((window->style & STATIC_TYPE_MASK) == SS_CENTER) {
@@ -185,7 +203,11 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         } else if ((window->style & STATIC_TYPE_MASK) == SS_RIGHT) {
             x += spare;
         }
-        gui_paint_text(surface, &visible, x, y, line, length, dc->text_color, NULL);
+        if (prefixed) {
+            gui_paint_label(surface, &visible, x, y, line, dc->text_color);
+        } else {
+            gui_paint_text(surface, &visible, x, y, line, length, dc->text_color, NULL);
+        }
 
         line += length;
         if (*line == '\r') {
@@ -263,6 +285,41 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 }
 
 /*
+ * A group box asks its parent as a check box does, and draws only its frame
+ * and its label, which sits on the brush; what it encloses is its parent's
+ * (PROVISIONAL: the Find box's "Direction" was never read back in pixels).
+ */
+static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    uint32_t brush = 0;
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->parent != 0) {
+        user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
+    }
+
+    window = user32_window(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = user32_surface();
+
+    if (window == NULL || dc == NULL || surface == NULL) {
+        return;
+    }
+
+    GfxColor fill;
+    GuiRegion visible;
+
+    if (!user32_brush_color(brush, &fill)) {
+        fill = gui_system_color(GUI_COLOR_BTNFACE);
+    }
+
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_group_box(surface, &visible, window->client, window->title, dc->text_color, fill);
+    user32_draw_end();
+}
+
+/*
  * A button asks its parent for colours as every control does, then draws
  * itself in the system's, as Windows 95's push buttons ignore the brush.
  */
@@ -272,6 +329,10 @@ static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
     if (is_check(button_type(window))) {
         draw_check(call, hwnd, hdc);
+        return;
+    }
+    if (button_type(window) == BS_GROUPBOX) {
+        draw_group(call, hwnd, hdc);
         return;
     }
 
@@ -429,11 +490,14 @@ static void uncheck_group(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    for (const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
-         sibling != NULL && sibling->hwnd != hwnd;
+    /* The button's own WS_GROUP starts its group (Q24FIND: Up starts Up and Down's). */
+    for (const GuiWindow *sibling = gui_window_child_at(windows, parent, depth); sibling != NULL;
          sibling = gui_window_child_at(windows, parent, ++depth)) {
         if ((sibling->style & WS_GROUP) != 0) {
             start = depth;
+        }
+        if (sibling->hwnd == hwnd) {
+            break;
         }
     }
 
@@ -599,6 +663,23 @@ static uint32_t button_set_check(const GuiCall *call, uint32_t hwnd, uint32_t ch
     return 0;
 }
 
+/*
+ * A push button takes its focus rectangle off at once (Q12BUTN); a check box
+ * or a radio button is redrawn from its next WM_PAINT (Q24FIND, after Match
+ * case and Up lose the focus).
+ */
+static void lose_focus_look(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && is_check(button_type(window))) {
+        user32_invalidate(window, window->window, true, false);
+        user32_queue_changed(window->owner_tid);
+        return;
+    }
+    draw_now(call, hwnd, draw_button);
+}
+
 static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                  uint32_t wparam, uint32_t lparam)
 {
@@ -610,6 +691,13 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
     case WM_ERASEBKGND:
         /* The face is drawn with the rest of the button (Q12BUTN answers 1). */
         return TRUE;
+
+    case WM_NCHITTEST:
+        /* A group box lets the pointer through to the buttons it holds. */
+        if (button_type(user32_window(hwnd)) == BS_GROUPBOX) {
+            return HTTRANSPARENT;
+        }
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
 
     case WM_SETTEXT: {
         uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
@@ -626,8 +714,13 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
     case WM_KILLFOCUS:
         button_let_go(call, hwnd);
         set_button_state(hwnd, BST_FOCUS, false);
-        draw_now(call, hwnd, draw_button);
+        lose_focus_look(call, hwnd);
         return 0;
+
+    /* A press and a release where the button is, sent to itself (Q24FIND, Alt+U). */
+    case BM_CLICK:
+        (void) button_press(call, hwnd);
+        return button_release(call, hwnd, 0);
 
     case BM_GETSTATE:
         return button_state(hwnd) & BUTTON_STATE_VISIBLE;
@@ -636,6 +729,9 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         const GuiWindow *window = user32_window(hwnd);
         uint32_t type = button_type(window);
 
+        if (type == BS_GROUPBOX) {
+            return DLGC_STATIC;
+        }
         if (is_check(type)) {
             return DLGC_BUTTON | (is_radio(type) ? DLGC_RADIOBUTTON : 0);
         }

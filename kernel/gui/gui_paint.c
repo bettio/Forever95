@@ -898,3 +898,36 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
         }
     }
 }
+
+/* Where a group box's label starts, and the gap left round it in the frame. */
+#define GROUP_LABEL_INSET 8
+#define GROUP_LABEL_GAP 2
+
+void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rect,
+                         const char *label, GfxColor color, GfxColor fill)
+{
+    char shown[GUI_WINDOW_TITLE_SIZE];
+    int32_t mnemonic;
+    const GfxFont *font = gfx_font_system();
+    uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
+    GfxRect frame =
+        gfx_rect(rect.left, rect.top + (int32_t) font->height / 2, rect.right, rect.bottom);
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        GfxRect clip = to_gfx(visible->rects[index]);
+
+        edge_in(surface, &clip, frame, GUI_BDR_SUNKENOUTER | GUI_BDR_RAISEDINNER, 0);
+    }
+
+    if (length == 0) {
+        return;
+    }
+
+    int32_t x = rect.left + GROUP_LABEL_INSET;
+    RECT behind = {x - GROUP_LABEL_GAP, rect.top,
+                   x + (int32_t) (length * font->width) + GROUP_LABEL_GAP,
+                   rect.top + (int32_t) font->height};
+
+    gui_paint_fill(surface, visible, gui_rect_intersect(behind, rect), fill);
+    gui_paint_label(surface, visible, x, rect.top, label, color);
+}

@@ -5815,6 +5815,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A dialog worked with its mnemonics through IsDialogMessageA, laid out
+    # as the Find box is: a check box, a radio button that starts its group,
+    # a disabled button, a label that hands the focus on, and a push button.
+    forever95_build_pe_fixture(
+        NAME app_gui_dialog_keys
+        SOURCE app_gui_dialog_keys.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_dialog_keys.def
+        PROFILE minimal
+        OUT_VARIABLE gui_dialog_keys_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.dialog_keys
+        ALSO_CPU 486
+        APP "${gui_dialog_keys_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.dialog_keys"
+            "CHECK: thread_exited PASS"
+            "CHECK: dialog_keys_check PASS"
+            "CHECK: dialog_keys_radio PASS"
+            "CHECK: dialog_keys_label PASS"
+            "CHECK: dialog_keys_disabled PASS"
+            "CHECK: dialog_keys_push PASS"
+            "CHECK: dialog_keys_group PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Notepad's printing calls with no printer, and CreateFontA's fourteen
     # arguments through the gate.
     forever95_build_pe_fixture(
