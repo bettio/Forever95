@@ -17,6 +17,7 @@ extern "C" {
 #include "gui_menu.h"
 #include "gui_region.h"
 #include "gui_window.h"
+#include "icon.h"
 #include "surface.h"
 #include "user32_abi.h"
 
@@ -161,6 +162,13 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
  */
 void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,
                           const GuiMenu *menu, uint32_t selected);
+
+/**
+ * @brief Draw an icon with its top left at x, y, the screen showing through
+ * its transparent pixels
+ */
+void gui_paint_icon(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                    const GfxIcon *icon);
 
 /**
  * @brief Fill a rectangle, both it and the clip in screen coordinates

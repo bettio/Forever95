@@ -5941,6 +5941,7 @@ static const StatusCheck gui_about_checks[] = {
     {"gui_about_owner", APP_GUI_ABOUT_OWNER},
     {"gui_about_dialog_class", APP_GUI_ABOUT_DIALOG_CLASS},
     {"gui_about_long_text", APP_GUI_ABOUT_LONG_TEXT},
+    {"gui_about_icon", APP_GUI_ABOUT_ICON},
 };
 
 #define GUI_ABOUT_CHECKS_LEN (sizeof(gui_about_checks) / sizeof(gui_about_checks[0]))

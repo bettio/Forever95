@@ -75,6 +75,25 @@ add_custom_command(
     VERBATIM)
 add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
 
+# The system icons (a message box's) are the project's own pictures, drawn
+# as character art and converted at build time like the font.
+set(FOREVER95_ICONS_INC "${FOREVER95_GENERATED_DIR}/gfx_icons_system.inc")
+set(FOREVER95_ICON_ART
+    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/hand.txt"
+    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/question.txt"
+    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/exclamation.txt"
+    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/asterisk.txt")
+add_custom_command(
+    OUTPUT "${FOREVER95_ICONS_INC}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+            --art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons"
+            --output "${FOREVER95_ICONS_INC}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" ${FOREVER95_ICON_ART}
+    COMMENT "Converting the system icons"
+    VERBATIM)
+add_custom_target(gfx_icons DEPENDS "${FOREVER95_ICONS_INC}")
+
 # Everything but an entry point. The test kernel adds the controller and its
 # suites to it; the plain kernel adds only the code that runs APP.EXE once.
 add_library(forever95_core OBJECT
@@ -192,6 +211,7 @@ if(FOREVER95_GUI)
         kernel/gfx/surface.c
         kernel/gfx/text.c
         kernel/gfx/cursor.c
+        kernel/gfx/icon.c
         kernel/libk/sha256.c
         kernel/mm/device_map.c
         kernel/gui/gui_class.c
@@ -265,7 +285,7 @@ if(FOREVER95_GUI)
         kernel/win32/comdlg32
         kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")
-    add_dependencies(forever95_core gfx_font)
+    add_dependencies(forever95_core gfx_font gfx_icons)
 endif()
 
 function(forever95_add_kernel name)

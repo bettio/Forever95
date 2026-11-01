@@ -170,6 +170,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/font.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/text.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/cursor.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gfx/icon.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_icon.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_cursor.c"
         "${CMAKE_SOURCE_DIR}/kernel/test/gfx_scene.c"
         "${CMAKE_SOURCE_DIR}/kernel/display/lfb.c"
@@ -204,7 +206,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_clipboard gui_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_clipboard gui_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -242,12 +244,12 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/input"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
-                "${FOREVER95_FONT_INC}"
+                "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}"
         COMMENT "Building host-native unit tests"
         VERBATIM)
 
     add_custom_target(host_tests ALL DEPENDS "${host_test_binary}")
-    add_dependencies(host_tests gfx_font)
+    add_dependencies(host_tests gfx_font gfx_icons)
 
     # One CTest entry per suite, so a failure names the subject that broke
     # rather than collapsing every suite into a single verdict.
@@ -5933,6 +5935,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_about_owner PASS"
             "CHECK: gui_about_dialog_class PASS"
             "CHECK: gui_about_long_text PASS"
+            "CHECK: gui_about_icon PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

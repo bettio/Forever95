@@ -130,6 +130,7 @@ void test_gfx_shape(void);
 void test_gfx_hash(void);
 void test_gfx_text(void);
 void test_gfx_cursor(void);
+void test_gfx_icon(void);
 void test_gfx_scene(void);
 
 void test_sha256(void);

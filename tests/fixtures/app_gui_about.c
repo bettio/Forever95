@@ -15,7 +15,7 @@
  * text longer than a window title, one line as Notepad's are, is laid out
  * over several lines: the owner's timer, which the box's loop dispatches,
  * measures the box's text control while it is up, reads its last line's
- * pixels for ink, and then answers it. One
+ * pixels for ink and its icon's middle and corner, and then answers it. One
  * bit per rule that held, with the app_checks signature (ADR-029).
  */
 
@@ -56,6 +56,11 @@ typedef struct
 #define LINE_HEIGHT 13
 /* The text's background: COLOR_BTNFACE, as GetPixel answers it. */
 #define FACE_COLOR 0x00C0C0C0UL
+#define MB_ICONEXCLAMATION 0x0030U
+/* The icon's place in the box's client (Q21MBOX), and its size. */
+#define ICON_LEFT 11
+#define ICON_TOP 11
+#define ICON_SIZE 32
 
 typedef struct
 {
@@ -103,6 +108,23 @@ static const char long_text[] =
 
 static volatile unsigned long long_text_height;
 static volatile unsigned long long_text_last_ink;
+static volatile int icon_drawn;
+
+/* The icon's middle is drawn and its corner shows the box through it. */
+static int icon_shown(void *box)
+{
+    void *hdc = GetDC(box);
+    int shown;
+
+    if (hdc == 0) {
+        return 0;
+    }
+    shown = GetPixel(hdc, ICON_LEFT + ICON_SIZE / 2, ICON_TOP + ICON_SIZE * 3 / 4) != FACE_COLOR &&
+            GetPixel(hdc, ICON_LEFT, ICON_TOP) == FACE_COLOR;
+    ReleaseDC(box, hdc);
+
+    return shown;
+}
 
 /* How many pixels of the last line's band are not the background. */
 static unsigned long last_line_ink(void *text, long width, long height)
@@ -137,7 +159,8 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
                                   long lparam)
 {
     if (message == WM_TIMER && wparam == LONG_TEXT_TIMER) {
-        void *text = GetDlgItem(GetActiveWindow(), MESSAGE_BOX_TEXT_ID);
+        void *box = GetActiveWindow();
+        void *text = GetDlgItem(box, MESSAGE_BOX_TEXT_ID);
         RECT rect;
 
         KillTimer(hwnd, LONG_TEXT_TIMER);
@@ -146,6 +169,7 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
             long_text_last_ink =
                 last_line_ink(text, rect.right - rect.left, rect.bottom - rect.top);
         }
+        icon_drawn = icon_shown(box);
         press(VK_RETURN, SCAN_RETURN);
         return 0;
     }
@@ -193,9 +217,13 @@ void mainCRTStartup(void)
         }
 
         SetTimer(window, LONG_TEXT_TIMER, 10, 0);
-        if (MessageBoxA(window, long_text, "Long", 0) == 1 &&
-            long_text_height >= LONG_TEXT_MIN_HEIGHT && long_text_last_ink != 0) {
-            bits |= APP_GUI_ABOUT_LONG_TEXT;
+        if (MessageBoxA(window, long_text, "Long", MB_ICONEXCLAMATION) == 1) {
+            if (long_text_height >= LONG_TEXT_MIN_HEIGHT && long_text_last_ink != 0) {
+                bits |= APP_GUI_ABOUT_LONG_TEXT;
+            }
+            if (icon_drawn) {
+                bits |= APP_GUI_ABOUT_ICON;
+            }
         }
 
         if (GetActiveWindow() == window) {

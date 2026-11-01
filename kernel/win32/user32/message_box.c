@@ -10,7 +10,9 @@
 #include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_metrics.h"
+#include "gui_paint.h"
 #include "gui_text.h"
+#include "icon.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
@@ -27,7 +29,8 @@
  *
  * The layout follows what Q21MBOX measured, in pixels, for Windows 95's
  * font; this font's text is narrower or wider, so the box is sized for it
- * (PROVISIONAL). Icons take their place but are not drawn (PROVISIONAL).
+ * (PROVISIONAL). The icons are pictures of my own, or Windows 95's in a
+ * build made with them (FOREVER95_WIN95_ASSETS).
  *
  * The text is the box's own, not its STATIC's 128-byte title: a program's
  * messages run longer (Notepad's "Not enough memory" is 140 bytes). A line
@@ -39,6 +42,11 @@
 #define MB_TYPEMASK 0x000FU
 #define MB_ICONMASK 0x00F0U
 #define MB_DEFMASK 0x0F00U
+
+#define MB_ICONHAND 0x0010U
+#define MB_ICONQUESTION 0x0020U
+#define MB_ICONEXCLAMATION 0x0030U
+#define MB_ICONASTERISK 0x0040U
 
 #define MB_OK 0x0000U
 #define MB_OKCANCEL 0x0001U
@@ -100,6 +108,8 @@ typedef struct MessageBoxState
     uint32_t default_id;
     /* A box with only OK numbers it IDCANCEL, and answers IDOK for it (Q21MBOX, mb_ok). */
     bool lone_ok;
+    /* The icon drawn, or NULL for none. */
+    const GfxIcon *icon;
     bool done;
     uint32_t answer;
     /* The text as laid out, broken into lines. */
@@ -165,6 +175,49 @@ static void buttons_of(MessageBoxState *state, uint32_t type)
     uint32_t default_index = (type & MB_DEFMASK) >> 8;
 
     state->default_id = state->ids[default_index < state->count ? default_index : 0];
+}
+
+/* The picture an MB_ICON* asks for; a kind Windows 95 has none for draws none. */
+static const GfxIcon *icon_of(uint32_t type)
+{
+    switch (type & MB_ICONMASK) {
+    case MB_ICONHAND:
+        return gfx_icon_system(GfxIconHand);
+    case MB_ICONQUESTION:
+        return gfx_icon_system(GfxIconQuestion);
+    case MB_ICONEXCLAMATION:
+        return gfx_icon_system(GfxIconExclamation);
+    case MB_ICONASTERISK:
+        return gfx_icon_system(GfxIconAsterisk);
+    default:
+        return NULL;
+    }
+}
+
+/* The box's client: the dialog's face, and the icon where the text leaves room for it. */
+static void paint_box(const GuiCall *call, uint32_t hwnd, const MessageBoxState *state)
+{
+    PAINTSTRUCT painted;
+    uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
+
+    if (hdc == 0) {
+        return;
+    }
+
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = user32_surface();
+
+    if (window != NULL && dc != NULL && surface != NULL && state->icon != NULL) {
+        GuiRegion visible;
+
+        user32_visible(window, dc->clip, &visible);
+        user32_draw_begin(&visible);
+        gui_paint_icon(surface, &visible, window->client.left + MARGIN, window->client.top + MARGIN,
+                       state->icon);
+        user32_draw_end();
+    }
+    user32_end_paint(call, hdc);
 }
 
 /* How many lines the text has and how wide its widest is, in characters. */
@@ -235,6 +288,8 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
 {
     int32_t char_width = (int32_t) gfx_font_system()->width;
     bool icon = (type & MB_ICONMASK) != 0;
+
+    state->icon = icon_of(type);
     uint32_t lines;
     uint32_t widest;
 
@@ -338,6 +393,12 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
             state->done = true;
         }
         return 0;
+    case WM_PAINT:
+        if (state != NULL) {
+            paint_box(call, hwnd, state);
+            return 0;
+        }
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     case DM_GETDEFID:
         return state != NULL ? state->default_id | (DC_HASDEFID << 16) : 0;
     case WM_CLOSE:

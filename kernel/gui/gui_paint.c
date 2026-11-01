@@ -68,6 +68,28 @@ void gui_paint_fill(GfxSurface *surface, const GuiRegion *clip, RECT rect, GfxCo
     }
 }
 
+/* One fill per run of a colour, so each is clipped as any fill is. */
+void gui_paint_icon(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                    const GfxIcon *icon)
+{
+    for (uint32_t row = 0; row < GFX_ICON_SIZE; row++) {
+        uint32_t column = 0;
+
+        while (column < GFX_ICON_SIZE) {
+            uint32_t run = gfx_icon_run(icon, column, row);
+            uint32_t color;
+
+            if (gfx_icon_pixel(icon, column, row, &color)) {
+                RECT rect = {x + (int32_t) column, y + (int32_t) row, x + (int32_t) (column + run),
+                             y + (int32_t) row + 1};
+
+                gui_paint_fill(surface, clip, rect, color);
+            }
+            column += run;
+        }
+    }
+}
+
 void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
                     const char *text, uint32_t length, GfxColor foreground,
                     const GfxColor *background)
