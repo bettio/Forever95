@@ -276,6 +276,19 @@ static GuiTimer *due_timer(GuiQueue *queue, const GuiFilter *filter, uint32_t no
     return best;
 }
 
+bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter)
+{
+    for (uint32_t offset = 0; offset < queue->posted_count; offset++) {
+        uint32_t slot = (queue->posted_head + offset) % GUI_QUEUE_POSTED_CAPACITY;
+
+        if (allows(filter, queue->posted[slot].hwnd, queue->posted[slot].message)) {
+            return true;
+        }
+    }
+
+    return queue->quit && in_range(filter, WM_QUIT);
+}
+
 /* Input is taken in order: what the filter passes over waits in front of the rest. */
 static bool take_input(GuiQueue *queue, const GuiFilter *filter, MSG *out)
 {

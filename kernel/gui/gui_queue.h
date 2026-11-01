@@ -124,6 +124,16 @@ bool gui_queue_notify(GuiQueue *queue, const MSG *message);
 bool gui_queue_take_notice(GuiQueue *queue, MSG *out);
 
 /**
+ * @brief Whether a message the filter takes would be retrieved before input
+ *
+ * Posted messages and the quit come before input, so while one waits the
+ * system's next input record is not taken yet: its window is decided only
+ * when it is the thread's next message (Windows 95 decides it then; a
+ * posted command may change the focus first).
+ */
+bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter);
+
+/**
  * @brief Queue pointer input for the thread
  *
  * @param input WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP, with the window

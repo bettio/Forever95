@@ -312,6 +312,30 @@ static void test_input(void)
                 take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 0);
 }
 
+/* What is posted, or a quit, keeps the system's input waiting, as far as the filter takes it. */
+static void test_ahead_of_input(void)
+{
+    GuiFilter painting = {0, WM_PAINT, WM_PAINT};
+    GuiFilter mark_only = {0, MARK, MARK};
+    MSG message;
+
+    reset();
+    host_expect("an empty queue lets input be taken", !gui_queue_ahead_of_input(&queue, &anything));
+
+    post(0, MARK, 1);
+    host_expect("a posted message comes first", gui_queue_ahead_of_input(&queue, &anything));
+    host_expect("unless the filter passes over it",
+                !gui_queue_ahead_of_input(&queue, &painting) &&
+                    gui_queue_ahead_of_input(&queue, &mark_only));
+    (void) take(&anything, 0, &message);
+    host_expect("taken, input is next", !gui_queue_ahead_of_input(&queue, &anything));
+
+    gui_queue_quit(&queue, 0);
+    host_expect("a quit comes first", gui_queue_ahead_of_input(&queue, &anything));
+    host_expect("unless the filter passes over it too",
+                !gui_queue_ahead_of_input(&queue, &painting));
+}
+
 /* A full queue refuses the next post and loses nothing it holds. */
 static uint32_t look(uint32_t now, MSG *message)
 {
@@ -410,6 +434,7 @@ static void test_notices(void)
 
 void test_gui_queue(void)
 {
+    test_ahead_of_input();
     test_order();
     test_quit();
     test_timer_coalescing();

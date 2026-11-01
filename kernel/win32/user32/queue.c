@@ -321,7 +321,18 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
             continue;
         }
 
-        user32_claim_input(call, queue);
+        gui_lock();
+        bool posted_first = gui_queue_ahead_of_input(queue, filter);
+        gui_unlock();
+
+        /*
+         * Input is claimed, and so given its window, only once nothing posted
+         * comes before it: a posted command may move the focus first, as
+         * Notepad's File > New does when its save prompt comes up.
+         */
+        if (!posted_first) {
+            user32_claim_input(call, queue);
+        }
 
         gui_lock();
         if (remove) {
