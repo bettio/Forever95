@@ -75,6 +75,7 @@ void test_wsprintf(void);
 void test_gui_atom(void);
 void test_file_title(void);
 void test_gui_text(void);
+void test_gui_scrollbar(void);
 
 void test_device_map(void);
 void test_lfb(void);

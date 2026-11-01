@@ -209,6 +209,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_queue.c
         kernel/gui/gui_region.c
         kernel/gui/gui_resource.c
+        kernel/gui/gui_scrollbar.c
         kernel/gui/gui_window.c
         kernel/gui/gui_atom.c
         kernel/gui/gui_text.c
