@@ -73,6 +73,7 @@ void test_locale(void);
 void test_sort(void);
 void test_wsprintf(void);
 void test_gui_atom(void);
+void test_gui_clipboard(void);
 void test_file_title(void);
 void test_gui_text(void);
 void test_gui_scrollbar(void);

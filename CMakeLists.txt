@@ -212,6 +212,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_scrollbar.c
         kernel/gui/gui_window.c
         kernel/gui/gui_atom.c
+        kernel/gui/gui_clipboard.c
         kernel/gui/gui_text.c
         kernel/input/input_ring.c
         kernel/input/ps2_keyboard.c
