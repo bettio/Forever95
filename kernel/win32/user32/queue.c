@@ -232,7 +232,8 @@ static uint32_t message_time(void)
     return scheduler_ticks() * MILLISECONDS_PER_TICK;
 }
 
-void user32_wait_for_input(const GuiCall *call)
+/* Block until input or a post comes, or until @p deadline if @p timed. */
+static void wait_on_queue(const GuiCall *call, bool timed, uint32_t deadline)
 {
     GuiQueue *queue = caller_queue(call, true);
 
@@ -248,8 +249,54 @@ void user32_wait_for_input(const GuiCall *call)
     wait->kind = ThreadWaitMessage;
     wait->target = 0;
     wait->timed_out = false;
-    wait->has_deadline = false;
+    wait->has_deadline = timed;
+    wait->deadline = deadline;
     gui_gateway_block(call);
+}
+
+void user32_wait_for_input(const GuiCall *call)
+{
+    wait_on_queue(call, false, 0);
+}
+
+void user32_wait_for_input_until(const GuiCall *call, uint32_t deadline)
+{
+    GuiQueue *queue = caller_queue(call, true);
+    uint32_t due = 0;
+
+    if (queue == NULL) {
+        return;
+    }
+
+    gui_lock();
+    if (gui_queue_next_due(queue, &due) && (int32_t) (due - deadline) < 0) {
+        deadline = due;
+    }
+    gui_unlock();
+    if ((int32_t) (deadline - scheduler_ticks()) <= 0) {
+        return;
+    }
+
+    wait_on_queue(call, true, deadline);
+}
+
+bool user32_take_due_timer(const GuiCall *call, MSG *timer_out)
+{
+    GuiQueue *queue = caller_queue(call, false);
+    GuiFilter only_timers = {0, WM_TIMER, WM_TIMER};
+    bool raw = false;
+    bool taken;
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    gui_lock();
+    taken = gui_queue_take(queue, &user32_desktop()->windows, &only_timers, scheduler_ticks(),
+                           message_time(), timer_out, &raw);
+    gui_unlock();
+
+    return taken && !raw && timer_out->message == WM_TIMER;
 }
 
 /*

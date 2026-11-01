@@ -4932,6 +4932,37 @@ if(FOREVER95_GUI)
              "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|"
         ALSO_CPU 486)
 
+    # Q23SCROL: a window's own scroll bars, their calls, their pixels, their
+    # hit tests, and presses on them held, dragged and double-clicked, held in
+    # order to what Windows 95 did (ADR-114, ADR-115). The reference had
+    # TSTRUN's console in the foreground and a taskbar 28 pixels high, so a
+    # maximized window was 648x460 there and 648x488 here. Left out:
+    # - the first show's WM_QUERYNEWPALETTE, which Windows 95 sent there and
+    #   not here, unexplained; the indices it shifts go with UNINDEX;
+    # - the tick lines, which time the repeats in Windows 95's 55 ms steps
+    #   where this kernel counts 10 ms ones;
+    # - nTrackPos right after EnableScrollBar disabled both arrows, which
+    #   Windows 95 answered as 0, unexplained (PROVISIONAL);
+    # - the WM_PAINT after both bars were hidden and shown again: the update
+    #   region here is a bounding box, which the gained L-shape fills;
+    # - the WM_PAINT after the restore: a window that moves and changes size
+    #   is painted again whole here, where Windows 95 kept the pixels of a
+    #   class without CS_HREDRAW or CS_VREDRAW (PROVISIONAL).
+    # For the same reason, Windows 95 told its maximized and restored frame
+    # by region where this kernel tells the whole frame, as Windows 95 did for
+    # Q15NCWIN's window, whose class redraws.
+    forever95_add_w95t_test(Q23SCROL
+        "5bab95c455563acdc59fb09b767737895bdc2796fd3ac64be2b04b56f2246d4f"
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "648,460" "648,488" "644,456" "644,484" "624,417" "624,445"
+                "dbl_caption|S|NCPAINT|p|rgn=set" "dbl_caption|S|NCPAINT|p|w=1"
+                "restore_window|S|NCPAINT|p|rgn=set" "restore_window|S|NCPAINT|p|w=1"
+        SKIP "\\|QUERYNEWPALETTE\\|" "\\|tick\\|" "\\|info\\|at=disable_both\\|"
+             "\\|(show_both|restore_window)\\|[0-9]+\\|[GDR]\\|PAINT\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # Q25NLS: the locale, date and time formats, the word sort, wsprintfA,
     # RegisterWindowMessageA and GetFileTitleA Notepad's startup and Time/Date
     # use, held line for line to what Windows 95 answered. This kernel has

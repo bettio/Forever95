@@ -116,6 +116,8 @@ typedef struct GuiWindow
     /* The part of a bar a press holds down, drawn pushed; which bar is scroll_held_bar. */
     gui_scroll_part_t scroll_held;
     uint32_t scroll_held_bar;
+    /* Where a dragged thumb is drawn while it is held, from the bar's top or left. */
+    int32_t scroll_thumb_top;
 } GuiWindow;
 
 typedef struct GuiWindows

@@ -258,6 +258,15 @@ void user32_scroll_tracking(uint32_t hwnd, uint32_t bar, bool active);
 /** @brief The position a dragged thumb stands for now */
 void user32_scroll_track_pos(int32_t pos);
 
+/**
+ * @brief SC_VSCROLL or SC_HSCROLL from the mouse: track the press on the
+ *        bar at @p start, on the screen, until it is let go
+ *
+ * @return Whether the command was one this tracks; a press on a disabled
+ *         arrow returns at once
+ */
+bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, POINT start);
+
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
@@ -309,6 +318,20 @@ void user32_wake_all_queues(void);
 
 /* Wait, in a blocking operation, until the caller's queue or input changes. */
 void user32_wait_for_input(const GuiCall *call);
+
+/**
+ * @brief Block, as user32_wait_for_input does, but no later than the tick
+ *        @p deadline or the caller's next timer
+ *
+ * A deadline already past returns at once.
+ */
+void user32_wait_for_input_until(const GuiCall *call, uint32_t deadline);
+
+/**
+ * @brief Take one of the caller's timers that is due, as WM_TIMER, for a
+ *        modal loop to send to its window
+ */
+bool user32_take_due_timer(const GuiCall *call, MSG *timer_out);
 
 /* Show a drag outline over @p rect, replacing any shown, or take it away. */
 void user32_show_outline(RECT rect);

@@ -508,6 +508,10 @@ static void scroll_bar_in(GfxSurface *surface, const GfxRect *clip, const GuiWin
         return;
     }
 
+    if (held == GuiScrollPartThumb) {
+        layout.thumb_top = window->scroll_thumb_top;
+    }
+
     int32_t thumb_end = layout.thumb_top + layout.thumb_size;
 
     track_in(surface, clip, window, bar_part(rect, vertical, track_start, layout.thumb_top),

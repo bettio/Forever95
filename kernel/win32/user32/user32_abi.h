@@ -212,6 +212,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_LBUTTONUP 0x0202U
 #define WM_LBUTTONDBLCLK 0x0203U
 #define WM_CAPTURECHANGED 0x0215U
+#define WM_HSCROLL 0x0114U
+#define WM_VSCROLL 0x0115U
 #define WM_KEYDOWN 0x0100U
 #define WM_KEYUP 0x0101U
 #define WM_CHAR 0x0102U
@@ -304,6 +306,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define SC_MINIMIZE 0xF020U
 #define SC_MAXIMIZE 0xF030U
 #define SC_CLOSE 0xF060U
+#define SC_VSCROLL 0xF070U
+#define SC_HSCROLL 0xF080U
 #define SC_KEYMENU 0xF100U
 #define SC_MOUSEMENU 0xF090U
 #define SC_RESTORE 0xF120U

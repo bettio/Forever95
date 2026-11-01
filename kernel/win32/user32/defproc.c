@@ -283,6 +283,13 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
     case SC_MOUSEMENU:
         user32_menu_bar_track(call, hwnd, lparam);
         break;
+    case SC_VSCROLL:
+    case SC_HSCROLL: {
+        POINT start = {(int16_t) (lparam & 0xFFFFU), (int16_t) (lparam >> 16)};
+
+        (void) user32_scroll_track(call, hwnd, wparam, start);
+        break;
+    }
     default:
         (void) user32_track_system_command(call, hwnd, wparam, lparam);
         break;
@@ -533,9 +540,15 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         ask_for_menu(call, hwnd, message, wparam, lparam);
         break;
     case WM_NCLBUTTONDOWN:
-        /* A press on the menu bar asks for its loop as a system command (Q20MENU). */
+        /*
+         * A press on the menu bar or a scroll bar asks for its loop as a
+         * system command (Q20MENU, Q23SCROL).
+         */
         if (wparam == HTMENU) {
             user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOUSEMENU | HTMENU, lparam, NULL);
+        } else if (wparam == HTVSCROLL || wparam == HTHSCROLL) {
+            user32_send(call, hwnd, WM_SYSCOMMAND,
+                        (wparam == HTVSCROLL ? SC_VSCROLL : SC_HSCROLL) | wparam, lparam, NULL);
         } else {
             user32_caption_pressed(call, hwnd, wparam, lparam);
         }
