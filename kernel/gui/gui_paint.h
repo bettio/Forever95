@@ -84,6 +84,15 @@ bool gui_brush_color(uint32_t brush, GfxColor *color_out);
 void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area);
 
 /**
+ * @brief Draw one of a window's scroll bars again, as a change to it or a
+ * press on it asks
+ *
+ * @param bar GUI_SB_HORZ or GUI_SB_VERT
+ */
+void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t bar,
+                          const GuiRegion *visible);
+
+/**
  * @brief Draw a window's frame and caption, with the title it answered
  *
  * @param visible What of the window may be drawn on, in screen coordinates

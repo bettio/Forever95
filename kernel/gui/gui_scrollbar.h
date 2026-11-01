@@ -14,7 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "gui_window.h"
+#include "user32_abi.h"
 
 /*
  * A window's scroll bar as Windows 95 keeps one: its range, page and

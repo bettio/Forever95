@@ -4546,10 +4546,11 @@ if(FOREVER95_GUI)
             NAME hand.notepad
             APP "${FOREVER95_NOTEPAD_EXE}")
 
-        # "Hi" in the text box, with no scroll bars yet and the caret as high as a
-        # line of SYSTEM_FIXED_FONT, looked at before it was pinned.
+        # "Hi" in the text box, its scroll bars at a new bar's range and the
+        # caret as high as a line of SYSTEM_FIXED_FONT, looked at before it was
+        # pinned.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "b6d0876c524a13b6b04597c2312361b4d01392f140858ade92fd055a7abb9b24")
+            "8b8cdcc3b204b8aee006aabe9ea8dd74f80fab1f5e0148602de4eb68372c4060")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -4589,7 +4590,7 @@ if(FOREVER95_GUI)
         # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "c8113362993b6533c0d454f159eb931fd663f99d27adffef44f3343a4fa201d0")
+            "f4ab91d9f78fa3b94250b46ea9e917a039af051dc8fdaa0b556786e49ebce9a8")
         set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
@@ -4629,7 +4630,7 @@ if(FOREVER95_GUI)
         # that wraps and hands it the text, the caret at its start. The frame
         # was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
-            "6e0150c78831cbd24c15276cc5abf315d146ec114a16b32e80020a025cceb765")
+            "e307d77a558a36787b7d5361a7e12ac96f30acca2adf8efa1d130438ded1fba2")
         set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
 
         forever95_add_qemu_test(

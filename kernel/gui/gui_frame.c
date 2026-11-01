@@ -8,6 +8,7 @@
 
 #include <stdbool.h>
 
+#include "gui_scrollbar.h"
 #include "libk.h"
 
 #define WS_DLGFRAME 0x00400000U
@@ -203,6 +204,29 @@ static uint32_t caption_hit(uint32_t style, RECT window, int32_t frame, int32_t 
     return HTCAPTION;
 }
 
+/*
+ * The bars beside the client: anywhere on one is its HT code, and the box
+ * where both meet is a sizing corner on a window that can be sized
+ * (Q23SCROL). On any other window the box does nothing (PROVISIONAL).
+ */
+static uint32_t scroll_hit(uint32_t style, RECT client, int32_t x, int32_t y)
+{
+    bool right_of = x >= client.right && x < client.right + GUI_SCROLL_SIZE;
+    bool below = y >= client.bottom && y < client.bottom + GUI_SCROLL_SIZE;
+
+    if ((style & WS_VSCROLL) != 0 && right_of && y >= client.top && y < client.bottom) {
+        return HTVSCROLL;
+    }
+    if ((style & WS_HSCROLL) != 0 && below && x >= client.left && x < client.right) {
+        return HTHSCROLL;
+    }
+    if ((style & (WS_VSCROLL | WS_HSCROLL)) == (WS_VSCROLL | WS_HSCROLL) && right_of && below) {
+        return (style & WS_THICKFRAME) != 0 ? HTBOTTOMRIGHT : HTBORDER;
+    }
+
+    return HTBORDER;
+}
+
 uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x, int32_t y)
 {
     int32_t frame = gui_frame_width(style);
@@ -224,5 +248,5 @@ uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x,
         return caption_hit(style, window, frame, x);
     }
 
-    return HTBORDER;
+    return scroll_hit(style, client, x, y);
 }

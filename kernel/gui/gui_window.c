@@ -100,6 +100,8 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
     window->hwnd = handle_of(ref);
     window->owner_pid = owner_pid;
     window->owner_tid = owner_tid;
+    gui_scrollbar_init(&window->scroll[GUI_SB_HORZ]);
+    gui_scrollbar_init(&window->scroll[GUI_SB_VERT]);
     link_on_top(windows, ref.index);
 
     return window;
@@ -119,10 +121,43 @@ GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint
     window->hwnd = handle_of(ref);
     window->owner_pid = owner_pid;
     window->owner_tid = owner_tid;
+    gui_scrollbar_init(&window->scroll[GUI_SB_HORZ]);
+    gui_scrollbar_init(&window->scroll[GUI_SB_VERT]);
     window->parent = parent_hwnd;
     windows->children[windows->children_len++] = (uint8_t) ref.index;
 
     return window;
+}
+
+bool gui_window_scroll_rect(const GuiWindow *window, uint32_t bar, RECT *rect_out)
+{
+    RECT client = window->client;
+
+    if (bar == GUI_SB_VERT && (window->style & WS_VSCROLL) != 0) {
+        *rect_out =
+            (RECT) {client.right, client.top, client.right + GUI_SCROLL_SIZE, client.bottom};
+        return true;
+    }
+    if (bar == GUI_SB_HORZ && (window->style & WS_HSCROLL) != 0) {
+        *rect_out =
+            (RECT) {client.left, client.bottom, client.right, client.bottom + GUI_SCROLL_SIZE};
+        return true;
+    }
+
+    return false;
+}
+
+bool gui_window_size_box(const GuiWindow *window, RECT *rect_out)
+{
+    if ((window->style & (WS_VSCROLL | WS_HSCROLL)) != (WS_VSCROLL | WS_HSCROLL)) {
+        return false;
+    }
+
+    *rect_out =
+        (RECT) {window->client.right, window->client.bottom, window->client.right + GUI_SCROLL_SIZE,
+                window->client.bottom + GUI_SCROLL_SIZE};
+
+    return true;
 }
 
 GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window)

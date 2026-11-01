@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gui_frame.h"
 #include "gui_scrollbar.h"
 
 #define STRINGIFY_VALUE(x) #x
@@ -432,6 +433,56 @@ static void test_parts(void)
                     (uint32_t) (GUI_SCROLL_SIZE + 75));
 }
 
+/*
+ * Q23SCROL's WM_NCHITTEST spots, each from the vertical bar's left and the
+ * client's top, from the client's left and the horizontal bar's top, or
+ * from the size box's top left: the window was 40,40..360,280 with its
+ * client at 4,23 in it, 296 by 197.
+ */
+static void test_hits(void)
+{
+    static const struct
+    {
+        const char *name;
+        int from;
+        int32_t dx;
+        int32_t dy;
+    } spots[] = {
+        {"v_top", 1, 8, 2},        {"v_arrow", 1, 8, 8},     {"v_mid", 1, 8, 90},
+        {"v_left", 1, 0, 90},      {"v_right", 1, 15, 90},   {"client_edge", 1, -1, 90},
+        {"frame", 1, 16, 90},      {"h_arrow", 0, 8, 8},     {"h_mid", 0, 120, 8},
+        {"h_top", 0, 120, 0},      {"h_bottom", 0, 120, 15}, {"box", 2, 8, 8},
+        {"box_corner", 2, 15, 15}, {"box_origin", 2, 0, 0},
+    };
+    const uint32_t style = 0x00FF0000U;
+    RECT window = {40, 40, 360, 280};
+    RECT client = {44, 63, 340, 260};
+    char prefix[64];
+    char message[96];
+
+    for (size_t i = 0; i < sizeof(spots) / sizeof(spots[0]); i++) {
+        int32_t x = spots[i].from == 0 ? client.left : client.right;
+        int32_t y = spots[i].from == 1 ? client.top : client.bottom;
+
+        snprintf(prefix, sizeof(prefix), "Q23SCROL|hit|at=%s|", spots[i].name);
+
+        const char *line = strstr(trace, prefix);
+
+        snprintf(message, sizeof(message), "hit %s is in the trace", spots[i].name);
+        host_expect(message, line != NULL);
+        if (line == NULL) {
+            continue;
+        }
+        snprintf(message, sizeof(message), "hit %s", spots[i].name);
+        host_expect_u32(message,
+                        gui_frame_hit_test(style, window, client, x + spots[i].dx, y + spots[i].dy),
+                        (uint32_t) field(line, "r", -1));
+    }
+    host_expect_u32("the size box of a window that cannot be sized does nothing",
+                    gui_frame_hit_test(0x00300000U, client, (RECT) {44, 63, 324, 244}, 330, 250),
+                    HTBORDER);
+}
+
 void test_gui_scrollbar(void)
 {
     host_expect("the Q23SCROL trace is readable", load_trace());
@@ -439,4 +490,5 @@ void test_gui_scrollbar(void)
     test_columns();
     test_drag();
     test_parts();
+    test_hits();
 }

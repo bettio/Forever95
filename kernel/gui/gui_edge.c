@@ -333,7 +333,8 @@ static void draw_scroll(GfxSurface *surface, const GfxRect *clip, RECT rect, uin
                              GUI_BF_RECT | GUI_BF_MIDDLE);
     }
 
-    int32_t shift = (state & GUI_DFCS_PUSHED) != 0 && (state & GUI_DFCS_FLAT) == 0 ? 1 : 0;
+    /* A flat arrow pushed moves too, as a scroll bar's held one does (Q23SCROL, held_arrow). */
+    int32_t shift = (state & GUI_DFCS_PUSHED) != 0 ? 1 : 0;
 
     if ((state & GUI_DFCS_INACTIVE) != 0) {
         draw_arrow(surface, clip, rect, kind, shift + 1, color(GUI_COLOR_BTNHIGHLIGHT));

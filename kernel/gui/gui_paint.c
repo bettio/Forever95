@@ -420,6 +420,144 @@ void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, 
     }
 }
 
+/*
+ * A bar's track is a checkerboard of light grey and white, black and grey
+ * where a press holds it, laid on the window's own pixels so the bars of
+ * one window line up (Q23SCROL; which origin Windows 95 lays it from is
+ * PROVISIONAL, the reference window's being even).
+ */
+static void track_in(GfxSurface *surface, const GfxRect *clip, const GuiWindow *window, RECT rect,
+                     bool pressed)
+{
+    GfxColor even = gui_system_color(pressed ? GUI_COLOR_BTNSHADOW : GUI_COLOR_3DLIGHT);
+    GfxColor odd = gui_system_color(pressed ? GUI_COLOR_3DDKSHADOW : GUI_COLOR_BTNHIGHLIGHT);
+
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        if (y < clip->top || y >= clip->bottom) {
+            continue;
+        }
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            bool is_even = ((x - window->window.left) + (y - window->window.top)) % 2 == 0;
+
+            gfx_fill_rect(surface, clip, gfx_rect(x, y, x + 1, y + 1), is_even ? even : odd);
+        }
+    }
+}
+
+/* A part of a bar, from @p from to @p to pixels along it. */
+static RECT bar_part(RECT bar, bool vertical, int32_t from, int32_t to)
+{
+    return vertical ? (RECT) {bar.left, bar.top + from, bar.right, bar.top + to}
+                    : (RECT) {bar.left + from, bar.top, bar.left + to, bar.bottom};
+}
+
+static void scroll_arrow_in(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t kind,
+                            bool disabled, bool held)
+{
+    uint32_t state = kind;
+
+    if (disabled) {
+        state |= GUI_DFCS_INACTIVE;
+    } else if (held) {
+        /* A held arrow is flat, as Windows 95 draws it (Q23SCROL, held_arrow). */
+        state |= GUI_DFCS_PUSHED | GUI_DFCS_FLAT;
+    }
+    (void) gui_edge_frame_control(surface, clip, &rect, GUI_DFC_SCROLL, state);
+}
+
+/*
+ * One bar: its two arrows, inactive where EnableScrollBar disabled them,
+ * the track between them and, unless both are disabled, the thumb as a
+ * raised edge.
+ */
+static void scroll_bar_in(GfxSurface *surface, const GfxRect *clip, const GuiWindow *window,
+                          uint32_t index)
+{
+    RECT rect;
+
+    if (!gui_window_scroll_rect(window, index, &rect)) {
+        return;
+    }
+
+    bool vertical = index == GUI_SB_VERT;
+    const GuiScrollBar *bar = &window->scroll[index];
+    int32_t length = vertical ? rect.bottom - rect.top : rect.right - rect.left;
+    GuiScrollLayout layout = gui_scrollbar_layout(bar, length);
+    gui_scroll_part_t held =
+        window->scroll_held_bar == index ? window->scroll_held : GuiScrollPartNone;
+
+    if (layout.length <= 0) {
+        return;
+    }
+
+    scroll_arrow_in(surface, clip, bar_part(rect, vertical, 0, layout.arrow),
+                    vertical ? GUI_DFCS_SCROLLUP : GUI_DFCS_SCROLLLEFT,
+                    (bar->disabled & GUI_ESB_DISABLE_LTUP) != 0, held == GuiScrollPartLineUp);
+    scroll_arrow_in(surface, clip, bar_part(rect, vertical, length - layout.arrow, length),
+                    vertical ? GUI_DFCS_SCROLLDOWN : GUI_DFCS_SCROLLRIGHT,
+                    (bar->disabled & GUI_ESB_DISABLE_RTDN) != 0, held == GuiScrollPartLineDown);
+
+    int32_t track_start = layout.arrow;
+    int32_t track_end = length - layout.arrow;
+
+    if (track_start >= track_end) {
+        return;
+    }
+    if (!layout.has_thumb) {
+        track_in(surface, clip, window, bar_part(rect, vertical, track_start, track_end), false);
+        return;
+    }
+
+    int32_t thumb_end = layout.thumb_top + layout.thumb_size;
+
+    track_in(surface, clip, window, bar_part(rect, vertical, track_start, layout.thumb_top),
+             held == GuiScrollPartPageUp);
+    track_in(surface, clip, window, bar_part(rect, vertical, thumb_end, track_end),
+             held == GuiScrollPartPageDown);
+    edge_in(surface, clip, to_gfx(bar_part(rect, vertical, layout.thumb_top, thumb_end)),
+            GUI_EDGE_RAISED, GUI_BF_MIDDLE);
+}
+
+/*
+ * The box where both bars meet is the size grip on a window that can be
+ * sized (Q23SCROL), plain face on any other (PROVISIONAL).
+ */
+static void size_box_in(GfxSurface *surface, const GfxRect *clip, const GuiWindow *window)
+{
+    RECT rect;
+
+    if (!gui_window_size_box(window, &rect)) {
+        return;
+    }
+    if ((window->style & WS_THICKFRAME) != 0) {
+        (void) gui_edge_frame_control(surface, clip, &rect, GUI_DFC_SCROLL,
+                                      GUI_DFCS_SCROLLSIZEGRIP);
+    } else {
+        gfx_fill_rect(surface, clip, to_gfx(rect), gui_system_color(GUI_COLOR_BTNFACE));
+    }
+}
+
+static void scroll_bars_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
+{
+    GfxRect limit = to_gfx(clip);
+
+    scroll_bar_in(surface, &limit, window, GUI_SB_VERT);
+    scroll_bar_in(surface, &limit, window, GUI_SB_HORZ);
+    size_box_in(surface, &limit, window);
+}
+
+void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t bar,
+                          const GuiRegion *visible)
+{
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT clip = gui_rect_intersect(
+            gui_rect_intersect(visible->rects[index], screen_of(surface)), window->window);
+        GfxRect limit = to_gfx(clip);
+
+        scroll_bar_in(surface, &limit, window, bar);
+    }
+}
+
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                      const GuiRegion *visible)
 {
@@ -428,6 +566,7 @@ void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *t
             gui_rect_intersect(visible->rects[index], screen_of(surface)), window->window);
 
         frame_in(surface, window, clip);
+        scroll_bars_in(surface, window, clip);
     }
 
     gui_paint_caption(surface, window, title, active, visible);

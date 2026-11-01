@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "gui_region.h"
+#include "gui_scrollbar.h"
 #include "object_pool.h"
 #include "user32_abi.h"
 
@@ -107,6 +108,14 @@ typedef struct GuiWindow
     uint32_t edit_caret;
     /* GWL_USERDATA: whatever the program keeps there. */
     uint32_t user_data;
+    /*
+     * Its scroll bars, SB_HORZ then SB_VERT, kept whether or not WS_HSCROLL
+     * and WS_VSCROLL show them, as Windows 95 keeps a hidden bar's range.
+     */
+    GuiScrollBar scroll[2];
+    /* The part of a bar a press holds down, drawn pushed; which bar is scroll_held_bar. */
+    gui_scroll_part_t scroll_held;
+    uint32_t scroll_held_bar;
 } GuiWindow;
 
 typedef struct GuiWindows
@@ -162,6 +171,23 @@ GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint
  * @brief A window's parent, or NULL for a top-level window or an orphan
  */
 GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window);
+
+/* SB_HORZ and SB_VERT, which index GuiWindow.scroll. */
+#define GUI_SB_HORZ 0U
+#define GUI_SB_VERT 1U
+
+/**
+ * @brief Where a window's scroll bar is, on the screen, beside its client
+ *
+ * The vertical bar is right of the client and the horizontal one below it,
+ * each as thick as an arrow, inside any client edge (Q23SCROL, Q22MEMO).
+ *
+ * @return Whether the style shows the bar
+ */
+bool gui_window_scroll_rect(const GuiWindow *window, uint32_t bar, RECT *rect_out);
+
+/** @brief The size box where both bars meet; false unless both are shown */
+bool gui_window_size_box(const GuiWindow *window, RECT *rect_out);
 
 /**
  * @brief The top-level window a window belongs to; itself when it is one

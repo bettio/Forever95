@@ -245,9 +245,12 @@ static int check_font_and_rect(void)
     handle[0] = send(edit, EM_GETHANDLE, 0, 0);
     handle[1] = send(edit, EM_GETHANDLE, 0, 0);
 
-    /* 200 by 120 with no frame: whole lines of 15 below a margin of one. */
+    /*
+     * 200 by 120 with no frame, less the two bars: a client of 184 by 104,
+     * whole lines of 15 below a margin of one.
+     */
     return send(edit, WM_GETFONT, 0, 0) == (long) font && rect.left == 1 && rect.top == 1 &&
-           rect.right == 199 && rect.bottom == 1 + 7 * 15 && handle[0] != 0 &&
+           rect.right == 183 && rect.bottom == 1 + 6 * 15 && handle[0] != 0 &&
            (handle[0] & 3) == 2 && handle[1] == handle[0];
 }
 

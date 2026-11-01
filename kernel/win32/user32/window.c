@@ -138,6 +138,19 @@ RECT user32_client_of(const GuiWindow *window, RECT placed)
             client.top = client.bottom;
         }
     }
+    /* The bars are inside a client edge, below a menu bar (Q23SCROL, Q22MEMO). */
+    if ((window->style & WS_VSCROLL) != 0) {
+        client.right -= GUI_SCROLL_SIZE;
+        if (client.right < client.left) {
+            client.right = client.left;
+        }
+    }
+    if ((window->style & WS_HSCROLL) != 0) {
+        client.bottom -= GUI_SCROLL_SIZE;
+        if (client.bottom < client.top) {
+            client.bottom = client.top;
+        }
+    }
 
     return client;
 }
