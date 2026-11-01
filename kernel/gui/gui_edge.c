@@ -239,11 +239,118 @@ static void draw_push(GfxSurface *surface, const GfxRect *clip, RECT rect, uint3
          color((state & GUI_DFCS_CHECKED) != 0 ? GUI_COLOR_BTNHIGHLIGHT : GUI_COLOR_BTNFACE));
 }
 
+/*
+ * A scroll arrow's triangle, four pixels deep and seven wide, its tip at the
+ * cell's middle (Q23SCROL; only 16 and 17 pixel cells were measured, so its
+ * size does not follow the cell's, PROVISIONAL).
+ */
+#define ARROW_DEPTH 4
+
+static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t kind,
+                       int32_t shift, GfxColor arrow_color)
+{
+    int32_t width = rect.right - rect.left;
+    int32_t height = rect.bottom - rect.top;
+    int32_t middle_x = rect.left + (width - 1) / 2 + shift;
+    int32_t middle_y = rect.top + (height - 1) / 2 + shift;
+    int32_t top = rect.top + (height - ARROW_DEPTH) / 2 + shift;
+    int32_t left = rect.left + (width - ARROW_DEPTH) / 2 + shift;
+
+    for (int32_t step = 0; step < ARROW_DEPTH; step++) {
+        int32_t widening = ARROW_DEPTH - 1 - step;
+
+        switch (kind) {
+        case GUI_DFCS_SCROLLUP:
+            fill(surface, clip,
+                 gfx_rect(middle_x - step, top + step, middle_x + step + 1, top + step + 1),
+                 arrow_color);
+            break;
+        case GUI_DFCS_SCROLLDOWN:
+        case GUI_DFCS_SCROLLCOMBOBOX:
+            fill(surface, clip,
+                 gfx_rect(middle_x - widening, top + step, middle_x + widening + 1, top + step + 1),
+                 arrow_color);
+            break;
+        case GUI_DFCS_SCROLLLEFT:
+            /* Measured one pixel further left than the right arrow is right. */
+            fill(surface, clip,
+                 gfx_rect(left - 1 + step, middle_y - step, left + step, middle_y + step + 1),
+                 arrow_color);
+            break;
+        case GUI_DFCS_SCROLLRIGHT:
+        default:
+            fill(surface, clip,
+                 gfx_rect(left + step, middle_y - widening, left + step + 1,
+                          middle_y + widening + 1),
+                 arrow_color);
+            break;
+        }
+    }
+}
+
+/*
+ * The size grip's diagonals, from the bottom right corner: three lines of
+ * highlight, shadow, shadow, then a gap, eleven pixels in (Q23SCROL).
+ */
+#define GRIP_REACH 11
+
+static void draw_grip(GfxSurface *surface, const GfxRect *clip, RECT rect)
+{
+    static const uint32_t stripes[] = {GUI_COLOR_BTNHIGHLIGHT, GUI_COLOR_BTNSHADOW,
+                                       GUI_COLOR_BTNSHADOW, GUI_COLOR_BTNFACE};
+
+    fill(surface, clip, gfx_rect(rect.left, rect.top, rect.right, rect.bottom),
+         color(GUI_COLOR_BTNFACE));
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            int32_t from_corner = (rect.right - 1 - x) + (rect.bottom - 1 - y);
+
+            if (from_corner <= GRIP_REACH) {
+                fill(surface, clip, gfx_rect(x, y, x + 1, y + 1),
+                     color(stripes[(GRIP_REACH - from_corner) % 4]));
+            }
+        }
+    }
+}
+
+/* From Wine's UITOOLS95_DrawFrameScroll (user32/uitools.c), changed from September 2026 on. */
+static void draw_scroll(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t state)
+{
+    uint32_t kind = state & GUI_DFCS_TYPEMASK;
+    RECT face = rect;
+
+    if (kind == GUI_DFCS_SCROLLSIZEGRIP) {
+        draw_grip(surface, clip, rect);
+        return;
+    }
+
+    if ((state & GUI_DFCS_FLAT) != 0) {
+        (void) gui_edge_draw(surface, clip, &face, GUI_EDGE_RAISED,
+                             GUI_BF_RECT | GUI_BF_FLAT | GUI_BF_MIDDLE);
+    } else {
+        (void) gui_edge_draw(surface, clip, &face,
+                             (state & GUI_DFCS_PUSHED) != 0 ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED,
+                             GUI_BF_RECT | GUI_BF_MIDDLE);
+    }
+
+    int32_t shift = (state & GUI_DFCS_PUSHED) != 0 && (state & GUI_DFCS_FLAT) == 0 ? 1 : 0;
+
+    if ((state & GUI_DFCS_INACTIVE) != 0) {
+        draw_arrow(surface, clip, rect, kind, shift + 1, color(GUI_COLOR_BTNHIGHLIGHT));
+        draw_arrow(surface, clip, rect, kind, shift, color(GUI_COLOR_BTNSHADOW));
+    } else {
+        draw_arrow(surface, clip, rect, kind, shift, color(GUI_COLOR_BTNTEXT));
+    }
+}
+
 bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t type,
                             uint32_t state)
 {
+    if (type == GUI_DFC_SCROLL) {
+        draw_scroll(surface, clip, *rect, state);
+    }
     if (type != GUI_DFC_BUTTON) {
-        return false;
+        return type == GUI_DFC_SCROLL;
     }
 
     int32_t glyph_left = rect->left + (rect->right - rect->left - GLYPH_SIZE) / 2;

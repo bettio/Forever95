@@ -25,6 +25,7 @@
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q19DRAW.TXT"
+#define SCROLL_TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q23SCROL.TXT"
 
 #define MAX_SIZE 20
 #define DESKTOP GFX_RGB(0x00, 0x80, 0x80)
@@ -41,9 +42,9 @@ static uint32_t pixels[MAX_SIZE * MAX_SIZE];
 static GfxSurface surface;
 static char *trace;
 
-static bool load_trace(void)
+static bool load_trace(const char *path)
 {
-    FILE *file = fopen(TRACE_PATH, "rb");
+    FILE *file = fopen(path, "rb");
 
     if (file == NULL) {
         return false;
@@ -102,12 +103,14 @@ static long field(const char *line, const char *key, int base)
 }
 
 /* The figure's rows as the trace has them, joined; false if a row is missing. */
-static bool rows_of(const char *name, int32_t height, int32_t width, char *rows)
+static bool rows_of(const char *probe, const char *name, int32_t height, int32_t width, char *rows)
 {
     for (int32_t y = 0; y < height; y++) {
         char prefix[64];
 
-        snprintf(prefix, sizeof(prefix), "Q19DRAW|px|f=%s|y=%d|r0=", name, y);
+        /* Q23SCROL's rows also say which column they start at, always 0 here. */
+        snprintf(prefix, sizeof(prefix), "%s|px|f=%s|y=%d|%sr0=", probe, name, y,
+                 strcmp(probe, "Q23SCROL") == 0 ? "x=0|" : "");
 
         const char *line = strstr(trace, prefix);
 
@@ -144,6 +147,37 @@ static bool is_undrawn(const char *name)
     return false;
 }
 
+/* The surface's pixels against the figure's rows in the trace. */
+static void compare_figure(const char *probe, const char *name, int32_t width, int32_t height,
+                           int32_t *checked)
+{
+    char expected[MAX_SIZE * MAX_SIZE];
+    char label[96];
+
+    snprintf(label, sizeof(label), "%s has its rows in the trace", name);
+    host_expect(label, rows_of(probe, name, height, width, expected));
+
+    bool same = true;
+
+    for (int32_t y = 0; y < height; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            char drawn = letter_of(gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y));
+
+            if (drawn != expected[y * width + x]) {
+                if (same) {
+                    printf("  %s: first difference at %d,%d: %c, Windows 95 %c\n", name, x, y,
+                           drawn, expected[y * width + x]);
+                }
+                same = false;
+            }
+        }
+    }
+
+    snprintf(label, sizeof(label), "%s is drawn pixel for pixel as Windows 95 drew it", name);
+    host_expect(label, same);
+    (*checked)++;
+}
+
 /* Draw one figure (an edge or a frame control) and hold it to the trace. */
 static void check_figure(const char *line, bool is_edge, int32_t *checked)
 {
@@ -158,7 +192,6 @@ static void check_figure(const char *line, bool is_edge, int32_t *checked)
     int32_t width = figure_width + 2;
     int32_t height = figure_height + 2;
     RECT rect = {1, 1, 1 + figure_width, 1 + figure_height};
-    char expected[MAX_SIZE * MAX_SIZE];
     bool answer;
     char label[96];
 
@@ -185,28 +218,7 @@ static void check_figure(const char *line, bool is_edge, int32_t *checked)
         return;
     }
 
-    snprintf(label, sizeof(label), "%s has its rows in the trace", name);
-    host_expect(label, rows_of(name, height, width, expected));
-
-    bool same = true;
-
-    for (int32_t y = 0; y < height; y++) {
-        for (int32_t x = 0; x < width; x++) {
-            char drawn = letter_of(gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y));
-
-            if (drawn != expected[y * width + x]) {
-                if (same) {
-                    printf("  %s: first difference at %d,%d: %c, Windows 95 %c\n", name, x, y,
-                           drawn, expected[y * width + x]);
-                }
-                same = false;
-            }
-        }
-    }
-
-    snprintf(label, sizeof(label), "%s is drawn pixel for pixel as Windows 95 drew it", name);
-    host_expect(label, same);
-    (*checked)++;
+    compare_figure("Q19DRAW", name, width, height, checked);
 }
 
 static void test_figures(void)
@@ -225,6 +237,44 @@ static void test_figures(void)
 
     host_expect("every edge figure of the trace was compared", edges == 55);
     host_expect("every drawn frame control of the trace was compared", frames == 10);
+}
+
+/*
+ * Q23SCROL's DFC_SCROLL figures: 16 pixels square but the last, 17, each
+ * with a ring of the desktop colour around it.
+ */
+static void test_scroll_figures(void)
+{
+    int32_t frames = 0;
+
+    for (const char *line = strstr(trace, "Q23SCROL|dfc|"); line != NULL;
+         line = strstr(line + 1, "Q23SCROL|dfc|")) {
+        char name[32];
+        const char *start = strstr(line, "|f=") + 3;
+        size_t length = strcspn(start, "|");
+        char label[96];
+
+        snprintf(name, sizeof(name), "%.*s", (int) length, start);
+
+        int32_t size = strcmp(name, "up.17") == 0 ? 17 : 16;
+        RECT rect = {1, 1, 1 + size, 1 + size};
+
+        gfx_surface_init(&surface, pixels, (uint32_t) size + 2, (uint32_t) size + 2,
+                         ((uint32_t) size + 2) * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+        gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, size + 2, size + 2), DESKTOP);
+
+        bool answer = gui_edge_frame_control(&surface, NULL, &rect, GUI_DFC_SCROLL,
+                                             (uint32_t) field(line, "state", 16));
+
+        snprintf(label, sizeof(label), "%s answers as Windows 95 did", name);
+        host_expect(label, (answer ? 1 : 0) == field(line, "r", 10));
+        snprintf(label, sizeof(label), "%s leaves the rectangle", name);
+        host_expect(label, rect.left == 1 && rect.top == 1 && rect.right == 1 + size &&
+                               rect.bottom == 1 + size);
+        compare_figure("Q23SCROL", name, size + 2, size + 2, &frames);
+    }
+
+    host_expect("every scroll frame control of the trace was compared", frames == 18);
 }
 
 /* A clip keeps the edge inside it, as the window system's drawing relies on. */
@@ -247,13 +297,22 @@ static void test_clip(void)
 
 void test_gui_edge(void)
 {
-    host_expect("the Q19DRAW trace can be read", load_trace());
+    host_expect("the Q19DRAW trace can be read", load_trace(TRACE_PATH));
     if (trace == NULL) {
         return;
     }
 
     test_figures();
     test_clip();
+    free(trace);
+    trace = NULL;
+
+    host_expect("the Q23SCROL trace can be read", load_trace(SCROLL_TRACE_PATH));
+    if (trace == NULL) {
+        return;
+    }
+
+    test_scroll_figures();
     free(trace);
     trace = NULL;
 }
