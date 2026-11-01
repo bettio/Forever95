@@ -15,7 +15,10 @@
  * text longer than a window title, one line as Notepad's are, is laid out
  * over several lines: the owner's timer, which the box's loop dispatches,
  * measures the box's text control while it is up, reads its last line's
- * pixels for ink and its icon's middle and corner, and then answers it. One
+ * pixels for ink and its icon's middle and corner, and then answers it.
+ * With no help engine, WinHelpA closes and places its help quietly and
+ * TRUE, and for a command that would show something puts up a box over the
+ * caller instead, TRUE once it is answered. One
  * bit per rule that held, with the app_checks signature (ADR-029).
  */
 
@@ -51,6 +54,10 @@ typedef struct
 #define WM_TIMER 0x0113U
 #define MESSAGE_BOX_TEXT_ID 0xFFFF
 #define LONG_TEXT_TIMER 1U
+#define HELP_TIMER 2U
+#define HELP_QUIT 0x0002U
+#define HELP_CONTENTS 0x0003U
+#define HELP_SETWINPOS 0x0203U
 /* Three lines of 13 pixels and two over, as the text's control is made. */
 #define LONG_TEXT_MIN_HEIGHT 41
 #define LINE_HEIGHT 13
@@ -98,6 +105,8 @@ __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) int __stdcall WinHelpA(void *hWndMain, const char *lpszHelp,
+                                             unsigned int uCommand, unsigned long dwData);
 __declspec(dllimport) int __stdcall ShellAboutA(void *hWnd, const char *szApp,
                                                 const char *szOtherStuff, void *hIcon);
 
@@ -109,6 +118,7 @@ static const char long_text[] =
 static volatile unsigned long long_text_height;
 static volatile unsigned long long_text_last_ink;
 static volatile int icon_drawn;
+static volatile int help_box_up;
 
 /* The icon's middle is drawn and its corner shows the box through it. */
 static int icon_shown(void *box)
@@ -174,6 +184,15 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         return 0;
     }
 
+    if (message == WM_TIMER && wparam == HELP_TIMER) {
+        void *active = GetActiveWindow();
+
+        KillTimer(hwnd, HELP_TIMER);
+        help_box_up = active != 0 && active != hwnd;
+        press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
@@ -224,6 +243,16 @@ void mainCRTStartup(void)
             if (icon_drawn) {
                 bits |= APP_GUI_ABOUT_ICON;
             }
+        }
+
+        if (WinHelpA(window, "FIXTURE.HLP", HELP_QUIT, 0) == 1 &&
+            WinHelpA(window, "FIXTURE.HLP", HELP_SETWINPOS, 0) == 1 &&
+            GetActiveWindow() == window) {
+            bits |= APP_GUI_ABOUT_HELP_QUIET;
+        }
+        SetTimer(window, HELP_TIMER, 10, 0);
+        if (WinHelpA(window, "FIXTURE.HLP", HELP_CONTENTS, 0) == 1 && help_box_up) {
+            bits |= APP_GUI_ABOUT_HELP_SHOWN;
         }
 
         if (GetActiveWindow() == window) {

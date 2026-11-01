@@ -583,6 +583,8 @@
 #define APP_GUI_ABOUT_DIALOG_CLASS 0x0010
 #define APP_GUI_ABOUT_LONG_TEXT 0x0020
 #define APP_GUI_ABOUT_ICON 0x0040
+#define APP_GUI_ABOUT_HELP_QUIET 0x0080
+#define APP_GUI_ABOUT_HELP_SHOWN 0x0100
 
 /* gui.strings, one bit per check the USER32 strings program makes (NP1). */
 #define APP_USER_STRINGS_CHAR_STEPS 0x0001

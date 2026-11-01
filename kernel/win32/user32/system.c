@@ -8,13 +8,34 @@
 
 #include "codepage.h"
 #include "gui_atom.h"
+#include "gui_gateway.h"
+#include "libk.h"
 #include "process.h"
 #include "syscall.h"
 #include "thread.h"
 #include "user32_code.h"
+#include "user32_internal.h"
 #include "wsprintf.h"
 
+#define HELP_CONTEXT 0x0001U
 #define HELP_QUIT 0x0002U
+#define HELP_CONTENTS 0x0003U
+#define HELP_HELPONHELP 0x0004U
+#define HELP_CONTEXTPOPUP 0x0008U
+#define HELP_FORCEFILE 0x0009U
+#define HELP_CONTEXTMENU 0x000AU
+#define HELP_FINDER 0x000BU
+#define HELP_WM_HELP 0x000CU
+#define HELP_KEY 0x0101U
+#define HELP_COMMAND 0x0102U
+#define HELP_PARTIALKEY 0x0105U
+#define HELP_MULTIKEY 0x0201U
+
+#define MB_ICONASTERISK 0x0040U
+
+/* Enough of a help file's name to say which it was. */
+#define HELP_FILE_SIZE 64U
+#define HELP_TEXT_SIZE 160U
 
 /* The longest string CharUpperA converts, so a string with no end stops somewhere. */
 #define CHAR_UPPER_LIMIT 0x10000U
@@ -62,19 +83,82 @@ BOOL WINAPI u32_MessageBeep(DWORD uType)
     return TRUE;
 }
 
+/* Append @p more to the help box's text, cut to its size. */
+static void append(char *text, const char *more)
+{
+    uint32_t length = (uint32_t) strlen(text);
+
+    while (*more != '\0' && length + 1 < HELP_TEXT_SIZE) {
+        text[length++] = *more++;
+    }
+    text[length] = '\0';
+}
+
+/* The commands that would show the person something: a topic, the contents, a search. */
+static bool help_shows(DWORD uCommand)
+{
+    switch (uCommand) {
+    case HELP_CONTEXT:
+    case HELP_CONTENTS:
+    case HELP_HELPONHELP:
+    case HELP_CONTEXTPOPUP:
+    case HELP_FORCEFILE:
+    case HELP_CONTEXTMENU:
+    case HELP_FINDER:
+    case HELP_WM_HELP:
+    case HELP_KEY:
+    case HELP_COMMAND:
+    case HELP_PARTIALKEY:
+    case HELP_MULTIKEY:
+        return true;
+    default:
+        return false;
+    }
+}
+
 /*
- * There is no help engine (PROVISIONAL). Closing it is TRUE, as Windows 95
- * answers with none running (Q19DRAW), so a program that ends by quitting
- * its help still ends; asking it for anything else fails, and the program
- * says so its own way.
+ * There is no help engine (PROVISIONAL). A command that would show
+ * something shows a box saying so instead, owned by the caller's window,
+ * and is TRUE once it is closed, so the program carries on as if its help
+ * had come up rather than reporting a failure of its own (Notepad said it
+ * was out of memory). Every other command, closing the help (TRUE as
+ * Windows 95 answers with none running, Q19DRAW) or placing its window,
+ * has nothing to act on and is TRUE.
  */
 BOOL WINAPI u32_WinHelpA(DWORD hWndMain, const char *lpszHelp, DWORD uCommand, DWORD dwData)
 {
-    (void) hWndMain;
-    (void) lpszHelp;
+    GuiCall call;
+    char file[HELP_FILE_SIZE];
+    char text[HELP_TEXT_SIZE];
+
     (void) dwData;
 
-    return uCommand == HELP_QUIT;
+    if (!help_shows(uCommand)) {
+        return TRUE;
+    }
+
+    gui_gateway_enter(&call, GuiOpMessageBox);
+
+    file[0] = '\0';
+    /* A name too long is shown cut. */
+    if (lpszHelp != NULL && process_user_string(file, sizeof(file), lpszHelp) == UserAccessFault) {
+        file[0] = '\0';
+    }
+
+    text[0] = '\0';
+    append(text, "Help is not available on this system");
+    if (file[0] != '\0') {
+        append(text, ", so ");
+        append(text, file);
+        append(text, " cannot be shown");
+    }
+    append(text, ".");
+
+    (void) user32_message_box(&call, hWndMain, text, "Help", MB_ICONASTERISK);
+
+    gui_gateway_leave(&call);
+
+    return TRUE;
 }
 
 /* wsprintfA's code enters wvsprintfA by number, so the number has to be where the code says. */
