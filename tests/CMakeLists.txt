@@ -5138,6 +5138,32 @@ if(FOREVER95_GUI)
         SKIP "\\|px\\|" "\\|pxq\\|" "\\|popup\\|f=edit\\|w=null\\|"
         ALSO_CPU 486)
 
+    # The right and middle buttons and context menus (Q26RBTN). Left out: the
+    # creation and first paint of its bordered edits, which Windows 95's EDIT
+    # draws a border for itself, so their clients start a pixel further out
+    # there and the paints come in another order; the system menu a right press
+    # on the caption opens and the keyboard menu Shift+F10 then asks for,
+    # neither of them built; the probe's watchdog and the loops' first idle,
+    # which come where those menus do; the caret's timer; the menus' pixel
+    # rows, which follow the font. The edits' own context menus are not built
+    # yet either, so their phases, the probe's state lines and its button lines
+    # (whose toggle bits count their presses) are left out too. The menu's
+    # handle is Windows 95's own there, and EM_GETSEL's pointers are on the
+    # probe's stack.
+    forever95_add_w95t_test(Q26RBTN
+        "699d391e7538d3f726f611a138021f5642dfa639b324404926a88d833166c39a"
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000002A0" "0x00002005"
+                "pt=166,95" "pt=165,94" "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEE4|l=0x0055FEE8"
+        SKIP "\\|(create|show|caption_r|keys_a)\\|" "\\|watchdog\\|"
+             "\\|idle\\|to=a\\|n=1\\|kind=2\\|l=null$" "\\|0118\\|" "\\|px\\|" "\\|pxq\\|"
+             "\\|(edit_copy|edit_all|edit_paste|edit_undo|edit_empty|empty_setup|memo_setup|memo_keys|memo_cut)\\|"
+             "\\|(state|btn|ctx)\\|" "\\|idle\\|to=[em]\\|" "^\\|undo="
+             "\\|settle\\|[0-9]+\\|R\\|(00B0|GETTEXT|00C6)\\|" "\\|[0-9]+\\|R\\|00B1\\|"
+             "\\|close\\|[0-9]+\\|[SR]\\|(RENDERALLFORMATS|KILLFOCUS)\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.

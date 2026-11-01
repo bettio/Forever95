@@ -9,6 +9,7 @@
 #include "font.h"
 #include "gui_frame.h"
 #include "gui_gateway.h"
+#include "gui_metrics.h"
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
@@ -48,6 +49,7 @@
 #define TPM_RIGHTALIGN 0x0008U
 #define TPM_VCENTERALIGN 0x0010U
 #define TPM_BOTTOMALIGN 0x0020U
+#define TPM_RIGHTBUTTON 0x0002U
 #define TPM_RETURNCMD 0x0100U
 
 #define WS_POPUP 0x80000000U
@@ -80,6 +82,11 @@ typedef struct MenuLoop
     bool saved;
     /* The loop ended on a press outside the menu, left for the window it lands on. */
     bool left_press;
+    /* The right button works the menu as the left does (TPM_RIGHTBUTTON). */
+    bool right_button;
+    /* Where the pointer was when the loop last looked. */
+    int32_t pointer_x;
+    int32_t pointer_y;
     /* The owner is told the loop is idle before the next record is read. */
     bool idle_now;
     uint16_t chosen;
@@ -384,28 +391,88 @@ static uint32_t bar_hit(const MenuLoop *loop, int32_t x, int32_t y)
                        : GUI_MENU_NO_POSITION;
 }
 
+static bool is_right(uint32_t message)
+{
+    return message == WM_RBUTTONDOWN || message == WM_RBUTTONUP;
+}
+
+/*
+ * A right press or release over a menu that does not take the right button
+ * is the owner's, sent to it as a client's message, a press that follows a
+ * right press closely being a double click (Q26RBTN, track_left). Its point
+ * is the one on the screen, as Windows 95 sends it, so the context menu its
+ * release asks for is placed as if that were a client point.
+ */
+static void pass_to_owner(const MenuLoop *loop, const GuiInputRecord *record)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *owner = user32_window(loop->owner);
+    uint32_t message = record->message;
+
+    if (owner == NULL) {
+        return;
+    }
+    if (message == WM_RBUTTONDOWN &&
+        gui_double_click(&state->double_click, message, owner->hwnd, HTCLIENT, record->time,
+                         record->x, record->y, gui_metric(GUI_SM_CXDOUBLECLK),
+                         gui_metric(GUI_SM_CYDOUBLECLK)) &&
+        (owner->class_style & CS_DBLCLKS) != 0) {
+        message = WM_RBUTTONDBLCLK;
+    }
+
+    user32_send(loop->call, owner->hwnd, message, record->keys,
+                pack((uint32_t) record->x, (uint32_t) record->y), NULL);
+}
+
 /*
  * The mouse: moving or pressing over an item selects it, and letting go over
  * one chooses it; over another bar item it opens that one's popup. A press
  * anywhere else ends the loop and is left for the window it lands on
- * (Q20MENU).
+ * (Q20MENU). The right button does the same in a menu that takes it, its
+ * presses counting towards a double click all the same (Q26RBTN).
  */
+/* @p leave_out says the record is not to be dropped: it is the window's, or taken already. */
 static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, bool *leave_out)
 {
     const GuiMenu *popup = gui_menu_find(menus(), loop->popup);
     uint32_t bar_position = bar_hit(loop, record->x, record->y);
+    bool right = is_right(record->message);
+    bool release =
+        record->message == WM_LBUTTONUP || (loop->right_button && record->message == WM_RBUTTONUP);
 
     *leave_out = false;
     if (popup != NULL && holds(loop->popup_rect, record->x, record->y)) {
         uint32_t position = gui_menu_popup_hit(popup, loop->popup_rect, record->x, record->y);
 
+        /* Taken off the queue first, so GetKeyState has the button as the message says. */
+        if (right && !loop->right_button) {
+            user32_drop_input();
+            *leave_out = true;
+            pass_to_owner(loop, record);
+            return MenuGoOn;
+        }
+        if (record->message == WM_RBUTTONDOWN) {
+            User32Desktop *state = user32_desktop();
+
+            (void) gui_double_click(&state->double_click, WM_RBUTTONDOWN, loop->owner, HTCLIENT,
+                                    record->time, record->x, record->y,
+                                    gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK));
+        }
         if (position != GUI_MENU_NO_POSITION) {
             select_item(loop, position, true);
-            if (record->message == WM_LBUTTONUP && position == loop->selected) {
+            if (release && position == loop->selected) {
                 return choose(loop);
             }
         }
         return MenuGoOn;
+    }
+
+    /* A right press outside ends the loop as a left one does (track_outside). */
+    if (popup != NULL && bar_position == GUI_MENU_NO_POSITION &&
+        record->message == WM_RBUTTONDOWN) {
+        *leave_out = true;
+        loop->left_press = true;
+        return MenuCancelled;
     }
 
     if (bar_position != GUI_MENU_NO_POSITION) {
@@ -573,7 +640,18 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         if (gui_keyboard_is_key_message(record.message)) {
             user32_drop_input();
             outcome = on_key(loop, &record);
+        } else if (record.message == WM_MOUSEMOVE && record.x == loop->pointer_x &&
+                   record.y == loop->pointer_y) {
+            /*
+             * A move to where the pointer already was selects nothing: a menu
+             * opened under a resting pointer has nothing selected (Q26RBTN,
+             * track_left).
+             */
+            user32_drop_input();
+            outcome = MenuGoOn;
         } else {
+            loop->pointer_x = record.x;
+            loop->pointer_y = record.y;
             bool leave = false;
 
             outcome = on_pointer(loop, &record, &leave);
@@ -627,6 +705,8 @@ static void finish(MenuLoop *loop, bool track)
 /* What every loop starts with: WM_ENTERMENULOOP, the cursor, WM_INITMENU (Q20MENU). */
 static void start(MenuLoop *loop, uint32_t menu, bool track)
 {
+    loop->pointer_x = user32_desktop()->pointer.x;
+    loop->pointer_y = user32_desktop()->pointer.y;
     user32_send(loop->call, loop->owner, WM_ENTERMENULOOP, track ? TRUE : FALSE, 0, NULL);
     user32_desktop()->capture = loop->owner;
     user32_send(loop->call, loop->owner, WM_SETCURSOR, loop->owner, pack(HTCAPTION, 0), NULL);
@@ -674,8 +754,9 @@ void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
  * The popup opens with its top left at the point unless the flags say
  * otherwise, and nothing selected. TPM_RETURNCMD answers the command, or 0;
  * without it the command is posted and the answer is TRUE, or 0 when
- * nothing was chosen (Q20MENU, track_*). Only the left button tracks
- * (PROVISIONAL), and only the caller's own window can own the menu.
+ * nothing was chosen (Q20MENU, track_*). TPM_RIGHTBUTTON lets the right
+ * button choose too (Q26RBTN). Only the caller's own window can own the
+ * menu.
  */
 BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
                                  const void *lptpm)
@@ -698,6 +779,7 @@ BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWOR
         loop.owner = hWnd;
         loop.bar_item = GUI_MENU_NO_POSITION;
         loop.selected = GUI_MENU_NO_POSITION;
+        loop.right_button = (uFlags & TPM_RIGHTBUTTON) != 0;
 
         start(&loop, hMenu, true);
         user32_send(&call, hWnd, WM_INITMENUPOPUP, hMenu, 0, NULL);
