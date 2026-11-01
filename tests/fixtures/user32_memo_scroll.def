@@ -1,0 +1,12 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+ShowWindow@8
+UpdateWindow@4
+DefWindowProcA@16
+SetWindowTextA@8
+GetMessageA@16
+TranslateMessage@4
+DispatchMessageA@4
+PostQuitMessage@4

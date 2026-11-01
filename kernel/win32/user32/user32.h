@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "abi.h"
+#include "gui_scrollbar.h"
 #include "user32_abi.h"
 #include "user32_registry.h"
 
@@ -304,6 +305,12 @@ bool user32_top_window_title(char *out, uint32_t size);
  *        to read what a program shows, such as the Calculator's display
  */
 bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size);
+
+/**
+ * @brief The scroll bars of the child with id @p id of the top window,
+ *        SB_HORZ then SB_VERT, for a test to read where a press left them
+ */
+bool user32_top_window_child_scroll(uint32_t id, GuiScrollBar bars_out[2]);
 
 /**
  * @brief Route what the input ring holds to the windows' threads

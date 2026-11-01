@@ -2151,6 +2151,20 @@ bool user32_top_window_child_text(uint32_t id, char *out, uint32_t size)
     return true;
 }
 
+bool user32_top_window_child_scroll(uint32_t id, GuiScrollBar bars_out[2])
+{
+    const GuiWindow *top = top_shown_window();
+    const GuiWindow *child = top != NULL ? user32_window(user32_dialog_item(top->hwnd, id)) : NULL;
+
+    if (child == NULL) {
+        return false;
+    }
+    bars_out[0] = child->scroll[0];
+    bars_out[1] = child->scroll[1];
+
+    return true;
+}
+
 /* Top-level windows on the screen; children come and go with them. */
 uint32_t user32_visible_windows(void)
 {

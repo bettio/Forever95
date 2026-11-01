@@ -1,0 +1,20 @@
+# The memo scroll program's box: its client at 44,63, 184 by 104, the
+# vertical bar right of it from 63 to 167 and the horizontal one below it.
+# From the middle of the screen, 320,240: two clicks on the down arrow at
+# 236,159 (the second a double click, which scrolls as a press does), one
+# in the track below the thumb at 236,140, a page down, a click on the
+# right arrow at 220,175, and a drag of the thumb 20 pixels down from
+# 236,105. The bar's loop reads where the pointer is, not where each
+# record put it, and the whole script is queued before the guest takes
+# any of it, so the drag comes last.
+move -84 -81
+click left
+click left
+move 0 -19
+click left
+move -16 35
+click left
+move 16 -70
+press left
+move 0 20
+release left

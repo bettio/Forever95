@@ -4664,6 +4664,44 @@ if(FOREVER95_GUI)
                 "GUI_FRAME_READY: scene=notepad_wrap"
                 "APP_EXIT: 0"
             REJECT ${FOREVER95_W95T_REJECT})
+
+        # 24 lines typed, more than the box shows, then the box's own bar
+        # clicked and dragged: three lines up, a page up, and the thumb 40
+        # pixels down, which is line 5 of 25. The bar's line says so, and the
+        # frame was looked at before it was pinned.
+        set(FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256
+            "3d88153a45a547e763c4ac761b53a4aed18a547a6a6209360a4b53bd43e69dc5")
+        set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,16,5 h=0,6,7,0")
+        forever95_add_qemu_test(
+            NAME gui.notepad_scroll
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_scroll.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                "${notepad_scrolled}"
+                "GUI_FRAME_HASH: scene=notepad_scroll fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256}"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+        forever95_add_qemu_test(
+            NAME gui.notepad_scroll_screendump
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_scroll.script"
+            SCREENDUMP "${FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256}"
+            TIMEOUT 30
+            LABELS "gui;gfx;input;notepad"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "${notepad_scrolled}"
+                "GUI_FRAME_READY: scene=notepad_scroll"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
     # The kernel without the test controller runs the same window program,
@@ -5394,6 +5432,52 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # A text box's own scroll bars clicked and dragged by the host, through
+    # the router, the box's procedure and the bar's loop.
+    forever95_build_pe_fixture(
+        NAME app_memo_scroll
+        SOURCE app_memo_scroll.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_memo_scroll.def
+        PROFILE minimal
+        OUT_VARIABLE memo_scroll_fixture)
+
+    # Two lines down, a page down and the thumb dragged to line 16 of 30,
+    # then a character to the right. The bars' line says so, and the frame
+    # was looked at before it was pinned.
+    set(FOREVER95_SCENE_MEMO_SCROLL_SHA256
+        "87a70723f4cd5a4f09db9424d341a362ddc1ebd867cadc1e5259949215c3f2f6")
+    set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,16 h=0,282,182,6")
+    forever95_add_qemu_test(
+        NAME gui.memo_scroll
+        DIRECT
+        ALSO_CPU 486
+        APP "${memo_scroll_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/memo_scroll.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=scroll"
+            "${memo_scrolled}"
+            "GUI_FRAME_HASH: scene=memo_scroll fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MEMO_SCROLL_SHA256}"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.memo_scroll_screendump
+        APP "${memo_scroll_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/memo_scroll.script"
+        SCREENDUMP "${FOREVER95_SCENE_MEMO_SCROLL_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "${memo_scrolled}"
+            "GUI_FRAME_READY: scene=memo_scroll"
+            "APP_EXIT: 0"
+        REJECT ${FOREVER95_W95T_REJECT})
 
     # NP3: a window's own scroll bars through the calls, each answer the one
     # Q23SCROL had from Windows 95, and the refusals no probe tried.

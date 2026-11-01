@@ -1,0 +1,64 @@
+# Windows 95's Notepad with 24 lines typed, more than its box shows, so
+# the view ends at line 9 of 25 with 16 shown; then its vertical bar, from
+# the middle of the screen, 320,240: three clicks on the up arrow at
+# 466,52 (the second is a double click, which scrolls as a press does),
+# one in the track above the thumb, a page up, and a drag of the thumb 40
+# pixels down from 466,120.
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+tap a
+tap ret
+move 146 -188
+click left
+click left
+click left
+move 0 28
+click left
+move 0 40
+press left
+move 0 40
+release left

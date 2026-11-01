@@ -698,7 +698,9 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 /*
  * A procedure serves only its own thread's windows, as every window
  * procedure runs on the thread that owns the window; anything else is
- * answered 0.
+ * answered 0. A press on a frame or a system command may run a modal loop,
+ * a press on a text box's own scroll bar among them, which blocks, as it
+ * does from DefWindowProcA.
  */
 uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
 {
@@ -706,35 +708,42 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
     uint32_t arguments[4];
     uint32_t result = 0;
 
-    gui_gateway_enter(&call, GuiOpClassProcedure);
+    if (!process_copy_in(arguments, (const void *) (uintptr_t) arguments_address,
+                         sizeof(arguments))) {
+        return 0;
+    }
 
-    if (process_copy_in(arguments, (const void *) (uintptr_t) arguments_address,
-                        sizeof(arguments))) {
-        const GuiWindow *window = user32_window(arguments[0]);
+    uint32_t message = arguments[1];
 
-        if (window != NULL && window->owner_tid == call.context.tid) {
-            switch (class_id) {
-            case USER32_CLASS_STATIC:
-                result =
-                    static_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
-                break;
-            case USER32_CLASS_BUTTON:
-                result =
-                    button_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
-                break;
-            case USER32_CLASS_EDIT:
-                result = user32_edit_procedure(&call, arguments[0], arguments[1], arguments[2],
-                                               arguments[3]);
-                break;
-            case USER32_CLASS_DIALOG:
-                result = user32_message_box_procedure(&call, arguments[0], arguments[1],
-                                                      arguments[2], arguments[3]);
-                break;
-            default:
-                result = user32_def_window_proc(&call, arguments[0], arguments[1], arguments[2],
-                                                arguments[3]);
-                break;
-            }
+    gui_gateway_enter(&call, message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK ||
+                                     message == WM_SYSCOMMAND
+                                 ? GuiOpTrack
+                                 : GuiOpClassProcedure);
+
+    const GuiWindow *window = user32_window(arguments[0]);
+
+    if (window != NULL && window->owner_tid == call.context.tid) {
+        switch (class_id) {
+        case USER32_CLASS_STATIC:
+            result =
+                static_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
+            break;
+        case USER32_CLASS_BUTTON:
+            result =
+                button_procedure(&call, arguments[0], arguments[1], arguments[2], arguments[3]);
+            break;
+        case USER32_CLASS_EDIT:
+            result = user32_edit_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                           arguments[3]);
+            break;
+        case USER32_CLASS_DIALOG:
+            result = user32_message_box_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                  arguments[3]);
+            break;
+        default:
+            result = user32_def_window_proc(&call, arguments[0], arguments[1], arguments[2],
+                                            arguments[3]);
+            break;
         }
     }
 

@@ -216,6 +216,13 @@
 #define GUI_NOTEPAD_WRAP_SUITE "gui.notepad_wrap"
 #define GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE "gui.notepad_wrap_screendump"
 #define GUI_NOTEPAD_WRAP_SCENE "notepad_wrap"
+#define GUI_MEMO_SCROLL_SUITE "gui.memo_scroll"
+#define GUI_MEMO_SCROLL_SCREENDUMP_SUITE "gui.memo_scroll_screendump"
+#define GUI_MEMO_SCROLL_SCENE "memo_scroll"
+#define MEMO_SCROLL_EDIT_ID 15U
+#define GUI_NOTEPAD_SCROLL_SUITE "gui.notepad_scroll"
+#define GUI_NOTEPAD_SCROLL_SCREENDUMP_SUITE "gui.notepad_scroll_screendump"
+#define GUI_NOTEPAD_SCROLL_SCENE "notepad_scroll"
 /* Notepad's text box, the one child of its window. */
 #define NOTEPAD_EDIT_ID 0x000FU
 /* Asked whether to save what was typed: Tab to No, then Space (HID usages). */
@@ -6355,6 +6362,33 @@ static void serial_write_visible_line(const char *text)
     serial_write_line(shown);
 }
 
+static void write_bar(const char *name, const GuiScrollBar *bar)
+{
+    serial_write(name);
+    serial_write_dec((uint32_t) bar->min);
+    serial_write(",");
+    serial_write_dec((uint32_t) bar->max);
+    serial_write(",");
+    serial_write_dec(bar->page);
+    serial_write(",");
+    serial_write_dec((uint32_t) bar->pos);
+}
+
+/* Where a child's bars are, as GetScrollInfo would say: min, max, page, pos. */
+static void report_child_scroll(uint32_t shown_child)
+{
+    GuiScrollBar bars[2];
+
+    if (shown_child == 0 || !user32_top_window_child_scroll(shown_child, bars)) {
+        return;
+    }
+    serial_write("GUI_CHILD_SCROLL: id=");
+    serial_write_hex8(shown_child);
+    write_bar(" v=", &bars[1]);
+    write_bar(" h=", &bars[0]);
+    serial_write_line("");
+}
+
 static void run_gui_input_answered(const SuiteContext *context, const char *scene, bool held,
                                    uint32_t shown_child, const uint16_t *answer,
                                    uint32_t answer_length)
@@ -6393,6 +6427,7 @@ static void run_gui_input_answered(const SuiteContext *context, const char *scen
         serial_write(" text=");
         serial_write_visible_line(title);
     }
+    report_child_scroll(shown_child);
     if (display_desktop() != NULL) {
         gfx_suites_report_frame(scene, display_desktop());
         if (held) {
@@ -7198,6 +7233,16 @@ void suites_run(const char *name, const SuiteContext *context)
                strcmp(name, GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE) == 0) {
         run_gui_input_answered(context, GUI_NOTEPAD_WRAP_SCENE,
                                strcmp(name, GUI_NOTEPAD_WRAP_SCREENDUMP_SUITE) == 0,
+                               NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
+    } else if (strcmp(name, GUI_MEMO_SCROLL_SUITE) == 0 ||
+               strcmp(name, GUI_MEMO_SCROLL_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_MEMO_SCROLL_SCENE,
+                               strcmp(name, GUI_MEMO_SCROLL_SCREENDUMP_SUITE) == 0,
+                               MEMO_SCROLL_EDIT_ID, NULL, 0);
+    } else if (strcmp(name, GUI_NOTEPAD_SCROLL_SUITE) == 0 ||
+               strcmp(name, GUI_NOTEPAD_SCROLL_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_NOTEPAD_SCROLL_SCENE,
+                               strcmp(name, GUI_NOTEPAD_SCROLL_SCREENDUMP_SUITE) == 0,
                                NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
     } else if (strcmp(name, GUI_TYPE_SUITE) == 0) {
         run_gui_input_checks(context, GUI_TYPE_SCENE, false, 0);
