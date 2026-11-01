@@ -607,6 +607,17 @@
 #define APP_GUI_SCROLL_HITS 0x0010
 #define APP_GUI_SCROLL_REFUSED 0x0020
 
+/* gui.clipboard, the first program's bits and the second's (NP4). */
+#define APP_GUI_CLIP_RULES 0x0001
+#define APP_GUI_CLIP_SET 0x0002
+#define APP_GUI_CLIP_MADE 0x0004
+#define APP_GUI_CLIP_OWNER 0x0008
+#define APP_GUI_CLIP_TOLD 0x0010
+#define APP_GUI_CLIP_HELD 0x0001
+#define APP_GUI_CLIP_READ 0x0002
+#define APP_GUI_CLIP_EMPTIED 0x0004
+#define APP_GUI_CLIP_KEPT 0x0008
+
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 #define APP_GDI_PRINT_FONT 0x0001
 #define APP_GDI_PRINT_CHARSET 0x0002

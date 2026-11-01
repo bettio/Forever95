@@ -5512,6 +5512,46 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # NP4: one clipboard and two processes. The first holds every answer to
+    # Q22MEMO's trace and leaves its text there with the clipboard open; the
+    # second takes it over, reads it and empties it, which tells the first.
+    foreach(role 1 2)
+        forever95_build_pe_fixture(
+            NAME app_clipboard_${role}
+            SOURCE app_clipboard.c
+            DEF kernel32_clipboard.def
+            LIBRARIES user32_clipboard.def
+            DEFINES ROLE=${role}
+            PROFILE minimal
+            OUT_VARIABLE clipboard_fixture_${role})
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME gui.clipboard
+        ALSO_CPU 486
+        APP "${clipboard_fixture_1}"
+        NEXT_APP "${clipboard_fixture_2}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.clipboard"
+            "CHECK: clip_first_waited PASS"
+            "CHECK: clip_programs_exited PASS"
+            "CHECK: clip_rules PASS"
+            "CHECK: clip_set PASS"
+            "CHECK: clip_made PASS"
+            "CHECK: clip_owner PASS"
+            "CHECK: clip_told PASS"
+            "CHECK: clip_held PASS"
+            "CHECK: clip_read PASS"
+            "CHECK: clip_emptied PASS"
+            "CHECK: clip_kept PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # TG27: SHELL32's about box and MessageBoxA, answered from the keyboard,
     # with nothing of Windows 95's to hold them to beyond Q21MBOX.
     # CharNextA, CharPrevA, RegisterWindowMessageA and wsprintfA, whose

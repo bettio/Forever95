@@ -787,14 +787,14 @@ static void page(const GuiCall *call, uint32_t hwnd, bool down, bool extend)
 }
 
 /* The selection, if any, put on the clipboard. */
-static void copy(uint32_t hwnd)
+static void copy(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
 
     if (window != NULL && memo != NULL && window->edit_anchor != window->edit_caret) {
-        user32_clipboard_put_text(memo->text.bytes + selection_start(window),
-                                  selection_end(window) - selection_start(window));
+        (void) user32_clipboard_put_text(call, hwnd, memo->text.bytes + selection_start(window),
+                                         selection_end(window) - selection_start(window));
     }
 }
 
@@ -810,7 +810,7 @@ static void clear(const GuiCall *call, uint32_t hwnd)
 
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
-    copy(hwnd);
+    copy(call, hwnd);
     clear(call, hwnd);
 }
 
@@ -818,7 +818,7 @@ static void cut(const GuiCall *call, uint32_t hwnd)
 static void paste(const GuiCall *call, uint32_t hwnd)
 {
     uint32_t length;
-    const char *bytes = user32_clipboard_text(&length);
+    const char *bytes = user32_clipboard_text(call, &length);
 
     if (bytes != NULL && length != 0) {
         replace_selection(call, hwnd, bytes, length, GuiTextUndoRecord);
@@ -964,7 +964,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     /* Ctrl+C, X, V and Z arrive as characters, and act there; Ctrl+A is nothing (Q22MEMO). */
     switch (character) {
     case 0x03U:
-        copy(hwnd);
+        copy(call, hwnd);
         return 0;
     case 0x18U:
         cut(call, hwnd);
@@ -1048,7 +1048,7 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
         if (shift) {
             paste(call, hwnd);
         } else if (control) {
-            copy(hwnd);
+            copy(call, hwnd);
         }
         break;
     default:
@@ -1726,7 +1726,7 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_UNDO:
         return undo(call, hwnd);
     case WM_COPY:
-        copy(hwnd);
+        copy(call, hwnd);
         return 0;
     case WM_CUT:
         cut(call, hwnd);

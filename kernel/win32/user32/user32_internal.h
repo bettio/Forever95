@@ -526,14 +526,37 @@ bool user32_memo_text(uint32_t hwnd, char *out, uint32_t size);
 bool user32_memo_copy_out(uint32_t hwnd, char *out, uint32_t room, uint32_t *length_out);
 
 /**
- * @brief Text cut or copied by an edit box, as the clipboard's CF_TEXT
+ * @brief Text an edit box cuts or copies, put on the clipboard as the box's own
+ *
+ * The box opens the clipboard, empties it, which tells the owner before, and
+ * becomes its owner, as a program would.
+ *
+ * @return false while another thread has the clipboard open
  */
-void user32_clipboard_put_text(const char *bytes, uint32_t length);
+bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, const char *bytes,
+                               uint32_t length);
 
 /**
- * @brief The clipboard's text, or NULL when it holds none
+ * @brief The clipboard's CF_TEXT for a box to paste, without its NUL
+ *
+ * @return NULL when it holds none, or while another thread has it open
  */
-const char *user32_clipboard_text(uint32_t *length_out);
+const char *user32_clipboard_text(const GuiCall *call, uint32_t *length_out);
+
+/**
+ * @brief WM_RENDERALLFORMATS for a window being destroyed while it owns the clipboard
+ */
+void user32_clipboard_render_all(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief A freed window owns nothing; the clipboard's data stays
+ */
+void user32_clipboard_forget(uint32_t hwnd);
+
+/**
+ * @brief An ended process owns nothing, has nothing open, and is handed nothing
+ */
+void user32_clipboard_release_owner(uint32_t pid);
 
 void user32_caret_create(uint32_t owner, int32_t width, int32_t height);
 void user32_caret_destroy(uint32_t owner);

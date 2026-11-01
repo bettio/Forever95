@@ -756,6 +756,8 @@ static void send_destroy(const GuiCall *call, uint32_t hwnd)
     uint32_t children[GUI_WINDOW_CAPACITY];
     uint32_t count = 0;
 
+    /* Even with nothing on the clipboard, just before WM_DESTROY (Q22MEMO destroy). */
+    user32_clipboard_render_all(call, hwnd);
     user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
 
     const GuiWindow *window = user32_window(hwnd);
@@ -814,6 +816,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     }
 
     user32_memo_forget(hwnd);
+    user32_clipboard_forget(hwnd);
     gui_window_free(&state->windows, hwnd);
 }
 
@@ -1055,6 +1058,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     }
     user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
     user32_memo_forget(hwnd);
+    user32_clipboard_forget(hwnd);
     gui_window_free(&user32_desktop()->windows, hwnd);
 }
 
@@ -1413,6 +1417,7 @@ void user32_release_process(uint32_t pid)
     gui_resources_release_owner(&state->resources, pid);
     gui_menu_release_owner(&state->menus, pid);
     user32_memo_release_owner(pid);
+    user32_clipboard_release_owner(pid);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {

@@ -130,7 +130,12 @@ extern "C" {
     X(ShowScrollBar)                                                                               \
     X(EnableScrollBar)                                                                             \
     X(GetDoubleClickTime)                                                                          \
-    X(IsZoomed)
+    X(IsZoomed)                                                                                    \
+    X(EmptyClipboard)                                                                              \
+    X(SetClipboardData)                                                                            \
+    X(GetClipboardOwner)                                                                           \
+    X(CountClipboardFormats)                                                                       \
+    X(EnumClipboardFormats)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -237,6 +242,11 @@ BOOL WINAPI u32_ShowScrollBar(DWORD hWnd, LONG wBar, BOOL bShow);
 BOOL WINAPI u32_EnableScrollBar(DWORD hWnd, DWORD wSBflags, DWORD wArrows);
 UINT WINAPI u32_GetDoubleClickTime(void);
 BOOL WINAPI u32_IsZoomed(DWORD hWnd);
+BOOL WINAPI u32_EmptyClipboard(void);
+DWORD WINAPI u32_SetClipboardData(DWORD uFormat, DWORD hMem);
+DWORD WINAPI u32_GetClipboardOwner(void);
+LONG WINAPI u32_CountClipboardFormats(void);
+UINT WINAPI u32_EnumClipboardFormats(DWORD format);
 BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
                                  const void *lptpm);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);

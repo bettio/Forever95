@@ -141,7 +141,12 @@ extern "C" {
     X(ShowScrollBar, 12)                                                                           \
     X(EnableScrollBar, 12)                                                                         \
     X(GetDoubleClickTime, 0)                                                                       \
-    X(IsZoomed, 4)
+    X(IsZoomed, 4)                                                                                 \
+    X(EmptyClipboard, 0)                                                                           \
+    X(SetClipboardData, 8)                                                                         \
+    X(GetClipboardOwner, 0)                                                                        \
+    X(CountClipboardFormats, 0)                                                                    \
+    X(EnumClipboardFormats, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

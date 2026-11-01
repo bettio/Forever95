@@ -173,6 +173,7 @@
 #define GUI_EDGES_SUITE "gui.edges"
 #define GUI_QUERIES_SUITE "gui.queries"
 #define GUI_SCROLL_API_SUITE "gui.scroll_api"
+#define GUI_CLIPBOARD_SUITE "gui.clipboard"
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
@@ -6569,6 +6570,58 @@ static void run_gui_click_activate_checks(const SuiteContext *context, bool held
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+static const StatusCheck clip_first_checks[] = {
+    {"clip_rules", APP_GUI_CLIP_RULES}, {"clip_set", APP_GUI_CLIP_SET},
+    {"clip_made", APP_GUI_CLIP_MADE},   {"clip_owner", APP_GUI_CLIP_OWNER},
+    {"clip_told", APP_GUI_CLIP_TOLD},
+};
+
+#define CLIP_FIRST_CHECKS_LEN (sizeof(clip_first_checks) / sizeof(clip_first_checks[0]))
+
+static const StatusCheck clip_second_checks[] = {
+    {"clip_held", APP_GUI_CLIP_HELD},
+    {"clip_read", APP_GUI_CLIP_READ},
+    {"clip_emptied", APP_GUI_CLIP_EMPTIED},
+    {"clip_kept", APP_GUI_CLIP_KEPT},
+};
+
+#define CLIP_SECOND_CHECKS_LEN (sizeof(clip_second_checks) / sizeof(clip_second_checks[0]))
+
+/*
+ * Two processes and one clipboard: the first waits with its text there and
+ * the clipboard open, then the second runs, takes it over, and empties it,
+ * which tells the first one's window; both end on their own.
+ */
+static void run_gui_clipboard_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2] = {NULL, NULL};
+
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] != NULL) {
+        process_queue(processes[0]);
+        scheduler_run();
+        qemu_test_check("clip_first_waited", process_outcome(processes[0]) == ProcessStalled);
+        processes[1] = spawn_named(context, second_program);
+    }
+    if (processes[1] == NULL) {
+        qemu_test_check("clip_spawned", false);
+        return;
+    }
+
+    process_queue(processes[1]);
+    scheduler_run();
+
+    qemu_test_check("clip_programs_exited", process_outcome(processes[0]) == ProcessExited &&
+                                                process_outcome(processes[1]) == ProcessExited);
+    report_status_checks(clip_first_checks, CLIP_FIRST_CHECKS_LEN,
+                         process_exit_code_of(processes[0]));
+    report_status_checks(clip_second_checks, CLIP_SECOND_CHECKS_LEN,
+                         process_exit_code_of(processes[1]));
+    check_reaped(context, processes, 2, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 /*
  * A program that makes a GUI query block. The gateway has to stop the kernel
  * before the block happens, so reaching the end of the run is the failure.
@@ -7162,6 +7215,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_QUERIES_SUITE) == 0) {
         run_gui_status_checks(context, gui_query_checks, GUI_QUERY_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CLIPBOARD_SUITE) == 0) {
+        run_gui_clipboard_checks(context);
     } else if (strcmp(name, GUI_SCROLL_API_SUITE) == 0) {
         run_gui_status_checks(context, gui_scroll_api_checks, GUI_SCROLL_API_CHECKS_LEN);
     } else if (strcmp(name, GUI_ABOUT_SUITE) == 0) {
