@@ -388,10 +388,12 @@ void user32_on_settled(bool (*hook)(void));
 uint32_t user32_visible_windows(void);
 
 /**
- * @brief Post WM_CLOSE to every visible window of a process
+ * @brief Post WM_CLOSE to every visible top-level window of a process that
+ *        no other window owns
  *
  * What a user closing it would cause, for a test controller that stands in
- * for one: each window's own procedure decides what closing means.
+ * for one: each window's own procedure decides what closing means, and the
+ * windows a window owns go with it.
  *
  * @return How many windows it was posted to
  */

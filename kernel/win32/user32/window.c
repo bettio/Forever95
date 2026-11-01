@@ -208,6 +208,44 @@ static void send_window_pos(const GuiCall *call, uint32_t hwnd, uint32_t message
                        is_child(window) ? flags | SWP_CHILD_EXTRA : flags);
 }
 
+/* WM_WINDOWPOSCHANGING naming the window @p hwnd is to go behind, with no geometry. */
+static void send_window_pos_behind(const GuiCall *call, uint32_t hwnd, uint32_t after,
+                                   uint32_t flags)
+{
+    WINDOWPOS position;
+
+    memset(&position, 0, sizeof(position));
+    position.hwnd = hwnd;
+    position.hwndInsertAfter = after;
+    position.flags = flags;
+
+    user32_send_with(call, hwnd, WM_WINDOWPOSCHANGING, 0, &position, sizeof(position), NULL, NULL);
+}
+
+/*
+ * An owned window coming to the front takes its owner up behind it, and the
+ * owner is told so as a message box's is (Q24FIND, create and refocus).
+ */
+static void tell_owner_behind(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->owner_hwnd != 0 && user32_window(window->owner_hwnd) != NULL) {
+        send_window_pos_behind(call, window->owner_hwnd, hwnd,
+                               SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    }
+}
+
+/* The window right above a top-level one in the stacking order, or 0. */
+static uint32_t window_above(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t depth = gui_window_depth(windows, window);
+    const GuiWindow *above = depth > 0 ? gui_window_at_depth(windows, depth - 1) : NULL;
+
+    return above != NULL ? above->hwnd : 0;
+}
+
 static uint32_t pack(int32_t low, int32_t high)
 {
     return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
@@ -450,7 +488,15 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    if (owner_tid_of(next) == call->context.tid) {
+    const GuiWindow *going = user32_window(hwnd);
+
+    /*
+     * An owned window hands the foreground back to its owner as it went
+     * behind it: no palette, and no move to tell of (Q24FIND, cancel).
+     */
+    if (going != NULL && going->owner_hwnd == next) {
+        send_window_pos_behind(call, next, hwnd, SWP_SHOWING_SECOND);
+    } else if (owner_tid_of(next) == call->context.tid) {
         const GuiWindow *leaving = user32_window(hwnd);
         RECT left_behind = leaving != NULL ? leaving->window : (RECT) {0, 0, 0, 0};
         /*
@@ -515,8 +561,33 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         lose_foreground(call, previous, hwnd);
     }
 
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    /*
+     * An owner under its own windows stays where it is: it is told it goes
+     * behind the one above, and nothing is asked, drawn or told after
+     * (Q24FIND, owner).
+     */
+    uint32_t above = window_above(window);
+    const GuiWindow *above_window = user32_window(above);
+
+    if (above_window != NULL && gui_window_owns(&state->windows, hwnd, above_window) &&
+        !gui_window_raise_changes(&state->windows, window)) {
+        send_window_pos_behind(call, hwnd, above, SWP_SHOWING_SECOND);
+        tell_owner_behind(call, hwnd);
+        gain_foreground(call, hwnd, previous, previous_tid, how);
+        return;
+    }
+
+    /* Nothing moves under the pointer when the window was already where it goes (Q24FIND). */
+    bool moves = gui_window_raise_changes(&state->windows, window);
+
     user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+    tell_owner_behind(call, hwnd);
 
     window = user32_window(hwnd);
     if (window == NULL) {
@@ -546,7 +617,9 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
     gain_foreground(call, hwnd, previous, previous_tid, how);
-    user32_pointer_moved_under();
+    if (moves) {
+        user32_pointer_moved_under();
+    }
 }
 
 void user32_set_focus(const GuiCall *call, uint32_t hwnd)
@@ -591,9 +664,10 @@ DWORD WINAPI u32_GetFocus(void)
 /*
  * The window that had the focus is told first, naming the new one, then the
  * new one, naming the old; NULL takes the focus from everything (Q13KEYS,
- * no_focus, kid, button). Only the caller's own windows can be given it,
- * and giving it to a window in an inactive top-level window does not
- * activate that one (PROVISIONAL). The answer is the window that had it,
+ * no_focus, kid, button). Only the caller's own windows can be given it.
+ * An owned window, or one on it, that is not active is activated first
+ * (Q24FIND, refocus); any other inactive top-level window is not
+ * (PROVISIONAL). The answer is the window that had it,
  * if it was the caller's.
  */
 DWORD WINAPI u32_SetFocus(DWORD hWnd)
@@ -610,6 +684,12 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
     if (hWnd == 0 || (window != NULL && window->owner_tid == call.context.tid)) {
         if (had_focus != NULL && had_focus->owner_tid == call.context.tid) {
             previous = state->focus;
+        }
+
+        const GuiWindow *root = window != NULL ? gui_window_root(&state->windows, window) : NULL;
+
+        if (root != NULL && root->hwnd != state->active && root->owner_hwnd != 0) {
+            user32_activate(&call, root->hwnd, WA_ACTIVE);
         }
         user32_set_focus(&call, hWnd);
     }
@@ -706,6 +786,7 @@ static void show(const GuiCall *call, uint32_t hwnd)
 
     user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+    tell_owner_behind(call, hwnd);
 
     GuiWindow *window = user32_window(hwnd);
 
@@ -890,11 +971,41 @@ static void mark_destroying(GuiWindow *window)
     }
 }
 
+/*
+ * The windows a window owns go before it does (PROVISIONAL: Q24FIND's owner
+ * outlived its box, so the order was never measured).
+ */
+static void destroy_owned(const GuiCall *call, uint32_t hwnd)
+{
+    for (uint32_t round = 0; round < GUI_WINDOW_CAPACITY; round++) {
+        uint32_t cursor = 0;
+        uint32_t owned = 0;
+
+        for (GuiWindow *window = gui_window_next(&user32_desktop()->windows, &cursor);
+             window != NULL && owned == 0;
+             window = gui_window_next(&user32_desktop()->windows, &cursor)) {
+            if (window->owner_hwnd == hwnd && !window->destroying) {
+                owned = window->hwnd;
+            }
+        }
+        if (owned == 0 || !user32_destroy_window(call, owned)) {
+            return;
+        }
+    }
+}
+
 bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
+        return false;
+    }
+
+    destroy_owned(call, hwnd);
+
+    window = user32_window(hwnd);
+    if (window == NULL || window->destroying) {
         return false;
     }
 
@@ -1121,13 +1232,36 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
  * caller's own process (PROVISIONAL: Win32 allows another's). A top-level
  * window with an owner is not supported yet, and is refused.
  */
+/*
+ * A top-level window given a parent is owned by that window's top-level
+ * window, as Win32 makes it. Only the caller's own windows can own one
+ * (PROVISIONAL: Q24FIND's box was owned by a window of its own thread).
+ */
+static bool owner_for(const GuiCall *call, uint32_t hwnd_parent, uint32_t *owner_out)
+{
+    *owner_out = 0;
+    if (hwnd_parent == 0) {
+        return true;
+    }
+
+    GuiWindow *window = user32_window(hwnd_parent);
+
+    if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
+        return false;
+    }
+
+    *owner_out = gui_window_root(&user32_desktop()->windows, window)->hwnd;
+
+    return true;
+}
+
 static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent,
                        GuiWindow **parent_out)
 {
     *parent_out = NULL;
 
     if ((style & WS_CHILD) == 0) {
-        return hwnd_parent == 0;
+        return true;
     }
 
     GuiWindow *parent = user32_window(hwnd_parent);
@@ -1231,7 +1365,10 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     GuiWindow *parent = NULL;
     GuiWindow *window = NULL;
 
-    if (window_class != NULL && parent_for(call, dwStyle, request->parent, &parent)) {
+    uint32_t owner = 0;
+
+    if (window_class != NULL && parent_for(call, dwStyle, request->parent, &parent) &&
+        (parent != NULL || owner_for(call, request->parent, &owner))) {
         window = parent != NULL
                      ? gui_window_create_child(&state->windows, call->context.pid,
                                                call->context.tid, parent)
@@ -1279,6 +1416,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
         placed = gui_rect_offset(placed, parent->client.left, parent->client.top);
         window->id = request->menu;
     } else {
+        window->owner_hwnd = owner;
         window->menu = menu_for(call, window_class, request->menu);
         window = user32_window(hwnd);
     }
@@ -1619,6 +1757,9 @@ DWORD WINAPI u32_GetWindow(DWORD hWnd, DWORD uCmd)
             break;
         case GW_CHILD:
             found = gui_window_child_at(windows, window, 0);
+            break;
+        case GW_OWNER:
+            found = window->owner_hwnd != 0 ? user32_window(window->owner_hwnd) : NULL;
             break;
         default:
             break;

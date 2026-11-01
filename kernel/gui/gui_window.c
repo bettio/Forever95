@@ -318,16 +318,96 @@ uint32_t gui_window_default_place(GuiWindows *windows)
     return windows->default_placed++;
 }
 
+/* The window at the end of @p window's chain of owners, itself when it has none. */
+static const GuiWindow *root_owner(GuiWindows *windows, const GuiWindow *window)
+{
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window->owner_hwnd != 0; step++) {
+        const GuiWindow *owner = gui_window_find(windows, window->owner_hwnd);
+
+        if (owner == NULL) {
+            break;
+        }
+        window = owner;
+    }
+
+    return window;
+}
+
+/*
+ * How deep owned windows are raised with their owner: each level keeps a copy
+ * of the order on the kernel stack, and no program nests owned windows deeper.
+ */
+#define OWNED_LEVELS 8U
+
+/* The window to the top, then each window it owns above it, keeping their order. */
+static void raise_with_owned(GuiWindows *windows, uint32_t slot, uint32_t levels)
+{
+    uint8_t order[GUI_WINDOW_CAPACITY];
+    uint32_t length = windows->order_len;
+    uint32_t hwnd = windows->storage[slot].hwnd;
+
+    unlink(windows, slot);
+    link_on_top(windows, slot);
+    if (levels == 0) {
+        return;
+    }
+
+    memcpy(order, windows->order, length);
+    for (uint32_t depth = length; depth-- > 0;) {
+        if (order[depth] != slot && windows->storage[order[depth]].owner_hwnd == hwnd) {
+            raise_with_owned(windows, order[depth], levels - 1);
+        }
+    }
+}
+
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
 {
     uint32_t slot = slot_of(windows, window);
 
-    unlink(windows, slot);
-    if (window->parent == 0) {
-        link_on_top(windows, slot);
-    } else {
+    if (window->parent != 0) {
+        unlink(windows, slot);
         link_child_on_top(windows, slot);
+        return;
     }
+
+    const GuiWindow *root = root_owner(windows, window);
+
+    raise_with_owned(windows, slot_of(windows, root), OWNED_LEVELS);
+    if (root != window) {
+        raise_with_owned(windows, slot, OWNED_LEVELS);
+    }
+}
+
+bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window)
+{
+    uint8_t order[GUI_WINDOW_CAPACITY];
+    uint8_t children[GUI_WINDOW_CAPACITY];
+    uint32_t order_len = windows->order_len;
+    uint32_t children_len = windows->children_len;
+
+    memcpy(order, windows->order, order_len);
+    memcpy(children, windows->children, children_len);
+    gui_window_raise(windows, window);
+
+    bool changed = memcmp(order, windows->order, order_len) != 0 ||
+                   memcmp(children, windows->children, children_len) != 0;
+
+    memcpy(windows->order, order, order_len);
+    memcpy(windows->children, children, children_len);
+
+    return changed;
+}
+
+bool gui_window_owns(GuiWindows *windows, uint32_t owner, const GuiWindow *window)
+{
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window != NULL && owner != 0; step++) {
+        if (window->owner_hwnd == owner) {
+            return true;
+        }
+        window = window->owner_hwnd != 0 ? gui_window_find(windows, window->owner_hwnd) : NULL;
+    }
+
+    return false;
 }
 
 GuiWindow *gui_window_at_depth(GuiWindows *windows, uint32_t depth)

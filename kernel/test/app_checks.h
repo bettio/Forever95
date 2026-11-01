@@ -603,6 +603,7 @@
 #define APP_USER_WINDOWS_TABS 0x0020
 #define APP_USER_WINDOWS_END_DIALOG 0x0040
 #define APP_USER_WINDOWS_QUERIES 0x0080
+#define APP_USER_WINDOWS_OWNED 0x0100
 
 /* gui.scroll_api, one bit per check the scroll bar program makes (NP3). */
 #define APP_GUI_SCROLL_DEFAULTS 0x0001

@@ -26,3 +26,4 @@ IsWindowEnabled@4
 IsWindowVisible@4
 PtInRect@12
 EnableWindow@8
+IsWindow@4

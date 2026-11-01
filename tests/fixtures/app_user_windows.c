@@ -64,7 +64,9 @@ typedef struct
 #define GW_HWNDLAST 1
 #define GW_HWNDNEXT 2
 #define GW_HWNDPREV 3
+#define GW_OWNER 4
 #define GW_CHILD 5
+#define WS_POPUP 0x80000000UL
 #define ERROR_INVALID_WINDOW_HANDLE 1400UL
 #define ERROR_INVALID_INDEX 1413UL
 
@@ -111,6 +113,7 @@ __declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall PtInRect(const RECT *lprc, POINT pt);
 __declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 
 static void *window;
 static void *edit;
@@ -291,6 +294,25 @@ static int check_queries(void)
     return named && family && enabled && visible && inside;
 }
 
+/*
+ * A top-level window made with a parent is owned by that window's
+ * top-level window, even when the parent named is a child, and goes when its
+ * owner does.
+ */
+static void *owned[2];
+
+static int check_owned(void)
+{
+    owned[0] = CreateWindowExA(0, "F95_WINDOWS", "owned", WS_POPUP, 0, 0, 50, 50, window, 0,
+                               GetModuleHandleA(0), 0);
+    owned[1] = CreateWindowExA(0, "F95_WINDOWS", "by a child", WS_POPUP, 0, 0, 50, 50, edit, 0,
+                               GetModuleHandleA(0), 0);
+
+    return owned[0] != 0 && owned[1] != 0 && GetWindow(owned[0], GW_OWNER) == window &&
+           GetWindow(owned[1], GW_OWNER) == window && GetWindow(window, GW_OWNER) == 0 &&
+           GetWindow(edit, GW_OWNER) == 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -343,7 +365,12 @@ void mainCRTStartup(void)
         if (check_end_dialog()) {
             bits |= APP_USER_WINDOWS_END_DIALOG;
         }
+        int owned_made = check_owned();
+
         DestroyWindow(window);
+        if (owned_made && !IsWindow(owned[0]) && !IsWindow(owned[1])) {
+            bits |= APP_USER_WINDOWS_OWNED;
+        }
     }
 
     ExitProcess(APP_CHECKS_STATUS(bits));

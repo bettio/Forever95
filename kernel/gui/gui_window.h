@@ -56,6 +56,11 @@ typedef struct GuiWindow
     uint32_t background;
     /* The parent's HWND, or 0 for a top-level window. */
     uint32_t parent;
+    /*
+     * The top-level window that owns this one, or 0: an owned window is
+     * always stacked above its owner, and goes with it (Q24FIND).
+     */
+    uint32_t owner_hwnd;
     /* A child's id: the hMenu it was created with. */
     uint32_t id;
     /* A top-level window's menu, or 0. */
@@ -262,8 +267,24 @@ uint32_t gui_window_default_place(GuiWindows *windows);
 
 /**
  * @brief Put a window on top of every other, or a child on top of its siblings
+ *
+ * A top-level window goes up with the windows it owns above it, and with
+ * whatever owns it below it: the whole group comes to the top, as Windows 95
+ * activates an owned window and its owner together (Q24FIND).
  */
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Whether gui_window_raise() would change the stacking order
+ *
+ * It would not for a window that only its own owned windows lie above.
+ */
+bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Whether @p owner owns @p window, directly or through other owned windows
+ */
+bool gui_window_owns(GuiWindows *windows, uint32_t owner, const GuiWindow *window);
 
 /**
  * @brief The window at a depth in the stacking order, 0 being the top

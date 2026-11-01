@@ -250,6 +250,51 @@ static void test_stacking(void)
     host_expect_u32("and b is on top", gui_window_depth(&windows, b), 0);
 }
 
+/*
+ * An owned window stays above its owner: raising the owner brings the
+ * windows it owns up over it, and raising an owned window brings its owner
+ * up under it (Q24FIND). A raise that would change nothing says so.
+ */
+static void test_owned_stacking(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *owner = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *box = gui_window_create(&windows, PID_A, TID_A);
+    GuiWindow *other = gui_window_create(&windows, PID_B, TID_A);
+    GuiWindow *nested = gui_window_create(&windows, PID_A, TID_A);
+
+    box->owner_hwnd = owner->hwnd;
+    nested->owner_hwnd = box->hwnd;
+    gui_window_raise(&windows, other);
+    host_expect("another window goes over the group", gui_window_at_depth(&windows, 0) == other);
+
+    gui_window_raise(&windows, owner);
+    host_expect(
+        "the owner comes up under what it owns",
+        gui_window_at_depth(&windows, 0) == nested && gui_window_at_depth(&windows, 1) == box &&
+            gui_window_at_depth(&windows, 2) == owner && gui_window_at_depth(&windows, 3) == other);
+    host_expect("raising the owner again changes nothing",
+                !gui_window_raise_changes(&windows, owner));
+    host_expect("  nor does raising the top one", !gui_window_raise_changes(&windows, nested));
+    host_expect("  and the order is left as it was", gui_window_at_depth(&windows, 0) == nested);
+
+    gui_window_raise(&windows, other);
+    host_expect("raising a window that is not on top would change it",
+                gui_window_raise_changes(&windows, box));
+    gui_window_raise(&windows, box);
+    host_expect(
+        "an owned window brings its owner up under it",
+        gui_window_at_depth(&windows, 0) == nested && gui_window_at_depth(&windows, 1) == box &&
+            gui_window_at_depth(&windows, 2) == owner && gui_window_at_depth(&windows, 3) == other);
+
+    host_expect("ownership is followed through the chain",
+                gui_window_owns(&windows, owner->hwnd, nested) &&
+                    gui_window_owns(&windows, box->hwnd, nested) &&
+                    !gui_window_owns(&windows, nested->hwnd, box) &&
+                    !gui_window_owns(&windows, other->hwnd, box));
+}
+
 /* CW_USEDEFAULT cascades, and starts again once the desktop has emptied. */
 static void test_default_places(void)
 {
@@ -490,6 +535,7 @@ void test_gui_window(void)
     test_slot_reuse();
     test_window_owners();
     test_stacking();
+    test_owned_stacking();
     test_default_places();
     test_visible_region();
     test_children();

@@ -693,7 +693,8 @@ uint32_t user32_request_close(uint32_t pid)
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
-        if (window->owner_pid != pid || !window->visible || window->parent != 0) {
+        if (window->owner_pid != pid || !window->visible || window->parent != 0 ||
+            window->owner_hwnd != 0) {
             continue;
         }
 
