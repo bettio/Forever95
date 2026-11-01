@@ -84,6 +84,12 @@ typedef struct MenuLoop
     bool left_press;
     /* The right button works the menu as the left does (TPM_RIGHTBUTTON). */
     bool right_button;
+    /*
+     * A menu of the window system's own, a text box's: its owner hears of
+     * no loop and no menu, only of selections, and what it covered is
+     * repainted rather than kept (Q26RBTN, edit_copy).
+     */
+    bool quiet;
     /* Where the pointer was when the loop last looked. */
     int32_t pointer_x;
     int32_t pointer_y;
@@ -253,7 +259,7 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
     loop->popup_window = window->hwnd;
     loop->popup_rect = rect;
     loop->selected = GUI_MENU_NO_POSITION;
-    loop->saved = width <= MENU_SAVED_WIDTH && height <= MENU_SAVED_HEIGHT;
+    loop->saved = !loop->quiet && width <= MENU_SAVED_WIDTH && height <= MENU_SAVED_HEIGHT;
     if (loop->saved) {
         keep_pixels(rect, false);
     }
@@ -678,8 +684,13 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
 static void finish(MenuLoop *loop, bool track)
 {
     user32_release_capture(loop->call);
+    if (loop->quiet) {
+        close_popup(loop);
+    }
     user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(0, MENU_CLOSED), 0, NULL);
-    user32_send(loop->call, loop->owner, WM_EXITMENULOOP, track ? TRUE : FALSE, 0, NULL);
+    if (!loop->quiet) {
+        user32_send(loop->call, loop->owner, WM_EXITMENULOOP, track ? TRUE : FALSE, 0, NULL);
+    }
     close_popup(loop);
     highlight_bar(loop, GUI_MENU_NO_POSITION);
 
@@ -707,10 +718,17 @@ static void start(MenuLoop *loop, uint32_t menu, bool track)
 {
     loop->pointer_x = user32_desktop()->pointer.x;
     loop->pointer_y = user32_desktop()->pointer.y;
-    user32_send(loop->call, loop->owner, WM_ENTERMENULOOP, track ? TRUE : FALSE, 0, NULL);
+    if (!loop->quiet) {
+        user32_send(loop->call, loop->owner, WM_ENTERMENULOOP, track ? TRUE : FALSE, 0, NULL);
+    }
     user32_desktop()->capture = loop->owner;
     user32_send(loop->call, loop->owner, WM_SETCURSOR, loop->owner, pack(HTCAPTION, 0), NULL);
-    user32_send(loop->call, loop->owner, WM_INITMENU, menu, 0, NULL);
+    if (!loop->quiet) {
+        user32_send(loop->call, loop->owner, WM_INITMENU, menu, 0, NULL);
+    } else {
+        /* A text box paints what it owes before its menu covers it (Q26RBTN, edit_empty). */
+        user32_update_family(loop->call, loop->owner);
+    }
 }
 
 void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
@@ -750,6 +768,35 @@ void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
     }
 }
 
+uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,
+                                 int32_t y, uint32_t owner, bool quiet)
+{
+    MenuLoop loop;
+
+    memset(&loop, 0, sizeof(loop));
+    loop.call = call;
+    loop.owner = owner;
+    loop.bar_item = GUI_MENU_NO_POSITION;
+    loop.selected = GUI_MENU_NO_POSITION;
+    loop.right_button = (flags & TPM_RIGHTBUTTON) != 0;
+    loop.quiet = quiet;
+
+    start(&loop, menu, true);
+    if (!quiet) {
+        user32_send(call, owner, WM_INITMENUPOPUP, menu, 0, NULL);
+    }
+    if (!open_popup(&loop, menu, x, y, flags)) {
+        finish(&loop, true);
+        return 0;
+    }
+
+    menu_outcome_t outcome = run(&loop, false);
+
+    finish(&loop, true);
+
+    return outcome == MenuChosen ? loop.chosen : 0;
+}
+
 /*
  * The popup opens with its top left at the point unless the flags say
  * otherwise, and nothing selected. TPM_RETURNCMD answers the command, or 0;
@@ -772,29 +819,13 @@ BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWOR
 
     if (window != NULL && window->owner_tid == call.context.tid &&
         gui_menu_find(menus(), hMenu) != NULL) {
-        MenuLoop loop;
+        uint32_t chosen = user32_track_popup_menu(&call, hMenu, uFlags, x, y, hWnd, false);
 
-        memset(&loop, 0, sizeof(loop));
-        loop.call = &call;
-        loop.owner = hWnd;
-        loop.bar_item = GUI_MENU_NO_POSITION;
-        loop.selected = GUI_MENU_NO_POSITION;
-        loop.right_button = (uFlags & TPM_RIGHTBUTTON) != 0;
-
-        start(&loop, hMenu, true);
-        user32_send(&call, hWnd, WM_INITMENUPOPUP, hMenu, 0, NULL);
-        if (open_popup(&loop, hMenu, x, y, uFlags)) {
-            menu_outcome_t outcome = run(&loop, false);
-
-            finish(&loop, true);
-            if (outcome == MenuChosen && (uFlags & TPM_RETURNCMD) != 0) {
-                answer = loop.chosen;
-            } else if (outcome == MenuChosen) {
-                post_command(&call, hWnd, loop.chosen);
-                answer = TRUE;
-            }
-        } else {
-            finish(&loop, true);
+        if (chosen != 0 && (uFlags & TPM_RETURNCMD) != 0) {
+            answer = chosen;
+        } else if (chosen != 0) {
+            post_command(&call, hWnd, (uint16_t) chosen);
+            answer = TRUE;
         }
     }
 

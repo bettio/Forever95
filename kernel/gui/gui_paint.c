@@ -763,13 +763,18 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 #define MENU_CHECK_LEFT 6
 #define MENU_CHECK_TOP 5
 
-/* Grayed text is embossed: highlight a pixel down and right, the shadow over it. */
+/*
+ * Grayed text is embossed: highlight a pixel down and right, the shadow over
+ * it; a @p flat one is the shadow alone.
+ */
 static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                      const char *text, bool grayed, bool selected, bool is_label)
+                      const char *text, bool grayed, bool selected, bool is_label, bool flat)
 {
     GfxColor color = gui_system_color(selected ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
 
-    if (grayed && !selected) {
+    if (grayed && !selected && flat) {
+        color = gui_system_color(GUI_COLOR_BTNSHADOW);
+    } else if (grayed && !selected) {
         if (is_label) {
             gui_paint_label(surface, clip, x + 1, y + 1, text,
                             gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
@@ -811,7 +816,7 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
                 gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
             }
             menu_text(surface, &clip, place.left + GUI_MENU_BAR_PADDING, bar.top + MENU_TEXT_TOP,
-                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true);
+                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true, false);
         }
     }
 }
@@ -887,13 +892,13 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
             int32_t text_y = place.top + (GUI_MENU_POPUP_ITEM_HEIGHT - (int32_t) font->height) / 2;
 
             menu_text(surface, &clip, place.left + GUI_MENU_POPUP_TEXT_LEFT, text_y, item->text,
-                      grayed, highlighted, true);
+                      grayed, highlighted, true, menu->built);
 
             const char *tab = gui_menu_accelerator(item->text);
 
             if (tab != NULL) {
                 menu_text(surface, &clip, place.left + accelerator_left, text_y, tab, grayed,
-                          highlighted, false);
+                          highlighted, false, menu->built);
             }
         }
     }

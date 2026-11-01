@@ -5138,29 +5138,37 @@ if(FOREVER95_GUI)
         SKIP "\\|px\\|" "\\|pxq\\|" "\\|popup\\|f=edit\\|w=null\\|"
         ALSO_CPU 486)
 
-    # The right and middle buttons and context menus (Q26RBTN). Left out: the
-    # creation and first paint of its bordered edits, which Windows 95's EDIT
-    # draws a border for itself, so their clients start a pixel further out
-    # there and the paints come in another order; the system menu a right press
-    # on the caption opens and the keyboard menu Shift+F10 then asks for,
-    # neither of them built; the probe's watchdog and the loops' first idle,
-    # which come where those menus do; the caret's timer; the menus' pixel
-    # rows, which follow the font. The edits' own context menus are not built
-    # yet either, so their phases, the probe's state lines and its button lines
-    # (whose toggle bits count their presses) are left out too. The menu's
-    # handle is Windows 95's own there, and EM_GETSEL's pointers are on the
-    # probe's stack.
+    # The right and middle buttons and context menus (Q26RBTN). Windows 95's
+    # EDIT draws a WS_BORDER itself, inside its client, where this one has a
+    # frame, so its bordered boxes' clients start a pixel further in here:
+    # their creation and first paint are left out, and the points measured from
+    # inside them are moved by that pixel. Also left out: the system menu a
+    # right press on the caption opens and the keyboard menu Shift+F10 then
+    # asks for, neither of them built; the probe's watchdog and the loops'
+    # first idle, which come where those menus do; the caret's timer; what a
+    # box's context menu repaints as it closes, which follows Windows 95's
+    # saved bits; the menus' pixel rows, which follow the font; and the button
+    # lines, whose toggle bits count every press since the machine started.
+    # Menu handles are Windows 95's own there, and EM_GETSEL's pointers are on
+    # the probe's stack.
     forever95_add_w95t_test(Q26RBTN
         "699d391e7538d3f726f611a138021f5642dfa639b324404926a88d833166c39a"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000002A0" "0x00002005"
-                "pt=166,95" "pt=165,94" "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEE4|l=0x0055FEE8"
+                "0x000002A8" "0x00002009" "0x000002B0" "0x0000200D" "0x000002B8" "0x00002011"
+                "0x000002C0" "0x00002015" "0x000002D8" "0x00002021"
+                "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEE4|l=0x0055FEE8"
+                "w=0x0063F790|l=0x0063F794" "w=0x0055FE9C|l=0x0055FEA0"
+                "w=0x0063F78C|l=0x0063F790" "w=0x0055FE9C|l=0x0055FEA0"
+                "pt=166,95" "pt=165,94" "pt=94,84" "pt=95,85" "pt=50,21" "pt=51,22"
+                "pt=114,198" "pt=115,199" "pt=114,193" "pt=115,194" "pt=70,130" "pt=71,131"
+                "l=0x0054005E" "l=0x0055005F" "l=0x00C10072" "l=0x00C20073"
+                "x=94|y=84|wx=40|wy=11" "x=95|y=85|wx=41|wy=12"
+                "x=114|y=193|wx=60|wy=80" "x=115|y=194|wx=61|wy=81"
         SKIP "\\|(create|show|caption_r|keys_a)\\|" "\\|watchdog\\|"
              "\\|idle\\|to=a\\|n=1\\|kind=2\\|l=null$" "\\|0118\\|" "\\|px\\|" "\\|pxq\\|"
-             "\\|(edit_copy|edit_all|edit_paste|edit_undo|edit_empty|empty_setup|memo_setup|memo_keys|memo_cut)\\|"
-             "\\|(state|btn|ctx)\\|" "\\|idle\\|to=[em]\\|" "^\\|undo="
-             "\\|settle\\|[0-9]+\\|R\\|(00B0|GETTEXT|00C6)\\|" "\\|[0-9]+\\|R\\|00B1\\|"
-             "\\|close\\|[0-9]+\\|[SR]\\|(RENDERALLFORMATS|KILLFOCUS)\\|"
+             "\\|btn\\|"
+             "\\|(edit_[a-z]+|memo_[a-z]+|empty_setup|memo_setup)\\|[0-9]+\\|[SRGD]\\|(NCPAINT|ERASEBKGND|PAINT|CTLCOLOREDIT|GETTEXT)\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5759,6 +5767,51 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "GUI: desktop multiboot-fb"
             "${memo_scrolled}"
             "GUI_FRAME_READY: scene=memo_scroll"
+            "APP_EXIT: 0"
+        REJECT ${FOREVER95_W95T_REJECT})
+
+    # A text box's context menu worked with the host's right button: Select
+    # All, Copy, a click at the end and Paste, each from the menu a right
+    # click opens, then one more right click that leaves the menu open. The
+    # frame was looked at before it was pinned.
+    forever95_build_pe_fixture(
+        NAME app_edit_context
+        SOURCE app_edit_context.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_edit_context.def
+        PROFILE minimal
+        OUT_VARIABLE edit_context_fixture)
+
+    set(FOREVER95_SCENE_EDIT_CONTEXT_SHA256
+        "7036e041d69123735b231cb1ef4f4e96082356dd559a29b2ea160a1a6fdee4a2")
+    set(edit_context_text "GUI_CHILD_TEXT: id=0000000F text=alpha beta gammaalpha beta gamma")
+    forever95_add_qemu_test(
+        NAME gui.edit_context
+        DIRECT
+        ALSO_CPU 486
+        APP "${edit_context_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/edit_context.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=context"
+            "${edit_context_text}"
+            "GUI_FRAME_HASH: scene=edit_context fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_EDIT_CONTEXT_SHA256}"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.edit_context_screendump
+        APP "${edit_context_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/edit_context.script"
+        SCREENDUMP "${FOREVER95_SCENE_EDIT_CONTEXT_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "${edit_context_text}"
+            "GUI_FRAME_READY: scene=edit_context"
             "APP_EXIT: 0"
         REJECT ${FOREVER95_W95T_REJECT})
 

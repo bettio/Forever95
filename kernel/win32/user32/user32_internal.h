@@ -363,6 +363,18 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd);
 void user32_release_capture(const GuiCall *call);
 
 /**
+ * @brief Run a popup menu's loop at @p x, @p y for @p owner, with
+ *        TrackPopupMenuEx's alignment and TPM_RIGHTBUTTON flags
+ *
+ * A @p quiet menu is one of the window system's own: its owner hears only
+ * of selections, and what it covered is repainted.
+ *
+ * @return The command chosen, or 0
+ */
+uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,
+                                 int32_t y, uint32_t owner, bool quiet);
+
+/**
  * @brief The next input record waiting for any window, of any kind, left
  *        where it is
  */
@@ -515,6 +527,27 @@ void user32_paint_scroll_bar(uint32_t hwnd, uint32_t bar);
 
 /* Put the cursor where the pointer is now, unless ShowCursor has hidden it. */
 void user32_move_cursor(void);
+
+/* What a text box can do now, which decides its context menu's grayed items. */
+typedef struct User32EditState
+{
+    bool can_undo;
+    /* The selection, in either order, and the text's length. */
+    uint32_t start;
+    uint32_t end;
+    uint32_t length;
+} User32EditState;
+
+/**
+ * @brief A text box's WM_CONTEXTMENU: take the focus, run its menu at the
+ *        point, or at the box for -1, and send the box the command chosen
+ *
+ * It blocks, so it does nothing from a call that may not.
+ *
+ * @return 0, as Windows 95's EDIT answers
+ */
+uint32_t user32_edit_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t lparam,
+                                  const User32EditState *state);
 
 /**
  * @brief The colour a brush paints: a handle (stock, a system colour's or a

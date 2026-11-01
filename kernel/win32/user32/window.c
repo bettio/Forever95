@@ -2446,13 +2446,18 @@ BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight
     return moved;
 }
 
-/* The top window shown: a menu's popup, hidden once it closes, stays above the window it served. */
+/*
+ * The top window shown that is a thread's: a menu's popup, which is no
+ * thread's, stays above the window it serves, shown while the menu is open
+ * and hidden once it closes.
+ */
 static const GuiWindow *top_shown_window(void)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = gui_window_at_depth(windows, 0);
 
-    for (uint32_t depth = 1; window != NULL && !window->visible; depth++) {
+    for (uint32_t depth = 1; window != NULL && (!window->visible || window->owner_tid == 0);
+         depth++) {
         window = gui_window_at_depth(windows, depth);
     }
 

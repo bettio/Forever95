@@ -22,7 +22,10 @@
  * WM_PAINT asks for the colours twice, erasing and then writing.
  *
  * Cut, copy and paste go through the clipboard, as the keys a multi-line
- * box takes for them do (Q22MEMO). Not built: selection with Shift or the
+ * box takes for them do (Q22MEMO). The box keeps one undo, its text before
+ * its last change, characters typed in a row being one change; undoing
+ * swaps the two and leaves the caret at the start (Q26RBTN, edit_undo). Its
+ * context menu is the multi-line box's. Not built: selection with Shift or the
  * mouse, scrolling the text sideways and more than one line (PROVISIONAL).
  * A character that would not fit in the box is refused, as a box without
  * ES_AUTOHSCROLL refuses it, and a paste stops at the first one that does
@@ -55,6 +58,19 @@ static uint32_t selection_end(const GuiWindow *window)
 static bool has_selection(const GuiWindow *window)
 {
     return window->edit_anchor != window->edit_caret;
+}
+
+/*
+ * The text as it is, kept before a change, unless the change is a character
+ * typed right after another, which the undo already covers.
+ */
+static void remember(GuiWindow *window, bool typing)
+{
+    if (!(typing && window->edit_typing && window->edit_can_undo)) {
+        memcpy(window->edit_undo, window->title, sizeof(window->edit_undo));
+        window->edit_can_undo = true;
+    }
+    window->edit_typing = typing;
 }
 
 static bool focused(uint32_t hwnd)
@@ -199,6 +215,7 @@ static void place_caret(const GuiCall *call, uint32_t hwnd, uint32_t index)
 
     window->edit_anchor = index;
     window->edit_caret = index;
+    window->edit_typing = false;
     if (had_selection) {
         redraw_now(call, hwnd);
     } else if (focused(hwnd)) {
@@ -219,6 +236,7 @@ static bool delete_range(GuiWindow *window, uint32_t from, uint32_t to)
         return false;
     }
 
+    remember(window, false);
     memmove(window->title + from, window->title + to, length - to + 1);
     window->edit_anchor = from;
     window->edit_caret = from;
@@ -241,22 +259,30 @@ static bool key_down(uint32_t vk)
     return (user32_desktop()->key_state[vk] & GUI_KEY_DOWN) != 0;
 }
 
-/* The selection, if any, put on the clipboard as the box's. */
-static void copy(const GuiCall *call, uint32_t hwnd)
+/* The selection, if any, put on the clipboard as the box's; how much, as WM_COPY answers (Q26RBTN).
+ */
+static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && has_selection(window)) {
-        (void) user32_clipboard_put_text(call, hwnd, window->title + selection_start(window),
-                                         selection_end(window) - selection_start(window));
+    if (window == NULL || !has_selection(window)) {
+        return 0;
     }
+
+    uint32_t length = selection_end(window) - selection_start(window);
+
+    (void) user32_clipboard_put_text(call, hwnd, window->title + selection_start(window), length);
+
+    return length;
 }
 
+/* A cut sends the box WM_COPY, as a multi-line one does (Q26RBTN, memo_cut). */
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
+    user32_send(call, hwnd, WM_COPY, 0, 0, NULL);
+
     GuiWindow *window = user32_window(hwnd);
 
-    copy(call, hwnd);
     if (window != NULL && has_selection(window) && delete_range(window, 0, 0)) {
         changed(call, hwnd);
     }
@@ -275,6 +301,9 @@ static void paste(const GuiCall *call, uint32_t hwnd)
 
     bool any = delete_range(window, 0, 0);
 
+    if (!any) {
+        remember(window, false);
+    }
     for (uint32_t index = 0; index < length && bytes[index] != '\r' && bytes[index] != '\n' &&
                              room_for_one_more(window);
          index++) {
@@ -311,7 +340,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     /* Ctrl+C, X and V arrive as characters, and act there (Q22MEMO). */
     switch (character) {
     case 0x03U:
-        copy(call, hwnd);
+        (void) copy(call, hwnd);
         return 0;
     case 0x18U:
         cut(call, hwnd);
@@ -328,13 +357,16 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
 
     uint32_t length;
 
-    (void) delete_range(window, 0, 0);
+    if (!delete_range(window, 0, 0)) {
+        remember(window, true);
+    }
     length = text_length(window);
     memmove(window->title + window->edit_caret + 1, window->title + window->edit_caret,
             length - window->edit_caret + 1);
     window->title[window->edit_caret] = (char) character;
     window->edit_caret++;
     window->edit_anchor = window->edit_caret;
+    window->edit_typing = true;
     changed(call, hwnd);
 
     return 0;
@@ -381,7 +413,7 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
         if (key_down(VK_SHIFT)) {
             paste(call, hwnd);
         } else if (key_down(VK_CONTROL)) {
-            copy(call, hwnd);
+            (void) copy(call, hwnd);
         }
         break;
     default:
@@ -491,11 +523,12 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
 
     window->edit_anchor = start > length ? length : start;
     window->edit_caret = end > length ? length : end;
+    window->edit_typing = false;
     if (focused(hwnd)) {
         redraw_now(call, hwnd);
     }
 
-    return 0;
+    return TRUE;
 }
 
 /*
@@ -515,6 +548,8 @@ static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
 
     window->edit_anchor = 0;
     window->edit_caret = 0;
+    window->edit_can_undo = false;
+    window->edit_typing = false;
     notify(call, hwnd, EN_UPDATE);
     notify(call, hwnd, EN_CHANGE);
 
@@ -546,6 +581,53 @@ static uint32_t on_erase(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     return TRUE;
 }
 
+/*
+ * The text before the last change comes back, and what was there becomes
+ * the undo, so a second undo redoes; told as a change, and drawn from the
+ * next WM_PAINT with the caret at the start (Q26RBTN, edit_undo).
+ */
+static uint32_t undo(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || !window->edit_can_undo) {
+        return FALSE;
+    }
+
+    char current[GUI_WINDOW_TITLE_SIZE];
+
+    memcpy(current, window->title, sizeof(current));
+    memcpy(window->title, window->edit_undo, sizeof(window->title));
+    memcpy(window->edit_undo, current, sizeof(window->edit_undo));
+    window->edit_anchor = 0;
+    window->edit_caret = 0;
+    window->edit_typing = false;
+    notify(call, hwnd, EN_UPDATE);
+    notify(call, hwnd, EN_CHANGE);
+
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        user32_invalidate(window, window->client, true, false);
+        user32_queue_changed(window->owner_tid);
+    }
+
+    return TRUE;
+}
+
+static uint32_t on_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return 0;
+    }
+
+    User32EditState state = {window->edit_can_undo, selection_start(window), selection_end(window),
+                             text_length(window)};
+
+    return user32_edit_context_menu(call, hwnd, lparam, &state);
+}
+
 uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
@@ -558,10 +640,15 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     switch (message) {
     case WM_GETDLGCODE:
         return EDIT_DLGCODE;
+    /* Windows 95's EDIT answers these, and WM_CAPTURECHANGED, with 1 (Q26RBTN). */
+    case WM_CREATE:
+        return 1;
     case WM_SETFOCUS:
-        return on_set_focus(call, hwnd);
+        (void) on_set_focus(call, hwnd);
+        return 1;
     case WM_KILLFOCUS:
-        return on_kill_focus(call, hwnd);
+        (void) on_kill_focus(call, hwnd);
+        return 1;
     case WM_CHAR:
         return on_char(call, hwnd, wparam);
     case WM_KEYDOWN:
@@ -583,18 +670,37 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         cut(call, hwnd);
         return 0;
     case WM_COPY:
-        copy(call, hwnd);
-        return 0;
+        return copy(call, hwnd);
     case WM_PASTE:
         paste(call, hwnd);
+        return 1;
+    case EM_UNDO:
+    case WM_UNDO:
+        return undo(call, hwnd);
+    case EM_CANUNDO: {
+        const GuiWindow *window = user32_window(hwnd);
+
+        return window != NULL && window->edit_can_undo ? TRUE : FALSE;
+    }
+    case EM_EMPTYUNDOBUFFER: {
+        GuiWindow *window = user32_window(hwnd);
+
+        if (window != NULL) {
+            window->edit_can_undo = false;
+        }
         return 0;
+    }
+    case WM_CONTEXTMENU:
+        return on_context_menu(call, hwnd, lparam);
+    case WM_CAPTURECHANGED:
+        return 1;
     case WM_CLEAR:
         return on_clear(call, hwnd);
     case WM_ERASEBKGND:
         return on_erase(call, hwnd, wparam);
     case WM_PAINT:
         paint(call, hwnd);
-        return 0;
+        return 1;
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     }

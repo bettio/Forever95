@@ -331,8 +331,47 @@ static void test_accelerators(const Image *image)
     host_expect_u32("nothing live", gui_resources_live(&resources), 0);
 }
 
+/* A menu the window system builds itself, as a text box's context menu is. */
+static void test_built_menu(void)
+{
+    static GuiMenus menus;
+
+    gui_menus_init(&menus);
+
+    uint32_t menu = gui_menu_create(&menus, 7);
+    GuiMenu *built = gui_menu_find(&menus, menu);
+
+    host_expect("an empty menu", menu != 0 && built != NULL && built->count == 0);
+    host_expect("a command", gui_menu_append(&menus, menu, GUI_MF_GRAYED, 0x304, "&Undo") &&
+                                 built->count == 1 && built->items[0].id == 0x304 &&
+                                 built->items[0].flags == GUI_MF_GRAYED &&
+                                 strcmp(built->items[0].text, "&Undo") == 0);
+    host_expect("a separator", gui_menu_append(&menus, menu, GUI_MF_SEPARATOR, 0, NULL) &&
+                                   built->items[1].flags == GUI_MF_SEPARATOR &&
+                                   built->items[1].text[0] == '\0');
+    host_expect("no popup or end flag is kept",
+                gui_menu_append(&menus, menu, GUI_MF_POPUP | GUI_MF_END, 1, "x") &&
+                    built->items[2].flags == 0 && built->items[2].submenu == 0);
+    host_expect("a long text is cut",
+                gui_menu_append(&menus, menu, 0, 2, "0123456789012345678901234567890123456789") &&
+                    strlen(built->items[3].text) == GUI_MENU_TEXT_SIZE - 1);
+    host_expect("EnableMenuItem works on it",
+                gui_menu_enable(&menus, menu, 0x304, 0) == GUI_MF_GRAYED &&
+                    built->items[0].flags == 0);
+
+    for (uint32_t index = 4; index < GUI_MENU_ITEMS; index++) {
+        gui_menu_append(&menus, menu, 0, (uint16_t) index, "i");
+    }
+    host_expect("a full menu takes no more", !gui_menu_append(&menus, menu, 0, 99, "more"));
+    host_expect("nor does no menu", !gui_menu_append(&menus, 0x12345, 0, 1, "x"));
+    host_expect("it goes as any menu does",
+                gui_menu_destroy(&menus, menu) && gui_menu_find(&menus, menu) == NULL);
+}
+
 void test_gui_menu(void)
 {
+    test_built_menu();
+
     static Image image;
 
     host_expect("Q18RES.EXE loads", load_q18res(&image));

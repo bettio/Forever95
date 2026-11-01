@@ -194,6 +194,44 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
     }
 }
 
+uint32_t gui_menu_create(GuiMenus *menus, uint32_t owner_pid)
+{
+    uint32_t handle = new_menu(menus, owner_pid);
+    GuiMenu *menu = gui_menu_find(menus, handle);
+
+    if (menu != NULL) {
+        menu->built = true;
+    }
+
+    return handle;
+}
+
+bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t id,
+                     const char *text)
+{
+    GuiMenu *menu = gui_menu_find(menus, handle);
+
+    if (menu == NULL || menu->count == GUI_MENU_ITEMS) {
+        return false;
+    }
+
+    GuiMenuItem *item = &menu->items[menu->count++];
+
+    memset(item, 0, sizeof(*item));
+    item->flags = flags & ~(GUI_MF_POPUP | GUI_MF_END);
+    item->id = id;
+    if (text != NULL) {
+        size_t length = strlen(text);
+
+        if (length > sizeof(item->text) - 1) {
+            length = sizeof(item->text) - 1;
+        }
+        memcpy(item->text, text, length);
+    }
+
+    return true;
+}
+
 uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size)
 {
     Reader reader = {bytes, size, 0};

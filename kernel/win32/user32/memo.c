@@ -804,16 +804,22 @@ static void page(const GuiCall *call, uint32_t hwnd, bool down, bool extend)
     }
 }
 
-/* The selection, if any, put on the clipboard. */
-static void copy(const GuiCall *call, uint32_t hwnd)
+/* The selection, if any, put on the clipboard; how much, as WM_COPY answers (Q26RBTN). */
+static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
 
-    if (window != NULL && memo != NULL && window->edit_anchor != window->edit_caret) {
-        (void) user32_clipboard_put_text(call, hwnd, memo->text.bytes + selection_start(window),
-                                         selection_end(window) - selection_start(window));
+    if (window == NULL || memo == NULL || window->edit_anchor == window->edit_caret) {
+        return 0;
     }
+
+    uint32_t length = selection_end(window) - selection_start(window);
+
+    (void) user32_clipboard_put_text(call, hwnd, memo->text.bytes + selection_start(window),
+                                     length);
+
+    return length;
 }
 
 /* The selection taken out, which EM_UNDO puts back. */
@@ -826,9 +832,10 @@ static void clear(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/* A cut sends the box WM_COPY, then takes the selection out (Q26RBTN, memo_cut). */
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
-    copy(call, hwnd);
+    user32_send(call, hwnd, WM_COPY, 0, 0, NULL);
     clear(call, hwnd);
 }
 
@@ -983,7 +990,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     /* Ctrl+C, X, V and Z arrive as characters, and act there; Ctrl+A is nothing (Q22MEMO). */
     switch (character) {
     case 0x03U:
-        copy(call, hwnd);
+        (void) copy(call, hwnd);
         return 0;
     case 0x18U:
         cut(call, hwnd);
@@ -1067,7 +1074,7 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
         if (shift) {
             paste(call, hwnd);
         } else if (control) {
-            copy(call, hwnd);
+            (void) copy(call, hwnd);
         }
         break;
     default:
@@ -1687,6 +1694,21 @@ uint32_t user32_memo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     return result;
 }
 
+static uint32_t on_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return 0;
+    }
+
+    User32EditState state = {memo->text.can_undo, selection_start(window), selection_end(window),
+                             text_length(hwnd)};
+
+    return user32_edit_context_menu(call, hwnd, lparam, &state);
+}
+
 static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
@@ -1711,14 +1733,23 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     case WM_GETDLGCODE:
         return MEMO_DLGCODE;
+    /* Windows 95's EDIT answers these, and WM_CAPTURECHANGED, with 1 (Q26RBTN). */
+    case WM_CREATE:
+        return 1;
     case WM_SETFOCUS:
-        return on_set_focus(call, hwnd);
+        (void) on_set_focus(call, hwnd);
+        return 1;
     case WM_KILLFOCUS:
-        return on_kill_focus(call, hwnd);
+        (void) on_kill_focus(call, hwnd);
+        return 1;
+    case WM_CONTEXTMENU:
+        return on_context_menu(call, hwnd, lparam);
     case WM_CHAR:
         return on_char(call, hwnd, wparam);
+    /* A key a multi-line box is given is answered 1 (Q26RBTN, memo_keys). */
     case WM_KEYDOWN:
-        return on_key_down(call, hwnd, wparam);
+        (void) on_key_down(call, hwnd, wparam);
+        return 1;
     case WM_LBUTTONDOWN:
         return on_button_down(call, hwnd, wparam, lparam);
     case WM_LBUTTONDBLCLK:
@@ -1729,7 +1760,7 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_button_up(call, hwnd);
     case WM_CAPTURECHANGED:
         memo->tracking = false;
-        return 0;
+        return 1;
     case WM_VSCROLL:
     case WM_HSCROLL:
         return on_scroll(call, hwnd, message == WM_VSCROLL, wparam & 0xFFFFU,
@@ -1747,14 +1778,13 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_UNDO:
         return undo(call, hwnd);
     case WM_COPY:
-        copy(call, hwnd);
-        return 0;
+        return copy(call, hwnd);
     case WM_CUT:
         cut(call, hwnd);
         return 0;
     case WM_PASTE:
         paste(call, hwnd);
-        return 0;
+        return 1;
     case WM_CLEAR:
         clear(call, hwnd);
         return 0;
@@ -1812,7 +1842,7 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
             draw(call, hwnd, hdc, true);
             user32_end_paint(call, hdc);
         }
-        return 0;
+        return 1;
     }
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);

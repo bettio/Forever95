@@ -111,6 +111,11 @@ typedef struct GuiWindow
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
     uint32_t edit_anchor;
     uint32_t edit_caret;
+    /* A single-line box's undo: its text before its last change, while it has one. */
+    char edit_undo[GUI_WINDOW_TITLE_SIZE];
+    bool edit_can_undo;
+    /* The last change was a character typed, which the next one joins. */
+    bool edit_typing;
     /* GWL_USERDATA: whatever the program keeps there. */
     uint32_t user_data;
     /*

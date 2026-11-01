@@ -21,8 +21,8 @@ extern "C" {
  * Menus as objects (ADR-103): a menu is a list of items, and a popup item
  * owns the menu it opens. They are built from a MENU resource and changed
  * by CheckMenuItem and EnableMenuItem, whose answers are the item's state
- * before, as Windows 95 gives them (Q18RES). Nothing draws or opens a menu
- * yet.
+ * before, as Windows 95 gives them (Q18RES). The window system builds a
+ * few of its own too, item by item, such as a text box's context menu.
  *
  * Every menu, a popup's too, has a handle of its own:
  *
@@ -67,6 +67,13 @@ typedef struct GuiMenu
 {
     uint32_t handle;
     uint32_t count;
+    /*
+     * Built by the window system rather than from a template: its grayed
+     * items are drawn flat, a text box's are on Windows 95 (Q26RBTN) where a
+     * template's are embossed (Q20MENU); what decides it there was not found
+     * (PROVISIONAL).
+     */
+    bool built;
     GuiMenuItem items[GUI_MENU_ITEMS];
 } GuiMenu;
 
@@ -97,6 +104,24 @@ void gui_menus_init(GuiMenus *menus);
  * @return The top menu's handle, or 0
  */
 uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size);
+
+/**
+ * @brief An empty popup menu of the window system's own, for @p owner_pid
+ *
+ * @return Its handle, or 0 when every menu is in use
+ */
+uint32_t gui_menu_create(GuiMenus *menus, uint32_t owner_pid);
+
+/**
+ * @brief Add an item at the end: a command, or with GUI_MF_SEPARATOR a line
+ *
+ * The text is cut to fit and the flags kept but for MF_POPUP and MF_END,
+ * which a built menu has no use for.
+ *
+ * @return false when the handle named no menu or the menu is full
+ */
+bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t id,
+                     const char *text);
 
 /**
  * @brief The menu a handle names, or NULL

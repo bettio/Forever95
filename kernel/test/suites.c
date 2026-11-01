@@ -222,6 +222,10 @@
 #define GUI_MEMO_SCROLL_SUITE "gui.memo_scroll"
 #define GUI_MEMO_SCROLL_SCREENDUMP_SUITE "gui.memo_scroll_screendump"
 #define GUI_MEMO_SCROLL_SCENE "memo_scroll"
+#define GUI_EDIT_CONTEXT_SUITE "gui.edit_context"
+#define GUI_EDIT_CONTEXT_SCREENDUMP_SUITE "gui.edit_context_screendump"
+#define GUI_EDIT_CONTEXT_SCENE "edit_context"
+#define EDIT_CONTEXT_EDIT_ID 15U
 #define MEMO_SCROLL_EDIT_ID 15U
 #define GUI_NOTEPAD_SCROLL_SUITE "gui.notepad_scroll"
 #define GUI_NOTEPAD_CALC_SUITE "gui.notepad_calc"
@@ -238,6 +242,9 @@
 /* Asked whether to save what was typed: Tab to No, then Space (HID usages). */
 static const uint16_t notepad_dont_save[] = {0x2B, 0x2C};
 #define NOTEPAD_DONT_SAVE_LEN (sizeof(notepad_dont_save) / sizeof(notepad_dont_save[0]))
+/* Escape, to close the context menu the script left open, so the window can close. */
+static const uint16_t edit_context_escape[] = {0x29};
+#define EDIT_CONTEXT_ESCAPE_LEN (sizeof(edit_context_escape) / sizeof(edit_context_escape[0]))
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
@@ -7423,6 +7430,11 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_answered(context, GUI_MEMO_SCROLL_SCENE,
                                strcmp(name, GUI_MEMO_SCROLL_SCREENDUMP_SUITE) == 0,
                                MEMO_SCROLL_EDIT_ID, NULL, 0);
+    } else if (strcmp(name, GUI_EDIT_CONTEXT_SUITE) == 0 ||
+               strcmp(name, GUI_EDIT_CONTEXT_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_EDIT_CONTEXT_SCENE,
+                               strcmp(name, GUI_EDIT_CONTEXT_SCREENDUMP_SUITE) == 0,
+                               EDIT_CONTEXT_EDIT_ID, edit_context_escape, EDIT_CONTEXT_ESCAPE_LEN);
     } else if (strcmp(name, GUI_NOTEPAD_SCROLL_SUITE) == 0 ||
                strcmp(name, GUI_NOTEPAD_SCROLL_SCREENDUMP_SUITE) == 0) {
         run_gui_input_answered(context, GUI_NOTEPAD_SCROLL_SCENE,

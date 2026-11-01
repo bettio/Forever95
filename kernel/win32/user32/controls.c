@@ -799,7 +799,7 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
  * procedure runs on the thread that owns the window; anything else is
  * answered 0. A press on a frame or a system command may run a modal loop,
  * a press on a text box's own scroll bar among them, which blocks, as it
- * does from DefWindowProcA.
+ * does from DefWindowProcA; so does a text box's context menu.
  */
 uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
 {
@@ -815,7 +815,7 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
     uint32_t message = arguments[1];
 
     gui_gateway_enter(&call, message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK ||
-                                     message == WM_SYSCOMMAND
+                                     message == WM_SYSCOMMAND || message == WM_CONTEXTMENU
                                  ? GuiOpTrack
                                  : GuiOpClassProcedure);
 

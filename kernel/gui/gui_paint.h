@@ -163,7 +163,8 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
  *
  * A raised frame over the menu's colour, then each item: its check mark,
  * its label with the mnemonic underlined and its accelerator in a column of
- * its own, embossed when grayed; a separator as a shadow line over a
+ * its own, embossed when grayed (flat for a menu the window system built,
+ * GuiMenu.built); a separator as a shadow line over a
  * highlight line. The item at @p selected is highlighted (Q20MENU).
  *
  * @param selected A position, or GUI_MENU_NO_POSITION
