@@ -85,6 +85,9 @@ typedef struct
 #define SB_LINEDOWN 1
 #define SB_THUMBPOSITION 4
 #define SIF_ALL 0x0017U
+#define SB_BOTH 3
+#define ESB_ENABLE_BOTH 0
+#define ESB_DISABLE_BOTH 3
 
 #define EDIT_ID 15
 #define WRAP_ID 16
@@ -128,6 +131,8 @@ typedef struct
 } BOX_RECT;
 
 __declspec(dllimport) int __stdcall GetScrollInfo(void *hWnd, int fnBar, SCROLLINFO *lpsi);
+__declspec(dllimport) int __stdcall EnableScrollBar(void *hWnd, unsigned int wSBflags,
+                                                   unsigned int wArrows);
 
 static const char t1[] =
     "First line\r\n\tTab\r\nThe third line is long enough to scroll sideways in the box\r\n\r\nend";
@@ -188,7 +193,8 @@ static int bar_is(void *box, int bar, int min, int max, unsigned int page, int p
 /*
  * The box's own bars as Windows 95's box keeps them (Q22MEMO): an empty
  * box's are 0..0 with a page of one; lines count lines and the widest line
- * counts pixels, a page being what is shown; an arrow or a thumb on the
+ * counts pixels, a page being what is shown; with nothing to scroll a bar
+ * is disabled, not hidden; an arrow or a thumb on the
  * box scrolls it and tells the parent. A box that wraps, with no bars,
  * leaves a new bar's 0..100.
  */
@@ -196,7 +202,8 @@ static int check_bars(void)
 {
     SCROLLINFO info;
     BOX_RECT rect;
-    int ok = bar_is(edit, SB_VERT, 0, 0, 1, 0) && bar_is(edit, SB_HORZ, 0, 0, 1, 0);
+    int ok = bar_is(edit, SB_VERT, 0, 0, 1, 0) && bar_is(edit, SB_HORZ, 0, 0, 1, 0) &&
+             EnableScrollBar(edit, SB_BOTH, ESB_DISABLE_BOTH) == 0;
     unsigned int index;
     long count;
     long cell;
@@ -212,7 +219,8 @@ static int check_bars(void)
     count = send(edit, EM_GETLINECOUNT, 0, 0);
     info = bar_of(edit, SB_VERT);
     ok = ok && count == 21 && info.nMin == 0 && info.nMax == 20 && info.nPage > 1 &&
-         info.nPage < 21 && info.nPos == 0;
+         info.nPage < 21 && info.nPos == 0 &&
+         EnableScrollBar(edit, SB_VERT, ESB_ENABLE_BOTH) == 0;
 
     vscrolls = 0;
     send(edit, WM_VSCROLL, SB_LINEDOWN, 0);

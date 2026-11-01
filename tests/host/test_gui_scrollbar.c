@@ -230,6 +230,32 @@ static void test_calls(void)
     expect_info("dbl_arrow", "v", &v);
 }
 
+/*
+ * Q22MEMO's box sets its bars with SIF_DISABLENOSCROLL and a page of the
+ * lines it shows, ten, or its format width, 270: the page is clamped to the
+ * range (empty 0,0,1,0; five lines 0,4,5,0; a 56-pixel line 0,56,57,0), and
+ * a bar with nothing to scroll is disabled, not hidden.
+ */
+static void test_box_bars(void)
+{
+    const uint32_t mask = GUI_SIF_RANGE | GUI_SIF_PAGE | GUI_SIF_POS | GUI_SIF_DISABLENOSCROLL;
+    GuiScrollBar bar;
+
+    gui_scrollbar_init(&bar);
+    host_expect("an empty box's bar is not hidden",
+                set(&bar, mask, 0, 0, 10, 0, NULL) == GuiScrollKeep);
+    host_expect_u32("its page is clamped to one", bar.page, 1);
+    host_expect_u32("and both arrows are disabled", bar.disabled, GUI_ESB_DISABLE_BOTH);
+    (void) set(&bar, mask, 0, 4, 10, 0, NULL);
+    host_expect_u32("five lines in ten clamp the page to five", bar.page, 5);
+    host_expect_u32("still with nothing to scroll", bar.disabled, GUI_ESB_DISABLE_BOTH);
+    host_expect("thirty lines in ten show the bar",
+                set(&bar, mask, 0, 29, 10, 0, NULL) == GuiScrollShow);
+    host_expect_u32("and enable it", bar.disabled, 0);
+    (void) set(&bar, mask, 0, 56, 270, 0, NULL);
+    host_expect_u32("a 56-pixel line in 270 clamps the page to 57", bar.page, 57);
+}
+
 static GuiScrollBar bar_of(int32_t min, int32_t max, uint32_t page, int32_t pos, uint32_t disabled)
 {
     GuiScrollBar bar = {min, max, page, pos, 0, disabled};
@@ -487,6 +513,7 @@ void test_gui_scrollbar(void)
 {
     host_expect("the Q23SCROL trace is readable", load_trace());
     test_calls();
+    test_box_bars();
     test_columns();
     test_drag();
     test_parts();
