@@ -83,13 +83,33 @@ set(FOREVER95_ICON_ART
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/question.txt"
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/exclamation.txt"
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/asterisk.txt")
+#
+# A local build can draw Windows 95's own icons instead:
+# tools/win95-assets.sh takes them from a Windows 95 disk image into a
+# directory git ignores, and FOREVER95_WIN95_ASSETS names it (the *-gui-win95
+# presets name local/win95). They are never part of the tree.
+set(FOREVER95_WIN95_ASSETS "" CACHE PATH
+    "Directory of Windows 95's icons from tools/win95-assets.sh; empty draws the project's own")
+set(icon_source --art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+set(icon_inputs ${FOREVER95_ICON_ART})
+if(FOREVER95_WIN95_ASSETS)
+    foreach(file MANIFEST hand.ico question.ico exclamation.ico asterisk.ico)
+        if(NOT EXISTS "${FOREVER95_WIN95_ASSETS}/${file}")
+            message(FATAL_ERROR "FOREVER95_WIN95_ASSETS: no ${file} in ${FOREVER95_WIN95_ASSETS}; "
+                                "run tools/win95-assets.sh <image> first")
+        endif()
+        list(APPEND icon_inputs "${FOREVER95_WIN95_ASSETS}/${file}")
+    endforeach()
+    list(APPEND icon_source --win95 "${FOREVER95_WIN95_ASSETS}")
+    message(STATUS "drawing Windows 95's icons from ${FOREVER95_WIN95_ASSETS}")
+endif()
 add_custom_command(
     OUTPUT "${FOREVER95_ICONS_INC}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
     COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
-            --art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons"
+            ${icon_source}
             --output "${FOREVER95_ICONS_INC}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" ${FOREVER95_ICON_ART}
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" ${icon_inputs}
     COMMENT "Converting the system icons"
     VERBATIM)
 add_custom_target(gfx_icons DEPENDS "${FOREVER95_ICONS_INC}")

@@ -36,13 +36,33 @@
       "inherits": "base",
       "displayName": "Test kernel and suites with the GUI",
       "cacheVariables": { "FOREVER95_GUI": "ON" }
+    },
+    {
+      "name": "dev-gui-win95",
+      "inherits": "base",
+      "displayName": "Runtime kernel with the GUI and Windows 95's icons (local only)",
+      "cacheVariables": {
+        "FOREVER95_GUI": "ON",
+        "FOREVER95_WIN95_ASSETS": "${sourceDir}/local/win95"
+      }
+    },
+    {
+      "name": "test-gui-win95",
+      "inherits": "base",
+      "displayName": "Test kernel and suites with the GUI and Windows 95's icons (local only)",
+      "cacheVariables": {
+        "FOREVER95_GUI": "ON",
+        "FOREVER95_WIN95_ASSETS": "${sourceDir}/local/win95"
+      }
     }
   ],
   "buildPresets": [
     { "name": "dev-serial", "configurePreset": "dev-serial", "targets": ["forever95.elf"] },
     { "name": "test-serial", "configurePreset": "test-serial" },
     { "name": "dev-gui", "configurePreset": "dev-gui", "targets": ["forever95.elf"] },
-    { "name": "test-gui", "configurePreset": "test-gui" }
+    { "name": "test-gui", "configurePreset": "test-gui" },
+    { "name": "dev-gui-win95", "configurePreset": "dev-gui-win95", "targets": ["forever95.elf"] },
+    { "name": "test-gui-win95", "configurePreset": "test-gui-win95" }
   ],
   "testPresets": [
     {
@@ -54,6 +74,12 @@
     {
       "name": "test-gui",
       "configurePreset": "test-gui",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8 }
+    },
+    {
+      "name": "test-gui-win95",
+      "configurePreset": "test-gui-win95",
       "output": { "outputOnFailure": true },
       "execution": { "jobs": 8 }
     }

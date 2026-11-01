@@ -6347,3 +6347,25 @@ else()
         LABELS "audit"
         PASS_REGULAR_EXPRESSION "SERIAL_AUDIT: PASS")
 endif()
+
+# The Windows 95 assets path (tools/win95-assets.sh, FOREVER95_WIN95_ASSETS),
+# held without Windows 95: an NE file of my own carrying one of the project's
+# icons is extracted and read back pixel for pixel.
+add_test(NAME tools.ne_resources
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_ne_resources.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+set_tests_properties(tools.ne_resources PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "ne_resources: PASS")
+
+# Where Windows 95's icons were extracted on this machine, they are checked
+# against their manifest and read as the build will read them.
+if(FOREVER95_WIN95_ASSETS)
+    add_test(NAME tools.win95_assets
+        COMMAND sh -c "cd \"$0\" && sha256sum --quiet -c MANIFEST && \"$1\" -I \"$2\" --art \"$3\" --win95 . --output /dev/null && echo win95_assets: PASS"
+                "${FOREVER95_WIN95_ASSETS}" "${Python3_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+    set_tests_properties(tools.win95_assets PROPERTIES
+        LABELS "host;local"
+        PASS_REGULAR_EXPRESSION "win95_assets: PASS")
+endif()
