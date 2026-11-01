@@ -1,0 +1,26 @@
+# Windows 95's Notepad's Find box: "abc abc" typed and the caret taken to
+# the start; F3 with nothing to find opens the box, "abc" and Enter find
+# the first, Enter again the second; Escape closes the box and "x" replaces
+# what was found. F3 then looks for "abc" again after it, finds nothing and
+# says so in a message box, which Enter answers; "1" goes after the "x".
+tap a
+tap b
+tap c
+tap spc
+tap a
+tap b
+tap c
+down ctrl
+tap home
+up ctrl
+tap f3
+tap a
+tap b
+tap c
+tap ret
+tap ret
+tap esc
+tap x
+tap f3
+tap ret
+tap 1

@@ -4631,13 +4631,17 @@ if(FOREVER95_GUI)
         # Undo by Ctrl+Z and Alt+Backspace, Select All from the menu, Delete;
         # File > New and File > Exit with the save prompt answered Cancel,
         # Yes (whose Save As box is cancelled, so the text stays) and No; and
-        # F1, whose help box is answered before typing goes on.
+        # F1, whose help box is answered before typing goes on. Find (NP6):
+        # F3 opens the box, which finds down, and up with Match case, until
+        # nothing is left to find and a message box says so.
         set(notepad_answered_tests
             time "RTC 2026-10-31T13:05:09" "1:05 PM 10/31/26"
             edit - "two three."
             new - "keep1"
             new_no - "fresh"
-            help - "a")
+            help - "a"
+            find - "abc x1"
+            find_up - "Abc Z")
         while(notepad_answered_tests)
             list(POP_FRONT notepad_answered_tests test_name test_rtc test_text)
             set(test_rtc_args "")
@@ -4663,6 +4667,42 @@ if(FOREVER95_GUI)
                     "TEST_RESULT: PASS"
                 REJECT ${FOREVER95_W95T_REJECT})
         endwhile()
+
+        # Notepad's Find box over the word it found (NP6). The frame was
+        # looked at before it was pinned. Closing Notepad then takes the box
+        # with it.
+        set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
+            "aa88f61735d54a8e1673974a0feeedb47cf09b36013bd11163d20023e791ec06")
+        forever95_add_qemu_test(
+            NAME gui.notepad_find_box
+            SUITE gui.notepad_find_box
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_find_box.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Find"
+                "GUI_FRAME_HASH: scene=notepad_find fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_NOTEPAD_FIND_SHA256}"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+        forever95_add_qemu_test(
+            NAME gui.notepad_find_box_screendump
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_find_box.script"
+            SCREENDUMP "${FOREVER95_SCENE_NOTEPAD_FIND_SHA256}"
+            TIMEOUT 30
+            LABELS "gui;gfx;input;notepad"
+            EXPECT
+                "GUI: desktop multiboot-fb"
+                "GUI_TOP_WINDOW: title=Find"
+                "GUI_FRAME_READY: scene=notepad_find"
+                "APP_EXIT: 0"
+            REJECT ${FOREVER95_W95T_REJECT})
 
         # File > Exit: Yes keeps Notepad up (its Save As box is cancelled),
         # No ends it.

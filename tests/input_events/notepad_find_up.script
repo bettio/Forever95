@@ -1,0 +1,32 @@
+# Windows 95's Notepad's Find box searching up with Match case: "Abc abc"
+# typed, the caret left at the end; F3 opens the box, "abc" is typed, Alt+U
+# turns the search up and Alt+C makes it match case. Enter finds the second
+# "abc"; Enter again finds nothing above it, since "Abc" does not match, and
+# the message box that says so is answered with Enter. Escape closes the
+# box and "Z" replaces what was found.
+down shift
+tap a
+up shift
+tap b
+tap c
+tap spc
+tap a
+tap b
+tap c
+tap f3
+tap a
+tap b
+tap c
+down alt
+tap u
+up alt
+down alt
+tap c
+up alt
+tap ret
+tap ret
+tap ret
+tap esc
+down shift
+tap z
+up shift

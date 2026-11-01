@@ -1,0 +1,32 @@
+# Windows 95's Notepad with its Find box up: two lines typed, F3 with
+# nothing to find opens the box, and "fox" with Enter finds and selects the
+# word on the second line, which stays selected behind the box.
+down shift
+tap t
+up shift
+tap h
+tap e
+tap spc
+tap q
+tap u
+tap i
+tap c
+tap k
+tap ret
+tap b
+tap r
+tap o
+tap w
+tap n
+tap spc
+tap f
+tap o
+tap x
+down ctrl
+tap home
+up ctrl
+tap f3
+tap f
+tap o
+tap x
+tap ret
