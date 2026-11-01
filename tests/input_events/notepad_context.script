@@ -1,0 +1,22 @@
+# Windows 95's Notepad with its text box's context menu: "ab" typed, then
+# from the middle of the screen, 320,240, a right click at 100,100 and
+# Select All, 114 rows down the menu that opens there; a right click at
+# 110,104 and Copy, 54 down; a click after the text; a right click at
+# 120,108 and Paste, 71 down. The right clicks are apart, so none is a
+# double click.
+tap a
+tap b
+move -220 -140
+click right
+move 20 114
+click left
+move -10 -110
+click right
+move 20 54
+click left
+move 70 -108
+click left
+move -80 58
+click right
+move 20 71
+click left

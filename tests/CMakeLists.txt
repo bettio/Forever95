@@ -4523,6 +4523,25 @@ if(FOREVER95_GUI)
                     "TEST_RESULT: PASS"
                 REJECT ${FOREVER95_W95T_REJECT})
         endforeach()
+        # A right click on a button opens its "What's This?" menu, whose help
+        # is not available; the box saying so is answered and typing goes on.
+        forever95_add_qemu_test(
+            NAME gui.calc_whats_this
+            SUITE gui.calc
+            DIRECT
+            APP "${FOREVER95_CALC_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_whats_this.script"
+            TIMEOUT 30
+            LABELS "gui;input;calc"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Calculator"
+                "GUI_CHILD_TEXT: id=0000019E text= 42."
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
         # Edit > Copy and Edit > Paste through their accelerators: 42 goes onto
         # the clipboard, the display is cleared, and pasting types it again.
         forever95_add_qemu_test(
@@ -4633,7 +4652,8 @@ if(FOREVER95_GUI)
         # Yes (whose Save As box is cancelled, so the text stays) and No; and
         # F1, whose help box is answered before typing goes on. Find (NP6):
         # F3 opens the box, which finds down, and up with Match case, until
-        # nothing is left to find and a message box says so.
+        # nothing is left to find and a message box says so. The text box's
+        # context menu: Select All, Copy and Paste chosen from it.
         set(notepad_answered_tests
             time "RTC 2026-10-31T13:05:09" "1:05 PM 10/31/26"
             edit - "two three."
@@ -4641,7 +4661,8 @@ if(FOREVER95_GUI)
             new_no - "fresh"
             help - "a"
             find - "abc x1"
-            find_up - "Abc Z")
+            find_up - "Abc Z"
+            context - "abab")
         while(notepad_answered_tests)
             list(POP_FRONT notepad_answered_tests test_name test_rtc test_text)
             set(test_rtc_args "")

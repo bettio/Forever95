@@ -1,0 +1,11 @@
+# Windows 95's Calculator's "What's This?": from the middle of the screen,
+# 320,240, a right click on its 7 at 83,138 opens a menu of that one item
+# there; a click on it asks WinHelpA for the button's help, and the box
+# saying there is none is answered with Space. Then 4 and 2 are typed.
+move -237 -102
+click right
+move 20 8
+click left
+tap spc
+tap 4
+tap 2
