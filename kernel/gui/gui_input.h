@@ -21,8 +21,8 @@ extern "C" {
  * The pointer as the window system follows it (ADR-083). Devices report
  * motion; the pointer is where that motion has taken it, from the middle of
  * the screen, kept on the screen, and moved exactly as far as the device
- * said, with no acceleration (FOREVER95_CHOICE). Only the left button makes
- * messages yet; the others are only held in the key state.
+ * said, with no acceleration (FOREVER95_CHOICE). Each of the three buttons
+ * makes its own messages (Q26RBTN).
  */
 typedef struct GuiPointer
 {
@@ -30,6 +30,8 @@ typedef struct GuiPointer
     int32_t y;
     /* The MK_* bits of the buttons held down. */
     uint32_t keys;
+    /* The MK_* bit of the button that last went down or up. */
+    uint32_t button;
     /* Whether any pointer event has come, which is when the cursor appears. */
     bool seen;
 } GuiPointer;
@@ -44,7 +46,7 @@ typedef enum
 
 /*
  * The system's queue of input (ADR-083, ADR-088). Each record is a move or
- * a left button change where the pointer was when it happened, or a key;
+ * a button change where the pointer was when it happened, or a key;
  * which window it is for is decided only when a thread takes it, as Windows
  * 95 decides it at the head of its system queue, so a capture taken by one
  * message holds for the next (Q11CLICK, press_out), and a key goes where the
@@ -57,7 +59,7 @@ typedef enum
 
 typedef struct GuiInputRecord
 {
-    /* WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP, or a key's message. */
+    /* WM_MOUSEMOVE, a button's WM_xBUTTONDOWN or WM_xBUTTONUP, or a key's message. */
     uint32_t message;
     int32_t x;
     int32_t y;
@@ -122,7 +124,7 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen);
  * @brief Follow one device event
  *
  * A relative move that ends where the pointer already was changes nothing,
- * and neither does a key or another button than the left. A place given
+ * and neither does a key or a button that is already as it says. A place given
  * absolutely is the pixel its fraction of the screen falls in, and is a
  * move even when the pointer is there already, as Windows 95 makes one.
  *
@@ -131,10 +133,20 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen);
 gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *event, RECT screen);
 
 /**
- * @brief The message a change becomes: WM_MOUSEMOVE, WM_LBUTTONDOWN or
- *        WM_LBUTTONUP, or 0 for nothing
+ * @brief The message a change becomes: WM_MOUSEMOVE, or the down or up
+ *        message of the button @p button (an MK_* bit) names, or 0 for nothing
  */
-uint32_t gui_pointer_message(gui_pointer_change_t change);
+uint32_t gui_pointer_message(gui_pointer_change_t change, uint32_t button);
+
+/**
+ * @brief Whether a mouse message is a button's press: WM_xBUTTONDOWN
+ */
+bool gui_pointer_is_press(uint32_t message);
+
+/**
+ * @brief Whether a mouse message is a button's press, release or double click
+ */
+bool gui_pointer_is_button(uint32_t message);
 
 /* What GetDoubleClickTime answers on Windows 95 (Q23SCROL). */
 #define GUI_DOUBLE_CLICK_MS 500U
@@ -144,6 +156,8 @@ typedef struct GuiDoubleClick
 {
     /* The window it landed on, or 0 when no press is waiting for a second. */
     uint32_t hwnd;
+    /* Its message: only the same button's press can be the second (Q26RBTN). */
+    uint32_t message;
     /* Where on the window: its hit-test code. */
     uint32_t hit;
     uint32_t time;
@@ -154,14 +168,15 @@ typedef struct GuiDoubleClick
 /**
  * @brief Whether a press is the second of a double click
  *
- * It is when it lands on the same window and part as the press before it,
- * within GUI_DOUBLE_CLICK_MS, and in a box of @p width by @p height around
+ * It is when it is the same button's press (@p message), lands on the same
+ * window and part as the press before it, within GUI_DOUBLE_CLICK_MS, and in
+ * a box of @p width by @p height around
  * that press (SM_CXDOUBLECLK and SM_CYDOUBLECLK), whose right and bottom
  * edges are outside it as in a RECT. Any other press is the one the next is
  * held against; a second starts over, so a third is a press again.
  */
-bool gui_double_click(GuiDoubleClick *last, uint32_t hwnd, uint32_t hit, uint32_t time, int32_t x,
-                      int32_t y, int32_t width, int32_t height);
+bool gui_double_click(GuiDoubleClick *last, uint32_t message, uint32_t hwnd, uint32_t hit,
+                      uint32_t time, int32_t x, int32_t y, int32_t width, int32_t height);
 
 #ifdef __cplusplus
 }

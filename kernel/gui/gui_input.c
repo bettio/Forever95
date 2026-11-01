@@ -20,6 +20,7 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen)
     pointer->x = screen.left + (screen.right - screen.left) / 2;
     pointer->y = screen.top + (screen.bottom - screen.top) / 2;
     pointer->keys = 0;
+    pointer->button = 0;
     pointer->seen = false;
 }
 
@@ -76,9 +77,11 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
 
         pointer->seen = true;
         pointer->keys = keys;
-        if (!changed || key != MK_LBUTTON) {
+        if (!changed) {
             return GuiPointerNothing;
         }
+
+        pointer->button = key;
 
         return event->u.button.pressed ? GuiPointerPressed : GuiPointerReleased;
     }
@@ -163,17 +166,19 @@ void gui_input_queue_remove(GuiInputQueue *queue, uint32_t index)
     queue->count--;
 }
 
-bool gui_double_click(GuiDoubleClick *last, uint32_t hwnd, uint32_t hit, uint32_t time, int32_t x,
-                      int32_t y, int32_t width, int32_t height)
+bool gui_double_click(GuiDoubleClick *last, uint32_t message, uint32_t hwnd, uint32_t hit,
+                      uint32_t time, int32_t x, int32_t y, int32_t width, int32_t height)
 {
-    bool second = last->hwnd != 0 && last->hwnd == hwnd && last->hit == hit &&
-                  time - last->time < GUI_DOUBLE_CLICK_MS && x >= last->x - width / 2 &&
-                  x < last->x + width / 2 && y >= last->y - height / 2 && y < last->y + height / 2;
+    bool second = last->hwnd != 0 && last->message == message && last->hwnd == hwnd &&
+                  last->hit == hit && time - last->time < GUI_DOUBLE_CLICK_MS &&
+                  x >= last->x - width / 2 && x < last->x + width / 2 &&
+                  y >= last->y - height / 2 && y < last->y + height / 2;
 
     if (second) {
         last->hwnd = 0;
     } else {
         last->hwnd = hwnd;
+        last->message = message;
         last->hit = hit;
         last->time = time;
         last->x = x;
@@ -183,16 +188,43 @@ bool gui_double_click(GuiDoubleClick *last, uint32_t hwnd, uint32_t hit, uint32_
     return second;
 }
 
-uint32_t gui_pointer_message(gui_pointer_change_t change)
+/* Each button's messages are a run of three, the press first. */
+static uint32_t press_of(uint32_t button)
 {
+    switch (button) {
+    case MK_LBUTTON:
+        return WM_LBUTTONDOWN;
+    case MK_RBUTTON:
+        return WM_RBUTTONDOWN;
+    case MK_MBUTTON:
+        return WM_MBUTTONDOWN;
+    default:
+        return 0;
+    }
+}
+
+uint32_t gui_pointer_message(gui_pointer_change_t change, uint32_t button)
+{
+    uint32_t press = press_of(button);
+
     switch (change) {
     case GuiPointerMoved:
         return WM_MOUSEMOVE;
     case GuiPointerPressed:
-        return WM_LBUTTONDOWN;
+        return press;
     case GuiPointerReleased:
-        return WM_LBUTTONUP;
+        return press != 0 ? press + 1U : 0;
     default:
         return 0;
     }
+}
+
+bool gui_pointer_is_press(uint32_t message)
+{
+    return message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN;
+}
+
+bool gui_pointer_is_button(uint32_t message)
+{
+    return message >= WM_LBUTTONDOWN && message <= WM_MBUTTONDBLCLK;
 }

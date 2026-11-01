@@ -627,6 +627,14 @@
 #define APP_GUI_CLIP_LEFT 0x0020
 
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
+/* The right button program (gui.right_click). */
+#define APP_RIGHT_CLICK_RIGHT 0x0001
+#define APP_RIGHT_CLICK_MIDDLE 0x0002
+#define APP_RIGHT_CLICK_KEY_STATE 0x0004
+#define APP_RIGHT_CLICK_DOUBLE 0x0008
+#define APP_RIGHT_CLICK_CHILD 0x0010
+#define APP_RIGHT_CLICK_NON_CLIENT 0x0020
+
 /* The dialog mnemonics program (gui.dialog_keys). */
 #define APP_GUI_DIALOG_KEYS_CHECK 0x0001
 #define APP_GUI_DIALOG_KEYS_RADIO 0x0002

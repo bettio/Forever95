@@ -165,7 +165,8 @@ void user32_route_input(void)
             continue;
         }
 
-        uint32_t message = gui_pointer_message(gui_pointer_apply(&state->pointer, &event, screen));
+        gui_pointer_change_t change = gui_pointer_apply(&state->pointer, &event, screen);
+        uint32_t message = gui_pointer_message(change, state->pointer.button);
 
         user32_move_cursor();
         if (message == 0) {
@@ -237,6 +238,31 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
 }
 
 /*
+ * A button's state as the program reads it with GetKeyState follows the
+ * records it is given, as a key's does: down from its press, up from its
+ * release, and its toggle bit flipped by each of its own presses (Q26RBTN).
+ * A record a modal loop takes counts as given.
+ */
+static void button_state(uint8_t *key_state, uint32_t message)
+{
+    static const uint8_t vk_of[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON};
+
+    if (!gui_pointer_is_button(message)) {
+        return;
+    }
+
+    uint32_t button = (message - WM_LBUTTONDOWN) / 3U;
+    uint8_t vk = vk_of[button];
+
+    if (message == WM_LBUTTONUP + 3U * button) {
+        key_state[vk] &= (uint8_t) ~GUI_KEY_DOWN;
+    } else {
+        key_state[vk] ^= GUI_KEY_TOGGLED;
+        key_state[vk] |= GUI_KEY_DOWN;
+    }
+}
+
+/*
  * A modal loop takes the pointer's records, past any key waiting before one,
  * as Windows 95's move loop reads the mouse first: a key typed before the
  * button was let go is left for afterwards (Q15NCWIN, move_escape). Only
@@ -254,6 +280,7 @@ bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out)
 
         if (!gui_keyboard_is_key_message(record->message)) {
             *record_out = *record;
+            button_state(user32_desktop()->key_state, record->message);
             gui_input_queue_remove(input, index);
             return true;
         }
@@ -307,18 +334,19 @@ void user32_drop_input(void)
     if (gui_keyboard_is_key_message(record->message)) {
         gui_keyboard_retrieve(state->key_state, record->message, record->vk, record->lparam);
     }
+    button_state(state->key_state, record->message);
     gui_input_queue_remove(&state->input, 0);
 }
 
-/* A press on a child, told to its parents in their clients' coordinates. */
-static void notify_press(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
+/* A press on a child, told to its parents in their clients' coordinates, with its button. */
+static void notify_press(const GuiCall *call, uint32_t hwnd, uint32_t press, int32_t x, int32_t y)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
     const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
 
     if (parent != NULL) {
-        user32_notify_parents(call, hwnd, WM_LBUTTONDOWN,
+        user32_notify_parents(call, hwnd, press,
                               pack(x - parent->client.left, y - parent->client.top));
     }
 }
@@ -328,7 +356,7 @@ static void notify_press(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t 
  * window it belongs to becomes the foreground one unless the answer says
  * not to. The click itself is dropped when the answer says to eat it.
  */
-static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit)
+static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t press)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
@@ -340,7 +368,7 @@ static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit)
     uint32_t top = gui_window_root(windows, window)->hwnd;
     uint32_t answer = MA_ACTIVATE;
 
-    user32_send(call, hwnd, WM_MOUSEACTIVATE, top, pack((int32_t) hit, WM_LBUTTONDOWN), &answer);
+    user32_send(call, hwnd, WM_MOUSEACTIVATE, top, pack((int32_t) hit, press), &answer);
     /* Only a click in a client is WA_CLICKACTIVE; one on the frame is WA_ACTIVE (Q15NCWIN, close).
      */
     if (answer == MA_ACTIVATE || answer == MA_ACTIVATEANDEAT) {
@@ -382,6 +410,7 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     if (window == NULL || window->owner_tid != call->context.tid) {
         return false;
     }
+    button_state(state->key_state, raw);
 
     /*
      * A disabled top-level window is told only that the pointer is over it,
@@ -412,15 +441,19 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
             hwnd = parent->hwnd;
         }
 
-        /* A press on a child's own scroll bar is told as well (Q22MEMO, bar_down). */
-        if (raw == WM_LBUTTONDOWN && hit != HTNOWHERE && hit != (uint32_t) HTERROR) {
-            notify_press(call, hwnd, x, y);
+        /*
+         * A press on a child's own scroll bar is told as well (Q22MEMO,
+         * bar_down), and every button's press is, by its own name (Q26RBTN).
+         */
+        if (gui_pointer_is_press(raw) && hit != HTNOWHERE && hit != (uint32_t) HTERROR) {
+            notify_press(call, hwnd, raw, x, y);
         }
         /*
          * The active window itself is not asked, a child of it is (Q15NCWIN,
-         * move; Q11CLICK, click_kid).
+         * move; Q11CLICK, click_kid; Q26RBTN, child_r).
          */
-        if (raw == WM_LBUTTONDOWN && hwnd != state->active && !mouse_activate(call, hwnd, hit)) {
+        if (gui_pointer_is_press(raw) && hwnd != state->active &&
+            !mouse_activate(call, hwnd, hit, raw)) {
             return false;
         }
 
@@ -437,11 +470,11 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
      * way still named the press (Q22MEMO dbl_third). A client gets one only
      * if its class asks for them; the frame always does (bar_down2).
      */
-    if (raw == WM_LBUTTONDOWN &&
-        gui_double_click(&state->double_click, hwnd, hit, message->time, x, y,
+    if (gui_pointer_is_press(raw) &&
+        gui_double_click(&state->double_click, raw, hwnd, hit, message->time, x, y,
                          gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK)) &&
         (hit != HTCLIENT || (window->class_style & CS_DBLCLKS) != 0)) {
-        raw = WM_LBUTTONDBLCLK;
+        raw += WM_LBUTTONDBLCLK - WM_LBUTTONDOWN;
     }
 
     message->hwnd = hwnd;

@@ -177,6 +177,7 @@
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_DIALOG_KEYS_SUITE "gui.dialog_keys"
+#define GUI_RIGHT_CLICK_SUITE "gui.right_click"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
@@ -5991,6 +5992,18 @@ static const StatusCheck gui_dialog_key_checks[] = {
 
 #define GUI_DIALOG_KEY_CHECKS_LEN (sizeof(gui_dialog_key_checks) / sizeof(gui_dialog_key_checks[0]))
 
+static const StatusCheck gui_right_click_checks[] = {
+    {"right_click_right", APP_RIGHT_CLICK_RIGHT},
+    {"right_click_middle", APP_RIGHT_CLICK_MIDDLE},
+    {"right_click_key_state", APP_RIGHT_CLICK_KEY_STATE},
+    {"right_click_double", APP_RIGHT_CLICK_DOUBLE},
+    {"right_click_child", APP_RIGHT_CLICK_CHILD},
+    {"right_click_non_client", APP_RIGHT_CLICK_NON_CLIENT},
+};
+
+#define GUI_RIGHT_CLICK_CHECKS_LEN                                                                 \
+    (sizeof(gui_right_click_checks) / sizeof(gui_right_click_checks[0]))
+
 static const StatusCheck gui_gdi_print_checks[] = {
     {"gdi_print_font", APP_GDI_PRINT_FONT},
     {"gdi_print_charset", APP_GDI_PRINT_CHARSET},
@@ -7323,6 +7336,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_window_checks, GUI_WINDOW_CHECKS_LEN);
     } else if (strcmp(name, GUI_DIALOG_KEYS_SUITE) == 0) {
         run_gui_status_checks(context, gui_dialog_key_checks, GUI_DIALOG_KEY_CHECKS_LEN);
+    } else if (strcmp(name, GUI_RIGHT_CLICK_SUITE) == 0) {
+        run_gui_status_checks(context, gui_right_click_checks, GUI_RIGHT_CLICK_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_PRINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_print_checks, GUI_GDI_PRINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {

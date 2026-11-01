@@ -5879,6 +5879,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The right and middle buttons, clicked through mouse_event as Q26RBTN
+    # clicks them: their messages, key states and double clicks, a child's
+    # notices and a border's non-client messages.
+    forever95_build_pe_fixture(
+        NAME app_right_click
+        SOURCE app_right_click.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_right_click.def
+        PROFILE minimal
+        OUT_VARIABLE gui_right_click_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.right_click
+        ALSO_CPU 486
+        APP "${gui_right_click_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.right_click"
+            "CHECK: thread_exited PASS"
+            "CHECK: right_click_right PASS"
+            "CHECK: right_click_middle PASS"
+            "CHECK: right_click_key_state PASS"
+            "CHECK: right_click_double PASS"
+            "CHECK: right_click_child PASS"
+            "CHECK: right_click_non_client PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A dialog worked with its mnemonics through IsDialogMessageA, laid out
     # as the Find box is: a check box, a radio button that starts its group,
     # a disabled button, a label that hands the focus on, and a push button.

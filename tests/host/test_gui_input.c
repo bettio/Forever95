@@ -72,15 +72,30 @@ static void test_pointer(void)
     host_expect("again is nothing new",
                 gui_pointer_apply(&pointer, &event, screen) == GuiPointerNothing);
 
+    host_expect("named by its key bit", pointer.button == MK_LBUTTON);
+
     event = button(InputButtonRight, true);
-    host_expect("the right button only joins the key state",
-                gui_pointer_apply(&pointer, &event, screen) == GuiPointerNothing &&
-                    pointer.keys == (MK_LBUTTON | MK_RBUTTON));
+    host_expect("the right button down, while the left is held",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerPressed &&
+                    pointer.keys == (MK_LBUTTON | MK_RBUTTON) && pointer.button == MK_RBUTTON);
 
     event = button(InputButtonLeft, false);
     host_expect("the left button up",
                 gui_pointer_apply(&pointer, &event, screen) == GuiPointerReleased &&
-                    pointer.keys == MK_RBUTTON);
+                    pointer.keys == MK_RBUTTON && pointer.button == MK_LBUTTON);
+
+    event = button(InputButtonMiddle, true);
+    host_expect("the middle button down",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerPressed &&
+                    pointer.keys == (MK_RBUTTON | MK_MBUTTON) && pointer.button == MK_MBUTTON);
+    event = button(InputButtonRight, false);
+    host_expect("the right button up",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerReleased &&
+                    pointer.keys == MK_MBUTTON && pointer.button == MK_RBUTTON);
+    event = button(InputButtonRight, false);
+    host_expect("up again is nothing, and names nothing new",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerNothing &&
+                    pointer.button == MK_RBUTTON);
 
     InputEvent place;
 
@@ -102,12 +117,29 @@ static void test_pointer(void)
     host_expect("placed there again, it is still a move",
                 gui_pointer_apply(&pointer, &place, screen) == GuiPointerMoved);
 
-    host_expect_u32("a move is WM_MOUSEMOVE", gui_pointer_message(GuiPointerMoved), WM_MOUSEMOVE);
-    host_expect_u32("a press WM_LBUTTONDOWN", gui_pointer_message(GuiPointerPressed),
-                    WM_LBUTTONDOWN);
-    host_expect_u32("a release WM_LBUTTONUP", gui_pointer_message(GuiPointerReleased),
-                    WM_LBUTTONUP);
-    host_expect_u32("nothing is no message", gui_pointer_message(GuiPointerNothing), 0);
+    host_expect_u32("a move is WM_MOUSEMOVE", gui_pointer_message(GuiPointerMoved, MK_RBUTTON),
+                    WM_MOUSEMOVE);
+    host_expect_u32("a left press WM_LBUTTONDOWN",
+                    gui_pointer_message(GuiPointerPressed, MK_LBUTTON), WM_LBUTTONDOWN);
+    host_expect_u32("a left release WM_LBUTTONUP",
+                    gui_pointer_message(GuiPointerReleased, MK_LBUTTON), WM_LBUTTONUP);
+    host_expect_u32("a right press WM_RBUTTONDOWN",
+                    gui_pointer_message(GuiPointerPressed, MK_RBUTTON), WM_RBUTTONDOWN);
+    host_expect_u32("a right release WM_RBUTTONUP",
+                    gui_pointer_message(GuiPointerReleased, MK_RBUTTON), WM_RBUTTONUP);
+    host_expect_u32("a middle press WM_MBUTTONDOWN",
+                    gui_pointer_message(GuiPointerPressed, MK_MBUTTON), WM_MBUTTONDOWN);
+    host_expect_u32("a middle release WM_MBUTTONUP",
+                    gui_pointer_message(GuiPointerReleased, MK_MBUTTON), WM_MBUTTONUP);
+    host_expect_u32("nothing is no message", gui_pointer_message(GuiPointerNothing, MK_LBUTTON), 0);
+    host_expect("presses",
+                gui_pointer_is_press(WM_LBUTTONDOWN) && gui_pointer_is_press(WM_RBUTTONDOWN) &&
+                    gui_pointer_is_press(WM_MBUTTONDOWN) && !gui_pointer_is_press(WM_RBUTTONUP) &&
+                    !gui_pointer_is_press(WM_RBUTTONDBLCLK) && !gui_pointer_is_press(WM_MOUSEMOVE));
+    host_expect("buttons", gui_pointer_is_button(WM_LBUTTONDOWN) &&
+                               gui_pointer_is_button(WM_MBUTTONDBLCLK) &&
+                               !gui_pointer_is_button(WM_MOUSEMOVE) &&
+                               !gui_pointer_is_button(WM_MBUTTONDBLCLK + 1U));
 }
 
 static GuiWindow *top_level(RECT rect, RECT client)
@@ -285,35 +317,52 @@ static void test_key_repeats(void)
                     0x40300001U);
 }
 
-/* Windows 95's 500 ms and its 4 by 4 box (Q23SCROL, Q06METR), held to the window and its part. */
+/*
+ * Windows 95's 500 ms and its 4 by 4 box (Q23SCROL, Q06METR), held to the
+ * window, its part and the button (Q26RBTN).
+ */
 static void test_double_click(void)
 {
     GuiDoubleClick last;
 
     memset(&last, 0, sizeof(last));
-    host_expect("a first press is not one", !gui_double_click(&last, 0x282, 1, 1000, 50, 50, 4, 4));
-    host_expect("the second is", gui_double_click(&last, 0x282, 1, 1490, 50, 50, 4, 4));
+    host_expect("a first press is not one",
+                !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 1000, 50, 50, 4, 4));
+    host_expect("the second is",
+                gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 1490, 50, 50, 4, 4));
     host_expect("a third starts over, however soon",
-                !gui_double_click(&last, 0x282, 1, 1495, 50, 50, 4, 4));
+                !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 1495, 50, 50, 4, 4));
     host_expect("and a fourth is the second again",
-                gui_double_click(&last, 0x282, 1, 1600, 51, 49, 4, 4));
+                gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 1600, 51, 49, 4, 4));
 
-    host_expect("too late", !gui_double_click(&last, 0x282, 1, 2000, 50, 50, 4, 4) &&
-                                !gui_double_click(&last, 0x282, 1, 2500, 50, 50, 4, 4));
+    host_expect("too late",
+                !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 2000, 50, 50, 4, 4) &&
+                    !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 2500, 50, 50, 4, 4));
     host_expect("but it counts from the late one",
-                gui_double_click(&last, 0x282, 1, 2600, 50, 50, 4, 4));
+                gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 2600, 50, 50, 4, 4));
 
-    gui_double_click(&last, 0x282, 1, 3000, 50, 50, 4, 4);
-    host_expect("two to the left is inside", gui_double_click(&last, 0x282, 1, 3010, 48, 50, 4, 4));
-    gui_double_click(&last, 0x282, 1, 3100, 50, 50, 4, 4);
+    gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 3000, 50, 50, 4, 4);
+    host_expect("two to the left is inside",
+                gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 3010, 48, 50, 4, 4));
+    gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 3100, 50, 50, 4, 4);
     host_expect("two to the right is the box's right edge, outside",
-                !gui_double_click(&last, 0x282, 1, 3110, 52, 50, 4, 4));
+                !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 3110, 52, 50, 4, 4));
 
-    gui_double_click(&last, 0x282, 1, 4000, 50, 50, 4, 4);
+    gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 4000, 50, 50, 4, 4);
     host_expect("another window is a first press",
-                !gui_double_click(&last, 0x2A2, 1, 4010, 50, 50, 4, 4));
-    gui_double_click(&last, 0x282, 2, 4100, 50, 50, 4, 4);
-    host_expect("so is another part", !gui_double_click(&last, 0x282, 1, 4110, 50, 50, 4, 4));
+                !gui_double_click(&last, WM_LBUTTONDOWN, 0x2A2, 1, 4010, 50, 50, 4, 4));
+    gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 2, 4100, 50, 50, 4, 4);
+    host_expect("so is another part",
+                !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 4110, 50, 50, 4, 4));
+
+    gui_double_click(&last, WM_RBUTTONDOWN, 0x282, 1, 5000, 50, 50, 4, 4);
+    host_expect("the right button has double clicks too",
+                gui_double_click(&last, WM_RBUTTONDOWN, 0x282, 1, 5010, 50, 50, 4, 4));
+    gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 5100, 50, 50, 4, 4);
+    host_expect("a left press then a right is not one (Q26RBTN, left_right)",
+                !gui_double_click(&last, WM_RBUTTONDOWN, 0x282, 1, 5110, 50, 50, 4, 4));
+    host_expect("and the right one is what the next is held against",
+                gui_double_click(&last, WM_RBUTTONDOWN, 0x282, 1, 5120, 50, 50, 4, 4));
 }
 
 void test_gui_input(void)
