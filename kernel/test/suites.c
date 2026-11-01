@@ -222,6 +222,7 @@
 #define GUI_MEMO_SCROLL_SCENE "memo_scroll"
 #define MEMO_SCROLL_EDIT_ID 15U
 #define GUI_NOTEPAD_SCROLL_SUITE "gui.notepad_scroll"
+#define GUI_NOTEPAD_CALC_SUITE "gui.notepad_calc"
 #define GUI_NOTEPAD_SCROLL_SCREENDUMP_SUITE "gui.notepad_scroll_screendump"
 #define GUI_NOTEPAD_SCROLL_SCENE "notepad_scroll"
 /* Notepad's text box, the one child of its window. */
@@ -6460,6 +6461,76 @@ static void run_gui_input_checks(const SuiteContext *context, const char *scene,
 }
 
 /*
+ * Two programs and the clipboard between them, as a person uses them: the
+ * first (Notepad) and then the second (the Calculator) wait on the screen,
+ * and the host's input copies in the second and pastes in the first. Then
+ * both are closed, the first answering its save prompt.
+ */
+static void run_gui_notepad_calc_checks(const SuiteContext *context)
+{
+    char text[GUI_CLICK_TITLE_SIZE];
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2] = {NULL, NULL};
+    InputEvent stale;
+
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] != NULL) {
+        process_queue(processes[0]);
+        scheduler_run();
+        processes[1] = spawn_named(context, second_program);
+    }
+    if (processes[1] == NULL) {
+        qemu_test_check("pair_spawned", false);
+        return;
+    }
+
+    process_queue(processes[1]);
+    scheduler_run();
+    qemu_test_check("pair_waited", process_outcome(processes[0]) == ProcessStalled &&
+                                       process_outcome(processes[1]) == ProcessStalled);
+
+    while (input_ring_pop(input_system_ring(), &stale)) {
+    }
+
+    input_suites_await_host();
+    user32_route_input();
+    scheduler_run();
+
+    if (user32_top_window_title(text, sizeof(text))) {
+        serial_write("GUI_TOP_WINDOW: title=");
+        serial_write_line(text);
+    }
+    if (user32_top_window_child_text(NOTEPAD_EDIT_ID, text, sizeof(text))) {
+        serial_write("GUI_CHILD_TEXT: id=");
+        serial_write_hex8(NOTEPAD_EDIT_ID);
+        serial_write(" text=");
+        serial_write_visible_line(text);
+    }
+    if (display_desktop() != NULL) {
+        gfx_suites_report_frame("notepad_calc", display_desktop());
+    }
+
+    qemu_test_check("pair_close_requested",
+                    user32_request_close(process_id(processes[1])) == 1 &&
+                        user32_request_close(process_id(processes[0])) == 1);
+    scheduler_run();
+    if (process_outcome(processes[0]) == ProcessStalled) {
+        for (uint32_t index = 0; index < NOTEPAD_DONT_SAVE_LEN; index++) {
+            press_key(notepad_dont_save[index]);
+        }
+        user32_route_input();
+        scheduler_run();
+    }
+
+    qemu_test_check("pair_exited", process_outcome(processes[0]) == ProcessExited &&
+                                       process_outcome(processes[1]) == ProcessExited);
+    process_report_exit(processes[0]);
+    process_report_exit(processes[1]);
+    check_reaped(context, processes, 2, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
+/*
  * A window program the host closes with the mouse or the keyboard, as its
  * user would (ADR-096): after the input it has ended on its own, with no
  * window left to ask.
@@ -7272,6 +7343,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_CALC_SCENE, false, CALC_DISPLAY_ID);
     } else if (strcmp(name, GUI_CALC_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_CALC_SCENE, true, CALC_DISPLAY_ID);
+    } else if (strcmp(name, GUI_NOTEPAD_CALC_SUITE) == 0) {
+        run_gui_notepad_calc_checks(context);
     } else if (strcmp(name, GUI_NOTEPAD_SUITE) == 0) {
         run_gui_input_answered(context, GUI_NOTEPAD_SCENE, false, NOTEPAD_EDIT_ID,
                                notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);

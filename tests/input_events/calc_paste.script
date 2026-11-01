@@ -1,0 +1,13 @@
+# Windows 95's Calculator copies its display and pastes it back: 42, Ctrl+C
+# (its accelerator for Edit > Copy, which puts the display's text on the
+# clipboard), Esc to clear, and Ctrl+V, which types the clipboard's text into
+# it again.
+tap 4
+tap 2
+down ctrl
+tap c
+up ctrl
+tap esc
+down ctrl
+tap v
+up ctrl

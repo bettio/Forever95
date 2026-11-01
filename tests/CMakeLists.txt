@@ -4521,6 +4521,25 @@ if(FOREVER95_GUI)
                     "TEST_RESULT: PASS"
                 REJECT ${FOREVER95_W95T_REJECT})
         endforeach()
+        # Edit > Copy and Edit > Paste through their accelerators: 42 goes onto
+        # the clipboard, the display is cleared, and pasting types it again.
+        forever95_add_qemu_test(
+            NAME gui.calc_paste
+            SUITE gui.calc
+            DIRECT
+            APP "${FOREVER95_CALC_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_paste.script"
+            TIMEOUT 30
+            LABELS "gui;input;calc"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Calculator"
+                "GUI_CHILD_TEXT: id=0000019E text= 42."
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
         forever95_add_qemu_test(
             NAME gui.calc_screendump
             APP "${FOREVER95_CALC_EXE}"
@@ -4585,6 +4604,49 @@ if(FOREVER95_GUI)
                 "GUI_FRAME_READY: scene=notepad"
                 "APP_EXIT: 0"
             REJECT ${FOREVER95_W95T_REJECT})
+
+        # Notepad's Ctrl+C and Ctrl+V: its Ctrl+V does nothing while its Edit
+        # menu grays Paste, which it does while the clipboard holds no text.
+        forever95_add_qemu_test(
+            NAME gui.notepad_paste
+            SUITE gui.notepad
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_paste.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                "GUI_CHILD_TEXT: id=0000000F text=abcabcabc"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+
+        # The clipboard between two programs: Notepad, then the Calculator
+        # over its corner; 42 copied in the Calculator and pasted in Notepad,
+        # as the Calculator copies it: its display without the decimal point.
+        if(EXISTS "${FOREVER95_CALC_EXE}")
+            forever95_add_qemu_test(
+                NAME gui.notepad_calc
+                SUITE gui.notepad_calc
+                DIRECT
+                APP "${FOREVER95_NOTEPAD_EXE}"
+                NEXT_APP "${FOREVER95_CALC_EXE}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_calc.script"
+                TIMEOUT 30
+                LABELS "gui;input;notepad;calc"
+                EXPECT
+                    "INPUT_READY:"
+                    "GUI_TOP_WINDOW: title=Untitled - Notepad"
+                    "GUI_CHILD_TEXT: id=0000000F text= 42"
+                    "CHECK: pair_exited PASS"
+                    "CHECK: gui_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT ${FOREVER95_W95T_REJECT})
+        endif()
 
         # Two lines typed, the second after a tab, a word taken back with
         # Backspace, more typed where the arrows, End and Ctrl+End put the

@@ -1,0 +1,14 @@
+# Notepad first, then the Calculator over its corner. 42 and Ctrl+C in the
+# Calculator; a click at 400,200 on Notepad's text box, clear of the
+# Calculator, activates Notepad; Ctrl+V pastes there. From the middle of the
+# screen, 320,240.
+tap 4
+tap 2
+down ctrl
+tap c
+up ctrl
+move 80 -40
+click left
+down ctrl
+tap v
+up ctrl

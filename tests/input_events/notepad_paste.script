@@ -1,0 +1,18 @@
+# Windows 95's Notepad with the clipboard: "abc" typed, Shift+Home selects
+# it, Ctrl+C copies it, End drops the selection, and Ctrl+V pastes it twice.
+# Notepad's Ctrl+V does nothing while its Edit menu grays Paste, which it
+# does when the clipboard holds no text.
+tap a
+tap b
+tap c
+down shift
+tap home
+up shift
+down ctrl
+tap c
+up ctrl
+tap end
+down ctrl
+tap v
+tap v
+up ctrl
