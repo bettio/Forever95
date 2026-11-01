@@ -48,7 +48,7 @@ typedef enum
 {
     SlotFound,
     SlotFreed,
-    /* Not a slot at all: the handle may still be a fixed block's. */
+    /* Not shaped as a slot at all: the handle may still be a fixed block's. */
     SlotNone
 } slot_lookup_t;
 
@@ -72,7 +72,13 @@ static slot_lookup_t find_slot(const GlobalMemory *global, uint32_t handle, Slot
         return global->used[t][ref_out->index] ? SlotFound : SlotFreed;
     }
 
-    return SlotNone;
+    /*
+     * Shaped as a moveable handle but in no table: Windows 95 answered it as
+     * a freed one, ERROR_INVALID_HANDLE (Q22MEMO handle_local, an edit box's
+     * handle), where a bogus value of any other shape is ERROR_INVALID_PARAMETER
+     * (Q17BAD glock_bogus).
+     */
+    return SlotFreed;
 }
 
 static uint32_t slot_address(const GlobalMemory *global, SlotRef ref)

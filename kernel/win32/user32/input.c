@@ -310,7 +310,7 @@ void user32_drop_input(void)
     gui_input_queue_remove(&state->input, 0);
 }
 
-/* A press in a child's client, told to its parents in theirs. */
+/* A press on a child, told to its parents in their clients' coordinates. */
 static void notify_press(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -412,7 +412,8 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
             hwnd = parent->hwnd;
         }
 
-        if (raw == WM_LBUTTONDOWN && hit == HTCLIENT) {
+        /* A press on a child's own scroll bar is told as well (Q22MEMO, bar_down). */
+        if (raw == WM_LBUTTONDOWN && hit != HTNOWHERE && hit != (uint32_t) HTERROR) {
             notify_press(call, hwnd, x, y);
         }
         /*

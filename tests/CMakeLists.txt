@@ -5449,8 +5449,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # then a character to the right. The bars' line says so, and the frame
     # was looked at before it was pinned.
     set(FOREVER95_SCENE_MEMO_SCROLL_SHA256
-        "87a70723f4cd5a4f09db9424d341a362ddc1ebd867cadc1e5259949215c3f2f6")
-    set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,16 h=0,282,182,6")
+        "5966dcb0df9a43cbe07528059d6792f98b8bcddaff74ec76ad508e7abf2e04d7")
+    set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,15 h=0,282,182,6")
     forever95_add_qemu_test(
         NAME gui.memo_scroll
         DIRECT

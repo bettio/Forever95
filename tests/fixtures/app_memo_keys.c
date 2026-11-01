@@ -614,9 +614,10 @@ static int check_scrolling(void)
     send(EM_LINESCROLL, 100, 0);
     across = across && send(EM_SETSEL, 77, 77) == 1 && caret_is(1 + 354 - 77, 33);
 
+    /* Lines 20 to 29 and the blank part of one below: asked twice (Q22MEMO ctrl_end2). */
     start(t2, 0);
     lines = send(EM_LINESCROLL, 0, 25) == 1 && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 20 &&
-            vscrolls == 1 && colours == 1;
+            vscrolls == 1 && colours == 2;
     MoveWindow(edit, 0, 0, 280, 330, 1);
     lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10;
     MoveWindow(edit, 0, 0, 280, 170, 1);

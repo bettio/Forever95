@@ -590,8 +590,9 @@ static void test_global_discarded_and_refusals(void)
     host_expect_u32("a stack pointer", global_free(&global, 0x00100000), GlobalInvalidHandle);
     host_expect_u32("a bogus handle", global_lock(&global, 0x12345678, &pointer),
                     GlobalInvalidHandle);
+    /* Read as a freed moveable handle, as Windows 95 read an edit box's (Q22MEMO handle_local). */
     host_expect_u32("2 past a multiple of 4 but no slot",
-                    global_lock(&global, 0x00500002, &pointer), GlobalInvalidHandle);
+                    global_lock(&global, 0x00500002, &pointer), GlobalFreedHandle);
     host_expect_u32("NULL", global_size(&global, 0, &size), GlobalInvalidHandle);
     host_expect_u32("no handle for a stray pointer", global_handle(&global, 0x00100000, &handle),
                     GlobalInvalidHandle);

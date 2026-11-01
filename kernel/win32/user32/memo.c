@@ -340,12 +340,18 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
     }
 }
 
-/* Whether a line slot shows with no text below the last line. */
+/*
+ * Whether a line slot shows with no text below the last line, counting the
+ * part of one that the client's height leaves at the bottom (Q22MEMO
+ * ctrl_end2: 30 lines from 20 in 10 and a part).
+ */
 static bool blank_below(const GuiWindow *window, const Memo *memo)
 {
     GuiTextLayout layout = layout_of(window, memo);
+    int32_t height = window->client.bottom - window->client.top - MEMO_MARGIN;
+    int32_t slots = (height + line_height(memo) - 1) / line_height(memo);
 
-    return memo->first_line + visible_lines(window, memo) >
+    return memo->first_line + (uint32_t) (slots > 0 ? slots : 0) >
            gui_text_line_count(&memo->text, &layout);
 }
 
@@ -528,6 +534,18 @@ static uint32_t scroll_to_caret(uint32_t hwnd)
  */
 static void show_scrolled(const GuiCall *call, uint32_t hwnd, uint32_t scrolled)
 {
+    const GuiWindow *window = user32_window(hwnd);
+
+    /*
+     * What was waiting to be painted is painted first, as UpdateWindow would,
+     * asking for the colours twice (Q22MEMO bar_pixels: a WM_SETTEXT, then
+     * EM_LINESCROLL).
+     */
+    if (scrolled != 0 && window != NULL && gui_window_shown(&user32_desktop()->windows, window) &&
+        gui_update_pending(window)) {
+        user32_send(call, hwnd, WM_PAINT, 0, 0, NULL);
+    }
+
     if ((scrolled & MEMO_SCROLLED_LINES) != 0) {
         notify(call, hwnd, EN_VSCROLL);
         draw_now(call, hwnd, true);
@@ -941,7 +959,8 @@ static uint32_t on_replace_selection(const GuiCall *call, uint32_t hwnd, uint32_
     replace_selection(call, hwnd, replacement, length,
                       can_undo != 0 ? GuiTextUndoRecord : GuiTextUndoNone);
 
-    return 0;
+    /* The SDK calls it void; Windows 95's box answered 1 (Q22MEMO replacesel). */
+    return 1;
 }
 
 static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
@@ -1596,9 +1615,10 @@ static void update_bars(uint32_t hwnd)
  * A press on one of the box's bars scrolls it as EM_LINESCROLL would, by a
  * line or a character, and tells its parent (Q22MEMO bar_down: EN_VSCROLL,
  * first line 1; the left and right arrows move 8 pixels, a character of
- * Windows 95's font). A page is the lines shown, or the format width
- * (PROVISIONAL), and a thumb puts the first line or the offset where it
- * says, as it moves (Q22MEMO thumb: first line 11).
+ * Windows 95's font). A page is one line fewer than are shown, as PgDn's
+ * (Q22MEMO bar_track: a click on the track took the first line from 2 to
+ * 11), or the format width (PROVISIONAL), and a thumb puts the first line
+ * or the offset where it says, as it moves.
  */
 static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, bool vertical, uint32_t code,
                           int32_t pos)
@@ -1612,7 +1632,8 @@ static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, bool vertical, uin
 
     GuiTextLayout layout = layout_of(window, memo);
     RECT rect = format_rect(window, memo);
-    int32_t page = vertical ? (int32_t) visible_lines(window, memo)
+    int32_t shown = (int32_t) visible_lines(window, memo);
+    int32_t page = vertical ? (shown > 1 ? shown - 1 : 1)
                             : (rect.right - rect.left) / (layout.cell > 0 ? layout.cell : 1);
     int32_t now = vertical ? (int32_t) memo->first_line
                            : memo->x_offset / (layout.cell > 0 ? layout.cell : 1);

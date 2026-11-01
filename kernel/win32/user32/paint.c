@@ -521,6 +521,15 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
     uint32_t gone_depth =
         gone_window != NULL ? gui_window_depth(windows, gui_window_root(windows, gone_window)) : 0;
 
+    /*
+     * A child was only ever seen inside its parents' clients, so a larger one
+     * moved or hidden uncovers nothing of their frames (Q22MEMO, show).
+     */
+    for (const GuiWindow *up = gone_window != NULL ? user32_window(gone_window->parent) : NULL;
+         up != NULL; up = user32_window(up->parent)) {
+        area = gui_rect_intersect(area, up->client);
+    }
+
     user32_paint_desktop(area);
 
     gui_lock();
