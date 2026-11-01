@@ -91,11 +91,13 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall GetUpdateRect(void *hWnd, RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall SetScrollInfo(void *hWnd, int fnBar, const SCROLLINFO *lpsi,
                                                  int fRedraw);
 __declspec(dllimport) int __stdcall GetScrollInfo(void *hWnd, int fnBar, SCROLLINFO *lpsi);
@@ -204,10 +206,25 @@ static unsigned long check_rules(void *window)
     return ok ? APP_GUI_SCROLL_RULES : 0;
 }
 
+/* What a bar shown or hidden leaves to paint: only the client it gave back. */
+static int owes(void *window, long left, long top, long right, long bottom)
+{
+    RECT update;
+    int any = GetUpdateRect(window, &update, 0);
+
+    if (left == right) {
+        return !any;
+    }
+    return any && update.left == left && update.top == top && update.right == right &&
+           update.bottom == bottom;
+}
+
 static unsigned long check_shown(void *window)
 {
-    int ok = SetScrollRange(window, SB_HORZ, 0, 0, 1) && client_is(window, 296, 213) &&
-             SetScrollRange(window, SB_HORZ, 0, 100, 1) && client_is(window, 296, 197);
+    int ok = owes(window, 0, 0, 0, 0) && SetScrollRange(window, SB_HORZ, 0, 0, 1) &&
+             client_is(window, 296, 213) && owes(window, 0, 197, 296, 213) &&
+             SetScrollRange(window, SB_HORZ, 0, 100, 1) && client_is(window, 296, 197) &&
+             owes(window, 0, 0, 0, 0);
 
     ok = ok && ShowScrollBar(window, SB_VERT, 0) == 1 && client_is(window, 312, 197);
     ok = ok && ShowScrollBar(window, SB_VERT, 0) == 1 && client_is(window, 312, 197);
@@ -296,6 +313,7 @@ void mainCRTStartup(void)
     if (window != 0 && gone != 0) {
         DestroyWindow(gone);
         ShowWindow(window, SW_SHOW);
+        UpdateWindow(window);
         bits |= check_defaults(window);
         bits |= check_rules(window);
         bits |= check_shown(window);

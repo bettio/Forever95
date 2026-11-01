@@ -1645,6 +1645,19 @@ static bool redraws_whole(const GuiWindow *window, RECT old_client)
            (taller_or_shorter && (window->class_style & CS_VREDRAW) != 0);
 }
 
+/*
+ * What is owed a paint is only ever inside the client: a client that shrank
+ * owes nothing where it no longer reaches (Q23SCROL: a bar hidden, then
+ * shown again in the same step, left no WM_PAINT).
+ */
+static void clip_update(GuiWindow *window)
+{
+    RECT inside = {0, 0, window->client.right - window->client.left,
+                   window->client.bottom - window->client.top};
+
+    window->update = gui_rect_intersect(window->update, inside);
+}
+
 /* What a client grew by, to its right and below, is left to paint. */
 static void invalidate_gained(GuiWindow *window, RECT old_client)
 {
@@ -1761,6 +1774,7 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
     window->client = user32_client_of(window, placed);
     carry_children(window, window->client.left - old_client.left,
                    window->client.top - old_client.top);
+    clip_update(window);
     if (raised) {
         gui_window_raise(windows, window);
     }
@@ -1776,10 +1790,13 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
              * swp_noredraw). Otherwise a window that moved too, or whose
              * class redraws on a change of size, is painted again whole;
              * any other only where its client grew, and its frame by part.
+             * A frame changed in place, as a scroll bar shown or hidden
+             * changes it, owes the client only what it gained, and its frame
+             * is told by region (Q23SCROL).
              */
-            bool whole = reframed || redraws_whole(window, old_client);
-            /* A frame changed in place is told by region, a bar shown or hidden (Q23SCROL). */
-            bool whole_frame = whole && (moved || sized || !reframed);
+            bool in_place = reframed && !moved && !sized;
+            bool whole = (reframed && !in_place) || redraws_whole(window, old_client);
+            bool whole_frame = whole && !in_place;
 
             if (whole) {
                 user32_invalidate(window, window->window, true, true);

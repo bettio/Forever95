@@ -4,9 +4,11 @@ RegisterClassA@4
 CreateWindowExA@48
 DestroyWindow@4
 ShowWindow@8
+UpdateWindow@4
 DefWindowProcA@16
 SendMessageA@16
 GetClientRect@8
+GetUpdateRect@12
 SetScrollInfo@16
 GetScrollInfo@12
 SetScrollPos@16
