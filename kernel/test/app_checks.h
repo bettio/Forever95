@@ -617,6 +617,7 @@
 #define APP_GUI_CLIP_READ 0x0002
 #define APP_GUI_CLIP_EMPTIED 0x0004
 #define APP_GUI_CLIP_KEPT 0x0008
+#define APP_GUI_CLIP_BOX 0x0010
 
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 #define APP_GDI_PRINT_FONT 0x0001

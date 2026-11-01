@@ -21,10 +21,12 @@
  * focus redraws and sends EN_SETFOCUS, losing it sends EN_KILLFOCUS; and a
  * WM_PAINT asks for the colours twice, erasing and then writing.
  *
- * Not built: selection with Shift or the mouse, the clipboard, scrolling
- * the text sideways and more than one line (PROVISIONAL). A character that
- * would not fit in the box is refused, as a box without ES_AUTOHSCROLL
- * refuses it.
+ * Cut, copy and paste go through the clipboard, as the keys a multi-line
+ * box takes for them do (Q22MEMO). Not built: selection with Shift or the
+ * mouse, scrolling the text sideways and more than one line (PROVISIONAL).
+ * A character that would not fit in the box is refused, as a box without
+ * ES_AUTOHSCROLL refuses it, and a paste stops at the first one that does
+ * not, or at the end of the clipboard's first line (PROVISIONAL).
  */
 
 /* Where the text starts in the client, and so where the caret is at its start (Q16EDIT). */
@@ -234,6 +236,62 @@ static bool room_for_one_more(const GuiWindow *window)
            character_x(length + 1) + EDIT_MARGIN <= client_width;
 }
 
+static bool key_down(uint32_t vk)
+{
+    return (user32_desktop()->key_state[vk] & GUI_KEY_DOWN) != 0;
+}
+
+/* The selection, if any, put on the clipboard as the box's. */
+static void copy(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && has_selection(window)) {
+        (void) user32_clipboard_put_text(call, hwnd, window->title + selection_start(window),
+                                         selection_end(window) - selection_start(window));
+    }
+}
+
+static void cut(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    copy(call, hwnd);
+    if (window != NULL && has_selection(window) && delete_range(window, 0, 0)) {
+        changed(call, hwnd);
+    }
+}
+
+/* The clipboard's first line in place of the selection, as much of it as fits. */
+static void paste(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t length;
+    const char *bytes = user32_clipboard_text(call, &length);
+
+    if (window == NULL || bytes == NULL || length == 0) {
+        return;
+    }
+
+    bool any = delete_range(window, 0, 0);
+
+    for (uint32_t index = 0; index < length && bytes[index] != '\r' && bytes[index] != '\n' &&
+                             room_for_one_more(window);
+         index++) {
+        uint32_t text = text_length(window);
+
+        memmove(window->title + window->edit_caret + 1, window->title + window->edit_caret,
+                text - window->edit_caret + 1);
+        window->title[window->edit_caret] = bytes[index];
+        window->edit_caret++;
+        window->edit_anchor = window->edit_caret;
+        any = true;
+    }
+    if (any) {
+        changed(call, hwnd);
+    }
+}
+
 static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -249,6 +307,20 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
             changed(call, hwnd);
         }
         return 0;
+    }
+    /* Ctrl+C, X and V arrive as characters, and act there (Q22MEMO). */
+    switch (character) {
+    case 0x03U:
+        copy(call, hwnd);
+        return 0;
+    case 0x18U:
+        cut(call, hwnd);
+        return 0;
+    case 0x16U:
+        paste(call, hwnd);
+        return 0;
+    default:
+        break;
     }
     if (character < 0x20U || character == 0x7FU || !room_for_one_more(window)) {
         return 0;
@@ -299,8 +371,17 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
         place_caret(call, hwnd, length);
         break;
     case VK_DELETE:
-        if (delete_range(window, caret, caret + 1)) {
+        if (key_down(VK_SHIFT)) {
+            cut(call, hwnd);
+        } else if (delete_range(window, caret, caret + 1)) {
             changed(call, hwnd);
+        }
+        break;
+    case VK_INSERT:
+        if (key_down(VK_SHIFT)) {
+            paste(call, hwnd);
+        } else if (key_down(VK_CONTROL)) {
+            copy(call, hwnd);
         }
         break;
     default:
@@ -446,11 +527,7 @@ static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
     return TRUE;
 }
 
-/*
- * There is no clipboard (PROVISIONAL): WM_CUT and WM_CLEAR take the selection
- * out, WM_COPY and WM_PASTE do nothing. The Calculator copies its display
- * through a hidden box this way.
- */
+/* WM_CLEAR takes the selection out and leaves the clipboard alone (Q22MEMO). */
 static uint32_t on_clear(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -501,12 +578,18 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_set_selection(call, hwnd, wparam, lparam);
     case WM_SETTEXT:
         return on_set_text(call, hwnd, wparam, lparam);
+    /* The Calculator copies its display through a hidden box with WM_CUT. */
     case WM_CUT:
+        cut(call, hwnd);
+        return 0;
+    case WM_COPY:
+        copy(call, hwnd);
+        return 0;
+    case WM_PASTE:
+        paste(call, hwnd);
+        return 0;
     case WM_CLEAR:
         return on_clear(call, hwnd);
-    case WM_COPY:
-    case WM_PASTE:
-        return 0;
     case WM_ERASEBKGND:
         return on_erase(call, hwnd, wparam);
     case WM_PAINT:

@@ -4,6 +4,8 @@ RegisterClassA@4
 CreateWindowExA@48
 DestroyWindow@4
 IsWindow@4
+SendMessageA@16
+GetWindowTextA@12
 DefWindowProcA@16
 GetMessageA@16
 DispatchMessageA@4

@@ -5514,7 +5514,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # NP4: one clipboard and two processes. The first holds every answer to
     # Q22MEMO's trace and leaves its text there with the clipboard open; the
-    # second takes it over, reads it and empties it, which tells the first.
+    # second takes it over, reads it and empties it, which tells the first,
+    # then cuts, copies and pastes in a single-line EDIT, as CALC's Copy does.
     foreach(role 1 2)
         forever95_build_pe_fixture(
             NAME app_clipboard_${role}
@@ -5545,6 +5546,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: clip_read PASS"
             "CHECK: clip_emptied PASS"
             "CHECK: clip_kept PASS"
+            "CHECK: clip_box PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

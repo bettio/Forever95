@@ -6579,10 +6579,9 @@ static const StatusCheck clip_first_checks[] = {
 #define CLIP_FIRST_CHECKS_LEN (sizeof(clip_first_checks) / sizeof(clip_first_checks[0]))
 
 static const StatusCheck clip_second_checks[] = {
-    {"clip_held", APP_GUI_CLIP_HELD},
-    {"clip_read", APP_GUI_CLIP_READ},
-    {"clip_emptied", APP_GUI_CLIP_EMPTIED},
-    {"clip_kept", APP_GUI_CLIP_KEPT},
+    {"clip_held", APP_GUI_CLIP_HELD},       {"clip_read", APP_GUI_CLIP_READ},
+    {"clip_emptied", APP_GUI_CLIP_EMPTIED}, {"clip_kept", APP_GUI_CLIP_KEPT},
+    {"clip_box", APP_GUI_CLIP_BOX},
 };
 
 #define CLIP_SECOND_CHECKS_LEN (sizeof(clip_second_checks) / sizeof(clip_second_checks[0]))

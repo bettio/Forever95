@@ -18,8 +18,9 @@
  * The second finds the clipboard held, asks the owner to let go, reads the
  * first one's text into its own memory, and empties it, which tells the
  * first one's window from another process. The first then ends, and what
- * the second put there stays. One bit per rule that held, with the
- * app_checks signature (ADR-029).
+ * the second put there stays. Last, a single-line EDIT cuts, copies and
+ * pastes through it, as the Calculator's hidden box does. One bit per rule
+ * that held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -55,6 +56,12 @@ typedef struct
 } MSG;
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_CHILD 0x40000000UL
+#define EM_SETSEL 0x00B1U
+#define WM_CUT 0x0300U
+#define WM_COPY 0x0301U
+#define WM_PASTE 0x0302U
+#define WM_CLEAR 0x0303U
 #define COLOR_WINDOW 5
 #define WM_USER 0x0400U
 #define WM_RENDERALLFORMATS 0x0306U
@@ -84,6 +91,9 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                 unsigned int wParam, long lParam);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
@@ -293,6 +303,71 @@ static unsigned long run_first(void)
     return bits;
 }
 
+/* Whether a window's text is exactly @p text. */
+static int titled(void *window, const char *text)
+{
+    char got[32];
+    int index = 0;
+
+    GetWindowTextA(window, got, sizeof(got));
+    while (text[index] != '\0' && got[index] == text[index]) {
+        index++;
+    }
+
+    return text[index] == '\0' && got[index] == '\0';
+}
+
+/* Whether the clipboard holds @p text, read as another program would. */
+static int clipped(const char *text)
+{
+    void *got;
+    int same;
+
+    if (!OpenClipboard(0)) {
+        return 0;
+    }
+    got = GetClipboardData(CF_TEXT);
+    same = got != 0 && holds(got, text);
+    CloseClipboard();
+
+    return same;
+}
+
+static unsigned long check_box(void)
+{
+    void *parent = make_window("box");
+    void *box = parent != 0 ? CreateWindowExA(0, "EDIT", "42", WS_CHILD, 0, 0, 120, 20, parent,
+                                              (void *) 7, GetModuleHandleA(0), 0)
+                            : 0;
+    void *block = make_text("a\r\nb");
+    int ok = box != 0 && block != 0;
+
+    SendMessageA(box, EM_SETSEL, 0, 2);
+    SendMessageA(box, WM_CUT, 0, 0);
+    ok = ok && titled(box, "") && GetClipboardOwner() == box && clipped("42");
+    SendMessageA(box, WM_PASTE, 0, 0);
+    SendMessageA(box, WM_PASTE, 0, 0);
+    ok = ok && titled(box, "4242");
+    SendMessageA(box, EM_SETSEL, 1, 3);
+    SendMessageA(box, WM_COPY, 0, 0);
+    ok = ok && titled(box, "4242") && clipped("24");
+
+    /* Only the first line of what another program put there. */
+    ok = ok && OpenClipboard(0) && EmptyClipboard() && SetClipboardData(CF_TEXT, block) == block &&
+         CloseClipboard();
+    SendMessageA(box, EM_SETSEL, 4, 4);
+    SendMessageA(box, WM_PASTE, 0, 0);
+    ok = ok && titled(box, "4242a");
+    SendMessageA(box, EM_SETSEL, 0, 1);
+    SendMessageA(box, WM_CLEAR, 0, 0);
+    ok = ok && titled(box, "242a") && clipped("a\r\nb");
+
+    DestroyWindow(parent);
+    ok = ok && GetClipboardOwner() == 0 && IsClipboardFormatAvailable(CF_TEXT);
+
+    return ok ? APP_GUI_CLIP_BOX : 0;
+}
+
 static unsigned long run_second(void)
 {
     unsigned long bits = 0;
@@ -334,6 +409,7 @@ static unsigned long run_second(void)
         CloseClipboard()) {
         bits |= APP_GUI_CLIP_KEPT;
     }
+    bits |= check_box();
 
     return bits;
 }
