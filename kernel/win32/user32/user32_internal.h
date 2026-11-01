@@ -239,6 +239,25 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how);
 /* Move, size or raise one of the caller's windows as SetWindowPos does, with SWP_* @p flags. */
 void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
 
+/**
+ * @brief The window's frame changed where it is, as showing or hiding a
+ *        scroll bar changes it: SetWindowPos(SWP_FRAMECHANGED) in place,
+ *        with its messages (Q23SCROL)
+ */
+void user32_reframe(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief Whether a press is tracking a window's bar, for GetScrollInfo's nTrackPos
+ *
+ * While it is, the bar's nTrackPos is the last position a thumb drag
+ * reached, which is one value for the whole system and outlives the drag
+ * (Q23SCROL: an arrow click on the other bar read the earlier drag's).
+ */
+void user32_scroll_tracking(uint32_t hwnd, uint32_t bar, bool active);
+
+/** @brief The position a dragged thumb stands for now */
+void user32_scroll_track_pos(int32_t pos);
+
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
@@ -410,6 +429,12 @@ RECT user32_menu_bar_rect(const GuiWindow *window);
  *        the window nothing
  */
 void user32_paint_menu_bar(uint32_t hwnd);
+
+/**
+ * @brief Draw one of a window's scroll bars again, as it is now, telling the
+ *        window nothing
+ */
+void user32_paint_scroll_bar(uint32_t hwnd, uint32_t bar);
 
 /* Put the cursor where the pointer is now, unless ShowCursor has hidden it. */
 void user32_move_cursor(void);

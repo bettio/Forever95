@@ -368,10 +368,12 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
 }
 
 /*
- * A window that moved or changed size is told so, from here: WM_MOVE with
- * its client's new place, then WM_SIZE with its new size and whether it is
- * maximized, both a child's in its parent's client (Q15NCWIN, where they
- * come from inside WM_WINDOWPOSCHANGED).
+ * A window whose client moved or changed size is told so, from here:
+ * WM_MOVE with its client's new place, then WM_SIZE with its new size and
+ * whether it is maximized, both a child's in its parent's client (Q15NCWIN,
+ * where they come from inside WM_WINDOWPOSCHANGED). It is the client that
+ * counts: a scroll bar shown or hidden changes the client of a window that
+ * stays where it is, and WM_SIZE follows (Q23SCROL, pagebig).
  */
 static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
                                 uint32_t lparam)
@@ -388,13 +390,13 @@ static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, ui
     RECT client = window->client;
     uint32_t size_type = (window->style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED : SIZE_RESTORED;
 
-    if ((position.flags & SWP_NOMOVE) == 0) {
+    if ((position.flags & SWP_NOCLIENTMOVE) == 0) {
         user32_send(call, hwnd, WM_MOVE, 0, pack(client.left - origin_x, client.top - origin_y),
                     NULL);
     }
 
     window = user32_window(hwnd);
-    if (window != NULL && (position.flags & SWP_NOSIZE) == 0) {
+    if (window != NULL && (position.flags & SWP_NOCLIENTSIZE) == 0) {
         user32_send(call, hwnd, WM_SIZE, size_type,
                     pack(client.right - client.left, client.bottom - client.top), NULL);
     }

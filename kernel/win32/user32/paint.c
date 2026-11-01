@@ -278,6 +278,25 @@ RECT user32_menu_bar_rect(const GuiWindow *window)
     return window->menu != 0 ? bar : (RECT) {0, 0, 0, 0};
 }
 
+void user32_paint_scroll_bar(uint32_t hwnd, uint32_t bar)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+    RECT rect;
+
+    if (window == NULL || surface == NULL ||
+        !gui_window_shown(&user32_desktop()->windows, window) ||
+        !gui_window_scroll_rect(window, bar, &rect)) {
+        return;
+    }
+
+    user32_visible(window, rect, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_scroll_bar(surface, window, bar, &visible);
+    user32_draw_end();
+}
+
 void user32_paint_menu_bar(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);

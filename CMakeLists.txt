@@ -251,6 +251,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
         kernel/win32/user32/metrics.c
+        kernel/win32/user32/scroll.c
         kernel/win32/user32/window.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display

@@ -5364,6 +5364,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # NP3: a window's own scroll bars through the calls, each answer the one
+    # Q23SCROL had from Windows 95, and the refusals no probe tried.
+    forever95_build_pe_fixture(
+        NAME app_gui_scroll
+        SOURCE app_gui_scroll.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_scroll.def
+        PROFILE minimal
+        OUT_VARIABLE gui_scroll_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.scroll_api
+        ALSO_CPU 486
+        APP "${gui_scroll_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.scroll_api"
+            "CHECK: thread_exited PASS"
+            "CHECK: gui_scroll_defaults PASS"
+            "CHECK: gui_scroll_rules PASS"
+            "CHECK: gui_scroll_shown PASS"
+            "CHECK: gui_scroll_enable PASS"
+            "CHECK: gui_scroll_hits PASS"
+            "CHECK: gui_scroll_refused PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # TG27: SHELL32's about box and MessageBoxA, answered from the keyboard,
     # with nothing of Windows 95's to hold them to beyond Q21MBOX.
     # CharNextA, CharPrevA, RegisterWindowMessageA and wsprintfA, whose

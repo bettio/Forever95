@@ -599,6 +599,14 @@
 #define APP_USER_WINDOWS_TABS 0x0020
 #define APP_USER_WINDOWS_END_DIALOG 0x0040
 
+/* gui.scroll_api, one bit per check the scroll bar program makes (NP3). */
+#define APP_GUI_SCROLL_DEFAULTS 0x0001
+#define APP_GUI_SCROLL_RULES 0x0002
+#define APP_GUI_SCROLL_SHOWN 0x0004
+#define APP_GUI_SCROLL_ENABLE 0x0008
+#define APP_GUI_SCROLL_HITS 0x0010
+#define APP_GUI_SCROLL_REFUSED 0x0020
+
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 #define APP_GDI_PRINT_FONT 0x0001
 #define APP_GDI_PRINT_CHARSET 0x0002

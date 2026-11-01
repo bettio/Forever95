@@ -131,7 +131,17 @@ extern "C" {
     X(SetForegroundWindow, 4)                                                                      \
     X(TabbedTextOutA, 32)                                                                          \
     X(GetSystemMenu, 8)                                                                            \
-    X(EndDialog, 8)
+    X(EndDialog, 8)                                                                                \
+    X(SetScrollInfo, 16)                                                                           \
+    X(GetScrollInfo, 12)                                                                           \
+    X(SetScrollPos, 16)                                                                            \
+    X(GetScrollPos, 8)                                                                             \
+    X(SetScrollRange, 20)                                                                          \
+    X(GetScrollRange, 16)                                                                          \
+    X(ShowScrollBar, 12)                                                                           \
+    X(EnableScrollBar, 12)                                                                         \
+    X(GetDoubleClickTime, 0)                                                                       \
+    X(IsZoomed, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -132,6 +132,17 @@ typedef struct
     uint32_t lppos;
 } NCCALCSIZE_PARAMS;
 
+typedef struct
+{
+    uint32_t cbSize;
+    uint32_t fMask;
+    int32_t nMin;
+    int32_t nMax;
+    uint32_t nPage;
+    int32_t nPos;
+    int32_t nTrackPos;
+} SCROLLINFO;
+
 _Static_assert(sizeof(MSG) == 28, "MSG is 28 bytes");
 _Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
 _Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
@@ -145,6 +156,13 @@ _Static_assert(offsetof(PAINTSTRUCT, rcPaint) == 8, "rcPaint follows fErase");
 _Static_assert(sizeof(MINMAXINFO) == 40, "MINMAXINFO is 40 bytes");
 _Static_assert(sizeof(WINDOWPOS) == 28, "WINDOWPOS is 28 bytes");
 _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes");
+_Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
+
+/* Which bar a scroll call names. */
+#define SB_HORZ 0U
+#define SB_VERT 1U
+#define SB_CTL 2U
+#define SB_BOTH 3U
 
 /* The messages the window system sends or synthesizes. */
 #define WM_CREATE 0x0001U
@@ -304,6 +322,9 @@ _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes")
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
 #define SWP_FRAMECHANGED 0x0020U
+/* What WM_WINDOWPOSCHANGED adds when the client did not move or change size. */
+#define SWP_NOCLIENTSIZE 0x0800U
+#define SWP_NOCLIENTMOVE 0x1000U
 #define SWP_NOZORDER 0x0004U
 #define SWP_NOREDRAW 0x0008U
 #define SWP_NOACTIVATE 0x0010U

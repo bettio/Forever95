@@ -119,7 +119,17 @@ extern "C" {
     X(SetForegroundWindow)                                                                         \
     X(TabbedTextOutA)                                                                              \
     X(GetSystemMenu)                                                                               \
-    X(EndDialog)
+    X(EndDialog)                                                                                   \
+    X(SetScrollInfo)                                                                               \
+    X(GetScrollInfo)                                                                               \
+    X(SetScrollPos)                                                                                \
+    X(GetScrollPos)                                                                                \
+    X(SetScrollRange)                                                                              \
+    X(GetScrollRange)                                                                              \
+    X(ShowScrollBar)                                                                               \
+    X(EnableScrollBar)                                                                             \
+    X(GetDoubleClickTime)                                                                          \
+    X(IsZoomed)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -216,6 +226,16 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
 DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert);
 
 BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult);
+LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
+BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
+LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);
+LONG WINAPI u32_GetScrollPos(DWORD hWnd, LONG nBar);
+BOOL WINAPI u32_SetScrollRange(DWORD hWnd, LONG nBar, LONG nMinPos, LONG nMaxPos, BOOL bRedraw);
+BOOL WINAPI u32_GetScrollRange(DWORD hWnd, LONG nBar, LONG *lpMinPos, LONG *lpMaxPos);
+BOOL WINAPI u32_ShowScrollBar(DWORD hWnd, LONG wBar, BOOL bShow);
+BOOL WINAPI u32_EnableScrollBar(DWORD hWnd, DWORD wSBflags, DWORD wArrows);
+UINT WINAPI u32_GetDoubleClickTime(void);
+BOOL WINAPI u32_IsZoomed(DWORD hWnd);
 BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
                                  const void *lptpm);
 BOOL WINAPI u32_TranslateMessage(const MSG *lpMsg);

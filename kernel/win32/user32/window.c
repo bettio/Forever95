@@ -32,8 +32,6 @@
 #define SWP_MOVED 0x0014U
 
 /* What Windows 95 adds to WM_WINDOWPOSCHANGED when the client kept its size or place. */
-#define SWP_NOCLIENTSIZE 0x0800U
-#define SWP_NOCLIENTMOVE 0x1000U
 #define SWP_DESTROYING 0x0097U
 #define SWP_DESTROYED 0x1897U
 
@@ -1780,6 +1778,8 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
              * any other only where its client grew, and its frame by part.
              */
             bool whole = reframed || redraws_whole(window, old_client);
+            /* A frame changed in place is told by region, a bar shown or hidden (Q23SCROL). */
+            bool whole_frame = whole && (moved || sized || !reframed);
 
             if (whole) {
                 user32_invalidate(window, window->window, true, true);
@@ -1787,7 +1787,8 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
                 invalidate_gained(window, old_client);
             }
             window->frame_dirty = false;
-            user32_send(call, hwnd, WM_NCPAINT, whole ? 1 : USER32_NCPAINT_PART_REGION, 0, NULL);
+            user32_send(call, hwnd, WM_NCPAINT, whole_frame ? 1 : USER32_NCPAINT_PART_REGION, 0,
+                        NULL);
 
             window = user32_window(hwnd);
             if (window != NULL && user32_erase(call, hwnd)) {
@@ -2034,6 +2035,18 @@ BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable)
 void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
 {
     place_window_told(call, hwnd, placed, flags, NULL);
+}
+
+void user32_reframe(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    RECT told = {0, 0, 0, 0};
+
+    if (window != NULL) {
+        place_window_told(
+            call, hwnd, window->window,
+            SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED, &told);
+    }
 }
 
 BOOL WINAPI u32_MoveWindow(DWORD hWnd, LONG X, LONG Y, LONG nWidth, LONG nHeight, BOOL bRepaint)

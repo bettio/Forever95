@@ -172,6 +172,7 @@
 #define GUI_FRAME_SUITE "gui.frame"
 #define GUI_EDGES_SUITE "gui.edges"
 #define GUI_QUERIES_SUITE "gui.queries"
+#define GUI_SCROLL_API_SUITE "gui.scroll_api"
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
@@ -5913,6 +5914,17 @@ static const StatusCheck gui_query_checks[] = {
 
 #define GUI_QUERY_CHECKS_LEN (sizeof(gui_query_checks) / sizeof(gui_query_checks[0]))
 
+static const StatusCheck gui_scroll_api_checks[] = {
+    {"gui_scroll_defaults", APP_GUI_SCROLL_DEFAULTS},
+    {"gui_scroll_rules", APP_GUI_SCROLL_RULES},
+    {"gui_scroll_shown", APP_GUI_SCROLL_SHOWN},
+    {"gui_scroll_enable", APP_GUI_SCROLL_ENABLE},
+    {"gui_scroll_hits", APP_GUI_SCROLL_HITS},
+    {"gui_scroll_refused", APP_GUI_SCROLL_REFUSED},
+};
+
+#define GUI_SCROLL_API_CHECKS_LEN (sizeof(gui_scroll_api_checks) / sizeof(gui_scroll_api_checks[0]))
+
 static const StatusCheck gui_about_checks[] = {
     {"gui_about_answer", APP_GUI_ABOUT_ANSWER},
     {"gui_about_escape", APP_GUI_ABOUT_ESCAPE},
@@ -7114,6 +7126,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_edge_checks, GUI_EDGE_CHECKS_LEN);
     } else if (strcmp(name, GUI_QUERIES_SUITE) == 0) {
         run_gui_status_checks(context, gui_query_checks, GUI_QUERY_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SCROLL_API_SUITE) == 0) {
+        run_gui_status_checks(context, gui_scroll_api_checks, GUI_SCROLL_API_CHECKS_LEN);
     } else if (strcmp(name, GUI_ABOUT_SUITE) == 0) {
         run_gui_status_checks(context, gui_about_checks, GUI_ABOUT_CHECKS_LEN);
     } else if (strcmp(name, GUI_STRINGS_SUITE) == 0) {
