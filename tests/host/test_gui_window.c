@@ -516,6 +516,10 @@ static void test_frame(void)
     host_expect_u32("a captioned window gains the window edge",
                     gui_frame_ex_style(WS_OVERLAPPEDWINDOW, 0), WS_EX_WINDOWEDGE);
     host_expect_u32("a bare pop-up does not", gui_frame_ex_style(WS_POPUP, 0), 0);
+    host_expect_u32("nor does a bordered child (Q26RBTN)",
+                    gui_frame_ex_style(WS_CHILD | WS_BORDER, 0), 0);
+    host_expect_u32("a dialog frame does", gui_frame_ex_style(WS_POPUP | 0x00400000U, 0),
+                    WS_EX_WINDOWEDGE);
 
     RECT first = gui_frame_default_window(0);
     RECT second = gui_frame_default_window(1);

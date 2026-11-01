@@ -73,7 +73,9 @@ uint32_t gui_frame_top_level_style(uint32_t style);
 /**
  * @brief The extended style Windows 95 adds to what a program asked for
  *
- * A window with a caption or a sizing frame gets WS_EX_WINDOWEDGE (Q01CREAT).
+ * A window with a caption, a dialog frame or a sizing frame gets
+ * WS_EX_WINDOWEDGE (Q01CREAT); one with only a border does not, though
+ * WS_CAPTION includes WS_BORDER (Q26RBTN).
  */
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style);
 

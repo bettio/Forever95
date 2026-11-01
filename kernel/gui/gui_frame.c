@@ -24,7 +24,7 @@ uint32_t gui_frame_top_level_style(uint32_t style)
 
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style)
 {
-    if ((style & (WS_CAPTION | WS_THICKFRAME)) != 0) {
+    if ((style & (WS_DLGFRAME | WS_THICKFRAME)) != 0) {
         ex_style |= WS_EX_WINDOWEDGE;
     }
 
