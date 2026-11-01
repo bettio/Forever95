@@ -18,8 +18,10 @@
  * The second finds the clipboard held, asks the owner to let go, reads the
  * first one's text into its own memory, and empties it, which tells the
  * first one's window from another process. The first then ends, and what
- * the second put there stays. Last, a single-line EDIT cuts, copies and
- * pastes through it, as the Calculator's hidden box does. One bit per rule
+ * the second put there stays. Then a single-line EDIT cuts, copies and
+ * pastes through it, as the Calculator's hidden box does. Last, the second
+ * ends owning the clipboard and holding it open, which the kernel has to
+ * let go of. One bit per rule
  * that held, with the app_checks signature (ADR-029).
  */
 
@@ -81,6 +83,7 @@ __declspec(dllimport) void *__stdcall GlobalAlloc(unsigned int uFlags, unsigned 
 __declspec(dllimport) void *__stdcall GlobalLock(void *hMem);
 __declspec(dllimport) int __stdcall GlobalUnlock(void *hMem);
 __declspec(dllimport) unsigned long __stdcall GlobalSize(void *hMem);
+__declspec(dllimport) unsigned int __stdcall GlobalFlags(void *hMem);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
@@ -228,7 +231,10 @@ static unsigned long check_set(void)
     ok = ok && OpenClipboard(one) && EmptyClipboard() && SetClipboardData(CF_TEXT, block) == block;
     got = GetClipboardData(CF_TEXT);
     ok = ok && got != 0 && got != block && GlobalSize(got) == 32 && holds(got, "Hi \xE9 there");
-    ok = ok && GetClipboardData(CF_TEXT) == got;
+    /* The same block again, not a new one in its place: a lock on it holds. */
+    ok = ok && GlobalLock(got) != 0 && GetClipboardData(CF_TEXT) == got &&
+         (GlobalFlags(got) & 0xFF) == 1;
+    GlobalUnlock(got);
     ok = ok && CountClipboardFormats() == 3 && EnumClipboardFormats(0) == CF_TEXT &&
          EnumClipboardFormats(CF_TEXT) == CF_LOCALE &&
          EnumClipboardFormats(CF_LOCALE) == CF_OEMTEXT && EnumClipboardFormats(CF_OEMTEXT) == 0;
@@ -372,6 +378,7 @@ static unsigned long run_second(void)
 {
     unsigned long bits = 0;
     void *first = GetClipboardOwner();
+    void *last;
     void *block;
     void *got;
     int rounds;
@@ -410,6 +417,14 @@ static unsigned long run_second(void)
         bits |= APP_GUI_CLIP_KEPT;
     }
     bits |= check_box();
+
+    /* Ends owning it and holding it open: the kernel lets go of both. */
+    last = make_window("last");
+    block = make_text("last");
+    if (last != 0 && block != 0 && OpenClipboard(last) && EmptyClipboard() &&
+        SetClipboardData(CF_TEXT, block) == block && GetClipboardOwner() == last) {
+        bits |= APP_GUI_CLIP_LEFT;
+    }
 
     return bits;
 }

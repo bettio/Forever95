@@ -166,6 +166,8 @@ static unsigned long changes;
 static unsigned long hscrolls;
 static unsigned long vscrolls;
 static unsigned long colours;
+/* How many colour asks came before the first EN_VSCROLL since the counts were reset. */
+static unsigned long colours_before_vscroll;
 static unsigned long paints;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
@@ -177,6 +179,9 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         updates += code == EN_UPDATE ? 1 : 0;
         changes += code == EN_CHANGE ? 1 : 0;
         hscrolls += code == EN_HSCROLL ? 1 : 0;
+        if (code == EN_VSCROLL && vscrolls == 0) {
+            colours_before_vscroll = colours;
+        }
         vscrolls += code == EN_VSCROLL ? 1 : 0;
     }
     if (message == WM_CTLCOLOREDIT && (void *) lparam == edit) {
@@ -623,8 +628,19 @@ static int check_scrolling(void)
     MoveWindow(edit, 0, 0, 280, 170, 1);
     lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10;
     send(EM_LINESCROLL, 0, (long) -30);
+    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 0;
 
-    return across && lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 0;
+    /*
+     * New text waits to be painted; a scroll paints it first, before it tells
+     * the parent, then draws the scrolled view (Q22MEMO bar_pixels, hbar).
+     */
+    SetWindowTextA(edit, t2);
+    reset_counts();
+    lines = lines && send(EM_LINESCROLL, 0, 5) == 1 && vscrolls == 1 &&
+            colours_before_vscroll == 1 && colours == 2;
+    send(EM_LINESCROLL, 0, (long) -5);
+
+    return across && lines;
 }
 
 static void make_t2(void)

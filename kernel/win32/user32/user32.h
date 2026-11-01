@@ -347,6 +347,16 @@ uint32_t user32_dispatch_target(uint32_t msg_address);
 void user32_release_process(uint32_t pid);
 
 /**
+ * @brief The clipboard's owner, 0 for none, for the suites
+ */
+uint32_t user32_clipboard_owner(void);
+
+/**
+ * @brief Whether some thread has the clipboard open, for the suites
+ */
+bool user32_clipboard_open(void);
+
+/**
  * @brief How many windows, classes and message queues exist, which an empty
  * desktop has none of
  */

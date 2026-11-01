@@ -365,3 +365,13 @@ void user32_clipboard_release_owner(uint32_t pid)
         }
     }
 }
+
+uint32_t user32_clipboard_owner(void)
+{
+    return clipboard.owner;
+}
+
+bool user32_clipboard_open(void)
+{
+    return clipboard.open;
+}

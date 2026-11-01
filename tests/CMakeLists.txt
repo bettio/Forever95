@@ -5642,6 +5642,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: clip_emptied PASS"
             "CHECK: clip_kept PASS"
             "CHECK: clip_box PASS"
+            "CHECK: clip_left PASS"
+            "CHECK: clip_released PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

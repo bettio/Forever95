@@ -6652,7 +6652,7 @@ static const StatusCheck clip_first_checks[] = {
 static const StatusCheck clip_second_checks[] = {
     {"clip_held", APP_GUI_CLIP_HELD},       {"clip_read", APP_GUI_CLIP_READ},
     {"clip_emptied", APP_GUI_CLIP_EMPTIED}, {"clip_kept", APP_GUI_CLIP_KEPT},
-    {"clip_box", APP_GUI_CLIP_BOX},
+    {"clip_box", APP_GUI_CLIP_BOX},         {"clip_left", APP_GUI_CLIP_LEFT},
 };
 
 #define CLIP_SECOND_CHECKS_LEN (sizeof(clip_second_checks) / sizeof(clip_second_checks[0]))
@@ -6689,6 +6689,7 @@ static void run_gui_clipboard_checks(const SuiteContext *context)
     report_status_checks(clip_second_checks, CLIP_SECOND_CHECKS_LEN,
                          process_exit_code_of(processes[1]));
     check_reaped(context, processes, 2, baseline);
+    qemu_test_check("clip_released", user32_clipboard_owner() == 0 && !user32_clipboard_open());
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
