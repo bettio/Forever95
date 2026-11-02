@@ -185,6 +185,19 @@ next one in the same timer tick, so their messages arrived after the second.
 They are in order all the same, and the gestures are told apart by where they
 land. A context menu's pixels are the reference machine's font.
 
+## The keyboard menu probe (fourteenth capture)
+
+Q27KMENU was built and run. Its binary, map and result join the ones above;
+every other rebuilt binary was again left out. All 88 automatic tests passed.
+The probe moves the pointer, clicks and presses keys itself, so the run was
+made with the host's pointer out of the guest's window and no typing.
+
+After every keyboard move or size the pointer it reads at
+WM_EXITSIZEMOVE (`cursor|at=exit`) is the screen's bottom right corner, not
+where the loop left it. I have not explained that, and the conformance test
+does not hold it. A menu's pixels are the reference
+machine's font.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
