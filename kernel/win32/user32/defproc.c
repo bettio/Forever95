@@ -253,7 +253,7 @@ static void on_keymenu(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint
  * before it moves (Q15NCWIN, maximize). There is no taskbar, so it takes the
  * whole screen.
  */
-static void maximize(const GuiCall *call, uint32_t hwnd)
+void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -273,6 +273,7 @@ static void maximize(const GuiCall *call, uint32_t hwnd)
                    limits.ptMaxPosition.y + limits.ptMaxSize.y};
 
     window->restored = window->window;
+    window->maximized_at = (POINT) {placed.left, placed.top};
     window->style |= WS_MAXIMIZE;
     user32_paint_nonclient(call, hwnd, true);
     user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
@@ -309,7 +310,7 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
         user32_send(call, hwnd, WM_CLOSE, 0, 0, NULL);
         break;
     case SC_MAXIMIZE:
-        maximize(call, hwnd);
+        user32_maximize_window(call, hwnd);
         break;
     case SC_RESTORE:
         user32_restore_window(call, hwnd);

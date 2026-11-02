@@ -64,6 +64,9 @@ typedef uint16_t WCHAR;
 #define ERROR_NOACCESS 998
 #define ERROR_INVALID_FLAGS 1004
 #define ERROR_DLL_INIT_FAILED 1114
+#define ERROR_INVALID_WINDOW_HANDLE 1400
+#define ERROR_INVALID_MENU_HANDLE 1401
+#define ERROR_INVALID_INDEX 1413
 
 /*
  * The selectors are negative numbers passed as a DWORD, which is how a program

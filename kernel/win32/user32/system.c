@@ -41,38 +41,83 @@
 #define CHAR_UPPER_LIMIT 0x10000U
 #define CHAR_UPPER_CHUNK 64U
 
+/* Convert up to @p limit bytes of the string at @p text in place, stopping at its end. */
+static void convert(char *text, uint32_t limit, uint8_t (*fold)(uint8_t))
+{
+    uint32_t done = 0;
+
+    while (done < limit) {
+        uint8_t chunk[CHAR_UPPER_CHUNK];
+        uint32_t length = 0;
+        uint32_t want = limit - done < CHAR_UPPER_CHUNK ? limit - done : CHAR_UPPER_CHUNK;
+
+        /* One byte at a time up to the end, so a string at a page's edge still converts. */
+        while (length < want && process_copy_in(&chunk[length], text + done + length, 1) &&
+               chunk[length] != 0) {
+            chunk[length] = fold(chunk[length]);
+            length++;
+        }
+        if (length != 0 && !process_copy_out(text + done, chunk, length)) {
+            break;
+        }
+        done += length;
+        if (length < want) {
+            break;
+        }
+    }
+}
+
 /*
  * A pointer whose upper sixteen bits are zero is one character, answered in
  * place of the pointer; any other is a string converted where it is and
- * answered as given (Q19DRAW). The case pairs are code page 1252's.
+ * answered as given (Q19DRAW), or NULL when it cannot be read at all
+ * (Q29BASE lower_char_high). The case pairs are code page 1252's.
  */
-char *WINAPI u32_CharUpperA(char *lpsz)
+static char *convert_one_or_string(char *lpsz, uint8_t (*fold)(uint8_t))
 {
     uint32_t value = (uint32_t) (uintptr_t) lpsz;
+    uint8_t first;
 
     if ((value & 0xFFFF0000U) == 0) {
-        return (char *) (uintptr_t) codepage_upper_1252((uint8_t) value);
+        return (char *) (uintptr_t) fold((uint8_t) value);
+    }
+    if (!process_copy_in(&first, lpsz, 1)) {
+        return NULL;
     }
 
-    for (uint32_t done = 0; done < CHAR_UPPER_LIMIT; done += CHAR_UPPER_CHUNK) {
-        uint8_t chunk[CHAR_UPPER_CHUNK];
-        uint32_t length = 0;
-
-        /* One byte at a time up to the end, so a string at a page's edge still converts. */
-        while (length < CHAR_UPPER_CHUNK &&
-               process_copy_in(&chunk[length], lpsz + done + length, 1) && chunk[length] != 0) {
-            chunk[length] = codepage_upper_1252(chunk[length]);
-            length++;
-        }
-        if (length != 0 && !process_copy_out(lpsz + done, chunk, length)) {
-            break;
-        }
-        if (length < CHAR_UPPER_CHUNK) {
-            break;
-        }
-    }
+    convert(lpsz, CHAR_UPPER_LIMIT, fold);
 
     return lpsz;
+}
+
+char *WINAPI u32_CharUpperA(char *lpsz)
+{
+    return convert_one_or_string(lpsz, codepage_upper_1252);
+}
+
+char *WINAPI u32_CharLowerA(char *lpsz)
+{
+    return convert_one_or_string(lpsz, codepage_lower_1252);
+}
+
+/*
+ * Exactly @p cchLength bytes, a terminator among them converted like any
+ * other byte; the answer is how many were (Q29BASE upperbuff).
+ */
+DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength)
+{
+    DWORD done = 0;
+    uint8_t byte;
+
+    while (done < cchLength && process_copy_in(&byte, lpsz + done, 1)) {
+        byte = codepage_upper_1252(byte);
+        if (!process_copy_out(lpsz + done, &byte, 1)) {
+            break;
+        }
+        done++;
+    }
+
+    return done;
 }
 
 /* There is no sound; Windows 95 answers TRUE for every kind it was asked for (Q19DRAW). */

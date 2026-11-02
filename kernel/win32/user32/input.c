@@ -510,8 +510,11 @@ static void produce_button(uint8_t button, bool pressed)
 
 /*
  * What a program says the mouse did goes into the machine's input ring, as
- * the devices' own reports do, and comes out of it the same way: at the
- * caller's next GetMessageA, as Windows 95 has it wait in the system's queue.
+ * the devices' own reports do, and is routed at once: the pointer is where
+ * it was sent before the call returns, so a message posted next carries
+ * that position (Q29BASE msgpos), while what each record means is still
+ * decided at the caller's next GetMessageA, as Windows 95 has it wait in
+ * the system's queue.
  * A move comes first, then each button, in the order the flags are listed;
  * an absolute move places the pointer at a fraction of the screen, and a
  * relative one moves it with no acceleration (ADR-086).
@@ -557,6 +560,7 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
     if ((dwFlags & MOUSEEVENTF_MIDDLEUP) != 0) {
         produce_button(InputButtonMiddle, false);
     }
+    user32_route_input();
 
     gui_gateway_leave(&call);
 }

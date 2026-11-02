@@ -24,6 +24,8 @@ extern "C" {
  */
 #define GUI_CLASS_CAPACITY 32U
 #define GUI_CLASS_NAME_SIZE 64U
+/* The most class extra bytes kept; a class asking for more has only these. */
+#define GUI_CLASS_EXTRA_SIZE 32U
 
 /* Atoms come from the range Windows gives string atoms, 0xC000 upwards. */
 #define GUI_CLASS_ATOM_BASE 0xC000U
@@ -53,6 +55,8 @@ typedef struct GuiClass
     char menu_text[GUI_CLASS_NAME_SIZE];
     int32_t class_extra;
     int32_t window_extra;
+    /* The class extra bytes, which SetClassLongA writes from index 0. */
+    uint8_t extra[GUI_CLASS_EXTRA_SIZE];
 } GuiClass;
 
 typedef struct GuiClassTable
@@ -89,6 +93,11 @@ const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, c
  * @brief The process's class with that atom, or else the system's, or NULL
  */
 const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_pid, uint16_t atom);
+
+/**
+ * @brief The class with that atom that the process itself registered, to change, or NULL
+ */
+GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t atom);
 
 /**
  * @brief Forget every class a process registered

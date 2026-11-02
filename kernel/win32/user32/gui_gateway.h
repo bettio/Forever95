@@ -94,6 +94,17 @@ bool gui_gateway_call_back(const GuiCall *call, uint32_t procedure, const uint32
                            const void *payload, uint32_t payload_size, uint32_t payload_argument,
                            uint32_t *payload_address_out, uint32_t *result_out);
 
+/**
+ * @brief Call a program's __stdcall callback that is not a window procedure
+ *
+ * The same rules as gui_gateway_call_back, for a procedure of @p count
+ * arguments, such as an EnumWindows callback's two.
+ *
+ * @return false when the thread is too deep in such calls, which ends the program
+ */
+bool gui_gateway_call_procedure(const GuiCall *call, uint32_t procedure, const uint32_t *arguments,
+                                uint32_t count, uint32_t *result_out);
+
 #ifdef __cplusplus
 }
 #endif

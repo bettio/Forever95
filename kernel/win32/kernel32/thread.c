@@ -97,6 +97,12 @@ DWORD WINAPI k32_GetCurrentThreadId(void)
     return thread_current()->tid;
 }
 
+/* The PID as the kernel numbers it, for the same reason. */
+DWORD WINAPI k32_GetCurrentProcessId(void)
+{
+    return process_id(thread_current()->process);
+}
+
 BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode)
 {
     const Thread *thread = handle_table_find_thread(process_handles(), hThread);

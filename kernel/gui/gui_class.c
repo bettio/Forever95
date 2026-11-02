@@ -121,6 +121,19 @@ const GuiClass *gui_class_find_atom(const GuiClassTable *table, uint32_t owner_p
     return entry != NULL ? entry : find_owned_atom(table, GUI_CLASS_SYSTEM, atom);
 }
 
+GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t atom)
+{
+    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+        GuiClass *entry = &table->classes[slot];
+
+        if (entry->used && entry->owner_pid == owner_pid && entry->atom == atom) {
+            return entry;
+        }
+    }
+
+    return NULL;
+}
+
 uint32_t gui_class_release_owner(GuiClassTable *table, uint32_t owner_pid)
 {
     uint32_t released = 0;

@@ -433,6 +433,13 @@ uint32_t user32_dispatch(const GuiCall *call, const MSG *message)
     return result;
 }
 
+/* What GetMessagePos and GetMessageTime answer until the next message is retrieved. */
+static void remember(GuiQueue *queue, const MSG *message)
+{
+    queue->last_pt = message->pt;
+    queue->last_time = message->time;
+}
+
 LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax)
 {
     GuiCall call;
@@ -451,6 +458,7 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
     }
 
     wait_message(&call, queue, &filter, &message);
+    remember(queue, &message);
 
     if (process_copy_out(lpMsg, &message, sizeof(message))) {
         result = message.message == WM_QUIT ? 0 : 1;
@@ -488,6 +496,7 @@ BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD 
     }
 
     if (look(&call, queue, &filter, (wRemoveMsg & PM_REMOVE) != 0, &message, &timed, &due)) {
+        remember(queue, &message);
         result = process_copy_out(lpMsg, &message, sizeof(message)) ? TRUE : FALSE;
     } else {
         notice_settled();
@@ -727,4 +736,41 @@ uint32_t user32_request_close(uint32_t pid)
     }
 
     return posted;
+}
+
+/* The pointer's screen position packed as two signed 16-bit halves, x low. */
+DWORD WINAPI u32_GetMessagePos(void)
+{
+    GuiCall call;
+    DWORD position = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiQueue *queue = caller_queue(&call, false);
+
+    if (queue != NULL) {
+        position = ((uint32_t) queue->last_pt.y << 16) | ((uint32_t) queue->last_pt.x & 0xFFFFU);
+    }
+
+    gui_gateway_leave(&call);
+
+    return position;
+}
+
+LONG WINAPI u32_GetMessageTime(void)
+{
+    GuiCall call;
+    LONG time = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiQueue *queue = caller_queue(&call, false);
+
+    if (queue != NULL) {
+        time = (LONG) queue->last_time;
+    }
+
+    gui_gateway_leave(&call);
+
+    return time;
 }

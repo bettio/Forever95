@@ -136,7 +136,8 @@ extern "C" {
     X(_lread, 12)                                                                                  \
     X(_lwrite, 12)                                                                                 \
     X(_llseek, 12)                                                                                 \
-    X(_lclose, 4)
+    X(_lclose, 4)                                                                                  \
+    X(GetCurrentProcessId, 0)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

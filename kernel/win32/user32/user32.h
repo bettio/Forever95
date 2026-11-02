@@ -150,7 +150,51 @@ extern "C" {
     X(GetDlgItemInt)                                                                               \
     X(SetDlgItemInt)                                                                               \
     X(IsDlgButtonChecked)                                                                          \
-    X(GetNextDlgTabItem)
+    X(GetNextDlgTabItem)                                                                           \
+    X(SetRectEmpty)                                                                                \
+    X(CopyRect)                                                                                    \
+    X(InflateRect)                                                                                 \
+    X(OffsetRect)                                                                                  \
+    X(IsRectEmpty)                                                                                 \
+    X(EqualRect)                                                                                   \
+    X(IntersectRect)                                                                               \
+    X(UnionRect)                                                                                   \
+    X(SubtractRect)                                                                                \
+    X(CharLowerA)                                                                                  \
+    X(CharUpperBuffA)                                                                              \
+    X(GetParent)                                                                                   \
+    X(IsChild)                                                                                     \
+    X(GetWindowTextLengthA)                                                                        \
+    X(FindWindowA)                                                                                 \
+    X(MapWindowPoints)                                                                             \
+    X(WindowFromPoint)                                                                             \
+    X(GetWindowThreadProcessId)                                                                    \
+    X(GetForegroundWindow)                                                                         \
+    X(SetActiveWindow)                                                                             \
+    X(BringWindowToTop)                                                                            \
+    X(EnumWindows)                                                                                 \
+    X(EnumChildWindows)                                                                            \
+    X(GetClassLongA)                                                                               \
+    X(SetClassLongA)                                                                               \
+    X(SetPropA)                                                                                    \
+    X(GetPropA)                                                                                    \
+    X(RemovePropA)                                                                                 \
+    X(GetWindowPlacement)                                                                          \
+    X(SetWindowPlacement)                                                                          \
+    X(GetMessagePos)                                                                               \
+    X(GetMessageTime)                                                                              \
+    X(CreateMenu)                                                                                  \
+    X(CreatePopupMenu)                                                                             \
+    X(AppendMenuA)                                                                                 \
+    X(InsertMenuA)                                                                                 \
+    X(ModifyMenuA)                                                                                 \
+    X(DeleteMenu)                                                                                  \
+    X(RemoveMenu)                                                                                  \
+    X(SetMenu)                                                                                     \
+    X(DrawMenuBar)                                                                                 \
+    X(IsMenu)                                                                                      \
+    X(GetMenuItemInfoA)                                                                            \
+    X(SetMenuDefaultItem)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -259,6 +303,52 @@ UINT WINAPI u32_GetDlgItemInt(DWORD hDlg, LONG nIDDlgItem, BOOL *lpTranslated, B
 BOOL WINAPI u32_SetDlgItemInt(DWORD hDlg, LONG nIDDlgItem, UINT uValue, BOOL bSigned);
 UINT WINAPI u32_IsDlgButtonChecked(DWORD hDlg, LONG nIDButton);
 DWORD WINAPI u32_GetNextDlgTabItem(DWORD hDlg, DWORD hCtl, BOOL bPrevious);
+BOOL WINAPI u32_SetRectEmpty(RECT *lprc);
+BOOL WINAPI u32_CopyRect(RECT *lprcDst, const RECT *lprcSrc);
+BOOL WINAPI u32_InflateRect(RECT *lprc, LONG dx, LONG dy);
+BOOL WINAPI u32_OffsetRect(RECT *lprc, LONG dx, LONG dy);
+BOOL WINAPI u32_IsRectEmpty(const RECT *lprc);
+BOOL WINAPI u32_EqualRect(const RECT *lprc1, const RECT *lprc2);
+BOOL WINAPI u32_IntersectRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcSrc2);
+BOOL WINAPI u32_UnionRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcSrc2);
+BOOL WINAPI u32_SubtractRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcSrc2);
+char *WINAPI u32_CharLowerA(char *lpsz);
+DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength);
+DWORD WINAPI u32_GetParent(DWORD hWnd);
+BOOL WINAPI u32_IsChild(DWORD hWndParent, DWORD hWnd);
+LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd);
+DWORD WINAPI u32_FindWindowA(const char *lpClassName, const char *lpWindowName);
+LONG WINAPI u32_MapWindowPoints(DWORD hWndFrom, DWORD hWndTo, POINT *lpPoints, DWORD cPoints);
+DWORD WINAPI u32_WindowFromPoint(LONG x, LONG y);
+DWORD WINAPI u32_GetWindowThreadProcessId(DWORD hWnd, DWORD *lpdwProcessId);
+DWORD WINAPI u32_GetForegroundWindow(void);
+DWORD WINAPI u32_SetActiveWindow(DWORD hWnd);
+BOOL WINAPI u32_BringWindowToTop(DWORD hWnd);
+BOOL WINAPI u32_EnumWindows(DWORD lpEnumFunc, LONG lParam);
+BOOL WINAPI u32_EnumChildWindows(DWORD hWndParent, DWORD lpEnumFunc, LONG lParam);
+DWORD WINAPI u32_GetClassLongA(DWORD hWnd, LONG nIndex);
+DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong);
+BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData);
+DWORD WINAPI u32_GetPropA(DWORD hWnd, const char *lpString);
+DWORD WINAPI u32_RemovePropA(DWORD hWnd, const char *lpString);
+BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl);
+BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl);
+DWORD WINAPI u32_GetMessagePos(void);
+LONG WINAPI u32_GetMessageTime(void);
+DWORD WINAPI u32_CreateMenu(void);
+DWORD WINAPI u32_CreatePopupMenu(void);
+BOOL WINAPI u32_AppendMenuA(DWORD hMenu, DWORD uFlags, DWORD uIDNewItem, const char *lpNewItem);
+BOOL WINAPI u32_InsertMenuA(DWORD hMenu, DWORD uPosition, DWORD uFlags, DWORD uIDNewItem,
+                            const char *lpNewItem);
+BOOL WINAPI u32_ModifyMenuA(DWORD hMnu, DWORD uPosition, DWORD uFlags, DWORD uIDNewItem,
+                            const char *lpNewItem);
+BOOL WINAPI u32_DeleteMenu(DWORD hMenu, DWORD uPosition, DWORD uFlags);
+BOOL WINAPI u32_RemoveMenu(DWORD hMenu, DWORD uPosition, DWORD uFlags);
+BOOL WINAPI u32_SetMenu(DWORD hWnd, DWORD hMenu);
+BOOL WINAPI u32_DrawMenuBar(DWORD hWnd);
+BOOL WINAPI u32_IsMenu(DWORD hMenu);
+BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MENUITEMINFOA *lpmii);
+BOOL WINAPI u32_SetMenuDefaultItem(DWORD hMenu, DWORD uItem, DWORD fByPos);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

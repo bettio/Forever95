@@ -32,3 +32,6 @@ GetMenuItemID@8
 GetMenuState@12
 GetMenuStringA@20
 EnableMenuItem@12
+EnumChildWindows@12
+SetPropA@12
+GetPropA@8

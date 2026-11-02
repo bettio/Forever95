@@ -48,6 +48,31 @@ typedef struct
 
 typedef struct
 {
+    uint32_t length;
+    uint32_t flags;
+    uint32_t showCmd;
+    POINT ptMinPosition;
+    POINT ptMaxPosition;
+    RECT rcNormalPosition;
+} WINDOWPLACEMENT;
+
+typedef struct
+{
+    uint32_t cbSize;
+    uint32_t fMask;
+    uint32_t fType;
+    uint32_t fState;
+    uint32_t wID;
+    uint32_t hSubMenu;
+    uint32_t hbmpChecked;
+    uint32_t hbmpUnchecked;
+    uint32_t dwItemData;
+    uint32_t dwTypeData;
+    uint32_t cch;
+} MENUITEMINFOA;
+
+typedef struct
+{
     uint32_t style;
     uint32_t lpfnWndProc;
     int32_t cbClsExtra;
@@ -146,6 +171,8 @@ typedef struct
 _Static_assert(sizeof(MSG) == 28, "MSG is 28 bytes");
 _Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
 _Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
+_Static_assert(sizeof(WINDOWPLACEMENT) == 44, "WINDOWPLACEMENT is 44 bytes");
+_Static_assert(sizeof(MENUITEMINFOA) == 44, "MENUITEMINFOA is 44 bytes");
 _Static_assert(offsetof(WNDCLASSA, lpszClassName) == 36, "the class name is last");
 _Static_assert(sizeof(WNDCLASSEXA) == 48, "WNDCLASSEXA is 48 bytes");
 _Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");

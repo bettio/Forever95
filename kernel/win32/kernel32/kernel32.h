@@ -114,6 +114,7 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
 void WINAPI k32_ExitThread(DWORD dwExitCode);
 
 DWORD WINAPI k32_GetCurrentThreadId(void);
+DWORD WINAPI k32_GetCurrentProcessId(void);
 
 BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
 

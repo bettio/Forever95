@@ -300,6 +300,9 @@ if(FOREVER95_GUI)
         kernel/win32/user32/metrics.c
         kernel/win32/user32/scroll.c
         kernel/win32/user32/scroll_track.c
+        kernel/win32/user32/rect.c
+        kernel/win32/user32/menu_edit.c
+        kernel/win32/user32/window_info.c
         kernel/win32/user32/window.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display

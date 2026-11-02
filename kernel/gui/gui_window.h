@@ -135,6 +135,11 @@ typedef struct GuiWindow
     uint32_t caption_pushed;
     /* Where a maximized window goes back to, in screen coordinates. */
     RECT restored;
+    /*
+     * Where the window was last put maximized, which GetWindowPlacement keeps
+     * telling once it has been (Q29BASE place); -1,-1 before.
+     */
+    POINT maximized_at;
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
     uint32_t edit_anchor;
     uint32_t edit_caret;

@@ -86,6 +86,9 @@ typedef struct GuiQueue
     uint32_t input_count;
     /* Input refused because the queue was full; the newest is what is lost. */
     uint32_t input_dropped;
+    /* Where the pointer was and when, for the last message the thread retrieved. */
+    POINT last_pt;
+    uint32_t last_time;
 } GuiQueue;
 
 /* What GetMessageA's last three arguments ask for; all zero asks for anything. */

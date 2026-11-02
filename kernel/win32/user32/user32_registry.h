@@ -161,7 +161,51 @@ extern "C" {
     X(GetDlgItemInt, 16)                                                                           \
     X(SetDlgItemInt, 16)                                                                           \
     X(IsDlgButtonChecked, 8)                                                                       \
-    X(GetNextDlgTabItem, 12)
+    X(GetNextDlgTabItem, 12)                                                                       \
+    X(SetRectEmpty, 4)                                                                             \
+    X(CopyRect, 8)                                                                                 \
+    X(InflateRect, 12)                                                                             \
+    X(OffsetRect, 12)                                                                              \
+    X(IsRectEmpty, 4)                                                                              \
+    X(EqualRect, 8)                                                                                \
+    X(IntersectRect, 12)                                                                           \
+    X(UnionRect, 12)                                                                               \
+    X(SubtractRect, 12)                                                                            \
+    X(CharLowerA, 4)                                                                               \
+    X(CharUpperBuffA, 8)                                                                           \
+    X(GetParent, 4)                                                                                \
+    X(IsChild, 8)                                                                                  \
+    X(GetWindowTextLengthA, 4)                                                                     \
+    X(FindWindowA, 8)                                                                              \
+    X(MapWindowPoints, 16)                                                                         \
+    X(WindowFromPoint, 8)                                                                          \
+    X(GetWindowThreadProcessId, 8)                                                                 \
+    X(GetForegroundWindow, 0)                                                                      \
+    X(SetActiveWindow, 4)                                                                          \
+    X(BringWindowToTop, 4)                                                                         \
+    X(EnumWindows, 8)                                                                              \
+    X(EnumChildWindows, 12)                                                                        \
+    X(GetClassLongA, 8)                                                                            \
+    X(SetClassLongA, 12)                                                                           \
+    X(SetPropA, 12)                                                                                \
+    X(GetPropA, 8)                                                                                 \
+    X(RemovePropA, 8)                                                                              \
+    X(GetWindowPlacement, 8)                                                                       \
+    X(SetWindowPlacement, 8)                                                                       \
+    X(GetMessagePos, 0)                                                                            \
+    X(GetMessageTime, 0)                                                                           \
+    X(CreateMenu, 0)                                                                               \
+    X(CreatePopupMenu, 0)                                                                          \
+    X(AppendMenuA, 16)                                                                             \
+    X(InsertMenuA, 20)                                                                             \
+    X(ModifyMenuA, 20)                                                                             \
+    X(DeleteMenu, 12)                                                                              \
+    X(RemoveMenu, 12)                                                                              \
+    X(SetMenu, 8)                                                                                  \
+    X(DrawMenuBar, 4)                                                                              \
+    X(IsMenu, 4)                                                                                   \
+    X(GetMenuItemInfoA, 16)                                                                        \
+    X(SetMenuDefaultItem, 12)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

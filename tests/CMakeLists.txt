@@ -6118,6 +6118,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_windows_end_dialog PASS"
             "CHECK: user_windows_queries PASS"
             "CHECK: user_windows_system_menu PASS"
+            "CHECK: user_windows_walk PASS"
             "CHECK: user_windows_owned PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

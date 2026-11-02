@@ -60,6 +60,7 @@ User32Desktop *user32_desktop(void)
         gui_gdi_init(&desktop.gdi);
         gui_resources_init(&desktop.resources);
         gui_menus_init(&desktop.menus);
+        gui_props_init(&desktop.props);
         user32_register_system_classes(&desktop.classes);
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
@@ -1026,6 +1027,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
     user32_clipboard_forget(hwnd);
+    gui_props_release_window(&state->props, hwnd);
     gui_window_free(&state->windows, hwnd);
 }
 
@@ -1317,6 +1319,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
     user32_clipboard_forget(hwnd);
+    gui_props_release_window(&user32_desktop()->props, hwnd);
     gui_window_free(&user32_desktop()->windows, hwnd);
 }
 
@@ -1523,6 +1526,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
         window->extra_size = GUI_WINDOW_EXTRA_SIZE;
     }
     window->instance = request->instance;
+    window->maximized_at = (POINT) {-1, -1};
     window->style = style;
     window->ex_style = gui_frame_ex_style(style, request->ex_style);
     window->window = placed;
@@ -1702,6 +1706,9 @@ void user32_release_process(uint32_t pid)
         if (window->owner_pid == pid && window->visible && !is_child(window)) {
             exposed[exposed_count++] = window->window;
         }
+        if (window->owner_pid == pid) {
+            gui_props_release_window(&state->props, window->hwnd);
+        }
     }
 
     gui_dc_release_owner(&state->dcs, pid);
@@ -1728,7 +1735,8 @@ uint32_t user32_live_objects(void)
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
            gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
            gui_resources_live(&state->resources) + gui_menu_live(&state->menus) +
-           user32_live_queues() + user32_memo_live() + user32_listbox_live();
+           user32_live_queues() + user32_memo_live() + user32_listbox_live() +
+           gui_props_count(&state->props);
 }
 
 /*
@@ -1986,7 +1994,7 @@ static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint3
      */
     memset(&position, 0, sizeof(position));
     position.hwnd = hwnd;
-    position.flags = flags;
+    position.flags = flags & ~USER32_SWP_SIZE_KEPT;
     if (told != NULL) {
         position.x = told->left;
         position.y = told->top;
@@ -2228,7 +2236,7 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
         return;
     }
 
-    if ((flags & SWP_NOSIZE) == 0 || reframed) {
+    if (((flags & (SWP_NOSIZE | USER32_SWP_SIZE_KEPT)) == 0) || reframed) {
         NCCALCSIZE_PARAMS sizes = {
             {as_placed(window, placed), as_placed(window, old), as_placed(window, old_client)}, 0};
 
@@ -2304,7 +2312,8 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
     RECT where = as_placed(window, window->window);
 
     send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where,
-                       changed_flags(flags, moved, sized, raised, old_client, window->client));
+                       changed_flags(flags & ~USER32_SWP_SIZE_KEPT, moved, sized, raised,
+                                     old_client, window->client));
 
     /* What is under the pointer may have changed, so it moves over it again (Q15NCWIN, reset). */
     user32_pointer_moved_under();
@@ -2827,9 +2836,6 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
 #define GWL_STYLE (-16)
 #define GWL_EXSTYLE (-20)
 #define GWL_USERDATA (-21)
-
-#define ERROR_INVALID_WINDOW_HANDLE 1400U
-#define ERROR_INVALID_INDEX 1413U
 
 /*
  * Where a GWL_ index is kept, or one of the window's extra bytes for an index

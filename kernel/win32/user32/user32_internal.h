@@ -22,6 +22,7 @@ extern "C" {
 #include "gui_input.h"
 #include "gui_keyboard.h"
 #include "gui_menu.h"
+#include "gui_prop.h"
 #include "gui_queue.h"
 #include "gui_resource.h"
 #include "gui_window.h"
@@ -42,6 +43,8 @@ typedef struct User32Desktop
     /* Icons and accelerator tables loaded from resources, and menus. */
     GuiResources resources;
     GuiMenus menus;
+    /* What programs hang on windows with SetPropA. */
+    GuiProps props;
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
@@ -236,6 +239,13 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd);
  */
 void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how);
 
+/*
+ * A flag of the window system's own, never passed to a program: the window
+ * keeps its size, so none is calculated, though it is asked with its size
+ * (Q29BASE place: SetWindowPlacement's move).
+ */
+#define USER32_SWP_SIZE_KEPT 0x80000000U
+
 /* Move, size or raise one of the caller's windows as SetWindowPos does, with SWP_* @p flags. */
 void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
 
@@ -358,6 +368,11 @@ void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t 
 
 /** @brief A maximized window back where it was, as SC_RESTORE and SW_RESTORE put it */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief Maximize a top-level window as its caption's button would
+ */
+void user32_maximize_window(const GuiCall *call, uint32_t hwnd);
 
 /* Let go of the capture, telling the window that held it. */
 void user32_release_capture(const GuiCall *call);

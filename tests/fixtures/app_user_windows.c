@@ -123,6 +123,11 @@ __declspec(dllimport) int __stdcall GetMenuStringA(void *hMenu, unsigned int uID
                                                    unsigned int uFlag);
 __declspec(dllimport) unsigned int __stdcall EnableMenuItem(void *hMenu, unsigned int uIDEnableItem,
                                                             unsigned int uEnable);
+__declspec(dllimport) int __stdcall EnumChildWindows(void *hWndParent,
+                                                     int(__stdcall *lpEnumFunc)(void *, long),
+                                                     long lParam);
+__declspec(dllimport) int __stdcall SetPropA(void *hWnd, const char *lpString, void *hData);
+__declspec(dllimport) void *__stdcall GetPropA(void *hWnd, const char *lpString);
 
 static void *window;
 static void *edit;
@@ -386,6 +391,48 @@ static int check_system_menu(void)
            GetMenuItemCount(menu) == -1 && GetSystemMenu(edit, 0) == 0;
 }
 
+static void *walked[3];
+static int walk_calls;
+static int walk_saw_last;
+
+static int __stdcall walk_proc(void *hwnd, long lparam)
+{
+    walk_calls++;
+    if (hwnd == walked[0]) {
+        DestroyWindow(walked[2]);
+    }
+    if (hwnd == walked[2]) {
+        walk_saw_last = 1;
+    }
+
+    return lparam == 0x77;
+}
+
+/*
+ * EnumChildWindows lists the children before it calls anyone: one destroyed
+ * by the callback before its turn is not called, and the walk still ends
+ * with TRUE. A property is the window's until it goes.
+ */
+static int check_walk(void)
+{
+    int index;
+    int answer;
+
+    for (index = 0; index < 3; index++) {
+        walked[index] = CreateWindowExA(0, "F95_WINDOWS", "w", WS_CHILD, 0, 0, 10, 10, window,
+                                        (void *) (0x200 + index), GetModuleHandleA(0), 0);
+    }
+    SetPropA(walked[1], "Walk", (void *) 5);
+    answer = EnumChildWindows(window, walk_proc, 0x77);
+
+    int kept = GetPropA(walked[1], "Walk") == (void *) 5;
+
+    DestroyWindow(walked[1]);
+
+    return walked[0] != 0 && walked[2] != 0 && answer == 1 && !walk_saw_last &&
+           !IsWindow(walked[2]) && walk_calls >= 2 && kept && GetPropA(walked[1], "Walk") == 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -440,6 +487,9 @@ void mainCRTStartup(void)
         }
         if (check_system_menu()) {
             bits |= APP_USER_WINDOWS_SYSTEM_MENU;
+        }
+        if (check_walk()) {
+            bits |= APP_USER_WINDOWS_WALK;
         }
         int owned_made = check_owned();
 
