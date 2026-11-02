@@ -226,6 +226,11 @@ static void test_filters(void)
     memset(&mine->update, 0, sizeof(mine->update));
     mine->visible = true;
     mine->frame_dirty = true;
+    mine->window = (RECT) {0, 0, 100, 100};
+    mine->client = mine->window;
+    host_expect("a frame owed by a window with none is no paint",
+                take(&anything, 0, &message) == 0);
+    mine->client = (RECT) {4, 23, 96, 96};
     host_expect("an uncovered frame alone is a paint",
                 take(&anything, 0, &message) == WM_PAINT && message.hwnd == mine->hwnd);
 }

@@ -52,7 +52,7 @@ static bool work_pending_anywhere(void)
 
     for (const GuiWindow *window = gui_window_next(windows, &cursor); window != NULL;
          window = gui_window_next(windows, &cursor)) {
-        if (gui_window_shown(windows, window) && gui_update_pending(window)) {
+        if (gui_window_shown(windows, window) && gui_paint_wanted(window)) {
             return true;
         }
     }
@@ -663,7 +663,8 @@ void user32_update_family(const GuiCall *call, uint32_t hwnd)
     uint32_t count = 0;
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && gui_window_shown(windows, window) && gui_update_pending(window)) {
+    /* A paint asked for with nothing to paint is sent too (Q30DRAW, rdw_internal_upd). */
+    if (window != NULL && gui_window_shown(windows, window) && gui_paint_wanted(window)) {
         user32_send(call, hwnd, WM_PAINT, 0, 0, NULL);
     }
 

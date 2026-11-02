@@ -383,6 +383,19 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define SWP_SHOWWINDOW 0x0040U
 #define SWP_HIDEWINDOW 0x0080U
 #define HWND_TOP 0U
+/* RedrawWindow's flags: what is made owed, what is taken away, which windows, and when. */
+#define RDW_INVALIDATE 0x0001U
+#define RDW_INTERNALPAINT 0x0002U
+#define RDW_ERASE 0x0004U
+#define RDW_VALIDATE 0x0008U
+#define RDW_NOINTERNALPAINT 0x0010U
+#define RDW_NOERASE 0x0020U
+#define RDW_NOCHILDREN 0x0040U
+#define RDW_ALLCHILDREN 0x0080U
+#define RDW_UPDATENOW 0x0100U
+#define RDW_ERASENOW 0x0200U
+#define RDW_FRAME 0x0400U
+#define RDW_NOFRAME 0x0800U
 #define WM_ENABLE 0x000AU
 #define WM_CANCELMODE 0x001FU
 #define WM_CHILDACTIVATE 0x0022U

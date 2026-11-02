@@ -888,6 +888,9 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         return on_set_font(call, hwnd, wparam, lparam);
     case WM_GETFONT:
         return box != NULL ? box->font : 0;
+    case WM_SETREDRAW:
+        /* A box keeps drawing as it changes (PROVISIONAL); it never hides for it. */
+        return 0;
     case WM_SIZE:
         fit(call, hwnd);
         return 0;

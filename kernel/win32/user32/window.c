@@ -61,6 +61,7 @@ User32Desktop *user32_desktop(void)
         gui_resources_init(&desktop.resources);
         gui_menus_init(&desktop.menus);
         gui_props_init(&desktop.props);
+        gui_defers_init(&desktop.defers);
         user32_register_system_classes(&desktop.classes);
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
@@ -256,10 +257,12 @@ static uint32_t window_above(const GuiWindow *window)
 }
 
 /*
- * An owner raised is taken up behind its own windows: each shown one above
- * it is told first, from the top, that it stays where it is, and the owner
- * goes behind the lowest of them (Q29BASE act_m, bring and place). The
- * answer is that lowest one, or 0 when none of them is above.
+ * An owner raised is taken up behind its own windows: each one above it is
+ * told first, from the top, that it stays where it is, and the owner goes
+ * behind the lowest of them (Q29BASE act_m, bring and place). A hidden one is
+ * told too, as one being destroyed is when its owner is activated in its
+ * place (Q30DRAW scr_uncover, Q31DLGX ind_destroy). The answer is that
+ * lowest one, or 0 when none of them is above.
  */
 static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
 {
@@ -277,7 +280,7 @@ static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
     for (uint32_t above = 0; above < depth; above++) {
         const GuiWindow *other = gui_window_at_depth(windows, above);
 
-        if (other != NULL && other->visible && gui_window_owns(windows, hwnd, other)) {
+        if (other != NULL && gui_window_owns(windows, hwnd, other)) {
             owned[count++] = other->hwnd;
         }
     }
@@ -539,14 +542,13 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
      */
     if (going != NULL && going->owner_hwnd == next) {
         /*
-         * One that stays, hidden, as an ended dialog does, moves with its
-         * owner and is told so first (Q28DLG, modal_ok); one being
-         * destroyed is not (Q24FIND, cancel).
+         * It moves with its owner and is told so first, whether it stays,
+         * hidden, as an ended dialog does (Q28DLG, modal_ok), or is being
+         * destroyed (Q31DLGX, ind_destroy; Q30DRAW, scr_uncover). Q24FIND's
+         * box, whose procedure is not the probe's, could not show it.
          */
-        if (!going->destroying) {
-            send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
-                            SWP_SHOWING_SECOND | SWP_NOACTIVATE);
-        }
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
+                        SWP_SHOWING_SECOND | SWP_NOACTIVATE);
         send_window_pos_behind(call, next, hwnd, SWP_SHOWING_SECOND);
     } else if (owner_tid_of(next) == call->context.tid) {
         const GuiWindow *leaving = user32_window(hwnd);
@@ -783,14 +785,51 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
  * (Q01CREAT). WM_QUERYNEWPALETTE comes from a palette display, which the
  * reference machine had; it is sent as it was, and DefWindowProcA ignores it.
  */
+static bool paints_later(const GuiWindow *window);
+
 /*
- * A child is shown in place: no activation and no palette, and its frame and
- * background are drawn now only when its parent can be seen, since otherwise
- * showing the parent draws them (PROVISIONAL until measured).
+ * The children of a window that clips them are drawn with it, frame and
+ * background, and theirs if they clip theirs too (Q30DRAW, show: p's q).
+ */
+static void repair_clipped_children(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t children[GUI_WINDOW_CAPACITY];
+    uint32_t count = 0;
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (window->style & WS_CLIPCHILDREN) == 0) {
+        return;
+    }
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            break;
+        }
+        if (child->visible) {
+            children[count++] = child->hwnd;
+        }
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        user32_repair_now(call, children[index]);
+        repair_clipped_children(call, children[index]);
+    }
+}
+static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, bool always_erase,
+                        bool later, User32Repairs *repairs);
+
+/*
+ * A child is shown in place: no activation and no palette. Under a parent
+ * on the screen that does not clip its children, the parent's background is
+ * drawn under it now and the child is drawn, frame and background, from its
+ * own next paint (Q31DLGX, defer_back and ind_control). Its size and place
+ * were told when it was made, so they are not told again (defer_back).
  */
 static void show_child(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
+    User32Repairs repairs = {.count = 0};
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
@@ -803,37 +842,72 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
 
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
-
     if (gui_window_shown(windows, window)) {
-        user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
-
-        window = user32_window(hwnd);
-        if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-            window = user32_window(hwnd);
-            if (window != NULL) {
-                window->update_erase = false;
-            }
-        }
+        draw_placed(call, hwnd, 1, false, paints_later(window), &repairs);
+        user32_repairs_run(call, &repairs);
     }
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN);
 
     window = user32_window(hwnd);
-    if (window == NULL) {
+    if (window == NULL || window->size_told) {
         return;
     }
 
     RECT client = as_placed(window, window->client);
     uint32_t size = pack(client.right - client.left, client.bottom - client.top);
 
+    window->size_told = true;
     user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
     user32_send(call, hwnd, WM_MOVE, 0, pack(client.left, client.top), NULL);
+}
+
+/* How many windows shown above a top-level one are not its own. */
+static uint32_t others_above(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t depth = gui_window_depth(windows, window);
+    uint32_t count = 0;
+
+    for (uint32_t above = 0; above < depth; above++) {
+        const GuiWindow *other = gui_window_at_depth(windows, above);
+
+        if (other != NULL && other->visible && !gui_window_owns(windows, window->hwnd, other)) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/*
+ * An owner taken up past other windows behind a window of its own that was
+ * shown is told where it went (Q30DRAW, scr_cover); one already right behind
+ * it is not (Q29BASE, popup).
+ */
+static void tell_owner_moved(const GuiCall *call, uint32_t hwnd, uint32_t owner_hwnd,
+                             uint32_t above_before)
+{
+    const GuiWindow *owner = user32_window(owner_hwnd);
+
+    if (owner == NULL || others_above(owner) >= above_before) {
+        return;
+    }
+
+    RECT where = as_placed(owner, owner->window);
+
+    send_window_pos_after(
+        call, owner_hwnd, WM_WINDOWPOSCHANGED, &where,
+        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE, hwnd);
 }
 
 static void show(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *shown = user32_window(hwnd);
+    uint32_t owner_hwnd = shown != NULL ? shown->owner_hwnd : 0;
+    const GuiWindow *owner = user32_window(owner_hwnd);
+    uint32_t owner_above = owner != NULL ? others_above(owner) : 0;
 
     if (shown != NULL && is_child(shown)) {
         show_child(call, hwnd);
@@ -913,8 +987,12 @@ static void show(const GuiCall *call, uint32_t hwnd)
             window->update_erase = false;
         }
     }
+    repair_clipped_children(call, hwnd);
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, shown_flags | (quiet & SWP_NOACTIVATE));
+    if (owner != NULL) {
+        tell_owner_moved(call, hwnd, owner_hwnd, owner_above);
+    }
 
     window = user32_window(hwnd);
     if (window == NULL || window->size_told) {
@@ -1203,13 +1281,15 @@ static void tell_size(const GuiCall *call, uint32_t hwnd)
 
 static void announce_child(const GuiCall *call, uint32_t hwnd)
 {
-    const GuiWindow *window = user32_window(hwnd);
+    GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL) {
         return;
     }
 
     RECT client = as_placed(window, window->client);
+
+    window->size_told = true;
 
     user32_send(call, hwnd, WM_SIZE, 0,
                 pack(client.right - client.left, client.bottom - client.top), NULL);
@@ -1783,6 +1863,7 @@ void user32_release_process(uint32_t pid)
     }
 
     gui_dc_release_owner(&state->dcs, pid);
+    gui_defers_release(&state->defers, pid);
     gui_gdi_release_owner(&state->gdi, pid);
     gui_resources_release_owner(&state->resources, pid);
     gui_menu_release_owner(&state->menus, pid);
@@ -1807,7 +1888,7 @@ uint32_t user32_live_objects(void)
            gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
            gui_resources_live(&state->resources) + gui_menu_live(&state->menus) +
            user32_live_queues() + user32_memo_live() + user32_listbox_live() +
-           gui_props_count(&state->props);
+           gui_props_count(&state->props) + gui_defers_live(&state->defers);
 }
 
 /*
@@ -2046,6 +2127,13 @@ static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
     }
 }
 
+void user32_carry_window(GuiWindow *window, int32_t dx, int32_t dy)
+{
+    window->window = gui_rect_offset(window->window, dx, dy);
+    window->client = gui_rect_offset(window->client, dx, dy);
+    carry_children(window, dx, dy);
+}
+
 /*
  * WM_WINDOWPOSCHANGING is the program's to change: what comes back is where
  * the window goes, but for what the flags hold still.
@@ -2280,20 +2368,96 @@ static bool below_shown(const GuiWindow *window)
     return false;
 }
 
-static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
-                              const RECT *told)
+/*
+ * A child whose parent does not clip its children is drawn from its own
+ * next paint, frame and background, while its parent's background is drawn
+ * under it now: Windows 95 repairs the parent of what it placed, and the
+ * children of a parent that clips them (Q31DLGX, defer_three, defer_back,
+ * ind_control).
+ */
+static bool paints_later(const GuiWindow *window)
 {
-    GuiWindows *windows = &user32_desktop()->windows;
-    GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *parent = user32_window(window->parent);
 
-    if (window == NULL) {
+    return parent != NULL && (parent->style & WS_CLIPCHILDREN) == 0;
+}
+
+/* What a child that paints later now covers is owed by its parent too, with an erase. */
+static void owe_parent(const GuiCall *call, const GuiWindow *window, RECT area,
+                       User32Repairs *repairs)
+{
+    GuiWindow *parent = user32_window(window->parent);
+
+    if (parent == NULL || gui_rect_is_empty(gui_rect_intersect(area, parent->client))) {
         return;
     }
 
-    uint32_t after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
+    user32_invalidate(parent, area, true, false);
+    if (parent->owner_tid == call->context.tid) {
+        user32_repairs_add(repairs, parent->hwnd);
+    } else {
+        user32_queue_changed(parent->owner_tid);
+    }
+}
 
-    placed = ask_placement(call, hwnd, placed, flags, told, after);
-    window = user32_window(hwnd);
+/*
+ * Placement in Windows 95's phases (ADR-133). SetWindowPos places one
+ * window, EndDeferWindowPos several, the same way: each is asked first
+ * (WM_WINDOWPOSCHANGING and WM_NCCALCSIZE), against where the windows were
+ * before any of it was made; then each is made, moved and drawn; then what
+ * they uncovered is repaired, once; then the first is activated if asked;
+ * then each is told (WM_WINDOWPOSCHANGED) where it went (Q31DLGX,
+ * defer_three, defer_merge and defer_raise).
+ */
+typedef enum
+{
+    PlaceMove,
+    PlaceShow,
+    PlaceHide,
+    PlaceRaise,
+    PlaceLower
+} place_kind_t;
+
+#define HWND_BOTTOM 1U
+
+typedef struct Placement
+{
+    uint32_t hwnd;
+    place_kind_t kind;
+    uint32_t flags;
+    /* Where the arguments put the window, in screen coordinates. */
+    RECT placed;
+    /* The arguments themselves, as WM_WINDOWPOSCHANGING is told them, when there are any. */
+    RECT told;
+    bool has_told;
+    /* Worked out when the placement is asked: whether it goes on, and what it changes. */
+    bool live;
+    uint32_t after;
+    RECT old_client;
+    bool moved;
+    bool sized;
+    bool raised;
+    bool reframed;
+} Placement;
+
+/*
+ * WM_WINDOWPOSCHANGING and what follows it for a move or a resize: nothing
+ * more when nothing would change; WM_NCCALCSIZE when the size changes or the
+ * frame did (Q09EXPOS, Q15NCWIN).
+ */
+static void ask_move(const GuiCall *call, Placement *placement)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t hwnd = placement->hwnd;
+    uint32_t flags = placement->flags;
+
+    placement->after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
+    placement->placed =
+        ask_placement(call, hwnd, placement->placed, flags,
+                      placement->has_told ? &placement->told : NULL, placement->after);
+
+    GuiWindow *window = user32_window(hwnd);
+
     if (window == NULL) {
         return;
     }
@@ -2307,35 +2471,154 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
         }
     }
 
+    RECT placed = placement->placed;
+    RECT old = window->window;
+
+    placement->old_client = window->client;
+    placement->moved = old.left != placed.left || old.top != placed.top;
+    placement->sized = old.right - old.left != placed.right - placed.left ||
+                       old.bottom - old.top != placed.bottom - placed.top;
+    /* A child comes up among its siblings, unless it is the first of them (Q29BASE bring). */
+    placement->raised =
+        (flags & SWP_NOZORDER) == 0 &&
+        (is_child(window)
+             ? gui_window_child_at(windows, gui_window_parent(windows, window), 0) != window
+             : below_shown(window));
+    placement->reframed = (flags & SWP_FRAMECHANGED) != 0;
+
+    if (!placement->moved && !placement->sized && !placement->raised && !placement->reframed) {
+        return;
+    }
+
+    /*
+     * Only a size that changes, or a frame, is calculated: a move that keeps
+     * the size asks for none, whatever its flags (Q30DRAW, scr_children_out).
+     */
+    if (placement->sized || placement->reframed) {
+        NCCALCSIZE_PARAMS sizes = {{as_placed(window, placed), as_placed(window, old),
+                                    as_placed(window, placement->old_client)},
+                                   0};
+
+        user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
+    }
+
+    placement->live = user32_window(hwnd) != NULL;
+}
+
+/*
+ * A raise with no other change asks after telling the window's own windows
+ * above it; under its own windows only, it is where it goes already, and is
+ * told nothing more (Q29BASE bring).
+ */
+static void ask_raise(const GuiCall *call, Placement *placement)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    placement->after = tell_owned_above(call, placement->hwnd);
+    send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGING, NULL, placement->flags,
+                          placement->after);
+
+    const GuiWindow *window = user32_window(placement->hwnd);
+
+    placement->live =
+        window != NULL && gui_window_depth(windows, window) != 0 && below_shown(window);
+}
+
+/* A window put under the others, unless it is there already (Q31DLGX, small_switch_n). */
+static void ask_lower(const GuiCall *call, Placement *placement)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    placement->after = HWND_BOTTOM;
+    send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGING, NULL, placement->flags,
+                          HWND_BOTTOM);
+
+    const GuiWindow *window = user32_window(placement->hwnd);
+
+    placement->live = window != NULL &&
+                      gui_window_at_depth(windows, gui_window_depth(windows, window) + 1) != NULL;
+}
+
+static void ask_placed(const GuiCall *call, Placement *placement)
+{
+    placement->live = false;
+    if (placement->kind == PlaceMove) {
+        ask_move(call, placement);
+    } else if (placement->kind == PlaceRaise) {
+        ask_raise(call, placement);
+    } else if (placement->kind == PlaceLower) {
+        ask_lower(call, placement);
+    } else {
+        send_window_pos(call, placement->hwnd, WM_WINDOWPOSCHANGING, false, placement->flags);
+        placement->live = user32_window(placement->hwnd) != NULL;
+    }
+}
+
+/*
+ * The frame and background of a window placed, drawn now, or later by a
+ * child that paints later. A window moved or resized is erased even with no
+ * client to erase (Q15NCWIN, size_corner); one shown or raised only when it
+ * owes it.
+ */
+static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, bool always_erase,
+                        bool later, User32Repairs *repairs)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+    if (later) {
+        /* A placement owes a frame by region, however much of the client it invalidated. */
+        if (region == 1) {
+            window->frame_whole = true;
+        } else {
+            window->frame_whole = false;
+            window->frame_dirty = true;
+        }
+        if (!gui_rect_is_empty(window->update)) {
+            owe_parent(call, window,
+                       gui_rect_offset(window->update, window->client.left, window->client.top),
+                       repairs);
+        }
+        return;
+    }
+
+    window->frame_dirty = false;
+    user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
+
+    window = user32_window(hwnd);
+    if (window != NULL && (always_erase || window->update_erase) && user32_erase(call, hwnd)) {
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
+    }
+}
+
+/*
+ * A window that keeps its size takes its pixels along; one that changes
+ * size or frame is drawn again, now when it is redrawn and otherwise from
+ * its next paint. The geometry is the placement's, made from wherever the
+ * window is now, an earlier placement of it included.
+ */
+static void make_move(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t hwnd = placement->hwnd;
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    RECT placed = placement->placed;
     RECT old = window->window;
     RECT old_client = window->client;
     bool moved = old.left != placed.left || old.top != placed.top;
     bool sized = old.right - old.left != placed.right - placed.left ||
                  old.bottom - old.top != placed.bottom - placed.top;
-    /* A child comes up among its siblings, unless it is the first of them (Q29BASE bring). */
-    bool raised =
-        (flags & SWP_NOZORDER) == 0 &&
-        (is_child(window)
-             ? gui_window_child_at(windows, gui_window_parent(windows, window), 0) != window
-             : below_shown(window));
-    bool reframed = (flags & SWP_FRAMECHANGED) != 0;
-
-    if (!moved && !sized && !raised && !reframed) {
-        return;
-    }
-
-    if (((flags & (SWP_NOSIZE | USER32_SWP_SIZE_KEPT)) == 0) || reframed) {
-        NCCALCSIZE_PARAMS sizes = {
-            {as_placed(window, placed), as_placed(window, old), as_placed(window, old_client)}, 0};
-
-        user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
-    }
-
-    window = user32_window(hwnd);
-    if (window == NULL) {
-        return;
-    }
-
+    bool reframed = placement->reframed;
     bool was_shown = gui_window_shown(windows, window);
     GuiRegion shown_before;
 
@@ -2346,98 +2629,84 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
     carry_children(window, window->client.left - old_client.left,
                    window->client.top - old_client.top);
     clip_update(window);
-    if (raised) {
+    if (placement->raised) {
         gui_window_raise(windows, window);
     }
 
-    if (gui_window_shown(windows, window)) {
-        bool redraw = (flags & SWP_NOREDRAW) == 0;
-
-        if (!sized && !reframed && was_shown) {
-            carry_bits(window, old, &shown_before);
-        } else if (redraw) {
-            /*
-             * SWP_NOREDRAW leaves nothing to paint at all (Q19DRAW,
-             * swp_noredraw). Otherwise a window that moved too, or whose
-             * class redraws on a change of size, is painted again whole;
-             * any other only where its client grew, and its frame by part.
-             * A frame changed in place, as a scroll bar shown or hidden
-             * changes it, owes the client only what it gained, and its frame
-             * is told by region (Q23SCROL).
-             */
-            bool in_place = reframed && !moved && !sized;
-            bool whole = (reframed && !in_place) || redraws_whole(window, old_client);
-            bool whole_frame = whole && !in_place;
-
-            /*
-             * Its children's pixels go along with the client: they are not
-             * painted again (Q29BASE menu_make and place).
-             */
-            if (whole) {
-                user32_invalidate(window, window->window, true, false);
-            } else {
-                invalidate_gained(window, old_client);
-            }
-            window->frame_dirty = false;
-            user32_send(call, hwnd, WM_NCPAINT, whole_frame ? 1 : USER32_NCPAINT_PART_REGION, 0,
-                        NULL);
-
-            window = user32_window(hwnd);
-            if (window != NULL && user32_erase(call, hwnd)) {
-                window = user32_window(hwnd);
-                if (window != NULL) {
-                    window->update_erase = false;
-                }
-            }
-
-            /*
-             * Drawn whole only because its client moved, it keeps its pixels
-             * with the client and owes a paint only where it grew (Q29BASE
-             * place, unplace and menu_make).
-             */
-            if (window != NULL && whole && !class_redraws(window, old_client)) {
-                window->update = (RECT) {0, 0, 0, 0};
-                invalidate_gained_erasing(window, old_client, false);
-            }
-        }
-
-        if (moved || sized) {
-            user32_uncover(call, old, hwnd);
-        }
-    }
-
-    window = user32_window(hwnd);
-    if (window == NULL) {
+    if (!gui_window_shown(windows, window)) {
         return;
     }
 
-    RECT where = as_placed(window, window->window);
+    if (!sized && !reframed && was_shown) {
+        carry_bits(window, old, &shown_before);
+    } else if ((placement->flags & SWP_NOREDRAW) == 0) {
+        /*
+         * SWP_NOREDRAW leaves nothing to paint at all (Q19DRAW,
+         * swp_noredraw). Otherwise a window that moved too, or whose class
+         * redraws on a change of size, is painted again whole; any other only
+         * where its client grew, and its frame by part. A frame changed in
+         * place, as a scroll bar shown or hidden changes it, owes the client
+         * only what it gained, and its frame is told by region (Q23SCROL).
+         */
+        bool in_place = reframed && !moved && !sized;
+        bool whole = (reframed && !in_place) || redraws_whole(window, old_client);
+        bool whole_frame = whole && !in_place;
+        /*
+         * A frame changed in place is drawn now, a child's too: a list box
+         * whose bar came leaves nothing to paint (Q28DLG, list_fill).
+         */
+        bool later = paints_later(window) && !in_place;
 
-    send_window_pos_after(call, hwnd, WM_WINDOWPOSCHANGED, &where,
-                          changed_flags(flags & ~USER32_SWP_SIZE_KEPT, moved, sized, raised,
-                                        old_client, window->client),
-                          after);
+        /*
+         * Its children's pixels go along with the client: they are not
+         * painted again (Q29BASE menu_make and place).
+         */
+        if (whole) {
+            user32_invalidate(window, window->window, true, false);
+        } else {
+            invalidate_gained(window, old_client);
+        }
+        draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, true, later,
+                    repairs);
 
-    /* What is under the pointer may have changed, so it moves over it again (Q15NCWIN, reset). */
-    user32_pointer_moved_under();
+        /*
+         * Drawn whole only because its client moved, it keeps its pixels
+         * with the client and owes a paint only where it grew (Q29BASE
+         * place, unplace and menu_make).
+         */
+        window = user32_window(hwnd);
+        if (window != NULL && whole && !later && !class_redraws(window, old_client)) {
+            window->update = (RECT) {0, 0, 0, 0};
+            invalidate_gained_erasing(window, old_client, false);
+        }
+    }
+
+    /*
+     * Only what the window left is uncovered: where it is now is its own
+     * (Q30DRAW, scr_children_out: a child moved down a little leaves its
+     * parent owing the strip above it alone).
+     */
+    if (moved || sized) {
+        GuiRegion left_behind;
+
+        window = user32_window(hwnd);
+        gui_region_init(&left_behind, old);
+        if (window != NULL) {
+            gui_region_subtract(&left_behind, window->window);
+        }
+        for (uint32_t index = 0; index < left_behind.count; index++) {
+            user32_uncover_into(call, left_behind.rects[index], hwnd, repairs);
+        }
+    }
 }
 
-/*
- * SetWindowPos's raise with no other change: what the window had covered of
- * it is drawn now, frame and background, and painted from its next WM_PAINT
- * (Q19DRAW, swp_top_noact and swp_top).
- */
-static void raise_placed(const GuiCall *call, uint32_t hwnd, uint32_t flags)
+/* What the window had covered of it is drawn now, frame and background (Q19DRAW, swp_top). */
+static void make_raise(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    uint32_t after = tell_owned_above(call, hwnd);
+    GuiWindow *window = user32_window(placement->hwnd);
 
-    send_window_pos_after(call, hwnd, WM_WINDOWPOSCHANGING, NULL, flags, after);
-
-    GuiWindow *window = user32_window(hwnd);
-
-    /* Under its own windows only, it is where it goes already (Q29BASE bring). */
-    if (window == NULL || gui_window_depth(windows, window) == 0 || !below_shown(window)) {
+    if (window == NULL) {
         return;
     }
 
@@ -2446,120 +2715,288 @@ static void raise_placed(const GuiCall *call, uint32_t hwnd, uint32_t flags)
     gui_window_raise(windows, window);
     if (!gui_rect_is_empty(covered) && gui_window_shown(windows, window)) {
         user32_invalidate(window, covered, true, true);
-        window->frame_dirty = false;
-        user32_send(call, hwnd, WM_NCPAINT, USER32_NCPAINT_PART_REGION, 0, NULL);
-
-        window = user32_window(hwnd);
-        if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-            window = user32_window(hwnd);
-            if (window != NULL) {
-                window->update_erase = false;
-            }
-        }
+        draw_placed(call, placement->hwnd, USER32_NCPAINT_PART_REGION, false, paints_later(window),
+                    repairs);
     }
-
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true,
-                    flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE);
-    user32_pointer_moved_under();
 }
 
-/*
- * SetWindowPos's SWP_SHOWWINDOW and SWP_HIDEWINDOW: no WM_SHOWWINDOW and no
- * change of the foreground, unlike ShowWindow (Q19DRAW, swp_show and
- * swp_hide). A window shown has its frame and background drawn now; one
- * hidden has what it uncovered repainted.
- */
-static void show_placed(const GuiCall *call, uint32_t hwnd, uint32_t flags, bool visible)
+/* What the windows now above it covered of it is theirs to paint. */
+static void make_lower(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
 {
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, flags);
-
-    GuiWindow *window = user32_window(hwnd);
+    GuiWindow *window = user32_window(placement->hwnd);
+    GuiRegion before;
+    GuiRegion now;
 
     if (window == NULL) {
         return;
     }
 
-    window->visible = visible;
-    if (visible) {
-        user32_invalidate(window, window->window, true, true);
-        window->frame_dirty = false;
-        user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
-
-        window = user32_window(hwnd);
-        if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-            window = user32_window(hwnd);
-            if (window != NULL) {
-                window->update_erase = false;
-            }
-        }
-    } else {
-        user32_uncover(call, window->window, hwnd);
+    user32_visible(window, window->window, &before);
+    gui_window_lower(&user32_desktop()->windows, window);
+    user32_visible(window, window->window, &now);
+    for (uint32_t index = 0; index < now.count; index++) {
+        gui_region_subtract(&before, now.rects[index]);
     }
-
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true,
-                    flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE);
-    user32_pointer_moved_under();
+    for (uint32_t index = 0; index < before.count; index++) {
+        user32_uncover_into(call, before.rects[index], 0, repairs);
+    }
 }
 
 /*
- * Only the top of the order is known as a place to put a window: any other
- * hWndInsertAfter leaves the order alone (PROVISIONAL). A window raised
- * without SWP_NOACTIVATE is activated if it is not already.
+ * SWP_SHOWWINDOW and SWP_HIDEWINDOW: no WM_SHOWWINDOW and no change of the
+ * foreground, unlike ShowWindow (Q19DRAW, swp_show and swp_hide). A window
+ * shown has its frame and background drawn; one hidden has what it
+ * uncovered repainted.
  */
+static void make_shown(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+{
+    GuiWindow *window = user32_window(placement->hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    window->visible = placement->kind == PlaceShow;
+    if (window->visible) {
+        user32_invalidate(window, window->window, true, true);
+        draw_placed(call, placement->hwnd, 1, false, paints_later(window), repairs);
+    } else {
+        user32_uncover_into(call, window->window, placement->hwnd, repairs);
+    }
+}
+
+static void tell_placed(const GuiCall *call, const Placement *placement)
+{
+    const GuiWindow *window = user32_window(placement->hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    if (placement->kind == PlaceLower) {
+        RECT where = as_placed(window, window->window);
+
+        send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where,
+                              placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE, HWND_BOTTOM);
+        return;
+    }
+    if (placement->kind != PlaceMove) {
+        send_window_pos(call, placement->hwnd, WM_WINDOWPOSCHANGED, true,
+                        placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE);
+        return;
+    }
+
+    /*
+     * Each is told where its own placement put it and what that changed,
+     * though a later one may have moved it again; WM_MOVE and WM_SIZE then
+     * say where it is (Q31DLGX, defer_merge).
+     */
+    RECT where = as_placed(window, placement->placed);
+
+    send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where,
+                          changed_flags(placement->flags & ~USER32_SWP_SIZE_KEPT, placement->moved,
+                                        placement->sized, placement->raised, placement->old_client,
+                                        user32_client_of(window, placement->placed)),
+                          placement->after);
+}
+
+/*
+ * The placements made in their phases. The first that may activate its
+ * window does so once all of them are made, before any is told (Q31DLGX,
+ * defer_raise). What is under the pointer may have changed, so it moves over
+ * it again (Q15NCWIN, reset).
+ */
+static void place_all(const GuiCall *call, Placement *placements, uint32_t count, uint32_t activate)
+{
+    User32Repairs repairs = {.count = 0};
+    bool made = false;
+
+    for (uint32_t index = 0; index < count; index++) {
+        ask_placed(call, &placements[index]);
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        const Placement *placement = &placements[index];
+
+        if (!placement->live) {
+            continue;
+        }
+        made = true;
+        if (placement->kind == PlaceMove) {
+            make_move(call, placement, &repairs);
+        } else if (placement->kind == PlaceRaise) {
+            make_raise(call, placement, &repairs);
+        } else if (placement->kind == PlaceLower) {
+            make_lower(call, placement, &repairs);
+        } else {
+            make_shown(call, placement, &repairs);
+        }
+    }
+    user32_repairs_run(call, &repairs);
+
+    if (activate != 0 && user32_window(activate) != NULL) {
+        user32_activate(call, activate, WA_ACTIVE);
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        if (placements[index].live) {
+            tell_placed(call, &placements[index]);
+        }
+    }
+
+    if (made) {
+        user32_pointer_moved_under();
+    }
+}
+
+static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
+                              const RECT *told)
+{
+    Placement placement = {
+        .hwnd = hwnd,
+        .kind = PlaceMove,
+        .flags = flags,
+        .placed = placed,
+        .told = told != NULL ? *told : (RECT) {0, 0, 0, 0},
+        .has_told = told != NULL,
+    };
+
+    place_all(call, &placement, 1, 0);
+}
+
+/*
+ * What SetWindowPos makes of its arguments: a show, a hide, a raise or a
+ * lowering with no other change, or a move. Only the top of the order, and
+ * its bottom for a top-level window that does not move, are known as places
+ * to put a window: any other hWndInsertAfter leaves the order alone
+ * (PROVISIONAL).
+ */
+static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx,
+                         LONG cy, DWORD uFlags, Placement *out)
+{
+    bool bottom = hWndInsertAfter == HWND_BOTTOM && window->parent == 0 &&
+                  (uFlags & (SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER)) == (SWP_NOMOVE | SWP_NOSIZE);
+    uint32_t flags = hWndInsertAfter == HWND_TOP || bottom ? uFlags : uFlags | SWP_NOZORDER;
+    const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
+    bool child = parent != NULL;
+    RECT placed = window->window;
+
+    if ((flags & SWP_NOMOVE) == 0) {
+        RECT asked = {X, Y, X, Y};
+
+        if (parent != NULL) {
+            asked = gui_rect_offset(asked, parent->client.left, parent->client.top);
+        }
+        placed = gui_rect_offset(placed, asked.left - placed.left, asked.top - placed.top);
+    }
+    if ((flags & SWP_NOSIZE) == 0) {
+        placed.right = placed.left + cx;
+        placed.bottom = placed.top + cy;
+    }
+
+    bool geometry = (flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE);
+
+    *out = (Placement) {
+        .hwnd = window->hwnd,
+        .kind = PlaceMove,
+        .flags = flags & ~(uint32_t) (SWP_SHOWWINDOW | SWP_HIDEWINDOW),
+        .placed = placed,
+        .told = {X, Y, X + cx, Y + cy},
+        .has_told = true,
+    };
+    if ((flags & SWP_HIDEWINDOW) != 0 && window->visible) {
+        out->kind = PlaceHide;
+        out->flags = flags;
+    } else if ((flags & SWP_SHOWWINDOW) != 0 && !window->visible) {
+        out->kind = PlaceShow;
+        out->flags = flags;
+    } else if (bottom) {
+        out->kind = PlaceLower;
+        out->flags = flags;
+    } else if (!geometry && (flags & SWP_NOZORDER) == 0 && !child) {
+        out->kind = PlaceRaise;
+        out->flags = flags;
+    }
+
+    /* A window raised without SWP_NOACTIVATE is activated if it is not already. */
+    return !child && !bottom && (flags & (SWP_NOACTIVATE | SWP_NOZORDER)) == 0;
+}
+
+BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y,
+                           LONG cx, LONG cy, DWORD uFlags)
+{
+    const GuiWindow *window = user32_window(hWnd);
+    Placement placement;
+
+    if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
+        return FALSE;
+    }
+
+    bool activates = placement_of(window, hWndInsertAfter, X, Y, cx, cy, uFlags, &placement);
+
+    place_all(call, &placement, 1, activates ? hWnd : 0);
+
+    return TRUE;
+}
+
+/*
+ * Room for each open deferral's placements, kept beside its record and off
+ * the kernel's stack: a window's WM_SIZE may end a deferral of its own while
+ * another is being made.
+ */
+static Placement deferred_room[GUI_DEFER_CAPACITY][GUI_DEFER_ENTRIES];
+
+/*
+ * EndDeferWindowPos's placements, worked out as SetWindowPos's: the windows
+ * must share a parent, or the deferral answers TRUE having done nothing
+ * (Q31DLGX, defer_mixed).
+ */
+void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferEntry *entries,
+                           uint32_t count)
+{
+    Placement *placements = deferred_room[record % GUI_DEFER_CAPACITY];
+    uint32_t activate = 0;
+    uint32_t parent = 0;
+
+    if (count > GUI_DEFER_ENTRIES) {
+        count = GUI_DEFER_ENTRIES;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        const GuiWindow *window = user32_window(entries[index].hwnd);
+
+        if (window == NULL || window->owner_tid != call->context.tid || window->destroying ||
+            (index != 0 && window->parent != parent)) {
+            return;
+        }
+        parent = window->parent;
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        const GuiDeferEntry *entry = &entries[index];
+        const GuiWindow *window = user32_window(entry->hwnd);
+        bool activates = placement_of(window, entry->after, entry->x, entry->y, entry->cx,
+                                      entry->cy, entry->flags, &placements[index]);
+
+        if (activates && activate == 0) {
+            activate = entry->hwnd;
+        }
+    }
+
+    place_all(call, placements, count, activate);
+}
+
 BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx, LONG cy,
                              DWORD uFlags)
 {
     GuiCall call;
-    BOOL placed_ok = FALSE;
 
     gui_gateway_enter(&call, GuiOpMoveWindow);
 
-    const GuiWindow *window = user32_window(hWnd);
-
-    if (window != NULL && window->owner_tid == call.context.tid && !window->destroying) {
-        uint32_t flags = hWndInsertAfter == HWND_TOP ? uFlags : uFlags | SWP_NOZORDER;
-        const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
-        bool child = parent != NULL;
-        RECT placed = window->window;
-
-        if ((flags & SWP_NOMOVE) == 0) {
-            RECT asked = {X, Y, X, Y};
-
-            if (parent != NULL) {
-                asked = gui_rect_offset(asked, parent->client.left, parent->client.top);
-            }
-            placed = gui_rect_offset(placed, asked.left - placed.left, asked.top - placed.top);
-        }
-        if ((flags & SWP_NOSIZE) == 0) {
-            placed.right = placed.left + cx;
-            placed.bottom = placed.top + cy;
-        }
-
-        bool geometry = (flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE);
-
-        if ((flags & SWP_HIDEWINDOW) != 0 && window->visible) {
-            show_placed(&call, hWnd, flags, false);
-        } else if ((flags & SWP_SHOWWINDOW) != 0 && !window->visible) {
-            show_placed(&call, hWnd, flags, true);
-        } else if (!geometry && (flags & SWP_NOZORDER) == 0 && !child) {
-            raise_placed(&call, hWnd, flags);
-        } else {
-            RECT told = {X, Y, X + cx, Y + cy};
-
-            place_window_told(&call, hWnd, placed,
-                              flags & ~(uint32_t) (SWP_SHOWWINDOW | SWP_HIDEWINDOW), &told);
-        }
-
-        window = user32_window(hWnd);
-        if (window != NULL && !child && (flags & (SWP_NOACTIVATE | SWP_NOZORDER)) == 0) {
-            user32_activate(&call, hWnd, WA_ACTIVE);
-        }
-        placed_ok = TRUE;
-    }
+    BOOL placed = user32_set_window_pos(&call, hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 
     gui_gateway_leave(&call);
 
-    return placed_ok;
+    return placed;
 }
 
 /*
@@ -2854,6 +3291,15 @@ BOOL WINAPI u32_GetUpdateRect(DWORD hWnd, RECT *lpRect, BOOL bErase)
         result = gui_update_pending(window) ? TRUE : FALSE;
         if (result) {
             update = window->update;
+        }
+        /*
+         * A frame owed and nothing of the client is a region round the
+         * client, whose box cut to the client is all of it (Q30DRAW,
+         * rdw_frame_val).
+         */
+        if (result && gui_rect_is_empty(update) && (window->frame_whole || window->frame_dirty)) {
+            update = (RECT) {0, 0, window->client.right - window->client.left,
+                             window->client.bottom - window->client.top};
         }
         if (lpRect != NULL && !process_copy_out(lpRect, &update, sizeof(update))) {
             result = FALSE;

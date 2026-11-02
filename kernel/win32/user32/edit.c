@@ -701,6 +701,9 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_PAINT:
         paint(call, hwnd);
         return 1;
+    case WM_SETREDRAW:
+        /* A box keeps drawing as it changes (PROVISIONAL); it never hides for it. */
+        return 0;
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     }

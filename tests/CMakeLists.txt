@@ -5336,6 +5336,52 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # DrawTextA, the outlines, carets, RedrawWindow, ValidateRect,
+    # WM_SETREDRAW and ScrollWindowEx (Q30DRAW). Replaced, as the reference
+    # machine's: its console above every window (after=, ACTIVATEAPP's
+    # thread); its 16-colour screen, where an inverted button face reads
+    # 808080 and an inverted blue olive (the display line, the button-face
+    # figures and carets); its taskbar, which hides the bottom 14 rows of
+    # window s's client, so a scroll's uncovered strip and the paints that
+    # follow stop above it there; DrawFocusRect's answer, a handle of its
+    # own; the brushes' handles; and the System font's widths, average and
+    # underline row (the tab lines are held in 8-pixel units on both sides).
+    # Left out: the palette (WM_QUERYNEWPALETTE) and the grid's last row,
+    # which on the reference machine lies under the taskbar.
+    forever95_add_w95t_test(Q30DRAW
+        "2d5e12b536b52f76bc4e7f6e543c972e5afe3ed127f5f93fbb77800bf2791ec3"
+        UNINDEX
+        REPLACE "show|S|WINDOWPOSCHANGING|s|after=other" "show|S|WINDOWPOSCHANGING|s|after=null"
+                "show|S|WINDOWPOSCHANGED|s|after=other" "show|S|WINDOWPOSCHANGED|s|after=null"
+                "show|S|WINDOWPOSCHANGING|m|after=other" "show|S|WINDOWPOSCHANGING|m|after=null"
+                "show|S|WINDOWPOSCHANGED|m|after=other" "show|S|WINDOWPOSCHANGED|m|after=null"
+                "show|S|WINDOWPOSCHANGING|p|after=other" "show|S|WINDOWPOSCHANGING|p|after=null"
+                "show|S|WINDOWPOSCHANGED|p|after=other" "show|S|WINDOWPOSCHANGED|p|after=null"
+                "scr_cover|D|WINDOWPOSCHANGING|w|after=other" "scr_cover|D|WINDOWPOSCHANGING|w|after=null"
+                "scr_cover|D|WINDOWPOSCHANGED|w|after=other" "scr_cover|D|WINDOWPOSCHANGED|w|after=null"
+                "end|D|WINDOWPOSCHANGING|m|after=other" "end|D|WINDOWPOSCHANGING|m|after=null"
+                "end|D|WINDOWPOSCHANGED|m|after=other" "end|D|WINDOWPOSCHANGED|m|after=null"
+                "scr_uncover|D|WINDOWPOSCHANGING|w|after=other" "scr_uncover|D|WINDOWPOSCHANGING|w|after=null"
+                "scr_uncover|D|WINDOWPOSCHANGED|w|after=other" "scr_uncover|D|WINDOWPOSCHANGED|w|after=null"
+                "|l=tid" "|l=0" "upd=0,99,292,109" "upd=0,113,292,123"
+                "urc=0,99,292,109" "urc=0,113,292,123" "0,89,292,109" "0,103,292,123"
+                "rc=0,99,292,109" "rc=0,113,292,123" "292,109" "292,123"
+                "ilead=3|elead=0|ave=7" "ilead=4|elead=0|ave=6"
+                "bits=1|planes=4" "bits=32|planes=1"
+                "f=tab|r=16|dl=0|dt=0|dw=8|" "f=tab|r=16|dl=0|dt=0|dw=16|"
+                "f=tab_two|r=16|dl=0|dt=0|dw=16|" "f=tab_two|r=16|dl=0|dt=0|dw=32|"
+                "f=prefix|found=1|row=14" "f=prefix|found=1|row=10"
+                "tabstop|drawn=1|d=4" "tabstop|drawn=1|d=8" "|r=1550|" "|r=1|" "|r2=1550|" "|r2=1|"
+                "t=SSSGSGSGSGSGSS|m=SSGSSSSSSSSSSS|b=SSGSGSGSGSGSSS|r2=1|back=1" "t=SSS?S?S?S?S?SS|m=SS?SSSSSSSSSSS|b=SS?S?S?S?S?SSS|r2=1|back=1|q=0x003F3F3F"
+                "t=SSGGGGGGGGGGSS|m=SSGGGGGGGGGGSS|b=SSGGGGGGGGGGSS|r2=1|back=1" "t=SS??????????SS|m=SS??????????SS|b=SS??????????SS|r2=1|back=1|q=0x003F3F3F"
+                "f=highlight|r=1758" "f=highlight|r=2100" "|r=2694|" "|r=1627|"
+                "px=SGGSS" "px=S??SS|q=0x003F3F3F" "px=SSSGSGSS" "px=SSS?S?SS|q=0x003F3F3F"
+                "px=SSGSGSSS" "px=SS?S?SSS|q=0x003F3F3F" "y=50|px=boob" "y=50|px=byyb"
+                "f=children|y=95|p1=rrllb|p0=rrllbbyyrrllbbyyrrllbbyy" "f=children|y=95|p1=bbyyr|p0=bbyyrrllbbyyrrllbbyyrrll"
+        SKIP "\\|QUERYNEWPALETTE\\|" "\\|grid\\|f=[a-z_]+\\|y=115\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.
@@ -5411,8 +5457,6 @@ if(FOREVER95_GUI)
     # ranges, every pointer position, the wrapped lines, and in the last
     # box a replacement that runs past the right edge only in the wider
     # font. Left out as unexplained (PROVISIONAL):
-    # - a box created visible over its parent, where Windows 95 erased the
-    #   parent at once (wrap_command, bar_pixels);
     # - a pointer move Windows 95 made up over the box's bar after a redraw
     #   (redraw_on, bar_pixels);
     # - how often a box just created asks for its colours before its first
@@ -5425,7 +5469,6 @@ if(FOREVER95_GUI)
         SKIP "\\|QUERYNEWPALETTE\\|" "\\|px\\|" "\\|font" "\\|caret\\|" "\\|0118\\|"
              "\\|scroll\\|" "\\|pt=" "\\|raw\\|"
              "\\|(line|lines|soft|fmtlen|text)\\|at=wrap"
-             "\\|(wrap_command|bar_pixels)\\|[0-9]+\\|[SR]\\|ERASEBKGND\\|"
              "\\|(redraw_on|bar_pixels)\\|[0-9]+\\|[SR]\\|SETCURSOR\\|"
              "\\|bar_pixels\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT)\\|"
              "\\|handle\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT|COMMAND)\\|"

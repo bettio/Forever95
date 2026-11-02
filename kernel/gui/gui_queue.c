@@ -192,11 +192,31 @@ bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
     return true;
 }
 
+/*
+ * A frame owed asks for a paint only of a window that has a frame: one with
+ * none, a child whose parent's area was invalidated, is told of it from its
+ * parent's BeginPaint instead (Q30DRAW, rdw_validate and rdw_frame_val).
+ */
+static bool frame_owed(const GuiWindow *window)
+{
+    bool framed = window->window.left != window->client.left ||
+                  window->window.top != window->client.top ||
+                  window->window.right != window->client.right ||
+                  window->window.bottom != window->client.bottom;
+
+    return framed && (window->frame_dirty || window->frame_whole);
+}
+
 bool gui_update_pending(const GuiWindow *window)
 {
-    return window->frame_dirty || window->frame_whole || window->paint_owed ||
+    return frame_owed(window) || window->paint_owed ||
            (window->update.right > window->update.left &&
             window->update.bottom > window->update.top);
+}
+
+bool gui_paint_wanted(const GuiWindow *window)
+{
+    return window->internal_paint || gui_update_pending(window);
 }
 
 static bool in_range(const GuiFilter *filter, uint32_t message)
@@ -252,7 +272,7 @@ static GuiWindow *paint_candidate(const GuiQueue *queue, GuiWindows *windows,
     for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
          window = gui_window_next_in_paint_order(windows, window)) {
         if (window->owner_tid == queue->tid && gui_window_shown(windows, window) &&
-            gui_update_pending(window) && allows(filter, window->hwnd, WM_PAINT)) {
+            gui_paint_wanted(window) && allows(filter, window->hwnd, WM_PAINT)) {
             return window;
         }
     }
@@ -341,6 +361,10 @@ static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, 
     GuiWindow *painted = paint_candidate(queue, windows, filter);
 
     if (painted != NULL) {
+        /* An internal paint is had once: taken, it is not owed again unless asked for. */
+        if (remove && !gui_update_pending(painted)) {
+            painted->internal_paint = false;
+        }
         out->hwnd = painted->hwnd;
         out->message = WM_PAINT;
         out->time = time;

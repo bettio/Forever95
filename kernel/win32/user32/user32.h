@@ -205,7 +205,14 @@ extern "C" {
     X(HideCaret)                                                                                   \
     X(SetCaretPos)                                                                                 \
     X(GetCaretBlinkTime)                                                                           \
-    X(SetCaretBlinkTime)
+    X(SetCaretBlinkTime)                                                                           \
+    X(ValidateRect)                                                                                \
+    X(RedrawWindow)                                                                                \
+    X(ScrollWindowEx)                                                                              \
+    X(ScrollWindow)                                                                                \
+    X(BeginDeferWindowPos)                                                                         \
+    X(DeferWindowPos)                                                                              \
+    X(EndDeferWindowPos)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -372,6 +379,16 @@ BOOL WINAPI u32_HideCaret(DWORD hWnd);
 BOOL WINAPI u32_SetCaretPos(LONG X, LONG Y);
 DWORD WINAPI u32_GetCaretBlinkTime(void);
 BOOL WINAPI u32_SetCaretBlinkTime(DWORD uMSeconds);
+BOOL WINAPI u32_ValidateRect(DWORD hWnd, const RECT *lpRect);
+BOOL WINAPI u32_RedrawWindow(DWORD hWnd, const RECT *lprcUpdate, DWORD hrgnUpdate, DWORD flags);
+LONG WINAPI u32_ScrollWindowEx(DWORD hWnd, LONG dx, LONG dy, const RECT *prcScroll,
+                               const RECT *prcClip, DWORD hrgnUpdate, RECT *prcUpdate, DWORD flags);
+BOOL WINAPI u32_ScrollWindow(DWORD hWnd, LONG XAmount, LONG YAmount, const RECT *lpRect,
+                             const RECT *lpClipRect);
+DWORD WINAPI u32_BeginDeferWindowPos(LONG nNumWindows);
+DWORD WINAPI u32_DeferWindowPos(DWORD hWinPosInfo, DWORD hWnd, DWORD hWndInsertAfter, LONG x,
+                                LONG y, LONG cx, LONG cy, DWORD uFlags);
+BOOL WINAPI u32_EndDeferWindowPos(DWORD hWinPosInfo);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

@@ -17,6 +17,7 @@ extern "C" {
 #include "cursor.h"
 #include "gui_class.h"
 #include "gui_dc.h"
+#include "gui_defer.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
 #include "gui_input.h"
@@ -45,6 +46,8 @@ typedef struct User32Desktop
     GuiMenus menus;
     /* What programs hang on windows with SetPropA. */
     GuiProps props;
+    /* Placements gathered by DeferWindowPos for EndDeferWindowPos. */
+    GuiDefers defers;
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
@@ -140,11 +143,57 @@ uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd);
 void user32_uncover(const GuiCall *call, RECT area, uint32_t gone);
 
 /*
+ * The windows of the caller's own whose frame and background are drawn now,
+ * once what changed has all been made: a placement of several windows
+ * repairs each of them once (Q31DLGX, defer_three).
+ */
+#define USER32_REPAIRS 32U
+
+typedef struct User32Repairs
+{
+    uint32_t hwnds[USER32_REPAIRS];
+    uint32_t count;
+} User32Repairs;
+
+/**
+ * @brief As user32_uncover, the caller's windows to repair added to @p repairs and not repaired
+ */
+void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs);
+
+void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd);
+
+/**
+ * @brief Each window's frame and background drawn, in the order they were added
+ */
+void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs);
+
+/*
  * Add what an area of the screen covers of a window's client to its update
  * region, and with @p children the same for every visible child it reaches,
  * and theirs, whose whole frame is then owed too.
  */
 void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children);
+
+/*
+ * Take what an area of the screen covers of a window's client out of its
+ * update region, and with @p children out of every visible child's it
+ * reaches. The update region is a bounding box, so only a strip along a
+ * whole side comes off; a hole leaves it as it was (PROVISIONAL).
+ */
+void user32_validate(GuiWindow *window, RECT area, bool children);
+
+/* SetWindowPos's work, for a caller already in the gateway: EndDeferWindowPos's too. */
+BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y,
+                           LONG cx, LONG cy, DWORD uFlags);
+
+/**
+ * @brief EndDeferWindowPos's entries placed together, in the room kept for deferral @p record
+ */
+void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferEntry *entries,
+                           uint32_t count);
+
+/* A window and everything in it moved on the screen by dx, dy, with nothing told or drawn. */
+void user32_carry_window(GuiWindow *window, int32_t dx, int32_t dy);
 
 /**
  * @brief Paint the desktop's colour over what of an area no window covers

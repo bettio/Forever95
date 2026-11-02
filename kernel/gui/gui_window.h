@@ -131,6 +131,11 @@ typedef struct GuiWindow
      * empty rcPaint (Q15NCWIN, size_corner).
      */
     bool paint_owed;
+    /*
+     * RedrawWindow's RDW_INTERNALPAINT: a WM_PAINT owed with nothing to
+     * paint, which the update area does not show, retrieved once.
+     */
+    bool internal_paint;
     /* The caption button held down while the mouse tracks it, as its HT code, or 0. */
     uint32_t caption_pushed;
     /* Where a maximized window goes back to, in screen coordinates. */

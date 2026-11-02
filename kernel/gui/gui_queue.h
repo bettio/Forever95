@@ -220,6 +220,11 @@ bool gui_queue_look(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
  */
 bool gui_update_pending(const GuiWindow *window);
 
+/**
+ * @brief Whether a WM_PAINT is owed: an update area, or RedrawWindow's internal paint
+ */
+bool gui_paint_wanted(const GuiWindow *window);
+
 #ifdef __cplusplus
 }
 #endif

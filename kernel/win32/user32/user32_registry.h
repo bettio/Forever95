@@ -216,7 +216,14 @@ extern "C" {
     X(HideCaret, 4)                                                                                \
     X(SetCaretPos, 8)                                                                              \
     X(GetCaretBlinkTime, 0)                                                                        \
-    X(SetCaretBlinkTime, 4)
+    X(SetCaretBlinkTime, 4)                                                                        \
+    X(ValidateRect, 8)                                                                             \
+    X(RedrawWindow, 16)                                                                            \
+    X(ScrollWindowEx, 32)                                                                          \
+    X(ScrollWindow, 20)                                                                            \
+    X(BeginDeferWindowPos, 4)                                                                      \
+    X(DeferWindowPos, 32)                                                                          \
+    X(EndDeferWindowPos, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

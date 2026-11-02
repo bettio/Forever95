@@ -592,6 +592,15 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     }
 
     switch (message) {
+    case WM_SETREDRAW:
+        /*
+         * Redrawing off makes the window invisible without hiding it, and on
+         * makes it visible again, with nothing drawn either way: the program
+         * asks for the paint it wants after (Q30DRAW, setredraw_off and
+         * setredraw_on).
+         */
+        window->visible = wparam != 0;
+        break;
     case WM_NCCREATE:
         result = on_nccreate(window, lparam);
         break;

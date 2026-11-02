@@ -88,6 +88,15 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
     GuiWindows *windows = &user32_desktop()->windows;
     RECT part = gui_rect_intersect(area, window->client);
 
+    /*
+     * A window with no frame whose whole client is invalidated has the whole
+     * of itself invalidated, and is told so (Q30DRAW, setredraw_on).
+     */
+    if (gui_rect_equal(window->window, window->client) && gui_rect_equal(part, window->window) &&
+        !gui_rect_is_empty(part)) {
+        window->frame_whole = true;
+    }
+
     if (gui_rect_is_empty(window->client) &&
         !gui_rect_is_empty(gui_rect_intersect(area, window->window))) {
         window->paint_owed = true;
@@ -120,7 +129,49 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
             } else {
                 child->frame_dirty = true;
             }
-            user32_invalidate(child, area, erase, true);
+            /*
+             * A child is erased whatever was asked when its parent does not
+             * clip it, as the parent's own erase draws over it (Q30DRAW,
+             * rdw_inv).
+             */
+            user32_invalidate(child, area, erase || (window->style & WS_CLIPCHILDREN) == 0, true);
+        }
+    }
+}
+
+/*
+ * Validation takes the area out of the update; what the frame owed is then
+ * no longer the whole window, and is told by region, unless nothing at all
+ * is left of a window with no frame (Q30DRAW, validate and rdw_frame_val).
+ */
+void user32_validate(GuiWindow *window, RECT area, bool children)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    RECT part = gui_rect_intersect(area, window->client);
+
+    if (!gui_rect_is_empty(part)) {
+        window->update = gui_rect_subtract(
+            window->update, gui_rect_offset(part, -window->client.left, -window->client.top));
+    }
+    if (window->frame_whole && !gui_rect_is_empty(gui_rect_intersect(area, window->window)) &&
+        (!gui_rect_is_empty(window->update) || !gui_rect_equal(window->window, window->client))) {
+        window->frame_whole = false;
+        window->frame_dirty = true;
+    }
+    if (gui_rect_is_empty(window->update)) {
+        window->update = (RECT) {0, 0, 0, 0};
+        window->update_erase = false;
+        window->paint_owed = false;
+    }
+
+    for (uint32_t depth = 0; children; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+        if (child->visible && !gui_rect_is_empty(gui_rect_intersect(area, child->window))) {
+            user32_validate(child, area, true);
         }
     }
 }
@@ -392,6 +443,43 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
  * background still needs erasing: 0 when WM_ERASEBKGND was sent and answered
  * that it erased, and when nothing asked for an erase at all (Q03PAINT).
  */
+/*
+ * A child that owes its frame and gets no WM_PAINT of its own is told from
+ * its parent's BeginPaint, after the parent's own frame and background
+ * (Q30DRAW, rdw_frame_val), even one WM_SETREDRAW made unseen
+ * (setredraw_off).
+ */
+static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t told[GUI_WINDOW_CAPACITY];
+    uint32_t count = 0;
+    const GuiWindow *window = user32_window(hwnd);
+
+    for (uint32_t depth = 0; window != NULL; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            break;
+        }
+        if ((child->frame_whole || child->frame_dirty) && !gui_paint_wanted(child)) {
+            told[count++] = child->hwnd;
+        }
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        GuiWindow *child = user32_window(told[index]);
+
+        if (child != NULL && (child->frame_whole || child->frame_dirty)) {
+            uint32_t region = child->frame_whole ? 1 : USER32_NCPAINT_PART_REGION;
+
+            child->frame_whole = false;
+            child->frame_dirty = false;
+            user32_send(call, told[index], WM_NCPAINT, region, 0, NULL);
+        }
+    }
+}
+
 uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *paint)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -433,6 +521,8 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
         erase_pending = !user32_erase(call, hwnd);
     }
 
+    tell_children_frames(call, hwnd);
+
     window = user32_window(hwnd);
     if (window == NULL) {
         return 0;
@@ -447,6 +537,7 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
 
     memset(&window->update, 0, sizeof(window->update));
     window->paint_owed = false;
+    window->internal_paint = false;
     memset(paint, 0, sizeof(*paint));
     paint->hdc = dc->hdc;
     paint->fErase = erase_pending ? TRUE : FALSE;
@@ -519,7 +610,34 @@ static bool within(GuiWindows *windows, const GuiWindow *window, uint32_t ancest
  * (child_runs). A thread that is not running cannot be called into, so every
  * other thread's window is told the second way (ADR-077).
  */
+void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd)
+{
+    for (uint32_t index = 0; index < repairs->count; index++) {
+        if (repairs->hwnds[index] == hwnd) {
+            return;
+        }
+    }
+    if (repairs->count < USER32_REPAIRS) {
+        repairs->hwnds[repairs->count++] = hwnd;
+    }
+}
+
+void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs)
+{
+    for (uint32_t index = 0; index < repairs->count; index++) {
+        user32_repair_now(call, repairs->hwnds[index]);
+    }
+}
+
 void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
+{
+    User32Repairs repairs = {.count = 0};
+
+    user32_uncover_into(call, area, gone, &repairs);
+    user32_repairs_run(call, &repairs);
+}
+
+void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t uncovered[GUI_WINDOW_CAPACITY];
@@ -527,6 +645,7 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
     const GuiWindow *gone_window = gone != 0 ? user32_window(gone) : NULL;
     uint32_t gone_depth =
         gone_window != NULL ? gui_window_depth(windows, gui_window_root(windows, gone_window)) : 0;
+    bool top_went = gone_window != NULL && gone_window->parent == 0;
 
     /*
      * A child was only ever seen inside its parents' clients, so a larger one
@@ -571,8 +690,13 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
             held.top == window->window.top && held.right == window->window.right &&
             held.bottom == window->window.bottom) {
             window->frame_whole = true;
-        } else if (!gui_region_is_empty(&frame) || window->parent != 0) {
-            /* A child hears of its frame even when it has none (Q19DRAW, swp_child_move). */
+        } else if (!gui_region_is_empty(&frame) || window->parent != 0 || top_went) {
+            /*
+             * Any other hears of its frame by part when its frame shows
+             * there, when it is a child, even one with none (Q19DRAW,
+             * swp_child_move), and whenever a top-level window went, even
+             * from over its client alone (Q30DRAW, scr_uncover).
+             */
             window->frame_dirty = true;
         }
 
@@ -592,7 +716,7 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
          * even the caller's (Q19DRAW, swp_move and swp_hide).
          */
         if (call != NULL && window->owner_tid == call->context.tid && window->parent == 0) {
-            user32_repair_now(call, uncovered[index]);
+            user32_repairs_add(repairs, uncovered[index]);
         } else {
             user32_queue_changed(window->owner_tid);
         }
@@ -671,6 +795,207 @@ BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase)
     gui_gateway_leave(&call);
 
     return invalidated;
+}
+
+/* What a rectangle given in a window's client, or the whole client, covers of the screen. */
+static bool client_area(const GuiWindow *window, const RECT *lpRect, RECT *area_out)
+{
+    RECT rect = client_size(window);
+
+    if (lpRect != NULL && !process_copy_in(&rect, lpRect, sizeof(rect))) {
+        return false;
+    }
+
+    *area_out = to_screen(window, rect);
+
+    return true;
+}
+
+/* Children are part of what a window's area holds unless the window clips them out. */
+BOOL WINAPI u32_ValidateRect(DWORD hWnd, const RECT *lpRect)
+{
+    GuiCall call;
+    RECT area;
+    BOOL validated = FALSE;
+
+    gui_gateway_enter(&call, GuiOpInvalidate);
+
+    GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && client_area(window, lpRect, &area)) {
+        gui_lock();
+        user32_validate(window, area, (window->style & WS_CLIPCHILDREN) == 0);
+        gui_unlock();
+        validated = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return validated;
+}
+
+/* Every window of a family invalidated or validated as RedrawWindow's flags ask. */
+/* A family's frames owed are forgotten, with RDW_NOFRAME (Q30DRAW, rdw_noframe). */
+static void forget_frames(GuiWindow *window, RECT area, bool children)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    window->frame_whole = false;
+    window->frame_dirty = false;
+    for (uint32_t depth = 0; children; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+        if (!gui_rect_is_empty(gui_rect_intersect(area, child->window))) {
+            forget_frames(child, area, true);
+        }
+    }
+}
+
+/*
+ * A paint asked for with nothing to paint, RDW_INTERNALPAINT, goes to the
+ * children with the window, as RDW_NOINTERNALPAINT's taking it back does
+ * (Q30DRAW, rdw_internal).
+ */
+static void set_internal_paint(GuiWindow *window, bool wanted, bool children)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    window->internal_paint = wanted;
+    for (uint32_t depth = 0; children; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+        if (child->visible) {
+            set_internal_paint(child, wanted, true);
+        }
+    }
+}
+
+/*
+ * RDW_NOERASE takes back an erase owed only along with RDW_VALIDATE: alone
+ * it leaves one owed (Q30DRAW, rdw_noerase).
+ */
+static void redraw_family(GuiWindow *window, RECT area, uint32_t flags, bool children)
+{
+    if ((flags & RDW_INVALIDATE) != 0) {
+        user32_invalidate(window, area, (flags & RDW_ERASE) != 0, children);
+        if ((flags & RDW_FRAME) != 0) {
+            window->frame_whole = true;
+        }
+    }
+    if ((flags & RDW_INTERNALPAINT) != 0) {
+        set_internal_paint(window, true, children);
+    }
+    if ((flags & RDW_VALIDATE) != 0) {
+        user32_validate(window, area, children);
+        if ((flags & RDW_NOFRAME) != 0) {
+            forget_frames(window, area, children);
+        }
+        if ((flags & RDW_NOERASE) != 0) {
+            window->update_erase = false;
+        }
+    }
+    if ((flags & RDW_NOINTERNALPAINT) != 0) {
+        set_internal_paint(window, false, children);
+    }
+}
+
+/*
+ * The desktop's RDW_ALLCHILDREN invalidates every window there, frames and
+ * all, and paints none of them now: each is painted from its own WM_PAINT
+ * (Q30DRAW, rdw_desktop).
+ */
+static void redraw_every_window(RECT area, bool erase)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    gui_lock();
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            break;
+        }
+        if (!window->visible || gui_rect_is_empty(gui_rect_intersect(area, window->window))) {
+            continue;
+        }
+        if (gui_rect_equal(gui_rect_intersect(area, window->window), window->window)) {
+            window->frame_whole = true;
+        } else {
+            window->frame_dirty = true;
+        }
+        user32_invalidate(window, area, erase, true);
+        user32_queue_changed(window->owner_tid);
+    }
+    gui_unlock();
+}
+
+/*
+ * The parts that change what is owed work on any thread's window, whose
+ * owner is woken; the ones that paint now, RDW_ERASENOW and RDW_UPDATENOW,
+ * reach only the caller's own, as nothing is sent to another thread. There
+ * are no regions, so one given answers FALSE (PROVISIONAL). With no window,
+ * the desktop is drawn again where no window is, and with RDW_ALLCHILDREN
+ * every top-level window too.
+ */
+BOOL WINAPI u32_RedrawWindow(DWORD hWnd, const RECT *lprcUpdate, DWORD hrgnUpdate, DWORD flags)
+{
+    GuiCall call;
+    BOOL redrawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpRedrawWindow);
+
+    GuiWindow *window = hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW ? NULL : user32_window(hWnd);
+    RECT area;
+
+    if (hrgnUpdate != 0) {
+        gui_gateway_leave(&call);
+        return FALSE;
+    }
+
+    if (window == NULL && (hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW)) {
+        RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+
+        if (lprcUpdate == NULL || process_copy_in(&screen, lprcUpdate, sizeof(screen))) {
+            if ((flags & RDW_INVALIDATE) != 0) {
+                user32_paint_desktop(screen);
+            }
+            if ((flags & RDW_ALLCHILDREN) != 0 && (flags & RDW_INVALIDATE) != 0) {
+                redraw_every_window(screen, (flags & RDW_ERASE) != 0);
+            }
+            redrawn = TRUE;
+        }
+    } else if (window != NULL && client_area(window, lprcUpdate, &area)) {
+        bool children = (flags & RDW_ALLCHILDREN) != 0 ||
+                        ((flags & RDW_NOCHILDREN) == 0 && (window->style & WS_CLIPCHILDREN) == 0);
+        uint32_t owner = window->owner_tid;
+
+        gui_lock();
+        redraw_family(window, area, flags, children);
+        gui_unlock();
+        user32_queue_changed(owner);
+
+        /*
+         * RDW_UPDATENOW's paint erases from its own BeginPaint, after the
+         * WM_PAINT is sent (Q30DRAW, rdw_updatenow); RDW_ERASENOW alone draws
+         * the frame and background now.
+         */
+        if (owner == call.context.tid && (flags & RDW_UPDATENOW) != 0) {
+            user32_update_family(&call, hWnd);
+        } else if (owner == call.context.tid && (flags & RDW_ERASENOW) != 0) {
+            user32_repair_now(&call, hWnd);
+        }
+        redrawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return redrawn;
 }
 
 /*
