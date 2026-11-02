@@ -319,6 +319,13 @@ uint32_t gui_window_default_place(GuiWindows *windows);
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
 
 /**
+ * @brief Put a window under every other, among its siblings when it is a child
+ *
+ * Its own windows stay where they are, above it.
+ */
+void gui_window_lower(GuiWindows *windows, const GuiWindow *window);
+
+/**
  * @brief Whether gui_window_raise() would change the stacking order
  *
  * It would not for a window that only its own owned windows lie above.

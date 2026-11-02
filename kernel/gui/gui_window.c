@@ -378,6 +378,18 @@ void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
     }
 }
 
+void gui_window_lower(GuiWindows *windows, const GuiWindow *window)
+{
+    uint32_t slot = slot_of(windows, window);
+
+    unlink(windows, slot);
+    if (window->parent != 0) {
+        windows->children[windows->children_len++] = (uint8_t) slot;
+    } else {
+        windows->order[windows->order_len++] = (uint8_t) slot;
+    }
+}
+
 bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window)
 {
     uint8_t order[GUI_WINDOW_CAPACITY];

@@ -78,6 +78,9 @@ void test_gui_clipboard(void);
 void test_file_title(void);
 void test_gui_text(void);
 void test_gui_listbox(void);
+void test_gui_caret(void);
+void test_gui_defer(void);
+void test_gui_draw_text(void);
 void test_gui_scrollbar(void);
 
 void test_device_map(void);

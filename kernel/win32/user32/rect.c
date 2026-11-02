@@ -128,12 +128,7 @@ BOOL WINAPI u32_UnionRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcS
     return write_rect(lprcDst, &both) && !gui_rect_is_empty(both) ? TRUE : FALSE;
 }
 
-/*
- * What is left of the first rectangle once the second is taken away, which
- * can only be a rectangle when the second covers it whole along one axis
- * and reaches past one of its edges; otherwise the first comes back as it
- * was. Wholly covered, it is empty and the answer FALSE.
- */
+/* What is left of the first rectangle once the second is taken away; wholly covered, FALSE. */
 BOOL WINAPI u32_SubtractRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lprcSrc2)
 {
     RECT rest;
@@ -142,36 +137,8 @@ BOOL WINAPI u32_SubtractRect(RECT *lprcDst, const RECT *lprcSrc1, const RECT *lp
     if (!read_rect(lprcSrc1, &rest) || !read_rect(lprcSrc2, &taken)) {
         return FALSE;
     }
-    if (gui_rect_is_empty(rest)) {
-        RECT empty = {0, 0, 0, 0};
 
-        (void) write_rect(lprcDst, &empty);
-        return FALSE;
-    }
+    rest = gui_rect_subtract(rest, taken);
 
-    RECT meet = gui_rect_intersect(rest, taken);
-
-    if (!gui_rect_is_empty(meet)) {
-        if (gui_rect_equal(meet, rest)) {
-            RECT empty = {0, 0, 0, 0};
-
-            (void) write_rect(lprcDst, &empty);
-            return FALSE;
-        }
-        if (meet.left == rest.left && meet.right == rest.right) {
-            if (meet.top == rest.top) {
-                rest.top = meet.bottom;
-            } else if (meet.bottom == rest.bottom) {
-                rest.bottom = meet.top;
-            }
-        } else if (meet.top == rest.top && meet.bottom == rest.bottom) {
-            if (meet.left == rest.left) {
-                rest.left = meet.right;
-            } else if (meet.right == rest.right) {
-                rest.right = meet.left;
-            }
-        }
-    }
-
-    return write_rect(lprcDst, &rest);
+    return write_rect(lprcDst, &rest) && !gui_rect_is_empty(rest) ? TRUE : FALSE;
 }

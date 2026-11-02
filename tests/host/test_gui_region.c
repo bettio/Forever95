@@ -124,9 +124,73 @@ static void test_fragmented(void)
     host_expect("but still holds something", kept > 0);
 }
 
+static bool same(RECT rect, int32_t left, int32_t top, int32_t right, int32_t bottom)
+{
+    return rect.left == left && rect.top == top && rect.right == right && rect.bottom == bottom;
+}
+
+/* Q29BASE's SubtractRect cases, on a = 10,10,50,40. */
+static void test_rect_subtract(void)
+{
+    RECT a = {10, 10, 50, 40};
+
+    host_expect("a strip off the right",
+                same(gui_rect_subtract(a, (RECT) {30, 0, 60, 50}), 10, 10, 30, 40));
+    host_expect("a strip off the left",
+                same(gui_rect_subtract(a, (RECT) {0, 0, 30, 50}), 30, 10, 50, 40));
+    host_expect("a strip off the bottom",
+                same(gui_rect_subtract(a, (RECT) {0, 30, 60, 50}), 10, 10, 50, 30));
+    host_expect("a strip off the top",
+                same(gui_rect_subtract(a, (RECT) {0, 0, 60, 20}), 10, 20, 50, 40));
+    host_expect("a hole leaves it whole",
+                same(gui_rect_subtract(a, (RECT) {20, 15, 30, 25}), 10, 10, 50, 40));
+    host_expect("a corner leaves it whole",
+                same(gui_rect_subtract(a, (RECT) {30, 0, 60, 20}), 10, 10, 50, 40));
+    host_expect("apart, it stays",
+                same(gui_rect_subtract(a, (RECT) {60, 60, 70, 70}), 10, 10, 50, 40));
+    host_expect("covered, nothing is left",
+                gui_rect_is_empty(gui_rect_subtract(a, (RECT) {0, 0, 60, 60})));
+    host_expect("an empty one takes nothing",
+                same(gui_rect_subtract(a, (RECT) {20, 20, 20, 30}), 10, 10, 50, 40));
+    host_expect("nothing from nothing",
+                same(gui_rect_subtract((RECT) {50, 40, 10, 10}, a), 0, 0, 0, 0));
+}
+
+static uint32_t area_of(const GuiRegion *region)
+{
+    uint32_t area = 0;
+
+    for (uint32_t index = 0; index < region->count; index++) {
+        RECT rect = region->rects[index];
+
+        area += (uint32_t) ((rect.right - rect.left) * (rect.bottom - rect.top));
+    }
+
+    return area;
+}
+
+/* A strip and the update a scroll carried below it, as Q30DRAW's scr_pending leaves them. */
+static void test_add(void)
+{
+    GuiRegion region;
+
+    gui_region_init(&region, (RECT) {0, 0, 292, 30});
+    gui_region_add(&region, (RECT) {0, 30, 50, 50});
+    host_expect("two pieces, both kept", area_of(&region) == 292 * 30 + 50 * 20 &&
+                                             same(gui_region_bounds(&region), 0, 0, 292, 50));
+    gui_region_add(&region, (RECT) {0, 20, 100, 40});
+    host_expect("an overlap counted once", area_of(&region) == 292 * 30 + 50 * 20 + 50 * 10);
+    gui_region_add(&region, (RECT) {5, 5, 5, 9});
+    host_expect("an empty one adds nothing", area_of(&region) == 292 * 30 + 50 * 20 + 50 * 10);
+    host_expect("each pixel once",
+                gui_region_contains(&region, 60, 35) && !gui_region_contains(&region, 60, 45));
+}
+
 void test_gui_region(void)
 {
     test_rects();
     test_subtract();
     test_fragmented();
+    test_rect_subtract();
+    test_add();
 }

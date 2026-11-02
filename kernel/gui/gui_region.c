@@ -62,6 +62,44 @@ RECT gui_rect_offset(RECT rect, int32_t dx, int32_t dy)
     return result;
 }
 
+/*
+ * Only a strip along a whole side can come off and leave a rectangle: a
+ * hole, a corner or a bite from the middle of a side leaves the first as it
+ * was (Q29BASE sub_hole, sub_corner).
+ */
+RECT gui_rect_subtract(RECT rest, RECT taken)
+{
+    RECT empty = {0, 0, 0, 0};
+
+    if (gui_rect_is_empty(rest)) {
+        return empty;
+    }
+
+    RECT meet = gui_rect_intersect(rest, taken);
+
+    if (gui_rect_is_empty(meet)) {
+        return rest;
+    }
+    if (gui_rect_equal(meet, rest)) {
+        return empty;
+    }
+    if (meet.left == rest.left && meet.right == rest.right) {
+        if (meet.top == rest.top) {
+            rest.top = meet.bottom;
+        } else if (meet.bottom == rest.bottom) {
+            rest.bottom = meet.top;
+        }
+    } else if (meet.top == rest.top && meet.bottom == rest.bottom) {
+        if (meet.left == rest.left) {
+            rest.left = meet.right;
+        } else if (meet.right == rest.right) {
+            rest.right = meet.left;
+        }
+    }
+
+    return rest;
+}
+
 void gui_region_init(GuiRegion *region, RECT rect)
 {
     region->count = 0;
@@ -137,6 +175,16 @@ void gui_region_subtract(GuiRegion *region, RECT rect)
 
     memcpy(region->rects, pieces, count * sizeof(RECT));
     region->count = count;
+}
+
+void gui_region_add(GuiRegion *region, RECT rect)
+{
+    if (gui_rect_is_empty(rect)) {
+        return;
+    }
+
+    gui_region_subtract(region, rect);
+    keep(region->rects, &region->count, GUI_REGION_CAPACITY, &region->dropped, rect);
 }
 
 bool gui_region_is_empty(const GuiRegion *region)

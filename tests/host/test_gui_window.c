@@ -239,6 +239,13 @@ static void test_stacking(void)
                                          gui_window_at_depth(&windows, 1) == c &&
                                          gui_window_at_depth(&windows, 2) == b);
 
+    gui_window_lower(&windows, a);
+    host_expect("lowered to the bottom", gui_window_at_depth(&windows, 0) == c &&
+                                             gui_window_at_depth(&windows, 1) == b &&
+                                             gui_window_at_depth(&windows, 2) == a &&
+                                             gui_window_at_depth(&windows, 3) == NULL);
+    gui_window_raise(&windows, a);
+
     gui_window_free(&windows, c->hwnd);
     host_expect("a destroyed window leaves the order",
                 gui_window_at_depth(&windows, 0) == a && gui_window_at_depth(&windows, 1) == b &&

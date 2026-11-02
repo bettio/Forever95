@@ -1,0 +1,397 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "gui_draw_text.h"
+
+#include "libk.h"
+
+#define TAB_DEFAULT 8U
+#define ELLIPSIS "..."
+#define ELLIPSIS_LENGTH 3U
+#define NO_UNDERLINE 0xFFFFFFFFU
+
+/* The flags DT_TABSTOP's count shares its bits with. */
+#define TABSTOP_SHARED                                                                             \
+    (GUI_DT_NOCLIP | GUI_DT_EXTERNALLEADING | GUI_DT_CALCRECT | GUI_DT_NOPREFIX | GUI_DT_INTERNAL)
+
+typedef struct
+{
+    const GuiTextMetrics *metrics;
+    uint32_t flags;
+    int32_t tab_width;
+    int32_t limit;
+    GuiDrawText *out;
+} Layout;
+
+/* One line of the caller's text, before its prefixes are taken out. */
+typedef struct
+{
+    const char *text;
+    uint32_t length;
+} Source;
+
+uint32_t gui_draw_text_flags(uint32_t format)
+{
+    return (format & GUI_DT_TABSTOP) != 0 ? format & ~(uint32_t) TABSTOP_SHARED : format;
+}
+
+static int32_t width_of(const Layout *layout, const char *text, uint32_t length)
+{
+    return length == 0 ? 0 : layout->metrics->width(text, length, layout->metrics->context);
+}
+
+/* The width of shown text, tabs stopping every tab_width from the line's start. */
+static int32_t line_width(const Layout *layout, const char *text, uint32_t length)
+{
+    int32_t x = 0;
+    uint32_t start = 0;
+
+    if (layout->tab_width <= 0) {
+        return width_of(layout, text, length);
+    }
+
+    for (uint32_t index = 0; index <= length; index++) {
+        if (index == length || text[index] == '\t') {
+            x += width_of(layout, text + start, index - start);
+            if (index < length) {
+                x = (x / layout->tab_width + 1) * layout->tab_width;
+            }
+            start = index + 1;
+        }
+    }
+
+    return x;
+}
+
+/*
+ * The text a line shows: each '&' takes itself out and underlines the
+ * character after it, "&&" shows one '&', and a last '&' shows nothing.
+ * The first character so marked is the one underlined.
+ */
+static uint32_t strip_prefixes(const Layout *layout, Source line, char *shown, uint32_t room,
+                               uint32_t *underline)
+{
+    uint32_t length = 0;
+
+    *underline = NO_UNDERLINE;
+    for (uint32_t index = 0; index < line.length && length < room; index++) {
+        char character = line.text[index];
+
+        if (character == '&' && (layout->flags & GUI_DT_NOPREFIX) == 0) {
+            if (index + 1 == line.length) {
+                break;
+            }
+            index++;
+            character = line.text[index];
+            if (character != '&' && *underline == NO_UNDERLINE) {
+                *underline = length;
+            }
+        }
+        shown[length++] = character;
+    }
+
+    return length;
+}
+
+static bool fits(const Layout *layout, const char *text, uint32_t length, int32_t extra)
+{
+    return line_width(layout, text, length) + extra <= layout->limit;
+}
+
+/* The longest start of the text that leaves room for @p extra, at a word's end when @p words. */
+static uint32_t fitting_start(const Layout *layout, const char *text, uint32_t length,
+                              int32_t extra, bool words)
+{
+    uint32_t best = 0;
+
+    for (uint32_t count = 1; count <= length; count++) {
+        bool boundary = count == length || text[count] == ' ';
+
+        if (words && !boundary) {
+            continue;
+        }
+        if (!fits(layout, text, count, extra)) {
+            break;
+        }
+        best = count;
+    }
+
+    while (words && best > 0 && text[best - 1] == ' ') {
+        best--;
+    }
+
+    return best;
+}
+
+/* A shown line too wide for the rectangle, cut and given "..." as its ellipsis flag says. */
+static uint32_t ellipsify(Layout *layout, char *shown, uint32_t length, uint32_t room)
+{
+    int32_t dots = width_of(layout, ELLIPSIS, ELLIPSIS_LENGTH);
+    uint32_t kept = 0;
+    uint32_t tail = length;
+
+    if ((layout->flags & GUI_DT_PATH_ELLIPSIS) != 0) {
+        for (uint32_t index = length; index > 0; index--) {
+            if (shown[index - 1] == '\\' || shown[index - 1] == '/') {
+                tail = index - 1;
+                break;
+            }
+        }
+    }
+
+    int32_t tail_width = width_of(layout, shown + tail, length - tail);
+
+    if (tail < length && tail_width + dots <= layout->limit) {
+        kept = fitting_start(layout, shown, tail, dots + tail_width, false);
+    } else {
+        tail = length;
+        kept =
+            fitting_start(layout, shown, length, dots, (layout->flags & GUI_DT_WORD_ELLIPSIS) != 0);
+    }
+
+    char *rest = layout->out->tail;
+    uint32_t rest_length = length - tail;
+
+    memcpy(rest, shown + tail, rest_length);
+    if (kept + ELLIPSIS_LENGTH + rest_length > room) {
+        return length;
+    }
+    memcpy(shown + kept, ELLIPSIS, ELLIPSIS_LENGTH);
+    memcpy(shown + kept + ELLIPSIS_LENGTH, rest, rest_length);
+
+    return kept + ELLIPSIS_LENGTH + rest_length;
+}
+
+/* A line placed: its runs between tabs, its width, the underline's place. */
+static void add_line(Layout *layout, const char *shown, uint32_t length, uint32_t underline,
+                     int32_t y)
+{
+    GuiDrawText *out = layout->out;
+
+    if (out->line_count == GUI_DRAW_TEXT_LINES || out->shown_length + length > GUI_DRAW_TEXT_SIZE) {
+        return;
+    }
+
+    GuiDrawTextLine *line = &out->lines[out->line_count++];
+    uint32_t base = out->shown_length;
+    int32_t x = 0;
+    uint32_t start = 0;
+
+    memcpy(out->shown + base, shown, length);
+    out->shown_length += length;
+    line->y = y;
+    line->first_run = out->run_count;
+    for (uint32_t index = 0; index <= length; index++) {
+        bool tab = index < length && shown[index] == '\t' && layout->tab_width > 0;
+
+        if (index != length && !tab) {
+            continue;
+        }
+        if (index > start && out->run_count < GUI_DRAW_TEXT_RUNS) {
+            out->runs[out->run_count++] = (GuiDrawTextRun) {base + start, index - start, x};
+        }
+        x += width_of(layout, shown + start, index - start);
+        if (tab) {
+            x = (x / layout->tab_width + 1) * layout->tab_width;
+        }
+        start = index + 1;
+    }
+    line->run_count = out->run_count - line->first_run;
+    line->width = x;
+    if (underline != NO_UNDERLINE && underline < length) {
+        line->underline_x = line_width(layout, shown, underline);
+        line->underline_width = width_of(layout, shown + underline, 1);
+    }
+}
+
+/*
+ * Where a hard line breaks for DT_WORDBREAK: after the last word that fits,
+ * or after one word. The break takes one space with it and no more: the
+ * spaces after it start the next line (Q30DRAW, wrap_spaces).
+ */
+static uint32_t word_break(const Layout *layout, const char *shown, uint32_t length, uint32_t *next)
+{
+    uint32_t end = 0;
+    uint32_t index = 0;
+
+    while (index < length) {
+        uint32_t word_end = index;
+
+        while (word_end < length && shown[word_end] != ' ') {
+            word_end++;
+        }
+        if (end != 0 && !fits(layout, shown, word_end, 0)) {
+            *next = shown[end] == ' ' ? end + 1 : end;
+            return end;
+        }
+        end = word_end;
+        index = word_end;
+        while (index < length && shown[index] == ' ') {
+            index++;
+        }
+        if (end == 0 && word_end == 0) {
+            end = index;
+        }
+    }
+
+    *next = length;
+
+    return end;
+}
+
+/* Breaks one hard line as DT_WORDBREAK asks, or not at all, and places what it gives. */
+static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t line_height)
+{
+    char *shown = layout->out->line;
+    uint32_t underline;
+    uint32_t length = strip_prefixes(layout, line, shown, GUI_DRAW_TEXT_SIZE, &underline);
+
+    if ((layout->flags & GUI_DT_WORDBREAK) == 0 || (layout->flags & GUI_DT_SINGLELINE) != 0) {
+        if ((layout->flags & (GUI_DT_END_ELLIPSIS | GUI_DT_PATH_ELLIPSIS | GUI_DT_WORD_ELLIPSIS)) !=
+                0 &&
+            !fits(layout, shown, length, 0)) {
+            length = ellipsify(layout, shown, length, GUI_DRAW_TEXT_SIZE);
+            if (!layout->out->ellipsis) {
+                layout->out->ellipsis = true;
+                memcpy(layout->out->modified, shown, length);
+                layout->out->modified_length = length;
+            }
+        }
+        add_line(layout, shown, length, underline, y);
+        return y + line_height;
+    }
+
+    uint32_t start = 0;
+
+    do {
+        uint32_t next;
+        uint32_t end = start + word_break(layout, shown + start, length - start, &next);
+        uint32_t marked = underline >= start && underline < end ? underline - start : NO_UNDERLINE;
+
+        add_line(layout, shown + start, end - start, marked, y);
+        y += line_height;
+        start += next;
+    } while (start < length);
+
+    return y;
+}
+
+/*
+ * The next hard line: up to CR LF, CR or LF, unless the text is one line. A
+ * break at the very end still starts a line, an empty one (Q30DRAW,
+ * trail_lf); @p broken carries that over from one call to the next.
+ */
+static bool next_source(const char *text, uint32_t length, uint32_t *at, bool single, bool *broken,
+                        Source *line)
+{
+    uint32_t start = *at;
+    uint32_t end = start;
+
+    if (start >= length) {
+        if (!*broken) {
+            return false;
+        }
+        *broken = false;
+        *line = (Source) {text + length, 0};
+        return true;
+    }
+    if (single) {
+        *line = (Source) {text + start, length - start};
+        *at = length;
+        return true;
+    }
+
+    while (end < length && text[end] != '\r' && text[end] != '\n') {
+        end++;
+    }
+    *line = (Source) {text + start, end - start};
+    *broken = end < length;
+    if (end + 1 < length && text[end] == '\r' && text[end + 1] == '\n') {
+        end += 2;
+    } else if (end < length) {
+        end++;
+    }
+    *at = end;
+
+    return true;
+}
+
+static void align(Layout *layout, RECT rect, int32_t lines_height)
+{
+    GuiDrawText *out = layout->out;
+    int32_t width = rect.right - rect.left;
+    int32_t height = rect.bottom - rect.top;
+    int32_t shift_y = 0;
+
+    if ((layout->flags & GUI_DT_SINGLELINE) != 0) {
+        if ((layout->flags & GUI_DT_VCENTER) != 0) {
+            shift_y = height / 2 - lines_height / 2;
+        } else if ((layout->flags & GUI_DT_BOTTOM) != 0) {
+            shift_y = height - lines_height;
+        }
+    }
+
+    for (uint32_t index = 0; index < out->line_count; index++) {
+        GuiDrawTextLine *line = &out->lines[index];
+
+        if ((layout->flags & GUI_DT_CENTER) != 0) {
+            line->x = (rect.left + rect.right - line->width) / 2 - rect.left;
+        } else if ((layout->flags & GUI_DT_RIGHT) != 0) {
+            line->x = width - line->width;
+        }
+        line->y += shift_y;
+    }
+
+    out->answer = shift_y + lines_height;
+}
+
+void gui_draw_text_layout(const char *text, uint32_t length, uint32_t format, RECT rect,
+                          const GuiTextMetrics *metrics, GuiDrawText *out)
+{
+    uint32_t tabs = (format & GUI_DT_TABSTOP) != 0 ? (format >> 8) & 0xFFU : TAB_DEFAULT;
+    Layout layout = {metrics, gui_draw_text_flags(format), 0, rect.right - rect.left, out};
+    int32_t line_height = metrics->height;
+    int32_t y = 0;
+    int32_t widest = 0;
+    uint32_t at = 0;
+    bool broken = false;
+    Source line;
+
+    memset(out, 0, sizeof(*out));
+    if ((layout.flags & GUI_DT_EXPANDTABS) != 0) {
+        layout.tab_width = (int32_t) (tabs == 0 ? TAB_DEFAULT : tabs) * metrics->average_width;
+    }
+    if ((layout.flags & GUI_DT_EXTERNALLEADING) != 0) {
+        line_height += metrics->external_leading;
+    }
+    if (length > GUI_DRAW_TEXT_SIZE) {
+        length = GUI_DRAW_TEXT_SIZE;
+    }
+
+    while (
+        next_source(text, length, &at, (layout.flags & GUI_DT_SINGLELINE) != 0, &broken, &line)) {
+        y = place_hard_line(&layout, line, y, line_height);
+    }
+
+    for (uint32_t index = 0; index < out->line_count; index++) {
+        if (out->lines[index].width > widest) {
+            widest = out->lines[index].width;
+        }
+    }
+
+    /*
+     * DT_CALCRECT's bottom is where the answer says the text ends, below a
+     * DT_VCENTER or DT_BOTTOM shift too (Q30DRAW, vcenter, bottom). Nothing
+     * to lay out leaves an empty rectangle and answers 1 (empty).
+     */
+    align(&layout, rect, y);
+    if (length == 0) {
+        out->calc = (RECT) {rect.left, rect.top, rect.left, rect.top};
+        out->answer = 1;
+        return;
+    }
+    out->calc = (RECT) {rect.left, rect.top, rect.left + widest, rect.top + out->answer};
+}

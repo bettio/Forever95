@@ -63,6 +63,14 @@ RECT gui_rect_offset(RECT rect, int32_t dx, int32_t dy);
 bool gui_rect_equal(RECT a, RECT b);
 
 /**
+ * @brief What is left of a rectangle once another is taken away, as one rectangle
+ *
+ * @return Empty when nothing is left; the first unchanged when what is left
+ *         is not a rectangle
+ */
+RECT gui_rect_subtract(RECT rest, RECT taken);
+
+/**
  * @brief A region of one rectangle, or an empty one
  */
 void gui_region_init(GuiRegion *region, RECT rect);
@@ -76,6 +84,11 @@ void gui_region_intersect(GuiRegion *region, RECT rect);
  * @brief Take a rectangle out of the region
  */
 void gui_region_subtract(GuiRegion *region, RECT rect);
+
+/**
+ * @brief Add a rectangle to the region; past the capacity, pieces are dropped as elsewhere
+ */
+void gui_region_add(GuiRegion *region, RECT rect);
 
 /**
  * @brief Whether the region holds no pixel

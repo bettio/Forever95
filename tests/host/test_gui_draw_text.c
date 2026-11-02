@@ -1,0 +1,177 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include <string.h>
+
+#include "gui_draw_text.h"
+
+/* The system font as this kernel draws it: every character 6 wide, lines 16 apart. */
+static int32_t fixed_width(const char *text, uint32_t length, void *context)
+{
+    (void) text;
+    (void) context;
+    return (int32_t) length * 6;
+}
+
+/* A font whose characters differ, so that a rule written for one width shows. */
+static int32_t varied_width(const char *text, uint32_t length, void *context)
+{
+    int32_t width = 0;
+
+    (void) context;
+    for (uint32_t index = 0; index < length; index++) {
+        width += text[index] == ' ' ? 3 : (text[index] == '.' ? 2 : 5 + (text[index] & 3));
+    }
+
+    return width;
+}
+
+static const GuiTextMetrics fixed = {fixed_width, NULL, 16, 0, 6};
+static const GuiTextMetrics varied = {varied_width, NULL, 16, 2, 7};
+static GuiDrawText laid;
+
+static void lay(const GuiTextMetrics *metrics, const char *text, uint32_t format, int32_t width,
+                int32_t height)
+{
+    RECT rect = {20, 30, 20 + width, 30 + height};
+
+    gui_draw_text_layout(text, (uint32_t) strlen(text), format, rect, metrics, &laid);
+}
+
+static int32_t width_of(const GuiTextMetrics *metrics, const char *text)
+{
+    return metrics->width(text, (uint32_t) strlen(text), NULL);
+}
+
+static void test_lines(void)
+{
+    lay(&fixed, "Hello", 0, 200, 100);
+    host_expect("one line", laid.line_count == 1 && laid.answer == 16);
+    host_expect("calc rect", laid.calc.left == 20 && laid.calc.top == 30 && laid.calc.right == 50 &&
+                                 laid.calc.bottom == 46);
+    lay(&fixed, "", 0, 200, 100);
+    host_expect("nothing to lay out answers 1 and empties the rectangle",
+                laid.line_count == 0 && laid.answer == 1 && laid.calc.left == 20 &&
+                    laid.calc.top == 30 && laid.calc.right == 20 && laid.calc.bottom == 30);
+    lay(&fixed, "ab\nab", 0, 200, 100);
+    host_expect("LF breaks", laid.line_count == 2 && laid.answer == 32);
+    lay(&fixed, "ab\rab", 0, 200, 100);
+    host_expect("CR breaks", laid.line_count == 2);
+    lay(&fixed, "ab\r\nab", 0, 200, 100);
+    host_expect("CR LF is one break", laid.line_count == 2 && laid.lines[1].y == 16);
+    lay(&fixed, "ab\n\nab", 0, 200, 100);
+    host_expect("an empty line between", laid.line_count == 3 && laid.answer == 48);
+    lay(&fixed, "ab\n", 0, 200, 100);
+    host_expect("a break at the end starts an empty line",
+                laid.line_count == 2 && laid.answer == 32 && laid.calc.bottom == 62);
+    lay(&fixed, "ab\r\n", 0, 200, 100);
+    host_expect("so does CR LF", laid.line_count == 2 && laid.answer == 32);
+    lay(&fixed, "ab\n", GUI_DT_SINGLELINE, 200, 100);
+    host_expect("but not on one line", laid.line_count == 1 && laid.answer == 16);
+    lay(&fixed, "ab\r\nab", GUI_DT_SINGLELINE, 200, 100);
+    host_expect("one line keeps its line ends as characters",
+                laid.line_count == 1 && laid.lines[0].width == 36);
+    lay(&varied, "ab\nab", GUI_DT_EXTERNALLEADING, 200, 100);
+    host_expect("external leading", laid.answer == 36 && laid.lines[1].y == 18);
+}
+
+static void test_wrap(void)
+{
+    int32_t two = width_of(&varied, "aaa bbb");
+
+    lay(&varied, "aaa bbb ccc", GUI_DT_WORDBREAK, two + 1, 100);
+    host_expect("broken after the words that fit", laid.line_count == 2 &&
+                                                       laid.lines[0].width == two &&
+                                                       laid.calc.right - laid.calc.left == two);
+    lay(&varied, "aaa bbb ccc", GUI_DT_WORDBREAK, two, 100);
+    host_expect("an exact fit stays", laid.line_count == 2 && laid.lines[0].width == two);
+    lay(&varied, "aaaaaaaa bb", GUI_DT_WORDBREAK, width_of(&varied, "aaaa"), 100);
+    host_expect("a word longer than the line goes whole",
+                laid.line_count == 2 && laid.lines[0].width == width_of(&varied, "aaaaaaaa"));
+    lay(&varied, "aaa   bbb", GUI_DT_WORDBREAK, width_of(&varied, "aaa") + 1, 100);
+    host_expect("a break takes one space, the others start the next line",
+                laid.line_count == 3 && laid.lines[0].width == width_of(&varied, "aaa") &&
+                    laid.lines[1].width == width_of(&varied, "  ") &&
+                    laid.lines[2].width == width_of(&varied, "bbb") && laid.answer == 48);
+    lay(&varied, "aaa bbb ", GUI_DT_WORDBREAK, 200, 100);
+    host_expect("spaces after the last word stay on its line", laid.line_count == 1);
+    lay(&varied, "aaa bbb ccc", GUI_DT_WORDBREAK | GUI_DT_SINGLELINE, 10, 100);
+    host_expect("one line is never broken", laid.line_count == 1);
+}
+
+static void test_tabs_and_prefixes(void)
+{
+    lay(&varied, "a\tb", GUI_DT_EXPANDTABS, 200, 100);
+    host_expect("a tab stops at eight average widths",
+                laid.line_count == 1 && laid.run_count == 2 && laid.runs[1].x == 56 &&
+                    laid.lines[0].width == 56 + width_of(&varied, "b"));
+    lay(&varied, "a\tb", GUI_DT_EXPANDTABS | GUI_DT_TABSTOP | 0x0400U, 200, 100);
+    host_expect("DT_TABSTOP's count", laid.runs[1].x == 28);
+    host_expect("its count is no DT_CALCRECT",
+                (gui_draw_text_flags(GUI_DT_TABSTOP | 0x0400U) & GUI_DT_CALCRECT) == 0);
+    lay(&fixed, "&File", 0, 200, 100);
+    host_expect("a prefix is not shown", laid.lines[0].width == 24 &&
+                                             laid.lines[0].underline_width == 6 &&
+                                             laid.lines[0].underline_x == 0);
+    lay(&fixed, "a&&b", 0, 200, 100);
+    host_expect("&& shows one", laid.lines[0].width == 18 && laid.lines[0].underline_width == 0);
+    lay(&fixed, "x&", 0, 200, 100);
+    host_expect("a last & shows nothing", laid.lines[0].width == 6);
+    lay(&fixed, "&File", GUI_DT_NOPREFIX, 200, 100);
+    host_expect("DT_NOPREFIX shows it",
+                laid.lines[0].width == 30 && laid.lines[0].underline_width == 0);
+}
+
+static void test_alignment(void)
+{
+    lay(&fixed, "ab", GUI_DT_RIGHT, 200, 100);
+    host_expect("right", laid.lines[0].x == 188);
+    lay(&fixed, "ab", GUI_DT_CENTER, 201, 100);
+    host_expect("centred", laid.lines[0].x == 94);
+    lay(&fixed, "ab", GUI_DT_SINGLELINE | GUI_DT_VCENTER, 200, 40);
+    host_expect("centred down, answered to the text's bottom",
+                laid.lines[0].y == 12 && laid.answer == 28);
+    host_expect("the calculated rectangle reaches the answer",
+                laid.calc.top == 30 && laid.calc.bottom == 58);
+    lay(&fixed, "ab", GUI_DT_SINGLELINE | GUI_DT_BOTTOM, 200, 40);
+    host_expect("at the bottom",
+                laid.lines[0].y == 24 && laid.answer == 40 && laid.calc.bottom == 70);
+    lay(&fixed, "ab", GUI_DT_VCENTER, 200, 40);
+    host_expect("DT_VCENTER needs one line", laid.lines[0].y == 0 && laid.answer == 16);
+}
+
+static void test_ellipses(void)
+{
+    lay(&varied, "abcdefgh", GUI_DT_END_ELLIPSIS | GUI_DT_SINGLELINE,
+        width_of(&varied, "abc...") + 1, 100);
+    host_expect("end", laid.ellipsis && laid.modified_length == 6 &&
+                           memcmp(laid.modified, "abc...", 6) == 0);
+    lay(&varied, "abc", GUI_DT_END_ELLIPSIS | GUI_DT_SINGLELINE, 200, 100);
+    host_expect("nothing to cut", !laid.ellipsis);
+    lay(&varied, "c:\\dir\\sub\\file.txt", GUI_DT_PATH_ELLIPSIS | GUI_DT_SINGLELINE,
+        width_of(&varied, "c:\\...\\file.txt") + 1, 100);
+    host_expect("path", laid.ellipsis && laid.modified_length == 15 &&
+                            memcmp(laid.modified, "c:\\...\\file.txt", 15) == 0);
+    lay(&varied, "aaa bbb ccc", GUI_DT_WORD_ELLIPSIS | GUI_DT_SINGLELINE,
+        width_of(&varied, "aaa bbb...") + 1, 100);
+    host_expect("word", laid.ellipsis && laid.modified_length == 10 &&
+                            memcmp(laid.modified, "aaa bbb...", 10) == 0);
+    lay(&varied, "aaa bbbbbb", GUI_DT_END_ELLIPSIS | GUI_DT_SINGLELINE,
+        width_of(&varied, "aaa bb...") + 1, 100);
+    host_expect("end cuts a word", laid.ellipsis && laid.modified_length == 9 &&
+                                       memcmp(laid.modified, "aaa bb...", 9) == 0);
+}
+
+void test_gui_draw_text(void)
+{
+    test_lines();
+    test_wrap();
+    test_tabs_and_prefixes();
+    test_alignment();
+    test_ellipses();
+}
