@@ -1,0 +1,31 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q27KMENU's menu bar: three popups with a checked item, a grayed item,
+ * separators, and two items that share a mnemonic.
+ */
+
+Q27KMENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Open", 400
+        MENUITEM "&Other", 401
+        MENUITEM SEPARATOR
+        MENUITEM "&Quiet", 402
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z", 410
+        MENUITEM SEPARATOR
+        MENUITEM "Cu&t\tCtrl+X", 411, GRAYED
+        MENUITEM "&Copy\tCtrl+C", 412, CHECKED
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Big", 420, CHECKED
+        MENUITEM "&Small", 421
+    END
+END

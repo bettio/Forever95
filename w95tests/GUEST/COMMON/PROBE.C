@@ -701,6 +701,7 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0116, "INITMENU"},
     {0x0117, "INITMENUPOPUP"},
     {0x011F, "MENUSELECT"},
+    {0x0120, "MENUCHAR"},
     {0x0121, "ENTERIDLE"},
     {0x0132, "CTLCOLORMSGBOX"},
     {0x0133, "CTLCOLOREDIT"},
