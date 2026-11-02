@@ -140,7 +140,11 @@ extern "C" {
     X(GetWindow)                                                                                   \
     X(IsWindowEnabled)                                                                             \
     X(IsWindowVisible)                                                                             \
-    X(PtInRect)
+    X(PtInRect)                                                                                    \
+    X(GetMenuItemCount)                                                                            \
+    X(GetMenuItemID)                                                                               \
+    X(GetMenuState)                                                                                \
+    X(GetMenuStringA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -176,6 +180,11 @@ DWORD WINAPI u32_GetMenu(DWORD hWnd);
 DWORD WINAPI u32_GetSubMenu(DWORD hMenu, LONG nPos);
 DWORD WINAPI u32_CheckMenuItem(DWORD hMenu, DWORD uIDCheckItem, DWORD uCheck);
 BOOL WINAPI u32_EnableMenuItem(DWORD hMenu, DWORD uIDEnableItem, DWORD uEnable);
+LONG WINAPI u32_GetMenuItemCount(DWORD hMenu);
+DWORD WINAPI u32_GetMenuItemID(DWORD hMenu, LONG nPos);
+DWORD WINAPI u32_GetMenuState(DWORD hMenu, DWORD uId, DWORD uFlags);
+LONG WINAPI u32_GetMenuStringA(DWORD hMenu, DWORD uIDItem, char *lpString, LONG nMaxCount,
+                               DWORD uFlag);
 BOOL WINAPI u32_DestroyMenu(DWORD hMenu);
 BOOL WINAPI u32_IsIconic(DWORD hWnd);
 BOOL WINAPI u32_SetRect(RECT *lprc, LONG xLeft, LONG yTop, LONG xRight, LONG yBottom);

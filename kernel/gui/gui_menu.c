@@ -354,6 +354,67 @@ uint32_t gui_menu_enable(GuiMenus *menus, uint32_t handle, uint32_t item, uint32
     return before;
 }
 
+uint32_t gui_menu_item_count(GuiMenus *menus, uint32_t handle)
+{
+    const GuiMenu *menu = gui_menu_find(menus, handle);
+
+    return menu != NULL ? menu->count : GUI_MENU_NO_ITEM;
+}
+
+uint32_t gui_menu_item_id(GuiMenus *menus, uint32_t handle, uint32_t position)
+{
+    const GuiMenu *menu = gui_menu_find(menus, handle);
+
+    if (menu == NULL || position >= menu->count || menu->items[position].submenu != 0) {
+        return GUI_MENU_NO_ITEM;
+    }
+
+    return menu->items[position].id;
+}
+
+uint32_t gui_menu_state(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t flags)
+{
+    GuiMenuPlace place;
+
+    if (!gui_menu_locate(menus, handle, item, (flags & GUI_MF_BYPOSITION) != 0, &place)) {
+        return GUI_MENU_NO_ITEM;
+    }
+
+    const GuiMenuItem *entry = &place.menu->items[place.position];
+
+    if (entry->submenu == 0) {
+        return entry->flags;
+    }
+
+    const GuiMenu *submenu = gui_menu_find(menus, entry->submenu);
+    uint32_t count = submenu != NULL ? submenu->count : 0;
+
+    return (count << 8) | (entry->flags & 0xFFU);
+}
+
+bool gui_menu_string(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t flags, char *out,
+                     uint32_t out_size, uint32_t *length_out)
+{
+    GuiMenuPlace place;
+
+    if (out_size == 0 ||
+        !gui_menu_locate(menus, handle, item, (flags & GUI_MF_BYPOSITION) != 0, &place)) {
+        return false;
+    }
+
+    const char *text = place.menu->items[place.position].text;
+    uint32_t length = (uint32_t) strlen(text);
+
+    if (length > out_size - 1) {
+        length = out_size - 1;
+    }
+    memcpy(out, text, length);
+    out[length] = '\0';
+    *length_out = length;
+
+    return true;
+}
+
 bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, uint32_t *popup_out,
                             uint32_t *position_out, uint32_t *item_flags_out)
 {

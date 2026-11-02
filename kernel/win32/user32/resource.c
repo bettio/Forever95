@@ -420,6 +420,70 @@ BOOL WINAPI u32_EnableMenuItem(DWORD hMenu, DWORD uIDEnableItem, DWORD uEnable)
     return (BOOL) before;
 }
 
+LONG WINAPI u32_GetMenuItemCount(DWORD hMenu)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t count = gui_menu_item_count(&user32_desktop()->menus, hMenu);
+
+    gui_gateway_leave(&call);
+
+    return (LONG) count;
+}
+
+DWORD WINAPI u32_GetMenuItemID(DWORD hMenu, LONG nPos)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t id = nPos < 0 ? GUI_MENU_NO_ITEM
+                           : gui_menu_item_id(&user32_desktop()->menus, hMenu, (uint32_t) nPos);
+
+    gui_gateway_leave(&call);
+
+    return id;
+}
+
+DWORD WINAPI u32_GetMenuState(DWORD hMenu, DWORD uId, DWORD uFlags)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t state = gui_menu_state(&user32_desktop()->menus, hMenu, uId, uFlags);
+
+    gui_gateway_leave(&call);
+
+    return state;
+}
+
+LONG WINAPI u32_GetMenuStringA(DWORD hMenu, DWORD uIDItem, char *lpString, LONG nMaxCount,
+                               DWORD uFlag)
+{
+    GuiCall call;
+    char text[GUI_MENU_TEXT_SIZE];
+    LONG copied = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t room = nMaxCount <= 0                        ? 0
+                    : (uint32_t) nMaxCount < sizeof(text) ? (uint32_t) nMaxCount
+                                                          : (uint32_t) sizeof(text);
+    uint32_t length;
+
+    if (gui_menu_string(&user32_desktop()->menus, hMenu, uIDItem, uFlag, text, room, &length) &&
+        process_copy_out(lpString, text, length + 1)) {
+        copied = (LONG) length;
+    }
+
+    gui_gateway_leave(&call);
+
+    return copied;
+}
+
 BOOL WINAPI u32_DestroyMenu(DWORD hMenu)
 {
     GuiCall call;

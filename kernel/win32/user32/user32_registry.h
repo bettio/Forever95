@@ -151,7 +151,11 @@ extern "C" {
     X(GetWindow, 8)                                                                                \
     X(IsWindowEnabled, 4)                                                                          \
     X(IsWindowVisible, 4)                                                                          \
-    X(PtInRect, 12)
+    X(PtInRect, 12)                                                                                \
+    X(GetMenuItemCount, 4)                                                                         \
+    X(GetMenuItemID, 8)                                                                            \
+    X(GetMenuState, 12)                                                                            \
+    X(GetMenuStringA, 20)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

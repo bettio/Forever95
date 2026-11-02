@@ -331,6 +331,71 @@ static void test_accelerators(const Image *image)
     host_expect_u32("nothing live", gui_resources_live(&resources), 0);
 }
 
+/*
+ * GetMenuItemCount, GetMenuItemID, GetMenuState and GetMenuStringA over
+ * Q18MENU, by position and by command, with a buffer that cuts the text.
+ */
+static void test_menu_queries(const Image *image)
+{
+    static GuiMenus menus;
+    PeResourceData data;
+    const uint8_t *bytes = resource(image, 4, pe_resource_named("Q18MENU"), &data);
+
+    if (bytes == NULL) {
+        return;
+    }
+
+    gui_menus_init(&menus);
+
+    uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
+    uint32_t file = gui_menu_submenu(&menus, menu, 0);
+    uint32_t view = gui_menu_submenu(&menus, menu, 1);
+    char text[GUI_MENU_TEXT_SIZE];
+    uint32_t length = 0;
+
+    expect_answer("bar count", gui_menu_item_count(&menus, menu), 3);
+    expect_answer("File count", gui_menu_item_count(&menus, file), 3);
+    expect_answer("no menu count", gui_menu_item_count(&menus, 0x12345), GUI_MENU_NO_ITEM);
+
+    expect_answer("Open's id", gui_menu_item_id(&menus, file, 0), 201);
+    expect_answer("the separator's id", gui_menu_item_id(&menus, file, 1), 0);
+    expect_answer("Exit's id", gui_menu_item_id(&menus, file, 2), 202);
+    expect_answer("past the end", gui_menu_item_id(&menus, file, 3), GUI_MENU_NO_ITEM);
+    expect_answer("a popup item", gui_menu_item_id(&menus, menu, 0), GUI_MENU_NO_ITEM);
+
+    expect_answer("Alpha checked", gui_menu_state(&menus, view, 0, GUI_MF_BYPOSITION),
+                  GUI_MF_CHECKED);
+    expect_answer("Beta grayed, by command", gui_menu_state(&menus, menu, 302, 0), GUI_MF_GRAYED);
+    expect_answer("the separator", gui_menu_state(&menus, file, 1, GUI_MF_BYPOSITION),
+                  GUI_MF_SEPARATOR);
+    expect_answer("View: two items and MF_POPUP",
+                  gui_menu_state(&menus, menu, 1, GUI_MF_BYPOSITION), (2U << 8) | GUI_MF_POPUP);
+    expect_answer("no such command", gui_menu_state(&menus, menu, 999, 0), GUI_MENU_NO_ITEM);
+
+    memset(text, 'x', sizeof(text));
+    host_expect("Open's text",
+                gui_menu_string(&menus, file, 0, GUI_MF_BYPOSITION, text, 25, &length) &&
+                    length == 12);
+    host_expect_string("with its tab", text, "&Open\tCtrl+O");
+    host_expect("by command",
+                gui_menu_string(&menus, menu, 401, 0, text, 25, &length) && length == 6);
+    host_expect_string("About", text, "&About");
+    host_expect("cut to the buffer",
+                gui_menu_string(&menus, file, 0, GUI_MF_BYPOSITION, text, 4, &length) &&
+                    length == 3);
+    host_expect_string("three and a terminator", text, "&Op");
+    host_expect("a popup item's text",
+                gui_menu_string(&menus, menu, 2, GUI_MF_BYPOSITION, text, 25, &length) &&
+                    length == 5);
+    host_expect_string("Help", text, "&Help");
+
+    memset(text, 'x', sizeof(text));
+    host_expect("nothing there",
+                !gui_menu_string(&menus, file, 9, GUI_MF_BYPOSITION, text, 25, &length));
+    host_expect("no room", !gui_menu_string(&menus, file, 0, GUI_MF_BYPOSITION, text, 0, &length));
+    host_expect("left alone", text[0] == 'x');
+}
+
 /* A menu the window system builds itself, as a text box's context menu is. */
 static void test_built_menu(void)
 {
@@ -380,6 +445,7 @@ void test_gui_menu(void)
     }
 
     test_menu_calls(&image);
+    test_menu_queries(&image);
     test_command_popup(&image);
     test_broken_templates();
     test_accelerators(&image);

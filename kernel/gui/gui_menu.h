@@ -163,6 +163,39 @@ uint32_t gui_menu_check(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_
 uint32_t gui_menu_enable(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t flags);
 
 /**
+ * @brief GetMenuItemCount: how many items @p handle has, or GUI_MENU_NO_ITEM
+ */
+uint32_t gui_menu_item_count(GuiMenus *menus, uint32_t handle);
+
+/**
+ * @brief GetMenuItemID: the command at @p position, GUI_MENU_NO_ITEM for a
+ *        popup item or a position that is not there
+ *
+ * A separator answers its id, 0 (Q27KMENU's system menu).
+ */
+uint32_t gui_menu_item_id(GuiMenus *menus, uint32_t handle, uint32_t position);
+
+/**
+ * @brief GetMenuState: the item's flags, or GUI_MENU_NO_ITEM
+ *
+ * A popup item answers its own flags in the low byte and its menu's item
+ * count in the high byte, as documented; Q27KMENU read no popup item's state
+ * (PROVISIONAL).
+ */
+uint32_t gui_menu_state(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t flags);
+
+/**
+ * @brief GetMenuStringA: the item's text, at most @p out_size - 1 characters
+ *        and a terminator, into @p out
+ *
+ * @param[out] length_out The characters written before the terminator
+ * @return false for an item that is not there or no room, leaving @p out
+ * alone
+ */
+bool gui_menu_string(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t flags, char *out,
+                     uint32_t out_size, uint32_t *length_out);
+
+/**
  * @brief The popup of @p handle a command is in, and that popup's position
  *
  * @param[out] popup_out The popup's handle, or 0 when the command is an item
