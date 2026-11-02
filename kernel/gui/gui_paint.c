@@ -767,8 +767,8 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
  * Grayed text is embossed: highlight a pixel down and right, the shadow over
  * it; a @p flat one is the shadow alone.
  */
-static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                      const char *text, bool grayed, bool selected, bool is_label, bool flat)
+static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                           const char *text, bool grayed, bool selected, bool is_label, bool flat)
 {
     GfxColor color = gui_system_color(selected ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
 
@@ -794,6 +794,20 @@ static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int
     }
 }
 
+/*
+ * A menu's default item is bold (Q27KMENU's system menu: Close); with one
+ * font, bold is the text drawn again a pixel to the right (PROVISIONAL).
+ */
+static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                      const char *text, bool grayed, bool selected, bool is_label, bool flat,
+                      bool bold)
+{
+    menu_text_once(surface, clip, x, y, text, grayed, selected, is_label, flat);
+    if (bold) {
+        menu_text_once(surface, clip, x + 1, y, text, grayed, selected, is_label, flat);
+    }
+}
+
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
                         const GuiMenu *menu, uint32_t highlighted)
 {
@@ -816,7 +830,7 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
                 gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
             }
             menu_text(surface, &clip, place.left + GUI_MENU_BAR_PADDING, bar.top + MENU_TEXT_TOP,
-                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true, false);
+                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true, false, false);
         }
     }
 }
@@ -891,14 +905,16 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
 
             int32_t text_y = place.top + (GUI_MENU_POPUP_ITEM_HEIGHT - (int32_t) font->height) / 2;
 
+            bool bold = (item->flags & GUI_MF_DEFAULT) != 0;
+
             menu_text(surface, &clip, place.left + GUI_MENU_POPUP_TEXT_LEFT, text_y, item->text,
-                      grayed, highlighted, true, menu->built);
+                      grayed, highlighted, true, menu->built, bold);
 
             const char *tab = gui_menu_accelerator(item->text);
 
             if (tab != NULL) {
                 menu_text(surface, &clip, place.left + accelerator_left, text_y, tab, grayed,
-                          highlighted, false, menu->built);
+                          highlighted, false, menu->built, bold);
             }
         }
     }

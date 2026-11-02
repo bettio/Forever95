@@ -178,6 +178,7 @@
 #define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_DIALOG_KEYS_SUITE "gui.dialog_keys"
 #define GUI_RIGHT_CLICK_SUITE "gui.right_click"
+#define GUI_SYSTEM_MENU_SUITE "gui.system_menu"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
@@ -6000,6 +6001,17 @@ static const StatusCheck gui_dialog_key_checks[] = {
 
 #define GUI_DIALOG_KEY_CHECKS_LEN (sizeof(gui_dialog_key_checks) / sizeof(gui_dialog_key_checks[0]))
 
+static const StatusCheck gui_system_menu_checks[] = {
+    {"system_menu_caption", APP_SYSTEM_MENU_CAPTION},
+    {"system_menu_icon", APP_SYSTEM_MENU_ICON},
+    {"system_menu_close", APP_SYSTEM_MENU_CLOSE},
+    {"system_menu_choice", APP_SYSTEM_MENU_CHOICE},
+    {"system_menu_states", APP_SYSTEM_MENU_STATES},
+};
+
+#define GUI_SYSTEM_MENU_CHECKS_LEN                                                                 \
+    (sizeof(gui_system_menu_checks) / sizeof(gui_system_menu_checks[0]))
+
 static const StatusCheck gui_right_click_checks[] = {
     {"right_click_right", APP_RIGHT_CLICK_RIGHT},
     {"right_click_middle", APP_RIGHT_CLICK_MIDDLE},
@@ -7352,6 +7364,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_dialog_key_checks, GUI_DIALOG_KEY_CHECKS_LEN);
     } else if (strcmp(name, GUI_RIGHT_CLICK_SUITE) == 0) {
         run_gui_status_checks(context, gui_right_click_checks, GUI_RIGHT_CLICK_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SYSTEM_MENU_SUITE) == 0) {
+        run_gui_status_checks(context, gui_system_menu_checks, GUI_SYSTEM_MENU_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_PRINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_print_checks, GUI_GDI_PRINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {

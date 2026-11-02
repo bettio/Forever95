@@ -281,7 +281,7 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
         user32_restore_window(call, hwnd);
         break;
     case SC_MOUSEMENU:
-        user32_menu_bar_track(call, hwnd, lparam);
+        user32_menu_bar_track(call, hwnd, wparam, lparam);
         break;
     case SC_VSCROLL:
     case SC_HSCROLL: {
@@ -445,8 +445,7 @@ static uint32_t ask_parent(const GuiCall *call, const GuiWindow *window, uint32_
  * A right button let go in a client asks the window for its context menu,
  * at the point on the screen (Q26RBTN, client_r); the middle button asks for
  * nothing. A child's request goes on to its parent unchanged, still naming
- * the child (child_r). A top-level window shows none; its caption's would be
- * the system menu, which is not built (PROVISIONAL).
+ * the child (child_r). A top-level window shows none for its client.
  */
 static void on_rbuttonup(const GuiCall *call, const GuiWindow *window, uint32_t lparam)
 {
@@ -469,6 +468,32 @@ static void on_ncrbuttondown(const GuiCall *call, uint32_t hwnd, uint32_t wparam
 
     user32_send(call, hwnd, WM_CAPTURECHANGED, 0, 0, NULL);
     user32_send(call, hwnd, WM_CONTEXTMENU, hwnd, lparam, NULL);
+}
+
+/*
+ * A child's request goes on to its parent. A top-level window shows its
+ * system menu at a point on its caption or icon (Q27KMENU, caption_close),
+ * and nothing for a request from the keyboard or from its client (Q26RBTN,
+ * keys_a and client_r).
+ */
+static void on_contextmenu(const GuiCall *call, const GuiWindow *window, uint32_t message,
+                           uint32_t wparam, uint32_t lparam)
+{
+    if (window->parent != 0) {
+        (void) ask_parent(call, window, message, wparam, lparam);
+        return;
+    }
+    if (lparam == CONTEXT_FROM_KEYBOARD) {
+        return;
+    }
+
+    int32_t x = (int16_t) (lparam & 0xFFFFU);
+    int32_t y = (int16_t) (lparam >> 16);
+    uint32_t hit = gui_frame_hit_test(window->style, window->window, window->client, x, y);
+
+    if (hit == HTCAPTION || hit == HTSYSMENU) {
+        user32_system_menu_at(call, window->hwnd, x, y);
+    }
 }
 
 /* The Applications key asks too, once let go, by a posted request (Q26RBTN, apps_a). */
@@ -589,11 +614,12 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         break;
     case WM_NCLBUTTONDOWN:
         /*
-         * A press on the menu bar or a scroll bar asks for its loop as a
-         * system command (Q20MENU, Q23SCROL).
+         * A press on the menu bar, the system menu's icon or a scroll bar
+         * asks for its loop as a system command (Q20MENU, Q27KMENU,
+         * Q23SCROL).
          */
-        if (wparam == HTMENU) {
-            user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOUSEMENU | HTMENU, lparam, NULL);
+        if (wparam == HTMENU || wparam == HTSYSMENU) {
+            user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOUSEMENU | wparam, lparam, NULL);
         } else if (wparam == HTVSCROLL || wparam == HTHSCROLL) {
             user32_send(call, hwnd, WM_SYSCOMMAND,
                         (wparam == HTVSCROLL ? SC_VSCROLL : SC_HSCROLL) | wparam, lparam, NULL);
@@ -611,7 +637,7 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         on_ncrbuttondown(call, hwnd, wparam, lparam);
         break;
     case WM_CONTEXTMENU:
-        (void) ask_parent(call, window, message, wparam, lparam);
+        on_contextmenu(call, window, message, wparam, lparam);
         break;
     case WM_KEYUP:
         on_keyup(call, hwnd, wparam);
@@ -634,10 +660,10 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
     GuiCall call;
 
     /* A press on the frame and a system command may run a modal loop, which blocks. */
-    gui_gateway_enter(&call,
-                      Msg == WM_NCLBUTTONDOWN || Msg == WM_NCLBUTTONDBLCLK || Msg == WM_SYSCOMMAND
-                          ? GuiOpTrack
-                          : GuiOpDefWindowProc);
+    gui_gateway_enter(&call, Msg == WM_NCLBUTTONDOWN || Msg == WM_NCLBUTTONDBLCLK ||
+                                     Msg == WM_SYSCOMMAND || Msg == WM_CONTEXTMENU
+                                 ? GuiOpTrack
+                                 : GuiOpDefWindowProc);
 
     uint32_t result = user32_def_window_proc(&call, hWnd, Msg, wParam, lParam);
 

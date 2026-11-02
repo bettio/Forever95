@@ -40,10 +40,12 @@
 
 #define MSGF_MENU 2U
 
-/* WM_MENUSELECT's flags, beside the item's own MF_GRAYED, MF_DISABLED and MF_CHECKED. */
-#define MF_HILITE 0x0080U
-#define MF_MOUSESELECT 0x8000U
 #define MENU_CLOSED 0xFFFFU
+
+/* The bar position before a menu bar's first item: the system menu's icon. */
+#define SYSTEM_POSITION 0xFFFFFFFEU
+
+#define SC_CLOSE 0xF060U
 
 #define TPM_CENTERALIGN 0x0004U
 #define TPM_RIGHTALIGN 0x0008U
@@ -96,6 +98,17 @@ typedef struct MenuLoop
     /* The owner is told the loop is idle before the next record is read. */
     bool idle_now;
     uint16_t chosen;
+    /*
+     * The system menu's outer menu, when the loop may show it, whether the
+     * loop made it for itself, whether its popup is the one open, and
+     * whether the item chosen was one of its own.
+     */
+    uint32_t system;
+    bool system_made;
+    bool system_open;
+    bool chosen_system;
+    /* A press ended the loop and its release, queued behind it, is the loop's too. */
+    bool drop_release;
 } MenuLoop;
 
 /* The command chosen reaches the owner as a posted WM_COMMAND, after the loop (Q20MENU). */
@@ -110,6 +123,19 @@ static void post_command(const GuiCall *call, uint32_t hwnd, uint16_t command)
     (void) user32_post(call, &message);
 }
 
+/* A system menu's choice reaches the owner as a posted WM_SYSCOMMAND, as a command does (Q27KMENU).
+ */
+static void post_system_command(const GuiCall *call, uint32_t hwnd, uint16_t command)
+{
+    MSG message;
+
+    memset(&message, 0, sizeof(message));
+    message.hwnd = hwnd;
+    message.message = WM_SYSCOMMAND;
+    message.wParam = command;
+    (void) user32_post(call, &message);
+}
+
 static uint32_t pack(uint32_t low, uint32_t high)
 {
     return (low & 0xFFFFU) | (high << 16);
@@ -118,6 +144,72 @@ static uint32_t pack(uint32_t low, uint32_t high)
 static GuiMenus *menus(void)
 {
     return &user32_desktop()->menus;
+}
+
+static uint32_t system_popup(const MenuLoop *loop)
+{
+    return loop->system != 0 ? gui_menu_submenu(menus(), loop->system, 0) : 0;
+}
+
+/*
+ * The window's own copy of the system menu, or a fresh one made for this
+ * loop alone: a window that never asked for its copy is shown Windows 95's
+ * shared one (Q27KMENU, nomenu), whose states nobody keeps.
+ */
+static void take_system_menu(MenuLoop *loop)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+
+    if (window == NULL || (window->style & WS_SYSMENU) == 0) {
+        return;
+    }
+    if (window->system_menu != 0) {
+        loop->system = window->system_menu;
+        return;
+    }
+    loop->system = gui_menu_system_create(menus(), window->owner_pid);
+    loop->system_made = loop->system != 0;
+}
+
+static void drop_system_menu(MenuLoop *loop)
+{
+    if (loop->system_made) {
+        (void) gui_menu_destroy(menus(), loop->system);
+    }
+    loop->system = 0;
+    loop->system_made = false;
+}
+
+/* The system menu's states follow the window each time it opens (Q27KMENU, max_open). */
+static void ready_system_menu(const MenuLoop *loop)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+
+    if (window == NULL) {
+        return;
+    }
+
+    GuiMenuSystemState state = {
+        .maximized = (window->style & WS_MAXIMIZE) != 0,
+        .sizable = (window->style & WS_THICKFRAME) != 0,
+        .minimize_box = (window->style & WS_MINIMIZEBOX) != 0,
+        .maximize_box = (window->style & WS_MAXIMIZEBOX) != 0,
+    };
+
+    gui_menu_system_ready(menus(), system_popup(loop), state);
+}
+
+/* The item selected in an open menu reads MF_HILITE in GetMenuState, and only it (Q27KMENU). */
+static void mark_hilite(uint32_t handle, uint32_t position)
+{
+    GuiMenu *menu = gui_menu_find(menus(), handle);
+
+    for (uint32_t index = 0; menu != NULL && index < menu->count; index++) {
+        menu->items[index].flags &= ~GUI_MF_HILITE;
+        if (index == position) {
+            menu->items[index].flags |= GUI_MF_HILITE;
+        }
+    }
 }
 
 static int32_t char_width(void)
@@ -285,6 +377,8 @@ static void close_popup(MenuLoop *loop)
     } else {
         user32_uncover(loop->call, rect, 0);
     }
+    mark_hilite(loop->popup, GUI_MENU_NO_POSITION);
+    loop->system_open = false;
     loop->popup = 0;
     loop->popup_window = 0;
     loop->selected = GUI_MENU_NO_POSITION;
@@ -300,7 +394,8 @@ static const GuiMenuItem *popup_item(const MenuLoop *loop, uint32_t position)
 /*
  * A popup's item selected: WM_MENUSELECT with its command, or its position
  * for a popup item, its own state and MF_HILITE, and MF_MOUSESELECT when
- * the mouse chose it (Q20MENU, menu_mouse and menu_grayed).
+ * the mouse chose it (Q20MENU, menu_mouse and menu_grayed); MF_SYSMENU for
+ * the system menu's items (Q27KMENU).
  */
 static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
 {
@@ -311,21 +406,36 @@ static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
     }
 
     loop->selected = position;
+    mark_hilite(loop->popup, position);
     draw_popup(loop);
 
     uint32_t state =
         item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_CHECKED | GUI_MF_POPUP);
     uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? position : item->id;
 
-    user32_send(loop->call, loop->owner, WM_MENUSELECT,
-                pack(which, state | MF_HILITE | (by_mouse ? MF_MOUSESELECT : 0)), loop->popup,
-                NULL);
+    state |= GUI_MF_HILITE | (by_mouse ? GUI_MF_MOUSESELECT : 0) |
+             (loop->system_open ? GUI_MF_SYSMENU : 0);
+    user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(which, state), loop->popup, NULL);
 }
 
-/* A bar item selected: WM_MENUSELECT with its position (Q20MENU, menu_keys). */
+/*
+ * A bar item selected: WM_MENUSELECT with its position (Q20MENU, menu_keys).
+ * The system menu's place names its outer menu, and nothing on the caption
+ * is drawn selected (Q27KMENU, escaped).
+ */
 static void select_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
 {
     const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+
+    if (position == SYSTEM_POSITION) {
+        loop->bar_item = position;
+        highlight_bar(loop, GUI_MENU_NO_POSITION);
+        user32_send(loop->call, loop->owner, WM_MENUSELECT,
+                    pack(0, GUI_MF_SYSMENU | GUI_MF_HILITE | GUI_MF_POPUP |
+                                (by_mouse ? GUI_MF_MOUSESELECT : 0)),
+                    loop->system, NULL);
+        return;
+    }
 
     if (bar == NULL || position >= bar->count) {
         return;
@@ -336,13 +446,40 @@ static void select_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
     loop->bar_item = position;
     highlight_bar(loop, position);
     user32_send(loop->call, loop->owner, WM_MENUSELECT,
-                pack(position, state | MF_HILITE | (by_mouse ? MF_MOUSESELECT : 0)), loop->bar,
-                NULL);
+                pack(position, state | GUI_MF_HILITE | (by_mouse ? GUI_MF_MOUSESELECT : 0)),
+                loop->bar, NULL);
+}
+
+/*
+ * The system menu, readied for the window, told as a system menu and opened
+ * under the caption's left end, over any menu bar (Q27KMENU, system).
+ */
+static void open_system_popup(MenuLoop *loop)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+    uint32_t popup = system_popup(loop);
+
+    if (window == NULL || popup == 0) {
+        return;
+    }
+
+    RECT below = gui_frame_client(window->style, window->window);
+
+    ready_system_menu(loop);
+    user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(0, TRUE), NULL);
+    if (open_popup(loop, popup, below.left, below.top, 0)) {
+        loop->system_open = true;
+    }
 }
 
 /* The bar item's popup, told first and opened under it. */
 static void open_bar_popup(MenuLoop *loop)
 {
+    if (loop->bar_item == SYSTEM_POSITION) {
+        open_system_popup(loop);
+        return;
+    }
+
     const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
     uint32_t popup = gui_menu_submenu(menus(), loop->bar, loop->bar_item);
 
@@ -385,8 +522,20 @@ static menu_outcome_t choose(MenuLoop *loop)
     }
 
     loop->chosen = item->id;
+    loop->chosen_system = loop->system_open;
 
     return MenuChosen;
+}
+
+/* A press on the system menu's icon while that menu is open closes the window (Q27KMENU,
+ * sys_click). */
+static bool on_system_icon(const MenuLoop *loop, const GuiInputRecord *record)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+
+    return loop->system_open && record->message == WM_LBUTTONDOWN && window != NULL &&
+           gui_frame_hit_test(window->style, window->window, window->client, record->x,
+                              record->y) == HTSYSMENU;
 }
 
 static uint32_t bar_hit(const MenuLoop *loop, int32_t x, int32_t y)
@@ -447,6 +596,12 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
         record->message == WM_LBUTTONUP || (loop->right_button && record->message == WM_RBUTTONUP);
 
     *leave_out = false;
+    if (on_system_icon(loop, record)) {
+        loop->chosen = SC_CLOSE;
+        loop->chosen_system = true;
+        loop->drop_release = true;
+        return MenuChosen;
+    }
     if (popup != NULL && holds(loop->popup_rect, record->x, record->y)) {
         uint32_t position = gui_menu_popup_hit(popup, loop->popup_rect, record->x, record->y);
 
@@ -570,7 +725,7 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
 
     switch (record->vk) {
     case VK_ESCAPE:
-        if (loop->popup != 0 && bar != NULL) {
+        if (loop->popup != 0 && loop->bar_item != GUI_MENU_NO_POSITION) {
             close_popup(loop);
             select_bar_item(loop, loop->bar_item, false);
             return MenuGoOn;
@@ -666,6 +821,10 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
             }
         }
         if (outcome != MenuGoOn) {
+            if (loop->drop_release && user32_peek_input(&record) &&
+                record.message == WM_LBUTTONUP) {
+                user32_drop_input();
+            }
             return outcome;
         }
         if (loop->idle_now) {
@@ -731,41 +890,114 @@ static void start(MenuLoop *loop, uint32_t menu, bool track)
     }
 }
 
-void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
+/* The loop's end: the command chosen is posted, and a system menu made for the loop goes. */
+static void conclude(MenuLoop *loop, menu_outcome_t outcome)
+{
+    if (outcome == MenuChosen && loop->chosen_system) {
+        post_system_command(loop->call, loop->owner, loop->chosen);
+    } else if (outcome == MenuChosen) {
+        post_command(loop->call, loop->owner, loop->chosen);
+    }
+    drop_system_menu(loop);
+}
+
+static void begin(MenuLoop *loop, const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->menu == 0 || !gui_op_may_block(call->op)) {
+    memset(loop, 0, sizeof(*loop));
+    loop->call = call;
+    loop->owner = hwnd;
+    loop->bar = window != NULL ? window->menu : 0;
+    loop->bar_item = GUI_MENU_NO_POSITION;
+    loop->selected = GUI_MENU_NO_POSITION;
+}
+
+/* What WM_INITMENU names: the menu bar, or the system menu of a window that has none. */
+static uint32_t initial_menu(const MenuLoop *loop)
+{
+    return loop->bar != 0 ? loop->bar : loop->system;
+}
+
+/*
+ * A press on the menu bar opens the item under it, and one on the system
+ * menu's icon opens the system menu with nothing selected (Q27KMENU,
+ * sys_click).
+ */
+void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    if (user32_window(hwnd) == NULL || !gui_op_may_block(call->op)) {
         return;
     }
 
     MenuLoop loop;
 
-    memset(&loop, 0, sizeof(loop));
-    loop.call = call;
-    loop.owner = hwnd;
-    loop.bar = window->menu;
-    loop.bar_item = GUI_MENU_NO_POSITION;
-    loop.selected = GUI_MENU_NO_POSITION;
+    begin(&loop, call, hwnd);
 
     int32_t x = (int16_t) (lparam & 0xFFFFU);
     int32_t y = (int16_t) (lparam >> 16);
-    uint32_t position = bar_hit(&loop, x, y);
+    uint32_t position = SYSTEM_POSITION;
 
-    if (position == GUI_MENU_NO_POSITION) {
-        return;
+    if ((wparam & 0x000FU) == HTSYSMENU) {
+        take_system_menu(&loop);
+        if (loop.system == 0) {
+            return;
+        }
+    } else {
+        position = bar_hit(&loop, x, y);
+        if (position == GUI_MENU_NO_POSITION) {
+            return;
+        }
     }
 
-    start(&loop, loop.bar, false);
+    start(&loop, initial_menu(&loop), false);
     select_bar_item(&loop, position, true);
     open_bar_popup(&loop);
 
     menu_outcome_t outcome = run(&loop, true);
 
     finish(&loop, false);
-    if (outcome == MenuChosen) {
-        post_command(call, hwnd, loop.chosen);
+    conclude(&loop, outcome);
+}
+
+/*
+ * A right press on the caption opens the system menu at the point, as a
+ * popup of its own: WM_INITMENUPOPUP says so with -1 in its high word, and
+ * the owner goes idle with no menu named (Q27KMENU, caption_close). The
+ * right button works it, so the press's release, on the menu's corner,
+ * reaches nobody.
+ */
+void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y)
+{
+    if (user32_window(hwnd) == NULL || !gui_op_may_block(call->op)) {
+        return;
     }
+
+    MenuLoop loop;
+
+    begin(&loop, call, hwnd);
+    take_system_menu(&loop);
+    if (loop.system == 0) {
+        return;
+    }
+
+    uint32_t popup = system_popup(&loop);
+
+    start(&loop, initial_menu(&loop), false);
+    loop.bar = 0;
+    loop.right_button = true;
+    ready_system_menu(&loop);
+    user32_send(call, hwnd, WM_INITMENUPOPUP, popup, pack(0, MENU_CLOSED), NULL);
+
+    menu_outcome_t outcome = MenuCancelled;
+
+    if (open_popup(&loop, popup, x, y, 0)) {
+        loop.system_open = true;
+        outcome = run(&loop, false);
+    }
+
+    finish(&loop, false);
+    conclude(&loop, outcome);
 }
 
 uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,

@@ -20,12 +20,15 @@
  *   - a right click on the child: WM_PARENTNOTIFY and WM_MOUSEACTIVATE name
  *     WM_RBUTTONDOWN;
  *   - a right click on the left border: NCRBUTTONDOWN and NCRBUTTONUP with
- *     HTLEFT;
+ *     HTLEFT; one on the caption: NCRBUTTONDOWN alone, as the system menu
+ *     its press opens takes the release;
  *   - DefWindowProcA's WM_CONTEXTMENU: one after each right release in the
  *     client, at the screen point; the child's request also reaches the
  *     window, still naming the child; none for the middle button or the
  *     border; one from a right press on the caption, after a capture change;
- *     Shift+F10 sends one with -1, and the Applications key posts one;
+ *     Shift+F10 sends one with -1, and the Applications key posts one; Esc
+ *     closes the system menu the caption opens and the keyboard menu F10
+ *     opens;
  *   - a single-line EDIT's undo: a deletion undone, and two characters typed
  *     undone as one change.
  * The clicks are all queued before the message loop runs; a timer, which
@@ -104,6 +107,7 @@ typedef struct
 #define VK_RBUTTON 0x02
 #define VK_MBUTTON 0x04
 #define VK_SHIFT 0x10
+#define VK_ESCAPE 0x1BU
 #define VK_F10 0x79
 #define VK_APPS 0x5D
 #define KEYEVENTF_EXTENDEDKEY 0x0001UL
@@ -236,6 +240,12 @@ static void click(void *in, long x, long y, unsigned long down, unsigned long up
 static void right(void *in, long x, long y)
 {
     click(in, x, y, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP);
+}
+
+static void escape(void)
+{
+    keybd_event(VK_ESCAPE, 0x01, 0, 0);
+    keybd_event(VK_ESCAPE, 0x01, KEYEVENTF_KEYUP, 0);
 }
 
 static long pack(long x, long y)
@@ -433,9 +443,9 @@ static unsigned long check_buttons(POINT screen)
         const Entry *down = first(WM_NCRBUTTONDOWN, HTLEFT);
         const Entry *up = first(WM_NCRBUTTONUP, HTLEFT);
 
-        /* The border's and the caption's. */
+        /* The border's and the caption's presses; the caption's release is the system menu's. */
         if (down != 0 && up != 0 && count_of(WM_NCRBUTTONDOWN) == 2 &&
-            count_of(WM_NCRBUTTONUP) == 2) {
+            count_of(WM_NCRBUTTONUP) == 1) {
             bits |= APP_RIGHT_CLICK_NON_CLIENT;
         }
     }
@@ -525,10 +535,12 @@ void mainCRTStartup(void)
     GetWindowRect(window, &rect);
     right(0, rect.left + 1, rect.top + 120);
     right(0, rect.left + 120, rect.top + 12);
+    escape();
     keybd_event(VK_SHIFT, 0x2A, 0, 0);
     keybd_event(VK_F10, 0x44, 0, 0);
     keybd_event(VK_F10, 0x44, KEYEVENTF_KEYUP, 0);
     keybd_event(VK_SHIFT, 0x2A, KEYEVENTF_KEYUP, 0);
+    escape();
     keybd_event(VK_APPS, 0x5D, KEYEVENTF_EXTENDEDKEY, 0);
     keybd_event(VK_APPS, 0x5D, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
     SetTimer(window, END_TIMER, END_MS, 0);

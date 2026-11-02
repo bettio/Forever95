@@ -642,6 +642,13 @@
 #define APP_RIGHT_CLICK_CONTEXT_CAPTION 0x0400
 #define APP_RIGHT_CLICK_EDIT_UNDO 0x0800
 
+/* The system menu program (gui.system_menu). */
+#define APP_SYSTEM_MENU_CAPTION 0x0001
+#define APP_SYSTEM_MENU_ICON 0x0002
+#define APP_SYSTEM_MENU_CLOSE 0x0004
+#define APP_SYSTEM_MENU_CHOICE 0x0008
+#define APP_SYSTEM_MENU_STATES 0x0010
+
 /* The dialog mnemonics program (gui.dialog_keys). */
 #define APP_GUI_DIALOG_KEYS_CHECK 0x0001
 #define APP_GUI_DIALOG_KEYS_RADIO 0x0002

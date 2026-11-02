@@ -493,9 +493,17 @@ void user32_post_quit(const GuiCall *call, uint32_t code);
 bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable);
 
 /**
- * @brief DefWindowProcA's SC_MOUSEMENU: the menu bar's loop, from a press on it
+ * @brief DefWindowProcA's SC_MOUSEMENU: the menu bar's loop, from a press on
+ *        it, or the system menu's, from a press on its icon (HTSYSMENU in
+ *        the command's low bits)
  */
-void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam);
+void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief DefWindowProcA's WM_CONTEXTMENU on a caption: the system menu at a
+ *        point on the screen
+ */
+void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_t y);
 
 /**
  * @brief Keep what is under a window of a CS_SAVEBITS class as it is shown

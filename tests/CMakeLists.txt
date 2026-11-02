@@ -5163,10 +5163,9 @@ if(FOREVER95_GUI)
     # EDIT draws a WS_BORDER itself, inside its client, where this one has a
     # frame, so its bordered boxes' clients start a pixel further in here:
     # their creation and first paint are left out, and the points measured from
-    # inside them are moved by that pixel. Also left out: the system menu a
-    # right press on the caption opens and the keyboard menu Shift+F10 then
-    # asks for, neither of them built; the probe's watchdog and the loops'
-    # first idle, which come where those menus do; the caret's timer; what a
+    # inside them are moved by that pixel. Also left out: the keyboard menu
+    # Shift+F10 then asks for, not built; the probe's watchdog and the loops'
+    # first idle, which come where that menu does; the caret's timer; what a
     # box's context menu repaints as it closes, which follows Windows 95's
     # saved bits; and the menus' pixel rows, which follow the font. Menu
     # handles are Windows 95's own there, and EM_GETSEL's pointers are on the
@@ -5175,8 +5174,8 @@ if(FOREVER95_GUI)
         "699d391e7538d3f726f611a138021f5642dfa639b324404926a88d833166c39a"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000002A0" "0x00002005"
-                "0x000002A8" "0x00002009" "0x000002B0" "0x0000200D" "0x000002B8" "0x00002011"
-                "0x000002C0" "0x00002015" "0x000002D8" "0x00002021"
+                "0x000002A8" "0x00002011" "0x000002B0" "0x00002015" "0x000002B8" "0x00002019"
+                "0x000002C0" "0x0000201D" "0x000002D8" "0x00002029"
                 "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEE4|l=0x0055FEE8"
                 "w=0x0063F790|l=0x0063F794" "w=0x0055FE9C|l=0x0055FEA0"
                 "w=0x0063F78C|l=0x0063F790" "w=0x0055FE9C|l=0x0055FEA0"
@@ -5185,7 +5184,9 @@ if(FOREVER95_GUI)
                 "l=0x0054005E" "l=0x0055005F" "l=0x00C10072" "l=0x00C20073"
                 "x=94|y=84|wx=40|wy=11" "x=95|y=85|wx=41|wy=12"
                 "x=114|y=193|wx=60|wy=80" "x=115|y=194|wx=61|wy=81"
-        SKIP "\\|(create|show|caption_r|keys_a)\\|" "\\|watchdog\\|"
+                "INITMENU|a|w=0x00000080" "INITMENU|a|w=0x00002009"
+                "w=0x00000084|l=0xFFFF0000" "w=0x0000200D|l=0xFFFF0000"
+        SKIP "\\|(create|show|keys_a)\\|" "\\|watchdog\\|"
              "\\|idle\\|to=a\\|n=1\\|kind=2\\|l=null$" "\\|0118\\|" "\\|px\\|" "\\|pxq\\|"
              "\\|(edit_[a-z]+|memo_[a-z]+|empty_setup|memo_setup)\\|[0-9]+\\|[SRGD]\\|(NCPAINT|ERASEBKGND|PAINT|CTLCOLOREDIT|GETTEXT)\\|"
         TIMEOUT 120
@@ -6009,6 +6010,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: right_click_context_keys PASS"
             "CHECK: right_click_context_caption PASS"
             "CHECK: right_click_edit_undo PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The system menu, opened by a right press on the caption and by presses
+    # on its icon, and worked with keys, as Q27KMENU works it.
+    forever95_build_pe_fixture(
+        NAME app_system_menu
+        SOURCE app_system_menu.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_system_menu.def
+        PROFILE minimal
+        OUT_VARIABLE gui_system_menu_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.system_menu
+        ALSO_CPU 486
+        APP "${gui_system_menu_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.system_menu"
+            "CHECK: thread_exited PASS"
+            "CHECK: system_menu_caption PASS"
+            "CHECK: system_menu_icon PASS"
+            "CHECK: system_menu_close PASS"
+            "CHECK: system_menu_choice PASS"
+            "CHECK: system_menu_states PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
