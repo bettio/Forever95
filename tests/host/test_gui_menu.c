@@ -433,9 +433,76 @@ static void test_built_menu(void)
                 gui_menu_destroy(&menus, menu) && gui_menu_find(&menus, menu) == NULL);
 }
 
+/* The system menu as Q27KMENU read it: closed, opened restored, opened maximized. */
+static void test_system_menu(void)
+{
+    static GuiMenus menus;
+    static const uint16_t ids[] = {0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060};
+    char text[GUI_MENU_TEXT_SIZE];
+    uint32_t length = 0;
+
+    gui_menus_init(&menus);
+
+    uint32_t outer = gui_menu_system_create(&menus, OWNER);
+    uint32_t popup = gui_menu_submenu(&menus, outer, 0);
+
+    host_expect("two menus", outer != 0 && popup != 0 && gui_menu_live(&menus) == 2);
+    expect_answer("one outer item", gui_menu_item_count(&menus, outer), 1);
+    expect_answer("its popup item", gui_menu_state(&menus, outer, 0, GUI_MF_BYPOSITION),
+                  (7U << 8) | GUI_MF_POPUP);
+    expect_answer("seven items", gui_menu_item_count(&menus, popup), 7);
+    for (uint32_t index = 0; index < 7; index++) {
+        expect_answer("id", gui_menu_item_id(&menus, popup, index), ids[index]);
+    }
+    expect_answer("fresh Restore", gui_menu_state(&menus, popup, 0, GUI_MF_BYPOSITION), 0);
+    expect_answer("fresh Close", gui_menu_state(&menus, popup, 6, GUI_MF_BYPOSITION), 0);
+    expect_answer("the separator", gui_menu_state(&menus, popup, 5, GUI_MF_BYPOSITION), 0x803);
+    host_expect("Close's text",
+                gui_menu_string(&menus, popup, 0xF060, 0, text, sizeof(text), &length) &&
+                    length == 13);
+    host_expect_string("with Alt+F4 after a tab", text, "&Close\tAlt+F4");
+    host_expect("Minimize's mnemonic",
+                gui_menu_string(&menus, popup, 3, GUI_MF_BYPOSITION, text, sizeof(text), &length) &&
+                    strcmp(text, "Mi&nimize") == 0);
+
+    GuiMenuSystemState restored = {false, true, true, true};
+    GuiMenuSystemState maximized = {true, true, true, true};
+
+    gui_menu_system_ready(&menus, popup, restored);
+    expect_answer("Restore grayed", gui_menu_state(&menus, popup, 0xF120, 0), 3);
+    expect_answer("Move", gui_menu_state(&menus, popup, 0xF010, 0), 0);
+    expect_answer("Size", gui_menu_state(&menus, popup, 0xF000, 0), 0);
+    expect_answer("Minimize", gui_menu_state(&menus, popup, 0xF020, 0), 0);
+    expect_answer("Maximize", gui_menu_state(&menus, popup, 0xF030, 0), 0);
+    expect_answer("Close the default", gui_menu_state(&menus, popup, 0xF060, 0), 0x1000);
+
+    gui_menu_system_ready(&menus, popup, maximized);
+    expect_answer("Restore enabled", gui_menu_state(&menus, popup, 0xF120, 0), 0);
+    expect_answer("no Move", gui_menu_state(&menus, popup, 0xF010, 0), 3);
+    expect_answer("no Size", gui_menu_state(&menus, popup, 0xF000, 0), 3);
+    expect_answer("Minimize still", gui_menu_state(&menus, popup, 0xF020, 0), 0);
+    expect_answer("no Maximize", gui_menu_state(&menus, popup, 0xF030, 0), 3);
+
+    expect_answer("the program grays Close", gui_menu_enable(&menus, popup, 0xF060, GUI_MF_GRAYED),
+                  0);
+    gui_menu_system_ready(&menus, popup, restored);
+    expect_answer("and it stays grayed", gui_menu_state(&menus, popup, 0xF060, 0), 0x1001);
+
+    GuiMenuSystemState fixed = {false, false, false, false};
+
+    gui_menu_system_ready(&menus, popup, fixed);
+    expect_answer("no Size without a sizing frame", gui_menu_state(&menus, popup, 0xF000, 0), 3);
+    expect_answer("no Minimize without its box", gui_menu_state(&menus, popup, 0xF020, 0), 3);
+    expect_answer("no Maximize without its box", gui_menu_state(&menus, popup, 0xF030, 0), 3);
+
+    host_expect("both go with the outer menu",
+                gui_menu_destroy(&menus, outer) && gui_menu_live(&menus) == 0);
+}
+
 void test_gui_menu(void)
 {
     test_built_menu();
+    test_system_menu();
 
     static Image image;
 

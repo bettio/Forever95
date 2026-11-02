@@ -114,6 +114,15 @@ __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
 __declspec(dllimport) int __stdcall PtInRect(const RECT *lprc, POINT pt);
 __declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) int __stdcall GetMenuItemCount(void *hMenu);
+__declspec(dllimport) unsigned int __stdcall GetMenuItemID(void *hMenu, int nPos);
+__declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
+                                                          unsigned int uFlags);
+__declspec(dllimport) int __stdcall GetMenuStringA(void *hMenu, unsigned int uIDItem,
+                                                   char *lpString, int nMaxCount,
+                                                   unsigned int uFlag);
+__declspec(dllimport) unsigned int __stdcall EnableMenuItem(void *hMenu, unsigned int uIDEnableItem,
+                                                            unsigned int uEnable);
 
 static void *window;
 static void *edit;
@@ -221,7 +230,7 @@ static int check_points(void)
 static int check_activation(void)
 {
     return GetLastActivePopup(window) == window && SetForegroundWindow(edit) &&
-           GetActiveWindow() == window && GetSystemMenu(window, 0) == 0;
+           GetActiveWindow() == window;
 }
 
 /* Six-pixel cells: "a", a tab to 48, then "bc". */
@@ -313,6 +322,37 @@ static int check_owned(void)
            GetWindow(edit, GW_OWNER) == 0;
 }
 
+#define MF_BYPOSITION 0x0400U
+#define MF_GRAYED 0x0001U
+#define SC_CLOSE 0xF060U
+
+/*
+ * The system menu as Windows 95 makes it (Q27KMENU): seven items, every one
+ * enabled until it first opens, the same copy each time it is asked for, a
+ * change that stays, and a fresh copy once reverted. A child has none.
+ */
+static int check_system_menu(void)
+{
+    char text[24];
+    void *menu = GetSystemMenu(window, 0);
+    int count = GetMenuItemCount(menu);
+    unsigned int close_id = GetMenuItemID(menu, 6);
+    unsigned int separator = GetMenuState(menu, 5, MF_BYPOSITION);
+    int length = GetMenuStringA(menu, SC_CLOSE, text, sizeof(text), 0);
+    int short_length = GetMenuStringA(menu, 0, text, 4, MF_BYPOSITION);
+    void *again = GetSystemMenu(window, 0);
+    unsigned int before = EnableMenuItem(menu, SC_CLOSE, MF_GRAYED);
+    unsigned int grayed = GetMenuState(again, SC_CLOSE, 0);
+    void *reverted = GetSystemMenu(window, 1);
+    void *fresh = GetSystemMenu(window, 0);
+
+    return menu != 0 && count == 7 && close_id == SC_CLOSE && separator == 0x803 &&
+           length == 13 && short_length == 3 && text[0] == '&' && text[1] == 'R' &&
+           text[3] == '\0' && again == menu && before == 0 && grayed == MF_GRAYED &&
+           reverted == 0 && fresh != 0 && GetMenuState(fresh, SC_CLOSE, 0) == 0 &&
+           GetMenuItemCount(menu) == -1 && GetSystemMenu(edit, 0) == 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -364,6 +404,9 @@ void mainCRTStartup(void)
         }
         if (check_end_dialog()) {
             bits |= APP_USER_WINDOWS_END_DIALOG;
+        }
+        if (check_system_menu()) {
+            bits |= APP_USER_WINDOWS_SYSTEM_MENU;
         }
         int owned_made = check_owned();
 

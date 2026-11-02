@@ -415,6 +415,75 @@ bool gui_menu_string(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t f
     return true;
 }
 
+#define SC_SIZE 0xF000U
+#define SC_MOVE 0xF010U
+#define SC_MINIMIZE 0xF020U
+#define SC_MAXIMIZE 0xF030U
+#define SC_CLOSE 0xF060U
+#define SC_RESTORE 0xF120U
+
+#define SYSTEM_MENU_GRAYED (GUI_MF_GRAYED | GUI_MF_DISABLED)
+
+uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
+{
+    static const struct
+    {
+        uint16_t id;
+        uint32_t flags;
+        const char *text;
+    } items[] = {
+        {SC_RESTORE, 0, "&Restore"},
+        {SC_MOVE, 0, "&Move"},
+        {SC_SIZE, 0, "&Size"},
+        {SC_MINIMIZE, 0, "Mi&nimize"},
+        {SC_MAXIMIZE, 0, "Ma&ximize"},
+        /* Windows 95's separator reads grayed and disabled too. */
+        {0, GUI_MF_SEPARATOR | SYSTEM_MENU_GRAYED, ""},
+        {SC_CLOSE, 0, "&Close\tAlt+F4"},
+    };
+    uint32_t outer = gui_menu_create(menus, owner_pid);
+    uint32_t popup = gui_menu_create(menus, owner_pid);
+    GuiMenu *menu = gui_menu_find(menus, outer);
+
+    if (menu == NULL || gui_menu_find(menus, popup) == NULL) {
+        gui_menu_destroy(menus, outer);
+        gui_menu_destroy(menus, popup);
+        return 0;
+    }
+
+    menu->items[0].flags = GUI_MF_POPUP;
+    menu->items[0].submenu = popup;
+    menu->count = 1;
+    for (uint32_t index = 0; index < sizeof(items) / sizeof(items[0]); index++) {
+        (void) gui_menu_append(menus, popup, items[index].flags, items[index].id,
+                               items[index].text);
+    }
+
+    return outer;
+}
+
+static void set_grayed(GuiMenus *menus, uint32_t popup, uint32_t command, bool grayed)
+{
+    (void) gui_menu_enable(menus, popup, command, 0);
+    if (grayed) {
+        (void) gui_menu_enable(menus, popup, command, SYSTEM_MENU_GRAYED);
+    }
+}
+
+void gui_menu_system_ready(GuiMenus *menus, uint32_t popup, GuiMenuSystemState state)
+{
+    GuiMenuPlace place;
+
+    set_grayed(menus, popup, SC_RESTORE, !state.maximized);
+    set_grayed(menus, popup, SC_MOVE, state.maximized);
+    set_grayed(menus, popup, SC_SIZE, state.maximized || !state.sizable);
+    set_grayed(menus, popup, SC_MINIMIZE, !state.minimize_box);
+    set_grayed(menus, popup, SC_MAXIMIZE, state.maximized || !state.maximize_box);
+    if (gui_menu_locate(menus, popup, SC_CLOSE, false, &place)) {
+        place.menu->items[place.position].flags |= GUI_MF_DEFAULT;
+    }
+}
+
 bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, uint32_t *popup_out,
                             uint32_t *position_out, uint32_t *item_flags_out)
 {

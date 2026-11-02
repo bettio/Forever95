@@ -27,3 +27,8 @@ IsWindowVisible@4
 PtInRect@12
 EnableWindow@8
 IsWindow@4
+GetMenuItemCount@4
+GetMenuItemID@8
+GetMenuState@12
+GetMenuStringA@20
+EnableMenuItem@12

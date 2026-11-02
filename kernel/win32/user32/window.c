@@ -948,6 +948,9 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
         if (window->menu != 0) {
             gui_menu_destroy(&state->menus, window->menu);
         }
+        if (window->system_menu != 0) {
+            gui_menu_destroy(&state->menus, window->system_menu);
+        }
     }
 
     user32_memo_forget(hwnd);
@@ -2891,10 +2894,37 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
 }
 
 /* There is no system menu to hand out yet (PROVISIONAL), so its items cannot be changed. */
+/*
+ * The first call makes the window its own copy of the system menu, which
+ * later calls answer and the menu loop opens; reverting drops the copy and
+ * answers 0, and the next call makes a fresh one (Q27KMENU, revert). A
+ * window without WS_SYSMENU has none.
+ */
 DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
 {
-    (void) hWnd;
-    (void) bRevert;
+    GuiCall call;
+    uint32_t popup = 0;
 
-    return 0;
+    gui_gateway_enter(&call, GuiOpMenu);
+
+    User32Desktop *state = user32_desktop();
+    GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && (window->style & WS_SYSMENU) != 0) {
+        if (bRevert) {
+            if (window->system_menu != 0) {
+                gui_menu_destroy(&state->menus, window->system_menu);
+                window->system_menu = 0;
+            }
+        } else {
+            if (window->system_menu == 0) {
+                window->system_menu = gui_menu_system_create(&state->menus, window->owner_pid);
+            }
+            popup = gui_menu_submenu(&state->menus, window->system_menu, 0);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return popup;
 }

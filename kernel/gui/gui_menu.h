@@ -31,7 +31,7 @@ extern "C" {
  *
  * Windows 95's are others (0x20C, 0x224, 0x22C in Q18RES) and were not copied.
  */
-#define GUI_MENU_CAPACITY 32U
+#define GUI_MENU_CAPACITY 64U
 #define GUI_MENU_ITEMS 32U
 #define GUI_MENU_TEXT_SIZE 32U
 /* How deep popups may nest in a template before it is refused. */
@@ -47,6 +47,11 @@ extern "C" {
 #define GUI_MF_END 0x0080U
 #define GUI_MF_BYPOSITION 0x0400U
 #define GUI_MF_SEPARATOR 0x0800U
+/* An item selected in an open menu; a template's MF_END has the same value and is never kept. */
+#define GUI_MF_HILITE 0x0080U
+#define GUI_MF_DEFAULT 0x1000U
+#define GUI_MF_SYSMENU 0x2000U
+#define GUI_MF_MOUSESELECT 0x8000U
 
 /* What EnableMenuItem answers and changes. */
 #define GUI_MF_ENABLE_MASK (GUI_MF_GRAYED | GUI_MF_DISABLED)
@@ -194,6 +199,38 @@ uint32_t gui_menu_state(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_
  */
 bool gui_menu_string(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t flags, char *out,
                      uint32_t out_size, uint32_t *length_out);
+
+/* What decides the system menu's items' states as it opens. */
+typedef struct GuiMenuSystemState
+{
+    bool maximized;
+    bool sizable;
+    bool minimize_box;
+    bool maximize_box;
+} GuiMenuSystemState;
+
+/**
+ * @brief A system menu: a menu of one popup item whose popup holds Restore,
+ *        Move, Size, Minimize, Maximize, a separator and Close
+ *
+ * The outer menu is what WM_MENUSELECT names while the system menu is
+ * selected, and the popup is what GetSystemMenu answers (Q27KMENU). Every
+ * item starts enabled; gui_menu_system_ready sets them.
+ *
+ * @return the outer menu, or 0 when the pool is full
+ */
+uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid);
+
+/**
+ * @brief Set a system menu popup's states for a window about to open it
+ *
+ * Restore is enabled only for a maximized window, Move and Size not for
+ * one, Size and the two boxes' commands only for a window that has them,
+ * and Close becomes the default item. A program's own change to Close
+ * stays (Q27KMENU, gray_open). Minimize's and the frameless cases' states
+ * were not measured (PROVISIONAL).
+ */
+void gui_menu_system_ready(GuiMenus *menus, uint32_t popup, GuiMenuSystemState state);
 
 /**
  * @brief The popup of @p handle a command is in, and that popup's position

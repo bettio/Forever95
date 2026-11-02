@@ -5984,6 +5984,7 @@ static const StatusCheck gui_window_checks[] = {
     {"user_windows_end_dialog", APP_USER_WINDOWS_END_DIALOG},
     {"user_windows_queries", APP_USER_WINDOWS_QUERIES},
     {"user_windows_owned", APP_USER_WINDOWS_OWNED},
+    {"user_windows_system_menu", APP_USER_WINDOWS_SYSTEM_MENU},
 };
 
 #define GUI_WINDOW_CHECKS_LEN (sizeof(gui_window_checks) / sizeof(gui_window_checks[0]))

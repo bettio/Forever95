@@ -65,6 +65,12 @@ typedef struct GuiWindow
     uint32_t id;
     /* A top-level window's menu, or 0. */
     uint32_t menu;
+    /*
+     * The window's own copy of the system menu, made by GetSystemMenu, as
+     * the outer menu gui_menu_system_create makes; 0 while it uses a fresh
+     * one each time.
+     */
+    uint32_t system_menu;
     /* The menu bar item drawn highlighted, as its position plus one, or 0. */
     uint32_t menu_highlight;
     /* A dialog's base units, which MapDialogRect converts with; 0 for any other window. */
