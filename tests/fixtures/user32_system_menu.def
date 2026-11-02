@@ -13,3 +13,4 @@ mouse_event@20
 keybd_event@16
 IsZoomed@4
 GetMenuState@12
+TranslateMessage@4

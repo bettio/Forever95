@@ -193,21 +193,49 @@ static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 }
 
 /*
+ * Alt or F10 whose press DefWindowProcA was given last. Its release asks for
+ * the menu; a release whose press a menu loop took asks for nothing, so the
+ * Alt or F10 that ends a loop does not open it again (Q27KMENU, alt_again
+ * and f10_tap).
+ */
+static uint32_t menu_key;
+
+/*
  * The keyboard asks for the menu: a character with Alt held, or Alt alone
  * or F10 let go, becomes WM_SYSCOMMAND(SC_KEYMENU) to the same window, a
  * child's too, with the character or 0 (Q13KEYS). A character with no Alt,
- * as keys make with no window focused, asks for nothing. What the menu then
- * does with the request is not built: SC_KEYMENU is answered 0
- * (PROVISIONAL).
+ * as keys make with no window focused, asks for nothing.
  */
 static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
                          uint32_t lparam)
 {
     if (message == WM_SYSCHAR && (lparam & GUI_KEY_CONTEXT) != 0) {
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, wparam, NULL);
-    } else if (message == WM_SYSKEYUP && (wparam == VK_MENU || wparam == VK_F10)) {
+    } else if (message == WM_SYSKEYUP && (wparam == VK_MENU || wparam == VK_F10) &&
+               wparam == menu_key) {
+        menu_key = 0;
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, 0, NULL);
     }
+}
+
+/*
+ * The menu the keyboard asked for is the top-level window's: a child's
+ * request goes on to its parent, and the window's own runs its menu loop
+ * with the character, 0 for Alt or F10 alone (Q27KMENU).
+ */
+static void on_keymenu(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+    if (window->parent != 0) {
+        user32_send(call, window->parent, WM_SYSCOMMAND, wparam, lparam, NULL);
+        return;
+    }
+
+    user32_menu_keyboard_track(call, hwnd, lparam & 0xFFU);
 }
 
 /* What a maximize and a restore add to SWP_FRAMECHANGED (Q15NCWIN). */
@@ -283,6 +311,9 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
     case SC_MOUSEMENU:
         user32_menu_bar_track(call, hwnd, wparam, lparam);
         break;
+    case SC_KEYMENU:
+        on_keymenu(call, hwnd, wparam, lparam);
+        break;
     case SC_VSCROLL:
     case SC_HSCROLL: {
         POINT start = {(int16_t) (lparam & 0xFFFFU), (int16_t) (lparam >> 16)};
@@ -338,6 +369,8 @@ static void on_nc_double_click(const GuiCall *call, uint32_t hwnd, uint32_t hit,
 static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                           uint32_t lparam)
 {
+    menu_key = wparam == VK_MENU || wparam == VK_F10 ? wparam : 0;
+
     /* Shift+F10 asks the window for its context menu, from the keyboard (Q26RBTN, keys_a). */
     if (wparam == VK_F10 && (user32_desktop()->key_state[VK_SHIFT] & GUI_KEY_DOWN) != 0) {
         user32_send(call, window->hwnd, WM_CONTEXTMENU, window->hwnd, CONTEXT_FROM_KEYBOARD, NULL);
@@ -638,6 +671,9 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         break;
     case WM_CONTEXTMENU:
         on_contextmenu(call, window, message, wparam, lparam);
+        break;
+    case WM_KEYDOWN:
+        menu_key = 0;
         break;
     case WM_KEYUP:
         on_keyup(call, hwnd, wparam);

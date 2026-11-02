@@ -500,6 +500,12 @@ bool user32_enable_window(const GuiCall *call, uint32_t hwnd, bool enable);
 void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam);
 
 /**
+ * @brief DefWindowProcA's SC_KEYMENU on a top-level window: the menu loop
+ *        from the keyboard, with Alt's character, or 0 for Alt or F10 alone
+ */
+void user32_menu_keyboard_track(const GuiCall *call, uint32_t hwnd, uint32_t character);
+
+/**
  * @brief DefWindowProcA's WM_CONTEXTMENU on a caption: the system menu at a
  *        point on the screen
  */

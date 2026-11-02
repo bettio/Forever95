@@ -19,7 +19,14 @@
  *     reaching nobody;
  *   - Esc twice closes a menu the icon opened and chooses nothing;
  *   - X chooses Maximize from the icon's menu, and the window is maximized;
- *   - every time it opens, Restore is grayed and Close is the default.
+ *   - every time it opens from the mouse, Restore is grayed and Close is the
+ *     default;
+ *   - from the keyboard, the window having no menu bar: Alt alone selects
+ *     the system menu's place and Down opens it, Esc twice ends it; F10
+ *     alone does the same, and F10 again ends it without opening it again
+ *     as it is let go; Alt+Space opens it and R restores the window; Alt
+ *     and a letter nothing names asks with WM_MENUCHAR and ends the loop,
+ *     told twice.
  */
 
 #include "app_checks.h"
@@ -71,10 +78,19 @@ typedef struct
 #define WM_INITMENUPOPUP 0x0117U
 #define WM_MENUSELECT 0x011FU
 #define WM_NCLBUTTONUP 0x00A2U
+#define WM_MENUCHAR 0x0120U
+#define WM_ENTERMENULOOP 0x0211U
+#define WM_EXITMENULOOP 0x0212U
+#define VK_MENU 0x12
+#define VK_DOWN 0x28
+#define VK_SPACE 0x20
+#define VK_F10 0x79
+#define KEYEVENTF_EXTENDEDKEY 0x0001UL
 #define WM_NCRBUTTONUP 0x00A5U
 #define SC_MAXIMIZE 0xF030U
 #define SC_CLOSE 0xF060U
 #define SC_RESTORE 0xF120U
+#define LOW_FLAGS 0xFFFFU
 #define MF_BYCOMMAND 0x0000U
 #define VK_ESCAPE 0x1B
 #define KEYEVENTF_KEYUP 0x0002UL
@@ -113,6 +129,7 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall IsZoomed(void *hWnd);
+__declspec(dllimport) int __stdcall TranslateMessage(const MSG *lpMsg);
 __declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
                                                           unsigned int uFlags);
 
@@ -160,12 +177,15 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
     case WM_INITMENUPOPUP:
         log_message(0, message, wparam, lparam);
         popups++;
-        if (GetMenuState((void *) wparam, SC_RESTORE, MF_BYCOMMAND) != 3 ||
-            GetMenuState((void *) wparam, SC_CLOSE, MF_BYCOMMAND) != 0x1000) {
+        if (popups <= 4 && (GetMenuState((void *) wparam, SC_RESTORE, MF_BYCOMMAND) != 3 ||
+                            GetMenuState((void *) wparam, SC_CLOSE, MF_BYCOMMAND) != 0x1000)) {
             states_right = 0;
         }
         break;
     case WM_MENUSELECT:
+    case WM_MENUCHAR:
+    case WM_ENTERMENULOOP:
+    case WM_EXITMENULOOP:
     case WM_SYSCOMMAND:
     case WM_NCLBUTTONUP:
     case WM_NCRBUTTONUP:
@@ -200,6 +220,28 @@ static void tap(unsigned char vk, unsigned char scan)
 {
     keybd_event(vk, scan, 0, 0);
     keybd_event(vk, scan, KEYEVENTF_KEYUP, 0);
+}
+
+static void alt_with(unsigned char vk, unsigned char scan)
+{
+    keybd_event(VK_MENU, 0x38, 0, 0);
+    tap(vk, scan);
+    keybd_event(VK_MENU, 0x38, KEYEVENTF_KEYUP, 0);
+}
+
+/* Every logged message of a kind, whatever it carried. */
+static int count_any(unsigned int message)
+{
+    int count = 0;
+    int index;
+
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == message) {
+            count++;
+        }
+    }
+
+    return count;
 }
 
 static int count_of(int posted, unsigned int message, unsigned int wparam, long lparam)
@@ -250,6 +292,55 @@ static int popup_at_point(void)
     }
 
     return count;
+}
+
+/* WM_MENUSELECTs for the system menu's place from the keyboard: MF_SYSMENU, no MF_MOUSESELECT. */
+static int armed_selects(void)
+{
+    int count = 0;
+    int index;
+
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == WM_MENUSELECT &&
+            log_entries[index].wparam == 0x20900000UL) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/* WM_INITMENUPOPUPs for the system menu opened as the icon's: TRUE in the high word. */
+static int system_popups(void)
+{
+    int count = 0;
+    int index;
+
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == WM_INITMENUPOPUP &&
+            log_entries[index].lparam == 0x00010000L) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/* WM_MENUCHAR for q, naming the system menu, as the window has no bar. */
+static int menu_chars(void)
+{
+    int count = 0;
+    int index;
+
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == WM_MENUCHAR &&
+            (log_entries[index].wparam & LOW_FLAGS) == 'q' &&
+            (log_entries[index].wparam >> 16) == 0x2000U) {
+            count++;
+        }
+    }
+
+    return count == count_any(WM_MENUCHAR) ? count : 0;
 }
 
 /* Non-client releases that reached the window: the menus take every one. */
@@ -311,30 +402,57 @@ void mainCRTStartup(void)
     left(rect.left + 200, rect.top + 150);
     left(icon_x, icon_y);
     tap('X', 0x2D);
+    tap(VK_MENU, 0x38);
+    keybd_event(VK_DOWN, 0x50, KEYEVENTF_EXTENDEDKEY, 0);
+    keybd_event(VK_DOWN, 0x50, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
+    tap(VK_ESCAPE, 0x01);
+    tap(VK_ESCAPE, 0x01);
+    tap(VK_F10, 0x44);
+    tap(VK_F10, 0x44);
+    alt_with(VK_SPACE, 0x39);
+    tap('R', 0x13);
+    alt_with('Q', 0x10);
     SetTimer(window, END_TIMER, END_MS, 0);
 
     while (!finished && GetMessageA(&message, 0, 0, 0) > 0) {
         if (message.message == WM_SYSCOMMAND) {
             log_message(1, message.message, message.wParam, message.lParam);
         }
+        TranslateMessage(&message);
         DispatchMessageA(&message);
     }
 
     if (popup_at_point() == 1) {
         bits |= APP_SYSTEM_MENU_CAPTION;
     }
-    if (popups == 4 && icon_selects() == 3) {
+    if (icon_selects() == 3) {
         bits |= APP_SYSTEM_MENU_ICON;
     }
     if (count_of(1, WM_SYSCOMMAND, SC_CLOSE, 0) == 2 && count_of(0, WM_CLOSE, 0, 0) == 2 &&
         releases() == 0) {
         bits |= APP_SYSTEM_MENU_CLOSE;
     }
-    if (count_of(1, WM_SYSCOMMAND, SC_MAXIMIZE, 0) == 1 && IsZoomed(window)) {
+    if (count_of(1, WM_SYSCOMMAND, SC_MAXIMIZE, 0) == 1) {
         bits |= APP_SYSTEM_MENU_CHOICE;
     }
-    if (states_right && popups == 4) {
+    if (states_right && popups == 6) {
         bits |= APP_SYSTEM_MENU_STATES;
+    }
+    /*
+     * The place selected from the keyboard: by Esc in the icon's menu and in
+     * Down's, by Alt, F10 and Alt+Space; opened as the system menu by the
+     * icon three times, by Down and by Alt+Space.
+     */
+    if (armed_selects() == 5 && system_popups() == 5) {
+        bits |= APP_SYSTEM_MENU_KEYS;
+    }
+    if (count_of(1, WM_SYSCOMMAND, SC_RESTORE, 0) == 1 && !IsZoomed(window)) {
+        bits |= APP_SYSTEM_MENU_KEY_CHOICE;
+    }
+    /* Seven loops: four from the mouse, Alt, F10, Alt+Space; Alt+Q's ends twice. */
+    if (count_any(WM_ENTERMENULOOP) == 8 && count_any(WM_EXITMENULOOP) == 9 &&
+        menu_chars() == 1) {
+        bits |= APP_SYSTEM_MENU_KEY_ENDS;
     }
 
     DestroyWindow(window);
