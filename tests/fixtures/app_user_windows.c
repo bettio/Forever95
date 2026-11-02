@@ -175,7 +175,40 @@ static int check_longs(void)
     values[1] = GetWindowLongA((void *) 0x1234, GWL_STYLE);
     errors[1] = GetLastError();
 
-    return basics && still_visible && extended && values[0] == 0 &&
+    /* Extra bytes are the class's cbWndExtra, from index 0, zeroed, four at any offset. */
+    WNDCLASSA extra_class;
+
+    extra_class.style = 0;
+    extra_class.lpfnWndProc = (void *) window_proc;
+    extra_class.cbClsExtra = 0;
+    extra_class.cbWndExtra = 8;
+    extra_class.hInstance = GetModuleHandleA(0);
+    extra_class.hIcon = 0;
+    extra_class.hCursor = 0;
+    extra_class.hbrBackground = 0;
+    extra_class.lpszMenuName = 0;
+    extra_class.lpszClassName = "F95_EXTRA";
+    RegisterClassA(&extra_class);
+
+    void *extra = CreateWindowExA(0, "F95_EXTRA", "", WS_OVERLAPPEDWINDOW, 0, 0, 10, 10, 0, 0,
+                                  GetModuleHandleA(0), 0);
+    long zero = GetWindowLongA(extra, 4);
+    long old = SetWindowLongA(extra, 3, 0x11223344);
+    long kept = GetWindowLongA(extra, 4);
+    long low = GetWindowLongA(extra, 0);
+    SetLastError(0);
+    long past = GetWindowLongA(extra, 5);
+    unsigned long past_error = GetLastError();
+    SetLastError(0);
+    long none = GetWindowLongA(window, 0);
+    unsigned long none_error = GetLastError();
+    int extras = extra != 0 && zero == 0 && old == 0 && kept == 0x112233 &&
+                 low == 0x44000000 && past == 0 && past_error == ERROR_INVALID_INDEX &&
+                 none == 0 && none_error == ERROR_INVALID_INDEX;
+
+    DestroyWindow(extra);
+
+    return basics && still_visible && extended && extras && values[0] == 0 &&
            errors[0] == ERROR_INVALID_INDEX && values[1] == 0 &&
            errors[1] == ERROR_INVALID_WINDOW_HANDLE;
 }

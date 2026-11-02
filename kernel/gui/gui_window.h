@@ -34,6 +34,8 @@ extern "C" {
  */
 #define GUI_WINDOW_CAPACITY 64U
 #define GUI_WINDOW_TITLE_SIZE 128U
+/* The most extra bytes a window keeps; a dialog's DLGWINDOWEXTRA, 30, fits. */
+#define GUI_WINDOW_EXTRA_SIZE 32U
 
 /* Pool type of a window; a later group's DCs and brushes get others. */
 #define GUI_OBJECT_WINDOW 1U
@@ -124,6 +126,13 @@ typedef struct GuiWindow
     bool edit_typing;
     /* GWL_USERDATA: whatever the program keeps there. */
     uint32_t user_data;
+    /*
+     * The class's cbWndExtra bytes, which the positive GetWindowLongA
+     * indexes reach, zeroed when the window is made; extra_size is how many
+     * the class asked for, up to GUI_WINDOW_EXTRA_SIZE.
+     */
+    uint8_t extra[GUI_WINDOW_EXTRA_SIZE];
+    uint32_t extra_size;
     /*
      * Its scroll bars, SB_HORZ then SB_VERT, kept whether or not WS_HSCROLL
      * and WS_VSCROLL show them, as Windows 95 keeps a hidden bar's range.

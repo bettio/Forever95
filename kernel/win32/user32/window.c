@@ -1428,6 +1428,10 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     window->class_style = window_class->style;
     window->wndproc = window_class->wndproc;
     window->background = window_class->background;
+    window->extra_size = window_class->window_extra > 0 ? (uint32_t) window_class->window_extra : 0;
+    if (window->extra_size > GUI_WINDOW_EXTRA_SIZE) {
+        window->extra_size = GUI_WINDOW_EXTRA_SIZE;
+    }
     window->instance = request->instance;
     window->style = style;
     window->ex_style = gui_frame_ex_style(style, request->ex_style);
@@ -2733,34 +2737,55 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
 #define ERROR_INVALID_WINDOW_HANDLE 1400U
 #define ERROR_INVALID_INDEX 1413U
 
-/* Where a GWL_ index is kept; NULL for one there is nothing behind. */
-static uint32_t *window_long(GuiWindow *window, LONG index)
+/*
+ * Where a GWL_ index is kept, or one of the window's extra bytes for an index
+ * from 0 whose four bytes the class's cbWndExtra holds; NULL for one there is
+ * nothing behind. The extra bytes need not be aligned, so they are copied.
+ */
+static uint8_t *window_long(GuiWindow *window, LONG index)
 {
     switch (index) {
     case GWL_WNDPROC:
-        return &window->wndproc;
+        return (uint8_t *) &window->wndproc;
     case GWL_HINSTANCE:
-        return &window->instance;
+        return (uint8_t *) &window->instance;
     case GWL_HWNDPARENT:
-        return &window->parent;
+        return (uint8_t *) &window->parent;
     case GWL_ID:
-        return &window->id;
+        return (uint8_t *) &window->id;
     case GWL_STYLE:
-        return &window->style;
+        return (uint8_t *) &window->style;
     case GWL_EXSTYLE:
-        return &window->ex_style;
+        return (uint8_t *) &window->ex_style;
     case GWL_USERDATA:
-        return &window->user_data;
+        return (uint8_t *) &window->user_data;
     default:
+        if (index >= 0 && (uint32_t) index + sizeof(uint32_t) <= window->extra_size) {
+            return &window->extra[index];
+        }
         return NULL;
     }
 }
 
-/*
- * Any window's values can be read. The window's extra bytes, the positive
- * indexes, are not kept, so they are ERROR_INVALID_INDEX as for a class with
- * none (PROVISIONAL).
- */
+uint32_t user32_window_extra(const GuiWindow *window, uint32_t offset)
+{
+    uint32_t value = 0;
+
+    if (offset + sizeof(value) <= window->extra_size) {
+        memcpy(&value, &window->extra[offset], sizeof(value));
+    }
+
+    return value;
+}
+
+void user32_set_window_extra(GuiWindow *window, uint32_t offset, uint32_t value)
+{
+    if (offset + sizeof(value) <= window->extra_size) {
+        memcpy(&window->extra[offset], &value, sizeof(value));
+    }
+}
+
+/* Any window's values can be read. */
 DWORD WINAPI u32_GetWindowLongA(DWORD hWnd, LONG nIndex)
 {
     GuiCall call;
@@ -2769,14 +2794,14 @@ DWORD WINAPI u32_GetWindowLongA(DWORD hWnd, LONG nIndex)
     gui_gateway_enter(&call, GuiOpWindowLong);
 
     GuiWindow *window = user32_window(hWnd);
-    uint32_t *kept = window != NULL ? window_long(window, nIndex) : NULL;
+    uint8_t *kept = window != NULL ? window_long(window, nIndex) : NULL;
 
     if (window == NULL) {
         thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
     } else if (kept == NULL) {
         thread_set_last_error(ERROR_INVALID_INDEX);
     } else {
-        value = *kept;
+        memcpy(&value, kept, sizeof(value));
         /* The style is kept without WS_VISIBLE, which is the window's visibility. */
         if (nIndex == GWL_STYLE && window->visible) {
             value |= WS_VISIBLE;
@@ -2804,7 +2829,7 @@ DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
     gui_gateway_enter(&call, GuiOpWindowLong);
 
     GuiWindow *window = user32_window(hWnd);
-    uint32_t *kept = window != NULL ? window_long(window, nIndex) : NULL;
+    uint8_t *kept = window != NULL ? window_long(window, nIndex) : NULL;
 
     if (window == NULL) {
         thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
@@ -2813,12 +2838,14 @@ DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
     } else if (kept == NULL) {
         thread_set_last_error(ERROR_INVALID_INDEX);
     } else {
-        old = *kept;
+        memcpy(&old, kept, sizeof(old));
         if (nIndex == GWL_STYLE) {
+            uint32_t style = dwNewLong & ~WS_VISIBLE;
+
             old |= window->visible ? WS_VISIBLE : 0U;
-            *kept = dwNewLong & ~WS_VISIBLE;
+            memcpy(kept, &style, sizeof(style));
         } else if (nIndex != GWL_HWNDPARENT) {
-            *kept = dwNewLong;
+            memcpy(kept, &dwNewLong, sizeof(dwNewLong));
         }
     }
 

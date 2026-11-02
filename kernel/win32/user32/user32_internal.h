@@ -397,6 +397,16 @@ bool user32_get_message(GuiCall *call, MSG *message_out);
 uint32_t user32_dispatch(const GuiCall *call, const MSG *message);
 
 /**
+ * @brief Four of a window's extra bytes from @p offset, or 0 past the class's cbWndExtra
+ */
+uint32_t user32_window_extra(const GuiWindow *window, uint32_t offset);
+
+/**
+ * @brief Set four of a window's extra bytes, if the class's cbWndExtra holds them
+ */
+void user32_set_window_extra(GuiWindow *window, uint32_t offset, uint32_t value);
+
+/**
  * @brief IsDialogMessageA's work: 0 not the dialog's, 1 taken, 2 to dispatch
  *
  * @param message_address The message in the program's memory, for
