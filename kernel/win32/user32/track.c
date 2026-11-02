@@ -296,35 +296,240 @@ static void track_size(const GuiCall *call, uint32_t hwnd, uint32_t edge, POINT 
     user32_send(call, hwnd, WM_EXITSIZEMOVE, 0, 0, NULL);
 }
 
+static uint32_t pack(int32_t low, int32_t high)
+{
+    return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
+}
+
+/* How far an arrow moves the outline or an edge (Q27KMENU, kbd_move and kbd_size). */
+#define KEY_STEP 9
+
+/* The pointer goes where the keyboard's loop puts it, and the cursor with it. */
+static void place_pointer(POINT at)
+{
+    GuiPointer *pointer = &user32_desktop()->pointer;
+
+    pointer->x = at.x;
+    pointer->y = at.y;
+    user32_move_cursor();
+}
+
 /*
- * Only a loop entered through an operation that may block can wait for the
- * mouse; the keyboard's SC_MOVE and SC_SIZE, low bits 0, are not built
- * (PROVISIONAL).
+ * The next key pressed, waiting for one; every other record is taken and
+ * forgotten, so a release is not left for the window, and the mouse does
+ * nothing (PROVISIONAL: not measured). False when the window went.
+ */
+static bool next_key(const GuiCall *call, uint32_t hwnd, uint32_t *vk_out)
+{
+    for (;;) {
+        GuiInputRecord record;
+
+        if (user32_window(hwnd) == NULL) {
+            return false;
+        }
+        if (!user32_peek_input(&record)) {
+            user32_wait_for_input(call);
+            continue;
+        }
+        user32_drop_input();
+        if (record.message == WM_KEYDOWN || record.message == WM_SYSKEYDOWN) {
+            *vk_out = record.vk;
+            return true;
+        }
+    }
+}
+
+static int32_t step_of(uint32_t vk, uint32_t less, uint32_t more)
+{
+    return vk == less ? -KEY_STEP : vk == more ? KEY_STEP : 0;
+}
+
+/*
+ * SC_MOVE from the keyboard (Q27KMENU, kbd_move): GETMINMAXINFO, the
+ * pointer put in the middle of the caption and hit-tested there,
+ * ENTERSIZEMOVE and a cursor asked for on no part of the window. Each arrow
+ * moves the outline and the pointer 9 pixels, telling WM_MOVING twice,
+ * for the key and for the pointer. Enter lets the capture go and moves the
+ * window; Esc lets it go and asks for the window where it was, which
+ * changes nothing; EXITSIZEMOVE ends it either way.
+ */
+static void key_move(const GuiCall *call, uint32_t hwnd)
+{
+    (void) ask_limits(call, hwnd);
+
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    RECT original = window->window;
+    RECT client = gui_frame_client(window->style, original);
+    int32_t caption_top = original.top + gui_frame_width(window->style);
+    POINT at = {(original.left + original.right) / 2,
+                caption_top + (client.top - caption_top) / 2 - 1};
+    RECT last = original;
+    bool cancelled = false;
+    uint32_t vk;
+
+    place_pointer(at);
+    user32_send(call, hwnd, WM_NCHITTEST, 0, pack(at.x, at.y), NULL);
+    user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
+    user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack(HTNOWHERE, WM_MOUSEMOVE), NULL);
+    hold_capture(hwnd);
+    for (;;) {
+        if (!next_key(call, hwnd, &vk)) {
+            user32_hide_outline();
+            return;
+        }
+        if (vk == VK_ESCAPE || vk == VK_RETURN) {
+            cancelled = vk == VK_ESCAPE;
+            break;
+        }
+
+        int32_t dx = step_of(vk, VK_LEFT, VK_RIGHT);
+        int32_t dy = step_of(vk, VK_UP, VK_DOWN);
+
+        if (dx == 0 && dy == 0) {
+            continue;
+        }
+        at.x += dx;
+        at.y += dy;
+        place_pointer(at);
+        last = ask_rect(call, hwnd, WM_MOVING, 9, gui_rect_offset(last, dx, dy));
+        last = ask_rect(call, hwnd, WM_MOVING, 9, last);
+        user32_show_outline(last);
+    }
+
+    user32_hide_outline();
+    user32_release_capture(call);
+    user32_place_window(call, hwnd, cancelled ? original : last, SWP_NOSIZE);
+    user32_send(call, hwnd, WM_EXITSIZEMOVE, 0, 0, NULL);
+}
+
+/* The sizing border named by the edges chosen, -1, 0 or 1 across and down. */
+static uint32_t edge_hit(int32_t across, int32_t down)
+{
+    static const uint32_t hits[3][3] = {
+        {HTTOPLEFT, HTTOP, HTTOPRIGHT},
+        {HTLEFT, HTNOWHERE, HTRIGHT},
+        {HTBOTTOMLEFT, HTBOTTOM, HTBOTTOMRIGHT},
+    };
+
+    return hits[down + 1][across + 1];
+}
+
+/*
+ * SC_SIZE from the keyboard (Q27KMENU, kbd_size): GETMINMAXINFO, the
+ * pointer put in the middle of the window, hit-tested there and its cursor
+ * asked for, then ENTERSIZEMOVE. An arrow on an axis with no edge chosen yet
+ * chooses that edge: the cursor asked for on that border, the pointer put on
+ * it, WM_SIZING twice with nothing changed. Later arrows on that axis move
+ * the edge 9 pixels. Enter sizes the window; Esc asks for it where it was
+ * (PROVISIONAL: as a move's Esc does).
+ */
+static void key_size(const GuiCall *call, uint32_t hwnd)
+{
+    MINMAXINFO limits = ask_limits(call, hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    RECT original = window->window;
+    POINT at = {(original.left + original.right) / 2, (original.top + original.bottom) / 2};
+    RECT last = original;
+    int32_t across = 0;
+    int32_t down = 0;
+    int32_t dx = 0;
+    int32_t dy = 0;
+    uint32_t hit = HTNOWHERE;
+    bool cancelled = false;
+    uint32_t vk;
+
+    place_pointer(at);
+    user32_send(call, hwnd, WM_NCHITTEST, 0, pack(at.x, at.y), &hit);
+    user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack((int32_t) hit, WM_MOUSEMOVE), NULL);
+    user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
+    hold_capture(hwnd);
+    for (;;) {
+        if (!next_key(call, hwnd, &vk)) {
+            user32_hide_outline();
+            return;
+        }
+        if (vk == VK_ESCAPE || vk == VK_RETURN) {
+            cancelled = vk == VK_ESCAPE;
+            break;
+        }
+
+        int32_t step_x = step_of(vk, VK_LEFT, VK_RIGHT);
+        int32_t step_y = step_of(vk, VK_UP, VK_DOWN);
+
+        if (step_x == 0 && step_y == 0) {
+            continue;
+        }
+        if (step_x != 0 && across == 0) {
+            across = step_x < 0 ? -1 : 1;
+        } else if (step_y != 0 && down == 0) {
+            down = step_y < 0 ? -1 : 1;
+        } else {
+            dx += step_x;
+            dy += step_y;
+        }
+
+        uint32_t border = edge_hit(across, down);
+        uint32_t edge = border - HTLEFT + WMSZ_LEFT;
+        RECT wanted = resized(original, edge, dx, dy, &limits);
+
+        at.x = across < 0 ? wanted.left : across > 0 ? wanted.right : at.x;
+        at.y = down < 0 ? wanted.top : down > 0 ? wanted.bottom : at.y;
+        user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack((int32_t) border, WM_MOUSEMOVE), NULL);
+        place_pointer(at);
+        last = ask_rect(call, hwnd, WM_SIZING, edge, wanted);
+        last = ask_rect(call, hwnd, WM_SIZING, edge, last);
+        user32_show_outline(last);
+    }
+
+    user32_hide_outline();
+    user32_release_capture(call);
+    if (cancelled) {
+        user32_place_window(call, hwnd, original, SWP_NOSIZE);
+    } else {
+        user32_place_window(call, hwnd, last, 0);
+    }
+    user32_send(call, hwnd, WM_EXITSIZEMOVE, 0, 0, NULL);
+}
+
+/*
+ * Only a loop entered through an operation that may block can wait for
+ * input. The low bits of SC_MOVE and SC_SIZE name what the mouse pressed;
+ * 0 is the keyboard's, from the system menu (Q27KMENU).
  */
 bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t command,
                                  uint32_t lparam)
 {
     uint32_t source = command & ~SC_COMMAND_MASK;
+    uint32_t which = command & SC_COMMAND_MASK;
 
-    if (!gui_op_may_block(call->op) || source == 0) {
+    if (!gui_op_may_block(call->op) || (which != SC_MOVE && which != SC_SIZE)) {
         return false;
     }
-
-    switch (command & SC_COMMAND_MASK) {
-    case SC_MOVE:
+    if (source == 0) {
+        if (which == SC_MOVE) {
+            key_move(call, hwnd);
+        } else {
+            key_size(call, hwnd);
+        }
+        return true;
+    }
+    if (which == SC_MOVE) {
         track_move(call, hwnd, point_of(lparam));
-        return true;
-    case SC_SIZE:
+    } else {
         track_size(call, hwnd, source, point_of(lparam));
-        return true;
-    default:
-        return false;
     }
-}
 
-static uint32_t pack(int32_t low, int32_t high)
-{
-    return ((uint32_t) (uint16_t) low) | ((uint32_t) (uint16_t) high << 16);
+    return true;
 }
 
 /* The button is drawn again only when it changes. */

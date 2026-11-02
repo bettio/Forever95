@@ -2072,6 +2072,27 @@ static uint32_t changed_flags(uint32_t flags, bool moved, bool sized, bool raise
  * its next paint. Another thread's window would need the send between
  * threads, and is refused by the callers (PROVISIONAL).
  */
+/*
+ * A window is raised only past one that can be seen: a hidden window above
+ * it, a closed menu's popup say, is not in its way, and the window is told
+ * its order did not change (Q27KMENU, kbd_move).
+ */
+static bool below_shown(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t depth = gui_window_depth(windows, window);
+
+    for (uint32_t above = 0; above < depth; above++) {
+        const GuiWindow *other = gui_window_at_depth(windows, above);
+
+        if (other != NULL && other->visible) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
                               const RECT *told)
 {
@@ -2102,8 +2123,7 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
     bool moved = old.left != placed.left || old.top != placed.top;
     bool sized = old.right - old.left != placed.right - placed.left ||
                  old.bottom - old.top != placed.bottom - placed.top;
-    bool raised =
-        (flags & SWP_NOZORDER) == 0 && !is_child(window) && gui_window_depth(windows, window) != 0;
+    bool raised = (flags & SWP_NOZORDER) == 0 && !is_child(window) && below_shown(window);
     bool reframed = (flags & SWP_FRAMECHANGED) != 0;
 
     if (!moved && !sized && !raised && !reframed) {

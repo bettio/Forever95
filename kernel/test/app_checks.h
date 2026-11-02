@@ -651,6 +651,8 @@
 #define APP_SYSTEM_MENU_KEYS 0x0020
 #define APP_SYSTEM_MENU_KEY_CHOICE 0x0040
 #define APP_SYSTEM_MENU_KEY_ENDS 0x0080
+#define APP_SYSTEM_MENU_KEY_MOVE 0x0100
+#define APP_SYSTEM_MENU_KEY_SIZE 0x0200
 
 /* The dialog mnemonics program (gui.dialog_keys). */
 #define APP_GUI_DIALOG_KEYS_CHECK 0x0001

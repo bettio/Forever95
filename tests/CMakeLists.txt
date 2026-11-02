@@ -6019,7 +6019,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The system menu, opened by a right press on the caption, by presses on
     # its icon and from the keyboard, and worked with keys, as Q27KMENU works
-    # it.
+    # it, Move and Size from the keyboard included.
     forever95_build_pe_fixture(
         NAME app_system_menu
         SOURCE app_system_menu.c
@@ -6044,6 +6044,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: system_menu_keys PASS"
             "CHECK: system_menu_key_choice PASS"
             "CHECK: system_menu_key_ends PASS"
+            "CHECK: system_menu_key_move PASS"
+            "CHECK: system_menu_key_size PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

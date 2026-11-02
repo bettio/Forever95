@@ -26,7 +26,10 @@
  *     alone does the same, and F10 again ends it without opening it again
  *     as it is let go; Alt+Space opens it and R restores the window; Alt
  *     and a letter nothing names asks with WM_MENUCHAR and ends the loop,
- *     told twice.
+ *     told twice;
+ *   - Move from the keyboard: each arrow moves the window 9 pixels, telling
+ *     WM_MOVING twice, Enter puts it there and Esc leaves it; Size: the
+ *     first arrow on an axis picks the edge, the next one moves it.
  */
 
 #include "app_checks.h"
@@ -81,6 +84,11 @@ typedef struct
 #define WM_MENUCHAR 0x0120U
 #define WM_ENTERMENULOOP 0x0211U
 #define WM_EXITMENULOOP 0x0212U
+#define WM_SIZING 0x0214U
+#define WM_MOVING 0x0216U
+#define WM_EXITSIZEMOVE 0x0232U
+#define VK_RETURN 0x0D
+#define VK_RIGHT 0x27
 #define VK_MENU 0x12
 #define VK_DOWN 0x28
 #define VK_SPACE 0x20
@@ -102,7 +110,7 @@ typedef struct
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define END_TIMER 1
 #define END_MS 300
-#define LOG_CAP 96
+#define LOG_CAP 160
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -184,6 +192,9 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         break;
     case WM_MENUSELECT:
     case WM_MENUCHAR:
+    case WM_MOVING:
+    case WM_SIZING:
+    case WM_EXITSIZEMOVE:
     case WM_ENTERMENULOOP:
     case WM_EXITMENULOOP:
     case WM_SYSCOMMAND:
@@ -220,6 +231,12 @@ static void tap(unsigned char vk, unsigned char scan)
 {
     keybd_event(vk, scan, 0, 0);
     keybd_event(vk, scan, KEYEVENTF_KEYUP, 0);
+}
+
+static void arrow(unsigned char vk, unsigned char scan)
+{
+    keybd_event(vk, scan, KEYEVENTF_EXTENDEDKEY, 0);
+    keybd_event(vk, scan, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
 }
 
 static void alt_with(unsigned char vk, unsigned char scan)
@@ -308,6 +325,36 @@ static int armed_selects(void)
     }
 
     return count;
+}
+
+/* WM_SIZINGs naming @p edge. */
+static int sizings_by(unsigned int edge)
+{
+    int count = 0;
+    int index;
+
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == WM_SIZING && log_entries[index].wparam == edge) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/* The edge the last WM_SIZING named. */
+static unsigned int last_sizing_edge(void)
+{
+    unsigned int edge = 0;
+    int index;
+
+    for (index = 0; index < log_len; index++) {
+        if (log_entries[index].message == WM_SIZING) {
+            edge = log_entries[index].wparam;
+        }
+    }
+
+    return edge;
 }
 
 /* WM_INITMENUPOPUPs for the system menu opened as the icon's: TRUE in the high word. */
@@ -412,6 +459,23 @@ void mainCRTStartup(void)
     alt_with(VK_SPACE, 0x39);
     tap('R', 0x13);
     alt_with('Q', 0x10);
+    alt_with(VK_SPACE, 0x39);
+    tap('M', 0x32);
+    arrow(VK_RIGHT, 0x4D);
+    arrow(VK_RIGHT, 0x4D);
+    arrow(VK_RIGHT, 0x4D);
+    tap(VK_RETURN, 0x1C);
+    alt_with(VK_SPACE, 0x39);
+    tap('M', 0x32);
+    arrow(VK_DOWN, 0x50);
+    arrow(VK_DOWN, 0x50);
+    tap(VK_ESCAPE, 0x01);
+    alt_with(VK_SPACE, 0x39);
+    tap('S', 0x1F);
+    arrow(VK_RIGHT, 0x4D);
+    arrow(VK_RIGHT, 0x4D);
+    arrow(VK_DOWN, 0x50);
+    tap(VK_RETURN, 0x1C);
     SetTimer(window, END_TIMER, END_MS, 0);
 
     while (!finished && GetMessageA(&message, 0, 0, 0) > 0) {
@@ -435,24 +499,36 @@ void mainCRTStartup(void)
     if (count_of(1, WM_SYSCOMMAND, SC_MAXIMIZE, 0) == 1) {
         bits |= APP_SYSTEM_MENU_CHOICE;
     }
-    if (states_right && popups == 6) {
+    if (states_right && popups == 6 + 3) {
         bits |= APP_SYSTEM_MENU_STATES;
     }
     /*
      * The place selected from the keyboard: by Esc in the icon's menu and in
-     * Down's, by Alt, F10 and Alt+Space; opened as the system menu by the
-     * icon three times, by Down and by Alt+Space.
+     * Down's, by Alt, F10 and Alt+Space, then by the three Alt+Spaces for
+     * Move and Size; opened as the system menu by the icon three times, by
+     * Down and by the four Alt+Spaces.
      */
-    if (armed_selects() == 5 && system_popups() == 5) {
+    if (armed_selects() == 5 + 3 && system_popups() == 5 + 3) {
         bits |= APP_SYSTEM_MENU_KEYS;
     }
     if (count_of(1, WM_SYSCOMMAND, SC_RESTORE, 0) == 1 && !IsZoomed(window)) {
         bits |= APP_SYSTEM_MENU_KEY_CHOICE;
     }
-    /* Seven loops: four from the mouse, Alt, F10, Alt+Space; Alt+Q's ends twice. */
-    if (count_any(WM_ENTERMENULOOP) == 8 && count_any(WM_EXITMENULOOP) == 9 &&
+    /* Eight loops before the moves: four from the mouse, Alt, F10, Alt+Space, Alt+Q, ended twice. */
+    if (count_any(WM_ENTERMENULOOP) == 8 + 3 && count_any(WM_EXITMENULOOP) == 9 + 3 &&
         menu_chars() == 1) {
         bits |= APP_SYSTEM_MENU_KEY_ENDS;
+    }
+    GetWindowRect(window, &rect);
+    /* Three arrows moved it 27 pixels, two told twice each before Esc left it. */
+    if (count_any(WM_MOVING) == 3 * 2 + 2 * 2 && count_any(WM_EXITSIZEMOVE) == 3 &&
+        rect.left == 67 && rect.top == 40) {
+        bits |= APP_SYSTEM_MENU_KEY_MOVE;
+    }
+    /* Right picks the right edge, Right moves it 9, Down picks the bottom, which stays. */
+    if (sizings_by(2) == 4 && sizings_by(8) == 2 && last_sizing_edge() == 8 &&
+        rect.right == 436 && rect.bottom == 300) {
+        bits |= APP_SYSTEM_MENU_KEY_SIZE;
     }
 
     DestroyWindow(window);

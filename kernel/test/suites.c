@@ -6010,6 +6010,8 @@ static const StatusCheck gui_system_menu_checks[] = {
     {"system_menu_keys", APP_SYSTEM_MENU_KEYS},
     {"system_menu_key_choice", APP_SYSTEM_MENU_KEY_CHOICE},
     {"system_menu_key_ends", APP_SYSTEM_MENU_KEY_ENDS},
+    {"system_menu_key_move", APP_SYSTEM_MENU_KEY_MOVE},
+    {"system_menu_key_size", APP_SYSTEM_MENU_KEY_SIZE},
 };
 
 #define GUI_SYSTEM_MENU_CHECKS_LEN                                                                 \
