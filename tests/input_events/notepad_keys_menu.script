@@ -1,0 +1,18 @@
+# Windows 95's Notepad worked from its menus by the keyboard: "ab" typed,
+# then Alt+E and A for Select All, Alt+E and C for Copy, End, and Alt+E and
+# P for Paste.
+tap a
+tap b
+down alt
+tap e
+up alt
+tap a
+down alt
+tap e
+up alt
+tap c
+tap end
+down alt
+tap e
+up alt
+tap p

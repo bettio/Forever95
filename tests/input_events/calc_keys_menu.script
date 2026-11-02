@@ -1,0 +1,14 @@
+# Windows 95's Calculator worked from its Edit menu by the keyboard: 42
+# typed, Alt+E and C for Copy, Esc to clear, then Alt+E and P for Paste,
+# which types 42 again.
+tap 4
+tap 2
+down alt
+tap e
+up alt
+tap c
+tap esc
+down alt
+tap e
+up alt
+tap p

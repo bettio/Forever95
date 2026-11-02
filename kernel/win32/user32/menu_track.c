@@ -971,6 +971,12 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         }
         if (!user32_peek_input(&record)) {
             if (!told_idle) {
+                /*
+                 * What the owner owes is painted before it is told the
+                 * menu is idle (Q27KMENU, nomenu: a window raised just
+                 * before its menu opened).
+                 */
+                user32_update_family(loop->call, loop->owner);
                 told_idle = true;
                 user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
                             popup_named ? loop->popup_window : 0, NULL);

@@ -4490,13 +4490,14 @@ if(FOREVER95_GUI)
             APP "${FOREVER95_CALC_EXE}")
 
         # The same Calculator used as a person would: sums clicked on its
-        # painted keys and typed through its accelerators, and its View menu,
-        # each held to what its display shows and to its frame. Closing it
+        # painted keys and typed through its accelerators, its View menu, and
+        # its Edit menu from the keyboard, each held to what its display shows
+        # and to its frame. Closing it
         # quits its help too, so it exits with 0.
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
             "fb2bbb1f54a7c10e7d052cab9055eb79e0ffe10e653f50dc6398e9b651731667")
-        foreach(calc_test IN ITEMS click keys menu)
+        foreach(calc_test IN ITEMS click keys menu keys_menu)
             if(calc_test STREQUAL "menu")
                 set(calc_expect "GUI_TOP_WINDOW: title=Calculator")
             elseif(calc_test STREQUAL "click")
@@ -4653,7 +4654,8 @@ if(FOREVER95_GUI)
         # F1, whose help box is answered before typing goes on. Find (NP6):
         # F3 opens the box, which finds down, and up with Match case, until
         # nothing is left to find and a message box says so. The text box's
-        # context menu: Select All, Copy and Paste chosen from it.
+        # context menu: Select All, Copy and Paste chosen from it. Its Edit
+        # menu from the keyboard: Alt+E and a letter for each of them.
         set(notepad_answered_tests
             time "RTC 2026-10-31T13:05:09" "1:05 PM 10/31/26"
             edit - "two three."
@@ -4662,7 +4664,8 @@ if(FOREVER95_GUI)
             help - "a"
             find - "abc x1"
             find_up - "Abc Z"
-            context - "abab")
+            context - "abab"
+            keys_menu - "abab")
         while(notepad_answered_tests)
             list(POP_FRONT notepad_answered_tests test_name test_rtc test_text)
             set(test_rtc_args "")
@@ -5189,6 +5192,56 @@ if(FOREVER95_GUI)
         SKIP "\\|(create|show)\\|" "\\|watchdog\\|"
              "\\|idle\\|to=a\\|n=1\\|kind=2\\|l=null$" "\\|0118\\|" "\\|px\\|" "\\|pxq\\|"
              "\\|(edit_[a-z]+|memo_[a-z]+|empty_setup|memo_setup)\\|[0-9]+\\|[SRGD]\\|(NCPAINT|ERASEBKGND|PAINT|CTLCOLOREDIT|GETTEXT)\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
+    # Keyboard menus and the system menu (Q27KMENU). Menu handles are Windows
+    # 95's own there, the menu window's handle and WM_NEXTMENU's pointer are
+    # its own, and a window that never asked for its system menu is shown a
+    # shared one there (0x80) and a fresh one here. The reference machine had a
+    # taskbar, so its maximized window was 648x460 where it is 648x488 here,
+    # and its maximize and restore drew the frame with a region where this one
+    # says 1. Its pointer sat in the screen's corner, where the host put it
+    # back after each keyboard move and size, so neither the pointer read as
+    # those loops end nor what this one's pointer, left where the loop put it,
+    # then hovers over is held; nor what the window maximized here, 28 pixels
+    # taller, comes to lie under. Also left out: the windows' creation and
+    # first show, where the reference's console was in the foreground; what
+    # SetForegroundWindow and MoveWindow paint and ask for between phases
+    # (activation's palette, a raised frame, and a client moved, which Windows
+    # 95 copied and this one repaints); and the menus' pixel rows, which follow
+    # the font.
+    forever95_add_w95t_test(Q27KMENU
+        "aef3d5651ec1946373bb613eadf4419a2714c245eb66c26c8b065fdfbc1a7635"
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "|l=0x000002E4" "|l=0x00002001" "|w=0x000002E4" "|w=0x00002001"
+                "|l=0x000002E8" "|l=0x00002005" "|w=0x000002E8" "|w=0x00002005"
+                "|l=0x000002F4" "|l=0x00002011" "|l=0x000002F8" "|l=0x00002015"
+                "|w=0x000002F8" "|w=0x00002015" "|h=0x000002F8" "|h=0x00002015"
+                "|h=0x00000300" "|h=0x00002025"
+                "|w=0x00000080|l=0x00000000" "|w=0x00002019|l=0x00000000"
+                "|l=0x00000080" "|l=0x00002019" "|w=0x00000084" "|w=0x0000201D"
+                "|l=0x00000084" "|l=0x0000201D" "|l=0x00000088" "|l=0x0000028A"
+                "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0055FEA0"
+                "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0055FEA0"
+                "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FEA0"
+                "648,460" "648,488" "644,456" "644,484" "640,414" "640,442"
+                "sys_max|S|NCPAINT|a|rgn=set" "sys_max|S|NCPAINT|a|w=1"
+                "max_dump|S|NCPAINT|a|rgn=set" "max_dump|S|NCPAINT|a|w=1"
+                "kbd_size|S|NCPAINT|a|rgn=set" "kbd_size|S|NCPAINT|a|w=1"
+        SKIP "\\|(create|show)\\|" "^Q27KMENU\\|cs\\|" "\\|px\\|" "\\|pxq\\|"
+             "\\|cursor\\|at=exit\\|"
+             "\\|(sys_max|max_dump)\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|MOUSEMOVE)\\|"
+             "\\|kbd_move(_esc)?\\|[0-9]+\\|[SGDR]\\|NCMOUSEMOVE\\|"
+             "\\|kbd_move(_esc)?\\|[0-9]+\\|R\\|(NCHITTEST|SETCURSOR)\\|"
+             "\\|kbd_move\\|[0-9]+\\|S\\|NCHITTEST\\|a\\|pt=247,52$"
+             "\\|kbd_move\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=2\\|"
+             "\\|kbd_move_esc\\|[0-9]+\\|S\\|NCHITTEST\\|a\\|pt=247,70$"
+             "\\|kbd_move_esc\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=5\\|"
+             "\\|QUERYNEWPALETTE\\|"
+             "\\|kbd_size\\|[0-9]+\\|[SR]\\|(NCPAINT|GETTEXT|ERASEBKGND)\\|"
+             "\\|(max_dump|nomenu)\\|[0-9]+\\|[GDR]\\|PAINT\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5832,6 +5885,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "GUI: desktop multiboot-fb"
             "${edit_context_text}"
             "GUI_FRAME_READY: scene=edit_context"
+            "APP_EXIT: 0"
+        REJECT ${FOREVER95_W95T_REJECT})
+
+    # The keyboard's menu: Alt+Space typed in the text box opens its
+    # parent's system menu, and Down selects Move; the frame is held with
+    # the menu open, then Esc twice ends it. Pinned after looking at it.
+    set(FOREVER95_SCENE_KEYBOARD_MENU_SHA256
+        "0853205972e1f06bc25cc282ae9ac647428f2f5c23003a313c3964c10eaf9176")
+    forever95_add_qemu_test(
+        NAME gui.keyboard_menu
+        DIRECT
+        ALSO_CPU 486
+        APP "${edit_context_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/keyboard_menu.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=context"
+            "GUI_FRAME_HASH: scene=keyboard_menu fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_KEYBOARD_MENU_SHA256}"
+            "CHECK: click_program_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+
+    forever95_add_qemu_test(
+        NAME gui.keyboard_menu_screendump
+        APP "${edit_context_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/keyboard_menu.script"
+        SCREENDUMP "${FOREVER95_SCENE_KEYBOARD_MENU_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=keyboard_menu"
             "APP_EXIT: 0"
         REJECT ${FOREVER95_W95T_REJECT})
 

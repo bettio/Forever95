@@ -1,0 +1,7 @@
+# Alt+Space with the focus in the text box: the box asks for the menu, its
+# parent's system menu opens under the caption with Restore selected, and
+# Down moves the selection to Move. The frame is held with the menu open.
+down alt
+tap spc
+up alt
+tap down
