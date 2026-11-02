@@ -171,13 +171,15 @@ static bool is_child(const GuiWindow *window)
     return window->parent != 0;
 }
 
-static void send_window_pos_at(const GuiCall *call, uint32_t hwnd, uint32_t message,
-                               const RECT *placed, uint32_t flags)
+/* WINDOWPOS naming the window @p hwnd goes behind, 0 for none or the top. */
+static void send_window_pos_after(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                  const RECT *placed, uint32_t flags, uint32_t after)
 {
     WINDOWPOS position;
 
     memset(&position, 0, sizeof(position));
     position.hwnd = hwnd;
+    position.hwndInsertAfter = after;
     position.flags = flags;
 
     if (placed != NULL) {
@@ -188,6 +190,12 @@ static void send_window_pos_at(const GuiCall *call, uint32_t hwnd, uint32_t mess
     }
 
     user32_send_with(call, hwnd, message, 0, &position, sizeof(position), NULL, NULL);
+}
+
+static void send_window_pos_at(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                               const RECT *placed, uint32_t flags)
+{
+    send_window_pos_after(call, hwnd, message, placed, flags, 0);
 }
 
 /*
@@ -245,6 +253,40 @@ static uint32_t window_above(const GuiWindow *window)
     const GuiWindow *above = depth > 0 ? gui_window_at_depth(windows, depth - 1) : NULL;
 
     return above != NULL ? above->hwnd : 0;
+}
+
+/*
+ * An owner raised is taken up behind its own windows: each shown one above
+ * it is told first, from the top, that it stays where it is, and the owner
+ * goes behind the lowest of them (Q29BASE act_m, bring and place). The
+ * answer is that lowest one, or 0 when none of them is above.
+ */
+static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t owned[GUI_WINDOW_CAPACITY];
+    uint32_t count = 0;
+
+    if (window == NULL || is_child(window)) {
+        return 0;
+    }
+
+    uint32_t depth = gui_window_depth(windows, window);
+
+    for (uint32_t above = 0; above < depth; above++) {
+        const GuiWindow *other = gui_window_at_depth(windows, above);
+
+        if (other != NULL && other->visible && gui_window_owns(windows, hwnd, other)) {
+            owned[count++] = other->hwnd;
+        }
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        send_window_pos(call, owned[index], WM_WINDOWPOSCHANGING, false,
+                        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    }
+
+    return count != 0 ? owned[count - 1] : 0;
 }
 
 static uint32_t pack(int32_t low, int32_t high)
@@ -607,7 +649,7 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     if (above_window != NULL && gui_window_owns(&state->windows, hwnd, above_window) &&
         !gui_window_raise_changes(&state->windows, window)) {
-        send_window_pos_behind(call, hwnd, above, SWP_SHOWING_SECOND);
+        send_window_pos_behind(call, hwnd, tell_owned_above(call, hwnd), SWP_SHOWING_SECOND);
         tell_owner_behind(call, hwnd);
         gain_foreground(call, hwnd, previous, previous_tid, how);
         return;
@@ -646,7 +688,10 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         }
     }
 
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+    /* A window already where it goes is not told it moved (Q29BASE act_o). */
+    if (moves) {
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
+    }
     gain_foreground(call, hwnd, previous, previous_tid, how);
     if (moves) {
         user32_pointer_moved_under();
@@ -817,6 +862,16 @@ static void show(const GuiCall *call, uint32_t hwnd)
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST | quiet);
 
     /*
+     * An owned window not yet active puts its owner behind it twice (Q29BASE
+     * popup). A dialog is active before it is shown on Windows 95, its first
+     * control having taken the focus, and its owner hears it once (Q24FIND,
+     * create); the Find box is not made that way here, so it is left out.
+     */
+    if (!already_active && shown != NULL && shown->class_atom != USER32_DIALOG_ATOM) {
+        tell_owner_behind(call, hwnd);
+    }
+
+    /*
      * The foreground window gives way before the palette is asked for when it
      * is the same application's (Q09EXPOS, setup 26-30); another
      * application's is told whenever its thread next looks.
@@ -945,13 +1000,22 @@ void user32_notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t wparam, 
     }
 }
 
-/* A child's creation or destruction, which names the child. */
+/*
+ * A child's creation or destruction, which names the child. A creation is
+ * told to the parent alone, not to the parents above it (Q29BASE create, a
+ * grandchild); a destruction goes up as far as a press does (PROVISIONAL).
+ */
 static void notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t event)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL) {
+    if (window == NULL) {
+        return;
+    }
+    if (event != WM_CREATE) {
         user32_notify_parents(call, hwnd, event | (window->id << 16), hwnd);
+    } else if (is_child(window) && (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
+        user32_send(call, window->parent, WM_PARENTNOTIFY, event | (window->id << 16), hwnd, NULL);
     }
 }
 
@@ -1527,7 +1591,11 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
     window->instance = request->instance;
     window->maximized_at = (POINT) {-1, -1};
-    window->style = style;
+    /*
+     * A top-level window always clips its siblings, which GetWindowLongA
+     * shows though CREATESTRUCT keeps the style asked for (Q29BASE place).
+     */
+    window->style = (style & WS_CHILD) != 0 ? style : style | WS_CLIPSIBLINGS;
     window->ex_style = gui_frame_ex_style(style, request->ex_style);
     window->window = placed;
     window->client = user32_client_of(window, placed);
@@ -1980,7 +2048,7 @@ static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
  * the window goes, but for what the flags hold still.
  */
 static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
-                          const RECT *told)
+                          const RECT *told, uint32_t after)
 {
     GuiWindow *window = user32_window(hwnd);
     RECT placed_there = as_placed(window, placed);
@@ -1994,6 +2062,7 @@ static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint3
      */
     memset(&position, 0, sizeof(position));
     position.hwnd = hwnd;
+    position.hwndInsertAfter = after;
     position.flags = flags & ~USER32_SWP_SIZE_KEPT;
     if (told != NULL) {
         position.x = told->left;
@@ -2088,17 +2157,9 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
 #define CS_VREDRAW 0x0001U
 #define CS_HREDRAW 0x0002U
 
-/*
- * Whether the change of the client's size repaints all of it: when the client
- * also moved, as nothing of it can be kept (Q09EXPOS, move_away), or when the
- * class asked for that side; otherwise its pixels stay (Q19DRAW, swp_calc).
- */
-static bool redraws_whole(const GuiWindow *window, RECT old_client)
+/* Whether the class asked to be painted whole when its client changes width or height. */
+static bool class_redraws(const GuiWindow *window, RECT old_client)
 {
-    if (window->client.left != old_client.left || window->client.top != old_client.top) {
-        return true;
-    }
-
     bool wider_or_narrower =
         window->client.right - window->client.left != old_client.right - old_client.left;
     bool taller_or_shorter =
@@ -2106,6 +2167,17 @@ static bool redraws_whole(const GuiWindow *window, RECT old_client)
 
     return (wider_or_narrower && (window->class_style & CS_HREDRAW) != 0) ||
            (taller_or_shorter && (window->class_style & CS_VREDRAW) != 0);
+}
+
+/*
+ * Whether the change of the client's size draws all of it again now: when
+ * the client also moved (Q09EXPOS, move_away), or when the class asked for
+ * that side; otherwise its pixels stay (Q19DRAW, swp_calc).
+ */
+static bool redraws_whole(const GuiWindow *window, RECT old_client)
+{
+    return window->client.left != old_client.left || window->client.top != old_client.top ||
+           class_redraws(window, old_client);
 }
 
 /*
@@ -2121,8 +2193,8 @@ static void clip_update(GuiWindow *window)
     window->update = gui_rect_intersect(window->update, inside);
 }
 
-/* What a client grew by, to its right and below, is left to paint. */
-static void invalidate_gained(GuiWindow *window, RECT old_client)
+/* What a client grew by, to its right and below, is left to paint, erased first or not. */
+static void invalidate_gained_erasing(GuiWindow *window, RECT old_client, bool erase)
 {
     int32_t old_width = old_client.right - old_client.left;
     int32_t old_height = old_client.bottom - old_client.top;
@@ -2131,13 +2203,18 @@ static void invalidate_gained(GuiWindow *window, RECT old_client)
     if (client.right - client.left > old_width) {
         RECT right = {client.left + old_width, client.top, client.right, client.bottom};
 
-        user32_invalidate(window, right, true, true);
+        user32_invalidate(window, right, erase, true);
     }
     if (client.bottom - client.top > old_height) {
         RECT below = {client.left, client.top + old_height, client.right, client.bottom};
 
-        user32_invalidate(window, below, true, true);
+        user32_invalidate(window, below, erase, true);
     }
+}
+
+static void invalidate_gained(GuiWindow *window, RECT old_client)
+{
+    invalidate_gained_erasing(window, old_client, true);
 }
 
 /* What WM_WINDOWPOSCHANGED adds to the flags asked with: what did not change (Q15NCWIN). */
@@ -2181,7 +2258,8 @@ static uint32_t changed_flags(uint32_t flags, bool moved, bool sized, bool raise
 /*
  * A window is raised only past one that can be seen: a hidden window above
  * it, a closed menu's popup say, is not in its way, and the window is told
- * its order did not change (Q27KMENU, kbd_move).
+ * its order did not change (Q27KMENU, kbd_move). Nor are its own windows,
+ * which stay above it (Q29BASE place).
  */
 static bool below_shown(const GuiWindow *window)
 {
@@ -2191,7 +2269,7 @@ static bool below_shown(const GuiWindow *window)
     for (uint32_t above = 0; above < depth; above++) {
         const GuiWindow *other = gui_window_at_depth(windows, above);
 
-        if (other != NULL && other->visible) {
+        if (other != NULL && other->visible && !gui_window_owns(windows, window->hwnd, other)) {
             return true;
         }
     }
@@ -2209,7 +2287,9 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
         return;
     }
 
-    placed = ask_placement(call, hwnd, placed, flags, told);
+    uint32_t after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
+
+    placed = ask_placement(call, hwnd, placed, flags, told, after);
     window = user32_window(hwnd);
     if (window == NULL) {
         return;
@@ -2229,7 +2309,12 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
     bool moved = old.left != placed.left || old.top != placed.top;
     bool sized = old.right - old.left != placed.right - placed.left ||
                  old.bottom - old.top != placed.bottom - placed.top;
-    bool raised = (flags & SWP_NOZORDER) == 0 && !is_child(window) && below_shown(window);
+    /* A child comes up among its siblings, unless it is the first of them (Q29BASE bring). */
+    bool raised =
+        (flags & SWP_NOZORDER) == 0 &&
+        (is_child(window)
+             ? gui_window_child_at(windows, gui_window_parent(windows, window), 0) != window
+             : below_shown(window));
     bool reframed = (flags & SWP_FRAMECHANGED) != 0;
 
     if (!moved && !sized && !raised && !reframed) {
@@ -2281,8 +2366,12 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
             bool whole = (reframed && !in_place) || redraws_whole(window, old_client);
             bool whole_frame = whole && !in_place;
 
+            /*
+             * Its children's pixels go along with the client: they are not
+             * painted again (Q29BASE menu_make and place).
+             */
             if (whole) {
-                user32_invalidate(window, window->window, true, true);
+                user32_invalidate(window, window->window, true, false);
             } else {
                 invalidate_gained(window, old_client);
             }
@@ -2296,6 +2385,16 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
                 if (window != NULL) {
                     window->update_erase = false;
                 }
+            }
+
+            /*
+             * Drawn whole only because its client moved, it keeps its pixels
+             * with the client and owes a paint only where it grew (Q29BASE
+             * place, unplace and menu_make).
+             */
+            if (window != NULL && whole && !class_redraws(window, old_client)) {
+                window->update = (RECT) {0, 0, 0, 0};
+                invalidate_gained_erasing(window, old_client, false);
             }
         }
 
@@ -2311,9 +2410,10 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
 
     RECT where = as_placed(window, window->window);
 
-    send_window_pos_at(call, hwnd, WM_WINDOWPOSCHANGED, &where,
-                       changed_flags(flags & ~USER32_SWP_SIZE_KEPT, moved, sized, raised,
-                                     old_client, window->client));
+    send_window_pos_after(call, hwnd, WM_WINDOWPOSCHANGED, &where,
+                          changed_flags(flags & ~USER32_SWP_SIZE_KEPT, moved, sized, raised,
+                                        old_client, window->client),
+                          after);
 
     /* What is under the pointer may have changed, so it moves over it again (Q15NCWIN, reset). */
     user32_pointer_moved_under();
@@ -2327,12 +2427,14 @@ static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, u
 static void raise_placed(const GuiCall *call, uint32_t hwnd, uint32_t flags)
 {
     GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t after = tell_owned_above(call, hwnd);
 
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, flags);
+    send_window_pos_after(call, hwnd, WM_WINDOWPOSCHANGING, NULL, flags, after);
 
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || gui_window_depth(windows, window) == 0) {
+    /* Under its own windows only, it is where it goes already (Q29BASE bring). */
+    if (window == NULL || gui_window_depth(windows, window) == 0 || !below_shown(window)) {
         return;
     }
 

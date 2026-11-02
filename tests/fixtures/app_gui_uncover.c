@@ -441,7 +441,8 @@ void mainCRTStartup(void)
     WNDCLASSA window_class;
     unsigned long bits = 0;
 
-    window_class.style = 0;
+    /* Q09EXPOS's class redraws on a change of either size (CS_HREDRAW | CS_VREDRAW). */
+    window_class.style = 0x0002 | 0x0001;
     window_class.lpfnWndProc = (void *) window_proc;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;

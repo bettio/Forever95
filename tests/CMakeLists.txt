@@ -5306,6 +5306,30 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Rectangles, window queries, enumeration, class longs, properties,
+    # placement and menus built at run time (Q29BASE). Replaced: the
+    # reference machine's console above every window (after=, the top
+    # window, ACTIVATEAPP's thread), its taskbar under the maximized window
+    # (648x460 there, 648x488 here), the frame region a moved frame is told
+    # (as in Q27KMENU), the class atom and a popup's handle, and the odd
+    # length a refused GetWindowPlacement left behind. Left out: the palette
+    # (WM_QUERYNEWPALETTE), the menu bar's pixels (the font), and the
+    # pointer moving over the maximized window, which there stops above the
+    # taskbar before reaching it.
+    forever95_add_w95t_test(Q29BASE
+        "81bf235dbf3e105fdbffeb35d1c5a888ba89c73696749a6e1178acbcde605387"
+        UNINDEX
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "|top=other" "|top=o"
+                "size=648,460" "size=648,488" "rc=-4,-4,644,456" "rc=-4,-4,644,484"
+                "size=640,433" "size=640,461" "rect=-4,-4,644,456" "rect=-4,-4,644,484"
+                "place|D|NCPAINT|m|rgn=set" "place|D|NCPAINT|m|w=1"
+                "|r=0x0000C178|" "|r=0x0000C003|" "|id=0x00000390" "|id=0x00002005"
+                "|len=65536|" "|len=0|"
+        SKIP "\\|px\\|" "\\|pxq\\|" "\\|QUERYNEWPALETTE\\|"
+             "\\|place\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|MOUSEMOVE)\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.
