@@ -700,11 +700,13 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     }
 }
 
+/* A disabled window never takes the focus (Q31DLGX, ndc_disabled). */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
+    const GuiWindow *taking = user32_window(hwnd);
 
-    if (state->focus == hwnd) {
+    if (state->focus == hwnd || (taking != NULL && (taking->style & WS_DISABLED) != 0)) {
         return;
     }
 
@@ -901,7 +903,7 @@ static void tell_owner_moved(const GuiCall *call, uint32_t hwnd, uint32_t owner_
         SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE, hwnd);
 }
 
-static void show(const GuiCall *call, uint32_t hwnd)
+static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *shown = user32_window(hwnd);
@@ -924,13 +926,16 @@ static void show(const GuiCall *call, uint32_t hwnd)
     /*
      * A window already active, as a dialog is once its first control took
      * the focus, is shown with nothing to activate: an unowned one keeps its
-     * place too, while an owned one still puts its owner behind it (Q28DLG,
-     * modeless and modal_ok).
+     * place too, and so does a dialog of the dialog manager's own class
+     * whatever owns it (Q31DLGX, ind_create and ind_modal), while a dialog of
+     * the program's own class puts its owner behind it (Q28DLG, modeless and
+     * modal_ok). Why the class decides is not known (PROVISIONAL).
      */
     bool already_active = state->active == hwnd;
-    uint32_t quiet = already_active && shown != NULL && shown->owner_hwnd == 0
-                         ? SWP_NOACTIVATE | SWP_NOZORDER
-                         : 0;
+    bool keeps_place =
+        already_active && shown != NULL &&
+        (shown->owner_hwnd == 0 || shown->class_atom == USER32_DIALOG_ATOM || made_visible);
+    uint32_t quiet = keeps_place ? SWP_NOACTIVATE | SWP_NOZORDER : 0;
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST | quiet);
@@ -961,7 +966,9 @@ static void show(const GuiCall *call, uint32_t hwnd)
         user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
     }
-    tell_owner_behind(call, hwnd);
+    if (!keeps_place) {
+        tell_owner_behind(call, hwnd);
+    }
 
     GuiWindow *window = user32_window(hwnd);
 
@@ -1005,6 +1012,11 @@ static void show(const GuiCall *call, uint32_t hwnd)
 
     user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
     user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
+}
+
+static void show(const GuiCall *call, uint32_t hwnd)
+{
+    show_made(call, hwnd, false);
 }
 
 static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t changing,
@@ -1773,6 +1785,25 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
 void user32_show_window(const GuiCall *call, uint32_t hwnd)
 {
     show(call, hwnd);
+}
+
+/*
+ * A dialog whose template asked for WS_VISIBLE is shown as its making ends,
+ * and painted, its controls with it, before the call returns (Q31DLGX,
+ * ind_create and ind_modal).
+ */
+void user32_show_window_made(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && is_child(window)) {
+        show_child(call, hwnd);
+    } else {
+        show_made(call, hwnd, true);
+    }
+    if (user32_window(hwnd) != NULL) {
+        user32_update_family(call, hwnd);
+    }
 }
 
 BOOL WINAPI u32_DestroyWindow(DWORD hWnd)
@@ -3568,6 +3599,35 @@ DWORD WINAPI u32_GetLastActivePopup(DWORD hWnd)
  * activate it. Only the caller's own windows can be (PROVISIONAL: on Windows
  * 95 a program may bring another's forward).
  */
+/*
+ * What the task switcher calls to bring a window forward: as
+ * SetForegroundWindow; not from Alt+Tab, the window in front goes under the
+ * others first (Q31DLGX, small_switch and small_switch_n).
+ */
+#define SWP_SWITCHED_AWAY 0x4013U
+
+void WINAPI u32_SwitchToThisWindow(DWORD hWnd, BOOL fAltTab)
+{
+    if (fAltTab == FALSE) {
+        GuiCall call;
+
+        gui_gateway_enter(&call, GuiOpMoveWindow);
+
+        const GuiWindow *window = user32_window(hWnd);
+        uint32_t front = user32_desktop()->active;
+        const GuiWindow *in_front = user32_window(front);
+
+        if (window != NULL && window->owner_tid == call.context.tid && in_front != NULL &&
+            in_front->owner_tid == call.context.tid &&
+            gui_window_root(&user32_desktop()->windows, window)->hwnd != front) {
+            (void) user32_set_window_pos(&call, front, HWND_BOTTOM, 0, 0, 0, 0, SWP_SWITCHED_AWAY);
+        }
+
+        gui_gateway_leave(&call);
+    }
+    (void) u32_SetForegroundWindow(hWnd);
+}
+
 BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
 {
     GuiCall call;

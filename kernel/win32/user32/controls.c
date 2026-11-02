@@ -54,6 +54,8 @@
 #define BUTTON_MOUSE_HELD 0x0060U
 /* Space holds the button down; kept above what BM_GETSTATE answers. */
 #define BUTTON_KEY_HELD 0x00010000U
+/* Set while BM_CLICK's press and release run, so that it does not run again inside them. */
+#define BUTTON_IN_CLICK 0x00020000U
 #define BUTTON_STATE_VISIBLE 0x0000FFFFU
 
 /* A check box's or a radio button's check, the low two bits of its state. */
@@ -77,12 +79,11 @@
 #define BS_AUTORADIOBUTTON 0x00000009U
 
 #define WS_GROUP 0x00020000U
+#define WS_TABSTOP 0x00010000U
 
 /* The check mark's box, and the space between it and the label (PROVISIONAL). */
 #define CHECK_MARK_SIZE 13
 #define CHECK_LABEL_GAP 4
-
-#define DLGC_RADIOBUTTON 0x0040U
 
 /* A static control's kind, the low bits of its style. */
 #define STATIC_TYPE_MASK 0x0000001FU
@@ -470,9 +471,9 @@ static void push(const GuiCall *call, uint32_t hwnd, bool pushed)
  */
 static uint32_t button_press(const GuiCall *call, uint32_t hwnd)
 {
+    set_button_state(hwnd, BUTTON_MOUSE_HELD, true);
     user32_set_focus(call, hwnd);
     push(call, hwnd, true);
-    set_button_state(hwnd, BUTTON_MOUSE_HELD, true);
     user32_desktop()->capture = hwnd;
 
     return 0;
@@ -490,49 +491,34 @@ static uint32_t button_track(const GuiCall *call, uint32_t hwnd, uint32_t lparam
     return 0;
 }
 
-/* The radio buttons of a group: from the control with WS_GROUP to the next one. */
-static void uncheck_group(const GuiCall *call, uint32_t hwnd)
+/*
+ * An automatic radio button clicked checks itself and unchecks the rest of
+ * its group: each control of the group is asked what it is, from the button
+ * round, as GetNextDlgGroupItem walks it, and each radio button is told
+ * whether it is the one, checked or not before (Q31DLGX, arr_down1).
+ */
+static void check_in_group(const GuiCall *call, uint32_t hwnd)
 {
-    GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
-    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
-    uint32_t start = 0;
-    uint32_t depth = 0;
+    uint32_t parent = window != NULL ? window->parent : 0;
+    uint32_t member = hwnd;
 
-    if (parent == NULL) {
-        return;
-    }
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && member != 0; step++) {
+        uint32_t code = 0;
 
-    /* The button's own WS_GROUP starts its group (Q24FIND: Up starts Up and Down's). */
-    for (const GuiWindow *sibling = gui_window_child_at(windows, parent, depth); sibling != NULL;
-         sibling = gui_window_child_at(windows, parent, ++depth)) {
-        if ((sibling->style & WS_GROUP) != 0) {
-            start = depth;
+        user32_send(call, member, WM_GETDLGCODE, 0, 0, &code);
+        if ((code & DLGC_RADIOBUTTON) != 0) {
+            user32_send(call, member, BM_SETCHECK, member == hwnd ? 1U : 0U, 0, NULL);
         }
-        if (sibling->hwnd == hwnd) {
-            break;
-        }
-    }
-
-    for (depth = start;; depth++) {
-        const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
-
-        if (sibling == NULL || (depth > start && (sibling->style & WS_GROUP) != 0)) {
+        member = parent != 0 ? user32_next_group_item(parent, member, false) : 0;
+        if (member == hwnd) {
             return;
-        }
-        if (sibling->hwnd != hwnd && button_type(sibling) == BS_AUTORADIOBUTTON &&
-            (sibling->control_state & BST_CHECK_MASK) != 0) {
-            user32_send(call, sibling->hwnd, BM_SETCHECK, 0, 0, NULL);
         }
     }
 }
 
-/*
- * A click: an automatic check box or radio button checks itself first, as
- * its own procedure does, then the parent is told (PROVISIONAL: the order
- * was not measured).
- */
-static void click(const GuiCall *call, uint32_t hwnd, uint32_t parent, uint32_t command)
+/* What an automatic check box or radio button does to itself when clicked. */
+static void check_clicked(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
     uint32_t type = button_type(window);
@@ -543,19 +529,29 @@ static void click(const GuiCall *call, uint32_t hwnd, uint32_t parent, uint32_t 
     } else if (type == BS_AUTO3STATE) {
         user32_send(call, hwnd, BM_SETCHECK, (check + 1U) % 3U, 0, NULL);
     } else if (type == BS_AUTORADIOBUTTON) {
-        user32_send(call, hwnd, BM_SETCHECK, 1, 0, NULL);
-        uncheck_group(call, hwnd);
+        check_in_group(call, hwnd);
     }
+}
 
-    if (parent != 0) {
+static void tell_clicked(const GuiCall *call, uint32_t hwnd, uint32_t parent, uint32_t command)
+{
+    if (parent != 0 && user32_window(hwnd) != NULL) {
         user32_send(call, parent, WM_COMMAND, command, hwnd, NULL);
     }
 }
 
+/* Space's click: the button checks itself, then tells its parent. */
+static void click(const GuiCall *call, uint32_t hwnd, uint32_t parent, uint32_t command)
+{
+    check_clicked(call, hwnd);
+    tell_clicked(call, hwnd, parent, command);
+}
+
 /*
- * A release lets the button out and gives the capture back, and only then,
- * if it was let go of over the button, tells the parent it was clicked,
- * with its id and BN_CLICKED (Q12BUTN, up and up_out).
+ * A release lets the button out, an automatic one checks itself, the
+ * capture goes back, and only then, if it was let go of over the button, is
+ * the parent told it was clicked, with its id and BN_CLICKED (Q12BUTN, up and
+ * up_out; Q31DLGX, arr_down1).
  */
 static uint32_t button_release(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
 {
@@ -573,11 +569,14 @@ static uint32_t button_release(const GuiCall *call, uint32_t hwnd, uint32_t lpar
     if (pushed) {
         push(call, hwnd, false);
     }
+    if (clicked) {
+        check_clicked(call, hwnd);
+    }
     set_button_state(hwnd, BUTTON_MOUSE_HELD, false);
     user32_release_capture(call);
 
     if (clicked) {
-        click(call, hwnd, parent, command);
+        tell_clicked(call, hwnd, parent, command);
     }
 
     return 0;
@@ -668,6 +667,14 @@ static uint32_t button_set_check(const GuiCall *call, uint32_t hwnd, uint32_t ch
 
     uint32_t kept = is_three_state(type) ? (check > 2U ? 2U : check) : (check != 0 ? 1U : 0U);
 
+    /*
+     * A radio button is a tab stop while it is checked, and only then, so
+     * that Tab reaches a group at its checked button (Q31DLGX, ndc_next).
+     */
+    if (is_radio(type)) {
+        window->style = kept != 0 ? window->style | WS_TABSTOP : window->style & ~WS_TABSTOP;
+    }
+
     if ((window->control_state & BST_CHECK_MASK) != kept) {
         window->control_state = (window->control_state & ~BST_CHECK_MASK) | kept;
         draw_now(call, hwnd, draw_button);
@@ -677,20 +684,21 @@ static uint32_t button_set_check(const GuiCall *call, uint32_t hwnd, uint32_t ch
 }
 
 /*
- * A push button takes its focus rectangle off at once (Q12BUTN); a check box
- * or a radio button is redrawn from its next WM_PAINT (Q24FIND, after Match
- * case and Up lose the focus).
+ * A button takes its focus rectangle off at once (Q12BUTN; Q31DLGX,
+ * arr_down1), and is left to be drawn again from its next WM_PAINT too
+ * (Q24FIND, after Match case and Up lose the focus; Q31DLGX, arr_down1 and
+ * arr_edit).
  */
 static void lose_focus_look(const GuiCall *call, uint32_t hwnd)
 {
+    draw_now(call, hwnd, draw_button);
+
     GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && is_check(button_type(window))) {
+    if (window != NULL) {
         user32_invalidate(window, window->window, true, false);
         user32_queue_changed(window->owner_tid);
-        return;
     }
-    draw_now(call, hwnd, draw_button);
 }
 
 static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
@@ -719,10 +727,24 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         return result;
     }
 
-    case WM_SETFOCUS:
+    /*
+     * A radio button given the focus while not checked, other than by a
+     * press, tells its parent it was clicked, and checks nothing (Q31DLGX,
+     * arr_down1 and ndc_next).
+     */
+    case WM_SETFOCUS: {
         set_button_state(hwnd, BST_FOCUS, true);
         draw_now(call, hwnd, draw_button);
+
+        const GuiWindow *window = user32_window(hwnd);
+
+        if (window != NULL && is_radio(button_type(window)) &&
+            (window->control_state & (BST_CHECK_MASK | BUTTON_MOUSE_HELD)) == 0) {
+            tell_clicked(call, hwnd, window->parent,
+                         (window->id & 0xFFFFU) | ((uint32_t) BN_CLICKED << 16));
+        }
         return 0;
+    }
 
     case WM_KILLFOCUS:
         button_let_go(call, hwnd);
@@ -730,10 +752,18 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         lose_focus_look(call, hwnd);
         return 0;
 
-    /* A press and a release where the button is, sent to itself (Q24FIND, Alt+U). */
+    /*
+     * A press and a release at its corner, sent to itself so that a
+     * subclass hears them, once at a time (Q24FIND, Alt+U; Q31DLGX, arr_down1).
+     */
     case BM_CLICK:
-        (void) button_press(call, hwnd);
-        return button_release(call, hwnd, 0);
+        if ((button_state(hwnd) & BUTTON_IN_CLICK) == 0) {
+            set_button_state(hwnd, BUTTON_IN_CLICK, true);
+            user32_send(call, hwnd, WM_LBUTTONDOWN, 0, 0, NULL);
+            user32_send(call, hwnd, WM_LBUTTONUP, 0, 0, NULL);
+            set_button_state(hwnd, BUTTON_IN_CLICK, false);
+        }
+        return 0;
 
     case BM_GETSTATE:
         return button_state(hwnd) & BUTTON_STATE_VISIBLE;

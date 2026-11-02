@@ -5382,6 +5382,80 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # DeferWindowPos, dialogs from templates in memory, DLGTEMPLATEEX,
+    # DS_CENTER and DS_CONTROL, arrows in a dialog, WM_NEXTDLGCTL,
+    # SystemParametersInfoA, SwitchToThisWindow, SetCursorPos and
+    # RegisterClipboardFormatA (Q31DLGX). Replaced, as the reference
+    # machine's: its console above every window and raised over by each
+    # activation (after= where this kernel has nothing above; a window of the
+    # probe's own stays named), ACTIVATEAPP's thread, the key messages'
+    # reserved bit, its taskbar (the work area, a centred dialog's place),
+    # its screen's placing a dialog of the system class on a multiple of 8
+    # pixels across, handles (the dialog font, the dialogs, g's controls and
+    # m), the icon-title font's and SetCursorPos's answers, and the atoms the
+    # format names got. Left out: the palette (WM_QUERYNEWPALETTE); the two
+    # raises in ind_center, which name the closed dialog here and the console
+    # there in the same words; and small_cursor's repaint of m and its
+    # children, which the console had covered while m was at the bottom.
+    forever95_add_w95t_test(Q31DLGX
+        "c0aecfab883c70f2db214fd3ecdd4e67a9b935571f6e92d27692f987d6ed733e"
+        UNINDEX
+        REPLACE "show|S|WINDOWPOSCHANGING|n|after=other" "show|S|WINDOWPOSCHANGING|n|after=null"
+                "show|S|WINDOWPOSCHANGED|n|after=other" "show|S|WINDOWPOSCHANGED|n|after=null"
+                "show|S|WINDOWPOSCHANGING|m|after=other" "show|S|WINDOWPOSCHANGING|m|after=null"
+                "show|S|WINDOWPOSCHANGED|m|after=other" "show|S|WINDOWPOSCHANGED|m|after=null"
+                "defer_raise|D|WINDOWPOSCHANGING|n|after=other" "defer_raise|D|WINDOWPOSCHANGING|n|after=null"
+                "defer_raise|D|WINDOWPOSCHANGED|n|after=other" "defer_raise|D|WINDOWPOSCHANGED|n|after=null"
+                "defer_cdplayer|D|WINDOWPOSCHANGING|m|after=other" "defer_cdplayer|D|WINDOWPOSCHANGING|m|after=null"
+                "defer_cdplayer|D|WINDOWPOSCHANGED|m|after=other" "defer_cdplayer|D|WINDOWPOSCHANGED|m|after=null"
+                "ind_create|X|WINDOWPOSCHANGING|d|after=other" "ind_create|X|WINDOWPOSCHANGING|d|after=null"
+                "ind_create|X|WINDOWPOSCHANGED|d|after=other" "ind_create|X|WINDOWPOSCHANGED|d|after=null"
+                "ind_destroy|X|WINDOWPOSCHANGING|d|after=other" "ind_destroy|X|WINDOWPOSCHANGING|d|after=null"
+                "ind_destroy|X|WINDOWPOSCHANGED|d|after=other" "ind_destroy|X|WINDOWPOSCHANGED|d|after=null"
+                "ind_modal|X|WINDOWPOSCHANGING|b|after=other" "ind_modal|X|WINDOWPOSCHANGING|b|after=null"
+                "ind_modal|X|WINDOWPOSCHANGED|b|after=other" "ind_modal|X|WINDOWPOSCHANGED|b|after=null"
+                "arr_setup|X|WINDOWPOSCHANGING|g|after=other" "arr_setup|X|WINDOWPOSCHANGING|g|after=null"
+                "arr_setup|X|WINDOWPOSCHANGED|g|after=other" "arr_setup|X|WINDOWPOSCHANGED|g|after=null"
+                "ind_center|D|WINDOWPOSCHANGED|m|after=other" "ind_center|D|WINDOWPOSCHANGED|m|after=null"
+                "|l=tid" "|l=0" "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1" "rc=0,0,640,452" "rc=0,0,640,480"
+                "f=icontitle|r=400" "f=icontitle|r=1"
+                "w=0x0000010C|l=0x00000000" "w=0x00000110|l=0x00000000"
+                "rc=56,89,287,195" "rc=59,89,290,195" "pos=56,89|" "pos=59,89|"
+                "rc=56,81,146,130" "rc=52,81,142,130"
+                "rc=240,173,396,279|mid_x=0" "rc=242,187,398,293|mid_x=1"
+                "cursor|r=3|" "cursor|r=1|" "|next=10" "|next=1"
+                "first=0x0000CC78" "first=0x0000C100" "|l=0xC8" "|l=0xC0" "|l=0x08" "|l=0x00"
+                "w=0x000005FC|" "w=0x0000031E|" "w=0x00000600|" "w=0x00000322|"
+                "w=0x00000604|" "w=0x00000326|" "w=0x00000608|" "w=0x0000032A|"
+                "w=0x0000060C|" "w=0x0000032E|" "w=0x00000610|" "w=0x00000332|"
+                "w=0x00000614|" "w=0x00000336|" "w=0x00000618|" "w=0x0000033A|"
+                "w=0x0000061C|" "w=0x0000033E|" "w=0x00000620|" "w=0x00000342|"
+                "w=0x00000624|" "w=0x00000346|"
+                "small_switch|D|WINDOWPOSCHANGING|n|after=other" "small_switch|D|WINDOWPOSCHANGING|n|after=null"
+                "small_switch|D|WINDOWPOSCHANGED|n|after=other" "small_switch|D|WINDOWPOSCHANGED|n|after=null"
+                "small_switch|D|WINDOWPOSCHANGING|m|after=other" "small_switch|D|WINDOWPOSCHANGING|m|after=null"
+                "small_switch|D|WINDOWPOSCHANGED|m|after=other" "small_switch|D|WINDOWPOSCHANGED|m|after=null"
+                "small_switch_n|D|WINDOWPOSCHANGING|n|after=other" "small_switch_n|D|WINDOWPOSCHANGING|n|after=null"
+                "small_switch_n|D|WINDOWPOSCHANGED|n|after=other" "small_switch_n|D|WINDOWPOSCHANGED|n|after=null"
+                "small_cursor|D|WINDOWPOSCHANGING|m|after=other" "small_cursor|D|WINDOWPOSCHANGING|m|after=null"
+                "small_cursor|D|WINDOWPOSCHANGED|m|after=other" "small_cursor|D|WINDOWPOSCHANGED|m|after=null"
+                "arr_destroy|X|WINDOWPOSCHANGING|g|after=other" "arr_destroy|X|WINDOWPOSCHANGING|g|after=null"
+                "arr_destroy|X|WINDOWPOSCHANGED|g|after=other" "arr_destroy|X|WINDOWPOSCHANGED|g|after=null"
+                "w=0x00000560|" "w=0x00000282|" "|w=0x00000580|" "|w=0x000002A2|"
+                "|l=0x00000580" "|l=0x000002A2" "|w=0x000005D0|" "|w=0x000002F2|"
+                "|l=0x000005D0" "|l=0x000002F2" "|w=0x0000058C|" "|w=0x000002AE|"
+                "|l=0x0000058C" "|l=0x000002AE" "|w=0x000005A8|" "|w=0x000002CA|"
+                "|l=0x000005A8" "|l=0x000002CA" "|w=0x000005BC|" "|w=0x000002DE|"
+                "|l=0x000005BC" "|l=0x000002DE" "|w=0x000005DC|" "|w=0x000002FE|"
+                "|l=0x000005DC" "|l=0x000002FE" "|w=0x000005E0|" "|w=0x00000302|"
+                "|l=0x000005E0" "|l=0x00000302" "|w=0x000005E8|" "|w=0x0000030A|"
+                "|l=0x000005E8" "|l=0x0000030A"
+        SKIP "\\|QUERYNEWPALETTE\\|"
+             "\\|small_cursor\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT|GETTEXT)\\|"
+             "\\|ind_center\\|[0-9]+\\|D\\|WINDOWPOSCHANGING\\|m\\|after=(other|null)\\|pos=0,0\\|size=0,0\\|flags=0x00000003"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.

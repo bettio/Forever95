@@ -42,9 +42,10 @@ static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
 
 /*
  * What GetObjectA says of the stock fonts: Windows 95's faces and heights,
- * of which only DEFAULT_GUI_FONT's was measured, as the Find box's font
- * (Q24FIND: MS Sans Serif, -11, weight 400); the others are PROVISIONAL.
- * Text is drawn in the one font there is whichever is selected.
+ * of which only DEFAULT_GUI_FONT's was measured, as a dialog's font
+ * (Q24FIND: MS Sans Serif, -11, weight 400; Q31DLGX: no pitch or family);
+ * the others are PROVISIONAL. Text is drawn in the one font there is
+ * whichever is selected.
  */
 typedef struct StockFont
 {
@@ -70,7 +71,7 @@ static const StockFont stock_fonts[] = {
     {GUI_STOCK_SYSTEM_FONT, 16, FW_BOLD, ANSI_CHARSET, VARIABLE_SWISS, "System"},
     {GUI_STOCK_DEVICE_DEFAULT_FONT, 16, FW_BOLD, ANSI_CHARSET, VARIABLE_SWISS, "System"},
     {GUI_STOCK_SYSTEM_FIXED_FONT, 15, FW_NORMAL, ANSI_CHARSET, FIXED_MODERN, "Fixedsys"},
-    {GUI_STOCK_DEFAULT_GUI_FONT, -11, FW_NORMAL, ANSI_CHARSET, VARIABLE_SWISS, "MS Sans Serif"},
+    {GUI_STOCK_DEFAULT_GUI_FONT, -11, FW_NORMAL, ANSI_CHARSET, 0, "MS Sans Serif"},
 };
 
 #define PS_SOLID 0U

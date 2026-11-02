@@ -11,8 +11,9 @@
 
 #define CODE_PAGE_ANSI 1252U
 
-/* DLGTEMPLATEEX starts with its version 1 and the signature 0xFFFF. */
-#define EXTENDED_SIGNATURE 0xFFFF0001U
+/* DLGTEMPLATEEX starts with its version and the signature 0xFFFF; only version 1 exists. */
+#define EXTENDED_SIGNATURE 0xFFFFU
+#define EXTENDED_VERSION 1U
 
 /* An ordinal where a string could be: 0xFFFF, then the number. */
 #define ORDINAL_MARK 0xFFFFU
@@ -112,19 +113,70 @@ static bool read_name(Reader *reader, GuiDialogName *out)
     return read_text(reader, out->text, sizeof(out->text));
 }
 
-bool gui_dialog_header(const uint8_t *bytes, uint32_t size, GuiDialogTemplate *out,
+static bool read_u8(Reader *reader, uint8_t *out)
+{
+    if (reader->offset >= reader->size) {
+        return false;
+    }
+
+    *out = reader->bytes[reader->offset++];
+
+    return true;
+}
+
+static bool read_geometry(Reader *reader, int16_t *x, int16_t *y, int16_t *cx, int16_t *cy)
+{
+    return read_s16(reader, x) && read_s16(reader, y) && read_s16(reader, cx) &&
+           read_s16(reader, cy);
+}
+
+static bool read_names(Reader *reader, GuiDialogTemplate *out)
+{
+    return read_name(reader, &out->menu) && read_name(reader, &out->window_class) &&
+           read_name(reader, &out->title);
+}
+
+/* DLGTEMPLATEEX: help id and extended style before the style, and a font with weight and italic. */
+static bool read_extended(Reader *reader, GuiDialogTemplate *out)
+{
+    out->extended = true;
+    if (!read_u32(reader, &out->help_id) || !read_u32(reader, &out->ex_style) ||
+        !read_u32(reader, &out->style) || !read_u16(reader, &out->count) ||
+        !read_geometry(reader, &out->x, &out->y, &out->cx, &out->cy) || !read_names(reader, out)) {
+        return false;
+    }
+
+    return (out->style & GUI_DS_SETFONT) == 0 ||
+           (read_u16(reader, &out->point_size) && read_u16(reader, &out->weight) &&
+            read_u8(reader, &out->italic) && read_u8(reader, &out->charset) &&
+            read_text(reader, out->face, sizeof(out->face)));
+}
+
+bool gui_dialog_header(const uint8_t *bytes, uint32_t size, uint32_t start, GuiDialogTemplate *out,
                        uint32_t *offset_out)
 {
-    Reader reader = {bytes, size, 0};
+    Reader reader = {bytes, size, start};
+    uint16_t version;
+    uint16_t signature;
 
     memset(out, 0, sizeof(*out));
 
-    if (!read_u32(&reader, &out->style) || out->style == EXTENDED_SIGNATURE ||
-        !read_u32(&reader, &out->ex_style) || !read_u16(&reader, &out->count) ||
-        !read_s16(&reader, &out->x) || !read_s16(&reader, &out->y) ||
-        !read_s16(&reader, &out->cx) || !read_s16(&reader, &out->cy) ||
-        !read_name(&reader, &out->menu) || !read_name(&reader, &out->window_class) ||
-        !read_name(&reader, &out->title)) {
+    if (!read_u16(&reader, &version) || !read_u16(&reader, &signature)) {
+        return false;
+    }
+
+    if (signature == EXTENDED_SIGNATURE) {
+        if (version != EXTENDED_VERSION || !read_extended(&reader, out)) {
+            return false;
+        }
+        *offset_out = reader.offset;
+        return true;
+    }
+
+    out->style = (uint32_t) version | ((uint32_t) signature << 16);
+    if (!read_u32(&reader, &out->ex_style) || !read_u16(&reader, &out->count) ||
+        !read_geometry(&reader, &out->x, &out->y, &out->cx, &out->cy) ||
+        !read_names(&reader, out)) {
         return false;
     }
 
@@ -138,33 +190,54 @@ bool gui_dialog_header(const uint8_t *bytes, uint32_t size, GuiDialogTemplate *o
     return true;
 }
 
-bool gui_dialog_item(const uint8_t *bytes, uint32_t size, uint32_t *offset, GuiDialogItem *out)
+/* An extended item: help id, extended style, style, place, a DWORD id. */
+static bool read_item_extended(Reader *reader, GuiDialogItem *out)
 {
-    /* Every item starts on a DWORD boundary of the template. */
+    return read_u32(reader, &out->help_id) && read_u32(reader, &out->ex_style) &&
+           read_u32(reader, &out->style) &&
+           read_geometry(reader, &out->x, &out->y, &out->cx, &out->cy) &&
+           read_u32(reader, &out->id);
+}
+
+static bool read_item_plain(Reader *reader, GuiDialogItem *out)
+{
+    uint16_t id;
+
+    if (!read_u32(reader, &out->style) || !read_u32(reader, &out->ex_style) ||
+        !read_geometry(reader, &out->x, &out->y, &out->cx, &out->cy) || !read_u16(reader, &id)) {
+        return false;
+    }
+
+    out->id = id;
+
+    return true;
+}
+
+bool gui_dialog_item(const GuiDialogTemplate *header, const uint8_t *bytes, uint32_t size,
+                     uint32_t *offset, GuiDialogItem *out)
+{
     Reader reader = {bytes, size, (*offset + 3U) & ~3U};
     uint16_t extra;
 
     memset(out, 0, sizeof(*out));
 
-    if (!read_u32(&reader, &out->style) || !read_u32(&reader, &out->ex_style) ||
-        !read_s16(&reader, &out->x) || !read_s16(&reader, &out->y) ||
-        !read_s16(&reader, &out->cx) || !read_s16(&reader, &out->cy) ||
-        !read_u16(&reader, &out->id) || !read_name(&reader, &out->window_class) ||
-        !read_name(&reader, &out->title) || !read_u16(&reader, &extra)) {
+    if (!(header->extended ? read_item_extended(&reader, out) : read_item_plain(&reader, out)) ||
+        !read_name(&reader, &out->window_class) || !read_name(&reader, &out->title) ||
+        !read_u16(&reader, &extra)) {
         return false;
     }
 
     /*
      * The creation data a control may be given is skipped: nothing reads it
-     * yet. Its size counts the size word already read.
+     * yet. Its size counts only the data after the size word, in both kinds
+     * of template (Q31DLGX, ind_cdata: a size counting itself ran past the
+     * next item, and Windows 95 made no dialog).
      */
-    uint32_t skipped = extra >= 2 ? extra - 2U : 0;
-
-    if (skipped > reader.size - reader.offset) {
+    if (extra > reader.size - reader.offset) {
         return false;
     }
 
-    *offset = reader.offset + skipped;
+    *offset = reader.offset + extra;
 
     return true;
 }

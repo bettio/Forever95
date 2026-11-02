@@ -475,13 +475,18 @@ static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
     return 0;
 }
 
+/*
+ * A selection shown is taken off from the box's next WM_PAINT, not at once
+ * (Q31DLGX, ndc_push).
+ */
 static uint32_t on_kill_focus(const GuiCall *call, uint32_t hwnd)
 {
-    const GuiWindow *window = user32_window(hwnd);
+    GuiWindow *window = user32_window(hwnd);
 
     user32_caret_destroy(hwnd);
     if (window != NULL && has_selection(window)) {
-        redraw_now(call, hwnd);
+        user32_invalidate(window, window->client, true, false);
+        user32_queue_changed(window->owner_tid);
     }
     notify(call, hwnd, EN_KILLFOCUS);
 
@@ -520,11 +525,15 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
     }
 
     uint32_t length = text_length(window);
+    uint32_t anchor = start > length ? length : start;
+    uint32_t caret = end > length ? length : end;
+    /* The same selection again draws nothing (Q31DLGX, ndc_edit). */
+    bool changed = anchor != window->edit_anchor || caret != window->edit_caret;
 
-    window->edit_anchor = start > length ? length : start;
-    window->edit_caret = end > length ? length : end;
+    window->edit_anchor = anchor;
+    window->edit_caret = caret;
     window->edit_typing = false;
-    if (focused(hwnd)) {
+    if (changed && focused(hwnd)) {
         redraw_now(call, hwnd);
     }
 
@@ -640,8 +649,16 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     switch (message) {
     case WM_GETDLGCODE:
         return EDIT_DLGCODE;
-    /* Windows 95's EDIT answers these, and WM_CAPTURECHANGED, with 1 (Q26RBTN). */
+    /*
+     * Windows 95's EDIT answers these, and WM_CAPTURECHANGED, with 1
+     * (Q26RBTN). One made with text tells its parent of it, as a change
+     * (Q31DLGX, arr_setup).
+     */
     case WM_CREATE:
+        if (window != NULL && window->title[0] != '\0') {
+            notify(call, hwnd, EN_UPDATE);
+            notify(call, hwnd, EN_CHANGE);
+        }
         return 1;
     case WM_SETFOCUS:
         (void) on_set_focus(call, hwnd);

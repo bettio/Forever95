@@ -18,6 +18,7 @@
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
+#include "vm.h"
 
 /*
  * The dialog manager: dialogs made from DIALOG templates, the dialog class's
@@ -42,6 +43,8 @@
 #define DS_3DLOOK 0x0004U
 #define DS_MODALFRAME 0x0080U
 #define DS_NOIDLEMSG 0x0100U
+#define DS_CONTROL 0x0400U
+#define DS_CENTER 0x0800U
 
 #define DWL_MSGRESULT 0U
 #define DWL_DLGPROC 4U
@@ -128,7 +131,7 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
         GuiDialogItem control;
         char class_name[GUI_CLASS_NAME_SIZE];
 
-        if (!gui_dialog_item(bytes, size, &offset, &control) ||
+        if (!gui_dialog_item(header, bytes, size, &offset, &control) ||
             !template_class(&control.window_class, class_name, sizeof(class_name))) {
             return false;
         }
@@ -151,7 +154,8 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
             .width = gui_dialog_x(control.cx, base_x),
             .height = gui_dialog_y(control.cy, base_y),
             .parent = dialog,
-            .menu = control.id,
+            /* An extended template's id past 16 bits is cut to them (Q31DLGX, ex_create). */
+            .menu = control.id & 0xFFFFU,
             .instance = instance,
             .name = control.title.by_id ? "" : control.title.text,
             .class_name = class_name,
@@ -168,53 +172,6 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
     }
 
     return true;
-}
-
-/* The dialog's children that Tab stops at, in the order they were made. */
-static uint32_t tab_stops(uint32_t dialog, uint32_t *stops, uint32_t capacity)
-{
-    GuiWindows *windows = &user32_desktop()->windows;
-    const GuiWindow *parent = user32_window(dialog);
-    uint32_t found = 0;
-
-    for (uint32_t depth = 0; parent != NULL && found < capacity; depth++) {
-        const GuiWindow *child = gui_window_child_at(windows, parent, depth);
-
-        if (child == NULL) {
-            break;
-        }
-        if (child->visible && (child->style & WS_TABSTOP) != 0 &&
-            (child->style & WS_DISABLED) == 0) {
-            stops[found++] = child->hwnd;
-        }
-    }
-
-    return found;
-}
-
-/*
- * GetNextDlgTabItem's work: the tab stop after @p from, or before it, round
- * the dialog; from no control, the first (Q28DLG, items).
- */
-uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards)
-{
-    uint32_t stops[GUI_WINDOW_CAPACITY];
-    uint32_t count = tab_stops(dialog, stops, GUI_WINDOW_CAPACITY);
-    uint32_t at = count;
-
-    if (count == 0) {
-        return 0;
-    }
-    for (uint32_t index = 0; index < count; index++) {
-        if (stops[index] == from) {
-            at = index;
-        }
-    }
-    if (at == count) {
-        return backwards ? stops[count - 1] : stops[0];
-    }
-
-    return stops[(at + (backwards ? count - 1 : 1)) % count];
 }
 
 /* Whether @p hwnd is one of the dialog's controls, at any depth. */
@@ -240,11 +197,22 @@ static bool is_control_of(uint32_t dialog, uint32_t hwnd)
  */
 static void focus_control(const GuiCall *call, uint32_t dialog, uint32_t control)
 {
-    if (control == 0) {
-        return;
-    }
-    if (user32_desktop()->active != dialog) {
+    const GuiWindow *made = user32_window(dialog);
+
+    if (made != NULL && made->parent == 0 && user32_desktop()->active != dialog) {
         user32_activate(call, dialog, WA_ACTIVE);
+    }
+    /*
+     * A dialog with no control to take the focus takes it itself (Q31DLGX,
+     * ind_center), unless it is a control itself (control).
+     */
+    if (control == 0) {
+        const GuiWindow *window = user32_window(dialog);
+
+        if (window != NULL && window->parent == 0) {
+            user32_set_focus(call, dialog);
+        }
+        return;
     }
     user32_dialog_move_focus(call, dialog, control);
 }
@@ -255,6 +223,8 @@ typedef struct DialogRequest
 {
     uint32_t instance;
     const char *template_name;
+    /* A template in the program's memory, for the Indirect calls; 0 for a resource. */
+    uint32_t template_address;
     uint32_t parent;
     uint32_t dlgproc;
     uint32_t param;
@@ -265,11 +235,12 @@ typedef struct DialogRequest
 
 /* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026. */
 static uint32_t make_window(const GuiCall *call, const DialogRequest *request, const uint8_t *bytes,
-                            uint32_t size, GuiDialogTemplate *header, uint32_t *offset_out)
+                            uint32_t size, uint32_t start, GuiDialogTemplate *header,
+                            uint32_t *offset_out)
 {
     char class_name[GUI_CLASS_NAME_SIZE];
 
-    if (!gui_dialog_header(bytes, size, header, offset_out)) {
+    if (!gui_dialog_header(bytes, size, start, header, offset_out)) {
         return 0;
     }
     if (header->window_class.by_id || header->window_class.text[0] == '\0') {
@@ -288,6 +259,11 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
     if ((style & DS_MODALFRAME) != 0) {
         ex_style |= WS_EX_DLGMODALFRAME;
     }
+    /* A dialog made to be a control has no caption and no frame of its own (Q31DLGX, control). */
+    if ((style & DS_CONTROL) != 0) {
+        style &= ~(WS_CAPTION | WS_SYSMENU);
+        ex_style &= ~WS_EX_DLGMODALFRAME;
+    }
 
     RECT client = {0, 0, gui_dialog_x(header->cx, base_x), gui_dialog_y(header->cy, base_y)};
     RECT outer = gui_metrics_adjust(style, ex_style, client);
@@ -296,8 +272,15 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
     int32_t y = gui_dialog_y(header->y, base_y);
     const GuiWindow *parent = user32_window(request->parent);
 
-    /* An owned dialog is placed from its owner's client (Q28DLG, Q28B). */
-    if (parent != NULL && x != GUI_USE_DEFAULT && (style & (WS_CHILD | DS_ABSALIGN)) == 0) {
+    /*
+     * An owned dialog is placed from its owner's client (Q28DLG, Q28B);
+     * DS_CENTER puts one in the middle of the work area, owned or not
+     * (Q31DLGX, center), which is the whole screen here, with no taskbar.
+     */
+    if ((style & (DS_CENTER | WS_CHILD)) == DS_CENTER) {
+        x = (GUI_SCREEN_WIDTH - (outer.right - outer.left)) / 2;
+        y = (GUI_SCREEN_HEIGHT - (outer.bottom - outer.top)) / 2;
+    } else if (parent != NULL && x != GUI_USE_DEFAULT && (style & (WS_CHILD | DS_ABSALIGN)) == 0) {
         x += parent->client.left;
         y += parent->client.top;
     }
@@ -351,24 +334,69 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
  * given the focus, which activates the dialog. A template with WS_VISIBLE is
  * then shown. Q18RES's dialog, with no procedure, is told neither message.
  */
+/*
+ * A template in the program's memory has no length: as much is copied as can
+ * be read, a page at a time, up to TEMPLATE_SIZE (PROVISIONAL), and the
+ * reader refuses one that runs past it. It is put as far into the buffer's
+ * first DWORD as its address is into one, so that its items fall on the
+ * DWORDs Windows lays them out on.
+ */
+static bool template_from_memory(uint32_t address, uint8_t *bytes, uint32_t *size_out,
+                                 uint32_t *start_out)
+{
+    uint32_t start = address & 3U;
+    uint32_t copied = 0;
+
+    while (start + copied < TEMPLATE_SIZE) {
+        uint32_t at = address + copied;
+        uint32_t room = VM_PAGE_SIZE - (at & (VM_PAGE_SIZE - 1U));
+        uint32_t piece =
+            room < TEMPLATE_SIZE - start - copied ? room : TEMPLATE_SIZE - start - copied;
+
+        if (!process_copy_in(bytes + start + copied, (const void *) (uintptr_t) at, piece)) {
+            break;
+        }
+        copied += piece;
+    }
+
+    *size_out = start + copied;
+    *start_out = start;
+
+    return copied != 0;
+}
+
 /* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026. */
 static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
 {
     PeResourceData data;
     GuiDialogTemplate header;
     uint32_t offset;
-    const uint8_t *found =
-        user32_resource_bytes(request->instance, PE_RESOURCE_DIALOG, request->template_name, &data);
+    uint32_t size;
+    uint32_t start = 0;
 
-    if (found == NULL || data.size > TEMPLATE_SIZE || templates_used == TEMPLATE_DEPTH) {
+    if (templates_used == TEMPLATE_DEPTH) {
         return 0;
     }
 
-    uint8_t *bytes = templates[templates_used++];
+    uint8_t *bytes = templates[templates_used];
 
-    memcpy(bytes, found, data.size);
+    if (request->template_address != 0) {
+        if (!template_from_memory(request->template_address, bytes, &size, &start)) {
+            return 0;
+        }
+    } else {
+        const uint8_t *found = user32_resource_bytes(request->instance, PE_RESOURCE_DIALOG,
+                                                     request->template_name, &data);
 
-    uint32_t hwnd = make_window(call, request, bytes, data.size, &header, &offset);
+        if (found == NULL || data.size > TEMPLATE_SIZE) {
+            return 0;
+        }
+        memcpy(bytes, found, data.size);
+        size = data.size;
+    }
+    templates_used++;
+
+    uint32_t hwnd = make_window(call, request, bytes, size, start, &header, &offset);
     GuiWindow *window = user32_window(hwnd);
     uint32_t font = 0;
 
@@ -384,7 +412,7 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
         user32_send(call, hwnd, WM_SETFONT, font, 0, NULL);
     }
     if (user32_window(hwnd) != NULL &&
-        !create_controls(call, hwnd, request->instance, bytes, &header, offset, data.size, font)) {
+        !create_controls(call, hwnd, request->instance, bytes, &header, offset, size, font)) {
         user32_destroy_window(call, hwnd);
         hwnd = 0;
     }
@@ -423,7 +451,7 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
     window = user32_window(hwnd);
     if (window != NULL && (header.style & WS_VISIBLE) != 0 && !window->visible &&
         (window->dialog_flags & GUI_DIALOG_ENDED) == 0) {
-        user32_show_window(call, hwnd);
+        user32_show_window_made(call, hwnd);
     }
 
     return user32_window(hwnd) != NULL ? hwnd : 0;
@@ -433,8 +461,8 @@ DWORD WINAPI u32_CreateDialogParamA(DWORD hInstance, const char *lpTemplateName,
                                     DWORD lpDialogFunc, DWORD dwInitParam)
 {
     GuiCall call;
-    DialogRequest request = {hInstance,   lpTemplateName, hWndParent, lpDialogFunc,
-                             dwInitParam, false,          false};
+    DialogRequest request = {hInstance,    lpTemplateName, 0,     hWndParent,
+                             lpDialogFunc, dwInitParam,    false, false};
 
     gui_gateway_enter(&call, GuiOpCreateDialog);
 
@@ -462,6 +490,22 @@ static void save_focus(GuiWindow *window)
     if (is_control_of(window->hwnd, focus)) {
         window->dialog_focus = focus;
     }
+}
+
+/*
+ * A dialog losing the activation keeps its focus, and its buttons lose the
+ * default frame, which the focus brings back (Q31DLGX, arr_destroy).
+ */
+static void deactivate(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t focus = user32_desktop()->focus;
+
+    if (window == NULL || !is_control_of(hwnd, focus)) {
+        return;
+    }
+    save_focus(window);
+    user32_dialog_remove_default(call, hwnd, focus);
 }
 
 /*
@@ -597,7 +641,7 @@ static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t mess
         if ((wparam & 0xFFFFU) != WA_INACTIVE) {
             restore_focus(call, hwnd);
         } else {
-            save_focus(window);
+            deactivate(call, hwnd);
         }
         return 0;
     case WM_SETFOCUS:
@@ -607,14 +651,21 @@ static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return set_default_id(call, hwnd, wparam);
     case DM_GETDEFID:
         return get_default_id(call, hwnd);
+    /*
+     * The focus moved as Tab moves it, to the window LOWORD(lParam) names or
+     * to the tab stop wParam says, the default frame following; a hidden
+     * window is given it too, and a disabled one refuses it (Q31DLGX, ndc_*).
+     * The answer is TRUE.
+     */
     case WM_NEXTDLGCTL: {
-        uint32_t next =
-            lparam != 0 ? wparam : user32_next_tab_stop(hwnd, user32_desktop()->focus, wparam != 0);
+        uint32_t next = (lparam & 0xFFFFU) != 0
+                            ? wparam
+                            : user32_next_tab_stop(hwnd, user32_desktop()->focus, wparam != 0);
 
         if (next != 0 && is_control_of(hwnd, next)) {
             user32_dialog_move_focus(call, hwnd, next);
         }
-        return 0;
+        return TRUE;
     }
     case WM_GETFONT:
         return window->dialog_font;
@@ -827,13 +878,49 @@ LONG WINAPI u32_DialogBoxParamA(DWORD hInstance, const char *lpTemplateName, DWO
                                 DWORD lpDialogFunc, DWORD dwInitParam)
 {
     GuiCall call;
-    DialogRequest request = {hInstance,   lpTemplateName, hWndParent, lpDialogFunc,
-                             dwInitParam, false,          false};
+    DialogRequest request = {hInstance,    lpTemplateName, 0,     hWndParent,
+                             lpDialogFunc, dwInitParam,    false, false};
     uint32_t result = 0xFFFFFFFFU;
 
     gui_gateway_enter(&call, GuiOpDialogBox);
 
     if (gui_op_may_block(call.op)) {
+        result = run_dialog(&call, &request);
+    }
+
+    gui_gateway_leave(&call);
+
+    return (LONG) result;
+}
+
+/* The same, from a template the program built in its own memory. */
+DWORD WINAPI u32_CreateDialogIndirectParamA(DWORD hInstance, DWORD lpTemplate, DWORD hWndParent,
+                                            DWORD lpDialogFunc, DWORD dwInitParam)
+{
+    GuiCall call;
+    DialogRequest request = {hInstance,    NULL,        lpTemplate, hWndParent,
+                             lpDialogFunc, dwInitParam, false,      false};
+
+    gui_gateway_enter(&call, GuiOpCreateDialog);
+
+    uint32_t hwnd = lpTemplate != 0 ? create_dialog(&call, &request) : 0;
+
+    gui_gateway_leave(&call);
+
+    return hwnd;
+}
+
+LONG WINAPI u32_DialogBoxIndirectParamA(DWORD hInstance, DWORD lpTemplate, DWORD hWndParent,
+                                        DWORD lpDialogFunc, DWORD dwInitParam)
+{
+    GuiCall call;
+    DialogRequest request = {hInstance,    NULL,        lpTemplate, hWndParent,
+                             lpDialogFunc, dwInitParam, false,      false};
+    uint32_t result = 0xFFFFFFFFU;
+
+    gui_gateway_enter(&call, GuiOpDialogBox);
+
+    if (lpTemplate != 0 && gui_op_may_block(call.op)) {
         result = run_dialog(&call, &request);
     }
 
@@ -969,6 +1056,20 @@ UINT WINAPI u32_IsDlgButtonChecked(DWORD hDlg, LONG nIDButton)
     gui_gateway_leave(&call);
 
     return checked;
+}
+
+DWORD WINAPI u32_GetNextDlgGroupItem(DWORD hDlg, DWORD hCtl, BOOL bPrevious)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    uint32_t next =
+        user32_window(hDlg) != NULL ? user32_next_group_item(hDlg, hCtl, bPrevious != FALSE) : 0;
+
+    gui_gateway_leave(&call);
+
+    return next;
 }
 
 DWORD WINAPI u32_GetNextDlgTabItem(DWORD hDlg, DWORD hCtl, BOOL bPrevious)

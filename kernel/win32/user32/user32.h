@@ -212,7 +212,14 @@ extern "C" {
     X(ScrollWindow)                                                                                \
     X(BeginDeferWindowPos)                                                                         \
     X(DeferWindowPos)                                                                              \
-    X(EndDeferWindowPos)
+    X(EndDeferWindowPos)                                                                           \
+    X(CreateDialogIndirectParamA)                                                                  \
+    X(DialogBoxIndirectParamA)                                                                     \
+    X(GetNextDlgGroupItem)                                                                         \
+    X(SystemParametersInfoA)                                                                       \
+    X(SwitchToThisWindow)                                                                          \
+    X(SetCursorPos)                                                                                \
+    X(RegisterClipboardFormatA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -389,6 +396,15 @@ DWORD WINAPI u32_BeginDeferWindowPos(LONG nNumWindows);
 DWORD WINAPI u32_DeferWindowPos(DWORD hWinPosInfo, DWORD hWnd, DWORD hWndInsertAfter, LONG x,
                                 LONG y, LONG cx, LONG cy, DWORD uFlags);
 BOOL WINAPI u32_EndDeferWindowPos(DWORD hWinPosInfo);
+DWORD WINAPI u32_CreateDialogIndirectParamA(DWORD hInstance, DWORD lpTemplate, DWORD hWndParent,
+                                            DWORD lpDialogFunc, DWORD dwInitParam);
+LONG WINAPI u32_DialogBoxIndirectParamA(DWORD hInstance, DWORD lpTemplate, DWORD hWndParent,
+                                        DWORD lpDialogFunc, DWORD dwInitParam);
+DWORD WINAPI u32_GetNextDlgGroupItem(DWORD hDlg, DWORD hCtl, BOOL bPrevious);
+BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvParam, DWORD fWinIni);
+void WINAPI u32_SwitchToThisWindow(DWORD hWnd, BOOL fAltTab);
+BOOL WINAPI u32_SetCursorPos(LONG X, LONG Y);
+UINT WINAPI u32_RegisterClipboardFormatA(const char *lpszFormat);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

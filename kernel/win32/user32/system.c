@@ -268,6 +268,25 @@ UINT WINAPI u32_RegisterWindowMessageA(const char *lpString)
     return user32_register_message(name);
 }
 
+/*
+ * A clipboard format's number comes from the same table as a message's, as
+ * Windows keeps both in its global atoms: a name gets one number either way,
+ * whatever its case (Q31DLGX, format). The clipboard still keeps only text
+ * (PROVISIONAL).
+ */
+UINT WINAPI u32_RegisterClipboardFormatA(const char *lpszFormat)
+{
+    char name[GUI_ATOM_NAME_SIZE];
+
+    if (lpszFormat == NULL || process_user_string(name, sizeof(name), lpszFormat) != UserAccessOk) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    return user32_register_message(name);
+}
+
 static bool read_argument(void *context, uint32_t index, uint32_t *value_out)
 {
     const DWORD *arguments = context;

@@ -46,6 +46,9 @@ typedef struct GuiDialogName
 
 typedef struct GuiDialogTemplate
 {
+    /* A DLGTEMPLATEEX: help ids, a font's weight, italic and character set, and DWORD ids. */
+    bool extended;
+    uint32_t help_id;
     uint32_t style;
     uint32_t ex_style;
     uint16_t count;
@@ -57,37 +60,50 @@ typedef struct GuiDialogTemplate
     GuiDialogName window_class;
     GuiDialogName title;
     uint16_t point_size;
+    uint16_t weight;
+    uint8_t italic;
+    uint8_t charset;
     char face[GUI_DIALOG_NAME_SIZE];
 } GuiDialogTemplate;
 
 typedef struct GuiDialogItem
 {
+    uint32_t help_id;
     uint32_t style;
     uint32_t ex_style;
     int16_t x;
     int16_t y;
     int16_t cx;
     int16_t cy;
-    uint16_t id;
+    uint32_t id;
     GuiDialogName window_class;
     GuiDialogName title;
 } GuiDialogItem;
 
 /**
- * @brief Read a template's header
+ * @brief Read a template's header, a DLGTEMPLATE or a DLGTEMPLATEEX
  *
+ * @param start Where in @p bytes the template begins: a template copied from
+ *        memory is put as far into a DWORD as its address was, so that its
+ *        items fall on DWORDs as Windows lays them out
  * @param[out] offset_out Where the first item starts
- * @return false for an extended template or one that runs past its bytes
+ * @return false for a template that runs past its bytes, or an extended one
+ *         of a version other than 1
  */
-bool gui_dialog_header(const uint8_t *bytes, uint32_t size, GuiDialogTemplate *out,
+bool gui_dialog_header(const uint8_t *bytes, uint32_t size, uint32_t start, GuiDialogTemplate *out,
                        uint32_t *offset_out);
 
 /**
  * @brief Read the item at @p offset and move @p offset past it
  *
+ * Items start on a DWORD of the bytes given, so a template copied from
+ * memory keeps its address's offset within a DWORD.
+ *
+ * @param header The template's header, which says how its items are laid out
  * @return false for an item that runs past the bytes
  */
-bool gui_dialog_item(const uint8_t *bytes, uint32_t size, uint32_t *offset, GuiDialogItem *out);
+bool gui_dialog_item(const GuiDialogTemplate *header, const uint8_t *bytes, uint32_t size,
+                     uint32_t *offset, GuiDialogItem *out);
 
 /**
  * @brief Dialog units across, as pixels, for base units @p base

@@ -223,7 +223,14 @@ extern "C" {
     X(ScrollWindow, 20)                                                                            \
     X(BeginDeferWindowPos, 4)                                                                      \
     X(DeferWindowPos, 32)                                                                          \
-    X(EndDeferWindowPos, 4)
+    X(EndDeferWindowPos, 4)                                                                        \
+    X(CreateDialogIndirectParamA, 20)                                                              \
+    X(DialogBoxIndirectParamA, 20)                                                                 \
+    X(GetNextDlgGroupItem, 12)                                                                     \
+    X(SystemParametersInfoA, 16)                                                                   \
+    X(SwitchToThisWindow, 8)                                                                       \
+    X(SetCursorPos, 8)                                                                             \
+    X(RegisterClipboardFormatA, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

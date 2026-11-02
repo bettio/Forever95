@@ -36,6 +36,7 @@
  */
 
 #define WS_TABSTOP 0x00010000U
+#define WS_GROUP 0x00020000U
 #define BM_SETSTYLE 0x00F4U
 
 #define DIALOG_NOT_MINE 0U
@@ -62,15 +63,22 @@ static bool in_dialog(uint32_t hwnd, uint32_t dialog)
     return false;
 }
 
-static uint32_t dialog_code(const GuiCall *call, uint32_t hwnd, uint32_t message_address)
+/* WM_GETDLGCODE: the key and the message for a key's question, 0 and NULL for any other. */
+static uint32_t dialog_code_for(const GuiCall *call, uint32_t hwnd, uint32_t key,
+                                uint32_t message_address)
 {
     uint32_t code = 0;
 
     if (hwnd != 0) {
-        user32_send(call, hwnd, WM_GETDLGCODE, 0, message_address, &code);
+        user32_send(call, hwnd, WM_GETDLGCODE, key, message_address, &code);
     }
 
     return code;
+}
+
+static uint32_t dialog_code(const GuiCall *call, uint32_t hwnd, uint32_t message_address)
+{
+    return dialog_code_for(call, hwnd, 0, message_address);
 }
 
 static bool push_button(uint32_t code)
@@ -116,103 +124,7 @@ static void set_default(const GuiCall *call, uint32_t hwnd, bool is_default)
     }
 }
 
-/*
- * As the focus moves from @p old to @p now, the default frame moves with it
- * onto a push button, or back to the dialog's default one when it leaves
- * them; only between two push buttons is the dialog not asked which that is
- * (Q16EDIT, click and tab1 to tab3).
- */
-static void follow_default(const GuiCall *call, uint32_t dialog, uint32_t old, uint32_t now)
-{
-    /*
-     * A window off the dialog, the focus before the dialog had it, is not
-     * asked (Q28DLG); the dialog itself is (Q16EDIT, click).
-     */
-    uint32_t old_code = in_dialog(old, dialog) ? dialog_code(call, old, 0) : 0;
-    uint32_t now_code = dialog_code(call, now, 0);
-
-    if (push_button(now_code)) {
-        if (push_button(old_code)) {
-            if (old != now) {
-                set_default(call, old, false);
-            }
-        } else {
-            uint32_t current = user32_dialog_item(dialog, default_id(call, dialog));
-
-            if (current != now) {
-                set_default(call, current, false);
-            }
-        }
-        set_default(call, now, true);
-        return;
-    }
-
-    uint32_t current = user32_dialog_item(dialog, default_id(call, dialog));
-
-    if (push_button(old_code)) {
-        set_default(call, old, false);
-        set_default(call, current, true);
-    }
-}
-
-/* The dialog's children that Tab stops at, in the order they were made. */
-static uint32_t tab_stops(uint32_t dialog, uint32_t *stops, uint32_t capacity)
-{
-    GuiWindows *windows = &user32_desktop()->windows;
-    const GuiWindow *parent = user32_window(dialog);
-    uint32_t found = 0;
-
-    for (uint32_t depth = 0; parent != NULL && found < capacity; depth++) {
-        const GuiWindow *child = gui_window_child_at(windows, parent, depth);
-
-        if (child == NULL) {
-            break;
-        }
-        if (child->visible && (child->style & WS_TABSTOP) != 0 &&
-            (child->style & WS_DISABLED) == 0) {
-            stops[found++] = child->hwnd;
-        }
-    }
-
-    return found;
-}
-
-static void tab(const GuiCall *call, uint32_t dialog, bool backwards)
-{
-    uint32_t stops[GUI_WINDOW_CAPACITY];
-    uint32_t count = tab_stops(dialog, stops, GUI_WINDOW_CAPACITY);
-    uint32_t old = user32_desktop()->focus;
-    uint32_t at = count;
-
-    if (count == 0) {
-        return;
-    }
-
-    for (uint32_t index = 0; index < count; index++) {
-        if (stops[index] == old) {
-            at = index;
-        }
-    }
-
-    uint32_t next;
-
-    if (at == count) {
-        next = backwards ? stops[count - 1] : stops[0];
-    } else {
-        next = stops[(at + (backwards ? count - 1 : 1)) % count];
-    }
-
-    if ((dialog_code(call, next, 0) & DLGC_HASSETSEL) != 0) {
-        user32_send(call, next, EM_SETSEL, 0, 0xFFFFFFFFU, NULL);
-    }
-    user32_set_focus(call, next);
-    follow_default(call, dialog, old, next);
-}
-
-#define BM_CLICK 0x00F5U
-#define SS_NOPREFIX 0x0080U
-
-/* The dialog's controls in the order they were made, and where the focus is among them. */
+/* The dialog's controls in the order they were made. */
 static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capacity)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -231,6 +143,101 @@ static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capaci
     return found;
 }
 
+/*
+ * The dialog's default button made an ordinary one: every control is asked,
+ * from @p start round to it, hidden and disabled ones too, and each default
+ * push button made an ordinary one (Q31DLGX, arr_push and arr_destroy).
+ */
+static void remove_default(const GuiCall *call, uint32_t dialog, uint32_t start)
+{
+    uint32_t controls[GUI_WINDOW_CAPACITY];
+    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    uint32_t at = 0;
+
+    for (uint32_t index = 0; index < count; index++) {
+        if (controls[index] == start) {
+            at = index;
+        }
+    }
+    for (uint32_t step = 0; step < count; step++) {
+        uint32_t control = controls[(at + step) % count];
+
+        if (user32_window(control) != NULL &&
+            (dialog_code(call, control, 0) & DLGC_DEFPUSHBUTTON) != 0) {
+            set_default(call, control, false);
+        }
+    }
+}
+
+/*
+ * The default button, as the focus moves from @p old to @p now: the new focus
+ * is asked, and nothing more when it did not move; when either is a push
+ * button every default one is made ordinary; a new focus that is an ordinary
+ * push button becomes the default; otherwise the dialog's default one does,
+ * unless it is already, is no push button, or is disabled. A push button that
+ * was the default and took the focus is left ordinary, as Windows 95 leaves it
+ * (Q31DLGX, ndc_push).
+ */
+static void check_default(const GuiCall *call, uint32_t dialog, uint32_t old, uint32_t now)
+{
+    uint32_t now_code = now != 0 ? dialog_code(call, now, 0) : 0;
+
+    if (old == now) {
+        return;
+    }
+
+    /* A window off the dialog, the focus before the dialog had it, is not asked (Q28DLG). */
+    uint32_t old_code = old != 0 && in_dialog(old, dialog) ? dialog_code(call, old, 0) : 0;
+
+    if (push_button(old_code) || push_button(now_code)) {
+        remove_default(call, dialog, now);
+    }
+    if ((now_code & DLGC_UNDEFPUSHBUTTON) != 0) {
+        set_default(call, now, true);
+        return;
+    }
+
+    uint32_t current = user32_dialog_item(dialog, default_id(call, dialog));
+    const GuiWindow *button = user32_window(current);
+
+    if (button == NULL) {
+        return;
+    }
+
+    uint32_t code = dialog_code(call, current, 0);
+
+    if ((code & DLGC_DEFPUSHBUTTON) != 0 || (code & DLGC_UNDEFPUSHBUTTON) == 0) {
+        return;
+    }
+    button = user32_window(current);
+    if (button != NULL && (button->style & WS_DISABLED) == 0) {
+        set_default(call, current, true);
+    }
+}
+
+void user32_dialog_check_default(const GuiCall *call, uint32_t dialog, uint32_t old, uint32_t now)
+{
+    check_default(call, dialog, old, now);
+}
+
+/* A dialog losing the activation takes the default frame off its buttons (Q31DLGX, arr_destroy). */
+void user32_dialog_remove_default(const GuiCall *call, uint32_t dialog, uint32_t focus)
+{
+    remove_default(call, dialog, focus);
+}
+
+/*
+ * The focus as the dialog's keys move it: a control that keeps a selection has
+ * all its text selected, as (0, -2), then takes the focus (Q31DLGX, ndc_prev).
+ */
+static void dialog_set_focus(const GuiCall *call, uint32_t hwnd)
+{
+    if ((dialog_code(call, hwnd, 0) & DLGC_HASSETSEL) != 0) {
+        user32_send(call, hwnd, EM_SETSEL, 0, 0xFFFFFFFEU, NULL);
+    }
+    user32_set_focus(call, hwnd);
+}
+
 static bool can_take_focus(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -238,16 +245,114 @@ static bool can_take_focus(uint32_t hwnd)
     return window != NULL && window->visible && (window->style & WS_DISABLED) == 0;
 }
 
+/*
+ * GetNextDlgTabItem's walk: from @p from, or from either end when it is not
+ * a control, round the controls to the next one that is shown, enabled and
+ * a tab stop; @p from itself when there is none. A radio button is a tab
+ * stop only while checked, as BM_SETCHECK moves the style (Q31DLGX,
+ * ndc_next and ndc_prev).
+ */
+uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards)
+{
+    uint32_t controls[GUI_WINDOW_CAPACITY];
+    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    uint32_t at = count;
+
+    if (count == 0) {
+        return 0;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        if (controls[index] == from) {
+            at = index;
+        }
+    }
+
+    uint32_t steps = at == count ? count : count - 1;
+    uint32_t base = at == count ? (backwards ? 0 : count - 1) : at;
+
+    for (uint32_t step = 1; step <= steps; step++) {
+        uint32_t index = backwards ? (base + count - step % count) % count : (base + step) % count;
+        const GuiWindow *control = user32_window(controls[index]);
+
+        if (control != NULL && can_take_focus(controls[index]) &&
+            (control->style & WS_TABSTOP) != 0) {
+            return controls[index];
+        }
+    }
+
+    return at == count ? 0 : from;
+}
+
+/* Tab, or WM_NEXTDLGCTL's direction: the next tab stop takes the focus (Q31DLGX, ndc_next). */
+static void tab(const GuiCall *call, uint32_t dialog, bool backwards)
+{
+    uint32_t old = user32_desktop()->focus;
+    uint32_t next = user32_next_tab_stop(dialog, old, backwards);
+
+    if (next == 0) {
+        return;
+    }
+    dialog_set_focus(call, next);
+    check_default(call, dialog, old, next);
+}
+
+#define BM_CLICK 0x00F5U
+#define BUTTON_TYPE_MASK 0x000FU
+#define BS_AUTORADIOBUTTON_TYPE 0x0009U
+#define BUTTON_CHECKED 0x0003U
+#define SS_NOPREFIX 0x0080U
+
+/*
+ * From no control of the dialog, the first control comes next and nothing
+ * before (Q31DLGX, arr_group: null and m).
+ */
+uint32_t user32_next_group_item(uint32_t dialog, uint32_t from, bool backwards)
+{
+    uint32_t controls[GUI_WINDOW_CAPACITY];
+    uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
+    uint32_t at = count;
+
+    for (uint32_t index = 0; index < count; index++) {
+        if (controls[index] == from) {
+            at = index;
+        }
+    }
+    if (count == 0) {
+        return 0;
+    }
+    if (at == count) {
+        return backwards ? 0 : controls[0];
+    }
+
+    uint32_t start = at;
+    uint32_t end = at + 1;
+
+    while (start > 0 && (user32_window(controls[start])->style & WS_GROUP) == 0) {
+        start--;
+    }
+    while (end < count && (user32_window(controls[end])->style & WS_GROUP) == 0) {
+        end++;
+    }
+
+    for (uint32_t step = 1; step < end - start; step++) {
+        uint32_t index = backwards ? start + (at - start + (end - start) - step) % (end - start)
+                                   : start + (at - start + step) % (end - start);
+
+        if (can_take_focus(controls[index])) {
+            return controls[index];
+        }
+    }
+
+    return controls[at];
+}
+
 /* The focus moved as Tab moves it: an edit's text all selected, the default frame following. */
 void user32_dialog_move_focus(const GuiCall *call, uint32_t dialog, uint32_t next)
 {
     uint32_t old = user32_desktop()->focus;
 
-    if ((dialog_code(call, next, 0) & DLGC_HASSETSEL) != 0) {
-        user32_send(call, next, EM_SETSEL, 0, 0xFFFFFFFFU, NULL);
-    }
-    user32_set_focus(call, next);
-    follow_default(call, dialog, old, next);
+    dialog_set_focus(call, next);
+    check_default(call, dialog, old, next);
 }
 
 /*
@@ -301,7 +406,7 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
         } else if (push_button(code)) {
             user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
         } else if ((code & DLGC_BUTTON) != 0) {
-            follow_default(call, dialog, focus, controls[at]);
+            check_default(call, dialog, focus, controls[at]);
             user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
         } else {
             user32_dialog_move_focus(call, dialog, controls[at]);
@@ -319,12 +424,48 @@ static void command(const GuiCall *call, uint32_t dialog, uint32_t id)
                 NULL);
 }
 
+/*
+ * An arrow moves the focus round the focused control's group (Q31DLGX,
+ * arr_*): the control it reaches is asked about the key; a push button takes
+ * the focus, a radio button too and is clicked when it is an automatic one
+ * not yet checked, a label does not, and anything else takes the focus.
+ * The default frame follows each move.
+ *
+ * From Wine's IsDialogMessageW (user32/dialog.c), changed from September 2026 on.
+ */
+static void arrow(const GuiCall *call, uint32_t dialog, uint32_t focus, uint32_t key,
+                  uint32_t message_address)
+{
+    uint32_t next = user32_next_group_item(dialog, focus, key == VK_LEFT || key == VK_UP);
+
+    if (next == 0) {
+        return;
+    }
+
+    uint32_t code = dialog_code_for(call, next, key, message_address);
+
+    if ((code & DLGC_STATIC) != 0 && !push_button(code) && (code & DLGC_RADIOBUTTON) == 0) {
+        return;
+    }
+
+    dialog_set_focus(call, next);
+    check_default(call, dialog, focus, next);
+
+    const GuiWindow *control = user32_window(next);
+
+    if ((code & DLGC_RADIOBUTTON) != 0 && control != NULL &&
+        (control->style & BUTTON_TYPE_MASK) == BS_AUTORADIOBUTTON_TYPE &&
+        (control->control_state & BUTTON_CHECKED) == 0) {
+        user32_send(call, next, BM_CLICK, TRUE, 0, NULL);
+    }
+}
+
 /* From Wine's IsDialogMessageW (user32/dialog.c), changed from September 2026 on. */
 static uint32_t key_down(const GuiCall *call, uint32_t dialog, const MSG *message,
                          uint32_t message_address)
 {
     uint32_t focus = user32_desktop()->focus;
-    uint32_t code = dialog_code(call, focus, message_address);
+    uint32_t code = dialog_code_for(call, focus, message->wParam, message_address);
 
     if ((code & DLGC_WANTALLKEYS) == 0) {
         switch (message->wParam) {
@@ -345,6 +486,15 @@ static uint32_t key_down(const GuiCall *call, uint32_t dialog, const MSG *messag
         case VK_ESCAPE:
             command(call, dialog, IDCANCEL);
             return DIALOG_TAKEN;
+        case VK_LEFT:
+        case VK_UP:
+        case VK_RIGHT:
+        case VK_DOWN:
+            if ((code & DLGC_WANTARROWS) == 0) {
+                arrow(call, dialog, focus, message->wParam, message_address);
+                return DIALOG_TAKEN;
+            }
+            break;
         default:
             break;
         }
@@ -387,7 +537,7 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
     case WM_LBUTTONDOWN:
         /* The default frame is settled before the control takes the focus (Q16EDIT, click). */
         if (message->hwnd != user32_desktop()->focus && message->hwnd != dialog) {
-            follow_default(call, dialog, user32_desktop()->focus, message->hwnd);
+            check_default(call, dialog, user32_desktop()->focus, message->hwnd);
         }
         return DIALOG_DISPATCH;
     default:
@@ -464,13 +614,14 @@ BOOL WINAPI u32_MapDialogRect(DWORD hDlg, RECT *lpRect)
     return mapped;
 }
 
+/* The whole id is compared: one past 16 bits names no control (Q31DLGX, ex_create). */
 DWORD WINAPI u32_GetDlgItem(DWORD hDlg, LONG nIDDlgItem)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem & 0xFFFFU);
+    uint32_t hwnd = user32_dialog_item(hDlg, (uint32_t) nIDDlgItem);
 
     gui_gateway_leave(&call);
 

@@ -467,10 +467,30 @@ uint32_t user32_dispatch(const GuiCall *call, const MSG *message);
 void user32_dialog_move_focus(const GuiCall *call, uint32_t dialog, uint32_t next);
 
 /**
- * @brief The tab stop after @p from in a dialog, or before it, round the
- *        dialog; the first (or last) from anything else
+ * @brief The shown, enabled tab stop after @p from in a dialog, or before it,
+ *        round the dialog; the first (or last) from anything else
  */
 uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards);
+
+/**
+ * @brief The dialog's default button, as its focus moves from @p old to @p now
+ */
+void user32_dialog_check_default(const GuiCall *call, uint32_t dialog, uint32_t old, uint32_t now);
+
+/**
+ * @brief Every default push button of the dialog made ordinary, asked from @p focus round
+ */
+void user32_dialog_remove_default(const GuiCall *call, uint32_t dialog, uint32_t focus);
+
+/**
+ * @brief The control after @p from in its group, or before it, round the
+ *        group, skipping what is hidden or disabled; @p from itself when
+ *        nothing else in the group can take the focus
+ *
+ * A group runs from a control with WS_GROUP to the next one. With no
+ * @p from, the dialog's first control is where the search starts.
+ */
+uint32_t user32_next_group_item(uint32_t dialog, uint32_t from, bool backwards);
 
 /**
  * @brief DefDlgProcA's work: the window's DLGPROC, then the default
@@ -906,6 +926,11 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request);
 
 /* Show a window as ShowWindow does, for the caller's own window. */
 void user32_show_window(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief A dialog shown and painted as its making ends, its template having asked for WS_VISIBLE
+ */
+void user32_show_window_made(const GuiCall *call, uint32_t hwnd);
 
 /* A dialog's child with a control id, or 0. */
 uint32_t user32_dialog_item(uint32_t dialog, uint32_t id);
