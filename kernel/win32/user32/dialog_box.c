@@ -90,11 +90,11 @@ static uint32_t dialog_proc_of(const GuiWindow *window)
 /* A class a template names: a string, or one of the system's by number. */
 static bool template_class(const GuiDialogName *name, char *out, uint32_t out_size)
 {
-    static const char *const system_classes[] = {"BUTTON", "EDIT", "STATIC"};
+    static const char *const system_classes[] = {"BUTTON", "EDIT", "STATIC", "LISTBOX"};
     const char *text = name->text;
 
     if (name->by_id) {
-        if (name->id < 0x80U || name->id > 0x82U) {
+        if (name->id < 0x80U || name->id > 0x83U) {
             return false;
         }
         text = system_classes[name->id - 0x80U];

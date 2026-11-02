@@ -116,6 +116,21 @@ static int32_t change_bar(const GuiCall *call, DWORD hwnd, DWORD bar, const GuiS
     return pos;
 }
 
+void user32_scroll_change(const GuiCall *call, uint32_t hwnd, uint32_t bar,
+                          const GuiScrollChange *change)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    gui_scroll_visibility_t visibility;
+
+    (void) gui_scrollbar_set(&window->scroll[bar], change, &visibility);
+    after_change(call, hwnd, bar, visibility, true);
+}
+
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw)
 {
     GuiCall call;

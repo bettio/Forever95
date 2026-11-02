@@ -434,6 +434,26 @@ void user32_hide_quietly(const GuiCall *call, uint32_t hwnd);
 bool user32_take_message(GuiCall *call, MSG *message_out);
 
 /**
+ * @brief A scroll bar changed by the kernel's own controls, as SetScrollInfo
+ *        with redraw changes it: shown, hidden or drawn
+ */
+void user32_scroll_change(const GuiCall *call, uint32_t hwnd, uint32_t bar,
+                          const GuiScrollChange *change);
+
+/**
+ * @brief The LISTBOX class's procedure
+ */
+uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                  uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief A list box's items go with its window, or with its process
+ */
+void user32_listbox_forget(uint32_t hwnd);
+void user32_listbox_release_owner(uint32_t pid);
+uint32_t user32_listbox_live(void);
+
+/**
  * @brief Whether a window is one of MessageBoxA's boxes
  */
 bool user32_is_message_box(uint32_t hwnd);
@@ -460,6 +480,8 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 /* The dialog class's name and atom, Windows 95's: the name is the atom's number. */
 #define USER32_DIALOG_CLASS "#32770"
 #define USER32_DIALOG_ATOM 32770U
+/* The list box's, numbered as a dialog template names it (PROVISIONAL). */
+#define USER32_LISTBOX_ATOM 0x0083U
 
 /**
  * @brief The dialog class's procedure: a message box's

@@ -30,7 +30,8 @@
 #define USER32_CODE_CALL_WINDOW_PROC 0xA0
 #define USER32_CODE_DIALOG_PROC 0xC0
 #define USER32_CODE_WSPRINTF 0xD0
-#define USER32_CODE_SIZE 0xF0
+#define USER32_CODE_LISTBOX_PROC 0xF0
+#define USER32_CODE_SIZE 0x100
 
 /* wvsprintfA's syscall, which wsprintfA's code enters by number (checked in system.c). */
 #define USER32_SYSCALL_WVSPRINTFA 0x1059
@@ -40,6 +41,7 @@
 #define USER32_CLASS_BUTTON 2
 #define USER32_CLASS_EDIT 3
 #define USER32_CLASS_DIALOG 4
+#define USER32_CLASS_LISTBOX 5
 
 /* The one message DispatchMessageA looks at itself. */
 #define USER32_WM_TIMER 0x0113

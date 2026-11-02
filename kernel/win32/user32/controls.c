@@ -38,6 +38,9 @@
 /* EDIT takes double clicks (Q22MEMO dbl_third); the rest of its style was not measured. */
 #define EDIT_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 
+/* LISTBOX takes double clicks (Q28DLG, list_dbl); the rest of its style was not measured. */
+#define LISTBOX_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
+
 /* GetClassInfoA's cbWndExtra for BUTTON; STATIC's and EDIT's were not measured. */
 #define BUTTON_WINDOW_EXTRA 6
 
@@ -115,6 +118,16 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.style = EDIT_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Edit", &entry);
+
+    /*
+     * Under a numbered atom, the template ordinal that names it, so that the
+     * atoms programs' classes are given stay Windows 95's (Q07HANDL); the
+     * number is not measured (PROVISIONAL).
+     */
+    entry.style = LISTBOX_CLASS_STYLE;
+    entry.wndproc = procedure_address(USER32_CODE_LISTBOX_PROC);
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, "ListBox", &entry,
+                                   USER32_LISTBOX_ATOM);
 
     /* The dialog class, which message boxes are made of: the face colour behind them. */
     entry.style = CS_SAVEBITS;
@@ -834,6 +847,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_EDIT:
             result = user32_edit_procedure(&call, arguments[0], arguments[1], arguments[2],
                                            arguments[3]);
+            break;
+        case USER32_CLASS_LISTBOX:
+            result = user32_listbox_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                              arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_find_box(arguments[0])) {
