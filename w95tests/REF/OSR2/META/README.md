@@ -211,6 +211,18 @@ building that line. `closed|alive=` is IsWindow's answer, which on Windows 95
 is not 1 but a value of its own. The list box's pixels are the reference
 machine's font.
 
+Q29BASE was built and run. Its binary, map and result join the ones above;
+every other rebuilt binary was again left out. All 90 automatic tests passed.
+The probe moves the pointer itself, so the run was made with the host's pointer
+out of the guest's window.
+
+WindowFromPoint, SetActiveWindow and BringWindowToTop send messages while
+the probe is building the line that reports them, so those answers have no
+head (`|r=g`, `|r=o`, `|r=1|first=g`). The maximized window is 648x460: the
+reference machine has a taskbar. `after=other` and ACTIVATEAPP's `l=tid` name
+the console the suite runs from; the class atom and the popup handle in `mii`
+are that machine's. The menu bar's pixels are its font.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
