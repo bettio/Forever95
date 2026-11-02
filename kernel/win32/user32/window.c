@@ -260,8 +260,9 @@ static uint32_t window_above(const GuiWindow *window)
  * An owner raised is taken up behind its own windows: each one above it is
  * told first, from the top, that it stays where it is, and the owner goes
  * behind the lowest of them (Q29BASE act_m, bring and place). A hidden one is
- * told too, as one being destroyed is when its owner is activated in its
- * place (Q30DRAW scr_uncover, Q31DLGX ind_destroy). The answer is that
+ * told too (PROVISIONAL): the traces show a hidden window told only as it
+ * hands the foreground back to its owner, which hand_on_foreground tells
+ * itself (Q30DRAW scr_uncover, Q31DLGX ind_destroy). The answer is that
  * lowest one, or 0 when none of them is above.
  */
 static uint32_t tell_owned_above(const GuiCall *call, uint32_t hwnd)

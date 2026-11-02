@@ -41,9 +41,11 @@ DWORD WINAPI u32_BeginDeferWindowPos(LONG nNumWindows)
 }
 
 /*
- * A window of the caller's own is added after the others; a window that is
- * not, a destroyed one say, or a deferral that is full, ends the deferral,
- * which then names nothing (Q31DLGX, defer_dead).
+ * A window of the caller's own is added after the others. A window that is
+ * not, a destroyed one say, is answered with NULL (Q31DLGX, defer_dead), and
+ * so is a deferral that is full. Either ends the deferral, which then names
+ * nothing (PROVISIONAL: the probe never ended the old handle, and a program
+ * that stores the answer has lost the handle anyway).
  */
 DWORD WINAPI u32_DeferWindowPos(DWORD hWinPosInfo, DWORD hWnd, DWORD hWndInsertAfter, LONG x,
                                 LONG y, LONG cx, LONG cy, DWORD uFlags)
