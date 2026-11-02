@@ -384,6 +384,9 @@ static void test_menu_queries(const Image *image)
                 gui_menu_string(&menus, file, 0, GUI_MF_BYPOSITION, text, 4, &length) &&
                     length == 3);
     host_expect_string("three and a terminator", text, "&Op");
+    host_expect("a buffer the text's own length",
+                gui_menu_string(&menus, menu, 401, 0, text, 6, &length) && length == 5);
+    host_expect_string("still keeps one for the terminator", text, "&Abou");
     host_expect("a popup item's text",
                 gui_menu_string(&menus, menu, 2, GUI_MF_BYPOSITION, text, 25, &length) &&
                     length == 5);
