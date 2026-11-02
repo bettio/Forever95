@@ -14,3 +14,6 @@ GetWindowRect@8
 mouse_event@20
 keybd_event@16
 TranslateMessage@4
+SendMessageA@16
+SetWindowTextA@8
+GetWindowTextA@12

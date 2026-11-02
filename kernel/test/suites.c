@@ -6010,6 +6010,8 @@ static const StatusCheck gui_right_click_checks[] = {
     {"right_click_context_child", APP_RIGHT_CLICK_CONTEXT_CHILD},
     {"right_click_context_only", APP_RIGHT_CLICK_CONTEXT_ONLY},
     {"right_click_context_keys", APP_RIGHT_CLICK_CONTEXT_KEYS},
+    {"right_click_context_caption", APP_RIGHT_CLICK_CONTEXT_CAPTION},
+    {"right_click_edit_undo", APP_RIGHT_CLICK_EDIT_UNDO},
 };
 
 #define GUI_RIGHT_CLICK_CHECKS_LEN                                                                 \

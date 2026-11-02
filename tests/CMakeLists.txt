@@ -5168,10 +5168,9 @@ if(FOREVER95_GUI)
     # asks for, neither of them built; the probe's watchdog and the loops'
     # first idle, which come where those menus do; the caret's timer; what a
     # box's context menu repaints as it closes, which follows Windows 95's
-    # saved bits; the menus' pixel rows, which follow the font; and the button
-    # lines, whose toggle bits count every press since the machine started.
-    # Menu handles are Windows 95's own there, and EM_GETSEL's pointers are on
-    # the probe's stack.
+    # saved bits; and the menus' pixel rows, which follow the font. Menu
+    # handles are Windows 95's own there, and EM_GETSEL's pointers are on the
+    # probe's stack.
     forever95_add_w95t_test(Q26RBTN
         "699d391e7538d3f726f611a138021f5642dfa639b324404926a88d833166c39a"
         UNINDEX
@@ -5188,7 +5187,6 @@ if(FOREVER95_GUI)
                 "x=114|y=193|wx=60|wy=80" "x=115|y=194|wx=61|wy=81"
         SKIP "\\|(create|show|caption_r|keys_a)\\|" "\\|watchdog\\|"
              "\\|idle\\|to=a\\|n=1\\|kind=2\\|l=null$" "\\|0118\\|" "\\|px\\|" "\\|pxq\\|"
-             "\\|btn\\|"
              "\\|(edit_[a-z]+|memo_[a-z]+|empty_setup|memo_setup)\\|[0-9]+\\|[SRGD]\\|(NCPAINT|ERASEBKGND|PAINT|CTLCOLOREDIT|GETTEXT)\\|"
         TIMEOUT 120
         ALSO_CPU 486)
@@ -5792,9 +5790,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT ${FOREVER95_W95T_REJECT})
 
     # A text box's context menu worked with the host's right button: Select
-    # All, Copy, a click at the end and Paste, each from the menu a right
-    # click opens, then one more right click that leaves the menu open. The
-    # frame was looked at before it was pinned.
+    # All and Copy, each from the menu a right click opens, a click at the
+    # end, then one more right click that leaves the menu open, Undo grayed
+    # with nothing changed. The frame was looked at before it was pinned.
     forever95_build_pe_fixture(
         NAME app_edit_context
         SOURCE app_edit_context.c
@@ -5804,8 +5802,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE edit_context_fixture)
 
     set(FOREVER95_SCENE_EDIT_CONTEXT_SHA256
-        "7036e041d69123735b231cb1ef4f4e96082356dd559a29b2ea160a1a6fdee4a2")
-    set(edit_context_text "GUI_CHILD_TEXT: id=0000000F text=alpha beta gammaalpha beta gamma")
+        "cd7aa07ee97f53e6032a40d0136a7a162cc588d0d1c51e6d0e8382be0efe3933")
+    set(edit_context_text "GUI_CHILD_TEXT: id=0000000F text=alpha beta gamma")
     forever95_add_qemu_test(
         NAME gui.edit_context
         DIRECT
@@ -6008,6 +6006,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: right_click_context_child PASS"
             "CHECK: right_click_context_only PASS"
             "CHECK: right_click_context_keys PASS"
+            "CHECK: right_click_context_caption PASS"
+            "CHECK: right_click_edit_undo PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

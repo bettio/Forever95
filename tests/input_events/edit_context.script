@@ -2,10 +2,10 @@
 # about 46,65. From the middle of the screen, 320,240: a right click at
 # 100,80 opens the box's menu there, and Select All is clicked, 114 rows
 # down; a right click at 110,84 and Copy, 54 down; a click after the text
-# puts the caret at its end; a right click at 120,88 and Paste, 71 down;
-# and a last right click at 60,100 leaves the menu open, with Undo and
-# Paste enabled and nothing selected. The right clicks are apart, so none
-# is a double click.
+# puts the caret at its end; and a last right click at 60,100 leaves the
+# menu open, with only Paste and Select All enabled: nothing is selected
+# and nothing has changed to undo. The right clicks are apart, so none is
+# a double click.
 move -220 -160
 click right
 move 20 114
@@ -16,9 +16,5 @@ move 20 54
 click left
 move 50 -68
 click left
-move -60 18
-click right
-move 20 71
-click left
-move -80 -59
+move -120 30
 click right

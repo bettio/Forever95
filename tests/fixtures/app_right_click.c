@@ -24,8 +24,10 @@
  *   - DefWindowProcA's WM_CONTEXTMENU: one after each right release in the
  *     client, at the screen point; the child's request also reaches the
  *     window, still naming the child; none for the middle button or the
- *     border; Shift+F10 sends one with -1, and the Applications key posts
- *     one.
+ *     border; one from a right press on the caption, after a capture change;
+ *     Shift+F10 sends one with -1, and the Applications key posts one;
+ *   - a single-line EDIT's undo: a deletion undone, and two characters typed
+ *     undone as one change.
  * The clicks are all queued before the message loop runs; a timer, which
  * comes after every input record, ends it.
  */
@@ -78,6 +80,13 @@ typedef struct
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
 #define WM_TIMER 0x0113U
+#define WM_CHAR 0x0102U
+#define WM_CLEAR 0x0303U
+#define WM_UNDO 0x0304U
+#define WM_CAPTURECHANGED 0x0215U
+#define WM_NCRBUTTONDOWN_CAPTION 2U
+#define EM_SETSEL 0x00B1U
+#define EM_CANUNDO 0x00C6U
 #define WM_MOUSEACTIVATE 0x0021U
 #define WM_CONTEXTMENU 0x007BU
 #define WM_NCRBUTTONDOWN 0x00A4U
@@ -136,6 +145,10 @@ __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) int __stdcall TranslateMessage(const MSG *lpMsg);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                 unsigned int wParam, long lParam);
+__declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
@@ -172,6 +185,7 @@ static int logged(unsigned int message)
     case WM_MBUTTONDOWN:
     case WM_MBUTTONUP:
     case WM_PARENTNOTIFY:
+    case WM_CAPTURECHANGED:
         return 1;
     default:
         return 0;
@@ -307,7 +321,10 @@ static unsigned long check_context(POINT screen)
         bits |= APP_RIGHT_CLICK_CONTEXT_CHILD;
     }
 
-    /* Five right releases in clients, the child's told twice; the keyboard's two come after. */
+    /*
+     * Four right releases in the window's client and the child's, told twice,
+     * the caption's press; the keyboard's two come after.
+     */
     for (index = 0; index < log_len; index++) {
         if (log_entries[index].message == WM_CONTEXTMENU &&
             log_entries[index].lparam == (long) 0xFFFFFFFFUL && log_entries[index].who == 0 &&
@@ -315,11 +332,29 @@ static unsigned long check_context(POINT screen)
             keyboard++;
         }
     }
-    if (count_of(WM_CONTEXTMENU) == 6 + keyboard) {
+    if (count_of(WM_CONTEXTMENU) == 7 + keyboard) {
         bits |= APP_RIGHT_CLICK_CONTEXT_ONLY;
     }
     if (keyboard == 2) {
         bits |= APP_RIGHT_CLICK_CONTEXT_KEYS;
+    }
+
+    /* The caption: the press asks at once, after a capture change naming no window. */
+    {
+        int index;
+
+        for (index = 0; index + 2 < log_len; index++) {
+            const Entry *press = &log_entries[index];
+
+            if (press->message == WM_NCRBUTTONDOWN && press->wparam == WM_NCRBUTTONDOWN_CAPTION &&
+                log_entries[index + 1].message == WM_CAPTURECHANGED &&
+                log_entries[index + 1].lparam == 0 &&
+                log_entries[index + 2].message == WM_CONTEXTMENU &&
+                log_entries[index + 2].wparam == (unsigned int) window &&
+                log_entries[index + 2].lparam == press->lparam) {
+                bits |= APP_RIGHT_CLICK_CONTEXT_CAPTION;
+            }
+        }
     }
 
     return bits;
@@ -398,13 +433,56 @@ static unsigned long check_buttons(POINT screen)
         const Entry *down = first(WM_NCRBUTTONDOWN, HTLEFT);
         const Entry *up = first(WM_NCRBUTTONUP, HTLEFT);
 
-        if (down != 0 && up != 0 && count_of(WM_NCRBUTTONDOWN) == 1 &&
-            count_of(WM_NCRBUTTONUP) == 1) {
+        /* The border's and the caption's. */
+        if (down != 0 && up != 0 && count_of(WM_NCRBUTTONDOWN) == 2 &&
+            count_of(WM_NCRBUTTONUP) == 2) {
             bits |= APP_RIGHT_CLICK_NON_CLIENT;
         }
     }
 
     return bits | check_context(screen);
+}
+
+static int same_text(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+/* A single-line box undoes a deletion, and two characters typed in a row as one change. */
+static unsigned long check_undo(void)
+{
+    void *edit = CreateWindowExA(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 10, 160, 150,
+                                 22, window, (void *) 23, GetModuleHandleA(0), 0);
+    char text[16];
+    int ok;
+
+    if (edit == 0) {
+        return 0;
+    }
+    SetWindowTextA(edit, "abc");
+    ok = SendMessageA(edit, EM_CANUNDO, 0, 0) == 0;
+    SendMessageA(edit, EM_SETSEL, 0, 1);
+    SendMessageA(edit, WM_CLEAR, 0, 0);
+    GetWindowTextA(edit, text, sizeof(text));
+    ok = ok && same_text(text, "bc") && SendMessageA(edit, EM_CANUNDO, 0, 0) == 1;
+    SendMessageA(edit, WM_UNDO, 0, 0);
+    GetWindowTextA(edit, text, sizeof(text));
+    ok = ok && same_text(text, "abc");
+
+    SendMessageA(edit, EM_SETSEL, 3, 3);
+    SendMessageA(edit, WM_CHAR, 'x', 0);
+    SendMessageA(edit, WM_CHAR, 'y', 0);
+    GetWindowTextA(edit, text, sizeof(text));
+    ok = ok && same_text(text, "abcxy");
+    SendMessageA(edit, WM_UNDO, 0, 0);
+    GetWindowTextA(edit, text, sizeof(text));
+    ok = ok && same_text(text, "abc");
+
+    return ok ? APP_RIGHT_CLICK_EDIT_UNDO : 0;
 }
 
 void mainCRTStartup(void)
@@ -446,6 +524,7 @@ void mainCRTStartup(void)
     right(child, 50, 30);
     GetWindowRect(window, &rect);
     right(0, rect.left + 1, rect.top + 120);
+    right(0, rect.left + 120, rect.top + 12);
     keybd_event(VK_SHIFT, 0x2A, 0, 0);
     keybd_event(VK_F10, 0x44, 0, 0);
     keybd_event(VK_F10, 0x44, KEYEVENTF_KEYUP, 0);
@@ -462,7 +541,7 @@ void mainCRTStartup(void)
     origin.x = 0;
     origin.y = 0;
     ClientToScreen(window, &origin);
-    bits = check_buttons(origin);
+    bits = check_buttons(origin) | check_undo();
     DestroyWindow(window);
     ExitProcess(APP_CHECKS_STATUS(bits));
 }
