@@ -693,6 +693,7 @@ static const ProbeMessageName probe_message_names[] = {
     {0x0105, "SYSKEYUP"},
     {0x0106, "SYSCHAR"},
     {0x0107, "SYSDEADCHAR"},
+    {0x0110, "INITDIALOG"},
     {0x0111, "COMMAND"},
     {0x0112, "SYSCOMMAND"},
     {0x0113, "TIMER"},

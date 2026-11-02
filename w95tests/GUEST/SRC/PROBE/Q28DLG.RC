@@ -1,0 +1,40 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q28DLG's dialogs. No header is included, so styles are numbers; CONTROL
+ * adds WS_CHILD | WS_VISIBLE, and FONT adds DS_SETFONT.
+ *
+ * Q28A is shaped like the Calculator's Statistics box: no class of its own,
+ * WS_POPUP | WS_CAPTION | WS_SYSMENU, MS Sans Serif 8, a list box with
+ * LBS_NOTIFY, WS_VSCROLL and WS_BORDER but no tab stop (0x50A00001 once
+ * created, the Calculator's own), and a default button.
+ *
+ * Q28B names a class of the probe's own, whose procedure is DefDlgProcA,
+ * has DS_MODALFRAME and no font.
+ */
+
+Q28A DIALOG 80, 80, 146, 92
+STYLE 0x80C80000
+CAPTION "Q28A"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 407, "LISTBOX", 0x00A00001, 3, 3, 140, 50
+    CONTROL "&RET", 411, "Button", 0x00010001, 3, 56, 30, 14
+    CONTROL "&LOAD", 410, "Button", 0x00010000, 36, 56, 30, 14
+    CONTROL "n=", 409, "Static", 0x00020001, 70, 59, 12, 8
+    CONTROL "0", 408, "Static", 0x00020001, 84, 59, 20, 8
+    CONTROL "", 412, "Edit", 0x00810080, 3, 74, 60, 12
+    CONTROL "&Mark", 413, "Button", 0x00010003, 70, 74, 50, 12
+END
+
+Q28B DIALOG 20, 20, 120, 60
+STYLE 0x80C80080
+CAPTION "Q28B"
+CLASS "W95T_Q28D"
+BEGIN
+    CONTROL "", 300, "Edit", 0x00810080, 4, 4, 60, 12
+    CONTROL "OK", 1, "Button", 0x00010001, 4, 40, 40, 14
+    CONTROL "Cancel", 2, "Button", 0x00010000, 50, 40, 40, 14
+END
