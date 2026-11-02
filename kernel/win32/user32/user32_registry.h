@@ -155,7 +155,13 @@ extern "C" {
     X(GetMenuItemCount, 4)                                                                         \
     X(GetMenuItemID, 8)                                                                            \
     X(GetMenuState, 12)                                                                            \
-    X(GetMenuStringA, 20)
+    X(GetMenuStringA, 20)                                                                          \
+    X(DialogBoxParamA, 20)                                                                         \
+    X(DefDlgProcA, 16)                                                                             \
+    X(GetDlgItemInt, 16)                                                                           \
+    X(SetDlgItemInt, 16)                                                                           \
+    X(IsDlgButtonChecked, 8)                                                                       \
+    X(GetNextDlgTabItem, 12)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

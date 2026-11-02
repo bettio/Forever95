@@ -397,6 +397,48 @@ bool user32_get_message(GuiCall *call, MSG *message_out);
 uint32_t user32_dispatch(const GuiCall *call, const MSG *message);
 
 /**
+ * @brief The focus moved to a dialog's control as Tab moves it: an edit's text
+ *        all selected, the default frame following
+ */
+void user32_dialog_move_focus(const GuiCall *call, uint32_t dialog, uint32_t next);
+
+/**
+ * @brief The tab stop after @p from in a dialog, or before it, round the
+ *        dialog; the first (or last) from anything else
+ */
+uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards);
+
+/**
+ * @brief DefDlgProcA's work: the window's DLGPROC, then the default
+ */
+uint32_t user32_dialog_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                 uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief A WM_ERASEBKGND's work with a brush: the DC's clip filled with its colour
+ *
+ * @return Whether it was filled
+ */
+bool user32_erase_with(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t brush);
+
+/**
+ * @brief Hide a window as SetWindowPos(SWP_HIDEWINDOW | SWP_NOACTIVATE) does,
+ *        with no WM_SHOWWINDOW, handing the activation on
+ */
+void user32_hide_quietly(const GuiCall *call, uint32_t hwnd);
+
+/**
+ * @brief GetMessageA's work without the wait: the next message, or false
+ *        when there is none now
+ */
+bool user32_take_message(GuiCall *call, MSG *message_out);
+
+/**
+ * @brief Whether a window is one of MessageBoxA's boxes
+ */
+bool user32_is_message_box(uint32_t hwnd);
+
+/**
  * @brief Four of a window's extra bytes from @p offset, or 0 past the class's cbWndExtra
  */
 uint32_t user32_window_extra(const GuiWindow *window, uint32_t offset);

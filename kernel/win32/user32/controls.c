@@ -836,11 +836,16 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
                                            arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
-            result = user32_is_find_box(arguments[0])
-                         ? user32_find_box_procedure(&call, arguments[0], arguments[1],
-                                                     arguments[2], arguments[3])
-                         : user32_message_box_procedure(&call, arguments[0], arguments[1],
-                                                        arguments[2], arguments[3]);
+            if (user32_is_find_box(arguments[0])) {
+                result = user32_find_box_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                   arguments[3]);
+            } else if (user32_is_message_box(arguments[0])) {
+                result = user32_message_box_procedure(&call, arguments[0], arguments[1],
+                                                      arguments[2], arguments[3]);
+            } else {
+                result = user32_dialog_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                 arguments[3]);
+            }
             break;
         default:
             result = user32_def_window_proc(&call, arguments[0], arguments[1], arguments[2],

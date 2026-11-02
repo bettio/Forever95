@@ -124,7 +124,11 @@ static void set_default(const GuiCall *call, uint32_t hwnd, bool is_default)
  */
 static void follow_default(const GuiCall *call, uint32_t dialog, uint32_t old, uint32_t now)
 {
-    uint32_t old_code = dialog_code(call, old, 0);
+    /*
+     * A window off the dialog, the focus before the dialog had it, is not
+     * asked (Q28DLG); the dialog itself is (Q16EDIT, click).
+     */
+    uint32_t old_code = in_dialog(old, dialog) ? dialog_code(call, old, 0) : 0;
     uint32_t now_code = dialog_code(call, now, 0);
 
     if (push_button(now_code)) {
@@ -235,7 +239,7 @@ static bool can_take_focus(uint32_t hwnd)
 }
 
 /* The focus moved as Tab moves it: an edit's text all selected, the default frame following. */
-static void move_focus(const GuiCall *call, uint32_t dialog, uint32_t next)
+void user32_dialog_move_focus(const GuiCall *call, uint32_t dialog, uint32_t next)
 {
     uint32_t old = user32_desktop()->focus;
 
@@ -290,7 +294,7 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
 
                 if (can_take_focus(candidate) &&
                     (dialog_code(call, candidate, 0) & DLGC_STATIC) == 0) {
-                    move_focus(call, dialog, candidate);
+                    user32_dialog_move_focus(call, dialog, candidate);
                     break;
                 }
             }
@@ -300,7 +304,7 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
             follow_default(call, dialog, focus, controls[at]);
             user32_send(call, controls[at], BM_CLICK, 0, 0, NULL);
         } else {
-            move_focus(call, dialog, controls[at]);
+            user32_dialog_move_focus(call, dialog, controls[at]);
         }
         return true;
     }
@@ -429,183 +433,7 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     return result;
 }
 
-#define WS_EX_CONTROLPARENT 0x00010000U
 #define BM_SETCHECK 0x00F1U
-
-/* A template's x of -32768 is CW_USEDEFAULT, as RC writes it. */
-#define TEMPLATE_USE_DEFAULT (-32768)
-
-/* The system font's base units, for a template that names no font (PROVISIONAL). */
-#define SYSTEM_FONT_BASE_X 8
-#define SYSTEM_FONT_BASE_Y 16
-
-/* A template's own copy: loading its menu reuses the buffer it was read into. */
-static uint8_t template_bytes[4096];
-
-/* A class a template names: a string, or one of the system's by number. */
-static bool template_class(const GuiDialogName *name, char *out, uint32_t out_size)
-{
-    static const char *const system_classes[] = {"BUTTON", "EDIT", "STATIC"};
-    const char *text = name->text;
-
-    if (name->by_id) {
-        if (name->id < 0x80U || name->id > 0x82U) {
-            return false;
-        }
-        text = system_classes[name->id - 0x80U];
-    }
-
-    if (text[0] == '\0' || strlen(text) >= out_size) {
-        return false;
-    }
-
-    memcpy(out, text, strlen(text) + 1);
-
-    return true;
-}
-
-static uint32_t create_controls(const GuiCall *call, uint32_t dialog, uint32_t instance,
-                                const GuiDialogTemplate *header, uint32_t offset, uint32_t size)
-{
-    const GuiWindow *window = user32_window(dialog);
-    int32_t base_x = window->dialog_base_x;
-    int32_t base_y = window->dialog_base_y;
-
-    for (uint32_t index = 0; index < header->count; index++) {
-        GuiDialogItem control;
-        char class_name[GUI_CLASS_NAME_SIZE];
-
-        if (!gui_dialog_item(template_bytes, size, &offset, &control) ||
-            !template_class(&control.window_class, class_name, sizeof(class_name))) {
-            return false;
-        }
-
-        User32Create request = {
-            .ex_style = control.ex_style | WS_EX_NOPARENTNOTIFY,
-            .window_class =
-                gui_class_find(&user32_desktop()->classes, call->context.pid, class_name),
-            .style = control.style,
-            .x = gui_dialog_x(control.x, base_x),
-            .y = gui_dialog_y(control.y, base_y),
-            .width = gui_dialog_x(control.cx, base_x),
-            .height = gui_dialog_y(control.cy, base_y),
-            .parent = dialog,
-            .menu = control.id,
-            .instance = instance,
-            .name = control.title.by_id ? "" : control.title.text,
-            .class_name = class_name,
-        };
-
-        if (user32_window(dialog) == NULL || user32_create_window(call, &request) == 0) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-/*
- * A dialog made from a DIALOG template: a window of the template's class,
- * sized so that its client is the template's size in dialog units, with
- * every control of the template made on it in order. Only what the
- * Calculator does was measured: a template that names a class of its own,
- * and no dialog procedure (Q18RES). Such a dialog is told nothing but what
- * CreateWindowExA tells any window: no WM_SETFONT and no WM_INITDIALOG,
- * since only the dialog manager's own procedure would pass them on. A
- * template with no class, or a dialog procedure, needs that procedure,
- * which is not built, and is refused (PROVISIONAL).
- */
-DWORD WINAPI u32_CreateDialogParamA(DWORD hInstance, const char *lpTemplateName, DWORD hWndParent,
-                                    DWORD lpDialogFunc, DWORD dwInitParam)
-{
-    GuiCall call;
-    PeResourceData data;
-    GuiDialogTemplate header;
-    uint32_t offset;
-    char class_name[GUI_CLASS_NAME_SIZE];
-    uint32_t hwnd = 0;
-
-    (void) dwInitParam;
-
-    gui_gateway_enter(&call, GuiOpCreateDialog);
-
-    const uint8_t *bytes = lpDialogFunc == 0 ? user32_resource_bytes(hInstance, PE_RESOURCE_DIALOG,
-                                                                     lpTemplateName, &data)
-                                             : NULL;
-
-    if (bytes == NULL || data.size > sizeof(template_bytes)) {
-        gui_gateway_leave(&call);
-        return 0;
-    }
-
-    memcpy(template_bytes, bytes, data.size);
-
-    if (!gui_dialog_header(template_bytes, data.size, &header, &offset) ||
-        header.window_class.by_id ||
-        !template_class(&header.window_class, class_name, sizeof(class_name))) {
-        gui_gateway_leave(&call);
-        return 0;
-    }
-
-    bool font = (header.style & GUI_DS_SETFONT) != 0;
-    int32_t base_x = font ? GUI_DIALOG_BASE_X : SYSTEM_FONT_BASE_X;
-    int32_t base_y = font ? GUI_DIALOG_BASE_Y : SYSTEM_FONT_BASE_Y;
-    uint32_t ex_style = header.ex_style | WS_EX_CONTROLPARENT;
-    RECT client = {0, 0, gui_dialog_x(header.cx, base_x), gui_dialog_y(header.cy, base_y)};
-    RECT outer = gui_metrics_adjust(header.style, ex_style, client);
-    uint32_t menu = 0;
-
-    if (header.menu.by_id || header.menu.text[0] != '\0') {
-        PeResourceName name = header.menu.by_id ? pe_resource_id(header.menu.id)
-                                                : pe_resource_named(header.menu.text);
-
-        menu = user32_load_menu(&call, hInstance, &name);
-    }
-
-    User32Create request = {
-        .ex_style = ex_style,
-        .window_class = gui_class_find(&user32_desktop()->classes, call.context.pid, class_name),
-        .style = header.style & ~WS_VISIBLE,
-        .x = header.x == TEMPLATE_USE_DEFAULT ? GUI_USE_DEFAULT : gui_dialog_x(header.x, base_x),
-        .y = gui_dialog_y(header.y, base_y),
-        .width = outer.right - outer.left,
-        .height = outer.bottom - outer.top,
-        .parent = hWndParent,
-        .menu = menu,
-        .instance = hInstance,
-        .name = header.title.by_id ? "" : header.title.text,
-        .class_name = class_name,
-    };
-
-    hwnd = user32_create_window(&call, &request);
-
-    if (hwnd == 0) {
-        if (menu != 0) {
-            gui_menu_destroy(&user32_desktop()->menus, menu);
-        }
-        gui_gateway_leave(&call);
-        return 0;
-    }
-
-    GuiWindow *window = user32_window(hwnd);
-
-    window->dialog_base_x = base_x;
-    window->dialog_base_y = base_y;
-
-    if (!create_controls(&call, hwnd, hInstance, &header, offset, data.size)) {
-        user32_destroy_window(&call, hwnd);
-        gui_gateway_leave(&call);
-        return 0;
-    }
-
-    if ((header.style & WS_VISIBLE) != 0 && user32_window(hwnd) != NULL) {
-        user32_show_window(&call, hwnd);
-    }
-
-    gui_gateway_leave(&call);
-
-    return user32_window(hwnd) != NULL ? hwnd : 0;
-}
 
 /*
  * Every field on its own, with the dialog's base units: a dialog unit
@@ -731,21 +559,4 @@ DWORD WINAPI u32_SendDlgItemMessageA(DWORD hDlg, LONG nIDDlgItem, DWORD Msg, DWO
     gui_gateway_leave(&call);
 
     return result;
-}
-
-/*
- * There is no DialogBoxParamA, whose loop the result would end, so a dialog
- * is only hidden, as Windows ends a modeless one, and the result is not kept
- * (PROVISIONAL).
- */
-BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult)
-{
-    (void) nResult;
-
-    if (u32_IsWindow(hDlg) == FALSE) {
-        return FALSE;
-    }
-    u32_ShowWindow(hDlg, SW_HIDE);
-
-    return TRUE;
 }

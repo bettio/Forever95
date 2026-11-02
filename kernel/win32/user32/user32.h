@@ -144,7 +144,13 @@ extern "C" {
     X(GetMenuItemCount)                                                                            \
     X(GetMenuItemID)                                                                               \
     X(GetMenuState)                                                                                \
-    X(GetMenuStringA)
+    X(GetMenuStringA)                                                                              \
+    X(DialogBoxParamA)                                                                             \
+    X(DefDlgProcA)                                                                                 \
+    X(GetDlgItemInt)                                                                               \
+    X(SetDlgItemInt)                                                                               \
+    X(IsDlgButtonChecked)                                                                          \
+    X(GetNextDlgTabItem)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -246,6 +252,13 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
 DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert);
 
 BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult);
+LONG WINAPI u32_DialogBoxParamA(DWORD hInstance, const char *lpTemplateName, DWORD hWndParent,
+                                DWORD lpDialogFunc, DWORD dwInitParam);
+DWORD WINAPI u32_DefDlgProcA(DWORD hDlg, DWORD Msg, DWORD wParam, DWORD lParam);
+UINT WINAPI u32_GetDlgItemInt(DWORD hDlg, LONG nIDDlgItem, BOOL *lpTranslated, BOOL bSigned);
+BOOL WINAPI u32_SetDlgItemInt(DWORD hDlg, LONG nIDDlgItem, UINT uValue, BOOL bSigned);
+UINT WINAPI u32_IsDlgButtonChecked(DWORD hDlg, LONG nIDButton);
+DWORD WINAPI u32_GetNextDlgTabItem(DWORD hDlg, DWORD hCtl, BOOL bPrevious);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

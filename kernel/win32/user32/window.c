@@ -495,15 +495,28 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
      * behind it: no palette, and no move to tell of (Q24FIND, cancel).
      */
     if (going != NULL && going->owner_hwnd == next) {
+        /*
+         * One that stays, hidden, as an ended dialog does, moves with its
+         * owner and is told so first (Q28DLG, modal_ok); one being
+         * destroyed is not (Q24FIND, cancel).
+         */
+        if (!going->destroying) {
+            send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
+                            SWP_SHOWING_SECOND | SWP_NOACTIVATE);
+        }
         send_window_pos_behind(call, next, hwnd, SWP_SHOWING_SECOND);
     } else if (owner_tid_of(next) == call->context.tid) {
         const GuiWindow *leaving = user32_window(hwnd);
         RECT left_behind = leaving != NULL ? leaving->window : (RECT) {0, 0, 0, 0};
         /*
-         * A window that kept what was under it put it back: the next is
-         * neither repainted nor told it moved (Q21MBOX, a box's owner).
+         * A window that kept what was under it put it back: the next is not
+         * repainted. A message box's owner is not told it moved either
+         * (Q21MBOX, a box's owner), as an owned window's owner is not; the
+         * box is owned on Windows 95, while here its owner is kept apart. An
+         * unowned dialog's next window is told (Q28DLG, close).
          */
         bool restored = leaving != NULL && leaving->bits_saved;
+        bool told_moved = !restored || !user32_is_message_box(hwnd);
 
         user32_send(call, next, WM_QUERYNEWPALETTE, 0, 0, NULL);
         send_window_pos(call, next, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
@@ -528,7 +541,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
             }
         }
 
-        if (!restored) {
+        if (told_moved) {
             send_window_pos(call, next, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
         }
     }
@@ -563,6 +576,23 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     window = user32_window(hwnd);
     if (window == NULL) {
+        return;
+    }
+
+    /*
+     * A hidden window, as a dialog is when its first control is given the
+     * focus, is raised with nothing to draw: no palette, no paint and no
+     * WM_WINDOWPOSCHANGED (Q28DLG, modeless and modal_ok).
+     */
+    if (!window->visible) {
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+        tell_owner_behind(call, hwnd);
+        window = user32_window(hwnd);
+        if (window == NULL) {
+            return;
+        }
+        gui_window_raise(&state->windows, window);
+        gain_foreground(call, hwnd, previous, previous_tid, how);
         return;
     }
 
@@ -665,10 +695,12 @@ DWORD WINAPI u32_GetFocus(void)
  * The window that had the focus is told first, naming the new one, then the
  * new one, naming the old; NULL takes the focus from everything (Q13KEYS,
  * no_focus, kid, button). Only the caller's own windows can be given it.
- * An owned window, or one on it, that is not active is activated first
- * (Q24FIND, refocus); any other inactive top-level window is not
- * (PROVISIONAL). The answer is the window that had it,
- * if it was the caller's.
+ * An owned window, or one on it, that is not active is activated first,
+ * shown or not (Q24FIND, refocus; Q28DLG, modal_close); so is a shown
+ * unowned one, as the
+ * Calculator brings its Statistics box forward and goes back from it
+ * (PROVISIONAL: not measured). The answer is the window that had it, if it
+ * was the caller's.
  */
 DWORD WINAPI u32_SetFocus(DWORD hWnd)
 {
@@ -688,7 +720,8 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
 
         const GuiWindow *root = window != NULL ? gui_window_root(&state->windows, window) : NULL;
 
-        if (root != NULL && root->hwnd != state->active && root->owner_hwnd != 0) {
+        if (root != NULL && root->hwnd != state->active &&
+            (root->owner_hwnd != 0 || root->visible)) {
             user32_activate(&call, root->hwnd, WA_ACTIVE);
         }
         user32_set_focus(&call, hWnd);
@@ -768,9 +801,19 @@ static void show(const GuiCall *call, uint32_t hwnd)
     uint32_t shown_flags = shown != NULL && gui_window_depth(&state->windows, shown) == 0
                                ? SWP_SHOWN
                                : SWP_SHOWN & ~SWP_NOZORDER;
+    /*
+     * A window already active, as a dialog is once its first control took
+     * the focus, is shown with nothing to activate: an unowned one keeps its
+     * place too, while an owned one still puts its owner behind it (Q28DLG,
+     * modeless and modal_ok).
+     */
+    bool already_active = state->active == hwnd;
+    uint32_t quiet = already_active && shown != NULL && shown->owner_hwnd == 0
+                         ? SWP_NOACTIVATE | SWP_NOZORDER
+                         : 0;
 
     user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST);
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_FIRST | quiet);
 
     /*
      * The foreground window gives way before the palette is asked for when it
@@ -784,8 +827,10 @@ static void show(const GuiCall *call, uint32_t hwnd)
         lose_foreground(call, previous, hwnd);
     }
 
-    user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+    if (!already_active) {
+        user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
+    }
     tell_owner_behind(call, hwnd);
 
     GuiWindow *window = user32_window(hwnd);
@@ -813,10 +858,10 @@ static void show(const GuiCall *call, uint32_t hwnd)
         }
     }
 
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, shown_flags);
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, shown_flags | (quiet & SWP_NOACTIVATE));
 
     window = user32_window(hwnd);
-    if (window == NULL) {
+    if (window == NULL || window->size_told) {
         return;
     }
 
@@ -828,10 +873,13 @@ static void show(const GuiCall *call, uint32_t hwnd)
     user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
 }
 
-static void hide(const GuiCall *call, uint32_t hwnd)
+static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t changing,
+                      uint32_t changed)
 {
-    user32_send(call, hwnd, WM_SHOWWINDOW, FALSE, 0, NULL);
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_HIDING);
+    if (tell) {
+        user32_send(call, hwnd, WM_SHOWWINDOW, FALSE, 0, NULL);
+    }
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, changing);
 
     GuiWindow *window = user32_window(hwnd);
 
@@ -845,8 +893,30 @@ static void hide(const GuiCall *call, uint32_t hwnd)
     if (was_shown && !user32_restore_bits(window)) {
         user32_uncover(call, window->window, hwnd);
     }
-    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_HIDDEN);
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, changed);
     hand_on_foreground(call, hwnd);
+}
+
+static void hide(const GuiCall *call, uint32_t hwnd)
+{
+    hide_with(call, hwnd, true, SWP_HIDING, SWP_HIDDEN);
+}
+
+/*
+ * EndDialog's SetWindowPos (Q28DLG, modal_ok). A window not shown yet is
+ * still asked, and nothing else (Q28DLG, modal_init).
+ */
+void user32_hide_quietly(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->visible) {
+        hide_with(call, hwnd, false, SWP_HIDING | SWP_NOACTIVATE | SWP_NOZORDER,
+                  SWP_HIDDEN | SWP_NOACTIVATE | SWP_NOZORDER);
+    } else if (window != NULL) {
+        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
+                        SWP_HIDING | SWP_NOACTIVATE | SWP_NOZORDER);
+    }
 }
 
 /*
@@ -1045,6 +1115,24 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 }
 
 /* A new child's size and place, then its parents' notice of it (Q10CHILD). */
+/* A top-level window's client size and place, told once. */
+static void tell_size(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    uint32_t size = pack(window->client.right - window->client.left,
+                         window->client.bottom - window->client.top);
+    uint32_t origin = pack(window->client.left, window->client.top);
+
+    window->size_told = true;
+    user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
+    user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
+}
+
 static void announce_child(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -1456,7 +1544,8 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     MINMAXINFO limits = gui_frame_minmax(window->style);
     RECT proposed = placed;
 
-    if (parent == NULL) {
+    /* Not to a pop-up that cannot be sized (Q28DLG, Q28B: none before WM_NCCREATE). */
+    if (parent == NULL && ((dwStyle & WS_THICKFRAME) != 0 || (dwStyle & WS_POPUP) == 0)) {
         user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
     }
 
@@ -1481,6 +1570,8 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
 
     if (user32_window(hwnd) != NULL && parent != NULL) {
         announce_child(call, hwnd);
+    } else if (user32_window(hwnd) != NULL && (dwStyle & WS_POPUP) != 0) {
+        tell_size(call, hwnd);
     }
 
     if (user32_window(hwnd) != NULL && (dwStyle & WS_VISIBLE) != 0) {

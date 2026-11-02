@@ -43,7 +43,7 @@ extern "C" {
 #define SYSDLL_IMAGE_THUNKED 0xFFFFFFFFU
 
 /* Bounds the sort's scratch array, which lives on the stack. */
-#define SYSDLL_IMAGE_MAX_EXPORTS 128U
+#define SYSDLL_IMAGE_MAX_EXPORTS 192U
 
 typedef enum
 {

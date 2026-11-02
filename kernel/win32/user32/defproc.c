@@ -104,15 +104,16 @@ static uint32_t on_ncactivate(const GuiCall *call, GuiWindow *window, uint32_t h
 }
 
 /* The class brush, when it names a colour, over what the DC may draw on. */
-static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint32_t hdc)
+bool user32_erase_with(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t brush)
 {
+    const GuiWindow *window = user32_window(hwnd);
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
     GfxColor color;
 
-    if (dc == NULL || dc->owner_tid != call->context.tid ||
-        !user32_brush_color(window->background, &color)) {
-        return FALSE;
+    if (window == NULL || dc == NULL || dc->owner_tid != call->context.tid ||
+        !user32_brush_color(brush, &color)) {
+        return false;
     }
 
     if (surface != NULL) {
@@ -124,7 +125,12 @@ static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint
         user32_draw_end();
     }
 
-    return TRUE;
+    return true;
+}
+
+static uint32_t on_erasebkgnd(const GuiCall *call, const GuiWindow *window, uint32_t hdc)
+{
+    return user32_erase_with(call, window->hwnd, hdc, window->background) ? TRUE : FALSE;
 }
 
 static void on_paint(const GuiCall *call, uint32_t hwnd)

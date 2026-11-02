@@ -384,6 +384,16 @@ static void wait_message(GuiCall *call, GuiQueue *queue, const GuiFilter *filter
     }
 }
 
+bool user32_take_message(GuiCall *call, MSG *message_out)
+{
+    GuiFilter filter = {0, 0, 0};
+    GuiQueue *queue = caller_queue(call, true);
+    bool timed;
+    uint32_t due = 0;
+
+    return queue != NULL && look(call, queue, &filter, true, message_out, &timed, &due);
+}
+
 bool user32_get_message(GuiCall *call, MSG *message_out)
 {
     GuiFilter filter = {0, 0, 0};

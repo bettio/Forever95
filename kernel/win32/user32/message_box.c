@@ -129,6 +129,11 @@ static MessageBoxState *state_of(uint32_t box)
     return NULL;
 }
 
+bool user32_is_message_box(uint32_t hwnd)
+{
+    return hwnd != 0 && state_of(hwnd) != NULL;
+}
+
 static const char *button_text(uint32_t id)
 {
     switch (id) {
@@ -467,10 +472,15 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
             user32_post_quit(call, message.wParam);
             break;
         }
-        if (user32_dialog_key(call, box, &message, 0) == 1U) {
+        /* What the box hands back to dispatch it has already translated. */
+        uint32_t taken = user32_dialog_key(call, box, &message, 0);
+
+        if (taken == 1U) {
             continue;
         }
-        (void) user32_translate(call, &message);
+        if (taken == 0U) {
+            (void) user32_translate(call, &message);
+        }
         (void) user32_dispatch(call, &message);
     }
 

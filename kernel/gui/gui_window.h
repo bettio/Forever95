@@ -34,6 +34,12 @@ extern "C" {
  */
 #define GUI_WINDOW_CAPACITY 64U
 #define GUI_WINDOW_TITLE_SIZE 128U
+/* GuiWindow.dialog_flags: made from a template, ended, run modally, its owner disabled for it. */
+#define GUI_DIALOG_MANAGED 0x1U
+#define GUI_DIALOG_ENDED 0x2U
+#define GUI_DIALOG_MODAL 0x4U
+#define GUI_DIALOG_OWNER_DISABLED 0x8U
+
 /* The most extra bytes a window keeps; a dialog's DLGWINDOWEXTRA, 30, fits. */
 #define GUI_WINDOW_EXTRA_SIZE 32U
 
@@ -79,6 +85,17 @@ typedef struct GuiWindow
     int32_t dialog_base_x;
     int32_t dialog_base_y;
     /*
+     * What the dialog manager keeps about a dialog it made (GUI_DIALOG_*), the
+     * result EndDialog gave, the id DM_SETDEFID gave (0 while none did), the
+     * control that had the focus when the dialog last lost it, and the font
+     * its controls were told.
+     */
+    uint32_t dialog_flags;
+    uint32_t dialog_result;
+    uint32_t dialog_default_id;
+    uint32_t dialog_focus;
+    uint32_t dialog_font;
+    /*
      * What a system class's procedure keeps about the window: a button's BST_*
      * state.
      */
@@ -91,6 +108,8 @@ typedef struct GuiWindow
     bool visible;
     /* Whether its caption is drawn active: what WM_NCACTIVATE last said. */
     bool active;
+    /* A pop-up is told WM_SIZE and WM_MOVE as it is made, not when first shown (Q28DLG, Q28B). */
+    bool size_told;
     bool destroying;
     /* The update region, in client coordinates, as its bounding box. */
     RECT update;
