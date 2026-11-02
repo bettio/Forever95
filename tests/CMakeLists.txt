@@ -4499,9 +4499,13 @@ if(FOREVER95_GUI)
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
             "fb2bbb1f54a7c10e7d052cab9055eb79e0ffe10e653f50dc6398e9b651731667")
-        foreach(calc_test IN ITEMS click keys menu keys_menu)
-            if(calc_test STREQUAL "menu")
-                set(calc_expect "GUI_TOP_WINDOW: title=Calculator")
+        foreach(calc_test IN ITEMS click keys menu keys_menu scientific)
+            set(calc_suite gui.calc)
+            if(calc_test STREQUAL "menu" OR calc_test STREQUAL "scientific")
+                # Typed queued behind the switch: they reach the Scientific
+                # view's own display.
+                set(calc_suite gui.calc_scientific)
+                set(calc_expect "GUI_CHILD_TEXT: id=0000019D text= 42.")
             elseif(calc_test STREQUAL "click")
                 set(calc_expect "GUI_CHILD_TEXT: id=0000019E text= 42."
                     "GUI_FRAME_HASH: scene=calc fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CALC_SHA256}")
@@ -4510,7 +4514,7 @@ if(FOREVER95_GUI)
             endif()
             forever95_add_qemu_test(
                 NAME gui.calc_${calc_test}
-                SUITE gui.calc
+                SUITE ${calc_suite}
                 DIRECT
                 APP "${FOREVER95_CALC_EXE}"
                 INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_${calc_test}.script"
@@ -4549,11 +4553,11 @@ if(FOREVER95_GUI)
         # opened, given two numbers with Dat, brought forward again with Sta
         # (SetFocus on an inactive window activates it), and closed by its close
         # box (WM_CLOSE, which its procedure answers by destroying it).
-        # The display is not held: digits queued whole behind View >
-        # Scientific do not reach it (found here, not this group's).
+        # Between the Dat clicks 7 and 2 are typed, and Ave shows the
+        # average of 0, 7 and 2 on the Scientific view's display.
         forever95_add_qemu_test(
             NAME gui.calc_stats
-            SUITE gui.calc
+            SUITE gui.calc_scientific
             DIRECT
             APP "${FOREVER95_CALC_EXE}"
             INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_stats.script"
@@ -4562,6 +4566,7 @@ if(FOREVER95_GUI)
             EXPECT
                 "INPUT_READY:"
                 "GUI_TOP_WINDOW: title=Calculator"
+                "GUI_CHILD_TEXT: id=0000019D text= 3."
                 "CHECK: click_program_exited PASS"
                 "APP_EXIT: 0"
                 "CHECK: gui_released PASS"

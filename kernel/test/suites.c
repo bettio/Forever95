@@ -211,6 +211,13 @@
 #define GUI_CALC_SCENE "calc"
 /* The Calculator's display, the STATIC it writes each number into. */
 #define CALC_DISPLAY_ID 0x019EU
+/*
+ * The Scientific view has a display of its own, which the Calculator writes
+ * instead once View > Scientific is chosen; the standard one keeps " 0.".
+ */
+#define GUI_CALC_SCIENTIFIC_SUITE "gui.calc_scientific"
+#define GUI_CALC_SCIENTIFIC_SCENE "calc_scientific"
+#define CALC_SCIENTIFIC_DISPLAY_ID 0x019DU
 #define GUI_NOTEPAD_SUITE "gui.notepad"
 #define GUI_NOTEPAD_SCREENDUMP_SUITE "gui.notepad_screendump"
 #define GUI_NOTEPAD_SCENE "notepad"
@@ -7425,6 +7432,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_CALC_SCENE, false, CALC_DISPLAY_ID);
     } else if (strcmp(name, GUI_CALC_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_CALC_SCENE, true, CALC_DISPLAY_ID);
+    } else if (strcmp(name, GUI_CALC_SCIENTIFIC_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_CALC_SCIENTIFIC_SCENE, false, CALC_SCIENTIFIC_DISPLAY_ID);
     } else if (strcmp(name, GUI_NOTEPAD_CALC_SUITE) == 0) {
         run_gui_notepad_calc_checks(context);
     } else if (strcmp(name, GUI_NOTEPAD_SUITE) == 0) {

@@ -1,7 +1,8 @@
 # Windows 95's Calculator's Statistics box, by the mouse from the middle of
 # the screen, 320,240, once View > Scientific is chosen by keys: Sta at
-# 31,174 opens the box; Dat at 31,310, twice, adds the display (which brings
-# the Calculator forward); Sta again brings the box back with SetFocus; its
+# 31,174 opens the box; Dat at 31,310 adds the display (which brings the
+# Calculator forward), then 7 and 2 are typed and added; Ave at 31,208
+# averages 0, 7 and 2; Sta again brings the box back with SetFocus; its
 # close box at 331,141 closes it.
 down alt
 tap v
@@ -11,8 +12,13 @@ move -289 -66
 click left
 move 0 136
 click left
+tap 7
 click left
-move 0 -136
+tap 2
+click left
+move 0 -102
+click left
+move 0 -34
 click left
 move 300 -33
 click left

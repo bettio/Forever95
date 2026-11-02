@@ -1,0 +1,12 @@
+# Windows 95's Calculator switched to Scientific by its menu keys, Alt+V S,
+# then 12 + 30 = queued behind the switch.
+down alt
+tap v
+up alt
+tap s
+tap 1
+tap 2
+tap kp_add
+tap 3
+tap 0
+tap ret
