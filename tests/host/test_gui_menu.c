@@ -436,6 +436,68 @@ static void test_built_menu(void)
                 gui_menu_destroy(&menus, menu) && gui_menu_find(&menus, menu) == NULL);
 }
 
+/*
+ * A menu a program builds and changes (Q29BASE menus): made empty and not
+ * "built", items put at a position or past the end, a popup item owning its
+ * menu, taken out with or without that menu, changed in place, and one
+ * default item at a time.
+ */
+static void test_program_menu(void)
+{
+    static GuiMenus menus;
+
+    gui_menus_init(&menus);
+
+    uint32_t bar = gui_menu_new(&menus, 7);
+    uint32_t file = gui_menu_new(&menus, 7);
+    uint32_t edit = gui_menu_new(&menus, 7);
+    GuiMenu *menu = gui_menu_find(&menus, bar);
+    GuiMenuPlace place;
+
+    host_expect("an empty menu of the program's", menu != NULL && menu->count == 0 && !menu->built);
+    host_expect("a popup item", gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, file, "&File") &&
+                                    menu->items[0].submenu == file &&
+                                    menu->items[0].flags == GUI_MF_POPUP && menu->items[0].id == 0);
+    host_expect("past the end is the end", gui_menu_insert(&menus, bar, 40, 0, 0x301, 0, "&Help") &&
+                                               menu->count == 2 && menu->items[1].id == 0x301);
+    host_expect("at a position, the rest move down",
+                gui_menu_insert(&menus, bar, 1, GUI_MF_POPUP, 0, edit, "&Edit") &&
+                    menu->items[1].submenu == edit && menu->items[2].id == 0x301);
+    host_expect("a popup must name a menu",
+                !gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, 0x12345, "x"));
+    host_expect("an end flag is not kept",
+                gui_menu_insert(&menus, file, 0, GUI_MF_END, 0x101, 0, "&New") &&
+                    gui_menu_state(&menus, file, 0x101, 0) == 0);
+
+    host_expect("the Help item", gui_menu_locate(&menus, bar, 0x301, false, &place));
+    host_expect("changed in place",
+                gui_menu_modify(&menus, place, GUI_MF_GRAYED, 0x302, 0, "&About") &&
+                    menu->items[2].id == 0x302 && menu->items[2].flags == GUI_MF_GRAYED &&
+                    strcmp(menu->items[2].text, "&About") == 0);
+    host_expect("not to a popup of no menu",
+                !gui_menu_modify(&menus, place, GUI_MF_POPUP, 0, 0x12345, "x"));
+
+    gui_menu_insert(&menus, file, 1, 0, 0x102, 0, "&Open");
+    host_expect("the Open item", gui_menu_locate(&menus, file, 0x102, false, &place));
+    gui_menu_set_default(place);
+    host_expect("is the default", (gui_menu_state(&menus, file, 0x102, 0) & GUI_MF_DEFAULT) != 0);
+    host_expect("New", gui_menu_locate(&menus, file, 0, true, &place));
+    gui_menu_set_default(place);
+    host_expect("one default at a time",
+                (gui_menu_state(&menus, file, 0x101, 0) & GUI_MF_DEFAULT) != 0 &&
+                    (gui_menu_state(&menus, file, 0x102, 0) & GUI_MF_DEFAULT) == 0);
+
+    host_expect("the Edit item", gui_menu_locate(&menus, bar, 1, true, &place));
+    gui_menu_take_out(&menus, place, true);
+    host_expect("deleted with its menu", menu->count == 2 && menu->items[1].id == 0x302 &&
+                                             gui_menu_find(&menus, edit) == NULL);
+    host_expect("the File item", gui_menu_locate(&menus, bar, 0, true, &place));
+    gui_menu_take_out(&menus, place, false);
+    host_expect("removed, its menu kept", menu->count == 1 && gui_menu_find(&menus, file) != NULL);
+    host_expect("which goes on its own",
+                gui_menu_destroy(&menus, file) && gui_menu_destroy(&menus, bar));
+}
+
 /* The system menu as Q27KMENU read it: closed, opened restored, opened maximized. */
 static void test_system_menu(void)
 {
@@ -505,6 +567,7 @@ static void test_system_menu(void)
 void test_gui_menu(void)
 {
     test_built_menu();
+    test_program_menu();
     test_system_menu();
 
     static Image image;

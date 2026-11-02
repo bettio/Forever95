@@ -173,4 +173,24 @@ void test_codepage(void)
 
     host_expect("an unsupported page maps nothing above ASCII",
                 !codepage_from_unicode(932, 0x00E9, &byte) && byte == 0x5A);
+
+    /* CharLowerA's bytes in Q29BASE: Q, É and Þ go down, × has no pair, Ÿ is ÿ's. */
+    host_expect("lower: Q", codepage_lower_1252('Q') == 'q');
+    host_expect("lower: E acute", codepage_lower_1252(0xC9) == 0xE9);
+    host_expect("lower: thorn", codepage_lower_1252(0xDE) == 0xFE);
+    host_expect("lower: times stays", codepage_lower_1252(0xD7) == 0xD7);
+    host_expect("lower: Y diaeresis", codepage_lower_1252(0x9F) == 0xFF);
+    host_expect("lower: S caron", codepage_lower_1252(0x8A) == 0x9A);
+
+    bool pairs = true;
+
+    for (uint32_t value = 0; value < 256; value++) {
+        uint8_t small = (uint8_t) value;
+        uint8_t capital = codepage_upper_1252(small);
+
+        if (capital != small && codepage_lower_1252(capital) != small) {
+            pairs = false;
+        }
+    }
+    host_expect("lower undoes upper for every pair", pairs);
 }

@@ -137,3 +137,15 @@ uint8_t codepage_upper_1252(uint8_t byte)
 
     return byte == 0xFF ? 0x9F : byte;
 }
+
+uint8_t codepage_lower_1252(uint8_t byte)
+{
+    if ((byte >= 'A' && byte <= 'Z') || (byte >= 0xC0 && byte <= 0xDE && byte != 0xD7)) {
+        return (uint8_t) (byte + 0x20);
+    }
+    if (byte == 0x8A || byte == 0x8C || byte == 0x8E) {
+        return (uint8_t) (byte + 0x10);
+    }
+
+    return byte == 0x9F ? 0xFF : byte;
+}

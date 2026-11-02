@@ -194,6 +194,27 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
     }
 }
 
+/* An item's text, cut to fit; none leaves it empty. */
+static void set_text(GuiMenuItem *item, const char *text)
+{
+    if (text == NULL) {
+        return;
+    }
+
+    size_t length = strlen(text);
+
+    if (length > sizeof(item->text) - 1) {
+        length = sizeof(item->text) - 1;
+    }
+    memcpy(item->text, text, length);
+    item->text[length] = '\0';
+}
+
+uint32_t gui_menu_new(GuiMenus *menus, uint32_t owner_pid)
+{
+    return new_menu(menus, owner_pid);
+}
+
 uint32_t gui_menu_create(GuiMenus *menus, uint32_t owner_pid)
 {
     uint32_t handle = new_menu(menus, owner_pid);
@@ -220,16 +241,80 @@ bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t 
     memset(item, 0, sizeof(*item));
     item->flags = flags & ~(GUI_MF_POPUP | GUI_MF_END);
     item->id = id;
-    if (text != NULL) {
-        size_t length = strlen(text);
-
-        if (length > sizeof(item->text) - 1) {
-            length = sizeof(item->text) - 1;
-        }
-        memcpy(item->text, text, length);
-    }
+    set_text(item, text);
 
     return true;
+}
+
+bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32_t flags,
+                     uint16_t id, uint32_t submenu, const char *text)
+{
+    GuiMenu *menu = gui_menu_find(menus, handle);
+    bool popup = (flags & GUI_MF_POPUP) != 0;
+
+    if (menu == NULL || menu->count == GUI_MENU_ITEMS ||
+        (popup && gui_menu_find(menus, submenu) == NULL)) {
+        return false;
+    }
+    if (position > menu->count) {
+        position = menu->count;
+    }
+
+    memmove(&menu->items[position + 1], &menu->items[position],
+            (menu->count - position) * sizeof(menu->items[0]));
+    menu->count++;
+
+    GuiMenuItem *item = &menu->items[position];
+
+    memset(item, 0, sizeof(*item));
+    item->flags = flags & ~GUI_MF_END;
+    item->id = popup ? 0 : id;
+    item->submenu = popup ? submenu : 0;
+    set_text(item, text);
+
+    return true;
+}
+
+void gui_menu_take_out(GuiMenus *menus, GuiMenuPlace place, bool destroy)
+{
+    GuiMenu *menu = place.menu;
+    uint32_t submenu = menu->items[place.position].submenu;
+
+    memmove(&menu->items[place.position], &menu->items[place.position + 1],
+            (menu->count - place.position - 1) * sizeof(menu->items[0]));
+    menu->count--;
+
+    if (destroy && submenu != 0) {
+        gui_menu_destroy(menus, submenu);
+    }
+}
+
+bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16_t id,
+                     uint32_t submenu, const char *text)
+{
+    bool popup = (flags & GUI_MF_POPUP) != 0;
+
+    if (popup && gui_menu_find(menus, submenu) == NULL) {
+        return false;
+    }
+
+    GuiMenuItem *item = &place.menu->items[place.position];
+
+    memset(item, 0, sizeof(*item));
+    item->flags = flags & ~GUI_MF_END;
+    item->id = popup ? 0 : id;
+    item->submenu = popup ? submenu : 0;
+    set_text(item, text);
+
+    return true;
+}
+
+void gui_menu_set_default(GuiMenuPlace place)
+{
+    for (uint32_t index = 0; index < place.menu->count; index++) {
+        place.menu->items[index].flags &= ~GUI_MF_DEFAULT;
+    }
+    place.menu->items[place.position].flags |= GUI_MF_DEFAULT;
 }
 
 uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size)

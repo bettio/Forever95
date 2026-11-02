@@ -252,6 +252,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_scrollbar.c
         kernel/gui/gui_window.c
         kernel/gui/gui_atom.c
+        kernel/gui/gui_prop.c
         kernel/gui/gui_clipboard.c
         kernel/gui/gui_text.c
         kernel/gui/gui_listbox.c

@@ -111,6 +111,12 @@ void gui_menus_init(GuiMenus *menus);
 uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size);
 
 /**
+ * @brief An empty menu a program makes itself (CreateMenu, CreatePopupMenu)
+ * @return Its handle, or 0 when every menu is in use
+ */
+uint32_t gui_menu_new(GuiMenus *menus, uint32_t owner_pid);
+
+/**
  * @brief An empty popup menu of the window system's own, for @p owner_pid
  *
  * @return Its handle, or 0 when every menu is in use
@@ -127,6 +133,39 @@ uint32_t gui_menu_create(GuiMenus *menus, uint32_t owner_pid);
  */
 bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t id,
                      const char *text);
+
+/**
+ * @brief Put an item at @p position, or at the end when that is past it
+ *
+ * A command, a separator (GUI_MF_SEPARATOR), or with GUI_MF_POPUP an item
+ * that opens the existing menu @p submenu, which it then owns as a
+ * template's popup items do. The text is cut to fit.
+ * @return false when either handle names no menu or the menu is full
+ */
+bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32_t flags,
+                     uint16_t id, uint32_t submenu, const char *text);
+
+/**
+ * @brief Take the item at @p place out of its menu
+ *
+ * With @p destroy the menu a popup item opens is destroyed as well
+ * (DeleteMenu); without, it outlives the item (RemoveMenu).
+ */
+void gui_menu_take_out(GuiMenus *menus, GuiMenuPlace place, bool destroy);
+
+/**
+ * @brief Give the item at @p place new flags, id, popup and text
+ *
+ * The menu the item opened before is left alone, as ModifyMenu leaves it.
+ * @return false when GUI_MF_POPUP names no menu
+ */
+bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16_t id,
+                     uint32_t submenu, const char *text);
+
+/**
+ * @brief Make the item at @p place the only GUI_MF_DEFAULT one of its menu
+ */
+void gui_menu_set_default(GuiMenuPlace place);
 
 /**
  * @brief The menu a handle names, or NULL

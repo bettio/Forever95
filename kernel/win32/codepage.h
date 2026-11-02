@@ -60,6 +60,13 @@ bool codepage_to_unicode(uint32_t code_page, uint8_t byte, uint16_t *character_o
  */
 uint8_t codepage_upper_1252(uint8_t byte);
 
+/**
+ * @brief The small letter a 1252 capital has, or the byte itself
+ *
+ * The same pairs as codepage_upper_1252, the other way (CharLowerA).
+ */
+uint8_t codepage_lower_1252(uint8_t byte);
+
 #ifdef __cplusplus
 }
 #endif
