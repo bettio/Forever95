@@ -198,6 +198,19 @@ where the loop left it. I have not explained that, and the conformance test
 does not hold it. A menu's pixels are the reference
 machine's font.
 
+## The dialog procedure probe (fifteenth capture)
+
+Q28DLG was built and run. Its binary, map and result join the ones above; every
+other rebuilt binary was again left out. All 89 automatic tests passed. The
+probe moves the pointer, clicks and presses keys itself, so the run was made
+with the host's pointer out of the guest's window and no typing.
+
+One line, `|r=1` after `modal_init`'s INITDIALOG, has no head: EndDialog
+called inside WM_INITDIALOG sent its own messages while the probe was
+building that line. `closed|alive=` is IsWindow's answer, which on Windows 95
+is not 1 but a value of its own. The list box's pixels are the reference
+machine's font.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
