@@ -223,6 +223,22 @@ reference machine has a taskbar. `after=other` and ACTIVATEAPP's `l=tid` name
 the console the suite runs from; the class atom and the popup handle in `mii`
 are that machine's. The menu bar's pixels are its font.
 
+Q30DRAW and Q31DLGX were built and run. Their binaries, maps and results join
+the ones above; every other rebuilt binary was again left out. All 92 automatic
+tests passed.
+
+The reference machine's screen has 16 colours, so an inverted button face
+reads 808080 there (`G`) and an inverted blue olive (`o`). Its dialogs of the
+system class sit on a multiple of 8 pixels across (56 where they would be at
+59), and its taskbar takes the bottom 28 rows: the work area is 640x452, and
+window s shows 109 rows of its 123, so a scroll's uncovered strip and what
+follows stop above the taskbar. `after=other` and ACTIVATEAPP's `l=tid` name
+the console the suite runs from, which also covered window m while it sat at
+the bottom of the order (small_cursor). DrawFocusRect's answer (1550),
+SPI_GETICONTITLELOGFONT's (400) and SetCursorPos's (3) are values of their
+own; the handles, the brushes' handles and the registered format's atoms are
+that machine's.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
