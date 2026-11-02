@@ -121,7 +121,8 @@ static ExportLayout layout_exports(const SysDllImage *dll)
 
 static void write_exports(const SysDllImage *dll, uint8_t *image, const ExportLayout *layout)
 {
-    uint16_t ids[SYSDLL_IMAGE_MAX_EXPORTS];
+    /* Too big for the kernel's stack at this many names; images are built one at a time. */
+    static uint16_t ids[SYSDLL_IMAGE_MAX_EXPORTS];
     uint32_t directory = layout->directory;
     uint32_t count = dll->count;
 

@@ -53,6 +53,8 @@ typedef struct GuiDc
     uint32_t font;
     int32_t position_x;
     int32_t position_y;
+    /* A paint DC hid its window's caret, which EndPaint shows again. */
+    bool caret_hidden;
 } GuiDc;
 
 typedef struct GuiDcs

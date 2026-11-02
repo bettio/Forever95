@@ -74,8 +74,8 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
  * It is a fixed-pitch face, so TMPF_FIXED_PITCH is clear, which is how
  * TEXTMETRIC says fixed.
  */
-#define SYSTEM_FONT_HEIGHT 16
-#define SYSTEM_FONT_ASCENT 13
+#define SYSTEM_FONT_HEIGHT GDI32_SYSTEM_FONT_HEIGHT
+#define SYSTEM_FONT_ASCENT GDI32_SYSTEM_FONT_ASCENT
 BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 {
     GuiCall call;
@@ -111,7 +111,11 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
     return answered;
 }
 
-/* Every cell is the same width, so a string's extent is its length in cells. */
+/*
+ * Every cell is the same width, so a string's extent is its length in cells;
+ * its height is the font's, as GetTextMetricsA tells it (Q06METR: 16 for the
+ * System font, where Spleen draws 12).
+ */
 BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
 {
     GuiCall call;
@@ -123,7 +127,7 @@ BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbStri
 
     if (gdi32_own_dc(&call, hdc) != NULL && cbString >= 0) {
         const GfxFont *font = gfx_font_system();
-        SIZE size = {cbString * font->width, font->height};
+        SIZE size = {cbString * font->width, SYSTEM_FONT_HEIGHT};
 
         answered = process_copy_out(lpSize, &size, sizeof(size)) ? TRUE : FALSE;
     }

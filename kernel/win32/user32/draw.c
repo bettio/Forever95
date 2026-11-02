@@ -10,10 +10,12 @@
 #include "font.h"
 #include "gdi32.h"
 #include "gdi32_internal.h"
+#include "gui_draw_text.h"
 #include "gui_edge.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
 #include "gui_paint.h"
+#include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
 
@@ -235,4 +237,276 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
     }
 
     return ((uint32_t) TABBED_TEXT_HEIGHT << 16) | ((uint32_t) (x - X) & 0xFFFFU);
+}
+
+/* DrawTextA's text and what it is laid out as, one call at a time, off the kernel's stack. */
+static char draw_text_in[GUI_DRAW_TEXT_SIZE + 1];
+static GuiDrawText draw_text_laid;
+
+/* The system font draws every character one cell wide. */
+static int32_t system_width(const char *text, uint32_t length, void *context)
+{
+    (void) text;
+    (void) context;
+    return (int32_t) length * (int32_t) gfx_font_system()->width;
+}
+
+/*
+ * DrawTextA's text: @p count bytes, or up to the NUL when it is negative, as
+ * far as GUI_DRAW_TEXT_SIZE (PROVISIONAL). A string that cannot be read is no
+ * text at all.
+ */
+static bool draw_text_copy_in(const char *text, LONG count, uint32_t *length_out)
+{
+    if (count >= 0) {
+        uint32_t length =
+            (uint32_t) count > GUI_DRAW_TEXT_SIZE ? GUI_DRAW_TEXT_SIZE : (uint32_t) count;
+
+        *length_out = length;
+        return length == 0 || process_copy_in(draw_text_in, text, length);
+    }
+
+    user_access_result_t read = process_user_string(draw_text_in, sizeof(draw_text_in), text);
+
+    if (read == UserAccessTooLong) {
+        *length_out = GUI_DRAW_TEXT_SIZE;
+        return process_copy_in(draw_text_in, text, GUI_DRAW_TEXT_SIZE);
+    }
+    *length_out = read == UserAccessOk ? (uint32_t) strlen(draw_text_in) : 0;
+
+    return read == UserAccessOk;
+}
+
+/* What DrawTextA laid out, drawn into the DC's visible part, clipped to @p limit. */
+static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect, RECT limit)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+    const GfxColor *background =
+        dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
+    const GfxFont *font = gfx_font_system();
+
+    if (surface == NULL || !user32_dc_visible(dc, limit, &visible)) {
+        return;
+    }
+
+    user32_draw_begin(&visible);
+    for (uint32_t index = 0; index < laid->line_count; index++) {
+        const GuiDrawTextLine *line = &laid->lines[index];
+        int32_t x = dc->origin_x + rect.left + line->x;
+        int32_t y = dc->origin_y + rect.top + line->y;
+
+        for (uint32_t run = 0; run < line->run_count; run++) {
+            const GuiDrawTextRun *piece = &laid->runs[line->first_run + run];
+
+            gui_paint_text(surface, &visible, x + piece->x, y, laid->shown + piece->start,
+                           piece->length, dc->text_color, background);
+        }
+        if (line->underline_width > 0) {
+            int32_t top = y + (int32_t) font->ascent + 1;
+            RECT under = {x + line->underline_x, top, x + line->underline_x + line->underline_width,
+                          top + 1};
+
+            gui_paint_fill(surface, &visible, under, dc->text_color);
+        }
+    }
+    user32_draw_end();
+}
+
+/*
+ * Tabs stop every eight of the System font's own average width, 8 pixels,
+ * which is wider than the 7 its tmAveCharWidth says (Q30DRAW, tab and
+ * tabstop: 64 pixels a tab, 32 for DT_TABSTOP's 4).
+ */
+#define DRAW_TEXT_TAB_UNIT 8
+
+/*
+ * DrawTextA: the text laid out by gui_draw_text in the system font's widths
+ * and Windows 95's line height, drawn in the DC's colours and clipped to the
+ * rectangle unless DT_NOCLIP; DT_CALCRECT draws nothing and gives the
+ * rectangle back, and DT_MODIFYSTRING the text an ellipsis left.
+ */
+LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect, DWORD uFormat)
+{
+    GuiCall call;
+    LONG answer = 0;
+    RECT rect;
+    uint32_t length = 0;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hDC);
+    uint32_t flags = gui_draw_text_flags(uFormat);
+
+    /* A count of 0 is answered 1 before anything is looked at (Q30DRAW, count0). */
+    if (nCount == 0) {
+        answer = dc != NULL ? 1 : 0;
+    } else if (dc != NULL && process_copy_in(&rect, lpRect, sizeof(rect)) &&
+               draw_text_copy_in(lpString, nCount, &length)) {
+        GuiTextMetrics metrics = {system_width, NULL, GDI32_SYSTEM_FONT_HEIGHT, 0,
+                                  DRAW_TEXT_TAB_UNIT};
+
+        gui_draw_text_layout(draw_text_in, length, uFormat, rect, &metrics, &draw_text_laid);
+        answer = draw_text_laid.answer;
+        if ((flags & GUI_DT_CALCRECT) != 0) {
+            (void) process_copy_out(lpRect, &draw_text_laid.calc, sizeof(draw_text_laid.calc));
+        } else {
+            RECT screen = {dc->origin_x + rect.left, dc->origin_y + rect.top,
+                           dc->origin_x + rect.right, dc->origin_y + rect.bottom};
+
+            draw_text_lines(dc, &draw_text_laid, rect,
+                            (flags & GUI_DT_NOCLIP) != 0 ? dc->clip
+                                                         : gui_rect_intersect(dc->clip, screen));
+        }
+        if ((flags & GUI_DT_MODIFYSTRING) != 0 && draw_text_laid.ellipsis) {
+            draw_text_laid.modified[draw_text_laid.modified_length] = '\0';
+            (void) process_copy_out((void *) (uintptr_t) lpString, draw_text_laid.modified,
+                                    draw_text_laid.modified_length + 1);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+typedef enum
+{
+    OutlineFocus,
+    OutlineFrame,
+    OutlineInvert
+} outline_kind_t;
+
+/* A PatBlt's rectangle: a negative width or height counts back from x or y. */
+static RECT pat_rect(int32_t x, int32_t y, int32_t width, int32_t height)
+{
+    RECT rect = {x, y, x + width, y + height};
+
+    if (width < 0) {
+        rect.left = x + width;
+        rect.right = x;
+    }
+    if (height < 0) {
+        rect.top = y + height;
+        rect.bottom = y;
+    }
+
+    return rect;
+}
+
+/*
+ * The pieces Windows 95 draws an outline as (Q30DRAW, fig_focus, fig_frame,
+ * fig_invert): a focus rectangle and a frame are four PatBlts, the top and
+ * bottom rows whole and the sides between them, so a rectangle one pixel
+ * thin or flat draws its pieces over each other and an empty one draws its
+ * sides only; InvertRect is one PatBlt of the whole. A rectangle drawn
+ * backwards draws no outline at all, but is inverted all the same.
+ */
+static uint32_t outline_pieces(outline_kind_t kind, RECT area, RECT pieces[4])
+{
+    int32_t width = area.right - area.left;
+    int32_t height = area.bottom - area.top;
+
+    if (kind == OutlineInvert) {
+        pieces[0] = pat_rect(area.left, area.top, width, height);
+        return 1;
+    }
+    if (width < 0 || height < 0) {
+        return 0;
+    }
+
+    pieces[0] = pat_rect(area.left, area.top, width, 1);
+    pieces[1] = pat_rect(area.left, area.bottom - 1, width, 1);
+    pieces[2] = pat_rect(area.left, area.top + 1, 1, height - 2);
+    pieces[3] = pat_rect(area.right - 1, area.top + 1, 1, height - 2);
+
+    return 4;
+}
+
+/*
+ * One figure drawn into each visible piece of the DC's window, in screen
+ * coordinates. The focus rectangle's dots fall on the pixels whose x + y is
+ * odd counted from the DC's origin, wherever the window is on the screen
+ * (Q30DRAW, the _m and _p figures).
+ */
+static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxColor color)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+    RECT pieces[4];
+    uint32_t count = outline_pieces(kind, area, pieces);
+    uint32_t phase = ((uint32_t) (dc->origin_x + dc->origin_y) + 1U) & 1U;
+
+    if (surface == NULL || count == 0 || !user32_dc_visible(dc, dc->clip, &visible)) {
+        return;
+    }
+
+    user32_draw_begin(&visible);
+    for (uint32_t index = 0; index < visible.count; index++) {
+        RECT piece = visible.rects[index];
+        GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+
+        for (uint32_t at = 0; at < count; at++) {
+            GfxRect drawn =
+                gfx_rect(pieces[at].left, pieces[at].top, pieces[at].right, pieces[at].bottom);
+
+            if (kind == OutlineInvert) {
+                gfx_invert_rect(surface, &limit, drawn);
+            } else if (kind == OutlineFrame) {
+                gfx_fill_rect(surface, &limit, drawn, color);
+            } else {
+                gfx_invert_halftone(surface, &limit, drawn, phase);
+            }
+        }
+    }
+    user32_draw_end();
+}
+
+/*
+ * The three outlines a program draws with a rectangle and no pen: a focus
+ * rectangle inverts every other pixel of its edge, so drawing it again takes
+ * it away; FrameRect paints a one-pixel border in a brush; InvertRect
+ * inverts every pixel inside. FrameRect answers its brush, the one it
+ * selected back out, and refuses a system colour's index, which FillRect
+ * takes (Q30DRAW, sysindex).
+ */
+static LONG outline(DWORD hDC, const RECT *lprc, outline_kind_t kind, DWORD hbr)
+{
+    GuiCall call;
+    LONG drawn = 0;
+    RECT rect;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hDC);
+    GfxColor color = 0;
+    bool brush =
+        kind != OutlineFrame || (hbr > GUI_SYSTEM_COLORS && user32_brush_color(hbr, &color));
+
+    if (dc != NULL && brush && process_copy_in(&rect, lprc, sizeof(rect))) {
+        RECT area = {dc->origin_x + rect.left, dc->origin_y + rect.top, dc->origin_x + rect.right,
+                     dc->origin_y + rect.bottom};
+
+        outline_screen(dc, kind, area, color);
+        drawn = kind == OutlineFrame ? (LONG) hbr : 1;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+BOOL WINAPI u32_DrawFocusRect(DWORD hDC, const RECT *lprc)
+{
+    return outline(hDC, lprc, OutlineFocus, 0) != 0 ? TRUE : FALSE;
+}
+
+LONG WINAPI u32_FrameRect(DWORD hDC, const RECT *lprc, DWORD hbr)
+{
+    return outline(hDC, lprc, OutlineFrame, hbr);
+}
+
+BOOL WINAPI u32_InvertRect(DWORD hDC, const RECT *lprc)
+{
+    return outline(hDC, lprc, OutlineInvert, 0) != 0 ? TRUE : FALSE;
 }

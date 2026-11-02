@@ -451,6 +451,7 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     paint->hdc = dc->hdc;
     paint->fErase = erase_pending ? TRUE : FALSE;
     paint->rcPaint = painted;
+    dc->caret_hidden = user32_caret_hide_for_paint(hwnd);
 
     return dc->hdc;
 }
@@ -461,7 +462,13 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
     const GuiDc *dc = gui_dc_find(dcs, hdc);
 
     if (dc != NULL && dc->owner_tid == call->context.tid) {
+        uint32_t hwnd = dc->hwnd;
+        bool caret_hidden = dc->caret_hidden;
+
         gui_dc_free(dcs, hdc);
+        if (caret_hidden) {
+            user32_caret_show_after_paint(hwnd);
+        }
     }
 }
 

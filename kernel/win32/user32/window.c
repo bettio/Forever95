@@ -1091,6 +1091,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
     user32_clipboard_forget(hwnd);
+    user32_caret_forget(hwnd);
     gui_props_release_window(&state->props, hwnd);
     gui_window_free(&state->windows, hwnd);
 }
@@ -1750,6 +1751,8 @@ void user32_release_process(uint32_t pid)
     User32Desktop *state = user32_desktop();
     const GuiWindow *active = user32_window(state->active);
     const GuiWindow *focus = user32_window(state->focus);
+
+    user32_carets_release(pid);
 
     if (active != NULL && active->owner_pid == pid) {
         state->active = 0;

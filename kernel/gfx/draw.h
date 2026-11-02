@@ -84,11 +84,17 @@ void gfx_draw_vline(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t
 void gfx_frame_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color);
 
 /**
- * @brief Invert every other pixel of @p rect, those whose x + y is even
+ * @brief Invert every other pixel of @p rect, those whose x + y + @p phase is even
  *
- * A halftone XOR, as a drag outline is drawn: drawn twice, it is gone.
+ * A halftone XOR, as a drag outline is drawn: drawn twice, it is gone. The
+ * phase lets the pattern follow an origin other than the surface's.
  */
-void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect);
+void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t phase);
+
+/**
+ * @brief Invert every pixel of @p rect: drawn twice, it is gone
+ */
+void gfx_invert_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect);
 
 /**
  * @brief Copy what is in @p source to the same rectangle moved by dx, dy

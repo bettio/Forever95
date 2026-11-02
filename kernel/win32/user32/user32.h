@@ -194,7 +194,18 @@ extern "C" {
     X(DrawMenuBar)                                                                                 \
     X(IsMenu)                                                                                      \
     X(GetMenuItemInfoA)                                                                            \
-    X(SetMenuDefaultItem)
+    X(SetMenuDefaultItem)                                                                          \
+    X(DrawTextA)                                                                                   \
+    X(DrawFocusRect)                                                                               \
+    X(FrameRect)                                                                                   \
+    X(InvertRect)                                                                                  \
+    X(CreateCaret)                                                                                 \
+    X(DestroyCaret)                                                                                \
+    X(ShowCaret)                                                                                   \
+    X(HideCaret)                                                                                   \
+    X(SetCaretPos)                                                                                 \
+    X(GetCaretBlinkTime)                                                                           \
+    X(SetCaretBlinkTime)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -349,6 +360,18 @@ BOOL WINAPI u32_DrawMenuBar(DWORD hWnd);
 BOOL WINAPI u32_IsMenu(DWORD hMenu);
 BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MENUITEMINFOA *lpmii);
 BOOL WINAPI u32_SetMenuDefaultItem(DWORD hMenu, DWORD uItem, DWORD fByPos);
+LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect,
+                          DWORD uFormat);
+BOOL WINAPI u32_DrawFocusRect(DWORD hDC, const RECT *lprc);
+LONG WINAPI u32_FrameRect(DWORD hDC, const RECT *lprc, DWORD hbr);
+BOOL WINAPI u32_InvertRect(DWORD hDC, const RECT *lprc);
+BOOL WINAPI u32_CreateCaret(DWORD hWnd, DWORD hBitmap, LONG nWidth, LONG nHeight);
+BOOL WINAPI u32_DestroyCaret(void);
+BOOL WINAPI u32_ShowCaret(DWORD hWnd);
+BOOL WINAPI u32_HideCaret(DWORD hWnd);
+BOOL WINAPI u32_SetCaretPos(LONG X, LONG Y);
+DWORD WINAPI u32_GetCaretBlinkTime(void);
+BOOL WINAPI u32_SetCaretBlinkTime(DWORD uMSeconds);
 LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BOOL fRedraw);
 BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi);
 LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw);

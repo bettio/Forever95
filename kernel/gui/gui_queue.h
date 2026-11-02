@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_caret.h"
 #include "gui_window.h"
 #include "user32_abi.h"
 
@@ -89,6 +90,8 @@ typedef struct GuiQueue
     /* Where the pointer was and when, for the last message the thread retrieved. */
     POINT last_pt;
     uint32_t last_time;
+    /* Windows keeps one caret per message queue. */
+    GuiCaret caret;
 } GuiQueue;
 
 /* What GetMessageA's last three arguments ask for; all zero asks for anything. */

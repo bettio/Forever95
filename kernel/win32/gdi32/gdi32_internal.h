@@ -24,6 +24,15 @@ extern "C" {
 #define TA_LEFT_TOP 0U
 #define MM_TEXT 1
 
+/*
+ * The system font's height and ascent as GetTextMetricsA answers them:
+ * Windows 95's System font's (Q06METR), which programs space rows by and
+ * which a text's extent and DrawTextA's lines follow; Spleen's glyphs sit in
+ * the top of that cell.
+ */
+#define GDI32_SYSTEM_FONT_HEIGHT 16
+#define GDI32_SYSTEM_FONT_ASCENT 13
+
 /* A COLORREF (0x00BBGGRR) as a colour, and back. */
 GfxColor gdi32_color(DWORD colorref);
 DWORD gdi32_colorref(GfxColor color);

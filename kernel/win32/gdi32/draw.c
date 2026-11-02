@@ -166,7 +166,7 @@ DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
         GuiRegion visible;
 
         if (user32_dc_visible(dc, point, &visible) && visible.count != 0) {
-            user32_draw_begin(&visible);
+            user32_read_begin(&visible);
             colour = gdi32_colorref(gfx_surface_read(surface, (uint32_t) x, (uint32_t) y));
             user32_draw_end();
         }

@@ -205,7 +205,18 @@ extern "C" {
     X(DrawMenuBar, 4)                                                                              \
     X(IsMenu, 4)                                                                                   \
     X(GetMenuItemInfoA, 16)                                                                        \
-    X(SetMenuDefaultItem, 12)
+    X(SetMenuDefaultItem, 12)                                                                      \
+    X(DrawTextA, 20)                                                                               \
+    X(DrawFocusRect, 8)                                                                            \
+    X(FrameRect, 12)                                                                               \
+    X(InvertRect, 8)                                                                               \
+    X(CreateCaret, 16)                                                                             \
+    X(DestroyCaret, 0)                                                                             \
+    X(ShowCaret, 4)                                                                                \
+    X(HideCaret, 4)                                                                                \
+    X(SetCaretPos, 8)                                                                              \
+    X(GetCaretBlinkTime, 0)                                                                        \
+    X(SetCaretBlinkTime, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

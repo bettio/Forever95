@@ -318,7 +318,7 @@ static void test_halftone(void)
 
     reset();
     gfx_fill_rect(&surface, NULL, gfx_surface_bounds(&surface), COLOR);
-    gfx_invert_halftone(&surface, &clip, area);
+    gfx_invert_halftone(&surface, &clip, area, 0);
     for (int32_t y = 0; y < HEIGHT; y++) {
         for (int32_t x = 0; x < WIDTH; x++) {
             bool inverted = inside(area, x, y) && inside(clip, x, y) && (x + y) % 2 == 0;
@@ -329,7 +329,7 @@ static void test_halftone(void)
     }
     host_expect("the halftone inverts the even pixels inside the clip", right);
 
-    gfx_invert_halftone(&surface, &clip, area);
+    gfx_invert_halftone(&surface, &clip, area, 0);
     right = true;
     for (int32_t y = 0; y < HEIGHT; y++) {
         for (int32_t x = 0; x < WIDTH; x++) {
@@ -337,6 +337,54 @@ static void test_halftone(void)
         }
     }
     host_expect("the halftone drawn twice is gone", right);
+
+    gfx_invert_halftone(&surface, NULL, area, 1);
+    right = true;
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            bool inverted = inside(area, x, y) && (x + y) % 2 == 1;
+            GfxColor expected = inverted ? (COLOR ^ 0x00FFFFFFU) : COLOR;
+
+            right = right && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == expected;
+        }
+    }
+    host_expect("a phase of 1 inverts the odd pixels", right);
+}
+
+/* Every pixel inside both the rectangle and the clip is inverted, and again undoes it. */
+static void test_invert(void)
+{
+    GfxRect area = gfx_rect(2, 1, 9, 6);
+    GfxRect clip = gfx_rect(0, 0, 8, HEIGHT);
+    bool right = true;
+
+    reset();
+    gfx_fill_rect(&surface, NULL, gfx_surface_bounds(&surface), COLOR);
+    gfx_invert_rect(&surface, &clip, area);
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            bool inverted = inside(area, x, y) && inside(clip, x, y);
+            GfxColor expected = inverted ? (COLOR ^ 0x00FFFFFFU) : COLOR;
+
+            right = right && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == expected;
+        }
+    }
+    host_expect("an invert covers the rectangle inside the clip", right);
+
+    gfx_invert_rect(&surface, NULL, area);
+    gfx_invert_rect(&surface, NULL, gfx_rect(-3, -3, 2, 1));
+    gfx_invert_rect(&surface, NULL, gfx_rect(-3, -3, 2, 1));
+    right = true;
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            bool inverted = inside(area, x, y) && !inside(clip, x, y);
+            GfxColor expected = inverted ? (COLOR ^ 0x00FFFFFFU) : COLOR;
+
+            right = right && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == expected;
+        }
+    }
+    host_expect("inverted again, only what the clip kept out stays inverted", right);
+    host_expect("nothing written past the surface", storage[0 * STRIDE + WIDTH] == SENTINEL);
 }
 
 void test_gfx_draw(void)
@@ -350,4 +398,5 @@ void test_gfx_draw(void)
     test_overdraw();
     test_copy();
     test_halftone();
+    test_invert();
 }

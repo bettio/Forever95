@@ -20,7 +20,7 @@
  * reused in a boot, so a finished thread's queue can never be mistaken for
  * another's.
  */
-#define QUEUE_CAPACITY 16U
+#define QUEUE_CAPACITY USER32_QUEUE_CAPACITY
 
 /* The PIT's period, which timers are rounded up to. */
 #define MILLISECONDS_PER_TICK 10U
@@ -102,6 +102,25 @@ static GuiQueue *queue_of(uint32_t pid, uint32_t tid, bool create)
 static GuiQueue *caller_queue(const GuiCall *call, bool create)
 {
     return queue_of(call->context.pid, call->context.tid, create);
+}
+
+GuiCaret *user32_thread_caret(uint32_t pid, uint32_t tid, bool create, uint32_t *slot_out)
+{
+    GuiQueue *queue = queue_of(pid, tid, create);
+
+    if (queue == NULL) {
+        return NULL;
+    }
+    if (slot_out != NULL) {
+        *slot_out = (uint32_t) (queue - queues);
+    }
+
+    return &queue->caret;
+}
+
+GuiCaret *user32_caret_slot(uint32_t slot)
+{
+    return slot < QUEUE_CAPACITY && queues[slot].used ? &queues[slot].caret : NULL;
 }
 
 /* A thread waiting in GetMessageA for this queue runs again, to look. */
@@ -207,8 +226,19 @@ void user32_kill_window_timers(const GuiWindow *window)
     }
 }
 
+void user32_carets_release(uint32_t pid)
+{
+    for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
+        if (queues[index].used && queues[index].pid == pid) {
+            user32_caret_drop(index);
+            (void) gui_caret_destroy(&queues[index].caret);
+        }
+    }
+}
+
 void user32_release_queues(uint32_t pid)
 {
+    user32_carets_release(pid);
     for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
         if (queues[index].used && queues[index].pid == pid) {
             memset(&queues[index], 0, sizeof(queues[index]));

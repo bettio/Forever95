@@ -95,7 +95,7 @@ void gfx_frame_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxC
     gfx_draw_vline(surface, clip, rect.right - 1, rect.top + 1, rect.bottom - 1, color);
 }
 
-void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect)
+void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t phase)
 {
     GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
     if (clip != NULL) {
@@ -107,7 +107,26 @@ void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect)
     for (int32_t y = area.top; y < area.bottom; y++) {
         uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
 
-        for (int32_t x = area.left + ((area.left + y) & 1); x < area.right; x += 2) {
+        for (int32_t x = area.left + (int32_t) (((uint32_t) (area.left + y) + phase) & 1U);
+             x < area.right; x += 2) {
+            row[x] ^= mask;
+        }
+    }
+}
+
+void gfx_invert_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect)
+{
+    GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+    if (clip != NULL) {
+        area = gfx_rect_intersect(area, *clip);
+    }
+
+    uint32_t mask = gfx_surface_pack(surface, GFX_RGB(0xFF, 0xFF, 0xFF));
+
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+
+        for (int32_t x = area.left; x < area.right; x++) {
             row[x] ^= mask;
         }
     }

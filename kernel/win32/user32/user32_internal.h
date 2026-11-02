@@ -742,13 +742,60 @@ void user32_clipboard_forget(uint32_t hwnd);
  */
 void user32_clipboard_release_owner(uint32_t pid);
 
+/* How many threads can have a message queue, and so a caret, at once. */
+#define USER32_QUEUE_CAPACITY 16U
+
+/**
+ * @brief The caret of thread @p tid, its queue made first when @p create
+ *
+ * @param[out] slot_out Which of the USER32_QUEUE_CAPACITY queues holds it, or NULL
+ * @return NULL when the thread has no queue and none is made
+ */
+GuiCaret *user32_thread_caret(uint32_t pid, uint32_t tid, bool create, uint32_t *slot_out);
+
+/**
+ * @brief The caret of queue @p slot, or NULL when no thread has it
+ */
+GuiCaret *user32_caret_slot(uint32_t slot);
+
+/*
+ * A text box's caret, made, moved and taken away by the window that has the
+ * focus, through its thread's caret as a program's own calls would; the box
+ * makes it shown.
+ */
 void user32_caret_create(uint32_t owner, int32_t width, int32_t height);
 void user32_caret_destroy(uint32_t owner);
 void user32_caret_move(uint32_t owner, int32_t x, int32_t y);
-POINT user32_caret_position(void);
 
-/* Blink the caret if it is time, at a safe point. */
+/**
+ * @brief The caret on the screen again after its thread's caret changed in @p slot
+ *
+ * Never called inside a drawing: it is one of its own.
+ */
+void user32_caret_changed(uint32_t slot);
+
+/* A window that goes takes its thread's caret with it, if it had it; where it was is kept. */
+void user32_caret_forget(uint32_t hwnd);
+
+/* Every caret of a process's threads taken off the screen and away, before its queues go. */
+void user32_carets_release(uint32_t pid);
+
+/* Queue @p slot's caret taken off the screen, as its queue goes. */
+void user32_caret_drop(uint32_t slot);
+
+/* BeginPaint hides the caret of the window it paints, and EndPaint shows it again. */
+bool user32_caret_hide_for_paint(uint32_t hwnd);
+void user32_caret_show_after_paint(uint32_t hwnd);
+
+/* Blink every caret that is due, at a safe point. */
 void user32_caret_blink(void);
+
+/*
+ * The screen read under a region: the cursor and the drag outline are taken
+ * off as for a drawing, the carets left as they are, since they are pixels
+ * of the screen to a program that reads it (GetPixel).
+ */
+void user32_read_begin(const GuiRegion *region);
 
 /* Register BUTTON, STATIC and EDIT, with no owner. */
 void user32_register_system_classes(GuiClassTable *classes);
