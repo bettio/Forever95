@@ -163,7 +163,7 @@ function(forever95_add_w95t_test id expected_sha256)
             if(line MATCHES "\\|order\\|")
                 continue()
             endif()
-            string(REGEX REPLACE "^([^|]+\\|[^|]+\\|)[0-9]+\\|([SGDRP]\\|)" "\\1\\2" line
+            string(REGEX REPLACE "^([^|]+\\|[^|]+\\|)[0-9]+\\|([SGDRPX]\\|)" "\\1\\2" line
                 "${line}")
         endif()
 

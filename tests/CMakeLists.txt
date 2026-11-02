@@ -4545,6 +4545,28 @@ if(FOREVER95_GUI)
                 "CHECK: gui_released PASS"
                 "TEST_RESULT: PASS"
             REJECT ${FOREVER95_W95T_REJECT})
+        # The Statistics box, a dialog with its own procedure and a list box:
+        # opened, given two numbers with Dat, brought forward again with Sta
+        # (SetFocus on an inactive window activates it), and closed by its close
+        # box (WM_CLOSE, which its procedure answers by destroying it).
+        # The display is not held: digits queued whole behind View >
+        # Scientific do not reach it (found here, not this group's).
+        forever95_add_qemu_test(
+            NAME gui.calc_stats
+            SUITE gui.calc
+            DIRECT
+            APP "${FOREVER95_CALC_EXE}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/calc_stats.script"
+            TIMEOUT 30
+            LABELS "gui;input;calc"
+            EXPECT
+                "INPUT_READY:"
+                "GUI_TOP_WINDOW: title=Calculator"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 0"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
         # Edit > Copy and Edit > Paste through their accelerators: 42 goes onto
         # the clipboard, the display is cleared, and pasting types it again.
         forever95_add_qemu_test(
@@ -5244,6 +5266,36 @@ if(FOREVER95_GUI)
              "\\|QUERYNEWPALETTE\\|"
              "\\|kbd_size\\|[0-9]+\\|[SR]\\|(NCPAINT|GETTEXT|ERASEBKGND)\\|"
              "\\|(max_dump|nomenu)\\|[0-9]+\\|[GDR]\\|PAINT\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
+    # Dialog procedures, DefDlgProcA, DialogBoxParamA and the list box
+    # (Q28DLG). Left out, as in Q27KMENU: the reference machine's console in
+    # the foreground (a top window's after=, ACTIVATEAPP's thread, the first
+    # show) and its palette (WM_QUERYNEWPALETTE). An after= naming dialog b
+    # when it is past the probe's eight names is the same "other" on both
+    # sides, and kept. Replaced: handles Windows 95 gave that
+    # this one gives otherwise (the dialog's font; the controls and dialogs
+    # past the probe's eight names; WM_DELETEITEM's struct on the stack),
+    # IsWindow's non-1 TRUE, and the key lParam bit the reference keyboard
+    # set. The list box's pixel rows follow the font.
+    forever95_add_w95t_test(Q28DLG
+        "eb3bc4a0d7ba8792464db2584ab458b93a25ebb33a8190e6d40c2df7d95bed45"
+        UNINDEX
+        REPLACE "|a|after=other" "|a|after=null" "|b|after=other" "|b|after=null"
+                "|other|after=other" "|other|after=null"
+                "close|S|WINDOWPOSCHANGING|m|after=other" "close|S|WINDOWPOSCHANGING|m|after=null"
+                "close|S|WINDOWPOSCHANGED|m|after=other" "close|S|WINDOWPOSCHANGED|m|after=null"
+                "|l=tid" "|l=0"
+                "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
+                "SETFONT|a|w=0x0000010C" "SETFONT|a|w=0x00000110"
+                "|l=0x0063FA0E" "|l=0x0055FE90"
+                "alive=2178898984" "alive=1"
+                "INITDIALOG|b|w=0x000004F8" "INITDIALOG|b|w=0x000002AA"
+                "INITDIALOG|other|w=0x00000508" "INITDIALOG|other|w=0x000002BA"
+                "INITDIALOG|other|w=0x00000518" "INITDIALOG|other|w=0x000002CA"
+                "|l=0x00000514" "|l=0x000002C6"
+        SKIP "\\|(create|show)\\|" "\\|px\\|" "\\|pxq\\|" "\\|QUERYNEWPALETTE\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 

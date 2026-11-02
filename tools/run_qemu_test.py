@@ -332,7 +332,7 @@ STDOUT_PREFIX = "APP_STDOUT: "
 
 
 PROBE_ORDER = re.compile(r"\|order\|")
-PROBE_INDEX = re.compile(r"^([^|]+\|[^|]+\|)[0-9]+\|([SGDRP]\|)")
+PROBE_INDEX = re.compile(r"^([^|]+\|[^|]+\|)[0-9]+\|([SGDRPX]\|)")
 
 
 def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="program",
