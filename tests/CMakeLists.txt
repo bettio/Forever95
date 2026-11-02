@@ -161,6 +161,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_clipboard.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_text.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_text.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_listbox.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_listbox.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
@@ -206,7 +208,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_clipboard gui_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_clipboard gui_text gui_listbox file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape sha256 gfx_hash gfx_text gfx_cursor gfx_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave

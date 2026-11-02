@@ -51,6 +51,7 @@ static const Suite suites[] = {
     {"gui_clipboard", test_gui_clipboard},
     {"file_title", test_file_title},
     {"gui_text", test_gui_text},
+    {"gui_listbox", test_gui_listbox},
     {"gui_scrollbar", test_gui_scrollbar},
     {"char_device", test_char_device},
     {"reloc", test_reloc},
