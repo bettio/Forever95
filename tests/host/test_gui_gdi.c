@@ -201,6 +201,14 @@ static void test_describe(void)
     host_expect_u32("the palette is not described",
                     gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), out), 0);
     host_expect_u32("nor is nothing", gui_gdi_describe(&objects, 0x1234, out), 0);
+    host_expect_u32("the scroll bars' halftone is a LOGBRUSH",
+                    gui_gdi_describe(&objects, GUI_HALFTONE_BRUSH, out), 12);
+    host_expect_u32("of BS_PATTERN", read_u32(out, 0), 3);
+    host_expect_u32("naming its bitmap", read_u32(out, 8), GUI_HALFTONE_BITMAP);
+    host_expect_u32(
+        "where a solid brush names none",
+        (gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_GRAY_BRUSH), out), read_u32(out, 8)),
+        0);
     host_expect("  which leaves zeros", read_u32(out, 0) == 0 && read_u32(out, 12) == 0);
 }
 

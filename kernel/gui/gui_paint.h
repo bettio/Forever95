@@ -93,6 +93,55 @@ void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area);
 void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t bar,
                           const GuiRegion *visible);
 
+/*
+ * What a bar's track is filled with between its arrows and round its thumb:
+ * a checkerboard whose colour at x, y is even or odd by whether x + y,
+ * counted from the origin, is even; a solid track has both colours alike.
+ * The held colours are where a press holds a page.
+ */
+typedef struct GuiTrack
+{
+    GfxColor even;
+    GfxColor odd;
+    GfxColor held_even;
+    GfxColor held_odd;
+    int32_t origin_x;
+    int32_t origin_y;
+    /*
+     * A brush a program answered: two-pixel lines along the track's sides,
+     * shadow outside and face inside, with the brush between them (Q32SBAR,
+     * h_red and v_red_b).
+     */
+    bool sides;
+} GuiTrack;
+
+/* A bar drawn anywhere: a window's own, or the whole of a scroll bar control. */
+typedef struct GuiBarLook
+{
+    /* On the screen. */
+    RECT rect;
+    bool vertical;
+    GuiScrollBar bar;
+    /* The part a press holds, and where a held thumb is drawn, from the bar's top or left. */
+    gui_scroll_part_t held;
+    int32_t held_thumb_top;
+    /* A disabled control: both arrows grey and no thumb, whatever the bar's own flags. */
+    bool inactive;
+    GuiTrack track;
+} GuiBarLook;
+
+/** @brief The track a window's own bars have: light grey and white from its top left */
+GuiTrack gui_paint_frame_track(const GuiWindow *window);
+
+/** @brief A bar, its arrows, track and thumb, in each visible piece */
+void gui_paint_bar(GfxSurface *surface, const GuiRegion *visible, const GuiBarLook *look);
+
+/**
+ * @brief A size box control: the size grip's dots, or with no grip the
+ * plain face
+ */
+void gui_paint_size_box(GfxSurface *surface, const GuiRegion *visible, RECT rect, bool grip);
+
 /**
  * @brief Draw a window's frame and caption, with the title it answered
  *

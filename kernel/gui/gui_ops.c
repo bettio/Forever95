@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+#include "user32_abi.h"
+
 #define GUI_OP_NAME(op, classes) #op,
 #define GUI_OP_CLASSES(op, classes) (classes),
 
@@ -32,4 +34,17 @@ bool gui_op_may_block(gui_op_t op)
 bool gui_op_may_call_back(gui_op_t op)
 {
     return (gui_op_classes(op) & GuiClassClientCallback) != 0;
+}
+
+gui_op_t gui_op_for_procedure(uint32_t message, bool tracks_presses, gui_op_t otherwise)
+{
+    if (message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK || message == WM_SYSCOMMAND ||
+        message == WM_CONTEXTMENU) {
+        return GuiOpTrack;
+    }
+    if (tracks_presses && (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK)) {
+        return GuiOpTrack;
+    }
+
+    return otherwise;
 }

@@ -73,8 +73,15 @@ int32_t gui_scrollbar_set(GuiScrollBar *bar, const GuiScrollChange *change,
         bar->pos = change->pos;
     }
     if ((change->mask & GUI_SIF_RANGE) != 0) {
-        if (change->min > change->max ||
-            (uint32_t) change->max - (uint32_t) change->min >= 0x80000000U) {
+        /*
+         * A range given backwards ends where it starts (Q32SBAR, range_back
+         * and setrange_back); one too wide to count is none (Wine's rule,
+         * PROVISIONAL).
+         */
+        if (change->min > change->max) {
+            bar->min = change->min;
+            bar->max = change->min;
+        } else if ((uint32_t) change->max - (uint32_t) change->min >= 0x80000000U) {
             bar->min = 0;
             bar->max = 0;
         } else {
@@ -277,4 +284,64 @@ bool gui_scrollbar_in_reach(RECT bar, bool vertical, int32_t x, int32_t y)
     }
 
     return x >= bar.left && x < bar.right && y >= bar.top && y < bar.bottom;
+}
+
+/* From Wine's create_scroll_bar (win32u/scroll.c), changed November 2026. */
+RECT gui_scrollbar_control_rect(uint32_t style, RECT asked)
+{
+    RECT placed = asked;
+    bool near_end = (style & (SBS_TOPALIGN | SBS_LEFTALIGN)) != 0;
+    bool far_end = (style & (SBS_BOTTOMALIGN | SBS_RIGHTALIGN)) != 0;
+
+    if ((style & (SBS_SIZEBOX | SBS_SIZEGRIP)) != 0) {
+        if (near_end) {
+            placed.right = placed.left + GUI_SCROLL_SIZE;
+            placed.bottom = placed.top + GUI_SCROLL_SIZE;
+        } else if (far_end) {
+            placed.left = placed.right - GUI_SCROLL_SIZE;
+            placed.top = placed.bottom - GUI_SCROLL_SIZE;
+        }
+    } else if ((style & SBS_VERT) != 0) {
+        if (near_end) {
+            placed.right = placed.left + GUI_SCROLL_SIZE;
+        } else if (far_end) {
+            placed.left = placed.right - GUI_SCROLL_SIZE;
+        }
+    } else {
+        if (near_end) {
+            placed.bottom = placed.top + GUI_SCROLL_SIZE;
+        } else if (far_end) {
+            placed.top = placed.bottom - GUI_SCROLL_SIZE;
+        }
+    }
+
+    return placed;
+}
+
+bool gui_scrollbar_key_code(uint32_t vk, uint32_t *code_out)
+{
+    switch (vk) {
+    case VK_UP:
+    case VK_LEFT:
+        *code_out = GUI_SB_LINEUP;
+        return true;
+    case VK_DOWN:
+    case VK_RIGHT:
+        *code_out = GUI_SB_LINEDOWN;
+        return true;
+    case VK_PRIOR:
+        *code_out = GUI_SB_PAGEUP;
+        return true;
+    case VK_NEXT:
+        *code_out = GUI_SB_PAGEDOWN;
+        return true;
+    case VK_HOME:
+        *code_out = GUI_SB_TOP;
+        return true;
+    case VK_END:
+        *code_out = GUI_SB_BOTTOM;
+        return true;
+    default:
+        return false;
+    }
 }

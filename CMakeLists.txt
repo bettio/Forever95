@@ -256,6 +256,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_clipboard.c
         kernel/gui/gui_text.c
         kernel/gui/gui_listbox.c
+        kernel/gui/gui_combo.c
         kernel/gui/gui_caret.c
         kernel/gui/gui_defer.c
         kernel/gui/gui_draw_text.c

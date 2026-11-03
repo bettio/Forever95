@@ -18,26 +18,32 @@
 
 /* Q06METR and Q14GDI: the stock brushes' and pens' colours. */
 static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
-    {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0xFF, 0xFF, 0xFF)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_LTGRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0xC0, 0xC0, 0xC0)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_GRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x80, 0x80, 0x80)},
+    {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0xFF, 0xFF, 0xFF),
+     false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_LTGRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0xC0, 0xC0, 0xC0),
+     false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_GRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x80, 0x80, 0x80),
+     false},
     /* Dithered on the reference machine's 256 colours; solid here. */
-    {GUI_STOCK_HANDLE(GUI_STOCK_DKGRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x40, 0x40, 0x40)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_NULL_BRUSH), GuiGdiBrush, false, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_PEN), GuiGdiPen, true, 1, GFX_RGB(0xFF, 0xFF, 0xFF)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_PEN), GuiGdiPen, true, 1, GFX_RGB(0x00, 0x00, 0x00)},
-    {GUI_STOCK_HANDLE(GUI_STOCK_NULL_PEN), GuiGdiPen, false, 1, GFX_RGB(0x00, 0x00, 0x00)},
+    {GUI_STOCK_HANDLE(GUI_STOCK_DKGRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x40, 0x40, 0x40),
+     false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x00, 0x00, 0x00),
+     false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_NULL_BRUSH), GuiGdiBrush, false, 0, GFX_RGB(0x00, 0x00, 0x00),
+     false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_PEN), GuiGdiPen, true, 1, GFX_RGB(0xFF, 0xFF, 0xFF), false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_PEN), GuiGdiPen, true, 1, GFX_RGB(0x00, 0x00, 0x00), false},
+    {GUI_STOCK_HANDLE(GUI_STOCK_NULL_PEN), GuiGdiPen, false, 1, GFX_RGB(0x00, 0x00, 0x00), false},
     /* Then 9 to 17 (Q07HANDL): the fonts' handles are Windows 95's, from another range. */
-    {GUI_STOCK_HANDLE(9U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x088U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x08CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x090U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x094U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x098U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {GUI_STOCK_HANDLE(10U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x09CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
-    {0x110U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00)},
+    {GUI_STOCK_HANDLE(9U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x088U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x08CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x090U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x094U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x098U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {GUI_STOCK_HANDLE(10U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x09CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {0x110U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
 };
 
 /*
@@ -78,6 +84,7 @@ static const StockFont stock_fonts[] = {
 #define PS_NULL 5U
 #define BS_SOLID 0U
 #define BS_NULL 1U
+#define BS_PATTERN 3U
 
 static uint32_t handle_of(ObjectPoolRef ref)
 {
@@ -99,6 +106,9 @@ static bool ref_of(uint32_t handle, ObjectPoolRef *ref)
     return ref->index < GUI_GDI_CAPACITY;
 }
 
+_Static_assert(GUI_HALFTONE_BRUSH == GUI_SYSTEM_BRUSH(GUI_SYSTEM_COLORS),
+               "the halftone brush comes just after the system colours' brushes");
+
 static bool is_system_brush(uint32_t handle)
 {
     return handle >= GUI_SYSTEM_BRUSH_BASE && handle < GUI_SYSTEM_BRUSH(GUI_SYSTEM_COLORS) &&
@@ -116,8 +126,15 @@ static bool fixed_of(uint32_t handle, GuiGdiObject *object_out)
     }
 
     if (is_system_brush(handle)) {
-        GuiGdiObject brush = {handle, GuiGdiBrush, true, 0,
-                              gui_system_color((handle - GUI_SYSTEM_BRUSH_BASE) / 4U)};
+        GuiGdiObject brush = {
+            handle, GuiGdiBrush, true, 0, gui_system_color((handle - GUI_SYSTEM_BRUSH_BASE) / 4U),
+            false};
+
+        *object_out = brush;
+        return true;
+    }
+    if (handle == GUI_HALFTONE_BRUSH) {
+        GuiGdiObject brush = {handle, GuiGdiBrush, true, 0, 0, true};
 
         *object_out = brush;
         return true;
@@ -193,7 +210,7 @@ static uint32_t create(GuiGdiObjects *objects, uint32_t owner_pid, const GuiGdiO
 uint32_t gui_gdi_create_pen(GuiGdiObjects *objects, uint32_t owner_pid, bool visible,
                             uint32_t width, GfxColor color)
 {
-    GuiGdiObject model = {0, GuiGdiPen, visible, width == 0 ? 1 : width, color};
+    GuiGdiObject model = {0, GuiGdiPen, visible, width == 0 ? 1 : width, color, false};
 
     return create(objects, owner_pid, &model);
 }
@@ -205,7 +222,7 @@ uint32_t gui_gdi_create_brush(GuiGdiObjects *objects, uint32_t owner_pid, GfxCol
         return stock[GUI_STOCK_BLACK_BRUSH].handle;
     }
 
-    GuiGdiObject model = {0, GuiGdiBrush, true, 0, color};
+    GuiGdiObject model = {0, GuiGdiBrush, true, 0, color, false};
 
     return create(objects, owner_pid, &model);
 }
@@ -301,8 +318,9 @@ uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t
         put_u32(out, 12, colorref(object.color));
         return GUI_LOGPEN_SIZE;
     case GuiGdiBrush:
-        put_u32(out, 0, object.visible ? BS_SOLID : BS_NULL);
+        put_u32(out, 0, object.pattern ? BS_PATTERN : object.visible ? BS_SOLID : BS_NULL);
         put_u32(out, 4, colorref(object.color));
+        put_u32(out, 8, object.pattern ? GUI_HALFTONE_BITMAP : 0);
         return GUI_LOGBRUSH_SIZE;
     case GuiGdiFont:
         return describe_font(handle, out);

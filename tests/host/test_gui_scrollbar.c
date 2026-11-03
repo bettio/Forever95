@@ -509,6 +509,58 @@ static void test_hits(void)
                     HTBORDER);
 }
 
+static bool same_rect(RECT got, RECT want)
+{
+    return got.left == want.left && got.top == want.top && got.right == want.right &&
+           got.bottom == want.bottom;
+}
+
+/* A control with an alignment style is the system's thickness against the side it names. */
+static void test_control_rect(void)
+{
+    RECT asked = {20, 100, 120, 130};
+    RECT square = {20, 100, 50, 130};
+
+    host_expect("a plain bar keeps its rectangle",
+                same_rect(gui_scrollbar_control_rect(SBS_HORZ, asked), asked));
+    host_expect("SBS_TOPALIGN",
+                same_rect(gui_scrollbar_control_rect(SBS_HORZ | SBS_TOPALIGN, asked),
+                          (RECT) {20, 100, 120, 116}));
+    host_expect("SBS_BOTTOMALIGN",
+                same_rect(gui_scrollbar_control_rect(SBS_HORZ | SBS_BOTTOMALIGN, asked),
+                          (RECT) {20, 114, 120, 130}));
+    host_expect("SBS_LEFTALIGN",
+                same_rect(gui_scrollbar_control_rect(SBS_VERT | SBS_LEFTALIGN, asked),
+                          (RECT) {20, 100, 36, 130}));
+    host_expect("SBS_RIGHTALIGN",
+                same_rect(gui_scrollbar_control_rect(SBS_VERT | SBS_RIGHTALIGN, asked),
+                          (RECT) {104, 100, 120, 130}));
+    host_expect("a plain size box keeps its rectangle",
+                same_rect(gui_scrollbar_control_rect(SBS_SIZEBOX, square), square));
+    host_expect("a size box in the top left corner",
+                same_rect(gui_scrollbar_control_rect(SBS_SIZEBOX | SBS_SIZEBOXTOPLEFTALIGN, square),
+                          (RECT) {20, 100, 36, 116}));
+    host_expect(
+        "a size grip in the bottom right corner",
+        same_rect(gui_scrollbar_control_rect(SBS_SIZEGRIP | SBS_SIZEBOXBOTTOMRIGHTALIGN, square),
+                  (RECT) {34, 114, 50, 130}));
+}
+
+static void test_keys(void)
+{
+    uint32_t code = 99;
+
+    host_expect("Left is a line back",
+                gui_scrollbar_key_code(VK_LEFT, &code) && code == GUI_SB_LINEUP);
+    host_expect("Down a line on",
+                gui_scrollbar_key_code(VK_DOWN, &code) && code == GUI_SB_LINEDOWN);
+    host_expect("Page Down a page",
+                gui_scrollbar_key_code(VK_NEXT, &code) && code == GUI_SB_PAGEDOWN);
+    host_expect("Home the top", gui_scrollbar_key_code(VK_HOME, &code) && code == GUI_SB_TOP);
+    host_expect("End the bottom", gui_scrollbar_key_code(VK_END, &code) && code == GUI_SB_BOTTOM);
+    host_expect("Tab is no bar's", !gui_scrollbar_key_code(VK_TAB, &code));
+}
+
 void test_gui_scrollbar(void)
 {
     host_expect("the Q23SCROL trace is readable", load_trace());
@@ -518,4 +570,6 @@ void test_gui_scrollbar(void)
     test_drag();
     test_parts();
     test_hits();
+    test_control_rect();
+    test_keys();
 }

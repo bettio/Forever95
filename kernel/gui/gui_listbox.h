@@ -21,7 +21,8 @@ extern "C" {
  * 95: what LB_* messages return, bad indexes included, and how the
  * selection follows inserts and deletions.
  *
- * There is no sorting, no multiple selection and no owner drawing.
+ * A sorted box (LBS_SORT) keeps its items in Windows' word sort. There is
+ * no multiple selection and no owner drawing.
  */
 
 /* LB_ERR and LB_ERRSPACE, as LRESULTs. */
@@ -81,6 +82,13 @@ void gui_listbox_set_rows(GuiListBox *list, int32_t rows);
  * @return The new item's index, GUI_LB_ERR past the end, GUI_LB_ERRSPACE when full
  */
 int32_t gui_listbox_insert(GuiListBox *list, int32_t index, const char *text, uint32_t length);
+
+/**
+ * @brief Where LB_ADDSTRING puts an item in a sorted box: after every item
+ * that does not sort after it, by Windows' word sort with case ignored
+ * (Q33COMBO, cb_sort)
+ */
+int32_t gui_listbox_sorted_index(const GuiListBox *list, const char *text, uint32_t length);
 
 /**
  * @brief LB_DELETESTRING: the selection and the caret move down past it, and are dropped with it

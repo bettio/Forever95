@@ -128,6 +128,18 @@ bool gui_op_may_block(gui_op_t op);
  */
 bool gui_op_may_call_back(gui_op_t op);
 
+/**
+ * @brief The operation a window procedure's entry takes for @p message
+ *
+ * A press on a frame, a system command and a context menu may each run a
+ * modal loop, which blocks, and so may a press on a control that tracks the
+ * pointer itself in one, as a scroll bar does; every other message takes
+ * @p otherwise.
+ *
+ * @param tracks_presses Whether the window's class runs a loop for its presses
+ */
+gui_op_t gui_op_for_procedure(uint32_t message, bool tracks_presses, gui_op_t otherwise);
+
 #ifdef __cplusplus
 }
 #endif

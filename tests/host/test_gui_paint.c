@@ -13,6 +13,7 @@
 #include "gui_dc.h"
 #include "gui_frame.h"
 #include "gui_paint.h"
+#include "gui_region.h"
 
 #define WIDTH 640
 #define HEIGHT 480
@@ -344,6 +345,39 @@ static void test_button_mnemonic(void)
                 memcmp(plain, storage, sizeof(plain)) != 0);
 }
 
+/*
+ * A bar whose track a program's brush fills is edged along its sides, two
+ * pixels each, shadow outside and face inside, the brush between (Q32SBAR,
+ * h_red): across a 16 pixel bar, away from its arrows and thumb.
+ */
+static void test_bar_track_sides(void)
+{
+    GfxColor red = GFX_RGB(0xFF, 0x00, 0x00);
+    GuiRegion visible;
+    GuiBarLook look;
+
+    reset();
+    memset(&look, 0, sizeof(look));
+    look.rect = (RECT) {10, 10, 210, 26};
+    look.bar.max = 100;
+    look.held = GuiScrollPartNone;
+    look.track = (GuiTrack) {red, red, red, red, 0, 0, true};
+    gui_region_init(&visible, look.rect);
+    gui_paint_bar(&surface, &visible, &look);
+
+    expect_pixel("the shadow above", 150, 10, SHADOW);
+    expect_pixel("the face inside it", 150, 11, LIGHT);
+    expect_pixel("the brush", 150, 12, red);
+    expect_pixel("the brush still", 150, 23, red);
+    expect_pixel("the face below", 150, 24, LIGHT);
+    expect_pixel("the shadow below", 150, 25, SHADOW);
+
+    reset();
+    look.track.sides = false;
+    gui_paint_bar(&surface, &visible, &look);
+    expect_pixel("without sides, the brush to the edge", 150, 10, red);
+}
+
 void test_gui_paint(void)
 {
     test_frame_pixels();
@@ -354,4 +388,5 @@ void test_gui_paint(void)
     test_dcs();
     test_button();
     test_button_mnemonic();
+    test_bar_track_sides();
 }

@@ -315,6 +315,31 @@ static void heights(void)
                     (uint32_t) gui_listbox_rows_for(5, Q28_ITEM_HEIGHT), 1);
 }
 
+/* A sorted box puts each item after every one that does not sort after it, case ignored. */
+static void sorted(void)
+{
+    static GuiListBox list;
+    static const char *const fruit[] = {"pear", "apple", "Banana", "cherry", "apricot", "berry"};
+    static const char *const want[] = {"apple", "apricot", "Banana", "berry", "cherry", "pear"};
+
+    gui_listbox_init(&list, Q28_ITEM_HEIGHT);
+    for (uint32_t index = 0; index < sizeof(fruit) / sizeof(fruit[0]); index++) {
+        uint32_t length = (uint32_t) strlen(fruit[index]);
+
+        (void) gui_listbox_insert(&list, gui_listbox_sorted_index(&list, fruit[index], length),
+                                  fruit[index], length);
+    }
+    for (uint32_t index = 0; index < sizeof(want) / sizeof(want[0]); index++) {
+        uint32_t length = 0;
+        const char *text = gui_listbox_text(&list, (int32_t) index, &length);
+
+        host_expect("in word order", text != NULL && length == strlen(want[index]) &&
+                                         memcmp(text, want[index], length) == 0);
+    }
+    host_expect_u32("an equal one goes after its twin",
+                    (uint32_t) gui_listbox_sorted_index(&list, "APPLE", 5), 1);
+}
+
 void test_gui_listbox(void)
 {
     static GuiListBox list;
@@ -330,4 +355,5 @@ void test_gui_listbox(void)
     order();
     full();
     heights();
+    sorted();
 }

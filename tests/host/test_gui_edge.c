@@ -277,6 +277,44 @@ static void test_scroll_figures(void)
     host_expect("every scroll frame control of the trace was compared", frames == 18);
 }
 
+/*
+ * How many columns of black a scroll arrow pointing left takes inside its
+ * edges, drawn in a cell @p width by @p height.
+ */
+static int32_t left_arrow_depth(int32_t width, int32_t height)
+{
+    RECT rect = {1, 1, 1 + width, 1 + height};
+    int32_t depth = 0;
+
+    gfx_surface_init(&surface, pixels, (uint32_t) width + 2, (uint32_t) height + 2,
+                     ((uint32_t) width + 2) * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, width + 2, height + 2), DESKTOP);
+    (void) gui_edge_frame_control(&surface, NULL, &rect, GUI_DFC_SCROLL, GUI_DFCS_SCROLLLEFT);
+    for (int32_t x = 3; x < width - 1; x++) {
+        bool black = false;
+
+        for (int32_t y = 3; y < height - 1; y++) {
+            black = black || gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) ==
+                                 gfx_surface_pack(&surface, GFX_RGB(0, 0, 0));
+        }
+        depth += black ? 1 : 0;
+    }
+
+    return depth;
+}
+
+/*
+ * An arrow is as deep as its cell's square allows: four in Q23SCROL's 16
+ * pixels, three in a 15 pixel bar's and two in a 10 pixel one's, the cell
+ * longer than it is thick (Q32SBAR, v_20, h_30, h_t10).
+ */
+static void test_arrow_depths(void)
+{
+    host_expect("16 pixels square: four deep", left_arrow_depth(16, 16) == 4);
+    host_expect("15 pixels: three deep", left_arrow_depth(15, 16) == 3);
+    host_expect("10 pixels: two deep", left_arrow_depth(16, 10) == 2);
+}
+
 /* A clip keeps the edge inside it, as the window system's drawing relies on. */
 static void test_clip(void)
 {
@@ -304,6 +342,7 @@ void test_gui_edge(void)
 
     test_figures();
     test_clip();
+    test_arrow_depths();
     free(trace);
     trace = NULL;
 

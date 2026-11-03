@@ -12,6 +12,7 @@
 
 #include "codepage.h"
 #include "libk.h"
+#include "sort.h"
 
 #define VK_PRIOR 0x21U
 #define VK_NEXT 0x22U
@@ -332,4 +333,39 @@ bool gui_listbox_bar(const GuiListBox *list, int32_t *max_out, int32_t *page_out
     *pos_out = list->top;
 
     return (int32_t) list->count > list->rows;
+}
+
+/* A string in hand, read for the word sort. */
+typedef struct SortedText
+{
+    const char *bytes;
+} SortedText;
+
+static bool read_text(void *context, uint32_t offset, uint8_t *out, uint32_t count)
+{
+    const SortedText *text = context;
+
+    memcpy(out, text->bytes + offset, count);
+
+    return true;
+}
+
+int32_t gui_listbox_sorted_index(const GuiListBox *list, const char *text, uint32_t length)
+{
+    SortedText added = {text};
+    SortText added_text = {read_text, &added, length};
+    uint32_t index = 0;
+
+    while (index < list->count) {
+        uint32_t item_length = 0;
+        SortedText item = {gui_listbox_text(list, (int32_t) index, &item_length)};
+        SortText item_text = {read_text, &item, item_length};
+
+        if (sort_compare(&item_text, &added_text, SORT_IGNORE_CASE) == SortGreater) {
+            break;
+        }
+        index++;
+    }
+
+    return (int32_t) index;
 }

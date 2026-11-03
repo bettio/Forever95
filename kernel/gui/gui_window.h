@@ -164,9 +164,10 @@ typedef struct GuiWindow
     uint32_t extra_size;
     /*
      * Its scroll bars, SB_HORZ then SB_VERT, kept whether or not WS_HSCROLL
-     * and WS_VSCROLL show them, as Windows 95 keeps a hidden bar's range.
+     * and WS_VSCROLL show them, as Windows 95 keeps a hidden bar's range;
+     * then SB_CTL's, the bar a scroll bar control is, used by no other window.
      */
-    GuiScrollBar scroll[2];
+    GuiScrollBar scroll[3];
     /* The part of a bar a press holds down, drawn pushed; which bar is scroll_held_bar. */
     gui_scroll_part_t scroll_held;
     uint32_t scroll_held_bar;
@@ -228,9 +229,10 @@ GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint
  */
 GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window);
 
-/* SB_HORZ and SB_VERT, which index GuiWindow.scroll. */
+/* SB_HORZ, SB_VERT and SB_CTL, which index GuiWindow.scroll. */
 #define GUI_SB_HORZ 0U
 #define GUI_SB_VERT 1U
+#define GUI_SB_CTL 2U
 
 /**
  * @brief Where a window's scroll bar is, on the screen, beside its client

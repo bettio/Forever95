@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "gui_ops.h"
+#include "user32_abi.h"
 
 #define ALL_CLASSES                                                                                \
     (GuiClassSyncQuery | GuiClassSyncMutation | GuiClassAsyncPost | GuiClassBlockingWait |         \
@@ -72,8 +73,37 @@ static void test_classes(void)
     host_expect("a post is asynchronous", gui_op_classes(GuiOpPostMessage) == GuiClassAsyncPost);
 }
 
+/*
+ * The one rule every window procedure's entry follows: what may run a modal
+ * loop enters as GuiOpTrack, a press too where the class tracks it in one
+ * (the scroll bar control); nothing else blocks.
+ */
+static void test_procedure_rule(void)
+{
+    static const uint32_t loops[] = {WM_NCLBUTTONDOWN, WM_NCLBUTTONDBLCLK, WM_SYSCOMMAND,
+                                     WM_CONTEXTMENU};
+
+    for (uint32_t index = 0; index < sizeof(loops) / sizeof(loops[0]); index++) {
+        host_expect("a loop's message tracks, whatever the class",
+                    gui_op_for_procedure(loops[index], false, GuiOpClassProcedure) == GuiOpTrack);
+    }
+    host_expect("a press on a class that tracks it may block",
+                gui_op_for_procedure(WM_LBUTTONDOWN, true, GuiOpClassProcedure) == GuiOpTrack);
+    host_expect("so may its double click",
+                gui_op_for_procedure(WM_LBUTTONDBLCLK, true, GuiOpClassProcedure) == GuiOpTrack);
+    host_expect("a press on any other class does not",
+                gui_op_for_procedure(WM_LBUTTONDOWN, false, GuiOpClassProcedure) ==
+                    GuiOpClassProcedure);
+    host_expect("nor does a release on one that tracks",
+                gui_op_for_procedure(WM_LBUTTONUP, true, GuiOpClassProcedure) ==
+                    GuiOpClassProcedure);
+    host_expect("the default procedure keeps its own operation",
+                gui_op_for_procedure(WM_PAINT, false, GuiOpDefWindowProc) == GuiOpDefWindowProc);
+}
+
 void test_gui_ops(void)
 {
     test_table();
     test_classes();
+    test_procedure_rule();
 }

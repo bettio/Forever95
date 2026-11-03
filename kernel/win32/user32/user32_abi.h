@@ -488,6 +488,30 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_HSCROLL 0x00100000U
 #define WS_VSCROLL 0x00200000U
 
+/* A scroll bar control's styles; the alignments share their bits. */
+#define SBS_HORZ 0x0000U
+#define SBS_VERT 0x0001U
+#define SBS_TOPALIGN 0x0002U
+#define SBS_LEFTALIGN 0x0002U
+#define SBS_BOTTOMALIGN 0x0004U
+#define SBS_RIGHTALIGN 0x0004U
+#define SBS_SIZEBOXTOPLEFTALIGN 0x0002U
+#define SBS_SIZEBOXBOTTOMRIGHTALIGN 0x0004U
+#define SBS_SIZEBOX 0x0008U
+#define SBS_SIZEGRIP 0x0010U
+
+/* What a program sends a scroll bar control. */
+#define SBM_SETPOS 0x00E0U
+#define SBM_GETPOS 0x00E1U
+#define SBM_SETRANGE 0x00E2U
+#define SBM_GETRANGE 0x00E3U
+#define SBM_ENABLE_ARROWS 0x00E4U
+#define SBM_SETRANGEREDRAW 0x00E6U
+#define SBM_SETSCROLLINFO 0x00E9U
+#define SBM_GETSCROLLINFO 0x00EAU
+/* SetScrollPos's own flag in the SCROLLINFO it sends: answer the old position (Q32SBAR). */
+#define USER32_ANSWER_OLD 0x1000U
+
 #define WM_SETREDRAW 0x000BU
 #define WM_SETFONT 0x0030U
 #define WM_GETFONT 0x0031U

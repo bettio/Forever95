@@ -53,6 +53,7 @@ static const Suite suites[] = {
     {"file_title", test_file_title},
     {"gui_text", test_gui_text},
     {"gui_listbox", test_gui_listbox},
+    {"gui_combo", test_gui_combo},
     {"gui_caret", test_gui_caret},
     {"gui_defer", test_gui_defer},
     {"gui_draw_text", test_gui_draw_text},

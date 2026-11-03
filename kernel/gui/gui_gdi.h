@@ -68,6 +68,19 @@ extern "C" {
 #define GUI_SYSTEM_BRUSH_BASE 0x0800U
 #define GUI_SYSTEM_BRUSH(index) (GUI_SYSTEM_BRUSH_BASE + 4U * (index))
 
+/*
+ * The brush DefWindowProcA answers WM_CTLCOLORSCROLLBAR with: a pattern of
+ * alternate pixels in the colours of the DC it is drawn in, as Windows 95's
+ * is, nobody's and never deleted. The value is this module's, just past the
+ * system colours' brushes (ADR-136).
+ */
+#define GUI_HALFTONE_BRUSH (GUI_SYSTEM_BRUSH_BASE + 4U * 25U)
+/*
+ * The bitmap its LOGBRUSH names as lbHatch, which a BS_PATTERN brush's is
+ * (Q32SBAR, brush_def); a handle and nothing more (PROVISIONAL).
+ */
+#define GUI_HALFTONE_BITMAP (GUI_SYSTEM_BRUSH_BASE + 4U * 26U)
+
 typedef enum
 {
     GuiGdiPen = 1,
@@ -87,6 +100,8 @@ typedef struct GuiGdiObject
     /* A pen's width in pixels, 1 for a cosmetic one; 0 for a brush. */
     uint32_t width;
     GfxColor color;
+    /* The halftone brush: its colours are the DC's, not its own. */
+    bool pattern;
 } GuiGdiObject;
 
 typedef struct GuiGdiObjects

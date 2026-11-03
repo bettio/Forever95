@@ -116,7 +116,8 @@ void gui_scrollbar_init(GuiScrollBar *bar);
 
 /**
  * @brief SetScrollInfo's rules: the page is clamped to the range, the
- * position to max − (page − 1)
+ * position to max − (page − 1), and a range given backwards ends where it
+ * starts
  *
  * A range or page that leaves nothing to scroll hides the bar, or with
  * SIF_DISABLENOSCROLL disables both arrows instead; any other change of the
@@ -170,6 +171,28 @@ int32_t gui_scrollbar_thumb_value(const GuiScrollBar *bar, int32_t length, int32
  * one Wine measured (PROVISIONAL).
  */
 bool gui_scrollbar_in_reach(RECT bar, bool vertical, int32_t x, int32_t y);
+
+/**
+ * @brief Where a scroll bar control made at @p asked puts itself
+ *
+ * A bar with an alignment style is as thick as the system's, against the
+ * side the style names; a size box with one is the system's size in the
+ * corner it names; anything else keeps the rectangle it was given (Q32SBAR,
+ * align: Wine's rule, without its extra pixel).
+ *
+ * @param style The control's SBS_ bits
+ */
+RECT gui_scrollbar_control_rect(uint32_t style, RECT asked);
+
+/**
+ * @brief The code a key sends from a scroll bar control that has the focus
+ *
+ * Up and Left are SB_LINEUP, Down and Right SB_LINEDOWN, whichever way the
+ * bar lies; Page Up and Down page; Home and End go to SB_TOP and SB_BOTTOM.
+ *
+ * @return False for a key the bar does not take
+ */
+bool gui_scrollbar_key_code(uint32_t vk, uint32_t *code_out);
 
 #ifdef __cplusplus
 }

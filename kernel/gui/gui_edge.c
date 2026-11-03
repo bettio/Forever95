@@ -240,24 +240,36 @@ static void draw_push(GfxSurface *surface, const GfxRect *clip, RECT rect, uint3
 }
 
 /*
- * A scroll arrow's triangle, four pixels deep and seven wide, its tip at the
- * cell's middle (Q23SCROL; only 16 and 17 pixel cells were measured, so its
- * size does not follow the cell's, PROVISIONAL).
+ * A scroll arrow's triangle is as deep as its cell's square allows: 29% of
+ * the square less its two edge pixels, a pixel less, and its base as wide as
+ * that twice over plus one; four deep in a 16 or 17 pixel cell (Q23SCROL), two
+ * in a 10 pixel one and three in a 15 pixel one (Q32SBAR, h_30, h_20, h_t10,
+ * v_20). Across, it sits at the cell's middle; along, it starts where its
+ * depth leaves equal room, a left arrow three or more deep a pixel before
+ * that and a right arrow an odd number deep a pixel after (Q32SBAR). An up or
+ * down arrow of odd depth was never measured (PROVISIONAL).
  */
-#define ARROW_DEPTH 4
+/* From Wine's UITOOLS95_DrawFrameScroll (user32/uitools.c), changed from September 2026 on. */
+static int32_t arrow_depth(int32_t width, int32_t height)
+{
+    int32_t square = width < height ? width : height;
+
+    return 290 * (square - 2) / 1000;
+}
 
 static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t kind,
                        int32_t shift, GfxColor arrow_color)
 {
     int32_t width = rect.right - rect.left;
     int32_t height = rect.bottom - rect.top;
+    int32_t depth = arrow_depth(width, height);
     int32_t middle_x = rect.left + (width - 1) / 2 + shift;
     int32_t middle_y = rect.top + (height - 1) / 2 + shift;
-    int32_t top = rect.top + (height - ARROW_DEPTH) / 2 + shift;
-    int32_t left = rect.left + (width - ARROW_DEPTH) / 2 + shift;
+    int32_t top = rect.top + (height - depth) / 2 + shift;
+    int32_t left = rect.left + (width - depth) / 2 + shift;
 
-    for (int32_t step = 0; step < ARROW_DEPTH; step++) {
-        int32_t widening = ARROW_DEPTH - 1 - step;
+    for (int32_t step = 0; step < depth; step++) {
+        int32_t widening = depth - 1 - step;
 
         switch (kind) {
         case GUI_DFCS_SCROLLUP:
@@ -271,19 +283,24 @@ static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint
                  gfx_rect(middle_x - widening, top + step, middle_x + widening + 1, top + step + 1),
                  arrow_color);
             break;
-        case GUI_DFCS_SCROLLLEFT:
-            /* Measured one pixel further left than the right arrow is right. */
+        case GUI_DFCS_SCROLLLEFT: {
+            int32_t tip = depth >= 3 ? left - 1 : left;
+
             fill(surface, clip,
-                 gfx_rect(left - 1 + step, middle_y - step, left + step, middle_y + step + 1),
+                 gfx_rect(tip + step, middle_y - step, tip + step + 1, middle_y + step + 1),
                  arrow_color);
             break;
+        }
         case GUI_DFCS_SCROLLRIGHT:
-        default:
+        default: {
+            int32_t base = left + depth % 2;
+
             fill(surface, clip,
-                 gfx_rect(left + step, middle_y - widening, left + step + 1,
+                 gfx_rect(base + step, middle_y - widening, base + step + 1,
                           middle_y + widening + 1),
                  arrow_color);
             break;
+        }
         }
     }
 }

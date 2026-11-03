@@ -88,6 +88,18 @@ static void link_child_on_top(GuiWindows *windows, uint32_t slot)
     windows->children_len++;
 }
 
+/*
+ * A window's own bars range over 0..100 until a program says otherwise; the
+ * bar of a scroll bar control has an empty range (Q32SBAR, initial: 0..0).
+ */
+static void init_bars(GuiWindow *window)
+{
+    gui_scrollbar_init(&window->scroll[GUI_SB_HORZ]);
+    gui_scrollbar_init(&window->scroll[GUI_SB_VERT]);
+    gui_scrollbar_init(&window->scroll[GUI_SB_CTL]);
+    window->scroll[GUI_SB_CTL].max = 0;
+}
+
 GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t owner_tid)
 {
     ObjectPoolRef ref;
@@ -100,8 +112,7 @@ GuiWindow *gui_window_create(GuiWindows *windows, uint32_t owner_pid, uint32_t o
     window->hwnd = handle_of(ref);
     window->owner_pid = owner_pid;
     window->owner_tid = owner_tid;
-    gui_scrollbar_init(&window->scroll[GUI_SB_HORZ]);
-    gui_scrollbar_init(&window->scroll[GUI_SB_VERT]);
+    init_bars(window);
     link_on_top(windows, ref.index);
 
     return window;
@@ -121,8 +132,7 @@ GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint
     window->hwnd = handle_of(ref);
     window->owner_pid = owner_pid;
     window->owner_tid = owner_tid;
-    gui_scrollbar_init(&window->scroll[GUI_SB_HORZ]);
-    gui_scrollbar_init(&window->scroll[GUI_SB_VERT]);
+    init_bars(window);
     window->parent = parent_hwnd;
     windows->children[windows->children_len++] = (uint8_t) ref.index;
 
