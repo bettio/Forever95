@@ -239,6 +239,18 @@ SPI_GETICONTITLELOGFONT's (400) and SetCursorPos's (3) are values of their
 own; the handles, the brushes' handles and the registered format's atoms are
 that machine's.
 
+Q32SBAR and Q33COMBO were built and run. Their binaries, maps and results join
+the ones above; every other rebuilt binary was again left out. All 94 automatic
+tests passed.
+
+The machine is the one Q30DRAW and Q31DLGX ran on: a focus rectangle XORed over a
+highlighted field reads yellow there (`y`), its taskbar covers the bottom of a
+dialog moved low, and `after=other` and ACTIVATEAPP's `l=tid` name the console.
+Its keyboard sets lParam's bit 27 on every key message (`rsv=4`). A scroll bar's
+nTrackPos away from a drag is whatever the last drag left, and the SCROLLINFO
+fields that SetScrollPos and SetScrollRange send without setting hold whatever
+was left there. The class atoms are that machine's.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
