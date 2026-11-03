@@ -180,10 +180,13 @@ static void ms_struct(UINT message, WPARAM wparam, LPARAM lparam)
                 probe_hex("class", (DWORD) create->szClass);
             }
             probe_str("title", create->szTitle != NULL ? create->szTitle : "null");
-            probe_point("pos", create->x, create->y);
-            probe_point("size", create->cx, create->cy);
             probe_hex("style", create->style);
             probe_hex("l", (DWORD) create->lParam);
+            probe_end();
+            /* CW_USEDEFAULT prints as -2147483648: four of them need a line of their own. */
+            probe_start("mdi2");
+            probe_point("pos", create->x, create->y);
+            probe_point("size", create->cx, create->cy);
             probe_end();
             break;
         }

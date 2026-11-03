@@ -26,7 +26,7 @@
  *   de   WM_DELETEITEM
  *   ci   WM_COMPAREITEM
  *   nm   WM_NOTIFY        (the NMHDR; a probe adds the rest)
- *   mdi  WM_MDICREATE
+ *   mdi  WM_MDICREATE      (its place and size on an "mdi2" line)
  *   sty  WM_STYLECHANGING, WM_STYLECHANGED
  * A probe names any other pointer argument itself, with probe_trace_ptr().
  *
