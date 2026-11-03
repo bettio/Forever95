@@ -241,13 +241,15 @@ static void draw_push(GfxSurface *surface, const GfxRect *clip, RECT rect, uint3
 
 /*
  * A scroll arrow's triangle is as deep as its cell's square allows: 29% of
- * the square less its two edge pixels, a pixel less, and its base as wide as
+ * the square less its two edge pixels, rounded down, and its base as wide as
  * that twice over plus one; four deep in a 16 or 17 pixel cell (Q23SCROL), two
  * in a 10 pixel one and three in a 15 pixel one (Q32SBAR, h_30, h_20, h_t10,
- * v_20). Across, it sits at the cell's middle; along, it starts where its
- * depth leaves equal room, a left arrow three or more deep a pixel before
- * that and a right arrow an odd number deep a pixel after (Q32SBAR). An up or
- * down arrow of odd depth was never measured (PROVISIONAL).
+ * v_20). Those four cells hold the factor only between 28.6% and 30.7%; a
+ * 12 pixel cell would tell 29% from 30% (PROVISIONAL). Across, it sits at the
+ * cell's middle; along, it starts where its depth leaves equal room, a left
+ * arrow three or more deep a pixel before that and a right arrow an odd number
+ * deep a pixel after (Q32SBAR). An up or down arrow of odd depth was never
+ * measured (PROVISIONAL).
  */
 /* From Wine's UITOOLS95_DrawFrameScroll (user32/uitools.c), changed from September 2026 on. */
 static int32_t arrow_depth(int32_t width, int32_t height)

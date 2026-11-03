@@ -1,0 +1,16 @@
+# U01EMPTY's bottom right corner dragged 80 right and 60 down, but Escape is
+# pressed before the button is let go, so the window keeps its size. Its
+# window is at 40,40 320x240, so 358,278 is in the corner's zone. The close
+# box is then clicked where it was, at 346,53, which ends the program only if
+# the size was cancelled: a window grown to 400 wide has caption there. The
+# keys come one at a time, so the loop sees Escape while no pointer record
+# waits.
+move 38 38
+press left
+move 40 30
+move 40 30
+down esc
+up esc
+release left
+move -92 -285
+click left

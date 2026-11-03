@@ -4447,6 +4447,20 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             "RUN: done")
 
+    # Escape during a live size puts the window back as it was, after the
+    # pointer has grown it (Q32SBAR's Escape came before any movement).
+    forever95_add_runtime_test(
+        NAME runtime.gui_window_size_escape
+        APP "${FOREVER95_W95T_U01EMPTY_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/size_escape_close_u01empty.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;historical;input"
+        EXPECT
+            "RUN: waiting for input"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done")
+
     # A click where no window is goes nowhere, and what follows it still
     # reaches its window: the close box ends the program.
     forever95_add_runtime_test(
