@@ -111,6 +111,8 @@ typedef struct GuiWindow
     /* A pop-up is told WM_SIZE and WM_MOVE as it is made, not when first shown (Q28DLG, Q28B). */
     bool size_told;
     bool destroying;
+    /* Told WM_DESTROY: from then on it is not placed any more. */
+    bool destroy_told;
     /* The update region, in client coordinates, as its bounding box. */
     RECT update;
     bool update_erase;
@@ -153,6 +155,8 @@ typedef struct GuiWindow
     bool edit_can_undo;
     /* The last change was a character typed, which the next one joins. */
     bool edit_typing;
+    /* EM_LIMITTEXT's limit on a single-line box's characters, 0 while none was set. */
+    uint32_t edit_limit;
     /* GWL_USERDATA: whatever the program keeps there. */
     uint32_t user_data;
     /*

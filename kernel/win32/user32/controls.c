@@ -41,8 +41,10 @@
 /* LISTBOX takes double clicks (Q28DLG, list_dbl); the rest of its style was not measured. */
 #define LISTBOX_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 
-/* The scroll bar's style (Q32SBAR: class info). */
+/* The scroll bar's, the combo box's and its list's styles (Q32SBAR, Q33COMBO: class info). */
 #define SCROLLBAR_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
+#define COMBOBOX_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
+#define COMBOLBOX_CLASS_STYLE (CS_DBLCLKS | CS_SAVEBITS)
 
 /* GetClassInfoA's cbWndExtra for BUTTON; STATIC's and EDIT's were not measured. */
 #define BUTTON_WINDOW_EXTRA 6
@@ -107,7 +109,7 @@ void user32_register_system_classes(GuiClassTable *classes)
 
     /*
      * Each class asks for the extra bytes Windows 95's does, which
-     * GetClassInfoA tells (Q32SBAR, cls); what this window
+     * GetClassInfoA tells (Q32SBAR and Q33COMBO, cls); what this window
      * system keeps of its own lives elsewhere, and they stay zero.
      */
     memset(&entry, 0, sizeof(entry));
@@ -145,6 +147,18 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.window_extra = 20;
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, "ScrollBar", &entry,
                                    USER32_SCROLLBAR_ATOM);
+
+    entry.style = COMBOBOX_CLASS_STYLE;
+    entry.wndproc = procedure_address(USER32_CODE_COMBOBOX_PROC);
+    entry.window_extra = 2;
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, "ComboBox", &entry,
+                                   USER32_COMBOBOX_ATOM);
+
+    /* A combo box's list is a list box in its procedure, which knows it by its combo box. */
+    entry.style = COMBOLBOX_CLASS_STYLE;
+    entry.wndproc = procedure_address(USER32_CODE_LISTBOX_PROC);
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, "ComboLBox", &entry,
+                                   USER32_COMBOLBOX_ATOM);
 
     /* The dialog class, which message boxes are made of: the face colour behind them. */
     entry.style = CS_SAVEBITS;
@@ -898,6 +912,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_SCROLLBAR:
             result = user32_scrollbar_procedure(&call, arguments[0], arguments[1], arguments[2],
                                                 arguments[3]);
+            break;
+        case USER32_CLASS_COMBOBOX:
+            result = user32_combo_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                            arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_find_box(arguments[0])) {

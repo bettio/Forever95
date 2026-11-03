@@ -172,6 +172,14 @@ static bool is_child(const GuiWindow *window)
     return window->parent != 0;
 }
 
+/* A combo box's list, which keeps what is under it while it is down (ADR-137). */
+static bool is_dropped_list(const GuiWindow *window)
+{
+    return window->class_atom == USER32_COMBOLBOX_ATOM && !is_child(window);
+}
+
+static bool below_shown(const GuiWindow *window);
+
 /* WINDOWPOS naming the window @p hwnd goes behind, 0 for none or the top. */
 static void send_window_pos_after(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                   const RECT *placed, uint32_t flags, uint32_t after)
@@ -424,7 +432,7 @@ static uint32_t next_foreground(uint32_t leaving)
         if (window == NULL) {
             return 0;
         }
-        if (window->visible && window->hwnd != leaving) {
+        if (window->visible && window->hwnd != leaving && !is_dropped_list(window)) {
             return window->hwnd;
         }
     }
@@ -627,8 +635,10 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     /*
      * A hidden window, as a dialog is when its first control is given the
-     * focus, is raised with nothing to draw: no palette, no paint and no
-     * WM_WINDOWPOSCHANGED (Q28DLG, modeless and modal_ok).
+     * focus, is raised with nothing to draw: no palette and no paint (Q28DLG,
+     * modeless and modal_ok); told WM_WINDOWPOSCHANGED, with SWP_NOREDRAW,
+     * only when it went past a window, as a dialog goes past its combo
+     * boxes' lists (Q33COMBO, dlg).
      */
     if (!window->visible) {
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
@@ -637,7 +647,13 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         if (window == NULL) {
             return;
         }
+
+        bool past = below_shown(window);
+
         gui_window_raise(&state->windows, window);
+        if (past) {
+            send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED | SWP_NOREDRAW);
+        }
         gain_foreground(call, hwnd, previous, previous_tid, how);
         return;
     }
@@ -1079,7 +1095,8 @@ void user32_hide_quietly(const GuiCall *call, uint32_t hwnd)
  * (WS_EX_NOPARENTNOTIFY) or the top-level window has been told
  * (PROVISIONAL until measured).
  */
-void user32_notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+static void notify_parents_above(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
+                                 uint32_t lparam)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
@@ -1111,7 +1128,7 @@ static void notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t event)
         return;
     }
     if (event != WM_CREATE) {
-        user32_notify_parents(call, hwnd, event | (window->id << 16), hwnd);
+        notify_parents_above(call, hwnd, event | (window->id << 16), hwnd);
     } else if (is_child(window) && (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
         user32_send(call, window->parent, WM_PARENTNOTIFY, event | (window->id << 16), hwnd, NULL);
     }
@@ -1126,6 +1143,12 @@ static void send_destroy(const GuiCall *call, uint32_t hwnd)
 
     /* Even with nothing on the clipboard, just before WM_DESTROY (Q22MEMO destroy). */
     user32_clipboard_render_all(call, hwnd);
+
+    GuiWindow *told = user32_window(hwnd);
+
+    if (told != NULL) {
+        told->destroy_told = true;
+    }
     user32_send(call, hwnd, WM_DESTROY, 0, 0, NULL);
 
     const GuiWindow *window = user32_window(hwnd);
@@ -1188,6 +1211,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
 
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
+    user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     user32_caret_forget(hwnd);
     gui_props_release_window(&state->props, hwnd);
@@ -1483,6 +1507,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     user32_send(call, hwnd, WM_NCDESTROY, 0, 0, NULL);
     user32_memo_forget(hwnd);
     user32_listbox_forget(hwnd);
+    user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     gui_props_release_window(&user32_desktop()->props, hwnd);
     gui_window_free(&user32_desktop()->windows, hwnd);
@@ -1501,7 +1526,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
 static bool owner_for(const GuiCall *call, uint32_t hwnd_parent, uint32_t *owner_out)
 {
     *owner_out = 0;
-    if (hwnd_parent == 0) {
+    if (hwnd_parent == 0 || hwnd_parent == USER32_DESKTOP_WINDOW) {
         return true;
     }
 
@@ -1516,12 +1541,17 @@ static bool owner_for(const GuiCall *call, uint32_t hwnd_parent, uint32_t *owner
     return true;
 }
 
+/*
+ * A WS_CHILD window whose parent is the desktop window is a top-level window
+ * here, as a combo box's list is on Windows 95 (Q33COMBO, lbox); GetParent
+ * answers the desktop window for it.
+ */
 static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent,
                        GuiWindow **parent_out)
 {
     *parent_out = NULL;
 
-    if ((style & WS_CHILD) == 0) {
+    if ((style & WS_CHILD) == 0 || hwnd_parent == USER32_DESKTOP_WINDOW) {
         return true;
     }
 
@@ -1915,6 +1945,7 @@ void user32_release_process(uint32_t pid)
         }
     }
 
+    user32_saved_bits_release(pid);
     gui_dc_release_owner(&state->dcs, pid);
     gui_defers_release(&state->defers, pid);
     gui_gdi_release_owner(&state->gdi, pid);
@@ -1922,6 +1953,7 @@ void user32_release_process(uint32_t pid)
     gui_menu_release_owner(&state->menus, pid);
     user32_memo_release_owner(pid);
     user32_listbox_release_owner(pid);
+    user32_combo_release_owner(pid);
     user32_clipboard_release_owner(pid);
     gui_window_release_owner(&state->windows, pid);
 
@@ -1940,8 +1972,9 @@ uint32_t user32_live_objects(void)
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
            gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
            gui_resources_live(&state->resources) + gui_menu_live(&state->menus) +
-           user32_live_queues() + user32_memo_live() + user32_listbox_live() +
-           gui_props_count(&state->props) + gui_defers_live(&state->defers);
+           user32_live_queues() + user32_memo_live() + user32_listbox_live() + user32_combo_live() +
+           user32_saved_bits_live() + gui_props_count(&state->props) +
+           gui_defers_live(&state->defers);
 }
 
 /*
@@ -2403,7 +2436,9 @@ static uint32_t changed_flags(uint32_t flags, bool moved, bool sized, bool raise
  * A window is raised only past one that can be seen: a hidden window above
  * it, a closed menu's popup say, is not in its way, and the window is told
  * its order did not change (Q27KMENU, kbd_move). Nor are its own windows,
- * which stay above it (Q29BASE place).
+ * which stay above it (Q29BASE place). A combo box's list, hidden or not, is
+ * a window Windows 95 has as well, and a dialog activated under its own
+ * lists is raised past them (Q33COMBO, dlg).
  */
 static bool below_shown(const GuiWindow *window)
 {
@@ -2413,7 +2448,8 @@ static bool below_shown(const GuiWindow *window)
     for (uint32_t above = 0; above < depth; above++) {
         const GuiWindow *other = gui_window_at_depth(windows, above);
 
-        if (other != NULL && other->visible && !gui_window_owns(windows, window->hwnd, other)) {
+        if (other != NULL && (other->visible || is_dropped_list(other)) &&
+            !gui_window_owns(windows, window->hwnd, other)) {
             return true;
         }
     }
@@ -2774,9 +2810,11 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
     /*
      * Only what the window left is uncovered: where it is now is its own
      * (Q30DRAW, scr_children_out: a child moved down a little leaves its
-     * parent owing the strip above it alone).
+     * parent owing the strip above it alone). SWP_NOREDRAW repaints nothing
+     * of what it uncovers either, as a combo box's list cut to its rows
+     * leaves its combo box as it was (Q33COMBO, dlg).
      */
-    if (moved || sized) {
+    if ((moved || sized) && (placement->flags & SWP_NOREDRAW) == 0) {
         GuiRegion left_behind;
 
         window = user32_window(hwnd);
@@ -2846,7 +2884,12 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
         return;
     }
 
-    window->visible = placement->kind == PlaceShow;
+    bool showing = placement->kind == PlaceShow;
+
+    if (showing && is_dropped_list(window)) {
+        user32_save_bits(window);
+    }
+    window->visible = showing;
     if (window->visible) {
         user32_invalidate(window, window->window, true, true);
         if (window->parent != 0 && !paints_later(window)) {
@@ -2854,9 +2897,49 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
         } else {
             draw_placed(call, placement->hwnd, 1, false, paints_later(window), repairs);
         }
-    } else {
+    } else if (!is_dropped_list(window) || !user32_restore_bits(window)) {
         user32_uncover_into(call, window->window, placement->hwnd, repairs);
     }
+}
+
+/*
+ * A combo box's list dropped, as Windows 95 drops it: placed with
+ * SWP_NOACTIVATE, then shown as ShowWindow(SW_SHOWNA) shows a window, told
+ * WM_SHOWWINDOW first (Q33COMBO, btn_click).
+ */
+void user32_place_dropped(const GuiCall *call, uint32_t hwnd, RECT rect)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    /* Dropped, the list is topmost from then on (Q33COMBO, lbox ex=0x88 after find). */
+    if (window != NULL) {
+        window->ex_style |= WS_EX_TOPMOST;
+    }
+    (void) user32_set_window_pos(call, hwnd, HWND_TOP, rect.left, rect.top, rect.right - rect.left,
+                                 rect.bottom - rect.top, SWP_NOACTIVATE);
+}
+
+void user32_reveal_dropped(const GuiCall *call, uint32_t hwnd)
+{
+    if (user32_window(hwnd) == NULL) {
+        return;
+    }
+    user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
+    (void) user32_set_window_pos(call, hwnd, HWND_TOP, 0, 0, 0, 0,
+                                 SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                                     SWP_NOACTIVATE);
+}
+
+/*
+ * A combo box's list put up as ShowWindow(SW_HIDE) hides it, what was under
+ * it put back; it stays where it is in the stacking order (Q33COMBO, find).
+ */
+void user32_hide_dropped(const GuiCall *call, uint32_t hwnd)
+{
+    user32_send(call, hwnd, WM_SHOWWINDOW, FALSE, 0, NULL);
+    (void) user32_set_window_pos(call, hwnd, HWND_TOP, 0, 0, 0, 0,
+                                 SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                                     SWP_NOACTIVATE);
 }
 
 static void tell_placed(const GuiCall *call, const Placement *placement)
@@ -2886,11 +2969,15 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
      * say where it is (Q31DLGX, defer_merge).
      */
     RECT where = as_placed(window, placement->placed);
+    uint32_t told = changed_flags(placement->flags & ~USER32_SWP_SIZE_KEPT, placement->moved,
+                                  placement->sized, placement->raised, placement->old_client,
+                                  user32_client_of(window, placement->placed));
 
-    send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where,
-                          changed_flags(placement->flags & ~USER32_SWP_SIZE_KEPT, placement->moved,
-                                        placement->sized, placement->raised, placement->old_client,
-                                        user32_client_of(window, placement->placed)),
+    /* A window placed hidden is told nothing was drawn (Q33COMBO, cb_drop: 0x101A). */
+    if (!window->visible && (placement->flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) == 0) {
+        told |= SWP_NOREDRAW;
+    }
+    send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where, told,
                           placement->after);
 }
 
@@ -3016,13 +3103,19 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
     return !child && !bottom && (flags & (SWP_NOACTIVATE | SWP_NOZORDER)) == 0;
 }
 
+/*
+ * A window being destroyed is placed until it is told WM_DESTROY: a combo
+ * box in a dialog going puts its list up as the activation moves on, which
+ * sizes the box (Q33COMBO, destroy: WINDOWPOSCHANGING cd after the dialog
+ * was hidden).
+ */
 BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y,
                            LONG cx, LONG cy, DWORD uFlags)
 {
     const GuiWindow *window = user32_window(hWnd);
     Placement placement;
 
-    if (window == NULL || window->owner_tid != call->context.tid || window->destroying) {
+    if (window == NULL || window->owner_tid != call->context.tid || window->destroy_told) {
         return FALSE;
     }
 
@@ -3222,7 +3315,8 @@ static const GuiWindow *top_shown_window(void)
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = gui_window_at_depth(windows, 0);
 
-    for (uint32_t depth = 1; window != NULL && (!window->visible || window->owner_tid == 0);
+    for (uint32_t depth = 1;
+         window != NULL && (!window->visible || window->owner_tid == 0 || is_dropped_list(window));
          depth++) {
         window = gui_window_at_depth(windows, depth);
     }

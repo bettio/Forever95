@@ -153,6 +153,12 @@ user32_code:
     int $IDT_SYSCALL_VECTOR
     ret $16
 
+.org USER32_CODE_COMBOBOX_PROC, 0xCC
+    movl $SYSCALL_CLASS_PROCEDURE, %eax
+    movl $USER32_CLASS_COMBOBOX, %ecx
+    int $IDT_SYSCALL_VECTOR
+    ret $16
+
 .org USER32_CODE_SIZE, 0xCC
 .globl user32_code_end
 user32_code_end:

@@ -1,0 +1,255 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * What the scroll bar and combo box need of the rest of the window system,
+ * which no Windows 95 trace can show, in two processes. The first (ROLE 1)
+ * shows a dialog, which keeps the pixels under it, and ends with it still
+ * up. The second (ROLE 2) then shows a dialog of its own over its window and
+ * hides it: the pixels come back and its window owes no paint, so the first
+ * process gave its slot back as it ended. It makes six list boxes at once,
+ * more than there used to be room for; makes a dialog from a template whose
+ * items name the scroll bar and the combo box by their ordinals; moves the
+ * bar through SB_CTL, which a window that is no bar answers as
+ * DefWindowProcA does (Q32SBAR, notbar); and fills the sorted combo box,
+ * whose field shows the item chosen. One bit per rule that held, with the
+ * app_checks signature (ADR-029).
+ */
+
+#include "app_checks.h"
+
+typedef struct
+{
+    unsigned long style;
+    void *lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    void *hInstance;
+    void *hIcon;
+    void *hCursor;
+    void *hbrBackground;
+    const char *lpszMenuName;
+    const char *lpszClassName;
+} WNDCLASSA;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_CHILD 0x40000000UL
+#define WS_VISIBLE 0x10000000UL
+#define LBS_NOTIFY 0x0001UL
+#define SW_SHOW 5
+#define SW_HIDE 0
+#define COLOR_WINDOW 5
+#define WM_INITDIALOG 0x0110U
+#define SB_CTL 2
+#define CB_ADDSTRING 0x0143U
+#define CB_SETCURSEL 0x014EU
+
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
+                                                     const char *lpClassName,
+                                                     const char *lpWindowName,
+                                                     unsigned long dwStyle, int X, int Y,
+                                                     int nWidth, int nHeight, void *hWndParent,
+                                                     void *hMenu, void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
+                                                   unsigned int wParam, long lParam);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                 unsigned int wParam, long lParam);
+__declspec(dllimport) int __stdcall GetUpdateRect(void *hWnd, RECT *lpRect, int bErase);
+__declspec(dllimport) void *__stdcall CreateDialogIndirectParamA(void *hInstance,
+                                                                const void *lpTemplate,
+                                                                void *hWndParent,
+                                                                void *lpDialogFunc,
+                                                                long dwInitParam);
+__declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
+__declspec(dllimport) int __stdcall SetScrollRange(void *hWnd, int nBar, int nMinPos,
+                                                  int nMaxPos, int bRedraw);
+__declspec(dllimport) int __stdcall SetScrollPos(void *hWnd, int nBar, int nPos, int bRedraw);
+__declspec(dllimport) int __stdcall GetScrollPos(void *hWnd, int nBar);
+
+/* A dialog with no items, shown as it is made, at 20,20 dialog units, 80 by 40. */
+__attribute__((aligned(4))) static const unsigned short shown_dialog[] = {
+    0x0000, 0x9000, 0x0000, 0x0000, 0, 20, 20, 80, 40, 0, 0, 0,
+};
+
+/*
+ * A hidden dialog with a scroll bar (SBS_HORZ, id 301) and a sorted
+ * drop-down list (CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL, id 302), each
+ * class an ordinal, 0x84 and 0x85; every item starts on a DWORD.
+ */
+__attribute__((aligned(4))) static const unsigned short items_dialog[] = {
+    0x0000, 0x8000, 0x0000, 0x0000, 2, 10, 10, 100, 80, 0, 0, 0,
+    0x0000, 0x5000, 0x0000, 0x0000, 4, 4, 80, 10, 301, 0xFFFF, 0x0084, 0, 0, 0,
+    0x0103, 0x5020, 0x0000, 0x0000, 4, 20, 80, 60, 302, 0xFFFF, 0x0085, 0, 0,
+};
+
+static long __stdcall window_proc(void *window, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+static int __stdcall dialog_proc(void *dialog, unsigned int message, unsigned int wparam,
+                                 long lparam)
+{
+    (void) dialog;
+    (void) wparam;
+    (void) lparam;
+    return message == WM_INITDIALOG;
+}
+
+static int same_text(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+/* Read at run time, so that both roles' calls stay in the image and match the .def. */
+static volatile int role = ROLE;
+
+static void leave_one_up(void)
+{
+    void *dialog = CreateDialogIndirectParamA(GetModuleHandleA(0), shown_dialog, 0,
+                                              (void *) dialog_proc, 0);
+
+    ExitProcess(APP_CHECKS_STATUS(dialog != 0 ? APP_GUI_CONTROLS_LEFT_UP : 0));
+}
+
+/* A dialog over the window, hidden again: what it covered comes back, and nothing is owed. */
+static unsigned long check_bits(void *window)
+{
+    RECT update;
+    void *dialog = CreateDialogIndirectParamA(GetModuleHandleA(0), shown_dialog, window,
+                                              (void *) dialog_proc, 0);
+    int owed;
+
+    if (dialog == 0) {
+        return 0;
+    }
+    ShowWindow(dialog, SW_HIDE);
+    owed = GetUpdateRect(window, &update, 0);
+    DestroyWindow(dialog);
+
+    return !owed ? APP_GUI_CONTROLS_BITS : 0;
+}
+
+static unsigned long check_lists(void *window)
+{
+    void *lists[6];
+    int made = 0;
+    int index;
+
+    for (index = 0; index < 6; index++) {
+        lists[index] = CreateWindowExA(0, "ListBox", "", WS_CHILD | WS_VISIBLE | LBS_NOTIFY, 10,
+                                       10 + index * 20, 100, 60, window, (void *) (100 + index),
+                                       GetModuleHandleA(0), 0);
+        made += lists[index] != 0;
+    }
+    for (index = 0; index < 6; index++) {
+        if (lists[index] != 0) {
+            DestroyWindow(lists[index]);
+        }
+    }
+
+    return made == 6 ? APP_GUI_CONTROLS_LISTS : 0;
+}
+
+static unsigned long check_template(void *window)
+{
+    unsigned long bits = 0;
+    char name[16];
+    char text[16];
+    void *dialog = CreateDialogIndirectParamA(GetModuleHandleA(0), items_dialog, window,
+                                              (void *) dialog_proc, 0);
+    void *bar = dialog != 0 ? GetDlgItem(dialog, 301) : 0;
+    void *combo = dialog != 0 ? GetDlgItem(dialog, 302) : 0;
+
+    if (bar == 0 || combo == 0) {
+        return 0;
+    }
+
+    GetClassNameA(bar, name, sizeof(name));
+    if (same_text(name, "ScrollBar")) {
+        GetClassNameA(combo, name, sizeof(name));
+        bits |= same_text(name, "ComboBox") ? APP_GUI_CONTROLS_TEMPLATE : 0;
+    }
+
+    SetScrollRange(bar, SB_CTL, 0, 10, 0);
+    SetScrollPos(bar, SB_CTL, 7, 0);
+    if (GetScrollPos(bar, SB_CTL) == 7 && SetScrollPos(bar, SB_CTL, 12, 0) == 7 &&
+        GetScrollPos(bar, SB_CTL) == 10 && GetScrollPos(window, SB_CTL) == 0 &&
+        SetScrollRange(window, SB_CTL, 0, 10, 0)) {
+        bits |= APP_GUI_CONTROLS_SB_CTL;
+    }
+
+    text[0] = '\0';
+    if (SendMessageA(combo, CB_ADDSTRING, 0, (long) "beta") == 0 &&
+        SendMessageA(combo, CB_ADDSTRING, 0, (long) "alpha") == 0 &&
+        SendMessageA(combo, CB_SETCURSEL, 1, 0) == 1 && GetWindowTextA(combo, text, 16) == 4 &&
+        same_text(text, "beta")) {
+        bits |= APP_GUI_CONTROLS_COMBO;
+    }
+
+    DestroyWindow(dialog);
+
+    return bits;
+}
+
+void mainCRTStartup(void)
+{
+    WNDCLASSA window_class;
+    unsigned long bits = 0;
+    void *window;
+
+    if (role == 1) {
+        leave_one_up();
+    }
+
+    window_class.style = 0;
+    window_class.lpfnWndProc = (void *) window_proc;
+    window_class.cbClsExtra = 0;
+    window_class.cbWndExtra = 0;
+    window_class.hInstance = GetModuleHandleA(0);
+    window_class.hIcon = 0;
+    window_class.hCursor = 0;
+    window_class.hbrBackground = (void *) (COLOR_WINDOW + 1);
+    window_class.lpszMenuName = 0;
+    window_class.lpszClassName = "F95_CONTROLS";
+
+    RegisterClassA(&window_class);
+    window = CreateWindowExA(0, "F95_CONTROLS", "controls", WS_OVERLAPPEDWINDOW, 40, 40, 320, 240,
+                             0, 0, GetModuleHandleA(0), 0);
+    if (window != 0) {
+        ShowWindow(window, SW_SHOW);
+        UpdateWindow(window);
+        bits |= check_bits(window);
+        bits |= check_lists(window);
+        bits |= check_template(window);
+        DestroyWindow(window);
+    }
+
+    ExitProcess(APP_CHECKS_STATUS(bits));
+}

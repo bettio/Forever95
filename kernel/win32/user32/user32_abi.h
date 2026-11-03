@@ -483,6 +483,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define ES_AUTOVSCROLL 0x00000040U
 #define ES_AUTOHSCROLL 0x00000080U
 #define ES_NOHIDESEL 0x00000100U
+/* A combo box's edit: Windows 95's own bit, named as in Wine's winuser.h (Q33COMBO, kid st=). */
+#define ES_COMBO 0x00000200U
 
 /* A window's own scroll bars, which NP3 draws; an edit reads them as styles. */
 #define WS_HSCROLL 0x00100000U
@@ -556,6 +558,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_MAXIMIZE 0x01000000U
 #define WS_EX_WINDOWEDGE 0x00000100U
 #define WS_EX_CLIENTEDGE 0x00000200U
+#define WS_EX_TOPMOST 0x00000008U
 
 /* The stock cursors a program may ask for with no instance. */
 #define IDC_ARROW 32512U

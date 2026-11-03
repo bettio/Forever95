@@ -93,12 +93,12 @@ static uint32_t dialog_proc_of(const GuiWindow *window)
 /* A class a template names: a string, or one of the system's by number. */
 static bool template_class(const GuiDialogName *name, char *out, uint32_t out_size)
 {
-    static const char *const system_classes[] = {"BUTTON", "EDIT", "STATIC", "LISTBOX",
-                                                 "SCROLLBAR"};
+    static const char *const system_classes[] = {"BUTTON",  "EDIT",      "STATIC",
+                                                 "LISTBOX", "SCROLLBAR", "COMBOBOX"};
     const char *text = name->text;
 
     if (name->by_id) {
-        if (name->id < 0x80U || name->id > 0x84U) {
+        if (name->id < 0x80U || name->id > 0x85U) {
             return false;
         }
         text = system_classes[name->id - 0x80U];
@@ -198,16 +198,17 @@ static bool is_control_of(uint32_t dialog, uint32_t hwnd)
  */
 static void focus_control(const GuiCall *call, uint32_t dialog, uint32_t control)
 {
-    const GuiWindow *made = user32_window(dialog);
-
-    if (made != NULL && made->parent == 0 && user32_desktop()->active != dialog) {
-        user32_activate(call, dialog, WA_ACTIVE);
-    }
     /*
      * A dialog with no control to take the focus takes it itself (Q31DLGX,
      * ind_center), unless it is a control itself (control).
      */
     if (control == 0) {
+        const GuiWindow *made = user32_window(dialog);
+
+        if (made != NULL && made->parent == 0 && user32_desktop()->active != dialog) {
+            user32_activate(call, dialog, WA_ACTIVE);
+        }
+
         const GuiWindow *window = user32_window(dialog);
 
         if (window != NULL && window->parent == 0) {
@@ -215,7 +216,7 @@ static void focus_control(const GuiCall *call, uint32_t dialog, uint32_t control
         }
         return;
     }
-    user32_dialog_move_focus(call, dialog, control);
+    user32_dialog_first_focus(call, dialog, control);
 }
 
 static uint32_t default_button(const GuiCall *call, uint32_t dialog);

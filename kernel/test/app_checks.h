@@ -769,4 +769,15 @@
 #define APP_GUI_OVERLAP_ACTIVATION 0x0100
 #define APP_GUI_OVERLAP_INVALIDATED_OTHER 0x0200
 
+/*
+ * The gui.controls test: the first process reports LEFT_UP, its dialog shown
+ * as it ended; the second BITS, LISTS, TEMPLATE, SB_CTL and COMBO.
+ */
+#define APP_GUI_CONTROLS_LEFT_UP 0x0001
+#define APP_GUI_CONTROLS_BITS 0x0001
+#define APP_GUI_CONTROLS_LISTS 0x0002
+#define APP_GUI_CONTROLS_TEMPLATE 0x0004
+#define APP_GUI_CONTROLS_SB_CTL 0x0008
+#define APP_GUI_CONTROLS_COMBO 0x0010
+
 #endif /* _APP_CHECKS_H_ */

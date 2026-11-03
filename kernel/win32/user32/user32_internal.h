@@ -66,6 +66,10 @@ typedef struct User32Desktop
      * TranslateMessage makes a character from (Q13KEYS).
      */
     uint8_t key_state[GUI_KEY_COUNT];
+    /* Digits typed on the keypad with Alt held, as TranslateMessage has seen them (0: none). */
+    uint32_t alt_digits;
+    uint32_t alt_number;
+    bool alt_leading_zero;
     /* Drawn once the pointer has first been heard from (ADR-084). */
     GfxCursor cursor;
 } User32Desktop;
@@ -344,9 +348,6 @@ bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, P
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
-/* Tell a child's parents about it, as WM_PARENTNOTIFY does. */
-void user32_notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam);
-
 /* Take the front of the system's input, if it is for one of the caller's windows. */
 void user32_claim_input(const GuiCall *call, GuiQueue *queue);
 
@@ -442,6 +443,12 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd);
 void user32_release_capture(const GuiCall *call);
 
 /**
+ * @brief Give @p hwnd the capture, telling the window that held it, as
+ *        SetCapture does; the answer is that window, or 0
+ */
+uint32_t user32_set_capture(const GuiCall *call, uint32_t hwnd);
+
+/**
  * @brief A scroll bar control's press, at @p start on the screen: the bar's
  *        loop over its client, its parent told; false where nothing may block
  */
@@ -458,6 +465,10 @@ void user32_scrollbar_redraw(const GuiCall *call, uint32_t hwnd, bool ask);
 /** @brief The SCROLLBAR class's procedure */
 uint32_t user32_scrollbar_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                     uint32_t wparam, uint32_t lparam);
+
+/** @brief The COMBOBOX class's procedure */
+uint32_t user32_combo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                uint32_t wparam, uint32_t lparam);
 
 /** @brief Show or hide a window as ShowWindow does, when it is not already so */
 void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown);
@@ -501,6 +512,9 @@ uint32_t user32_dispatch(const GuiCall *call, const MSG *message);
  *        all selected, the default frame following
  */
 void user32_dialog_move_focus(const GuiCall *call, uint32_t dialog, uint32_t next);
+
+/** @brief A new dialog's first focus: the control asked its code, then the dialog activated */
+void user32_dialog_first_focus(const GuiCall *call, uint32_t dialog, uint32_t next);
 
 /**
  * @brief The shown, enabled tab stop after @p from in a dialog, or before it,
@@ -573,6 +587,80 @@ void user32_listbox_forget(uint32_t hwnd);
 void user32_listbox_release_owner(uint32_t pid);
 uint32_t user32_listbox_live(void);
 
+/** @brief A list box made a combo box's list: it tells the combo box, which tells its parent */
+void user32_listbox_attach(uint32_t hwnd, uint32_t combo);
+
+/* What a combo box reads of its list without sending it anything. */
+int32_t user32_listbox_selection(uint32_t hwnd);
+uint32_t user32_listbox_count(uint32_t hwnd);
+int32_t user32_listbox_item_height(uint32_t hwnd);
+bool user32_listbox_item_text(uint32_t hwnd, int32_t index, char *out, uint32_t size);
+
+/* The combo boxes' state, kept beside the windows and freed with them. */
+void user32_combo_forget(uint32_t hwnd);
+void user32_combo_release_owner(uint32_t pid);
+uint32_t user32_combo_live(void);
+
+/** @brief Whether a combo box's list is down */
+bool user32_combo_dropped(uint32_t combo);
+
+/** @brief A combo box's list lost its selected item: the box shows the selection there is now */
+void user32_combo_selection_gone(const GuiCall *call, uint32_t combo);
+
+/*
+ * What a combo box tells its dropped list, Windows 95's own messages: start
+ * following the pointer, which takes the capture, and stop, which lets it go
+ * (Q33COMBO, btn_click and find: WM_USER+0x30 and WM_USER+0x31).
+ */
+#define USER32_LIST_FOLLOW_BEGIN (WM_USER + 0x30U)
+#define USER32_LIST_FOLLOW_END (WM_USER + 0x31U)
+/* What a combo box's edit tells its box as it loses the focus (Q33COMBO, focus: WM_USER+0x24). */
+#define USER32_COMBO_EDIT_LEFT (WM_USER + 0x24U)
+/* What a combo box tells its list as the box gains or loses the focus (Q33COMBO, focus). */
+#define USER32_LIST_FOCUS_GAINED 0x01A3U
+#define USER32_LIST_FOCUS_LOST 0x01A4U
+
+/**
+ * @brief A combo box's list is done with: an item chosen in it, or a press
+ *        outside it; the list goes up and the combo box tells its parent
+ */
+void user32_combo_list_done(const GuiCall *call, uint32_t combo, bool chosen);
+
+/**
+ * @brief An edit inside a combo box hands its list the keys that work it
+ *        (WM_KEYDOWN or WM_SYSKEYDOWN); true when it did
+ */
+bool user32_combo_edit_key(const GuiCall *call, uint32_t edit, uint32_t message, uint32_t vk);
+
+/**
+ * @brief An edit inside a combo box hands its box Enter and Escape typed
+ *        while the list is down; true for either key typed in such an edit
+ */
+bool user32_combo_edit_char(const GuiCall *call, uint32_t edit, uint32_t character);
+
+/**
+ * @brief What a combo box's edit adds to its WM_GETDLGCODE: Enter and Escape
+ *        while the list is down, asked of the box; 0 for any other edit
+ *
+ * @param lparam The MSG the code is asked for, or 0
+ */
+uint32_t user32_combo_edit_dialog_code(const GuiCall *call, uint32_t edit, uint32_t lparam);
+
+/** @brief F4 reached a combo box's list: the list drops, or goes up chosen */
+void user32_combo_flip(const GuiCall *call, uint32_t combo);
+
+/**
+ * @brief A key moved the selection of a combo box's dropped list: the
+ *        CBN_SELCHANGE that follows leaves the list down
+ */
+void user32_combo_keep_open(uint32_t combo);
+
+/** @brief A combo box's edit, or 0 for CBS_DROPDOWNLIST */
+uint32_t user32_combo_edit(uint32_t combo);
+
+/** @brief Whether a combo box has CB_SETEXTENDEDUI */
+bool user32_combo_extended_ui(uint32_t combo);
+
 /**
  * @brief Whether a window is one of MessageBoxA's boxes
  */
@@ -602,8 +690,10 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 #define USER32_DIALOG_ATOM 32770U
 /* The list box's, numbered as a dialog template names it (PROVISIONAL). */
 #define USER32_LISTBOX_ATOM 0x0083U
-/* The scroll bar's likewise (PROVISIONAL). */
+/* The scroll bar's and the combo box's likewise, and the combo box's list's next (PROVISIONAL). */
 #define USER32_SCROLLBAR_ATOM 0x0084U
+#define USER32_COMBOBOX_ATOM 0x0085U
+#define USER32_COMBOLBOX_ATOM 0x0086U
 
 /**
  * @brief The dialog class's procedure: a message box's
@@ -717,6 +807,21 @@ void user32_save_bits(GuiWindow *window);
  *        or moved since, and what it covered has to be painted again
  */
 bool user32_restore_bits(const GuiWindow *window);
+
+/** @brief The slots a process's windows keep bits in, given back as it ends */
+void user32_saved_bits_release(uint32_t pid);
+
+/** @brief Whether a dropped list holds bits, for the count of live objects */
+uint32_t user32_saved_bits_live(void);
+
+/** @brief A combo box's list placed at @p rect, still hidden, without the activation */
+void user32_place_dropped(const GuiCall *call, uint32_t hwnd, RECT rect);
+
+/** @brief A combo box's list shown where it was placed, keeping what is under it */
+void user32_reveal_dropped(const GuiCall *call, uint32_t hwnd);
+
+/** @brief A combo box's list put up, what was under it back */
+void user32_hide_dropped(const GuiCall *call, uint32_t hwnd);
 
 /**
  * @brief The menu bar's rectangle on the screen, empty for a window with none

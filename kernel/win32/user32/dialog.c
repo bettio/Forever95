@@ -124,6 +124,26 @@ static void set_default(const GuiCall *call, uint32_t hwnd, bool is_default)
     }
 }
 
+/*
+ * The dialog's own control a window belongs to: the window itself, or the
+ * child of the dialog it sits in, as a combo box's edit sits in its combo
+ * box. 0 for a window outside the dialog.
+ */
+static uint32_t dialog_child_of(uint32_t dialog, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
+
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window != NULL; step++) {
+        if (window->parent == dialog) {
+            return window->hwnd;
+        }
+        window = gui_window_parent(windows, window);
+    }
+
+    return 0;
+}
+
 /* The dialog's controls in the order they were made. */
 static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capacity)
 {
@@ -146,13 +166,17 @@ static uint32_t controls_of(uint32_t dialog, uint32_t *controls, uint32_t capaci
 /*
  * The dialog's default button made an ordinary one: every control is asked,
  * from @p start round to it, hidden and disabled ones too, and each default
- * push button made an ordinary one (Q31DLGX, arr_push and arr_destroy).
+ * push button made an ordinary one (Q31DLGX, arr_push and arr_destroy). A
+ * start inside a control, a combo box's edit, starts from that control
+ * (Q33COMBO, destroy: cd, cl, then cs).
  */
 static void remove_default(const GuiCall *call, uint32_t dialog, uint32_t start)
 {
     uint32_t controls[GUI_WINDOW_CAPACITY];
     uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
     uint32_t at = 0;
+
+    start = dialog_child_of(dialog, start);
 
     for (uint32_t index = 0; index < count; index++) {
         if (controls[index] == start) {
@@ -261,8 +285,9 @@ uint32_t user32_next_tab_stop(uint32_t dialog, uint32_t from, bool backwards)
     if (count == 0) {
         return 0;
     }
+    from = dialog_child_of(dialog, from);
     for (uint32_t index = 0; index < count; index++) {
-        if (controls[index] == from) {
+        if (from != 0 && controls[index] == from) {
             at = index;
         }
     }
@@ -312,8 +337,9 @@ uint32_t user32_next_group_item(uint32_t dialog, uint32_t from, bool backwards)
     uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
     uint32_t at = count;
 
+    from = dialog_child_of(dialog, from);
     for (uint32_t index = 0; index < count; index++) {
-        if (controls[index] == from) {
+        if (from != 0 && controls[index] == from) {
             at = index;
         }
     }
@@ -356,6 +382,28 @@ void user32_dialog_move_focus(const GuiCall *call, uint32_t dialog, uint32_t nex
 }
 
 /*
+ * A new dialog's first focus: the control is asked for its dialog code, and
+ * the focus it then gets activates the dialog, so it is asked before the
+ * activation (Q33COMBO, dlg: GETDLGCODE cs before m's NCACTIVATE).
+ */
+void user32_dialog_first_focus(const GuiCall *call, uint32_t dialog, uint32_t next)
+{
+    uint32_t old = user32_desktop()->focus;
+
+    if ((dialog_code(call, next, 0) & DLGC_HASSETSEL) != 0) {
+        user32_send(call, next, EM_SETSEL, 0, 0xFFFFFFFEU, NULL);
+    }
+
+    const GuiWindow *made = user32_window(dialog);
+
+    if (made != NULL && made->parent == 0 && user32_desktop()->active != dialog) {
+        user32_activate(call, dialog, WA_ACTIVE);
+    }
+    user32_set_focus(call, next);
+    check_default(call, dialog, old, next);
+}
+
+/*
  * A control's mnemonic typed, with Alt or, when the focus takes no
  * characters, without: the controls are searched from the one after the
  * focus, round to it. A label hands the focus to the control after it; a
@@ -369,10 +417,11 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
     uint32_t controls[GUI_WINDOW_CAPACITY];
     uint32_t count = controls_of(dialog, controls, GUI_WINDOW_CAPACITY);
     uint32_t focus = user32_desktop()->focus;
+    uint32_t focused = dialog_child_of(dialog, focus);
     uint32_t start = 0;
 
     for (uint32_t index = 0; index < count; index++) {
-        if (controls[index] == focus) {
+        if (focused != 0 && controls[index] == focused) {
             start = index + 1;
         }
     }
@@ -476,9 +525,14 @@ static uint32_t key_down(const GuiCall *call, uint32_t dialog, const MSG *messag
             }
             break;
         case VK_RETURN: {
+            /*
+             * Whether the focus is a push button is asked again, without the
+             * key (Q33COMBO, enter_shut: GETDLGCODE w=0 l=0, DM_GETDEFID).
+             */
+            bool button = push_button(dialog_code_for(call, focus, 0, 0));
             const GuiWindow *focused = user32_window(focus);
-            uint32_t id = push_button(code) && focused != NULL ? focused->id & 0xFFFFU
-                                                               : default_id(call, dialog);
+            uint32_t id =
+                button && focused != NULL ? focused->id & 0xFFFFU : default_id(call, dialog);
 
             command(call, dialog, id);
             return DIALOG_TAKEN;
@@ -519,17 +573,32 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
     switch (message->message) {
     case WM_KEYDOWN:
         return key_down(call, dialog, message, message_address);
-    case WM_CHAR:
-        /* A character only Tab, Enter or Escape would make belongs to the dialog. */
+    case WM_CHAR: {
+        /*
+         * A character is the control's when it wants characters, Enter and
+         * Escape typed in an edit included (Q33COMBO, type_esc: the Escape
+         * typed is asked about, then the edit has it). Otherwise a mnemonic,
+         * or a character only Tab, Enter or Escape would make, is the
+         * dialog's.
+         */
+        uint32_t code =
+            dialog_code_for(call, user32_desktop()->focus, message->wParam, message_address);
+
+        if ((code & (DLGC_WANTCHARS | DLGC_WANTALLKEYS)) != 0) {
+            return DIALOG_DISPATCH;
+        }
         if (message->wParam == '\t' || message->wParam == '\r' || message->wParam == 0x1B) {
             return DIALOG_TAKEN;
         }
-        if ((dialog_code(call, user32_desktop()->focus, message_address) & DLGC_WANTCHARS) == 0 &&
-            mnemonic(call, dialog, message->wParam)) {
-            return DIALOG_TAKEN;
-        }
-        return DIALOG_DISPATCH;
+        return mnemonic(call, dialog, message->wParam) ? DIALOG_TAKEN : DIALOG_DISPATCH;
+    }
+    /*
+     * Every key message dispatched is translated first: Alt let go after
+     * keypad digits makes a character (Q33COMBO, altdn_d).
+     */
     case WM_SYSKEYDOWN:
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
         (void) user32_translate(call, message);
         return DIALOG_DISPATCH;
     case WM_SYSCHAR:

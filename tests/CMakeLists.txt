@@ -39,9 +39,11 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
 set(FOREVER95_SCENE_DIALOG_SHA256 "8dd7f79dbe52067095a39b6d22b3db2a1193701d8f5382af677ee0ef2ab15d6c")
-# Q32SBAR's window with its scroll bar controls as it first waits, looked
+# Q32SBAR's window with its scroll bar controls as it first waits, and the
+# three kinds of combo box with a list down and a field focused, each looked
 # at as a PNG before it was pinned.
 set(FOREVER95_SCENE_SCROLLBAR_SHA256 "72e0f2038fb4e3159ad780f0c974d1b800c346a0f8a24534f3d60a4f1afc3b09")
+set(FOREVER95_SCENE_COMBO_SHA256 "0cdb753e03ce1e981149fb7029c6722a5175cdb0a9b3a6baa85d92ced5c8f029")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "d3bdb81faec2842087fca1406444c77949f582b4855e6e853769a1db9fcc0b6e")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "d88156bc28e2c64914438ba947c36028b644ffdd1301303599f5e11fb314f88e")
@@ -5495,6 +5497,31 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Combo boxes (Q33COMBO). Replaced, as the reference machine's: its
+    # console above every window (after=) and ACTIVATEAPP's thread; its
+    # keyboard, which set lParam's bit 27 (rsv=4); the ComboBox class's atom,
+    # which this window system fixes at its template ordinal; and the
+    # MDIClient class, not made yet. Left out: the palette, and the order
+    # lines it pushes along; the text rows of the field strips, which the
+    # font draws; and the paints after the dialog was moved low and back,
+    # whose bottom the reference machine's taskbar covered there (the drops'
+    # placement is held).
+    forever95_add_w95t_test(Q33COMBO
+        "a8cf2af78de94f57b1cd02553797e6986a30f476cdf97948e6c7aad887f38823"
+        UNINDEX
+        REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
+                "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
+                "atom=0x0000C048" "atom=0x00000085"
+                "n=MDIClient|r=1|style=0x00000000|cls=0|wnd=22|brush=13|arrow=1"
+                "n=MDIClient|r=0|style=0x00000000|cls=0|wnd=0|brush=0|arrow=0"
+        SKIP "\\|QUERYNEWPALETTE\\|" "\\|order\\|(show|place|destroy)\\|"
+             "\\|place\\|[0-9]+\\|[SGDRX]\\|"
+             "\\|px\\|f=cd_shut\\|y=([4-9]|1[0-3])\\|"
+             "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|"
+             "\\|px\\|f=cd_drop\\|y=([3-9]|1[0-5])\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.
@@ -5736,6 +5763,45 @@ if(FOREVER95_GUI)
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT ${FOREVER95_W95T_REJECT})
+
+    # The three kinds of combo box: CBS_SIMPLE's list there, a drop-down's
+    # list put down over its window and past it, and a sorted drop-down list
+    # with the focus (ADR-137), in a memfb and on the 486, and on the screen
+    # GRUB set up.
+    forever95_build_pe_fixture(
+        NAME app_gui_combo_scene
+        SOURCE app_gui_combo_scene.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_combo_scene.def
+        PROFILE minimal
+        OUT_VARIABLE gui_combo_scene_fixture)
+    forever95_add_qemu_test(
+        NAME gui.combo
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_combo_scene_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=combo fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_COMBO_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME gui.combo_screendump
+        APP "${gui_combo_scene_fixture}"
+        SCREENDUMP "${FOREVER95_SCENE_COMBO_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=combo"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=combo fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_COMBO_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
 
     # G05PEN's wide line on the screen GRUB set up, where QEMU's own
     # screenshot has to agree with the memfb's hash.
@@ -6273,6 +6339,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: clip_box PASS"
             "CHECK: clip_left PASS"
             "CHECK: clip_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The scroll bar and the combo box's needs of the rest of the window system,
+    # in two processes: a dialog left up by a program that ended keeps no slot
+    # for its pixels; six list boxes at once; a template naming the scroll bar
+    # and the combo box by their ordinals; SB_CTL on a bar and on no bar; a
+    # sorted combo box's field.
+    foreach(role 1 2)
+        forever95_build_pe_fixture(
+            NAME app_gui_controls_${role}
+            SOURCE app_gui_controls.c
+            DEF kernel32_gui.def
+            LIBRARIES user32_controls.def
+            DEFINES ROLE=${role}
+            PROFILE minimal
+            OUT_VARIABLE gui_controls_fixture_${role})
+    endforeach()
+
+    forever95_add_qemu_test(
+        NAME gui.controls
+        ALSO_CPU 486
+        APP "${gui_controls_fixture_1}"
+        NEXT_APP "${gui_controls_fixture_2}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.controls"
+            "CHECK: controls_programs_exited PASS"
+            "CHECK: gui_controls_left_up PASS"
+            "CHECK: gui_controls_bits PASS"
+            "CHECK: gui_controls_lists PASS"
+            "CHECK: gui_controls_template PASS"
+            "CHECK: gui_controls_sb_ctl PASS"
+            "CHECK: gui_controls_combo PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

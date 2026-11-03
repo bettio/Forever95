@@ -339,15 +339,33 @@ void user32_drop_input(void)
 }
 
 /* A press on a child, told to its parents in their clients' coordinates, with its button. */
+/*
+ * A press on a child is told to its parent and to every parent above it,
+ * each given the point in its own client, unless the child pressed asks
+ * not to; a parent between that asks not to for itself is told and passes
+ * it on (Q33COMBO, simple: a press on CBS_SIMPLE's list reaches the box at
+ * 22,42 and the dialog at 28,49, though the box has WS_EX_NOPARENTNOTIFY).
+ */
 static void notify_press(const GuiCall *call, uint32_t hwnd, uint32_t press, int32_t x, int32_t y)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
-    const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
 
-    if (parent != NULL) {
-        user32_notify_parents(call, hwnd, press,
-                              pack(x - parent->client.left, y - parent->client.top));
+    if (window == NULL || (window->ex_style & WS_EX_NOPARENTNOTIFY) != 0) {
+        return;
+    }
+    while (window != NULL && (window->style & WS_CHILD) != 0) {
+        const GuiWindow *parent = gui_window_parent(windows, window);
+
+        if (parent == NULL) {
+            return;
+        }
+
+        uint32_t parent_hwnd = parent->hwnd;
+
+        user32_send(call, parent_hwnd, WM_PARENTNOTIFY, press,
+                    pack(x - parent->client.left, y - parent->client.top), NULL);
+        window = user32_window(parent_hwnd);
     }
 }
 
@@ -647,8 +665,14 @@ void user32_pointer_moved_under(void)
     User32Desktop *state = user32_desktop();
     const GuiPointer *pointer = &state->pointer;
 
-    /* Before the pointer has been heard from there is no pointer to move. */
-    if (!pointer->seen) {
+    /*
+     * Before the pointer has been heard from there is no pointer to move;
+     * over the bare desktop there is no window to move it over, even with
+     * one holding the capture (Q33COMBO, f4_d1: the list dropped by a key
+     * takes the capture with the pointer away from every window, and is told
+     * no move; btn_click: over the box, the list that took it is told one).
+     */
+    if (!pointer->seen || gui_window_from_point(&state->windows, pointer->x, pointer->y) == NULL) {
         return;
     }
 
@@ -683,9 +707,22 @@ void user32_release_capture(const GuiCall *call)
 /*
  * Every pointer message goes to the window until the capture is let go.
  * A window that held it is told it went, naming the one that took it; the
- * answer is the window that held it. Only the caller's own windows can take
- * it (PROVISIONAL: nothing measured asks for another thread's).
+ * answer is the window that held it.
  */
+uint32_t user32_set_capture(const GuiCall *call, uint32_t hwnd)
+{
+    User32Desktop *state = user32_desktop();
+    uint32_t previous = user32_window(state->capture) != NULL ? state->capture : 0;
+
+    state->capture = hwnd;
+    if (previous != 0 && previous != hwnd) {
+        user32_send(call, previous, WM_CAPTURECHANGED, 0, hwnd, NULL);
+    }
+
+    return previous;
+}
+
+/* Only the caller's own windows can take it (PROVISIONAL: nothing measured asks for another's). */
 DWORD WINAPI u32_SetCapture(DWORD hWnd)
 {
     GuiCall call;
@@ -693,15 +730,10 @@ DWORD WINAPI u32_SetCapture(DWORD hWnd)
 
     gui_gateway_enter(&call, GuiOpCapture);
 
-    User32Desktop *state = user32_desktop();
     const GuiWindow *window = user32_window(hWnd);
 
     if (window != NULL && window->owner_tid == call.context.tid) {
-        previous = user32_window(state->capture) != NULL ? state->capture : 0;
-        state->capture = hWnd;
-        if (previous != 0 && previous != hWnd) {
-            user32_send(&call, previous, WM_CAPTURECHANGED, 0, hWnd, NULL);
-        }
+        previous = user32_set_capture(&call, hWnd);
     }
 
     gui_gateway_leave(&call);

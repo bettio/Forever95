@@ -11,6 +11,8 @@
 #include "gui_paint.h"
 #include "gui_queue.h"
 #include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "user32_internal.h"
 
@@ -258,7 +260,11 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
  * CS_SAVEBITS: one window at a time keeps the pixels under it from when it
  * is shown, and puts them back when it is hidden or goes, so the windows it
  * covered are not asked to paint (Q21MBOX: a message box's owner is not).
- * What they drew under it meanwhile is lost (PROVISIONAL).
+ * What they drew under it meanwhile is lost (PROVISIONAL). A combo box's
+ * dropped list has a second slot of its own, its size taken from physical
+ * memory when it drops and given back when it goes up (ADR-137), so that a
+ * dialog holding the first does not leave its list without one. Either
+ * slot goes with the process whose window holds it.
  */
 #define CS_SAVEBITS 0x0800U
 #define SAVED_BITS_WIDTH 400
@@ -268,7 +274,15 @@ static uint32_t saved_bits[SAVED_BITS_WIDTH * SAVED_BITS_HEIGHT];
 static uint32_t saved_bits_owner;
 static RECT saved_bits_rect;
 
-static void copy_bits(RECT rect, bool restore)
+static struct
+{
+    uint32_t owner;
+    RECT rect;
+    PhysAllocator *allocator;
+    PhysRange range;
+} dropped_bits;
+
+static void copy_bits_with(RECT rect, uint32_t *bits, int32_t stride, bool restore)
 {
     GfxSurface *surface = user32_surface();
     GuiRegion area;
@@ -283,7 +297,7 @@ static void copy_bits(RECT rect, bool restore)
     user32_draw_begin(&area);
     for (int32_t y = kept.top; y < kept.bottom; y++) {
         uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
-        uint32_t *copy = &saved_bits[(y - rect.top) * SAVED_BITS_WIDTH];
+        uint32_t *copy = &bits[(y - rect.top) * stride];
 
         for (int32_t x = kept.left; x < kept.right; x++) {
             if (restore) {
@@ -296,11 +310,61 @@ static void copy_bits(RECT rect, bool restore)
     user32_draw_end();
 }
 
+static void copy_bits(RECT rect, bool restore)
+{
+    copy_bits_with(rect, saved_bits, SAVED_BITS_WIDTH, restore);
+}
+
+static void release_dropped(void)
+{
+    if (dropped_bits.owner != 0) {
+        phys_release_range(dropped_bits.allocator, dropped_bits.range);
+    }
+    memset(&dropped_bits, 0, sizeof(dropped_bits));
+}
+
+static void save_dropped(GuiWindow *window)
+{
+    RECT rect = window->window;
+    int32_t width = rect.right - rect.left;
+    int32_t height = rect.bottom - rect.top;
+    VmSpace *space = process_space();
+
+    release_dropped();
+    if (space == NULL || width <= 0 || height <= 0 ||
+        phys_allocate_aligned_range(space->allocator, (uint32_t) (width * height) * 4U,
+                                    PHYS_FRAME_SIZE, &dropped_bits.range) != PhysOk) {
+        return;
+    }
+    dropped_bits.allocator = space->allocator;
+    dropped_bits.owner = window->hwnd;
+    dropped_bits.rect = rect;
+    copy_bits_with(rect, phys_to_virt(dropped_bits.range.base), width, false);
+    window->bits_saved = true;
+}
+
+static bool restore_dropped(const GuiWindow *window)
+{
+    RECT rect = dropped_bits.rect;
+    bool same = gui_rect_equal(rect, window->window);
+
+    if (same) {
+        copy_bits_with(rect, phys_to_virt(dropped_bits.range.base), rect.right - rect.left, true);
+    }
+    release_dropped();
+
+    return same;
+}
+
 void user32_save_bits(GuiWindow *window)
 {
     RECT rect = window->window;
 
     window->bits_saved = false;
+    if (window->class_atom == USER32_COMBOLBOX_ATOM && window->parent == 0) {
+        save_dropped(window);
+        return;
+    }
     if ((window->class_style & CS_SAVEBITS) == 0 || window->parent != 0 || saved_bits_owner != 0 ||
         rect.right - rect.left > SAVED_BITS_WIDTH || rect.bottom - rect.top > SAVED_BITS_HEIGHT) {
         return;
@@ -314,6 +378,9 @@ void user32_save_bits(GuiWindow *window)
 
 bool user32_restore_bits(const GuiWindow *window)
 {
+    if (dropped_bits.owner != 0 && dropped_bits.owner == window->hwnd) {
+        return restore_dropped(window);
+    }
     if (saved_bits_owner == 0 || saved_bits_owner != window->hwnd) {
         return false;
     }
@@ -326,6 +393,29 @@ bool user32_restore_bits(const GuiWindow *window)
     copy_bits(saved_bits_rect, true);
 
     return true;
+}
+
+/*
+ * A process that ends with a window keeping bits gives its slot back: its
+ * windows go without being hidden, and the slot would otherwise stay held
+ * for the rest of the boot.
+ */
+void user32_saved_bits_release(uint32_t pid)
+{
+    const GuiWindow *owner = user32_window(saved_bits_owner);
+
+    if (saved_bits_owner != 0 && (owner == NULL || owner->owner_pid == pid)) {
+        saved_bits_owner = 0;
+    }
+    owner = user32_window(dropped_bits.owner);
+    if (dropped_bits.owner != 0 && (owner == NULL || owner->owner_pid == pid)) {
+        release_dropped();
+    }
+}
+
+uint32_t user32_saved_bits_live(void)
+{
+    return dropped_bits.owner != 0 ? 1U : 0U;
 }
 
 RECT user32_menu_bar_rect(const GuiWindow *window)

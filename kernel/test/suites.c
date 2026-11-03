@@ -174,6 +174,7 @@
 #define GUI_QUERIES_SUITE "gui.queries"
 #define GUI_SCROLL_API_SUITE "gui.scroll_api"
 #define GUI_CLIPBOARD_SUITE "gui.clipboard"
+#define GUI_CONTROLS_SUITE "gui.controls"
 #define GUI_STRINGS_SUITE "gui.strings"
 #define GUI_WINDOWS_SUITE "gui.windows"
 #define GUI_DIALOG_KEYS_SUITE "gui.dialog_keys"
@@ -193,6 +194,8 @@
 #define GUI_DIALOG_SCREENDUMP_SUITE "gui.dialog_screendump"
 #define GUI_SCROLLBAR_SUITE "gui.scrollbar"
 #define GUI_SCROLLBAR_SCREENDUMP_SUITE "gui.scrollbar_screendump"
+#define GUI_COMBO_SUITE "gui.combo"
+#define GUI_COMBO_SCREENDUMP_SUITE "gui.combo_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
@@ -6216,6 +6219,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
 #define GUI_GDI_SCENE "gdi"
 #define GUI_DIALOG_SCENE "dialog"
 #define GUI_SCROLLBAR_SCENE "scrollbar"
+#define GUI_COMBO_SCENE "combo"
 
 static const char *frame_scene;
 static bool frame_captured;
@@ -6748,6 +6752,53 @@ static const StatusCheck clip_second_checks[] = {
  * the clipboard open, then the second runs, takes it over, and empties it,
  * which tells the first one's window; both end on their own.
  */
+static const StatusCheck controls_first_checks[] = {
+    {"gui_controls_left_up", APP_GUI_CONTROLS_LEFT_UP},
+};
+
+#define CONTROLS_FIRST_CHECKS_LEN (sizeof(controls_first_checks) / sizeof(controls_first_checks[0]))
+
+static const StatusCheck controls_second_checks[] = {
+    {"gui_controls_bits", APP_GUI_CONTROLS_BITS},
+    {"gui_controls_lists", APP_GUI_CONTROLS_LISTS},
+    {"gui_controls_template", APP_GUI_CONTROLS_TEMPLATE},
+    {"gui_controls_sb_ctl", APP_GUI_CONTROLS_SB_CTL},
+    {"gui_controls_combo", APP_GUI_CONTROLS_COMBO},
+};
+
+#define CONTROLS_SECOND_CHECKS_LEN                                                                 \
+    (sizeof(controls_second_checks) / sizeof(controls_second_checks[0]))
+
+/*
+ * One program ends with a dialog up, keeping what is under it; then a second
+ * runs, whose own dialog must find the slot free again.
+ */
+static void run_gui_controls_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *processes[2] = {NULL, NULL};
+
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] != NULL) {
+        (void) process_start(processes[0]);
+        processes[1] = spawn_named(context, second_program);
+    }
+    if (processes[1] == NULL) {
+        qemu_test_check("controls_spawned", false);
+        return;
+    }
+
+    (void) process_start(processes[1]);
+    qemu_test_check("controls_programs_exited", process_outcome(processes[0]) == ProcessExited &&
+                                                    process_outcome(processes[1]) == ProcessExited);
+    report_status_checks(controls_first_checks, CONTROLS_FIRST_CHECKS_LEN,
+                         process_exit_code_of(processes[0]));
+    report_status_checks(controls_second_checks, CONTROLS_SECOND_CHECKS_LEN,
+                         process_exit_code_of(processes[1]));
+    check_reaped(context, processes, 2, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 static void run_gui_clipboard_checks(const SuiteContext *context)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
@@ -7374,6 +7425,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_query_checks, GUI_QUERY_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIPBOARD_SUITE) == 0) {
         run_gui_clipboard_checks(context);
+    } else if (strcmp(name, GUI_CONTROLS_SUITE) == 0) {
+        run_gui_controls_checks(context);
     } else if (strcmp(name, GUI_SCROLL_API_SUITE) == 0) {
         run_gui_status_checks(context, gui_scroll_api_checks, GUI_SCROLL_API_CHECKS_LEN);
     } else if (strcmp(name, GUI_ABOUT_SUITE) == 0) {
@@ -7426,6 +7479,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_SCROLLBAR_SCENE, false);
     } else if (strcmp(name, GUI_SCROLLBAR_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_SCROLLBAR_SCENE, true);
+    } else if (strcmp(name, GUI_COMBO_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_COMBO_SCENE, false);
+    } else if (strcmp(name, GUI_COMBO_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_COMBO_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {

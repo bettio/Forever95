@@ -401,15 +401,16 @@ static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t
 
 /*
  * A top-level window whose size may change asks what its limits are
- * (Q15NCWIN: WM_GETMINMAXINFO comes from inside WM_WINDOWPOSCHANGING). What
- * the program answers is not enforced (PROVISIONAL).
+ * (Q15NCWIN: WM_GETMINMAXINFO comes from inside WM_WINDOWPOSCHANGING); a
+ * WS_CHILD one, as a combo box's list is, does not (Q33COMBO, cb_drop).
+ * What the program answers is not enforced (PROVISIONAL).
  */
 static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
                                  uint32_t lparam)
 {
     WINDOWPOS position;
 
-    if (window->parent != 0 ||
+    if (window->parent != 0 || (window->style & WS_CHILD) != 0 ||
         !process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position)) ||
         (position.flags & SWP_NOSIZE) != 0) {
         return;

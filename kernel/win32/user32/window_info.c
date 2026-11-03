@@ -60,6 +60,8 @@ DWORD WINAPI u32_GetParent(DWORD hWnd)
 
     if (window != NULL && is_child(window)) {
         parent = window->parent;
+    } else if (window != NULL && (window->style & WS_CHILD) != 0) {
+        parent = USER32_DESKTOP_WINDOW;
     } else if (window != NULL && (window->style & WS_POPUP) != 0) {
         parent = window->owner_hwnd;
     }

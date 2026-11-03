@@ -19,7 +19,10 @@
  * parent and when it draws are Windows 95's (Q16EDIT): every change is
  * EN_UPDATE, then a redraw with WM_CTLCOLOREDIT, then EN_CHANGE; taking the
  * focus redraws and sends EN_SETFOCUS, losing it sends EN_KILLFOCUS; and a
- * WM_PAINT asks for the colours twice, erasing and then writing.
+ * WM_PAINT asks for the colours twice, erasing and then writing, once more
+ * for text before a selection shown (Q33COMBO). Inside a combo box, which
+ * it knows by ES_COMBO, it tells its box rather than its parent and hands
+ * the box the keys that work its list (ADR-137).
  *
  * Cut, copy and paste go through the clipboard, as the keys a multi-line
  * box takes for them do (Q22MEMO). The box keeps one undo, its text before
@@ -31,9 +34,6 @@
  * ES_AUTOHSCROLL refuses it, and a paste stops at the first one that does
  * not, or at the end of the clipboard's first line (PROVISIONAL).
  */
-
-/* Where the text starts in the client, and so where the caret is at its start (Q16EDIT). */
-#define EDIT_MARGIN 1
 
 /* The caret is one pixel wide and as high as the font (PROVISIONAL: never read back). */
 #define EDIT_CARET_WIDTH 1
@@ -78,9 +78,20 @@ static bool focused(uint32_t hwnd)
     return user32_desktop()->focus == hwnd;
 }
 
-static int32_t character_x(uint32_t index)
+/*
+ * Where the text starts in the client, and so where the caret is at its
+ * start: a pixel in from a box with a border of either kind (Q16EDIT, a
+ * client edge alone), none in from one without, as a combo box's edit is
+ * (Q33COMBO, cd_drop).
+ */
+static int32_t margin(const GuiWindow *window)
 {
-    return EDIT_MARGIN + (int32_t) (index * gfx_font_system()->width);
+    return (window->style & WS_BORDER) != 0 || (window->ex_style & WS_EX_CLIENTEDGE) != 0 ? 1 : 0;
+}
+
+static int32_t character_x(const GuiWindow *window, uint32_t index)
+{
+    return margin(window) + (int32_t) (index * gfx_font_system()->width);
 }
 
 static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
@@ -110,30 +121,21 @@ static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     return fill;
 }
 
-static void fill_client(uint32_t hwnd, uint32_t hdc, GfxColor fill)
+/* The selection shows while the box has the focus, or always with ES_NOHIDESEL. */
+static bool selection_shows(uint32_t hwnd, const GuiWindow *window)
 {
-    const GuiWindow *window = user32_window(hwnd);
-    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
-    GfxSurface *surface = user32_surface();
-    GuiRegion visible;
-
-    if (window == NULL || dc == NULL || surface == NULL) {
-        return;
-    }
-
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, fill);
-    user32_draw_end();
+    return selection_start(window) != selection_end(window) &&
+           (focused(hwnd) || (window->style & ES_NOHIDESEL) != 0);
 }
 
 /*
- * The whole client in the parent's colours, the text from the margin, and
- * the selection, while the box has the focus, in the highlight colours.
+ * The whole client in `fill`, the text from the margin, and the selection,
+ * where it shows, in the highlight colours. With `whole` false only the
+ * selection is drawn: what turns selected is written in the highlight
+ * colours, which need nothing from the parent.
  */
-static void draw_text(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+static void draw_runs(uint32_t hwnd, uint32_t hdc, GfxColor fill, bool whole)
 {
-    GfxColor fill = ask_colours(call, hwnd, hdc);
     const GuiWindow *window = user32_window(hwnd);
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
@@ -143,28 +145,36 @@ static void draw_text(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     }
 
     GuiRegion visible;
-    int32_t x = window->client.left + EDIT_MARGIN;
-    int32_t y = window->client.top + EDIT_MARGIN;
+    int32_t x = window->client.left + margin(window);
+    int32_t y = window->client.top + margin(window);
     uint32_t length = text_length(window);
     uint32_t start = selection_start(window);
     uint32_t end = selection_end(window);
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, fill);
-    gui_paint_text(surface, &visible, x, y, window->title, length, dc->text_color, NULL);
-    if (focused(hwnd) && start != end) {
+    if (whole) {
+        gui_paint_fill(surface, &visible, window->client, fill);
+        gui_paint_text(surface, &visible, x, y, window->title, length, dc->text_color, NULL);
+    }
+    if (selection_shows(hwnd, window)) {
         GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
 
-        gui_paint_text(surface, &visible, window->client.left + character_x(start), y,
+        gui_paint_text(surface, &visible, window->client.left + character_x(window, start), y,
                        window->title + start, end - start,
                        gui_system_color(GUI_COLOR_HIGHLIGHTTEXT), &highlight);
     }
     user32_draw_end();
 
     if (focused(hwnd)) {
-        user32_caret_move(hwnd, character_x(window->edit_caret), EDIT_MARGIN);
+        user32_caret_move(hwnd, character_x(window, window->edit_caret), margin(window));
     }
+}
+
+/* The whole box, after one ask for its colours, as a change draws it (Q16EDIT). */
+static void draw_text(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    draw_runs(hwnd, hdc, ask_colours(call, hwnd, hdc), true);
 }
 
 static void redraw_now(const GuiCall *call, uint32_t hwnd)
@@ -189,7 +199,25 @@ static void paint(const GuiCall *call, uint32_t hwnd)
     uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
 
     if (hdc != 0) {
-        draw_text(call, hwnd, hdc);
+        const GuiWindow *window = user32_window(hwnd);
+        uint32_t asks = 2;
+        GfxColor fill = gui_system_color(GUI_COLOR_WINDOW);
+
+        /*
+         * The colours are asked for once for the background, then once for
+         * each run of unselected text written: the run before a selection
+         * shown, if there is one, and the run after it, which goes on to
+         * the box's edge; a selected run asks for nothing (Q33COMBO: two
+         * asks for no selection or all of it, three for 1..3 of 8 in
+         * cb_edit).
+         */
+        if (window != NULL && selection_shows(hwnd, window) && selection_start(window) > 0) {
+            asks = 3;
+        }
+        for (uint32_t ask = 0; ask < asks; ask++) {
+            fill = ask_colours(call, hwnd, hdc);
+        }
+        draw_runs(hwnd, hdc, fill, true);
         user32_end_paint(call, hdc);
     }
 }
@@ -219,7 +247,7 @@ static void place_caret(const GuiCall *call, uint32_t hwnd, uint32_t index)
     if (had_selection) {
         redraw_now(call, hwnd);
     } else if (focused(hwnd)) {
-        user32_caret_move(hwnd, character_x(index), EDIT_MARGIN);
+        user32_caret_move(hwnd, character_x(window, index), margin(window));
     }
 }
 
@@ -244,14 +272,15 @@ static bool delete_range(GuiWindow *window, uint32_t from, uint32_t to)
     return true;
 }
 
-/* Whether the text with one more character still fits in the box. */
+/* Whether the text with one more character still fits in the box, and within its limit. */
 static bool room_for_one_more(const GuiWindow *window)
 {
     uint32_t length = text_length(window) - (selection_end(window) - selection_start(window));
     int32_t client_width = window->client.right - window->client.left;
 
     return length + 1 < GUI_WINDOW_TITLE_SIZE &&
-           character_x(length + 1) + EDIT_MARGIN <= client_width;
+           (window->edit_limit == 0 || length + 1 <= window->edit_limit) &&
+           character_x(window, length + 1) + margin(window) <= client_width;
 }
 
 static bool key_down(uint32_t vk)
@@ -443,7 +472,7 @@ static uint32_t on_button_down(const GuiCall *call, uint32_t hwnd, uint32_t lpar
         return 0;
     }
 
-    int32_t index = (x - EDIT_MARGIN + width / 2) / width;
+    int32_t index = (x - margin(window) + width / 2) / width;
     uint32_t length = text_length(window);
 
     if (index < 0) {
@@ -466,10 +495,20 @@ static uint32_t on_button_up(const GuiCall *call, uint32_t hwnd)
     return 0;
 }
 
+/*
+ * Gaining the focus redraws the box, as its selection comes into view, then
+ * tells EN_SETFOCUS (Q16EDIT); with ES_NOHIDESEL nothing changes to see,
+ * and it only tells (Q33COMBO, focus).
+ */
 static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
 {
+    const GuiWindow *window = user32_window(hwnd);
+    bool keeps_look = window != NULL && (window->style & ES_NOHIDESEL) != 0;
+
     user32_caret_create(hwnd, EDIT_CARET_WIDTH, (int32_t) gfx_font_system()->height, GuiCaretSolid);
-    redraw_now(call, hwnd);
+    if (!keeps_look) {
+        redraw_now(call, hwnd);
+    }
     notify(call, hwnd, EN_SETFOCUS);
 
     return 0;
@@ -484,9 +523,15 @@ static uint32_t on_kill_focus(const GuiCall *call, uint32_t hwnd)
     GuiWindow *window = user32_window(hwnd);
 
     user32_caret_destroy(hwnd);
-    if (window != NULL && has_selection(window)) {
+    if (window != NULL && has_selection(window) && (window->style & ES_NOHIDESEL) == 0) {
         user32_invalidate(window, window->client, true, false);
         user32_queue_changed(window->owner_tid);
+    }
+    /* A combo box's edit tells its box with the box's own message (Q33COMBO, focus: WM_USER+0x24).
+     */
+    if (window != NULL && (window->style & ES_COMBO) != 0 && window->parent != 0) {
+        user32_send(call, window->parent, USER32_COMBO_EDIT_LEFT, 0, 0, NULL);
+        return 0;
     }
     notify(call, hwnd, EN_KILLFOCUS);
 
@@ -515,7 +560,45 @@ static uint32_t on_get_selection(uint32_t hwnd, uint32_t start_address, uint32_t
     return (start & 0xFFFFU) | (end << 16);
 }
 
-/* EM_SETSEL: -1 reaches the end; drawn only while the box shows a selection, focused. */
+/*
+ * How many runs of text a change of selection writes unselected, each
+ * asking for the colours once. Only what changed is drawn: the old and the
+ * new selection when only one of them is there, the stretch between their
+ * other ends when one end is shared, and both whole when neither is (that
+ * last case is PROVISIONAL: no trace has it). Text turning selected is
+ * written in the highlight colours and asks for nothing.
+ */
+static uint32_t runs_unselected(uint32_t old_start, uint32_t old_end, uint32_t new_start,
+                                uint32_t new_end, bool *drawn)
+{
+    bool had = old_start != old_end;
+    bool has = new_start != new_end;
+
+    *drawn = had || has;
+    if (!had) {
+        return 0;
+    }
+    if (!has) {
+        return 1;
+    }
+    if (old_start == new_start) {
+        *drawn = old_end != new_end;
+        return old_end > new_end ? 1U : 0U;
+    }
+    if (old_end == new_end) {
+        return old_start < new_start ? 1U : 0U;
+    }
+
+    return old_start < new_start || old_end > new_end ? 1U : 0U;
+}
+
+/*
+ * EM_SETSEL: -1 reaches the end. Where a selection shows, with the focus or
+ * ES_NOHIDESEL, the change is drawn at once (Q33COMBO, focus: 0..7 to 0..0
+ * asks once, and 0..0 to 0..7 inside WM_SETFOCUS asks nothing; btn_click:
+ * 0..0 to 0..7 right after WM_SETTEXT, nothing; cb_edit: 0..0 to 1..3 while
+ * unfocused, nothing; Q26RBTN, edit_all: 0..10 to 10..10, once).
+ */
 static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t start, uint32_t end)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -527,15 +610,40 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
     uint32_t length = text_length(window);
     uint32_t anchor = start > length ? length : start;
     uint32_t caret = end > length ? length : end;
+    uint32_t old_start = selection_start(window);
+    uint32_t old_end = selection_end(window);
     /* The same selection again draws nothing (Q31DLGX, ndc_edit). */
     bool changed = anchor != window->edit_anchor || caret != window->edit_caret;
 
     window->edit_anchor = anchor;
     window->edit_caret = caret;
     window->edit_typing = false;
-    if (changed && focused(hwnd)) {
-        redraw_now(call, hwnd);
+    if (!changed || (!focused(hwnd) && (window->style & ES_NOHIDESEL) == 0)) {
+        return TRUE;
     }
+
+    bool drawn;
+    uint32_t asks =
+        runs_unselected(old_start, old_end, selection_start(window), selection_end(window), &drawn);
+    uint32_t hdc = 0;
+
+    if (drawn && gui_window_shown(&user32_desktop()->windows, window)) {
+        hdc = user32_window_dc(call, hwnd);
+    }
+    if (hdc == 0) {
+        if (focused(hwnd)) {
+            user32_caret_move(hwnd, character_x(window, caret), margin(window));
+        }
+        return TRUE;
+    }
+
+    GfxColor fill = gui_system_color(GUI_COLOR_WINDOW);
+
+    for (uint32_t ask = 0; ask < asks; ask++) {
+        fill = ask_colours(call, hwnd, hdc);
+    }
+    draw_runs(hwnd, hdc, fill, asks > 0);
+    user32_end_paint(call, hdc);
 
     return TRUE;
 }
@@ -559,12 +667,16 @@ static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
     window->edit_caret = 0;
     window->edit_can_undo = false;
     window->edit_typing = false;
-    notify(call, hwnd, EN_UPDATE);
-    notify(call, hwnd, EN_CHANGE);
+    /* A combo box's edit tells its box nothing of text the box set (Q33COMBO, cb_sel). */
+    if ((window->style & ES_COMBO) == 0) {
+        notify(call, hwnd, EN_UPDATE);
+        notify(call, hwnd, EN_CHANGE);
+    }
 
     window = user32_window(hwnd);
     if (window != NULL) {
-        user32_invalidate(window, window->client, true, false);
+        /* Painted again later, with no erase (Q33COMBO, cb_sel: PAINT ed without ERASEBKGND). */
+        user32_invalidate_client(window, window->client, false, false);
         user32_queue_changed(window->owner_tid);
     }
 
@@ -583,9 +695,16 @@ static uint32_t on_clear(const GuiCall *call, uint32_t hwnd)
     return 0;
 }
 
+/*
+ * The box erases nothing and asks nothing: its paint asks its parent twice,
+ * and fills (Q33COMBO, dlg: ed's ERASEBKGND answered at once, then two
+ * WM_CTLCOLOREDIT from its WM_PAINT; Q16EDIT counts two in all).
+ */
 static uint32_t on_erase(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
-    fill_client(hwnd, hdc, ask_colours(call, hwnd, hdc));
+    (void) call;
+    (void) hwnd;
+    (void) hdc;
 
     return TRUE;
 }
@@ -637,6 +756,9 @@ static uint32_t on_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t lpa
     return user32_edit_context_menu(call, hwnd, lparam, &state);
 }
 
+/* The box whose next character is eaten, a key pressed meanwhile undoing that. */
+static uint32_t eating;
+
 uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
@@ -648,7 +770,7 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
 
     switch (message) {
     case WM_GETDLGCODE:
-        return EDIT_DLGCODE;
+        return EDIT_DLGCODE | user32_combo_edit_dialog_code(call, hwnd, lparam);
     /*
      * Windows 95's EDIT answers these, and WM_CAPTURECHANGED, with 1
      * (Q26RBTN). One made with text tells its parent of it, as a change
@@ -666,10 +788,55 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_KILLFOCUS:
         (void) on_kill_focus(call, hwnd);
         return 1;
+    /*
+     * Keys and characters are answered with 1, a combo box's edit handing
+     * the ones that work the list on; its WM_SYSKEYDOWN of Alt with an
+     * arrow is answered with 0 (Q33COMBO, type_d, keys_d, enter_drop,
+     * altdn_d; ADR-137).
+     */
     case WM_CHAR:
-        return on_char(call, hwnd, wparam);
+        if (eating == hwnd) {
+            eating = 0;
+            return 1;
+        }
+        if (!user32_combo_edit_char(call, hwnd, wparam)) {
+            (void) on_char(call, hwnd, wparam);
+        }
+        return 1;
     case WM_KEYDOWN:
-        return on_key_down(call, hwnd, wparam);
+        eating = 0;
+        if (!user32_combo_edit_key(call, hwnd, message, wparam)) {
+            (void) on_key_down(call, hwnd, wparam);
+        }
+        return 1;
+    case WM_SYSKEYDOWN:
+        eating = 0;
+        if (user32_combo_edit_key(call, hwnd, message, wparam)) {
+            /*
+             * Alt with an arrow eats the character that follows, which Alt
+             * makes as it is let go when the arrow is the keypad's: Alt+Up's
+             * is 8, a Backspace that would take the text (Q33COMBO, altup_d).
+             */
+            eating = hwnd;
+            return 0;
+        }
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
+    /* Typing stops at the limit; 0 lifts it (PROVISIONAL: the most a box this size takes). */
+    case EM_LIMITTEXT: {
+        /* Answered with 1 (Q33COMBO, cb_edit). */
+        GuiWindow *limited = user32_window(hwnd);
+
+        if (limited != NULL) {
+            limited->edit_limit = wparam;
+        }
+        return 1;
+    }
+    case EM_GETLIMITTEXT: {
+        const GuiWindow *limited = user32_window(hwnd);
+
+        return limited != NULL && limited->edit_limit != 0 ? limited->edit_limit
+                                                           : GUI_WINDOW_TITLE_SIZE - 1;
+    }
     /* A double click is a second press (PROVISIONAL: Windows 95 selects a word). */
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
