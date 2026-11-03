@@ -220,6 +220,11 @@ __declspec(dllimport) BOOL WINAPI DrawIconEx(HDC dc, int x, int y, HICON icon, i
 #define TPM_NONOTIFY 0x0080L
 #define TPM_RETURNCMD 0x0100L
 #endif
+#ifndef TPM_TOPALIGN
+#define TPM_TOPALIGN 0x0000L
+#define TPM_VCENTERALIGN 0x0010L
+#define TPM_BOTTOMALIGN 0x0020L
+#endif
 
 typedef struct tagMENUITEMINFOA
 {

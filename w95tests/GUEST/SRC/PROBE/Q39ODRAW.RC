@@ -1,0 +1,11 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q39ODRAW's icon and bitmap for its SS_ICON and SS_BITMAP statics, the same
+ * files Q37ICON and Q34BMP load (made by HOST/MKART.PY).
+ */
+
+Q39I ICON "SRC\\PROBE\\Q37S.ICO"
+Q39B BITMAP "SRC\\PROBE\\Q34B4.BMP"
