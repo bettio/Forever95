@@ -139,6 +139,14 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
     }
 }
 
+void user32_invalidate_client(GuiWindow *window, RECT area, bool erase, bool children)
+{
+    bool frame_whole = window->frame_whole;
+
+    user32_invalidate(window, area, erase, children);
+    window->frame_whole = frame_whole;
+}
+
 /*
  * Validation takes the area out of the update; what the frame owed is then
  * no longer the whole window, and is told by region, unless nothing at all
@@ -784,8 +792,8 @@ BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase)
 
         /* Children are part of the area unless the window clips them out. */
         gui_lock();
-        user32_invalidate(window, to_screen(window, added), bErase != FALSE,
-                          (window->style & WS_CLIPCHILDREN) == 0);
+        user32_invalidate_client(window, to_screen(window, added), bErase != FALSE,
+                                 (window->style & WS_CLIPCHILDREN) == 0);
         gui_unlock();
 
         invalidated = TRUE;

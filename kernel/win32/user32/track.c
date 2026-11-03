@@ -239,15 +239,18 @@ static RECT resized(RECT original, uint32_t edge, int32_t dx, int32_t dy, const 
 }
 
 /*
- * SC_SIZE from the mouse: no wait for a drag, GETMINMAXINFO and
- * ENTERSIZEMOVE, WM_SIZING as it starts, each time the outline would change
- * and once more at the release, then the capture goes, the window takes the
- * new rectangle and EXITSIZEMOVE ends it (Q15NCWIN, size_corner, size_left).
+ * SC_SIZE from the mouse: no wait for a drag, GETMINMAXINFO, what the window
+ * and its children owe painted, and ENTERSIZEMOVE; WM_SIZING as it starts,
+ * each time the outline would change and once more at the release, then the
+ * capture goes, the window takes the new rectangle and EXITSIZEMOVE ends it
+ * (Q15NCWIN, size_corner, size_left). Escape places it again where it was,
+ * which tells it WM_WINDOWPOSCHANGING alone (Q32SBAR, grip_press).
  */
 static void track_size(const GuiCall *call, uint32_t hwnd, uint32_t edge, POINT start)
 {
     MINMAXINFO limits = ask_limits(call, hwnd);
 
+    user32_update_family(call, hwnd);
     user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
 
     const GuiWindow *window = user32_window(hwnd);
@@ -290,9 +293,7 @@ static void track_size(const GuiCall *call, uint32_t hwnd, uint32_t edge, POINT 
 
     user32_hide_outline();
     user32_release_capture(call);
-    if (!cancelled) {
-        user32_place_window(call, hwnd, last, 0);
-    }
+    user32_place_window(call, hwnd, cancelled ? original : last, 0);
     user32_send(call, hwnd, WM_EXITSIZEMOVE, 0, 0, NULL);
 }
 

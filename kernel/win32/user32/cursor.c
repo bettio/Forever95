@@ -406,7 +406,7 @@ static GuiCaret *owner_caret(uint32_t hwnd, bool create, uint32_t *slot_out)
     return user32_thread_caret(window->owner_pid, window->owner_tid, create, slot_out);
 }
 
-void user32_caret_create(uint32_t owner, int32_t width, int32_t height)
+void user32_caret_create(uint32_t owner, int32_t width, int32_t height, gui_caret_kind_t kind)
 {
     uint32_t slot;
     GuiCaret *caret = owner_caret(owner, true, &slot);
@@ -415,7 +415,7 @@ void user32_caret_create(uint32_t owner, int32_t width, int32_t height)
         return;
     }
 
-    gui_caret_create(caret, owner, width, height, GuiCaretSolid, now());
+    gui_caret_create(caret, owner, width, height, kind, now());
     gui_caret_show(caret, owner, now());
     user32_caret_changed(slot);
 }

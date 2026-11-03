@@ -38,7 +38,9 @@
 # has to match in order and with nothing else ("=" and a line, or "^" and a
 # prefix); STDOUT_SKIP gives patterns of program lines it leaves out, and
 # STDOUT_UNINDEX drops a probe's order lines and each traced message's index
-# from the program's lines, as W95tTests.cmake's UNINDEX does to the file.
+# from the program's lines, as W95tTests.cmake's UNINDEX does to the file;
+# STDOUT_MASK gives pairs of a pattern and the text that replaces what it
+# matches in the program's lines, as MASK does to the file.
 #
 # SCREENDUMP gives the SHA-256 a QEMU screenshot's pixels must have. The
 # harness takes it when the guest prints GUI_FRAME_READY, saves it next to the
@@ -141,7 +143,7 @@ endfunction()
 
 function(forever95_add_qemu_test)
     cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
-        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP" ${ARGN})
+        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -204,6 +206,15 @@ function(forever95_add_qemu_test)
         foreach(pattern IN LISTS TEST_STDOUT_SKIP)
             list(APPEND harness_args --stdout-skip "${pattern}")
         endforeach()
+        list(LENGTH TEST_STDOUT_MASK mask_length)
+        set(mask_index 0)
+        while(mask_index LESS mask_length)
+            list(GET TEST_STDOUT_MASK ${mask_index} mask_pattern)
+            math(EXPR mask_index "${mask_index} + 1")
+            list(GET TEST_STDOUT_MASK ${mask_index} mask_text)
+            math(EXPR mask_index "${mask_index} + 1")
+            list(APPEND harness_args --stdout-mask "${mask_pattern}" "${mask_text}")
+        endwhile()
     endif()
     if(TEST_INPUT_SCRIPT)
         list(APPEND harness_args --input-script "${TEST_INPUT_SCRIPT}")

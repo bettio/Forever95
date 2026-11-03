@@ -41,6 +41,9 @@
 /* LISTBOX takes double clicks (Q28DLG, list_dbl); the rest of its style was not measured. */
 #define LISTBOX_CLASS_STYLE (CS_DBLCLKS | CS_PARENTDC)
 
+/* The scroll bar's style (Q32SBAR: class info). */
+#define SCROLLBAR_CLASS_STYLE (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS | CS_PARENTDC)
+
 /* GetClassInfoA's cbWndExtra for BUTTON; STATIC's and EDIT's were not measured. */
 #define BUTTON_WINDOW_EXTRA 6
 
@@ -102,11 +105,17 @@ void user32_register_system_classes(GuiClassTable *classes)
 {
     GuiClass entry;
 
+    /*
+     * Each class asks for the extra bytes Windows 95's does, which
+     * GetClassInfoA tells (Q32SBAR, cls); what this window
+     * system keeps of its own lives elsewhere, and they stay zero.
+     */
     memset(&entry, 0, sizeof(entry));
     entry.style = STATIC_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_STATIC_PROC);
     entry.instance = USER32_IMAGE_BASE;
     entry.cursor = user32_arrow_cursor();
+    entry.window_extra = 6;
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Static", &entry);
 
     /* Where Windows 95's button keeps its state (Q12BUTN). */
@@ -115,7 +124,7 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.window_extra = BUTTON_WINDOW_EXTRA;
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Button", &entry);
 
-    entry.window_extra = 0;
+    entry.window_extra = 6;
     entry.style = EDIT_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Edit", &entry);
@@ -127,8 +136,15 @@ void user32_register_system_classes(GuiClassTable *classes)
      */
     entry.style = LISTBOX_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_LISTBOX_PROC);
+    entry.window_extra = 2;
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, "ListBox", &entry,
                                    USER32_LISTBOX_ATOM);
+
+    entry.style = SCROLLBAR_CLASS_STYLE;
+    entry.wndproc = procedure_address(USER32_CODE_SCROLLBAR_PROC);
+    entry.window_extra = 20;
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, "ScrollBar", &entry,
+                                   USER32_SCROLLBAR_ATOM);
 
     /* The dialog class, which message boxes are made of: the face colour behind them. */
     entry.style = CS_SAVEBITS;
@@ -842,7 +858,8 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
  * procedure runs on the thread that owns the window; anything else is
  * answered 0. A press on a frame or a system command may run a modal loop,
  * a press on a text box's own scroll bar among them, which blocks, as it
- * does from DefWindowProcA; so does a text box's context menu.
+ * does from DefWindowProcA; so does a text box's context menu, and a press
+ * on a scroll bar control, which tracks the pointer in the same loop.
  */
 uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
 {
@@ -855,12 +872,8 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         return 0;
     }
 
-    uint32_t message = arguments[1];
-
-    gui_gateway_enter(&call, message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK ||
-                                     message == WM_SYSCOMMAND || message == WM_CONTEXTMENU
-                                 ? GuiOpTrack
-                                 : GuiOpClassProcedure);
+    gui_gateway_enter(&call, gui_op_for_procedure(arguments[1], class_id == USER32_CLASS_SCROLLBAR,
+                                                  GuiOpClassProcedure));
 
     const GuiWindow *window = user32_window(arguments[0]);
 
@@ -881,6 +894,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_LISTBOX:
             result = user32_listbox_procedure(&call, arguments[0], arguments[1], arguments[2],
                                               arguments[3]);
+            break;
+        case USER32_CLASS_SCROLLBAR:
+            result = user32_scrollbar_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_find_box(arguments[0])) {

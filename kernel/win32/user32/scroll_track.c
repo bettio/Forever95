@@ -19,7 +19,9 @@
  * 55 ms; a thumb sends SB_THUMBTRACK as it moves, SB_THUMBPOSITION at the
  * release. Each ends with WM_CAPTURECHANGED and SB_ENDSCROLL. While it
  * waits, the program's own timers are sent to their windows, as Windows
- * 95's loop sent them.
+ * 95's loop sent them. A scroll bar control's press runs the same loop over
+ * the whole of its client, and tells its parent, naming the control in
+ * lParam (ADR-136).
  */
 
 /* Windows 95's repeat: 440 ms, then its 55 ms GetTickCount step, in 10 ms ticks rounded up. */
@@ -30,8 +32,14 @@ typedef struct ScrollPress
 {
     const GuiCall *call;
     uint32_t hwnd;
+    /* GUI_SB_HORZ or GUI_SB_VERT, or GUI_SB_CTL for a scroll bar control. */
     uint32_t bar;
+    bool vertical;
     uint32_t message;
+    /* Who is told, and the lParam that says from where: the window and 0, or the parent and the
+     * control. */
+    uint32_t notify;
+    uint32_t lparam;
     gui_scroll_part_t part;
     /* The bar on the screen, and how long it is along its arrows. */
     RECT rect;
@@ -44,7 +52,7 @@ typedef struct ScrollPress
 
 static bool vertical(const ScrollPress *press)
 {
-    return press->bar == SB_VERT;
+    return press->vertical;
 }
 
 static int32_t along(const ScrollPress *press, POINT point)
@@ -67,7 +75,21 @@ static uint32_t pack(uint32_t low, int32_t high)
 
 static void tell(const ScrollPress *press, uint32_t code, int32_t pos)
 {
-    user32_send(press->call, press->hwnd, press->message, pack(code, pos), 0, NULL);
+    user32_send(press->call, press->notify, press->message, pack(code, pos), press->lparam, NULL);
+}
+
+/*
+ * A control's own drawing of a press asks its parent for the track's brush
+ * only where the thumb moves: an arrow or a page held is drawn unasked
+ * (Q32SBAR, page_up and thumb_drag).
+ */
+static void redraw(const ScrollPress *press, bool thumb)
+{
+    if (press->bar == GUI_SB_CTL) {
+        user32_scrollbar_redraw(press->call, press->hwnd, thumb);
+    } else {
+        user32_paint_scroll_bar(press->hwnd, press->bar);
+    }
 }
 
 /* The window's bar as it is now, or NULL once the window has gone. */
@@ -113,7 +135,7 @@ static void show_held(const ScrollPress *press, gui_scroll_part_t held, int32_t 
     window->scroll_held = held;
     window->scroll_held_bar = press->bar;
     window->scroll_thumb_top = thumb_top;
-    user32_paint_scroll_bar(press->hwnd, press->bar);
+    redraw(press, held == GuiScrollPartThumb);
 }
 
 /* Send the program the timers that came due while the loop waited. */
@@ -219,7 +241,17 @@ static void track_thumb(ScrollPress *press)
     bool escape;
     bool gone;
 
-    show_held(press, GuiScrollPartThumb, press->thumb_start);
+    /* A control's thumb pressed where it is looks the same, and is not drawn (Q32SBAR, thumb_drag).
+     */
+    GuiWindow *pressed = window_of(press);
+
+    if (press->bar == GUI_SB_CTL && pressed != NULL) {
+        pressed->scroll_held = GuiScrollPartThumb;
+        pressed->scroll_held_bar = press->bar;
+        pressed->scroll_thumb_top = press->thumb_start;
+    } else {
+        show_held(press, GuiScrollPartThumb, press->thumb_start);
+    }
     user32_scroll_track_pos(press->thumb_value);
     tell(press, GUI_SB_THUMBTRACK, press->thumb_value);
     /* Windows 95 takes the capture again here, and tells the window it changed to itself. */
@@ -240,28 +272,47 @@ static void track_thumb(ScrollPress *press)
         int32_t top = dragged_top(press, &layout);
         int32_t value = gui_scrollbar_thumb_value(&window->scroll[press->bar], press->length, top);
 
-        /* The window hears of the move before the thumb is drawn there (Q23SCROL, held_thumb). */
+        /*
+         * The window hears of the move before the thumb is drawn there. A
+         * window's own bar redrawn while it hears of it keeps the thumb where
+         * the loop last drew it (Q23SCROL, held_thumb); a control redrawn so
+         * shows it where its position puts it (Q32SBAR, h_heldth).
+         */
         if (value != press->thumb_value) {
             press->thumb_value = value;
             user32_scroll_track_pos(value);
+            if (press->bar == GUI_SB_CTL) {
+                window->scroll_held = GuiScrollPartNone;
+            }
             tell(press, GUI_SB_THUMBTRACK, value);
         }
         show_held(press, GuiScrollPartThumb, top);
     }
 }
 
-/* The press is over: the capture goes, then the window hears the last of it. */
+/*
+ * The press is over: the capture goes, then the window hears the last of it.
+ * A control's thumb is drawn where it ends after SB_THUMBPOSITION, asking
+ * its parent (Q32SBAR, thumb_drag).
+ */
 static void finish(ScrollPress *press)
 {
     GuiWindow *window = window_of(press);
+    bool thumb = press->part == GuiScrollPartThumb;
+    bool after = press->bar == GUI_SB_CTL && thumb;
 
     if (window != NULL) {
         window->scroll_held = GuiScrollPartNone;
-        user32_paint_scroll_bar(press->hwnd, press->bar);
+        if (!after) {
+            redraw(press, false);
+        }
     }
     user32_release_capture(press->call);
-    if (window_of(press) != NULL && press->part == GuiScrollPartThumb) {
+    if (window_of(press) != NULL && thumb) {
         tell(press, GUI_SB_THUMBPOSITION, press->thumb_value);
+    }
+    if (window_of(press) != NULL && after) {
+        redraw(press, true);
     }
     if (window_of(press) != NULL) {
         tell(press, GUI_SB_ENDSCROLL, 0);
@@ -289,14 +340,55 @@ static bool pressable(const GuiScrollBar *bar, gui_scroll_part_t part)
     }
 }
 
+/* The press at @p start on the bar at press->rect, held until it is let go. */
+static void run(ScrollPress *press, POINT start)
+{
+    GuiWindow *window = user32_window(press->hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    press->length = vertical(press) ? press->rect.bottom - press->rect.top
+                                    : press->rect.right - press->rect.left;
+
+    GuiScrollLayout layout = gui_scrollbar_layout(&window->scroll[press->bar], press->length);
+
+    press->pressed_at = along(press, start);
+    press->part = gui_scrollbar_part(&layout, press->pressed_at);
+    if (!pressable(&window->scroll[press->bar], press->part)) {
+        return;
+    }
+
+    press->thumb_start = layout.thumb_top;
+    press->thumb_value =
+        gui_scrollbar_thumb_value(&window->scroll[press->bar], press->length, layout.thumb_top);
+
+    user32_desktop()->capture = press->hwnd;
+    user32_scroll_tracking(press->hwnd, press->bar, true);
+    if (press->part == GuiScrollPartThumb) {
+        track_thumb(press);
+    } else {
+        track_repeat(press);
+    }
+    finish(press);
+}
+
 bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, POINT start)
 {
-    ScrollPress press = {call,         hwnd, SB_VERT, WM_VSCROLL, GuiScrollPartNone,
-                         {0, 0, 0, 0}, 0,    0,       0,          0};
+    ScrollPress press = {.call = call,
+                         .hwnd = hwnd,
+                         .bar = SB_VERT,
+                         .vertical = true,
+                         .message = WM_VSCROLL,
+                         .notify = hwnd,
+                         .lparam = 0,
+                         .part = GuiScrollPartNone};
     GuiWindow *window = user32_window(hwnd);
 
     if ((command & SC_COMMAND_MASK) == SC_HSCROLL) {
         press.bar = SB_HORZ;
+        press.vertical = false;
         press.message = WM_HSCROLL;
     }
     if (!gui_op_may_block(call->op) || window == NULL ||
@@ -304,29 +396,31 @@ bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, P
         return false;
     }
 
-    press.length =
-        vertical(&press) ? press.rect.bottom - press.rect.top : press.rect.right - press.rect.left;
+    run(&press, start);
 
-    GuiScrollLayout layout = gui_scrollbar_layout(&window->scroll[press.bar], press.length);
+    return true;
+}
 
-    press.pressed_at = along(&press, start);
-    press.part = gui_scrollbar_part(&layout, press.pressed_at);
-    if (!pressable(&window->scroll[press.bar], press.part)) {
-        return true;
+bool user32_scroll_track_control(const GuiCall *call, uint32_t hwnd, POINT start)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (!gui_op_may_block(call->op) || window == NULL) {
+        return false;
     }
 
-    press.thumb_start = layout.thumb_top;
-    press.thumb_value =
-        gui_scrollbar_thumb_value(&window->scroll[press.bar], press.length, layout.thumb_top);
+    bool is_vertical = (window->style & SBS_VERT) != 0;
+    ScrollPress press = {.call = call,
+                         .hwnd = hwnd,
+                         .bar = GUI_SB_CTL,
+                         .vertical = is_vertical,
+                         .message = is_vertical ? WM_VSCROLL : WM_HSCROLL,
+                         .notify = window->parent,
+                         .lparam = hwnd,
+                         .part = GuiScrollPartNone,
+                         .rect = window->client};
 
-    user32_desktop()->capture = hwnd;
-    user32_scroll_tracking(hwnd, press.bar, true);
-    if (press.part == GuiScrollPartThumb) {
-        track_thumb(&press);
-    } else {
-        track_repeat(&press);
-    }
-    finish(&press);
+    run(&press, start);
 
     return true;
 }

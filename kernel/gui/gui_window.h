@@ -173,6 +173,17 @@ typedef struct GuiWindow
     uint32_t scroll_held_bar;
     /* Where a dragged thumb is drawn while it is held, from the bar's top or left. */
     int32_t scroll_thumb_top;
+    /*
+     * The brush a scroll bar control's parent last answered for its track,
+     * which the control's loop draws with without asking again.
+     */
+    uint32_t scroll_brush;
+    /*
+     * The arrows a scroll bar control's last SetScrollInfo left it wanting:
+     * its own arrows change only by SBM_ENABLE_ARROWS, which the window's
+     * enabling sends when the change is drawn.
+     */
+    uint32_t scroll_wanted;
 } GuiWindow;
 
 typedef struct GuiWindows

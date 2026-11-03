@@ -168,20 +168,25 @@ static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd
  * A control asks its parent how to colour itself, and a parent that does not
  * say gets the 3-D face with window text on it, or the window colour for an
  * edit or a list box. The brush is a system colour's, named as a class brush
- * names one (FOREVER95_CHOICE: there are no GDI brushes yet).
+ * names one (FOREVER95_CHOICE: there are no GDI brushes yet). A scroll bar
+ * gets the halftone brush with the 3-D face and highlight as the DC's
+ * colours, the checkerboard a window's own bars have (Wine's rule, which
+ * holds while the highlight is the window colour; PROVISIONAL until
+ * Q32SBAR).
  */
 static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
 {
     GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     uint32_t face = message == WM_CTLCOLOREDIT || message == WM_CTLCOLORLISTBOX ? GUI_COLOR_WINDOW
                                                                                 : GUI_COLOR_BTNFACE;
+    bool scroll_bar = message == WM_CTLCOLORSCROLLBAR;
 
     if (dc != NULL && dc->owner_tid == call->context.tid) {
-        dc->text_color = gui_system_color(GUI_COLOR_WINDOWTEXT);
-        dc->background_color = gui_system_color(face);
+        dc->text_color = gui_system_color(scroll_bar ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOWTEXT);
+        dc->background_color = gui_system_color(scroll_bar ? GUI_COLOR_BTNHIGHLIGHT : face);
     }
 
-    return face + 1;
+    return scroll_bar ? GUI_HALFTONE_BRUSH : face + 1;
 }
 
 /*
@@ -711,11 +716,7 @@ DWORD WINAPI u32_DefWindowProcA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lPara
 {
     GuiCall call;
 
-    /* A press on the frame and a system command may run a modal loop, which blocks. */
-    gui_gateway_enter(&call, Msg == WM_NCLBUTTONDOWN || Msg == WM_NCLBUTTONDBLCLK ||
-                                     Msg == WM_SYSCOMMAND || Msg == WM_CONTEXTMENU
-                                 ? GuiOpTrack
-                                 : GuiOpDefWindowProc);
+    gui_gateway_enter(&call, gui_op_for_procedure(Msg, false, GuiOpDefWindowProc));
 
     uint32_t result = user32_def_window_proc(&call, hWnd, Msg, wParam, lParam);
 

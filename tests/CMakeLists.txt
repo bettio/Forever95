@@ -39,6 +39,9 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
 set(FOREVER95_SCENE_DIALOG_SHA256 "8dd7f79dbe52067095a39b6d22b3db2a1193701d8f5382af677ee0ef2ab15d6c")
+# Q32SBAR's window with its scroll bar controls as it first waits, looked
+# at as a PNG before it was pinned.
+set(FOREVER95_SCENE_SCROLLBAR_SHA256 "72e0f2038fb4e3159ad780f0c974d1b800c346a0f8a24534f3d60a4f1afc3b09")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "d3bdb81faec2842087fca1406444c77949f582b4855e6e853769a1db9fcc0b6e")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "d88156bc28e2c64914438ba947c36028b644ffdd1301303599f5e11fb314f88e")
@@ -5458,6 +5461,40 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Scroll bar controls (Q32SBAR). Replaced, as the reference machine's:
+    # its console above every window (after=) and ACTIVATEAPP's thread; the
+    # system classes' atoms, the Edit class's I-beam and the dialog class's
+    # style and brush, which this window system keeps its own way. Masked:
+    # nTrackPos away from a drag, which is whatever the system's last drag
+    # left, and the fields of the SCROLLINFO that SetScrollPos and
+    # SetScrollRange send which they do not set, which Windows 95 leaves as
+    # its stack had them. Left out: the palette; the focus rectangles, whose
+    # place and dots follow the font; and the strips with the caret on them,
+    # whose grey the reference machine's 16-colour screen showed as a dark
+    # grey where this one inverts.
+    forever95_add_w95t_test(Q32SBAR
+        "e496bd4a60b6065b14e045aa4b4df7a66ab51384fe5a0c77b73487c9e967b000"
+        UNINDEX
+        REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
+                "cls|n=Edit|r=1|style=0x00000088|cls=0|wnd=6|brush=0|arrow=0"
+                "cls|n=Edit|r=1|style=0x00000088|cls=0|wnd=6|brush=0|arrow=1"
+                "cls|n=#32770|r=1|style=0x00002808|cls=0|wnd=30|brush=0"
+                "cls|n=#32770|r=1|style=0x00000800|cls=0|wnd=30|brush=16"
+                "atom=0x0000C03E" "atom=0x00000084"
+                "f=Button|made=set|r=0x0000C02A" "f=Button|made=set|r=0x0000C001"
+                "f=Edit|made=set|r=0x0000C032" "f=Edit|made=set|r=0x0000C002"
+                "f=Static|made=set|r=0x0000C02E" "f=Static|made=set|r=0x0000C000"
+                "f=ListBox|made=set|r=0x0000C036" "f=ListBox|made=set|r=0x00000083"
+        MASK "track=-?[0-9]+" "track=*"
+             "mask=0x00001004\\|min=-?[0-9]+\\|max=-?[0-9]+\\|page=[0-9]+"
+             "mask=0x00001004|min=*|max=*|page=*"
+             "(mask=0x00000001\\|min=-?[0-9]+\\|max=-?[0-9]+\\|)page=[0-9]+\\|pos=-?[0-9]+"
+             "\\1page=*|pos=*"
+        SKIP "\\|QUERYNEWPALETTE\\|" "\\|focus1?\\|" "\\|fdiff\\|"
+             "\\|pxq?\\|f=h_(drag|caret)\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.
@@ -5659,6 +5696,43 @@ if(FOREVER95_GUI)
             "APP_STDOUT: W95T|Q18RES|PASS"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=dialog fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_DIALOG_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+
+    # Q32SBAR's window as it first waits for a message: bars across and down,
+    # a size grip and a size box (ADR-136), in a memfb and on the 486, and on
+    # the screen GRUB set up.
+    forever95_historical_binary(FOREVER95_W95T_Q32SBAR "w95tests/REF/OSR2/BIN/Q32SBAR.EXE"
+        "e496bd4a60b6065b14e045aa4b4df7a66ab51384fe5a0c77b73487c9e967b000")
+    forever95_add_qemu_test(
+        NAME gui.scrollbar
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_Q32SBAR}"
+        TIMEOUT 120
+        LABELS "gui;gfx;historical"
+        EXPECT
+            "APP_STDOUT: W95T|Q32SBAR|PASS"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=scrollbar fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SCROLLBAR_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.scrollbar_screendump
+        APP "${FOREVER95_W95T_Q32SBAR}"
+        SCREENDUMP "${FOREVER95_SCENE_SCROLLBAR_SHA256}"
+        TIMEOUT 120
+        LABELS "gui;gfx;historical"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=scrollbar"
+            "APP_STDOUT: W95T|Q32SBAR|PASS"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=scrollbar fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SCROLLBAR_SHA256}"
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT ${FOREVER95_W95T_REJECT})

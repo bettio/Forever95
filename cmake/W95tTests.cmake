@@ -45,6 +45,10 @@ set(FOREVER95_W95T_REJECT
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 #   TIMEOUT seconds, as for forever95_add_qemu_test.
+#   MASK   pairs of a regular expression and text: on both sides, in every
+#          line, what the expression matches becomes the text, after REPLACE.
+#          For a value no rule decides, such as a field Windows 95 left as its
+#          stack had it, where the rest of the line is still held.
 #   UNINDEX for a probe whose traced messages include some that come at
 #          points that depend on timing, such as the caret's WM_SYSTIMER:
 #          both sides lose each traced message's index within its phase and
@@ -73,7 +77,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED"
+    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED;MASK"
         ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
@@ -147,6 +151,11 @@ function(forever95_add_w95t_test id expected_sha256)
     if(toggled_odd)
         message(FATAL_ERROR "W95T ${id}: TOGGLED takes pairs")
     endif()
+    list(LENGTH W95T_MASK mask_length)
+    math(EXPR mask_odd "${mask_length} % 2")
+    if(mask_odd)
+        message(FATAL_ERROR "W95T ${id}: MASK takes pairs")
+    endif()
     set(last_key "")
 
     foreach(line IN LISTS lines)
@@ -192,6 +201,15 @@ function(forever95_add_w95t_test id expected_sha256)
             list(GET W95T_REPLACE ${replace_index} replace_to)
             math(EXPR replace_index "${replace_index} + 1")
             string(REPLACE "${replace_from}" "${replace_to}" line "${line}")
+        endwhile()
+
+        set(mask_index 0)
+        while(mask_index LESS mask_length)
+            list(GET W95T_MASK ${mask_index} mask_pattern)
+            math(EXPR mask_index "${mask_index} + 1")
+            list(GET W95T_MASK ${mask_index} mask_text)
+            math(EXPR mask_index "${mask_index} + 1")
+            string(REGEX REPLACE "${mask_pattern}" "${mask_text}" line "${line}")
         endwhile()
 
         if(line MATCHES "^W95T\\|${id}\\|PASS")
@@ -286,6 +304,9 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(W95T_UNINDEX)
         list(APPEND test_arguments STDOUT_UNINDEX)
+    endif()
+    if(W95T_MASK)
+        list(APPEND test_arguments STDOUT_MASK ${W95T_MASK})
     endif()
 
     forever95_add_qemu_test(

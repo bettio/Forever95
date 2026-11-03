@@ -16,9 +16,15 @@
  * them on Windows 95: their state is gui_scrollbar's, whether one shows is
  * WS_HSCROLL or WS_VSCROLL in the window's style, and showing or hiding one
  * changes the frame where the window is, with SetWindowPos's messages.
- * There is no SCROLLBAR class, so SB_CTL names nothing. Only the window's
- * own thread changes its bars, as only it can be sent those messages here
- * (PROVISIONAL); any thread may read them.
+ * Only the window's own thread changes its bars, as only it can be sent
+ * those messages here (PROVISIONAL); any thread may read them.
+ *
+ * SB_CTL names the bar a window is, and every call reaches it by sending the
+ * window SBM_* messages, as Windows 95 does whatever the window is: a scroll
+ * bar control answers them, and any other window through DefWindowProcA
+ * (Q32SBAR, calls, sbm and notbar; ADR-136). Its range never shows or hides
+ * it; ShowScrollBar shows or hides the window, and EnableScrollBar disables
+ * the window for both arrows.
  */
 
 /* The bar a press is tracking, whose GetScrollInfo answers the drag's position. */
@@ -43,6 +49,16 @@ void user32_scroll_track_pos(int32_t pos)
     tracking.pos = pos;
 }
 
+bool user32_scroll_tracked(uint32_t hwnd, uint32_t bar, int32_t *pos_out)
+{
+    if (!tracking.active || tracking.hwnd != hwnd || tracking.bar != bar) {
+        return false;
+    }
+    *pos_out = tracking.pos;
+
+    return true;
+}
+
 static uint32_t style_bit(uint32_t bar)
 {
     return bar == SB_VERT ? WS_VSCROLL : WS_HSCROLL;
@@ -53,12 +69,95 @@ static GuiWindow *bar_window(const GuiCall *call, DWORD hwnd, DWORD bar, bool ch
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->destroying || (bar != SB_HORZ && bar != SB_VERT) ||
+    if (window == NULL || window->destroying ||
         (change && window->owner_tid != call->context.tid)) {
         return NULL;
     }
 
-    return window;
+    return bar == SB_HORZ || bar == SB_VERT ? window : NULL;
+}
+
+/* The window an SB_CTL call is sent to: one of the caller's own (a cross-thread send is not here).
+ */
+static bool control_window(const GuiCall *call, DWORD hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL && !window->destroying && window->owner_tid == call->context.tid;
+}
+
+/*
+ * SetScrollPos's and SetScrollRange's SBM_SETSCROLLINFO, a SCROLLINFO of their
+ * own with only what they set.
+ */
+static uint32_t send_set_info(const GuiCall *call, DWORD hwnd, uint32_t mask, LONG min, LONG max,
+                              LONG pos, BOOL redraw)
+{
+    SCROLLINFO info = {
+        .cbSize = sizeof(SCROLLINFO), .fMask = mask, .nMin = min, .nMax = max, .nPos = pos};
+    uint32_t result = 0;
+
+    (void) user32_send_with(call, hwnd, SBM_SETSCROLLINFO, (uint32_t) redraw, &info, sizeof(info),
+                            NULL, &result);
+
+    return result;
+}
+
+/*
+ * GetScrollRange's SBM_GETRANGE, into two words of the caller's stack that
+ * start at 0: a window that is no bar leaves them so, and the call still
+ * answers TRUE (Q32SBAR, notbar). How Windows 95 asks is not measured
+ * (PROVISIONAL).
+ */
+static void send_get_range(const GuiCall *call, DWORD hwnd, LONG *min_out, LONG *max_out)
+{
+    /* lParam names the payload, so lpMaxPos's word comes first and lpMinPos's after it. */
+    LONG words[2] = {0, 0};
+    uint32_t address = process_call_user_payload_address(sizeof(words));
+    uint32_t placed = 0;
+
+    *min_out = 0;
+    *max_out = 0;
+    if (user32_send_with(call, hwnd, SBM_GETRANGE, address + sizeof(LONG), words, sizeof(words),
+                         &placed, NULL) &&
+        placed == address &&
+        process_copy_in(words, (const void *) (uintptr_t) placed, sizeof(words))) {
+        *max_out = words[0];
+        *min_out = words[1];
+    }
+}
+
+/*
+ * Both arrows of a control are the window: disabling them disables it,
+ * answering WS_DISABLED's byte (8), or 0 when it already was; enabling them
+ * enables a disabled scroll bar, and nothing else. One arrow, or both enabled
+ * on an enabled bar, is the bar's own to say (Q32SBAR, esb and notbar).
+ */
+static BOOL enable_control(const GuiCall *call, DWORD hwnd, DWORD arrows)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    bool disabled = (window->style & WS_DISABLED) != 0;
+    uint32_t result = 0;
+
+    if ((arrows & GUI_ESB_DISABLE_BOTH) == GUI_ESB_DISABLE_BOTH) {
+        if (disabled) {
+            return FALSE;
+        }
+        (void) user32_enable_window(call, hwnd, false);
+        return (BOOL) (WS_DISABLED >> 24);
+    }
+    if (arrows == 0) {
+        if (window->class_atom != USER32_SCROLLBAR_ATOM) {
+            return FALSE;
+        }
+        if (disabled) {
+            (void) user32_enable_window(call, hwnd, true);
+            return TRUE;
+        }
+    }
+    (void) user32_send(call, hwnd, SBM_ENABLE_ARROWS, arrows, 0, &result);
+
+    return (BOOL) result;
 }
 
 /*
@@ -139,10 +238,21 @@ LONG WINAPI u32_SetScrollInfo(DWORD hWnd, LONG fnBar, const SCROLLINFO *lpsi, BO
 
     gui_gateway_enter(&call, GuiOpScrollBar);
 
+    /* A SCROLLINFO of the wrong size is refused before anything is sent (Q32SBAR, size0). */
     if (process_copy_in(&info, lpsi, sizeof(info)) && info.cbSize == sizeof(SCROLLINFO)) {
-        GuiScrollChange change = {info.fMask, info.nMin, info.nMax, info.nPage, info.nPos};
+        if ((DWORD) fnBar == SB_CTL) {
+            uint32_t result = 0;
 
-        pos = change_bar(&call, hWnd, (DWORD) fnBar, &change, fRedraw);
+            if (control_window(&call, hWnd)) {
+                (void) user32_send(&call, hWnd, SBM_SETSCROLLINFO, (uint32_t) fRedraw,
+                                   (uint32_t) (uintptr_t) lpsi, &result);
+            }
+            pos = (LONG) result;
+        } else {
+            GuiScrollChange change = {info.fMask, info.nMin, info.nMax, info.nPage, info.nPos};
+
+            pos = change_bar(&call, hWnd, (DWORD) fnBar, &change, fRedraw);
+        }
     }
 
     gui_gateway_leave(&call);
@@ -156,12 +266,20 @@ BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi)
     SCROLLINFO info;
     BOOL answered = FALSE;
 
-    gui_gateway_enter(&call, GuiOpQuery);
+    gui_gateway_enter(&call, (DWORD) fnBar == SB_CTL ? GuiOpScrollBar : GuiOpQuery);
 
     const GuiWindow *window = bar_window(&call, hWnd, (DWORD) fnBar, false);
 
-    if (window != NULL && process_copy_in(&info, lpsi, sizeof(info)) &&
-        info.cbSize == sizeof(SCROLLINFO)) {
+    /* Whatever the window answers, the call answers TRUE (Q32SBAR, notbar). */
+    if ((DWORD) fnBar == SB_CTL) {
+        if (process_copy_in(&info, lpsi, sizeof(info)) && info.cbSize == sizeof(SCROLLINFO) &&
+            control_window(&call, hWnd)) {
+            (void) user32_send(&call, hWnd, SBM_GETSCROLLINFO, 0, (uint32_t) (uintptr_t) lpsi,
+                               NULL);
+            answered = TRUE;
+        }
+    } else if (window != NULL && process_copy_in(&info, lpsi, sizeof(info)) &&
+               info.cbSize == sizeof(SCROLLINFO)) {
         const GuiScrollBar *bar = &window->scroll[fnBar];
 
         if ((info.fMask & GUI_SIF_RANGE) != 0) {
@@ -174,11 +292,9 @@ BOOL WINAPI u32_GetScrollInfo(DWORD hWnd, LONG fnBar, SCROLLINFO *lpsi)
         if ((info.fMask & GUI_SIF_POS) != 0) {
             info.nPos = bar->pos;
         }
-        if ((info.fMask & GUI_SIF_TRACKPOS) != 0) {
-            bool tracked =
-                tracking.active && tracking.hwnd == hWnd && tracking.bar == (DWORD) fnBar;
-
-            info.nTrackPos = tracked ? tracking.pos : bar->track;
+        if ((info.fMask & GUI_SIF_TRACKPOS) != 0 &&
+            !user32_scroll_tracked(hWnd, (uint32_t) fnBar, &info.nTrackPos)) {
+            info.nTrackPos = bar->track;
         }
         answered = process_copy_out(lpsi, &info, sizeof(info)) ? TRUE : FALSE;
     }
@@ -197,7 +313,12 @@ LONG WINAPI u32_SetScrollPos(DWORD hWnd, LONG nBar, LONG nPos, BOOL bRedraw)
 
     const GuiWindow *window = bar_window(&call, hWnd, (DWORD) nBar, true);
 
-    if (window != NULL) {
+    if ((DWORD) nBar == SB_CTL) {
+        if (control_window(&call, hWnd)) {
+            old = (LONG) send_set_info(&call, hWnd, GUI_SIF_POS | USER32_ANSWER_OLD, 0, 0, nPos,
+                                       bRedraw);
+        }
+    } else if (window != NULL) {
         GuiScrollChange change = {GUI_SIF_POS, 0, 0, 0, nPos};
 
         old = window->scroll[nBar].pos;
@@ -214,11 +335,18 @@ LONG WINAPI u32_GetScrollPos(DWORD hWnd, LONG nBar)
     GuiCall call;
     LONG pos = 0;
 
-    gui_gateway_enter(&call, GuiOpQuery);
+    gui_gateway_enter(&call, (DWORD) nBar == SB_CTL ? GuiOpScrollBar : GuiOpQuery);
 
     const GuiWindow *window = bar_window(&call, hWnd, (DWORD) nBar, false);
 
-    if (window != NULL) {
+    if ((DWORD) nBar == SB_CTL) {
+        uint32_t result = 0;
+
+        if (control_window(&call, hWnd)) {
+            (void) user32_send(&call, hWnd, SBM_GETPOS, 0, 0, &result);
+        }
+        pos = (LONG) result;
+    } else if (window != NULL) {
         pos = window->scroll[nBar].pos;
     }
 
@@ -234,7 +362,13 @@ BOOL WINAPI u32_SetScrollRange(DWORD hWnd, LONG nBar, LONG nMinPos, LONG nMaxPos
 
     gui_gateway_enter(&call, GuiOpScrollBar);
 
-    if (bar_window(&call, hWnd, (DWORD) nBar, true) != NULL) {
+    /* Whatever the window answers, the call answers TRUE (Q32SBAR, notbar). */
+    if ((DWORD) nBar == SB_CTL) {
+        if (control_window(&call, hWnd)) {
+            (void) send_set_info(&call, hWnd, GUI_SIF_RANGE, nMinPos, nMaxPos, 0, bRedraw);
+            set = TRUE;
+        }
+    } else if (bar_window(&call, hWnd, (DWORD) nBar, true) != NULL) {
         GuiScrollChange change = {GUI_SIF_RANGE, nMinPos, nMaxPos, 0, 0};
 
         (void) change_bar(&call, hWnd, (DWORD) nBar, &change, bRedraw);
@@ -251,11 +385,22 @@ BOOL WINAPI u32_GetScrollRange(DWORD hWnd, LONG nBar, LONG *lpMinPos, LONG *lpMa
     GuiCall call;
     BOOL answered = FALSE;
 
-    gui_gateway_enter(&call, GuiOpQuery);
+    gui_gateway_enter(&call, (DWORD) nBar == SB_CTL ? GuiOpScrollBar : GuiOpQuery);
 
     const GuiWindow *window = bar_window(&call, hWnd, (DWORD) nBar, false);
 
-    if (window != NULL) {
+    if ((DWORD) nBar == SB_CTL) {
+        LONG min = 0;
+        LONG max = 0;
+
+        if (control_window(&call, hWnd)) {
+            send_get_range(&call, hWnd, &min, &max);
+            answered = process_copy_out(lpMinPos, &min, sizeof(min)) &&
+                               process_copy_out(lpMaxPos, &max, sizeof(max))
+                           ? TRUE
+                           : FALSE;
+        }
+    } else if (window != NULL) {
         LONG min = window->scroll[nBar].min;
         LONG max = window->scroll[nBar].max;
 
@@ -280,7 +425,12 @@ BOOL WINAPI u32_ShowScrollBar(DWORD hWnd, LONG wBar, BOOL bShow)
 
     DWORD bar = wBar == (LONG) SB_BOTH ? SB_VERT : (DWORD) wBar;
 
-    if (bar_window(&call, hWnd, bar, true) != NULL) {
+    if (bar == SB_CTL) {
+        if (control_window(&call, hWnd)) {
+            user32_show_or_hide(&call, hWnd, bShow != FALSE);
+            done = TRUE;
+        }
+    } else if (bar_window(&call, hWnd, bar, true) != NULL) {
         uint32_t bits = wBar == (LONG) SB_BOTH ? WS_VSCROLL | WS_HSCROLL : style_bit(bar);
 
         (void) set_shown(&call, hWnd, bits, bShow != FALSE);
@@ -302,6 +452,9 @@ BOOL WINAPI u32_EnableScrollBar(DWORD hWnd, DWORD wSBflags, DWORD wArrows)
 
     GuiWindow *window = user32_window(hWnd);
 
+    if (wSBflags == SB_CTL && control_window(&call, hWnd)) {
+        changed = enable_control(&call, hWnd, wArrows);
+    }
     for (uint32_t bar = SB_HORZ; bar <= SB_VERT; bar++) {
         if ((wSBflags == SB_BOTH || wSBflags == bar) &&
             bar_window(&call, hWnd, bar, true) != NULL &&

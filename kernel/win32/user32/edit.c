@@ -468,7 +468,7 @@ static uint32_t on_button_up(const GuiCall *call, uint32_t hwnd)
 
 static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
 {
-    user32_caret_create(hwnd, EDIT_CARET_WIDTH, (int32_t) gfx_font_system()->height);
+    user32_caret_create(hwnd, EDIT_CARET_WIDTH, (int32_t) gfx_font_system()->height, GuiCaretSolid);
     redraw_now(call, hwnd);
     notify(call, hwnd, EN_SETFOCUS);
 

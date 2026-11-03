@@ -379,6 +379,27 @@ static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit, uin
 }
 
 /*
+ * A size grip that answers HTBOTTOMRIGHT is its top-level window's corner:
+ * the pointer is that window's, as on its own sizing border, and nothing more
+ * is asked of the grip (Q32SBAR, grip_press; PROVISIONAL for a grip anywhere
+ * but the corner of a sizable window).
+ */
+static uint32_t size_grip_owner(uint32_t hwnd, uint32_t hit)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (hit != HTBOTTOMRIGHT || window == NULL || window->parent == 0 ||
+        window->class_atom != USER32_SCROLLBAR_ATOM || (window->style & SBS_SIZEGRIP) == 0) {
+        return hwnd;
+    }
+
+    const GuiWindow *root = gui_window_root(windows, window);
+
+    return root != NULL && root->owner_tid == window->owner_tid ? root->hwnd : hwnd;
+}
+
+/*
  * What Windows 95 sends on the way to delivering a mouse message (Q11CLICK,
  * Q12BUTN): WM_NCHITTEST, passed on to the parent while a window answers
  * HTTRANSPARENT; for a press, WM_PARENTNOTIFY to a child's parents, then
@@ -440,6 +461,7 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
             }
             hwnd = parent->hwnd;
         }
+        hwnd = size_grip_owner(hwnd, hit);
 
         /*
          * A press on a child's own scroll bar is told as well (Q22MEMO,

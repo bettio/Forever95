@@ -336,22 +336,26 @@ PROBE_INDEX = re.compile(r"^([^|]+\|[^|]+\|)[0-9]+\|([SGDRPX]\|)")
 
 
 def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="program",
-                 reference="Windows 95 printed", unindex=False):
+                 reference="Windows 95 printed", unindex=False, masks=()):
     """Hold the program's output lines to a file of them, in order.
 
     Each line of the file is "=" and the whole line, or "^" and a prefix the
     line has to start with. Program lines matching a skip pattern are left out
-    before comparing, as the file already left them out. Unordered markers
+    before comparing, as the file already left them out, and what a mask's
+    pattern matches becomes its text, as it did in the file. Unordered markers
     cannot see a line that repeats one already expected, or one that should
     not be there at all; this can.
     """
     patterns = [re.compile(skip) for skip in skips]
+    replacements = [(re.compile(pattern), text) for pattern, text in masks]
     actual = [line[len(prefix):] for line in output.splitlines()
               if line.startswith(prefix)]
     actual = [line for line in actual if not any(p.search(line) for p in patterns)]
     if unindex:
         actual = [PROBE_INDEX.sub(r"\1\2", line) for line in actual
                   if not PROBE_ORDER.search(line)]
+    for pattern, text in replacements:
+        actual = [pattern.sub(text, line) for line in actual]
     wanted = Path(expected_path).read_text(encoding="latin-1").splitlines()
 
     for index, line in enumerate(wanted):
@@ -437,6 +441,10 @@ def main():
                         help="program lines that --stdout-exact leaves out (repeatable)")
     parser.add_argument("--stdout-unindex", action="store_true",
                         help="drop probe order lines and message indices before --stdout-exact")
+    parser.add_argument("--stdout-mask", action="append", default=[], nargs=2,
+                        metavar=("REGEX", "TEXT"),
+                        help="what REGEX matches in a program line becomes TEXT before "
+                             "--stdout-exact (repeatable)")
     parser.add_argument("--input-script", metavar="FILE",
                         help="input to inject through QMP once the guest prints "
                              f"{INPUT_READY_MARKER}")
@@ -506,7 +514,7 @@ def main():
 
     if args.stdout_exact:
         failures += check_stdout(output, args.stdout_exact, args.stdout_skip,
-                                 unindex=args.stdout_unindex)
+                                 unindex=args.stdout_unindex, masks=args.stdout_mask)
 
     if input_batches is not None and args.input_ready not in output:
         failures.append(f"missing {args.input_ready}")

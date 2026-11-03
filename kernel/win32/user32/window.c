@@ -789,6 +789,8 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
  * reference machine had; it is sent as it was, and DefWindowProcA ignores it.
  */
 static bool paints_later(const GuiWindow *window);
+static void draw_after_parent(const GuiCall *call, GuiWindow *window, RECT area, bool whole_frame,
+                              User32Repairs *repairs);
 
 /*
  * The children of a window that clips them are drawn with it, frame and
@@ -846,7 +848,12 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
     if (gui_window_shown(windows, window)) {
-        draw_placed(call, hwnd, 1, false, paints_later(window), &repairs);
+        /* Drawn now, it is drawn after its parent's background under it (Q32SBAR, showbar). */
+        if (paints_later(window)) {
+            draw_placed(call, hwnd, 1, false, true, &repairs);
+        } else {
+            draw_after_parent(call, window, window->window, true, &repairs);
+        }
         user32_repairs_run(call, &repairs);
     }
 
@@ -1830,6 +1837,20 @@ void user32_show(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+    if (shown && !window->visible) {
+        show(call, hwnd);
+    } else if (!shown && window->visible) {
+        hide(call, hwnd);
+    }
+}
+
 BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 {
     GuiCall call;
@@ -2414,6 +2435,27 @@ static bool paints_later(const GuiWindow *window)
     return parent != NULL && (parent->style & WS_CLIPCHILDREN) == 0;
 }
 
+/*
+ * A child drawn with its parent's background under it erased first, where it
+ * was and is now, even where the parent clips it out: its parent repaired,
+ * then its frame and background drawn (Q32SBAR, showbar, short and thick).
+ */
+static void draw_after_parent(const GuiCall *call, GuiWindow *window, RECT area, bool whole_frame,
+                              User32Repairs *repairs)
+{
+    GuiWindow *parent = user32_window(window->parent);
+
+    if (parent != NULL) {
+        user32_invalidate(parent, gui_rect_intersect(area, parent->client), true, false);
+        if (parent->owner_tid == call->context.tid) {
+            user32_repairs_add(repairs, parent->hwnd);
+        }
+    }
+    window->frame_whole = whole_frame;
+    window->frame_dirty = !whole_frame;
+    user32_repairs_add(repairs, window->hwnd);
+}
+
 /* What a child that paints later now covers is owed by its parent too, with an erase. */
 static void owe_parent(const GuiCall *call, const GuiWindow *window, RECT area,
                        User32Repairs *repairs)
@@ -2616,6 +2658,8 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
         return;
     }
 
+    /* Told now, it owes no frame to its next paint (Q32SBAR, showbar and short). */
+    window->frame_whole = false;
     window->frame_dirty = false;
     user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
 
@@ -2690,6 +2734,15 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         bool later = paints_later(window) && !in_place;
 
         /*
+         * A child whose class draws it again when its size changes is drawn
+         * after its parent's background, which is erased where the child was
+         * and is now, even where the parent clips it out (Q32SBAR, short and
+         * thick: m erased first, the bar grown or shrunk after).
+         */
+        GuiWindow *parent = user32_window(window->parent);
+        bool parent_first = sized && !later && parent != NULL && class_redraws(window, old_client);
+
+        /*
          * Its children's pixels go along with the client: they are not
          * painted again (Q29BASE menu_make and place).
          */
@@ -2698,8 +2751,13 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         } else {
             invalidate_gained(window, old_client);
         }
-        draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, true, later,
-                    repairs);
+        if (parent_first) {
+            window->update_erase = true;
+            draw_after_parent(call, window, gui_rect_union(old, placed), whole_frame, repairs);
+        } else {
+            draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, true,
+                        later, repairs);
+        }
 
         /*
          * Drawn whole only because its client moved, it keeps its pixels
@@ -2791,7 +2849,11 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
     window->visible = placement->kind == PlaceShow;
     if (window->visible) {
         user32_invalidate(window, window->window, true, true);
-        draw_placed(call, placement->hwnd, 1, false, paints_later(window), repairs);
+        if (window->parent != 0 && !paints_later(window)) {
+            draw_after_parent(call, window, window->window, true, repairs);
+        } else {
+            draw_placed(call, placement->hwnd, 1, false, paints_later(window), repairs);
+        }
     } else {
         user32_uncover_into(call, window->window, placement->hwnd, repairs);
     }

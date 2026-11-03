@@ -93,11 +93,12 @@ static uint32_t dialog_proc_of(const GuiWindow *window)
 /* A class a template names: a string, or one of the system's by number. */
 static bool template_class(const GuiDialogName *name, char *out, uint32_t out_size)
 {
-    static const char *const system_classes[] = {"BUTTON", "EDIT", "STATIC", "LISTBOX"};
+    static const char *const system_classes[] = {"BUTTON", "EDIT", "STATIC", "LISTBOX",
+                                                 "SCROLLBAR"};
     const char *text = name->text;
 
     if (name->by_id) {
-        if (name->id < 0x80U || name->id > 0x83U) {
+        if (name->id < 0x80U || name->id > 0x84U) {
             return false;
         }
         text = system_classes[name->id - 0x80U];
@@ -721,11 +722,7 @@ DWORD WINAPI u32_DefDlgProcA(DWORD hDlg, DWORD Msg, DWORD wParam, DWORD lParam)
     GuiCall call;
     uint32_t result = 0;
 
-    /* As DefWindowProcA: a press on the frame and a system command may run a modal loop. */
-    gui_gateway_enter(&call, Msg == WM_NCLBUTTONDOWN || Msg == WM_NCLBUTTONDBLCLK ||
-                                     Msg == WM_SYSCOMMAND || Msg == WM_CONTEXTMENU
-                                 ? GuiOpTrack
-                                 : GuiOpDefWindowProc);
+    gui_gateway_enter(&call, gui_op_for_procedure(Msg, false, GuiOpDefWindowProc));
 
     const GuiWindow *window = user32_window(hDlg);
 

@@ -11,10 +11,11 @@
  * answer the one Q23SCROL had from Windows 95 for the same window: a new
  * bar's state, SetScrollInfo's clamps, a bar hidden by its page and shown
  * again, the client the bars leave, EnableScrollBar's answers and where a
- * point on each bar hits. Then what Q23 never tried: SB_CTL with no
- * SCROLLBAR class, a SCROLLINFO of the wrong size, a pointer the program
- * cannot write and a window that is gone. One bit per rule that held, with
- * the app_checks signature (ADR-029).
+ * point on each bar hits. Then what Q23 never tried: SB_CTL on a window
+ * that is no scroll bar, which answers as DefWindowProcA does (Q32SBAR,
+ * notbar), a SCROLLINFO of the wrong size, a pointer the program cannot
+ * write and a window that is gone. One bit per rule that held, with the
+ * app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -276,7 +277,7 @@ static unsigned long check_refused(void *window, void *gone)
     ok = SetScrollInfo(window, SB_VERT, &short_info, 1) == 0 &&
          GetScrollPos(window, SB_VERT) == 10 && !GetScrollInfo(window, SB_VERT, &short_info);
     ok = ok && SetScrollPos(window, SB_CTL, 5, 1) == 0 && GetScrollPos(window, SB_CTL) == 0 &&
-         !GetScrollRange(window, SB_CTL, &low, &high);
+         GetScrollRange(window, SB_CTL, &low, &high) && low == 0 && high == 0;
     ok = ok && !GetScrollInfo(window, SB_VERT, (SCROLLINFO *) KERNEL_ONLY) &&
          !GetScrollRange(window, SB_VERT, (int *) KERNEL_ONLY, &high);
     ok = ok && GetScrollPos(gone, SB_VERT) == 0 && !ShowScrollBar(gone, SB_VERT, 1) &&

@@ -1274,7 +1274,8 @@ static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
     const Memo *memo = memo_of(hwnd);
 
     user32_caret_create(hwnd, MEMO_CARET_WIDTH,
-                        memo != NULL ? line_height(memo) : (int32_t) gfx_font_system()->height);
+                        memo != NULL ? line_height(memo) : (int32_t) gfx_font_system()->height,
+                        GuiCaretSolid);
     place_caret(hwnd);
     notify(call, hwnd, EN_SETFOCUS);
 

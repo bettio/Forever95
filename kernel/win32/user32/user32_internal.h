@@ -174,6 +174,14 @@ void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs);
  */
 void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children);
 
+/**
+ * @brief InvalidateRect's invalidation, of the client alone
+ *
+ * Even a window with no frame owes no WM_NCPAINT for it, where RedrawWindow's
+ * of the same area does (Q32SBAR, brush_def; Q30DRAW, setredraw_on).
+ */
+void user32_invalidate_client(GuiWindow *window, RECT area, bool erase, bool children);
+
 /*
  * Take what an area of the screen covers of a window's client out of its
  * update region, and with @p children out of every visible child's it
@@ -318,6 +326,13 @@ void user32_scroll_tracking(uint32_t hwnd, uint32_t bar, bool active);
 void user32_scroll_track_pos(int32_t pos);
 
 /**
+ * @brief Where the thumb a press drags on @p hwnd's bar @p bar is, while one does
+ *
+ * @return false when no press is dragging that bar
+ */
+bool user32_scroll_tracked(uint32_t hwnd, uint32_t bar, int32_t *pos_out);
+
+/**
  * @brief SC_VSCROLL or SC_HSCROLL from the mouse: track the press on the
  *        bar at @p start, on the screen, until it is let go
  *
@@ -425,6 +440,27 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd);
 
 /* Let go of the capture, telling the window that held it. */
 void user32_release_capture(const GuiCall *call);
+
+/**
+ * @brief A scroll bar control's press, at @p start on the screen: the bar's
+ *        loop over its client, its parent told; false where nothing may block
+ */
+bool user32_scroll_track_control(const GuiCall *call, uint32_t hwnd, POINT start);
+
+/**
+ * @brief A scroll bar control drawn again now
+ *
+ * @param ask Whether its parent is asked for the track's brush, or the one it
+ *            last answered is used, as the control's loop draws a press
+ */
+void user32_scrollbar_redraw(const GuiCall *call, uint32_t hwnd, bool ask);
+
+/** @brief The SCROLLBAR class's procedure */
+uint32_t user32_scrollbar_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                    uint32_t wparam, uint32_t lparam);
+
+/** @brief Show or hide a window as ShowWindow does, when it is not already so */
+void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown);
 
 /**
  * @brief Run a popup menu's loop at @p x, @p y for @p owner, with
@@ -566,6 +602,8 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 #define USER32_DIALOG_ATOM 32770U
 /* The list box's, numbered as a dialog template names it (PROVISIONAL). */
 #define USER32_LISTBOX_ATOM 0x0083U
+/* The scroll bar's likewise (PROVISIONAL). */
+#define USER32_SCROLLBAR_ATOM 0x0084U
 
 /**
  * @brief The dialog class's procedure: a message box's
@@ -832,7 +870,7 @@ GuiCaret *user32_caret_slot(uint32_t slot);
  * focus, through its thread's caret as a program's own calls would; the box
  * makes it shown.
  */
-void user32_caret_create(uint32_t owner, int32_t width, int32_t height);
+void user32_caret_create(uint32_t owner, int32_t width, int32_t height, gui_caret_kind_t kind);
 void user32_caret_destroy(uint32_t owner);
 void user32_caret_move(uint32_t owner, int32_t x, int32_t y);
 
@@ -852,7 +890,10 @@ void user32_carets_release(uint32_t pid);
 /* Queue @p slot's caret taken off the screen, as its queue goes. */
 void user32_caret_drop(uint32_t slot);
 
-/* BeginPaint hides the caret of the window it paints, and EndPaint shows it again. */
+/*
+ * BeginPaint hides the caret of the window it paints, and EndPaint shows it
+ * again; so does a scroll bar control around a press it holds.
+ */
 bool user32_caret_hide_for_paint(uint32_t hwnd);
 void user32_caret_show_after_paint(uint32_t hwnd);
 
