@@ -1,0 +1,780 @@
+Q35FONT|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q35FONT|env2|when=start|tray=0|pm=1|pmicon=0|fg=other|caps=1|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q35FONT|fam|face=System|type=1|h=16|wt=700|cs=0|pf=34
+Q35FONT|fam|face=Fixedsys|type=1|h=15|wt=400|cs=0|pf=49
+Q35FONT|fam|face=Terminal|type=1|h=12|wt=400|cs=255|pf=49
+Q35FONT|fam|face=MS Serif|type=1|h=13|wt=400|cs=0|pf=18
+Q35FONT|fam|face=MS Sans Serif|type=1|h=13|wt=400|cs=0|pf=34
+Q35FONT|fam|face=Courier|type=1|h=13|wt=400|cs=0|pf=49
+Q35FONT|fam|face=Symbol|type=1|h=13|wt=400|cs=2|pf=18
+Q35FONT|fam|face=Small Fonts|type=1|h=3|wt=400|cs=0|pf=34
+Q35FONT|fam|face=Modern|type=0|h=32|wt=400|cs=255|pf=50
+Q35FONT|fam|face=Marlett|type=4|h=32|wt=500|cs=2|pf=2
+Q35FONT|fam|face=Arial|type=4|h=36|wt=400|cs=0|pf=34
+Q35FONT|fam|face=Courier New|type=4|h=37|wt=400|cs=0|pf=49
+Q35FONT|fam|face=Times New Roman|type=4|h=36|wt=400|cs=0|pf=18
+Q35FONT|fam|face=Wingdings|type=4|h=36|wt=400|cs=2|pf=2
+Q35FONT|fam|face=Symbol|type=4|h=39|wt=400|cs=2|pf=18
+Q35FONT|famend|r=1|raster=8
+Q35FONT|fsize|face=System|th=16|il=3|ac=7|mc=14|wt=700|it=0|cs=0
+Q35FONT|fsize|face=Fixedsys|th=15|il=3|ac=8|mc=8|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Terminal|th=12|il=0|ac=8|mc=8|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=6|il=0|ac=4|mc=4|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=12|il=0|ac=5|mc=5|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=8|il=0|ac=6|mc=6|wt=700|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=12|il=0|ac=7|mc=7|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=18|il=0|ac=10|mc=10|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=16|il=0|ac=12|mc=12|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=8|il=0|ac=8|mc=8|wt=400|it=0|cs=255
+Q35FONT|fsize|face=Terminal|th=12|il=0|ac=8|mc=8|wt=400|it=0|cs=255
+Q35FONT|fsize|face=MS Serif|th=13|il=2|ac=5|mc=11|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=16|il=3|ac=6|mc=14|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=19|il=3|ac=8|mc=18|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=21|il=3|ac=9|mc=17|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=27|il=3|ac=12|mc=23|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=35|il=3|ac=16|mc=33|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=10|il=2|ac=4|mc=8|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Serif|th=11|il=2|ac=5|mc=9|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Sans Serif|th=13|il=2|ac=5|mc=11|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Sans Serif|th=16|il=3|ac=7|mc=14|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Sans Serif|th=20|il=4|ac=8|mc=16|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Sans Serif|th=24|il=6|ac=9|mc=19|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Sans Serif|th=29|il=5|ac=12|mc=24|wt=400|it=0|cs=0
+Q35FONT|fsize|face=MS Sans Serif|th=37|il=5|ac=16|mc=32|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Courier|th=13|il=0|ac=8|mc=8|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Courier|th=16|il=0|ac=9|mc=9|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Courier|th=20|il=0|ac=12|mc=12|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Symbol|th=13|il=2|ac=5|mc=12|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Symbol|th=16|il=3|ac=6|mc=15|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Symbol|th=19|il=3|ac=8|mc=17|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Symbol|th=21|il=3|ac=9|mc=19|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Symbol|th=27|il=3|ac=12|mc=25|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Symbol|th=35|il=3|ac=15|mc=33|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Symbol|th=39|il=7|ac=19|mc=36|wt=400|it=0|cs=2
+Q35FONT|fsize|face=Small Fonts|th=3|il=0|ac=1|mc=2|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Small Fonts|th=5|il=1|ac=3|mc=4|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Small Fonts|th=6|il=1|ac=3|mc=13|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Small Fonts|th=8|il=1|ac=4|mc=7|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Small Fonts|th=10|il=2|ac=4|mc=8|wt=400|it=0|cs=0
+Q35FONT|fsize|face=Small Fonts|th=11|il=2|ac=5|mc=9|wt=400|it=0|cs=0
+Q35FONT|stockobj|f=oemfix|h=set|got=60
+Q35FONT|stocklf|f=oemfix|face=Terminal|h=12|w=8|wt=0|it=0|cs=255|pf=1
+Q35FONT|stocktm|f=oemfix|th=12|as=10|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=oemfix|face=Terminal|hello=40,12|W=8|cw=8,8,8,8
+Q35FONT|stockobj|f=ansifix|h=set|got=60
+Q35FONT|stocklf|f=ansifix|face=Courier|h=12|w=9|wt=0|it=0|cs=0|pf=1
+Q35FONT|stocktm|f=ansifix|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=ansifix|face=Courier|hello=40,13|W=8|cw=8,8,8,8
+Q35FONT|stockobj|f=ansivar|h=set|got=60
+Q35FONT|stocklf|f=ansivar|face=MS Sans Serif|h=12|w=9|wt=0|it=0|cs=0|pf=2
+Q35FONT|stocktm|f=ansivar|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=ansivar|face=MS Sans Serif|hello=24,13|W=11|cw=2,11,8,3
+Q35FONT|stockobj|f=system|h=set|got=60
+Q35FONT|stocklf|f=system|face=System|h=16|w=7|wt=700|it=0|cs=0|pf=34
+Q35FONT|stocktm|f=system|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=system|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|stockobj|f=devdef|h=set|got=60
+Q35FONT|stocklf|f=devdef|face=|h=0|w=0|wt=0|it=0|cs=0|pf=1
+Q35FONT|stocktm|f=devdef|th=16|as=13|de=3|il=0|el=0|ac=9|mc=9|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=devdef|face=Courier|hello=45,16|W=9|cw=9,9,9,9
+Q35FONT|stockobj|f=sysfix|h=set|got=60
+Q35FONT|stocklf|f=sysfix|face=Fixedsys|h=15|w=8|wt=400|it=0|cs=0|pf=49
+Q35FONT|stocktm|f=sysfix|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=sysfix|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|stockobj|f=gui|h=set|got=60
+Q35FONT|stocklf|f=gui|face=MS Sans Serif|h=-11|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|stocktm|f=gui|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=gui|face=MS Sans Serif|hello=24,13|W=11|cw=2,11,8,3
+Q35FONT|face|fi=0|n=System
+Q35FONT|tm|f=0,0,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,0,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,0,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,0,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,8,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,8,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,8,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,8,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,10,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,10,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,10,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,10,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,13,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,13,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,13,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,13,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,16,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,16,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,16,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,16,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,20,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,20,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,20,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,20,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,24,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,24,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,24,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,24,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-11,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-11,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-11,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-11,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-13,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-13,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-13,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-13,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-16,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-16,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-16,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-16,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-21,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-21,400|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=0,-21,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=0,-21,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|face|fi=1|n=Fixedsys
+Q35FONT|tm|f=1,0,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,0,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,0,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,0,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,8,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,8,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,8,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,8,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,10,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,10,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,10,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,10,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,13,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,13,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,13,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,13,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,16,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,16,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,16,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,16,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,20,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,20,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,20,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,20,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,24,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,24,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,24,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,24,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,-11,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,-11,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,-11,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,-11,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,-13,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,-13,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,-13,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,-13,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,-16,400|th=15|as=12|de=3|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,-16,400|face=Fixedsys|hello=40,15|W=8|cw=8,8,8,8
+Q35FONT|tm|f=1,-16,700|th=15|as=12|de=3|il=3|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,-16,700|face=Fixedsys|hello=46,15|W=10|cw=10,10,10,10
+Q35FONT|tm|f=1,-21,400|th=30|as=24|de=6|il=6|el=0|ac=16|mc=16|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=1,-21,400|face=Fixedsys|hello=80,30|W=16|cw=16,16,16,16
+Q35FONT|tm|f=1,-21,700|th=30|as=24|de=6|il=6|el=0|ac=17|mc=17|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=1,-21,700|face=Fixedsys|hello=86,30|W=18|cw=18,18,18,18
+Q35FONT|face|fi=2|n=Terminal
+Q35FONT|tm|f=2,0,400|th=16|as=14|de=2|il=0|el=0|ac=12|mc=12|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,0,400|face=Terminal|hello=60,16|W=12|cw=12,12,12,12
+Q35FONT|tm|f=2,0,700|th=16|as=14|de=2|il=0|el=0|ac=13|mc=13|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,0,700|face=Terminal|hello=66,16|W=14|cw=14,14,14,14
+Q35FONT|tm|f=2,8,400|th=8|as=7|de=1|il=0|el=0|ac=6|mc=6|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,8,400|face=Terminal|hello=30,8|W=6|cw=6,6,6,6
+Q35FONT|tm|f=2,8,700|th=8|as=7|de=1|il=0|el=0|ac=6|mc=6|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,8,700|face=Terminal|hello=30,8|W=6|cw=6,6,6,6
+Q35FONT|tm|f=2,10,400|th=8|as=7|de=1|il=0|el=0|ac=6|mc=6|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,10,400|face=Terminal|hello=30,8|W=6|cw=6,6,6,6
+Q35FONT|tm|f=2,10,700|th=8|as=7|de=1|il=0|el=0|ac=6|mc=6|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,10,700|face=Terminal|hello=30,8|W=6|cw=6,6,6,6
+Q35FONT|tm|f=2,13,400|th=12|as=10|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,13,400|face=Terminal|hello=40,12|W=8|cw=8,8,8,8
+Q35FONT|tm|f=2,13,700|th=12|as=10|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,13,700|face=Terminal|hello=46,12|W=10|cw=10,10,10,10
+Q35FONT|tm|f=2,16,400|th=16|as=14|de=2|il=0|el=0|ac=12|mc=12|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,16,400|face=Terminal|hello=60,16|W=12|cw=12,12,12,12
+Q35FONT|tm|f=2,16,700|th=16|as=14|de=2|il=0|el=0|ac=13|mc=13|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,16,700|face=Terminal|hello=66,16|W=14|cw=14,14,14,14
+Q35FONT|tm|f=2,20,400|th=18|as=16|de=2|il=0|el=0|ac=10|mc=10|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,20,400|face=Terminal|hello=50,18|W=10|cw=10,10,10,10
+Q35FONT|tm|f=2,20,700|th=18|as=16|de=2|il=0|el=0|ac=11|mc=11|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,20,700|face=Terminal|hello=56,18|W=12|cw=12,12,12,12
+Q35FONT|tm|f=2,24,400|th=24|as=20|de=4|il=0|el=0|ac=16|mc=16|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,24,400|face=Terminal|hello=80,24|W=16|cw=16,16,16,16
+Q35FONT|tm|f=2,24,700|th=24|as=21|de=3|il=0|el=0|ac=18|mc=18|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,24,700|face=Terminal|hello=90,24|W=18|cw=18,18,18,18
+Q35FONT|tm|f=2,-11,400|th=8|as=7|de=1|il=0|el=0|ac=6|mc=6|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,-11,400|face=Terminal|hello=30,8|W=6|cw=6,6,6,6
+Q35FONT|tm|f=2,-11,700|th=8|as=7|de=1|il=0|el=0|ac=6|mc=6|tw=700|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,-11,700|face=Terminal|hello=30,8|W=6|cw=6,6,6,6
+Q35FONT|tm|f=2,-13,400|th=12|as=10|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,-13,400|face=Terminal|hello=40,12|W=8|cw=8,8,8,8
+Q35FONT|tm|f=2,-13,700|th=12|as=10|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,-13,700|face=Terminal|hello=46,12|W=10|cw=10,10,10,10
+Q35FONT|tm|f=2,-16,400|th=16|as=14|de=2|il=0|el=0|ac=12|mc=12|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,-16,400|face=Terminal|hello=60,16|W=12|cw=12,12,12,12
+Q35FONT|tm|f=2,-16,700|th=16|as=14|de=2|il=0|el=0|ac=13|mc=13|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,-16,700|face=Terminal|hello=66,16|W=14|cw=14,14,14,14
+Q35FONT|tm|f=2,-21,400|th=18|as=16|de=2|il=0|el=0|ac=10|mc=10|tw=400|ov=0|pf=48|cs=255
+Q35FONT|ext|f=2,-21,400|face=Terminal|hello=50,18|W=10|cw=10,10,10,10
+Q35FONT|tm|f=2,-21,700|th=18|as=16|de=2|il=0|el=0|ac=11|mc=11|tw=700|ov=1|pf=48|cs=255
+Q35FONT|ext|f=2,-21,700|face=Terminal|hello=56,18|W=12|cw=12,12,12,12
+Q35FONT|face|fi=3|n=MS Sans Serif
+Q35FONT|tm|f=3,0,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,0,400|face=MS Sans Serif|hello=36,20|W=15|cw=3,15,13,4
+Q35FONT|tm|f=3,0,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,0,700|face=MS Sans Serif|hello=42,20|W=17|cw=5,17,15,6
+Q35FONT|tm|f=3,8,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,8,400|face=MS Sans Serif|hello=24,13|W=11|cw=2,11,8,3
+Q35FONT|tm|f=3,8,700|th=13|as=11|de=2|il=2|el=0|ac=6|mc=12|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,8,700|face=MS Sans Serif|hello=30,13|W=13|cw=4,13,10,5
+Q35FONT|tm|f=3,10,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,10,400|face=MS Sans Serif|hello=24,13|W=11|cw=2,11,8,3
+Q35FONT|tm|f=3,10,700|th=13|as=11|de=2|il=2|el=0|ac=6|mc=12|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,10,700|face=MS Sans Serif|hello=30,13|W=13|cw=4,13,10,5
+Q35FONT|tm|f=3,13,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,13,400|face=MS Sans Serif|hello=24,13|W=11|cw=2,11,8,3
+Q35FONT|tm|f=3,13,700|th=13|as=11|de=2|il=2|el=0|ac=6|mc=12|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,13,700|face=MS Sans Serif|hello=30,13|W=13|cw=4,13,10,5
+Q35FONT|tm|f=3,16,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,16,400|face=MS Sans Serif|hello=32,16|W=13|cw=3,13,11,3
+Q35FONT|tm|f=3,16,700|th=16|as=13|de=3|il=3|el=0|ac=8|mc=15|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,16,700|face=MS Sans Serif|hello=38,16|W=15|cw=5,15,13,5
+Q35FONT|tm|f=3,20,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,20,400|face=MS Sans Serif|hello=36,20|W=15|cw=3,15,13,4
+Q35FONT|tm|f=3,20,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,20,700|face=MS Sans Serif|hello=42,20|W=17|cw=5,17,15,6
+Q35FONT|tm|f=3,24,400|th=24|as=19|de=5|il=6|el=0|ac=9|mc=19|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,24,400|face=MS Sans Serif|hello=44,24|W=18|cw=4,18,16,5
+Q35FONT|tm|f=3,24,700|th=24|as=19|de=5|il=6|el=0|ac=10|mc=20|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,24,700|face=MS Sans Serif|hello=50,24|W=20|cw=6,20,18,7
+Q35FONT|tm|f=3,-11,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,-11,400|face=MS Sans Serif|hello=24,13|W=11|cw=2,11,8,3
+Q35FONT|tm|f=3,-11,700|th=13|as=11|de=2|il=2|el=0|ac=6|mc=12|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,-11,700|face=MS Sans Serif|hello=30,13|W=13|cw=4,13,10,5
+Q35FONT|tm|f=3,-13,400|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,-13,400|face=MS Sans Serif|hello=32,16|W=13|cw=3,13,11,3
+Q35FONT|tm|f=3,-13,700|th=16|as=13|de=3|il=3|el=0|ac=8|mc=15|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,-13,700|face=MS Sans Serif|hello=38,16|W=15|cw=5,15,13,5
+Q35FONT|tm|f=3,-16,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,-16,400|face=MS Sans Serif|hello=36,20|W=15|cw=3,15,13,4
+Q35FONT|tm|f=3,-16,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,-16,700|face=MS Sans Serif|hello=42,20|W=17|cw=5,17,15,6
+Q35FONT|tm|f=3,-21,400|th=24|as=19|de=5|il=6|el=0|ac=9|mc=19|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=3,-21,400|face=MS Sans Serif|hello=44,24|W=18|cw=4,18,16,5
+Q35FONT|tm|f=3,-21,700|th=24|as=19|de=5|il=6|el=0|ac=10|mc=20|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=3,-21,700|face=MS Sans Serif|hello=50,24|W=20|cw=6,20,18,7
+Q35FONT|face|fi=4|n=Small Fonts
+Q35FONT|tm|f=4,0,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,0,400|face=Small Fonts|hello=36,20|W=16|cw=4,16,12,4
+Q35FONT|tm|f=4,0,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,0,700|face=Small Fonts|hello=42,20|W=18|cw=6,18,14,6
+Q35FONT|tm|f=4,8,400|th=8|as=7|de=1|il=1|el=0|ac=4|mc=7|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,8,400|face=Small Fonts|hello=17,8|W=6|cw=2,6,6,1
+Q35FONT|tm|f=4,8,700|th=8|as=7|de=1|il=1|el=0|ac=5|mc=8|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,8,700|face=Small Fonts|hello=23,8|W=8|cw=4,8,8,3
+Q35FONT|tm|f=4,10,400|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,10,400|face=Small Fonts|hello=18,10|W=8|cw=2,8,6,2
+Q35FONT|tm|f=4,10,700|th=10|as=8|de=2|il=2|el=0|ac=5|mc=9|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,10,700|face=Small Fonts|hello=24,10|W=10|cw=4,10,8,4
+Q35FONT|tm|f=4,13,400|th=12|as=10|de=2|il=2|el=0|ac=6|mc=26|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,13,400|face=Small Fonts|hello=28,12|W=10|cw=4,10,8,2
+Q35FONT|tm|f=4,13,700|th=12|as=10|de=2|il=2|el=0|ac=7|mc=27|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,13,700|face=Small Fonts|hello=34,12|W=12|cw=6,12,10,4
+Q35FONT|tm|f=4,16,400|th=16|as=14|de=2|il=2|el=0|ac=8|mc=14|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,16,400|face=Small Fonts|hello=34,16|W=12|cw=4,12,12,2
+Q35FONT|tm|f=4,16,700|th=16|as=14|de=2|il=2|el=0|ac=9|mc=15|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,16,700|face=Small Fonts|hello=40,16|W=14|cw=6,14,14,4
+Q35FONT|tm|f=4,20,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,20,400|face=Small Fonts|hello=36,20|W=16|cw=4,16,12,4
+Q35FONT|tm|f=4,20,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,20,700|face=Small Fonts|hello=42,20|W=18|cw=6,18,14,6
+Q35FONT|tm|f=4,24,400|th=24|as=21|de=3|il=3|el=0|ac=12|mc=21|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,24,400|face=Small Fonts|hello=51,24|W=18|cw=6,18,18,3
+Q35FONT|tm|f=4,24,700|th=24|as=21|de=3|il=3|el=0|ac=13|mc=22|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,24,700|face=Small Fonts|hello=57,24|W=20|cw=8,20,20,5
+Q35FONT|tm|f=4,-11,400|th=12|as=10|de=2|il=2|el=0|ac=6|mc=26|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,-11,400|face=Small Fonts|hello=28,12|W=10|cw=4,10,8,2
+Q35FONT|tm|f=4,-11,700|th=12|as=10|de=2|il=2|el=0|ac=7|mc=27|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,-11,700|face=Small Fonts|hello=34,12|W=12|cw=6,12,10,4
+Q35FONT|tm|f=4,-13,400|th=12|as=10|de=2|il=2|el=0|ac=6|mc=26|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,-13,400|face=Small Fonts|hello=28,12|W=10|cw=4,10,8,2
+Q35FONT|tm|f=4,-13,700|th=12|as=10|de=2|il=2|el=0|ac=7|mc=27|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,-13,700|face=Small Fonts|hello=34,12|W=12|cw=6,12,10,4
+Q35FONT|tm|f=4,-16,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,-16,400|face=Small Fonts|hello=36,20|W=16|cw=4,16,12,4
+Q35FONT|tm|f=4,-16,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,-16,700|face=Small Fonts|hello=42,20|W=18|cw=6,18,14,6
+Q35FONT|tm|f=4,-21,400|th=24|as=21|de=3|il=3|el=0|ac=12|mc=21|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=4,-21,400|face=Small Fonts|hello=51,24|W=18|cw=6,18,18,3
+Q35FONT|tm|f=4,-21,700|th=24|as=21|de=3|il=3|el=0|ac=13|mc=22|tw=700|ov=1|pf=33|cs=0
+Q35FONT|ext|f=4,-21,700|face=Small Fonts|hello=57,24|W=20|cw=8,20,20,5
+Q35FONT|face|fi=5|n=Courier
+Q35FONT|tm|f=5,0,400|th=16|as=13|de=3|il=0|el=0|ac=9|mc=9|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,0,400|face=Courier|hello=45,16|W=9|cw=9,9,9,9
+Q35FONT|tm|f=5,0,700|th=16|as=13|de=3|il=0|el=0|ac=10|mc=10|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,0,700|face=Courier|hello=51,16|W=11|cw=11,11,11,11
+Q35FONT|tm|f=5,8,400|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,8,400|face=Courier|hello=40,13|W=8|cw=8,8,8,8
+Q35FONT|tm|f=5,8,700|th=13|as=11|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,8,700|face=Courier|hello=46,13|W=10|cw=10,10,10,10
+Q35FONT|tm|f=5,10,400|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,10,400|face=Courier|hello=40,13|W=8|cw=8,8,8,8
+Q35FONT|tm|f=5,10,700|th=13|as=11|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,10,700|face=Courier|hello=46,13|W=10|cw=10,10,10,10
+Q35FONT|tm|f=5,13,400|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,13,400|face=Courier|hello=40,13|W=8|cw=8,8,8,8
+Q35FONT|tm|f=5,13,700|th=13|as=11|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,13,700|face=Courier|hello=46,13|W=10|cw=10,10,10,10
+Q35FONT|tm|f=5,16,400|th=16|as=13|de=3|il=0|el=0|ac=9|mc=9|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,16,400|face=Courier|hello=45,16|W=9|cw=9,9,9,9
+Q35FONT|tm|f=5,16,700|th=16|as=13|de=3|il=0|el=0|ac=10|mc=10|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,16,700|face=Courier|hello=51,16|W=11|cw=11,11,11,11
+Q35FONT|tm|f=5,20,400|th=20|as=16|de=4|il=0|el=0|ac=12|mc=12|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,20,400|face=Courier|hello=60,20|W=12|cw=12,12,12,12
+Q35FONT|tm|f=5,20,700|th=20|as=16|de=4|il=0|el=0|ac=13|mc=13|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,20,700|face=Courier|hello=66,20|W=14|cw=14,14,14,14
+Q35FONT|tm|f=5,24,400|th=20|as=16|de=4|il=0|el=0|ac=12|mc=12|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,24,400|face=Courier|hello=60,20|W=12|cw=12,12,12,12
+Q35FONT|tm|f=5,24,700|th=20|as=16|de=4|il=0|el=0|ac=13|mc=13|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,24,700|face=Courier|hello=66,20|W=14|cw=14,14,14,14
+Q35FONT|tm|f=5,-11,400|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,-11,400|face=Courier|hello=40,13|W=8|cw=8,8,8,8
+Q35FONT|tm|f=5,-11,700|th=13|as=11|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,-11,700|face=Courier|hello=46,13|W=10|cw=10,10,10,10
+Q35FONT|tm|f=5,-13,400|th=13|as=11|de=2|il=0|el=0|ac=8|mc=8|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,-13,400|face=Courier|hello=40,13|W=8|cw=8,8,8,8
+Q35FONT|tm|f=5,-13,700|th=13|as=11|de=2|il=0|el=0|ac=9|mc=9|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,-13,700|face=Courier|hello=46,13|W=10|cw=10,10,10,10
+Q35FONT|tm|f=5,-16,400|th=16|as=13|de=3|il=0|el=0|ac=9|mc=9|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,-16,400|face=Courier|hello=45,16|W=9|cw=9,9,9,9
+Q35FONT|tm|f=5,-16,700|th=16|as=13|de=3|il=0|el=0|ac=10|mc=10|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,-16,700|face=Courier|hello=51,16|W=11|cw=11,11,11,11
+Q35FONT|tm|f=5,-21,400|th=20|as=16|de=4|il=0|el=0|ac=12|mc=12|tw=400|ov=0|pf=48|cs=0
+Q35FONT|ext|f=5,-21,400|face=Courier|hello=60,20|W=12|cw=12,12,12,12
+Q35FONT|tm|f=5,-21,700|th=20|as=16|de=4|il=0|el=0|ac=13|mc=13|tw=700|ov=1|pf=48|cs=0
+Q35FONT|ext|f=5,-21,700|face=Courier|hello=66,20|W=14|cw=14,14,14,14
+Q35FONT|face|fi=6|n=MS Serif
+Q35FONT|tm|f=6,0,400|th=19|as=15|de=4|il=3|el=0|ac=8|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,0,400|face=MS Serif|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=6,0,700|th=19|as=15|de=4|il=3|el=0|ac=9|mc=19|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,0,700|face=MS Serif|hello=42,19|W=17|cw=6,17,14,6
+Q35FONT|tm|f=6,8,400|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,8,400|face=MS Serif|hello=18,10|W=7|cw=2,7,6,2
+Q35FONT|tm|f=6,8,700|th=10|as=8|de=2|il=2|el=0|ac=5|mc=9|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,8,700|face=MS Serif|hello=24,10|W=9|cw=4,9,8,4
+Q35FONT|tm|f=6,10,400|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,10,400|face=MS Serif|hello=18,10|W=7|cw=2,7,6,2
+Q35FONT|tm|f=6,10,700|th=10|as=8|de=2|il=2|el=0|ac=5|mc=9|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,10,700|face=MS Serif|hello=24,10|W=9|cw=4,9,8,4
+Q35FONT|tm|f=6,13,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,13,400|face=MS Serif|hello=22,13|W=10|cw=2,10,8,2
+Q35FONT|tm|f=6,13,700|th=13|as=11|de=2|il=2|el=0|ac=6|mc=12|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,13,700|face=MS Serif|hello=28,13|W=12|cw=4,12,10,4
+Q35FONT|tm|f=6,16,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,16,400|face=MS Serif|hello=30,16|W=13|cw=3,13,9,3
+Q35FONT|tm|f=6,16,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=15|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,16,700|face=MS Serif|hello=36,16|W=15|cw=5,15,11,5
+Q35FONT|tm|f=6,20,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,20,400|face=MS Serif|hello=36,20|W=14|cw=4,14,12,4
+Q35FONT|tm|f=6,20,700|th=20|as=16|de=4|il=4|el=0|ac=9|mc=17|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,20,700|face=MS Serif|hello=42,20|W=16|cw=6,16,14,6
+Q35FONT|tm|f=6,24,400|th=22|as=18|de=4|il=4|el=0|ac=10|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,24,400|face=MS Serif|hello=42,22|W=14|cw=4,14,16,4
+Q35FONT|tm|f=6,24,700|th=22|as=18|de=4|il=4|el=0|ac=11|mc=19|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,24,700|face=MS Serif|hello=48,22|W=16|cw=6,16,18,6
+Q35FONT|tm|f=6,-11,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,-11,400|face=MS Serif|hello=22,13|W=10|cw=2,10,8,2
+Q35FONT|tm|f=6,-11,700|th=13|as=11|de=2|il=2|el=0|ac=6|mc=12|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,-11,700|face=MS Serif|hello=28,13|W=12|cw=4,12,10,4
+Q35FONT|tm|f=6,-13,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,-13,400|face=MS Serif|hello=30,16|W=13|cw=3,13,9,3
+Q35FONT|tm|f=6,-13,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=15|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,-13,700|face=MS Serif|hello=36,16|W=15|cw=5,15,11,5
+Q35FONT|tm|f=6,-16,400|th=19|as=15|de=4|il=3|el=0|ac=8|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,-16,400|face=MS Serif|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=6,-16,700|th=19|as=15|de=4|il=3|el=0|ac=9|mc=19|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,-16,700|face=MS Serif|hello=42,19|W=17|cw=6,17,14,6
+Q35FONT|tm|f=6,-21,400|th=21|as=16|de=5|il=3|el=0|ac=9|mc=17|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=6,-21,400|face=MS Serif|hello=43,21|W=17|cw=5,17,13,4
+Q35FONT|tm|f=6,-21,700|th=21|as=16|de=5|il=3|el=0|ac=10|mc=18|tw=700|ov=1|pf=17|cs=0
+Q35FONT|ext|f=6,-21,700|face=MS Serif|hello=49,21|W=19|cw=7,19,15,6
+Q35FONT|face|fi=7|n=Arial
+Q35FONT|tm|f=7,0,400|th=18|as=15|de=3|il=2|el=1|ac=7|mc=17|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,0,400|face=Arial|hello=35,18|W=15|cw=4,15,13,4
+Q35FONT|tm|f=7,0,700|th=19|as=15|de=4|il=3|el=1|ac=8|mc=17|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,0,700|face=Arial|hello=39,19|W=15|cw=4,15,14,4
+Q35FONT|tm|f=7,8,400|th=7|as=6|de=1|il=0|el=0|ac=3|mc=7|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,8,400|face=Arial|hello=17,7|W=7|cw=2,7,6,2
+Q35FONT|tm|f=7,8,700|th=7|as=6|de=1|il=0|el=0|ac=3|mc=7|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,8,700|face=Arial|hello=17,7|W=7|cw=2,7,6,2
+Q35FONT|tm|f=7,10,400|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,10,400|face=Arial|hello=18,10|W=8|cw=2,8,7,2
+Q35FONT|tm|f=7,10,700|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,10,700|face=Arial|hello=19,10|W=8|cw=2,8,7,2
+Q35FONT|tm|f=7,13,400|th=13|as=10|de=3|il=3|el=0|ac=4|mc=10|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,13,400|face=Arial|hello=25,13|W=9|cw=3,9,9,3
+Q35FONT|tm|f=7,13,700|th=12|as=10|de=2|il=2|el=0|ac=5|mc=10|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,13,700|face=Arial|hello=25,12|W=9|cw=3,9,9,3
+Q35FONT|tm|f=7,16,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,16,400|face=Arial|hello=29,16|W=13|cw=3,13,11,4
+Q35FONT|tm|f=7,16,700|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,16,700|face=Arial|hello=33,16|W=13|cw=4,13,12,4
+Q35FONT|tm|f=7,20,400|th=19|as=15|de=4|il=2|el=1|ac=8|mc=18|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,20,400|face=Arial|hello=35,19|W=17|cw=4,17,13,5
+Q35FONT|tm|f=7,20,700|th=19|as=15|de=4|il=2|el=1|ac=8|mc=18|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,20,700|face=Arial|hello=39,19|W=17|cw=4,17,14,5
+Q35FONT|tm|f=7,24,400|th=24|as=19|de=5|il=3|el=1|ac=9|mc=22|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,24,400|face=Arial|hello=46,24|W=21|cw=5,21,16,6
+Q35FONT|tm|f=7,24,700|th=24|as=19|de=5|il=4|el=1|ac=10|mc=21|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,24,700|face=Arial|hello=47,24|W=19|cw=5,19,17,6
+Q35FONT|tm|f=7,-11,400|th=14|as=11|de=3|il=3|el=0|ac=5|mc=12|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-11,400|face=Arial|hello=23,14|W=10|cw=2,10,8,3
+Q35FONT|tm|f=7,-11,700|th=14|as=11|de=3|il=3|el=0|ac=5|mc=12|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-11,700|face=Arial|hello=27,14|W=10|cw=3,10,11,3
+Q35FONT|tm|f=7,-13,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-13,400|face=Arial|hello=29,16|W=13|cw=3,13,11,4
+Q35FONT|tm|f=7,-13,700|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-13,700|face=Arial|hello=33,16|W=13|cw=4,13,12,4
+Q35FONT|tm|f=7,-16,400|th=18|as=15|de=3|il=2|el=1|ac=7|mc=17|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-16,400|face=Arial|hello=35,18|W=15|cw=4,15,13,4
+Q35FONT|tm|f=7,-16,700|th=19|as=15|de=4|il=3|el=1|ac=8|mc=17|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-16,700|face=Arial|hello=39,19|W=15|cw=4,15,14,4
+Q35FONT|tm|f=7,-21,400|th=24|as=19|de=5|il=3|el=1|ac=9|mc=22|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-21,400|face=Arial|hello=46,24|W=21|cw=5,21,16,6
+Q35FONT|tm|f=7,-21,700|th=24|as=19|de=5|il=3|el=1|ac=10|mc=22|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=7,-21,700|face=Arial|hello=49,24|W=21|cw=5,21,19,6
+Q35FONT|face|fi=8|n=Times New Roman
+Q35FONT|tm|f=8,0,400|th=19|as=15|de=4|il=3|el=1|ac=6|mc=17|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,0,400|face=Times New Roman|hello=32,19|W=15|cw=3,15,11,4
+Q35FONT|tm|f=8,0,700|th=19|as=15|de=4|il=3|el=1|ac=7|mc=17|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,0,700|face=Times New Roman|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=8,8,400|th=8|as=6|de=2|il=1|el=0|ac=3|mc=8|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,8,400|face=Times New Roman|hello=16,8|W=7|cw=2,7,5,2
+Q35FONT|tm|f=8,8,700|th=8|as=6|de=2|il=1|el=0|ac=3|mc=7|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,8,700|face=Times New Roman|hello=16,8|W=7|cw=2,7,6,2
+Q35FONT|tm|f=8,10,400|th=10|as=8|de=2|il=2|el=0|ac=3|mc=9|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,10,400|face=Times New Roman|hello=18,10|W=8|cw=2,8,6,2
+Q35FONT|tm|f=8,10,700|th=8|as=6|de=2|il=1|el=0|ac=3|mc=7|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,10,700|face=Times New Roman|hello=16,8|W=7|cw=2,7,6,2
+Q35FONT|tm|f=8,13,400|th=12|as=10|de=2|il=2|el=0|ac=4|mc=11|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,13,400|face=Times New Roman|hello=22,12|W=10|cw=3,10,8,3
+Q35FONT|tm|f=8,13,700|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,13,700|face=Times New Roman|hello=29,13|W=12|cw=4,12,10,3
+Q35FONT|tm|f=8,16,400|th=16|as=13|de=3|il=2|el=1|ac=6|mc=15|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,16,400|face=Times New Roman|hello=28,16|W=13|cw=3,13,11,4
+Q35FONT|tm|f=8,16,700|th=15|as=12|de=3|il=2|el=1|ac=6|mc=13|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,16,700|face=Times New Roman|hello=29,15|W=13|cw=4,13,10,3
+Q35FONT|tm|f=8,20,400|th=20|as=16|de=4|il=2|el=1|ac=7|mc=20|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,20,400|face=Times New Roman|hello=38,20|W=17|cw=4,17,14,5
+Q35FONT|tm|f=8,20,700|th=20|as=16|de=4|il=2|el=1|ac=8|mc=19|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,20,700|face=Times New Roman|hello=42,20|W=17|cw=5,17,15,5
+Q35FONT|tm|f=8,24,400|th=23|as=18|de=5|il=2|el=1|ac=8|mc=23|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,24,400|face=Times New Roman|hello=47,23|W=19|cw=6,19,16,5
+Q35FONT|tm|f=8,24,700|th=24|as=19|de=5|il=3|el=1|ac=9|mc=22|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,24,700|face=Times New Roman|hello=47,24|W=20|cw=5,20,17,5
+Q35FONT|tm|f=8,-11,400|th=14|as=11|de=3|il=3|el=0|ac=4|mc=12|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-11,400|face=Times New Roman|hello=25,14|W=11|cw=3,11,9,3
+Q35FONT|tm|f=8,-11,700|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-11,700|face=Times New Roman|hello=29,13|W=12|cw=4,12,10,3
+Q35FONT|tm|f=8,-13,400|th=15|as=12|de=3|il=2|el=1|ac=5|mc=14|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-13,400|face=Times New Roman|hello=28,15|W=13|cw=3,13,9,3
+Q35FONT|tm|f=8,-13,700|th=15|as=12|de=3|il=2|el=1|ac=6|mc=13|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-13,700|face=Times New Roman|hello=29,15|W=13|cw=4,13,10,3
+Q35FONT|tm|f=8,-16,400|th=19|as=15|de=4|il=3|el=1|ac=6|mc=17|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-16,400|face=Times New Roman|hello=32,19|W=15|cw=3,15,11,4
+Q35FONT|tm|f=8,-16,700|th=19|as=15|de=4|il=3|el=1|ac=7|mc=17|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-16,700|face=Times New Roman|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=8,-21,400|th=23|as=18|de=5|il=2|el=1|ac=8|mc=23|tw=400|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-21,400|face=Times New Roman|hello=47,23|W=19|cw=6,19,16,5
+Q35FONT|tm|f=8,-21,700|th=24|as=19|de=5|il=3|el=1|ac=9|mc=22|tw=700|ov=0|pf=23|cs=0
+Q35FONT|ext|f=8,-21,700|face=Times New Roman|hello=47,24|W=20|cw=5,20,17,5
+Q35FONT|face|fi=9|n=Courier New
+Q35FONT|tm|f=9,0,400|th=18|as=14|de=4|il=2|el=0|ac=10|mc=10|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,0,400|face=Courier New|hello=50,18|W=10|cw=10,10,10,10
+Q35FONT|tm|f=9,0,700|th=18|as=13|de=5|il=2|el=0|ac=10|mc=11|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,0,700|face=Courier New|hello=50,18|W=10|cw=10,10,10,10
+Q35FONT|tm|f=9,8,400|th=8|as=6|de=2|il=0|el=0|ac=5|mc=5|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,8,400|face=Courier New|hello=25,8|W=5|cw=5,5,5,5
+Q35FONT|tm|f=9,8,700|th=8|as=6|de=2|il=1|el=0|ac=4|mc=5|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,8,700|face=Courier New|hello=20,8|W=4|cw=4,4,4,4
+Q35FONT|tm|f=9,10,400|th=8|as=6|de=2|il=0|el=0|ac=5|mc=5|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,10,400|face=Courier New|hello=25,8|W=5|cw=5,5,5,5
+Q35FONT|tm|f=9,10,700|th=8|as=6|de=2|il=1|el=0|ac=4|mc=5|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,10,700|face=Courier New|hello=20,8|W=4|cw=4,4,4,4
+Q35FONT|tm|f=9,13,400|th=12|as=9|de=3|il=2|el=0|ac=6|mc=7|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,13,400|face=Courier New|hello=30,12|W=6|cw=6,6,6,6
+Q35FONT|tm|f=9,13,700|th=13|as=10|de=3|il=3|el=0|ac=6|mc=7|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,13,700|face=Courier New|hello=30,13|W=6|cw=6,6,6,6
+Q35FONT|tm|f=9,16,400|th=16|as=12|de=4|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,16,400|face=Courier New|hello=40,16|W=8|cw=8,8,8,8
+Q35FONT|tm|f=9,16,700|th=16|as=12|de=4|il=4|el=0|ac=7|mc=8|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,16,700|face=Courier New|hello=35,16|W=7|cw=7,7,7,7
+Q35FONT|tm|f=9,20,400|th=20|as=15|de=5|il=3|el=0|ac=10|mc=11|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,20,400|face=Courier New|hello=50,20|W=10|cw=10,10,10,10
+Q35FONT|tm|f=9,20,700|th=20|as=15|de=5|il=3|el=0|ac=10|mc=12|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,20,700|face=Courier New|hello=50,20|W=10|cw=10,10,10,10
+Q35FONT|tm|f=9,24,400|th=24|as=18|de=6|il=2|el=0|ac=13|mc=14|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,24,400|face=Courier New|hello=65,24|W=13|cw=13,13,13,13
+Q35FONT|tm|f=9,24,700|th=23|as=17|de=6|il=2|el=0|ac=13|mc=14|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,24,700|face=Courier New|hello=65,23|W=13|cw=13,13,13,13
+Q35FONT|tm|f=9,-11,400|th=14|as=11|de=3|il=3|el=0|ac=7|mc=7|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-11,400|face=Courier New|hello=35,14|W=7|cw=7,7,7,7
+Q35FONT|tm|f=9,-11,700|th=14|as=11|de=3|il=3|el=0|ac=7|mc=8|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-11,700|face=Courier New|hello=35,14|W=7|cw=7,7,7,7
+Q35FONT|tm|f=9,-13,400|th=16|as=12|de=4|il=3|el=0|ac=8|mc=8|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-13,400|face=Courier New|hello=40,16|W=8|cw=8,8,8,8
+Q35FONT|tm|f=9,-13,700|th=16|as=12|de=4|il=3|el=0|ac=8|mc=9|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-13,700|face=Courier New|hello=40,16|W=8|cw=8,8,8,8
+Q35FONT|tm|f=9,-16,400|th=18|as=14|de=4|il=2|el=0|ac=10|mc=10|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-16,400|face=Courier New|hello=50,18|W=10|cw=10,10,10,10
+Q35FONT|tm|f=9,-16,700|th=18|as=13|de=5|il=2|el=0|ac=10|mc=11|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-16,700|face=Courier New|hello=50,18|W=10|cw=10,10,10,10
+Q35FONT|tm|f=9,-21,400|th=23|as=17|de=6|il=2|el=0|ac=13|mc=14|tw=400|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-21,400|face=Courier New|hello=65,23|W=13|cw=13,13,13,13
+Q35FONT|tm|f=9,-21,700|th=23|as=17|de=6|il=2|el=0|ac=13|mc=14|tw=700|ov=0|pf=54|cs=0
+Q35FONT|ext|f=9,-21,700|face=Courier New|hello=65,23|W=13|cw=13,13,13,13
+Q35FONT|face|fi=10|n=W95T No Such Face
+Q35FONT|tm|f=10,0,400|th=19|as=15|de=4|il=3|el=0|ac=8|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=10,0,400|face=MS Serif|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=10,0,700|th=19|as=15|de=4|il=3|el=1|ac=8|mc=17|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,0,700|face=Arial|hello=39,19|W=15|cw=4,15,14,4
+Q35FONT|tm|f=10,8,400|th=8|as=7|de=1|il=1|el=0|ac=4|mc=7|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=10,8,400|face=Small Fonts|hello=17,8|W=6|cw=2,6,6,1
+Q35FONT|tm|f=10,8,700|th=7|as=6|de=1|il=0|el=0|ac=3|mc=7|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,8,700|face=Arial|hello=17,7|W=7|cw=2,7,6,2
+Q35FONT|tm|f=10,10,400|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=10,10,400|face=Small Fonts|hello=18,10|W=8|cw=2,8,6,2
+Q35FONT|tm|f=10,10,700|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,10,700|face=Arial|hello=19,10|W=8|cw=2,8,7,2
+Q35FONT|tm|f=10,13,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=10,13,400|face=MS Serif|hello=22,13|W=10|cw=2,10,8,2
+Q35FONT|tm|f=10,13,700|th=12|as=10|de=2|il=2|el=0|ac=5|mc=10|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,13,700|face=Arial|hello=25,12|W=9|cw=3,9,9,3
+Q35FONT|tm|f=10,16,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=10,16,400|face=MS Serif|hello=30,16|W=13|cw=3,13,9,3
+Q35FONT|tm|f=10,16,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=10,16,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=10,20,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=10,20,400|face=MS Sans Serif|hello=36,20|W=15|cw=3,15,13,4
+Q35FONT|tm|f=10,20,700|th=19|as=15|de=4|il=2|el=1|ac=8|mc=18|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,20,700|face=Arial|hello=39,19|W=17|cw=4,17,14,5
+Q35FONT|tm|f=10,24,400|th=24|as=19|de=5|il=6|el=0|ac=9|mc=19|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=10,24,400|face=MS Sans Serif|hello=44,24|W=18|cw=4,18,16,5
+Q35FONT|tm|f=10,24,700|th=24|as=19|de=5|il=4|el=1|ac=10|mc=21|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,24,700|face=Arial|hello=47,24|W=19|cw=5,19,17,6
+Q35FONT|tm|f=10,-11,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=10,-11,400|face=MS Serif|hello=22,13|W=10|cw=2,10,8,2
+Q35FONT|tm|f=10,-11,700|th=14|as=11|de=3|il=3|el=0|ac=5|mc=12|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,-11,700|face=Arial|hello=27,14|W=10|cw=3,10,11,3
+Q35FONT|tm|f=10,-13,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=10,-13,400|face=MS Serif|hello=30,16|W=13|cw=3,13,9,3
+Q35FONT|tm|f=10,-13,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=10,-13,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=10,-16,400|th=19|as=15|de=4|il=3|el=0|ac=8|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=10,-16,400|face=MS Serif|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=10,-16,700|th=19|as=15|de=4|il=3|el=1|ac=8|mc=17|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,-16,700|face=Arial|hello=39,19|W=15|cw=4,15,14,4
+Q35FONT|tm|f=10,-21,400|th=24|as=19|de=5|il=3|el=1|ac=9|mc=22|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,-21,400|face=Arial|hello=46,24|W=21|cw=5,21,16,6
+Q35FONT|tm|f=10,-21,700|th=24|as=19|de=5|il=3|el=1|ac=10|mc=22|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=10,-21,700|face=Arial|hello=49,24|W=21|cw=5,21,19,6
+Q35FONT|face|fi=11|n=(empty)
+Q35FONT|tm|f=11,0,400|th=19|as=15|de=4|il=3|el=0|ac=8|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=11,0,400|face=MS Serif|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=11,0,700|th=19|as=15|de=4|il=3|el=1|ac=8|mc=17|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,0,700|face=Arial|hello=39,19|W=15|cw=4,15,14,4
+Q35FONT|tm|f=11,8,400|th=8|as=7|de=1|il=1|el=0|ac=4|mc=7|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=11,8,400|face=Small Fonts|hello=17,8|W=6|cw=2,6,6,1
+Q35FONT|tm|f=11,8,700|th=7|as=6|de=1|il=0|el=0|ac=3|mc=7|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,8,700|face=Arial|hello=17,7|W=7|cw=2,7,6,2
+Q35FONT|tm|f=11,10,400|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=11,10,400|face=Small Fonts|hello=18,10|W=8|cw=2,8,6,2
+Q35FONT|tm|f=11,10,700|th=10|as=8|de=2|il=2|el=0|ac=4|mc=8|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,10,700|face=Arial|hello=19,10|W=8|cw=2,8,7,2
+Q35FONT|tm|f=11,13,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=11,13,400|face=MS Serif|hello=22,13|W=10|cw=2,10,8,2
+Q35FONT|tm|f=11,13,700|th=12|as=10|de=2|il=2|el=0|ac=5|mc=10|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,13,700|face=Arial|hello=25,12|W=9|cw=3,9,9,3
+Q35FONT|tm|f=11,16,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=11,16,400|face=MS Serif|hello=30,16|W=13|cw=3,13,9,3
+Q35FONT|tm|f=11,16,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=11,16,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=11,20,400|th=20|as=16|de=4|il=4|el=0|ac=8|mc=16|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=11,20,400|face=MS Sans Serif|hello=36,20|W=15|cw=3,15,13,4
+Q35FONT|tm|f=11,20,700|th=19|as=15|de=4|il=2|el=1|ac=8|mc=18|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,20,700|face=Arial|hello=39,19|W=17|cw=4,17,14,5
+Q35FONT|tm|f=11,24,400|th=24|as=19|de=5|il=6|el=0|ac=9|mc=19|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ext|f=11,24,400|face=MS Sans Serif|hello=44,24|W=18|cw=4,18,16,5
+Q35FONT|tm|f=11,24,700|th=24|as=19|de=5|il=4|el=1|ac=10|mc=21|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,24,700|face=Arial|hello=47,24|W=19|cw=5,19,17,6
+Q35FONT|tm|f=11,-11,400|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=11,-11,400|face=MS Serif|hello=22,13|W=10|cw=2,10,8,2
+Q35FONT|tm|f=11,-11,700|th=14|as=11|de=3|il=3|el=0|ac=5|mc=12|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,-11,700|face=Arial|hello=27,14|W=10|cw=3,10,11,3
+Q35FONT|tm|f=11,-13,400|th=16|as=13|de=3|il=3|el=0|ac=6|mc=14|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=11,-13,400|face=MS Serif|hello=30,16|W=13|cw=3,13,9,3
+Q35FONT|tm|f=11,-13,700|th=16|as=13|de=3|il=3|el=0|ac=7|mc=14|tw=700|ov=0|pf=33|cs=0
+Q35FONT|ext|f=11,-13,700|face=System|hello=34,16|W=14|cw=4,14,12,4
+Q35FONT|tm|f=11,-16,400|th=19|as=15|de=4|il=3|el=0|ac=8|mc=18|tw=400|ov=0|pf=17|cs=0
+Q35FONT|ext|f=11,-16,400|face=MS Serif|hello=36,19|W=15|cw=4,15,12,4
+Q35FONT|tm|f=11,-16,700|th=19|as=15|de=4|il=3|el=1|ac=8|mc=17|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,-16,700|face=Arial|hello=39,19|W=15|cw=4,15,14,4
+Q35FONT|tm|f=11,-21,400|th=24|as=19|de=5|il=3|el=1|ac=9|mc=22|tw=400|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,-21,400|face=Arial|hello=46,24|W=21|cw=5,21,16,6
+Q35FONT|tm|f=11,-21,700|th=24|as=19|de=5|il=3|el=1|ac=10|mc=22|tw=700|ov=0|pf=39|cs=0
+Q35FONT|ext|f=11,-21,700|face=Arial|hello=49,24|W=21|cw=5,21,19,6
+Q35FONT|widths|f=mss8|ok=1|from=32|r0=335768623346333566666666|r1=66336666b777876883576988
+Q35FONT|widths|f=mss8|ok=1|from=80|r0=7887787b7773536636666636|r1=62262866663536685554247
+Q35FONT|widths|f=mss8b|ok=1|from=32|r0=55798a845568555788888888|r1=88558888d999a98aa5798baa
+Q35FONT|widths|f=mss8b|ok=1|from=80|r0=9aa99a9d9995758858888858|r1=84484a888857588a7776469
+Q35FONT|widths|f=sys|ok=1|from=32|r0=44688b944468444488888888|r1=88448888e8a9a98aa4798caa
+Q35FONT|widths|f=sys|ok=1|from=80|r0=9aa98a8e9a94445858878848|r1=84474c888858488a8885455
+Q35FONT|widths|f=cour|ok=1|from=32|r0=888888888888888888888888|r1=888888888888888888888888
+Q35FONT|widths|f=cour|ok=1|from=80|r0=888888888888888888888888|r1=88888888888888888888888
+Q35FONT|widths|f=small|ok=1|from=32|r0=224667623334232355555555|r1=552255559777766772565977
+Q35FONT|widths|f=small|ok=1|from=80|r0=777666686663334535555535|r1=52252856553535564443235
+Q35FONT|ink|f=r_HI|box=3,4,12,13|n=31|crc=0x17250F10
+Q35FONT|ink|f=b_HI|box=3,4,14,13|n=57|crc=0xED637B30
+Q35FONT|bold|f=mss8|n=57|or1=18
+Q35FONT|ink|f=x_HI|box=3,4,14,13|n=57|crc=0xED637B30
+Q35FONT|bold|f=heavy|n=57|or1=18
+Q35FONT|ink|f=r_lI|box=3,4,6,13|n=18|crc=0x9ED7873D
+Q35FONT|ink|f=i_lI|box=4,4,11,13|n=18|crc=0x5CE1F3D6
+Q35FONT|italic|f=mss8|r0=....LLKKJJIIH...|r1=................
+Q35FONT|ink|f=r_Hg|box=3,4,16,15|n=43|crc=0xDD24801E
+Q35FONT|ink|f=u_Hg|box=2,4,16,15|n=53|crc=0xCEBA96C7
+Q35FONT|uline|f=mss8|n=10|box=2,14,16,15
+Q35FONT|ink|f=s_Hg|box=2,4,16,15|n=53|crc=0x0F662FDD
+Q35FONT|strike|f=mss8|n=10|box=2,10,15,11
+Q35FONT|extent|f=mss8|reg=24,13|bold=30,13|bold32=30,13
+Q35FONT|ink|f=r_HI|box=3,5,14,15|n=36|crc=0xBCC03C3D
+Q35FONT|ink|f=b_HI|box=3,5,16,15|n=65|crc=0x3C800E3B
+Q35FONT|bold|f=mss10|n=65|or1=20
+Q35FONT|ink|f=x_HI|box=3,5,16,15|n=65|crc=0x3C800E3B
+Q35FONT|bold|f=heavy|n=65|or1=20
+Q35FONT|ink|f=r_lI|box=3,5,7,15|n=20|crc=0x23F29199
+Q35FONT|ink|f=i_lI|box=4,5,13,15|n=20|crc=0x422B2D96
+Q35FONT|italic|f=mss10|r0=.....MLLKKJJIIH.|r1=................
+Q35FONT|ink|f=r_Hg|box=3,5,19,18|n=52|crc=0xE9C64419
+Q35FONT|ink|f=u_Hg|box=2,5,20,18|n=69|crc=0x0948BCD9
+Q35FONT|uline|f=mss10|n=17|box=2,16,20,17
+Q35FONT|ink|f=s_Hg|box=2,5,20,18|n=66|crc=0xA4D5AA6E
+Q35FONT|strike|f=mss10|n=14|box=2,11,20,12
+Q35FONT|extent|f=mss10|reg=32,16|bold=38,16|bold32=38,16
+Q35FONT|ink|f=r_HI|box=3,5,15,15|n=64|crc=0x87C95A31
+Q35FONT|ink|f=b_HI|box=3,5,15,15|n=64|crc=0x87C95A31
+Q35FONT|bold|f=sys|n=64|or1=29
+Q35FONT|ink|f=x_HI|box=3,5,17,15|n=93|crc=0x0E9A24C8
+Q35FONT|bold|f=heavy|n=93|or1=20
+Q35FONT|ink|f=r_lI|box=3,5,9,15|n=40|crc=0xFF95F63C
+Q35FONT|ink|f=i_lI|box=4,5,15,15|n=40|crc=0x756C6791
+Q35FONT|italic|f=sys|r0=.....MLLKKJJIIH.|r1=................
+Q35FONT|ink|f=r_Hg|box=3,5,19,18|n=84|crc=0x1B280D2B
+Q35FONT|ink|f=u_Hg|box=2,5,20,18|n=98|crc=0x9A5D878B
+Q35FONT|uline|f=sys|n=14|box=2,16,20,17
+Q35FONT|ink|f=s_Hg|box=2,5,20,18|n=94|crc=0x5AEE2021
+Q35FONT|strike|f=sys|n=10|box=2,11,20,12
+Q35FONT|extent|f=sys|reg=34,16|bold=34,16|bold32=34,16
+Q35FONT|ink|f=r_HI|box=3,4,17,13|n=46|crc=0x56DA121B
+Q35FONT|ink|f=b_HI|box=3,4,19,13|n=72|crc=0xC3EBF8BA
+Q35FONT|bold|f=cour|n=72|or1=18
+Q35FONT|ink|f=x_HI|box=3,4,19,13|n=72|crc=0xC3EBF8BA
+Q35FONT|bold|f=heavy|n=72|or1=18
+Q35FONT|ink|f=r_lI|box=4,4,17,13|n=31|crc=0xCBF3B48A
+Q35FONT|ink|f=i_lI|box=5,4,22,13|n=31|crc=0x02C16A8F
+Q35FONT|italic|f=cour|r0=....LLKKJJIIH...|r1=................
+Q35FONT|ink|f=r_Hg|box=3,4,18,15|n=52|crc=0xEF29BE69
+Q35FONT|ink|f=u_Hg|box=2,4,18,15|n=64|crc=0xD76BE7AD
+Q35FONT|uline|f=cour|n=12|box=2,14,18,15
+Q35FONT|ink|f=s_Hg|box=2,4,18,15|n=64|crc=0x58F72704
+Q35FONT|strike|f=cour|n=12|box=2,9,18,10
+Q35FONT|extent|f=cour|reg=40,13|bold=46,13|bold32=46,13
+Q35FONT|ink|f=r_HI|box=3,4,11,11|n=25|crc=0x588E3687
+Q35FONT|ink|f=b_HI|box=3,4,13,11|n=45|crc=0xC0637F59
+Q35FONT|bold|f=small|n=45|or1=14
+Q35FONT|ink|f=x_HI|box=3,4,13,11|n=45|crc=0xC0637F59
+Q35FONT|bold|f=heavy|n=45|or1=14
+Q35FONT|ink|f=r_lI|box=3,4,6,11|n=14|crc=0x40434F92
+Q35FONT|ink|f=i_lI|box=4,4,10,11|n=14|crc=0x98CF83A7
+Q35FONT|italic|f=small|r0=....KKJJIIH.....|r1=................
+Q35FONT|ink|f=r_Hg|box=3,4,14,13|n=34|crc=0xECA52FF6
+Q35FONT|ink|f=u_Hg|box=2,4,14,13|n=43|crc=0x1473B585
+Q35FONT|uline|f=small|n=9|box=2,12,14,13
+Q35FONT|ink|f=s_Hg|box=2,4,14,13|n=42|crc=0x7C463AD6
+Q35FONT|strike|f=small|n=8|box=2,8,13,9
+Q35FONT|extent|f=small|reg=22,11|bold=28,11|bold32=28,11
+Q35FONT|ink|f=r_HI|box=2,5,10,13|n=28|crc=0x60FFF259
+Q35FONT|ink|f=b_HI|box=2,5,11,13|n=50|crc=0xCC27201F
+Q35FONT|bold|f=arial|n=50|or1=15
+Q35FONT|ink|f=x_HI|box=2,5,13,13|n=73|crc=0x4CC52795
+Q35FONT|bold|f=heavy|n=73|or1=38
+Q35FONT|ink|f=r_lI|box=2,5,5,13|n=16|crc=0x702C4AEC
+Q35FONT|ink|f=i_lI|box=3,5,9,13|n=16|crc=0xB4EECB36
+Q35FONT|italic|f=arial|r0=.....aaaaaaaa...|r1=................
+Q35FONT|ink|f=r_Hg|box=2,5,14,15|n=41|crc=0x22384114
+Q35FONT|ink|f=u_Hg|box=2,5,15,15|n=50|crc=0x67902B31
+Q35FONT|uline|f=arial|n=9|box=2,14,15,15
+Q35FONT|ink|f=s_Hg|box=2,5,15,15|n=50|crc=0x244E0768
+Q35FONT|strike|f=arial|n=9|box=3,10,15,11
+Q35FONT|extent|f=arial|reg=23,14|bold=27,14|bold32=27,14
+Q35FONT|aligntm|f=mss8|th=13|as=11|de=2|il=2|el=0|ac=5|mc=11|tw=400|ov=0|pf=33|cs=0
+Q35FONT|ink|f=lt|box=20,12,26,25|n=78|crc=0x25925B29
+Q35FONT|cp|f=lt|prev=0|now=0|pos=30,16
+Q35FONT|ink|f=ct|box=17,12,23,25|n=78|crc=0xF6FFC185
+Q35FONT|cp|f=ct|prev=0|now=0|pos=30,16
+Q35FONT|ink|f=rt|box=14,12,20,25|n=78|crc=0xB889719E
+Q35FONT|cp|f=rt|prev=0|now=0|pos=30,16
+Q35FONT|ink|f=lb|box=20,0,26,12|n=72|crc=0xD09DE0E1
+Q35FONT|cp|f=lb|prev=0|now=0|pos=30,16
+Q35FONT|ink|f=lbase|box=20,1,26,14|n=78|crc=0xA05DE9C0
+Q35FONT|cp|f=lbase|prev=0|now=0|pos=30,16
+Q35FONT|ink|f=cp|box=30,16,36,29|n=78|crc=0xEF61E41B
+Q35FONT|cp|f=cp|prev=0|now=0|pos=36,16
+Q35FONT|ink|f=rcp|box=24,16,30,29|n=78|crc=0x9F561599
+Q35FONT|cp|f=rcp|prev=0|now=0|pos=24,16
+Q35FONT|ink|f=eo|box=4,4,30,25|n=446|crc=0x8FBE076D
+Q35FONT|ink|f=ec|box=22,14,28,18|n=24|crc=0xD41991BE
+Q35FONT|ink|f=edx|box=20,12,32,25|n=156|crc=0xDF32DA9B
+Q35FONT|ink|f=enull|box=2,2,10,10|n=64|crc=0x5F6297EA
+Q35FONT|extent0|bold=0,0|bold32=0,0|italic=30,13
+Q35FONT|ctlh|when=system|b=24|s=16|e=22|l=50|c=24
+Q35FONT|ctlf|when=system|b=null|s=null|e=null|l=null|c=null
+Q35FONT|ctlm|when=system|lbih=16|cbf=18|cbi=16|erc=2,2,78,18|emarg=0x00000000
+Q35FONT|ctlh|when=f1|b=24|s=16|e=22|l=41|c=21
+Q35FONT|ctlf|when=f1|b=f1|s=f1|e=f1|l=f1|c=f1
+Q35FONT|ctlm|when=f1|lbih=13|cbf=15|cbi=13|erc=2,2,78,15|emarg=0x00000000
+Q35FONT|ctlh|when=f2|b=24|s=16|e=22|l=22|c=28
+Q35FONT|ctlf|when=f2|b=f2|s=f2|e=f2|l=f2|c=f2
+Q35FONT|ctlm|when=f2|lbih=20|cbf=22|cbi=20|erc=2,0,78,20|emarg=0x00000000
+Q35FONT|base|x=8|y=16
+Q35FONT|dlg|f=Q35D0|units=8,16|client=200,100|btn=80,28|font=null
+Q35FONT|dlg|f=Q35D1|units=6,13|client=150,81|btn=60,23|font=set
+Q35FONT|dlgfont|f=Q35D1|face=MS Sans Serif|h=-11|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|dlg|f=Q35D2|units=8,16|client=200,100|btn=80,28|font=set
+Q35FONT|dlgfont|f=Q35D2|face=MS Sans Serif|h=-13|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|dlg|f=Q35D3|units=8,13|client=200,81|btn=80,23|font=set
+Q35FONT|dlgfont|f=Q35D3|face=Courier|h=-13|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|dlg|f=Q35D4|units=8,16|client=200,100|btn=80,28|font=set
+Q35FONT|dlgfont|f=Q35D4|face=System|h=-13|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|dlg|f=Q35D5|units=6,14|client=150,88|btn=60,25|font=set
+Q35FONT|dlgfont|f=Q35D5|face=Arial|h=-11|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|dlg|f=Q35D6|units=5,11|client=125,69|btn=50,19|font=set
+Q35FONT|dlgfont|f=Q35D6|face=Small Fonts|h=-9|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|ncm|ok=1|size=340|bw=1|sw=16|sh=16|cw=18|ch=18|scw=13|sch=15|mw=18|mh=18
+Q35FONT|ncf|f=caption|face=MS Sans Serif|h=-11|w=0|wt=700|it=0|cs=0|pf=0
+Q35FONT|ncf|f=smcap|face=MS Sans Serif|h=-5|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|ncf|f=menu|face=MS Sans Serif|h=-11|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|ncf|f=status|face=MS Sans Serif|h=-11|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|ncf|f=message|face=MS Sans Serif|h=-11|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|iconfont|ok=400
+Q35FONT|ncf|f=icon|face=MS Sans Serif|h=-8|w=0|wt=400|it=0|cs=0|pf=0
+Q35FONT|sysm|cap=19|menu=19|smcap=16|frame=4
+Q35FONT|ink|f=caption|box=1,4,70,15|n=264|crc=0x520B740D
+Q35FONT|ink|f=menubar|box=6,4,52,15|n=116|crc=0x777EE350
+Q35FONT|uirect|win=40,40,340,240|client=44,82
+Q35FONT|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q35FONT|env2|when=end|tray=0|pm=1|pmicon=0|fg=own|caps=1|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q35FONT|mouse|n=0
+W95T|Q35FONT|PASS

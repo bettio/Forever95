@@ -251,6 +251,27 @@ nTrackPos away from a drag is whatever the last drag left, and the SCROLLINFO
 fields that SetScrollPos and SetScrollRange send without setting hold whatever
 was left there. The class atoms are that machine's.
 
+The thirteen probes from Q34BMP to Q47ANSW (Q46PROV was written after this run)
+were built and run, on a machine changed for them: a Cirrus Logic display at
+True Color, 24 bits, 640x480, and Program Manager as the shell, so there is no
+taskbar and the work area is the whole screen. Every one of them begins and
+ends with two `env` lines that say so (`bpp=24`, `work=0,0,640,480`, `tray=0`).
+Their binaries, maps and results join the ones above; every other rebuilt
+binary was again left out, and so were the older probes' new results: the older
+references above keep the screens they were recorded on.
+
+Caps Lock was on for the whole run (`env2 … caps=1`), so a typed letter comes out
+in upper case and GetKeyState says VK_CAPITAL is toggled, and Program Manager's
+window stayed open behind the probes (`pmicon=0`). Q40MDI and Q41MDIB ended with
+exit 3: the line that prints an MDICREATESTRUCT, whose four CW_USEDEFAULT values
+print as -2147483648, ran past the 120 characters a line may have, and lost the
+end of its `l=` field. Everything else in their traces is whole. 104 of the 107
+automatic tests passed; the third failure, Q13KEYS, is its own check that Caps
+Lock is off.
+
+Windows 95's own pictures are not in these traces: OBM_ bitmaps, system icons and
+cursors and the glyphs of its fonts appear as sizes, boxes and CRCs only.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
