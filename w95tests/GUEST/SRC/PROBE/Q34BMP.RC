@@ -1,0 +1,9 @@
+/*
+ * Q34BMP's own bitmaps, made by HOST/MKART.PY: 16x8 at 1, 4, 8 and 24 bits.
+ * Paths are relative to C:\W95T, where the guest's RC runs.
+ */
+
+Q34B1 BITMAP "SRC\\PROBE\\Q34B1.BMP"
+Q34B4 BITMAP "SRC\\PROBE\\Q34B4.BMP"
+Q34B8 BITMAP "SRC\\PROBE\\Q34B8.BMP"
+Q34B24 BITMAP "SRC\\PROBE\\Q34B24.BMP"

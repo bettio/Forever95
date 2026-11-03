@@ -298,6 +298,13 @@ def rc_check():
                 if result.returncode != 0:
                     fail("bad RC %s: %s" % (name, (result.stdout + result.stderr)[:400]))
 
+def art_check():
+    """The probes' pictures are generated; one edited by hand would be lost."""
+    result = subprocess.run([sys.executable, "-B", os.path.join(HERE, "MKART.PY"), "--check"],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        fail("pictures differ from MKART.PY's: %s" % (result.stdout + result.stderr)[:400])
+
 def def_check():
     for dirpath, _, filenames in os.walk(os.path.join(GUEST, "SRC", "DLL")):
         for name in filenames:
@@ -332,6 +339,7 @@ def main():
     check_batch(os.path.join(ROOTDIR, "MAKEALL.BAT"), "ROOT/MAKEALL.BAT")
     check_makefile(os.path.join(GUEST, "MAKEFILE"))
     check_consistency()
+    art_check()
     rc_check()
 
     if image:
