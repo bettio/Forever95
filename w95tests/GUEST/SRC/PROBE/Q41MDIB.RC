@@ -1,0 +1,39 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q41MDIB's two frame menus (the second replaces the first through
+ * WM_MDISETMENU) and the children's class icon (HOST/MKART.PY's Q37S).
+ */
+
+Q41MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New", 100
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&Cascade", 110
+        MENUITEM "&Tile", 111
+    END
+END
+
+Q41MENU2 MENU
+BEGIN
+    POPUP "F&ile2"
+    BEGIN
+        MENUITEM "&New", 100
+    END
+    POPUP "&Edit2"
+    BEGIN
+        MENUITEM "&Copy", 120
+    END
+    POPUP "W&in2"
+    BEGIN
+        MENUITEM "&Arrange", 112
+    END
+END
+
+Q41I ICON "SRC\\PROBE\\Q37S.ICO"
