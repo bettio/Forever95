@@ -496,6 +496,11 @@ static LONG outline(DWORD hDC, const RECT *lprc, outline_kind_t kind, DWORD hbr)
     return drawn;
 }
 
+void user32_draw_focus_rect(const GuiDc *dc, RECT area)
+{
+    outline_screen(dc, OutlineFocus, area, 0);
+}
+
 BOOL WINAPI u32_DrawFocusRect(DWORD hDC, const RECT *lprc)
 {
     return outline(hDC, lprc, OutlineFocus, 0) != 0 ? TRUE : FALSE;

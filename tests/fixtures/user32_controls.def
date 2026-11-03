@@ -15,3 +15,6 @@ GetWindowTextA@12
 SetScrollRange@20
 SetScrollPos@16
 GetScrollPos@8
+SetFocus@4
+GetDC@4
+ReleaseDC@8

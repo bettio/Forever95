@@ -6764,6 +6764,7 @@ static const StatusCheck controls_second_checks[] = {
     {"gui_controls_template", APP_GUI_CONTROLS_TEMPLATE},
     {"gui_controls_sb_ctl", APP_GUI_CONTROLS_SB_CTL},
     {"gui_controls_combo", APP_GUI_CONTROLS_COMBO},
+    {"gui_controls_focus", APP_GUI_CONTROLS_FOCUS},
 };
 
 #define CONTROLS_SECOND_CHECKS_LEN                                                                 \

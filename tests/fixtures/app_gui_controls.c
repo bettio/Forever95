@@ -16,8 +16,9 @@
  * more than there used to be room for; makes a dialog from a template whose
  * items name the scroll bar and the combo box by their ordinals; moves the
  * bar through SB_CTL, which a window that is no bar answers as
- * DefWindowProcA does (Q32SBAR, notbar); and fills the sorted combo box,
- * whose field shows the item chosen. One bit per rule that held, with the
+ * DefWindowProcA does (Q32SBAR, notbar); fills the sorted combo box, whose
+ * field shows the item chosen; and focuses a check box, which draws a focus
+ * rectangle and takes it away again. One bit per rule that held, with the
  * app_checks signature (ADR-029).
  */
 
@@ -56,6 +57,9 @@ typedef struct
 #define SB_CTL 2
 #define CB_ADDSTRING 0x0143U
 #define CB_SETCURSEL 0x014EU
+#define BS_AUTOCHECKBOX 0x0003UL
+#define CHECK_WIDTH 100
+#define CHECK_HEIGHT 20
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -86,6 +90,10 @@ __declspec(dllimport) int __stdcall SetScrollRange(void *hWnd, int nBar, int nMi
                                                   int nMaxPos, int bRedraw);
 __declspec(dllimport) int __stdcall SetScrollPos(void *hWnd, int nBar, int nPos, int bRedraw);
 __declspec(dllimport) int __stdcall GetScrollPos(void *hWnd, int nBar);
+__declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 
 /* A dialog with no items, shown as it is made, at 20,20 dialog units, 80 by 40. */
 __attribute__((aligned(4))) static const unsigned short shown_dialog[] = {
@@ -218,6 +226,55 @@ static unsigned long check_template(void *window)
     return bits;
 }
 
+/* How many of a check box's pixels differ from what @p seen holds, which it then takes. */
+static int changed_pixels(void *box, unsigned long *seen)
+{
+    void *dc = GetDC(box);
+    int changed = 0;
+    int x;
+    int y;
+
+    for (y = 0; y < CHECK_HEIGHT; y++) {
+        for (x = 0; x < CHECK_WIDTH; x++) {
+            unsigned long pixel = GetPixel(dc, x, y);
+
+            changed += pixel != seen[y * CHECK_WIDTH + x];
+            seen[y * CHECK_WIDTH + x] = pixel;
+        }
+    }
+    ReleaseDC(box, dc);
+
+    return changed;
+}
+
+/*
+ * A check box draws a focus rectangle round its label as it takes the focus
+ * and takes it away as it loses it: pixels change both times, and only a
+ * rectangle's dots, so not the whole label.
+ */
+static unsigned long check_focus(void *window)
+{
+    static unsigned long seen[CHECK_WIDTH * CHECK_HEIGHT];
+    void *box = CreateWindowExA(0, "Button", "Check", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 10,
+                                150, CHECK_WIDTH, CHECK_HEIGHT, window, (void *) 200,
+                                GetModuleHandleA(0), 0);
+    int shown;
+    int hidden;
+
+    if (box == 0) {
+        return 0;
+    }
+    UpdateWindow(box);
+    (void) changed_pixels(box, seen);
+    SetFocus(box);
+    shown = changed_pixels(box, seen);
+    SetFocus(window);
+    hidden = changed_pixels(box, seen);
+    DestroyWindow(box);
+
+    return shown > 4 && shown < CHECK_WIDTH * 2 && hidden == shown ? APP_GUI_CONTROLS_FOCUS : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -248,6 +305,7 @@ void mainCRTStartup(void)
         bits |= check_bits(window);
         bits |= check_lists(window);
         bits |= check_template(window);
+        bits |= check_focus(window);
         DestroyWindow(window);
     }
 

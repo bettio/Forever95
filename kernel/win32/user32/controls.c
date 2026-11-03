@@ -317,15 +317,31 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
+    int32_t label_x = window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP;
+    int32_t label_y = window->client.top + (height - font_height) / 2;
+    bool focused = (window->control_state & BST_FOCUS) != 0;
+    RECT label = {label_x - 1, label_y - 1,
+                  label_x + (int32_t) (label_length(window->title) * gfx_font_system()->width) + 1,
+                  label_y + font_height + 2};
+
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     gui_paint_fill(surface, &visible, window->client, fill);
     gui_paint_check_mark(surface, &visible, window->client.left,
                          window->client.top + (height - CHECK_MARK_SIZE) / 2,
                          is_radio(button_type(window)), window->control_state & BST_CHECK_MASK);
-    gui_paint_label(surface, &visible, window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP,
-                    window->client.top + (height - font_height) / 2, window->title, dc->text_color);
+    gui_paint_label(surface, &visible, label_x, label_y, window->title, dc->text_color);
     user32_draw_end();
+
+    /*
+     * With the focus, the label has DrawFocusRect's dots round it, cut to
+     * the client: a pixel wider than its text each side, a pixel above it
+     * and two below (Q32SBAR, focus_rect: 13-pixel text in a 16-pixel box
+     * has them on its first row and its last).
+     */
+    if (focused) {
+        user32_draw_focus_rect(dc, gui_rect_intersect(label, window->client));
+    }
 }
 
 /*

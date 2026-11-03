@@ -6350,13 +6350,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # in two processes: a dialog left up by a program that ended keeps no slot
     # for its pixels; six list boxes at once; a template naming the scroll bar
     # and the combo box by their ordinals; SB_CTL on a bar and on no bar; a
-    # sorted combo box's field.
+    # sorted combo box's field; a check box's focus rectangle.
     foreach(role 1 2)
         forever95_build_pe_fixture(
             NAME app_gui_controls_${role}
             SOURCE app_gui_controls.c
             DEF kernel32_gui.def
-            LIBRARIES user32_controls.def
+            LIBRARIES user32_controls.def gdi32_controls.def
             DEFINES ROLE=${role}
             PROFILE minimal
             OUT_VARIABLE gui_controls_fixture_${role})
@@ -6377,6 +6377,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_template PASS"
             "CHECK: gui_controls_sb_ctl PASS"
             "CHECK: gui_controls_combo PASS"
+            "CHECK: gui_controls_focus PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
