@@ -1,0 +1,93 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q35FONT's menu and dialogs. No header is included, so styles are numbers;
+ * CONTROL adds WS_CHILD | WS_VISIBLE, and FONT adds DS_SETFONT.
+ *
+ * The seven dialogs are the same 100x50 template with a different font each,
+ * none (the system font) first; they are made hidden (WS_POPUP | WS_CAPTION)
+ * only to be measured.
+ */
+
+Q35MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "E&xit", 200
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Copy", 210
+    END
+END
+
+Q35D0 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D0"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
+
+Q35D1 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D1"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
+
+Q35D2 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D2"
+FONT 10, "MS Sans Serif"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
+
+Q35D3 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D3"
+FONT 10, "Courier"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
+
+Q35D4 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D4"
+FONT 10, "System"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
+
+Q35D5 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D5"
+FONT 8, "Arial"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
+
+Q35D6 DIALOG 0, 0, 100, 50
+STYLE 0x80C00000
+CAPTION "D6"
+FONT 7, "Small Fonts"
+BEGIN
+    CONTROL "Text", 100, "Static", 0x00000000, 4, 4, 40, 8
+    CONTROL "OK", 101, "Button", 0x00010000, 4, 20, 40, 14
+    CONTROL "", 102, "Edit", 0x00810080, 50, 4, 40, 12
+END
