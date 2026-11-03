@@ -114,7 +114,73 @@ def q34_b24():
     return bmp(16, 8, 24, [], lambda x, y: ((x * 16) & 0xFF, y * 32, ((x ^ y) * 16) & 0xFF))
 
 
+def q37_mask(size):
+    """Transparent 4x4 corners, opaque elsewhere."""
+    corner = 4 if size >= 32 else 2
+    return lambda x, y: (x < corner or x >= size - corner) and (y < corner or y >= size - corner)
+
+
+def q37_picture(size, marker):
+    """A black border, a diagonal of yellow, cyan elsewhere, and a 4x4 block of the
+    image's own marker at 2,2, so a drawn icon says which of its images it was."""
+    def pixel(x, y):
+        if 2 <= x < 6 and 2 <= y < 6:
+            return marker
+        if x == 0 or y == 0 or x == size - 1 or y == size - 1:
+            return 0
+        if x == y:
+            return 11
+        return 14
+    return pixel
+
+
+def q37_icon():
+    ramp = [VGA[i] if i < 16 else ((i * 7) & 0xFF, (i * 13) & 0xFF, (i * 29) & 0xFF)
+            for i in range(256)]
+    ramp[200] = (0, 128, 255)
+    mono = icon_image(32, 1, [(0, 0, 0), (255, 255, 255)],
+                      lambda x, y: 1 if (x // 4 + y // 4) % 2 else 0, q37_mask(32))
+    four = icon_image(32, 4, VGA, q37_picture(32, 9), q37_mask(32))
+    eight_picture = q37_picture(32, 200)
+    eight = icon_image(32, 8, ramp, eight_picture, q37_mask(32))
+    small = icon_image(16, 4, VGA, q37_picture(16, 12), q37_mask(16))
+    return icon_file(1, [(32, 1, 2, mono, None), (32, 4, 16, four, None),
+                         (32, 8, 0, eight, None), (16, 4, 16, small, None)])
+
+
+def q37_small():
+    small = icon_image(16, 4, VGA, q37_picture(16, 13), q37_mask(16))
+    return icon_file(1, [(16, 4, 16, small, None)])
+
+
+def q37_cursor():
+    def pixel(x, y):
+        return 0 if (x == 5 or y == 7) and x < 16 and y < 16 else 1
+
+    def mask(x, y):
+        return not ((x == 5 or y == 7) and x < 16 and y < 16) and not (x < 16 and y < 16)
+    image = icon_image(32, 1, [(0, 0, 0), (255, 255, 255)], pixel, mask)
+    return icon_file(2, [(32, 1, 2, image, (5, 7))])
+
+
+def q37_gray():
+    colours = [(0, 0, 0), (128, 128, 128), (192, 192, 192), (223, 223, 223),
+               (255, 255, 255), (255, 0, 0), (0, 255, 0)]
+
+    def pixel(x, y):
+        if x == 0 and y == 0:
+            return 5
+        if x == 0 and y == 7:
+            return 6
+        return 1 + (x // 4)
+    return bmp(16, 8, 8, colours, pixel)
+
+
 PICTURES = {
+    "SRC/PROBE/Q37I.ICO": q37_icon,
+    "SRC/PROBE/Q37S.ICO": q37_small,
+    "SRC/PROBE/Q37C.CUR": q37_cursor,
+    "SRC/PROBE/Q37G.BMP": q37_gray,
     "SRC/PROBE/Q34B1.BMP": q34_b1,
     "SRC/PROBE/Q34B4.BMP": q34_b4,
     "SRC/PROBE/Q34B8.BMP": q34_b8,

@@ -1,0 +1,24 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q37ICON's own pictures, made by HOST/MKART.PY: an icon with four images
+ * (32x32 at 1, 4 and 8 bits, 16x16 at 4), each marked with a colour of its
+ * own at 2,2; a 16x16 small icon; a cursor whose hot spot is 5,7; and a
+ * bitmap of the four grays LR_LOADMAP3DCOLORS maps. Paths are relative to
+ * C:\W95T, where the guest's RC runs.
+ */
+
+Q37I ICON "SRC\\PROBE\\Q37I.ICO"
+Q37S ICON "SRC\\PROBE\\Q37S.ICO"
+Q37C CURSOR "SRC\\PROBE\\Q37C.CUR"
+Q37G BITMAP "SRC\\PROBE\\Q37G.BMP"
+
+Q37MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "E&xit", 200
+    END
+END
