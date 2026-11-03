@@ -22,13 +22,18 @@ binaries and results come back here.
 
 2. **In Windows 95**, double-click `C:\MAKEALL.BAT` (build + automatic tests),
    then `C:\W95T\RUNVIS.BAT` (the on-screen window and drawing tests). Shut down
-   from the Start menu.
+   from the Start menu. With Program Manager as the shell (`HOST/SHELL.SH`), start
+   it with File, Run and shut down with File, Exit Windows.
 
-3. **Read the results back out:**
+3. **Read the results back out** into a directory of their own:
 
    ```sh
-   ./HOST/SYNCOUT.SH /path/to/win95hd.img ./REF/OSR2
+   ./HOST/SYNCOUT.SH /path/to/win95hd.img /tmp/w95t-out
    ```
+
+   SYNCOUT refuses a directory that exists. A run rebuilds every binary, and a
+   rebuild differs from the one in `REF/OSR2/` in its time stamp, so only what is
+   new is copied from there into `REF/OSR2/`, text with LF line ends.
 
 ## Layout
 

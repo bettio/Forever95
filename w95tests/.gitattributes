@@ -5,3 +5,5 @@
 *.OBJ binary
 *.ICO binary
 *.RES binary
+*.BMP binary
+*.CUR binary

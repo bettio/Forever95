@@ -21,7 +21,7 @@ ROOTDIR = os.path.join(ROOT, "ROOT")
 
 TEXT_EXT = {".BAT", ".C", ".CPP", ".H", ".DEF", ".LST", ".TXT", ".TSV", ".RC"}
 # Copied into the image byte for byte; SYNCIN.SH must agree.
-BINARY_EXT = {".ICO"}
+BINARY_EXT = {".ICO", ".BMP", ".CUR"}
 NO_TAB_EXEMPT = {"MAKEFILE"}
 
 errors = []
@@ -191,7 +191,8 @@ def check_makefile(full):
         fail("unbalanced inline files: %d @<< vs %d <<" % (opens, closes))
     # pseudo-targets must not collide with a GUEST root entry
     roots = set(os.listdir(GUEST))
-    for pseudo in ("ALL","F95","PE","INPUT","MEM","THRD","DLLS","CRT","USER","GDI","PROBE","RUNNERS"):
+    for pseudo in ("ALL","F95","PE","INPUT","MEM","THRD","DLLS","CRT","USER","GDI","PROBE","PROBE2",
+                   "APPS","RUNNERS"):
         if pseudo in roots:
             fail("pseudo-target %s collides with a directory" % pseudo)
     return targets

@@ -7,7 +7,13 @@
    - a CRT check: copy a `SRC/CRT` fixture; include `TEST.H` and return
      `test_finish()` from `main`;
    - a window or drawing check: copy a `SRC/GDI` fixture; fill a `WinutilTest`
-     and let `winutil_run` drive it.
+     and let `winutil_run` drive it;
+   - a probe (a trace of what Windows 95 does, not a check): from Q34 on, start
+     from the newest `SRC/PROBE` probe. It links `PROBEPX` (pixels on any screen,
+     the `env` lines), `PROBEIN` (guarded input, the watchdog and the deadline)
+     and `PROBEMS` (message kinds, structure lines, subclassing) beside `PROBE`,
+     and is built by the `PROBE2` group; `PROBE.C` itself stays as it is, so the
+     older probes keep printing what they printed.
 
    Raw fixtures link no C runtime, so do not call `memset`/`memcpy` or use
    floating point, `__int64` or `__try`.
