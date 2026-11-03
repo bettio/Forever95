@@ -1,0 +1,25 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q40MDI's frame menu, whose second popup is the MDI client's Window menu,
+ * and the children's class icon (HOST/MKART.PY's Q37S, the probes' own).
+ */
+
+Q40MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New", 100
+        MENUITEM "E&xit", 101
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&Cascade", 110
+        MENUITEM "&Tile", 111
+        MENUITEM "&Arrange Icons", 112
+    END
+END
+
+Q40I ICON "SRC\\PROBE\\Q37S.ICO"
