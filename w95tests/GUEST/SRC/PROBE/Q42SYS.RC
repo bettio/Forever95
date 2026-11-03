@@ -1,0 +1,20 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q42SYS's own resources, for the resource calls COMCTL32 uses: a block of
+ * data and a string table.
+ */
+
+Q42DATA RCDATA
+BEGIN
+    "W95T-Q42"
+END
+
+STRINGTABLE
+BEGIN
+    1, "one"
+    2, "two"
+    17, "seventeen"
+END
