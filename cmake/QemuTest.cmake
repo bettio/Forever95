@@ -49,6 +49,12 @@
 # and nothing else to fail. A test with SCREENDUMP takes no ALSO_CPU twin,
 # which would write the same file.
 #
+# FOREVER95_SCENES_UNPINNED, set by a local build that draws text in Windows
+# 95's own fonts, keeps every scene but scene A from its pinned value: a frame
+# still has to be hashed, and a screenshot to be what the guest hashed, but
+# those frames are for comparing with the reference machine's own screens.
+# Scene A has no text in a font a program chooses, so it stays held.
+#
 # INPUT_SCRIPT names a file of keys, moves and clicks. The harness injects it
 # through QMP when the guest prints INPUT_READY, then sends a byte on the
 # serial line (ADR-081); INPUT_READY names another line to wait for, for a
@@ -226,9 +232,14 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args --events-exact "${TEST_EVENTS_EXACT}")
     endif()
     if(TEST_SCREENDUMP)
+        set(golden "${TEST_SCREENDUMP}")
+        if(FOREVER95_SCENES_UNPINNED AND NOT TEST_GOLDEN_MISMATCH AND
+           NOT golden STREQUAL "${FOREVER95_SCENE_PRIMITIVES_SHA256}")
+            set(golden any)
+        endif()
         list(APPEND harness_args
             --screendump "${log_dir}/${TEST_NAME}.ppm"
-            --golden "${TEST_SCREENDUMP}")
+            --golden "${golden}")
         if(TEST_GOLDEN_MISMATCH)
             list(APPEND harness_args --expect-golden-mismatch)
         endif()
@@ -241,6 +252,10 @@ function(forever95_add_qemu_test)
     endforeach()
 
     foreach(marker IN LISTS TEST_EXPECT)
+        if(FOREVER95_SCENES_UNPINNED AND marker MATCHES "^GUI_FRAME_HASH: " AND
+           NOT marker MATCHES "sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}$")
+            string(REGEX REPLACE "sha256=[0-9a-f]+$" "sha256=" marker "${marker}")
+        endif()
         list(APPEND harness_args --expect "${marker}")
     endforeach()
     foreach(marker IN LISTS TEST_REJECT)

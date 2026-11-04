@@ -55,10 +55,19 @@ set(FOREVER95_KERNEL_FLAGS
     -Werror=implicit-function-declaration
     -g)
 
+# A local build can draw Windows 95's own pictures and fonts instead of the
+# project's: tools/win95-assets.sh takes them from a Windows 95 disk image
+# into a directory git ignores, and FOREVER95_WIN95_ASSETS names it (the
+# *-gui-win95 presets name local/win95). They are never part of the tree.
+set(FOREVER95_WIN95_ASSETS "" CACHE PATH
+    "Directory of Windows 95's icons and fonts from tools/win95-assets.sh; empty draws the project's own")
+
 # The fonts are converted from their pinned sources at build time, so the
 # kernel never parses a font file (ADR-068, ADR-144): the strikes
 # kernel/gfx/fonts.txt lists, and the window system's own Spleen 6x12. The
-# host tests draw with them whether or not the GUI is built.
+# host tests draw with them whether or not the GUI is built. With Windows
+# 95's own raster fonts in the assets directory (its fonts/, which one made
+# before had not), every strike of theirs replaces the list's.
 set(FOREVER95_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
 set(FOREVER95_FONT_INC "${FOREVER95_GENERATED_DIR}/gfx_fonts.inc")
 file(GLOB FOREVER95_FONT_SOURCES
@@ -66,6 +75,15 @@ file(GLOB FOREVER95_FONT_SOURCES
     "${CMAKE_SOURCE_DIR}/third_party/wine-fonts/SOURCE.txt"
     "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
     "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt")
+set(FOREVER95_WIN95_FONTS OFF)
+set(font_win95 "")
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/fonts/MANIFEST")
+    set(FOREVER95_WIN95_FONTS ON)
+    set(font_win95 --win95 "${FOREVER95_WIN95_ASSETS}/fonts")
+    file(GLOB font_win95_files "${FOREVER95_WIN95_ASSETS}/fonts/*")
+    list(APPEND FOREVER95_FONT_SOURCES ${font_win95_files})
+    message(STATUS "drawing text in Windows 95's fonts from ${FOREVER95_WIN95_ASSETS}/fonts")
+endif()
 add_custom_command(
     OUTPUT "${FOREVER95_FONT_INC}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
@@ -73,6 +91,7 @@ add_custom_command(
             --list "${CMAKE_SOURCE_DIR}/kernel/gfx/fonts.txt"
             --root "${CMAKE_SOURCE_DIR}/third_party"
             --spleen "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
+            ${font_win95}
             --output "${FOREVER95_FONT_INC}"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/font_table.py"
             "${CMAKE_SOURCE_DIR}/kernel/gfx/fonts.txt"
@@ -89,13 +108,8 @@ set(FOREVER95_ICON_ART
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/question.txt"
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/exclamation.txt"
     "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/asterisk.txt")
-#
-# A local build can draw Windows 95's own icons instead:
-# tools/win95-assets.sh takes them from a Windows 95 disk image into a
-# directory git ignores, and FOREVER95_WIN95_ASSETS names it (the *-gui-win95
-# presets name local/win95). They are never part of the tree.
-set(FOREVER95_WIN95_ASSETS "" CACHE PATH
-    "Directory of Windows 95's icons from tools/win95-assets.sh; empty draws the project's own")
+# A local build draws Windows 95's own icons instead, from the assets
+# directory above.
 set(icon_source --art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
 set(icon_inputs ${FOREVER95_ICON_ART})
 if(FOREVER95_WIN95_ASSETS)

@@ -10,9 +10,12 @@
  * The fonts program: fonts made, selected, measured, drawn, aligned,
  * enumerated and deleted as Windows 95 does them (Q35FONT, ADR-145), in a
  * memory DC so every pixel can be read back. The values are the committed
- * faces': MS Sans Serif 8 here has Windows 95's metrics and widths. One
- * created font is left for the process's end to give back. It reports what
- * it found in its exit status (ADR-029).
+ * faces': MS Sans Serif 8 here has Windows 95's metrics and widths. With the
+ * word "win95" on its command line it expects Windows 95's own faces, as a
+ * local assets build has them, where the mapper and the enumeration find
+ * strikes the committed faces lack. One created font is left for the
+ * process's end to give back. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -158,6 +161,7 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 __declspec(dllimport) int __stdcall EnumFontFamiliesA(void *hdc, const char *lpszFamily,
                                                      FONTENUMPROCA lpEnumFontFamProc, long lParam);
 __declspec(dllimport) long __stdcall GetDialogBaseUnits(void);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -167,6 +171,7 @@ static int stack_balanced = 1;
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
 
 static void *dc;
+static int windows_faces;
 
 static int same_text(const char *one, const char *other)
 {
@@ -291,7 +296,11 @@ static unsigned long check_extents(void)
                : 0;
 }
 
-/* The mapper with the committed faces: what a size or a face it lacks becomes. */
+/*
+ * The mapper: what a size or a face the faces lack becomes. Windows 95's own
+ * have MS Sans Serif 24 and Small Fonts 8 to triple, and MS Serif, loaded
+ * before MS Sans Serif, for a face nobody has (Q35FONT tm).
+ */
 static unsigned long check_mapping(void)
 {
     static const struct
@@ -301,13 +310,15 @@ static unsigned long check_mapping(void)
         int weight;
         int cell;
         const char *chosen;
+        int windows_cell;
+        const char *windows_chosen;
     } requests[] = {
-        {"MS Sans Serif", 24, 400, 20, "MS Sans Serif"},
-        {"Fixedsys", -21, 400, 30, "Fixedsys"},
-        {"Small Fonts", 24, 400, 22, "Small Fonts"},
-        {"System", 8, 400, 16, "System"},
-        {"No Such Face", 16, 400, 16, "MS Sans Serif"},
-        {"No Such Face", 16, 700, 16, "System"},
+        {"MS Sans Serif", 24, 400, 20, "MS Sans Serif", 24, "MS Sans Serif"},
+        {"Fixedsys", -21, 400, 30, "Fixedsys", 30, "Fixedsys"},
+        {"Small Fonts", 24, 400, 22, "Small Fonts", 24, "Small Fonts"},
+        {"System", 8, 400, 16, "System", 16, "System"},
+        {"No Such Face", 16, 400, 16, "MS Sans Serif", 16, "MS Serif"},
+        {"No Such Face", 16, 700, 16, "System", 16, "System"},
     };
     unsigned int index;
     int ok = 1;
@@ -323,8 +334,10 @@ static unsigned long check_mapping(void)
         GetTextFaceA(dc, sizeof(face), face);
         SelectObject(dc, old);
         DeleteObject(font);
-        ok = ok && metrics.tmHeight == requests[index].cell &&
-             same_text(face, requests[index].chosen);
+        ok = ok &&
+             metrics.tmHeight ==
+                 (windows_faces ? requests[index].windows_cell : requests[index].cell) &&
+             same_text(face, windows_faces ? requests[index].windows_chosen : requests[index].chosen);
     }
 
     return ok ? APP_GUI_FONTS_MAPPING : 0;
@@ -484,7 +497,11 @@ static int __stdcall stop_at_first(const ENUMLOGFONTA *font, const TEXTMETRICA *
     return 0;
 }
 
-/* One callback a face, then one a size of MS Sans Serif; a callback's 0 stops it. */
+/*
+ * One callback a face, then one a size of MS Sans Serif, 13, 16 and 20 first
+ * (six faces and three sizes here, eight and six in Windows 95's own); a
+ * callback's 0 stops it.
+ */
 static unsigned long check_enum(void)
 {
     int answer[3];
@@ -503,8 +520,9 @@ static unsigned long check_enum(void)
     families = 0;
     CALL(answer[2] = EnumFontFamiliesA(dc, 0, stop_at_first, 0));
 
-    return answer[0] == 1 && all == 6 && face_ok && answer[1] == 1 && sans_sizes == 3 &&
-                   sizes_ok && answer[2] == 0 && families == 1
+    return answer[0] == 1 && all == (windows_faces ? 8 : 6) && face_ok && answer[1] == 1 &&
+                   sans_sizes == (windows_faces ? 6 : 3) && sizes_ok && answer[2] == 0 &&
+                   families == 1
                ? APP_GUI_FONTS_ENUM
                : 0;
 }
@@ -561,6 +579,15 @@ void mainCRTStartup(void)
     void *screen = GetDC(0);
     void *bitmap;
     void *previous;
+    const char *word = GetCommandLineA();
+
+    while (*word != '\0' && *word != ' ') {
+        word++;
+    }
+    while (*word == ' ') {
+        word++;
+    }
+    windows_faces = same_text(word, "win95");
 
     dc = CreateCompatibleDC(screen);
     bitmap = CreateCompatibleBitmap(screen, 64, 32);

@@ -9,7 +9,9 @@
  * faces of the same names and sizes in Q35FONT's trace, read here at run
  * time: GetCharWidthA of 32..126 ("widths") and each size's metrics
  * ("fsize"). Wine's fonts are drawn to Windows 95's metrics; the one width
- * they do not share, Small Fonts' '1', is named.
+ * they do not share, Small Fonts' '1', is named. A local assets build
+ * (FOREVER95_WIN95_FONTS) converts Windows 95's own .FON files instead, and
+ * every line is then held, with nothing excepted.
  */
 
 #include "host_test.h"
@@ -128,7 +130,11 @@ static void expect_widths(const char *name, const char *face, uint32_t height, c
     host_expect_u32(message, wrong, 0);
 }
 
-/* Each strike against the fsize line of the same face and height: what EnumFontFamilies said. */
+/*
+ * Each strike against the fsize line of the same face, height, internal
+ * leading and average width: what EnumFontFamilies said. The two last tell
+ * apart Terminal's strikes of one height.
+ */
 static void expect_sizes(void)
 {
     uint32_t checked = 0;
@@ -136,12 +142,10 @@ static void expect_sizes(void)
 
     for (uint32_t index = 0; index < gfx_font_count(); index++) {
         const GfxFont *font = gfx_font_at(index);
-        char prefix[64];
+        char prefix[80];
 
-        if (strcmp(font->face, "Terminal") == 0) {
-            continue;
-        }
-        snprintf(prefix, sizeof(prefix), "Q35FONT|fsize|face=%s|th=%u|", font->face, font->height);
+        snprintf(prefix, sizeof(prefix), "Q35FONT|fsize|face=%s|th=%u|il=%u|ac=%u|", font->face,
+                 font->height, font->internal_leading, font->average_width);
 
         const char *line = strstr(trace, prefix);
 
@@ -150,19 +154,25 @@ static void expect_sizes(void)
         }
         snprintf(message, sizeof(message), "%s %u: metrics are Windows 95's", font->face,
                  font->height);
-        host_expect(message, field(line, "il") == font->internal_leading &&
-                                 field(line, "ac") == font->average_width &&
-                                 field(line, "mc") == font->maximum_width &&
+        host_expect(message, field(line, "mc") == font->maximum_width &&
                                  field(line, "wt") == font->weight &&
                                  field(line, "cs") == font->charset);
         checked++;
     }
-    /* Every strike but Terminal, which Spleen stands in for at its own size. */
-    host_expect_u32("strikes held to an fsize line", checked, gfx_font_count() - 1);
+    /* Every strike; in the committed table, but Terminal, which Spleen stands in for. */
+    host_expect_u32("strikes held to an fsize line", checked,
+                    gfx_font_count() - (FOREVER95_WIN95_FONTS ? 0 : 1));
 }
 
 static void test_order(void)
 {
+#if FOREVER95_WIN95_FONTS
+    /*
+     * Windows 95's 40 raster strikes, the System font first: Q35FONT's 41
+     * fsize lines but TrueType Symbol's 39 pixels.
+     */
+    bool same = gfx_font_count() == 40 && strcmp(gfx_font_at(0)->face, "System") == 0;
+#else
     static const char *const faces[] = {"System",        "Fixedsys",      "Terminal",
                                         "MS Sans Serif", "MS Sans Serif", "MS Sans Serif",
                                         "Courier",       "Small Fonts"};
@@ -171,6 +181,7 @@ static void test_order(void)
     for (uint32_t index = 0; same && index < gfx_font_count(); index++) {
         same = strcmp(gfx_font_at(index)->face, faces[index]) == 0;
     }
+#endif
     host_expect("the strikes in the order Windows 95 loads its fonts", same);
     host_expect("nothing past the last", gfx_font_at(gfx_font_count()) == NULL);
     host_expect_u32("Terminal is OEM", strike("Terminal", 12)->charset, 255);
@@ -229,6 +240,10 @@ static const char *const not_shared[] = {
 static bool shared(const char *font, const char *line)
 {
     char key[32];
+
+    if (FOREVER95_WIN95_FONTS) {
+        return true;
+    }
 
     snprintf(key, sizeof(key), "%s %s", font, line);
     for (uint32_t index = 0; index < sizeof(not_shared) / sizeof(not_shared[0]); index++) {
@@ -393,7 +408,8 @@ static void test_styles(void)
         ink_line(ink_storage, regular, got, sizeof(got));
         expect_ink(font, index, "strike", got);
     }
-    host_expect_u32("every rule line the committed glyphs can show was held", ink_checks, 40);
+    host_expect_u32("every rule line the glyphs can show was held", ink_checks,
+                    FOREVER95_WIN95_FONTS ? 50 : 40);
 
     /* extent0: italic "Hello" in MS Sans Serif 8 reaches 30, its advances 24 and overhang 6. */
     GfxFace italic = gfx_face_plain(strike("MS Sans Serif", 13));
@@ -412,7 +428,7 @@ void test_gfx_font(void)
     expect_widths("mss8", "MS Sans Serif", 13, 0);
     expect_widths("sys", "System", 16, 0);
     expect_widths("cour", "Courier", 13, 0);
-    expect_widths("small", "Small Fonts", 11, '1');
+    expect_widths("small", "Small Fonts", 11, FOREVER95_WIN95_FONTS ? 0 : '1');
     expect_sizes();
     test_glyphs();
     test_styles();

@@ -322,7 +322,9 @@ def check_screendump(output, path, golden):
                         f"{reported.group(2)}x{reported.group(3)}")
     if actual != reported.group(4):
         failures.append("screendump does not match the guest's frame hash")
-    if actual != golden:
+    # "any" holds the screen to the guest's own hash alone, for a frame no
+    # value is pinned for.
+    if golden != "any" and actual != golden:
         failures.append(GOLDEN_MISMATCH)
 
     return failures, summary
@@ -431,7 +433,8 @@ def main():
     parser.add_argument("--screendump", metavar="PPM",
                         help="capture the display here when the guest's frame is ready, "
                              "and hold it to the guest's hash and to --golden")
-    parser.add_argument("--golden", help="the SHA-256 the captured frame's pixels must have")
+    parser.add_argument("--golden", help="the SHA-256 the captured frame's pixels must have, "
+                                         "or 'any' for only the guest's own hash")
     parser.add_argument("--expect-golden-mismatch", action="store_true",
                         help="pass only when the capture differs from --golden and "
                              "nothing else fails, to show the comparison can fail")

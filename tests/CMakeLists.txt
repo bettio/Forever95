@@ -59,6 +59,11 @@ set(FOREVER95_SCENE_MAXIMIZE_SHA256 "eda4bd2acfc1a3e1d61db8dc7bdb626bb71403b08be
 set(FOREVER95_SCENE_RESTORE_SHA256 "8d2dbfbef96202c82104d9fdbe7c9019f555ec7e1739e6ee2d50aa6f644885f2")
 set(FOREVER95_SCENE_FORM_SHA256 "e046ca6fc840798f689d9ce83f173f8c182565e13b53e5a346b23b4b99adcdee")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
+# A local build with Windows 95's own fonts draws every other scene's text in
+# them, so those scenes are not held to these values there (QemuTest.cmake).
+if(FOREVER95_WIN95_FONTS)
+    set(FOREVER95_SCENES_UNPINNED ON)
+endif()
 
 # Host-native tests cover the parts of the kernel that are pure functions over
 # a buffer, giving fast feedback without booting anything.
@@ -241,9 +246,17 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
+    # Which strikes the font table holds: the committed ones, or Windows 95's
+    # own in a local assets build.
+    set(host_font_define "-DFOREVER95_WIN95_FONTS=0")
+    if(FOREVER95_WIN95_FONTS)
+        set(host_font_define "-DFOREVER95_WIN95_FONTS=1")
+    endif()
+
     add_custom_command(
         OUTPUT "${host_test_binary}"
         COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -g
+                "${host_font_define}"
                 "-DFOREVER95_FIXTURE_DIR=${CMAKE_SOURCE_DIR}/tests/fixtures"
                 "-DFOREVER95_W95T_RESULTS=${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/AUTO"
                 "-DFOREVER95_LOCAL_DIR=${CMAKE_SOURCE_DIR}/local"
@@ -5526,6 +5539,71 @@ if(FOREVER95_GUI)
              "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
+    # Fonts (Q35FONT): the faces and their sizes, the stock fonts, the
+    # mapper's choices, widths, synthesized bold, italic, underline and
+    # strike-out, alignment and ExtTextOutA (ADR-144, ADR-145). There is no
+    # TrueType here, so what Windows 95 answered with a TrueType face is left
+    # out: the matrix's Arial, Times New Roman and Courier New, a face nobody
+    # has where it chose Arial, and those families. The probe's Arial block
+    # comes out as the face the mapper chose instead, so its lines go on both
+    # sides; they carry no face, so they are told apart by their boxes. Until
+    # the window system draws in Windows 95's faces: the controls' and
+    # dialogs' fonts, the icon title font and the caption's and menu bar's
+    # ink.
+    set(q35font_skip
+        "\\|env2?\\|"
+        "\\|(tm|ext)\\|f=(7|8|9),"
+        "\\|(bold|italic|uline|strike|extent)\\|f=arial\\|"
+        "\\|ctl[hfm]\\|" "\\|(dlg|dlgfont)\\|f=Q35D[2-6]\\|" "\\|iconfont\\|"
+        "\\|ink\\|f=(caption|menubar)\\|")
+    if(FOREVER95_WIN95_FONTS)
+        # A local assets build has Windows 95's own raster faces: every line
+        # of theirs is held, and the Arial block is MS Serif 8's.
+        list(APPEND q35font_skip
+            "\\|(tm|ext)\\|f=(10|11),((0|8|10|13|20|24|-11|-16),700|-21,[47]00)\\|"
+            "\\|fam\\|face=(Modern|Marlett|Arial|Courier New|Times New Roman|Wingdings)\\|"
+            "\\|fam\\|face=Symbol\\|type=4\\|" "\\|fsize\\|face=Symbol\\|th=39\\|"
+            "\\|ink\\|f=([rbx]_HI|r_lI)\\|box=2,5," "\\|ink\\|f=[rus]_Hg\\|box=2,5,1[45],15\\|"
+            "\\|ink\\|f=i_lI\\|box=3,5,9,13\\|" "\\|bold\\|f=heavy\\|n=(68|73)\\|"
+            "\\|ink\\|f=r_HI\\|box=3,4,14,13\\|" "\\|ink\\|f=[bx]_HI\\|box=3,4,16,13\\|"
+            "\\|ink\\|f=r_lI\\|box=2,4,8,13\\|" "\\|ink\\|f=i_lI\\|box=4,4,13,13\\|"
+            "\\|ink\\|f=[rus]_Hg\\|box=[23],4,15,15\\|")
+    else()
+        # The committed faces are Wine's copies of Windows 95's System,
+        # Fixedsys, MS Sans Serif 13, 16 and 20, Courier 13 and Small Fonts
+        # 11, with Spleen as Terminal. What Windows 95 answered from a strike
+        # or a face they lack is left out too: the faces' sizes and families,
+        # the requests it answered with one (Terminal, Small Fonts but 11, MS
+        # Serif, MS Sans Serif 24, Courier 16 and 20), and the two stock fonts
+        # drawn in one (OEM_FIXED_FONT, DEVICE_DEFAULT_FONT). The Arial block
+        # comes out as MS Sans Serif 8's here, so that one's lines go with it.
+        # Wine's g differs from Windows 95's, so the inked "Hg" and the
+        # underlines crossing it go, and its Small Fonts 1 is narrower.
+        list(APPEND q35font_skip
+            "\\|(tm|ext)\\|f=(2|4|6),"
+            "\\|(tm|ext)\\|f=3,(24|-21),"
+            "\\|(tm|ext)\\|f=5,(0|16|20|24|-16|-21),"
+            "\\|(tm|ext)\\|f=(10|11),(0|8|10|13|24|-11|-16|-21),"
+            "\\|(tm|ext)\\|f=(10|11),(16,400|-13,400|20,700)\\|"
+            "\\|(ext|stocktm)\\|f=(oemfix|devdef)\\|"
+            "\\|fsize\\|face=(Terminal|MS Serif|Symbol)\\|"
+            "\\|fsize\\|face=MS Sans Serif\\|th=(24|29|37)\\|"
+            "\\|fsize\\|face=Courier\\|th=(16|20)\\|"
+            "\\|fsize\\|face=Small Fonts\\|th=([3568]|10)\\|"
+            "\\|fam\\|face=(MS Serif|Symbol|Small Fonts|Modern|Marlett|Arial|Courier New|Times New Roman|Wingdings)\\|"
+            "\\|famend\\|"
+            "\\|ink\\|f=[rbx]_HI\\|box=(2,5,|3,4,1[24],13\\|)"
+            "\\|ink\\|f=[ri]_lI\\|box=(2,5,|3,5,9,13\\||3,4,6,13\\||4,4,11,13\\|)"
+            "\\|bold\\|f=heavy\\|n=(57|73)\\|"
+            "\\|ink\\|f=[rus]_Hg\\|" "\\|uline\\|f=(mss8|mss10)\\|"
+            "\\|widths\\|f=small\\|ok=1\\|from=32\\|")
+    endif()
+    forever95_add_w95t_test(Q35FONT
+        "adc40768ffd5083257a00f86ac7fb1c08e75647c25de8432b7c3320f8c077e88"
+        SKIP ${q35font_skip}
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.
@@ -6624,11 +6702,16 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # Fonts as a program uses them (F2, Q35FONT's rules): one bit per rule, and
-    # a font left selected given back at the program's end.
+    # a font left selected given back at the program's end. A local assets
+    # build has Windows 95's own faces, which the program is told of.
+    set(gui_fonts_arguments "")
+    if(FOREVER95_WIN95_FONTS)
+        set(gui_fonts_arguments "win95")
+    endif()
     forever95_build_pe_fixture(
         NAME app_gui_fonts
         SOURCE app_gui_fonts.c
-        DEF kernel32_exit.def
+        DEF kernel32_fonts.def
         LIBRARIES user32_fonts.def gdi32_fonts.def
         PROFILE minimal
         OUT_VARIABLE gui_fonts_fixture)
@@ -6637,6 +6720,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME gui.fonts
         ALSO_CPU 486
         APP "${gui_fonts_fixture}"
+        ARGS "${gui_fonts_arguments}"
         LABELS "gui;win32"
         EXPECT
             "TEST_BEGIN: gui.fonts"
@@ -7290,4 +7374,13 @@ if(FOREVER95_WIN95_ASSETS)
     set_tests_properties(tools.win95_assets PROPERTIES
         LABELS "host;local"
         PASS_REGULAR_EXPRESSION "win95_assets: PASS")
+endif()
+# And Windows 95's fonts, where they were taken too.
+if(FOREVER95_WIN95_FONTS)
+    add_test(NAME tools.win95_fonts
+        COMMAND sh -c "cd \"$0/fonts\" && sha256sum --quiet -c MANIFEST && \"$1\" -I \"$2/tools/font_table.py\" --list \"$2/kernel/gfx/fonts.txt\" --root \"$2/third_party\" --spleen \"$2/third_party/spleen/spleen-6x12.bdf\" --win95 . --output /dev/null && echo win95_fonts: PASS"
+                "${FOREVER95_WIN95_ASSETS}" "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}")
+    set_tests_properties(tools.win95_fonts PROPERTIES
+        LABELS "host;local"
+        PASS_REGULAR_EXPRESSION "win95_fonts: PASS")
 endif()
