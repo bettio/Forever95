@@ -39,14 +39,14 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out)
 /* Every piece of what is visible of the DC's window, in screen coordinates, filled. */
 static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
 {
-    GfxSurface *surface = user32_surface();
+    GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
 
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }
 
-    user32_draw_begin(&visible);
+    user32_dc_begin(dc, &visible);
     for (uint32_t index = 0; index < visible.count; index++) {
         RECT piece = visible.rects[index];
         GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
@@ -54,7 +54,16 @@ static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
         gfx_fill_rect(surface, &limit, gfx_rect(area.left, area.top, area.right, area.bottom),
                       color);
     }
-    user32_draw_end();
+    user32_dc_end(dc, &visible);
+}
+
+/* A hatch or pattern brush a program made, which a fill lays as PatBlt would. */
+static bool patterned(DWORD brush)
+{
+    GuiGdiObject object;
+
+    return gui_gdi_find(&user32_desktop()->gdi, brush, &object) && object.kind == GuiGdiBrush &&
+           !object.pattern && (object.style == GUI_BS_HATCHED || object.style == GUI_BS_PATTERN);
 }
 
 /*
@@ -74,12 +83,14 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
     GuiDc *dc = gdi32_own_dc(&call, hDC);
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
+        DWORD brush = hbr != 0 ? hbr : dc->brush;
+        RECT area = {dc->origin_x + rect.left, dc->origin_y + rect.top, dc->origin_x + rect.right,
+                     dc->origin_y + rect.bottom};
         GfxColor color;
 
-        if (user32_brush_color(hbr != 0 ? hbr : dc->brush, &color)) {
-            RECT area = {dc->origin_x + rect.left, dc->origin_y + rect.top,
-                         dc->origin_x + rect.right, dc->origin_y + rect.bottom};
-
+        if (patterned(brush)) {
+            gdi32_fill_with_brush(dc, area, brush);
+        } else if (user32_brush_color(brush, &color)) {
             fill_screen(dc, area, color);
         }
         filled = 1;
@@ -110,7 +121,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
     gui_gateway_enter(&call, GuiOpDraw);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
-    GfxSurface *surface = user32_surface();
+    GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
     GuiRegion visible;
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
@@ -121,7 +132,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
             surface != NULL && user32_dc_visible(dc, dc->clip, &visible) && visible.count != 0;
 
         if (shown) {
-            user32_draw_begin(&visible);
+            user32_dc_begin(dc, &visible);
         }
         /* With nothing visible the figure is still worked out, for its answer and rectangle. */
         for (uint32_t index = 0; index < (shown ? visible.count : 1); index++) {
@@ -135,7 +146,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
                         : gui_edge_frame_control(target, &limit, &moved, first, second);
         }
         if (shown) {
-            user32_draw_end();
+            user32_dc_end(dc, &visible);
         }
 
         if (moved.left != screen.left || moved.top != screen.top || moved.right != screen.right ||
@@ -280,7 +291,7 @@ static bool draw_text_copy_in(const char *text, LONG count, uint32_t *length_out
 /* What DrawTextA laid out, drawn into the DC's visible part, clipped to @p limit. */
 static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect, RECT limit)
 {
-    GfxSurface *surface = user32_surface();
+    GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
     const GfxColor *background =
         dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
@@ -290,7 +301,7 @@ static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect,
         return;
     }
 
-    user32_draw_begin(&visible);
+    user32_dc_begin(dc, &visible);
     for (uint32_t index = 0; index < laid->line_count; index++) {
         const GuiDrawTextLine *line = &laid->lines[index];
         int32_t x = dc->origin_x + rect.left + line->x;
@@ -310,7 +321,7 @@ static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect,
             gui_paint_fill(surface, &visible, under, dc->text_color);
         }
     }
-    user32_draw_end();
+    user32_dc_end(dc, &visible);
 }
 
 /*
@@ -431,7 +442,7 @@ static uint32_t outline_pieces(outline_kind_t kind, RECT area, RECT pieces[4])
  */
 static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxColor color)
 {
-    GfxSurface *surface = user32_surface();
+    GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
     RECT pieces[4];
     uint32_t count = outline_pieces(kind, area, pieces);
@@ -441,7 +452,7 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
         return;
     }
 
-    user32_draw_begin(&visible);
+    user32_dc_begin(dc, &visible);
     for (uint32_t index = 0; index < visible.count; index++) {
         RECT piece = visible.rects[index];
         GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
@@ -459,7 +470,7 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
             }
         }
     }
-    user32_draw_end();
+    user32_dc_end(dc, &visible);
 }
 
 /*

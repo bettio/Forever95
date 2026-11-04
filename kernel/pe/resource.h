@@ -19,6 +19,7 @@ extern "C" {
 
 /* The resource types a program asks for by number (MAKEINTRESOURCE). */
 #define PE_RESOURCE_CURSOR 1
+#define PE_RESOURCE_BITMAP 2
 #define PE_RESOURCE_ICON 3
 #define PE_RESOURCE_MENU 4
 #define PE_RESOURCE_DIALOG 5

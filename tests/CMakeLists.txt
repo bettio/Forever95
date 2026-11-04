@@ -6608,6 +6608,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Bitmaps and memory DCs as a program uses them (F1, Q34BMP's rules): one
+    # bit per rule, and what the program leaves behind given back at its end.
+    forever95_build_pe_fixture(
+        NAME app_gui_bitmaps
+        SOURCE app_gui_bitmaps.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_bitmaps.def gdi32_bitmaps.def
+        PROFILE minimal
+        OUT_VARIABLE gui_bitmaps_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.bitmaps
+        ALSO_CPU 486
+        APP "${gui_bitmaps_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.bitmaps"
+            "CHECK: thread_exited PASS"
+            "CHECK: bitmaps_memory_dc PASS"
+            "CHECK: bitmaps_create PASS"
+            "CHECK: bitmaps_draw PASS"
+            "CHECK: bitmaps_blit PASS"
+            "CHECK: bitmaps_section PASS"
+            "CHECK: bitmaps_dibs PASS"
+            "CHECK: bitmaps_brushes PASS"
+            "CHECK: bitmaps_palette PASS"
+            "CHECK: bitmaps_limits PASS"
+            "CHECK: bitmaps_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Notepad's SHELL32 calls: nothing can be started or dropped.
     forever95_build_pe_fixture(
         NAME app_shell

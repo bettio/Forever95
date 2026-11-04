@@ -45,17 +45,17 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
 
     if (dc != NULL && dc->owner_tid == call.context.tid &&
         process_copy_in(text, lpString, length)) {
-        GfxSurface *surface = user32_surface();
+        GfxSurface *surface = user32_dc_surface(dc);
         GuiRegion visible;
 
         if (surface != NULL && user32_dc_visible(dc, dc->clip, &visible)) {
             const GfxColor *background =
                 dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
 
-            user32_draw_begin(&visible);
+            user32_dc_begin(dc, &visible);
             gui_paint_text(surface, &visible, dc->origin_x + nXStart, dc->origin_y + nYStart, text,
                            length, dc->text_color, background);
-            user32_draw_end();
+            user32_dc_end(dc, &visible);
         }
         drawn = TRUE;
     }
@@ -138,9 +138,12 @@ BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbStri
 }
 
 /*
- * What the screen is, for any DC on it: its size, its depth, one plane and
- * 96 dots per inch (Q06METR; the reference machine's depth was 8, this one's
- * is 32). NUMCOLORS is -1 above 8 bits, as Win32 says. Anything else was not
+ * What the screen is, for any DC on it, a memory DC included: its size, its
+ * depth, one plane and 96 dots per inch (Q06METR; the reference machine's
+ * depth was 8, this one's is 32). NUMCOLORS is -1 above 8 bits, as Win32
+ * says. RASTERCAPS is what Windows 95's True Color screen answered, a
+ * 16-bit value widened with its sign, without RC_PALETTE; it had no palette
+ * and no colour resolution either (Q34BMP caps). Anything else was not
  * measured and answers 0 (PROVISIONAL).
  */
 LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
@@ -171,6 +174,9 @@ LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
             break;
         case NUMCOLORS:
             answer = -1;
+            break;
+        case RASTERCAPS:
+            answer = (LONG) SCREEN_RASTER_CAPS;
             break;
         case LOGPIXELSX:
         case LOGPIXELSY:

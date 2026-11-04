@@ -219,7 +219,8 @@ extern "C" {
     X(SystemParametersInfoA)                                                                       \
     X(SwitchToThisWindow)                                                                          \
     X(SetCursorPos)                                                                                \
-    X(RegisterClipboardFormatA)
+    X(RegisterClipboardFormatA)                                                                    \
+    X(LoadBitmapA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -248,6 +249,7 @@ DWORD WINAPI u32_GetSysColorBrush(LONG nIndex);
 BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu);
 LONG WINAPI u32_LoadStringA(DWORD hInstance, DWORD uID, char *lpBuffer, LONG cchBufferMax);
 DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName);
+DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName);
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName);
 BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg);
 DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName);

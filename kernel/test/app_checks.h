@@ -781,4 +781,20 @@
 #define APP_GUI_CONTROLS_COMBO 0x0010
 #define APP_GUI_CONTROLS_FOCUS 0x0020
 
+/*
+ * The gui.bitmaps test (F1): memory DCs, bitmaps drawn into and blitted, DIB
+ * sections, DIBs, pattern and hatch brushes, a palette, and the selection
+ * and deletion rules, with the stack balanced across every call.
+ */
+#define APP_GUI_BITMAPS_MEMORY_DC 0x0001
+#define APP_GUI_BITMAPS_CREATE 0x0002
+#define APP_GUI_BITMAPS_DRAW 0x0004
+#define APP_GUI_BITMAPS_BLIT 0x0008
+#define APP_GUI_BITMAPS_SECTION 0x0010
+#define APP_GUI_BITMAPS_DIBS 0x0020
+#define APP_GUI_BITMAPS_BRUSHES 0x0040
+#define APP_GUI_BITMAPS_PALETTE 0x0080
+#define APP_GUI_BITMAPS_LIMITS 0x0100
+#define APP_GUI_BITMAPS_STACK_BALANCE 0x0200
+
 #endif /* _APP_CHECKS_H_ */

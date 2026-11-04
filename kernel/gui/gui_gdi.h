@@ -161,6 +161,14 @@ typedef struct GuiGdiObject
     /* A palette's entry count. */
     uint32_t colors;
     GuiGdiBitmapInfo bitmap;
+    /*
+     * A brush is realized when it is selected with no realization left:
+     * the DC's brush origin then is where its pattern is laid from, until
+     * UnrealizeObject (Q34BMP org35, org35u).
+     */
+    bool realized;
+    int32_t origin_x;
+    int32_t origin_y;
 } GuiGdiObject;
 
 typedef struct GuiGdiObjects
@@ -186,6 +194,11 @@ uint32_t gui_gdi_system_brush(uint32_t index);
  * @brief The object a handle names, stock or created, or false
  */
 bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *object_out);
+
+/**
+ * @brief A created object to change, or NULL for a stock object or a stale handle
+ */
+GuiGdiObject *gui_gdi_get(GuiGdiObjects *objects, uint32_t handle);
 
 /**
  * @brief A new pen: @p width 0 is a one-pixel pen, and a PS_NULL one draws nothing

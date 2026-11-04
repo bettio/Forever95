@@ -18,32 +18,94 @@
 
 /* Q06METR and Q14GDI: the stock brushes' and pens' colours. */
 static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
-    {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0xFF, 0xFF, 0xFF),
-     false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_LTGRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0xC0, 0xC0, 0xC0),
-     false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_GRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x80, 0x80, 0x80),
-     false},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_WHITE_BRUSH),
+     .kind = GuiGdiBrush,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0xFF, 0xFF, 0xFF)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_LTGRAY_BRUSH),
+     .kind = GuiGdiBrush,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0xC0, 0xC0, 0xC0)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_GRAY_BRUSH),
+     .kind = GuiGdiBrush,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x80, 0x80, 0x80)},
     /* Dithered on the reference machine's 256 colours; solid here. */
-    {GUI_STOCK_HANDLE(GUI_STOCK_DKGRAY_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x40, 0x40, 0x40),
-     false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_BRUSH), GuiGdiBrush, true, 0, GFX_RGB(0x00, 0x00, 0x00),
-     false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_NULL_BRUSH), GuiGdiBrush, false, 0, GFX_RGB(0x00, 0x00, 0x00),
-     false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_WHITE_PEN), GuiGdiPen, true, 1, GFX_RGB(0xFF, 0xFF, 0xFF), false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_BLACK_PEN), GuiGdiPen, true, 1, GFX_RGB(0x00, 0x00, 0x00), false},
-    {GUI_STOCK_HANDLE(GUI_STOCK_NULL_PEN), GuiGdiPen, false, 1, GFX_RGB(0x00, 0x00, 0x00), false},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_DKGRAY_BRUSH),
+     .kind = GuiGdiBrush,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x40, 0x40, 0x40)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_BLACK_BRUSH),
+     .kind = GuiGdiBrush,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_NULL_BRUSH),
+     .kind = GuiGdiBrush,
+     .visible = false,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_WHITE_PEN),
+     .kind = GuiGdiPen,
+     .visible = true,
+     .width = 1,
+     .color = GFX_RGB(0xFF, 0xFF, 0xFF)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_BLACK_PEN),
+     .kind = GuiGdiPen,
+     .visible = true,
+     .width = 1,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = GUI_STOCK_HANDLE(GUI_STOCK_NULL_PEN),
+     .kind = GuiGdiPen,
+     .visible = false,
+     .width = 1,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
     /* Then 9 to 17 (Q07HANDL): the fonts' handles are Windows 95's, from another range. */
-    {GUI_STOCK_HANDLE(9U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {0x088U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {0x08CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {0x090U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {0x094U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {0x098U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {.handle = GUI_STOCK_HANDLE(9U),
+     .kind = GuiGdiOther,
+     .visible = false,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = 0x088U,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = 0x08CU,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = 0x090U,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = 0x094U,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = 0x098U,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
     {.handle = GUI_STOCK_HANDLE(10U), .kind = GuiGdiPalette, .colors = GUI_PALETTE_STATIC},
-    {0x09CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {0x110U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {.handle = 0x09CU,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
+    {.handle = 0x110U,
+     .kind = GuiGdiFont,
+     .visible = true,
+     .width = 0,
+     .color = GFX_RGB(0x00, 0x00, 0x00)},
 };
 
 /*
@@ -146,15 +208,17 @@ static bool fixed_of(uint32_t handle, GuiGdiObject *object_out)
     }
 
     if (is_system_brush(handle)) {
-        GuiGdiObject brush = {
-            handle, GuiGdiBrush, true, 0, gui_system_color((handle - GUI_SYSTEM_BRUSH_BASE) / 4U),
-            false};
+        GuiGdiObject brush = {.handle = handle,
+                              .kind = GuiGdiBrush,
+                              .visible = true,
+                              .color = gui_system_color((handle - GUI_SYSTEM_BRUSH_BASE) / 4U)};
 
         *object_out = brush;
         return true;
     }
     if (handle == GUI_HALFTONE_BRUSH) {
-        GuiGdiObject brush = {handle, GuiGdiBrush, true, 0, 0, true};
+        GuiGdiObject brush = {
+            .handle = handle, .kind = GuiGdiBrush, .visible = true, .pattern = true};
 
         brush.style = GUI_BS_PATTERN;
         *object_out = brush;
@@ -226,6 +290,11 @@ bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *o
     return true;
 }
 
+GuiGdiObject *gui_gdi_get(GuiGdiObjects *objects, uint32_t handle)
+{
+    return created_of(objects, handle);
+}
+
 static uint32_t create(GuiGdiObjects *objects, uint32_t owner_pid, const GuiGdiObject *model)
 {
     ObjectPoolRef ref;
@@ -245,7 +314,8 @@ static uint32_t create(GuiGdiObjects *objects, uint32_t owner_pid, const GuiGdiO
 uint32_t gui_gdi_create_pen(GuiGdiObjects *objects, uint32_t owner_pid, bool visible,
                             uint32_t width, GfxColor color)
 {
-    GuiGdiObject model = {0, GuiGdiPen, visible, width == 0 ? 1 : width, color, false};
+    GuiGdiObject model = {
+        .kind = GuiGdiPen, .visible = visible, .width = width == 0 ? 1 : width, .color = color};
 
     return create(objects, owner_pid, &model);
 }
@@ -257,7 +327,7 @@ uint32_t gui_gdi_create_brush(GuiGdiObjects *objects, uint32_t owner_pid, GfxCol
         return stock[GUI_STOCK_BLACK_BRUSH].handle;
     }
 
-    GuiGdiObject model = {0, GuiGdiBrush, true, 0, color, false};
+    GuiGdiObject model = {.kind = GuiGdiBrush, .visible = true, .color = color};
 
     return create(objects, owner_pid, &model);
 }
@@ -269,7 +339,7 @@ uint32_t gui_gdi_create_hatch_brush(GuiGdiObjects *objects, uint32_t owner_pid, 
         return 0;
     }
 
-    GuiGdiObject model = {0, GuiGdiBrush, true, 0, color, false};
+    GuiGdiObject model = {.kind = GuiGdiBrush, .visible = true, .color = color};
 
     model.style = GUI_BS_HATCHED;
     model.hatch = style;
@@ -280,7 +350,7 @@ uint32_t gui_gdi_create_hatch_brush(GuiGdiObjects *objects, uint32_t owner_pid, 
 uint32_t gui_gdi_create_pattern_brush(GuiGdiObjects *objects, uint32_t owner_pid,
                                       uint32_t bitmap_copy)
 {
-    GuiGdiObject model = {0, GuiGdiBrush, true, 0, 0, false};
+    GuiGdiObject model = {.kind = GuiGdiBrush, .visible = true};
 
     model.style = GUI_BS_PATTERN;
     model.pattern_bitmap = bitmap_copy;
@@ -291,7 +361,7 @@ uint32_t gui_gdi_create_pattern_brush(GuiGdiObjects *objects, uint32_t owner_pid
 uint32_t gui_gdi_create_bitmap(GuiGdiObjects *objects, uint32_t owner_pid,
                                const GuiGdiBitmapInfo *bitmap)
 {
-    GuiGdiObject model = {0, GuiGdiBitmap, true, 0, 0, false};
+    GuiGdiObject model = {.kind = GuiGdiBitmap, .visible = true};
 
     model.bitmap = *bitmap;
 
@@ -300,7 +370,7 @@ uint32_t gui_gdi_create_bitmap(GuiGdiObjects *objects, uint32_t owner_pid,
 
 uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t colors)
 {
-    GuiGdiObject model = {0, GuiGdiPalette, true, 0, 0, false};
+    GuiGdiObject model = {.kind = GuiGdiPalette, .visible = true};
 
     model.colors = colors;
 

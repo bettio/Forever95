@@ -68,6 +68,57 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
 #define SCREEN_BITS_PER_PIXEL 32
 #define SCREEN_DPI 96
 
+/* More of GetDeviceCaps' indexes (Q34BMP caps), and the screen's raster capabilities. */
+#define RASTERCAPS 38
+#define SIZEPALETTE 104
+#define COLORRES 108
+#define SCREEN_RASTER_CAPS 0xFFFFEEB9U
+
+/* GetObjectA's BITMAP, as the SDK has it. */
+typedef struct
+{
+    LONG bmType;
+    LONG bmWidth;
+    LONG bmHeight;
+    LONG bmWidthBytes;
+    WORD bmPlanes;
+    WORD bmBitsPixel;
+    DWORD bmBits;
+} BITMAP;
+
+_Static_assert(sizeof(BITMAP) == 24, "BITMAP is 24 bytes");
+
+/* The header every DIB starts with. */
+typedef struct
+{
+    DWORD biSize;
+    LONG biWidth;
+    LONG biHeight;
+    WORD biPlanes;
+    WORD biBitCount;
+    DWORD biCompression;
+    DWORD biSizeImage;
+    LONG biXPelsPerMeter;
+    LONG biYPelsPerMeter;
+    DWORD biClrUsed;
+    DWORD biClrImportant;
+} BITMAPINFOHEADER;
+
+_Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
+
+#define BI_RGB 0U
+#define DIB_RGB_COLORS 0U
+#define DIB_PAL_COLORS 1U
+
+/* GetObjectType's and GetCurrentObject's kinds. */
+#define OBJ_PEN 1U
+#define OBJ_BRUSH 2U
+#define OBJ_DC 3U
+#define OBJ_PAL 5U
+#define OBJ_FONT 6U
+#define OBJ_BITMAP 7U
+#define OBJ_MEMDC 10U
+
 /*
  * The GDI32 exports that have a body, which the syscall table is built from;
  * one with none is refused at the gate like an unknown ID (user32.h).
@@ -109,7 +160,40 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
     X(SetMapMode)                                                                                  \
     X(EndDoc)                                                                                      \
     X(SetViewportExtEx)                                                                            \
-    X(GetObjectA)
+    X(GetObjectA)                                                                                  \
+    X(CreateCompatibleDC)                                                                          \
+    X(CreateCompatibleBitmap)                                                                      \
+    X(CreateBitmap)                                                                                \
+    X(CreateBitmapIndirect)                                                                        \
+    X(CreateDIBSection)                                                                            \
+    X(GetBitmapBits)                                                                               \
+    X(SetBitmapBits)                                                                               \
+    X(GetDIBits)                                                                                   \
+    X(SetDIBits)                                                                                   \
+    X(SetDIBitsToDevice)                                                                           \
+    X(StretchDIBits)                                                                               \
+    X(GetDIBColorTable)                                                                            \
+    X(SetDIBColorTable)                                                                            \
+    X(GdiFlush)                                                                                    \
+    X(BitBlt)                                                                                      \
+    X(StretchBlt)                                                                                  \
+    X(PatBlt)                                                                                      \
+    X(SetStretchBltMode)                                                                           \
+    X(GetStretchBltMode)                                                                           \
+    X(SetPixel)                                                                                    \
+    X(CreatePatternBrush)                                                                          \
+    X(CreateHatchBrush)                                                                            \
+    X(SetBrushOrgEx)                                                                               \
+    X(GetBrushOrgEx)                                                                               \
+    X(UnrealizeObject)                                                                             \
+    X(GetObjectType)                                                                               \
+    X(GetCurrentObject)                                                                            \
+    X(CreateHalftonePalette)                                                                       \
+    X(SelectPalette)                                                                               \
+    X(RealizePalette)                                                                              \
+    X(GetPaletteEntries)                                                                           \
+    X(GetSystemPaletteEntries)                                                                     \
+    X(GetNearestColor)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -155,6 +239,52 @@ LONG WINAPI g32_EndPage(DWORD hdc);
 LONG WINAPI g32_AbortDoc(DWORD hdc);
 LONG WINAPI g32_SetAbortProc(DWORD hdc, DWORD lpAbortProc);
 LONG WINAPI g32_GetObjectA(DWORD hgdiobj, LONG cbBuffer, void *lpvObject);
+DWORD WINAPI g32_CreateCompatibleDC(DWORD hdc);
+DWORD WINAPI g32_CreateCompatibleBitmap(DWORD hdc, LONG nWidth, LONG nHeight);
+DWORD WINAPI g32_CreateBitmap(LONG nWidth, LONG nHeight, DWORD cPlanes, DWORD cBitsPerPel,
+                              const void *lpvBits);
+DWORD WINAPI g32_CreateBitmapIndirect(const BITMAP *lpbm);
+DWORD WINAPI g32_CreateDIBSection(DWORD hdc, const void *pbmi, DWORD iUsage, DWORD *ppvBits,
+                                  DWORD hSection, DWORD dwOffset);
+LONG WINAPI g32_GetBitmapBits(DWORD hbmp, LONG cbBuffer, void *lpvBits);
+LONG WINAPI g32_SetBitmapBits(DWORD hbmp, DWORD cBytes, const void *lpBits);
+LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines, void *lpvBits,
+                          void *lpbi, DWORD uUsage);
+LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines,
+                          const void *lpvBits, const void *lpbmi, DWORD fuColorUse);
+LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
+                                  LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
+                                  const void *lpvBits, const void *lpbmi, DWORD fuColorUse);
+LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth, LONG nDestHeight,
+                              LONG XSrc, LONG YSrc, LONG nSrcWidth, LONG nSrcHeight,
+                              const void *lpBits, const void *lpBitsInfo, DWORD iUsage,
+                              DWORD dwRop);
+DWORD WINAPI g32_GetDIBColorTable(DWORD hdc, DWORD uStartIndex, DWORD cEntries, void *pColors);
+DWORD WINAPI g32_SetDIBColorTable(DWORD hdc, DWORD uStartIndex, DWORD cEntries,
+                                  const void *pColors);
+BOOL WINAPI g32_GdiFlush(void);
+BOOL WINAPI g32_BitBlt(DWORD hdcDest, LONG nXDest, LONG nYDest, LONG nWidth, LONG nHeight,
+                       DWORD hdcSrc, LONG nXSrc, LONG nYSrc, DWORD dwRop);
+BOOL WINAPI g32_StretchBlt(DWORD hdcDest, LONG nXOriginDest, LONG nYOriginDest, LONG nWidthDest,
+                           LONG nHeightDest, DWORD hdcSrc, LONG nXOriginSrc, LONG nYOriginSrc,
+                           LONG nWidthSrc, LONG nHeightSrc, DWORD dwRop);
+BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nHeight, DWORD dwRop);
+LONG WINAPI g32_SetStretchBltMode(DWORD hdc, LONG iStretchMode);
+LONG WINAPI g32_GetStretchBltMode(DWORD hdc);
+DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor);
+DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp);
+DWORD WINAPI g32_CreateHatchBrush(LONG fnStyle, DWORD clrref);
+BOOL WINAPI g32_SetBrushOrgEx(DWORD hdc, LONG nXOrg, LONG nYOrg, POINT *lppt);
+BOOL WINAPI g32_GetBrushOrgEx(DWORD hdc, POINT *lppt);
+BOOL WINAPI g32_UnrealizeObject(DWORD hgdiobj);
+DWORD WINAPI g32_GetObjectType(DWORD h);
+DWORD WINAPI g32_GetCurrentObject(DWORD hdc, DWORD uObjectType);
+DWORD WINAPI g32_CreateHalftonePalette(DWORD hdc);
+DWORD WINAPI g32_SelectPalette(DWORD hdc, DWORD hpal, BOOL bForceBackground);
+DWORD WINAPI g32_RealizePalette(DWORD hdc);
+DWORD WINAPI g32_GetPaletteEntries(DWORD hpal, DWORD iStartIndex, DWORD nEntries, void *lppe);
+DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEntries, void *lppe);
+DWORD WINAPI g32_GetNearestColor(DWORD hdc, DWORD crColor);
 
 #ifdef __cplusplus
 }

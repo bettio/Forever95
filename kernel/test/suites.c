@@ -181,6 +181,7 @@
 #define GUI_RIGHT_CLICK_SUITE "gui.right_click"
 #define GUI_SYSTEM_MENU_SUITE "gui.system_menu"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
+#define GUI_BITMAPS_SUITE "gui.bitmaps"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
 #define GUI_MEMO_SUITE "gui.memo"
@@ -6065,6 +6066,21 @@ static const StatusCheck gui_gdi_print_checks[] = {
 
 #define GUI_GDI_PRINT_CHECKS_LEN (sizeof(gui_gdi_print_checks) / sizeof(gui_gdi_print_checks[0]))
 
+static const StatusCheck gui_bitmap_checks[] = {
+    {"bitmaps_memory_dc", APP_GUI_BITMAPS_MEMORY_DC},
+    {"bitmaps_create", APP_GUI_BITMAPS_CREATE},
+    {"bitmaps_draw", APP_GUI_BITMAPS_DRAW},
+    {"bitmaps_blit", APP_GUI_BITMAPS_BLIT},
+    {"bitmaps_section", APP_GUI_BITMAPS_SECTION},
+    {"bitmaps_dibs", APP_GUI_BITMAPS_DIBS},
+    {"bitmaps_brushes", APP_GUI_BITMAPS_BRUSHES},
+    {"bitmaps_palette", APP_GUI_BITMAPS_PALETTE},
+    {"bitmaps_limits", APP_GUI_BITMAPS_LIMITS},
+    {"bitmaps_stack_balance", APP_GUI_BITMAPS_STACK_BALANCE},
+};
+
+#define GUI_BITMAP_CHECKS_LEN (sizeof(gui_bitmap_checks) / sizeof(gui_bitmap_checks[0]))
+
 static const StatusCheck gui_shell_checks[] = {
     {"shell_execute", APP_SHELL_EXECUTE},
     {"shell_accept", APP_SHELL_ACCEPT},
@@ -7444,6 +7460,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_system_menu_checks, GUI_SYSTEM_MENU_CHECKS_LEN);
     } else if (strcmp(name, GUI_GDI_PRINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_gdi_print_checks, GUI_GDI_PRINT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_BITMAPS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_bitmap_checks, GUI_BITMAP_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {
         run_gui_status_checks(context, gui_shell_checks, GUI_SHELL_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMDLG_SUITE) == 0) {

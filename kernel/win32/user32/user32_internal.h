@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "cursor.h"
+#include "draw.h"
 #include "gui_class.h"
 #include "gui_dc.h"
 #include "gui_defer.h"
@@ -27,6 +28,7 @@ extern "C" {
 #include "gui_queue.h"
 #include "gui_resource.h"
 #include "gui_window.h"
+#include "phys.h"
 #include "resource.h"
 #include "surface.h"
 
@@ -373,6 +375,45 @@ bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out);
  */
 void user32_draw_begin(const GuiRegion *region);
 void user32_draw_end(void);
+
+/*
+ * Bitmaps (ADR-139..141). A bitmap's pixels are a surface whatever depth it
+ * declares; user32_bitmap_create makes the object and its pixels at once.
+ */
+uint32_t user32_bitmap_create(uint32_t pid, const GuiGdiBitmapInfo *info);
+bool user32_bitmap_surface(uint32_t bitmap, GfxSurface *surface_out);
+
+/* A DIB section's colour table, GFX_DIB_TABLE_MAX entries of room; NULL for any other bitmap. */
+GfxColor *user32_bitmap_table(uint32_t bitmap);
+
+/*
+ * Around a use of a bitmap: a DIB section's bytes are read in before, and
+ * what was drawn is stored at the bitmap's own depth after (a DIB section's
+ * also back into its owner's bytes).
+ */
+void user32_bitmap_pull(uint32_t bitmap);
+void user32_bitmap_settle(uint32_t bitmap, GfxRect rect);
+
+/* Read-write memory for a DIB section's bits, in the caller's own address space. */
+bool user32_bitmap_section_memory(uint32_t size, uint32_t *address_out);
+
+/* Told of every GDI object freed; @p context is the deleting process's pid, or NULL. */
+void user32_bitmap_freed(void *context, const GuiGdiObject *object, uint32_t slot);
+
+/*
+ * Where a DC draws: the screen, or a memory DC's bitmap. The pair around a
+ * drawing brackets the cursor and carets on the screen, and pulls and
+ * settles a memory DC's bitmap.
+ */
+GfxSurface *user32_dc_surface(const GuiDc *dc);
+void user32_dc_begin(const GuiDc *dc, const GuiRegion *region);
+void user32_dc_end(const GuiDc *dc, const GuiRegion *region);
+void user32_dc_read_begin(const GuiDc *dc, const GuiRegion *region);
+void user32_dc_read_end(const GuiDc *dc);
+
+/* Pixels for the length of one call, given back before it returns. */
+bool user32_scratch(uint32_t width, uint32_t height, PhysRange *range_out, GfxSurface *surface_out);
+void user32_scratch_release(PhysRange range);
 
 /*
  * What is under the pointer has changed: a move to where it already is

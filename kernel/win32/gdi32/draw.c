@@ -54,14 +54,14 @@ static GfxShapeStyle style_of(const GuiDc *dc)
 /* What is visible of the DC's window at this moment, as every drawing call clips to. */
 static void draw(const GuiDc *dc, const Shape *shape)
 {
-    GfxSurface *surface = user32_surface();
+    GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
 
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }
 
-    user32_draw_begin(&visible);
+    user32_dc_begin(dc, &visible);
     for (uint32_t index = 0; index < visible.count; index++) {
         GfxRect limit = to_gfx(visible.rects[index]);
 
@@ -78,7 +78,7 @@ static void draw(const GuiDc *dc, const Shape *shape)
             break;
         }
     }
-    user32_draw_end();
+    user32_dc_end(dc, &visible);
 }
 
 /* The position moves to the end even when the pen draws nothing. */
@@ -157,18 +157,18 @@ DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
     gui_gateway_enter(&call, GuiOpGetPixel);
 
     const GuiDc *dc = gdi32_own_dc(&call, hdc);
-    GfxSurface *surface = user32_surface();
+    GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
 
-    if (surface != NULL && dc != NULL) {
+    if (surface != NULL) {
         int32_t x = dc->origin_x + nXPos;
         int32_t y = dc->origin_y + nYPos;
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 
         if (user32_dc_visible(dc, point, &visible) && visible.count != 0) {
-            user32_read_begin(&visible);
+            user32_dc_read_begin(dc, &visible);
             colour = gdi32_colorref(gfx_surface_read(surface, (uint32_t) x, (uint32_t) y));
-            user32_draw_end();
+            user32_dc_read_end(dc);
         }
     }
 

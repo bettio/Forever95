@@ -18,7 +18,8 @@ extern "C" {
  * The GDI32 names a program may import, as USER32's are listed
  * (user32_registry.h): U02PAINT draws its text and nothing else (ADR-072).
  * The pens, brushes and shapes came with the G programs and Q14GDI, which
- * reads its own drawing back with GetPixel (ADR-093). Names are only ever
+ * reads its own drawing back with GetPixel (ADR-093); the bitmaps, blits,
+ * DIBs and palettes with Q34BMP (ADR-139..141). Names are only ever
  * appended.
  */
 #define GDI32_EXPORTS(X)                                                                           \
@@ -58,7 +59,40 @@ extern "C" {
     X(SetMapMode, 8)                                                                               \
     X(EndDoc, 4)                                                                                   \
     X(SetViewportExtEx, 16)                                                                        \
-    X(GetObjectA, 12)
+    X(GetObjectA, 12)                                                                              \
+    X(CreateCompatibleDC, 4)                                                                       \
+    X(CreateCompatibleBitmap, 12)                                                                  \
+    X(CreateBitmap, 20)                                                                            \
+    X(CreateBitmapIndirect, 4)                                                                     \
+    X(CreateDIBSection, 24)                                                                        \
+    X(GetBitmapBits, 12)                                                                           \
+    X(SetBitmapBits, 12)                                                                           \
+    X(GetDIBits, 28)                                                                               \
+    X(SetDIBits, 28)                                                                               \
+    X(SetDIBitsToDevice, 48)                                                                       \
+    X(StretchDIBits, 52)                                                                           \
+    X(GetDIBColorTable, 16)                                                                        \
+    X(SetDIBColorTable, 16)                                                                        \
+    X(GdiFlush, 0)                                                                                 \
+    X(BitBlt, 36)                                                                                  \
+    X(StretchBlt, 44)                                                                              \
+    X(PatBlt, 24)                                                                                  \
+    X(SetStretchBltMode, 8)                                                                        \
+    X(GetStretchBltMode, 4)                                                                        \
+    X(SetPixel, 16)                                                                                \
+    X(CreatePatternBrush, 4)                                                                       \
+    X(CreateHatchBrush, 8)                                                                         \
+    X(SetBrushOrgEx, 16)                                                                           \
+    X(GetBrushOrgEx, 8)                                                                            \
+    X(UnrealizeObject, 4)                                                                          \
+    X(GetObjectType, 4)                                                                            \
+    X(GetCurrentObject, 8)                                                                         \
+    X(CreateHalftonePalette, 4)                                                                    \
+    X(SelectPalette, 12)                                                                           \
+    X(RealizePalette, 4)                                                                           \
+    X(GetPaletteEntries, 16)                                                                       \
+    X(GetSystemPaletteEntries, 16)                                                                 \
+    X(GetNearestColor, 8)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

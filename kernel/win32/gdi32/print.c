@@ -145,11 +145,18 @@ DWORD WINAPI g32_CreateDCA(const char *lpszDriver, const char *lpszDevice, const
     return 0;
 }
 
+/* A memory DC goes; a printer DC never existed, and a window's is ReleaseDC's. */
 BOOL WINAPI g32_DeleteDC(DWORD hdc)
 {
-    (void) hdc;
+    GuiCall call;
 
-    return FALSE;
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    BOOL deleted = gdi32_delete_memory_dc(&call, hdc);
+
+    gui_gateway_leave(&call);
+
+    return deleted;
 }
 
 LONG WINAPI g32_StartDocA(DWORD hdc, const void *lpdi)

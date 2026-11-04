@@ -226,6 +226,7 @@ if(FOREVER95_GUI)
         kernel/display/memfb.c
         kernel/gfx/draw.c
         kernel/gfx/shape.c
+        kernel/gfx/bitmap.c
         kernel/gfx/font.c
         kernel/gfx/hash.c
         kernel/gfx/surface.c
@@ -270,12 +271,15 @@ if(FOREVER95_GUI)
         kernel/win32/gdi32/object.c
         kernel/win32/gdi32/print.c
         kernel/win32/gdi32/draw.c
+        kernel/win32/gdi32/bitmap.c
+        kernel/win32/gdi32/palette.c
         kernel/win32/shell32/shell32_registry.c
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c
         kernel/win32/comdlg32/comdlg32_registry.c
         kernel/win32/comdlg32/dialogs.c
         kernel/win32/comdlg32/file_title.c
+        kernel/win32/user32/bitmap.c
         kernel/win32/user32/clipboard.c
         kernel/win32/user32/controls.c
         kernel/win32/user32/cursor.c

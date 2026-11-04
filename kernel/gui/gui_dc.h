@@ -65,14 +65,12 @@ typedef struct GuiDc
     /* SetStretchBltMode's; BLACKONWHITE to start with (Q34BMP stretch prev=1). */
     uint32_t stretch_mode;
     /*
-     * SetBrushOrgEx's origin, and the one the selected brush was realized
-     * with, which is what it draws from: a new origin waits for the next
-     * selection after UnrealizeObject (Q34BMP org35, org35u).
+     * SetBrushOrgEx's origin, in device coordinates: a brush takes it when it
+     * is realized, which is when it is selected after UnrealizeObject, not
+     * when the origin changes (Q34BMP org35, org35u; gui_gdi.h).
      */
     int32_t brush_origin_x;
     int32_t brush_origin_y;
-    int32_t brush_realized_x;
-    int32_t brush_realized_y;
 } GuiDc;
 
 typedef struct GuiDcs

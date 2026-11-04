@@ -230,7 +230,8 @@ extern "C" {
     X(SystemParametersInfoA, 16)                                                                   \
     X(SwitchToThisWindow, 8)                                                                       \
     X(SetCursorPos, 8)                                                                             \
-    X(RegisterClipboardFormatA, 4)
+    X(RegisterClipboardFormatA, 4)                                                                 \
+    X(LoadBitmapA, 8)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

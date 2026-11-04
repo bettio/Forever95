@@ -7,6 +7,7 @@
 #include "user32.h"
 
 #include "codepage.h"
+#include "gdi32_internal.h"
 #include "gui_menu.h"
 #include "gui_resource.h"
 #include "libk.h"
@@ -256,6 +257,30 @@ DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName)
     gui_gateway_leave(&call);
 
     return handle;
+}
+
+/*
+ * A program's bitmap resource, a DIB with no file header, made a bitmap of
+ * the screen's depth, or a monochrome one for one bit a pixel (Q34BMP load).
+ * The system's OBM_ bitmaps are not drawn yet: NULL.
+ */
+DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName)
+{
+    GuiCall call;
+    PeResourceData data;
+    DWORD bitmap = 0;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (hInstance != 0 &&
+        user32_resource_find(hInstance, PE_RESOURCE_BITMAP, lpBitmapName, &data)) {
+        bitmap = gdi32_bitmap_from_packed(call.context.pid,
+                                          (const void *) (uintptr_t) (hInstance + data.rva));
+    }
+
+    gui_gateway_leave(&call);
+
+    return bitmap;
 }
 
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName)

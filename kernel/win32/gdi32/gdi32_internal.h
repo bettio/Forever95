@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "abi.h"
+#include "bitmap.h"
 #include "gui_dc.h"
 #include "gui_gateway.h"
 #include "surface.h"
@@ -39,6 +40,18 @@ DWORD gdi32_colorref(GfxColor color);
 
 /* The caller's own DC an HDC names, or NULL: a DC belongs to the thread that got it. */
 GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc);
+
+/* A brush as a blit lays it in a DC: false for none, or one that draws nothing. */
+bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out);
+
+/* @p area of a DC, in its device coordinates, filled with a brush's pattern. */
+void gdi32_fill_with_brush(GuiDc *dc, RECT area, uint32_t brush);
+
+/* DeleteDC for a memory DC; any other DC is kept, and FALSE answered. */
+BOOL gdi32_delete_memory_dc(const GuiCall *call, DWORD hdc);
+
+/* A bitmap from a packed DIB (header, table, bits) in the caller's memory, or 0. */
+uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed);
 
 #ifdef __cplusplus
 }

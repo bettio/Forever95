@@ -97,6 +97,41 @@ static uint32_t *slot_of(GuiDc *dc, gui_gdi_kind_t kind)
 }
 
 /*
+ * A bitmap goes only into a memory DC, and only while no other DC has it:
+ * the second DC gets NULL (Q34BMP limits). Every memory DC can hold the
+ * default bitmap at once. The DC then draws on the whole bitmap.
+ */
+static DWORD select_bitmap(GuiDc *dc, DWORD bitmap, const GuiGdiObject *object)
+{
+    const GuiDc *holder = gui_dc_selecting_bitmap(&user32_desktop()->dcs, bitmap);
+    DWORD previous = dc->bitmap;
+    RECT whole = {0, 0, (int32_t) object->bitmap.width, (int32_t) object->bitmap.height};
+
+    if (!dc->memory || (bitmap != GUI_DEFAULT_BITMAP && holder != NULL && holder != dc)) {
+        return 0;
+    }
+    dc->bitmap = bitmap;
+    dc->clip = whole;
+
+    return previous;
+}
+
+/*
+ * A brush is realized as it is selected, unless it still is: the DC's brush
+ * origin of that moment is the one it draws from (Q34BMP org35, org35u).
+ */
+static void realize(const GuiDc *dc, DWORD brush)
+{
+    GuiGdiObject *object = gui_gdi_get(&user32_desktop()->gdi, brush);
+
+    if (object != NULL && object->kind == GuiGdiBrush && !object->realized) {
+        object->realized = true;
+        object->origin_x = dc->brush_origin_x;
+        object->origin_y = dc->brush_origin_y;
+    }
+}
+
+/*
  * The previous object of the same kind comes back. A font is kept, but text
  * is still drawn in the one font there is (PROVISIONAL); the palette is
  * SelectPalette's business, not this call's.
@@ -111,13 +146,19 @@ DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
     uint32_t *slot = NULL;
+    bool found = dc != NULL && gui_gdi_find(&user32_desktop()->gdi, hgdiobj, &object);
 
-    if (dc != NULL && gui_gdi_find(&user32_desktop()->gdi, hgdiobj, &object)) {
+    if (found && object.kind == GuiGdiBitmap) {
+        previous = select_bitmap(dc, hgdiobj, &object);
+    } else if (found) {
         slot = slot_of(dc, object.kind);
     }
     if (slot != NULL) {
         previous = *slot;
         *slot = hgdiobj;
+        if (object.kind == GuiGdiBrush) {
+            realize(dc, hgdiobj);
+        }
     }
 
     gui_gateway_leave(&call);
@@ -132,10 +173,11 @@ DWORD WINAPI g32_DeleteObject(DWORD hObject)
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     User32Desktop *state = user32_desktop();
-    BOOL deleted =
-        gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject), NULL, NULL)
-            ? TRUE
-            : FALSE;
+    uint32_t deleting = call.context.pid;
+    BOOL deleted = gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject),
+                                  user32_bitmap_freed, &deleting)
+                       ? TRUE
+                       : FALSE;
 
     gui_gateway_leave(&call);
 
@@ -336,4 +378,198 @@ BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
     gui_gateway_leave(&call);
 
     return moved;
+}
+
+/*
+ * A pattern brush keeps its own copy of the bitmap's top-left 8 by 8
+ * pixels, so the bitmap can go first; a monochrome bitmap stays one, to
+ * take the colours of the DC it is drawn in (Q34BMP mpat).
+ */
+DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp)
+{
+    GuiCall call;
+    GuiGdiObject object;
+    GfxSurface source;
+    GfxSurface copy;
+    DWORD brush = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    if (gui_gdi_find(&user32_desktop()->gdi, hbmp, &object) && object.kind == GuiGdiBitmap &&
+        user32_bitmap_surface(hbmp, &source)) {
+        bool mono = (object.bitmap.section ? object.bitmap.section_bpp
+                                           : object.bitmap.planes * object.bitmap.bits) == 1U;
+        GuiGdiBitmapInfo info = {
+            .width =
+                object.bitmap.width < GFX_PATTERN_SIZE ? object.bitmap.width : GFX_PATTERN_SIZE,
+            .height =
+                object.bitmap.height < GFX_PATTERN_SIZE ? object.bitmap.height : GFX_PATTERN_SIZE,
+            .planes = 1,
+            .bits = mono ? 1U : SCREEN_BITS_PER_PIXEL,
+            .type = mono ? 0U : GUI_BITMAP_TYPE_DEVICE,
+        };
+
+        user32_bitmap_pull(hbmp);
+
+        DWORD bitmap = user32_bitmap_create(call.context.pid, &info);
+
+        if (bitmap != 0 && user32_bitmap_surface(bitmap, &copy)) {
+            for (uint32_t y = 0; y < info.height; y++) {
+                for (uint32_t x = 0; x < info.width; x++) {
+                    gfx_surface_row(&copy, y)[x] = gfx_surface_read(&source, x, y);
+                }
+            }
+            brush = gui_gdi_create_pattern_brush(&user32_desktop()->gdi, call.context.pid, bitmap);
+        }
+        if (bitmap != 0 && brush == 0) {
+            uint32_t deleting = call.context.pid;
+
+            gui_gdi_delete(&user32_desktop()->gdi, bitmap, false, user32_bitmap_freed, &deleting);
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return brush;
+}
+
+DWORD WINAPI g32_CreateHatchBrush(LONG fnStyle, DWORD clrref)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    DWORD brush = fnStyle >= 0
+                      ? gui_gdi_create_hatch_brush(&user32_desktop()->gdi, call.context.pid,
+                                                   (uint32_t) fnStyle, gdi32_color(clrref))
+                      : 0;
+
+    gui_gateway_leave(&call);
+
+    return brush;
+}
+
+/* The DC's brush origin, in its device coordinates; the old one written only when asked for. */
+BOOL WINAPI g32_SetBrushOrgEx(DWORD hdc, LONG nXOrg, LONG nYOrg, POINT *lppt)
+{
+    GuiCall call;
+    BOOL set = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        POINT previous = {dc->brush_origin_x, dc->brush_origin_y};
+
+        if (lppt == NULL || process_copy_out(lppt, &previous, sizeof(previous))) {
+            dc->brush_origin_x = nXOrg;
+            dc->brush_origin_y = nYOrg;
+            set = TRUE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return set;
+}
+
+BOOL WINAPI g32_GetBrushOrgEx(DWORD hdc, POINT *lppt)
+{
+    GuiCall call;
+    BOOL got = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        POINT origin = {dc->brush_origin_x, dc->brush_origin_y};
+
+        got = process_copy_out(lppt, &origin, sizeof(origin)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return got;
+}
+
+/* A brush takes the DC's origin again at its next selection; a palette has nothing to undo. */
+BOOL WINAPI g32_UnrealizeObject(DWORD hgdiobj)
+{
+    GuiCall call;
+    GuiGdiObject object;
+    BOOL done = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    User32Desktop *state = user32_desktop();
+
+    if (gui_gdi_find(&state->gdi, hgdiobj, &object) &&
+        (object.kind == GuiGdiBrush || object.kind == GuiGdiPalette)) {
+        GuiGdiObject *created = gui_gdi_get(&state->gdi, hgdiobj);
+
+        if (created != NULL) {
+            created->realized = false;
+        }
+        done = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+/* A DC is OBJ_DC or OBJ_MEMDC; anything else as the GDI table says, 0 for nothing (Q34BMP). */
+DWORD WINAPI g32_GetObjectType(DWORD h)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    User32Desktop *state = user32_desktop();
+    const GuiDc *dc = gui_dc_find(&state->dcs, h);
+    DWORD type =
+        dc != NULL ? (dc->memory ? OBJ_MEMDC : OBJ_DC) : gui_gdi_object_type(&state->gdi, h);
+
+    gui_gateway_leave(&call);
+
+    return type;
+}
+
+/* A window DC answers no bitmap (PROVISIONAL). */
+DWORD WINAPI g32_GetCurrentObject(DWORD hdc, DWORD uObjectType)
+{
+    GuiCall call;
+    DWORD object = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        switch (uObjectType) {
+        case OBJ_PEN:
+            object = dc->pen;
+            break;
+        case OBJ_BRUSH:
+            object = dc->brush;
+            break;
+        case OBJ_PAL:
+            object = dc->palette;
+            break;
+        case OBJ_FONT:
+            object = dc->font;
+            break;
+        case OBJ_BITMAP:
+            object = dc->memory ? dc->bitmap : 0;
+            break;
+        default:
+            break;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return object;
 }
