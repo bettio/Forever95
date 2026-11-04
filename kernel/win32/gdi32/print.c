@@ -8,49 +8,81 @@
 
 #include "gdi32_internal.h"
 #include "gui_gateway.h"
+#include "gui_gdi.h"
+#include "libk.h"
 #include "process.h"
+#include "user32_internal.h"
 
-#define SYSTEM_FONT 13
 #define DEFAULT_CHARSET 1
 #define SP_ERROR (-1)
 #define MM_ANISOTROPIC 8
 
+static void put_s32(uint8_t *out, uint32_t offset, int32_t value)
+{
+    for (uint32_t index = 0; index < 4; index++) {
+        out[offset + index] = (uint8_t) ((uint32_t) value >> (8U * index));
+    }
+}
+
 /*
- * Text is drawn in one face whatever font is asked for, so a font a program
- * makes is the system font, which selecting works for and deleting leaves
- * alone (PROVISIONAL).
+ * A font from the fourteen arguments, laid out as the LOGFONTA
+ * CreateFontIndirectA takes, which GetObjectA gives back; a face that cannot
+ * be read is no face.
  */
 DWORD WINAPI g32_CreateFontA(LONG nHeight, LONG nWidth, LONG nEscapement, LONG nOrientation,
                              LONG fnWeight, DWORD fdwItalic, DWORD fdwUnderline, DWORD fdwStrikeOut,
                              DWORD fdwCharSet, DWORD fdwOutputPrecision, DWORD fdwClipPrecision,
                              DWORD fdwQuality, DWORD fdwPitchAndFamily, const char *lpszFace)
 {
-    (void) nHeight;
-    (void) nWidth;
-    (void) nEscapement;
-    (void) nOrientation;
-    (void) fnWeight;
-    (void) fdwItalic;
-    (void) fdwUnderline;
-    (void) fdwStrikeOut;
-    (void) fdwCharSet;
-    (void) fdwOutputPrecision;
-    (void) fdwClipPrecision;
-    (void) fdwQuality;
-    (void) fdwPitchAndFamily;
-    (void) lpszFace;
+    GuiCall call;
+    uint8_t logfont[GUI_LOGFONT_SIZE];
+    char face[GUI_LOGFONT_FACE_SIZE];
+    DWORD made;
 
-    return g32_GetStockObject(SYSTEM_FONT);
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    memset(logfont, 0, sizeof(logfont));
+    memset(face, 0, sizeof(face));
+    if (lpszFace != NULL && process_user_string(face, sizeof(face), lpszFace) != UserAccessOk) {
+        memset(face, 0, sizeof(face));
+    }
+    put_s32(logfont, 0, nHeight);
+    put_s32(logfont, 4, nWidth);
+    put_s32(logfont, 8, nEscapement);
+    put_s32(logfont, 12, nOrientation);
+    put_s32(logfont, 16, fnWeight);
+    logfont[20] = (uint8_t) fdwItalic;
+    logfont[21] = (uint8_t) fdwUnderline;
+    logfont[22] = (uint8_t) fdwStrikeOut;
+    logfont[23] = (uint8_t) fdwCharSet;
+    logfont[24] = (uint8_t) fdwOutputPrecision;
+    logfont[25] = (uint8_t) fdwClipPrecision;
+    logfont[26] = (uint8_t) fdwQuality;
+    logfont[27] = (uint8_t) fdwPitchAndFamily;
+    memcpy(logfont + 28, face, sizeof(face) - 1U);
+    made = gui_gdi_create_font(&user32_desktop()->gdi, call.context.pid, logfont);
+
+    gui_gateway_leave(&call);
+
+    return made;
 }
 
-/* The one face is ANSI's. A DC that is not the caller's has none. */
+/* The character set of the face the DC's font maps to. A DC that is not the caller's has none. */
 LONG WINAPI g32_GetTextCharset(DWORD hdc)
 {
     GuiCall call;
+    LONG charset = DEFAULT_CHARSET;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    LONG charset = gdi32_own_dc(&call, hdc) != NULL ? (LONG) ANSI_CHARSET : DEFAULT_CHARSET;
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        GfxFace face;
+
+        gdi32_dc_face(dc, &face, NULL);
+        charset = face.font->charset;
+    }
 
     gui_gateway_leave(&call);
 

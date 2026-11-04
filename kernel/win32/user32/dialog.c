@@ -655,6 +655,28 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 #define BM_SETCHECK 0x00F1U
 
 /*
+ * The system font's base units, the average of its 52 letters across and its
+ * height down (Q35FONT base: 8, 16), in the low and high words.
+ */
+LONG WINAPI u32_GetDialogBaseUnits(void)
+{
+    GuiCall call;
+    GuiFontRequest request;
+    GfxFace face;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    (void) gui_gdi_font_request(&user32_desktop()->gdi, gui_gdi_stock(GUI_STOCK_SYSTEM_FONT),
+                                &request);
+    face = gui_font_choose(gfx_font_at(0), gfx_font_count(), &request);
+
+    gui_gateway_leave(&call);
+
+    return (LONG) (((uint32_t) gfx_face_height(&face) << 16) |
+                   ((uint32_t) gui_font_base_width(&face) & 0xFFFFU));
+}
+
+/*
  * Every field on its own, with the dialog's base units: a dialog unit
  * across is a quarter of one, down an eighth, rounded half up (Q18RES).
  * A window that was not made from a template has none (PROVISIONAL).

@@ -8,55 +8,163 @@
 
 #include "font.h"
 #include "gdi32_internal.h"
+#include "gui_font.h"
 #include "libk.h"
+#include "text.h"
 
 #include "gui_gateway.h"
 #include "gui_paint.h"
 #include "process.h"
 #include "user32_internal.h"
 
-/* The most text one call draws; the rest of a longer string is not drawn (PROVISIONAL). */
-#define TEXT_OUT_LIMIT 256U
+/* The most text one call draws or measures; the rest of a longer string is left out (PROVISIONAL).
+ */
+#define TEXT_LIMIT 256U
+
+static char text[TEXT_LIMIT];
+static int32_t spacing[TEXT_LIMIT];
+
+static GuiGdiObjects *objects(void)
+{
+    return &user32_desktop()->gdi;
+}
+
+void gdi32_dc_face(const GuiDc *dc, GfxFace *face_out, GuiFontRequest *request_out)
+{
+    GuiFontRequest request;
+
+    if (!gui_gdi_font_request(objects(), dc->font, &request)) {
+        (void) gui_gdi_font_request(objects(), gui_gdi_stock(GUI_STOCK_SYSTEM_FONT), &request);
+    }
+    *face_out = gui_font_choose(gfx_font_at(0), gfx_font_count(), &request);
+    if (request_out != NULL) {
+        *request_out = request;
+    }
+}
+
+/* At most TEXT_LIMIT bytes of the caller's string, into the scratch buffer. */
+static bool text_copy_in(const char *string, LONG count, uint32_t *length_out)
+{
+    uint32_t length = count < 0 ? 0 : (uint32_t) count;
+
+    if (length > TEXT_LIMIT) {
+        length = TEXT_LIMIT;
+    }
+    *length_out = length;
+
+    return length == 0 || process_copy_in(text, string, length);
+}
+
+/*
+ * Where a run's first cell goes for the DC's alignment, and where the current
+ * position moves with TA_UPDATECP (Q35FONT align, cp): TA_CENTER and
+ * TA_RIGHT draw back from x by half and all of the advances, TA_BOTTOM and
+ * TA_BASELINE up from y by the cell and the ascent; with TA_UPDATECP the run
+ * starts at the current position and that moves to the run's other end, or
+ * stays for TA_CENTER (PROVISIONAL).
+ */
+static void place(GuiDc *dc, const GfxFace *face, int32_t width, int32_t *x, int32_t *y)
+{
+    uint32_t align = dc->text_align;
+    bool update = (align & TA_UPDATECP) != 0;
+
+    if (update) {
+        *x = dc->position_x;
+        *y = dc->position_y;
+    }
+    switch (align & TA_CENTER) {
+    case TA_CENTER:
+        *x -= width / 2;
+        break;
+    case TA_RIGHT:
+        *x -= width;
+        if (update) {
+            dc->position_x = *x;
+        }
+        break;
+    default:
+        if (update) {
+            dc->position_x = *x + width;
+        }
+        break;
+    }
+    switch (align & TA_BASELINE) {
+    case TA_BASELINE:
+        *y -= gfx_face_ascent(face);
+        break;
+    case TA_BOTTOM:
+        *y -= gfx_face_height(face);
+        break;
+    default:
+        break;
+    }
+}
+
+/*
+ * One run of text into a DC: ETO_OPAQUE fills @p rect with the background
+ * colour first, ETO_CLIPPED keeps the text inside it, and the text's own
+ * cells are filled too unless the background mode is TRANSPARENT (Q35FONT
+ * eo, ec, edx, enull). Only where the DC may draw and no window above covers
+ * it (ADR-076).
+ */
+static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *rect,
+                     uint32_t length, const int32_t *dx)
+{
+    GfxFace face;
+    GfxSurface *surface = user32_dc_surface(dc);
+    RECT limit = dc->clip;
+    GuiRegion visible;
+
+    gdi32_dc_face(dc, &face, NULL);
+    place(dc, &face, gfx_text_width(&face, text, length, dx), &x, &y);
+    if (surface == NULL) {
+        return;
+    }
+    if (rect != NULL && (options & ETO_OPAQUE) != 0) {
+        RECT fill = {dc->origin_x + rect->left, dc->origin_y + rect->top,
+                     dc->origin_x + rect->right, dc->origin_y + rect->bottom};
+
+        if (user32_dc_visible(dc, gui_rect_intersect(limit, fill), &visible)) {
+            user32_dc_begin(dc, &visible);
+            gui_paint_fill(surface, &visible, fill, dc->background_color);
+            user32_dc_end(dc, &visible);
+        }
+    }
+    if (rect != NULL && (options & ETO_CLIPPED) != 0) {
+        RECT within = {dc->origin_x + rect->left, dc->origin_y + rect->top,
+                       dc->origin_x + rect->right, dc->origin_y + rect->bottom};
+
+        limit = gui_rect_intersect(limit, within);
+    }
+    if (length != 0 && user32_dc_visible(dc, limit, &visible)) {
+        const GfxColor *background =
+            dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
+
+        user32_dc_begin(dc, &visible);
+        gui_paint_text_face(surface, &visible, dc->origin_x + x, dc->origin_y + y, &face, text,
+                            length, dx, dc->text_color, background);
+        user32_dc_end(dc, &visible);
+    }
+}
 
 /*
  * One call is one semantic drawing operation, never a pixel at a time
- * (documents/02 §16). The text is drawn in the system font with (x, y) as
- * its first cell's top left, as TA_TOP places it (Q06METR), in the DC's text
- * colour on its background colour unless the background is transparent, and
- * only where the DC may draw and no window above covers it (ADR-076). The
- * font is Spleen, not System: the pixels differ from Windows 95's, where the
- * text goes does not (ADR-074).
+ * (documents/02 §16): the run is drawn in the face the DC's font maps to, at
+ * the DC's alignment, in its text colour.
  */
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString)
 {
     GuiCall call;
-    char text[TEXT_OUT_LIMIT];
     BOOL drawn = FALSE;
+    uint32_t length;
 
     gui_gateway_enter(&call, GuiOpTextOut);
 
-    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
-    uint32_t length = cchString < 0 ? 0 : (uint32_t) cchString;
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
 
-    if (length > TEXT_OUT_LIMIT) {
-        length = TEXT_OUT_LIMIT;
-    }
-
-    if (dc != NULL && dc->owner_tid == call.context.tid &&
-        process_copy_in(text, lpString, length)) {
-        GfxSurface *surface = user32_dc_surface(dc);
-        GuiRegion visible;
-
-        if (surface != NULL && user32_dc_visible(dc, dc->clip, &visible)) {
-            const GfxColor *background =
-                dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
-
-            user32_dc_begin(dc, &visible);
-            gui_paint_text(surface, &visible, dc->origin_x + nXStart, dc->origin_y + nYStart, text,
-                           length, dc->text_color, background);
-            user32_dc_end(dc, &visible);
-        }
+    if (dc != NULL && text_copy_in(lpString, cchString, &length)) {
+        text_out(dc, nXStart, nYStart, 0, NULL, length, NULL);
         drawn = TRUE;
     }
 
@@ -65,17 +173,33 @@ BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpSt
     return drawn;
 }
 
-/*
- * The system font's widths are Spleen's, not Windows 95's System: a program
- * that lays text out by them lays it out for what is drawn here (ADR-074).
- * Its heights are Windows 95's System font's (Q06METR), which programs space
- * their rows by (the Calculator its whole button grid); Spleen's shorter
- * glyphs sit in the top of that cell, the rest counting as internal leading.
- * It is a fixed-pitch face, so TMPF_FIXED_PITCH is clear, which is how
- * TEXTMETRIC says fixed.
- */
-#define SYSTEM_FONT_HEIGHT GDI32_SYSTEM_FONT_HEIGHT
-#define SYSTEM_FONT_ASCENT GDI32_SYSTEM_FONT_ASCENT
+BOOL WINAPI g32_ExtTextOutA(DWORD hdc, LONG X, LONG Y, DWORD fuOptions, const RECT *lprc,
+                            const char *lpString, DWORD cbCount, const LONG *lpDx)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+    RECT rect;
+    uint32_t length;
+
+    gui_gateway_enter(&call, GuiOpTextOut);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    bool has_rect = lprc != NULL && (fuOptions & (ETO_OPAQUE | ETO_CLIPPED)) != 0;
+
+    if (dc != NULL && (!has_rect || process_copy_in(&rect, lprc, sizeof(rect))) &&
+        text_copy_in(lpString, (LONG) cbCount, &length) &&
+        (lpDx == NULL || length == 0 || process_copy_in(spacing, lpDx, length * sizeof(LONG)))) {
+        text_out(dc, X, Y, fuOptions, has_rect ? &rect : NULL, length,
+                 lpDx != NULL ? spacing : NULL);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+/* The DC's face, as GetTextMetricsA tells it (Q35FONT tm, stocktm). */
 BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 {
     GuiCall call;
@@ -84,25 +208,36 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    if (gdi32_own_dc(&call, hdc) != NULL) {
-        const GfxFont *font = gfx_font_system();
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
 
+    if (dc != NULL) {
+        GfxFace face;
+        GuiFontRequest request;
+        GuiFontMetrics font;
+
+        gdi32_dc_face(dc, &face, &request);
+        gui_font_metrics(&face, &request, &font);
         memset(&metrics, 0, sizeof(metrics));
-        metrics.tmHeight = SYSTEM_FONT_HEIGHT;
-        metrics.tmAscent = SYSTEM_FONT_ASCENT;
-        metrics.tmDescent = SYSTEM_FONT_HEIGHT - SYSTEM_FONT_ASCENT;
-        metrics.tmInternalLeading = SYSTEM_FONT_HEIGHT - (LONG) font->height;
-        metrics.tmAveCharWidth = font->maximum_width;
-        metrics.tmMaxCharWidth = font->maximum_width;
-        metrics.tmWeight = FW_NORMAL;
-        metrics.tmDigitizedAspectX = SCREEN_DPI;
-        metrics.tmDigitizedAspectY = SCREEN_DPI;
-        metrics.tmFirstChar = ' ';
-        metrics.tmLastChar = 0xFF;
-        metrics.tmDefaultChar = '?';
-        metrics.tmBreakChar = ' ';
-        metrics.tmPitchAndFamily = FF_MODERN;
-        metrics.tmCharSet = ANSI_CHARSET;
+        metrics.tmHeight = font.height;
+        metrics.tmAscent = font.ascent;
+        metrics.tmDescent = font.descent;
+        metrics.tmInternalLeading = font.internal_leading;
+        metrics.tmExternalLeading = font.external_leading;
+        metrics.tmAveCharWidth = font.average_width;
+        metrics.tmMaxCharWidth = font.maximum_width;
+        metrics.tmWeight = font.weight;
+        metrics.tmOverhang = font.overhang;
+        metrics.tmDigitizedAspectX = font.digitized_aspect_x;
+        metrics.tmDigitizedAspectY = font.digitized_aspect_y;
+        metrics.tmFirstChar = font.first_char;
+        metrics.tmLastChar = font.last_char;
+        metrics.tmDefaultChar = font.default_char;
+        metrics.tmBreakChar = font.break_char;
+        metrics.tmItalic = font.italic;
+        metrics.tmUnderlined = font.underlined;
+        metrics.tmStruckOut = font.struck_out;
+        metrics.tmPitchAndFamily = font.pitch_and_family;
+        metrics.tmCharSet = font.charset;
         answered = process_copy_out(lptm, &metrics, sizeof(metrics)) ? TRUE : FALSE;
     }
 
@@ -112,29 +247,307 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 }
 
 /*
- * Every cell is the same width, so a string's extent is its length in cells;
- * its height is the font's, as GetTextMetricsA tells it (Q06METR: 16 for the
- * System font, where Spleen draws 12).
+ * The advances and the overhang across, the cell down; an empty string is
+ * 0 by 0 (Q35FONT ext, extent, extent0). GetTextExtentPoint32A answers the
+ * same on Windows 95.
  */
-BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
+static BOOL extent(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
 {
     GuiCall call;
     BOOL answered = FALSE;
-
-    (void) lpString;
+    uint32_t length;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    if (gdi32_own_dc(&call, hdc) != NULL && cbString >= 0) {
-        const GfxFont *font = gfx_font_system();
-        SIZE size = {cbString * font->maximum_width, SYSTEM_FONT_HEIGHT};
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
 
+    if (dc != NULL && cbString >= 0 && text_copy_in(lpString, cbString, &length)) {
+        GfxFace face;
+        SIZE size = {0, 0};
+
+        gdi32_dc_face(dc, &face, NULL);
+        if (length != 0) {
+            size.cx = gfx_text_width(&face, text, length, NULL) + gfx_face_overhang(&face);
+            size.cy = gfx_face_height(&face);
+        }
         answered = process_copy_out(lpSize, &size, sizeof(size)) ? TRUE : FALSE;
     }
 
     gui_gateway_leave(&call);
 
     return answered;
+}
+
+BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
+{
+    return extent(hdc, lpString, cbString, lpSize);
+}
+
+BOOL WINAPI g32_GetTextExtentPoint32A(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
+{
+    return extent(hdc, lpString, cbString, lpSize);
+}
+
+/* Each character's advance and the overhang (Q35FONT ext cw, widths). */
+BOOL WINAPI g32_GetCharWidthA(DWORD hdc, DWORD iFirstChar, DWORD iLastChar, LONG *lpBuffer)
+{
+    GuiCall call;
+    BOOL answered = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && iFirstChar <= iLastChar && iLastChar <= 0xFFU) {
+        GfxFace face;
+
+        gdi32_dc_face(dc, &face, NULL);
+        for (uint32_t byte = iFirstChar; byte <= iLastChar; byte++) {
+            spacing[byte - iFirstChar] = gui_font_char_width(&face, (uint8_t) byte);
+        }
+        answered = process_copy_out(lpBuffer, spacing, (iLastChar - iFirstChar + 1U) * sizeof(LONG))
+                       ? TRUE
+                       : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answered;
+}
+
+/*
+ * The face the DC's font maps to, not the one asked for (Q35FONT ext face),
+ * cut to @p nCount bytes with its NUL. The answer counts what was copied, the
+ * NUL included, or what would be with no buffer (PROVISIONAL: Q35FONT does
+ * not print it).
+ */
+LONG WINAPI g32_GetTextFaceA(DWORD hdc, LONG nCount, char *lpFaceName)
+{
+    GuiCall call;
+    LONG answer = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        GfxFace face;
+
+        gdi32_dc_face(dc, &face, NULL);
+
+        uint32_t length = (uint32_t) strlen(face.font->face);
+
+        if (lpFaceName == NULL) {
+            answer = (LONG) length + 1;
+        } else if (nCount > 0) {
+            uint32_t copied = (uint32_t) nCount - 1U < length ? (uint32_t) nCount - 1U : length;
+
+            memcpy(text, face.font->face, copied);
+            text[copied] = '\0';
+            answer = process_copy_out(lpFaceName, text, copied + 1U) ? (LONG) copied + 1 : 0;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/* Alignment is the DC's, from TA_TOP | TA_LEFT; the previous one comes back (Q35FONT cp prev). */
+DWORD WINAPI g32_SetTextAlign(DWORD hdc, DWORD fMode)
+{
+    GuiCall call;
+    DWORD previous = GDI_ERROR;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        previous = dc->text_align;
+        dc->text_align = fMode & TEXT_ALIGN_BITS;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+/* Where MoveToEx, LineTo and TextOutA with TA_UPDATECP left the pen (Q35FONT cp pos). */
+BOOL WINAPI g32_GetCurrentPositionEx(DWORD hdc, POINT *lpPoint)
+{
+    GuiCall call;
+    BOOL answered = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        POINT point = {dc->position_x, dc->position_y};
+
+        answered = process_copy_out(lpPoint, &point, sizeof(point)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answered;
+}
+
+/* A font made from the caller's LOGFONTA, kept as given for GetObjectA. */
+DWORD WINAPI g32_CreateFontIndirectA(const void *lplf)
+{
+    GuiCall call;
+    uint8_t logfont[GUI_LOGFONT_SIZE];
+    DWORD made = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    if (lplf != NULL && process_copy_in(logfont, lplf, sizeof(logfont))) {
+        made = gui_gdi_create_font(objects(), call.context.pid, logfont);
+    }
+
+    gui_gateway_leave(&call);
+
+    return made;
+}
+
+/* What EnumFontFamiliesA hands each callback: an ENUMLOGFONTA, then a NEWTEXTMETRICA. */
+#define ENUM_LOGFONT_SIZE 156U
+#define NEW_TEXT_METRIC_SIZE 72U
+#define RASTER_FONTTYPE 1U
+#define FIXED_PITCH 1U
+#define VARIABLE_PITCH 2U
+#define NTM_REGULAR 0x40U
+
+static uint8_t enum_payload[ENUM_LOGFONT_SIZE + NEW_TEXT_METRIC_SIZE];
+
+static void put_s32(uint8_t *out, uint32_t offset, int32_t value)
+{
+    for (uint32_t index = 0; index < 4; index++) {
+        out[offset + index] = (uint8_t) ((uint32_t) value >> (8U * index));
+    }
+}
+
+/*
+ * One strike as EnumFontFamiliesA describes it: its LOGFONTA with the
+ * strike's height, weight, character set and pitch and family (Q35FONT fam,
+ * fsize: System 16, 700, 0, 34), its full name the face; and its TEXTMETRICA.
+ * What Q35FONT did not print is PROVISIONAL.
+ */
+static void describe_strike(const GfxFont *font)
+{
+    GfxFace face = gfx_face_plain(font);
+    GuiFontRequest request;
+    GuiFontMetrics metrics;
+    uint8_t *logfont = enum_payload;
+    uint8_t *tm = enum_payload + ENUM_LOGFONT_SIZE;
+    uint32_t length = (uint32_t) strlen(font->face);
+
+    memset(enum_payload, 0, sizeof(enum_payload));
+    memset(&request, 0, sizeof(request));
+    request.weight = font->weight;
+    gui_font_metrics(&face, &request, &metrics);
+    put_s32(logfont, 0, font->height);
+    put_s32(logfont, 4, font->average_width);
+    put_s32(logfont, 16, font->weight);
+    logfont[23] = font->charset;
+    logfont[27] = (uint8_t) ((font->pitch_and_family & 0xF0U) |
+                             ((font->pitch_and_family & 1U) != 0 ? VARIABLE_PITCH : FIXED_PITCH));
+    memcpy(logfont + 28, font->face, length < 31U ? length : 31U);
+    memcpy(logfont + 60, font->face, length < 63U ? length : 63U);
+    memcpy(logfont + 124, "Regular", 7);
+    put_s32(tm, 0, metrics.height);
+    put_s32(tm, 4, metrics.ascent);
+    put_s32(tm, 8, metrics.descent);
+    put_s32(tm, 12, metrics.internal_leading);
+    put_s32(tm, 16, metrics.external_leading);
+    put_s32(tm, 20, metrics.average_width);
+    put_s32(tm, 24, metrics.maximum_width);
+    put_s32(tm, 28, metrics.weight);
+    put_s32(tm, 32, metrics.overhang);
+    put_s32(tm, 36, metrics.digitized_aspect_x);
+    put_s32(tm, 40, metrics.digitized_aspect_y);
+    tm[44] = metrics.first_char;
+    tm[45] = metrics.last_char;
+    tm[46] = metrics.default_char;
+    tm[47] = metrics.break_char;
+    tm[51] = metrics.pitch_and_family;
+    tm[52] = metrics.charset;
+    put_s32(tm, 56, NTM_REGULAR);
+    put_s32(tm, 64, metrics.height);
+}
+
+static bool face_is(const GfxFont *font, const char *family)
+{
+    for (uint32_t at = 0;; at++) {
+        char one = font->face[at];
+        char other = family[at];
+
+        if ((one >= 'a' && one <= 'z' ? one - 'a' + 'A' : one) !=
+            (other >= 'a' && other <= 'z' ? other - 'a' + 'A' : other)) {
+            return false;
+        }
+        if (one == '\0') {
+            return true;
+        }
+    }
+}
+
+/*
+ * With no family, one callback a face, its first strike, in the order the
+ * faces were loaded; with one, a callback for each of its strikes (Q35FONT
+ * fam, fsize). Every face here is a raster one. The answer is the last
+ * callback's, 1 when there was none (PROVISIONAL); a callback answering 0
+ * stops it.
+ */
+LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
+                                  LONG lParam)
+{
+    GuiCall call;
+    char family[GUI_FONT_FACE_SIZE];
+    LONG answer = 1;
+    bool named = lpszFamily != NULL;
+
+    gui_gateway_enter(&call, GuiOpEnumFonts);
+
+    if (gdi32_own_dc(&call, hdc) == NULL ||
+        (named && process_user_string(family, sizeof(family), lpszFamily) != UserAccessOk)) {
+        gui_gateway_leave(&call);
+        return 0;
+    }
+
+    for (uint32_t index = 0; index < gfx_font_count(); index++) {
+        const GfxFont *font = gfx_font_at(index);
+        bool earlier = false;
+
+        for (uint32_t before = 0; !named && before < index; before++) {
+            earlier = earlier || face_is(gfx_font_at(before), font->face);
+        }
+        if (named ? !face_is(font, family) : earlier) {
+            continue;
+        }
+
+        /* The payload's address becomes argument 0, the ENUMLOGFONTA's. */
+        uint32_t address = process_call_user_payload_address(sizeof(enum_payload));
+        uint32_t arguments[4] = {0, address + ENUM_LOGFONT_SIZE, RASTER_FONTTYPE,
+                                 (uint32_t) lParam};
+        uint32_t result = 0;
+
+        describe_strike(font);
+        if (!gui_gateway_call_back(&call, lpEnumFontFamProc, arguments, enum_payload,
+                                   sizeof(enum_payload), 0, NULL, &result)) {
+            process_abort("font enumeration depth");
+        }
+        answer = (LONG) result;
+        if (result == 0) {
+            break;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
 }
 
 /*

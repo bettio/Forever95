@@ -19,6 +19,7 @@ extern "C" {
 #include "gui_window.h"
 #include "icon.h"
 #include "surface.h"
+#include "text.h"
 #include "user32_abi.h"
 
 /*
@@ -269,6 +270,16 @@ void gui_paint_fill(GfxSurface *surface, const GuiRegion *clip, RECT rect, GfxCo
 void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
                     const char *text, uint32_t length, GfxColor foreground,
                     const GfxColor *background);
+
+/**
+ * @brief Draw text in a face with its first cell's top left at x, y
+ *
+ * @param dx Each byte's advance instead of the face's, or NULL
+ * @param background NULL draws only the glyphs' ink
+ */
+void gui_paint_text_face(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                         const GfxFace *face, const char *text, uint32_t length, const int32_t *dx,
+                         GfxColor foreground, const GfxColor *background);
 
 #ifdef __cplusplus
 }

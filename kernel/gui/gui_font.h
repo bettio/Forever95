@@ -97,6 +97,14 @@ void gui_font_metrics(const GfxFace *face, const GuiFontRequest *request, GuiFon
  */
 int32_t gui_font_char_width(const GfxFace *face, uint8_t byte);
 
+/**
+ * @brief The width dialogs and DrawTextA's tabs count in: the extent of the
+ *        52 letters A..Z a..z over 26, plus one, halved (Q35FONT base: 8
+ *        for the System font, dlg 6 for MS Sans Serif 8; Q30DRAW: a tab is
+ *        64 pixels, 8 of them)
+ */
+int32_t gui_font_base_width(const GfxFace *face);
+
 #ifdef __cplusplus
 }
 #endif

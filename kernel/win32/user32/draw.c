@@ -177,8 +177,6 @@ BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uStat
 #define TABBED_TEXT_LIMIT 1024U
 #define TABBED_STOP_LIMIT 64U
 #define TABBED_DEFAULT_CELLS 8
-/* The height GetTextMetricsA gives the system font (Q06METR). */
-#define TABBED_TEXT_HEIGHT 16
 
 /* The next stop after @p position, measured from the origin. */
 static LONG next_stop(LONG position, const LONG *stops, uint32_t count, LONG cell)
@@ -198,13 +196,33 @@ static LONG next_stop(LONG position, const LONG *stops, uint32_t count, LONG cel
     return (position / interval + 1) * interval;
 }
 
+/* The face a DC of the caller's draws in, for TabbedTextOutA, which has no call of its own. */
+static bool dc_face(DWORD hdc, GfxFace *face_out, GuiFontRequest *request_out)
+{
+    GuiCall call;
+    bool found = false;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        gdi32_dc_face(dc, face_out, request_out);
+        found = true;
+    }
+
+    gui_gateway_leave(&call);
+
+    return found;
+}
+
 /*
  * The text is drawn a run at a time with TextOutA, each tab sending the next
- * run to the next stop. With no stops, one falls every eight characters;
- * with one, every that many pixels; with more, at each in turn, measured
- * from nTabOrigin, and past the last as if there were none (PROVISIONAL: not
- * measured). The answer is the extent: the width in the low word, the
- * font's height in the high.
+ * run to the next stop. With no stops, one falls every eight average widths
+ * of the DC's face, as Win32 documents; with one, every that many pixels;
+ * with more, at each in turn, measured from nTabOrigin, and past the last as
+ * if there were none (PROVISIONAL: not measured). The answer is the extent:
+ * the width in the low word, the face's height in the high.
  */
 DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
                                 LONG nTabPositions, const LONG *lpnTabStopPositions,
@@ -214,9 +232,11 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
     LONG stops[TABBED_STOP_LIMIT];
     uint32_t length = nCount < 0 ? 0 : (uint32_t) nCount;
     uint32_t count = nTabPositions < 0 ? 0 : (uint32_t) nTabPositions;
-    LONG cell = (LONG) gfx_font_system()->maximum_width;
     LONG x = X;
     uint32_t start = 0;
+    GfxFace face;
+    GuiFontRequest request;
+    GuiFontMetrics metrics;
 
     if (length > TABBED_TEXT_LIMIT) {
         length = TABBED_TEXT_LIMIT;
@@ -228,9 +248,11 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
         count = 0;
     }
     if (!process_copy_in(text, lpString, length) ||
-        (count != 0 && !process_copy_in(stops, lpnTabStopPositions, count * sizeof(stops[0])))) {
+        (count != 0 && !process_copy_in(stops, lpnTabStopPositions, count * sizeof(stops[0]))) ||
+        !dc_face(hDC, &face, &request)) {
         return 0;
     }
+    gui_font_metrics(&face, &request, &metrics);
 
     for (uint32_t index = 0; index <= length; index++) {
         if (index != length && text[index] != '\t') {
@@ -240,26 +262,24 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
             g32_TextOutA(hDC, x, Y, lpString + start, (LONG) (index - start)) == FALSE) {
             return 0;
         }
-        x += (LONG) (index - start) * cell;
+        x += gfx_text_width(&face, text + start, index - start, NULL);
         if (index != length) {
-            x = nTabOrigin + next_stop(x - nTabOrigin, stops, count, cell);
+            x = nTabOrigin + next_stop(x - nTabOrigin, stops, count, metrics.average_width);
         }
         start = index + 1;
     }
 
-    return ((uint32_t) TABBED_TEXT_HEIGHT << 16) | ((uint32_t) (x - X) & 0xFFFFU);
+    return ((uint32_t) metrics.height << 16) | ((uint32_t) (x - X) & 0xFFFFU);
 }
 
 /* DrawTextA's text and what it is laid out as, one call at a time, off the kernel's stack. */
 static char draw_text_in[GUI_DRAW_TEXT_SIZE + 1];
 static GuiDrawText draw_text_laid;
 
-/* The system font draws every character one cell wide. */
-static int32_t system_width(const char *text, uint32_t length, void *context)
+/* The width of a run in the face DrawTextA lays its text out in. */
+static int32_t face_width(const char *text, uint32_t length, void *context)
 {
-    (void) text;
-    (void) context;
-    return (int32_t) length * (int32_t) gfx_font_system()->maximum_width;
+    return gfx_text_width((const GfxFace *) context, text, length, NULL);
 }
 
 /*
@@ -289,13 +309,13 @@ static bool draw_text_copy_in(const char *text, LONG count, uint32_t *length_out
 }
 
 /* What DrawTextA laid out, drawn into the DC's visible part, clipped to @p limit. */
-static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect, RECT limit)
+static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawText *laid,
+                            RECT rect, RECT limit)
 {
     GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
     const GfxColor *background =
         dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
-    const GfxFont *font = gfx_font_system();
 
     if (surface == NULL || !user32_dc_visible(dc, limit, &visible)) {
         return;
@@ -310,11 +330,12 @@ static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect,
         for (uint32_t run = 0; run < line->run_count; run++) {
             const GuiDrawTextRun *piece = &laid->runs[line->first_run + run];
 
-            gui_paint_text(surface, &visible, x + piece->x, y, laid->shown + piece->start,
-                           piece->length, dc->text_color, background);
+            gui_paint_text_face(surface, &visible, x + piece->x, y, face,
+                                laid->shown + piece->start, piece->length, NULL, dc->text_color,
+                                background);
         }
         if (line->underline_width > 0) {
-            int32_t top = y + (int32_t) font->ascent + 1;
+            int32_t top = y + gfx_face_ascent(face) + 1;
             RECT under = {x + line->underline_x, top, x + line->underline_x + line->underline_width,
                           top + 1};
 
@@ -325,17 +346,13 @@ static void draw_text_lines(const GuiDc *dc, const GuiDrawText *laid, RECT rect,
 }
 
 /*
- * Tabs stop every eight of the System font's own average width, 8 pixels,
- * which is wider than the 7 its tmAveCharWidth says (Q30DRAW, tab and
- * tabstop: 64 pixels a tab, 32 for DT_TABSTOP's 4).
- */
-#define DRAW_TEXT_TAB_UNIT 8
-
-/*
- * DrawTextA: the text laid out by gui_draw_text in the system font's widths
- * and Windows 95's line height, drawn in the DC's colours and clipped to the
- * rectangle unless DT_NOCLIP; DT_CALCRECT draws nothing and gives the
- * rectangle back, and DT_MODIFYSTRING the text an ellipsis left.
+ * DrawTextA: the text laid out by gui_draw_text in the DC's face, its lines
+ * the face's height apart, tabs every eight of its 52-letter average width
+ * (8 for the System font, wider than the 7 its tmAveCharWidth says: Q30DRAW
+ * tab and tabstop, 64 pixels a tab, 32 for DT_TABSTOP's 4), drawn in the DC's
+ * colours and clipped to the rectangle unless DT_NOCLIP; DT_CALCRECT draws
+ * nothing and gives the rectangle back, and DT_MODIFYSTRING the text an
+ * ellipsis left.
  */
 LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect, DWORD uFormat)
 {
@@ -354,8 +371,13 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
         answer = dc != NULL ? 1 : 0;
     } else if (dc != NULL && process_copy_in(&rect, lpRect, sizeof(rect)) &&
                draw_text_copy_in(lpString, nCount, &length)) {
-        GuiTextMetrics metrics = {system_width, NULL, GDI32_SYSTEM_FONT_HEIGHT, 0,
-                                  DRAW_TEXT_TAB_UNIT};
+        GfxFace face;
+
+        gdi32_dc_face(dc, &face, NULL);
+
+        GuiTextMetrics metrics = {face_width, &face, gfx_face_height(&face),
+                                  (int32_t) face.font->external_leading * face.scale,
+                                  gui_font_base_width(&face)};
 
         gui_draw_text_layout(draw_text_in, length, uFormat, rect, &metrics, &draw_text_laid);
         answer = draw_text_laid.answer;
@@ -365,7 +387,7 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
             RECT screen = {dc->origin_x + rect.left, dc->origin_y + rect.top,
                            dc->origin_x + rect.right, dc->origin_y + rect.bottom};
 
-            draw_text_lines(dc, &draw_text_laid, rect,
+            draw_text_lines(dc, &face, &draw_text_laid, rect,
                             (flags & GUI_DT_NOCLIP) != 0 ? dc->clip
                                                          : gui_rect_intersect(dc->clip, screen));
         }

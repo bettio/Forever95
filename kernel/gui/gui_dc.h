@@ -71,6 +71,8 @@ typedef struct GuiDc
      */
     int32_t brush_origin_x;
     int32_t brush_origin_y;
+    /* SetTextAlign's: TA_TOP | TA_LEFT to start with (Q35FONT cp prev=0). */
+    uint32_t text_align;
 } GuiDc;
 
 typedef struct GuiDcs

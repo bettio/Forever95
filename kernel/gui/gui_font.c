@@ -165,3 +165,12 @@ int32_t gui_font_char_width(const GfxFace *face, uint8_t byte)
 {
     return gfx_face_advance(face, byte) + gfx_face_overhang(face);
 }
+
+int32_t gui_font_base_width(const GfxFace *face)
+{
+    static const char letters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    int32_t extent =
+        gfx_text_width(face, letters, sizeof(letters) - 1U, NULL) + gfx_face_overhang(face);
+
+    return (extent / 26 + 1) / 2;
+}

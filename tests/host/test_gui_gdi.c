@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "host_test.h"
@@ -15,6 +17,10 @@
 #define PID 7U
 #define OTHER_PID 8U
 #define RED GFX_RGB(0xFF, 0x00, 0x00)
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define FONT_TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q35FONT.TXT"
 
 static GuiGdiObjects objects;
 
@@ -218,6 +224,78 @@ static void test_describe(void)
     host_expect("  which leaves zeros", read_u32(out, 0) == 0 && read_u32(out, 12) == 0);
 }
 
+static char font_trace[65536];
+
+/* The number after "|name=" on the line that starts at @p line. */
+static long trace_number(const char *line, const char *name)
+{
+    char key[16];
+    const char *end = strchr(line, '\n');
+
+    snprintf(key, sizeof(key), "|%s=", name);
+
+    const char *at = strstr(line, key);
+
+    return at != NULL && (end == NULL || at < end) ? strtol(at + strlen(key), NULL, 0) : -1;
+}
+
+/*
+ * Every stock font's LOGFONTA as Q35FONT's stocklf lines read it on Windows
+ * 95, from the trace itself: face, height, width, weight, italic, character
+ * set, pitch and family.
+ */
+static void test_stock_fonts(void)
+{
+    static const struct
+    {
+        const char *name;
+        uint32_t index;
+    } stock[] = {
+        {"oemfix", GUI_STOCK_OEM_FIXED_FONT},      {"ansifix", GUI_STOCK_ANSI_FIXED_FONT},
+        {"ansivar", GUI_STOCK_ANSI_VAR_FONT},      {"system", GUI_STOCK_SYSTEM_FONT},
+        {"devdef", GUI_STOCK_DEVICE_DEFAULT_FONT}, {"sysfix", GUI_STOCK_SYSTEM_FIXED_FONT},
+        {"gui", GUI_STOCK_DEFAULT_GUI_FONT},
+    };
+    FILE *file = fopen(FONT_TRACE_PATH, "rb");
+    size_t size = file != NULL ? fread(font_trace, 1, sizeof(font_trace) - 1, file) : 0;
+
+    if (file != NULL) {
+        fclose(file);
+    }
+    font_trace[size] = '\0';
+    host_expect("Q35FONT's trace is read", size > 0 && size < sizeof(font_trace) - 1);
+
+    gui_gdi_init(&objects);
+    for (uint32_t index = 0; index < sizeof(stock) / sizeof(stock[0]); index++) {
+        char key[32];
+        uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
+
+        snprintf(key, sizeof(key), "|stocklf|f=%s|face=", stock[index].name);
+
+        const char *line = strstr(font_trace, key);
+
+        host_expect(stock[index].name, line != NULL);
+        if (line == NULL) {
+            continue;
+        }
+
+        const char *face = line + strlen(key);
+        size_t face_length = strcspn(face, "|");
+
+        memset(out, 0xEE, sizeof(out));
+        host_expect_u32("  a LOGFONTA",
+                        gui_gdi_describe(&objects, gui_gdi_stock(stock[index].index), out), 60);
+        host_expect("  face",
+                    memcmp(out + 28, face, face_length) == 0 && out[28 + face_length] == 0);
+        host_expect_u32("  height", read_u32(out, 0), (uint32_t) trace_number(line, "h"));
+        host_expect_u32("  width", read_u32(out, 4), (uint32_t) trace_number(line, "w"));
+        host_expect_u32("  weight", read_u32(out, 16), (uint32_t) trace_number(line, "wt"));
+        host_expect_u32("  italic", out[20], (uint32_t) trace_number(line, "it"));
+        host_expect_u32("  character set", out[23], (uint32_t) trace_number(line, "cs"));
+        host_expect_u32("  pitch and family", out[27], (uint32_t) trace_number(line, "pf"));
+    }
+}
+
 static uint32_t read_u16(const uint8_t *in, uint32_t offset)
 {
     return in[offset] | (in[offset + 1] << 8);
@@ -382,6 +460,7 @@ void test_gui_gdi(void)
     test_owner_and_reuse();
     test_dc_defaults();
     test_describe();
+    test_stock_fonts();
     test_bitmaps();
     test_brushes();
     test_memory_dc();

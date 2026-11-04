@@ -92,7 +92,15 @@ extern "C" {
     X(RealizePalette, 4)                                                                           \
     X(GetPaletteEntries, 16)                                                                       \
     X(GetSystemPaletteEntries, 16)                                                                 \
-    X(GetNearestColor, 8)
+    X(GetNearestColor, 8)                                                                          \
+    X(CreateFontIndirectA, 4)                                                                      \
+    X(GetTextExtentPoint32A, 16)                                                                   \
+    X(GetCharWidthA, 16)                                                                           \
+    X(GetTextFaceA, 12)                                                                            \
+    X(ExtTextOutA, 32)                                                                             \
+    X(SetTextAlign, 8)                                                                             \
+    X(GetCurrentPositionEx, 8)                                                                     \
+    X(EnumFontFamiliesA, 16)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

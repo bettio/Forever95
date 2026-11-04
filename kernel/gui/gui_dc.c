@@ -69,6 +69,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->bitmap = 0;
     dc->palette = gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE);
     dc->stretch_mode = 1U;
+    dc->text_align = 0;
 
     return dc;
 }

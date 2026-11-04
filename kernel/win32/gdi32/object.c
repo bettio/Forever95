@@ -135,9 +135,9 @@ static void realize(const GuiDc *dc, DWORD brush)
 }
 
 /*
- * The previous object of the same kind comes back. A font is kept, but text
- * is still drawn in the one font there is (PROVISIONAL); the palette is
- * SelectPalette's business, not this call's.
+ * The previous object of the same kind comes back; text is drawn in the
+ * face a selected font maps to. The palette is SelectPalette's business, not
+ * this call's.
  */
 DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
 {
@@ -328,17 +328,15 @@ DWORD WINAPI g32_GetBkMode(DWORD hdc)
     return mode;
 }
 
-/*
- * Text is only ever aligned TA_LEFT | TA_TOP and mapped MM_TEXT here, which
- * is what a DC starts with (Q06METR); nothing can change either yet.
- */
+/* SetTextAlign's alignment, TA_LEFT | TA_TOP to start with (Q06METR, Q35FONT cp). */
 DWORD WINAPI g32_GetTextAlign(DWORD hdc)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    DWORD align = gdi32_own_dc(&call, hdc) != NULL ? TA_LEFT_TOP : GDI_ERROR;
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    DWORD align = dc != NULL ? dc->text_align : GDI_ERROR;
 
     gui_gateway_leave(&call);
 

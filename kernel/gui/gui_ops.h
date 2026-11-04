@@ -96,6 +96,7 @@ typedef enum
     X(GuiOpDialogBox,                                                                              \
       GuiClassSyncMutation | GuiClassAsyncPost | GuiClassBlockingWait | GuiClassClientCallback)    \
     X(GuiOpFindWindows, GuiClassSyncQuery | GuiClassClientCallback)                                \
+    X(GuiOpEnumFonts, GuiClassSyncQuery | GuiClassClientCallback)                                  \
     X(GuiOpCaret, GuiClassSyncMutation)                                                            \
     X(GuiOpRedrawWindow, GuiClassSyncMutation | GuiClassClientCallback)                            \
     X(GuiOpScrollWindow, GuiClassSyncMutation | GuiClassClientCallback)                            \

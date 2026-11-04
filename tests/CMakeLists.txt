@@ -7,11 +7,11 @@
 # it changes only when the scene, the renderer or the font does; a new value
 # is looked at before it goes in (ADR-070).
 # Scene B, U02PAINT's window (ADR-074); inspected as a PNG before it was pinned.
-set(FOREVER95_SCENE_MVP1_SHA256 "47c1da753e2f924c045574c3786f44f4002fd792a973d0da4ffd7b7636f14e5b")
+set(FOREVER95_SCENE_MVP1_SHA256 "483def09c037ff755e604eccaf100834057f9d99b843120670658ba251b8f12f")
 # Scenes C and D, two processes' windows overlapping and the lower one alone
 # again, repainted (ADR-078); both inspected as PNGs before they were pinned.
-set(FOREVER95_SCENE_MVP2_C_SHA256 "0f5439e8e03458935f8ae92cff89d82d427d95688bcfd4b9f7fba5071ab4fedb")
-set(FOREVER95_SCENE_MVP2_D_SHA256 "7706c86fa874dbff5c747451dc756bd9ef4082fbdd59ed40efcc13a128f4211f")
+set(FOREVER95_SCENE_MVP2_C_SHA256 "3c6011049fe62138a985261f58c6b5180c2518d376be0292ee2b1db96a5ba32a")
+set(FOREVER95_SCENE_MVP2_D_SHA256 "08ed11f0be6b88479a153ac2530bb6fbc19c527c5cafee6c3375e881518ef5e9")
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
 # gui.uncover's frame once b is hidden and a has the foreground back.
@@ -25,7 +25,7 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "7805022acb78544845494ef4e23269ceb900f
 # cursor, since nothing moved the pointer.
 set(FOREVER95_SCENE_TYPE_SHA256 "0b70cd8224bf0913f94e3d65a2977a4d3ae2894b1c352dd0ec3bb2533c50e67f")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "de844c5b4664f84db2b1705d61089ad1e3e33ff9065a44fb1628358966f407f5")
-set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "1f18547c2e93668a512f23de84142eddfe94c3b90747f956ca9a1ad6f1a6370f")
+set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "5160cd231f9c3439c562e13e783aca12e877e8f5cece717fd4f4f0b83a428574")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
 # they were pinned.
 # The form (ADR-097, ADR-098): U11FORM with "World" typed and Enter pressed,
@@ -47,16 +47,16 @@ set(FOREVER95_SCENE_COMBO_SHA256 "67c767a6bbff668eab7438f44206f0df2631089a91b076
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "e25c446d6b4a3befb6f2a3fa0c5eb752d28a45d72e530dd599470a4427da5692")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "dce6ef99b04f5e7a608ac56170f7513037c99c4406f669f8f65e12f0d4541187")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "8c9f7257de116470a61f310e39641600fa3919271993c03e3fb0762ecb636aeb")
-set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "f8357cd0f7d689e21a97274bdf404c7b19fda586597825a531880a20901836e3")
+set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "4f540eeeb61367cdfb650b82f6d58864c083de5e90a06b317243bcfae3ad1dfc")
 set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "60101f73836f3e391676da86c806669ec2a40043a60b21c7c12f6a8deea94275")
 set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "473f82373c057576533938f1513b9c00d7949045019ed793eb275a91573dc15d")
-set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "0bd50db64e2425bede78990edb38c6410308e2424b83c5ec5c03ca39eb7d10dd")
+set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "c4a701a88898da1e95e0d41501a31288007fffa4d5645c20721160515e66646c")
 set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "2c19fbf5320a23c804fc361797b0c829688ee5715b9a93e30babe56e951f5a6b")
-set(FOREVER95_SCENE_DRAG_SHA256 "4fb3407c086a039ecc3b1c4c5db050e2f3ffa2d2665fdbcf7421a7058232527f")
-set(FOREVER95_SCENE_SIZE_SHA256 "4f2c137ba1bdbe871cf62b71039e35fe9ae3f31442b42c10fb6d9caadfbba9cd")
+set(FOREVER95_SCENE_DRAG_SHA256 "6efb6cad77f947b136678ee32259bae6773d46a59aa4878e473d550f559153b8")
+set(FOREVER95_SCENE_SIZE_SHA256 "066330fc6af9285184df12adc907c17819580849fe9704b13a7d734c2b823665")
 set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "fad406ed61fbc4e9a9d800782ec1fccb8db70af479d8b0548d3073e69ea73f90")
-set(FOREVER95_SCENE_MAXIMIZE_SHA256 "b358a6bc69d07876f36659135fb1b1c6012879ef9994c096e97034e4da5e5cc5")
-set(FOREVER95_SCENE_RESTORE_SHA256 "46643ce199841652f85b0e9040d13ab8eed6dd5df597bdacbefb06cbb2fa7b8b")
+set(FOREVER95_SCENE_MAXIMIZE_SHA256 "eda4bd2acfc1a3e1d61db8dc7bdb626bb71403b08be011001ae2b5b66af09327")
+set(FOREVER95_SCENE_RESTORE_SHA256 "8d2dbfbef96202c82104d9fdbe7c9019f555ec7e1739e6ee2d50aa6f644885f2")
 set(FOREVER95_SCENE_FORM_SHA256 "e046ca6fc840798f689d9ce83f173f8c182565e13b53e5a346b23b4b99adcdee")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
@@ -4533,7 +4533,7 @@ if(FOREVER95_GUI)
         # quits its help too, so it exits with 0.
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
-            "f95e8edc1f90c0e705fb482e5d284da0437d3195b5886025528a82951d700f9a")
+            "b36047167b4500f5816e9938bbc3253553b76c886f8337fbcf4044cdebbcac1c")
         foreach(calc_test IN ITEMS click keys menu keys_menu scientific)
             set(calc_suite gui.calc)
             if(calc_test STREQUAL "menu" OR calc_test STREQUAL "scientific")
@@ -5059,9 +5059,8 @@ if(FOREVER95_GUI)
     # machine had a 24-bit display, and Program Manager behind the probe's
     # windows, where the pixels read just outside the frame show the desktop
     # here; its cascade put the CW_USEDEFAULT windows where it had got to,
-    # where an empty desktop here starts in the corner. Text is drawn in
-    # another font, so its metrics, its extent, what it inked and the
-    # caption's title are left out.
+    # where an empty desktop here starts in the corner. The caption's title
+    # is drawn in another font here, so the scan across it is left out.
     forever95_add_w95t_test(Q06METR
         "3d9b70162f05a9fb138261bbab3806c15cd8ff762c03b3c99a8040df4eeff331"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
@@ -5073,8 +5072,7 @@ if(FOREVER95_GUI)
                 "at=38,83|p0=0x00A8A8A8|p1=0x00A8A8A8" "at=38,83|p0=0x00808000|p1=0x00808000"
                 "at=360,52|p0=0x00C0C0C0|p1=0x00C0C0C0|p2=0x00C0C0C0|p3=0x00C0C0C0"
                 "at=360,52|p0=0x00808000|p1=0x00808000|p2=0x00808000|p3=0x00808000"
-        SKIP "\\|mouse\\|" "\\|(textmetric|extent|textout)\\|"
-             "\\|scan=down_left\\|at=70,(46|50|54)\\|"
+        SKIP "\\|mouse\\|" "\\|scan=down_left\\|at=70,(46|50|54)\\|"
         TIMEOUT 30)
     # Handles, and what the window calls say about windows that are gone.
     # Every handle's value depends on what the machine had made before:
@@ -5123,12 +5121,14 @@ if(FOREVER95_GUI)
     # The probe's own drawing read back with GetPixel: every figure's pixels
     # and every object call's answer, held line for line. The figures whose
     # pixels are PROVISIONAL (ADR-092) are left out on both sides: a wide
-    # diagonal and the ellipses the fit draws a pixel narrower on a few rows,
-    # and text, which is drawn in another font here.
+    # diagonal and the ellipses the fit draws a pixel narrower on a few rows.
+    # So is the one row of its "Ag" where the System font's A here, Wine's,
+    # is a pixel wider on each side than Windows 95's.
     forever95_add_w95t_test(Q14GDI
         "4a7c4895dcaf3711849b08e2b71ac20f13a77cad281bc5de8ab157277b426ece"
         SKIP "\\|mouse\\|"
-             "\\|px\\|fig=(w3_d|e_18x8|e_8x18|e_20|e_w2|e_w3|t_opaque|t_transp|g03_ellipse)\\|"
+             "\\|px\\|fig=(w3_d|e_18x8|e_8x18|e_20|e_w2|e_w3|g03_ellipse)\\|"
+             "\\|px\\|fig=t_transp\\|y=9\\|"
         TIMEOUT 60)
 
     # The probe's own drags, caption buttons and Alt+F4 with mouse_event and
@@ -5344,8 +5344,7 @@ if(FOREVER95_GUI)
     # WM_SETREDRAW and ScrollWindowEx (Q30DRAW). Replaced, as the reference
     # machine's: its console (after=, ACTIVATEAPP's thread); its 24-bit
     # screen (the display line); DrawFocusRect's answer, a handle of its
-    # own; the brushes' handles; and the System font's widths, average and
-    # underline row (the tab lines are held in 8-pixel units on both sides).
+    # own; and the brushes' handles.
     forever95_add_w95t_test(Q30DRAW
         "2d5e12b536b52f76bc4e7f6e543c972e5afe3ed127f5f93fbb77800bf2791ec3"
         UNINDEX
@@ -5358,12 +5357,8 @@ if(FOREVER95_GUI)
                 "scr_cover|D|WINDOWPOSCHANGING|w|after=other" "scr_cover|D|WINDOWPOSCHANGING|w|after=null"
                 "scr_cover|D|WINDOWPOSCHANGED|w|after=other" "scr_cover|D|WINDOWPOSCHANGED|w|after=null"
                 "|l=tid" "|l=0"
-                "ilead=3|elead=0|ave=7" "ilead=4|elead=0|ave=6"
                 "bits=24|planes=1" "bits=32|planes=1"
-                "f=tab|r=16|dl=0|dt=0|dw=8|" "f=tab|r=16|dl=0|dt=0|dw=16|"
-                "f=tab_two|r=16|dl=0|dt=0|dw=16|" "f=tab_two|r=16|dl=0|dt=0|dw=32|"
-                "f=prefix|found=1|row=14" "f=prefix|found=1|row=10"
-                "tabstop|drawn=1|d=4" "tabstop|drawn=1|d=8" "|r=1550|" "|r=1|" "|r2=1550|" "|r2=1|"
+                "|r=1550|" "|r=1|" "|r2=1550|" "|r2=1|"
                 "f=highlight|r=1758" "f=highlight|r=2100" "|r=2166|" "|r=1627|"
         TIMEOUT 120
         ALSO_CPU 486)
@@ -5594,12 +5589,13 @@ if(FOREVER95_GUI)
     # Windows 95 did with it: typing, keys, the mouse, the clipboard, undo,
     # wrapping, its own scroll bars, the limit and its handle (ADR-112,
     # ADR-117). The reference had TSTRUN's console in the foreground. The
-    # probe aims at cells from its own text metrics, and this kernel's font
-    # is not Windows 95's (6x12 against 8x15), so these follow the font and
-    # are left out: the metrics, the pixel rows, the caret, the scroll
-    # ranges, every pointer position, the wrapped lines, and in the last
-    # box a replacement that runs past the right edge only in the wider
-    # font. Left out as unexplained (PROVISIONAL):
+    # probe aims at cells from the box font's metrics (Fixedsys, 8x15, as on
+    # Windows 95), and the box here still lays its text out in six-pixel
+    # cells, so these follow the box's layout and are left out: the pixel
+    # rows, the caret, the scroll ranges, every pointer position, the
+    # wrapped lines, five clicks' selections, and in the last box a
+    # replacement that runs past the right edge only in the wider font.
+    # Left out as unexplained (PROVISIONAL):
     # - a pointer move Windows 95 made up over the box's bar after a redraw
     #   (redraw_on, bar_pixels);
     # - how often a box just created asks for its colours before its first
@@ -5609,7 +5605,8 @@ if(FOREVER95_GUI)
         "b973a81677ee27ea400e8ab584cbffc506964c26a4b3aeea4cace44dd5bd990b"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|pxq?\\|" "\\|font" "\\|caret\\|" "\\|0118\\|"
+        SKIP "\\|pxq?\\|" "\\|caret\\|" "\\|0118\\|"
+             "\\|state\\|at=(click_l2c3|drag_l2|shift_click|drag_lines|dbl_space)\\|"
              "\\|scroll\\|" "\\|pt=" "\\|raw\\|"
              "\\|(line|lines|soft|fmtlen|text)\\|at=wrap"
              "\\|(redraw_on|bar_pixels)\\|[0-9]+\\|[SR]\\|SETCURSOR\\|"
@@ -6619,6 +6616,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bitmaps_palette PASS"
             "CHECK: bitmaps_limits PASS"
             "CHECK: bitmaps_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Fonts as a program uses them (F2, Q35FONT's rules): one bit per rule, and
+    # a font left selected given back at the program's end.
+    forever95_build_pe_fixture(
+        NAME app_gui_fonts
+        SOURCE app_gui_fonts.c
+        DEF kernel32_exit.def
+        LIBRARIES user32_fonts.def gdi32_fonts.def
+        PROFILE minimal
+        OUT_VARIABLE gui_fonts_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.fonts
+        ALSO_CPU 486
+        APP "${gui_fonts_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.fonts"
+            "CHECK: thread_exited PASS"
+            "CHECK: fonts_create PASS"
+            "CHECK: fonts_metrics PASS"
+            "CHECK: fonts_extents PASS"
+            "CHECK: fonts_mapping PASS"
+            "CHECK: fonts_draw PASS"
+            "CHECK: fonts_align PASS"
+            "CHECK: fonts_ext_text PASS"
+            "CHECK: fonts_enum PASS"
+            "CHECK: fonts_delete PASS"
+            "CHECK: fonts_stock PASS"
+            "CHECK: fonts_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

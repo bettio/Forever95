@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_font.h"
 #include "object_pool.h"
 #include "surface.h"
 
@@ -38,6 +39,7 @@ extern "C" {
 #define GUI_OBJECT_BRUSH 4U
 #define GUI_OBJECT_BITMAP 5U
 #define GUI_OBJECT_PALETTE 6U
+#define GUI_OBJECT_FONT 7U
 
 /* GetObjectType's answers (Q34BMP caps, default, limits). */
 #define GUI_OBJ_PEN 1U
@@ -109,7 +111,7 @@ typedef enum
 {
     GuiGdiPen = 1,
     GuiGdiBrush,
-    /* A font can be selected, but text is drawn in the one font there is. */
+    /* A font: the LOGFONTA it was made from, which the mapper chooses a face for. */
     GuiGdiFont,
     /* Stock object 9: a handle a program can hold, nothing more. */
     GuiGdiOther,
@@ -145,6 +147,12 @@ typedef struct GuiGdiBitmapInfo
     uint32_t section_fields;
 } GuiGdiBitmapInfo;
 
+/* GetObjectA's answers, laid out as LOGPEN, LOGBRUSH and LOGFONTA are. */
+#define GUI_LOGPEN_SIZE 16U
+#define GUI_LOGBRUSH_SIZE 12U
+#define GUI_LOGFONT_SIZE 60U
+#define GUI_LOGFONT_FACE_SIZE 32U
+
 typedef struct GuiGdiObject
 {
     uint32_t handle;
@@ -171,6 +179,8 @@ typedef struct GuiGdiObject
     bool realized;
     int32_t origin_x;
     int32_t origin_y;
+    /* A created font's LOGFONTA, as the program gave it. */
+    uint8_t logfont[GUI_LOGFONT_SIZE];
 } GuiGdiObject;
 
 typedef struct GuiGdiObjects
@@ -249,6 +259,27 @@ uint32_t gui_gdi_create_bitmap(GuiGdiObjects *objects, uint32_t owner_pid,
 uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t colors);
 
 /**
+ * @brief A font made from a LOGFONTA, which is kept as it was given
+ */
+uint32_t gui_gdi_create_font(GuiGdiObjects *objects, uint32_t owner_pid,
+                             const uint8_t logfont[GUI_LOGFONT_SIZE]);
+
+/**
+ * @brief What the mapper is asked for a font: a created font's LOGFONTA, or
+ *        a stock font's own (DEVICE_DEFAULT_FONT's names no face and is
+ *        drawn as Courier 16, Q35FONT stocktm)
+ *
+ * @return false for a handle that names no font
+ */
+bool gui_gdi_font_request(const GuiGdiObjects *objects, uint32_t handle,
+                          GuiFontRequest *request_out);
+
+/**
+ * @brief A LOGFONTA's fields as the mapper takes them
+ */
+void gui_gdi_request_of(const uint8_t logfont[GUI_LOGFONT_SIZE], GuiFontRequest *request_out);
+
+/**
  * @brief The default palette's colours, which DIB_PAL_COLORS indexes
  */
 const GfxColor *gui_gdi_default_palette(void);
@@ -290,11 +321,6 @@ uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid, GuiGd
  */
 uint32_t gui_gdi_live(const GuiGdiObjects *objects);
 
-/* GetObjectA's answers, laid out as LOGPEN, LOGBRUSH and LOGFONTA are. */
-#define GUI_LOGPEN_SIZE 16U
-#define GUI_LOGBRUSH_SIZE 12U
-#define GUI_LOGFONT_SIZE 60U
-#define GUI_LOGFONT_FACE_SIZE 32U
 #define GUI_BITMAP_SIZE 24U
 #define GUI_DIBSECTION_SIZE 84U
 #define GUI_GDI_DESCRIPTION_SIZE GUI_DIBSECTION_SIZE

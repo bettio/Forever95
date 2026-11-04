@@ -271,7 +271,10 @@ static int check_activation(void)
            GetActiveWindow() == window;
 }
 
-/* Six-pixel cells: "a", a tab to 48, then "bc". */
+/*
+ * The System font: "a" (8 pixels), a tab to 56, eight average character
+ * widths (PROVISIONAL), then "bc" (8 and 7); with a stop at 20, "b" ends at 28.
+ */
 static int check_tabs(void)
 {
     static const int stops[] = {20};
@@ -282,7 +285,7 @@ static int check_tabs(void)
     extent[1] = TabbedTextOutA(dc, 0, 20, "a\tb", 3, 1, stops, 0);
     ReleaseDC(window, dc);
 
-    return extent[0] == ((16L << 16) | 60) && extent[1] == ((16L << 16) | 26);
+    return extent[0] == ((16L << 16) | 71) && extent[1] == ((16L << 16) | 28);
 }
 
 static int check_end_dialog(void)

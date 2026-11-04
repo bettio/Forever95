@@ -797,4 +797,21 @@
 #define APP_GUI_BITMAPS_LIMITS 0x0100
 #define APP_GUI_BITMAPS_STACK_BALANCE 0x0200
 
+/*
+ * The gui.fonts test (F2): fonts made, measured, mapped, drawn, aligned,
+ * enumerated, deleted and stocked as Windows 95 does them (Q35FONT), with the
+ * stack balanced across every call.
+ */
+#define APP_GUI_FONTS_CREATE 0x0001
+#define APP_GUI_FONTS_METRICS 0x0002
+#define APP_GUI_FONTS_EXTENTS 0x0004
+#define APP_GUI_FONTS_MAPPING 0x0008
+#define APP_GUI_FONTS_DRAW 0x0010
+#define APP_GUI_FONTS_ALIGN 0x0020
+#define APP_GUI_FONTS_EXT_TEXT 0x0040
+#define APP_GUI_FONTS_ENUM 0x0080
+#define APP_GUI_FONTS_DELETE 0x0100
+#define APP_GUI_FONTS_STOCK 0x0200
+#define APP_GUI_FONTS_STACK_BALANCE 0x0400
+
 #endif /* _APP_CHECKS_H_ */

@@ -90,17 +90,24 @@ void gui_paint_icon(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32
     }
 }
 
+void gui_paint_text_face(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                         const GfxFace *face, const char *text, uint32_t length, const int32_t *dx,
+                         GfxColor foreground, const GfxColor *background)
+{
+    for (uint32_t index = 0; index < clip->count; index++) {
+        GfxRect limit = to_gfx(clip->rects[index]);
+
+        gfx_draw_text(surface, &limit, x, y, face, text, length, dx, foreground, background);
+    }
+}
+
 void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
                     const char *text, uint32_t length, GfxColor foreground,
                     const GfxColor *background)
 {
     GfxFace face = gfx_face_plain(gfx_font_system());
 
-    for (uint32_t index = 0; index < clip->count; index++) {
-        GfxRect limit = to_gfx(clip->rects[index]);
-
-        gfx_draw_text(surface, &limit, x, y, &face, text, length, NULL, foreground, background);
-    }
+    gui_paint_text_face(surface, clip, x, y, &face, text, length, NULL, foreground, background);
 }
 
 void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area)

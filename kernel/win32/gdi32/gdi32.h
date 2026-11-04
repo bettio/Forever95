@@ -53,6 +53,18 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
 #define FF_MODERN 0x30U
 #define ANSI_CHARSET 0U
 
+/* SetTextAlign's flags, and the bits of them a DC keeps. */
+#define TA_UPDATECP 1U
+#define TA_RIGHT 2U
+#define TA_CENTER 6U
+#define TA_BOTTOM 8U
+#define TA_BASELINE 24U
+#define TEXT_ALIGN_BITS 0x1FU
+
+/* ExtTextOutA's options. */
+#define ETO_OPAQUE 2U
+#define ETO_CLIPPED 4U
+
 /* GetDeviceCaps's indexes that have an answer, and its one technology. */
 #define TECHNOLOGY 2
 #define HORZRES 8
@@ -194,7 +206,15 @@ _Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
     X(RealizePalette)                                                                              \
     X(GetPaletteEntries)                                                                           \
     X(GetSystemPaletteEntries)                                                                     \
-    X(GetNearestColor)
+    X(GetNearestColor)                                                                             \
+    X(CreateFontIndirectA)                                                                         \
+    X(GetTextExtentPoint32A)                                                                       \
+    X(GetCharWidthA)                                                                               \
+    X(GetTextFaceA)                                                                                \
+    X(ExtTextOutA)                                                                                 \
+    X(SetTextAlign)                                                                                \
+    X(GetCurrentPositionEx)                                                                        \
+    X(EnumFontFamiliesA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -286,6 +306,16 @@ DWORD WINAPI g32_RealizePalette(DWORD hdc);
 DWORD WINAPI g32_GetPaletteEntries(DWORD hpal, DWORD iStartIndex, DWORD nEntries, void *lppe);
 DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEntries, void *lppe);
 DWORD WINAPI g32_GetNearestColor(DWORD hdc, DWORD crColor);
+DWORD WINAPI g32_CreateFontIndirectA(const void *lplf);
+BOOL WINAPI g32_GetTextExtentPoint32A(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize);
+BOOL WINAPI g32_GetCharWidthA(DWORD hdc, DWORD iFirstChar, DWORD iLastChar, LONG *lpBuffer);
+LONG WINAPI g32_GetTextFaceA(DWORD hdc, LONG nCount, char *lpFaceName);
+BOOL WINAPI g32_ExtTextOutA(DWORD hdc, LONG X, LONG Y, DWORD fuOptions, const RECT *lprc,
+                            const char *lpString, DWORD cbCount, const LONG *lpDx);
+DWORD WINAPI g32_SetTextAlign(DWORD hdc, DWORD fMode);
+BOOL WINAPI g32_GetCurrentPositionEx(DWORD hdc, POINT *lpPoint);
+LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
+                                  LONG lParam);
 
 #ifdef __cplusplus
 }

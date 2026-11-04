@@ -182,6 +182,7 @@
 #define GUI_SYSTEM_MENU_SUITE "gui.system_menu"
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_BITMAPS_SUITE "gui.bitmaps"
+#define GUI_FONTS_SUITE "gui.fonts"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
 #define GUI_MEMO_SUITE "gui.memo"
@@ -6081,6 +6082,22 @@ static const StatusCheck gui_bitmap_checks[] = {
 
 #define GUI_BITMAP_CHECKS_LEN (sizeof(gui_bitmap_checks) / sizeof(gui_bitmap_checks[0]))
 
+static const StatusCheck gui_font_checks[] = {
+    {"fonts_create", APP_GUI_FONTS_CREATE},
+    {"fonts_metrics", APP_GUI_FONTS_METRICS},
+    {"fonts_extents", APP_GUI_FONTS_EXTENTS},
+    {"fonts_mapping", APP_GUI_FONTS_MAPPING},
+    {"fonts_draw", APP_GUI_FONTS_DRAW},
+    {"fonts_align", APP_GUI_FONTS_ALIGN},
+    {"fonts_ext_text", APP_GUI_FONTS_EXT_TEXT},
+    {"fonts_enum", APP_GUI_FONTS_ENUM},
+    {"fonts_delete", APP_GUI_FONTS_DELETE},
+    {"fonts_stock", APP_GUI_FONTS_STOCK},
+    {"fonts_stack_balance", APP_GUI_FONTS_STACK_BALANCE},
+};
+
+#define GUI_FONT_CHECKS_LEN (sizeof(gui_font_checks) / sizeof(gui_font_checks[0]))
+
 static const StatusCheck gui_shell_checks[] = {
     {"shell_execute", APP_SHELL_EXECUTE},
     {"shell_accept", APP_SHELL_ACCEPT},
@@ -7462,6 +7479,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_gdi_print_checks, GUI_GDI_PRINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_BITMAPS_SUITE) == 0) {
         run_gui_status_checks(context, gui_bitmap_checks, GUI_BITMAP_CHECKS_LEN);
+    } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_font_checks, GUI_FONT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {
         run_gui_status_checks(context, gui_shell_checks, GUI_SHELL_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMDLG_SUITE) == 0) {

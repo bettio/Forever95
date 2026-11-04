@@ -291,7 +291,8 @@ static unsigned long check_gdi(void *window)
     ok = ok && AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, 0) && rect.left == -4 &&
          rect.top == -23 && rect.right == 324 && rect.bottom == 244;
     ok = ok && GetDeviceCaps(dc, BITSPIXEL) == 32 && GetDeviceCaps(dc, LOGPIXELSY) == 96;
-    ok = ok && GetTextExtentPointA(dc, "abc", 3, &extent) && extent.x == 18 && extent.y == 16;
+    /* The System font: a and b are 8 pixels wide, c 7 (Q35FONT widths). */
+    ok = ok && GetTextExtentPointA(dc, "abc", 3, &extent) && extent.x == 23 && extent.y == 16;
     ok = ok && SelectObject(dc, face) == GetStockObject(WHITE_BRUSH) && DeleteObject(face) &&
          SelectObject(dc, GetStockObject(WHITE_BRUSH)) == face;
     ok = ok && SelectObject(dc, GetStockObject(SYSTEM_FONT)) == GetStockObject(SYSTEM_FONT);
