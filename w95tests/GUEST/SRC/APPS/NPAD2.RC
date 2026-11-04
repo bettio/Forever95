@@ -1,0 +1,107 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Notepad 2's icons, its two toolbar pictures (TB_ADDBITMAP takes them by
+ * number), its menu, its keys, and the strings shown as tooltips and as
+ * menu help, numbered as the commands are. No header is included; 0x72,
+ * 0x73 and 0x74 are F3, F4 and F5.
+ */
+
+NP2ICON ICON "SRC\\APPS\\NPAD2.ICO"
+NP2DOC ICON "SRC\\APPS\\NPAD2D.ICO"
+300 BITMAP "SRC\\APPS\\NPAD2TB.BMP"
+
+NP2MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New\tCtrl+N", 100
+        MENUITEM "&Open...\tCtrl+O", 101
+        MENUITEM "&Save\tCtrl+S", 102
+        MENUITEM "Save &As...", 103
+        MENUITEM "&Close", 104
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", 105
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z", 110
+        MENUITEM SEPARATOR
+        MENUITEM "Cu&t\tCtrl+X", 111
+        MENUITEM "&Copy\tCtrl+C", 112
+        MENUITEM "&Paste\tCtrl+V", 113
+        MENUITEM "De&lete\tDel", 114
+        MENUITEM SEPARATOR
+        MENUITEM "Select &All\tCtrl+A", 115
+        MENUITEM SEPARATOR
+        MENUITEM "&Find...\tCtrl+F", 116
+        MENUITEM "Find &Next\tF3", 117
+        MENUITEM "&Replace...\tCtrl+H", 118
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Toolbar", 120
+        MENUITEM "&Status Bar", 121
+        MENUITEM SEPARATOR
+        MENUITEM "Ta&bbed", 122
+        MENUITEM "&Word Wrap", 123
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&Cascade\tShift+F5", 130
+        MENUITEM "Tile &Horizontally", 131
+        MENUITEM "&Tile Vertically\tShift+F4", 132
+        MENUITEM "&Arrange Icons", 133
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About Notepad 2", 140
+    END
+END
+
+NP2ACCEL ACCELERATORS
+BEGIN
+    "N", 100, VIRTKEY, CONTROL
+    "O", 101, VIRTKEY, CONTROL
+    "S", 102, VIRTKEY, CONTROL
+    "Z", 110, VIRTKEY, CONTROL
+    "X", 111, VIRTKEY, CONTROL
+    "C", 112, VIRTKEY, CONTROL
+    "V", 113, VIRTKEY, CONTROL
+    "A", 115, VIRTKEY, CONTROL
+    "F", 116, VIRTKEY, CONTROL
+    0x72, 117, VIRTKEY
+    "H", 118, VIRTKEY, CONTROL
+    0x74, 130, VIRTKEY, SHIFT
+    0x73, 132, VIRTKEY, SHIFT
+END
+
+STRINGTABLE
+BEGIN
+    100, "Make a new document"
+    101, "Open a text file"
+    102, "Save the document"
+    103, "Save the document under a new name"
+    104, "Close the document"
+    105, "Quit Notepad 2"
+    110, "Undo the last change"
+    111, "Cut the selection to the clipboard"
+    112, "Copy the selection to the clipboard"
+    113, "Paste from the clipboard"
+    114, "Delete the selection"
+    115, "Select the whole document"
+    116, "Find text"
+    117, "Find the next match"
+    118, "Replace text"
+    120, "Show or hide the toolbar"
+    121, "Show or hide the status bar"
+    122, "Show the documents as tabs"
+    123, "Break long lines at the window's edge"
+    130, "Arrange the documents in a cascade"
+    131, "Arrange the documents one above another"
+    132, "Arrange the documents side by side"
+    133, "Arrange the minimized documents"
+    140, "About Notepad 2"
+END
