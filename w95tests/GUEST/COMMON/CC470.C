@@ -301,28 +301,38 @@ static void cc_toolbar(const NMTOOLBARA *toolbar)
 {
     probe_start("tb");
     probe_s32("i", toolbar->iItem);
-    probe_s32("cmd", toolbar->tbButton.idCommand);
-    probe_hex("st", toolbar->tbButton.fsState);
-    probe_hex("sty", toolbar->tbButton.fsStyle);
-    probe_s32("bmp", toolbar->tbButton.iBitmap);
+    /* TBN_BEGINDRAG and TBN_ENDDRAG leave the button's fields as they were on the stack. */
+    if (toolbar->hdr.code != TBN_BEGINDRAG && toolbar->hdr.code != TBN_ENDDRAG) {
+        probe_s32("cmd", toolbar->tbButton.idCommand);
+        probe_hex("st", toolbar->tbButton.fsState);
+        probe_hex("sty", toolbar->tbButton.fsStyle);
+        probe_s32("bmp", toolbar->tbButton.iBitmap);
+    }
     probe_end();
 }
 
 static void cc_custom(const NMCUSTOMDRAW *draw)
 {
+    int item = (draw->dwDrawStage & CDDS_ITEM) != 0;
+
     probe_start("cd");
     probe_hex("st", draw->dwDrawStage);
-    if (draw->dwItemSpec < 0x10000) {
+    /* Outside an item's stages the item's fields are left as they were on the stack. */
+    if (item && draw->dwItemSpec < 0x10000) {
         probe_u32("spec", draw->dwItemSpec);
-    } else {
+    } else if (item) {
         probe_str("spec", "ptr");
     }
-    probe_hex("is", draw->uItemState);
+    if (item) {
+        probe_hex("is", draw->uItemState);
+    }
     probe_set("dc", draw->hdc);
     probe_end();
     probe_start("cd2");
     probe_rect("rc", &draw->rc);
-    probe_hex("l", (DWORD) draw->lItemlParam);
+    if (item) {
+        probe_hex("l", (DWORD) draw->lItemlParam);
+    }
     probe_end();
 }
 
@@ -338,9 +348,9 @@ void probe_cc_notify(LPARAM lparam)
     if (code == TTN_NEEDTEXTA) {
         const TOOLTIPTEXTA *text = (const TOOLTIPTEXTA *) lparam;
 
+        /* hinst is left as it was on the stack; only the flags are COMCTL32's. */
         probe_start("tt");
         probe_hex("flags", text->uFlags);
-        probe_set("inst", text->hinst);
         probe_end();
     } else if (code == TCN_KEYDOWN) {
         cc_key("tck", lparam);

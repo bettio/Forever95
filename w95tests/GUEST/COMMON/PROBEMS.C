@@ -12,6 +12,7 @@
 
 /* Newer than the VC++ 2.0 headers. */
 #define MS_WM_NOTIFY 0x004E
+#define MS_WM_NOTIFYFORMAT 0x0055
 #define MS_WM_STYLECHANGING 0x007C
 #define MS_WM_STYLECHANGED 0x007D
 #define MS_WM_MDICREATE 0x0220
@@ -198,6 +199,14 @@ static void ms_struct(UINT message, WPARAM wparam, LPARAM lparam)
 
 void probe_trace_x(char kind, HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == MS_WM_NOTIFYFORMAT) {
+        /* wParam is the asking window's handle: named on a line of its own, never printed. */
+        probe_trace(kind, window, message, 0, lparam);
+        probe_start("nf");
+        probe_window("from", (HWND) wparam);
+        probe_end();
+        return;
+    }
     if (!ms_has_struct(message)) {
         probe_trace(kind, window, message, wparam, lparam);
         return;
@@ -254,6 +263,25 @@ static LRESULT CALLBACK ms_subclass_proc(HWND window, UINT message, WPARAM wpara
     }
     probe_ms_leave();
     return result;
+}
+
+int probe_unsubclass(HWND window)
+{
+    DWORD index;
+
+    for (index = 0; index < ms_count; index++) {
+        if (ms_windows[index] == window) {
+            if (IsWindow(window) &&
+                GetWindowLongA(window, GWL_WNDPROC) == (LONG) ms_subclass_proc) {
+                SetWindowLongA(window, GWL_WNDPROC, (LONG) ms_originals[index]);
+            }
+            ms_count--;
+            ms_windows[index] = ms_windows[ms_count];
+            ms_originals[index] = ms_originals[ms_count];
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int probe_subclass(HWND window, const char *name)

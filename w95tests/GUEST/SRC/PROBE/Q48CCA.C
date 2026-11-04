@@ -150,6 +150,8 @@ static void q48_click(HWND window, long x, long y)
 static void q48_destroy(HWND *window)
 {
     if (*window != NULL) {
+        /* A later control may be given this handle, and must be subclassed afresh. */
+        probe_unsubclass(*window);
         DestroyWindow(*window);
         *window = NULL;
     }

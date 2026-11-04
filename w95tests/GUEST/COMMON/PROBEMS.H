@@ -28,6 +28,8 @@
  *   nm   WM_NOTIFY        (the NMHDR; a probe adds the rest)
  *   mdi  WM_MDICREATE      (its place and size on an "mdi2" line)
  *   sty  WM_STYLECHANGING, WM_STYLECHANGED
+ *   nf   WM_NOTIFYFORMAT   (the asking window, whose handle is wParam; the
+ *                          message's own line then shows wParam as 0)
  * A probe names any other pointer argument itself, with probe_trace_ptr().
  *
  * The kinds S and D follow the rule every probe used: D for what the probe's
@@ -72,6 +74,16 @@ void probe_result_x(UINT message, LRESULT result, LPARAM lparam);
  * Answers 0 when the table is full or the window is already in it.
  */
 int probe_subclass(HWND window, const char *name);
+
+/**
+ * @brief Give a subclassed window its own procedure back and drop it from the
+ * table; call it before destroying the window.
+ *
+ * Windows 95 hands a new window the handle of one destroyed before it, and the
+ * table would otherwise still hold the old window under that handle, so the
+ * new one could not be subclassed. Answers 0 when the window is not in it.
+ */
+int probe_unsubclass(HWND window);
 
 /** @brief The procedure probe_subclass() replaced, or NULL. */
 WNDPROC probe_subclass_original(HWND window);
