@@ -234,7 +234,15 @@ _Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
     X(GetWindowOrgEx)                                                                              \
     X(OffsetWindowOrgEx)                                                                           \
     X(SetViewportOrgEx)                                                                            \
-    X(DPtoLP)
+    X(DPtoLP)                                                                                      \
+    X(SelectClipRgn)                                                                               \
+    X(GetClipRgn)                                                                                  \
+    X(GetClipBox)                                                                                  \
+    X(IntersectClipRect)                                                                           \
+    X(ExcludeClipRect)                                                                             \
+    X(OffsetClipRgn)                                                                               \
+    X(PtVisible)                                                                                   \
+    X(RectVisible)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -356,6 +364,16 @@ BOOL WINAPI g32_GetWindowOrgEx(DWORD hdc, POINT *lpPoint);
 BOOL WINAPI g32_OffsetWindowOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint);
 BOOL WINAPI g32_SetViewportOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint);
 BOOL WINAPI g32_DPtoLP(DWORD hdc, POINT *lpPoints, LONG nCount);
+LONG WINAPI g32_SelectClipRgn(DWORD hdc, DWORD hrgn);
+LONG WINAPI g32_GetClipRgn(DWORD hdc, DWORD hrgn);
+LONG WINAPI g32_GetClipBox(DWORD hdc, RECT *lprc);
+LONG WINAPI g32_IntersectClipRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                                  LONG nBottomRect);
+LONG WINAPI g32_ExcludeClipRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                                LONG nBottomRect);
+LONG WINAPI g32_OffsetClipRgn(DWORD hdc, LONG nXOffset, LONG nYOffset);
+BOOL WINAPI g32_PtVisible(DWORD hdc, LONG X, LONG Y);
+BOOL WINAPI g32_RectVisible(DWORD hdc, const RECT *lprc);
 LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
                                   LONG lParam);
 

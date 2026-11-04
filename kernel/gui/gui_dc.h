@@ -94,6 +94,15 @@ typedef struct GuiDc
     uint32_t rop2;
     /* How many states SaveDC holds for the DC. */
     uint32_t saved_levels;
+    /*
+     * The program's clip region (SelectClipRgn and the clip calls) and the
+     * window system's (a paint DC's update region, GetDCEx's), both in
+     * device coordinates, by the window system's names for their
+     * rectangles; 0 for none. A drawing lands only where both allow
+     * (Q36RGN clip, update).
+     */
+    uint32_t clip_region;
+    uint32_t meta_region;
 } GuiDc;
 
 /* A state SaveDC kept: its DC, which level it is, and the DC as it was. */
@@ -104,12 +113,19 @@ typedef struct GuiDcSaved
     GuiDc state;
 } GuiDcSaved;
 
+/**
+ * @brief Told of each DC state that goes: a DC freed, a level dropped, a state RestoreDC replaced
+ */
+typedef void (*GuiDcDropped)(void *context, const GuiDc *state);
+
 typedef struct GuiDcs
 {
     ObjectPool pool;
     ObjectPoolSlot slots[GUI_DC_CAPACITY];
     GuiDc storage[GUI_DC_CAPACITY];
     GuiDcSaved saved[GUI_DC_SAVED_CAPACITY];
+    GuiDcDropped dropped;
+    void *dropped_context;
 } GuiDcs;
 
 /**
@@ -166,17 +182,31 @@ GuiDc *gui_dc_selecting_bitmap(GuiDcs *dcs, uint32_t bitmap);
 uint32_t gui_dc_live(const GuiDcs *dcs);
 
 /**
+ * @brief Who is told of the states that go (gui_dcs_init tells no one)
+ */
+void gui_dcs_set_dropped(GuiDcs *dcs, GuiDcDropped dropped, void *context);
+
+/**
  * @brief SaveDC: keep the DC's state as its next level
+ *
+ * The level keeps the DC's clip region's name as it is; the window
+ * system's region stays the DC's own and is not kept.
  *
  * @return The new level, counted from 1, or 0 when there is no room
  */
 uint32_t gui_dc_save(GuiDcs *dcs, GuiDc *dc);
 
 /**
+ * @brief The state a DC keeps at @p level, or NULL
+ */
+GuiDc *gui_dc_saved_state(GuiDcs *dcs, uint32_t hdc, uint32_t level);
+
+/**
  * @brief RestoreDC: the DC as it was at a level, the levels from it up dropped
  *
- * What makes the DC this DC, its window, origin, owner and, but for a
- * memory DC whose bitmap it follows, its clip, is kept (Q36RGN savedc).
+ * What makes the DC this DC, its window, origin, owner, the window
+ * system's region and, but for a memory DC whose bitmap it follows, its
+ * clip rectangle, is kept (Q36RGN savedc).
  *
  * @param level A level, or how many back when negative; 0 counts as -1
  *              (PROVISIONAL: Q36RGN zero, with one level held, can not tell

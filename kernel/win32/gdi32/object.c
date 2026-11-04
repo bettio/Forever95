@@ -137,7 +137,9 @@ static void realize(const GuiDc *dc, DWORD brush)
 /*
  * The previous object of the same kind comes back; text is drawn in the
  * face a selected font maps to. The palette is SelectPalette's business, not
- * this call's.
+ * this call's. A region is not selected but copied into the clip, as
+ * SelectClipRgn does, and the answer is the clip's type (PROVISIONAL:
+ * unmeasured; the SDK's account).
  */
 DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
 {
@@ -153,6 +155,8 @@ DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
 
     if (found && object.kind == GuiGdiBitmap) {
         previous = select_bitmap(dc, hgdiobj, &object);
+    } else if (found && object.kind == GuiGdiRegion) {
+        previous = gdi32_select_clip(dc, hgdiobj);
     } else if (found) {
         slot = slot_of(dc, object.kind);
     }

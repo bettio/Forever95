@@ -41,18 +41,23 @@ static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
 {
     GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
+    User32Parts parts;
+    const GuiRegion *part;
 
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }
 
     user32_dc_begin(dc, &visible);
-    for (uint32_t index = 0; index < visible.count; index++) {
-        RECT piece = visible.rects[index];
-        GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t index = 0; index < part->count; index++) {
+            RECT piece = part->rects[index];
+            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
 
-        gfx_fill_rect(surface, &limit, gfx_rect(area.left, area.top, area.right, area.bottom),
-                      color);
+            gfx_fill_rect(surface, &limit, gfx_rect(area.left, area.top, area.right, area.bottom),
+                          color);
+        }
     }
     user32_dc_end(dc, &visible);
 }
@@ -129,22 +134,35 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
         bool shown =
             surface != NULL && user32_dc_visible(dc, dc->clip, &visible) && visible.count != 0;
 
+        bool worked = false;
+
         if (shown) {
+            User32Parts parts;
+            const GuiRegion *part;
+
             user32_dc_begin(dc, &visible);
+            user32_parts_begin(&parts, dc, &visible);
+            while ((part = user32_parts_next(&parts)) != NULL) {
+                for (uint32_t index = 0; index < part->count; index++) {
+                    RECT piece = part->rects[index];
+                    GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+
+                    moved = screen;
+                    drawn = kind == ShapeEdge
+                                ? gui_edge_draw(surface, &limit, &moved, first, second)
+                                : gui_edge_frame_control(surface, &limit, &moved, first, second);
+                    worked = true;
+                }
+            }
+            user32_dc_end(dc, &visible);
         }
-        /* With nothing visible the figure is still worked out, for its answer and rectangle. */
-        for (uint32_t index = 0; index < (shown ? visible.count : 1); index++) {
-            GfxSurface *target = shown ? surface : NULL;
-            RECT piece = shown ? visible.rects[index] : screen;
-            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+        /* With nothing drawn the figure is still worked out, for its answer and rectangle. */
+        if (!worked) {
+            GfxRect limit = gfx_rect(screen.left, screen.top, screen.right, screen.bottom);
 
             moved = screen;
-            drawn = kind == ShapeEdge
-                        ? gui_edge_draw(target, &limit, &moved, first, second)
-                        : gui_edge_frame_control(target, &limit, &moved, first, second);
-        }
-        if (shown) {
-            user32_dc_end(dc, &visible);
+            drawn = kind == ShapeEdge ? gui_edge_draw(NULL, &limit, &moved, first, second)
+                                      : gui_edge_frame_control(NULL, &limit, &moved, first, second);
         }
 
         if (moved.left != screen.left || moved.top != screen.top || moved.right != screen.right ||
@@ -405,9 +423,15 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
         return;
     }
 
+    User32Parts parts;
+    const GuiRegion *part;
+
     user32_dc_begin(dc, &visible);
-    paint_laid(surface, &visible, face, laid, gui_dc_screen_x(dc, rect.left),
-               gui_dc_screen_y(dc, rect.top), dc->text_color, background);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        paint_laid(surface, part, face, laid, gui_dc_screen_x(dc, rect.left),
+                   gui_dc_screen_y(dc, rect.top), dc->text_color, background);
+    }
     user32_dc_end(dc, &visible);
 }
 
@@ -572,21 +596,27 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
         return;
     }
 
+    User32Parts parts;
+    const GuiRegion *part;
+
     user32_dc_begin(dc, &visible);
-    for (uint32_t index = 0; index < visible.count; index++) {
-        RECT piece = visible.rects[index];
-        GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t index = 0; index < part->count; index++) {
+            RECT piece = part->rects[index];
+            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
 
-        for (uint32_t at = 0; at < count; at++) {
-            GfxRect drawn =
-                gfx_rect(pieces[at].left, pieces[at].top, pieces[at].right, pieces[at].bottom);
+            for (uint32_t at = 0; at < count; at++) {
+                GfxRect drawn =
+                    gfx_rect(pieces[at].left, pieces[at].top, pieces[at].right, pieces[at].bottom);
 
-            if (kind == OutlineInvert) {
-                gfx_invert_rect(surface, &limit, drawn);
-            } else if (kind == OutlineFrame) {
-                gfx_fill_rect(surface, &limit, drawn, color);
-            } else {
-                gfx_invert_halftone(surface, &limit, drawn, phase);
+                if (kind == OutlineInvert) {
+                    gfx_invert_rect(surface, &limit, drawn);
+                } else if (kind == OutlineFrame) {
+                    gfx_fill_rect(surface, &limit, drawn, color);
+                } else {
+                    gfx_invert_halftone(surface, &limit, drawn, phase);
+                }
             }
         }
     }

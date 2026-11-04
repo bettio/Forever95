@@ -51,32 +51,40 @@ static GfxShapeStyle style_of(const GuiDc *dc)
     return style;
 }
 
-/* What is visible of the DC's window at this moment, as every drawing call clips to. */
+/*
+ * What is visible of the DC's window at this moment, as every drawing call
+ * clips to, and what its clip allows of it.
+ */
 static void draw(const GuiDc *dc, const Shape *shape)
 {
     GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
+    User32Parts parts;
+    const GuiRegion *part;
 
     if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
         return;
     }
 
     user32_dc_begin(dc, &visible);
-    for (uint32_t index = 0; index < visible.count; index++) {
-        GfxRect limit = to_gfx(visible.rects[index]);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t index = 0; index < part->count; index++) {
+            GfxRect limit = to_gfx(part->rects[index]);
 
-        switch (shape->kind) {
-        case ShapeLine:
-            gfx_draw_wide_line(surface, &limit, shape->box.left, shape->box.top, shape->box.right,
-                               shape->box.bottom, shape->style.pen_width, shape->style.pen,
-                               shape->style.mix);
-            break;
-        case ShapeRectangle:
-            gfx_draw_rectangle(surface, &limit, shape->box, &shape->style);
-            break;
-        case ShapeEllipse:
-            gfx_draw_ellipse(surface, &limit, shape->box, &shape->style);
-            break;
+            switch (shape->kind) {
+            case ShapeLine:
+                gfx_draw_wide_line(surface, &limit, shape->box.left, shape->box.top,
+                                   shape->box.right, shape->box.bottom, shape->style.pen_width,
+                                   shape->style.pen, shape->style.mix);
+                break;
+            case ShapeRectangle:
+                gfx_draw_rectangle(surface, &limit, shape->box, &shape->style);
+                break;
+            case ShapeEllipse:
+                gfx_draw_ellipse(surface, &limit, shape->box, &shape->style);
+                break;
+            }
         }
     }
     user32_dc_end(dc, &visible);
@@ -167,7 +175,8 @@ DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 
-        if (user32_dc_visible(dc, point, &visible) && visible.count != 0) {
+        if (user32_dc_visible(dc, point, &visible) && visible.count != 0 &&
+            user32_dc_clip_holds(dc, x, y)) {
             user32_dc_read_begin(dc, &visible);
             colour = gdi32_colorref(gfx_surface_read(surface, (uint32_t) x, (uint32_t) y));
             user32_dc_read_end(dc);

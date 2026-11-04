@@ -823,6 +823,20 @@
 #define APP_GUI_DC_STATE_STACK_BALANCE 0x0008
 
 /*
+ * The gui.clip test (F3): clip regions selected, copied, cut, moved, tested
+ * and taken away as Windows 95 does (Q36RGN clip, savedc), an ellipse drawn
+ * through, a window DC under another window, with the stack balanced.
+ */
+#define APP_GUI_CLIP_NONE 0x0001
+#define APP_GUI_CLIP_SELECT 0x0002
+#define APP_GUI_CLIP_CUT 0x0004
+#define APP_GUI_CLIP_NULL 0x0008
+#define APP_GUI_CLIP_DEVICE 0x0010
+#define APP_GUI_CLIP_ELLIPSE 0x0020
+#define APP_GUI_CLIP_WINDOW 0x0040
+#define APP_GUI_CLIP_STACK_BALANCE 0x0080
+
+/*
  * The gui.fonts test (F2): fonts made, measured, mapped, drawn, aligned,
  * enumerated, deleted and stocked as Windows 95 does them (Q35FONT), with the
  * stack balanced across every call.

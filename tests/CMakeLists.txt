@@ -6788,6 +6788,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Clip regions as a program uses them (F3, Q36RGN's clip and savedc): one
+    # bit per rule, and a clip and a saved level left in a DC given back at
+    # the program's end.
+    forever95_build_pe_fixture(
+        NAME app_gui_clip
+        SOURCE app_gui_clip.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_clip.def gdi32_clip.def
+        PROFILE minimal
+        OUT_VARIABLE gui_clip_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.clip
+        ALSO_CPU 486
+        APP "${gui_clip_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.clip"
+            "CHECK: thread_exited PASS"
+            "CHECK: clip_none PASS"
+            "CHECK: clip_select PASS"
+            "CHECK: clip_cut PASS"
+            "CHECK: clip_null PASS"
+            "CHECK: clip_device PASS"
+            "CHECK: clip_ellipse PASS"
+            "CHECK: clip_window PASS"
+            "CHECK: clip_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Fonts as a program uses them (F2, Q35FONT's rules): one bit per rule, and
     # a font left selected given back at the program's end. A local assets
     # build has Windows 95's own faces, which the program is told of.

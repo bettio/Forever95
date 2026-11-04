@@ -62,6 +62,115 @@ bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
     return true;
 }
 
+/*
+ * The clip a DC draws through, in device coordinates: the program's, the
+ * window system's, or both together; NULL for a DC with neither. Both
+ * together are a region made for the caller, named by @p owned_out for it
+ * to free; when that cannot be had, nothing is drawn.
+ */
+static const GuiRgn *dc_clip(const GuiDc *dc, uint32_t *owned_out)
+{
+    static GuiRgn nothing;
+    const GuiRgn *clip = user32_region(dc->clip_region);
+    const GuiRgn *meta = user32_region(dc->meta_region);
+
+    *owned_out = 0;
+    if (clip != NULL && meta != NULL) {
+        *owned_out = user32_region_and(clip, meta);
+
+        const GuiRgn *both = user32_region(*owned_out);
+
+        return both != NULL ? both : &nothing;
+    }
+
+    return clip != NULL ? clip : meta;
+}
+
+void user32_parts_begin(User32Parts *parts, const GuiDc *dc, const GuiRegion *visible)
+{
+    parts->dc = dc;
+    parts->visible = visible;
+    parts->clip = dc_clip(dc, &parts->owned);
+    parts->round = 0;
+}
+
+/*
+ * A visible region cut by one rectangle of the clip at a time, so a clip of
+ * any size is drawn through whole, where cutting the visible region by all
+ * of it at once could run out of room for pieces.
+ */
+const GuiRegion *user32_parts_next(User32Parts *parts)
+{
+    static GuiRegion part;
+    uint32_t round = parts->round++;
+
+    if (parts->clip == NULL) {
+        return round == 0 ? parts->visible : NULL;
+    }
+    if (round >= parts->clip->count) {
+        user32_region_free(parts->owned);
+        parts->owned = 0;
+        return NULL;
+    }
+
+    RECT rect =
+        gui_rect_offset(parts->clip->rects[round], parts->dc->origin_x, parts->dc->origin_y);
+
+    part = *parts->visible;
+    gui_region_intersect(&part, rect);
+
+    return &part;
+}
+
+uint32_t user32_dc_clip_count(const GuiDc *dc)
+{
+    uint32_t owned;
+    const GuiRgn *clip = dc_clip(dc, &owned);
+    uint32_t count = clip != NULL ? clip->count : 0U;
+
+    user32_region_free(owned);
+
+    return count;
+}
+
+bool user32_dc_clip_holds(const GuiDc *dc, int32_t x, int32_t y)
+{
+    uint32_t owned;
+    const GuiRgn *clip = dc_clip(dc, &owned);
+    bool holds = clip == NULL || gui_rgn_contains(clip, x - dc->origin_x, y - dc->origin_y);
+
+    user32_region_free(owned);
+
+    return holds;
+}
+
+uint32_t user32_dc_drawable(const GuiDc *dc)
+{
+    GuiRegion visible;
+    uint32_t region = user32_region_new();
+
+    if (region == 0) {
+        return 0;
+    }
+    if (!user32_dc_visible(dc, dc->clip, &visible)) {
+        visible.count = 0;
+    }
+    if (!user32_region_from_pieces(region, visible.rects, visible.count)) {
+        user32_region_free(region);
+        return 0;
+    }
+    user32_region_offset(region, -dc->origin_x, -dc->origin_y);
+    if ((dc->clip_region != 0 &&
+         !user32_region_combine(region, region, dc->clip_region, GUI_RGN_AND)) ||
+        (dc->meta_region != 0 &&
+         !user32_region_combine(region, region, dc->meta_region, GUI_RGN_AND))) {
+        user32_region_free(region);
+        return 0;
+    }
+
+    return region;
+}
+
 void user32_paint_desktop(RECT area)
 {
     GfxSurface *surface = user32_surface();

@@ -114,6 +114,8 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
     GfxSurface *surface = user32_dc_surface(dc);
     RECT limit = dc->clip;
     GuiRegion visible;
+    User32Parts parts;
+    const GuiRegion *part;
 
     gdi32_dc_face(dc, &face, NULL);
     place(dc, &face, gfx_text_width(&face, text, length, dx), &x, &y);
@@ -125,7 +127,10 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
 
         if (user32_dc_visible(dc, gui_rect_intersect(limit, fill), &visible)) {
             user32_dc_begin(dc, &visible);
-            gui_paint_fill(surface, &visible, fill, dc->background_color);
+            user32_parts_begin(&parts, dc, &visible);
+            while ((part = user32_parts_next(&parts)) != NULL) {
+                gui_paint_fill(surface, part, fill, dc->background_color);
+            }
             user32_dc_end(dc, &visible);
         }
     }
@@ -139,8 +144,11 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
             dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
 
         user32_dc_begin(dc, &visible);
-        gui_paint_text_face(surface, &visible, gui_dc_screen_x(dc, x), gui_dc_screen_y(dc, y),
-                            &face, text, length, dx, dc->text_color, background);
+        user32_parts_begin(&parts, dc, &visible);
+        while ((part = user32_parts_next(&parts)) != NULL) {
+            gui_paint_text_face(surface, part, gui_dc_screen_x(dc, x), gui_dc_screen_y(dc, y),
+                                &face, text, length, dx, dc->text_color, background);
+        }
         user32_dc_end(dc, &visible);
     }
 }

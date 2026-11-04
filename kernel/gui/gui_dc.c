@@ -39,6 +39,24 @@ static bool ref_of(uint32_t hdc, ObjectPoolRef *ref)
 void gui_dcs_init(GuiDcs *dcs)
 {
     object_pool_init(&dcs->pool, dcs->slots, dcs->storage, sizeof(GuiDc), GUI_DC_CAPACITY);
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        dcs->saved[index].hdc = 0;
+    }
+    dcs->dropped = NULL;
+    dcs->dropped_context = NULL;
+}
+
+void gui_dcs_set_dropped(GuiDcs *dcs, GuiDcDropped dropped, void *context)
+{
+    dcs->dropped = dropped;
+    dcs->dropped_context = context;
+}
+
+static void drop(GuiDcs *dcs, const GuiDc *state)
+{
+    if (dcs->dropped != NULL) {
+        dcs->dropped(dcs->dropped_context, state);
+    }
 }
 
 GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32_t hwnd,
@@ -76,6 +94,8 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->viewport_y = 0;
     dc->rop2 = GUI_R2_COPYPEN;
     dc->saved_levels = 0;
+    dc->clip_region = 0;
+    dc->meta_region = 0;
 
     return dc;
 }
@@ -108,6 +128,7 @@ static void forget_saved(GuiDcs *dcs, uint32_t hdc)
 {
     for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
         if (dcs->saved[index].hdc == hdc) {
+            drop(dcs, &dcs->saved[index].state);
             dcs->saved[index].hdc = 0;
         }
     }
@@ -116,25 +137,30 @@ static void forget_saved(GuiDcs *dcs, uint32_t hdc)
 bool gui_dc_free(GuiDcs *dcs, uint32_t hdc)
 {
     ObjectPoolRef ref;
+    GuiDc *dc = gui_dc_find(dcs, hdc);
 
-    if (gui_dc_find(dcs, hdc) == NULL || !ref_of(hdc, &ref)) {
+    if (dc == NULL || !ref_of(hdc, &ref)) {
         return false;
     }
 
     forget_saved(dcs, hdc);
+    drop(dcs, dc);
 
     return object_pool_free(&dcs->pool, ref);
 }
 
+static void release_one(void *object, void *context)
+{
+    GuiDcs *dcs = context;
+    const GuiDc *dc = object;
+
+    forget_saved(dcs, dc->hdc);
+    drop(dcs, dc);
+}
+
 uint32_t gui_dc_release_owner(GuiDcs *dcs, uint32_t owner_pid)
 {
-    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
-        if (dcs->saved[index].hdc != 0 && dcs->saved[index].state.owner_pid == owner_pid) {
-            dcs->saved[index].hdc = 0;
-        }
-    }
-
-    return object_pool_release_owner(&dcs->pool, owner_pid, NULL, NULL);
+    return object_pool_release_owner(&dcs->pool, owner_pid, release_one, dcs);
 }
 
 static bool holds(const GuiDc *dc, uint32_t object)
@@ -190,6 +216,7 @@ uint32_t gui_dc_save(GuiDcs *dcs, GuiDc *dc)
             saved->hdc = dc->hdc;
             saved->level = dc->saved_levels + 1U;
             saved->state = *dc;
+            saved->state.meta_region = 0;
             dc->saved_levels = saved->level;
             return saved->level;
         }
@@ -217,6 +244,7 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
         if (saved->level == (uint32_t) target) {
             kept = saved;
         } else {
+            drop(dcs, &saved->state);
             saved->hdc = 0;
         }
     }
@@ -225,6 +253,10 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     }
 
     GuiDc live = *dc;
+    uint32_t live_meta = dc->meta_region;
+
+    live.meta_region = 0;
+    drop(dcs, &live);
 
     *dc = kept->state;
     dc->hdc = live.hdc;
@@ -235,6 +267,7 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     dc->origin_y = live.origin_y;
     dc->caret_hidden = live.caret_hidden;
     dc->memory = live.memory;
+    dc->meta_region = live_meta;
     if (!live.memory) {
         dc->clip = live.clip;
     }
@@ -242,6 +275,17 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     kept->hdc = 0;
 
     return true;
+}
+
+GuiDc *gui_dc_saved_state(GuiDcs *dcs, uint32_t hdc, uint32_t level)
+{
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        if (dcs->saved[index].hdc == hdc && dcs->saved[index].level == level) {
+            return &dcs->saved[index].state;
+        }
+    }
+
+    return NULL;
 }
 
 int32_t gui_dc_device_x(const GuiDc *dc, int32_t x)

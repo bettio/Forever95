@@ -26,6 +26,7 @@ static BOOL put_point(POINT *out, int32_t x, int32_t y)
     return out == NULL || process_copy_out(out, &point, sizeof(point)) ? TRUE : FALSE;
 }
 
+/* The level keeps a copy of the DC's clip region, which a restore makes the DC's again. */
 LONG WINAPI g32_SaveDC(DWORD hdc)
 {
     GuiCall call;
@@ -34,9 +35,25 @@ LONG WINAPI g32_SaveDC(DWORD hdc)
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t copy = 0;
 
+    if (dc != NULL && dc->clip_region != 0) {
+        copy = user32_region_new();
+        if (copy == 0 || !user32_region_copy_rgn(copy, user32_region(dc->clip_region))) {
+            user32_region_free(copy);
+            dc = NULL;
+        }
+    }
     if (dc != NULL) {
         level = (LONG) gui_dc_save(&user32_desktop()->dcs, dc);
+
+        GuiDc *kept = gui_dc_saved_state(&user32_desktop()->dcs, dc->hdc, (uint32_t) level);
+
+        if (kept != NULL) {
+            kept->clip_region = copy;
+        } else {
+            user32_region_free(copy);
+        }
     }
 
     gui_gateway_leave(&call);

@@ -48,6 +48,12 @@ void gdi32_fill_with_brush(GuiDc *dc, RECT area, uint32_t brush);
 /* DeleteDC for a memory DC; any other DC is kept, and FALSE answered. */
 BOOL gdi32_delete_memory_dc(const GuiCall *call, DWORD hdc);
 
+/*
+ * SelectClipRgn's work: the DC's clip a copy of a region object, or none
+ * for 0; the type of what the DC can then draw into, or 0 (ERROR).
+ */
+uint32_t gdi32_select_clip(GuiDc *dc, DWORD hrgn);
+
 /* A bitmap from a packed DIB (header, table, bits) in the caller's memory, or 0. */
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed);
 

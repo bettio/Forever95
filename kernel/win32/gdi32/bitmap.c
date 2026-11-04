@@ -458,7 +458,8 @@ static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x
 
     const Origin *from = reads ? source : NULL;
 
-    if (reads && source->surface.pixels == target.surface.pixels && target.visible.count > 1) {
+    if (reads && source->surface.pixels == target.surface.pixels &&
+        (target.visible.count > 1 || user32_dc_clip_count(dc) > 1)) {
         GfxSurface aside;
 
         scratch = user32_scratch((uint32_t) (rect.right - rect.left),
@@ -487,19 +488,25 @@ static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x
     GfxSource source_rules = {from != NULL ? &from->surface : NULL, from != NULL && from->mono,
                               dc->text_color, dc->background_color, from != NULL ? from->key : 0};
 
-    irq_window_enter();
-    for (uint32_t piece = 0; piece < target.visible.count; piece++) {
-        GfxBlt one = {&target.surface,
-                      target.mono,
-                      rect,
-                      gfx_of(target.visible.rects[piece]),
-                      from != NULL ? &source_rules : NULL,
-                      source_x - rect.left,
-                      source_y - rect.top,
-                      has_brush ? &brush : NULL,
-                      index};
+    User32Parts parts;
+    const GuiRegion *part;
 
-        gfx_blt(&one);
+    user32_parts_begin(&parts, dc, &target.visible);
+    irq_window_enter();
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t piece = 0; piece < part->count; piece++) {
+            GfxBlt one = {&target.surface,
+                          target.mono,
+                          rect,
+                          gfx_of(part->rects[piece]),
+                          from != NULL ? &source_rules : NULL,
+                          source_x - rect.left,
+                          source_y - rect.top,
+                          has_brush ? &brush : NULL,
+                          index};
+
+            gfx_blt(&one);
+        }
     }
     irq_window_leave();
 
@@ -535,25 +542,31 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
     GfxSource source_rules = {reads ? &source->surface : NULL, reads && source->mono,
                               dc->text_color, dc->background_color, reads ? source->key : 0};
 
-    irq_window_enter();
-    for (uint32_t piece = 0; piece < target.visible.count; piece++) {
-        GfxStretch one = {&target.surface,
-                          target.mono,
-                          x,
-                          y,
-                          width,
-                          height,
-                          gfx_of(target.visible.rects[piece]),
-                          reads ? &source_rules : NULL,
-                          source_x,
-                          source_y,
-                          source_width,
-                          source_height,
-                          has_brush ? &brush : NULL,
-                          index,
-                          dc->stretch_mode};
+    User32Parts parts;
+    const GuiRegion *part;
 
-        gfx_stretch(&one);
+    user32_parts_begin(&parts, dc, &target.visible);
+    irq_window_enter();
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t piece = 0; piece < part->count; piece++) {
+            GfxStretch one = {&target.surface,
+                              target.mono,
+                              x,
+                              y,
+                              width,
+                              height,
+                              gfx_of(part->rects[piece]),
+                              reads ? &source_rules : NULL,
+                              source_x,
+                              source_y,
+                              source_width,
+                              source_height,
+                              has_brush ? &brush : NULL,
+                              index,
+                              dc->stretch_mode};
+
+            gfx_stretch(&one);
+        }
     }
     irq_window_leave();
 
@@ -716,7 +729,8 @@ DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor)
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 
-        if (user32_dc_visible(dc, point, &visible) && visible.count != 0) {
+        if (user32_dc_visible(dc, point, &visible) && visible.count != 0 &&
+            user32_dc_clip_holds(dc, x, y)) {
             user32_dc_begin(dc, &visible);
             gfx_surface_row(surface, (uint32_t) y)[x] =
                 gfx_surface_pack(surface, gdi32_color(crColor));

@@ -1,0 +1,24 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+DeleteObject@4
+GetStockObject@4
+CreateSolidBrush@4
+GetPixel@12
+PatBlt@24
+CreateRectRgn@16
+CreateEllipticRgn@16
+GetRegionData@12
+SelectClipRgn@8
+GetClipRgn@8
+GetClipBox@8
+IntersectClipRect@20
+ExcludeClipRect@20
+OffsetClipRgn@12
+PtVisible@12
+RectVisible@8
+SaveDC@4
+RestoreDC@8
+SetWindowOrgEx@16

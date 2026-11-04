@@ -298,6 +298,7 @@ if(FOREVER95_GUI)
         kernel/win32/gdi32/palette.c
         kernel/win32/gdi32/region.c
         kernel/win32/gdi32/state.c
+        kernel/win32/gdi32/clip.c
         kernel/win32/shell32/shell32_registry.c
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c

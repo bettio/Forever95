@@ -120,7 +120,15 @@ extern "C" {
     X(GetWindowOrgEx, 8)                                                                           \
     X(OffsetWindowOrgEx, 16)                                                                       \
     X(SetViewportOrgEx, 16)                                                                        \
-    X(DPtoLP, 12)
+    X(DPtoLP, 12)                                                                                  \
+    X(SelectClipRgn, 8)                                                                            \
+    X(GetClipRgn, 8)                                                                               \
+    X(GetClipBox, 8)                                                                               \
+    X(IntersectClipRect, 20)                                                                       \
+    X(ExcludeClipRect, 20)                                                                         \
+    X(OffsetClipRgn, 12)                                                                           \
+    X(PtVisible, 12)                                                                               \
+    X(RectVisible, 8)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

@@ -223,6 +223,35 @@ bool user32_region_combine_rect(uint32_t region, RECT rect, uint32_t mode)
     return combine_through(body, &body->rgn, &shape, mode);
 }
 
+bool user32_region_from_pieces(uint32_t region, const RECT *pieces, uint32_t count)
+{
+    RegionBody *body = body_of(region);
+
+    if (body == NULL) {
+        return false;
+    }
+    while (!gui_rgn_from_pieces(&body->rgn, pieces, count)) {
+        if (!reserve(body, body->rgn.capacity * 2U)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+uint32_t user32_region_and(const GuiRgn *a, const GuiRgn *b)
+{
+    uint32_t region = user32_region_new();
+    RegionBody *body = body_of(region);
+
+    if (body == NULL || !combine_into(body, a, b, GUI_RGN_AND)) {
+        user32_region_free(region);
+        return 0;
+    }
+
+    return region;
+}
+
 bool user32_region_copy_rgn(uint32_t region, const GuiRgn *source)
 {
     RegionBody *body = body_of(region);
@@ -246,4 +275,12 @@ void user32_gdi_freed(void *context, const GuiGdiObject *object, uint32_t slot)
     if (object->kind == GuiGdiRegion) {
         user32_region_free(object->region);
     }
+}
+
+/* A DC's state is gone: its own regions go with it. */
+void user32_dc_dropped(void *context, const GuiDc *state)
+{
+    (void) context;
+    user32_region_free(state->clip_region);
+    user32_region_free(state->meta_region);
 }

@@ -242,6 +242,64 @@ static void test_dc_saved(void)
     host_expect("a freed DC's states go with it", !gui_dc_selects(&dcs, white));
 }
 
+static uint32_t dropped_clips;
+static uint32_t dropped_metas;
+
+static void count_dropped(void *context, const GuiDc *state)
+{
+    (void) context;
+    dropped_clips += state->clip_region;
+    dropped_metas += state->meta_region;
+}
+
+/*
+ * Every DC state that goes is told of, so the regions it names can go with
+ * it: the state RestoreDC replaces and the levels it drops, a freed DC and
+ * its levels, a process's DCs. A level keeps the clip's name but never the
+ * window system's region, which stays the DC's own.
+ */
+static void test_dc_dropped(void)
+{
+    static GuiDcs dcs;
+    RECT clip = {0, 0, 32, 32};
+
+    gui_dcs_init(&dcs);
+    gui_dcs_set_dropped(&dcs, count_dropped, NULL);
+    dropped_clips = 0;
+    dropped_metas = 0;
+
+    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, clip);
+
+    host_expect("a DC starts with no regions", dc->clip_region == 0 && dc->meta_region == 0);
+    dc->meta_region = 100;
+    dc->clip_region = 1;
+    gui_dc_save(&dcs, dc);
+    gui_dc_saved_state(&dcs, dc->hdc, 1)->clip_region = 2;
+    dc->clip_region = 3;
+    gui_dc_save(&dcs, dc);
+    gui_dc_saved_state(&dcs, dc->hdc, 2)->clip_region = 4;
+    dc->clip_region = 5;
+    host_expect("a level never keeps the window system's region",
+                gui_dc_saved_state(&dcs, dc->hdc, 1)->meta_region == 0);
+    host_expect("restoring the first level drops the live clip and the second level's",
+                gui_dc_restore(&dcs, dc, 1) && dropped_clips == 5 + 4 && dropped_metas == 0 &&
+                    dc->clip_region == 2 && dc->meta_region == 100);
+    gui_dc_save(&dcs, dc);
+    gui_dc_saved_state(&dcs, dc->hdc, 1)->clip_region = 6;
+    gui_dc_free(&dcs, dc->hdc);
+    host_expect("a freed DC drops itself and its level",
+                dropped_clips == 9 + 2 + 6 && dropped_metas == 100);
+
+    GuiDc *mine = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, clip);
+
+    mine->clip_region = 7;
+    gui_dc_save(&dcs, mine);
+    gui_dc_saved_state(&dcs, mine->hdc, 1)->clip_region = 8;
+    gui_dc_release_owner(&dcs, PID);
+    host_expect("a process's DCs and their levels are dropped at its end",
+                dropped_clips == 17 + 7 + 8 && gui_dc_live(&dcs) == 0);
+}
+
 /* Q36RGN origin: device = logical - window origin + viewport origin, and back. */
 static void test_dc_mapping(void)
 {
@@ -560,6 +618,7 @@ void test_gui_gdi(void)
     test_dc_defaults();
     test_region_objects();
     test_dc_saved();
+    test_dc_dropped();
     test_dc_mapping();
     test_describe();
     test_stock_fonts();

@@ -428,6 +428,47 @@ bool user32_region_combine(uint32_t out, uint32_t a, uint32_t b, uint32_t mode);
 bool user32_region_combine_rect(uint32_t region, RECT rect, uint32_t mode);
 
 bool user32_region_copy_rgn(uint32_t region, const GuiRgn *source);
+
+/* The union of a visible region's pieces, exact. */
+bool user32_region_from_pieces(uint32_t region, const RECT *pieces, uint32_t count);
+
+/* Two regions' common part as a new region of the caller's to free; 0 when it cannot be had. */
+uint32_t user32_region_and(const GuiRgn *a, const GuiRgn *b);
+
+/* gui_dcs_set_dropped's hook: a DC state's own regions are freed with it. */
+void user32_dc_dropped(void *context, const GuiDc *state);
+
+/*
+ * Drawing through a DC's clip (paint.c): the parts of a visible region the
+ * clip allows, one rectangle of the clip at a time; with no clip, the
+ * visible region once. Begin before an interruptible section; each part is
+ * good until the next.
+ */
+typedef struct User32Parts
+{
+    const GuiDc *dc;
+    const GuiRegion *visible;
+    const GuiRgn *clip;
+    /* The two clips' common part, made for this walk and freed at its end. */
+    uint32_t owned;
+    uint32_t round;
+} User32Parts;
+
+void user32_parts_begin(User32Parts *parts, const GuiDc *dc, const GuiRegion *visible);
+const GuiRegion *user32_parts_next(User32Parts *parts);
+
+/* How many rectangles a DC's clip has, 0 for none. */
+uint32_t user32_dc_clip_count(const GuiDc *dc);
+
+/* Whether a DC's clip lets a point of the screen through. */
+bool user32_dc_clip_holds(const GuiDc *dc, int32_t x, int32_t y);
+
+/*
+ * What a DC can draw into now, exact, in device coordinates: its visible
+ * region cut by its clips. A region of the caller's to free; 0 when none
+ * can be had.
+ */
+uint32_t user32_dc_drawable(const GuiDc *dc);
 void user32_region_offset(uint32_t region, int32_t dx, int32_t dy);
 
 /*

@@ -55,6 +55,7 @@ User32Desktop *user32_desktop(void)
         memset(&desktop, 0, sizeof(desktop));
         gui_windows_init(&desktop.windows);
         gui_dcs_init(&desktop.dcs);
+        gui_dcs_set_dropped(&desktop.dcs, user32_dc_dropped, NULL);
         gui_gdi_init(&desktop.gdi);
         gui_resources_init(&desktop.resources);
         gui_menus_init(&desktop.menus);
