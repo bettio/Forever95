@@ -12,6 +12,7 @@
 #include "display.h"
 #include "i8042.h"
 #include "input_system.h"
+#include "user32_internal.h"
 #endif
 #include "fpu.h"
 #include "gdt.h"
@@ -312,5 +313,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
 #ifdef CONFIG_GUI
     display_init(&boot->boot_info, paging_device_map());
     display_init_desktop(&boot->allocator);
+    (void) user32_saved_bits_init(&boot->allocator);
+    (void) user32_menu_track_init(&boot->allocator);
 #endif
 }

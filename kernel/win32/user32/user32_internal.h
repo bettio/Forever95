@@ -855,6 +855,14 @@ void user32_save_bits(GuiWindow *window);
  */
 bool user32_restore_bits(const GuiWindow *window);
 
+/**
+ * @brief Take the pixels CS_SAVEBITS windows and menu popups keep from
+ *        physical memory, once at boot; false when there was no room, and
+ *        then nothing keeps what it covers
+ */
+bool user32_saved_bits_init(PhysAllocator *allocator);
+bool user32_menu_track_init(PhysAllocator *allocator);
+
 /** @brief The slots a process's windows keep bits in, given back as it ends */
 void user32_saved_bits_release(uint32_t pid);
 

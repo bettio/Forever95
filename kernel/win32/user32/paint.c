@@ -264,13 +264,16 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
  * dropped list has a second slot of its own, its size taken from physical
  * memory when it drops and given back when it goes up (ADR-137), so that a
  * dialog holding the first does not leave its list without one. Either
- * slot goes with the process whose window holds it.
+ * slot goes with the process whose window holds it. The first slot's pixels
+ * are taken from physical memory once, at boot, rather than kept in the
+ * kernel's image, which has to end below 4 MiB; without them no window
+ * keeps bits.
  */
 #define CS_SAVEBITS 0x0800U
 #define SAVED_BITS_WIDTH 400
 #define SAVED_BITS_HEIGHT 300
 
-static uint32_t saved_bits[SAVED_BITS_WIDTH * SAVED_BITS_HEIGHT];
+static uint32_t *saved_bits;
 static uint32_t saved_bits_owner;
 static RECT saved_bits_rect;
 
@@ -356,6 +359,19 @@ static bool restore_dropped(const GuiWindow *window)
     return same;
 }
 
+bool user32_saved_bits_init(PhysAllocator *allocator)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, SAVED_BITS_WIDTH * SAVED_BITS_HEIGHT * 4U,
+                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+    saved_bits = phys_to_virt(range.base);
+
+    return true;
+}
+
 void user32_save_bits(GuiWindow *window)
 {
     RECT rect = window->window;
@@ -366,7 +382,8 @@ void user32_save_bits(GuiWindow *window)
         return;
     }
     if ((window->class_style & CS_SAVEBITS) == 0 || window->parent != 0 || saved_bits_owner != 0 ||
-        rect.right - rect.left > SAVED_BITS_WIDTH || rect.bottom - rect.top > SAVED_BITS_HEIGHT) {
+        saved_bits == NULL || rect.right - rect.left > SAVED_BITS_WIDTH ||
+        rect.bottom - rect.top > SAVED_BITS_HEIGHT) {
         return;
     }
 

@@ -12,6 +12,8 @@
 #include "gui_metrics.h"
 #include "gui_paint.h"
 #include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "user32_internal.h"
 
@@ -62,11 +64,15 @@
 
 #define WS_POPUP 0x80000000U
 
-/* The most a popup keeps of what is under it; a larger one repaints what it covered. */
+/*
+ * The most a popup keeps of what is under it; a larger one repaints what it
+ * covered. The pixels are taken from physical memory once, at boot, rather
+ * than kept in the kernel's image, which has to end below 4 MiB.
+ */
 #define MENU_SAVED_WIDTH 256
 #define MENU_SAVED_HEIGHT 400
 
-static uint32_t saved_pixels[MENU_SAVED_WIDTH * MENU_SAVED_HEIGHT];
+static uint32_t *saved_pixels;
 
 typedef enum
 {
@@ -242,6 +248,19 @@ static void highlight_bar(const MenuLoop *loop, uint32_t position)
     user32_paint_menu_bar(loop->owner);
 }
 
+bool user32_menu_track_init(PhysAllocator *allocator)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, MENU_SAVED_WIDTH * MENU_SAVED_HEIGHT * 4U,
+                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+    saved_pixels = phys_to_virt(range.base);
+
+    return true;
+}
+
 /* Save or restore what a popup covers, row by row. */
 static void keep_pixels(RECT rect, bool restore)
 {
@@ -357,7 +376,8 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
     loop->popup_window = window->hwnd;
     loop->popup_rect = rect;
     loop->selected = GUI_MENU_NO_POSITION;
-    loop->saved = !loop->quiet && width <= MENU_SAVED_WIDTH && height <= MENU_SAVED_HEIGHT;
+    loop->saved = saved_pixels != NULL && !loop->quiet && width <= MENU_SAVED_WIDTH &&
+                  height <= MENU_SAVED_HEIGHT;
     if (loop->saved) {
         keep_pixels(rect, false);
     }
