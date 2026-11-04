@@ -1,0 +1,50 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * The Controls Gallery's icon, its pictures (small and large images for the
+ * list and tree views; the toolbar's, taken by number by TB_ADDBITMAP), its
+ * menu, and the two pages of its Options sheet. No header is included, so
+ * styles are numbers: the pages are WS_CHILD | WS_DISABLED | WS_CAPTION, as
+ * property sheet pages are, and FONT adds DS_SETFONT.
+ */
+
+GALICON ICON "SRC\\APPS\\GALLERY.ICO"
+GALS BITMAP "SRC\\APPS\\GAL16.BMP"
+GALL BITMAP "SRC\\APPS\\GAL32.BMP"
+300 BITMAP "SRC\\APPS\\GALTB.BMP"
+
+GALMENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Options...", 100
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", 101
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About Controls Gallery", 102
+    END
+END
+
+GALP1 DIALOG 0, 0, 200, 100
+STYLE 0x48C00000
+CAPTION "General"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "Show the &status bar", 1001, "Button", 0x00010003, 8, 8, 120, 10
+    CONTROL "&Title:", 1003, "Static", 0x00020000, 8, 28, 30, 8
+    CONTROL "", 1002, "Edit", 0x00810080, 40, 26, 120, 12
+END
+
+GALP2 DIALOG 0, 0, 200, 100
+STYLE 0x48C00000
+CAPTION "Appearance"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&Plain", 1011, "Button", 0x00030009, 8, 8, 80, 10
+    CONTROL "&Raised", 1012, "Button", 0x00000009, 8, 22, 80, 10
+    CONTROL "&Sunken", 1013, "Button", 0x00000009, 8, 36, 80, 10
+END
