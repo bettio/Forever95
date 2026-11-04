@@ -5539,6 +5539,43 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Bitmaps and memory DCs (Q34BMP, ADR-139..142). The reference screen
+    # had 24 bits a pixel where this one has 32: what a bitmap made for the
+    # screen says of its depth and rows is replaced, line by line (CreateBitmap
+    # at 24 bits stays 24 here too). Replaced also: the rows of a DIB section
+    # nothing wrote, which held an earlier section's bytes there and zeroes
+    # here, and the system bitmaps' pixels, which are this system's own
+    # drawings but for the size grip's (gui_obm.h). Left out: the environment
+    # lines, and GetDIBits at 32 bits, whose layout fits nothing tried
+    # (PROVISIONAL).
+    forever95_add_w95t_test(Q34BMP
+        "e2459f02e434a235b471fc95f15a0a098bf342bad40c5b0d4acc49f146bdc845"
+        REPLACE "|bpp=24|pl=1|ncol=-1|" "|bpp=32|pl=1|ncol=-1|"
+                "type=21072|size=13,7|wb=40|pl=1|bpp=24" "type=21072|size=13,7|wb=52|pl=1|bpp=32"
+                "size=1024,1|wb=3072|pl=1|bpp=24" "size=1024,1|wb=4096|pl=1|bpp=32"
+                "size=16,8|wb=48|pl=1|bpp=24" "size=16,8|wb=64|pl=1|bpp=32"
+                "|bpp=24|comp=0|img=96" "|bpp=32|comp=0|img=128"
+                "|bpp=24|lines=" "|bpp=32|lines="
+                "f=d01b|top=0x0003FE11" "f=d01b|top=0x0000FF01"
+                "f=d01t|top=0x0003FE11|bottom=0x0003FE11" "f=d01t|top=0x0003FE11|bottom=0x0000FF01"
+                "=0x0027F2D1" "=0x0000FF01" "=0x000CFB41" "=0x0000FF01"
+                "=0x00A8A040" "=0x00000000" "=0x00F6000C" "=0x00000000"
+                "=0x00D80180" "=0x00000000"
+                "crc=0xC9441D75" "crc=0xFAF24BA1" "crc=0x658BDE87" "crc=0x563D8853"
+                "crc=0xF2882C16" "crc=0xC13E7AC2" "crc=0x86B6BA1A" "crc=0xB500ECCE"
+                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0xBB4F8E1A" "crc=0xBC20C255"
+                "crc=0x4C52888B" "crc=0xD9C6D648" "crc=0x22E2C478" "crc=0xF5D435C8"
+                "crc=0x5F1C9E5D" "crc=0x409E7079" "crc=0x3C6EE09B" "crc=0x23EC0EBF"
+                "crc=0xA403EE18" "crc=0xBB81003C" "crc=0x5998E69F" "crc=0x1AE49A7A"
+                "crc=0xD60224DF" "crc=0x957E583A" "crc=0x5132BC04" "crc=0x124EC0E1"
+                "crc=0xFA772188" "crc=0xB90B5D6D" "crc=0x4681AA32" "crc=0x91FB44B0"
+                "crc=0xAE20B437" "crc=0xA9933D9A" "crc=0x0C155E1A" "crc=0x3FA308CE"
+                "crc=0xC5C2EB2D" "crc=0xF674BDF9" "crc=0xAF4D472F" "crc=0x9CFB11FB"
+                "crc=0x3E211D78" "crc=0x0D974BAC" "crc=0xFBE924AE" "crc=0xF34D2356"
+                "crc=0x3E587D5F" "crc=0x1D0AA560" "crc=0xA3992128" "crc=0x0A28F9BD"
+        SKIP "\\|env2?\\|" "\\|getdib\\|f=g32\\|"
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.
