@@ -394,6 +394,9 @@ GfxColor *user32_bitmap_table(uint32_t bitmap);
 void user32_bitmap_pull(uint32_t bitmap);
 void user32_bitmap_settle(uint32_t bitmap, GfxRect rect);
 
+/* LoadBitmapA(NULL, OBM_...): a new bitmap of the caller's, or 0 for an id that names none. */
+uint32_t user32_system_bitmap(uint32_t pid, uint32_t id);
+
 /* Read-write memory for a DIB section's bits, in the caller's own address space. */
 bool user32_bitmap_section_memory(uint32_t size, uint32_t *address_out);
 

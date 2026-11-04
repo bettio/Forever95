@@ -7,6 +7,7 @@
 #include "host_test.h"
 
 #include "bitmap.h"
+#include "gui_obm.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -685,6 +686,80 @@ static void test_rows(void)
     host_expect_u32("dib: 8 pixels at 1 bit take 4 bytes", gfx_dib_stride(8, 1), 4);
 }
 
+/*
+ * The system's bitmaps at Windows 95's sizes and depths, none for the ids it
+ * refused; the size grip's pixels are Windows 95's own (Q34BMP obm).
+ */
+static void test_obm(void)
+{
+    static const struct
+    {
+        const char *name;
+        uint32_t id;
+        bool crc_held;
+    } obms[] = {
+        {"close", 32754, false},    {"uparrow", 32753, false},  {"dnarrow", 32752, false},
+        {"rgarrow", 32751, false},  {"lfarrow", 32750, false},  {"reduce", 32749, false},
+        {"zoom", 32748, false},     {"restore", 32747, false},  {"reduced", 32746, false},
+        {"zoomd", 32745, false},    {"restored", 32744, false}, {"uparrowd", 32743, false},
+        {"dnarrowd", 32742, false}, {"rgarrowd", 32741, false}, {"lfarrowd", 32740, false},
+        {"mnarrow", 32739, false},  {"combo", 32738, false},    {"uparrowi", 32737, false},
+        {"dnarrowi", 32736, false}, {"rgarrowi", 32735, false}, {"lfarrowi", 32734, false},
+        {"size", 32766, true},      {"btsize", 32761, true},    {"check", 32760, false},
+        {"checkbox", 32759, false}, {"btncorn", 32758, false},  {"oldclose", 32767, false},
+        {"none", 32700, false},
+    };
+    static uint32_t storage[64 * 64];
+
+    for (size_t index = 0; index < sizeof(obms) / sizeof(obms[0]); index++) {
+        const char *line = find_line("obm", obms[index].name);
+        char size[32];
+        char bits[8];
+        char what[96];
+        uint32_t width = 0;
+        uint32_t height = 0;
+        bool mono = false;
+        bool known = gui_obm_shape(obms[index].id, &width, &height, &mono);
+
+        if (line == NULL || !field(line, "size", size, sizeof(size))) {
+            snprintf(what, sizeof(what), "obm %s: none, as on Windows 95", obms[index].name);
+            host_expect(what, line != NULL && !known);
+            continue;
+        }
+
+        uint32_t want_width = (uint32_t) strtoul(size, NULL, 10);
+        uint32_t want_height = (uint32_t) strtoul(strchr(size, ',') + 1, NULL, 10);
+
+        field(line, "bpp", bits, sizeof(bits));
+        snprintf(what, sizeof(what), "obm %s: Windows 95's size and depth", obms[index].name);
+        host_expect(what, known && width == want_width && height == want_height &&
+                              mono == (strcmp(bits, "1") == 0));
+        if (!obms[index].crc_held || !known) {
+            continue;
+        }
+
+        GfxSurface surface;
+        uint32_t crc = 0;
+        uint8_t row[64 * 3];
+
+        gfx_surface_init(&surface, storage, width, height, width * 4U, gfx_format_xrgb8888());
+        gui_obm_draw(&surface, obms[index].id);
+        /* q34_sum: 24-bit rows, the bottom one first. */
+        for (uint32_t y = 0; y < height; y++) {
+            for (uint32_t x = 0; x < width; x++) {
+                GfxColor color = gfx_surface_read(&surface, x, height - 1U - y);
+
+                row[x * 3] = (uint8_t) GFX_COLOR_BLUE(color);
+                row[x * 3 + 1] = (uint8_t) GFX_COLOR_GREEN(color);
+                row[x * 3 + 2] = (uint8_t) GFX_COLOR_RED(color);
+            }
+            crc = crc32(crc, row, width * 3U);
+        }
+        snprintf(what, sizeof(what), "obm %s: Windows 95's pixels", obms[index].name);
+        host_expect_u32(what, crc, hex_field(line, "crc"));
+    }
+}
+
 void test_gfx_bitmap(void)
 {
     load_trace();
@@ -699,4 +774,5 @@ void test_gfx_bitmap(void)
     test_getdib();
     test_dib_blits();
     test_rows();
+    test_obm();
 }

@@ -261,8 +261,9 @@ DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName)
 
 /*
  * A program's bitmap resource, a DIB with no file header, made a bitmap of
- * the screen's depth, or a monochrome one for one bit a pixel (Q34BMP load).
- * The system's OBM_ bitmaps are not drawn yet: NULL.
+ * the screen's depth, or a monochrome one for one bit a pixel; with no
+ * instance, one of the system's OBM_ bitmaps, drawn afresh each time
+ * (Q34BMP load, gui_obm.h).
  */
 DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName)
 {
@@ -272,8 +273,11 @@ DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName)
 
     gui_gateway_enter(&call, GuiOpLoadResource);
 
-    if (hInstance != 0 &&
-        user32_resource_find(hInstance, PE_RESOURCE_BITMAP, lpBitmapName, &data)) {
+    uint32_t id = (uint32_t) (uintptr_t) lpBitmapName;
+
+    if (hInstance == 0) {
+        bitmap = (id & 0xFFFF0000U) == 0 ? user32_system_bitmap(call.context.pid, id) : 0;
+    } else if (user32_resource_find(hInstance, PE_RESOURCE_BITMAP, lpBitmapName, &data)) {
         bitmap = gdi32_bitmap_from_packed(call.context.pid,
                                           (const void *) (uintptr_t) (hInstance + data.rva));
     }

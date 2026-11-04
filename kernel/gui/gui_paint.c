@@ -246,6 +246,17 @@ static void caption_button_in(GfxSurface *surface, const GfxRect *limit, RECT re
               rect.top + glyph->y + shift);
 }
 
+void gui_paint_caption_glyph(GfxSurface *surface, RECT rect, gui_caption_glyph_t glyph, bool pushed)
+{
+    static const GuiGlyph *const glyphs[] = {&minimize_glyph, &maximize_glyph, &restore_glyph,
+                                             &close_glyph};
+    GfxRect limit = gfx_surface_bounds(surface);
+
+    if ((uint32_t) glyph < sizeof(glyphs) / sizeof(glyphs[0])) {
+        caption_button_in(surface, &limit, rect, glyphs[glyph], pushed);
+    }
+}
+
 static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, const GfxRect *limit)
 {
     GuiCaptionButtons buttons = gui_frame_caption_buttons(window->style, window->window);
@@ -924,6 +935,12 @@ static void menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x, in
             }
         }
     }
+}
+
+void gui_paint_menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                          GfxColor color)
+{
+    menu_check(surface, clip, x, y, color);
 }
 
 void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,

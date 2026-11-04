@@ -9,6 +9,7 @@
 #include "address_space.h"
 #include "bitmap.h"
 #include "gui_gdi.h"
+#include "gui_obm.h"
 #include "irq.h"
 #include "libk.h"
 #include "phys.h"
@@ -318,6 +319,31 @@ void user32_bitmap_freed(void *context, const GuiGdiObject *object, uint32_t slo
     }
     phys_release_range(store->allocator, store->range);
     memset(store, 0, sizeof(*store));
+}
+
+/* A new bitmap of the caller's with one of the system's pictures drawn in it, or 0. */
+uint32_t user32_system_bitmap(uint32_t pid, uint32_t id)
+{
+    GuiGdiBitmapInfo info;
+    GfxSurface surface;
+    bool mono;
+
+    memset(&info, 0, sizeof(info));
+    if (!gui_obm_shape(id, &info.width, &info.height, &mono)) {
+        return 0;
+    }
+    info.planes = 1;
+    info.bits = mono ? 1U : 32U;
+    info.type = mono ? 0U : GUI_BITMAP_TYPE_DEVICE;
+
+    uint32_t handle = user32_bitmap_create(pid, &info);
+
+    if (handle != 0 && user32_bitmap_surface(handle, &surface)) {
+        gui_obm_draw(&surface, id);
+        user32_bitmap_settle(handle, gfx_surface_bounds(&surface));
+    }
+
+    return handle;
 }
 
 GfxSurface *user32_dc_surface(const GuiDc *dc)

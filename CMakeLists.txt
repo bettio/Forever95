@@ -240,6 +240,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_dialog.c
         kernel/gui/gui_edge.c
         kernel/gui/gui_gdi.c
+        kernel/gui/gui_obm.c
         kernel/gui/gui_frame.c
         kernel/gui/gui_input.c
         kernel/gui/gui_keyboard.c

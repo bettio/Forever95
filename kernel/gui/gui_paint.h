@@ -156,6 +156,27 @@ void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *t
 void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                        const GuiRegion *visible);
 
+/* The glyphs a caption button can show. */
+typedef enum
+{
+    GuiCaptionMinimize,
+    GuiCaptionMaximize,
+    GuiCaptionRestore,
+    GuiCaptionClose
+} gui_caption_glyph_t;
+
+/**
+ * @brief One caption button over @p rect, raised or held down, with its glyph
+ */
+void gui_paint_caption_glyph(GfxSurface *surface, RECT rect, gui_caption_glyph_t glyph,
+                             bool pushed);
+
+/**
+ * @brief A menu item's 7x7 check mark at x, y
+ */
+void gui_paint_menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                          GfxColor color);
+
 /**
  * @brief Draw only the caption's buttons, as holding one down changes them
  */

@@ -184,6 +184,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_shape.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/bitmap.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_obm.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_bitmap.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/hash.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/font.c"
