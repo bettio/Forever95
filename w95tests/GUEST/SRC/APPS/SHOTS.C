@@ -1,0 +1,665 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by
+ * Visual C++ 2.0 for Win32 and keeps the Windows spelling of the API it calls.
+ * It is C89 and links no C runtime.
+ */
+
+/*
+ * SHOTS: Windows 95's own programs put in fixed states and photographed
+ * (PROBESH), the reference the same states on this project's system are held
+ * to pixel for pixel.
+ *
+ *   /calc     (trace SHOTSC): the Calculator at 40,40: fresh, 12+30=, its
+ *             three menus open, the scientific view, the Statistics box, the
+ *             system menu, the About box, a button's "What's This?", and an
+ *             inactive caption; it is left in the view it was found in;
+ *   /notepad  (SHOTSN): Notepad at 40,40 520x360: empty, with typed lines,
+ *             all selected, its four menus open, the Find box, word wrap, the
+ *             edit's context menu, the system menu, the save prompt, the
+ *             About box, maximized;
+ *   /extra    (SHOTSX): the Task Manager, CD Player, Volume Control and the
+ *             Registry Editor, whatever windows each shows first.
+ * A script runs one entry a tick of 500 ms. Keys go out only while the
+ * program being driven is in front ("fgmiss" otherwise), clicks only on its
+ * windows ("inmiss"). The caret blinks every 10 s while a mode runs, so that
+ * shots catch it shown, and is put back at the end. At 42 s whatever is left
+ * of the script is skipped and the program is closed, so the runner's 60 s
+ * are never reached and nothing is left running.
+ */
+
+#include "PROBEPX.H"
+#include "PROBESH.H"
+#include "W95X.H"
+
+#define SHOTS_TIMER 1
+#define SHOTS_TICK_MS 500
+#define SHOTS_DEADLINE_MS 42000
+
+typedef enum ShotsAct
+{
+    ShotsLaunch,
+    ShotsPlace,
+    ShotsSize,
+    ShotsStandard,
+    ShotsWait,
+    ShotsShot,
+    ShotsType,
+    ShotsKey,
+    ShotsChord,
+    ShotsRightClick,
+    ShotsCloseTitle,
+    ShotsOwnFront,
+    ShotsFront,
+    ShotsClose,
+    ShotsWaitExit,
+    ShotsEnd
+} ShotsAct;
+
+typedef struct ShotsEntry
+{
+    ShotsAct act;
+    const char *text;
+    const char *extra;
+    int a;
+    int b;
+} ShotsEntry;
+
+static const ShotsEntry shots_calc[] = {
+    {ShotsLaunch, "C:\\WINDOWS\\CALC.EXE", "SciCalc", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsStandard, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "C01", "fresh", 0, 0},
+    {ShotsType, "12+30=", NULL, 0, 0},
+    {ShotsShot, "C02", "sum", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShot, "C03", "edit_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsShot, "C04", "view_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsShot, "C05", "help_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "C06", "scientific", 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'S'},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "C07", "statistics", 0, 0},
+    {ShotsCloseTitle, "Statistics Box", NULL, 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, VK_SPACE},
+    {ShotsShot, "C08", "system_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "C09", "about", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsRightClick, "C", NULL, 0, 0},
+    {ShotsShot, "C10", "whats_this", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsOwnFront, NULL, NULL, 0, 0},
+    {ShotsShot, "C11", "inactive", 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsStandard, NULL, NULL, 1, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_notepad[] = {
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 520, 360},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N01", "fresh", 0, 0},
+    {ShotsType, "Hello from Windows 95\r", NULL, 0, 0},
+    {ShotsType, "The quick brown fox jumps over the lazy dog, again and again.\r", NULL, 0, 0},
+    {ShotsType, "one\rtwo\rthree\rfour\rfive\rsix\rseven\reight\rnine\rten\r", NULL, 0, 0},
+    {ShotsType, "eleven\rtwelve\rthirteen\rfourteen\rfifteen\rsixteen\rthe end", NULL, 0, 0},
+    {ShotsShot, "N02", "typed", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsShot, "N03", "select_all", 0, 0},
+    {ShotsKey, NULL, NULL, VK_END, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsShot, "N04", "file_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShot, "N05", "edit_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'S'},
+    {ShotsShot, "N06", "search_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsShot, "N07", "help_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'S'},
+    {ShotsKey, NULL, NULL, 'F', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N08", "find", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsKey, NULL, NULL, 'W', 1},
+    {ShotsShot, "N09", "word_wrap", 0, 0},
+    {ShotsRightClick, NULL, "Edit", 0, 0},
+    {ShotsShot, "N10", "context_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, VK_SPACE},
+    {ShotsShot, "N11", "system_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N12", "save_prompt", 0, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N13", "about", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, VK_SPACE},
+    {ShotsKey, NULL, NULL, 'X', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N14", "maximized", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_extra[] = {
+    {ShotsLaunch, "C:\\WINDOWS\\TASKMAN.EXE", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "X01", "taskman", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\CDPLAYER.EXE", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "X02", "cdplayer", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\SNDVOL32.EXE", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "X03", "sndvol32", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\REGEDIT.EXE", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "X04", "regedit", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry *shots_script;
+static DWORD shots_entry;
+static DWORD shots_repeat;
+static HWND shots_timer_window;
+static HWND shots_own;
+static PROCESS_INFORMATION shots_process;
+static HWND shots_subject;
+static DWORD shots_pid;
+static DWORD shots_started;
+static DWORD shots_wait_ticks;
+static UINT shots_blink;
+static int shots_scientific;
+static HWND shots_found;
+static const char *shots_find_text;
+static const char *shots_find_class;
+
+/* ---- the program being driven ------------------------------------------------- */
+
+static BOOL CALLBACK shots_find_top(HWND window, LPARAM lparam)
+{
+    DWORD pid = 0;
+    char name[32];
+
+    (void) lparam;
+    GetWindowThreadProcessId(window, &pid);
+    if (pid != shots_pid || !IsWindowVisible(window)) {
+        return TRUE;
+    }
+    name[0] = '\0';
+    GetClassNameA(window, name, sizeof(name));
+    if (shots_find_class == NULL || lstrcmpA(name, shots_find_class) == 0) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static HWND shots_top_of_subject(const char *class_name)
+{
+    shots_found = NULL;
+    shots_find_class = class_name;
+    EnumWindows(shots_find_top, 0);
+    return shots_found;
+}
+
+static BOOL CALLBACK shots_find_child(HWND window, LPARAM lparam)
+{
+    char text[32];
+    char name[32];
+
+    (void) lparam;
+    text[0] = '\0';
+    name[0] = '\0';
+    GetWindowTextA(window, text, sizeof(text));
+    GetClassNameA(window, name, sizeof(name));
+    if ((shots_find_text == NULL || lstrcmpA(text, shots_find_text) == 0) &&
+        (shots_find_class == NULL || lstrcmpA(name, shots_find_class) == 0)) {
+        shots_found = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static int shots_subject_in_front(void)
+{
+    DWORD pid = 0;
+    HWND front = GetForegroundWindow();
+
+    if (front != NULL) {
+        GetWindowThreadProcessId(front, &pid);
+    }
+    if (pid != shots_pid || shots_pid == 0) {
+        probe_start("fgmiss");
+        probe_u32("entry", shots_entry);
+        probe_end();
+        return 0;
+    }
+    return 1;
+}
+
+/* ---- input ---------------------------------------------------------------- */
+
+static void shots_vk(BYTE vk, int up)
+{
+    BYTE scan = (BYTE) MapVirtualKeyA(vk, 0);
+    DWORD flags = up ? KEYEVENTF_KEYUP : 0;
+
+    if (vk == VK_LEFT || vk == VK_RIGHT || vk == VK_UP || vk == VK_DOWN || vk == VK_HOME ||
+        vk == VK_END || vk == VK_PRIOR || vk == VK_NEXT || vk == VK_INSERT || vk == VK_DELETE) {
+        flags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    keybd_event(vk, scan, flags, 0);
+}
+
+static void shots_tap(BYTE vk)
+{
+    shots_vk(vk, 0);
+    shots_vk(vk, 1);
+}
+
+static void shots_type(const char *text)
+{
+    DWORD index;
+
+    for (index = 0; text[index] != '\0'; index++) {
+        SHORT key = VkKeyScanA(text[index]);
+        BYTE vk = (BYTE) (key & 0xFF);
+        int shift = (key & 0x100) != 0;
+
+        if (text[index] == '\r') {
+            vk = VK_RETURN;
+            shift = 0;
+        }
+        if (!shots_subject_in_front()) {
+            return;
+        }
+        if (shift) {
+            shots_vk(VK_SHIFT, 0);
+        }
+        shots_tap(vk);
+        if (shift) {
+            shots_vk(VK_SHIFT, 1);
+        }
+    }
+}
+
+static void shots_right_click(const ShotsEntry *entry)
+{
+    RECT rect;
+    POINT point;
+    DWORD pid = 0;
+    HWND under;
+
+    shots_found = NULL;
+    shots_find_text = entry->text;
+    shots_find_class = entry->extra;
+    if (shots_subject != NULL) {
+        EnumChildWindows(shots_subject, shots_find_child, 0);
+    }
+    if (shots_found == NULL) {
+        probe_start("inmiss");
+        probe_str("what", entry->text != NULL ? entry->text : entry->extra);
+        probe_end();
+        return;
+    }
+    GetWindowRect(shots_found, &rect);
+    point.x = (rect.left + rect.right) / 2;
+    point.y = (rect.top + rect.bottom) / 2;
+    under = WindowFromPoint(point);
+    if (under != NULL) {
+        GetWindowThreadProcessId(under, &pid);
+    }
+    if (pid != shots_pid) {
+        probe_start("inmiss");
+        probe_point("pt", point.x, point.y);
+        probe_end();
+        return;
+    }
+    SetCursorPos(point.x, point.y);
+    mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+}
+
+static void shots_park(void)
+{
+    SetCursorPos(GetSystemMetrics(SM_CXSCREEN) - 1, GetSystemMetrics(SM_CYSCREEN) - 1);
+}
+
+/* ---- the script --------------------------------------------------------------- */
+
+static void shots_launch(const ShotsEntry *entry)
+{
+    STARTUPINFOA startup;
+    BOOL started;
+
+    probe_zero(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    probe_zero(&shots_process, sizeof(shots_process));
+    started = CreateProcessA(entry->text, NULL, NULL, NULL, FALSE, 0, NULL, "C:\\WINDOWS",
+                             &startup, &shots_process);
+    shots_pid = started ? shots_process.dwProcessId : 0;
+    if (started) {
+        WaitForInputIdle(shots_process.hProcess, 5000);
+    }
+    shots_subject = started ? shots_top_of_subject(entry->extra) : NULL;
+    probe_start("launch");
+    probe_str("f", entry->text + 11);
+    probe_u32("ok", (DWORD) started);
+    probe_set("w", shots_subject);
+    probe_end();
+}
+
+static void shots_place(const ShotsEntry *entry)
+{
+    RECT rect;
+
+    if (shots_subject == NULL) {
+        return;
+    }
+    if (entry->act == ShotsSize) {
+        SetWindowPos(shots_subject, NULL, 0, 0, entry->a, entry->b, SWP_NOZORDER | SWP_NOMOVE);
+    } else {
+        SetWindowPos(shots_subject, NULL, entry->a, entry->b, 0, 0, SWP_NOZORDER | SWP_NOSIZE);
+    }
+    SetForegroundWindow(shots_subject);
+    GetWindowRect(shots_subject, &rect);
+    probe_start("place");
+    probe_rect("r", &rect);
+    probe_end();
+}
+
+/*
+ * The Calculator keeps its view in WIN.INI: it is shown standard first, and
+ * put back in the view it was found in at the end (S&tandard, &Scientific).
+ */
+static void shots_standard(const ShotsEntry *entry)
+{
+    RECT rect;
+
+    if (shots_subject == NULL || !shots_subject_in_front()) {
+        return;
+    }
+    GetWindowRect(shots_subject, &rect);
+    if (entry->a == 0) {
+        shots_scientific = rect.right - rect.left > 400;
+        probe_start("view");
+        probe_u32("scientific", (DWORD) shots_scientific);
+        probe_end();
+        if (shots_scientific) {
+            shots_vk(VK_MENU, 0);
+            shots_tap('V');
+            shots_vk(VK_MENU, 1);
+            shots_tap('T');
+        }
+    } else {
+        shots_vk(VK_MENU, 0);
+        shots_tap('V');
+        shots_vk(VK_MENU, 1);
+        shots_tap((BYTE) (shots_scientific ? 'S' : 'T'));
+    }
+}
+
+static BOOL CALLBACK shots_close_one(HWND window, LPARAM lparam)
+{
+    DWORD pid = 0;
+
+    (void) lparam;
+    GetWindowThreadProcessId(window, &pid);
+    if (pid == shots_pid && shots_pid != 0 && IsWindowVisible(window)) {
+        PostMessageA(window, WM_CLOSE, 0, 0);
+    }
+    return TRUE;
+}
+
+/* Every window the program shows is asked to close; shots_wait_exit() makes sure. */
+static void shots_close(void)
+{
+    EnumWindows(shots_close_one, 0);
+    shots_wait_ticks = 0;
+}
+
+/* Answers 1 when the program is gone, terminating it after 3 s. */
+static int shots_wait_exit(void)
+{
+    DWORD code = 0;
+
+    if (shots_process.hProcess == NULL) {
+        return 1;
+    }
+    if (WaitForSingleObject(shots_process.hProcess, 0) != WAIT_OBJECT_0) {
+        shots_wait_ticks++;
+        if (shots_wait_ticks < 6) {
+            return 0;
+        }
+        TerminateProcess(shots_process.hProcess, 1);
+        WaitForSingleObject(shots_process.hProcess, 2000);
+        probe_start("terminated");
+        probe_u32("entry", shots_entry);
+        probe_end();
+    }
+    GetExitCodeProcess(shots_process.hProcess, &code);
+    probe_start("exit");
+    probe_hex("code", code);
+    probe_end();
+    CloseHandle(shots_process.hProcess);
+    CloseHandle(shots_process.hThread);
+    probe_zero(&shots_process, sizeof(shots_process));
+    shots_subject = NULL;
+    shots_pid = 0;
+    return 1;
+}
+
+static void shots_finish(void)
+{
+    KillTimer(shots_timer_window, SHOTS_TIMER);
+    SetCaretBlinkTime(shots_blink);
+    probe_env("end");
+    DestroyWindow(shots_own);
+    DestroyWindow(shots_timer_window);
+}
+
+/* One entry; answers 1 when the script may go on to the next. */
+static int shots_run(const ShotsEntry *entry)
+{
+    switch (entry->act) {
+        case ShotsLaunch:
+            shots_launch(entry);
+            return 1;
+        case ShotsPlace:
+        case ShotsSize:
+            shots_place(entry);
+            return 1;
+        case ShotsStandard:
+            shots_standard(entry);
+            return 1;
+        case ShotsWait:
+            return 1;
+        case ShotsShot:
+            shots_park();
+            probe_start("state");
+            probe_str("f", entry->text);
+            probe_str("what", entry->extra);
+            probe_end();
+            probe_shot(entry->text, shots_pid);
+            return 1;
+        case ShotsType:
+            shots_type(entry->text);
+            return 1;
+        case ShotsKey:
+            if (shots_subject_in_front()) {
+                shots_tap((BYTE) entry->a);
+            }
+            shots_repeat++;
+            if (shots_repeat < (DWORD) entry->b) {
+                return 0;
+            }
+            shots_repeat = 0;
+            return 1;
+        case ShotsChord:
+            if (shots_subject_in_front()) {
+                shots_vk((BYTE) entry->a, 0);
+                shots_tap((BYTE) entry->b);
+                shots_vk((BYTE) entry->a, 1);
+            }
+            return 1;
+        case ShotsRightClick:
+            shots_right_click(entry);
+            return 1;
+        case ShotsCloseTitle: {
+            HWND window = FindWindowA(NULL, entry->text);
+
+            probe_start("closetitle");
+            probe_set("w", window);
+            probe_end();
+            if (window != NULL) {
+                PostMessageA(window, WM_CLOSE, 0, 0);
+            }
+            return 1;
+        }
+        case ShotsOwnFront:
+            SetForegroundWindow(shots_own);
+            return 1;
+        case ShotsFront:
+            if (shots_subject != NULL) {
+                SetForegroundWindow(shots_subject);
+            }
+            return 1;
+        case ShotsClose:
+            shots_close();
+            return 1;
+        case ShotsWaitExit:
+            return shots_wait_exit();
+        case ShotsEnd:
+        default:
+            shots_finish();
+            return 0;
+    }
+}
+
+static void shots_tick(void)
+{
+    const ShotsEntry *entry = &shots_script[shots_entry];
+
+    if (entry->act == ShotsEnd) {
+        shots_run(entry);
+        return;
+    }
+    if (GetTickCount() - shots_started > SHOTS_DEADLINE_MS && entry->act != ShotsWaitExit) {
+        /* Out of time: skip to closing whatever runs. */
+        probe_start("deadline");
+        probe_u32("entry", shots_entry);
+        probe_end();
+        shots_close();
+        while (shots_script[shots_entry].act != ShotsEnd) {
+            shots_entry++;
+        }
+        while (!shots_wait_exit()) {
+            Sleep(SHOTS_TICK_MS);
+        }
+        return;
+    }
+    if (shots_run(entry)) {
+        shots_entry++;
+    }
+}
+
+/* ---- program -------------------------------------------------------------------- */
+
+static LRESULT CALLBACK shots_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_TIMER && wparam == SHOTS_TIMER) {
+        shots_tick();
+        return 0;
+    }
+    if (message == WM_DESTROY && window == shots_timer_window) {
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+void w95t_entry(void)
+{
+    WNDCLASSA wc;
+    MSG message;
+    const char *id = "SHOTSC";
+    HINSTANCE instance = GetModuleHandleA(NULL);
+
+    probe_no_fault_box();
+    shots_script = shots_calc;
+    if (probe_has_argument("/notepad")) {
+        id = "SHOTSN";
+        shots_script = shots_notepad;
+    } else if (probe_has_argument("/extra")) {
+        id = "SHOTSX";
+        shots_script = shots_extra;
+    }
+    probe_begin(id);
+    probe_env("start");
+    shots_blink = GetCaretBlinkTime();
+    SetCaretBlinkTime(10000);
+    shots_park();
+
+    probe_zero(&wc, sizeof(wc));
+    wc.lpfnWndProc = shots_proc;
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH) (COLOR_WINDOW + 1);
+    wc.lpszClassName = "W95T_SHOTS";
+    RegisterClassA(&wc);
+    shots_timer_window = CreateWindowExA(0, "W95T_SHOTS", "SHOTS", WS_POPUP, 0, 0, 1, 1, NULL, NULL,
+                                         instance, NULL);
+    shots_own = CreateWindowExA(WS_EX_TOOLWINDOW, "W95T_SHOTS", "", WS_POPUP | WS_BORDER |
+                                WS_VISIBLE, 600, 440, 30, 30, NULL, NULL, instance, NULL);
+    shots_started = GetTickCount();
+    SetTimer(shots_timer_window, SHOTS_TIMER, SHOTS_TICK_MS, NULL);
+    while (GetMessageA(&message, NULL, 0, 0)) {
+        TranslateMessage(&message);
+        DispatchMessageA(&message);
+    }
+    probe_check(shots_process.hProcess == NULL, "closed");
+    probe_finish();
+}
