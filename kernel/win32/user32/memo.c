@@ -314,7 +314,9 @@ static void place_caret(uint32_t hwnd)
         x = MEMO_CARET_PARKED;
         y = MEMO_CARET_PARKED;
     } else if (x > rect.right - width) {
-        /* It is kept inside the format rect (Q22MEMO cright_eol: at 269 for a line ending at 270).
+        /*
+         * It is kept inside the format rect (Q22MEMO cright_eol: at 269 for a
+         * line ending at 270).
          */
         x = rect.right - width;
     }

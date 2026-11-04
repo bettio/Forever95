@@ -5980,6 +5980,8 @@ static const StatusCheck gui_about_checks[] = {
     {"gui_about_icon", APP_GUI_ABOUT_ICON},
     {"gui_about_help_quiet", APP_GUI_ABOUT_HELP_QUIET},
     {"gui_about_help_shown", APP_GUI_ABOUT_HELP_SHOWN},
+    {"gui_about_prefix", APP_GUI_ABOUT_PREFIX},
+    {"gui_about_widest", APP_GUI_ABOUT_WIDEST},
 };
 
 #define GUI_ABOUT_CHECKS_LEN (sizeof(gui_about_checks) / sizeof(gui_about_checks[0]))

@@ -16,3 +16,4 @@ GetWindowRect@8
 GetDC@4
 ReleaseDC@8
 WinHelpA@16
+SendMessageA@16

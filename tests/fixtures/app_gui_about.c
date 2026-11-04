@@ -16,6 +16,10 @@
  * over several lines: the owner's timer, which the box's loop dispatches,
  * measures the box's text control while it is up, reads its last line's
  * pixels for ink and its icon's middle and corner, and then answers it.
+ * A message box shows its text's ampersands as they are, with no mnemonic
+ * underlined, and a text too long for one line is broken at Windows 95's
+ * widest line: the box made for the longest text SHOTSU showed has the very
+ * rectangle Windows 95 gave it.
  * With no help engine, WinHelpA closes and places its help quietly and
  * TRUE, and for a command that would show something puts up a box over the
  * caller instead, TRUE once it is answered. One
@@ -41,6 +45,7 @@ typedef struct
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
+#define MB_OK 0x0000U
 #define MB_OKCANCEL 0x0001U
 #define MB_YESNO 0x0004U
 #define IDCANCEL 2
@@ -55,6 +60,9 @@ typedef struct
 #define MESSAGE_BOX_TEXT_ID 0xFFFF
 #define LONG_TEXT_TIMER 1U
 #define HELP_TIMER 2U
+#define PREFIX_TIMER 3U
+#define WIDEST_TIMER 4U
+#define WM_GETFONT 0x0031U
 #define HELP_QUIT 0x0002U
 #define HELP_CONTENTS 0x0003U
 #define HELP_SETWINPOS 0x0203U
@@ -68,6 +76,15 @@ typedef struct
 #define ICON_LEFT 11
 #define ICON_TOP 11
 #define ICON_SIZE 32
+/*
+ * Where Windows 95 put the box for SHOTSU's longest text, the fifth of its
+ * boxes (SHOTSU shotw f=U0E): 393 by 113, its lines broken at the widest a
+ * box's text may be.
+ */
+#define WIDEST_LEFT 126
+#define WIDEST_TOP 205
+#define WIDEST_RIGHT 519
+#define WIDEST_BOTTOM 318
 
 typedef struct
 {
@@ -76,6 +93,12 @@ typedef struct
     long right;
     long bottom;
 } RECT;
+
+typedef struct
+{
+    long cx;
+    long cy;
+} SIZE;
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -105,6 +128,11 @@ __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *h);
+__declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char *lpString, int c,
+                                                         SIZE *psizl);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
 __declspec(dllimport) int __stdcall WinHelpA(void *hWndMain, const char *lpszHelp,
                                              unsigned int uCommand, unsigned long dwData);
 __declspec(dllimport) int __stdcall ShellAboutA(void *hWnd, const char *szApp,
@@ -115,10 +143,19 @@ static const char long_text[] =
     "own messages often are: the box has to lay it out over several lines of its own and "
     "show all of it, the last words included, rather than leave its text control empty.";
 
+/* SHOTSU's longest message box text (w95tests/GUEST/SRC/APPS/SHOTSU.C). */
+static const char widest_text[] =
+    "This message is long enough to be broken over several lines by the message box, "
+    "which chooses where each line ends and how wide the box becomes.";
+
+static const char ampersands[] = "&&&&";
+
 static volatile unsigned long long_text_height;
 static volatile unsigned long long_text_last_ink;
 static volatile int icon_drawn;
 static volatile int help_box_up;
+static volatile int ampersands_drawn;
+static volatile int widest_placed;
 
 /* The icon's middle is drawn and its corner shows the box through it. */
 static int icon_shown(void *box)
@@ -159,6 +196,49 @@ static unsigned long last_line_ink(void *text, long width, long height)
     return ink;
 }
 
+/*
+ * Whether all four ampersands are drawn: shown as they are, the last one's
+ * ink lies past the first three's extent in the text's font, while read as
+ * mnemonic prefixes they would be two ampersands and end before it.
+ */
+static int ampersands_shown(void *text)
+{
+    void *font = (void *) SendMessageA(text, WM_GETFONT, 0, 0);
+    void *hdc = GetDC(text);
+    SIZE three;
+    RECT rect;
+    long last = -1;
+    long x;
+    long y;
+
+    if (hdc == 0) {
+        return 0;
+    }
+    SelectObject(hdc, font);
+    if (GetWindowRect(text, &rect) == 0 || GetTextExtentPoint32A(hdc, ampersands, 3, &three) == 0) {
+        ReleaseDC(text, hdc);
+        return 0;
+    }
+    for (y = 0; y < rect.bottom - rect.top; y++) {
+        for (x = last + 1; x < rect.right - rect.left; x++) {
+            if (GetPixel(hdc, (int) x, (int) y) != FACE_COLOR) {
+                last = x;
+            }
+        }
+    }
+    ReleaseDC(text, hdc);
+
+    return last >= three.cx;
+}
+
+static int widest_box(void *box)
+{
+    RECT rect;
+
+    return GetWindowRect(box, &rect) != 0 && rect.left == WIDEST_LEFT &&
+           rect.top == WIDEST_TOP && rect.right == WIDEST_RIGHT && rect.bottom == WIDEST_BOTTOM;
+}
+
 static void press(unsigned char vk, unsigned char scan)
 {
     keybd_event(vk, scan, 0, 0);
@@ -180,6 +260,22 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
                 last_line_ink(text, rect.right - rect.left, rect.bottom - rect.top);
         }
         icon_drawn = icon_shown(box);
+        press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
+    if (message == WM_TIMER && wparam == PREFIX_TIMER) {
+        void *text = GetDlgItem(GetActiveWindow(), MESSAGE_BOX_TEXT_ID);
+
+        KillTimer(hwnd, PREFIX_TIMER);
+        ampersands_drawn = text != 0 && ampersands_shown(text);
+        press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
+    if (message == WM_TIMER && wparam == WIDEST_TIMER) {
+        KillTimer(hwnd, WIDEST_TIMER);
+        widest_placed = widest_box(GetActiveWindow());
         press(VK_RETURN, SCAN_RETURN);
         return 0;
     }
@@ -243,6 +339,16 @@ void mainCRTStartup(void)
             if (icon_drawn) {
                 bits |= APP_GUI_ABOUT_ICON;
             }
+        }
+
+        SetTimer(window, PREFIX_TIMER, 10, 0);
+        if (MessageBoxA(window, ampersands, "Prefix", MB_OK) == 1 && ampersands_drawn) {
+            bits |= APP_GUI_ABOUT_PREFIX;
+        }
+
+        SetTimer(window, WIDEST_TIMER, 10, 0);
+        if (MessageBoxA(window, widest_text, "Box 5", MB_OK) == 1 && widest_placed) {
+            bits |= APP_GUI_ABOUT_WIDEST;
         }
 
         if (WinHelpA(window, "FIXTURE.HLP", HELP_QUIT, 0) == 1 &&

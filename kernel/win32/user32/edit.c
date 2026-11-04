@@ -528,7 +528,9 @@ static uint32_t on_get_rect(uint32_t hwnd, uint32_t lparam)
 
 /*
  * The character boundary nearest to @p x: a click past the middle of a
- * character's advance goes after it (Q16EDIT, click).
+ * character's advance goes after it (Q16EDIT, click). A click on the middle
+ * pixel of an odd advance stays before it, as Wine's EDIT_CharFromPos has it;
+ * PROVISIONAL: no measured click falls there.
  */
 static uint32_t index_at(const GuiWindow *window, int32_t x)
 {
