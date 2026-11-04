@@ -1991,7 +1991,7 @@ void user32_release_process(uint32_t pid)
     user32_saved_bits_release(pid);
     gui_dc_release_owner(&state->dcs, pid);
     gui_defers_release(&state->defers, pid);
-    gui_gdi_release_owner(&state->gdi, pid, user32_bitmap_freed, NULL);
+    gui_gdi_release_owner(&state->gdi, pid, user32_gdi_freed, NULL);
     gui_resources_release_owner(&state->resources, pid);
     gui_menu_release_owner(&state->menus, pid);
     user32_memo_release_owner(pid);
@@ -2017,7 +2017,7 @@ uint32_t user32_live_objects(void)
            gui_resources_live(&state->resources) + gui_menu_live(&state->menus) +
            user32_live_queues() + user32_memo_live() + user32_listbox_live() + user32_combo_live() +
            user32_saved_bits_live() + gui_props_count(&state->props) +
-           gui_defers_live(&state->defers);
+           gui_defers_live(&state->defers) + user32_regions_held();
 }
 
 /*

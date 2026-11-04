@@ -1,0 +1,15 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateRectRgn@16
+CreateRectRgnIndirect@4
+CreateEllipticRgn@16
+CombineRgn@16
+GetRgnBox@8
+GetRegionData@12
+PtInRegion@12
+RectInRegion@8
+EqualRgn@8
+OffsetRgn@12
+SetRectRgn@20
+DeleteObject@4
+GetObjectType@4

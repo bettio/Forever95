@@ -214,7 +214,18 @@ _Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
     X(ExtTextOutA)                                                                                 \
     X(SetTextAlign)                                                                                \
     X(GetCurrentPositionEx)                                                                        \
-    X(EnumFontFamiliesA)
+    X(EnumFontFamiliesA)                                                                           \
+    X(CreateRectRgn)                                                                               \
+    X(CreateRectRgnIndirect)                                                                       \
+    X(CreateEllipticRgn)                                                                           \
+    X(CombineRgn)                                                                                  \
+    X(GetRgnBox)                                                                                   \
+    X(GetRegionData)                                                                               \
+    X(PtInRegion)                                                                                  \
+    X(RectInRegion)                                                                                \
+    X(EqualRgn)                                                                                    \
+    X(OffsetRgn)                                                                                   \
+    X(SetRectRgn)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -314,6 +325,19 @@ BOOL WINAPI g32_ExtTextOutA(DWORD hdc, LONG X, LONG Y, DWORD fuOptions, const RE
                             const char *lpString, DWORD cbCount, const LONG *lpDx);
 DWORD WINAPI g32_SetTextAlign(DWORD hdc, DWORD fMode);
 BOOL WINAPI g32_GetCurrentPositionEx(DWORD hdc, POINT *lpPoint);
+DWORD WINAPI g32_CreateRectRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect);
+DWORD WINAPI g32_CreateRectRgnIndirect(const RECT *lprc);
+DWORD WINAPI g32_CreateEllipticRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                                   LONG nBottomRect);
+LONG WINAPI g32_CombineRgn(DWORD hrgnDest, DWORD hrgnSrc1, DWORD hrgnSrc2, LONG fnCombineMode);
+LONG WINAPI g32_GetRgnBox(DWORD hrgn, RECT *lprc);
+DWORD WINAPI g32_GetRegionData(DWORD hrgn, DWORD dwCount, void *lpRgnData);
+BOOL WINAPI g32_PtInRegion(DWORD hrgn, LONG X, LONG Y);
+BOOL WINAPI g32_RectInRegion(DWORD hrgn, const RECT *lprc);
+BOOL WINAPI g32_EqualRgn(DWORD hSrcRgn1, DWORD hSrcRgn2);
+LONG WINAPI g32_OffsetRgn(DWORD hrgn, LONG nXOffset, LONG nYOffset);
+BOOL WINAPI g32_SetRectRgn(DWORD hrgn, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                           LONG nBottomRect);
 LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
                                   LONG lParam);
 

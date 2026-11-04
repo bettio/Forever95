@@ -256,6 +256,8 @@ static uint32_t pool_type(gui_gdi_kind_t kind)
         return GUI_OBJECT_PALETTE;
     case GuiGdiFont:
         return GUI_OBJECT_FONT;
+    case GuiGdiRegion:
+        return GUI_OBJECT_REGION;
     default:
         return GUI_OBJECT_BRUSH;
     }
@@ -377,6 +379,13 @@ uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint
     GuiGdiObject model = {.kind = GuiGdiPalette, .visible = true};
 
     model.colors = colors;
+
+    return create(objects, owner_pid, &model);
+}
+
+uint32_t gui_gdi_create_region(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t region)
+{
+    GuiGdiObject model = {.kind = GuiGdiRegion, .visible = true, .region = region};
 
     return create(objects, owner_pid, &model);
 }
@@ -516,6 +525,8 @@ uint32_t gui_gdi_object_type(const GuiGdiObjects *objects, uint32_t handle)
         return GUI_OBJ_BITMAP;
     case GuiGdiPalette:
         return GUI_OBJ_PAL;
+    case GuiGdiRegion:
+        return GUI_OBJ_REGION;
     default:
         return 0;
     }

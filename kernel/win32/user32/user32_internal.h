@@ -27,6 +27,7 @@ extern "C" {
 #include "gui_prop.h"
 #include "gui_queue.h"
 #include "gui_resource.h"
+#include "gui_rgn.h"
 #include "gui_window.h"
 #include "phys.h"
 #include "resource.h"
@@ -400,8 +401,34 @@ uint32_t user32_system_bitmap(uint32_t pid, uint32_t id);
 /* Read-write memory for a DIB section's bits, in the caller's own address space. */
 bool user32_bitmap_section_memory(uint32_t size, uint32_t *address_out);
 
-/* Told of every GDI object freed; @p context is the deleting process's pid, or NULL. */
+/* A bitmap object freed (user32_gdi_freed's part for bitmaps). */
 void user32_bitmap_freed(void *context, const GuiGdiObject *object, uint32_t slot);
+
+/* Told of every GDI object freed; @p context is the deleting process's pid, or NULL. */
+void user32_gdi_freed(void *context, const GuiGdiObject *object, uint32_t slot);
+
+/*
+ * The rectangles of the regions the window system keeps (region.c), each
+ * named by a number user32_region_new gives, 0 being none. Combining and
+ * copying grow a region as they need, and answer false only past
+ * PROVISIONAL limits or when memory runs out.
+ */
+void user32_region_init(PhysAllocator *allocator);
+uint32_t user32_region_new(void);
+void user32_region_free(uint32_t region);
+GuiRgn *user32_region(uint32_t region);
+uint32_t user32_regions_held(void);
+bool user32_region_set_rect(uint32_t region, RECT rect);
+bool user32_region_set_ellipse(uint32_t region, RECT box);
+
+/* CombineRgn's work; @p out may be @p a or @p b, and @p b is not read for GUI_RGN_COPY. */
+bool user32_region_combine(uint32_t out, uint32_t a, uint32_t b, uint32_t mode);
+
+/* A region combined with one rectangle in place. */
+bool user32_region_combine_rect(uint32_t region, RECT rect, uint32_t mode);
+
+bool user32_region_copy_rgn(uint32_t region, const GuiRgn *source);
+void user32_region_offset(uint32_t region, int32_t dx, int32_t dy);
 
 /*
  * Where a DC draws: the screen, or a memory DC's bitmap. The pair around a

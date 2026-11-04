@@ -100,7 +100,18 @@ extern "C" {
     X(ExtTextOutA, 32)                                                                             \
     X(SetTextAlign, 8)                                                                             \
     X(GetCurrentPositionEx, 8)                                                                     \
-    X(EnumFontFamiliesA, 16)
+    X(EnumFontFamiliesA, 16)                                                                       \
+    X(CreateRectRgn, 16)                                                                           \
+    X(CreateRectRgnIndirect, 4)                                                                    \
+    X(CreateEllipticRgn, 16)                                                                       \
+    X(CombineRgn, 16)                                                                              \
+    X(GetRgnBox, 8)                                                                                \
+    X(GetRegionData, 12)                                                                           \
+    X(PtInRegion, 12)                                                                              \
+    X(RectInRegion, 8)                                                                             \
+    X(EqualRgn, 8)                                                                                 \
+    X(OffsetRgn, 12)                                                                               \
+    X(SetRectRgn, 20)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

@@ -800,6 +800,19 @@
 #define APP_GUI_BITMAPS_STACK_BALANCE 0x0200
 
 /*
+ * The gui.regions test (F3): region objects made, read back, combined,
+ * tested, moved and deleted as Windows 95 does them (Q36RGN), a region far
+ * past a few rectangles, and the stack balanced across every call.
+ */
+#define APP_GUI_REGIONS_CREATE 0x0001
+#define APP_GUI_REGIONS_DATA 0x0002
+#define APP_GUI_REGIONS_COMBINE 0x0004
+#define APP_GUI_REGIONS_TESTS 0x0008
+#define APP_GUI_REGIONS_LARGE 0x0010
+#define APP_GUI_REGIONS_OBJECTS 0x0020
+#define APP_GUI_REGIONS_STACK_BALANCE 0x0040
+
+/*
  * The gui.fonts test (F2): fonts made, measured, mapped, drawn, aligned,
  * enumerated, deleted and stocked as Windows 95 does them (Q35FONT), with the
  * stack balanced across every call.

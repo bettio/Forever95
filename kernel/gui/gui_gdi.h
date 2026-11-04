@@ -40,6 +40,7 @@ extern "C" {
 #define GUI_OBJECT_BITMAP 5U
 #define GUI_OBJECT_PALETTE 6U
 #define GUI_OBJECT_FONT 7U
+#define GUI_OBJECT_REGION 8U
 
 /* GetObjectType's answers (Q34BMP caps, default, limits). */
 #define GUI_OBJ_PEN 1U
@@ -48,6 +49,7 @@ extern "C" {
 #define GUI_OBJ_PAL 5U
 #define GUI_OBJ_FONT 6U
 #define GUI_OBJ_BITMAP 7U
+#define GUI_OBJ_REGION 8U
 #define GUI_OBJ_MEMDC 10U
 
 /* GetStockObject's indexes this module knows, and their handles. */
@@ -116,7 +118,9 @@ typedef enum
     /* Stock object 9: a handle a program can hold, nothing more. */
     GuiGdiOther,
     GuiGdiBitmap,
-    GuiGdiPalette
+    GuiGdiPalette,
+    /* A region: its rectangles are kept by the window system, as a bitmap's pixels are. */
+    GuiGdiRegion
 } gui_gdi_kind_t;
 
 /* A brush's LOGBRUSH style. */
@@ -181,6 +185,8 @@ typedef struct GuiGdiObject
     int32_t origin_y;
     /* A created font's LOGFONTA, as the program gave it. */
     uint8_t logfont[GUI_LOGFONT_SIZE];
+    /* A region's rectangles, by the window system's name for them. */
+    uint32_t region;
 } GuiGdiObject;
 
 typedef struct GuiGdiObjects
@@ -257,6 +263,11 @@ uint32_t gui_gdi_create_bitmap(GuiGdiObjects *objects, uint32_t owner_pid,
  * @brief A new palette of @p colors entries (the static ones, here)
  */
 uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t colors);
+
+/**
+ * @brief A region object whose rectangles the window system keeps as @p region; 0 when full
+ */
+uint32_t gui_gdi_create_region(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t region);
 
 /**
  * @brief A font made from a LOGFONTA, which is kept as it was given

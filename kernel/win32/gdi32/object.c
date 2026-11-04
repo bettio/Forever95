@@ -178,7 +178,7 @@ DWORD WINAPI g32_DeleteObject(DWORD hObject)
     User32Desktop *state = user32_desktop();
     uint32_t deleting = call.context.pid;
     BOOL deleted = gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject),
-                                  user32_bitmap_freed, &deleting)
+                                  user32_gdi_freed, &deleting)
                        ? TRUE
                        : FALSE;
 
@@ -425,7 +425,7 @@ DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp)
         if (bitmap != 0 && brush == 0) {
             uint32_t deleting = call.context.pid;
 
-            gui_gdi_delete(&user32_desktop()->gdi, bitmap, false, user32_bitmap_freed, &deleting);
+            gui_gdi_delete(&user32_desktop()->gdi, bitmap, false, user32_gdi_freed, &deleting);
         }
     }
 

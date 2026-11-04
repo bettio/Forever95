@@ -171,6 +171,29 @@ static void test_dc_defaults(void)
                 !gui_dc_selects(&dcs, gui_gdi_stock(GUI_STOCK_BLACK_PEN)));
 }
 
+/*
+ * A region is an object of its own kind, OBJ_REGION, naming the rectangles
+ * the window system keeps for it; GetObjectA describes nothing of it.
+ */
+static void test_region_objects(void)
+{
+    uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
+    GuiGdiObject object;
+
+    gui_gdi_init(&objects);
+
+    uint32_t region = gui_gdi_create_region(&objects, PID, 7);
+
+    host_expect("a region is made", region != 0);
+    host_expect_u32("  OBJ_REGION", gui_gdi_object_type(&objects, region), GUI_OBJ_REGION);
+    host_expect("  naming its rectangles", gui_gdi_find(&objects, region, &object) &&
+                                               object.kind == GuiGdiRegion && object.region == 7);
+    host_expect_u32("  GetObjectA says nothing of it", gui_gdi_describe(&objects, region, out), 0);
+    host_expect("  and it is deleted as any object",
+                gui_gdi_delete(&objects, region, false, NULL, NULL) &&
+                    !gui_gdi_find(&objects, region, &object));
+}
+
 static uint32_t read_u32(const uint8_t *bytes, uint32_t offset)
 {
     return (uint32_t) bytes[offset] | ((uint32_t) bytes[offset + 1] << 8) |
@@ -459,6 +482,7 @@ void test_gui_gdi(void)
     test_delete();
     test_owner_and_reuse();
     test_dc_defaults();
+    test_region_objects();
     test_describe();
     test_stock_fonts();
     test_bitmaps();
