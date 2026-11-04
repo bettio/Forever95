@@ -298,6 +298,14 @@ not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as
 the standard toolbar images, appear in Q49CCB as CRCs only.
 
+The traces of the older probes, Q01CREAT to Q33COMBO, were recorded first on the
+earlier screens, 8 bits a pixel for Q01–Q21 and 16 colours for Q22–Q33, each with
+a taskbar 28 pixels high. They have since been replaced by the second run's, made
+on the true-colour screen with Program Manager as the shell, so that every trace
+here describes the same machine; Q09EXPOS's comes from the first run, since the
+second caught a race between the processes it starts. Their binaries are
+unchanged. The older traces remain in this repository's history.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE
