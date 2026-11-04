@@ -223,6 +223,18 @@ static unsigned long check_combine(void)
     held = held && answer == SIMPLEREGION && box_is(a, SIMPLEREGION, 0, 0, 15, 10);
     CALL(answer = CombineRgn(out, a, 0, RGN_AND));
     held = held && answer == 0;
+
+    /*
+     * Into one of its own sources again, with more rectangles than a region
+     * holds in place: whatever room the work took is given back, which the
+     * end of the process counts.
+     */
+    void *ellipse;
+
+    CALL(ellipse = CreateEllipticRgn(0, 0, 40, 30));
+    CALL(answer = CombineRgn(ellipse, ellipse, b, RGN_OR));
+    held = held && answer == COMPLEXREGION && read_rects(ellipse) > 4;
+    CALL(DeleteObject(ellipse));
     CALL(answer = CombineRgn(out, a, b, 0));
     held = held && answer == 0;
 

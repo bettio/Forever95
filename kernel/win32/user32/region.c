@@ -39,9 +39,6 @@ typedef struct RegionBody
 
 static RegionBody bodies[REGION_BODIES];
 
-/* Where a combination into one of its own sources is built first. */
-static RegionBody scratch;
-
 static PhysAllocator *pages;
 
 static void unpage(RegionBody *body)
@@ -57,8 +54,6 @@ static void unpage(RegionBody *body)
 void user32_region_init(PhysAllocator *allocator)
 {
     pages = allocator;
-    unpage(&scratch);
-    scratch.held = true;
 }
 
 static RegionBody *body_of(uint32_t region)
@@ -162,6 +157,22 @@ static bool combine_into(RegionBody *out, const GuiRgn *a, const GuiRgn *b, uint
     return true;
 }
 
+/*
+ * A combination into one of its own sources is built in a region of its
+ * own first, which gives back whatever room it took once the result is
+ * copied over: nothing is kept between calls.
+ */
+static bool combine_through(RegionBody *into, const GuiRgn *a, const GuiRgn *b, uint32_t mode)
+{
+    uint32_t spare = user32_region_new();
+    RegionBody *body = body_of(spare);
+    bool done = body != NULL && combine_into(body, a, b, mode) && copy_into(into, &body->rgn);
+
+    user32_region_free(spare);
+
+    return done;
+}
+
 bool user32_region_set_rect(uint32_t region, RECT rect)
 {
     RegionBody *body = body_of(region);
@@ -193,7 +204,7 @@ bool user32_region_combine(uint32_t out, uint32_t a, uint32_t b, uint32_t mode)
         return combine_into(into, &first->rgn, &second->rgn, mode);
     }
 
-    return combine_into(&scratch, &first->rgn, &second->rgn, mode) && copy_into(into, &scratch.rgn);
+    return combine_through(into, &first->rgn, &second->rgn, mode);
 }
 
 bool user32_region_combine_rect(uint32_t region, RECT rect, uint32_t mode)
@@ -209,7 +220,7 @@ bool user32_region_combine_rect(uint32_t region, RECT rect, uint32_t mode)
     gui_rgn_init(&shape, one, 1);
     gui_rgn_set_rect(&shape, rect);
 
-    return combine_into(&scratch, &body->rgn, &shape, mode) && copy_into(body, &scratch.rgn);
+    return combine_through(body, &body->rgn, &shape, mode);
 }
 
 bool user32_region_copy_rgn(uint32_t region, const GuiRgn *source)
