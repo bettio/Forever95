@@ -1,0 +1,76 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * SHOTSU's icon, the menu its framed window shows open, and the dialog that
+ * holds one of every USER32 control. No header is included, so styles are
+ * numbers; CONTROL adds WS_CHILD | WS_VISIBLE, and FONT adds DS_SETFONT. The
+ * dialog is DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU; each control's
+ * style is its kind plus WS_TABSTOP, WS_GROUP, WS_BORDER, WS_VSCROLL or
+ * WS_DISABLED where it shows them.
+ */
+
+SHOTSUI ICON "SRC\\APPS\\SHOTSU.ICO"
+
+SHOTSUM MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New", 201
+        MENUITEM "&Open...\tCtrl+O", 202
+        MENUITEM SEPARATOR
+        MENUITEM "&Checked", 203, CHECKED
+        MENUITEM "&Grayed", 204, GRAYED
+        POPUP "Sub&menu"
+        BEGIN
+            MENUITEM "&One", 205
+            MENUITEM "&Two", 206
+        END
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", 207
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z", 208
+    END
+    MENUITEM "&Help", 209
+END
+
+SHOTSUD DIALOG 0, 0, 316, 196
+STYLE 0x80C80080
+CAPTION "Controls"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "&Normal", 100, "Button", 0x00010000, 8, 8, 50, 14
+    CONTROL "&Default", 101, "Button", 0x00010001, 62, 8, 50, 14
+    CONTROL "Disabled", 102, "Button", 0x08010000, 116, 8, 50, 14
+    CONTROL "&Check", 110, "Button", 0x00010003, 8, 30, 50, 10
+    CONTROL "Checked", 111, "Button", 0x00010003, 8, 42, 50, 10
+    CONTROL "Three", 112, "Button", 0x00010006, 8, 54, 50, 10
+    CONTROL "Off", 113, "Button", 0x08010003, 8, 66, 50, 10
+    CONTROL "Group", 119, "Button", 0x00000007, 62, 26, 70, 54
+    CONTROL "Radio &1", 120, "Button", 0x00030009, 68, 38, 56, 10
+    CONTROL "Radio 2", 121, "Button", 0x00000009, 68, 50, 56, 10
+    CONTROL "Radio 3", 122, "Button", 0x08000009, 68, 62, 56, 10
+    CONTROL "Left text", 115, "Static", 0x00020000, 140, 28, 50, 8
+    CONTROL "Center", 116, "Static", 0x00020001, 140, 40, 50, 8
+    CONTROL "Right", 117, "Static", 0x00020002, 140, 52, 50, 8
+    CONTROL "", 130, "Edit", 0x00810080, 8, 84, 80, 12
+    CONTROL "", 131, "Edit", 0x00810880, 8, 100, 80, 12
+    CONTROL "", 132, "Edit", 0x08810080, 8, 116, 80, 12
+    CONTROL "", 133, "Edit", 0x008100A0, 8, 132, 80, 12
+    CONTROL "", 140, "ListBox", 0x00A10001, 96, 84, 60, 60
+    CONTROL "", 150, "ComboBox", 0x00210003, 166, 84, 70, 60
+    CONTROL "", 151, "ComboBox", 0x00210002, 166, 100, 70, 60
+    CONTROL "", 152, "ComboBox", 0x00010001, 244, 84, 64, 50
+    CONTROL "", 160, "ScrollBar", 0x00000000, 8, 152, 120, 10
+    CONTROL "", 161, "ScrollBar", 0x00000001, 296, 8, 10, 70
+    CONTROL "", 170, "Static", 0x00000010, 140, 66, 150, 2
+    CONTROL "", 171, "Static", 0x00000007, 200, 26, 20, 20
+    CONTROL "", 172, "Static", 0x00000005, 228, 26, 20, 20
+    CONTROL "", 173, "Static", 0x00000009, 256, 26, 20, 20
+    CONTROL "SHOTSUI", 174, "Static", 0x00000003, 136, 152, 21, 20
+    CONTROL "OK", 1, "Button", 0x00010001, 196, 176, 50, 14
+    CONTROL "Cancel", 2, "Button", 0x00010000, 258, 176, 50, 14
+END
