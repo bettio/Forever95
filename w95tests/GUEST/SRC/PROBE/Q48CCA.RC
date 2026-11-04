@@ -1,0 +1,23 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q48CCA's menu and the strings MenuHelp shows for its items in the status
+ * bar's simple mode.
+ */
+
+Q48MENU MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&One", 401
+        MENUITEM "&Two", 402
+    END
+END
+
+STRINGTABLE
+BEGIN
+    401, "First item help"
+    402, "Second item help"
+END
