@@ -37,6 +37,7 @@ typedef struct Dib
     uint32_t bits;
     uint32_t stride;
     uint32_t colors;
+    gfx_fields_t fields;
     /* Where the colour table ends, which is where a packed DIB's bits start. */
     uint32_t header_bytes;
     GfxColor table[GFX_DIB_TABLE_MAX];
@@ -69,15 +70,43 @@ static bool is_mono(const GuiGdiBitmapInfo *info)
 /* The table a DDB's indexes name: black and white, the VGA colours, or the 3-3-2 cube. */
 static GfxRowFormat ddb_format(const GuiGdiBitmapInfo *info, GfxColor table[GFX_DIB_TABLE_MAX])
 {
-    GfxRowFormat format = {depth_of(info), table, gfx_dib_default_table(depth_of(info), table)};
+    GfxRowFormat format = {depth_of(info), table, gfx_dib_default_table(depth_of(info), table),
+                           GfxFieldsNone};
 
     return format;
 }
 
 /*
- * A DIB's header and colour table: BI_RGB only, and with DIB_PAL_COLORS
- * every entry is an index into the DC's palette, the default palette's
- * twenty colours here (Q34BMP palcol).
+ * The masks after a BI_BITFIELDS header, if they are ones Windows 95 takes:
+ * 5-6-5 or 5-5-5 at 16 bits, 8-8-8 at 32; blue highest is refused (Q52BMP2
+ * fields, bgr).
+ */
+static bool dib_fields(const void *info, uint32_t header_size, uint32_t bits,
+                       gfx_fields_t *fields_out)
+{
+    uint32_t masks[3];
+
+    if (!process_copy_in(masks, (const uint8_t *) info + header_size, sizeof(masks))) {
+        return false;
+    }
+    if (bits == 16U && masks[0] == 0xF800U && masks[1] == 0x07E0U && masks[2] == 0x001FU) {
+        *fields_out = GfxFields565;
+    } else if (bits == 16U && masks[0] == 0x7C00U && masks[1] == 0x03E0U && masks[2] == 0x001FU) {
+        *fields_out = GfxFields555;
+    } else if (bits == 32U && masks[0] == 0xFF0000U && masks[1] == 0x00FF00U &&
+               masks[2] == 0x0000FFU) {
+        *fields_out = GfxFields888;
+    } else {
+        return false;
+    }
+
+    return true;
+}
+
+/*
+ * A DIB's header and colour table: BI_RGB, or BI_BITFIELDS with masks
+ * dib_fields takes; with DIB_PAL_COLORS every entry is an index into the
+ * DC's palette, the default palette's twenty colours here (Q34BMP palcol).
  */
 static bool dib_read(const void *info, uint32_t usage, Dib *out)
 {
@@ -86,7 +115,16 @@ static bool dib_read(const void *info, uint32_t usage, Dib *out)
     if (!process_copy_in(&header, info, sizeof(header)) || header.biSize < sizeof(header) ||
         header.biWidth <= 0 || header.biHeight == 0 || header.biWidth > BITMAP_SIDE_MAX ||
         header.biHeight > BITMAP_SIDE_MAX || header.biHeight < -BITMAP_SIDE_MAX ||
-        header.biCompression != BI_RGB || !DIB_DEPTHS_OK(header.biBitCount)) {
+        !DIB_DEPTHS_OK(header.biBitCount)) {
+        return false;
+    }
+
+    out->fields = GfxFieldsNone;
+    if (header.biCompression == BI_BITFIELDS) {
+        if (!dib_fields(info, header.biSize, header.biBitCount, &out->fields)) {
+            return false;
+        }
+    } else if (header.biCompression != BI_RGB) {
         return false;
     }
 
@@ -125,13 +163,16 @@ static bool dib_read(const void *info, uint32_t usage, Dib *out)
         }
     }
     out->header_bytes = header.biSize + out->colors * entry_bytes;
+    if (out->fields != GfxFieldsNone) {
+        out->header_bytes = header.biSize + 3U * sizeof(uint32_t);
+    }
 
     return true;
 }
 
 static GfxRowFormat dib_format(const Dib *source)
 {
-    GfxRowFormat format = {source->bits, source->table, source->colors};
+    GfxRowFormat format = {source->bits, source->table, source->colors, source->fields};
 
     return format;
 }
@@ -185,8 +226,8 @@ static bool dib_surface(const Dib *source, const void *bits, uint32_t first, uin
  * colour (also in TRANSPARENT mode, Q34BMP hatch_t), or a pattern whose
  * monochrome bits take the DC's text colour for 0 and background colour for
  * 1 (Q34BMP mpat). The origin is the one the brush was realized with, or the
- * DC's own for a brush never selected; for a window DC it counts from the
- * screen's corner, as Windows 95 tracks no window (PROVISIONAL).
+ * DC's own for a brush never selected, in device coordinates: a window DC's
+ * count from its client's corner (Q52BMP2 origin window).
  */
 bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
 {
@@ -236,8 +277,8 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
         gfx_brush_solid(brush_out, object.color);
     }
 
-    brush_out->origin_x = object.realized ? object.origin_x : dc->brush_origin_x;
-    brush_out->origin_y = object.realized ? object.origin_y : dc->brush_origin_y;
+    brush_out->origin_x = dc->origin_x + (object.realized ? object.origin_x : dc->brush_origin_x);
+    brush_out->origin_y = dc->origin_y + (object.realized ? object.origin_y : dc->brush_origin_y);
 
     return true;
 }
@@ -891,6 +932,7 @@ DWORD WINAPI g32_CreateDIBSection(DWORD hdc, const void *pbmi, DWORD iUsage, DWO
         info.section_height = dib.top_down ? -(int32_t) dib.height : (int32_t) dib.height;
         info.section_bpp = dib.bits;
         info.section_colors = dib.colors;
+        info.section_fields = dib.fields;
         made = user32_bitmap_create(call.context.pid, &info);
 
         GfxColor *table = made != 0 ? user32_bitmap_table(made) : NULL;
@@ -981,9 +1023,12 @@ LONG WINAPI g32_SetBitmapBits(DWORD hbmp, DWORD cBytes, const void *lpBits)
 /*
  * A bitmap's scans as a DIB at the depth asked for, bottom-up unless the
  * height is negative; at 8 bits and fewer the table is GetDIBits' own
- * (gfx_dib_default_table). biSizeImage and biClrUsed are left as given
- * (Q34BMP getdib). With biBitCount 0 only the header is filled in, from the
- * bitmap, and the answer is its height (Q34BMP getdibh, PROVISIONAL).
+ * (gfx_dib_default_table), and BI_BITFIELDS at 16 bits gets the 5-5-5 masks
+ * whatever it gave, its pixels stored as BI_RGB's (Q52BMP2 get16f, g16f).
+ * biSizeImage and biClrUsed are left as given (Q34BMP getdib), but with no
+ * bits to fill biSizeImage is the size they would take (Q52BMP2 hdr8,
+ * hdr24). With biBitCount 0 only the header is filled in, from the bitmap,
+ * and the answer is its height (Q34BMP getdibh, PROVISIONAL).
  */
 LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines, void *lpvBits,
                           void *lpbi, DWORD uUsage)
@@ -1015,12 +1060,17 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
             GfxColor table[GFX_DIB_TABLE_MAX];
             uint32_t bits = header.biBitCount;
             uint32_t count = gfx_dib_default_table(bits, table);
-            GfxRowFormat format = {bits, table, count};
+            GfxRowFormat format = {bits, table, count, GfxFieldsNone};
             uint32_t stride = gfx_dib_stride(info->width, bits);
             bool top_down = header.biHeight < 0;
             uint8_t *table_out = (uint8_t *) lpbi + header.biSize;
             bool ok = stride <= DIB_ROW_MAX;
 
+            if (header.biCompression == BI_BITFIELDS && bits == 16U) {
+                static const uint32_t masks[3] = {0x7C00U, 0x03E0U, 0x001FU};
+
+                ok = ok && process_copy_out(table_out, masks, sizeof(masks));
+            }
             for (uint32_t index = 0; ok && index < count; index++) {
                 uint8_t quad[4] = {(uint8_t) GFX_COLOR_BLUE(table[index]),
                                    (uint8_t) GFX_COLOR_GREEN(table[index]),
@@ -1042,7 +1092,8 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
                 lines += ok ? 1 : 0;
             }
             if (ok && lpvBits == NULL) {
-                lines = (LONG) info->height;
+                header.biSizeImage = stride * info->height;
+                lines = process_copy_out(lpbi, &header, sizeof(header)) ? (LONG) info->height : 0;
             }
         }
     }
@@ -1053,10 +1104,10 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
 }
 
 /*
- * A DIB's scans written over a bitmap's rows, counted from its bottom row
- * for a bottom-up DIB. Windows 95 refused a 4x2 DIB for an 8x4 bitmap, with
- * 0 and no change (Q34BMP setdib); a DIB of another width than the bitmap's
- * is refused here for that reason (PROVISIONAL: the cause was not isolated).
+ * A DIB's scans written over a bitmap's rows, the DIB's own height deciding
+ * where: a bottom-up 8x2 DIB lands on the top two rows of an 8x4 bitmap
+ * (Q52BMP2 short). A DIB of another width than the bitmap's, or taller, is
+ * refused with 0 and no change (Q34BMP setdib; Q52BMP2 narrow, wide, tall).
  */
 LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines,
                           const void *lpvBits, const void *lpbmi, DWORD fuColorUse)
@@ -1070,16 +1121,17 @@ LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     if (bitmap_info(hbmp, &object) && user32_bitmap_surface(hbmp, &surface) &&
-        dib_read(lpbmi, fuColorUse, &dib) && dib.width == object.bitmap.width) {
+        dib_read(lpbmi, fuColorUse, &dib) && dib.width == object.bitmap.width &&
+        dib.height <= object.bitmap.height) {
         const GuiGdiBitmapInfo *info = &object.bitmap;
         GfxRowFormat format = dib_format(&dib);
         uint32_t top = info->height;
         uint32_t bottom = 0;
 
         user32_bitmap_pull(hbmp);
-        for (uint32_t scan = uStartScan; scan < uStartScan + cScanLines && scan < info->height;
+        for (uint32_t scan = uStartScan; scan < uStartScan + cScanLines && scan < dib.height;
              scan++) {
-            uint32_t y = dib.top_down ? scan : info->height - 1U - scan;
+            uint32_t y = dib_row_of(&dib, scan);
 
             if (!dib_scan(&dib, lpvBits, scan - uStartScan)) {
                 break;

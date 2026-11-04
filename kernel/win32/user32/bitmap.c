@@ -149,7 +149,7 @@ static GfxColor settled(const GuiGdiBitmapInfo *info, const GfxColor *table, Gfx
 {
     uint32_t bits = info->section ? info->section_bpp : info->planes * info->bits;
     GfxColor own[GFX_DIB_TABLE_MAX];
-    GfxRowFormat format = {bits, table, info->section_colors};
+    GfxRowFormat format = {bits, table, info->section_colors, info->section_fields};
     uint8_t row[4] = {0, 0, 0, 0};
 
     if (bits >= 24) {
@@ -183,7 +183,8 @@ void user32_bitmap_pull(uint32_t bitmap)
 
     const GuiGdiBitmapInfo *info = &object.bitmap;
     uint32_t stride = gfx_dib_stride(info->width, info->section_bpp);
-    GfxRowFormat format = {info->section_bpp, user32_bitmap_table(bitmap), info->section_colors};
+    GfxRowFormat format = {info->section_bpp, user32_bitmap_table(bitmap), info->section_colors,
+                           info->section_fields};
 
     if (stride > ROW_BYTES) {
         return;
@@ -242,7 +243,7 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
     }
 
     uint32_t stride = gfx_dib_stride(info->width, info->section_bpp);
-    GfxRowFormat format = {info->section_bpp, table, info->section_colors};
+    GfxRowFormat format = {info->section_bpp, table, info->section_colors, info->section_fields};
 
     if (stride > ROW_BYTES) {
         return;

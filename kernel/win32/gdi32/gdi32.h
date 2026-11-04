@@ -107,6 +107,7 @@ typedef struct
 _Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
 
 #define BI_RGB 0U
+#define BI_BITFIELDS 3U
 #define DIB_RGB_COLORS 0U
 #define DIB_PAL_COLORS 1U
 

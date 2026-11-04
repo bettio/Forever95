@@ -52,9 +52,10 @@ bool gfx_rop3_uses_destination(uint8_t index);
 /**
  * @brief Whether a colour is white in a monochrome bitmap
  *
- * r + 2g + b of at least 510 (Q34BMP g01: grey 128 and pure green are
- * white, pure red and blue are black; GetNearestColor: 100 grey is black,
- * 160 white). The exact threshold is PROVISIONAL inside 401..510.
+ * r + 2g + b of at least 508: grey 127 is white and grey 126 black, and
+ * nine colour sweeps through GetDIBits, GetNearestColor and four colour
+ * tables all turn between 504 and 508 (Q52BMP2 mono, near1). The threshold
+ * is PROVISIONAL inside 505..508.
  */
 bool gfx_mono_is_white(GfxColor color);
 
@@ -205,30 +206,54 @@ uint32_t gfx_ddb_stride(uint32_t width, uint32_t bits);
  */
 uint32_t gfx_dib_stride(uint32_t width, uint32_t bits);
 
+/*
+ * The channel masks a BI_BITFIELDS DIB may give: Windows 95 takes 5-6-5 and
+ * 5-5-5 at 16 bits and 8-8-8 at 32 (red highest), and refuses any other
+ * (Q52BMP2 fields, bgr).
+ */
+typedef enum gfx_fields_t
+{
+    GfxFieldsNone,
+    GfxFields555,
+    GfxFields565,
+    GfxFields888
+} gfx_fields_t;
+
 /**
- * @brief How pixels are stored in a row: depth and colour table
+ * @brief How pixels are stored in a row: depth, colour table and masks
  *
- * Depths 1, 4 and 8 index @p table (canonical colours); 16 is 5-5-5, 24 is
- * blue, green, red; 32 is blue, green, red and a byte left alone.
+ * Depths 1, 4 and 8 index @p table (canonical colours); 16 is 5-5-5, or
+ * the masks of @p fields; 24 is blue, green, red; 32 is blue, green, red and
+ * a byte left alone.
  */
 typedef struct GfxRowFormat
 {
     uint32_t bits;
     const GfxColor *table;
     uint32_t table_count;
+    gfx_fields_t fields;
 } GfxRowFormat;
 
 /**
  * @brief The colour of pixel @p x of a row
  *
- * An index past the table is black. A 5-5-5 channel reads as itself times
- * 8, except 31, which reads 255 (Q34BMP d16b: 0x7C00 is pure red, and the
- * leftovers' channels are all multiples of 8; PROVISIONAL between).
+ * An index past the table is black. A BI_RGB 5-5-5 channel reads as itself
+ * times 8, except 31, which reads 255 (Q34BMP d16b: 0x7C00 is pure red, and
+ * the leftovers' channels are all multiples of 8; PROVISIONAL between). A
+ * BI_BITFIELDS channel reads as the middle of the values stored as it: q + 1
+ * steps, 255 at most, and 0 as 0 (Q52BMP2 fields: 5-bit 16, 7 and 3 read
+ * 0x88, 0x40 and 0x20, 6-bit 16 reads 0x44, pure red, green and blue read
+ * pure; PROVISIONAL between).
  */
 GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format);
 
 /**
  * @brief Store @p color as pixel @p x of a row
+ *
+ * A BI_BITFIELDS channel is stored as the step whose middle is nearest,
+ * (v - half a step) / step: SetPixel of 0x84, 0x42, 0x21 stores 16, 7, 3 at
+ * 5-5-5 and 16, 16, 3 at 5-6-5 (Q52BMP2 fbytes). Every other depth stores
+ * a channel's top bits.
  */
 void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColor color);
 

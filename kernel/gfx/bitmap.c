@@ -12,8 +12,8 @@
 #define BLACK GFX_RGB(0x00, 0x00, 0x00)
 #define CHANNELS 0x00FFFFFFU
 
-/* r + 2g + b of grey 127.5: the two greys Q34BMP found white both reach it. */
-#define MONO_THRESHOLD 510U
+/* r + 2g + b of grey 127, the darkest grey Q52BMP2 found white. */
+#define MONO_THRESHOLD 508U
 
 static const GfxColor vga_colors[16] = {
     GFX_RGB(0, 0, 0),       GFX_RGB(128, 0, 0),   GFX_RGB(0, 128, 0),   GFX_RGB(128, 128, 0),
@@ -116,11 +116,11 @@ void gfx_brush_bits(GfxBrush *brush, const uint8_t rows[GFX_PATTERN_SIZE], GfxCo
 bool gfx_hatch_rows(uint32_t style, uint8_t rows[GFX_PATTERN_SIZE])
 {
     static const uint8_t hatches[GFX_HATCH_STYLES][GFX_PATTERN_SIZE] = {
-        {0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00},
+        {0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00},
         {0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08},
         {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01},
         {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},
-        {0x08, 0x08, 0x08, 0xFF, 0x08, 0x08, 0x08, 0x08},
+        {0x08, 0x08, 0x08, 0x08, 0xFF, 0x08, 0x08, 0x08},
         {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81},
     };
 
@@ -383,6 +383,26 @@ static uint32_t expand_five(uint32_t value)
     return value == 31U ? 255U : value << 3;
 }
 
+/* A bit-field channel of @p width bits read back: the middle of its step, but 0 stays black. */
+static uint32_t field_read(uint32_t value, uint32_t width)
+{
+    uint32_t level = (value + 1U) << (8U - width);
+
+    if (value == 0) {
+        return 0;
+    }
+
+    return level > 255U ? 255U : level;
+}
+
+/* A channel stored in @p width bits: the step whose middle is nearest. */
+static uint32_t field_write(uint32_t channel, uint32_t width)
+{
+    uint32_t half = 1U << (7U - width);
+
+    return channel < half ? 0U : (channel - half) >> (8U - width);
+}
+
 GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format)
 {
     uint32_t index;
@@ -399,6 +419,15 @@ GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format
         break;
     case 16: {
         uint32_t word = (uint32_t) row[x * 2U] | ((uint32_t) row[x * 2U + 1U] << 8);
+
+        if (format->fields == GfxFields565) {
+            return GFX_RGB(field_read((word >> 11) & 31U, 5U), field_read((word >> 5) & 63U, 6U),
+                           field_read(word & 31U, 5U));
+        }
+        if (format->fields == GfxFields555) {
+            return GFX_RGB(field_read((word >> 10) & 31U, 5U), field_read((word >> 5) & 31U, 5U),
+                           field_read(word & 31U, 5U));
+        }
 
         return GFX_RGB(expand_five((word >> 10) & 31U), expand_five((word >> 5) & 31U),
                        expand_five(word & 31U));
@@ -482,6 +511,13 @@ void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColo
     case 16: {
         uint32_t word = ((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3);
 
+        if (format->fields == GfxFields565) {
+            word = (field_write(red, 5U) << 11) | (field_write(green, 6U) << 5) |
+                   field_write(blue, 5U);
+        } else if (format->fields == GfxFields555) {
+            word = (field_write(red, 5U) << 10) | (field_write(green, 5U) << 5) |
+                   field_write(blue, 5U);
+        }
         row[x * 2U] = (uint8_t) word;
         row[x * 2U + 1U] = (uint8_t) (word >> 8);
         break;

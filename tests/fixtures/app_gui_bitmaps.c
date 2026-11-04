@@ -483,9 +483,10 @@ static unsigned long check_dibs(void *window_dc)
 }
 
 /*
- * A mono pattern in the DC's colours, a hatch over its background, and the
- * brush origin, which a brush takes when it is realized: selected again it
- * keeps the old one, until UnrealizeObject.
+ * A mono pattern in the DC's colours, a hatch over its background (HS_CROSS
+ * crosses at row 4 and column 4, Q52BMP2 hatch), and the brush origin, which
+ * a brush takes when it is realized: selected again it keeps the old one,
+ * until UnrealizeObject.
  */
 static unsigned long check_brushes(void *dc)
 {
@@ -513,7 +514,7 @@ static unsigned long check_brushes(void *dc)
     SelectObject(dc, hatch);
     SetBkColor(dc, WHITE);
     PatBlt(dc, 0, 0, 8, 8, PATCOPY);
-    CALL(pixels[2] = GetPixel(dc, 0, 3));
+    CALL(pixels[2] = GetPixel(dc, 0, 4));
     CALL(pixels[3] = GetPixel(dc, 0, 0));
 
     CALL(origin[0] = SetBrushOrgEx(dc, 1, 2, &previous));
@@ -521,13 +522,13 @@ static unsigned long check_brushes(void *dc)
     SelectObject(dc, GetStockObject(WHITE_BRUSH));
     SelectObject(dc, hatch);
     PatBlt(dc, 0, 0, 8, 8, PATCOPY);
-    CALL(pixels[4] = GetPixel(dc, 0, 3));
+    CALL(pixels[4] = GetPixel(dc, 0, 4));
     SelectObject(dc, GetStockObject(WHITE_BRUSH));
     CALL(origin[2] = UnrealizeObject(hatch));
     SelectObject(dc, hatch);
     PatBlt(dc, 0, 0, 8, 8, PATCOPY);
-    CALL(pixels[5] = GetPixel(dc, 0, 5));
-    CALL(pixels[6] = GetPixel(dc, 0, 3));
+    CALL(pixels[5] = GetPixel(dc, 0, 6));
+    CALL(pixels[6] = GetPixel(dc, 0, 4));
     SelectObject(dc, GetStockObject(WHITE_BRUSH));
     SetBrushOrgEx(dc, 0, 0, 0);
     SetTextColor(dc, BLACK);

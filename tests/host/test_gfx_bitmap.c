@@ -400,6 +400,27 @@ static void test_mono(void)
                                                           !gfx_mono_is_white(GFX_RGB(0, 128, 128)));
     host_expect("mono: GetNearestColor's greys", !gfx_mono_is_white(GFX_RGB(100, 100, 100)) &&
                                                      gfx_mono_is_white(GFX_RGB(160, 160, 160)));
+    host_expect("mono: grey 127 is white, grey 126 black (Q52BMP2 mono grey)",
+                gfx_mono_is_white(GFX_RGB(127, 127, 127)) &&
+                    !gfx_mono_is_white(GFX_RGB(126, 126, 126)));
+    host_expect("mono: yellow 168 is black, 172 white (Q52BMP2 mono yellow)",
+                !gfx_mono_is_white(GFX_RGB(168, 168, 0)) &&
+                    gfx_mono_is_white(GFX_RGB(172, 172, 0)));
+
+    /* Every hatch as Q52BMP2 hatch read it back: HS_HORIZONTAL and HS_CROSS on row 4. */
+    static const uint8_t hatches[6][8] = {
+        {0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00},
+        {0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08},
+        {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01},
+        {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},
+        {0x08, 0x08, 0x08, 0x08, 0xFF, 0x08, 0x08, 0x08},
+        {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81},
+    };
+
+    for (uint32_t style = 0; style < 6; style++) {
+        host_expect("hatch: each style's rows are Windows 95's",
+                    gfx_hatch_rows(style, rows) && memcmp(rows, hatches[style], 8) == 0);
+    }
 }
 
 /* ---- stretching ------------------------------------------------------------- */
@@ -579,7 +600,7 @@ static void test_getdib(void)
         uint32_t bits = depths[index];
         GfxColor table[GFX_DIB_TABLE_MAX];
         uint32_t count = gfx_dib_default_table(bits, table);
-        GfxRowFormat format = {bits, table, count};
+        GfxRowFormat format = {bits, table, count, GfxFieldsNone};
         uint32_t stride = gfx_dib_stride(8, bits);
         uint8_t out[4 * 32];
         uint8_t quads[GFX_DIB_TABLE_MAX * 4];
@@ -628,7 +649,7 @@ static void test_getdib(void)
 static void dib4_surface(GfxSurface *surface)
 {
     static const uint8_t bits[8] = {0x12, 0x34, 0, 0, 0x56, 0x78, 0, 0};
-    GfxRowFormat format = {4, vga, 16};
+    GfxRowFormat format = {4, vga, 16, GfxFieldsNone};
 
     make_surface(surface, source_pixels, 4, 2);
     for (uint32_t row = 0; row < 2; row++) {
@@ -672,13 +693,40 @@ static void test_dib_blits(void)
 static void test_rows(void)
 {
     uint8_t row[8] = {0x00, 0x7C, 0, 0, 0, 0, 0, 0};
-    GfxRowFormat five = {16, NULL, 0};
+    GfxRowFormat five = {16, NULL, 0, GfxFieldsNone};
 
     host_expect_u32("row: 5-5-5 red reads 255", gfx_row_read(row, 0, &five), GFX_RGB(255, 0, 0));
     row[0] = 0x08;
     row[1] = 0x01;
     host_expect_u32("row: 5-5-5 channels read times 8", gfx_row_read(row, 0, &five),
                     GFX_RGB(0, 64, 64));
+
+    /* BI_BITFIELDS sections: SetPixel and GetPixel through each mask set (Q52BMP2 fields). */
+    GfxRowFormat f565 = {16, NULL, 0, GfxFields565};
+    GfxRowFormat f555 = {16, NULL, 0, GfxFields555};
+    GfxRowFormat f888 = {32, NULL, 0, GfxFields888};
+    uint8_t fields[8];
+
+    memset(fields, 0, sizeof(fields));
+    gfx_row_write(fields, 0, &f565, GFX_RGB(255, 0, 0));
+    gfx_row_write(fields, 3, &f565, GFX_RGB(0x84, 0x42, 0x21));
+    host_expect("row: 5-6-5 stores red and 0x844221 as Windows 95",
+                fields[0] == 0x00 && fields[1] == 0xF8 && fields[6] == 0x03 && fields[7] == 0x82);
+    host_expect_u32("row: 5-6-5 reads red back pure", gfx_row_read(fields, 0, &f565),
+                    GFX_RGB(255, 0, 0));
+    host_expect_u32("row: 5-6-5 reads the middle of a step", gfx_row_read(fields, 3, &f565),
+                    GFX_RGB(0x88, 0x44, 0x20));
+    memset(fields, 0, sizeof(fields));
+    gfx_row_write(fields, 1, &f555, GFX_RGB(0, 255, 0));
+    gfx_row_write(fields, 3, &f555, GFX_RGB(0x84, 0x42, 0x21));
+    host_expect("row: 5-5-5 fields store green and 0x844221 as Windows 95",
+                fields[2] == 0xE0 && fields[3] == 0x03 && fields[6] == 0xE3 && fields[7] == 0x40);
+    host_expect_u32("row: 5-5-5 fields read the middle of a step", gfx_row_read(fields, 3, &f555),
+                    GFX_RGB(0x88, 0x40, 0x20));
+    memset(fields, 0, sizeof(fields));
+    gfx_row_write(fields, 0, &f888, GFX_RGB(0x84, 0x42, 0x21));
+    host_expect_u32("row: 8-8-8 fields keep a colour", gfx_row_read(fields, 0, &f888),
+                    GFX_RGB(0x84, 0x42, 0x21));
     host_expect_u32("ddb: 13 pixels at 24 bits take 40 bytes", gfx_ddb_stride(13, 24), 40);
     host_expect_u32("ddb: 13 pixels at 1 bit take 2 bytes", gfx_ddb_stride(13, 1), 2);
     host_expect_u32("ddb: 13 pixels at 8 bits take 14 bytes", gfx_ddb_stride(13, 8), 14);

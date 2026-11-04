@@ -141,6 +141,8 @@ typedef struct GuiGdiBitmapInfo
     int32_t section_height;
     uint32_t section_bpp;
     uint32_t section_colors;
+    /* A BI_BITFIELDS section's masks (a gfx_fields_t), GfxFieldsNone for BI_RGB. */
+    uint32_t section_fields;
 } GuiGdiBitmapInfo;
 
 typedef struct GuiGdiObject
@@ -302,9 +304,11 @@ uint32_t gui_gdi_live(const GuiGdiObjects *objects);
  *
  * @param out Room for GUI_GDI_DESCRIPTION_SIZE bytes, little-endian as the
  * program reads them
- * A bitmap is a BITMAP (bmBits NULL for one that is no DIB section); a DIB
- * section a DIBSECTION, its header filled in and no bit fields (Q34BMP
- * dibsec, fields); a palette its entry count as a WORD.
+ * A bitmap is a DIBSECTION, whose BITMAP is all a DDB fills in (bmBits
+ * NULL; GetObjectA answers 84 for any bitmap, Q52BMP2 objsize); a DIB
+ * section's header filled in, with its bit fields if it has them (Q34BMP
+ * dibsec, Q52BMP2 fields); a palette its entry count as a WORD, in four
+ * bytes.
  *
  * @return How many bytes the description takes, or 0 for a handle that names
  * nothing described

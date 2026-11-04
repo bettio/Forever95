@@ -5499,6 +5499,35 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|getdib\\|f=g32\\|"
         ALSO_CPU 486)
 
+    # Bitmaps again (Q52BMP2): what Q34BMP left open, held where this system
+    # does it Windows 95's way. The reference screen had 24 bits a pixel where
+    # this one has 32 (hdr0). Left out:
+    # - fill1: a solid brush neither black nor white is dithered into a
+    #   monochrome bitmap there, thresholded here;
+    # - idx4, idx8 "odd": the entry GetDIBits picks for a colour no table
+    #   holds (the nearest by distance here, PROVISIONAL);
+    # - the ddb phase: bitmaps of 4, 8 and 16 bits a pixel, which Windows 95
+    #   would not select into a DC of its 24-bit screen, and a 24-bit one's
+    #   pixel half written by SetBitmapBits;
+    # - g32: GetDIBits at 32 bits from the reference machine's 24-bit DDB;
+    # - planes: a bitmap of four planes;
+    # - section: a section over a file mapping (no CreateFileMappingA here);
+    # - wdcbmp, syspal, big: a window DC's bitmap, the system palette, and
+    #   bitmaps of 2048x1024 and up, larger than this system makes;
+    # - shapes: hatch and pattern brushes inside Rectangle and Ellipse (solid
+    #   here), and RoundRect and Polygon (absent);
+    # - the 6x7 ellipses, whose span fit is PROVISIONAL (ADR-092).
+    forever95_add_w95t_test(Q52BMP2
+        "f4566fab582f62b2b57a38b5ba0cbfb686eaeede96e0008c1a961a712ec00a94"
+        REPLACE "|bpp=24|comp=0x00000000|img=48|" "|bpp=32|comp=0x00000000|img=60|"
+        SKIP "\\|env2?\\|" "\\|fill1\\|" "\\|idx[48]\\|f=odd\\|"
+             "\\|(ddb|ddbget|ddbset)\\|" "\\|pxk?\\|f=(04|08|16|24)\\|"
+             "\\|g32\\|" "\\|(plbits|plsel)\\|" "\\|px\\|f=planes\\|"
+             "\\|(section|secview)\\|" "\\|(wdcbmp|syspal|big)\\|"
+             "\\|(shape|pxk?)\\|f=(rect|ell|rrect|poly)_[hp]\\|"
+             "\\|ell\\|f=[mds]6x7\\|"
+        ALSO_CPU 486)
+
     # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
     # font, which is not Windows 95's, so they are left out; its text's control
     # is held where the font changes it. Handles are Windows 95's own there.

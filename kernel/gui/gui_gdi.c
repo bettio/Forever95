@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include "bitmap.h"
 #include "gui_paint.h"
 
 #define GDI_BASE 0x0600U
@@ -146,6 +147,7 @@ static const StockFont stock_fonts[] = {
 #define PS_NULL 5U
 #define HATCH_STYLES 6U
 #define BITMAP_INFO_HEADER_SIZE 40U
+#define GUI_BI_BITFIELDS 3U
 
 /*
  * The default palette's colours: the eight dark VGA ones, the four Windows
@@ -523,7 +525,7 @@ static uint32_t describe_bitmap(const GuiGdiBitmapInfo *bitmap, uint8_t *out)
     put_u16(out, 18, bitmap->bits);
     put_u32(out, 20, bitmap->section ? bitmap->section_bits : 0);
     if (!bitmap->section) {
-        return GUI_BITMAP_SIZE;
+        return GUI_DIBSECTION_SIZE;
     }
 
     put_u32(out, 24, BITMAP_INFO_HEADER_SIZE);
@@ -533,6 +535,19 @@ static uint32_t describe_bitmap(const GuiGdiBitmapInfo *bitmap, uint8_t *out)
     put_u16(out, 38, bitmap->bits);
     put_u32(out, 44, stride * bitmap->height);
     put_u32(out, 56, bitmap->section_colors);
+    if (bitmap->section_fields != GfxFieldsNone) {
+        static const uint32_t masks[3][3] = {
+            {0x7C00U, 0x03E0U, 0x001FU},
+            {0xF800U, 0x07E0U, 0x001FU},
+            {0xFF0000U, 0x00FF00U, 0x0000FFU},
+        };
+        const uint32_t *mask = masks[bitmap->section_fields - GfxFields555];
+
+        put_u32(out, 40, GUI_BI_BITFIELDS);
+        put_u32(out, 64, mask[0]);
+        put_u32(out, 68, mask[1]);
+        put_u32(out, 72, mask[2]);
+    }
 
     return GUI_DIBSECTION_SIZE;
 }
@@ -591,7 +606,7 @@ uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t
         return describe_bitmap(&object.bitmap, out);
     case GuiGdiPalette:
         put_u16(out, 0, object.colors);
-        return 2;
+        return 4;
     default:
         return 0;
     }

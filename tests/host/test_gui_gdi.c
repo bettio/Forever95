@@ -8,6 +8,7 @@
 
 #include "host_test.h"
 
+#include "bitmap.h"
 #include "gui_dc.h"
 #include "gui_gdi.h"
 
@@ -202,8 +203,9 @@ static void test_describe(void)
         "NULL_BRUSH is BS_NULL",
         (gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_NULL_BRUSH), out), read_u32(out, 0)),
         1);
-    host_expect_u32("the palette is its entry count (Q34BMP palette obj=20)",
-                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), out), 2);
+    host_expect_u32("the palette is its entry count in four bytes (Q52BMP2 objsize pal)",
+                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), out), 4);
+    host_expect_u32("  of 20, the rest zero (Q34BMP palette obj=20)", read_u32(out, 0), 20);
     host_expect_u32("nor is nothing", gui_gdi_describe(&objects, 0x1234, out), 0);
     host_expect_u32("the scroll bars' halftone is a LOGBRUSH",
                     gui_gdi_describe(&objects, GUI_HALFTONE_BRUSH, out), 12);
@@ -225,16 +227,17 @@ static uint32_t read_u16(const uint8_t *in, uint32_t offset)
 static void test_bitmaps(void)
 {
     uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
-    GuiGdiBitmapInfo device = {13, 7, 1, 24, GUI_BITMAP_TYPE_DEVICE, false, 0, 0, 0, 0};
-    GuiGdiBitmapInfo mono = {13, 7, 1, 1, 0, false, 0, 0, 0, 0};
-    GuiGdiBitmapInfo section = {8, 8, 1, 4, 0, true, 0x00560000U, -8, 4, 16};
+    GuiGdiBitmapInfo device = {13, 7, 1, 24, GUI_BITMAP_TYPE_DEVICE, false, 0, 0, 0, 0, 0};
+    GuiGdiBitmapInfo mono = {13, 7, 1, 1, 0, false, 0, 0, 0, 0, 0};
+    GuiGdiBitmapInfo section = {8, 8, 1, 4, 0, true, 0x00560000U, -8, 4, 16, 0};
 
     gui_gdi_init(&objects);
 
     uint32_t handle = gui_gdi_create_bitmap(&objects, PID, &device);
 
-    host_expect_u32("a bitmap is described as a BITMAP", gui_gdi_describe(&objects, handle, out),
-                    24);
+    host_expect_u32("a bitmap is described in a DIBSECTION's room (Q52BMP2 objsize bmp)",
+                    gui_gdi_describe(&objects, handle, out), 84);
+    host_expect_u32("  of which only the BITMAP is filled in", read_u32(out, 24), 0);
     host_expect_u32("  bmType says it is the screen's", read_u32(out, 0), 21072);
     host_expect_u32("  13 pixels at 24 bits take 40 bytes", read_u32(out, 12), 40);
     host_expect_u32("  24 bits", read_u16(out, 18), 24);
@@ -256,8 +259,18 @@ static void test_bitmaps(void)
     host_expect_u32("  biClrUsed is the table's size", read_u32(out, 56), 16);
     host_expect_u32("  no bit fields", read_u32(out, 64), 0);
 
+    GuiGdiBitmapInfo fields = {4, 1, 1, 16, 0, true, 0x00570000U, -1, 16, 0, GfxFields565};
+    uint32_t sixteen = gui_gdi_create_bitmap(&objects, PID, &fields);
+
+    host_expect_u32("a 5-6-5 section is a DIBSECTION", gui_gdi_describe(&objects, sixteen, out),
+                    84);
+    host_expect_u32("  its header says BI_BITFIELDS", read_u32(out, 40), 3);
+    host_expect("  with its masks (Q52BMP2 fields 565)", read_u32(out, 64) == 0xF800U &&
+                                                             read_u32(out, 68) == 0x07E0U &&
+                                                             read_u32(out, 72) == 0x001FU);
+
     host_expect_u32("the default bitmap is described",
-                    gui_gdi_describe(&objects, GUI_DEFAULT_BITMAP, out), 24);
+                    gui_gdi_describe(&objects, GUI_DEFAULT_BITMAP, out), 84);
     host_expect("  as 1x1 mono", read_u32(out, 4) == 1 && read_u32(out, 8) == 1 &&
                                      read_u32(out, 12) == 2 && read_u16(out, 18) == 1);
     host_expect("  and deleting it changes nothing",
@@ -267,7 +280,7 @@ static void test_bitmaps(void)
     uint32_t palette = gui_gdi_create_palette(&objects, PID, 20);
 
     host_expect_u32("a palette is described by its count", gui_gdi_describe(&objects, palette, out),
-                    2);
+                    4);
     host_expect_u32("  of 20", read_u16(out, 0), 20);
     host_expect_u32("  and is OBJ_PAL", gui_gdi_object_type(&objects, palette), GUI_OBJ_PAL);
     host_expect_u32("the default palette's ninth colour is 0xC0DCC0", gui_gdi_default_palette()[8],
@@ -294,7 +307,7 @@ static void count_freed(void *context, const GuiGdiObject *object, uint32_t slot
 static void test_brushes(void)
 {
     uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
-    GuiGdiBitmapInfo copy = {8, 8, 1, 24, GUI_BITMAP_TYPE_DEVICE, false, 0, 0, 0, 0};
+    GuiGdiBitmapInfo copy = {8, 8, 1, 24, GUI_BITMAP_TYPE_DEVICE, false, 0, 0, 0, 0, 0};
 
     gui_gdi_init(&objects);
 
@@ -346,7 +359,7 @@ static void test_memory_dc(void)
     host_expect("  which draws 1x1", one->clip.right == 1 && one->clip.bottom == 1);
     host_expect_u32("  stretching BLACKONWHITE", one->stretch_mode, 1);
 
-    GuiGdiBitmapInfo mono = {4, 4, 1, 1, 0, false, 0, 0, 0, 0};
+    GuiGdiBitmapInfo mono = {4, 4, 1, 1, 0, false, 0, 0, 0, 0, 0};
     uint32_t bitmap = gui_gdi_create_bitmap(&objects, PID, &mono);
 
     one->bitmap = bitmap;
