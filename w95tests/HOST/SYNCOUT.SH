@@ -20,8 +20,8 @@ SHOTS=${3:-}
 [ -e "$DEST" ] && { echo "refusing: $DEST already exists" >&2; exit 1; }
 if [ -n "$SHOTS" ]; then
   [ -e "$SHOTS" ] && { echo "refusing: $SHOTS already exists" >&2; exit 1; }
-  case "$(cd "$(dirname "$SHOTS")" && pwd)/" in
-    */REF/*|*/REF) echo "refusing: screenshots never go into REF ($SHOTS)" >&2; exit 1 ;;
+  case "/$SHOTS/" in
+    */REF/*) echo "refusing: screenshots never go into REF ($SHOTS)" >&2; exit 1 ;;
   esac
 fi
 

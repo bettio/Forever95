@@ -282,6 +282,22 @@ the bytes a fresh DIB section happens to hold.
 Windows 95's own pictures are not in these traces: OBM_ bitmaps, system icons and
 cursors and the glyphs of its fonts appear as sizes, boxes and CRCs only.
 
+A third run on the same machine, with Caps Lock off and Program Manager's window
+open as before, passed 119 of 119. It added the programs that measure Windows 95's
+own COMCTL32.DLL, version 4.70: Q48CCA (loading it, its classes, progress bars,
+status bars, trackbars, up-down and hot key controls), Q49CCB (image lists,
+toolbars, tooltips), Q50CCC (tabs, headers, property sheets) and Q51CCD (list and
+tree views); Q52BMP2, the bitmap rules Q34BMP left open; the two applications
+written for this suite on top of COMCTL32, NPAD2 (an MDI text editor) and GALLERY
+(a gallery of the controls); and SHOTSU and SHOTS, which put windows in fixed
+states and photograph them. SHOTS is one binary run three times, as SHOTSC (the
+Calculator), SHOTSN (Notepad) and SHOTSX (four other accessories).
+
+The photographs themselves show Windows 95's fonts, icons and cursors, so they are
+not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
+window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as
+the standard toolbar images, appear in Q49CCB as CRCs only.
+
 ## Reproducibility
 
 Two builds of the same source are byte-identical **except for the 4-byte PE

@@ -1,0 +1,197 @@
+ SHOTS
+
+ Timestamp is 6aeb282b (Wed Nov 04 12:42:19 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00003ad8H .text                   CODE
+ 0002:00000000 00000fb6H .bss                    DATA
+ 0003:00000000 00000e24H .rdata                  DATA
+ 0004:00000000 00000da0H .data                   DATA
+ 0005:00000000 0000003cH .idata$2                DATA
+ 0005:0000003c 00000014H .idata$3                DATA
+ 0005:00000050 00000114H .idata$4                DATA
+ 0005:00000164 00000114H .idata$5                DATA
+ 0005:00000278 00000470H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000e29       _w95t_entry                00401e29 f SHOTS.OBJ
+ 0001:00001397       _probe_begin               00402397 f PROBE.OBJ
+ 0001:000013be       _probe_start               004023be f PROBE.OBJ
+ 0001:000013f7       _probe_str                 004023f7 f PROBE.OBJ
+ 0001:0000141a       _probe_u32                 0040241a f PROBE.OBJ
+ 0001:0000143d       _probe_s32                 0040243d f PROBE.OBJ
+ 0001:00001460       _probe_hex                 00402460 f PROBE.OBJ
+ 0001:00001483       _probe_rect                00402483 f PROBE.OBJ
+ 0001:000014f3       _probe_point               004024f3 f PROBE.OBJ
+ 0001:0000152c       _probe_window              0040252c f PROBE.OBJ
+ 0001:00001558       _probe_set                 00402558 f PROBE.OBJ
+ 0001:00001592       _probe_end                 00402592 f PROBE.OBJ
+ 0001:000015a2       _probe_name_window         004025a2 f PROBE.OBJ
+ 0001:0000162a       _probe_no_fault_box        0040262a f PROBE.OBJ
+ 0001:00001661       _probe_forget_windows      00402661 f PROBE.OBJ
+ 0001:000017bc       _probe_phase               004027bc f PROBE.OBJ
+ 0001:000017f2       _probe_trace_mouse         004027f2 f PROBE.OBJ
+ 0001:00001c95       _probe_trace               00402c95 f PROBE.OBJ
+ 0001:000023be       _probe_result              004033be f PROBE.OBJ
+ 0001:00002445       _probe_message_name        00403445 f PROBE.OBJ
+ 0001:0000249a       _probe_check               0040349a f PROBE.OBJ
+ 0001:000024d4       _probe_zero                004034d4 f PROBE.OBJ
+ 0001:000025c7       _probe_has_argument        004035c7 f PROBE.OBJ
+ 0001:000025f7       _probe_argument_hex        004035f7 f PROBE.OBJ
+ 0001:000026bd       _probe_exit                004036bd f PROBE.OBJ
+ 0001:00002704       _probe_finish              00403704 f PROBE.OBJ
+ 0001:00002a4b       _probe_px_dc               00403a4b f PROBEPX.OBJ
+ 0001:00002c87       _probe_px_screen           00403c87 f PROBEPX.OBJ
+ 0001:00002ccc       _probe_px_window           00403ccc f PROBEPX.OBJ
+ 0001:00002d21       _probe_px_client           00403d21 f PROBEPX.OBJ
+ 0001:00002d74       _probe_px_ink              00403d74 f PROBEPX.OBJ
+ 0001:00002f42       _probe_crc32               00403f42 f PROBEPX.OBJ
+ 0001:0000303a       _probe_env                 0040403a f PROBEPX.OBJ
+ 0001:0000364e       _probe_shot                0040464e f PROBESH.OBJ
+ 0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 00408000   kernel32:KERNEL32.dll
+ 0005:00000014       USER32_IMPORT_DESCRIPTOR   00408014   user32:USER32.dll
+ 0005:00000028       GDI32_IMPORT_DESCRIPTOR    00408028   gdi32:GDI32.dll
+ 0005:0000003c       NULL_IMPORT_DESCRIPTOR     0040803c   kernel32:KERNEL32.dll
+ 0005:00000164       __imp__GetPixel@12         00408164   gdi32:GDI32.dll
+ 0005:00000168       __imp__GetDeviceCaps@8     00408168   gdi32:GDI32.dll
+ 0005:0000016c       __imp__DeleteObject@4      0040816c   gdi32:GDI32.dll
+ 0005:00000170       __imp__SelectObject@8      00408170   gdi32:GDI32.dll
+ 0005:00000174       __imp__DeleteDC@4          00408174   gdi32:GDI32.dll
+ 0005:00000178       __imp__BitBlt@36           00408178   gdi32:GDI32.dll
+ 0005:0000017c       __imp__CreateDIBSection@24 0040817c   gdi32:GDI32.dll
+ 0005:00000180       __imp__GdiFlush@0          00408180   gdi32:GDI32.dll
+ 0005:00000184       __imp__CreateCompatibleDC@4 00408184   gdi32:GDI32.dll
+ 0005:00000188       \177GDI32_NULL_THUNK_DATA  00408188   gdi32:GDI32.dll
+ 0005:0000018c       __imp__GetProcAddress@8    0040818c   kernel32:KERNEL32.dll
+ 0005:00000190       __imp__GetTickCount@0      00408190   kernel32:KERNEL32.dll
+ 0005:00000194       __imp__WriteFile@20        00408194   kernel32:KERNEL32.dll
+ 0005:00000198       __imp__GetCurrentProcessId@0 00408198   kernel32:KERNEL32.dll
+ 0005:0000019c       __imp__CreateFileA@28      0040819c   kernel32:KERNEL32.dll
+ 0005:000001a0       __imp__GetStdHandle@4      004081a0   kernel32:KERNEL32.dll
+ 0005:000001a4       __imp__GetModuleHandleA@4  004081a4   kernel32:KERNEL32.dll
+ 0005:000001a8       __imp__WaitForSingleObject@8 004081a8   kernel32:KERNEL32.dll
+ 0005:000001ac       __imp__Sleep@4             004081ac   kernel32:KERNEL32.dll
+ 0005:000001b0       __imp__TerminateProcess@8  004081b0   kernel32:KERNEL32.dll
+ 0005:000001b4       __imp__CreateProcessA@40   004081b4   kernel32:KERNEL32.dll
+ 0005:000001b8       __imp__GetExitCodeProcess@8 004081b8   kernel32:KERNEL32.dll
+ 0005:000001bc       __imp__CloseHandle@4       004081bc   kernel32:KERNEL32.dll
+ 0005:000001c0       __imp__GetCommandLineA@0   004081c0   kernel32:KERNEL32.dll
+ 0005:000001c4       __imp__ExitProcess@4       004081c4   kernel32:KERNEL32.dll
+ 0005:000001c8       __imp__lstrcmpA@8          004081c8   kernel32:KERNEL32.dll
+ 0005:000001cc       \177KERNEL32_NULL_THUNK_DATA 004081cc   kernel32:KERNEL32.dll
+ 0005:000001d0       __imp__RegisterClassA@4    004081d0   user32:USER32.dll
+ 0005:000001d4       __imp__WindowFromPoint@8   004081d4   user32:USER32.dll
+ 0005:000001d8       __imp__GetWindowRect@8     004081d8   user32:USER32.dll
+ 0005:000001dc       __imp__EnumChildWindows@12 004081dc   user32:USER32.dll
+ 0005:000001e0       __imp__GetSystemMetrics@4  004081e0   user32:USER32.dll
+ 0005:000001e4       __imp__WaitForInputIdle@8  004081e4   user32:USER32.dll
+ 0005:000001e8       __imp__SetForegroundWindow@4 004081e8   user32:USER32.dll
+ 0005:000001ec       __imp__mouse_event@20      004081ec   user32:USER32.dll
+ 0005:000001f0       __imp__PostMessageA@16     004081f0   user32:USER32.dll
+ 0005:000001f4       __imp__DestroyWindow@4     004081f4   user32:USER32.dll
+ 0005:000001f8       __imp__SetCaretBlinkTime@4 004081f8   user32:USER32.dll
+ 0005:000001fc       __imp__KillTimer@8         004081fc   user32:USER32.dll
+ 0005:00000200       __imp__FindWindowA@8       00408200   user32:USER32.dll
+ 0005:00000204       __imp__DefWindowProcA@16   00408204   user32:USER32.dll
+ 0005:00000208       __imp__PostQuitMessage@4   00408208   user32:USER32.dll
+ 0005:0000020c       __imp__DispatchMessageA@4  0040820c   user32:USER32.dll
+ 0005:00000210       __imp__TranslateMessage@4  00408210   user32:USER32.dll
+ 0005:00000214       __imp__GetMessageA@16      00408214   user32:USER32.dll
+ 0005:00000218       __imp__SetTimer@16         00408218   user32:USER32.dll
+ 0005:0000021c       __imp__CreateWindowExA@48  0040821c   user32:USER32.dll
+ 0005:00000220       __imp__SetCursorPos@8      00408220   user32:USER32.dll
+ 0005:00000224       __imp__LoadCursorA@8       00408224   user32:USER32.dll
+ 0005:00000228       __imp__GetCaretBlinkTime@0 00408228   user32:USER32.dll
+ 0005:0000022c       __imp__ReleaseDC@8         0040822c   user32:USER32.dll
+ 0005:00000230       __imp__GetDC@4             00408230   user32:USER32.dll
+ 0005:00000234       __imp__ClientToScreen@8    00408234   user32:USER32.dll
+ 0005:00000238       __imp__GetSysColor@4       00408238   user32:USER32.dll
+ 0005:0000023c       __imp__SystemParametersInfoA@16 0040823c   user32:USER32.dll
+ 0005:00000240       __imp__GetDoubleClickTime@0 00408240   user32:USER32.dll
+ 0005:00000244       __imp__GetKeyState@4       00408244   user32:USER32.dll
+ 0005:00000248       __imp__IsIconic@4          00408248   user32:USER32.dll
+ 0005:0000024c       __imp__VkKeyScanA@4        0040824c   user32:USER32.dll
+ 0005:00000250       __imp__MapVirtualKeyA@8    00408250   user32:USER32.dll
+ 0005:00000254       __imp__keybd_event@16      00408254   user32:USER32.dll
+ 0005:00000258       __imp__GetForegroundWindow@0 00408258   user32:USER32.dll
+ 0005:0000025c       __imp__GetWindowTextA@12   0040825c   user32:USER32.dll
+ 0005:00000260       __imp__EnumWindows@8       00408260   user32:USER32.dll
+ 0005:00000264       __imp__GetWindowThreadProcessId@8 00408264   user32:USER32.dll
+ 0005:00000268       __imp__IsWindowVisible@4   00408268   user32:USER32.dll
+ 0005:0000026c       __imp__GetClassNameA@12    0040826c   user32:USER32.dll
+ 0005:00000270       __imp__SetWindowPos@28     00408270   user32:USER32.dll
+ 0005:00000274       \177USER32_NULL_THUNK_DATA 00408274   user32:USER32.dll
+
+ entry point at        0001:00000e29
+
+ Static symbols
+
+ 0001:00003380       _sh_collect@8              00404380 f PROBESH.OBJ
+ 0001:000033f3       _sh_put                    004043f3 f PROBESH.OBJ
+ 0001:00003435       _sh_crc                    00404435 f PROBESH.OBJ
+ 0001:000034b4       _sh_write                  004044b4 f PROBESH.OBJ
+ 0001:00002810       _px_code                   00403810 f PROBEPX.OBJ
+ 0001:000028ba       _px_format_rgb             004038ba f PROBEPX.OBJ
+ 0001:00002947       _px_legend                 00403947 f PROBEPX.OBJ
+ 0001:00001000       _probe_putc                00402000 f PROBE.OBJ
+ 0001:0000103c       _probe_puts                0040203c f PROBE.OBJ
+ 0001:00001082       _probe_put_u32             00402082 f PROBE.OBJ
+ 0001:00001109       _probe_put_s32             00402109 f PROBE.OBJ
+ 0001:00001147       _probe_put_hex_digits      00402147 f PROBE.OBJ
+ 0001:00001194       _probe_put_hex             00402194 f PROBE.OBJ
+ 0001:000011ba       _probe_put_text            004021ba f PROBE.OBJ
+ 0001:0000123b       _probe_write               0040223b f PROBE.OBJ
+ 0001:00001294       _probe_key                 00402294 f PROBE.OBJ
+ 0001:000012bf       _probe_window_name         004022bf f PROBE.OBJ
+ 0001:0000132f       _probe_put_value           0040232f f PROBE.OBJ
+ 0001:00001683       _probe_write_order         00402683 f PROBE.OBJ
+ 0001:00001805       _probe_is_mouse            00402805 f PROBE.OBJ
+ 0001:0000188a       _probe_trace_head          0040288a f PROBE.OBJ
+ 0001:000018f8       _probe_put_message         004028f8 f PROBE.OBJ
+ 0001:0000197d       _probe_is_ctlcolor         0040297d f PROBE.OBJ
+ 0001:000019b3       _probe_lparam_point        004029b3 f PROBE.OBJ
+ 0001:000019df       _probe_is_key              004029df f PROBE.OBJ
+ 0001:00001a15       _probe_key_message         00402a15 f PROBE.OBJ
+ 0001:00001b08       _probe_generic             00402b08 f PROBE.OBJ
+ 0001:00001b45       _probe_create_struct       00402b45 f PROBE.OBJ
+ 0001:00002512       _probe_find_argument       00403512 f PROBE.OBJ
+ 0001:00000000       _shots_find_top@8          00401000 f SHOTS.OBJ
+ 0001:000000a2       _shots_top_of_subject      004010a2 f SHOTS.OBJ
+ 0001:000000d6       _shots_find_child@8        004010d6 f SHOTS.OBJ
+ 0001:00000171       _shots_subject_in_front    00401171 f SHOTS.OBJ
+ 0001:000001f9       _shots_vk                  004011f9 f SHOTS.OBJ
+ 0001:000002d9       _shots_tap                 004012d9 f SHOTS.OBJ
+ 0001:00000300       _shots_type                00401300 f SHOTS.OBJ
+ 0001:000003d6       _shots_right_click         004013d6 f SHOTS.OBJ
+ 0001:00000543       _shots_park                00401543 f SHOTS.OBJ
+ 0001:00000568       _shots_launch              00401568 f SHOTS.OBJ
+ 0001:0000067c       _shots_place               0040167c f SHOTS.OBJ
+ 0001:00000730       _shots_standard            00401730 f SHOTS.OBJ
+ 0001:00000841       _shots_close_one@8         00401841 f SHOTS.OBJ
+ 0001:000008ae       _shots_close               004018ae f SHOTS.OBJ
+ 0001:000008d0       _shots_wait_exit           004018d0 f SHOTS.OBJ
+ 0001:000009e8       _shots_finish              004019e8 f SHOTS.OBJ
+ 0001:00000a32       _shots_run                 00401a32 f SHOTS.OBJ
+ 0001:00000cc9       _shots_tick                00401cc9 f SHOTS.OBJ
+ 0001:00000db7       _shots_proc@16             00401db7 f SHOTS.OBJ
+
+FIXUPS: 1ea9 d 1e b 104 8 fffffa8e 1c a 14 14 8 12 19 12 14 3b 16 f 11
+FIXUPS: 1ba7 29 11 8 62 f a 93 35 13 8 5 2b 26 38 70 14 2b fffff70a 81
+FIXUPS: 1630 17 11 13 8 9b 11 8 20 5e 13 8 16 a c a 11 a c 18 117 13 8
+FIXUPS: 1981 11 8 24 50 3f 16 1c73 13 8 29 d 13 8 14 e 1a 26 e d e 19 8
+FIXUPS: 11c4 13 8 107 e 8f 20 c 16 74 35 8 74 15 8 71 1b05 11 1b 19 11
+FIXUPS: 30ee 19 11 16 16 1b 11 19 11 30 c 31 c 11 18 15 164 21 17 c c 19
+FIXUPS: 3434 8 196 33 c4 fffff697 17 29 1b 1b 14 16 1b 16 16 22 26 16 11
+FIXUPS: 2ecc 28 16 16 21 16 16 11 20 16 11 16 12 d 14 12 11 19 fffffa04
+FIXUPS: 2a5b 16 17 17 17 17 1b 14 18 c d c 26 1b 14 14 8 a 21 17 28 19
+FIXUPS: 2c40 14 2d 2f 64 c a c 9 fffff85a 11d a e a c a 3e 13 15 13 1f
+FIXUPS: 2790 e d 8 10 d4 a 17 e a c a 20 19 2c 13 13 62 57 e fffff871 a
+FIXUPS: 2375 16 4a a c 17 c 17 c 17 c 17 c 17 e a f a f a f 17 c a c 17
+FIXUPS: 2543 9 17 23 1c70 11 11 11 15 11 11 8 a 11 15 15 11 1c 32 11 11
+FIXUPS: 433f 11 11 8 ffffdd08 2e 59 24 e 11 48 1d e 7c 73 1765 10 15 1b
+FIXUPS: 3b08 d 11 11 11 5a 65 d 14 11 11 11 11 8 40 61 53 c2 c3 11 11 11
+FIXUPS: 3f31 8 226 60 15 11 2b3 225 b3 1a 15 15 15 17 17 15 15 15 17 14
+FIXUPS: 4871 11 11 3c e 17 8 a1 11 14 11 76 e 17 8 ffffef12 35 11
