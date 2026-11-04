@@ -502,6 +502,42 @@ bool user32_scroll_track_control(const GuiCall *call, uint32_t hwnd, POINT start
 void user32_draw_focus_rect(const GuiDc *dc, RECT area);
 
 /**
+ * @brief The face a font is drawn in: the System font's for 0 or for a handle
+ *        that names no font any more, as a DC's is
+ */
+GfxFace user32_font_face(uint32_t font);
+
+/** @brief The face a window draws its text in: the font WM_SETFONT gave it, or the System font */
+GfxFace user32_window_face(const GuiWindow *window);
+
+/**
+ * @brief WM_SETFONT as a system class keeps it: the font, and with @p redraw
+ *        the client owed a paint with its background erased
+ */
+void user32_set_window_font(uint32_t hwnd, uint32_t font, bool redraw);
+
+/** @brief WM_GETFONT's answer: what WM_SETFONT gave, NULL for the System font */
+uint32_t user32_window_font(uint32_t hwnd);
+
+/**
+ * @brief A control's font selected into the DC it paints with, before it asks
+ *        its parent for colours, so that the parent measures what is drawn
+ */
+void user32_dc_select_window_font(uint32_t hdc, const GuiWindow *window);
+
+/**
+ * @brief Text laid out as DrawTextA lays it out in @p rect, on the screen, and
+ *        drawn in @p face and @p color, clipped to @p visible and, unless
+ *        DT_NOCLIP, to @p rect
+ *
+ * A control's label goes through this, with the DT_ flags Windows' control
+ * draws it with, so that it breaks, aligns and underlines as DrawTextA does.
+ */
+void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const GfxFace *face,
+                           RECT rect, const char *text, uint32_t length, uint32_t format,
+                           GfxColor color);
+
+/**
  * @brief A scroll bar control drawn again now
  *
  * @param ask Whether its parent is asked for the track's brush, or the one it

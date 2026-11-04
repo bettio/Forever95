@@ -6,11 +6,11 @@
 
 #include "user32.h"
 
-#include "font.h"
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
 #include "system_dlls.h"
+#include "text.h"
 #include "user32_code.h"
 #include "user32_internal.h"
 
@@ -25,9 +25,6 @@
 #define CS_HREDRAW 0x0002U
 #define CS_PARENTDC 0x0080U
 #define CS_SAVEBITS 0x0800U
-
-/* How far apart a static's lines are, as Windows 95's font puts them (Q21MBOX). */
-#define STATIC_LINE_HEIGHT 13
 
 /* What a dialog keeps in its window: DWL_MSGRESULT, DWL_DLGPROC and DWL_USER, and room. */
 #define DLGWINDOWEXTRA 30
@@ -86,15 +83,27 @@
 #define WS_GROUP 0x00020000U
 #define WS_TABSTOP 0x00010000U
 
-/* The check mark's box, and the space between it and the label (PROVISIONAL). */
+/*
+ * The check mark's box, and the space between it and the label, whose text
+ * starts 18 pixels in (Q32SBAR, focus: the dots round it start at 17).
+ */
 #define CHECK_MARK_SIZE 13
-#define CHECK_LABEL_GAP 4
+#define CHECK_LABEL_GAP 5
 
 /* A static control's kind, the low bits of its style. */
 #define STATIC_TYPE_MASK 0x0000001FU
 #define SS_CENTER 0x00000001U
 #define SS_RIGHT 0x00000002U
+#define SS_SIMPLE 0x0000000BU
+#define SS_LEFTNOWORDWRAP 0x0000000CU
 #define SS_NOPREFIX 0x00000080U
+
+#define DT_CENTER 0x00000001U
+#define DT_RIGHT 0x00000002U
+#define DT_WORDBREAK 0x00000010U
+#define DT_SINGLELINE 0x00000020U
+#define DT_EXPANDTABS 0x00000040U
+#define DT_NOPREFIX 0x00000800U
 
 static uint32_t procedure_address(uint32_t offset)
 {
@@ -169,35 +178,64 @@ void user32_register_system_classes(GuiClassTable *classes)
                                    USER32_DIALOG_ATOM);
 }
 
-/* How many characters a label shows: each '&' that marks a mnemonic, or doubles one, is not. */
-static uint32_t label_length(const char *text)
+/* How wide a label's text is in a face: each '&' that marks a mnemonic, or doubles one, is not. */
+static int32_t label_width(const GfxFace *face, const char *text)
 {
-    uint32_t shown = 0;
+    char shown[GUI_WINDOW_TITLE_SIZE];
+    uint32_t length = 0;
 
-    for (uint32_t index = 0; text[index] != '\0'; index++) {
+    for (uint32_t index = 0; text[index] != '\0' && length < sizeof(shown); index++) {
         if (text[index] == '&' && text[index + 1] != '\0') {
             index++;
         }
-        shown++;
+        shown[length++] = text[index];
     }
 
-    return shown;
+    return gfx_text_width(face, shown, length, NULL);
+}
+
+/* The DT_ flags a static's kind is written with, as Windows' STATIC asks DrawTextA. */
+static uint32_t static_format(uint32_t style)
+{
+    uint32_t format;
+
+    switch (style & STATIC_TYPE_MASK) {
+    case SS_CENTER:
+        format = DT_CENTER | DT_EXPANDTABS | DT_WORDBREAK;
+        break;
+    case SS_RIGHT:
+        format = DT_RIGHT | DT_EXPANDTABS | DT_WORDBREAK;
+        break;
+    case SS_SIMPLE:
+        format = DT_SINGLELINE;
+        break;
+    case SS_LEFTNOWORDWRAP:
+        format = DT_EXPANDTABS;
+        break;
+    default:
+        format = DT_EXPANDTABS | DT_WORDBREAK;
+        break;
+    }
+
+    return (style & SS_NOPREFIX) != 0 ? format | DT_NOPREFIX : format;
 }
 
 /*
  * A static control fills itself with the brush its parent answers
- * WM_CTLCOLORSTATIC with and writes its text from its top, at the left,
- * in the middle or at the right as SS_LEFT, SS_CENTER or SS_RIGHT say, in
- * the colours the parent chose, all over its rectangle, with no border
- * (Q10CHILD). A one-line text underlines its mnemonic in place of the
- * '&', unless SS_NOPREFIX says it has none (the Find box's "Fi&nd what:").
- * The other kinds of static are drawn as text too (PROVISIONAL).
+ * WM_CTLCOLORSTATIC with and writes its text as DrawTextA writes it in its
+ * font, from its top: at the left, in the middle or at the right as
+ * SS_LEFT, SS_CENTER or SS_RIGHT say, broken at words to its width, its
+ * mnemonic underlined in place of the '&' unless SS_NOPREFIX says it has
+ * none (the Find box's "Fi&nd what:"), in the colours the parent chose, all
+ * over its rectangle, with no border (Q10CHILD). The other kinds of static
+ * are drawn as text too (PROVISIONAL).
  */
 static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     uint32_t brush = 0;
     const GuiWindow *window = user32_window(hwnd);
 
+    user32_dc_select_window_font(hdc, window);
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
     }
@@ -221,48 +259,14 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     user32_draw_begin(&visible);
     gui_paint_fill(surface, &visible, window->client, fill);
 
-    /* A line each up to a line feed, 13 pixels apart, as a message box's text is (Q21MBOX). */
-    const char *line = user32_message_box_text(hwnd);
+    const char *text = user32_message_box_text(hwnd);
+    GfxFace face = user32_window_face(window);
 
-    if (line == NULL) {
-        line = window->title;
+    if (text == NULL) {
+        text = window->title;
     }
-    int32_t y = window->client.top;
-
-    for (;;) {
-        uint32_t length = 0;
-
-        while (line[length] != '\0' && line[length] != '\n' && line[length] != '\r') {
-            length++;
-        }
-
-        bool prefixed = (window->style & SS_NOPREFIX) == 0 && line[length] == '\0';
-        uint32_t shown = prefixed ? label_length(line) : length;
-        int32_t spare = window->client.right - window->client.left -
-                        (int32_t) shown * (int32_t) gfx_font_system()->maximum_width;
-        int32_t x = window->client.left;
-
-        if ((window->style & STATIC_TYPE_MASK) == SS_CENTER) {
-            x += spare / 2;
-        } else if ((window->style & STATIC_TYPE_MASK) == SS_RIGHT) {
-            x += spare;
-        }
-        if (prefixed) {
-            gui_paint_label(surface, &visible, x, y, line, dc->text_color);
-        } else {
-            gui_paint_text(surface, &visible, x, y, line, length, dc->text_color, NULL);
-        }
-
-        line += length;
-        if (*line == '\r') {
-            line++;
-        }
-        if (*line != '\n') {
-            break;
-        }
-        line++;
-        y += STATIC_LINE_HEIGHT;
-    }
+    user32_draw_text_face(surface, &visible, &face, window->client, text, (uint32_t) strlen(text),
+                          static_format(window->style), dc->text_color);
     user32_draw_end();
 }
 
@@ -296,6 +300,7 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     uint32_t brush = 0;
     const GuiWindow *window = user32_window(hwnd);
 
+    user32_dc_select_window_font(hdc, window);
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
     }
@@ -310,8 +315,9 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
     GfxColor fill;
     GuiRegion visible;
+    GfxFace face = user32_window_face(window);
     int32_t height = window->client.bottom - window->client.top;
-    int32_t font_height = (int32_t) gfx_font_system()->height;
+    int32_t font_height = gfx_face_height(&face);
 
     if (!user32_brush_color(brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
@@ -320,10 +326,8 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t label_x = window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP;
     int32_t label_y = window->client.top + (height - font_height) / 2;
     bool focused = (window->control_state & BST_FOCUS) != 0;
-    RECT label = {
-        label_x - 1, label_y - 1,
-        label_x + (int32_t) (label_length(window->title) * gfx_font_system()->maximum_width) + 1,
-        label_y + font_height + 2};
+    RECT label = {label_x - 1, label_y - 1, label_x + label_width(&face, window->title) + 1,
+                  label_y + font_height + 2};
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
@@ -331,14 +335,14 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     gui_paint_check_mark(surface, &visible, window->client.left,
                          window->client.top + (height - CHECK_MARK_SIZE) / 2,
                          is_radio(button_type(window)), window->control_state & BST_CHECK_MASK);
-    gui_paint_label(surface, &visible, label_x, label_y, window->title, dc->text_color);
+    gui_paint_label(surface, &visible, label_x, label_y, &face, window->title, dc->text_color);
     user32_draw_end();
 
     /*
      * With the focus, the label has DrawFocusRect's dots round it, cut to
-     * the client: a pixel wider than its text each side, a pixel above it
-     * and two below (Q32SBAR, focus_rect: 13-pixel text in a 16-pixel box
-     * has them on its first row and its last).
+     * the client: a pixel wider than its text's extent in its font each side,
+     * a pixel above it and two below (Q32SBAR, focus_rect: 13-pixel text in
+     * a 16-pixel box has them on its first row and its last).
      */
     if (focused) {
         user32_draw_focus_rect(dc, gui_rect_intersect(label, window->client));
@@ -348,13 +352,14 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 /*
  * A group box asks its parent as a check box does, and draws only its frame
  * and its label, which sits on the brush; what it encloses is its parent's
- * (PROVISIONAL: the Find box's "Direction" was never read back in pixels).
+ * (the Find box's "Direction" in run 3's shot N08).
  */
 static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
     uint32_t brush = 0;
     const GuiWindow *window = user32_window(hwnd);
 
+    user32_dc_select_window_font(hdc, window);
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
     }
@@ -374,9 +379,12 @@ static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
+    GfxFace face = user32_window_face(window);
+
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_group_box(surface, &visible, window->client, window->title, dc->text_color, fill);
+    gui_paint_group_box(surface, &visible, window->client, &face, window->title, dc->text_color,
+                        fill);
     user32_draw_end();
 }
 
@@ -397,6 +405,7 @@ static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         return;
     }
 
+    user32_dc_select_window_font(hdc, window);
     if (window != NULL && window->parent != 0) {
         user32_send(call, window->parent, WM_CTLCOLORBTN, hdc, hwnd, NULL);
     }
@@ -410,10 +419,11 @@ static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     }
 
     GuiRegion visible;
+    GfxFace face = user32_window_face(window);
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_button(surface, &visible, window->window, window->title,
+    gui_paint_button(surface, &visible, window->window, &face, window->title,
                      (window->control_state & BST_PUSHED) != 0,
                      (window->control_state & BST_FOCUS) != 0,
                      (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON);
@@ -464,6 +474,13 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case WM_GETDLGCODE:
         return DLGC_STATIC;
+
+    case WM_SETFONT:
+        user32_set_window_font(hwnd, wparam, lparam != 0);
+        return 0;
+
+    case WM_GETFONT:
+        return user32_window_font(hwnd);
 
     case WM_SETTEXT: {
         uint32_t result = user32_def_window_proc(call, hwnd, message, wparam, lparam);
@@ -773,6 +790,13 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         draw_now(call, hwnd, draw_button);
         return result;
     }
+
+    case WM_SETFONT:
+        user32_set_window_font(hwnd, wparam, lparam != 0);
+        return 0;
+
+    case WM_GETFONT:
+        return user32_window_font(hwnd);
 
     /*
      * A radio button given the focus while not checked, other than by a

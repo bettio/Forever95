@@ -18,8 +18,8 @@ set(FOREVER95_SCENE_MVP2_D_SHA256 "08ed11f0be6b88479a153ac2530bb6fbc19c527c5cafe
 # The click scenes (TG25): U06BUTN after its button was clicked, U07BCMD
 # after two clicks, and the lower of two processes' windows clicked to the
 # front; the arrow is in each, where the host left it.
-set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "653d3323fc620448269d06b578207f501f338ad2bc2c35b5b1e4cef2e8737446")
-set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "0bb5bd571d727792c8e0a8128ea656693ac0ba8b3f835cf205776d0013a40683")
+set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "3c283867029bc5ee8aeeb3af2bd048abc47b6121c5c2682a0ff0e76ba9b9b0ee")
+set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "db3f95e11604789b7a434f8f1af44a8c354511861dc4f231560ff521222d79ad")
 set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "7805022acb78544845494ef4e23269ceb900fd8f115ec35d51b5df7bdc06b2a7")
 # The typed scene (TG26): U10KEY with "Hi!" typed into its title, and no
 # cursor, since nothing moved the pointer.
@@ -38,12 +38,12 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "5160cd231f9c3439c562e13e783aca12e877e8f
 # The dialog (ADR-104): Q18RES's template dialog as first shown, with its
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
-set(FOREVER95_SCENE_DIALOG_SHA256 "0b1bc6728bb3106534be120f94a2a65dfddd61fbf65be06cb59102d708be5d65")
+set(FOREVER95_SCENE_DIALOG_SHA256 "f53ab95c2f8c6056a36b55661f6d783976c7842a9787cf726d253dfc39e5c790")
 # Q32SBAR's window with its scroll bar controls as it first waits, and the
 # three kinds of combo box with a list down and a field focused, each looked
 # at as a PNG before it was pinned.
 set(FOREVER95_SCENE_SCROLLBAR_SHA256 "ce1556f01b155fa32d707ba8ce34821a8eca01f9b89ee6833f1acf3062b792e3")
-set(FOREVER95_SCENE_COMBO_SHA256 "67c767a6bbff668eab7438f44206f0df2631089a91b0760e81a351162a26d3db")
+set(FOREVER95_SCENE_COMBO_SHA256 "fc11f1a146a817371885fb8abd22c85ca9a7c090a37025cdd5020f00c7f2b9db")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "e25c446d6b4a3befb6f2a3fa0c5eb752d28a45d72e530dd599470a4427da5692")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "dce6ef99b04f5e7a608ac56170f7513037c99c4406f669f8f65e12f0d4541187")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "8c9f7257de116470a61f310e39641600fa3919271993c03e3fb0762ecb636aeb")
@@ -57,7 +57,7 @@ set(FOREVER95_SCENE_SIZE_SHA256 "066330fc6af9285184df12adc907c17819580849fe9704b
 set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "fad406ed61fbc4e9a9d800782ec1fccb8db70af479d8b0548d3073e69ea73f90")
 set(FOREVER95_SCENE_MAXIMIZE_SHA256 "eda4bd2acfc1a3e1d61db8dc7bdb626bb71403b08be011001ae2b5b66af09327")
 set(FOREVER95_SCENE_RESTORE_SHA256 "8d2dbfbef96202c82104d9fdbe7c9019f555ec7e1739e6ee2d50aa6f644885f2")
-set(FOREVER95_SCENE_FORM_SHA256 "e046ca6fc840798f689d9ce83f173f8c182565e13b53e5a346b23b4b99adcdee")
+set(FOREVER95_SCENE_FORM_SHA256 "65d32dc6986f871a4fb789b235d95178fab7ca9a91ed93197ce69578de37d64c")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
@@ -4546,7 +4546,7 @@ if(FOREVER95_GUI)
         # quits its help too, so it exits with 0.
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
-            "b36047167b4500f5816e9938bbc3253553b76c886f8337fbcf4044cdebbcac1c")
+            "63eabc03e2cab09e6d13cc8b81f18c49256d07c999501cc66a2e1c52324ab4cc")
         foreach(calc_test IN ITEMS click keys menu keys_menu scientific)
             set(calc_suite gui.calc)
             if(calc_test STREQUAL "menu" OR calc_test STREQUAL "scientific")
@@ -4773,7 +4773,7 @@ if(FOREVER95_GUI)
         # looked at before it was pinned. Closing Notepad then takes the box
         # with it.
         set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
-            "03a7f5e79a13b10c5e9e21d1e73741cceafbf4fc3f536edbb475b2e346160664")
+            "dd2a16d51ef78415e76bffe4ca99884d384b884e453f674bd4d02947f2e4c5de")
         forever95_add_qemu_test(
             NAME gui.notepad_find_box
             SUITE gui.notepad_find_box
@@ -5102,23 +5102,32 @@ if(FOREVER95_GUI)
                 "arrow=0x0000151E|arrow_again=0x0000151E|ibeam=0x00001516"
                 "arrow=0x00001500|arrow_again=0x00001500|ibeam=0x00001504"
         SKIP "\\|mouse\\|")
-    # Child windows, STATIC and BUTTON, read back through the screen's DC.
-    # Their text is drawn in another font here, so the scans that cross it
-    # and the counts of inked pixels are left out; every edge and face stays.
+    # Child windows, STATIC and BUTTON, read back through the screen's DC:
+    # every edge, face and scan. Their text is in the System font, whose copy
+    # in the committed tree is Wine's, not every letter of which is Windows
+    # 95's; there the scans that cross it and the counts of inked pixels are
+    # left out. With Windows 95's own fonts (a local assets build) they hold.
+    set(q10child_skip "\\|mouse\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q10child_skip "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|")
+    endif()
     forever95_add_w95t_test(Q10CHILD
         "2a4d7963b864c3b8705ad578ac583b2a521a5af6e961b7cde34139d6e11474d2"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|mouse\\|" "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|")
+        SKIP ${q10child_skip})
     # A BUTTON superclassed through GetClassInfoA and CallWindowProcA, pressed,
     # released, dragged off and back by the probe's own mouse_event: every
-    # message, state and pixel of the button's edges, held line for line. The
-    # scans across its caption, which is drawn in another font here, are left
-    # out: the row through the text and the column down its middle.
+    # message, state and pixel of the button's edges and caption, held line
+    # for line. In the committed tree, where the System font is Wine's copy,
+    # the row through the caption and the count of its ink are left out.
+    set(q12butn_skip "\\|mouse\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q12butn_skip "\\|run\\|scan=row\\|at=[0-9]+,99\\|" "\\|ink\\|")
+    endif()
     forever95_add_w95t_test(Q12BUTN
         "a0d602a6c7e551e1c711a859cfbcc20530eb65b8f0b82ee362055d0912eae79c"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|mouse\\|" "\\|run\\|scan=row\\|at=[0-9]+,99\\|" "\\|run\\|scan=col\\|"
-             "\\|ink\\|"
+        SKIP ${q12butn_skip}
         TIMEOUT 30)
     # Keys pressed by the probe itself with keybd_event: every key message,
     # character, key state, focus change and system command Windows 95 made
@@ -5163,18 +5172,19 @@ if(FOREVER95_GUI)
     # in order. The caret blinks on WM_SYSTIMER (0x0118) at points that depend
     # on timing, so those messages, the order lines and the per-phase indices
     # are left out on both sides, and so is IsDialogMessageA's answer line,
-    # which follows every message alike. Where the font decides a caret
-    # position or a pixel (Windows 95's system font against Spleen here), the
-    # line is left out too: the caret after "Ab c" and after two Lefts, and the
-    # rows the text crosses in the EDIT and on the buttons.
+    # which follows every message alike. In the committed tree, where the
+    # System font is Wine's copy, the rows the buttons' text crosses are left
+    # out too.
+    set(q16edit_skip "\\|mouse\\|" "\\|0118\\|" "\\|idm\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q16edit_skip
+             "\\|px\\|w=(ok|cancel|ok_tab2|cancel_tab2)\\|y=([5-9]|1[0-7])\\|")
+    endif()
     forever95_add_w95t_test(Q16EDIT
         "0f93a7a6a742ab44f0d7f14ca8032675e81a8bd8295c03289977f4bc38932434"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|mouse\\|" "\\|0118\\|" "\\|idm\\|"
-             "\\|caret\\|at=(typed|left)\\|"
-             "\\|px\\|w=edit_text\\|y=([2-9]|1[0-9]|2[01])\\|"
-             "\\|px\\|w=(ok|cancel|ok_tab2|cancel_tab2)\\|y=([5-9]|1[0-7])\\|"
+        SKIP ${q16edit_skip}
         TIMEOUT 60)
     forever95_add_w95t_test(U11FORM
         "1848aa3927fe4e03443154237d4c733fa0d200021846001be5ca11618fd59b5c")
@@ -5316,7 +5326,8 @@ if(FOREVER95_GUI)
     # otherwise (the dialog's font; the controls and dialogs past the
     # probe's eight names; WM_DELETEITEM's struct on the stack), IsWindow's
     # non-1 TRUE, and the key lParam bit the reference keyboard set. The list
-    # box's pixel rows follow the font.
+    # box's pixel rows are left out: Windows 95 drew its WS_BORDER as a sunken
+    # 3-D edge, which this window system does not (its items' rows agree).
     forever95_add_w95t_test(Q28DLG
         "eb3bc4a0d7ba8792464db2584ab458b93a25ebb33a8190e6d40c2df7d95bed45"
         UNINDEX
@@ -5433,7 +5444,9 @@ if(FOREVER95_GUI)
     # from a drag, which is whatever the system's last drag left, and the
     # fields of the SCROLLINFO that SetScrollPos and SetScrollRange send
     # which they do not set, which Windows 95 leaves as its stack had them.
-    # Left out: the focus rectangles, whose place and dots follow the font.
+    # Left out: the colour of the focus rectangles' dots, which Windows 95
+    # draws in the DC's colours (black on a check box's face) where this
+    # DrawFocusRect inverts; where they are is held.
     forever95_add_w95t_test(Q32SBAR
         "e496bd4a60b6065b14e045aa4b4df7a66ab51384fe5a0c77b73487c9e967b000"
         UNINDEX
@@ -5452,7 +5465,7 @@ if(FOREVER95_GUI)
              "mask=0x00001004|min=*|max=*|page=*"
              "(mask=0x00000001\\|min=-?[0-9]+\\|max=-?[0-9]+\\|)page=[0-9]+\\|pos=-?[0-9]+"
              "\\1page=*|pos=*"
-        SKIP "\\|focus1?\\|" "\\|fdiff\\|"
+        SKIP "\\|focus1\\|" "\\|fdiff\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5460,10 +5473,15 @@ if(FOREVER95_GUI)
     # console (after=) and ACTIVATEAPP's thread; its keyboard, which set
     # lParam's bit 27 (rsv=4); the ComboBox class's atom, which this window
     # system fixes at its template ordinal; and the MDIClient class, not
-    # made yet. Left out: the text rows of the field strips, which the font
-    # draws; and the paints after the dialog was moved partly off the screen
-    # and back, which Windows 95 sends from inside SetWindowPos and this
-    # kernel does not yet (the drops' placement is held).
+    # made yet. Left out: the paints after the dialog was moved partly off the
+    # screen and back, which Windows 95 sends from inside SetWindowPos and
+    # this kernel does not yet (the drops' placement is held); and in the
+    # committed tree, whose MS Sans Serif is Wine's copy, the text rows of the
+    # drop-down list's field.
+    set(q33combo_skip "\\|place\\|[0-9]+\\|[SGDRX]\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q33combo_skip "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|")
+    endif()
     forever95_add_w95t_test(Q33COMBO
         "a8cf2af78de94f57b1cd02553797e6986a30f476cdf97948e6c7aad887f38823"
         UNINDEX
@@ -5472,10 +5490,7 @@ if(FOREVER95_GUI)
                 "atom=0x0000C048" "atom=0x00000085"
                 "n=MDIClient|r=1|style=0x00000000|cls=0|wnd=22|brush=13|arrow=1"
                 "n=MDIClient|r=0|style=0x00000000|cls=0|wnd=0|brush=0|arrow=0"
-        SKIP "\\|place\\|[0-9]+\\|[SGDRX]\\|"
-             "\\|px\\|f=cd_shut\\|y=([4-9]|1[0-3])\\|"
-             "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|"
-             "\\|px\\|f=cd_drop\\|y=([3-9]|1[0-5])\\|"
+        SKIP ${q33combo_skip}
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5547,14 +5562,15 @@ if(FOREVER95_GUI)
     # has where it chose Arial, and those families. The probe's Arial block
     # comes out as the face the mapper chose instead, so its lines go on both
     # sides; they carry no face, so they are told apart by their boxes. Until
-    # the window system draws in Windows 95's faces: the controls' and
-    # dialogs' fonts, the icon title font and the caption's and menu bar's
-    # ink.
+    # the window system draws in Windows 95's faces: the dialogs' fonts, the
+    # icon title font and the caption's and menu bar's ink. EM_GETRECT's
+    # rectangle is replaced: Windows 95's EDIT reckons it from a border it
+    # draws inside its client, where this one's border is a frame.
     set(q35font_skip
         "\\|env2?\\|"
         "\\|(tm|ext)\\|f=(7|8|9),"
         "\\|(bold|italic|uline|strike|extent)\\|f=arial\\|"
-        "\\|ctl[hfm]\\|" "\\|(dlg|dlgfont)\\|f=Q35D[2-6]\\|" "\\|iconfont\\|"
+        "\\|(dlg|dlgfont)\\|f=Q35D[2-6]\\|" "\\|iconfont\\|"
         "\\|ink\\|f=(caption|menubar)\\|")
     if(FOREVER95_WIN95_FONTS)
         # A local assets build has Windows 95's own raster faces: every line
@@ -5601,6 +5617,8 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q35FONT
         "adc40768ffd5083257a00f86ac7fb1c08e75647c25de8432b7c3320f8c077e88"
         SKIP ${q35font_skip}
+        REPLACE "erc=2,2,78,18" "erc=1,1,77,17" "erc=2,2,78,15" "erc=1,1,77,14"
+                "erc=2,0,78,20" "erc=1,0,77,20"
         TIMEOUT 120
         ALSO_CPU 486)
 

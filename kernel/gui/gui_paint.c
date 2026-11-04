@@ -102,12 +102,16 @@ void gui_paint_text_face(GfxSurface *surface, const GuiRegion *clip, int32_t x, 
 }
 
 void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                    const char *text, uint32_t length, GfxColor foreground,
+                    const GfxFace *face, const char *text, uint32_t length, GfxColor foreground,
                     const GfxColor *background)
 {
-    GfxFace face = gfx_face_plain(gfx_font_system());
+    gui_paint_text_face(surface, clip, x, y, face, text, length, NULL, foreground, background);
+}
 
-    gui_paint_text_face(surface, clip, x, y, &face, text, length, NULL, foreground, background);
+/* What the window system's own text is drawn in until it takes Windows 95's faces. */
+static GfxFace system_face(void)
+{
+    return gfx_face_plain(gfx_font_system());
 }
 
 void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area)
@@ -301,8 +305,8 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     RECT caption = caption_rect(window);
     GfxColor bar = gui_system_color(active ? GUI_COLOR_ACTIVECAPTION : GUI_COLOR_INACTIVECAPTION);
     GfxColor ink = gui_system_color(active ? GUI_COLOR_CAPTIONTEXT : GUI_COLOR_INACTIVECAPTIONTEXT);
-    const GfxFont *font = gfx_font_system();
-    int32_t text_top = caption.top + (GUI_CAPTION_BAR - (int32_t) font->height) / 2;
+    GfxFace face = system_face();
+    int32_t text_top = caption.top + (GUI_CAPTION_BAR - gfx_face_height(&face)) / 2;
     RECT text_area = {caption.left, caption.top, title_right(window, caption), caption.bottom};
     GfxRect bar_limit = to_gfx(clip);
     GfxRect text_limit = to_gfx(gui_rect_intersect(clip, text_area));
@@ -312,8 +316,6 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
         bitmap_in(surface, &bar_limit, &caption_icon, caption.left + CAPTION_ICON_INSET,
                   caption.top + CAPTION_ICON_INSET);
     }
-    GfxFace face = gfx_face_plain(font);
-
     gfx_draw_text(surface, &text_limit, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, &face,
                   title, (uint32_t) strlen(title), NULL, ink, NULL);
     caption_buttons_in(surface, window, &bar_limit);
@@ -441,36 +443,39 @@ static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int3
     return length;
 }
 
-/* How far below the font's baseline a mnemonic's underline is drawn. */
+/* How far below the font's baseline a mnemonic's underline is drawn, as DrawTextA draws it. */
 #define LABEL_UNDERLINE_DROP 1
 
-/* A label's mnemonic underline under its character, @p mnemonic characters from x. */
-static GfxRect underline_of(int32_t x, int32_t y, int32_t mnemonic)
+/*
+ * A label's mnemonic underline: under its character, as wide as the
+ * character's advance, from where the text before it ends.
+ */
+static GfxRect underline_of(const GfxFace *face, int32_t x, int32_t y, const char *shown,
+                            int32_t mnemonic)
 {
-    const GfxFont *font = gfx_font_system();
-    int32_t left = x + mnemonic * (int32_t) font->maximum_width;
-    int32_t top = y + (int32_t) font->ascent + LABEL_UNDERLINE_DROP;
+    int32_t left = x + gfx_text_width(face, shown, (uint32_t) mnemonic, NULL);
+    int32_t top = y + gfx_face_ascent(face) + LABEL_UNDERLINE_DROP;
 
-    return gfx_rect(left, top, left + (int32_t) font->maximum_width, top + 1);
+    return gfx_rect(left, top, left + gfx_face_advance(face, (uint8_t) shown[mnemonic]), top + 1);
 }
 
 void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                     const char *text, GfxColor color)
+                     const GfxFace *face, const char *text, GfxColor color)
 {
     char shown[GUI_WINDOW_TITLE_SIZE];
     int32_t mnemonic;
     uint32_t length = shown_label(text, shown, sizeof(shown), &mnemonic);
 
-    gui_paint_text(surface, clip, x, y, shown, length, color, NULL);
+    gui_paint_text(surface, clip, x, y, face, shown, length, color, NULL);
     if (mnemonic >= 0) {
-        GfxRect line = underline_of(x, y, mnemonic);
+        GfxRect line = underline_of(face, x, y, shown, mnemonic);
 
         gui_paint_fill(surface, clip, (RECT) {line.left, line.top, line.right, line.bottom}, color);
     }
 }
 
-static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const char *label,
-                      bool pushed, bool focused, bool is_default)
+static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const GfxFace *face,
+                      const char *label, bool pushed, bool focused, bool is_default)
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
     GfxRect whole = to_gfx(rect);
@@ -478,14 +483,17 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
                         ? gfx_rect(whole.left + 1, whole.top + 1, whole.right - 1, whole.bottom - 1)
                         : whole;
     GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
-    const GfxFont *font = gfx_font_system();
     char shown[GUI_WINDOW_TITLE_SIZE];
     int32_t mnemonic;
     uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
     int32_t shift = pushed ? 1 : 0;
     int32_t text_x =
-        rect.left + ((rect.right - rect.left) - (int32_t) (length * font->maximum_width)) / 2;
-    int32_t text_y = rect.top + ((rect.bottom - rect.top) - (int32_t) font->height) / 2;
+        rect.left + ((rect.right - rect.left) - gfx_text_width(face, shown, length, NULL)) / 2;
+    /*
+     * A row above the middle when the space left is even (Q10CHILD and
+     * Q12BUTN: 7 rows above in 32; Q16EDIT: 3 in 23).
+     */
+    int32_t text_y = rect.top + ((rect.bottom - rect.top) - gfx_face_height(face) - 1) / 2;
 
     if (is_default) {
         gfx_frame_rect(surface, &limit, whole, black);
@@ -493,12 +501,11 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
 
-    GfxFace face = gfx_face_plain(font);
-
-    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, &face, shown, length, NULL,
+    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, face, shown, length, NULL,
                   gui_system_color(GUI_COLOR_BTNTEXT), NULL);
     if (mnemonic >= 0) {
-        gfx_fill_rect(surface, &limit, underline_of(text_x + shift, text_y + shift, mnemonic),
+        gfx_fill_rect(surface, &limit,
+                      underline_of(face, text_x + shift, text_y + shift, shown, mnemonic),
                       gui_system_color(GUI_COLOR_BTNTEXT));
     }
 
@@ -512,12 +519,12 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     }
 }
 
-void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
-                      bool pushed, bool focused, bool is_default)
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
+                      const char *label, bool pushed, bool focused, bool is_default)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         button_in(surface, gui_rect_intersect(visible->rects[index], screen_of(surface)), rect,
-                  label, pushed, focused, is_default);
+                  face, label, pushed, focused, is_default);
     }
 }
 
@@ -868,13 +875,14 @@ static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x
                            const char *text, bool grayed, bool selected, bool is_label)
 {
     GfxColor color = gui_system_color(selected ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
+    GfxFace face = system_face();
 
     if (grayed && !selected) {
         if (is_label) {
-            gui_paint_label(surface, clip, x + 1, y + 1, text,
+            gui_paint_label(surface, clip, x + 1, y + 1, &face, text,
                             gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
         } else {
-            gui_paint_text(surface, clip, x + 1, y + 1, text, (uint32_t) strlen(text),
+            gui_paint_text(surface, clip, x + 1, y + 1, &face, text, (uint32_t) strlen(text),
                            gui_system_color(GUI_COLOR_BTNHIGHLIGHT), NULL);
         }
         color = gui_system_color(GUI_COLOR_BTNSHADOW);
@@ -883,9 +891,9 @@ static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x
     }
 
     if (is_label) {
-        gui_paint_label(surface, clip, x, y, text, color);
+        gui_paint_label(surface, clip, x, y, &face, text, color);
     } else {
-        gui_paint_text(surface, clip, x, y, text, (uint32_t) strlen(text), color, NULL);
+        gui_paint_text(surface, clip, x, y, &face, text, (uint32_t) strlen(text), color, NULL);
     }
 }
 
@@ -1021,19 +1029,21 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
     }
 }
 
-/* Where a group box's label starts, and the gap left round it in the frame. */
-#define GROUP_LABEL_INSET 8
+/*
+ * Where a group box's label starts, and the gap left round it in the frame
+ * (run 3's shot N08: the Find box's "Direction").
+ */
+#define GROUP_LABEL_INSET 9
 #define GROUP_LABEL_GAP 2
 
 void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rect,
-                         const char *label, GfxColor color, GfxColor fill)
+                         const GfxFace *face, const char *label, GfxColor color, GfxColor fill)
 {
     char shown[GUI_WINDOW_TITLE_SIZE];
     int32_t mnemonic;
-    const GfxFont *font = gfx_font_system();
     uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
-    GfxRect frame =
-        gfx_rect(rect.left, rect.top + (int32_t) font->height / 2, rect.right, rect.bottom);
+    int32_t height = gfx_face_height(face);
+    GfxRect frame = gfx_rect(rect.left, rect.top + height / 2, rect.right, rect.bottom);
 
     for (uint32_t index = 0; index < visible->count; index++) {
         GfxRect clip = to_gfx(visible->rects[index]);
@@ -1047,9 +1057,9 @@ void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rec
 
     int32_t x = rect.left + GROUP_LABEL_INSET;
     RECT behind = {x - GROUP_LABEL_GAP, rect.top,
-                   x + (int32_t) (length * font->maximum_width) + GROUP_LABEL_GAP,
-                   rect.top + (int32_t) font->height};
+                   x + gfx_text_width(face, shown, length, NULL) + GROUP_LABEL_GAP,
+                   rect.top + height};
 
     gui_paint_fill(surface, visible, gui_rect_intersect(behind, rect), fill);
-    gui_paint_label(surface, visible, x, rect.top, label, color);
+    gui_paint_label(surface, visible, x, rect.top, face, label, color);
 }

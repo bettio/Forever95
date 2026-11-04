@@ -58,7 +58,6 @@ typedef struct Memo
     GuiText text;
     uint32_t first_line;
     int32_t x_offset;
-    uint32_t font;
     bool format_lines;
     bool no_redraw;
     bool modified;
@@ -190,9 +189,11 @@ bool user32_memo_copy_out(uint32_t hwnd, char *out, uint32_t room, uint32_t *len
 
 static int32_t line_height(const Memo *memo)
 {
-    return memo->font != 0 && memo->font == gui_gdi_stock(SYSTEM_FIXED_FONT)
-               ? MEMO_FIXED_LINE_HEIGHT
-               : MEMO_LINE_HEIGHT;
+    const GuiWindow *window = user32_window(memo->hwnd);
+    uint32_t font = window != NULL ? window->font : 0;
+
+    return font != 0 && font == gui_gdi_stock(SYSTEM_FIXED_FONT) ? MEMO_FIXED_LINE_HEIGHT
+                                                                 : MEMO_LINE_HEIGHT;
 }
 
 /* The format rect, in the client's coordinates. */
@@ -309,6 +310,7 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
 {
     GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
     GfxColor highlight_text = gui_system_color(GUI_COLOR_HIGHLIGHTTEXT);
+    GfxFace face = gfx_face_plain(gfx_font_system());
     const char *bytes = memo->text.bytes;
     uint32_t end = line->start + line->length;
     uint32_t at = line->start;
@@ -334,7 +336,7 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
         while (run < end && bytes[run] != '\t' && (run >= from && run < to) == selected) {
             run++;
         }
-        gui_paint_text(surface, clip, left + x, top, bytes + at, run - at,
+        gui_paint_text(surface, clip, left + x, top, &face, bytes + at, run - at,
                        selected ? highlight_text : text_color, selected ? &highlight : NULL);
         at = run;
     }
@@ -1796,13 +1798,13 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_GETTEXTLENGTH:
         return text_length(hwnd);
     case WM_SETFONT:
-        memo->font = wparam;
+        user32_set_window_font(hwnd, wparam, false);
         if (lparam != 0) {
             draw_now(call, hwnd, true);
         }
         return 0;
     case WM_GETFONT:
-        return memo->font;
+        return user32_window_font(hwnd);
     case WM_SETREDRAW:
         return on_set_redraw(hwnd, wparam);
     case EM_GETSEL:

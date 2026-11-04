@@ -10,7 +10,6 @@
 
 #include "user32.h"
 
-#include "font.h"
 #include "gui_combo.h"
 #include "gui_edge.h"
 #include "gui_frame.h"
@@ -18,6 +17,7 @@
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
+#include "text.h"
 #include "user32_internal.h"
 
 /*
@@ -45,10 +45,6 @@
 #define COMBO_LIST_ID 1000U
 #define COMBO_EDIT_ID 1001U
 #define COMBO_TEXT_SIZE 256U
-/* A row's height in the system font, and in a dialog's MS Sans Serif 8, as the list box keeps them.
- */
-#define COMBO_SYSTEM_TEXT 16
-#define COMBO_DIALOG_TEXT 13
 /* Where an item's text starts in the field drawn for CBS_DROPDOWNLIST (PROVISIONAL). */
 #define COMBO_TEXT_X 2
 
@@ -138,7 +134,6 @@ typedef struct Combo
     uint32_t kind;
     uint32_t edit;
     uint32_t list;
-    uint32_t font;
     /* The selection field's height, which CB_GETITEMHEIGHT(-1) answers. */
     int32_t field;
     /*
@@ -394,7 +389,10 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
     combo->hwnd = hwnd;
     combo->owner_pid = window->owner_pid;
     combo->kind = kind == 0 ? GUI_CBS_SIMPLE : kind;
-    combo->field = gui_combo_field_height(COMBO_SYSTEM_TEXT);
+
+    GfxFace face = user32_window_face(window);
+
+    combo->field = gui_combo_field_height(gfx_face_height(&face));
     combo->list_height = window->window.bottom - window->window.top - closed_height(combo);
     if (combo->list_height < 0) {
         combo->list_height = 0;
@@ -474,7 +472,11 @@ static uint32_t on_nc_destroy(const GuiCall *call, uint32_t hwnd)
     return 1;
 }
 
-/* A dialog's font makes its text 13 high, and the box and its parts follow. */
+/*
+ * A font makes the field two taller than its text, and the box and its
+ * parts follow (Q35FONT ctlm: fields of 18, 15 and 22 for text of 16, 13
+ * and 20).
+ */
 static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, uint32_t redraw)
 {
     Combo *combo = combo_of(hwnd);
@@ -483,13 +485,14 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
         return 0;
     }
 
-    bool dialog_font = font != 0 && (font == gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT) ||
-                                     font == gui_gdi_stock(GUI_STOCK_ANSI_VAR_FONT));
     uint32_t edit = combo->edit;
     uint32_t list = combo->list;
 
-    combo->font = font;
-    combo->field = gui_combo_field_height(dialog_font ? COMBO_DIALOG_TEXT : COMBO_SYSTEM_TEXT);
+    user32_set_window_font(hwnd, font, false);
+
+    GfxFace face = user32_window_face(user32_window(hwnd));
+
+    combo->field = gui_combo_field_height(gfx_face_height(&face));
     if (edit != 0) {
         user32_send(call, edit, WM_SETFONT, font, FALSE, NULL);
     }
@@ -577,6 +580,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
     uint32_t list = combo->list;
     bool drop_list = combo->kind == GUI_CBS_DROPDOWNLIST;
 
+    user32_dc_select_window_font(hdc, window);
     if (parent != 0) {
         user32_send(call, parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
     }
@@ -645,9 +649,10 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
             gui_paint_fill(surface, &visible, band, background);
         }
         if (has_item) {
+            GfxFace face = user32_window_face(window);
+
             gui_paint_text(surface, &visible, text.left + COMBO_TEXT_X,
-                           text.top +
-                               (text.bottom - text.top - (int32_t) gfx_font_system()->height) / 2,
+                           text.top + (text.bottom - text.top - gfx_face_height(&face)) / 2, &face,
                            item, (uint32_t) strlen(item), foreground, &background);
         }
         if (highlighted) {
@@ -1837,7 +1842,7 @@ uint32_t user32_combo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case WM_SETFONT:
         return on_set_font(call, hwnd, wparam, lparam);
     case WM_GETFONT:
-        return combo != NULL ? combo->font : 0;
+        return user32_window_font(hwnd);
     case WM_SIZE:
         place_parts(call, hwnd, false);
         return 0;

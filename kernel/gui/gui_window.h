@@ -86,15 +86,19 @@ typedef struct GuiWindow
     int32_t dialog_base_y;
     /*
      * What the dialog manager keeps about a dialog it made (GUI_DIALOG_*), the
-     * result EndDialog gave, the id DM_SETDEFID gave (0 while none did), the
-     * control that had the focus when the dialog last lost it, and the font
-     * its controls were told.
+     * result EndDialog gave, the id DM_SETDEFID gave (0 while none did), and
+     * the control that had the focus when the dialog last lost it.
      */
     uint32_t dialog_flags;
     uint32_t dialog_result;
     uint32_t dialog_default_id;
     uint32_t dialog_focus;
-    uint32_t dialog_font;
+    /*
+     * The font WM_SETFONT gave a system class's window, which it draws and
+     * measures its text in, or a dialog's, which its controls were told; 0
+     * for none, the System font (Q35FONT ctlf: WM_GETFONT answers NULL).
+     */
+    uint32_t font;
     /*
      * What a system class's procedure keeps about the window: a button's BST_*
      * state.

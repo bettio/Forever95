@@ -32,6 +32,25 @@
 static uint32_t storage[WIDTH * HEIGHT];
 static GfxSurface surface;
 
+static GfxFace spleen(void)
+{
+    return gfx_face_plain(gfx_font_system());
+}
+
+/* A strike of the table by face and height, or Spleen when the table has none. */
+static GfxFace face_named(const char *name, uint8_t height)
+{
+    for (uint32_t index = 0; index < gfx_font_count(); index++) {
+        const GfxFont *font = gfx_font_at(index);
+
+        if (strcmp(font->face, name) == 0 && font->height == height) {
+            return gfx_face_plain(font);
+        }
+    }
+
+    return spleen();
+}
+
 static void reset(void)
 {
     for (uint32_t index = 0; index < WIDTH * HEIGHT; index++) {
@@ -148,7 +167,10 @@ static void test_covered(void)
     gui_region_subtract(&visible, above);
     gui_paint_frame(&surface, &window, "U02PAINT U02PAINT U02PAINT", true, &visible);
     gui_paint_fill(&surface, &visible, window.client, WHITE);
-    gui_paint_text(&surface, &visible, 150, 100, "text under the window above", 27, BLACK, &paper);
+    GfxFace face = spleen();
+
+    gui_paint_text(&surface, &visible, 150, 100, &face, "text under the window above", 27, BLACK,
+                   &paper);
 
     for (int32_t y = above.top; y < above.bottom && y < HEIGHT; y++) {
         for (int32_t x = above.left; x < above.right && x < WIDTH; x++) {
@@ -233,10 +255,11 @@ static void test_button(void)
 {
     RECT rect = {100, 100, 240, 132};
     GuiRegion visible;
+    GfxFace face = spleen();
 
     reset();
     gui_region_init(&visible, rect);
-    gui_paint_button(&surface, &visible, rect, "OK", false, false, false);
+    gui_paint_button(&surface, &visible, rect, &face, "OK", false, false, false);
 
     expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
     expect_pixel("its bottom right is black", 239, 131, BLACK);
@@ -260,7 +283,7 @@ static void test_button(void)
     host_expect("in the middle", first_x > 160 && first_x < 170);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, "OK", true, false, false);
+    gui_paint_button(&surface, &visible, rect, &face, "OK", true, false, false);
     expect_pixel("pushed, the outer top left is black", 100, 100, BLACK);
     expect_pixel("and its bottom right white", 239, 131, WHITE);
     expect_pixel("the inner top left shadow", 101, 101, SHADOW);
@@ -278,7 +301,7 @@ static void test_button(void)
     host_expect_u32("the label moves right by one", (uint32_t) (pushed_first_x - first_x), 1);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, "", false, true, false);
+    gui_paint_button(&surface, &visible, rect, &face, "", false, true, false);
     expect_pixel("the focus rectangle is three in, a dot where x+y is odd", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
     expect_pixel("down its left side too", 103, 104, BLACK);
@@ -288,7 +311,7 @@ static void test_button(void)
     expect_pixel("not a column before", 104, 128, LIGHT);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, "", false, true, true);
+    gui_paint_button(&surface, &visible, rect, &face, "", false, true, true);
     expect_pixel("a default button's is four in, dotted the same way", 105, 104, BLACK);
     expect_pixel("dotted", 106, 104, LIGHT);
     expect_pixel("down its left side", 104, 105, BLACK);
@@ -297,16 +320,18 @@ static void test_button(void)
 
     reset();
     gui_region_init(&corner, (RECT) {100, 100, 120, 110});
-    gui_paint_button(&surface, &corner, rect, "OK", false, false, false);
+    gui_paint_button(&surface, &corner, rect, &face, "OK", false, false, false);
     expect_pixel("drawn inside the region", 110, 105, LIGHT);
     expect_pixel("and nowhere else", 130, 115, SENTINEL);
 }
 
 /*
- * A label's '&' is not drawn: "&Yes" is "Yes" with its Y underlined, one
- * character wide on one row, and "&&" shows a single '&' with no underline.
+ * A label's '&' is not drawn: "&Yes" is "Yes" with its Y underlined, as
+ * wide as the Y's advance, on the row below the baseline, and "&&" shows a
+ * single '&' with no underline. The label is centred by its extent in the
+ * face: in Spleen's fixed cells and in MS Sans Serif 8's proportional ones.
  */
-static void test_button_mnemonic(void)
+static void check_button_mnemonic(const GfxFace *face)
 {
     static uint32_t plain[WIDTH * HEIGHT];
     RECT rect = {100, 100, 175, 123};
@@ -316,13 +341,14 @@ static void test_button_mnemonic(void)
     int32_t row = -1;
     bool one_row = true;
     int32_t first_x = WIDTH;
+    int32_t text_y = rect.top + (23 - gfx_face_height(face) - 1) / 2;
 
     gui_region_init(&visible, rect);
     reset();
-    gui_paint_button(&surface, &visible, rect, "Yes", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "Yes", false, false, false);
     memcpy(plain, storage, sizeof(plain));
     reset();
-    gui_paint_button(&surface, &visible, rect, "&Yes", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "&Yes", false, false, false);
 
     for (int32_t y = 0; y < HEIGHT; y++) {
         for (int32_t x = 0; x < WIDTH; x++) {
@@ -338,22 +364,33 @@ static void test_button_mnemonic(void)
             first_x = x < first_x ? x : first_x;
         }
     }
-    host_expect_u32("the underline is one character wide", changed,
-                    gfx_font_system()->maximum_width);
+    host_expect_u32("the underline is the Y's advance wide", changed,
+                    (uint32_t) gfx_face_advance(face, 'Y'));
     host_expect("on one row, in black, and nothing else changes", one_row && not_black == 0);
-
-    /* Three characters centred in 75 pixels start 28 in: the Y's cell. */
-    host_expect_u32(
-        "under the Y's cell", (uint32_t) first_x,
-        (uint32_t) (rect.left + (75 - 3 * (int32_t) gfx_font_system()->maximum_width) / 2));
+    host_expect_u32("the row below the baseline", (uint32_t) row,
+                    (uint32_t) (text_y + gfx_face_ascent(face) + 1));
+    host_expect_u32("under the Y, where the centred text starts", (uint32_t) first_x,
+                    (uint32_t) (rect.left + (75 - gfx_text_width(face, "Yes", 3, NULL)) / 2));
 
     reset();
-    gui_paint_button(&surface, &visible, rect, "A&&B", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "A&&B", false, false, false);
     memcpy(plain, storage, sizeof(plain));
     reset();
-    gui_paint_button(&surface, &visible, rect, "A&B", false, false, false);
+    gui_paint_button(&surface, &visible, rect, face, "A&B", false, false, false);
     host_expect("a doubled '&' is one, not underlining",
                 memcmp(plain, storage, sizeof(plain)) != 0);
+}
+
+static void test_button_mnemonic(void)
+{
+    GfxFace fixed = spleen();
+    GfxFace dialog = face_named("MS Sans Serif", 13);
+
+    check_button_mnemonic(&fixed);
+    host_expect("MS Sans Serif 8 is in the table", dialog.font != gfx_font_system());
+    host_expect("and proportional",
+                gfx_face_advance(&dialog, 'i') < gfx_face_advance(&dialog, 'W'));
+    check_button_mnemonic(&dialog);
 }
 
 /*

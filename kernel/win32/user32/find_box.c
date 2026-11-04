@@ -22,9 +22,10 @@
  * the registered FINDMSGSTRING naming that structure; Cancel, Escape and
  * the close box send FR_DIALOGTERM and then destroy the box.
  *
- * The controls keep Windows 95's pixels, measured for MS Sans Serif 8, while
- * the text in them is this system's font. Where the box goes is held to
- * Q24FIND's place relative to the owner's client area (PROVISIONAL).
+ * The controls keep Windows 95's pixels, measured for MS Sans Serif 8, and are
+ * told that font, as a template's dialog manager tells them. Where the box
+ * goes is held to Q24FIND's place relative to the owner's client area
+ * (PROVISIONAL).
  */
 
 #define FR_DOWN 0x00000001U
@@ -356,7 +357,7 @@ uint32_t user32_find_box_procedure(const GuiCall *call, uint32_t hwnd, uint32_t 
     case DM_GETDEFID:
         return IDOK | (DC_HASDEFID << 16);
     case WM_GETFONT:
-        return gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
+        return user32_window_font(hwnd);
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     }
@@ -380,8 +381,13 @@ static uint32_t create_control(const GuiCall *call, uint32_t box, const FindCont
         .name = text,
         .class_name = control->class_name,
     };
+    uint32_t hwnd = user32_create_window(call, &request);
 
-    return user32_create_window(call, &request);
+    if (hwnd != 0) {
+        user32_send(call, hwnd, WM_SETFONT, user32_window_font(box), FALSE, NULL);
+    }
+
+    return hwnd;
 }
 
 static uint32_t create_box(const GuiCall *call, uint32_t owner, const char *text)
@@ -415,8 +421,10 @@ static uint32_t create_box(const GuiCall *call, uint32_t owner, const char *text
         return 0;
     }
 
+    /* The template's font, "8, MS Sans Serif", is DEFAULT_GUI_FONT's (Q24FIND box_font). */
     window->dialog_base_x = BOX_BASE_X;
     window->dialog_base_y = BOX_BASE_Y;
+    window->font = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
 
     for (uint32_t index = 0; index < CONTROL_COUNT; index++) {
         const FindControl *control = &controls[index];

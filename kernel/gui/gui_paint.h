@@ -192,10 +192,11 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
  * the inner one light and shadow grey. Pushed, the edges are sunken and the
  * label moves a pixel down and right. The focus rectangle is three pixels
  * in (Q10CHILD, Q12BUTN). The default button has a black frame around all
- * of that, and its focus rectangle is solid, four pixels in (Q16EDIT).
+ * of that, and its focus rectangle is solid, four pixels in (Q16EDIT). The
+ * label is centred by its extent and height in @p face.
  */
-void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const char *label,
-                      bool pushed, bool focused, bool is_default);
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
+                      const char *label, bool pushed, bool focused, bool is_default);
 
 /**
  * @brief Draw a check box's box, or a radio button's circle, with its top
@@ -210,11 +211,11 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 
 /**
  * @brief Draw a group box: an etched frame from half the label's height down,
- *        and the label over it eight pixels in, on @p fill (PROVISIONAL: no
- *        probe has read a group box's pixels)
+ *        and the label over it nine pixels in, on @p fill, as Windows 95 drew
+ *        the Find box's (run 3's shot N08)
  */
 void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rect,
-                         const char *label, GfxColor color, GfxColor fill);
+                         const GfxFace *face, const char *label, GfxColor color, GfxColor fill);
 
 /**
  * @brief Draw a menu bar over @p bar: the menu's colour and each item's text
@@ -245,10 +246,10 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
 /**
  * @brief Draw a control's or a menu item's label with its cell's top left at
  * x, y: up to a tab, each '&' dropped but for "&&", the character after the
- * first underlined
+ * first underlined across its advance, the row below the baseline
  */
 void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                     const char *text, GfxColor color);
+                     const GfxFace *face, const char *text, GfxColor color);
 
 /**
  * @brief Draw an icon with its top left at x, y, the screen showing through
@@ -263,12 +264,12 @@ void gui_paint_icon(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32
 void gui_paint_fill(GfxSurface *surface, const GuiRegion *clip, RECT rect, GfxColor color);
 
 /**
- * @brief Draw text in the system font with its cell's top left at x, y
+ * @brief Draw text in a face with its first cell's top left at x, y
  *
  * @param background NULL draws only the glyphs' ink
  */
 void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                    const char *text, uint32_t length, GfxColor foreground,
+                    const GfxFace *face, const char *text, uint32_t length, GfxColor foreground,
                     const GfxColor *background);
 
 /**

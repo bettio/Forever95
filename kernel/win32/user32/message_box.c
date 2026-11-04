@@ -278,7 +278,17 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
         .class_name = class_name,
     };
 
-    return user32_create_window(call, &request);
+    uint32_t hwnd = user32_create_window(call, &request);
+
+    /*
+     * Its text and buttons are in MS Sans Serif 8, as Windows 95's message
+     * font names it (Q35FONT ncf: message), which is DEFAULT_GUI_FONT's.
+     */
+    if (hwnd != 0) {
+        user32_send(call, hwnd, WM_SETFONT, gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT), FALSE, NULL);
+    }
+
+    return hwnd;
 }
 
 /*

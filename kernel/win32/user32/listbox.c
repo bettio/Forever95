@@ -43,8 +43,9 @@
  *   a WM_SIZE (Q28DLG: a box made 81 pixels tall in the system font kept 4
  *   rows, 4 x 13 once the dialog's font came; `G SIZE lb size=0,0`).
  *
- * Items are drawn in Spleen; a row is as high as Windows 95's font for it:
- * 16 for the system font, 13 for a dialog's MS Sans Serif 8.
+ * Items are drawn in the box's font, and a row is as high as it is: 16 for
+ * the System font, 13 for MS Sans Serif 8, 20 for MS Sans Serif -16 (Q35FONT
+ * ctlm).
  *
  * A box's items live in two frames of their own, taken when it is made and
  * given back when it goes, so that sixteen boxes at once, a combo box's
@@ -53,8 +54,6 @@
 
 #define LISTBOX_CAPACITY 16U
 #define LISTBOX_TEXT_SIZE 256U
-#define LISTBOX_SYSTEM_HEIGHT 16
-#define LISTBOX_DIALOG_HEIGHT 13
 /* Where an item's text starts in its row (PROVISIONAL: Q28DLG's font decides). */
 #define LISTBOX_TEXT_X 2
 
@@ -115,7 +114,6 @@ typedef struct ListBox
     /* 0 while the slot is free. */
     uint32_t hwnd;
     uint32_t owner_pid;
-    uint32_t font;
     /* A press holds the pointer, and its release tells the parent. */
     bool tracking;
     /* A combo box's dropped list follows the pointer, holding the capture, until told to stop. */
@@ -293,6 +291,7 @@ static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     uint32_t brush = 0;
     GfxColor fill;
 
+    user32_dc_select_window_font(hdc, window);
     if (window != NULL && told(window) != 0) {
         user32_send(call, told(window), WM_CTLCOLORLISTBOX, hdc, hwnd, &brush);
     }
@@ -338,10 +337,11 @@ static void draw_row(GfxSurface *surface, const GuiRegion *clip, const GuiWindow
     const char *text = gui_listbox_text(list, index, &length);
     bool selected = index == list->selection;
     GfxColor background = selected ? gui_system_color(GUI_COLOR_HIGHLIGHT) : fill;
+    GfxFace face = user32_window_face(window);
 
     gui_paint_fill(surface, clip, row, background);
     if (text != NULL) {
-        gui_paint_text(surface, clip, row.left + LISTBOX_TEXT_X, row.top, text, length,
+        gui_paint_text(surface, clip, row.left + LISTBOX_TEXT_X, row.top, &face, text, length,
                        selected ? gui_system_color(GUI_COLOR_HIGHLIGHTTEXT) : text_color,
                        &background);
     }
@@ -594,7 +594,10 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
         box->list = phys_to_virt(box->range.base);
         box->hwnd = hwnd;
         box->owner_pid = window->owner_pid;
-        gui_listbox_init(box->list, LISTBOX_SYSTEM_HEIGHT);
+
+        GfxFace face = user32_window_face(window);
+
+        gui_listbox_init(box->list, gfx_face_height(&face));
         fit(call, hwnd, true);
         return 0;
     }
@@ -603,9 +606,10 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
- * A dialog's font makes the rows 13 high, and the box fits itself to them;
- * it also posts itself a WM_SIZE, as Windows 95's does (Q28DLG, modeless:
- * `G SIZE lb size=0,0`).
+ * A font makes the rows as high as it is, and the box fits itself to them
+ * from the height it has (Q35FONT ctlh: 50, 41, then 22); it also posts
+ * itself a WM_SIZE, as Windows 95's does (Q28DLG, modeless: `G SIZE lb
+ * size=0,0`).
  */
 static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, uint32_t redraw)
 {
@@ -616,11 +620,11 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
         return 0;
     }
 
-    bool dialog_font = font != 0 && (font == gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT) ||
-                                     font == gui_gdi_stock(GUI_STOCK_ANSI_VAR_FONT));
+    user32_set_window_font(hwnd, font, false);
 
-    box->font = font;
-    box->list->item_height = dialog_font ? LISTBOX_DIALOG_HEIGHT : LISTBOX_SYSTEM_HEIGHT;
+    GfxFace face = user32_window_face(window);
+
+    box->list->item_height = gfx_face_height(&face);
 
     /*
      * A combo box's list fits itself to its rows only from the WM_SIZE it
@@ -1446,7 +1450,7 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
     case WM_SETFONT:
         return on_set_font(call, hwnd, wparam, lparam);
     case WM_GETFONT:
-        return box != NULL ? box->font : 0;
+        return user32_window_font(hwnd);
     case WM_SETREDRAW:
         /* A box keeps drawing as it changes (PROVISIONAL); it never hides for it. */
         return 0;

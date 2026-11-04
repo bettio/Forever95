@@ -282,6 +282,63 @@ static int32_t face_width(const char *text, uint32_t length, void *context)
     return gfx_text_width((const GfxFace *) context, text, length, NULL);
 }
 
+/* What DrawTextA's layout measures with: the face's widths, height, leading and average. */
+static GuiTextMetrics face_metrics(GfxFace *face)
+{
+    GuiTextMetrics metrics = {face_width, face, gfx_face_height(face),
+                              (int32_t) face->font->external_leading * face->scale,
+                              gui_font_base_width(face)};
+
+    return metrics;
+}
+
+GfxFace user32_font_face(uint32_t font)
+{
+    GuiGdiObjects *gdi = &user32_desktop()->gdi;
+    GuiFontRequest request;
+
+    if (font == 0 || !gui_gdi_font_request(gdi, font, &request)) {
+        (void) gui_gdi_font_request(gdi, gui_gdi_stock(GUI_STOCK_SYSTEM_FONT), &request);
+    }
+
+    return gui_font_choose(gfx_font_at(0), gfx_font_count(), &request);
+}
+
+GfxFace user32_window_face(const GuiWindow *window)
+{
+    return user32_font_face(window != NULL ? window->font : 0);
+}
+
+void user32_set_window_font(uint32_t hwnd, uint32_t font, bool redraw)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    window->font = font;
+    if (redraw) {
+        user32_invalidate(window, window->client, true, false);
+    }
+}
+
+uint32_t user32_window_font(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL ? window->font : 0;
+}
+
+void user32_dc_select_window_font(uint32_t hdc, const GuiWindow *window)
+{
+    GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+
+    if (dc != NULL && window != NULL && window->font != 0) {
+        dc->font = window->font;
+    }
+}
+
 /*
  * DrawTextA's text: @p count bytes, or up to the NUL when it is negative, as
  * far as GUI_DRAW_TEXT_SIZE (PROVISIONAL). A string that cannot be read is no
@@ -308,6 +365,36 @@ static bool draw_text_copy_in(const char *text, LONG count, uint32_t *length_out
     return read == UserAccessOk;
 }
 
+/*
+ * What DrawTextA's layout made of a text, drawn with the layout's rectangle
+ * at @p left, @p top on the surface: each run at its place, and the prefixed
+ * character's underline the row below the baseline.
+ */
+static void paint_laid(GfxSurface *surface, const GuiRegion *visible, const GfxFace *face,
+                       const GuiDrawText *laid, int32_t left, int32_t top, GfxColor color,
+                       const GfxColor *background)
+{
+    for (uint32_t index = 0; index < laid->line_count; index++) {
+        const GuiDrawTextLine *line = &laid->lines[index];
+        int32_t x = left + line->x;
+        int32_t y = top + line->y;
+
+        for (uint32_t run = 0; run < line->run_count; run++) {
+            const GuiDrawTextRun *piece = &laid->runs[line->first_run + run];
+
+            gui_paint_text_face(surface, visible, x + piece->x, y, face, laid->shown + piece->start,
+                                piece->length, NULL, color, background);
+        }
+        if (line->underline_width > 0) {
+            int32_t under_top = y + gfx_face_ascent(face) + 1;
+            RECT under = {x + line->underline_x, under_top,
+                          x + line->underline_x + line->underline_width, under_top + 1};
+
+            gui_paint_fill(surface, visible, under, color);
+        }
+    }
+}
+
 /* What DrawTextA laid out, drawn into the DC's visible part, clipped to @p limit. */
 static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawText *laid,
                             RECT rect, RECT limit)
@@ -322,27 +409,30 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
     }
 
     user32_dc_begin(dc, &visible);
-    for (uint32_t index = 0; index < laid->line_count; index++) {
-        const GuiDrawTextLine *line = &laid->lines[index];
-        int32_t x = dc->origin_x + rect.left + line->x;
-        int32_t y = dc->origin_y + rect.top + line->y;
-
-        for (uint32_t run = 0; run < line->run_count; run++) {
-            const GuiDrawTextRun *piece = &laid->runs[line->first_run + run];
-
-            gui_paint_text_face(surface, &visible, x + piece->x, y, face,
-                                laid->shown + piece->start, piece->length, NULL, dc->text_color,
-                                background);
-        }
-        if (line->underline_width > 0) {
-            int32_t top = y + gfx_face_ascent(face) + 1;
-            RECT under = {x + line->underline_x, top, x + line->underline_x + line->underline_width,
-                          top + 1};
-
-            gui_paint_fill(surface, &visible, under, dc->text_color);
-        }
-    }
+    paint_laid(surface, &visible, face, laid, dc->origin_x + rect.left, dc->origin_y + rect.top,
+               dc->text_color, background);
     user32_dc_end(dc, &visible);
+}
+
+/* A control's text and what it is laid out as, apart from DrawTextA's. */
+static GuiDrawText label_laid;
+
+void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const GfxFace *face,
+                           RECT rect, const char *text, uint32_t length, uint32_t format,
+                           GfxColor color)
+{
+    GfxFace measured = *face;
+    GuiTextMetrics metrics = face_metrics(&measured);
+    GuiRegion clip = *visible;
+
+    if (length > GUI_DRAW_TEXT_SIZE) {
+        length = GUI_DRAW_TEXT_SIZE;
+    }
+    if ((gui_draw_text_flags(format) & GUI_DT_NOCLIP) == 0) {
+        gui_region_intersect(&clip, rect);
+    }
+    gui_draw_text_layout(text, length, format, rect, &metrics, &label_laid);
+    paint_laid(surface, &clip, &measured, &label_laid, rect.left, rect.top, color, NULL);
 }
 
 /*
@@ -375,9 +465,7 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
 
         gdi32_dc_face(dc, &face, NULL);
 
-        GuiTextMetrics metrics = {face_width, &face, gfx_face_height(&face),
-                                  (int32_t) face.font->external_leading * face.scale,
-                                  gui_font_base_width(&face)};
+        GuiTextMetrics metrics = face_metrics(&face);
 
         gui_draw_text_layout(draw_text_in, length, uFormat, rect, &metrics, &draw_text_laid);
         answer = draw_text_laid.answer;

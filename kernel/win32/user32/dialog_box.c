@@ -334,7 +334,9 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
  * told the font; with a dialog procedure, WM_INITDIALOG naming the first tab
  * stop, and when it answers TRUE and left the focus alone, that control
  * given the focus, which activates the dialog. A template with WS_VISIBLE is
- * then shown. Q18RES's dialog, with no procedure, is told neither message.
+ * then shown. Q18RES's dialog, with no procedure, is told neither message,
+ * but its controls are still told the font: the Calculator's display is in
+ * MS Sans Serif 8 on Windows 95 (run 3's shot C02).
  */
 /*
  * A template in the program's memory has no length: as much is copied as can
@@ -408,10 +410,12 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
     if (window != NULL && request->owner_disabled) {
         window->dialog_flags |= GUI_DIALOG_OWNER_DISABLED;
     }
-    if (window != NULL && request->dlgproc != 0 && (header.style & GUI_DS_SETFONT) != 0) {
+    if (window != NULL && (header.style & GUI_DS_SETFONT) != 0) {
         font = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
-        window->dialog_font = font;
-        user32_send(call, hwnd, WM_SETFONT, font, 0, NULL);
+        window->font = font;
+        if (request->dlgproc != 0) {
+            user32_send(call, hwnd, WM_SETFONT, font, 0, NULL);
+        }
     }
     if (user32_window(hwnd) != NULL &&
         !create_controls(call, hwnd, request->instance, bytes, &header, offset, size, font)) {
@@ -670,7 +674,7 @@ static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return TRUE;
     }
     case WM_GETFONT:
-        return window->dialog_font;
+        return window->font;
     case WM_CLOSE: {
         /* Posted, with the Cancel button if there is one (Q28DLG, close and modal_close). */
         MSG cancel = {
