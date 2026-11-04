@@ -6,9 +6,8 @@
 
 /*
  * Every system metric Q06METR read on Windows 95 is held here to the trace
- * itself, w95tests/REF/OSR2/RESULTS/AUTO/Q06METR.TXT, but for the two the
- * reference machine's taskbar shortened; and every rectangle it asked
- * AdjustWindowRect for.
+ * itself, w95tests/REF/OSR2/RESULTS/AUTO/Q06METR.TXT, and so is every
+ * rectangle it asked AdjustWindowRect for.
  */
 
 #include "host_test.h"
@@ -23,9 +22,6 @@
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q06METR.TXT"
-
-/* The taskbar was 28 pixels high; here there is none. */
-#define TASKBAR_HEIGHT 28
 
 #define WS_POPUP 0x80000000U
 #define WS_BORDER 0x00800000U
@@ -50,15 +46,6 @@ static bool load_trace(void)
     fclose(file);
 
     return size > 0 && size < sizeof(trace) - 1;
-}
-
-static int32_t expected_metric(uint32_t index, int32_t measured)
-{
-    if (index == GUI_SM_CYFULLSCREEN || index == GUI_SM_CYMAXIMIZED) {
-        return measured + TASKBAR_HEIGHT;
-    }
-
-    return measured;
 }
 
 static void test_metrics(void)
@@ -87,8 +74,7 @@ static void test_metrics(void)
             uint32_t index = first + column;
 
             snprintf(message, sizeof(message), "metric %u", index);
-            host_expect_u32(message, (uint32_t) gui_metric(index),
-                            (uint32_t) expected_metric(index, (int32_t) measured));
+            host_expect_u32(message, (uint32_t) gui_metric(index), (uint32_t) measured);
             checked++;
         }
     }

@@ -406,7 +406,7 @@ static void test_built_menu(void)
 
     gui_menus_init(&menus);
 
-    uint32_t menu = gui_menu_create(&menus, 7);
+    uint32_t menu = gui_menu_new(&menus, 7);
     GuiMenu *built = gui_menu_find(&menus, menu);
 
     host_expect("an empty menu", menu != 0 && built != NULL && built->count == 0);
@@ -454,7 +454,7 @@ static void test_program_menu(void)
     GuiMenu *menu = gui_menu_find(&menus, bar);
     GuiMenuPlace place;
 
-    host_expect("an empty menu of the program's", menu != NULL && menu->count == 0 && !menu->built);
+    host_expect("an empty menu of the program's", menu != NULL && menu->count == 0);
     host_expect("a popup item", gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, file, "&File") &&
                                     menu->items[0].submenu == file &&
                                     menu->items[0].flags == GUI_MF_POPUP && menu->items[0].id == 0);

@@ -89,8 +89,11 @@
 #define BOX_CLIENT_WIDTH 354
 #define BOX_CLIENT_HEIGHT 101
 
-/* Where the box went from the owner's client area (Q24FIND: 88,182 for 44,63). */
-#define BOX_FROM_OWNER_X 44
+/*
+ * Where the box went from the owner's client area (Q24FIND: 89,182 for
+ * 44,63; the 16-colour screen put it on a multiple of 8 across, at 88).
+ */
+#define BOX_FROM_OWNER_X 45
 #define BOX_FROM_OWNER_Y 119
 
 /* MS Sans Serif 8's dialog base units (Q24FIND: MapDialogRect(4,8) is 6,13). */

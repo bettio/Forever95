@@ -72,13 +72,6 @@ typedef struct GuiMenu
 {
     uint32_t handle;
     uint32_t count;
-    /*
-     * Built by the window system rather than from a template: its grayed
-     * items are drawn flat, a text box's are on Windows 95 (Q26RBTN) where a
-     * template's are embossed (Q20MENU); what decides it there was not found
-     * (PROVISIONAL).
-     */
-    bool built;
     GuiMenuItem items[GUI_MENU_ITEMS];
 } GuiMenu;
 
@@ -111,17 +104,11 @@ void gui_menus_init(GuiMenus *menus);
 uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size);
 
 /**
- * @brief An empty menu a program makes itself (CreateMenu, CreatePopupMenu)
+ * @brief An empty menu, a program's own (CreateMenu, CreatePopupMenu) or one
+ *        the window system makes for @p owner_pid (a text box's, a system menu)
  * @return Its handle, or 0 when every menu is in use
  */
 uint32_t gui_menu_new(GuiMenus *menus, uint32_t owner_pid);
-
-/**
- * @brief An empty popup menu of the window system's own, for @p owner_pid
- *
- * @return Its handle, or 0 when every menu is in use
- */
-uint32_t gui_menu_create(GuiMenus *menus, uint32_t owner_pid);
 
 /**
  * @brief Add an item at the end: a command, or with GUI_MF_SEPARATOR a line

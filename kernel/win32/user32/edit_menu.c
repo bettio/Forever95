@@ -78,7 +78,7 @@ static bool enabled(const GuiCall *call, uint16_t id, const User32EditState *sta
 static uint32_t build(const GuiCall *call, const User32EditState *state, uint32_t style)
 {
     GuiMenus *menus = &user32_desktop()->menus;
-    uint32_t menu = gui_menu_create(menus, call->context.pid);
+    uint32_t menu = gui_menu_new(menus, call->context.pid);
 
     for (uint32_t index = 0; menu != 0 && index < EDIT_MENU_ITEMS; index++) {
         const EditMenuItem *item = &items[index];

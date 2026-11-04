@@ -24,7 +24,7 @@ static const int32_t metrics[GUI_METRICS] = {
     4, 4, 75, 75, 0, 0,
     0, 2, 0, 2, 2, 160,
     24, 16, 16, 16, 13, 15,
-    18, 18, 8, 160, 24, GUI_MINMAX_MAX_TRACK_WIDTH,
+    18, 18, 0, 160, 24, GUI_MINMAX_MAX_TRACK_WIDTH,
     GUI_MINMAX_MAX_TRACK_HEIGHT, GUI_SCREEN_WIDTH + 2 * GUI_FRAME_THICK,
         GUI_SCREEN_HEIGHT + 2 * GUI_FRAME_THICK, 3, 0, 0,
     0, 0, 2, 2, 0, 13,

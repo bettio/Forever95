@@ -215,18 +215,6 @@ uint32_t gui_menu_new(GuiMenus *menus, uint32_t owner_pid)
     return new_menu(menus, owner_pid);
 }
 
-uint32_t gui_menu_create(GuiMenus *menus, uint32_t owner_pid)
-{
-    uint32_t handle = new_menu(menus, owner_pid);
-    GuiMenu *menu = gui_menu_find(menus, handle);
-
-    if (menu != NULL) {
-        menu->built = true;
-    }
-
-    return handle;
-}
-
 bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t id,
                      const char *text)
 {
@@ -526,8 +514,8 @@ uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
         {0, GUI_MF_SEPARATOR | SYSTEM_MENU_GRAYED, ""},
         {SC_CLOSE, 0, "&Close\tAlt+F4"},
     };
-    uint32_t outer = gui_menu_create(menus, owner_pid);
-    uint32_t popup = gui_menu_create(menus, owner_pid);
+    uint32_t outer = gui_menu_new(menus, owner_pid);
+    uint32_t popup = gui_menu_new(menus, owner_pid);
     GuiMenu *menu = gui_menu_find(menus, outer);
 
     if (menu == NULL || gui_menu_find(menus, popup) == NULL) {

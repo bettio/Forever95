@@ -305,13 +305,14 @@ static size_t column_pixels(const char *name, char *pixels, size_t capacity)
 
 /*
  * The thumb in a column between the arrows: a raised block, light grey with
- * a white line at its top and grey then black at its bottom, where the
- * track around it alternates light grey and white.
+ * the 3D light colour (no letter of its own) then white at its top and grey
+ * then black at its bottom, where the track around it alternates light grey
+ * and white.
  */
 static bool find_thumb(const char *pixels, size_t length, int32_t *top, int32_t *size)
 {
     for (size_t at = GUI_SCROLL_SIZE; at + 3 < length - GUI_SCROLL_SIZE; at++) {
-        if (pixels[at] != 'S' || pixels[at + 1] != 'W' || pixels[at + 2] != 'S' ||
+        if (pixels[at] != '?' || pixels[at + 1] != 'W' || pixels[at + 2] != 'S' ||
             pixels[at + 3] != 'S') {
             continue;
         }

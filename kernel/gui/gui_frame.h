@@ -48,9 +48,13 @@ extern "C" {
 #define GUI_CAPTION_BUTTON_INSET 2
 #define GUI_CAPTION_ZONE 18
 
-/* Where CW_USEDEFAULT puts the first window, and how far each next one moves. */
+/*
+ * How big CW_USEDEFAULT makes a window, three quarters of the screen across
+ * and of the work area less 18 down (Q06METR), and how far each next one
+ * moves.
+ */
 #define GUI_DEFAULT_WIDTH 480
-#define GUI_DEFAULT_HEIGHT 321
+#define GUI_DEFAULT_HEIGHT 342
 #define GUI_DEFAULT_CASCADE 22
 
 /* WM_GETMINMAXINFO's track limits, whatever the frame (Q06METR, Q15NCWIN). */

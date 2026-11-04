@@ -19,11 +19,13 @@ extern "C" {
 /*
  * The system's own bitmaps, LoadBitmapA(NULL, OBM_...): the sizes and
  * depths Windows 95 gave them (Q34BMP obm), drawn here with this window
- * system's own frame controls, caption buttons and glyphs. Of the pictures
- * only the size grip's is Windows 95's to the pixel (its CRC matches); the
- * arrows, caption buttons and check boxes are what this system draws for
- * them, and the close box and button corner only their face (PROVISIONAL:
- * Windows 95's are older pictures, ADR-142).
+ * system's own frame controls, caption buttons and glyphs. Fourteen are
+ * Windows 95's to the pixel (their CRCs match): both size grips, the four
+ * scroll arrows and their inactive forms, the maximize button and the three
+ * pressed caption buttons. The pressed arrows, the minimize and restore
+ * buttons Windows 95 makes 18 rows high, the check boxes and the menu and
+ * combo arrows are what this system draws for them, and the close box and
+ * button corner only their face (PROVISIONAL, ADR-142).
  */
 
 #define GUI_OBM_LAST 32766U

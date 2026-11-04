@@ -7,25 +7,25 @@
 # it changes only when the scene, the renderer or the font does; a new value
 # is looked at before it goes in (ADR-070).
 # Scene B, U02PAINT's window (ADR-074); inspected as a PNG before it was pinned.
-set(FOREVER95_SCENE_MVP1_SHA256 "049cbc30becd8b18ee7e8912a82218e0010b0ff2d76b2505c881a939bb22ab72")
+set(FOREVER95_SCENE_MVP1_SHA256 "47c1da753e2f924c045574c3786f44f4002fd792a973d0da4ffd7b7636f14e5b")
 # Scenes C and D, two processes' windows overlapping and the lower one alone
 # again, repainted (ADR-078); both inspected as PNGs before they were pinned.
-set(FOREVER95_SCENE_MVP2_C_SHA256 "9516069b137e39ba089551dff7a6ec6facc755cb8816adcdc928ace2cb9951e6")
-set(FOREVER95_SCENE_MVP2_D_SHA256 "78675ba451f01858c5d4dabcd7f364de29018b07a97b873012ece0db16ec6257")
+set(FOREVER95_SCENE_MVP2_C_SHA256 "0f5439e8e03458935f8ae92cff89d82d427d95688bcfd4b9f7fba5071ab4fedb")
+set(FOREVER95_SCENE_MVP2_D_SHA256 "7706c86fa874dbff5c747451dc756bd9ef4082fbdd59ed40efcc13a128f4211f")
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
 # gui.uncover's frame once b is hidden and a has the foreground back.
 # The click scenes (TG25): U06BUTN after its button was clicked, U07BCMD
 # after two clicks, and the lower of two processes' windows clicked to the
 # front; the arrow is in each, where the host left it.
-set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "b759cfbd4ddf91145310b8dda675f8ec5645aafd4c4ba71a4fd49f00b4066424")
-set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "d76160a298e33c9eef749d82743768f964a12ad52cbadc76b44aaeb7efb4fc8f")
-set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "09a62aae8557aee66d20a91f5506374a0021288053133b71c0936c6213ca94c8")
+set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "653d3323fc620448269d06b578207f501f338ad2bc2c35b5b1e4cef2e8737446")
+set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "0bb5bd571d727792c8e0a8128ea656693ac0ba8b3f835cf205776d0013a40683")
+set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "7805022acb78544845494ef4e23269ceb900fd8f115ec35d51b5df7bdc06b2a7")
 # The typed scene (TG26): U10KEY with "Hi!" typed into its title, and no
 # cursor, since nothing moved the pointer.
-set(FOREVER95_SCENE_TYPE_SHA256 "3c669dbae700f6039e17d17cba5a59e01e12489dc6a95d3be34fd621c87c38f1")
-set(FOREVER95_SCENE_UNCOVER_SHA256 "de6deb54ef0472f6e44af43764cd16efa1e73a310d79e03fc91c8a3c16476952")
-set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41e775593b83bd13a4b688a51f5")
+set(FOREVER95_SCENE_TYPE_SHA256 "0b70cd8224bf0913f94e3d65a2977a4d3ae2894b1c352dd0ec3bb2533c50e67f")
+set(FOREVER95_SCENE_UNCOVER_SHA256 "de844c5b4664f84db2b1705d61089ad1e3e33ff9065a44fb1628358966f407f5")
+set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "1f18547c2e93668a512f23de84142eddfe94c3b90747f956ca9a1ad6f1a6370f")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
 # they were pinned.
 # The form (ADR-097, ADR-098): U11FORM with "World" typed and Enter pressed,
@@ -38,26 +38,26 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "af5c0e329b24a40dd7f9d162539e3d902b22a41
 # The dialog (ADR-104): Q18RES's template dialog as first shown, with its
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
-set(FOREVER95_SCENE_DIALOG_SHA256 "8dd7f79dbe52067095a39b6d22b3db2a1193701d8f5382af677ee0ef2ab15d6c")
+set(FOREVER95_SCENE_DIALOG_SHA256 "0b1bc6728bb3106534be120f94a2a65dfddd61fbf65be06cb59102d708be5d65")
 # Q32SBAR's window with its scroll bar controls as it first waits, and the
 # three kinds of combo box with a list down and a field focused, each looked
 # at as a PNG before it was pinned.
-set(FOREVER95_SCENE_SCROLLBAR_SHA256 "72e0f2038fb4e3159ad780f0c974d1b800c346a0f8a24534f3d60a4f1afc3b09")
-set(FOREVER95_SCENE_COMBO_SHA256 "0cdb753e03ce1e981149fb7029c6722a5175cdb0a9b3a6baa85d92ced5c8f029")
-set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "1234388e3df6c89b87828a0865935123bbae467f4cae9f40db783c675eedb0af")
-set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "d3bdb81faec2842087fca1406444c77949f582b4855e6e853769a1db9fcc0b6e")
-set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "d88156bc28e2c64914438ba947c36028b644ffdd1301303599f5e11fb314f88e")
-set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "447e864f4ef32fd8eababa53e86625498ba87304eb25d79567226b8ddd3a0696")
-set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "dbf410659f80a02c272428813e0117741e8bb3509153996429916c59f970b036")
-set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "3917fbc39e2cfcfd9d6379359149d995a773c669381e312da339a6d5795bde2f")
-set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "530a695a0f5819a0aa8599e08affa2bd1fcde67e75a646be3eee428be1255b18")
-set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "e16de2cf7c32560f53a2d3702de67293a2843b02f22ec1cdf8dfd2cd7b6c0a02")
-set(FOREVER95_SCENE_DRAG_SHA256 "9c4817aa8c8487cf58e06784bdfce8b2b090db226b447ebe05924506c2c0d8b4")
-set(FOREVER95_SCENE_SIZE_SHA256 "45ba1dc22807f19310300308750d7fdd7467fbe7520c80b80c71cadd5b540418")
-set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "d17fda6738062d0c2143c9629e398434c6f87b0add77ae0c88f9e0fc0325a505")
-set(FOREVER95_SCENE_MAXIMIZE_SHA256 "896d20038fb5a9b7cdfd7b41a9726cdf7b23e7dfef9a674b97843edb33de965b")
-set(FOREVER95_SCENE_RESTORE_SHA256 "95f8a06a34cc42f7039000c23b18199af415a238d2080d3501f8763dfa09f496")
-set(FOREVER95_SCENE_FORM_SHA256 "59ea758c289cf3d6da72d1847c256560ec5f498a364be7b79b798f3d8756cc0b")
+set(FOREVER95_SCENE_SCROLLBAR_SHA256 "ce1556f01b155fa32d707ba8ce34821a8eca01f9b89ee6833f1acf3062b792e3")
+set(FOREVER95_SCENE_COMBO_SHA256 "67c767a6bbff668eab7438f44206f0df2631089a91b0760e81a351162a26d3db")
+set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "e25c446d6b4a3befb6f2a3fa0c5eb752d28a45d72e530dd599470a4427da5692")
+set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "dce6ef99b04f5e7a608ac56170f7513037c99c4406f669f8f65e12f0d4541187")
+set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "8c9f7257de116470a61f310e39641600fa3919271993c03e3fb0762ecb636aeb")
+set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "f8357cd0f7d689e21a97274bdf404c7b19fda586597825a531880a20901836e3")
+set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "60101f73836f3e391676da86c806669ec2a40043a60b21c7c12f6a8deea94275")
+set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "473f82373c057576533938f1513b9c00d7949045019ed793eb275a91573dc15d")
+set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "0bd50db64e2425bede78990edb38c6410308e2424b83c5ec5c03ca39eb7d10dd")
+set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "2c19fbf5320a23c804fc361797b0c829688ee5715b9a93e30babe56e951f5a6b")
+set(FOREVER95_SCENE_DRAG_SHA256 "4fb3407c086a039ecc3b1c4c5db050e2f3ffa2d2665fdbcf7421a7058232527f")
+set(FOREVER95_SCENE_SIZE_SHA256 "4f2c137ba1bdbe871cf62b71039e35fe9ae3f31442b42c10fb6d9caadfbba9cd")
+set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "fad406ed61fbc4e9a9d800782ec1fccb8db70af479d8b0548d3073e69ea73f90")
+set(FOREVER95_SCENE_MAXIMIZE_SHA256 "b358a6bc69d07876f36659135fb1b1c6012879ef9994c096e97034e4da5e5cc5")
+set(FOREVER95_SCENE_RESTORE_SHA256 "46643ce199841652f85b0e9040d13ab8eed6dd5df597bdacbefb06cbb2fa7b8b")
+set(FOREVER95_SCENE_FORM_SHA256 "e046ca6fc840798f689d9ce83f173f8c182565e13b53e5a346b23b4b99adcdee")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 
 # Host-native tests cover the parts of the kernel that are pure functions over
@@ -4530,7 +4530,7 @@ if(FOREVER95_GUI)
         # quits its help too, so it exits with 0.
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
-            "fb2bbb1f54a7c10e7d052cab9055eb79e0ffe10e653f50dc6398e9b651731667")
+            "f95e8edc1f90c0e705fb482e5d284da0437d3195b5886025528a82951d700f9a")
         foreach(calc_test IN ITEMS click keys menu keys_menu scientific)
             set(calc_suite gui.calc)
             if(calc_test STREQUAL "menu" OR calc_test STREQUAL "scientific")
@@ -4654,7 +4654,7 @@ if(FOREVER95_GUI)
         # scroll, and the caret as high as a line of SYSTEM_FIXED_FONT, looked
         # at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "c3831c6b1502db8deb271d5c657f395248e083c7cf98dac06648f70e8da568f2")
+            "51bc013444c512f05e4f902b247cf626d00ac6e01c3a8fef851da92be0cf62cb")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -4757,7 +4757,7 @@ if(FOREVER95_GUI)
         # looked at before it was pinned. Closing Notepad then takes the box
         # with it.
         set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
-            "aa88f61735d54a8e1673974a0feeedb47cf09b36013bd11163d20023e791ec06")
+            "03a7f5e79a13b10c5e9e21d1e73741cceafbf4fc3f536edbb475b2e346160664")
         forever95_add_qemu_test(
             NAME gui.notepad_find_box
             SUITE gui.notepad_find_box
@@ -4811,7 +4811,7 @@ if(FOREVER95_GUI)
         # Notepad as a person leaves it: a line, Enter, the time and date.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_FINAL_SHA256
-            "75142792519058b35fbf631be1fa40a2c455cdd47aa2e35797e3a194bef3f057")
+            "ef11b0d5e09f260824350021897bff8c74cf077da60b5e407575e16b88bb8fe4")
         set(notepad_final "GUI_CHILD_TEXT: id=0000000F text=Notes~^1:05 PM 10/31/26")
 
         forever95_add_qemu_test(
@@ -4877,7 +4877,7 @@ if(FOREVER95_GUI)
         # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "259f42b86494b5849b7c79312dfc205e70c084cd3fd95de3dc81b4debe8bb10a")
+            "635b19bd708090da092d5b2592a355965c85c57fdcbc52d2132b87c6929548f8")
         set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
@@ -4917,7 +4917,7 @@ if(FOREVER95_GUI)
         # that wraps and hands it the text, the caret at its start. The frame
         # was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
-            "15db4c976e65ff316022eb23bb4c6658ebeb5f4d216d10d410e8e395224122b7")
+            "21fe12f17f8bd4090ef5e796561436ad8ed7f3b9566674227af7017b679096cc")
         set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
 
         forever95_add_qemu_test(
@@ -4952,13 +4952,13 @@ if(FOREVER95_GUI)
                 "APP_EXIT: 0"
             REJECT ${FOREVER95_W95T_REJECT})
 
-        # 24 lines typed, more than the box shows, then the box's own bar
+        # 24 lines typed, more than the box's 18 show, then the box's own bar
         # clicked and dragged: three lines up, a page up, and the thumb 40
-        # pixels down, which is line 5 of 25. The bar's line says so, and the
+        # pixels down, which is line 4 of 25. The bar's line says so, and the
         # frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256
-            "3d88153a45a547e763c4ac761b53a4aed18a547a6a6209360a4b53bd43e69dc5")
-        set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,16,5 h=0,6,7,0")
+            "ca92a9c699b381b2e52b51d586df8eacb7159f639d73eb2c44bc8730b43f0490")
+        set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,18,4 h=0,6,7,0")
         forever95_add_qemu_test(
             NAME gui.notepad_scroll
             DIRECT
@@ -5053,20 +5053,22 @@ if(FOREVER95_GUI)
         "738faf650af6aa93852905fc8a843003b269d15373d081292f9f5d9e8c02afc4"
         ${probe_environment})
     # Metrics, colours, a DC's defaults and the frame's pixels. The reference
-    # machine had a 28-pixel taskbar, which shortened SM_CYFULLSCREEN and
-    # SM_CYMAXIMIZED, an 8-bit display, and its console window behind the
-    # probe's, where the pixels read just outside the frame show the desktop
-    # here. Text is drawn in another font, so its metrics, its extent, what it
-    # inked and the caption's title are left out.
+    # machine had a 24-bit display, and Program Manager behind the probe's
+    # windows, where the pixels read just outside the frame show the desktop
+    # here; its cascade put the CW_USEDEFAULT windows where it had got to,
+    # where an empty desktop here starts in the corner. Text is drawn in
+    # another font, so its metrics, its extent, what it inked and the
+    # caption's title are left out.
     forever95_add_w95t_test(Q06METR
         "3d9b70162f05a9fb138261bbab3806c15cd8ff762c03b3c99a8040df4eeff331"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "|m4=640|m5=433" "|m4=640|m5=461" "|m1=648|m2=460" "|m1=648|m2=488"
-                "|bits=8|" "|bits=32|"
-                "at=70,38|p0=0x00808080|p1=0x00000000" "at=70,38|p0=0x00808000|p1=0x00808000"
-                "at=330,38|p0=0x00808080|p1=0x00000000" "at=330,38|p0=0x00808000|p1=0x00808000"
-                "at=38,83|p0=0x00FFFFFF|p1=0x00FFFFFF" "at=38,83|p0=0x00808000|p1=0x00808000"
-                "at=360,52|p0=0x00FFFFFF|p1=0x00FFFFFF|p2=0x00FFFFFF|p3=0x00FFFFFF"
+                "|bits=24|" "|bits=32|"
+                "window=44,44,524,386" "window=0,0,480,342" "origin=48,67" "origin=4,23"
+                "window=66,66,546,408" "window=22,22,502,364" "origin=70,89" "origin=26,45"
+                "at=70,38|p0=0x00C0C0C0|p1=0x00808080" "at=70,38|p0=0x00808000|p1=0x00808000"
+                "at=330,38|p0=0x00808080|p1=0x00808080" "at=330,38|p0=0x00808000|p1=0x00808000"
+                "at=38,83|p0=0x00A8A8A8|p1=0x00A8A8A8" "at=38,83|p0=0x00808000|p1=0x00808000"
+                "at=360,52|p0=0x00C0C0C0|p1=0x00C0C0C0|p2=0x00C0C0C0|p3=0x00C0C0C0"
                 "at=360,52|p0=0x00808000|p1=0x00808000|p2=0x00808000|p3=0x00808000"
         SKIP "\\|mouse\\|" "\\|(textmetric|extent|textout)\\|"
              "\\|scan=down_left\\|at=70,(46|50|54)\\|"
@@ -5091,10 +5093,8 @@ if(FOREVER95_GUI)
     # and the counts of inked pixels are left out; every edge and face stays.
     forever95_add_w95t_test(Q10CHILD
         "2a4d7963b864c3b8705ad578ac583b2a521a5af6e961b7cde34139d6e11474d2"
-        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|mouse\\|" "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|"
-             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|")
+        SKIP "\\|mouse\\|" "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|")
     # A BUTTON superclassed through GetClassInfoA and CallWindowProcA, pressed,
     # released, dragged off and back by the probe's own mouse_event: every
     # message, state and pixel of the button's edges, held line for line. The
@@ -5102,11 +5102,9 @@ if(FOREVER95_GUI)
     # out: the row through the text and the column down its middle.
     forever95_add_w95t_test(Q12BUTN
         "a0d602a6c7e551e1c711a859cfbcc20530eb65b8f0b82ee362055d0912eae79c"
-        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
         SKIP "\\|mouse\\|" "\\|run\\|scan=row\\|at=[0-9]+,99\\|" "\\|run\\|scan=col\\|"
              "\\|ink\\|"
-             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 30)
     # Keys pressed by the probe itself with keybd_event: every key message,
     # character, key state, focus change and system command Windows 95 made
@@ -5134,22 +5132,14 @@ if(FOREVER95_GUI)
     # The probe's own drags, caption buttons and Alt+F4 with mouse_event and
     # keybd_event, and its reads of the frame through DefWindowProcA and
     # GetPixel: every hit test, frame pixel and message Windows 95 made of
-    # them, held line for line (ADR-094..096). The reference machine had a
-    # taskbar 28 pixels high, so its maximized window was 648x460 where it is
-    # 648x488 here, and the bottom rows of that window's hit-test grid are at
-    # other offsets; the host test holds those. Caption text is drawn in
+    # them, held line for line (ADR-094..096). Caption text is drawn in
     # another font here, so the rows of the frame's corner it crosses are
-    # left out too.
+    # left out.
     forever95_add_w95t_test(Q15NCWIN
         "69135ed7888f8b21920af95f29939809814193966307ac5075499cbdf0db9187"
-        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "648,460" "648,488" "644,456" "644,484" "640,433" "640,461"
         SKIP "\\|mouse\\|"
-             "\\|ht\\|w=max\\|y=(2[0-9][0-9]|4[0-9][0-9])\\|"
              "\\|px\\|w=(a|d)\\|y=([3-9]|1[0-9]|2[01])\\|x=0\\|"
-             "\\|QUERYNEWPALETTE\\|" "\\|(show_a|show_d)\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
-             "\\|close\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANG(ING|ED)\\|"
         TIMEOUT 60)
 
     # A form's text box, sunken edge, default button and dialog keys (ADR-097,
@@ -5170,7 +5160,6 @@ if(FOREVER95_GUI)
              "\\|caret\\|at=(typed|left)\\|"
              "\\|px\\|w=edit_text\\|y=([2-9]|1[0-9]|2[01])\\|"
              "\\|px\\|w=(ok|cancel|ok_tab2|cancel_tab2)\\|y=([5-9]|1[0-7])\\|"
-             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 60)
     forever95_add_w95t_test(U11FORM
         "1848aa3927fe4e03443154237d4c733fa0d200021846001be5ca11618fd59b5c")
@@ -5179,33 +5168,30 @@ if(FOREVER95_GUI)
     # its own, as the Calculator's WinMain uses them (ADR-103, ADR-104), held
     # line for line and pixel for pixel. Handles and atoms are on raw lines,
     # which are left out. What is left is decided by the machine: the reference
-    # machine's cascade put the dialog at 44,44 where an empty desktop here
+    # machine's cascade put the dialog at 88,88 where an empty desktop here
     # puts it at 0,0; it numbered the dialog's menu and popup in a way of its
     # own, and its GetClassInfoA answered a copy of the menu's name where this
     # one answers the program's own pointer (PROVISIONAL).
     forever95_add_w95t_test(Q18RES
         "e0a2cac28cddff32f931758f31de555e294c6f03f8018649e9d6322673d4f446"
-        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "pos=44,44" "pos=0,0" "rc=44,44,350,232" "rc=0,0,306,188"
-                "origin=47,85" "origin=3,41" "pos=47,85" "pos=3,41"
+                "pos=88,88" "pos=0,0" "rc=88,88,394,276" "rc=0,0,306,188"
+                "origin=91,129" "origin=3,41" "pos=91,129" "pos=3,41"
                 "menu_same=0" "menu_same=1"
-                "w=0x00000224" "w=0x00002019" "w=0x0000022C" "w=0x00002021"
+                "w=0x00000138" "w=0x00002019" "w=0x00000140" "w=0x00002021"
         SKIP "\\|mouse\\|" "\\|raw\\|"
-             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         ALSO_CPU 486)
 
     # The Calculator's drawing and window calls (Q19DRAW): edges, frame
     # controls, FillRect, SetWindowPos and EnableWindow. The reference had
-    # TSTRUN's console in the foreground and the taskbar on top (after=,
-    # l=tid, top=), and the app-starting cursor up when the probe began.
+    # TSTRUN's console in the foreground (after=, l=tid, top=), and the
+    # app-starting cursor up when the probe began.
     # FillRect's answers there are nonzero numbers of no evident meaning, and
     # DFC_CAPTION is not drawn here (PROVISIONAL). What a child moved from
     # partly under another window keeps of its pixels is not modelled
     # (PROVISIONAL): Windows 95 left 10,10,60,30 of it to paint.
     forever95_add_w95t_test(Q19DRAW
         "3f479d338dbfc303d2f395b1cb8ac9d322e6833e091bae85a34f57225716cc22"
-        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "rc=286,167,392,273|active=b|top=other" "rc=286,167,392,273|active=b|top=a"
                 "rc=10,10,60,30|active=b|top=other" "rc=16,27,60,30|active=b|top=b"
@@ -5214,10 +5200,9 @@ if(FOREVER95_GUI)
                 "f=color1|r=1726" "f=color1|r=1" "f=color0|r=1706" "f=color0|r=1"
                 "f=sysbrush|r=1562" "f=sysbrush|r=1" "f=stock|r=1470" "f=stock|r=1"
                 "f=white|r=1454" "f=white|r=1" "f=null_brush|r=1474" "f=null_brush|r=1"
-                "f=created|r=2602" "f=created|r=1" "f=zero|r=1526" "f=zero|r=1"
-                "f=inverted|r=2602" "f=inverted|r=1"
-        SKIP "\\|f=caption\\|" "\\|px\\|f=type9\\|"
-             "\\|QUERYNEWPALETTE\\|" "\\|(show_a|show_b)\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
+                "f=created|r=2166" "f=created|r=1" "f=zero|r=1534" "f=zero|r=1"
+                "f=inverted|r=2166" "f=inverted|r=1"
+        SKIP "\\|f=caption\\|" "\\|pxq?\\|f=type9\\|"
         ALSO_CPU 486)
 
     # The menu bar's loop and TrackPopupMenuEx (Q20MENU). Menu handles and the
@@ -5432,16 +5417,13 @@ if(FOREVER95_GUI)
         ALSO_CPU 486)
 
     # Scroll bar controls (Q32SBAR). Replaced, as the reference machine's:
-    # its console above every window (after=) and ACTIVATEAPP's thread; the
-    # system classes' atoms, the Edit class's I-beam and the dialog class's
-    # style and brush, which this window system keeps its own way. Masked:
-    # nTrackPos away from a drag, which is whatever the system's last drag
-    # left, and the fields of the SCROLLINFO that SetScrollPos and
-    # SetScrollRange send which they do not set, which Windows 95 leaves as
-    # its stack had them. Left out: the palette; the focus rectangles, whose
-    # place and dots follow the font; and the strips with the caret on them,
-    # whose grey the reference machine's 16-colour screen showed as a dark
-    # grey where this one inverts.
+    # its console (after=) and ACTIVATEAPP's thread; the system classes'
+    # atoms, the Edit class's I-beam and the dialog class's style and brush,
+    # which this window system keeps its own way. Masked: nTrackPos away
+    # from a drag, which is whatever the system's last drag left, and the
+    # fields of the SCROLLINFO that SetScrollPos and SetScrollRange send
+    # which they do not set, which Windows 95 leaves as its stack had them.
+    # Left out: the focus rectangles, whose place and dots follow the font.
     forever95_add_w95t_test(Q32SBAR
         "e496bd4a60b6065b14e045aa4b4df7a66ab51384fe5a0c77b73487c9e967b000"
         UNINDEX
@@ -5460,21 +5442,18 @@ if(FOREVER95_GUI)
              "mask=0x00001004|min=*|max=*|page=*"
              "(mask=0x00000001\\|min=-?[0-9]+\\|max=-?[0-9]+\\|)page=[0-9]+\\|pos=-?[0-9]+"
              "\\1page=*|pos=*"
-        SKIP "\\|QUERYNEWPALETTE\\|" "\\|focus1?\\|" "\\|fdiff\\|"
-             "\\|pxq?\\|f=h_(drag|caret)\\|"
-             "\\|(show|dlg_close)\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANG(ING|ED)\\|"
+        SKIP "\\|focus1?\\|" "\\|fdiff\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
     # Combo boxes (Q33COMBO). Replaced, as the reference machine's: its
-    # console above every window (after=) and ACTIVATEAPP's thread; its
-    # keyboard, which set lParam's bit 27 (rsv=4); the ComboBox class's atom,
-    # which this window system fixes at its template ordinal; and the
-    # MDIClient class, not made yet. Left out: the palette, and the order
-    # lines it pushes along; the text rows of the field strips, which the
-    # font draws; and the paints after the dialog was moved low and back,
-    # whose bottom the reference machine's taskbar covered there (the drops'
-    # placement is held).
+    # console (after=) and ACTIVATEAPP's thread; its keyboard, which set
+    # lParam's bit 27 (rsv=4); the ComboBox class's atom, which this window
+    # system fixes at its template ordinal; and the MDIClient class, not
+    # made yet. Left out: the text rows of the field strips, which the font
+    # draws; and the paints after the dialog was moved partly off the screen
+    # and back, which Windows 95 sends from inside SetWindowPos and this
+    # kernel does not yet (the drops' placement is held).
     forever95_add_w95t_test(Q33COMBO
         "a8cf2af78de94f57b1cd02553797e6986a30f476cdf97948e6c7aad887f38823"
         UNINDEX
@@ -5483,12 +5462,10 @@ if(FOREVER95_GUI)
                 "atom=0x0000C048" "atom=0x00000085"
                 "n=MDIClient|r=1|style=0x00000000|cls=0|wnd=22|brush=13|arrow=1"
                 "n=MDIClient|r=0|style=0x00000000|cls=0|wnd=0|brush=0|arrow=0"
-        SKIP "\\|QUERYNEWPALETTE\\|" "\\|order\\|(show|place|destroy)\\|"
-             "\\|place\\|[0-9]+\\|[SGDRX]\\|"
+        SKIP "\\|place\\|[0-9]+\\|[SGDRX]\\|"
              "\\|px\\|f=cd_shut\\|y=([4-9]|1[0-3])\\|"
              "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|"
              "\\|px\\|f=cd_drop\\|y=([3-9]|1[0-5])\\|"
-             "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5497,8 +5474,8 @@ if(FOREVER95_GUI)
     # screen says of its depth and rows is replaced, line by line (CreateBitmap
     # at 24 bits stays 24 here too). Replaced also: the rows of a DIB section
     # nothing wrote, which held an earlier section's bytes there and zeroes
-    # here, and the system bitmaps' pixels, which are this system's own
-    # drawings but for the size grip's (gui_obm.h). Left out: the environment
+    # here, and the pixels of the system bitmaps this system draws its own
+    # way (gui_obm.h). Left out: the environment
     # lines, and GetDIBits at 32 bits, whose layout fits nothing tried
     # (PROVISIONAL).
     forever95_add_w95t_test(Q34BMP
@@ -5514,18 +5491,12 @@ if(FOREVER95_GUI)
                 "=0x0027F2D1" "=0x0000FF01" "=0x000CFB41" "=0x0000FF01"
                 "=0x00A8A040" "=0x00000000" "=0x00F6000C" "=0x00000000"
                 "=0x00D80180" "=0x00000000"
-                "crc=0xC9441D75" "crc=0xFAF24BA1" "crc=0x658BDE87" "crc=0x563D8853"
-                "crc=0xF2882C16" "crc=0xC13E7AC2" "crc=0x86B6BA1A" "crc=0xB500ECCE"
-                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0xBB4F8E1A" "crc=0xBC20C255"
-                "crc=0x4C52888B" "crc=0xD9C6D648" "crc=0x22E2C478" "crc=0xF5D435C8"
-                "crc=0x5F1C9E5D" "crc=0x409E7079" "crc=0x3C6EE09B" "crc=0x23EC0EBF"
-                "crc=0xA403EE18" "crc=0xBB81003C" "crc=0x5998E69F" "crc=0x1AE49A7A"
-                "crc=0xD60224DF" "crc=0x957E583A" "crc=0x5132BC04" "crc=0x124EC0E1"
-                "crc=0xFA772188" "crc=0xB90B5D6D" "crc=0x4681AA32" "crc=0x91FB44B0"
-                "crc=0xAE20B437" "crc=0xA9933D9A" "crc=0x0C155E1A" "crc=0x3FA308CE"
-                "crc=0xC5C2EB2D" "crc=0xF674BDF9" "crc=0xAF4D472F" "crc=0x9CFB11FB"
-                "crc=0x3E211D78" "crc=0x0D974BAC" "crc=0xFBE924AE" "crc=0xF34D2356"
-                "crc=0x3E587D5F" "crc=0x1D0AA560" "crc=0xA3992128" "crc=0x0A28F9BD"
+                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0xBB4F8E1A" "crc=0x4C52F7E3"
+                "crc=0x22E2C478" "crc=0x05A6007E" "crc=0x5998E69F" "crc=0x4511C202"
+                "crc=0xD60224DF" "crc=0xCA8B0042" "crc=0x5132BC04" "crc=0x4DBB9899"
+                "crc=0xFA772188" "crc=0xE6FE0515" "crc=0x4681AA32" "crc=0x91FB44B0"
+                "crc=0xAE20B437" "crc=0x34946001" "crc=0xFBE924AE" "crc=0xF34D2356"
+                "crc=0x3E587D5F" "crc=0xA1E4C686" "crc=0xA3992128" "crc=0x0A28F9BD"
         SKIP "\\|env2?\\|" "\\|getdib\\|f=g32\\|"
         ALSO_CPU 486)
 
@@ -5564,10 +5535,7 @@ if(FOREVER95_GUI)
     # Q23SCROL: a window's own scroll bars, their calls, their pixels, their
     # hit tests, and presses on them held, dragged and double-clicked, held in
     # order to what Windows 95 did (ADR-114, ADR-115). The reference had
-    # TSTRUN's console in the foreground and a taskbar 28 pixels high, so a
-    # maximized window was 648x460 there and 648x488 here. Left out:
-    # - the first show's WM_QUERYNEWPALETTE, which Windows 95 sent there and
-    #   not here, unexplained; the indices it shifts go with UNINDEX;
+    # TSTRUN's console in the foreground. Left out:
     # - the tick lines, which time the repeats in Windows 95's 55 ms steps
     #   where this kernel counts 10 ms ones;
     # - nTrackPos right after EnableScrollBar disabled both arrows, which
@@ -5584,12 +5552,10 @@ if(FOREVER95_GUI)
         "5bab95c455563acdc59fb09b767737895bdc2796fd3ac64be2b04b56f2246d4f"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "648,460" "648,488" "644,456" "644,484" "624,417" "624,445"
                 "dbl_caption|S|NCPAINT|p|rgn=set" "dbl_caption|S|NCPAINT|p|w=1"
                 "restore_window|S|NCPAINT|p|rgn=set" "restore_window|S|NCPAINT|p|w=1"
-        SKIP "\\|QUERYNEWPALETTE\\|" "\\|tick\\|" "\\|info\\|at=disable_both\\|"
+        SKIP "\\|tick\\|" "\\|info\\|at=disable_both\\|"
              "\\|(show_both|restore_window)\\|[0-9]+\\|[GDR]\\|PAINT\\|"
-             "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5638,7 +5604,6 @@ if(FOREVER95_GUI)
                 "after=other|pos=40,40" "after=null|pos=40,40"
                 "|l=tid" "|l=0" "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
                 "|l=0x00000314" "|l=0x00000286" "|l=0x00000340" "|l=0x000002B2"
-                "rc=89,182,449,308|from_p=49,142" "rc=88,182,448,308|from_p=48,142"
         SKIP "\\|0118\\|" "\\|idm\\|" "\\|raw\\|"
         ALSO_CPU 486)
 
@@ -6164,7 +6129,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # then a character to the right. The bars' line says so, and the frame
     # was looked at before it was pinned.
     set(FOREVER95_SCENE_MEMO_SCROLL_SHA256
-        "5966dcb0df9a43cbe07528059d6792f98b8bcddaff74ec76ad508e7abf2e04d7")
+        "61bf6d6592602cf8fbb1aa785d3df3a55d35dadf67a89bbd9fefaddb4bdc2b5d")
     set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,15 h=0,282,182,6")
     forever95_add_qemu_test(
         NAME gui.memo_scroll
@@ -6209,7 +6174,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE edit_context_fixture)
 
     set(FOREVER95_SCENE_EDIT_CONTEXT_SHA256
-        "cd7aa07ee97f53e6032a40d0136a7a162cc588d0d1c51e6d0e8382be0efe3933")
+        "c59e5e9acf83d2d4b0d5f265711d070d3d985ea04dcb1df48373a895c5ccc2dc")
     set(edit_context_text "GUI_CHILD_TEXT: id=0000000F text=alpha beta gamma")
     forever95_add_qemu_test(
         NAME gui.edit_context
@@ -6245,7 +6210,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # parent's system menu, and Down selects Move; the frame is held with
     # the menu open, then Esc twice ends it. Pinned after looking at it.
     set(FOREVER95_SCENE_KEYBOARD_MENU_SHA256
-        "0853205972e1f06bc25cc282ae9ac647428f2f5c23003a313c3964c10eaf9176")
+        "2b5ce472987ac5a9a4dbaba171d0d7c62456ce58c61b510c53e301711da342b3")
     forever95_add_qemu_test(
         NAME gui.keyboard_menu
         DIRECT

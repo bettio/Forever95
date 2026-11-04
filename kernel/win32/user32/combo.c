@@ -537,8 +537,7 @@ static void ask_item(const GuiCall *call, uint32_t list)
  * highlight, with the DC still in the highlight's colours, XORs the
  * background colour where x+y counted from the box's corner is odd and the
  * text colour where it is even; navy XOR navy is black and navy XOR white
- * reads yellow on the reference machine's 16-colour screen (Q33COMBO,
- * cl_focus), which is the look drawn here.
+ * is FFFF7F (Q33COMBO, cl_focus).
  */
 static void draw_focus_ring(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
                             RECT ring)
@@ -552,7 +551,7 @@ static void draw_focus_ring(GfxSurface *surface, const GuiRegion *visible, const
 
             if (edge) {
                 gui_paint_fill(surface, visible, dot,
-                               odd ? GFX_RGB(0x00, 0x00, 0x00) : GFX_RGB(0xFF, 0xFF, 0x00));
+                               odd ? GFX_RGB(0x00, 0x00, 0x00) : GFX_RGB(0xFF, 0xFF, 0x7F));
             }
         }
     }

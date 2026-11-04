@@ -27,7 +27,7 @@ static const GfxColor system_colors[GUI_SYSTEM_COLORS] = {
     GFX_RGB(0x80, 0x80, 0x80), GFX_RGB(0x00, 0x00, 0x80), GFX_RGB(0xFF, 0xFF, 0xFF),
     GFX_RGB(0xC0, 0xC0, 0xC0), GFX_RGB(0x80, 0x80, 0x80), GFX_RGB(0x80, 0x80, 0x80),
     GFX_RGB(0x00, 0x00, 0x00), GFX_RGB(0xC0, 0xC0, 0xC0), GFX_RGB(0xFF, 0xFF, 0xFF),
-    GFX_RGB(0x00, 0x00, 0x00), GFX_RGB(0xC0, 0xC0, 0xC0), GFX_RGB(0x00, 0x00, 0x00),
+    GFX_RGB(0x00, 0x00, 0x00), GFX_RGB(0xDF, 0xDF, 0xDF), GFX_RGB(0x00, 0x00, 0x00),
     GFX_RGB(0xFF, 0xFF, 0xE1),
 };
 
@@ -386,22 +386,22 @@ static void dot(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, 
 }
 
 /*
- * The focus rectangle's dots fall on even offsets from the button's top
- * left along every edge, as Windows 95 drew them (Q12BUTN).
+ * The focus rectangle's dots fall where x+y counted from the button's top
+ * left is odd, along every edge, as DrawFocusRect places them (Q12BUTN,
+ * Q16EDIT; the 16-colour screen once read them otherwise).
  */
 static void dotted_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, int32_t origin_x,
                         int32_t origin_y, GfxColor color)
 {
-    for (int32_t x = rect.left; x < rect.right; x++) {
-        if ((x - origin_x) % 2 == 0) {
-            dot(surface, clip, x, rect.top, color);
-            dot(surface, clip, x, rect.bottom - 1, color);
-        }
-    }
     for (int32_t y = rect.top; y < rect.bottom; y++) {
-        if ((y - origin_y) % 2 == 0) {
-            dot(surface, clip, rect.left, y, color);
-            dot(surface, clip, rect.right - 1, y, color);
+        bool edge_row = y == rect.top || y == rect.bottom - 1;
+
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            bool edge = edge_row || x == rect.left || x == rect.right - 1;
+
+            if (edge && ((x - origin_x) + (y - origin_y)) % 2 != 0) {
+                dot(surface, clip, x, y, color);
+            }
         }
     }
 }
@@ -489,17 +489,13 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
                       gui_system_color(GUI_COLOR_BTNTEXT));
     }
 
-    if (focused && is_default) {
-        gfx_frame_rect(surface, &limit,
-                       gfx_rect(whole.left + DEFAULT_FOCUS_INSET, whole.top + DEFAULT_FOCUS_INSET,
-                                whole.right - DEFAULT_FOCUS_INSET,
-                                whole.bottom - DEFAULT_FOCUS_INSET),
-                       gui_system_color(GUI_COLOR_BTNTEXT));
-    } else if (focused) {
+    if (focused) {
+        int32_t inset = is_default ? DEFAULT_FOCUS_INSET : BUTTON_FOCUS_INSET;
+
         dotted_rect(surface, &limit,
-                    gfx_rect(outer.left + BUTTON_FOCUS_INSET, outer.top + BUTTON_FOCUS_INSET,
-                             outer.right - BUTTON_FOCUS_INSET, outer.bottom - BUTTON_FOCUS_INSET),
-                    outer.left, outer.top, gui_system_color(GUI_COLOR_BTNTEXT));
+                    gfx_rect(whole.left + inset, whole.top + inset, whole.right - inset,
+                             whole.bottom - inset),
+                    whole.left, whole.top, gui_system_color(GUI_COLOR_BTNTEXT));
     }
 }
 
@@ -516,9 +512,9 @@ void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, 
  * A bar's track is a checkerboard of two colours, each pixel's chosen by
  * whether its offsets from the track's origin add up even. A window's own
  * bars lay light grey and white from the window's top left, so the bars of
- * one window line up, and black and grey where a press holds a page
- * (Q23SCROL; which origin Windows 95 lays it from is PROVISIONAL, the
- * reference window's being even).
+ * one window line up, and the two inverted, dark grey and black, where a
+ * press holds a page (Q23SCROL; which origin Windows 95 lays it from is
+ * PROVISIONAL, the reference window's being even).
  */
 static void track_in(GfxSurface *surface, const GfxRect *clip, const GuiTrack *track, RECT rect,
                      bool vertical, bool pressed)
@@ -552,9 +548,9 @@ static void track_in(GfxSurface *surface, const GfxRect *clip, const GuiTrack *t
 GuiTrack gui_paint_frame_track(const GuiWindow *window)
 {
     GuiTrack track = {
-        .even = gui_system_color(GUI_COLOR_3DLIGHT),
+        .even = gui_system_color(GUI_COLOR_BTNFACE),
         .odd = gui_system_color(GUI_COLOR_BTNHIGHLIGHT),
-        .held_even = gui_system_color(GUI_COLOR_BTNSHADOW),
+        .held_even = GFX_RGB(0x3F, 0x3F, 0x3F),
         .held_odd = gui_system_color(GUI_COLOR_3DDKSHADOW),
         .origin_x = window->window.left,
         .origin_y = window->window.top,
@@ -852,16 +848,15 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 
 /*
  * Grayed text is embossed: highlight a pixel down and right, the shadow over
- * it; a @p flat one is the shadow alone.
+ * it, in a template's menu and a text box's alike (Q20MENU, Q26RBTN; the
+ * 16-colour screen once showed a text box's flat).
  */
 static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                           const char *text, bool grayed, bool selected, bool is_label, bool flat)
+                           const char *text, bool grayed, bool selected, bool is_label)
 {
     GfxColor color = gui_system_color(selected ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
 
-    if (grayed && !selected && flat) {
-        color = gui_system_color(GUI_COLOR_BTNSHADOW);
-    } else if (grayed && !selected) {
+    if (grayed && !selected) {
         if (is_label) {
             gui_paint_label(surface, clip, x + 1, y + 1, text,
                             gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
@@ -886,12 +881,11 @@ static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x
  * font, bold is the text drawn again a pixel to the right (PROVISIONAL).
  */
 static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                      const char *text, bool grayed, bool selected, bool is_label, bool flat,
-                      bool bold)
+                      const char *text, bool grayed, bool selected, bool is_label, bool bold)
 {
-    menu_text_once(surface, clip, x, y, text, grayed, selected, is_label, flat);
+    menu_text_once(surface, clip, x, y, text, grayed, selected, is_label);
     if (bold) {
-        menu_text_once(surface, clip, x + 1, y, text, grayed, selected, is_label, flat);
+        menu_text_once(surface, clip, x + 1, y, text, grayed, selected, is_label);
     }
 }
 
@@ -917,7 +911,7 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
                 gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
             }
             menu_text(surface, &clip, place.left + GUI_MENU_BAR_PADDING, bar.top + MENU_TEXT_TOP,
-                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true, false, false);
+                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true, false);
         }
     }
 }
@@ -1001,13 +995,13 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
             bool bold = (item->flags & GUI_MF_DEFAULT) != 0;
 
             menu_text(surface, &clip, place.left + GUI_MENU_POPUP_TEXT_LEFT, text_y, item->text,
-                      grayed, highlighted, true, menu->built, bold);
+                      grayed, highlighted, true, bold);
 
             const char *tab = gui_menu_accelerator(item->text);
 
             if (tab != NULL) {
                 menu_text(surface, &clip, place.left + accelerator_left, text_y, tab, grayed,
-                          highlighted, false, menu->built, bold);
+                          highlighted, false, bold);
             }
         }
     }

@@ -16,7 +16,7 @@
 #include "process.h"
 #include "user32_internal.h"
 
-/* Windows 95's metrics, but for the taskbar this desktop does not have (Q06METR). */
+/* Windows 95's metrics, as its desktop with no taskbar answers them (Q06METR). */
 LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
 {
     GuiCall call;

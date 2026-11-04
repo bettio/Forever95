@@ -305,15 +305,14 @@ static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
 /*
  * The dotted focus rectangle round a row: dots where x+y counted from the
- * client's corner is odd, as DrawFocusRect places them (Q30DRAW), yellow
- * as navy inverted reads on the reference machine's 16-colour screen
- * (Q28DLG, focused; Q33COMBO, ll_l); its colour over a row that is not
- * selected is PROVISIONAL.
+ * client's corner is odd, as DrawFocusRect places them (Q30DRAW), navy
+ * inverted over a selected row (Q28DLG, focused; Q33COMBO, ll_l); its
+ * colour over a row that is not selected is PROVISIONAL.
  */
 static void draw_focus(GfxSurface *surface, const GuiRegion *clip, const GuiWindow *window,
                        RECT row, bool selected)
 {
-    GfxColor color = selected ? GFX_RGB(0xFF, 0xFF, 0x00) : GFX_RGB(0x00, 0x00, 0x00);
+    GfxColor color = selected ? GFX_RGB(0xFF, 0xFF, 0x7F) : GFX_RGB(0x00, 0x00, 0x00);
 
     for (int32_t y = row.top; y < row.bottom; y++) {
         for (int32_t x = row.left; x < row.right; x++) {

@@ -232,11 +232,30 @@ static void draw_push(GfxSurface *surface, const GfxRect *clip, RECT rect, uint3
         return;
     }
 
+    int32_t corner_x = rect.left;
+    int32_t corner_y = rect.top;
+
     (void) gui_edge_draw(surface, clip, &rect, GUI_EDGE_SUNKEN,
                          GUI_BF_RECT | GUI_BF_SOFT | GUI_BF_ADJUST);
-    /* A checked one is lighter; Windows 95's reads back as highlight throughout. */
-    fill(surface, clip, gfx_rect(rect.left, rect.top, rect.right, rect.bottom),
-         color((state & GUI_DFCS_CHECKED) != 0 ? GUI_COLOR_BTNHIGHLIGHT : GUI_COLOR_BTNFACE));
+    if ((state & GUI_DFCS_CHECKED) == 0) {
+        fill(surface, clip, gfx_rect(rect.left, rect.top, rect.right, rect.bottom),
+             color(GUI_COLOR_BTNFACE));
+        return;
+    }
+
+    /*
+     * A checked one is a checkerboard of face and highlight, face where x+y
+     * counted from its corner is even (Q19DRAW, push_checked; the 16-colour
+     * screen read it as highlight throughout).
+     */
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            bool even = ((x - corner_x) + (y - corner_y)) % 2 == 0;
+
+            fill(surface, clip, gfx_rect(x, y, x + 1, y + 1),
+                 color(even ? GUI_COLOR_BTNFACE : GUI_COLOR_BTNHIGHLIGHT));
+        }
+    }
 }
 
 /*

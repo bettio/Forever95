@@ -46,8 +46,7 @@ typedef struct Probed
 static const Probed probed[] = {
     {"a", WS_OVERLAPPEDWINDOW, {40, 40, 360, 280}},
     {"d", WS_DIALOG_CAPTION, {380, 40, 600, 190}},
-    /* The reference machine's taskbar made its maximized window 460 high. */
-    {"max", WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, {-4, -4, 644, 456}},
+    {"max", WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, {-4, -4, 644, 484}},
 };
 
 #define PROBED_COUNT (sizeof(probed) / sizeof(probed[0]))

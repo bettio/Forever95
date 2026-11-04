@@ -22,6 +22,7 @@
 #define WS_OVERLAPPEDWINDOW 0x00CF0000U
 
 #define LIGHT GFX_RGB(0xC0, 0xC0, 0xC0)
+#define LIGHT_3D GFX_RGB(0xDF, 0xDF, 0xDF)
 #define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
 #define SHADOW GFX_RGB(0x80, 0x80, 0x80)
 #define BLACK GFX_RGB(0x00, 0x00, 0x00)
@@ -78,7 +79,7 @@ static void test_frame_pixels(void)
     gui_region_init(&whole, window.window);
     gui_paint_frame(&surface, &window, "", true, &whole);
 
-    expect_pixel("the outer top edge", 300, 40, LIGHT);
+    expect_pixel("the outer top edge", 300, 40, LIGHT_3D);
     expect_pixel("the inner top edge", 300, 41, WHITE);
     expect_pixel("the frame's face", 300, 42, LIGHT);
     expect_pixel("the frame's face", 300, 43, LIGHT);
@@ -88,7 +89,7 @@ static void test_frame_pixels(void)
     expect_pixel("the line under the caption", 300, 62, LIGHT);
     expect_pixel("the client is not the frame's", 300, 63, SENTINEL);
 
-    expect_pixel("the outer left edge", 40, 100, LIGHT);
+    expect_pixel("the outer left edge", 40, 100, LIGHT_3D);
     expect_pixel("the inner left edge", 41, 100, WHITE);
     expect_pixel("the left face", 43, 100, LIGHT);
     expect_pixel("the client's first column is not the frame's", 44, 100, SENTINEL);
@@ -158,7 +159,7 @@ static void test_covered(void)
     host_expect_u32("nothing drawn under the window above", leaked, 0);
     expect_pixel("the caption shows left of it", 100, 50, NAVY);
     expect_pixel("the client shows left of it", 100, 200, WHITE);
-    expect_pixel("the frame shows below it", 300, 40, LIGHT);
+    expect_pixel("the frame shows below it", 300, 40, LIGHT_3D);
 }
 
 static void test_desktop_and_brushes(void)
@@ -239,7 +240,7 @@ static void test_button(void)
 
     expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
     expect_pixel("its bottom right is black", 239, 131, BLACK);
-    expect_pixel("the inner edge's top left is light", 101, 101, LIGHT);
+    expect_pixel("the inner edge's top left is light", 101, 101, LIGHT_3D);
     expect_pixel("its bottom right is shadow", 238, 130, SHADOW);
     expect_pixel("the face", 110, 110, LIGHT);
     expect_pixel("nothing outside", 99, 99, SENTINEL);
@@ -278,11 +279,19 @@ static void test_button(void)
 
     reset();
     gui_paint_button(&surface, &visible, rect, "", false, true, false);
-    expect_pixel("the focus rectangle is three in, its dots on even offsets", 104, 103, BLACK);
+    expect_pixel("the focus rectangle is three in, a dot where x+y is odd", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
     expect_pixel("down its left side too", 103, 104, BLACK);
-    expect_pixel("and on its right, at 136 in", 236, 104, BLACK);
-    expect_pixel("and its bottom, at 28 down", 104, 128, BLACK);
+    expect_pixel("and on its right, at 136 in, by the same count", 236, 105, BLACK);
+    expect_pixel("not a row above", 236, 104, LIGHT);
+    expect_pixel("and its bottom, at 28 down", 105, 128, BLACK);
+    expect_pixel("not a column before", 104, 128, LIGHT);
+
+    reset();
+    gui_paint_button(&surface, &visible, rect, "", false, true, true);
+    expect_pixel("a default button's is four in, dotted the same way", 105, 104, BLACK);
+    expect_pixel("dotted", 106, 104, LIGHT);
+    expect_pixel("down its left side", 104, 105, BLACK);
 
     GuiRegion corner;
 

@@ -532,9 +532,9 @@ static void test_frame(void)
     RECT second = gui_frame_default_window(1);
 
     host_expect("CW_USEDEFAULT's first window",
-                first.left == 0 && first.top == 0 && first.right == 480 && first.bottom == 321);
+                first.left == 0 && first.top == 0 && first.right == 480 && first.bottom == 342);
     host_expect("and its second, cascaded", second.left == 22 && second.top == 22 &&
-                                                second.right == 502 && second.bottom == 343);
+                                                second.right == 502 && second.bottom == 364);
 }
 
 void test_gui_window(void)
