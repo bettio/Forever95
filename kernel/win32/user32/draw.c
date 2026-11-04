@@ -417,6 +417,20 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
 /* A control's text and what it is laid out as, apart from DrawTextA's. */
 static GuiDrawText label_laid;
 
+RECT user32_text_rect_face(const GfxFace *face, RECT rect, const char *text, uint32_t length,
+                           uint32_t format)
+{
+    GfxFace measured = *face;
+    GuiTextMetrics metrics = face_metrics(&measured);
+
+    if (length > GUI_DRAW_TEXT_SIZE) {
+        length = GUI_DRAW_TEXT_SIZE;
+    }
+    gui_draw_text_layout(text, length, format | GUI_DT_CALCRECT, rect, &metrics, &label_laid);
+
+    return label_laid.calc;
+}
+
 void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const GfxFace *face,
                            RECT rect, const char *text, uint32_t length, uint32_t format,
                            GfxColor color)

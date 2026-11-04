@@ -34,11 +34,15 @@ extern "C" {
  */
 #define GUI_WINDOW_CAPACITY 64U
 #define GUI_WINDOW_TITLE_SIZE 128U
-/* GuiWindow.dialog_flags: made from a template, ended, run modally, its owner disabled for it. */
+/*
+ * GuiWindow.dialog_flags: made from a template, ended, run modally, its owner
+ * disabled for it, and its font made for it, which goes with it.
+ */
 #define GUI_DIALOG_MANAGED 0x1U
 #define GUI_DIALOG_ENDED 0x2U
 #define GUI_DIALOG_MODAL 0x4U
 #define GUI_DIALOG_OWNER_DISABLED 0x8U
+#define GUI_DIALOG_OWN_FONT 0x10U
 
 /* The most extra bytes a window keeps; a dialog's DLGWINDOWEXTRA, 30, fits. */
 #define GUI_WINDOW_EXTRA_SIZE 32U

@@ -1246,6 +1246,10 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
         if (window->system_menu != 0) {
             gui_menu_destroy(&state->menus, window->system_menu);
         }
+        if ((window->dialog_flags & GUI_DIALOG_OWN_FONT) != 0) {
+            (void) gui_gdi_delete(&state->gdi, window->font,
+                                  gui_dc_selects(&state->dcs, window->font), NULL, NULL);
+        }
     }
 
     user32_memo_forget(hwnd);

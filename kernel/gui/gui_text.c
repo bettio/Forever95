@@ -434,39 +434,3 @@ uint32_t gui_text_formatted_length(const GuiText *text, const GuiTextLayout *lay
 
     return length;
 }
-
-void gui_text_break_lines(char *out, uint32_t out_size, const char *text, uint32_t limit)
-{
-    uint32_t length = 0;
-    uint32_t line_start = 0;
-    uint32_t last_space = 0;
-    bool has_space = false;
-
-    for (const char *at = text; *at != '\0' && length + 2 < out_size; at++) {
-        out[length] = *at;
-        if (*at == '\n') {
-            line_start = length + 1;
-            has_space = false;
-        } else if (*at == ' ') {
-            last_space = length;
-            has_space = true;
-        }
-        length++;
-
-        if (*at == '\r' || *at == '\n' || length - line_start <= limit) {
-            continue;
-        }
-        if (has_space) {
-            out[last_space] = '\n';
-            line_start = last_space + 1;
-            has_space = false;
-        } else {
-            /* The character past the limit starts the next line. */
-            out[length] = out[length - 1];
-            out[length - 1] = '\n';
-            line_start = length;
-            length++;
-        }
-    }
-    out[length] = '\0';
-}

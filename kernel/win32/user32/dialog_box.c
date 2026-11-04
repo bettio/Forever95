@@ -66,10 +66,6 @@
 /* A template's x of -32768 is CW_USEDEFAULT, as RC writes it. */
 #define TEMPLATE_USE_DEFAULT (-32768)
 
-/* The system font's base units, for a template that names no font (Q28DLG, Q28B). */
-#define SYSTEM_FONT_BASE_X 8
-#define SYSTEM_FONT_BASE_Y 16
-
 /*
  * Each dialog being made has its own copy of its template, since a dialog's
  * procedure may make another while the first is still being made.
@@ -191,6 +187,59 @@ static bool is_control_of(uint32_t dialog, uint32_t hwnd)
     return false;
 }
 
+/* LOGFONTA's fields, by offset. */
+#define LF_HEIGHT 0U
+#define LF_WEIGHT 16U
+#define LF_FACE 28U
+#define FW_NORMAL 400
+
+/*
+ * A template's font, as the dialog manager makes it: its points at 96 dots
+ * an inch, negative, so that they size the character (Q35FONT dlgfont: 8
+ * points is -11, 10 is -13, 7 is -9), and its face, normal and ANSI even
+ * where an extended template asks for more (Q31DLGX: weight 700 and italic
+ * made a plain MS Sans Serif). "8, MS Sans Serif" is DEFAULT_GUI_FONT
+ * itself, as Windows 95 sends a dialog of that font the stock object
+ * (Q28DLG's 0x10C, Q07HANDL's DEFAULT_GUI_FONT); any other is made for the
+ * dialog and goes with it (PROVISIONAL: when Windows 95 deletes it was not
+ * measured). With no font: the System font.
+ */
+static uint32_t template_font(const GuiCall *call, const GuiDialogTemplate *header, bool *made_out)
+{
+    GuiGdiObjects *gdi = &user32_desktop()->gdi;
+    uint32_t stock = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
+    uint8_t logfont[GUI_LOGFONT_SIZE];
+    GuiFontRequest asked;
+    GuiFontRequest dialog;
+    int32_t height = -(((int32_t) header->point_size * 96 + 36) / 72);
+    int32_t weight = FW_NORMAL;
+
+    *made_out = false;
+    if ((header->style & GUI_DS_SETFONT) == 0) {
+        return 0;
+    }
+
+    memset(logfont, 0, sizeof(logfont));
+    memcpy(logfont + LF_HEIGHT, &height, sizeof(height));
+    memcpy(logfont + LF_WEIGHT, &weight, sizeof(weight));
+    memcpy(logfont + LF_FACE, header->face,
+           strlen(header->face) < GUI_LOGFONT_FACE_SIZE ? strlen(header->face)
+                                                        : GUI_LOGFONT_FACE_SIZE - 1U);
+    gui_gdi_request_of(logfont, &asked);
+    if (gui_gdi_font_request(gdi, stock, &dialog) && asked.height == dialog.height &&
+        asked.width == dialog.width && asked.weight == dialog.weight &&
+        asked.italic == dialog.italic && asked.charset == dialog.charset &&
+        libk_strcasecmp(asked.face, dialog.face) == 0) {
+        return stock;
+    }
+
+    uint32_t made = gui_gdi_create_font(gdi, call->context.pid, logfont);
+
+    *made_out = made != 0;
+
+    return made;
+}
+
 /*
  * The focus given to a dialog's control by the dialog manager: an edit's
  * text all selected first, the dialog activated if it is not, and the
@@ -251,9 +300,11 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
         return 0;
     }
 
-    bool font = (header->style & GUI_DS_SETFONT) != 0;
-    int32_t base_x = font ? GUI_DIALOG_BASE_X : SYSTEM_FONT_BASE_X;
-    int32_t base_y = font ? GUI_DIALOG_BASE_Y : SYSTEM_FONT_BASE_Y;
+    bool made_font = false;
+    uint32_t font = template_font(call, header, &made_font);
+    GfxFace face = user32_font_face(font);
+    int32_t base_x = gui_font_base_width(&face);
+    int32_t base_y = gfx_face_height(&face);
     /* Windows 95 gives a 4.0 program's dialogs the 3-D look (Q28DLG, Q28B's style). */
     uint32_t style = header->style | DS_3DLOOK;
     uint32_t ex_style = header->ex_style | WS_EX_CONTROLPARENT;
@@ -317,12 +368,16 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
         if (menu != 0) {
             gui_menu_destroy(&user32_desktop()->menus, menu);
         }
+        if (made_font) {
+            (void) gui_gdi_delete(&user32_desktop()->gdi, font, false, NULL, NULL);
+        }
         return 0;
     }
 
     window->dialog_base_x = base_x;
     window->dialog_base_y = base_y;
-    window->dialog_flags = GUI_DIALOG_MANAGED;
+    window->dialog_flags = GUI_DIALOG_MANAGED | (made_font ? GUI_DIALOG_OWN_FONT : 0U);
+    window->font = font;
     user32_set_window_extra(window, DWL_DLGPROC, request->dlgproc);
 
     return hwnd;
@@ -402,7 +457,7 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
 
     uint32_t hwnd = make_window(call, request, bytes, size, start, &header, &offset);
     GuiWindow *window = user32_window(hwnd);
-    uint32_t font = 0;
+    uint32_t font = window != NULL ? window->font : 0;
 
     if (window != NULL && request->modal) {
         window->dialog_flags |= GUI_DIALOG_MODAL;
@@ -410,12 +465,8 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
     if (window != NULL && request->owner_disabled) {
         window->dialog_flags |= GUI_DIALOG_OWNER_DISABLED;
     }
-    if (window != NULL && (header.style & GUI_DS_SETFONT) != 0) {
-        font = gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT);
-        window->font = font;
-        if (request->dlgproc != 0) {
-            user32_send(call, hwnd, WM_SETFONT, font, 0, NULL);
-        }
+    if (window != NULL && font != 0 && request->dlgproc != 0) {
+        user32_send(call, hwnd, WM_SETFONT, font, 0, NULL);
     }
     if (user32_window(hwnd) != NULL &&
         !create_controls(call, hwnd, request->instance, bytes, &header, offset, size, font)) {

@@ -6,15 +6,15 @@
 
 #include "user32.h"
 
-#include "font.h"
+#include "gui_dialog.h"
 #include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_metrics.h"
 #include "gui_paint.h"
-#include "gui_text.h"
 #include "icon.h"
 #include "libk.h"
 #include "process.h"
+#include "text.h"
 #include "user32_internal.h"
 
 /*
@@ -27,16 +27,14 @@
  * (Q20MENU's first run waited for one). The owner is disabled while the box
  * is up and given back its activation and focus afterwards.
  *
- * The layout follows what Q21MBOX measured, in pixels, for Windows 95's
- * font; this font's text is narrower or wider, so the box is sized for it
- * (PROVISIONAL). The icons are pictures of my own, or Windows 95's in a
- * build made with them (FOREVER95_WIN95_ASSETS).
+ * The box is laid out in dialog units of its font, as create_box says,
+ * which is how every box Q21MBOX and SHOTSU measured came out. The icons
+ * are pictures of my own, or Windows 95's in a build made with them
+ * (FOREVER95_WIN95_ASSETS).
  *
  * The text is the box's own, not its STATIC's 128-byte title: a program's
- * messages run longer (Notepad's "Not enough memory" is 140 bytes). A line
- * wider than five eighths of the screen is broken at its last space before
- * that width (PROVISIONAL: Q21MBOX measured only lines broken by the
- * program), and a text longer than the box keeps is cut.
+ * messages run longer (Notepad's "Not enough memory" is 140 bytes). A text
+ * longer than the box keeps is cut.
  */
 
 #define MB_TYPEMASK 0x000FU
@@ -76,24 +74,28 @@
 /* The text's control id, and the icon's, as Windows 95 numbers them (Q21MBOX). */
 #define MESSAGE_BOX_TEXT_ID 0xFFFFU
 
-/* Q21MBOX's layout, in the client: 11 pixels round everything. */
-#define MARGIN 11
-#define ICON_SIZE 32
-#define ICON_TEXT_LEFT 59
-#define ICON_TEXT_TOP 20
-#define BUTTON_WIDTH 75
-#define BUTTON_HEIGHT 23
-#define BUTTON_GAP 6
-#define TEXT_TO_BUTTONS 15
-#define ICON_TO_BUTTONS 17
-#define LINE_HEIGHT 13
-#define TEXT_RIGHT 9
-#define TEXT_SLACK 8
-#define TEXT_BOX_RIGHT 10
+/* The layout, in dialog units (create_box). */
+#define BOX_MARGIN 7
+#define BOX_ICON 21
+#define BOX_ICON_TEXT_LEFT 39
+#define BOX_ICON_TEXT_RIGHT 6
+#define BOX_TEXT_RIGHT 7
+#define BOX_LINE 8
+#define BOX_TEXT_TO_BUTTONS 9
+#define BOX_BUTTON_WIDTH 50
+#define BOX_BUTTON_HEIGHT 14
+#define BOX_BUTTON_GAP 4
+#define BOX_BUTTONS_SIDES 15
+/* The widest a text's control is, which a text broken at words takes (PROVISIONAL: SHOTSU U0E). */
+#define BOX_TEXT_MOST 244
+/* How far below the middle of the screen the box goes (PROVISIONAL: three heights measured). */
+#define BOX_LOWER 5
+
+#define DT_WORDBREAK 0x00000010U
+#define DT_EXPANDTABS 0x00000040U
+#define DT_NOPREFIX 0x00000800U
 
 #define MESSAGE_BOX_TEXT_SIZE 1024U
-/* The widest a line may be before it is broken, in pixels. */
-#define MESSAGE_BOX_LINE_LIMIT (GUI_SCREEN_WIDTH * 5 / 8)
 #define MESSAGE_BOX_CAPTION_SIZE 64U
 #define MESSAGE_BOX_BUTTONS 3U
 /* Boxes can open over boxes, one per nesting. */
@@ -112,7 +114,7 @@ typedef struct MessageBoxState
     const GfxIcon *icon;
     bool done;
     uint32_t answer;
-    /* The text as laid out, broken into lines. */
+    /* The text, which its control breaks into lines as DrawTextA does. */
     char text[MESSAGE_BOX_TEXT_SIZE];
 } MessageBoxState;
 
@@ -218,32 +220,13 @@ static void paint_box(const GuiCall *call, uint32_t hwnd, const MessageBoxState 
 
         user32_visible(window, dc->clip, &visible);
         user32_draw_begin(&visible);
-        gui_paint_icon(surface, &visible, window->client.left + MARGIN, window->client.top + MARGIN,
+        gui_paint_icon(surface, &visible,
+                       window->client.left + gui_dialog_x(BOX_MARGIN, window->dialog_base_x),
+                       window->client.top + gui_dialog_y(BOX_MARGIN, window->dialog_base_y),
                        state->icon);
         user32_draw_end();
     }
     user32_end_paint(call, hdc);
-}
-
-/* How many lines the text has and how wide its widest is, in characters. */
-static void measure(const char *text, uint32_t *lines_out, uint32_t *widest_out)
-{
-    uint32_t lines = 1;
-    uint32_t width = 0;
-    uint32_t widest = 0;
-
-    for (const char *at = text; *at != '\0'; at++) {
-        if (*at == '\n') {
-            lines++;
-            width = 0;
-        } else if (*at != '\r') {
-            width++;
-            widest = width > widest ? width : widest;
-        }
-    }
-
-    *lines_out = lines;
-    *widest_out = widest;
 }
 
 /* The text a message box's text control draws, or NULL for any other window. */
@@ -292,45 +275,88 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
 }
 
 /*
- * The box, laid out as Q21MBOX measured: the text 11 pixels in, or past a
- * 32-pixel icon; the buttons 75 by 23, 6 apart and centred, 15 below the
- * text or 17 below the icon, and 11 above the bottom; the box as wide as the
- * wider of them needs, and in the middle of the screen (PROVISIONAL: Windows
- * 95's was a few pixels right and down of it).
+ * The box, laid out as Windows 95 builds it: in dialog units of its font, MS
+ * Sans Serif 8 (6 by 13), each field then mapped as MapDialogRect maps it,
+ * so that every size Q21MBOX and SHOTSU measured is a whole number of units:
+ * - the text's control as wide as its widest line and a pixel, rounded up
+ *   to units, and 8 units a line and 1 high; a text wider than 244 units is
+ *   broken at words as DrawTextA breaks it and its control is that wide
+ *   (PROVISIONAL: SHOTSU's one long box; and 32 units less beside an icon,
+ *   where no text was that long);
+ * - 7 units of margin; an icon in a 21-unit square in the corner, the text
+ *   39 units in and level with the icon's middle (PROVISIONAL for more than
+ *   one line);
+ * - the buttons 50 by 14 units, 4 apart, 9 below the text or the icon;
+ * - the box as wide as the text and 6 units beside an icon, 7 without (as
+ *   measured), or as the buttons and 15, the text's control reaching across
+ *   it.
+ * The buttons and the box itself are then centred as if the text were a
+ * pixel wider again, rounded up to units: that is what put Q21MBOX's "Out
+ * of memory" buttons and box, and SHOTSU's "The operation stopped." box, a
+ * unit right of where the box's own width centres them, while "Cannot start
+ * Help." and "Do you want to save the changes?" stayed. The buttons go at
+ * half of what is left, rounded left. The box's corner goes where a client
+ * that wide would sit centred across the screen in units, which leaves its
+ * frame three pixels right of the middle, and 5 units below where the same
+ * rule puts it down the screen.
  */
 static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const char *text,
                            const char *caption, uint32_t type)
 {
-    int32_t char_width = (int32_t) gfx_font_system()->maximum_width;
+    GfxFace face = user32_font_face(gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT));
+    int32_t base_x = gui_font_base_width(&face);
+    int32_t base_y = gfx_face_height(&face);
     bool icon = (type & MB_ICONMASK) != 0;
+    uint32_t length = (uint32_t) strlen(text);
 
     state->icon = icon_of(type);
-    uint32_t lines;
-    uint32_t widest;
-
-    gui_text_break_lines(state->text, sizeof(state->text), text,
-                         MESSAGE_BOX_LINE_LIMIT / gfx_font_system()->maximum_width);
-    text = state->text;
-    measure(text, &lines, &widest);
-
-    int32_t text_left = icon ? ICON_TEXT_LEFT : MARGIN;
-    int32_t text_top = icon && lines == 1 ? ICON_TEXT_TOP : MARGIN;
-    int32_t text_width = (int32_t) widest * char_width + TEXT_SLACK;
-    int32_t text_height = (int32_t) lines * LINE_HEIGHT + 2;
-    int32_t buttons_width =
-        (int32_t) state->count * BUTTON_WIDTH + ((int32_t) state->count - 1) * BUTTON_GAP;
-    int32_t client_width = buttons_width + 2 * MARGIN + 1;
-    int32_t button_top = text_top + text_height + TEXT_TO_BUTTONS;
-
-    if (text_left + text_width + TEXT_RIGHT > client_width) {
-        client_width = text_left + text_width + TEXT_RIGHT;
+    if (length >= sizeof(state->text)) {
+        length = sizeof(state->text) - 1U;
     }
-    if (icon && MARGIN + ICON_SIZE + ICON_TO_BUTTONS > button_top) {
-        button_top = MARGIN + ICON_SIZE + ICON_TO_BUTTONS;
+    memcpy(state->text, text, length);
+    state->text[length] = '\0';
+
+    int32_t text_x = icon ? BOX_ICON_TEXT_LEFT : BOX_MARGIN;
+    int32_t text_right = icon ? BOX_ICON_TEXT_RIGHT : BOX_TEXT_RIGHT;
+    int32_t most = BOX_TEXT_MOST - (text_x - BOX_MARGIN);
+    RECT limit = {0, 0, gui_dialog_x(most, base_x) - 1, 0};
+    RECT laid = user32_text_rect_face(&face, limit, state->text, length,
+                                      DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
+    RECT whole =
+        user32_text_rect_face(&face, limit, state->text, length, DT_EXPANDTABS | DT_NOPREFIX);
+    int32_t lines = (laid.bottom - laid.top) / base_y;
+    int32_t text_cx = (4 * (laid.right - laid.left + 1) + base_x - 1) / base_x;
+    int32_t text_wide = (4 * (laid.right - laid.left + 2) + base_x - 1) / base_x;
+
+    if (whole.right - whole.left > limit.right) {
+        text_cx = most;
+        text_wide = most;
+    }
+    int32_t text_cy = (lines > 0 ? lines : 1) * BOX_LINE + 1;
+    int32_t text_y =
+        icon && text_cy < BOX_ICON - 1 ? BOX_MARGIN + (BOX_ICON - 1 - text_cy) / 2 : BOX_MARGIN;
+    int32_t count = (int32_t) state->count;
+    int32_t buttons = count * BOX_BUTTON_WIDTH + (count - 1) * BOX_BUTTON_GAP;
+    int32_t cx = text_x + text_cx + text_right;
+    int32_t centred = text_x + text_wide + text_right;
+    int32_t below = text_y + text_cy;
+
+    if (buttons + BOX_BUTTONS_SIDES > cx) {
+        cx = buttons + BOX_BUTTONS_SIDES;
+    }
+    if (buttons + BOX_BUTTONS_SIDES > centred) {
+        centred = buttons + BOX_BUTTONS_SIDES;
+    }
+    if (icon && BOX_MARGIN + BOX_ICON > below) {
+        below = BOX_MARGIN + BOX_ICON;
     }
 
+    int32_t button_y = below + BOX_TEXT_TO_BUTTONS;
+    int32_t cy = button_y + BOX_BUTTON_HEIGHT + BOX_MARGIN;
+    int32_t screen_x = (GUI_SCREEN_WIDTH * 4 + base_x - 1) / base_x;
+    int32_t screen_y = (GUI_SCREEN_HEIGHT * 8 + base_y - 1) / base_y;
     uint32_t style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME;
-    RECT client = {0, 0, client_width, button_top + BUTTON_HEIGHT + MARGIN};
+    RECT client = {0, 0, gui_dialog_x(cx, base_x), gui_dialog_y(cy, base_y)};
     RECT outer = gui_metrics_adjust(style, 0, client);
     int32_t width = outer.right - outer.left;
     int32_t height = outer.bottom - outer.top;
@@ -340,8 +366,8 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
         .window_class =
             gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
         .style = style,
-        .x = (GUI_SCREEN_WIDTH - width) / 2,
-        .y = (GUI_SCREEN_HEIGHT - height) / 2,
+        .x = gui_dialog_x((screen_x - centred) / 2, base_x),
+        .y = gui_dialog_y((screen_y - cy) / 2 + BOX_LOWER, base_y),
         .width = width,
         .height = height,
         .instance = USER32_IMAGE_BASE,
@@ -349,32 +375,36 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
         .class_name = USER32_DIALOG_CLASS,
     };
     uint32_t box = user32_create_window(call, &request);
+    GuiWindow *window = user32_window(box);
 
-    if (box == 0) {
+    if (window == NULL) {
         return 0;
     }
+    window->dialog_base_x = base_x;
+    window->dialog_base_y = base_y;
 
-    /* The text's control reaches across the box, as Windows 95's (Q21MBOX, mb_ok). */
-    if (client_width - text_left - TEXT_BOX_RIGHT > text_width) {
-        text_width = client_width - text_left - TEXT_BOX_RIGHT;
-    }
-
-    RECT text_rect = {text_left, text_top, text_left + text_width, text_top + text_height};
+    int32_t left = gui_dialog_x(text_x, base_x);
+    int32_t top = gui_dialog_y(text_y, base_y);
+    RECT text_rect = {left, top, left + gui_dialog_x(cx - text_x - text_right, base_x),
+                      top + gui_dialog_y(text_cy, base_y)};
 
     (void) create_child(call, box, "STATIC", SS_LEFT | SS_NOPREFIX, text_rect, MESSAGE_BOX_TEXT_ID,
-                        text);
+                        state->text);
 
-    int32_t left = (client_width - buttons_width) / 2;
+    int32_t button_x = (centred - buttons) / 2;
 
     for (uint32_t index = 0; index < state->count; index++) {
         uint32_t id = state->ids[index];
-        RECT button = {left, button_top, left + BUTTON_WIDTH, button_top + BUTTON_HEIGHT};
+        int32_t x = gui_dialog_x(button_x, base_x);
+        int32_t y = gui_dialog_y(button_y, base_y);
+        RECT button = {x, y, x + gui_dialog_x(BOX_BUTTON_WIDTH, base_x),
+                       y + gui_dialog_y(BOX_BUTTON_HEIGHT, base_y)};
 
         (void) create_child(call, box, "BUTTON",
                             WS_TABSTOP |
                                 (id == state->default_id ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
                             button, id, state->lone_ok ? "OK" : button_text(id));
-        left += BUTTON_WIDTH + BUTTON_GAP;
+        button_x += BOX_BUTTON_WIDTH + BOX_BUTTON_GAP;
     }
 
     return box;

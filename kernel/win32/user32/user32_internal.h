@@ -545,6 +545,10 @@ uint32_t user32_window_font(uint32_t hwnd);
  */
 void user32_dc_select_window_font(uint32_t hdc, const GuiWindow *window);
 
+/** @brief The rectangle DrawTextA's DT_CALCRECT gives @p text in @p face from @p rect */
+RECT user32_text_rect_face(const GfxFace *face, RECT rect, const char *text, uint32_t length,
+                           uint32_t format);
+
 /**
  * @brief Text laid out as DrawTextA lays it out in @p rect, on the screen, and
  *        drawn in @p face and @p color, clipped to @p visible and, unless

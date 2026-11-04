@@ -5556,13 +5556,14 @@ if(FOREVER95_GUI)
     # has where it chose Arial, and those families. The probe's Arial block
     # comes out as the face the mapper chose instead, so its lines go on both
     # sides; they carry no face, so they are told apart by their boxes. Until
-    # the window system draws in Windows 95's faces: the dialogs' fonts, the
-    # icon title font and the caption's and menu bar's ink.
+    # the window system draws in Windows 95's faces: the icon title font and
+    # the caption's and menu bar's ink. The dialog in Arial 8 is left out
+    # with the other TrueType faces.
     set(q35font_skip
         "\\|env2?\\|"
         "\\|(tm|ext)\\|f=(7|8|9),"
         "\\|(bold|italic|uline|strike|extent)\\|f=arial\\|"
-        "\\|(dlg|dlgfont)\\|f=Q35D[2-6]\\|" "\\|iconfont\\|"
+        "\\|(dlg|dlgfont)\\|f=Q35D5\\|" "\\|iconfont\\|"
         "\\|ink\\|f=(caption|menubar)\\|")
     if(FOREVER95_WIN95_FONTS)
         # A local assets build has Windows 95's own raster faces: every line
@@ -5612,14 +5613,21 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
-    # MessageBoxA (Q21MBOX). A box's size and where its buttons go follow the
-    # font, which is not Windows 95's, so they are left out; its text's control
-    # is held where the font changes it. Handles are Windows 95's own there.
-    # Where the pointer ends after a click on a box follows where the box put
-    # its button, and whether Windows 95 then told the next box's disabled
-    # owner of the pointer depended on a record still pending after a click
-    # (mb_yesno, mb_calc), so those lines are left out too, and the indices
-    # with them.
+    # MessageBoxA (Q21MBOX). Every box's place, size and controls are Windows
+    # 95's, and so are its pixels but for its caption, which this kernel draws
+    # in another face and beside an icon Windows 95's box does not have; in the
+    # committed tree the buttons' labels are Wine's glyphs too. Handles are
+    # Windows 95's own there. Also left out: the pointer, which Windows 95 told
+    # the owner of again, by a move, once a box closed by a key had gone
+    # (settle), and the HTERROR cursor questions it asked a disabled owner from
+    # a record still pending after a click (mb_calc), so the indices with them.
+    set(q21mbox_skip "\\|px\\|f=box_top\\|y=([6-9]|1[0-7])\\|"
+        "\\|settle\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|NCMOUSEMOVE|MOUSEMOVE)\\|"
+        "\\|mb_[a-z_]+\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=-2\\|msg=MOUSEMOVE"
+        "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q21mbox_skip "\\|px\\|f=box_bottom\\|")
+    endif()
     forever95_add_w95t_test(Q21MBOX
         "91d8e52810a9866c3c688edc529736cdfcc30cc8a6b8dda10a323e518e942061"
         UNINDEX
@@ -5631,17 +5639,7 @@ if(FOREVER95_GUI)
                 "l=0x000002B0" "l=0x000002A2" "l=0x000002C0" "l=0x000002AE"
                 "l=0x000002D4" "l=0x000002BE" "l=0x000002E0" "l=0x000002CA"
                 "l=0x000002EC" "l=0x000002D6"
-                "rc=62,42,175,57|focus=no|t=Cannot" "rc=62,42,202,57|focus=no|t=Cannot"
-                "rc=62,42,131,57|focus=no|t=Out" "rc=62,42,148,57|focus=no|t=Out"
-                "rc=62,42,173,57|focus=no|t=Yes" "rc=62,42,172,57|focus=no|t=Yes"
-                "rc=14,33,176,61|focus=no|t=First" "rc=14,33,226,61|focus=no|t=First"
-                "rc=14,33,91,48|focus=no|t=Click" "rc=14,33,112,48|focus=no|t=Click"
-                "rc=62,42,149,57|focus=no|t=Cannot start" "rc=62,42,178,57|focus=no|t=Cannot start"
-        SKIP "\\|px\\|" "\\|pxq\\|" "\\|box\\|rc=" "\\|box_client\\|"
-             "\\|box_item\\|i=(ok|cancel|yes|no)\\|"
-             "\\|settle\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|NCMOUSEMOVE|MOUSEMOVE)\\|"
-             "\\|mb_[a-z_]+\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=-2\\|msg=MOUSEMOVE"
-             "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|"
+        SKIP ${q21mbox_skip}
         ALSO_CPU 486)
 
     # Q23SCROL: a window's own scroll bars, their calls, their pixels, their
