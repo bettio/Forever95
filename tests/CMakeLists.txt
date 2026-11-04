@@ -5080,10 +5080,11 @@ if(FOREVER95_GUI)
     # arrow is the same arrow twice) are what is held.
     forever95_add_w95t_test(Q07HANDL
         "343d8d127dc5a379a9f2500328dabe16f970c6d38eaedcf0ae5537ef9c171df4"
-        REPLACE "ret=0x0000C174" "ret=0x0000C003" "ret=0x0000C179" "ret=0x0000C004"
-                "hwnd=0x00000288" "hwnd=0x00000282" "hwnd=0x0000028C" "hwnd=0x00000286"
-                "hwnd=0x00000290" "hwnd=0x0000028A" "hwnd=0x00000294" "hwnd=0x0000028E"
-                "window=0x000005FE|screen=0x000005FA" "window=0x00000409|screen=0x0000040D"
+        REPLACE "ret=0x0000C122" "ret=0x0000C003" "ret=0x0000C127" "ret=0x0000C004"
+                "hwnd=0x000001C0" "hwnd=0x00000282" "hwnd=0x000001C4" "hwnd=0x00000286"
+                "hwnd=0x000001C8" "hwnd=0x0000028A" "hwnd=0x000001CC" "hwnd=0x0000028E"
+                "window=0x000005FE|screen=0x000005F6" "window=0x00000409|screen=0x0000040D"
+                "s5=0x0000010C" "s5=0x00000110"
                 "arrow=0x0000151E|arrow_again=0x0000151E|ibeam=0x00001516"
                 "arrow=0x00001500|arrow_again=0x00001500|ibeam=0x00001504"
         SKIP "\\|mouse\\|")
@@ -5235,9 +5236,9 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q26RBTN
         "699d391e7538d3f726f611a138021f5642dfa639b324404926a88d833166c39a"
         UNINDEX
-        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000002A0" "0x00002005"
-                "0x000002A8" "0x00002019" "0x000002B0" "0x0000201D" "0x000002B8" "0x00002021"
-                "0x000002C0" "0x00002025" "0x000002D8" "0x00002031"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000001B4" "0x00002005"
+                "0x000001BC" "0x00002019" "0x000001C4" "0x0000201D" "0x000001CC" "0x00002021"
+                "0x000001D4" "0x00002025" "0x000001EC" "0x00002031"
                 "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEE4|l=0x0055FEE8"
                 "w=0x0063F790|l=0x0063F794" "w=0x0055FE9C|l=0x0055FEA0"
                 "w=0x0063F78C|l=0x0063F790" "w=0x0055FE9C|l=0x0055FEA0"
@@ -5259,41 +5260,34 @@ if(FOREVER95_GUI)
     # Keyboard menus and the system menu (Q27KMENU). Menu handles are Windows
     # 95's own there, the menu window's handle and WM_NEXTMENU's pointer are
     # its own, and a window that never asked for its system menu is shown a
-    # shared one there (0x80) and a fresh one here. The reference machine had a
-    # taskbar, so its maximized window was 648x460 where it is 648x488 here,
-    # and its maximize and restore drew the frame with a region where this one
-    # says 1. Its pointer sat in the screen's corner, where the host put it
-    # back after each keyboard move and size, so neither the pointer read as
-    # those loops end nor what this one's pointer, left where the loop put it,
-    # then hovers over is held; nor what the window maximized here, 28 pixels
-    # taller, comes to lie under. Also left out: the windows' creation and
-    # first show, where the reference's console was in the foreground; what
-    # SetForegroundWindow and MoveWindow paint and ask for between phases
-    # (activation's palette, a raised frame, and a client moved, which Windows
-    # 95 copied and this one repaints); and the menus' pixel rows, which follow
-    # the font.
+    # shared one there (0x80) and a fresh one here. Its maximize and restore
+    # drew the frame with a region where this one says 1. Its pointer sat in
+    # the screen's corner, where the host put it back after each keyboard move
+    # and size, so neither the pointer read as those loops end nor what this
+    # one's pointer, left where the loop put it, then hovers over is held. Also
+    # left out: the windows' creation and first show; what SetForegroundWindow
+    # paints and asks for between phases (activation's palette, and the frame
+    # and background window b had repainted as it rose from under another
+    # program's window); and the menus' pixel rows, which follow the font.
     forever95_add_w95t_test(Q27KMENU
         "aef3d5651ec1946373bb613eadf4419a2714c245eb66c26c8b065fdfbc1a7635"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "|l=0x000002E4" "|l=0x00002001" "|w=0x000002E4" "|w=0x00002001"
-                "|l=0x000002E8" "|l=0x00002005" "|w=0x000002E8" "|w=0x00002005"
-                "|l=0x000002F4" "|l=0x00002011" "|l=0x000002F8" "|l=0x00002015"
-                "|w=0x000002F8" "|w=0x00002015" "|h=0x000002F8" "|h=0x00002015"
-                "|h=0x00000300" "|h=0x00002025"
+                "|l=0x000001F0" "|l=0x00002001" "|w=0x000001F0" "|w=0x00002001"
+                "|l=0x000001F4" "|l=0x00002005" "|w=0x000001F4" "|w=0x00002005"
+                "|l=0x00000200" "|l=0x00002011" "|l=0x00000204" "|l=0x00002015"
+                "|w=0x00000204" "|w=0x00002015" "|h=0x00000204" "|h=0x00002015"
+                "|h=0x0000020C" "|h=0x00002025"
                 "|w=0x00000080|l=0x00000000" "|w=0x00002019|l=0x00000000"
                 "|l=0x00000080" "|l=0x00002019" "|w=0x00000084" "|w=0x0000201D"
                 "|l=0x00000084" "|l=0x0000201D" "|l=0x00000088" "|l=0x0000028A"
                 "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0055FEA0"
                 "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0055FEA0"
                 "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FEA0"
-                "648,460" "648,488" "644,456" "644,484" "640,414" "640,442"
                 "sys_max|S|NCPAINT|a|rgn=set" "sys_max|S|NCPAINT|a|w=1"
                 "max_dump|S|NCPAINT|a|rgn=set" "max_dump|S|NCPAINT|a|w=1"
-                "kbd_size|S|NCPAINT|a|rgn=set" "kbd_size|S|NCPAINT|a|w=1"
-        SKIP "\\|(create|show)\\|" "^Q27KMENU\\|cs\\|" "\\|px\\|" "\\|pxq\\|"
+        SKIP "\\|(create|show)\\|" "\\|px\\|" "\\|pxq\\|"
              "\\|cursor\\|at=exit\\|"
-             "\\|(sys_max|max_dump)\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|MOUSEMOVE)\\|"
              "\\|kbd_move(_esc)?\\|[0-9]+\\|[SGDR]\\|NCMOUSEMOVE\\|"
              "\\|kbd_move(_esc)?\\|[0-9]+\\|R\\|(NCHITTEST|SETCURSOR)\\|"
              "\\|kbd_move\\|[0-9]+\\|S\\|NCHITTEST\\|a\\|pt=247,52$"
@@ -5302,7 +5296,6 @@ if(FOREVER95_GUI)
              "\\|kbd_move_esc\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=5\\|"
              "\\|QUERYNEWPALETTE\\|"
              "\\|kbd_size\\|[0-9]+\\|[SR]\\|(NCPAINT|GETTEXT|ERASEBKGND)\\|"
-             "\\|(max_dump|nomenu)\\|[0-9]+\\|[GDR]\\|PAINT\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5885,7 +5878,7 @@ if(FOREVER95_GUI)
     # answers TRUE where Windows 95 gave a junk non-zero value (Q07HANDL).
     forever95_add_w95t_test(Q02CFAIL
         "1fb091a98e9306ff6fa5a5a87fd78713e6bb29fb54c5b1991b2de0a48de6c2cd"
-        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "is_window=2178913524" "is_window=1"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0" "is_window=2178901344" "is_window=1"
         SKIP "\\|mouse\\|")
 else()
     forever95_add_qemu_test(

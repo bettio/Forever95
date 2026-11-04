@@ -50,7 +50,7 @@ Q02CFAIL|normal|05|R|NCCALCSIZE|r=0x00000000
 Q02CFAIL|normal|06|S|CREATE|self|pos=40,40|size=320,240|style=0x00CF0000|ex=0x00000100
 Q02CFAIL|cs|name=Q02CFAIL|class=W95T_Q02|params=null|parent=null|cs=same
 Q02CFAIL|normal|07|R|CREATE|r=0x00000000
-Q02CFAIL|create|ret=self|seen=self|error=0|is_window=2178913524
+Q02CFAIL|create|ret=self|seen=self|error=0|is_window=2178901344
 Q02CFAIL|normal|08|S|DESTROY|self|w=0x00000000|l=0x00000000
 Q02CFAIL|normal|09|R|DESTROY|r=0x00000000
 Q02CFAIL|normal|10|S|NCDESTROY|self|w=0x00000000|l=0x00000000

@@ -122,7 +122,7 @@ Q25NLS|fmt|n=unknown|r=7|v0=e~7Cp~7Co~7Cq
 Q25NLS|fmt|n=flags|r=8|v0=+d~7C d~7C*d
 Q25NLS|fmt|n=wide|r=16|v0=wide~7Cwide~7Cnarrow
 Q25NLS|fmt|n=big|r=1024|v0=1                       |v1=                        |v2=                        
-Q25NLS|raw|first=0x0000CD9A|other=0x0000CEB1|atom=0x0000C174
+Q25NLS|raw|first=0x0000CD0B|other=0x0000CDF2|atom=0x0000C122
 Q25NLS|rwm|range=C000-FFFF|again=same|case=same|other=higher|empty=0|empty_err=0|class=higher
 Q25NLS|title|n=path|r=0|t=FILE.TXT
 Q25NLS|title|n=bare|r=0|t=FILE.TXT
