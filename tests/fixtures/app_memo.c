@@ -207,6 +207,7 @@ static int check_bars(void)
     unsigned int index;
     long count;
     long cell;
+    long width;
 
     for (index = 0; index < 20; index++) {
         text[index * 3] = 'a';
@@ -230,6 +231,9 @@ static int check_bars(void)
     ok = ok && vscrolls == 2 && send(edit, EM_GETFIRSTVISIBLELINE, 0, 0) == 11 &&
          bar_of(edit, SB_VERT).nPos == 11;
 
+    /* The bar reaches as far as the widest line, whose characters each draw their own width. */
+    SetWindowTextA(edit, "x");
+    width = bar_of(edit, SB_HORZ).nMax;
     for (index = 0; index < 60; index++) {
         text[index] = 'x';
     }
@@ -240,7 +244,7 @@ static int check_bars(void)
     send(edit, WM_HSCROLL, SB_LINEDOWN, 0);
     info = bar_of(edit, SB_HORZ);
     cell = info.nPos;
-    ok = ok && hscrolls == 1 && cell > 0 && info.nMax == 60 * cell &&
+    ok = ok && hscrolls == 1 && cell > 0 && width > 0 && info.nMax == 60 * width &&
          info.nPage == (unsigned int) (rect.right - rect.left) &&
          bar_is(edit, SB_VERT, 0, 0, 1, 0);
     ok = ok && bar_is(wrap, SB_HORZ, 0, 100, 0, 0);
@@ -371,7 +375,10 @@ static int check_font_and_rect(void)
            (handle[0] & 3) == 2 && handle[1] == handle[0];
 }
 
-/* Six-pixel cells in 120 pixels: five "xxx " to a line, each wrap read as CR CR LF. */
+/*
+ * The System font in 120 pixels: words of three letters and a space, four or
+ * five to a line, seven lines, each wrap read as CR CR LF.
+ */
 static int check_format_lines(void)
 {
     unsigned int index;
@@ -390,7 +397,7 @@ static int check_format_lines(void)
     length[1] = send(wrap, WM_GETTEXTLENGTH, 0, 0);
     app_fill(text, 'X', sizeof(text));
     send(wrap, WM_GETTEXT, sizeof(text), (long) text);
-    int marked = app_bytes_equal(text + 20, "\r\r\nfff ", 7);
+    int marked = app_bytes_equal(text + 16, "\r\r\neee ", 7);
     send(wrap, EM_FMTLINES, 0, 0);
     length[2] = send(wrap, WM_GETTEXTLENGTH, 0, 0);
 
@@ -402,7 +409,7 @@ static int check_format_lines(void)
     }
     send(wrap, EM_LINESCROLL, 5, 0);
 
-    return lines == 6 && length[0] == 120 && length[1] == 135 && marked && length[2] == 120 &&
+    return lines == 7 && length[0] == 120 && length[1] == 138 && marked && length[2] == 120 &&
            send(wrap, WM_GETTEXTLENGTH, 0, 0) == 31 && send(wrap, EM_GETLINECOUNT, 0, 0) == 1 &&
            wrap_hscrolls == 0;
 }

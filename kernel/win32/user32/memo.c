@@ -24,12 +24,13 @@
  * the program's heap (Q22MEMO handle: EM_GETHANDLE's handle means nothing to
  * LocalLock). Its lines, words and undo are gui_text's.
  *
- * Every character is the font's one cell wide (Spleen's, ADR-074). A line is
- * as high as Windows 95's font for it: 15 for SYSTEM_FIXED_FONT, which
- * Notepad sets, 16 for the system font (Q22MEMO, Q06METR), the glyph at its
+ * The text is laid out and drawn in the box's font: each character as wide
+ * as it draws, a line as high as the font, 15 for SYSTEM_FIXED_FONT, which
+ * Notepad sets, 16 for the System font (Q22MEMO, Q06METR), the glyph at its
  * top. The format rect is the client inset by one pixel left, right and top,
- * cut to whole lines (Q22MEMO format: 1,1,271,151). There are no scroll bars
- * yet (NP3): the first line shown and the sideways offset are kept here.
+ * cut to whole lines (Q22MEMO format: 1,1,271,151). The first line shown and
+ * the sideways offset are kept here; sideways steps are of the font's
+ * average width.
  */
 
 #define MEMO_CAPACITY 8U
@@ -39,12 +40,8 @@
 #define MEMO_LIMIT_MAX 0xFFFFU
 /* Before any EM_LIMITTEXT, as Win32 documents it (PROVISIONAL: not measured). */
 #define MEMO_LIMIT_DEFAULT 0x7FFFU
-#define MEMO_LINE_HEIGHT 16
-#define MEMO_FIXED_LINE_HEIGHT 15
 /* Where Windows 95 parks the caret when its place is out of view (Q22MEMO). */
 #define MEMO_CARET_PARKED (-20000)
-#define MEMO_CARET_WIDTH 1
-#define SYSTEM_FIXED_FONT 16U
 #define MEMO_DLGCODE (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTALLKEYS | DLGC_WANTARROWS)
 
 typedef struct Memo
@@ -56,6 +53,8 @@ typedef struct Memo
     PhysRange text_range;
     PhysRange undo_range;
     GuiText text;
+    /* What the box's font draws in, made again when WM_SETFONT changes it. */
+    GfxFace face;
     uint32_t first_line;
     int32_t x_offset;
     bool format_lines;
@@ -109,6 +108,7 @@ static Memo *memo_create(uint32_t hwnd, uint32_t pid, const char *title)
         memo->hwnd = hwnd;
         memo->owner_pid = pid;
         memo->allocator = space->allocator;
+        memo->face = user32_window_face(user32_window(hwnd));
         gui_text_init(&memo->text, phys_to_virt(memo->text_range.base), MEMO_TEXT_BYTES,
                       phys_to_virt(memo->undo_range.base), MEMO_TEXT_BYTES, MEMO_LIMIT_DEFAULT);
 
@@ -189,11 +189,15 @@ bool user32_memo_copy_out(uint32_t hwnd, char *out, uint32_t room, uint32_t *len
 
 static int32_t line_height(const Memo *memo)
 {
-    const GuiWindow *window = user32_window(memo->hwnd);
-    uint32_t font = window != NULL ? window->font : 0;
+    return gfx_face_height(&memo->face);
+}
 
-    return font != 0 && font == gui_gdi_stock(SYSTEM_FIXED_FONT) ? MEMO_FIXED_LINE_HEIGHT
-                                                                 : MEMO_LINE_HEIGHT;
+/* How far one step sideways goes: a character of the font's average width (Q22MEMO: 8). */
+static int32_t step_width(const Memo *memo)
+{
+    int32_t average = gfx_face_average(&memo->face);
+
+    return average > 0 ? average : 1;
 }
 
 /* The format rect, in the client's coordinates: whole lines inside what the border keeps clear. */
@@ -237,7 +241,7 @@ static GuiTextLayout layout_of(const GuiWindow *window, const Memo *memo)
     GuiTextLayout layout;
     RECT rect = format_rect(window, memo);
 
-    layout.cell = (int32_t) gfx_font_system()->maximum_width;
+    layout.face = &memo->face;
     layout.width =
         (window->style & (WS_HSCROLL | ES_AUTOHSCROLL)) == 0 ? rect.right - rect.left : 0;
 
@@ -303,11 +307,16 @@ static void place_caret(uint32_t hwnd)
     int32_t x =
         rect.left + gui_text_x_of(&memo->text, &layout, &line, window->edit_caret) - memo->x_offset;
     int32_t y = rect.top + ((int32_t) number - (int32_t) memo->first_line) * line_height(memo);
+    int32_t width = user32_edit_caret_width(&memo->face);
 
     if (number < memo->first_line || number >= memo->first_line + visible_lines(window, memo) ||
         x < rect.left || x > rect.right) {
         x = MEMO_CARET_PARKED;
         y = MEMO_CARET_PARKED;
+    } else if (x > rect.right - width) {
+        /* It is kept inside the format rect (Q22MEMO cright_eol: at 269 for a line ending at 270).
+         */
+        x = rect.right - width;
     }
     user32_caret_move(hwnd, x, y);
 }
@@ -319,7 +328,6 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
 {
     GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
     GfxColor highlight_text = gui_system_color(GUI_COLOR_HIGHLIGHTTEXT);
-    GfxFace face = gfx_face_plain(gfx_font_system());
     const char *bytes = memo->text.bytes;
     uint32_t end = line->start + line->length;
     uint32_t at = line->start;
@@ -345,7 +353,7 @@ static void draw_line(GfxSurface *surface, const GuiRegion *clip, const Memo *me
         while (run < end && bytes[run] != '\t' && (run >= from && run < to) == selected) {
             run++;
         }
-        gui_paint_text(surface, clip, left + x, top, &face, bytes + at, run - at,
+        gui_paint_text(surface, clip, left + x, top, &memo->face, bytes + at, run - at,
                        selected ? highlight_text : text_color, selected ? &highlight : NULL);
         at = run;
     }
@@ -516,13 +524,13 @@ static uint32_t scroll_to_caret(uint32_t hwnd)
 
     /*
      * Off an edge, the caret is brought a third of the width in from it, by
-     * whole cells, as Windows' edit boxes do, and never further than the
-     * widest line allows (Q22MEMO scrollcaret: 203, as far as a 472-pixel
+     * whole average widths, as Windows' edit boxes do, and never further than
+     * the widest line allows (Q22MEMO scrollcaret: 203, as far as a 472-pixel
      * line goes in 270).
      */
     int32_t at = x - memo->x_offset;
     int32_t third = width / 3;
-    int32_t cell = layout.cell > 0 ? layout.cell : 1;
+    int32_t cell = step_width(memo);
 
     if (at > width) {
         int32_t cells = (at - width + third) / cell;
@@ -1111,14 +1119,13 @@ static uint32_t on_line_scroll(const GuiCall *call, uint32_t hwnd, int32_t cells
         return TRUE;
     }
 
-    GuiTextLayout layout = layout_of(window, memo);
     int32_t first = (int32_t) memo->first_line + lines;
     int32_t last_first = (int32_t) last_first_line(window, memo);
     uint32_t first_before = memo->first_line;
     int32_t offset_before = memo->x_offset;
 
     memo->first_line = (uint32_t) (first < 0 ? 0 : first > last_first ? last_first : first);
-    memo->x_offset = clamp_offset(window, memo, memo->x_offset + cells * layout.cell);
+    memo->x_offset = clamp_offset(window, memo, memo->x_offset + cells * step_width(memo));
     show_scrolled(call, hwnd,
                   (memo->first_line != first_before ? MEMO_SCROLLED_LINES : 0U) |
                       (memo->x_offset != offset_before ? MEMO_SCROLLED_SIDEWAYS : 0U));
@@ -1285,9 +1292,10 @@ static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
 {
     const Memo *memo = memo_of(hwnd);
 
-    user32_caret_create(hwnd, MEMO_CARET_WIDTH,
-                        memo != NULL ? line_height(memo) : (int32_t) gfx_font_system()->height,
-                        GuiCaretSolid);
+    GfxFace face = user32_window_face(user32_window(hwnd));
+
+    user32_caret_create(hwnd, user32_edit_caret_width(memo != NULL ? &memo->face : &face),
+                        memo != NULL ? line_height(memo) : gfx_face_height(&face), GuiCaretSolid);
     place_caret(hwnd);
     notify(call, hwnd, EN_SETFOCUS);
 
@@ -1385,14 +1393,14 @@ static uint32_t on_set_text(uint32_t hwnd, uint32_t lparam)
 
     /*
      * Nothing is drawn now: the box is left a WM_PAINT, unless WM_SETREDRAW
-     * turned drawing off (Q22MEMO settext, redraw_off).
+     * turned drawing off (Q22MEMO settext, redraw_off); the caret stays where
+     * it was until that paint puts it at the start (Q22MEMO undo_reset and
+     * limit_settext, as Q16EDIT's settext for a single line).
      */
     if (!memo->no_redraw) {
         user32_invalidate(window, window->client, true, false);
         user32_queue_changed(window->owner_tid);
     }
-    place_caret(hwnd);
-
     return TRUE;
 }
 
@@ -1520,6 +1528,39 @@ static uint32_t on_query(uint32_t hwnd, uint32_t message, uint32_t wparam)
         return memo->text.limit;
     default:
         return 0;
+    }
+}
+
+/*
+ * A new font: every layout from now on is in its face, the view is kept
+ * within what the text then allows, a focused box's caret is made again as
+ * high as a line, and with @p redraw the box is drawn at once (PROVISIONAL:
+ * nothing measured a font changed under text that is already there).
+ */
+static void on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, bool redraw)
+{
+    Memo *memo = memo_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+
+    user32_set_window_font(hwnd, font, false);
+    if (memo == NULL || window == NULL) {
+        return;
+    }
+
+    uint32_t last = last_first_line(window, memo);
+
+    memo->face = user32_window_face(window);
+    if (memo->first_line > last) {
+        memo->first_line = last;
+    }
+    memo->x_offset = clamp_offset(window, memo, memo->x_offset);
+    if (focused(hwnd)) {
+        user32_caret_create(hwnd, user32_edit_caret_width(&memo->face), line_height(memo),
+                            GuiCaretSolid);
+        place_caret(hwnd);
+    }
+    if (redraw) {
+        draw_now(call, hwnd, true);
     }
 }
 
@@ -1653,10 +1694,9 @@ static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, bool vertical, uin
     GuiTextLayout layout = layout_of(window, memo);
     RECT rect = format_rect(window, memo);
     int32_t shown = (int32_t) visible_lines(window, memo);
-    int32_t page = vertical ? (shown > 1 ? shown - 1 : 1)
-                            : (rect.right - rect.left) / (layout.cell > 0 ? layout.cell : 1);
-    int32_t now = vertical ? (int32_t) memo->first_line
-                           : memo->x_offset / (layout.cell > 0 ? layout.cell : 1);
+    int32_t page =
+        vertical ? (shown > 1 ? shown - 1 : 1) : (rect.right - rect.left) / step_width(memo);
+    int32_t now = vertical ? (int32_t) memo->first_line : memo->x_offset / step_width(memo);
     int32_t steps = 0;
 
     switch (code) {
@@ -1674,7 +1714,7 @@ static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, bool vertical, uin
         break;
     case GUI_SB_THUMBTRACK:
     case GUI_SB_THUMBPOSITION:
-        steps = (vertical ? pos : pos / (layout.cell > 0 ? layout.cell : 1)) - now;
+        steps = (vertical ? pos : pos / step_width(memo)) - now;
         break;
     case GUI_SB_TOP:
         steps = -now;
@@ -1810,10 +1850,7 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_GETTEXTLENGTH:
         return text_length(hwnd);
     case WM_SETFONT:
-        user32_set_window_font(hwnd, wparam, false);
-        if (lparam != 0) {
-            draw_now(call, hwnd, true);
-        }
+        on_set_font(call, hwnd, wparam, lparam != 0);
         return 0;
     case WM_GETFONT:
         return user32_window_font(hwnd);

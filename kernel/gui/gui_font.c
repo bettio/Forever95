@@ -144,7 +144,7 @@ void gui_font_metrics(const GfxFace *face, const GuiFontRequest *request, GuiFon
     out->descent = out->height - out->ascent;
     out->internal_leading = (int32_t) font->internal_leading * scale;
     out->external_leading = (int32_t) font->external_leading * scale;
-    out->average_width = (int32_t) font->average_width * scale + bold;
+    out->average_width = gfx_face_average(face);
     out->maximum_width = (int32_t) font->maximum_width * scale + bold;
     out->weight = face->bold ? weight_of(request) : (int32_t) font->weight;
     out->overhang = gfx_face_overhang(face);

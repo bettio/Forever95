@@ -14,19 +14,22 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "text.h"
+
 /*
  * A multi-line EDIT's text as Windows 95's is: its lines, its words and its
  * one undo (Q22MEMO). Pure, so the host tests it with Windows 95's own
- * metrics; the text and the undo live in buffers the caller owns.
+ * faces; the text and the undo live in buffers the caller owns.
  *
  * Lines end only at CR LF; a CR or LF alone is a character of its line. With
  * a width to wrap at, a line also breaks before the word that would pass it,
  * its trailing spaces riding along, and a word wider than a line is cut where
- * it stops fitting. Tabs stop every eight cells. Every character is one cell
- * wide: the font is fixed-pitch.
+ * it stops fitting. Each character is as wide as the face draws it; tabs stop
+ * every eight of the face's average widths (64 pixels in Fixedsys, Q22MEMO;
+ * PROVISIONAL in a proportional face).
  */
 
-#define GUI_TEXT_TAB_CELLS 8
+#define GUI_TEXT_TAB_WIDTHS 8
 
 typedef struct GuiText
 {
@@ -53,8 +56,8 @@ typedef struct GuiText
 
 typedef struct GuiTextLayout
 {
-    /* Every character's width, in pixels. */
-    int32_t cell;
+    /* The face the text is drawn in, which says how wide each character is. */
+    const GfxFace *face;
     /* The width lines wrap at, in pixels, or 0 for none. */
     int32_t width;
 } GuiTextLayout;

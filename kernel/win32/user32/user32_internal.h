@@ -515,6 +515,14 @@ GfxFace user32_font_face(uint32_t font);
  */
 RECT user32_edit_inset(const GuiWindow *window, int32_t line_height);
 
+/**
+ * @brief How wide an EDIT's caret is in @p face: two pixels, or one when the
+ *        System font's average character is wider than the face's, as the
+ *        Windows edit control sizes it (Q22MEMO: two in Fixedsys; PROVISIONAL
+ *        in other faces, where no probe read it)
+ */
+int32_t user32_edit_caret_width(const GfxFace *face);
+
 /** @brief The border an EDIT made with WS_BORDER draws round its client */
 void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible,
                              const GuiWindow *window);

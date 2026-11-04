@@ -97,12 +97,15 @@ typedef struct
 #define BUTTON_ID 16
 #define PUMP_TIMER 7U
 #define PUMP_MS 50U
-/* Our font's cell and the system font's line, where Q22MEMO's had 8 and 15. */
-#define CELL_WIDTH 6
-#define LINE_HEIGHT 16
+/* The box is in Q22MEMO's font, SYSTEM_FIXED_FONT: 8 pixels a character, 15 a line. */
+#define SYSTEM_FIXED_FONT 16
+#define WM_SETFONT 0x0030U
+#define CELL_WIDTH 8
+#define LINE_HEIGHT 15
 #define SEL(start, end) ((long) ((unsigned long) (start) | ((unsigned long) (end) << 16)))
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -450,6 +453,7 @@ void mainCRTStartup(void)
                              80, 24, window, (void *) BUTTON_ID, GetModuleHandleA(0), 0);
 
     if (window != 0 && edit != 0 && button != 0) {
+        send(WM_SETFONT, (unsigned int) GetStockObject(SYSTEM_FIXED_FONT), 0);
         ShowWindow(window, SW_SHOW);
         UpdateWindow(window);
         SetWindowTextA(edit, t1);

@@ -4670,7 +4670,7 @@ if(FOREVER95_GUI)
         # scroll, and the caret as high as a line of SYSTEM_FIXED_FONT, looked
         # at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "51bc013444c512f05e4f902b247cf626d00ac6e01c3a8fef851da92be0cf62cb")
+            "6dcf980adc0a4012c41a305f80616a4f368f8d771e39db18dd31d52ba948500a")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -4773,7 +4773,7 @@ if(FOREVER95_GUI)
         # looked at before it was pinned. Closing Notepad then takes the box
         # with it.
         set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
-            "dd2a16d51ef78415e76bffe4ca99884d384b884e453f674bd4d02947f2e4c5de")
+            "af5534e60442bd08d52d95e5479c924ad1cbd4343f3fc4b11877e34d452346ee")
         forever95_add_qemu_test(
             NAME gui.notepad_find_box
             SUITE gui.notepad_find_box
@@ -4827,7 +4827,7 @@ if(FOREVER95_GUI)
         # Notepad as a person leaves it: a line, Enter, the time and date.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_FINAL_SHA256
-            "ef11b0d5e09f260824350021897bff8c74cf077da60b5e407575e16b88bb8fe4")
+            "a460b5b692918957c799f17177d6cef804c7bdc82bbffd942b3bcaddea31c7f2")
         set(notepad_final "GUI_CHILD_TEXT: id=0000000F text=Notes~^1:05 PM 10/31/26")
 
         forever95_add_qemu_test(
@@ -4893,7 +4893,7 @@ if(FOREVER95_GUI)
         # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "635b19bd708090da092d5b2592a355965c85c57fdcbc52d2132b87c6929548f8")
+            "0b07273096a5009bbd7ea666ed3799e815929416ab579962d0734e7cdfc967a5")
         set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
@@ -4933,7 +4933,7 @@ if(FOREVER95_GUI)
         # that wraps and hands it the text, the caret at its start. The frame
         # was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
-            "21fe12f17f8bd4090ef5e796561436ad8ed7f3b9566674227af7017b679096cc")
+            "6b8045b4ca45d4c67fbd9e0338165f50044c6807f5d5edad00224e5971355d90")
         set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
 
         forever95_add_qemu_test(
@@ -4973,8 +4973,8 @@ if(FOREVER95_GUI)
         # pixels down, which is line 4 of 25. The bar's line says so, and the
         # frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256
-            "ca92a9c699b381b2e52b51d586df8eacb7159f639d73eb2c44bc8730b43f0490")
-        set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,18,4 h=0,6,7,0")
+            "34fb33742e145f48a07d454db543fcdfe05e438e3e0219fbdf448f7c58fd79a8")
+        set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,18,4 h=0,8,9,0")
         forever95_add_qemu_test(
             NAME gui.notepad_scroll
             DIRECT
@@ -5674,30 +5674,40 @@ if(FOREVER95_GUI)
     # Q22MEMO: Notepad's text box, a multi-line EDIT, held in order to what
     # Windows 95 did with it: typing, keys, the mouse, the clipboard, undo,
     # wrapping, its own scroll bars, the limit and its handle (ADR-112,
-    # ADR-117). The reference had TSTRUN's console in the foreground. The
-    # probe aims at cells from the box font's metrics (Fixedsys, 8x15, as on
-    # Windows 95), and the box here still lays its text out in six-pixel
-    # cells, so these follow the box's layout and are left out: the pixel
-    # rows, the caret, the scroll ranges, every pointer position, the
-    # wrapped lines, five clicks' selections, and in the last box a
-    # replacement that runs past the right edge only in the wider font.
-    # Left out as unexplained (PROVISIONAL):
+    # ADR-117), in its font, SYSTEM_FIXED_FONT, as on Windows 95. The
+    # reference had TSTRUN's console in the foreground. Left out as
+    # unexplained (PROVISIONAL):
     # - a pointer move Windows 95 made up over the box's bar after a redraw
     #   (redraw_on, bar_pixels);
     # - how often a box just created asks for its colours before its first
-    #   paint (bar_pixels).
-    # The handle's raw value belongs to the boot that made it.
+    #   paint (bar_pixels);
+    # - where a replacement scrolls the box sideways, Windows 95 asks for its
+    #   colours a third time before it tells EN_HSCROLL, this box after
+    #   (handle).
+    # The pixel rows are left out in the committed tree, whose Fixedsys is
+    # Wine's copy, not every letter of which is Windows 95's; with Windows 95's
+    # own fonts (a local assets build) they are held but for the corner between
+    # the box's bars, where Windows 95 draws a size grip for a box in its
+    # sizable parent's corner and this window system does not. The handle's raw
+    # value belongs to the boot that made it.
+    set(q22memo_skip
+        "\\|0118\\|" "\\|raw\\|"
+        "\\|(redraw_on|bar_pixels)\\|[0-9]+\\|([SR]\\|SETCURSOR|G\\|NCMOUSEMOVE)\\|"
+        "\\|bar_pixels\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT)\\|"
+        "\\|handle\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT|COMMAND)\\|")
+    if(FOREVER95_WIN95_FONTS)
+        list(APPEND q22memo_skip
+             "\\|px\\|w=empty_b\\|y=1(59|6[0-9]|70)\\|part=1[01]\\|"
+             "\\|px\\|w=vbar\\|y=1(59|6[0-9]|70)\\|part=0\\|"
+             "\\|px\\|w=hbar\\|y=1(59|6[0-9]|70)\\|part=[45]\\|")
+    else()
+        list(APPEND q22memo_skip "\\|pxq?\\|")
+    endif()
     forever95_add_w95t_test(Q22MEMO
         "b973a81677ee27ea400e8ab584cbffc506964c26a4b3aeea4cace44dd5bd990b"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|pxq?\\|" "\\|caret\\|" "\\|0118\\|"
-             "\\|state\\|at=(click_l2c3|drag_l2|shift_click|drag_lines|dbl_space)\\|"
-             "\\|scroll\\|" "\\|pt=" "\\|raw\\|"
-             "\\|(line|lines|soft|fmtlen|text)\\|at=wrap"
-             "\\|(redraw_on|bar_pixels)\\|[0-9]+\\|[SR]\\|SETCURSOR\\|"
-             "\\|bar_pixels\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT)\\|"
-             "\\|handle\\|[0-9]+\\|[SRGD]\\|(CTLCOLOREDIT|PAINT|COMMAND)\\|"
+        SKIP ${q22memo_skip}
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -6243,8 +6253,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # then a character to the right. The bars' line says so, and the frame
     # was looked at before it was pinned.
     set(FOREVER95_SCENE_MEMO_SCROLL_SHA256
-        "61bf6d6592602cf8fbb1aa785d3df3a55d35dadf67a89bbd9fefaddb4bdc2b5d")
-    set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,15 h=0,282,182,6")
+        "5bc72400bf1144cb8953f291cae7007a6eaa550dcb1d6974ed1aa064f2c82f1d")
+    set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,15 h=0,204,182,7")
     forever95_add_qemu_test(
         NAME gui.memo_scroll
         DIRECT
@@ -6288,7 +6298,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE edit_context_fixture)
 
     set(FOREVER95_SCENE_EDIT_CONTEXT_SHA256
-        "c59e5e9acf83d2d4b0d5f265711d070d3d985ea04dcb1df48373a895c5ccc2dc")
+        "f772ef50069b1baa2a1c32055a08b4d8b8f274dbc2958f1cc7e9f0102e0d44c4")
     set(edit_context_text "GUI_CHILD_TEXT: id=0000000F text=alpha beta gamma")
     forever95_add_qemu_test(
         NAME gui.edit_context
@@ -6852,7 +6862,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_memo_keys
         SOURCE app_memo_keys.c
         DEF kernel32_gui.def
-        LIBRARIES user32_memo_keys.def
+        LIBRARIES user32_memo_keys.def gdi32_stock.def
         PROFILE minimal
         OUT_VARIABLE memo_keys_fixture)
 
@@ -6890,7 +6900,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_memo_mouse
         SOURCE app_memo_mouse.c
         DEF kernel32_gui_sleep.def
-        LIBRARIES user32_memo_mouse.def
+        LIBRARIES user32_memo_mouse.def gdi32_stock.def
         PROFILE minimal
         OUT_VARIABLE memo_mouse_fixture)
 

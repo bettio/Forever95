@@ -70,6 +70,8 @@ typedef struct
 #define COLOR_WINDOW 5
 
 #define WM_SETREDRAW 0x000BU
+#define WM_SETFONT 0x0030U
+#define SYSTEM_FIXED_FONT 16
 #define WM_GETTEXT 0x000DU
 #define WM_GETTEXTLENGTH 0x000EU
 #define WM_PAINT 0x000FU
@@ -122,6 +124,7 @@ typedef struct
 #define PUMP_MS 50U
 #define SEL(start, end) ((long) ((unsigned long) (start) | ((unsigned long) (end) << 16)))
 
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -412,27 +415,32 @@ static int check_shift(void)
     return extended_ok && reversed && selection() == SEL(2, 2) && colours == 6 && updates == 0;
 }
 
-/* Q22MEMO pgdn1 to ctrl_down: a page is the box's lines less one, scrolled first, then the caret. */
+/*
+ * Q22MEMO pgdn1 to ctrl_down: a page is the box's lines less one, scrolled
+ * first, then the caret. The box shows 11 lines of T2's 30, so a page is 10
+ * and the first line shown goes no further than 19, where the strip left
+ * below the last line asks for the colours once more (Q22MEMO ctrl_end2).
+ */
 static int check_pages(void)
 {
     int paged;
 
     start(t2, 0);
     press(VK_NEXT, 0);
-    paged = send(EM_GETFIRSTVISIBLELINE, 0, 0) == 9 && selection() == SEL(81, 81) &&
+    paged = send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10 && selection() == SEL(90, 90) &&
             vscrolls == 1 && colours == 1;
     press(VK_NEXT, 0);
-    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 18 && selection() == SEL(162, 162);
+    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 19 && selection() == SEL(180, 180);
     press(VK_PRIOR, 0);
-    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 9 && selection() == SEL(81, 81);
+    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 9 && selection() == SEL(90, 90);
 
     reset_counts();
     press(VK_NEXT, SHIFT);
-    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 18 && selection() == SEL(81, 162) &&
-            vscrolls == 1 && colours == 2;
+    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 19 && selection() == SEL(90, 180) &&
+            vscrolls == 1 && colours == 3;
 
     press(VK_END, CONTROL);
-    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 20 && selection() == SEL(268, 268);
+    paged = paged && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 19 && selection() == SEL(268, 268);
     press(VK_UP, 0);
     paged = paged && selection() == SEL(259, 259);
     press(VK_DOWN, CONTROL);
@@ -595,10 +603,10 @@ static int caret_is(long x, long y)
 
 /*
  * Q22MEMO scrollcaret and linescroll: off an edge the caret comes a third
- * of the width in, by whole cells, no further than the widest line allows;
- * EM_LINESCROLL answers TRUE whatever it moved. Here a line of T1 is 354
- * pixels in 278, so the text goes at most 77 across. A box made taller
- * keeps as much of its first line as still fits.
+ * of the width in, by whole characters, no further than the widest line
+ * allows; EM_LINESCROLL answers TRUE whatever it moved. Here a line of T1
+ * is 472 pixels in 278, so the text goes at most 195 across. A box made
+ * taller keeps as much of its first line as still fits.
  */
 static int check_scrolling(void)
 {
@@ -608,7 +616,7 @@ static int check_scrolling(void)
     start(t1, 0);
     send(EM_SETSEL, 76, 76);
     across = send(EM_SCROLLCARET, 0, 0) == 1 && hscrolls == 1 && colours == 2 &&
-             caret_is(1 + 348 - 77, 33);
+             caret_is(1 + 464 - 195, 31);
     send(EM_SETSEL, 0, 0);
     across = across && send(EM_SCROLLCARET, 0, 0) == 1 && hscrolls == 2 && caret_is(1, 1);
     across = across && send(EM_LINESCROLL, 0, 2) == 1 && hscrolls == 2 && vscrolls == 0 &&
@@ -617,16 +625,17 @@ static int check_scrolling(void)
              caret_is(-20000, -20000);
     across = across && send(EM_LINESCROLL, (unsigned int) -5, 0) == 1 && caret_is(1, 1);
     send(EM_LINESCROLL, 100, 0);
-    across = across && send(EM_SETSEL, 77, 77) == 1 && caret_is(1 + 354 - 77, 33);
+    /* At the line's end the 2-pixel caret stays inside the format rect, which ends at 279. */
+    across = across && send(EM_SETSEL, 77, 77) == 1 && caret_is(279 - 2, 31);
 
-    /* Lines 20 to 29 and the blank part of one below: asked twice (Q22MEMO ctrl_end2). */
+    /* Lines 19 to 29 and the blank part of one below: asked twice (Q22MEMO ctrl_end2). */
     start(t2, 0);
-    lines = send(EM_LINESCROLL, 0, 25) == 1 && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 20 &&
+    lines = send(EM_LINESCROLL, 0, 25) == 1 && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 19 &&
             vscrolls == 1 && colours == 2;
     MoveWindow(edit, 0, 0, 280, 330, 1);
-    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10;
+    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 9;
     MoveWindow(edit, 0, 0, 280, 170, 1);
-    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 10;
+    lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 9;
     send(EM_LINESCROLL, 0, (long) -30);
     lines = lines && send(EM_GETFIRSTVISIBLELINE, 0, 0) == 0;
 
@@ -689,6 +698,8 @@ void mainCRTStartup(void)
                            0, 0, 280, 170, window, (void *) EDIT_ID, GetModuleHandleA(0), 0);
 
     if (window != 0 && edit != 0) {
+        /* Q22MEMO's box's font: 8 pixels a character, 15 a line. */
+        SendMessageA(edit, WM_SETFONT, (unsigned int) GetStockObject(SYSTEM_FIXED_FONT), 0);
         ShowWindow(window, SW_SHOW);
         UpdateWindow(window);
         SetFocus(edit);

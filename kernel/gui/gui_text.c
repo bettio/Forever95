@@ -158,12 +158,12 @@ static uint32_t hard_end(const GuiText *text, uint32_t start, bool *found_out)
 static int32_t advance(const GuiTextLayout *layout, char value, int32_t x)
 {
     if (value == '\t') {
-        int32_t stop = GUI_TEXT_TAB_CELLS * layout->cell;
+        int32_t stop = GUI_TEXT_TAB_WIDTHS * gfx_face_average(layout->face);
 
-        return (x / stop + 1) * stop;
+        return stop > 0 ? (x / stop + 1) * stop : x;
     }
 
-    return x + layout->cell;
+    return x + gfx_face_advance(layout->face, (uint8_t) value);
 }
 
 /*
@@ -301,9 +301,10 @@ int32_t gui_text_widest(const GuiText *text, const GuiTextLayout *layout)
 }
 
 /*
- * A character is passed once @p x is more than half a cell into it, a tab
- * too, however far it reaches (Q22MEMO drag_lines: 17 pixels into the
- * leading tab is after it, and so is Down from 40).
+ * A character is passed once @p x is more than half its width into it, a
+ * tab once more than half an average width, however far it reaches
+ * (Q22MEMO drag_lines: 17 pixels into the leading tab is after it, and so
+ * is Down from 40; a tab's in a proportional face PROVISIONAL).
  */
 uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
                            const GuiTextLine *line, int32_t x)
@@ -312,10 +313,14 @@ uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
     int32_t left = 0;
 
     for (uint32_t at = line->start; at < end; at++) {
-        if (x - left <= layout->cell / 2) {
+        char value = text->bytes[at];
+        int32_t width = value == '\t' ? gfx_face_average(layout->face)
+                                      : gfx_face_advance(layout->face, (uint8_t) value);
+
+        if (x - left <= width / 2) {
             return at;
         }
-        left = advance(layout, text->bytes[at], left);
+        left = advance(layout, value, left);
     }
 
     return end;

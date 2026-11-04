@@ -60,6 +60,12 @@ int32_t gfx_face_overhang(const GfxFace *face);
 int32_t gfx_face_advance(const GfxFace *face, uint8_t byte);
 
 /**
+ * @brief The strike's average character width as drawn: what GetTextMetricsA
+ *        answers as tmAveCharWidth
+ */
+int32_t gfx_face_average(const GfxFace *face);
+
+/**
  * @brief Where the pen ends up after @p length bytes, from 0
  *
  * @param dx Each byte's own advance instead of the font's (ExtTextOutA's

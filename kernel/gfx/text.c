@@ -55,6 +55,11 @@ int32_t gfx_face_overhang(const GfxFace *face)
     return overhang;
 }
 
+int32_t gfx_face_average(const GfxFace *face)
+{
+    return (int32_t) face->font->average_width * face->scale + (face->bold ? 1 : 0);
+}
+
 int32_t gfx_face_advance(const GfxFace *face, uint8_t byte)
 {
     return (int32_t) gfx_font_width(face->font, byte) * face->scale + (face->bold ? 1 : 0);

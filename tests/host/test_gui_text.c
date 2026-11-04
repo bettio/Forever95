@@ -5,17 +5,19 @@
  */
 
 /*
- * The multi-line EDIT's text, run with Windows 95's own metrics for
- * Notepad's box (8-pixel cells of SYSTEM_FIXED_FONT, a 270-pixel format
- * rect) so that its answers are the ones Q22MEMO read: T1's lines, the
- * caret's columns, clicks, word moves, double-clicks, the wraps at 270 and
- * 128 pixels with EM_FMTLINES's lengths, and EM_UNDO undoing and redoing.
+ * The multi-line EDIT's text, run in Notepad's box's face (SYSTEM_FIXED_FONT,
+ * 8 pixels a character, a 270-pixel format rect) so that its answers are the
+ * ones Q22MEMO read: T1's lines, the caret's columns, clicks, word moves,
+ * double-clicks, the wraps at 270 and 128 pixels with EM_FMTLINES's lengths,
+ * and EM_UNDO undoing and redoing; then in the System font, whose characters
+ * are as wide as each draws.
  */
 
 #include "host_test.h"
 
 #include <string.h>
 
+#include "font.h"
 #include "gui_text.h"
 
 #define T1                                                                                         \
@@ -25,9 +27,25 @@
 static char bytes[1024];
 static char undo_bytes[1024];
 static GuiText text;
-static const GuiTextLayout unwrapped = {8, 0};
-static const GuiTextLayout wrapped = {8, 270};
-static const GuiTextLayout narrow = {8, 128};
+static GfxFace fixed;
+static GuiTextLayout unwrapped = {&fixed, 0};
+static GuiTextLayout wrapped = {&fixed, 270};
+static GuiTextLayout narrow = {&fixed, 128};
+
+/* A strike of the table by face and height; the test fails without it. */
+static GfxFace face_named(const char *name, uint8_t height)
+{
+    for (uint32_t index = 0; index < gfx_font_count(); index++) {
+        const GfxFont *font = gfx_font_at(index);
+
+        if (strcmp(font->face, name) == 0 && font->height == height) {
+            return gfx_face_plain(font);
+        }
+    }
+    host_expect("the face is in the table", false);
+
+    return gfx_face_plain(gfx_font_system());
+}
 
 static void set(const char *value)
 {
@@ -273,8 +291,49 @@ static void test_break_lines(void)
     host_expect("break: cut to fit", strcmp(out, "abcdef") == 0);
 }
 
+/*
+ * In the System font each character is as wide as it draws, tabs stop every
+ * eight average widths, and a click passes a character once it is more than
+ * half the character's width in, or half an average width into a tab.
+ */
+static void test_proportional(void)
+{
+    GfxFace system = face_named("System", 16);
+    GuiTextLayout layout = {&system, 0};
+    GuiTextLine line;
+    int32_t w = gfx_face_advance(&system, 'W');
+    int32_t i = gfx_face_advance(&system, 'i');
+    int32_t l = gfx_face_advance(&system, 'l');
+    int32_t stop = 8 * gfx_face_average(&system);
+
+    host_expect("proportional: W is wider than i", w > i);
+    set("Wil\tx");
+    gui_text_first_line(&text, &layout, &line);
+    host_expect_u32("proportional: after W", (uint32_t) gui_text_x_of(&text, &layout, &line, 1),
+                    (uint32_t) w);
+    host_expect_u32("proportional: after Wil", (uint32_t) gui_text_x_of(&text, &layout, &line, 3),
+                    (uint32_t) (w + i + l));
+    host_expect_u32("proportional: the tab stops at eight averages",
+                    (uint32_t) gui_text_x_of(&text, &layout, &line, 4), (uint32_t) stop);
+    host_expect_u32("proportional: the line's width",
+                    (uint32_t) gui_text_line_width(&text, &layout, &line),
+                    (uint32_t) (stop + gfx_face_advance(&system, 'x')));
+    host_expect_u32("proportional: half W in is before it",
+                    gui_text_index_at(&text, &layout, &line, w / 2), 0);
+    host_expect_u32("proportional: past half W is after it",
+                    gui_text_index_at(&text, &layout, &line, w / 2 + 1), 1);
+    host_expect_u32(
+        "proportional: half an average into the tab is before it",
+        gui_text_index_at(&text, &layout, &line, w + i + l + gfx_face_average(&system) / 2), 3);
+    host_expect_u32(
+        "proportional: past it is after the tab",
+        gui_text_index_at(&text, &layout, &line, w + i + l + gfx_face_average(&system) / 2 + 1), 4);
+}
+
 void test_gui_text(void)
 {
+    fixed = face_named("Fixedsys", 15);
+    host_expect_u32("Fixedsys is 8 wide", (uint32_t) gfx_face_advance(&fixed, 'm'), 8);
     test_break_lines();
     test_t1_lines();
     test_columns();
@@ -282,4 +341,5 @@ void test_gui_text(void)
     test_wraps();
     test_undo();
     test_limit();
+    test_proportional();
 }

@@ -41,9 +41,6 @@
  * not, or at the end of the clipboard's first line (PROVISIONAL).
  */
 
-/* The caret is one pixel wide and as high as the font (PROVISIONAL: never read back). */
-#define EDIT_CARET_WIDTH 1
-
 #define EDIT_DLGCODE (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)
 
 static uint32_t text_length(const GuiWindow *window)
@@ -504,7 +501,8 @@ static uint32_t on_set_font(uint32_t hwnd, uint32_t font, bool redraw)
     if (window != NULL && focused(hwnd)) {
         GfxFace face = user32_window_face(window);
 
-        user32_caret_create(hwnd, EDIT_CARET_WIDTH, gfx_face_height(&face), GuiCaretSolid);
+        user32_caret_create(hwnd, user32_edit_caret_width(&face), gfx_face_height(&face),
+                            GuiCaretSolid);
         caret_to(hwnd, window, window->edit_caret);
     }
 
@@ -597,7 +595,8 @@ static uint32_t on_set_focus(const GuiCall *call, uint32_t hwnd)
     bool keeps_look = window != NULL && (window->style & ES_NOHIDESEL) != 0;
     GfxFace face = user32_window_face(window);
 
-    user32_caret_create(hwnd, EDIT_CARET_WIDTH, gfx_face_height(&face), GuiCaretSolid);
+    user32_caret_create(hwnd, user32_edit_caret_width(&face), gfx_face_height(&face),
+                        GuiCaretSolid);
     if (!keeps_look) {
         redraw_now(call, hwnd);
     }
@@ -870,6 +869,13 @@ static void take_border(uint32_t hwnd)
     window->style &= ~WS_BORDER;
     window->edit_border = true;
     window->client = user32_client_of(window, window->window);
+}
+
+int32_t user32_edit_caret_width(const GfxFace *face)
+{
+    GfxFace system = user32_font_face(0);
+
+    return gui_font_base_width(&system) > gfx_face_average(face) ? 1 : 2;
 }
 
 void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window)
