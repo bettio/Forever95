@@ -419,6 +419,17 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
     tell(call, hwnd, WM_ACTIVATE, how, named);
 }
 
+/* The other thread's window told it lost the foreground, if it is still to be, then this one won.
+ */
+static void hand_over(const GuiCall *call, uint32_t hwnd, uint32_t later, uint32_t previous,
+                      uint32_t previous_tid, uint32_t how)
+{
+    if (later != 0 && user32_window(later) != NULL) {
+        lose_foreground(call, later, hwnd);
+    }
+    gain_foreground(call, hwnd, previous, previous_tid, how);
+}
+
 /* The topmost visible window but one, which takes the foreground when it goes. */
 static uint32_t next_foreground(uint32_t leaving)
 {
@@ -637,8 +648,15 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     uint32_t previous = state->active;
     uint32_t previous_tid = owner_tid_of(previous);
+    /*
+     * Another thread's window is told it lost the foreground once this one
+     * has gone where it goes: that thread may run as soon as its notices are
+     * queued, while this one is still being asked about its move, and must
+     * not find itself still on top (gui.click_activate).
+     */
+    uint32_t later = previous != 0 && previous_tid != window->owner_tid ? previous : 0;
 
-    if (previous != 0) {
+    if (previous != 0 && later == 0) {
         lose_foreground(call, previous, hwnd);
     }
 
@@ -668,7 +686,7 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         if (past) {
             send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED | SWP_NOREDRAW);
         }
-        gain_foreground(call, hwnd, previous, previous_tid, how);
+        hand_over(call, hwnd, later, previous, previous_tid, how);
         return;
     }
 
@@ -684,7 +702,7 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         !gui_window_raise_changes(&state->windows, window)) {
         send_window_pos_behind(call, hwnd, tell_owned_above(call, hwnd), SWP_SHOWING_SECOND);
         tell_owner_behind(call, hwnd);
-        gain_foreground(call, hwnd, previous, previous_tid, how);
+        hand_over(call, hwnd, later, previous, previous_tid, how);
         return;
     }
 
@@ -694,7 +712,7 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
      * true-colour screen).
      */
     if (others_above(window) == 0) {
-        gain_foreground(call, hwnd, previous, previous_tid, how);
+        hand_over(call, hwnd, later, previous, previous_tid, how);
         return;
     }
 
@@ -734,7 +752,7 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     if (moves) {
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED);
     }
-    gain_foreground(call, hwnd, previous, previous_tid, how);
+    hand_over(call, hwnd, later, previous, previous_tid, how);
     if (moves) {
         user32_pointer_moved_under();
     }
