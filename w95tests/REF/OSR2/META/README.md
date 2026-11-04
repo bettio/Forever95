@@ -269,6 +269,16 @@ end of its `l=` field. Everything else in their traces is whole. 104 of the 107
 automatic tests passed; the third failure, Q13KEYS, is its own check that Caps
 Lock is off.
 
+A second run on the same machine had Caps Lock off (`env2 … caps=0` throughout)
+and passed 108 of 108; Program Manager's window again stayed open. Its binaries,
+maps and results replace the first run's for Q40MDI and Q41MDIB, whose line no
+longer overflows, and for Q38LBOX, Q39ODRAW and Q43USER, where Caps Lock had
+changed what was measured: their typed letters, and the key states Q43USER reads.
+Q46PROV, written after the first run, comes from this one. The other eight kept
+the first run's: what the second run changed in them is either the environment
+lines' Caps Lock or values the machine decides, such as addresses, handles and
+the bytes a fresh DIB section happens to hold.
+
 Windows 95's own pictures are not in these traces: OBM_ bitmaps, system icons and
 cursors and the glyphs of its fonts appear as sizes, boxes and CRCs only.
 

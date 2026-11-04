@@ -1,14 +1,14 @@
  Q38LBOX
 
- Timestamp is 6ae938e9 (Tue Nov 03 01:29:13 2026)
+ Timestamp is 6aeb0038 (Wed Nov 04 09:51:52 2026)
 
  Preferred load address is 00400000
 
  Start         Length     Name                   Class
- 0001:00000000 000053cbH .text                   CODE
+ 0001:00000000 000053dcH .text                   CODE
  0002:00000000 00000fe4H .bss                    DATA
  0003:00000000 00000642H .rdata                  DATA
- 0004:00000000 00000ed8H .data                   DATA
+ 0004:00000000 00000ee0H .data                   DATA
  0005:00000000 0000003cH .idata$2                DATA
  0005:0000003c 00000014H .idata$3                DATA
  0005:00000050 000000e8H .idata$4                DATA
@@ -71,11 +71,11 @@
  0001:00004b39       _probe_ms_leave            00405b39 f PROBEMS.OBJ
  0001:00004b4a       _probe_ms_dispatch         00405b4a f PROBEMS.OBJ
  0001:00004b81       _probe_ask                 00405b81 f PROBEMS.OBJ
- 0001:000050fa       _probe_trace_x             004060fa f PROBEMS.OBJ
- 0001:00005178       _probe_trace_ptr           00406178 f PROBEMS.OBJ
- 0001:000051a3       _probe_result_x            004061a3 f PROBEMS.OBJ
- 0001:000051e3       _probe_subclass_original   004061e3 f PROBEMS.OBJ
- 0001:00005334       _probe_subclass            00406334 f PROBEMS.OBJ
+ 0001:0000510c       _probe_trace_x             0040610c f PROBEMS.OBJ
+ 0001:0000518a       _probe_trace_ptr           0040618a f PROBEMS.OBJ
+ 0001:000051b5       _probe_result_x            004061b5 f PROBEMS.OBJ
+ 0001:000051f5       _probe_subclass_original   004061f5 f PROBEMS.OBJ
+ 0001:00005345       _probe_subclass            00406345 f PROBEMS.OBJ
  0002:00000fe0       _probe_quiet               00407fe0   <common>
  0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 0040a000   kernel32:KERNEL32.dll
  0005:00000014       USER32_IMPORT_DESCRIPTOR   0040a014   user32:USER32.dll
@@ -147,7 +147,7 @@
  0001:00004bbc       _ms_has_struct             00405bbc f PROBEMS.OBJ
  0001:00004c49       _ms_measure                00405c49 f PROBEMS.OBJ
  0001:00004cdc       _ms_struct                 00405cdc f PROBEMS.OBJ
- 0001:0000523d       _ms_subclass_proc@16       0040623d f PROBEMS.OBJ
+ 0001:0000524e       _ms_subclass_proc@16       0040624e f PROBEMS.OBJ
  0001:00003f40       _in_scan                   00404f40 f PROBEIN.OBJ
  0001:00004051       _in_send_key               00405051 f PROBEIN.OBJ
  0001:00004096       _in_absolute               00405096 f PROBEIN.OBJ
@@ -223,33 +223,33 @@
  0001:0000170b       _q38_vkeytoitem            0040270b f Q38LBOX.OBJ
  0001:0000174e       _q38_proc@16               0040274e f Q38LBOX.OBJ
 
-FIXUPS: 2a52 12 12 47 18 11 8 f 33 6e 16 1f 21 d d 8 fffff958 e 23 17 e
-FIXUPS: 25e6 20 42 2d 22 8 18 a1 65 26 1f 25 68 8 22 d 1a a 8 b 44 52 24
-FIXUPS: 29de 24 27 17 fffff824 e 1a e 1a e 25 23 17 e 23 17 e 23 17 e 32
-FIXUPS: 23fe 11 8 1f 23 23 26 17 e 17 e 17 e 23 23 fffff9de e 1a e 26 26
-FIXUPS: 1fca 22 20 28 d 14 28 d 14 28 d 14 39 d 37 e 17 e 2f e 23 1b 11
-FIXUPS: 2234 11 8 fffffa62 d 23 d 22 10 28 d a a a a 28 d d a a 2b d d
-FIXUPS: 1e2d 3d d 11 11 8 1c e 1a e 1a e fffffa5b c c 28 d c a a c 2b d
-FIXUPS: 1a3b 15 2c 10 1d 25 d a c d9 12 11 37 d a 11 11 11 11 8 1b fffffa70
-FIXUPS: 1735 13 22 10 2b d 14 a 10 a 2b d 14 a 10 a 2b d 14 a a 10 a a
-FIXUPS: 1906 d a c c 28 d fffffac5 15 11 11 8 15 10 28 d 10 28 d 10 28
-FIXUPS: 1552 a a a a a 2b d 23 13 23 26 13 23 13 25 23 23 2c79 e d e 19
-FIXUPS: 43b2 ffffcca0 74 45 53 10 26 18 1a 18 18 18 18 46 ea 11 11 11 11
-FIXUPS: 13c0 8 a 11 11 11 11 11 28fc 11 19 11 30 c 31 c 11 18 15 164 21
-FIXUPS: 3fb1 c c 19 16 8 196 33 c4 d 13 8 29 d 13 8 14 e 1a fffff6eb 26
-FIXUPS: 3a69 11 16 28 16 16 21 16 16 11 20 16 11 16 12 d 14 12 11 19 33
-FIXUPS: 3c52 1b 19 11 1b 19 11 16 16 fffff9dc d c 26 1b 14 14 8 a 21 17
-FIXUPS: 37d8 19 13 14 2d 2f 64 c a c 9 21 17 29 1b 1b 14 16 1b 16 16 fffff920
-FIXUPS: 334a a e d 8 10 d4 a 17 e a c a 20 19 2c 13 13 62 57 e 16 d 16
-FIXUPS: 364c 17 17 17 1b 14 18 fffff978 17 c 17 c 17 e a f a f a f 17 c
-FIXUPS: 3133 c 17 c 9 17 23 13 c3 a e a c a 3d 13 15 1b40 15 11 1c 32 11
-FIXUPS: 4eee 11 11 11 8 ffffdd68 2e 59 24 e 11 48 1d e 7c 73 c a c1 16
-FIXUPS: 2ff4 a c 17 c 17 1783 d 14 11 11 11 11 8 40 61 53 c2 c3 11 11 11
-FIXUPS: 4af1 8 226 60 15 11 11 11 11 11 15 11 11 8 a 11 90d 1b 1d e 21
-FIXUPS: 580c bb 1f 1d e c 22 66 2d 2b 1c 1f 1f 1f ffffead2 35 11 34 10
-FIXUPS: 45e7 1b c6 d 11 11 11 5a 1bb7 8 35 1f ffffecf2 13a 113 36 11 c
-FIXUPS: 5311 19 8 e8 12 29 86 15 8 1f 3b 1f 25 1f 45 1f 45 1f 74 28 1c
-FIXUPS: 5748 77d 14 8 15 13 14 14 8 15 11 13 14 8 15 26 18 33 1b 1b 14
-FIXUPS: 6072 8 8b 24 25 1e 2b 1b 25 74 b 60 fffff99e 13 14 14 14 14 14
-FIXUPS: 5cd3 27 18 13 14 14 14 14 14 14 14 8 15 13 14 14 14 14 8 15 13
+FIXUPS: 2a29 17 12 12 12 47 18 11 8 f 33 6e 16 1f 21 d d 8 fffff91e 23
+FIXUPS: 256e e 23 17 e 22 20 42 2d 22 8 18 a1 65 26 1f 25 68 8 22 d 1a
+FIXUPS: 28ea 8 b 44 52 24 27 24 fffff843 8 17 e 1a e 1a e 25 23 17 e 23
+FIXUPS: 2369 e 23 17 e 32 d 11 8 1f 23 23 26 17 e 17 e 17 e fffff9fc e
+FIXUPS: 1f35 e 1a e 26 26 13 22 20 28 d 14 28 d 14 28 d 14 39 d 37 e 17
+FIXUPS: 2197 2f e 23 1b 11 11 fffffa53 1b d d 23 d 22 10 28 d a a a a 28
+FIXUPS: 1db0 d a a 2b d d 17 3d d 11 11 8 1c e 1a e fffffa6a d c c c 28
+FIXUPS: 19c3 c a a c 2b d 14 15 2c 10 1d 25 d a c d9 12 11 37 d a 11 11
+FIXUPS: 1c6e 11 fffffa4d 23 23 23 13 22 10 2b d 14 a 10 a 2b d 14 a 10
+FIXUPS: 185a 2b d 14 a a 10 a a 28 d a c c fffffae1 11 8 15 11 11 8 15
+FIXUPS: 1493 28 d 10 28 d 10 28 d a a a a a 2b d 23 13 23 26 13 23 13 25
+FIXUPS: 4328 1a 26 e d e 19 8 ffffcca0 74 45 53 10 26 18 1a 18 18 18 18
+FIXUPS: 126c ea 11 11 11 11 26 8 a 11 11 11 28ed 16 1b 11 19 11 30 c 31
+FIXUPS: 3dd7 11 18 15 164 21 17 c c 19 16 8 196 33 c4 d 13 8 29 d 13 8
+FIXUPS: 431a fffff6db 16 22 26 16 11 16 28 16 16 21 16 16 11 20 16 11 16
+FIXUPS: 3bb1 d 14 12 11 19 33 11 1b 19 11 1b 19 11 fffff9e4 18 c d c 26
+FIXUPS: 373e 14 14 8 a 21 17 28 19 13 14 2d 2f 64 c a c 9 21 17 29 1b 1b
+FIXUPS: 39ae 16 1b fffff924 15 13 1f a e d 8 10 d4 a 17 e a c a 20 19 2c
+FIXUPS: 3522 13 62 57 e 16 d 16 17 17 17 17 1b fffff981 17 c 17 c 17 c
+FIXUPS: 30ad e a f a f a f 17 c a c 17 c 9 17 23 13 c3 a e a c a 3d 1b42
+FIXUPS: 4e43 15 15 11 1c 32 11 11 11 11 11 8 ffffdd68 2e 59 24 e 11 48
+FIXUPS: 2dc0 e 7c 73 c a c1 16 4a a c 17 16e7 5a 65 d 14 11 11 11 11 8
+FIXUPS: 4874 61 53 c2 c3 11 11 11 11 8 226 60 15 11 11 11 11 11 15 11 11
+FIXUPS: 4e28 90d 13 8 1b 1d e 21 55 bb 1f 1d e c 22 66 2d 2b 1c 1f 1f 1f
+FIXUPS: 4548 35 11 34 10 15 1b c6 d 11 11 1b70 60 63 8 35 1f ffffece1 13a
+FIXUPS: 52b4 36 11 c a 19 8 e8 12 29 86 15 8 1f 3b 1f 25 1f 45 1f 45 1f
+FIXUPS: 56f1 28 7ac 14 8 15 13 14 14 8 15 11 13 14 8 15 26 18 33 14 14
+FIXUPS: 6044 a 1b 1b 8 8b 24 25 1e 2b 1b 25 73 fffff9f8 13 14 14 14 14
+FIXUPS: 5ccb 8 27 18 13 14 14 14 14 14 14 14 8 15 13 14 14 14 14 8 15 13
 FIXUPS: 5e75 14 14 14

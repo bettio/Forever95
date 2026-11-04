@@ -98,11 +98,12 @@ Q36RGN PASS exit=0
 Q37ICON PASS exit=0
 Q38LBOX PASS exit=0
 Q39ODRAW PASS exit=0
-Q40MDI FAIL exit=3 expect=0 line=0 timeout=0
-Q41MDIB FAIL exit=3 expect=0 line=0 timeout=0
+Q40MDI PASS exit=0
+Q41MDIB PASS exit=0
 Q42SYS PASS exit=0
 Q43USER PASS exit=0
 Q44PLACE PASS exit=0
 Q45PIX PASS exit=0
 Q47ANSW PASS exit=0
+Q46PROV PASS exit=0
 TSTRUN TOTAL passed=94 of=94

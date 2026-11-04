@@ -1,5 +1,5 @@
 Q38LBOX|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
-Q38LBOX|env2|when=start|tray=0|pm=1|pmicon=0|fg=other|caps=1|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q38LBOX|env2|when=start|tray=0|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
 Q38LBOX|create|00|S|GETMINMAXINFO|other|l=set
 Q38LBOX|create|01|R|GETMINMAXINFO|r=0x00000000
 Q38LBOX|create|02|S|NCCREATE|m|pos=10,10|size=620,340|style=0x00CF0000|ex=0x00000100
@@ -1203,8 +1203,8 @@ Q38LBOX|s_letter|01|D|KEYDOWN|s|w=005A|rep=1|scan=2C|ext=0|ctx=0|prev=0|up=0
 Q38LBOX|s_letter|02|S|002E|m|w=0x0003005A|l=s
 Q38LBOX|s_letter|03|R|002E|r=0xFFFFFFFF
 Q38LBOX|s_letter|04|R|KEYDOWN|r=0x00000000
-Q38LBOX|s_letter|05|G|CHAR|s|w=005A|rep=1|scan=2C|ext=0|ctx=0|prev=0|up=0
-Q38LBOX|s_letter|06|D|CHAR|s|w=005A|rep=1|scan=2C|ext=0|ctx=0|prev=0|up=0
+Q38LBOX|s_letter|05|G|CHAR|s|w=007A|rep=1|scan=2C|ext=0|ctx=0|prev=0|up=0
+Q38LBOX|s_letter|06|D|CHAR|s|w=007A|rep=1|scan=2C|ext=0|ctx=0|prev=0|up=0
 Q38LBOX|s_letter|07|S|CTLCOLORLISTBOX|m|dc=set|l=s
 Q38LBOX|s_letter|08|R|CTLCOLORLISTBOX|r=set
 Q38LBOX|s_letter|09|S|PAINT|s|w=0x00000000|l=0x00000000
@@ -1557,7 +1557,7 @@ Q38LBOX|px|f=e_px|y=49|x=0|r0=NNNNNNNNNNNNNNNNNNNNNNNN|r1=NNNNNNNNNNNNNNNNNNNNNN
 Q38LBOX|px|f=e_px|y=49|x=72|r0=NNNNNNNNNNNNNNNNNNNNNNNN|r1=NNNNNN
 Q38LBOX|order|pixels|0|S0008,S0111,S0007,S0111
 Q38LBOX|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
-Q38LBOX|env2|when=end|tray=0|pm=1|pmicon=0|fg=own|caps=1|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q38LBOX|env2|when=end|tray=0|pm=1|pmicon=0|fg=own|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
 Q38LBOX|end_m|00|S|WINDOWPOSCHANGING|m|after=null|pos=0,0|size=0,0|flags=0x00000097
 Q38LBOX|end_m|01|R|WINDOWPOSCHANGING|r=0x00000000
 Q38LBOX|end_m|02|S|WINDOWPOSCHANGED|m|after=null|pos=10,10|size=620,340|flags=0x00001897
