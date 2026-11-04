@@ -82,6 +82,22 @@ void probe_end(void);
 /** @brief Give a window a name for every later line; up to 8 names. */
 void probe_name_window(HWND window, const char *name);
 
+/**
+ * @brief Forget every window name after the first @p keep, so that a probe
+ * going through more than eight windows can name each phase's own.
+ *
+ * Added for the probes from Q48 on. No older probe calls it, so what they
+ * print is unchanged.
+ */
+void probe_forget_windows(DWORD keep);
+
+/**
+ * @brief SetErrorMode(SEM_NOGPFAULTERRORBOX), taken by name: a fault then ends
+ * the probe at once instead of waiting in a dialog for TSTRUN's timeout, and a
+ * system without SetErrorMode still runs the probe.
+ */
+void probe_no_fault_box(void);
+
 /** @brief Close the current phase (writing its order) and open a new one. */
 void probe_phase(const char *name);
 

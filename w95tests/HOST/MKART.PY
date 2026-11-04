@@ -176,7 +176,205 @@ def q37_gray():
     return bmp(16, 8, 8, colours, pixel)
 
 
+# ---- run 3: the COMCTL32 probes and the apps ---------------------------------
+
+# Light magenta is the colour key of the image strips, light grey the toolbar
+# strips' background (COMCTL32 maps C0C0C0 to the button face).
+KEY = 13
+FACE = 7
+
+
+def shape(kind, size, x, y):
+    """True inside shape <kind> drawn in a size x size cell (1-pixel margin)."""
+    lo, hi = 1, size - 2
+    mid2 = size - 1                       # twice the centre
+    dx, dy = 2 * x - mid2, 2 * y - mid2   # offsets from the centre, doubled
+    radius2 = (size - 3) * (size - 3)     # (2r)^2 for r = (size - 3) / 2
+    if not (lo <= x <= hi and lo <= y <= hi):
+        return False
+    if kind == 0:                         # square
+        return True
+    if kind == 1:                         # disc
+        return dx * dx + dy * dy <= radius2
+    if kind == 2:                         # triangle, apex up
+        return abs(dx) <= (y - lo) * (size - 3) // (size - 3 or 1)
+    if kind == 3:                         # diamond
+        return abs(dx) + abs(dy) <= size - 3
+    if kind == 4:                         # cross
+        return abs(dx) <= size // 4 or abs(dy) <= size // 4
+    if kind == 5:                         # ring
+        d = dx * dx + dy * dy
+        return radius2 // 3 <= d <= radius2
+    if kind == 6:                         # bars
+        return (y // max(1, size // 8)) % 2 == 0
+    return (x // max(1, size // 8) + y // max(1, size // 8)) % 2 == 0   # checker
+
+
+SHAPE_COLOURS = [9, 10, 12, 11, 14, 1, 2, 4]
+
+
+def strip(count, size, height, background, colours, outline=0):
+    """count cells of size x height side by side, cell i holding shape i % 8 in
+    colours[i % 8] with an outline row and column of <outline> at its top left."""
+    def pixel(x, y):
+        cell, cx = divmod(x, size)
+        kind = cell % 8
+        if cx == 1 and y == 1:
+            return outline
+        if shape(kind, min(size, height), cx, y):
+            return colours[kind]
+        return background
+    return pixel
+
+
+def strip_mask(count, size, height):
+    """1 where strip() left the background, as an image list's mask wants."""
+    def pixel(x, y):
+        cell, cx = divmod(x, size)
+        if cx == 1 and y == 1:
+            return 0
+        return 0 if shape(cell % 8, min(size, height), cx, y) else 1
+    return pixel
+
+
+def cc16():
+    return bmp(128, 16, 4, VGA, strip(8, 16, 16, KEY, SHAPE_COLOURS))
+
+
+def cc16_mask():
+    return bmp(128, 16, 1, [(0, 0, 0), (255, 255, 255)], strip_mask(8, 16, 16))
+
+
+def cc32():
+    return bmp(256, 32, 4, VGA, strip(8, 32, 32, KEY, SHAPE_COLOURS))
+
+
+def cctb():
+    return bmp(128, 15, 4, VGA, strip(8, 16, 15, FACE, SHAPE_COLOURS))
+
+
+def ring_icon(size, colour):
+    def pixel(x, y):
+        if shape(5, size, x, y):
+            return colour
+        if shape(4, size, x, y):
+            return 0
+        return 15
+    return icon_image(size, 4, VGA, pixel, lambda x, y: not shape(1, size, x, y))
+
+
+def cci():
+    return icon_file(1, [(32, 4, 16, ring_icon(32, 9), None),
+                         (16, 4, 16, ring_icon(16, 12), None)])
+
+
+def sheet_icon(size, lines, fold):
+    """A white sheet with a black border, <lines> dark blue text lines and a
+    red margin; the corner is cut when <fold>."""
+    edge = size // 8
+
+    def inside(x, y):
+        if not (edge <= x < size - edge and 0 <= y < size):
+            return False
+        return not (fold and x - (size - edge - 1) + edge * 2 > y)
+
+    def pixel(x, y):
+        if not inside(x, y):
+            return 0
+        if x == edge or x == size - edge - 1 or y == 0 or y == size - 1:
+            return 0
+        if fold and x - (size - edge - 1) + edge * 2 == y - 1:
+            return 0
+        if x == edge + size // 6:
+            return 9
+        step = max(2, (size - 4) // (lines + 1))
+        if x > edge + size // 6 + 1 and x < size - edge - 2 and y % step == 0 and y > 2 and \
+                y < size - 2:
+            return 4
+        return 15
+    return icon_image(size, 4, VGA, pixel, lambda x, y: not inside(x, y))
+
+
+def npad2_icon():
+    return icon_file(1, [(32, 4, 16, sheet_icon(32, 6, True), None),
+                         (16, 4, 16, sheet_icon(16, 3, True), None)])
+
+
+def npad2_doc():
+    return icon_file(1, [(32, 4, 16, sheet_icon(32, 8, False), None),
+                         (16, 4, 16, sheet_icon(16, 4, False), None)])
+
+
+def npad2_tb():
+    def pixel(x, y):
+        cell, cx = divmod(x, 16)
+        if cell == 0:   # three tabs over a page
+            if 7 <= y <= 13 and 1 <= cx <= 14:
+                return 0 if y in (7, 13) or cx in (1, 14) else 15
+            for start in (1, 6, 11):
+                if 3 <= y <= 6 and start <= cx <= start + 3:
+                    return 0 if y == 3 or cx in (start, start + 3) else (4 if start == 1 else 15)
+            return FACE
+        # two overlapping windows
+        for left, top, colour in ((1, 2, 4), (5, 6, 12)):
+            if left <= cx <= left + 9 and top <= y <= top + 7:
+                if y == top or y == top + 1:
+                    return colour
+                return 0 if cx in (left, left + 9) or y == top + 7 else 15
+        return FACE
+    return bmp(32, 15, 4, VGA, pixel)
+
+
+def gallery_icon_image(size):
+    half = size // 2
+    colours = [9, 10, 12, 11]
+
+    def pixel(x, y):
+        if x in (0, half - 1, half, size - 1) or y in (0, half - 1, half, size - 1):
+            return 0
+        return colours[(2 if y >= half else 0) + (1 if x >= half else 0)]
+    return icon_image(size, 4, VGA, pixel, lambda x, y: False)
+
+
+def gallery_icon():
+    return icon_file(1, [(32, 4, 16, gallery_icon_image(32), None),
+                         (16, 4, 16, gallery_icon_image(16), None)])
+
+
+GALLERY_COLOURS = [12, 9, 10, 0, 3, 6, 5, 8]
+
+
+def gal16():
+    return bmp(128, 16, 4, VGA, strip(8, 16, 16, KEY, GALLERY_COLOURS))
+
+
+def gal32():
+    return bmp(256, 32, 4, VGA, strip(8, 32, 32, KEY, GALLERY_COLOURS))
+
+
+def galtb():
+    return bmp(128, 15, 4, VGA, strip(8, 16, 15, FACE, GALLERY_COLOURS))
+
+
+def shotsu_icon():
+    return icon_file(1, [(32, 4, 16, ring_icon(32, 10), None),
+                         (16, 4, 16, ring_icon(16, 10), None)])
+
+
 PICTURES = {
+    "SRC/PROBE/CC16.BMP": cc16,
+    "SRC/PROBE/CCMASK.BMP": cc16_mask,
+    "SRC/PROBE/CC32.BMP": cc32,
+    "SRC/PROBE/CCTB.BMP": cctb,
+    "SRC/PROBE/CCI.ICO": cci,
+    "SRC/APPS/NPAD2.ICO": npad2_icon,
+    "SRC/APPS/NPAD2D.ICO": npad2_doc,
+    "SRC/APPS/NPAD2TB.BMP": npad2_tb,
+    "SRC/APPS/GALLERY.ICO": gallery_icon,
+    "SRC/APPS/GAL16.BMP": gal16,
+    "SRC/APPS/GAL32.BMP": gal32,
+    "SRC/APPS/GALTB.BMP": galtb,
+    "SRC/APPS/SHOTSU.ICO": shotsu_icon,
     "SRC/PROBE/Q37I.ICO": q37_icon,
     "SRC/PROBE/Q37S.ICO": q37_small,
     "SRC/PROBE/Q37C.CUR": q37_cursor,

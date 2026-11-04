@@ -35,10 +35,25 @@ binaries and results come back here.
    rebuild differs from the one in `REF/OSR2/` in its time stamp, so only what is
    new is copied from there into `REF/OSR2/`, text with LF line ends.
 
+   The screenshot programs (SHOTSU, SHOTS, and the `/auto` runs of NPAD2 and
+   GALLERY) write `C:\W95T\SHOTS\*.BMP`. They show Windows 95's own fonts, icons
+   and cursors, so they never go into `REF/` or anything git tracks: a third
+   argument copies them to a fresh directory under the git-ignored `local/`:
+
+   ```sh
+   ./HOST/SYNCOUT.SH /path/to/win95hd.img /tmp/w95t-out ../local/shots/run3
+   ```
+
+   Their traces, which hold only rectangles and CRCs, go into `REF/` as usual.
+
 ## Layout
 
 - `GUEST/` becomes `C:\W95T`: sources, `MAKEFILE`, the `.BAT` drivers, `COMMON/`
-  reporters, and the `LISTS/` and `DATA/` the runners use.
+  reporters, and the `LISTS/` and `DATA/` the runners use. `COMMON/CC470.H` holds
+  what the programs from Q48 on need of COMCTL32 4.70 (VC++ 2.0's COMMCTRL.H is
+  from 1994), and `COMMON/PROBESH` takes the screenshots. `SRC/APPS/` holds the
+  programs that are applications rather than probes: NPAD2, GALLERY, SHOTSU and
+  SHOTS.
 - `ROOT/MAKEALL.BAT` becomes `C:\MAKEALL.BAT`, the one-click entry point.
 - `HOST/` holds the host scripts: `CHECK.PY`, `SYNCIN.SH`, `SYNCOUT.SH`.
 - `CATALOG.TSV` is the machine-readable index of every fixture.

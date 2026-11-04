@@ -273,6 +273,25 @@ void probe_name_window(HWND window, const char *name)
     }
 }
 
+typedef UINT(WINAPI *ProbeSetErrorMode)(UINT mode);
+
+void probe_no_fault_box(void)
+{
+    ProbeSetErrorMode set_error_mode =
+        (ProbeSetErrorMode) GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "SetErrorMode");
+
+    if (set_error_mode != NULL) {
+        set_error_mode(SEM_NOGPFAULTERRORBOX);
+    }
+}
+
+void probe_forget_windows(DWORD keep)
+{
+    if (keep < probe_name_count) {
+        probe_name_count = keep;
+    }
+}
+
 static void probe_write_order(void)
 {
     DWORD index = 0;
