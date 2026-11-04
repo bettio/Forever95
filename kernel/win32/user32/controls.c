@@ -239,7 +239,7 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
         bool prefixed = (window->style & SS_NOPREFIX) == 0 && line[length] == '\0';
         uint32_t shown = prefixed ? label_length(line) : length;
         int32_t spare = window->client.right - window->client.left -
-                        (int32_t) shown * (int32_t) gfx_font_system()->width;
+                        (int32_t) shown * (int32_t) gfx_font_system()->maximum_width;
         int32_t x = window->client.left;
 
         if ((window->style & STATIC_TYPE_MASK) == SS_CENTER) {
@@ -320,9 +320,10 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t label_x = window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP;
     int32_t label_y = window->client.top + (height - font_height) / 2;
     bool focused = (window->control_state & BST_FOCUS) != 0;
-    RECT label = {label_x - 1, label_y - 1,
-                  label_x + (int32_t) (label_length(window->title) * gfx_font_system()->width) + 1,
-                  label_y + font_height + 2};
+    RECT label = {
+        label_x - 1, label_y - 1,
+        label_x + (int32_t) (label_length(window->title) * gfx_font_system()->maximum_width) + 1,
+        label_y + font_height + 2};
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);

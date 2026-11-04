@@ -6,31 +6,37 @@
 
 #include "text.h"
 
-GfxRect gfx_text_extent(const GfxFont *font, int32_t x, int32_t y, uint32_t length)
+/* Past the edge of the plane the text cannot be seen anyway. */
+static int32_t clamped(int64_t value)
 {
-    int64_t right = (int64_t) x + (int64_t) length * font->width;
-    int64_t bottom = (int64_t) y + font->height;
-
-    /* Past the edge of the plane the text cannot be seen anyway. */
-    if (right > INT32_MAX) {
-        right = INT32_MAX;
-    }
-    if (bottom > INT32_MAX) {
-        bottom = INT32_MAX;
-    }
-
-    return gfx_rect(x, y, (int32_t) right, (int32_t) bottom);
+    return value > INT32_MAX ? INT32_MAX : (int32_t) value;
 }
 
-static void draw_cell(GfxSurface *surface, GfxRect area, int32_t x, int32_t y, const uint8_t *glyph,
-                      uint32_t foreground, uint32_t background, bool opaque)
+GfxRect gfx_text_extent(const GfxFont *font, int32_t x, int32_t y, const char *bytes,
+                        uint32_t length)
 {
+    int64_t right = x;
+
+    for (uint32_t i = 0; i < length; i++) {
+        right += gfx_font_width(font, (uint8_t) bytes[i]);
+    }
+
+    return gfx_rect(x, y, clamped(right), clamped((int64_t) y + font->height));
+}
+
+static void draw_glyph(GfxSurface *surface, GfxRect area, int32_t x, int32_t y, const uint8_t *rows,
+                       uint32_t width, uint32_t foreground, uint32_t background, bool opaque)
+{
+    uint32_t stride = (width + 7U) / 8U;
+
     for (int32_t row = area.top; row < area.bottom; row++) {
-        uint32_t bits = glyph[row - y];
+        const uint8_t *bits = rows + (uint32_t) (row - y) * stride;
         uint32_t *pixels = gfx_surface_row(surface, (uint32_t) row);
 
         for (int32_t column = area.left; column < area.right; column++) {
-            bool set = (bits & (0x80U >> (column - x))) != 0;
+            uint32_t at = (uint32_t) (column - x);
+            bool set = (bits[at / 8U] & (0x80U >> (at % 8U))) != 0;
+
             if (set) {
                 pixels[column] = foreground;
             } else if (opaque) {
@@ -49,38 +55,29 @@ void gfx_draw_text(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
         limit = gfx_rect_intersect(limit, *clip);
     }
 
-    GfxRect extent = gfx_rect_intersect(gfx_text_extent(font, x, y, length), limit);
+    GfxRect extent = gfx_rect_intersect(gfx_text_extent(font, x, y, bytes, length), limit);
     if (gfx_rect_is_empty(extent)) {
         return;
     }
 
     uint32_t packed_foreground = gfx_surface_pack(surface, foreground);
     uint32_t packed_background = background != NULL ? gfx_surface_pack(surface, *background) : 0;
+    int64_t cell_left = x;
 
-    /* Skip the cells wholly left of what can be seen without touching them. */
-    uint32_t first = 0;
-    if (extent.left > x) {
-        first = ((uint32_t) extent.left - (uint32_t) x) / font->width;
-    }
+    for (uint32_t i = 0; i < length && cell_left < extent.right; i++) {
+        uint8_t byte = (uint8_t) bytes[i];
+        uint32_t width = gfx_font_width(font, byte);
+        int64_t cell_right = cell_left + width;
 
-    for (uint32_t i = first; i < length; i++) {
-        int64_t cell_left = (int64_t) x + (int64_t) i * font->width;
-        if (cell_left >= extent.right) {
-            break;
+        if (cell_right > extent.left && width != 0) {
+            GfxRect cell = gfx_rect((int32_t) cell_left, y, clamped(cell_right), y + font->height);
+            GfxRect area = gfx_rect_intersect(cell, extent);
+
+            if (!gfx_rect_is_empty(area)) {
+                draw_glyph(surface, area, cell.left, y, gfx_font_rows(font, byte), width,
+                           packed_foreground, packed_background, background != NULL);
+            }
         }
-
-        int64_t cell_right = cell_left + font->width;
-        if (cell_right > INT32_MAX) {
-            cell_right = INT32_MAX;
-        }
-
-        GfxRect cell = gfx_rect((int32_t) cell_left, y, (int32_t) cell_right, y + font->height);
-        GfxRect area = gfx_rect_intersect(cell, extent);
-        if (gfx_rect_is_empty(area)) {
-            continue;
-        }
-
-        draw_cell(surface, area, cell.left, y, gfx_font_glyph(font, (uint8_t) bytes[i]),
-                  packed_foreground, packed_background, background != NULL);
+        cell_left = cell_right;
     }
 }

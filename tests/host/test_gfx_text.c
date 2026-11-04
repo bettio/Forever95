@@ -89,16 +89,25 @@ static void test_metrics(void)
 {
     const GfxFont *font = gfx_font_system();
 
-    host_expect_u32("width", font->width, 6);
+    static char spaces[100];
+
+    host_expect_u32("width", font->maximum_width, 6);
+    host_expect_u32("average width", font->average_width, 6);
     host_expect_u32("height", font->height, 12);
     host_expect_u32("ascent", font->ascent, 9);
-    host_expect("under 256 glyphs", font->glyph_count > 0 && font->glyph_count <= 256);
 
-    GfxRect extent = gfx_text_extent(font, 2, 3, 4);
+    bool fixed = true;
+    for (uint32_t byte = 0; byte < 256; byte++) {
+        fixed = fixed && gfx_font_width(font, (uint8_t) byte) == 6;
+    }
+    host_expect("every byte is 6 wide", fixed);
+
+    GfxRect extent = gfx_text_extent(font, 2, 3, "abcd", 4);
     host_expect("extent",
                 extent.left == 2 && extent.top == 3 && extent.right == 26 && extent.bottom == 15);
 
-    GfxRect far = gfx_text_extent(font, INT32_MAX - 10, 0, 100);
+    memset(spaces, ' ', sizeof(spaces));
+    GfxRect far = gfx_text_extent(font, INT32_MAX - 10, 0, spaces, sizeof(spaces));
     host_expect("extent stops at the edge of the plane", far.right == INT32_MAX);
 }
 
@@ -106,22 +115,15 @@ static void test_code_page_map(void)
 {
     const GfxFont *font = gfx_font_system();
 
-    host_expect("A from the BDF", memcmp(gfx_font_glyph(font, 'A'), capital_a, 12) == 0);
-    host_expect("0xE9 is e acute", memcmp(gfx_font_glyph(font, 0xE9), e_acute, 12) == 0);
-    host_expect("? from the BDF", memcmp(gfx_font_glyph(font, '?'), question, 12) == 0);
-    host_expect("undefined 0x81 falls back",
-                gfx_font_glyph(font, 0x81) == gfx_font_glyph(font, '?'));
+    host_expect("A from the BDF", memcmp(gfx_font_rows(font, 'A'), capital_a, 12) == 0);
+    host_expect("0xE9 is e acute", memcmp(gfx_font_rows(font, 0xE9), e_acute, 12) == 0);
+    host_expect("? from the BDF", memcmp(gfx_font_rows(font, '?'), question, 12) == 0);
+    host_expect("undefined 0x81 falls back", gfx_font_rows(font, 0x81) == gfx_font_rows(font, '?'));
     host_expect("the euro sign is missing and falls back",
-                gfx_font_glyph(font, 0x80) == gfx_font_glyph(font, '?'));
-    host_expect("NUL falls back", gfx_font_glyph(font, 0x00) == gfx_font_glyph(font, '?'));
-    host_expect("DEL falls back", gfx_font_glyph(font, 0x7F) == gfx_font_glyph(font, '?'));
-    host_expect("space is its own", gfx_font_glyph(font, ' ') != gfx_font_glyph(font, '?'));
-
-    bool in_range = true;
-    for (uint32_t byte = 0; byte < 256; byte++) {
-        in_range = in_range && font->map[byte] < font->glyph_count;
-    }
-    host_expect("every byte maps inside the table", in_range);
+                gfx_font_rows(font, 0x80) == gfx_font_rows(font, '?'));
+    host_expect("NUL falls back", gfx_font_rows(font, 0x00) == gfx_font_rows(font, '?'));
+    host_expect("DEL falls back", gfx_font_rows(font, 0x7F) == gfx_font_rows(font, '?'));
+    host_expect("space is its own", gfx_font_rows(font, ' ') != gfx_font_rows(font, '?'));
 }
 
 static void test_opaque_and_transparent(void)

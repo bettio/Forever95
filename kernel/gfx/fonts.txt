@@ -1,0 +1,24 @@
+# The faces GDI chooses from, in the order Windows 95 loads its font files
+# (VGASYS, VGAFIX, VGAOEM, DOSAPP, SERIFE, SSERIFE, COURE, SYMBOLE, SMALLE):
+# where two strikes fit a request equally well, the one loaded first wins
+# (Q35FONT matrix, "W95T No Such Face" at 10 pixels). tools/font_table.py
+# reads this list; the columns give what a .FON's header would, as Windows
+# 95's own header for the same face and size says it (Q35FONT fsize, stocktm),
+# since the sources here are not .FON files.
+#
+# Terminal has no Wine source: Spleen 6x12 stands in for it, its own metrics
+# answered, with the OEM code page's glyphs.
+#
+# The maximum width is Windows 95's too: Wine's Small Fonts draws 0x84..0x9B
+# 11 pixels wide where Windows 95's are narrow, and says nothing else wider
+# than 9.
+#
+# face          | source                          | px | pt | il | el | weight | cs  | pf   | avg | max | map
+System          | wine-fonts/system.sfd           | 16 | 10 |  3 |  0 |   700  |   0 | 0x21 |  7  | 14  | latin1
+Fixedsys        | wine-fonts/fixedsys.sfd         | 15 | 12 |  3 |  0 |   400  |   0 | 0x30 |  8  |  8  | latin1
+Terminal        | spleen/spleen-6x12.bdf          | 12 |  9 |  0 |  0 |   400  | 255 | 0x30 |  6  |  6  | cp437
+MS Sans Serif   | wine-fonts/ms_sans_serif.sfd    | 13 |  8 |  2 |  0 |   400  |   0 | 0x21 |  5  | 11  | latin1
+MS Sans Serif   | wine-fonts/ms_sans_serif.sfd    | 16 | 10 |  3 |  0 |   400  |   0 | 0x21 |  7  | 14  | latin1
+MS Sans Serif   | wine-fonts/ms_sans_serif.sfd    | 20 | 12 |  4 |  0 |   400  |   0 | 0x21 |  8  | 16  | latin1
+Courier         | wine-fonts/courier.sfd          | 13 | 10 |  0 |  0 |   400  |   0 | 0x30 |  8  |  8  | latin1
+Small Fonts     | wine-fonts/small_fonts.sfd      | 11 |  7 |  2 |  0 |   400  |   0 | 0x21 |  5  |  9  | latin1

@@ -1,0 +1,32 @@
+Wine's bitmap fonts, by Huw D M Davies, Dmitry Timoshkov and others
+
+Upstream:  https://gitlab.winehq.org/wine/wine (mirror https://github.com/wine-mirror/wine)
+Version:   wine-11.0 (tag object ce295733f9a67970b7f60d7af201f2ac16441a50,
+           commit db11d0fe6a169c457e23d007e20404643d067aa8), directory fonts/
+License:   LGPL-2.1-or-later, see LICENSE in this directory (Wine's COPYING.LIB);
+           each .sfd also states it in its own header
+
+Files, copied unmodified from the tag:
+
+sha256 ab712b8cf0682a5dea331b4f518401039099c6426470763da2f8269d0dae6fa8 courier.sfd
+sha256 9019eab07b9a19f994829e88556a5df4332a6cce9543c1aa83ee2433fb58c07c fixedsys.sfd
+sha256 d8cc5e8e93d70478e810b9aa3272006da57e819a063c2b34f5cf92a233b0f3f3 ms_sans_serif.sfd
+sha256 9d31cc3988f1d7ecb6a650ff2b312722b0114bfedc86c03f95c4c15d0b680ca5 small_fonts.sfd
+sha256 88596900ca3df8dcf6ef257793a3b52baf666cc7f72140598bd2aef4787e9a41 system.sfd
+sha256 e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c LICENSE
+
+These are FontForge sources whose bitmap strikes Wine itself builds its
+.fon files from (vgasys.fon, vgafix.fon, sserife.fon, coure.fon,
+smalle.fon). They are drawn to the metrics of the Windows faces of the same
+names: every width of the 224 characters 0x20..0xFF of System 16, Fixedsys
+15 and MS Sans Serif 13 is Windows 95's.
+
+The build converts them with tools/font_table.py, taking only the strikes
+kernel/gfx/fonts.txt names (System 16, Fixedsys 15, MS Sans Serif 13, 16 and
+20, Courier 13, Small Fonts 11) and only the glyphs bytes 0x20..0xFF reach,
+each byte drawn with the glyph of the code point of the same number, as
+Windows 95's own fonts are laid out. It refuses a file whose hash differs
+from the one above. No glyph is altered.
+
+Windows 95's own .FON files are never part of this tree; a build that uses
+them (FOREVER95_WIN95_ASSETS) reads them from a local copy of the guest's.

@@ -338,12 +338,14 @@ static void test_button_mnemonic(void)
             first_x = x < first_x ? x : first_x;
         }
     }
-    host_expect_u32("the underline is one character wide", changed, gfx_font_system()->width);
+    host_expect_u32("the underline is one character wide", changed,
+                    gfx_font_system()->maximum_width);
     host_expect("on one row, in black, and nothing else changes", one_row && not_black == 0);
 
     /* Three characters centred in 75 pixels start 28 in: the Y's cell. */
-    host_expect_u32("under the Y's cell", (uint32_t) first_x,
-                    (uint32_t) (rect.left + (75 - 3 * (int32_t) gfx_font_system()->width) / 2));
+    host_expect_u32(
+        "under the Y's cell", (uint32_t) first_x,
+        (uint32_t) (rect.left + (75 - 3 * (int32_t) gfx_font_system()->maximum_width) / 2));
 
     reset();
     gui_paint_button(&surface, &visible, rect, "A&&B", false, false, false);

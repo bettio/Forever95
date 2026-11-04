@@ -214,7 +214,7 @@ DWORD WINAPI u32_TabbedTextOutA(DWORD hDC, LONG X, LONG Y, const char *lpString,
     LONG stops[TABBED_STOP_LIMIT];
     uint32_t length = nCount < 0 ? 0 : (uint32_t) nCount;
     uint32_t count = nTabPositions < 0 ? 0 : (uint32_t) nTabPositions;
-    LONG cell = (LONG) gfx_font_system()->width;
+    LONG cell = (LONG) gfx_font_system()->maximum_width;
     LONG x = X;
     uint32_t start = 0;
 
@@ -259,7 +259,7 @@ static int32_t system_width(const char *text, uint32_t length, void *context)
 {
     (void) text;
     (void) context;
-    return (int32_t) length * (int32_t) gfx_font_system()->width;
+    return (int32_t) length * (int32_t) gfx_font_system()->maximum_width;
 }
 
 /*

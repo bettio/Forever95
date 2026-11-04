@@ -92,8 +92,8 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
         metrics.tmAscent = SYSTEM_FONT_ASCENT;
         metrics.tmDescent = SYSTEM_FONT_HEIGHT - SYSTEM_FONT_ASCENT;
         metrics.tmInternalLeading = SYSTEM_FONT_HEIGHT - (LONG) font->height;
-        metrics.tmAveCharWidth = font->width;
-        metrics.tmMaxCharWidth = font->width;
+        metrics.tmAveCharWidth = font->maximum_width;
+        metrics.tmMaxCharWidth = font->maximum_width;
         metrics.tmWeight = FW_NORMAL;
         metrics.tmDigitizedAspectX = SCREEN_DPI;
         metrics.tmDigitizedAspectY = SCREEN_DPI;
@@ -127,7 +127,7 @@ BOOL WINAPI g32_GetTextExtentPointA(DWORD hdc, const char *lpString, LONG cbStri
 
     if (gdi32_own_dc(&call, hdc) != NULL && cbString >= 0) {
         const GfxFont *font = gfx_font_system();
-        SIZE size = {cbString * font->width, SYSTEM_FONT_HEIGHT};
+        SIZE size = {cbString * font->maximum_width, SYSTEM_FONT_HEIGHT};
 
         answered = process_copy_out(lpSize, &size, sizeof(size)) ? TRUE : FALSE;
     }

@@ -227,7 +227,7 @@ static GuiTextLayout layout_of(const GuiWindow *window, const Memo *memo)
     GuiTextLayout layout;
     RECT rect = format_rect(window, memo);
 
-    layout.cell = (int32_t) gfx_font_system()->width;
+    layout.cell = (int32_t) gfx_font_system()->maximum_width;
     layout.width =
         (window->style & (WS_HSCROLL | ES_AUTOHSCROLL)) == 0 ? rect.right - rect.left : 0;
 

@@ -6,18 +6,21 @@
 
 #include "font.h"
 
-#include "gfx_font_spleen_6x12.inc"
+#include <stddef.h>
 
-static const GfxFont spleen_6x12 = {
-    .width = SPLEEN_6X12_WIDTH,
-    .height = SPLEEN_6X12_HEIGHT,
-    .ascent = SPLEEN_6X12_ASCENT,
-    .glyph_count = SPLEEN_6X12_GLYPHS,
-    .rows = spleen_6x12_rows,
-    .map = spleen_6x12_map,
-};
+#include "gfx_fonts.inc"
+
+uint32_t gfx_font_count(void)
+{
+    return GFX_FONT_COUNT;
+}
+
+const GfxFont *gfx_font_at(uint32_t index)
+{
+    return index < GFX_FONT_COUNT ? &gfx_fonts[index] : NULL;
+}
 
 const GfxFont *gfx_font_system(void)
 {
-    return &spleen_6x12;
+    return &gfx_font_spleen;
 }

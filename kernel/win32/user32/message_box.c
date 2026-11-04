@@ -291,7 +291,7 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
 static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const char *text,
                            const char *caption, uint32_t type)
 {
-    int32_t char_width = (int32_t) gfx_font_system()->width;
+    int32_t char_width = (int32_t) gfx_font_system()->maximum_width;
     bool icon = (type & MB_ICONMASK) != 0;
 
     state->icon = icon_of(type);
@@ -299,7 +299,7 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
     uint32_t widest;
 
     gui_text_break_lines(state->text, sizeof(state->text), text,
-                         MESSAGE_BOX_LINE_LIMIT / gfx_font_system()->width);
+                         MESSAGE_BOX_LINE_LIMIT / gfx_font_system()->maximum_width);
     text = state->text;
     measure(text, &lines, &widest);
 

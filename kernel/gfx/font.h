@@ -14,39 +14,88 @@ extern "C" {
 #include <stdint.h>
 
 /*
- * A fixed-cell bitmap font, converted from BDF at build time
- * (tools/bdf_to_f95font.py); nothing parses a font file at run time. Each
- * glyph is one byte per row, most significant bit leftmost, so a cell is at
- * most 8 pixels wide. Text is Windows code page 1252 bytes, and every byte
- * has a glyph: one the font lacks, control codes included, is drawn as '?'.
+ * Bitmap fonts, one GfxFont per strike: a face at one pixel size, as a font
+ * resource of a Windows .FON holds it. They are converted at build time
+ * (tools/font_table.py, ADR-144); nothing parses a font file at run time.
  *
- * Layout code reads the metrics from here, so a different face changes no
- * other file.
+ * Text is bytes, each drawn with the glyph of the byte itself between
+ * first_char and last_char, or with default_char's. A glyph's rows are
+ * (width + 7) / 8 bytes each, most significant bit leftmost, one row per
+ * pixel of height.
  */
 
-typedef struct
+typedef struct GfxFont
 {
-    uint8_t width;
+    const char *face;
+    /*
+     * What a .FON's header says of the strike, which GetTextMetricsA answers:
+     * pitch_and_family has its low bit set for a variable pitch and the
+     * family above; the resolutions are the ones it was drawn for.
+     */
+    uint16_t points;
+    uint16_t weight;
+    uint16_t vertical_resolution;
+    uint16_t horizontal_resolution;
+    uint8_t charset;
+    uint8_t pitch_and_family;
     uint8_t height;
     /* Rows from the top of the cell to the baseline. */
     uint8_t ascent;
-    uint16_t glyph_count;
-    const uint8_t *rows;
-    /* A code page 1252 byte's glyph. */
-    const uint8_t *map;
+    uint8_t internal_leading;
+    uint8_t external_leading;
+    uint8_t average_width;
+    uint8_t maximum_width;
+    uint8_t first_char;
+    uint8_t last_char;
+    uint8_t default_char;
+    uint8_t break_char;
+    /*
+     * One entry a byte from first_char to last_char: its glyph's width, and
+     * where its rows start in bits. All three are NULL for a strike known
+     * only by its metrics (the host tests' Windows 95 faces).
+     */
+    const uint8_t *widths;
+    const uint32_t *offsets;
+    const uint8_t *bits;
 } GfxFont;
 
 /**
- * @brief The one face there is: Spleen 6x12
+ * @brief How many strikes GDI chooses from
+ */
+uint32_t gfx_font_count(void);
+
+/**
+ * @brief Strike @p index, in the order Windows 95 loads its fonts, or NULL past the last
+ */
+const GfxFont *gfx_font_at(uint32_t index);
+
+/**
+ * @brief The window system's own face: Spleen 6x12
  */
 const GfxFont *gfx_font_system(void);
 
 /**
- * @brief The rows of the glyph a code page 1252 byte is drawn with
+ * @brief The byte whose glyph @p byte is drawn with
  */
-static inline const uint8_t *gfx_font_glyph(const GfxFont *font, uint8_t byte)
+static inline uint8_t gfx_font_char(const GfxFont *font, uint8_t byte)
 {
-    return font->rows + (uint32_t) font->map[byte] * font->height;
+    return byte < font->first_char || byte > font->last_char ? font->default_char : byte;
+}
+
+/**
+ * @brief How wide the glyph @p byte is drawn with is
+ */
+static inline uint32_t gfx_font_width(const GfxFont *font, uint8_t byte)
+{
+    return font->widths[gfx_font_char(font, byte) - font->first_char];
+}
+
+/**
+ * @brief The rows of the glyph @p byte is drawn with, (width + 7) / 8 bytes each
+ */
+static inline const uint8_t *gfx_font_rows(const GfxFont *font, uint8_t byte)
+{
+    return font->bits + font->offsets[gfx_font_char(font, byte) - font->first_char];
 }
 
 #ifdef __cplusplus

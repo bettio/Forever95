@@ -9,8 +9,9 @@ Files, copied unmodified from the tag:
 sha256 fc0743d164690f99b7e2e1b9d503180e4c719a9831ae03fd8f6da18c857dee27 spleen-6x12.bdf
 sha256 f33fe8679d5b2abecc4f1313ce6c6bfa58262964de5f7bca146596a7318047af LICENSE
 
-The build converts spleen-6x12.bdf into C arrays with
-tools/bdf_to_f95font.py and refuses a file whose hash differs from the one
-above. The conversion keeps only the glyphs Windows code page 1252 reaches;
-a byte whose character the font lacks, including every control code, is
-drawn as '?'. No glyph is altered.
+The build converts spleen-6x12.bdf into C arrays with tools/font_table.py
+and refuses a file whose hash differs from the one above, twice: as the
+window system's own face, keeping only the glyphs Windows code page 1252
+reaches, a byte whose character the font lacks, including every control
+code, drawn as '?'; and as the stand-in for Windows' OEM face Terminal
+(kernel/gfx/fonts.txt), through code page 437. No glyph is altered.

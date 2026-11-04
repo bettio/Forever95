@@ -220,7 +220,7 @@ static void mark_hilite(uint32_t handle, uint32_t position)
 
 static int32_t char_width(void)
 {
-    return (int32_t) gfx_font_system()->width;
+    return (int32_t) gfx_font_system()->maximum_width;
 }
 
 static RECT bar_rect(const MenuLoop *loop)

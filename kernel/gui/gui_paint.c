@@ -438,10 +438,10 @@ static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int3
 static GfxRect underline_of(int32_t x, int32_t y, int32_t mnemonic)
 {
     const GfxFont *font = gfx_font_system();
-    int32_t left = x + mnemonic * (int32_t) font->width;
+    int32_t left = x + mnemonic * (int32_t) font->maximum_width;
     int32_t top = y + (int32_t) font->ascent + LABEL_UNDERLINE_DROP;
 
-    return gfx_rect(left, top, left + (int32_t) font->width, top + 1);
+    return gfx_rect(left, top, left + (int32_t) font->maximum_width, top + 1);
 }
 
 void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
@@ -473,7 +473,8 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     int32_t mnemonic;
     uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
     int32_t shift = pushed ? 1 : 0;
-    int32_t text_x = rect.left + ((rect.right - rect.left) - (int32_t) (length * font->width)) / 2;
+    int32_t text_x =
+        rect.left + ((rect.right - rect.left) - (int32_t) (length * font->maximum_width)) / 2;
     int32_t text_y = rect.top + ((rect.bottom - rect.top) - (int32_t) font->height) / 2;
 
     if (is_default) {
@@ -892,7 +893,7 @@ static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
                         const GuiMenu *menu, uint32_t highlighted)
 {
-    int32_t char_width = (int32_t) gfx_font_system()->width;
+    int32_t char_width = (int32_t) gfx_font_system()->maximum_width;
 
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip_rect =
@@ -949,8 +950,9 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
         label_width = length > label_width ? length : label_width;
     }
 
-    int32_t accelerator_left =
-        GUI_MENU_POPUP_TEXT_LEFT + (int32_t) label_width * font->width + GUI_MENU_POPUP_ACCEL_GAP;
+    int32_t accelerator_left = GUI_MENU_POPUP_TEXT_LEFT +
+                               (int32_t) label_width * font->maximum_width +
+                               GUI_MENU_POPUP_ACCEL_GAP;
 
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip_rect = gui_rect_intersect(gui_rect_intersect(visible->rects[index], popup),
@@ -1033,7 +1035,7 @@ void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rec
 
     int32_t x = rect.left + GROUP_LABEL_INSET;
     RECT behind = {x - GROUP_LABEL_GAP, rect.top,
-                   x + (int32_t) (length * font->width) + GROUP_LABEL_GAP,
+                   x + (int32_t) (length * font->maximum_width) + GROUP_LABEL_GAP,
                    rect.top + (int32_t) font->height};
 
     gui_paint_fill(surface, visible, gui_rect_intersect(behind, rect), fill);

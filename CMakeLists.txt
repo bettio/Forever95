@@ -55,23 +55,29 @@ set(FOREVER95_KERNEL_FLAGS
     -Werror=implicit-function-declaration
     -g)
 
-# The GUI's bitmap font is converted from its pinned BDF source at build
-# time, so the kernel never parses a font file (ADR-068). The host tests draw
-# with it whether or not the GUI is built.
+# The fonts are converted from their pinned sources at build time, so the
+# kernel never parses a font file (ADR-068, ADR-144): the strikes
+# kernel/gfx/fonts.txt lists, and the window system's own Spleen 6x12. The
+# host tests draw with them whether or not the GUI is built.
 set(FOREVER95_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
-set(FOREVER95_FONT_INC "${FOREVER95_GENERATED_DIR}/gfx_font_spleen_6x12.inc")
+set(FOREVER95_FONT_INC "${FOREVER95_GENERATED_DIR}/gfx_fonts.inc")
+file(GLOB FOREVER95_FONT_SOURCES
+    "${CMAKE_SOURCE_DIR}/third_party/wine-fonts/*.sfd"
+    "${CMAKE_SOURCE_DIR}/third_party/wine-fonts/SOURCE.txt"
+    "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
+    "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt")
 add_custom_command(
     OUTPUT "${FOREVER95_FONT_INC}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
-    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/bdf_to_f95font.py"
-            --bdf "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
-            --source-record "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt"
-            --name spleen_6x12
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/font_table.py"
+            --list "${CMAKE_SOURCE_DIR}/kernel/gfx/fonts.txt"
+            --root "${CMAKE_SOURCE_DIR}/third_party"
+            --spleen "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
             --output "${FOREVER95_FONT_INC}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/bdf_to_f95font.py"
-            "${CMAKE_SOURCE_DIR}/third_party/spleen/spleen-6x12.bdf"
-            "${CMAKE_SOURCE_DIR}/third_party/spleen/SOURCE.txt"
-    COMMENT "Converting the Spleen 6x12 font"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/font_table.py"
+            "${CMAKE_SOURCE_DIR}/kernel/gfx/fonts.txt"
+            ${FOREVER95_FONT_SOURCES}
+    COMMENT "Converting the fonts"
     VERBATIM)
 add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
 

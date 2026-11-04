@@ -91,7 +91,7 @@ static int32_t margin(const GuiWindow *window)
 
 static int32_t character_x(const GuiWindow *window, uint32_t index)
 {
-    return margin(window) + (int32_t) (index * gfx_font_system()->width);
+    return margin(window) + (int32_t) (index * gfx_font_system()->maximum_width);
 }
 
 static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
@@ -460,7 +460,7 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
 static uint32_t on_button_down(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
 {
     int32_t x = (int16_t) (lparam & 0xFFFFU);
-    int32_t width = (int32_t) gfx_font_system()->width;
+    int32_t width = (int32_t) gfx_font_system()->maximum_width;
 
     if (!focused(hwnd)) {
         user32_set_focus(call, hwnd);
