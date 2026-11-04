@@ -1,0 +1,14 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q49CCB's pictures, all made by HOST/MKART.PY: the 16x16 image strip and its
+ * mask for the image lists, the toolbar strip TB_ADDBITMAP loads by number,
+ * and the icon whose 16x16 image ImageList_ReplaceIcon adds.
+ */
+
+Q49B BITMAP "SRC\\PROBE\\CC16.BMP"
+Q49M BITMAP "SRC\\PROBE\\CCMASK.BMP"
+491 BITMAP "SRC\\PROBE\\CCTB.BMP"
+Q49I ICON "SRC\\PROBE\\CCI.ICO"
