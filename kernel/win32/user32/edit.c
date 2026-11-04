@@ -86,26 +86,20 @@ static bool focused(uint32_t hwnd)
 
 /*
  * Where the text goes, in the client's coordinates: one line of the box's
- * font, as Wine places it. A box with a border of either kind keeps a pixel
- * clear across, and one down if its client has room for a line and a pixel
- * each side (Q16EDIT, a client edge alone: the caret at 1,1); one without
- * starts at its corner, as a combo box's edit does (Q33COMBO, cd_drop).
+ * font, inside what its border keeps clear (user32_edit_inset; Q16EDIT, a
+ * client edge alone: the caret at 1,1; Q35FONT erc, a border drawn inside:
+ * 2,2,78,18 in 80x22, and 2,0,78,20 once the line is 20 high); a box with
+ * neither starts at its corner, as a combo box's edit does (Q33COMBO,
+ * cd_drop).
  */
-/* From Wine's EDIT_SetRectNP (user32/edit.c), changed November 2026. */
 static RECT format_rect(const GuiWindow *window, const GfxFace *face)
 {
     int32_t width = window->client.right - window->client.left;
     int32_t height = window->client.bottom - window->client.top;
     int32_t line = gfx_face_height(face);
-    RECT rect = {0, 0, width, height};
+    RECT inset = user32_edit_inset(window, line);
+    RECT rect = {inset.left, inset.top, width - inset.right, height};
 
-    if ((window->style & WS_BORDER) != 0 || (window->ex_style & WS_EX_CLIENTEDGE) != 0) {
-        rect.left++;
-        rect.right--;
-        if (height >= line + 2) {
-            rect.top++;
-        }
-    }
     rect.bottom = rect.top + line < height ? rect.top + line : height;
 
     return rect;
@@ -188,6 +182,7 @@ static void draw_runs(uint32_t hwnd, uint32_t hdc, GfxColor fill, bool whole)
     user32_draw_begin(&visible);
     if (whole) {
         gui_paint_fill(surface, &visible, window->client, fill);
+        user32_edit_draw_border(surface, &visible, window);
         gui_paint_text(surface, &visible, x, y, &face, window->title, length, dc->text_color, NULL);
     }
     if (selection_shows(hwnd, window)) {
@@ -856,9 +851,77 @@ static uint32_t on_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t lpa
 /* The box whose next character is eaten, a key pressed meanwhile undoing that. */
 static uint32_t eating;
 
+/*
+ * A box made with WS_BORDER and no client edge draws its border itself, a
+ * line of the window frame's colour round its client, and its window loses
+ * the style before its frame is reckoned, so its client is all of it, as
+ * Windows 95's EDIT does (Q26RBTN, create: both bordered boxes' first
+ * WM_SIZE is their whole 160x22 and 180x110).
+ */
+static void take_border(uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (window->style & WS_BORDER) == 0 ||
+        (window->ex_style & WS_EX_CLIENTEDGE) != 0) {
+        return;
+    }
+
+    window->style &= ~WS_BORDER;
+    window->edit_border = true;
+    window->client = user32_client_of(window, window->window);
+}
+
+void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window)
+{
+    if (window->edit_border) {
+        RECT client = window->client;
+        GfxColor frame = gui_system_color(GUI_COLOR_WINDOWFRAME);
+        RECT sides[4] = {
+            {client.left, client.top, client.right, client.top + 1},
+            {client.left, client.bottom - 1, client.right, client.bottom},
+            {client.left, client.top, client.left + 1, client.bottom},
+            {client.right - 1, client.top, client.right, client.bottom},
+        };
+
+        for (uint32_t side = 0; side < 4; side++) {
+            gui_paint_fill(surface, visible, sides[side], frame);
+        }
+    }
+}
+
+/* From Wine's EDIT_SetRectNP (user32/edit.c), changed November 2026. */
+RECT user32_edit_inset(const GuiWindow *window, int32_t line_height)
+{
+    int32_t height = window->client.bottom - window->client.top;
+    RECT inset = {0, 0, 0, 0};
+
+    if (window->edit_border) {
+        inset.left = 2;
+        inset.right = 2;
+        if (height >= line_height + 4) {
+            inset.top = 2;
+            inset.bottom = 2;
+        }
+    } else if ((window->style & WS_BORDER) != 0 || (window->ex_style & WS_EX_CLIENTEDGE) != 0) {
+        inset.left = 1;
+        inset.right = 1;
+        if (height >= line_height + 2) {
+            inset.top = 1;
+            inset.bottom = 1;
+        }
+    }
+
+    return inset;
+}
+
 uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
+    if (message == WM_NCCREATE) {
+        take_border(hwnd);
+    }
+
     const GuiWindow *window = user32_window(hwnd);
 
     if (window != NULL && (window->style & ES_MULTILINE) != 0) {

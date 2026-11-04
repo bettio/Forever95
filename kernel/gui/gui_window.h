@@ -161,6 +161,11 @@ typedef struct GuiWindow
     bool edit_typing;
     /* EM_LIMITTEXT's limit on a single-line box's characters, 0 while none was set. */
     uint32_t edit_limit;
+    /*
+     * An EDIT made with WS_BORDER and no client edge, which drew its border
+     * inside its client and took the style off its window.
+     */
+    bool edit_border;
     /* GWL_USERDATA: whatever the program keeps there. */
     uint32_t user_data;
     /*

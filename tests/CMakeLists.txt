@@ -5244,15 +5244,14 @@ if(FOREVER95_GUI)
         SKIP "\\|px\\|" "\\|pxq\\|" "\\|popup\\|f=edit\\|w=null\\|"
         ALSO_CPU 486)
 
-    # The right and middle buttons and context menus (Q26RBTN). Windows 95's
-    # EDIT draws a WS_BORDER itself, inside its client, where this one has a
-    # frame, so its bordered boxes' clients start a pixel further in here:
-    # their creation and first paint are left out, and the points measured from
-    # inside them are moved by that pixel. Also left out: the probe's watchdog
-    # and the loops' first idle; the caret's timer; what a box's context menu
-    # repaints as it closes, which follows Windows 95's saved bits; and the
-    # menus' pixel rows, which follow the font. Menu handles are Windows 95's
-    # own there, and EM_GETSEL's pointers are on the probe's stack.
+    # The right and middle buttons and context menus (Q26RBTN). Left out: the
+    # colours the multi-line box asks for as it is first shown, which Windows
+    # 95's asks for while it erases and this one while it paints; the probe's
+    # watchdog and the loops' first idle; the caret's timer; what a box's
+    # context menu repaints as it closes, which follows Windows 95's saved
+    # bits; and the menus' pixel rows, which follow the font. Menu handles are
+    # Windows 95's own there, and EM_GETSEL's pointers are on the probe's
+    # stack.
     forever95_add_w95t_test(Q26RBTN
         "699d391e7538d3f726f611a138021f5642dfa639b324404926a88d833166c39a"
         UNINDEX
@@ -5262,16 +5261,11 @@ if(FOREVER95_GUI)
                 "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEE4|l=0x0055FEE8"
                 "w=0x0063F790|l=0x0063F794" "w=0x0055FE9C|l=0x0055FEA0"
                 "w=0x0063F78C|l=0x0063F790" "w=0x0055FE9C|l=0x0055FEA0"
-                "pt=166,95" "pt=165,94" "pt=94,84" "pt=95,85" "pt=50,21" "pt=51,22"
-                "pt=114,198" "pt=115,199" "pt=114,193" "pt=115,194" "pt=70,130" "pt=71,131"
-                "l=0x0054005E" "l=0x0055005F" "l=0x00C10072" "l=0x00C20073"
-                "x=94|y=84|wx=40|wy=11" "x=95|y=85|wx=41|wy=12"
-                "x=114|y=193|wx=60|wy=80" "x=115|y=194|wx=61|wy=81"
                 "caption_r|S|INITMENU|a|w=0x00000080" "caption_r|S|INITMENU|a|w=0x00002009"
                 "w=0x00000084|l=0xFFFF0000" "w=0x0000200D|l=0xFFFF0000"
                 "keys_a|S|INITMENU|a|w=0x00000080" "keys_a|S|INITMENU|a|w=0x00002011"
                 "w=0x20900000|l=0x00000080" "w=0x20900000|l=0x00002011"
-        SKIP "\\|(create|show)\\|" "\\|watchdog\\|"
+        SKIP "\\|show\\|[0-9]+\\|[SR]\\|CTLCOLOREDIT\\|" "\\|watchdog\\|"
              "\\|idle\\|to=a\\|n=1\\|kind=2\\|l=null$" "\\|0118\\|" "\\|px\\|" "\\|pxq\\|"
              "\\|(edit_[a-z]+|memo_[a-z]+|empty_setup|memo_setup)\\|[0-9]+\\|[SRGD]\\|(NCPAINT|ERASEBKGND|PAINT|CTLCOLOREDIT|GETTEXT)\\|"
         TIMEOUT 120
@@ -5563,9 +5557,7 @@ if(FOREVER95_GUI)
     # comes out as the face the mapper chose instead, so its lines go on both
     # sides; they carry no face, so they are told apart by their boxes. Until
     # the window system draws in Windows 95's faces: the dialogs' fonts, the
-    # icon title font and the caption's and menu bar's ink. EM_GETRECT's
-    # rectangle is replaced: Windows 95's EDIT reckons it from a border it
-    # draws inside its client, where this one's border is a frame.
+    # icon title font and the caption's and menu bar's ink.
     set(q35font_skip
         "\\|env2?\\|"
         "\\|(tm|ext)\\|f=(7|8|9),"
@@ -5617,8 +5609,6 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q35FONT
         "adc40768ffd5083257a00f86ac7fb1c08e75647c25de8432b7c3320f8c077e88"
         SKIP ${q35font_skip}
-        REPLACE "erc=2,2,78,18" "erc=1,1,77,17" "erc=2,2,78,15" "erc=1,1,77,14"
-                "erc=2,0,78,20" "erc=1,0,77,20"
         TIMEOUT 120
         ALSO_CPU 486)
 

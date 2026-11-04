@@ -507,6 +507,18 @@ void user32_draw_focus_rect(const GuiDc *dc, RECT area);
  */
 GfxFace user32_font_face(uint32_t font);
 
+/**
+ * @brief What an EDIT's border keeps clear of its client, each side, as Wine's
+ *        edit control has it: a border it draws itself two pixels across and
+ *        two down when its client is four taller than a line; a client edge
+ *        one across, and one down when two taller
+ */
+RECT user32_edit_inset(const GuiWindow *window, int32_t line_height);
+
+/** @brief The border an EDIT made with WS_BORDER draws round its client */
+void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible,
+                             const GuiWindow *window);
+
 /** @brief The face a window draws its text in: the font WM_SETFONT gave it, or the System font */
 GfxFace user32_window_face(const GuiWindow *window);
 

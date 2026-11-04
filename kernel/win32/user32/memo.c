@@ -196,21 +196,30 @@ static int32_t line_height(const Memo *memo)
                                                                  : MEMO_LINE_HEIGHT;
 }
 
-/* The format rect, in the client's coordinates. */
+/* The format rect, in the client's coordinates: whole lines inside what the border keeps clear. */
 static RECT format_rect(const GuiWindow *window, const Memo *memo)
 {
     int32_t width = window->client.right - window->client.left;
     int32_t height = window->client.bottom - window->client.top;
-    int32_t lines = (height - 2 * MEMO_MARGIN) / line_height(memo);
+    RECT inset = user32_edit_inset(window, line_height(memo));
+
+    /* With no border of either kind, a pixel is kept clear all round (PROVISIONAL: never measured).
+     */
+    if (!window->edit_border && (window->style & WS_BORDER) == 0 &&
+        (window->ex_style & WS_EX_CLIENTEDGE) == 0) {
+        inset = (RECT) {MEMO_MARGIN, MEMO_MARGIN, MEMO_MARGIN, MEMO_MARGIN};
+    }
+
+    int32_t lines = (height - inset.top - inset.bottom) / line_height(memo);
     RECT rect;
 
     if (lines < 1) {
         lines = 1;
     }
-    rect.left = MEMO_MARGIN;
-    rect.top = MEMO_MARGIN;
-    rect.right = width - MEMO_MARGIN;
-    rect.bottom = MEMO_MARGIN + lines * line_height(memo);
+    rect.left = inset.left;
+    rect.top = inset.top;
+    rect.right = width - inset.right;
+    rect.bottom = inset.top + lines * line_height(memo);
 
     return rect;
 }
@@ -407,6 +416,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
 
     user32_draw_begin(&visible);
     gui_paint_fill(surface, &visible, window->client, fill);
+    user32_edit_draw_border(surface, &visible, window);
     if (gui_text_line_at(&memo->text, &layout, memo->first_line, &line) == memo->first_line) {
         for (uint32_t row = 0; row < shown; row++) {
             draw_line(surface, &lines, memo, &layout, &line, screen.left - memo->x_offset,
@@ -1772,9 +1782,11 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_scroll_caret(call, hwnd);
     case EM_LINESCROLL:
         return on_line_scroll(call, hwnd, (int32_t) wparam, (int32_t) lparam);
+    /* Answered with 1, as Windows 95's multi-line EDIT does (Q26RBTN, create). */
     case WM_SIZE:
         on_size(hwnd);
-        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
+        (void) user32_def_window_proc(call, hwnd, message, wparam, lparam);
+        return 1;
     case EM_REPLACESEL:
         return on_replace_selection(call, hwnd, wparam, lparam);
     case EM_UNDO:
