@@ -1,0 +1,11 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q51CCD's image strips for its list and tree views: HOST/MKART.PY's CC16 and
+ * CC32, eight shapes each on a light magenta key.
+ */
+
+Q51S BITMAP "SRC\\PROBE\\CC16.BMP"
+Q51L BITMAP "SRC\\PROBE\\CC32.BMP"
