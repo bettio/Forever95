@@ -47,8 +47,12 @@ static void put_run(GfxSurface *surface, const GfxRect *clip, int32_t left, int3
 void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
                    int32_t y1, GfxColor color)
 {
+    /*
+     * A line to the point it starts from draws nothing: the point drawn to
+     * is left out, and it is the only one (Q14GDI and Q52BMP2 at 24 bits; the
+     * old 8-bit screen lit it).
+     */
     if (x0 == x1 && y0 == y1) {
-        put_run(surface, clip, x0, x0, y0, color);
         return;
     }
 

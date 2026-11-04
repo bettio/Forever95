@@ -5120,13 +5120,12 @@ if(FOREVER95_GUI)
     # The probe's own drawing read back with GetPixel: every figure's pixels
     # and every object call's answer, held line for line. The figures whose
     # pixels are PROVISIONAL (ADR-092) are left out on both sides: a wide
-    # diagonal, the 3x3 ellipse and the ellipses the fit draws a pixel narrower
-    # on a few rows, DKGRAY_BRUSH, dithered at the reference machine's 8 bpp,
+    # diagonal and the ellipses the fit draws a pixel narrower on a few rows,
     # and text, which is drawn in another font here.
     forever95_add_w95t_test(Q14GDI
         "4a7c4895dcaf3711849b08e2b71ac20f13a77cad281bc5de8ab157277b426ece"
         SKIP "\\|mouse\\|"
-             "\\|px\\|fig=(w3_d|e_3|e_18x8|e_8x18|e_20|e_w2|e_w3|r_dkgray|t_opaque|t_transp|g03_ellipse)\\|"
+             "\\|px\\|fig=(w3_d|e_18x8|e_8x18|e_20|e_w2|e_w3|t_opaque|t_transp|g03_ellipse)\\|"
         TIMEOUT 60)
 
     # The probe's own drags, caption buttons and Alt+F4 with mouse_event and

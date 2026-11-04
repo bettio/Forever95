@@ -42,7 +42,7 @@ typedef struct GfxShapeStyle
  * @brief A one-pixel line from (x0, y0) up to, but not including, (x1, y1)
  *
  * The pixels are the same whichever end the line is drawn from; a line of
- * no length sets its one pixel.
+ * no length draws nothing.
  */
 void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
                    int32_t y1, GfxColor color);

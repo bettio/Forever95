@@ -134,12 +134,11 @@ static const Figure figures[] = {
 
 /*
  * PROVISIONAL (ADR-092): not reproduced. Windows 95's wide diagonal is
- * wider, its 3x3 ellipse lacks its bottom pixel, and the fitted ellipse is a
- * pixel narrower on a few rows of these. DKGRAY is dithered at 8 bpp, and
- * text is drawn in another font.
+ * wider, and the fitted ellipse is a pixel narrower on a few rows of these.
+ * Text is drawn in another font.
  */
 static const char *const provisional[] = {
-    "w3_d", "e_3", "e_18x8", "e_8x18", "e_20", "e_w2", "e_w3", "r_dkgray", "t_opaque", "t_transp",
+    "w3_d", "e_18x8", "e_8x18", "e_20", "e_w2", "e_w3", "t_opaque", "t_transp",
 };
 
 #define FIGURES (sizeof(figures) / sizeof(figures[0]))

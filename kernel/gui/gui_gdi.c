@@ -33,7 +33,7 @@ static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
      .visible = true,
      .width = 0,
      .color = GFX_RGB(0x80, 0x80, 0x80)},
-    /* Dithered on the reference machine's 256 colours; solid here. */
+    /* Solid, as at 24 bits (Q14GDI, r_dkgray); the old 256-colour screen dithered it. */
     {.handle = GUI_STOCK_HANDLE(GUI_STOCK_DKGRAY_BRUSH),
      .kind = GuiGdiBrush,
      .visible = true,
