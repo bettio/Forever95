@@ -550,7 +550,10 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
      * foreground where it is: nothing is raised or told it moved, and
      * WM_NCACTIVATE redraws its caption (Q09EXPOS, destroy_b and hide_b).
      * Only something shown still above it, a combo box's dropped list,
-     * brings the moves back (Q33COMBO, destroy).
+     * brings the moves back (Q33COMBO, destroy). What follows was measured
+     * with the old reference screen's taskbar above every window; the
+     * true-colour traces reach only the raise itself, so the owned branch,
+     * the repaint and the message box's owner are PROVISIONAL now.
      */
     if (taking == NULL || others_above(taking) == 0) {
         gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
