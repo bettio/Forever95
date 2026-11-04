@@ -1,0 +1,38 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q50CCC's image strip for its tab controls (HOST/MKART.PY's CC16: eight
+ * 16x16 images on light magenta) and its property sheet's two pages. Paths
+ * are relative to C:\W95T, where the guest's RC runs. No header is included,
+ * so styles are numbers; CONTROL adds WS_CHILD | WS_VISIBLE, and FONT adds
+ * DS_SETFONT.
+ *
+ * Both pages are WS_CHILD | WS_DISABLED | WS_CAPTION, as a page template is
+ * written; the caption becomes the tab's text. Q50P1 holds what RC's EDITTEXT
+ * and CHECKBOX make (an edit with ES_AUTOHSCROLL, a border and a tab stop; a
+ * check box with a tab stop), Q50P2 what LTEXT and two AUTORADIOBUTTONs make,
+ * the first radio button starting a group.
+ */
+
+Q50B BITMAP "SRC\\PROBE\\CC16.BMP"
+
+Q50P1 DIALOG 0, 0, 180, 100
+STYLE 0x48C00000
+CAPTION "Alpha"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 501, "Edit", 0x00810080, 10, 10, 100, 14
+    CONTROL "&Check", 502, "Button", 0x00010002, 10, 32, 80, 10
+END
+
+Q50P2 DIALOG 0, 0, 180, 100
+STYLE 0x48C00000
+CAPTION "Beta"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "Text", 503, "Static", 0x00020000, 10, 10, 80, 8
+    CONTROL "&First", 504, "Button", 0x00030009, 10, 24, 60, 10
+    CONTROL "&Second", 505, "Button", 0x00000009, 10, 38, 60, 10
+END
