@@ -96,6 +96,7 @@ void test_gui_edge(void);
 void test_gui_frame(void);
 void test_gui_metrics(void);
 void test_gui_region(void);
+void test_gui_rgn(void);
 void test_gui_input(void);
 void test_gui_keyboard(void);
 void test_gui_gdi(void);

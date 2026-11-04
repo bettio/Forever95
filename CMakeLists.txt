@@ -270,6 +270,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_paint.c
         kernel/gui/gui_queue.c
         kernel/gui/gui_region.c
+        kernel/gui/gui_rgn.c
         kernel/gui/gui_resource.c
         kernel/gui/gui_scrollbar.c
         kernel/gui/gui_window.c
