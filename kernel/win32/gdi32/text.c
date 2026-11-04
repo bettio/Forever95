@@ -121,8 +121,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
         return;
     }
     if (rect != NULL && (options & ETO_OPAQUE) != 0) {
-        RECT fill = {dc->origin_x + rect->left, dc->origin_y + rect->top,
-                     dc->origin_x + rect->right, dc->origin_y + rect->bottom};
+        RECT fill = gui_dc_screen_rect(dc, *rect);
 
         if (user32_dc_visible(dc, gui_rect_intersect(limit, fill), &visible)) {
             user32_dc_begin(dc, &visible);
@@ -131,8 +130,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
         }
     }
     if (rect != NULL && (options & ETO_CLIPPED) != 0) {
-        RECT within = {dc->origin_x + rect->left, dc->origin_y + rect->top,
-                       dc->origin_x + rect->right, dc->origin_y + rect->bottom};
+        RECT within = gui_dc_screen_rect(dc, *rect);
 
         limit = gui_rect_intersect(limit, within);
     }
@@ -141,8 +139,8 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
             dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
 
         user32_dc_begin(dc, &visible);
-        gui_paint_text_face(surface, &visible, dc->origin_x + x, dc->origin_y + y, &face, text,
-                            length, dx, dc->text_color, background);
+        gui_paint_text_face(surface, &visible, gui_dc_screen_x(dc, x), gui_dc_screen_y(dc, y),
+                            &face, text, length, dx, dc->text_color, background);
         user32_dc_end(dc, &visible);
     }
 }

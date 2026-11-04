@@ -569,8 +569,8 @@ static bool source_of(const GuiCall *call, DWORD hdc, int32_t x, int32_t y, Orig
     if (dc == NULL || !origin_open(dc, out)) {
         return false;
     }
-    *x_out = dc->origin_x + x;
-    *y_out = dc->origin_y + y;
+    *x_out = gui_dc_screen_x(dc, x);
+    *y_out = gui_dc_screen_y(dc, y);
 
     return true;
 }
@@ -591,7 +591,8 @@ BOOL WINAPI g32_BitBlt(DWORD hdcDest, LONG nXDest, LONG nYDest, LONG nWidth, LON
 
     if (dc != NULL &&
         (!reads || source_of(&call, hdcSrc, nXSrc, nYSrc, &source, &source_x, &source_y))) {
-        GfxRect rect = normalized(dc->origin_x + nXDest, dc->origin_y + nYDest, nWidth, nHeight);
+        GfxRect rect =
+            normalized(gui_dc_screen_x(dc, nXDest), gui_dc_screen_y(dc, nYDest), nWidth, nHeight);
 
         /* A negative extent moves the source corner with the destination's (PROVISIONAL). */
         source_x += nWidth < 0 ? nWidth : 0;
@@ -622,9 +623,9 @@ BOOL WINAPI g32_StretchBlt(DWORD hdcDest, LONG nXOriginDest, LONG nYOriginDest, 
 
     if (dc != NULL && (!reads || source_of(&call, hdcSrc, nXOriginSrc, nYOriginSrc, &source,
                                            &source_x, &source_y))) {
-        stretch(dc, dc->origin_x + nXOriginDest, dc->origin_y + nYOriginDest, nWidthDest,
-                nHeightDest, reads ? &source : NULL, source_x, source_y, nWidthSrc, nHeightSrc,
-                dwRop);
+        stretch(dc, gui_dc_screen_x(dc, nXOriginDest), gui_dc_screen_y(dc, nYOriginDest),
+                nWidthDest, nHeightDest, reads ? &source : NULL, source_x, source_y, nWidthSrc,
+                nHeightSrc, dwRop);
         done = TRUE;
     }
 
@@ -644,8 +645,9 @@ BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nH
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && !gfx_rop3_uses_source(rop_index(dwRop))) {
-        blit(dc, normalized(dc->origin_x + nXLeft, dc->origin_y + nYLeft, nWidth, nHeight), NULL, 0,
-             0, dwRop);
+        blit(dc,
+             normalized(gui_dc_screen_x(dc, nXLeft), gui_dc_screen_y(dc, nYLeft), nWidth, nHeight),
+             NULL, 0, 0, dwRop);
         done = TRUE;
     }
 
@@ -709,8 +711,8 @@ DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor)
     GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
 
     if (surface != NULL) {
-        int32_t x = dc->origin_x + X;
-        int32_t y = dc->origin_y + Y;
+        int32_t x = gui_dc_screen_x(dc, X);
+        int32_t y = gui_dc_screen_y(dc, Y);
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 
@@ -1186,9 +1188,9 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
         uint32_t last_row = dib_row_of(&dib, last_scan < dib.height ? last_scan : dib.height - 1U);
         int32_t held_top = (int32_t) (first_row < last_row ? first_row : last_row);
         int32_t held_bottom = (int32_t) (first_row > last_row ? first_row : last_row) + 1;
-        GfxRect rect = gfx_rect(dc->origin_x + XDest, dc->origin_y + YDest,
-                                dc->origin_x + XDest + (int32_t) dwWidth,
-                                dc->origin_y + YDest + (int32_t) dwHeight);
+        GfxRect rect = gfx_rect(gui_dc_screen_x(dc, XDest), gui_dc_screen_y(dc, YDest),
+                                gui_dc_screen_x(dc, XDest) + (int32_t) dwWidth,
+                                gui_dc_screen_y(dc, YDest) + (int32_t) dwHeight);
 
         /* Only the rows the bits hold are drawn. */
         if (top < held_top) {
@@ -1236,8 +1238,8 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
         source.screen = false;
         source.mono = false;
         source.key = 0;
-        stretch(dc, dc->origin_x + XDest, dc->origin_y + YDest, nDestWidth, nDestHeight, &source,
-                XSrc, dib_top(&dib, YSrc, nSrcHeight), nSrcWidth, nSrcHeight, dwRop);
+        stretch(dc, gui_dc_screen_x(dc, XDest), gui_dc_screen_y(dc, YDest), nDestWidth, nDestHeight,
+                &source, XSrc, dib_top(&dib, YSrc, nSrcHeight), nSrcWidth, nSrcHeight, dwRop);
         user32_scratch_release(range);
         lines = nSrcHeight;
     }

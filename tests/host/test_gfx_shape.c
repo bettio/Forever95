@@ -254,13 +254,13 @@ static GfxColor brush_color(brush_t brush)
 static void draw(const Figure *figure)
 {
     GfxShapeStyle style = {figure->pen, BLACK, figure->brush != BRUSH_NONE,
-                           brush_color(figure->brush)};
+                           brush_color(figure->brush), GFX_MIX_COPYPEN};
     GfxRect box = gfx_rect(figure->left, figure->top, figure->right, figure->bottom);
 
     switch (figure->shape) {
     case ShapeLine:
         gfx_draw_wide_line(&surface, NULL, box.left, box.top, box.right, box.bottom, figure->pen,
-                           BLACK);
+                           BLACK, GFX_MIX_COPYPEN);
         break;
     case ShapeRect:
         gfx_draw_rectangle(&surface, NULL, box, &style);
@@ -319,8 +319,10 @@ static void test_cross(void)
 {
     host_expect("the cross is in the trace", expected_of("g01_cross", CLIENT_WIDTH, CLIENT_HEIGHT));
     clear(CLIENT_WIDTH, CLIENT_HEIGHT);
-    gfx_draw_line(&surface, NULL, 20, 20, CLIENT_WIDTH - 20, CLIENT_HEIGHT - 20, BLACK);
-    gfx_draw_line(&surface, NULL, CLIENT_WIDTH - 20, 20, 20, CLIENT_HEIGHT - 20, BLACK);
+    gfx_draw_line(&surface, NULL, 20, 20, CLIENT_WIDTH - 20, CLIENT_HEIGHT - 20, BLACK,
+                  GFX_MIX_COPYPEN);
+    gfx_draw_line(&surface, NULL, CLIENT_WIDTH - 20, 20, 20, CLIENT_HEIGHT - 20, BLACK,
+                  GFX_MIX_COPYPEN);
     host_expect_u32("G01LINE's cross: rows unlike Windows 95's",
                     rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT), 0);
 }
@@ -332,7 +334,7 @@ static void test_cross(void)
  */
 static void test_large_ellipse(void)
 {
-    GfxShapeStyle style = {1, BLACK, true, WHITE};
+    GfxShapeStyle style = {1, BLACK, true, WHITE, GFX_MIX_COPYPEN};
 
     host_expect("the ellipse is in the trace",
                 expected_of("g03_ellipse", CLIENT_WIDTH, CLIENT_HEIGHT));
@@ -347,11 +349,11 @@ static void test_large_ellipse(void)
 static void test_clip(void)
 {
     GfxRect left_half = gfx_rect(0, 0, CELL / 2, CELL);
-    GfxShapeStyle style = {3, BLACK, true, BLACK};
+    GfxShapeStyle style = {3, BLACK, true, BLACK, GFX_MIX_COPYPEN};
 
     clear(CELL, CELL);
-    gfx_draw_line(&surface, &left_half, 0, 0, CELL, CELL, BLACK);
-    gfx_draw_wide_line(&surface, &left_half, 0, 12, CELL, 12, 3, BLACK);
+    gfx_draw_line(&surface, &left_half, 0, 0, CELL, CELL, BLACK, GFX_MIX_COPYPEN);
+    gfx_draw_wide_line(&surface, &left_half, 0, 12, CELL, 12, 3, BLACK, GFX_MIX_COPYPEN);
     gfx_draw_rectangle(&surface, &left_half, gfx_rect(2, 2, 22, 22), &style);
     gfx_draw_ellipse(&surface, &left_half, gfx_rect(0, 0, CELL, CELL), &style);
 
@@ -365,6 +367,94 @@ static void test_clip(void)
     host_expect("nothing is drawn outside the clip", clean);
 }
 
+/*
+ * SetROP2's sixteen mixes, each written out as the SDK defines it rather
+ * than from the bit numbering gfx_mix_rect uses.
+ */
+static uint32_t mixed(uint32_t mix, uint32_t pen, uint32_t destination)
+{
+    switch (mix) {
+    case 1:
+        return 0;
+    case 2:
+        return ~(pen | destination);
+    case 3:
+        return ~pen & destination;
+    case 4:
+        return ~pen;
+    case 5:
+        return pen & ~destination;
+    case 6:
+        return ~destination;
+    case 7:
+        return pen ^ destination;
+    case 8:
+        return ~(pen & destination);
+    case 9:
+        return pen & destination;
+    case 10:
+        return ~(pen ^ destination);
+    case 11:
+        return destination;
+    case 12:
+        return ~pen | destination;
+    case 13:
+        return pen;
+    case 14:
+        return pen | ~destination;
+    case 15:
+        return pen | destination;
+    default:
+        return 0xFFFFFFFFU;
+    }
+}
+
+static void test_mixes(void)
+{
+    GfxColor pen = GFX_RGB(0x0F, 0xF0, 0x33);
+    GfxColor destination = GFX_RGB(0x55, 0x3C, 0xC3);
+    bool every = true;
+
+    for (uint32_t mix = 1; mix <= 16; mix++) {
+        clear(2, 1);
+        gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 2, 1), destination);
+        gfx_mix_rect(&surface, NULL, gfx_rect(0, 0, 1, 1), pen, mix);
+
+        uint32_t want = mixed(mix, pen, destination) & 0x00FFFFFFU;
+
+        every = every && gfx_surface_read(&surface, 0, 0) == want &&
+                gfx_surface_read(&surface, 1, 0) == destination;
+    }
+    host_expect("the sixteen mixes as the SDK defines them, beside the rectangle untouched", every);
+}
+
+/* With R2_XORPEN every pixel a shape covers is mixed once, so drawing it twice undoes it. */
+static void test_xor_twice(void)
+{
+    GfxShapeStyle style = {1, GFX_RGB(0xFF, 0x00, 0xFF), true, GFX_RGB(0x00, 0xFF, 0x00), 7};
+    bool undone = true;
+
+    clear(CELL, CELL);
+    for (uint32_t round = 0; round < 2; round++) {
+        gfx_draw_rectangle(&surface, NULL, gfx_rect(2, 3, 20, 17), &style);
+        gfx_draw_ellipse(&surface, NULL, gfx_rect(4, 1, 23, 22), &style);
+        gfx_draw_line(&surface, NULL, 1, 22, 22, 2, style.pen, style.mix);
+        gfx_draw_wide_line(&surface, NULL, 3, 12, 21, 12, 3, style.pen, style.mix);
+    }
+    for (int32_t y = 0; y < CELL; y++) {
+        for (int32_t x = 0; x < CELL; x++) {
+            undone = undone && gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == WHITE;
+        }
+    }
+    host_expect("shapes mixed twice with R2_XORPEN leave nothing", undone);
+
+    clear(CELL, CELL);
+    gfx_draw_rectangle(&surface, NULL, gfx_rect(2, 3, 20, 17), &style);
+    host_expect("one R2_XORPEN rectangle shows", gfx_surface_read(&surface, 2, 3) != WHITE &&
+                                                     gfx_surface_read(&surface, 19, 16) != WHITE &&
+                                                     gfx_surface_read(&surface, 2, 9) != WHITE);
+}
+
 void test_gfx_shape(void)
 {
     host_expect("the Q14GDI trace can be read", load_trace());
@@ -376,6 +466,8 @@ void test_gfx_shape(void)
     test_cross();
     test_large_ellipse();
     test_clip();
+    test_mixes();
+    test_xor_twice();
     free(trace);
     trace = NULL;
 }

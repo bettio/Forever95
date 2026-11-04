@@ -31,10 +31,10 @@ static GfxRect to_gfx(RECT rect)
     return gfx_rect(rect.left, rect.top, rect.right, rect.bottom);
 }
 
-/* The DC's pen and brush as the rasterizer wants them. */
+/* The DC's pen, brush and mix as the rasterizer wants them. */
 static GfxShapeStyle style_of(const GuiDc *dc)
 {
-    GfxShapeStyle style = {0, 0, false, 0};
+    GfxShapeStyle style = {0, 0, false, 0, dc->rop2};
     GuiGdiObject object;
     GuiGdiObjects *gdi = &user32_desktop()->gdi;
 
@@ -68,7 +68,8 @@ static void draw(const GuiDc *dc, const Shape *shape)
         switch (shape->kind) {
         case ShapeLine:
             gfx_draw_wide_line(surface, &limit, shape->box.left, shape->box.top, shape->box.right,
-                               shape->box.bottom, shape->style.pen_width, shape->style.pen);
+                               shape->box.bottom, shape->style.pen_width, shape->style.pen,
+                               shape->style.mix);
             break;
         case ShapeRectangle:
             gfx_draw_rectangle(surface, &limit, shape->box, &shape->style);
@@ -93,8 +94,9 @@ BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd)
 
     if (dc != NULL) {
         Shape shape = {ShapeLine,
-                       gfx_rect(dc->origin_x + dc->position_x, dc->origin_y + dc->position_y,
-                                dc->origin_x + nXEnd, dc->origin_y + nYEnd),
+                       gfx_rect(gui_dc_screen_x(dc, dc->position_x),
+                                gui_dc_screen_y(dc, dc->position_y), gui_dc_screen_x(dc, nXEnd),
+                                gui_dc_screen_y(dc, nYEnd)),
                        style_of(dc)};
 
         if (shape.style.pen_width != 0) {
@@ -121,8 +123,8 @@ static BOOL draw_box(shape_kind_t kind, DWORD hdc, LONG left, LONG top, LONG rig
 
     if (dc != NULL) {
         Shape shape = {kind,
-                       gfx_rect(dc->origin_x + left, dc->origin_y + top, dc->origin_x + right,
-                                dc->origin_y + bottom),
+                       gfx_rect(gui_dc_screen_x(dc, left), gui_dc_screen_y(dc, top),
+                                gui_dc_screen_x(dc, right), gui_dc_screen_y(dc, bottom)),
                        style_of(dc)};
 
         draw(dc, &shape);
@@ -160,8 +162,8 @@ DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
     GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
 
     if (surface != NULL) {
-        int32_t x = dc->origin_x + nXPos;
-        int32_t y = dc->origin_y + nYPos;
+        int32_t x = gui_dc_screen_x(dc, nXPos);
+        int32_t y = gui_dc_screen_y(dc, nYPos);
         RECT point = {x, y, x + 1, y + 1};
         GuiRegion visible;
 

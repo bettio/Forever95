@@ -63,6 +63,51 @@ void gfx_fill_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxCo
     }
 }
 
+void gfx_mix_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color,
+                  uint32_t mix)
+{
+    if (mix == 0 || mix == GFX_MIX_COPYPEN) {
+        gfx_fill_rect(surface, clip, rect, color);
+        return;
+    }
+
+    GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+    if (clip != NULL) {
+        area = gfx_rect_intersect(area, *clip);
+    }
+
+    if (gfx_rect_is_empty(area)) {
+        return;
+    }
+
+    uint32_t pen = gfx_surface_pack(surface, color);
+    uint32_t channels = gfx_surface_pack(surface, GFX_RGB(0xFF, 0xFF, 0xFF));
+    uint32_t table = mix - 1U;
+    uint32_t span = (uint32_t) (area.right - area.left);
+
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y) + area.left;
+        for (uint32_t x = 0; x < span; x++) {
+            uint32_t destination = row[x];
+            uint32_t mixed = 0;
+
+            if ((table & 1U) != 0) {
+                mixed |= ~pen & ~destination;
+            }
+            if ((table & 2U) != 0) {
+                mixed |= ~pen & destination;
+            }
+            if ((table & 4U) != 0) {
+                mixed |= pen & ~destination;
+            }
+            if ((table & 8U) != 0) {
+                mixed |= pen & destination;
+            }
+            row[x] = (mixed & channels) | (destination & ~channels);
+        }
+    }
+}
+
 void gfx_draw_hline(GfxSurface *surface, const GfxRect *clip, int32_t left, int32_t right,
                     int32_t y, GfxColor color)
 {

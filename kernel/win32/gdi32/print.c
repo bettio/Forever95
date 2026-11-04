@@ -90,9 +90,9 @@ LONG WINAPI g32_GetTextCharset(DWORD hdc)
 }
 
 /*
- * Every DC draws in MM_TEXT. Another mode can be named, which answers the
- * one in force, but nothing is drawn by it, and the extents of MM_TEXT are
- * one by one whatever is asked (PROVISIONAL).
+ * Every DC draws in MM_TEXT, its two origins aside (state.c). Another mode
+ * can be named, which answers the one in force, but nothing is drawn by it,
+ * and the extents of MM_TEXT are one by one whatever is asked (PROVISIONAL).
  */
 LONG WINAPI g32_SetMapMode(DWORD hdc, LONG fnMapMode)
 {
@@ -142,23 +142,6 @@ BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *
     (void) nYExtent;
 
     return set_extent(hdc, lpSize);
-}
-
-/* MM_TEXT with both origins at 0: a logical point is the device point. */
-BOOL WINAPI g32_LPtoDP(DWORD hdc, POINT *lpPoints, LONG nCount)
-{
-    GuiCall call;
-
-    gui_gateway_enter(&call, GuiOpQuery);
-
-    BOOL converted = gdi32_own_dc(&call, hdc) != NULL && nCount >= 0 &&
-                             process_user_writable(lpPoints, (uint32_t) nCount * sizeof(POINT))
-                         ? TRUE
-                         : FALSE;
-
-    gui_gateway_leave(&call);
-
-    return converted;
 }
 
 /*

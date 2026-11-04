@@ -1,0 +1,197 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "gdi32.h"
+
+#include "gdi32_internal.h"
+#include "gui_dc.h"
+#include "gui_gateway.h"
+#include "process.h"
+#include "user32_internal.h"
+
+/*
+ * A DC's state as a program changes and keeps it: MM_TEXT's two origins,
+ * which every drawing call maps its points through (Q36RGN origin), the mix
+ * lines and shapes are drawn with, and the states SaveDC keeps (Q36RGN
+ * savedc).
+ */
+
+static BOOL put_point(POINT *out, int32_t x, int32_t y)
+{
+    POINT point = {x, y};
+
+    return out == NULL || process_copy_out(out, &point, sizeof(point)) ? TRUE : FALSE;
+}
+
+LONG WINAPI g32_SaveDC(DWORD hdc)
+{
+    GuiCall call;
+    LONG level = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        level = (LONG) gui_dc_save(&user32_desktop()->dcs, dc);
+    }
+
+    gui_gateway_leave(&call);
+
+    return level;
+}
+
+BOOL WINAPI g32_RestoreDC(DWORD hdc, LONG nSavedDC)
+{
+    GuiCall call;
+    BOOL restored = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && gui_dc_restore(&user32_desktop()->dcs, dc, nSavedDC)) {
+        restored = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return restored;
+}
+
+/* The mix before, or 0 for a DC that is not the caller's or a mix out of range (PROVISIONAL). */
+LONG WINAPI g32_SetROP2(DWORD hdc, LONG fnDrawMode)
+{
+    GuiCall call;
+    LONG previous = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && fnDrawMode >= (LONG) GUI_R2_FIRST && fnDrawMode <= (LONG) GUI_R2_LAST) {
+        previous = (LONG) dc->rop2;
+        dc->rop2 = (uint32_t) fnDrawMode;
+    }
+
+    gui_gateway_leave(&call);
+
+    return previous;
+}
+
+LONG WINAPI g32_GetROP2(DWORD hdc)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    LONG mix = dc != NULL ? (LONG) dc->rop2 : 0;
+
+    gui_gateway_leave(&call);
+
+    return mix;
+}
+
+/* The origin before goes to @p lpPoint when there is one. */
+static BOOL set_origin(DWORD hdc, bool window, bool relative, LONG x, LONG y, POINT *lpPoint)
+{
+    GuiCall call;
+    BOOL done = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        int32_t *origin_x = window ? &dc->window_x : &dc->viewport_x;
+        int32_t *origin_y = window ? &dc->window_y : &dc->viewport_y;
+
+        done = put_point(lpPoint, *origin_x, *origin_y);
+        if (done) {
+            *origin_x = relative ? *origin_x + x : x;
+            *origin_y = relative ? *origin_y + y : y;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+BOOL WINAPI g32_SetWindowOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
+{
+    return set_origin(hdc, true, false, X, Y, lpPoint);
+}
+
+BOOL WINAPI g32_OffsetWindowOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint)
+{
+    return set_origin(hdc, true, true, nXOffset, nYOffset, lpPoint);
+}
+
+BOOL WINAPI g32_SetViewportOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
+{
+    return set_origin(hdc, false, false, X, Y, lpPoint);
+}
+
+BOOL WINAPI g32_GetWindowOrgEx(DWORD hdc, POINT *lpPoint)
+{
+    GuiCall call;
+    BOOL done = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && lpPoint != NULL) {
+        done = put_point(lpPoint, dc->window_x, dc->window_y);
+    }
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+/* Every point of the program's array through one direction of MM_TEXT's mapping. */
+static BOOL convert(DWORD hdc, POINT *lpPoints, LONG nCount, bool to_device)
+{
+    GuiCall call;
+    BOOL converted = FALSE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && nCount >= 0 &&
+        process_user_writable(lpPoints, (uint32_t) nCount * sizeof(POINT))) {
+        converted = TRUE;
+        for (LONG index = 0; index < nCount && converted; index++) {
+            POINT point;
+
+            if (!process_copy_in(&point, &lpPoints[index], sizeof(point))) {
+                converted = FALSE;
+                break;
+            }
+            point.x = to_device ? gui_dc_device_x(dc, point.x) : gui_dc_logical_x(dc, point.x);
+            point.y = to_device ? gui_dc_device_y(dc, point.y) : gui_dc_logical_y(dc, point.y);
+            converted = process_copy_out(&lpPoints[index], &point, sizeof(point)) ? TRUE : FALSE;
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return converted;
+}
+
+BOOL WINAPI g32_LPtoDP(DWORD hdc, POINT *lpPoints, LONG nCount)
+{
+    return convert(hdc, lpPoints, nCount, true);
+}
+
+BOOL WINAPI g32_DPtoLP(DWORD hdc, POINT *lpPoints, LONG nCount)
+{
+    return convert(hdc, lpPoints, nCount, false);
+}

@@ -84,8 +84,7 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
         DWORD brush = hbr != 0 ? hbr : dc->brush;
-        RECT area = {dc->origin_x + rect.left, dc->origin_y + rect.top, dc->origin_x + rect.right,
-                     dc->origin_y + rect.bottom};
+        RECT area = gui_dc_screen_rect(dc, rect);
         GfxColor color;
 
         if (patterned(brush)) {
@@ -125,8 +124,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
     GuiRegion visible;
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
-        RECT screen = {dc->origin_x + rect.left, dc->origin_y + rect.top, dc->origin_x + rect.right,
-                       dc->origin_y + rect.bottom};
+        RECT screen = gui_dc_screen_rect(dc, rect);
         RECT moved = screen;
         bool shown =
             surface != NULL && user32_dc_visible(dc, dc->clip, &visible) && visible.count != 0;
@@ -151,8 +149,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
 
         if (moved.left != screen.left || moved.top != screen.top || moved.right != screen.right ||
             moved.bottom != screen.bottom) {
-            RECT back = {moved.left - dc->origin_x, moved.top - dc->origin_y,
-                         moved.right - dc->origin_x, moved.bottom - dc->origin_y};
+            RECT back = gui_dc_logical_rect(dc, moved);
 
             (void) process_copy_out(lprc, &back, sizeof(back));
         }
@@ -409,8 +406,8 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
     }
 
     user32_dc_begin(dc, &visible);
-    paint_laid(surface, &visible, face, laid, dc->origin_x + rect.left, dc->origin_y + rect.top,
-               dc->text_color, background);
+    paint_laid(surface, &visible, face, laid, gui_dc_screen_x(dc, rect.left),
+               gui_dc_screen_y(dc, rect.top), dc->text_color, background);
     user32_dc_end(dc, &visible);
 }
 
@@ -486,8 +483,7 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
         if ((flags & GUI_DT_CALCRECT) != 0) {
             (void) process_copy_out(lpRect, &draw_text_laid.calc, sizeof(draw_text_laid.calc));
         } else {
-            RECT screen = {dc->origin_x + rect.left, dc->origin_y + rect.top,
-                           dc->origin_x + rect.right, dc->origin_y + rect.bottom};
+            RECT screen = gui_dc_screen_rect(dc, rect);
 
             draw_text_lines(dc, &face, &draw_text_laid, rect,
                             (flags & GUI_DT_NOCLIP) != 0 ? dc->clip
@@ -619,8 +615,7 @@ static LONG outline(DWORD hDC, const RECT *lprc, outline_kind_t kind, DWORD hbr)
         kind != OutlineFrame || (hbr > GUI_SYSTEM_COLORS && user32_brush_color(hbr, &color));
 
     if (dc != NULL && brush && process_copy_in(&rect, lprc, sizeof(rect))) {
-        RECT area = {dc->origin_x + rect.left, dc->origin_y + rect.top, dc->origin_x + rect.right,
-                     dc->origin_y + rect.bottom};
+        RECT area = gui_dc_screen_rect(dc, rect);
 
         outline_screen(dc, kind, area, color);
         drawn = kind == OutlineFrame ? (LONG) hbr : 1;

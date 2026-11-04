@@ -225,7 +225,16 @@ _Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
     X(RectInRegion)                                                                                \
     X(EqualRgn)                                                                                    \
     X(OffsetRgn)                                                                                   \
-    X(SetRectRgn)
+    X(SetRectRgn)                                                                                  \
+    X(SaveDC)                                                                                      \
+    X(RestoreDC)                                                                                   \
+    X(SetROP2)                                                                                     \
+    X(GetROP2)                                                                                     \
+    X(SetWindowOrgEx)                                                                              \
+    X(GetWindowOrgEx)                                                                              \
+    X(OffsetWindowOrgEx)                                                                           \
+    X(SetViewportOrgEx)                                                                            \
+    X(DPtoLP)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -338,6 +347,15 @@ BOOL WINAPI g32_EqualRgn(DWORD hSrcRgn1, DWORD hSrcRgn2);
 LONG WINAPI g32_OffsetRgn(DWORD hrgn, LONG nXOffset, LONG nYOffset);
 BOOL WINAPI g32_SetRectRgn(DWORD hrgn, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
                            LONG nBottomRect);
+LONG WINAPI g32_SaveDC(DWORD hdc);
+BOOL WINAPI g32_RestoreDC(DWORD hdc, LONG nSavedDC);
+LONG WINAPI g32_SetROP2(DWORD hdc, LONG fnDrawMode);
+LONG WINAPI g32_GetROP2(DWORD hdc);
+BOOL WINAPI g32_SetWindowOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint);
+BOOL WINAPI g32_GetWindowOrgEx(DWORD hdc, POINT *lpPoint);
+BOOL WINAPI g32_OffsetWindowOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint);
+BOOL WINAPI g32_SetViewportOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint);
+BOOL WINAPI g32_DPtoLP(DWORD hdc, POINT *lpPoints, LONG nCount);
 LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
                                   LONG lParam);
 

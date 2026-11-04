@@ -813,6 +813,16 @@
 #define APP_GUI_REGIONS_STACK_BALANCE 0x0040
 
 /*
+ * The gui.dc_state test (F3): SaveDC's levels and what RestoreDC brings back,
+ * MM_TEXT's two origins, and SetROP2's mixes (Q36RGN savedc, origin), with
+ * the stack balanced across every call.
+ */
+#define APP_GUI_DC_STATE_LEVELS 0x0001
+#define APP_GUI_DC_STATE_ORIGINS 0x0002
+#define APP_GUI_DC_STATE_MIXES 0x0004
+#define APP_GUI_DC_STATE_STACK_BALANCE 0x0008
+
+/*
  * The gui.fonts test (F2): fonts made, measured, mapped, drawn, aligned,
  * enumerated, deleted and stocked as Windows 95 does them (Q35FONT), with the
  * stack balanced across every call.

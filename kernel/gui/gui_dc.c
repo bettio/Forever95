@@ -70,6 +70,12 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->palette = gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE);
     dc->stretch_mode = 1U;
     dc->text_align = 0;
+    dc->window_x = 0;
+    dc->window_y = 0;
+    dc->viewport_x = 0;
+    dc->viewport_y = 0;
+    dc->rop2 = GUI_R2_COPYPEN;
+    dc->saved_levels = 0;
 
     return dc;
 }
@@ -98,26 +104,58 @@ GuiDc *gui_dc_find(GuiDcs *dcs, uint32_t hdc)
     return object_pool_find(&dcs->pool, ref, GUI_OBJECT_DC, OBJECT_POOL_ANY);
 }
 
+static void forget_saved(GuiDcs *dcs, uint32_t hdc)
+{
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        if (dcs->saved[index].hdc == hdc) {
+            dcs->saved[index].hdc = 0;
+        }
+    }
+}
+
 bool gui_dc_free(GuiDcs *dcs, uint32_t hdc)
 {
     ObjectPoolRef ref;
 
-    return gui_dc_find(dcs, hdc) != NULL && ref_of(hdc, &ref) && object_pool_free(&dcs->pool, ref);
+    if (gui_dc_find(dcs, hdc) == NULL || !ref_of(hdc, &ref)) {
+        return false;
+    }
+
+    forget_saved(dcs, hdc);
+
+    return object_pool_free(&dcs->pool, ref);
 }
 
 uint32_t gui_dc_release_owner(GuiDcs *dcs, uint32_t owner_pid)
 {
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        if (dcs->saved[index].hdc != 0 && dcs->saved[index].state.owner_pid == owner_pid) {
+            dcs->saved[index].hdc = 0;
+        }
+    }
+
     return object_pool_release_owner(&dcs->pool, owner_pid, NULL, NULL);
 }
 
+static bool holds(const GuiDc *dc, uint32_t object)
+{
+    return dc->pen == object || dc->brush == object || dc->font == object ||
+           (dc->memory && dc->bitmap == object);
+}
+
+/*
+ * A state SaveDC kept counts as selecting its objects, so a restore never
+ * selects one that was deleted (PROVISIONAL: unmeasured).
+ */
 bool gui_dc_selects(const GuiDcs *dcs, uint32_t object)
 {
     for (uint32_t index = 0; index < GUI_DC_CAPACITY; index++) {
-        const GuiDc *dc = &dcs->storage[index];
-
-        if (dcs->slots[index].used &&
-            (dc->pen == object || dc->brush == object || dc->font == object ||
-             (dc->memory && dc->bitmap == object))) {
+        if (dcs->slots[index].used && holds(&dcs->storage[index], object)) {
+            return true;
+        }
+    }
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        if (dcs->saved[index].hdc != 0 && holds(&dcs->saved[index].state, object)) {
             return true;
         }
     }
@@ -141,4 +179,115 @@ GuiDc *gui_dc_selecting_bitmap(GuiDcs *dcs, uint32_t bitmap)
 uint32_t gui_dc_live(const GuiDcs *dcs)
 {
     return object_pool_live(&dcs->pool);
+}
+
+uint32_t gui_dc_save(GuiDcs *dcs, GuiDc *dc)
+{
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        GuiDcSaved *saved = &dcs->saved[index];
+
+        if (saved->hdc == 0) {
+            saved->hdc = dc->hdc;
+            saved->level = dc->saved_levels + 1U;
+            saved->state = *dc;
+            dc->saved_levels = saved->level;
+            return saved->level;
+        }
+    }
+
+    return 0;
+}
+
+bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
+{
+    int32_t held = (int32_t) dc->saved_levels;
+    int32_t target = level > 0 ? level : held + (level == 0 ? -1 : level) + 1;
+    GuiDcSaved *kept = NULL;
+
+    if (target < 1 || target > held) {
+        return false;
+    }
+
+    for (uint32_t index = 0; index < GUI_DC_SAVED_CAPACITY; index++) {
+        GuiDcSaved *saved = &dcs->saved[index];
+
+        if (saved->hdc != dc->hdc || saved->level < (uint32_t) target) {
+            continue;
+        }
+        if (saved->level == (uint32_t) target) {
+            kept = saved;
+        } else {
+            saved->hdc = 0;
+        }
+    }
+    if (kept == NULL) {
+        return false;
+    }
+
+    GuiDc live = *dc;
+
+    *dc = kept->state;
+    dc->hdc = live.hdc;
+    dc->owner_pid = live.owner_pid;
+    dc->owner_tid = live.owner_tid;
+    dc->hwnd = live.hwnd;
+    dc->origin_x = live.origin_x;
+    dc->origin_y = live.origin_y;
+    dc->caret_hidden = live.caret_hidden;
+    dc->memory = live.memory;
+    if (!live.memory) {
+        dc->clip = live.clip;
+    }
+    dc->saved_levels = (uint32_t) target - 1U;
+    kept->hdc = 0;
+
+    return true;
+}
+
+int32_t gui_dc_device_x(const GuiDc *dc, int32_t x)
+{
+    return x - dc->window_x + dc->viewport_x;
+}
+
+int32_t gui_dc_device_y(const GuiDc *dc, int32_t y)
+{
+    return y - dc->window_y + dc->viewport_y;
+}
+
+int32_t gui_dc_logical_x(const GuiDc *dc, int32_t x)
+{
+    return x - dc->viewport_x + dc->window_x;
+}
+
+int32_t gui_dc_logical_y(const GuiDc *dc, int32_t y)
+{
+    return y - dc->viewport_y + dc->window_y;
+}
+
+int32_t gui_dc_screen_x(const GuiDc *dc, int32_t x)
+{
+    return dc->origin_x + gui_dc_device_x(dc, x);
+}
+
+int32_t gui_dc_screen_y(const GuiDc *dc, int32_t y)
+{
+    return dc->origin_y + gui_dc_device_y(dc, y);
+}
+
+RECT gui_dc_screen_rect(const GuiDc *dc, RECT rect)
+{
+    RECT screen = {gui_dc_screen_x(dc, rect.left), gui_dc_screen_y(dc, rect.top),
+                   gui_dc_screen_x(dc, rect.right), gui_dc_screen_y(dc, rect.bottom)};
+
+    return screen;
+}
+
+RECT gui_dc_logical_rect(const GuiDc *dc, RECT rect)
+{
+    RECT logical = {gui_dc_logical_x(dc, rect.left - dc->origin_x),
+                    gui_dc_logical_y(dc, rect.top - dc->origin_y),
+                    gui_dc_logical_x(dc, rect.right - dc->origin_x),
+                    gui_dc_logical_y(dc, rect.bottom - dc->origin_y)};
+
+    return logical;
 }

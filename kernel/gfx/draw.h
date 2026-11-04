@@ -66,6 +66,21 @@ GfxRect gfx_surface_bounds(const GfxSurface *surface);
  */
 void gfx_fill_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color);
 
+/* SetROP2's mixes run from R2_BLACK, 1, to R2_WHITE, 16; R2_COPYPEN, 13, writes the colour. */
+#define GFX_MIX_COPYPEN 13U
+
+/**
+ * @brief Mix a colour into a rectangle as SetROP2's @p mix does
+ *
+ * Each bit of the result is bit (2 * pen + destination) of mix - 1, the
+ * pen's bit and the destination's taken from the same place, which is how
+ * the sixteen mixes are numbered. 0 counts as R2_COPYPEN.
+ *
+ * @param clip Where drawing may land, or NULL for the whole surface
+ */
+void gfx_mix_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor color,
+                  uint32_t mix);
+
 /**
  * @brief Draw pixels left to right - 1 of row y
  */

@@ -6759,6 +6759,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A DC's state as a program changes and keeps it (F3, Q36RGN's savedc and
+    # origin): SaveDC's levels, the two origins, and SetROP2's mixes drawn.
+    forever95_build_pe_fixture(
+        NAME app_gui_dc_state
+        SOURCE app_gui_dc_state.c
+        DEF kernel32_exit.def
+        LIBRARIES user32_dc_state.def gdi32_dc_state.def
+        PROFILE minimal
+        OUT_VARIABLE gui_dc_state_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.dc_state
+        ALSO_CPU 486
+        APP "${gui_dc_state_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.dc_state"
+            "CHECK: thread_exited PASS"
+            "CHECK: dc_state_levels PASS"
+            "CHECK: dc_state_origins PASS"
+            "CHECK: dc_state_mixes PASS"
+            "CHECK: dc_state_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Fonts as a program uses them (F2, Q35FONT's rules): one bit per rule, and
     # a font left selected given back at the program's end. A local assets
     # build has Windows 95's own faces, which the program is told of.

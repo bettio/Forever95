@@ -27,6 +27,14 @@ extern "C" {
  */
 #define GUI_DC_CAPACITY 32U
 
+/* States SaveDC keeps, for every DC together (PROVISIONAL: past them SaveDC answers 0). */
+#define GUI_DC_SAVED_CAPACITY 64U
+
+/* SetROP2's mixes, R2_BLACK to R2_WHITE; R2_COPYPEN is where every DC starts (Q36RGN start). */
+#define GUI_R2_FIRST 1U
+#define GUI_R2_COPYPEN 13U
+#define GUI_R2_LAST 16U
+
 #define GUI_OBJECT_DC 2U
 
 /* SetBkMode's two modes; a paint DC starts OPAQUE (Q06METR). */
@@ -73,13 +81,35 @@ typedef struct GuiDc
     int32_t brush_origin_y;
     /* SetTextAlign's: TA_TOP | TA_LEFT to start with (Q35FONT cp prev=0). */
     uint32_t text_align;
+    /*
+     * MM_TEXT's two origins (Q36RGN origin): a logical point is drawn at
+     * itself less the window origin and plus the viewport origin, in the
+     * DC's device coordinates.
+     */
+    int32_t window_x;
+    int32_t window_y;
+    int32_t viewport_x;
+    int32_t viewport_y;
+    /* SetROP2's mix. */
+    uint32_t rop2;
+    /* How many states SaveDC holds for the DC. */
+    uint32_t saved_levels;
 } GuiDc;
+
+/* A state SaveDC kept: its DC, which level it is, and the DC as it was. */
+typedef struct GuiDcSaved
+{
+    uint32_t hdc;
+    uint32_t level;
+    GuiDc state;
+} GuiDcSaved;
 
 typedef struct GuiDcs
 {
     ObjectPool pool;
     ObjectPoolSlot slots[GUI_DC_CAPACITY];
     GuiDc storage[GUI_DC_CAPACITY];
+    GuiDcSaved saved[GUI_DC_SAVED_CAPACITY];
 } GuiDcs;
 
 /**
@@ -134,6 +164,66 @@ GuiDc *gui_dc_selecting_bitmap(GuiDcs *dcs, uint32_t bitmap);
  * @brief How many DCs are held
  */
 uint32_t gui_dc_live(const GuiDcs *dcs);
+
+/**
+ * @brief SaveDC: keep the DC's state as its next level
+ *
+ * @return The new level, counted from 1, or 0 when there is no room
+ */
+uint32_t gui_dc_save(GuiDcs *dcs, GuiDc *dc);
+
+/**
+ * @brief RestoreDC: the DC as it was at a level, the levels from it up dropped
+ *
+ * What makes the DC this DC, its window, origin, owner and, but for a
+ * memory DC whose bitmap it follows, its clip, is kept (Q36RGN savedc).
+ *
+ * @param level A level, or how many back when negative; 0 counts as -1
+ *              (PROVISIONAL: Q36RGN zero, with one level held, can not tell
+ *              it from the first level)
+ * @return False for a level the DC does not hold
+ */
+bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level);
+
+/**
+ * @brief A logical point's x in the DC's device coordinates
+ */
+int32_t gui_dc_device_x(const GuiDc *dc, int32_t x);
+
+/**
+ * @brief A logical point's y in the DC's device coordinates
+ */
+int32_t gui_dc_device_y(const GuiDc *dc, int32_t y);
+
+/**
+ * @brief A device point's x as a logical one
+ */
+int32_t gui_dc_logical_x(const GuiDc *dc, int32_t x);
+
+/**
+ * @brief A device point's y as a logical one
+ */
+int32_t gui_dc_logical_y(const GuiDc *dc, int32_t y);
+
+/**
+ * @brief A logical point's x on the surface the DC draws on
+ */
+int32_t gui_dc_screen_x(const GuiDc *dc, int32_t x);
+
+/**
+ * @brief A logical point's y on the surface the DC draws on
+ */
+int32_t gui_dc_screen_y(const GuiDc *dc, int32_t y);
+
+/**
+ * @brief A logical rectangle on the surface the DC draws on
+ */
+RECT gui_dc_screen_rect(const GuiDc *dc, RECT rect);
+
+/**
+ * @brief A rectangle on the DC's surface as a logical one
+ */
+RECT gui_dc_logical_rect(const GuiDc *dc, RECT rect);
 
 #ifdef __cplusplus
 }

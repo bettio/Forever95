@@ -111,7 +111,16 @@ extern "C" {
     X(RectInRegion, 8)                                                                             \
     X(EqualRgn, 8)                                                                                 \
     X(OffsetRgn, 12)                                                                               \
-    X(SetRectRgn, 20)
+    X(SetRectRgn, 20)                                                                              \
+    X(SaveDC, 4)                                                                                   \
+    X(RestoreDC, 8)                                                                                \
+    X(SetROP2, 8)                                                                                  \
+    X(GetROP2, 4)                                                                                  \
+    X(SetWindowOrgEx, 16)                                                                          \
+    X(GetWindowOrgEx, 8)                                                                           \
+    X(OffsetWindowOrgEx, 16)                                                                       \
+    X(SetViewportOrgEx, 16)                                                                        \
+    X(DPtoLP, 12)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

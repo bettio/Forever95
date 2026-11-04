@@ -39,13 +39,13 @@ static int32_t round_ratio(int32_t numerator, int32_t denominator)
 }
 
 static void put_run(GfxSurface *surface, const GfxRect *clip, int32_t left, int32_t right,
-                    int32_t y, GfxColor color)
+                    int32_t y, GfxColor color, uint32_t mix)
 {
-    gfx_fill_rect(surface, clip, gfx_rect(left, y, right + 1, y + 1), color);
+    gfx_mix_rect(surface, clip, gfx_rect(left, y, right + 1, y + 1), color, mix);
 }
 
 void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
-                   int32_t y1, GfxColor color)
+                   int32_t y1, GfxColor color, uint32_t mix)
 {
     /*
      * A line to the point it starts from draws nothing: the point drawn to
@@ -71,7 +71,7 @@ void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t
             int32_t y = ay + round_ratio(dy * step, dx);
 
             if (x != x1 || y != y1) {
-                put_run(surface, clip, x, x, y, color);
+                put_run(surface, clip, x, x, y, color, mix);
             }
         }
     } else {
@@ -85,7 +85,7 @@ void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t
             int32_t x = ax + round_ratio(dx * step, dy);
 
             if (x != x1 || y != y1) {
-                put_run(surface, clip, x, x, y, color);
+                put_run(surface, clip, x, x, y, color, mix);
             }
         }
     }
@@ -96,20 +96,20 @@ void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t
  * (Q14GDI w2_h..w5_h, w4_zero).
  */
 static void pen_square(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y,
-                       uint32_t width, GfxColor color)
+                       uint32_t width, GfxColor color, uint32_t mix)
 {
     int32_t before = (int32_t) (width / 2);
     int32_t after = (int32_t) ((width - 1) / 2);
 
-    gfx_fill_rect(surface, clip, gfx_rect(x - before, y - before, x + after + 1, y + after + 1),
-                  color);
+    gfx_mix_rect(surface, clip, gfx_rect(x - before, y - before, x + after + 1, y + after + 1),
+                 color, mix);
 }
 
 void gfx_draw_wide_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0,
-                        int32_t x1, int32_t y1, uint32_t width, GfxColor color)
+                        int32_t x1, int32_t y1, uint32_t width, GfxColor color, uint32_t mix)
 {
     if (width <= 1) {
-        gfx_draw_line(surface, clip, x0, y0, x1, y1, color);
+        gfx_draw_line(surface, clip, x0, y0, x1, y1, color, mix);
         return;
     }
 
@@ -117,10 +117,10 @@ void gfx_draw_wide_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, in
     int32_t after = (int32_t) ((width - 1) / 2);
 
     if (x0 == x1 || y0 == y1) {
-        gfx_fill_rect(surface, clip,
-                      gfx_rect(min_i32(x0, x1) - before, min_i32(y0, y1) - before,
-                               max_i32(x0, x1) + after + 1, max_i32(y0, y1) + after + 1),
-                      color);
+        gfx_mix_rect(surface, clip,
+                     gfx_rect(min_i32(x0, x1) - before, min_i32(y0, y1) - before,
+                              max_i32(x0, x1) + after + 1, max_i32(y0, y1) + after + 1),
+                     color, mix);
         return;
     }
 
@@ -138,7 +138,7 @@ void gfx_draw_wide_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, in
         int32_t y = abs_i32(dx) >= abs_i32(dy) ? y0 + round_ratio(dy * step, steps)
                                                : y0 + (dy < 0 ? -step : step);
 
-        pen_square(surface, clip, x, y, width, color);
+        pen_square(surface, clip, x, y, width, color, mix);
     }
 }
 
@@ -166,8 +166,8 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     /* Without a pen the brush stops one short on the right and at the bottom (r_fill). */
     if (style->pen_width == 0) {
         if (style->has_brush) {
-            gfx_fill_rect(surface, clip, gfx_rect(box.left, box.top, box.right - 1, box.bottom - 1),
-                          style->brush);
+            gfx_mix_rect(surface, clip, gfx_rect(box.left, box.top, box.right - 1, box.bottom - 1),
+                         style->brush, style->mix);
         }
         return;
     }
@@ -186,20 +186,21 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     int32_t bottom = box.bottom - 1;
 
     if (style->has_brush) {
-        gfx_fill_rect(surface, clip,
-                      gfx_rect(left + after + 1, top + after + 1, right - before, bottom - before),
-                      style->brush);
+        gfx_mix_rect(surface, clip,
+                     gfx_rect(left + after + 1, top + after + 1, right - before, bottom - before),
+                     style->brush, style->mix);
     }
 
+    /* The sides stop at the top and bottom edges, so no pixel is mixed twice. */
     GfxRect edges[4] = {
         gfx_rect(left - before, top - before, right + after + 1, top + after + 1),
         gfx_rect(left - before, bottom - before, right + after + 1, bottom + after + 1),
-        gfx_rect(left - before, top - before, left + after + 1, bottom + after + 1),
-        gfx_rect(right - before, top - before, right + after + 1, bottom + after + 1),
+        gfx_rect(left - before, top + after + 1, left + after + 1, bottom - before),
+        gfx_rect(right - before, top + after + 1, right + after + 1, bottom - before),
     };
 
     for (size_t index = 0; index < sizeof(edges) / sizeof(edges[0]); index++) {
-        gfx_fill_rect(surface, clip, edges[index], style->pen);
+        gfx_mix_rect(surface, clip, edges[index], style->pen, style->mix);
     }
 }
 
@@ -293,7 +294,8 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
             for (int32_t row = 0; row < height - 1; row++) {
                 Span span = ellipse_row(box, row);
 
-                put_run(surface, clip, span.left, span.right - 1, box.top + row, style->brush);
+                put_run(surface, clip, span.left, span.right - 1, box.top + row, style->brush,
+                        style->mix);
             }
         }
         return;
@@ -321,7 +323,7 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
             inside_left = span.right + 1;
             inside_right = span.right;
         } else if (style->has_brush) {
-            put_run(surface, clip, inside_left, inside_right, y, style->brush);
+            put_run(surface, clip, inside_left, inside_right, y, style->brush, style->mix);
         }
 
         for (int32_t x = span.left; x <= span.right; x++) {
@@ -330,10 +332,10 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                 continue;
             }
             if (style->pen_width == 1) {
-                put_run(surface, clip, x, x, y, style->pen);
+                put_run(surface, clip, x, x, y, style->pen, style->mix);
             } else {
                 /* PROVISIONAL: a wide pen is swept along the one-pixel outline. */
-                pen_square(surface, clip, x, y, style->pen_width, style->pen);
+                pen_square(surface, clip, x, y, style->pen_width, style->pen, style->mix);
             }
         }
     }

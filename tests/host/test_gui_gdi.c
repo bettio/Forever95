@@ -194,6 +194,82 @@ static void test_region_objects(void)
                     !gui_gdi_find(&objects, region, &object));
 }
 
+/*
+ * Q36RGN savedc: two levels, the second popped by -1, a level not held
+ * refused, 0 popping the first, nothing left after; and a state SaveDC
+ * kept counts as selecting its objects until it is dropped.
+ */
+static void test_dc_saved(void)
+{
+    static GuiDcs dcs;
+    RECT clip = {0, 0, 32, 32};
+    uint32_t white = gui_gdi_stock(GUI_STOCK_WHITE_BRUSH);
+    uint32_t gray = gui_gdi_stock(GUI_STOCK_GRAY_BRUSH);
+    uint32_t black = gui_gdi_stock(GUI_STOCK_BLACK_BRUSH);
+
+    gui_dcs_init(&dcs);
+    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0, 0, 0, clip);
+
+    host_expect("a DC starts with R2_COPYPEN and no levels",
+                dc != NULL && dc->rop2 == GUI_R2_COPYPEN && dc->saved_levels == 0);
+    host_expect_u32("SaveDC answers level 1", gui_dc_save(&dcs, dc), 1);
+    dc->text_color = GFX_RGB(1, 2, 3);
+    dc->rop2 = 7;
+    dc->window_x = 3;
+    dc->window_y = 4;
+    dc->brush = gray;
+    host_expect_u32("  then 2", gui_dc_save(&dcs, dc), 2);
+    dc->text_color = GFX_RGB(4, 5, 6);
+    dc->rop2 = 6;
+    dc->brush = black;
+    dc->clip = (RECT) {1, 1, 2, 2};
+    host_expect("a state kept counts as selecting its brush", gui_dc_selects(&dcs, gray));
+    host_expect("-1 brings back the first set", gui_dc_restore(&dcs, dc, -1) &&
+                                                    dc->text_color == GFX_RGB(1, 2, 3) &&
+                                                    dc->rop2 == 7 && dc->window_x == 3 &&
+                                                    dc->brush == gray && dc->saved_levels == 1);
+    host_expect("  and leaves a window DC's own clip", dc->clip.right == 2);
+    host_expect("the state it replaced selects nothing", !gui_dc_selects(&dcs, black));
+    host_expect("5 is refused", !gui_dc_restore(&dcs, dc, 5) && dc->saved_levels == 1);
+    host_expect("0 pops the first", gui_dc_restore(&dcs, dc, 0) && dc->rop2 == GUI_R2_COPYPEN &&
+                                        dc->window_x == 0 && dc->brush == white &&
+                                        dc->saved_levels == 0);
+    host_expect("a dropped level selects nothing", !gui_dc_selects(&dcs, gray));
+    host_expect("nothing is left", !gui_dc_restore(&dcs, dc, 1) && !gui_dc_restore(&dcs, dc, -1));
+
+    gui_dc_save(&dcs, dc);
+    gui_dc_free(&dcs, dc->hdc);
+    host_expect("a freed DC's states go with it", !gui_dc_selects(&dcs, white));
+}
+
+/* Q36RGN origin: device = logical - window origin + viewport origin, and back. */
+static void test_dc_mapping(void)
+{
+    static GuiDcs dcs;
+    RECT clip = {0, 0, 32, 32};
+
+    gui_dcs_init(&dcs);
+    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0x282, 100, 50, clip);
+
+    dc->window_x = 4;
+    dc->window_y = 4;
+    dc->viewport_x = 10;
+    dc->viewport_y = 6;
+    host_expect("logical 0,0 is device 6,2",
+                gui_dc_device_x(dc, 0) == 6 && gui_dc_device_y(dc, 0) == 2);
+    host_expect("device 10,6 is logical 4,4",
+                gui_dc_logical_x(dc, 10) == 4 && gui_dc_logical_y(dc, 6) == 4);
+    host_expect("on the screen, past the DC's origin",
+                gui_dc_screen_x(dc, 0) == 106 && gui_dc_screen_y(dc, 0) == 52);
+
+    RECT logical = {0, 0, 4, 4};
+    RECT screen = gui_dc_screen_rect(dc, logical);
+    RECT back = gui_dc_logical_rect(dc, screen);
+
+    host_expect("a rectangle there and back",
+                screen.left == 106 && screen.bottom == 56 && back.left == 0 && back.bottom == 4);
+}
+
 static uint32_t read_u32(const uint8_t *bytes, uint32_t offset)
 {
     return (uint32_t) bytes[offset] | ((uint32_t) bytes[offset + 1] << 8) |
@@ -483,6 +559,8 @@ void test_gui_gdi(void)
     test_owner_and_reuse();
     test_dc_defaults();
     test_region_objects();
+    test_dc_saved();
+    test_dc_mapping();
     test_describe();
     test_stock_fonts();
     test_bitmaps();

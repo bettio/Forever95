@@ -36,6 +36,13 @@ typedef struct GfxShapeStyle
     GfxColor pen;
     bool has_brush;
     GfxColor brush;
+    /*
+     * SetROP2's mix for the pen and the brush alike (gfx_mix_rect), 0 for a
+     * plain write. Every pixel is written once, but under a wide pen's
+     * slanted line or ellipse, which are swept with overlapping squares
+     * (PROVISIONAL with any mix but a plain write).
+     */
+    uint32_t mix;
 } GfxShapeStyle;
 
 /**
@@ -45,13 +52,13 @@ typedef struct GfxShapeStyle
  * no length draws nothing.
  */
 void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
-                   int32_t y1, GfxColor color);
+                   int32_t y1, GfxColor color, uint32_t mix);
 
 /**
  * @brief A line drawn with a pen @p width pixels wide, both ends included
  */
 void gfx_draw_wide_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0,
-                        int32_t x1, int32_t y1, uint32_t width, GfxColor color);
+                        int32_t x1, int32_t y1, uint32_t width, GfxColor color, uint32_t mix);
 
 /**
  * @brief Rectangle(left, top, right, bottom), normalised first

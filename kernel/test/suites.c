@@ -183,6 +183,7 @@
 #define GUI_GDI_PRINT_SUITE "gui.gdi_print"
 #define GUI_BITMAPS_SUITE "gui.bitmaps"
 #define GUI_REGIONS_SUITE "gui.regions"
+#define GUI_DC_STATE_SUITE "gui.dc_state"
 #define GUI_FONTS_SUITE "gui.fonts"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
@@ -6097,6 +6098,15 @@ static const StatusCheck gui_region_checks[] = {
 
 #define GUI_REGION_CHECKS_LEN (sizeof(gui_region_checks) / sizeof(gui_region_checks[0]))
 
+static const StatusCheck gui_dc_state_checks[] = {
+    {"dc_state_levels", APP_GUI_DC_STATE_LEVELS},
+    {"dc_state_origins", APP_GUI_DC_STATE_ORIGINS},
+    {"dc_state_mixes", APP_GUI_DC_STATE_MIXES},
+    {"dc_state_stack_balance", APP_GUI_DC_STATE_STACK_BALANCE},
+};
+
+#define GUI_DC_STATE_CHECKS_LEN (sizeof(gui_dc_state_checks) / sizeof(gui_dc_state_checks[0]))
+
 static const StatusCheck gui_font_checks[] = {
     {"fonts_create", APP_GUI_FONTS_CREATE},
     {"fonts_metrics", APP_GUI_FONTS_METRICS},
@@ -7496,6 +7506,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_bitmap_checks, GUI_BITMAP_CHECKS_LEN);
     } else if (strcmp(name, GUI_REGIONS_SUITE) == 0) {
         run_gui_status_checks(context, gui_region_checks, GUI_REGION_CHECKS_LEN);
+    } else if (strcmp(name, GUI_DC_STATE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_dc_state_checks, GUI_DC_STATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {
         run_gui_status_checks(context, gui_font_checks, GUI_FONT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {
