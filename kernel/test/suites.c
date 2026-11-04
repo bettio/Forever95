@@ -185,6 +185,7 @@
 #define GUI_REGIONS_SUITE "gui.regions"
 #define GUI_DC_STATE_SUITE "gui.dc_state"
 #define GUI_CLIP_SUITE "gui.clip"
+#define GUI_UPDATE_SUITE "gui.update"
 #define GUI_FONTS_SUITE "gui.fonts"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
@@ -6117,6 +6118,19 @@ static const StatusCheck gui_clip_checks[] = {
 
 #define GUI_CLIP_CHECKS_LEN (sizeof(gui_clip_checks) / sizeof(gui_clip_checks[0]))
 
+static const StatusCheck gui_update_checks[] = {
+    {"update_two", APP_GUI_UPDATE_TWO},
+    {"update_valid", APP_GUI_UPDATE_VALID},
+    {"update_ellipse", APP_GUI_UPDATE_ELLIPSE},
+    {"update_paint", APP_GUI_UPDATE_PAINT},
+    {"update_erase", APP_GUI_UPDATE_ERASE},
+    {"update_redraw", APP_GUI_UPDATE_REDRAW},
+    {"update_scroll", APP_GUI_UPDATE_SCROLL},
+    {"update_stack_balance", APP_GUI_UPDATE_STACK_BALANCE},
+};
+
+#define GUI_UPDATE_CHECKS_LEN (sizeof(gui_update_checks) / sizeof(gui_update_checks[0]))
+
 static const StatusCheck gui_font_checks[] = {
     {"fonts_create", APP_GUI_FONTS_CREATE},
     {"fonts_metrics", APP_GUI_FONTS_METRICS},
@@ -7520,6 +7534,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_dc_state_checks, GUI_DC_STATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_SUITE) == 0) {
         run_gui_status_checks(context, gui_clip_checks, GUI_CLIP_CHECKS_LEN);
+    } else if (strcmp(name, GUI_UPDATE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_update_checks, GUI_UPDATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {
         run_gui_status_checks(context, gui_font_checks, GUI_FONT_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {

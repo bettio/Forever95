@@ -1259,6 +1259,12 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     user32_clipboard_forget(hwnd);
     user32_caret_forget(hwnd);
     gui_props_release_window(&state->props, hwnd);
+
+    GuiWindow *gone = user32_window(hwnd);
+
+    if (gone != NULL) {
+        user32_update_clear(gone);
+    }
     gui_window_free(&state->windows, hwnd);
 }
 
@@ -1554,6 +1560,12 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     gui_props_release_window(&user32_desktop()->props, hwnd);
+
+    GuiWindow *gone = user32_window(hwnd);
+
+    if (gone != NULL) {
+        user32_update_clear(gone);
+    }
     gui_window_free(&user32_desktop()->windows, hwnd);
 }
 
@@ -1999,6 +2011,7 @@ void user32_release_process(uint32_t pid)
     user32_listbox_release_owner(pid);
     user32_combo_release_owner(pid);
     user32_clipboard_release_owner(pid);
+    user32_update_release_owner(pid);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
@@ -2411,7 +2424,7 @@ static void clip_update(GuiWindow *window)
     RECT inside = {0, 0, window->client.right - window->client.left,
                    window->client.bottom - window->client.top};
 
-    window->update = gui_rect_intersect(window->update, inside);
+    user32_update_clip(window, inside);
 }
 
 /* What a client grew by, to its right and below, is left to paint, erased first or not. */
@@ -2846,7 +2859,7 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
          */
         window = user32_window(hwnd);
         if (window != NULL && whole && !later && !class_redraws(window, old_client)) {
-            window->update = (RECT) {0, 0, 0, 0};
+            user32_update_clear(window);
             invalidate_gained_erasing(window, old_client, false);
         }
     }

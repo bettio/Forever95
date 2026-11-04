@@ -414,6 +414,9 @@ void user32_gdi_freed(void *context, const GuiGdiObject *object, uint32_t slot);
  * PROVISIONAL limits or when memory runs out.
  */
 void user32_region_init(PhysAllocator *allocator);
+
+/* The rectangles a region object (HRGN) names, or 0 for a handle that names none. */
+uint32_t user32_region_object(uint32_t hrgn);
 uint32_t user32_region_new(void);
 void user32_region_free(uint32_t region);
 GuiRgn *user32_region(uint32_t region);
@@ -434,6 +437,31 @@ bool user32_region_from_pieces(uint32_t region, const RECT *pieces, uint32_t cou
 
 /* Two regions' common part as a new region of the caller's to free; 0 when it cannot be had. */
 uint32_t user32_region_and(const GuiRgn *a, const GuiRgn *b);
+
+/*
+ * A window's update region (update.c): its box in GuiWindow.update and,
+ * when it is more than that, its rectangles exactly. Every change to what a
+ * window owes goes through these, in client coordinates.
+ */
+void user32_update_clear(GuiWindow *window);
+void user32_update_add(GuiWindow *window, RECT rect);
+void user32_update_subtract(GuiWindow *window, RECT rect);
+void user32_update_clip(GuiWindow *window, RECT inside);
+void user32_update_offset(GuiWindow *window, int32_t dx, int32_t dy);
+
+/* The update exactly, as a new region of the caller's (empty when nothing is owed); 0 when none can
+ * be had. */
+uint32_t user32_update_copy(const GuiWindow *window);
+
+/* The window's exact region, now the caller's (BeginPaint's DC); 0 when the update is just its box.
+ */
+uint32_t user32_update_take(GuiWindow *window);
+
+/* The update made a region of the caller's, which the window now owns. */
+void user32_update_set(GuiWindow *window, uint32_t region);
+
+/* Every window of a process gives back its update region, before the process's windows go. */
+void user32_update_release_owner(uint32_t pid);
 
 /* gui_dcs_set_dropped's hook: a DC state's own regions are freed with it. */
 void user32_dc_dropped(void *context, const GuiDc *state);

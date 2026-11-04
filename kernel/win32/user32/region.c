@@ -268,6 +268,18 @@ void user32_region_offset(uint32_t region, int32_t dx, int32_t dy)
     }
 }
 
+uint32_t user32_region_object(uint32_t hrgn)
+{
+    GuiGdiObject object;
+
+    if (hrgn == 0 || !gui_gdi_find(&user32_desktop()->gdi, hrgn, &object) ||
+        object.kind != GuiGdiRegion) {
+        return 0;
+    }
+
+    return object.region;
+}
+
 /* A GDI object is gone: a bitmap's pixels and a region's rectangles go with it. */
 void user32_gdi_freed(void *context, const GuiGdiObject *object, uint32_t slot)
 {

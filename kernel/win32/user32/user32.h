@@ -221,7 +221,10 @@ extern "C" {
     X(SetCursorPos)                                                                                \
     X(RegisterClipboardFormatA)                                                                    \
     X(LoadBitmapA)                                                                                 \
-    X(GetDialogBaseUnits)
+    X(GetDialogBaseUnits)                                                                          \
+    X(InvalidateRgn)                                                                               \
+    X(ValidateRgn)                                                                                 \
+    X(GetUpdateRgn)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -252,6 +255,9 @@ LONG WINAPI u32_LoadStringA(DWORD hInstance, DWORD uID, char *lpBuffer, LONG cch
 DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName);
 DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName);
 LONG WINAPI u32_GetDialogBaseUnits(void);
+BOOL WINAPI u32_InvalidateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase);
+BOOL WINAPI u32_ValidateRgn(DWORD hWnd, DWORD hRgn);
+LONG WINAPI u32_GetUpdateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase);
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName);
 BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg);
 DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName);

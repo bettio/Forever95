@@ -438,7 +438,7 @@ static void draw_now(const GuiCall *call, uint32_t hwnd, list_draw_t what, int32
     GuiWindow *drawn = user32_window(hwnd);
 
     if (what == ListDrawWhole && drawn != NULL) {
-        drawn->update = (RECT) {0, 0, 0, 0};
+        user32_update_clear(drawn);
         drawn->update_erase = false;
     }
 }
@@ -510,7 +510,7 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
     if (window != NULL && behind != NULL && (window->style & WS_VSCROLL) != bar_before &&
         gui_window_shown(&user32_desktop()->windows, window)) {
         bool shown = bar_before == 0;
-        RECT owed = behind->update;
+        uint32_t owed = user32_update_copy(behind);
         bool owed_erase = behind->update_erase;
 
         user32_invalidate(behind, window->window, true, false);
@@ -519,9 +519,11 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
         if (behind != NULL) {
             behind->update_erase = owed_erase;
             if (shown) {
-                behind->update = owed;
+                user32_update_set(behind, owed);
+                owed = 0;
             }
         }
+        user32_region_free(owed);
     }
 }
 

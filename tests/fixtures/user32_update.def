@@ -1,0 +1,20 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+ShowWindow@8
+UpdateWindow@4
+DestroyWindow@4
+DefWindowProcA@16
+GetDC@4
+ReleaseDC@8
+BeginPaint@8
+EndPaint@8
+FillRect@12
+InvalidateRect@12
+InvalidateRgn@12
+ValidateRgn@8
+GetUpdateRgn@12
+GetUpdateRect@12
+RedrawWindow@16
+ScrollWindowEx@32

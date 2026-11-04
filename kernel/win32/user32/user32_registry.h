@@ -232,7 +232,10 @@ extern "C" {
     X(SetCursorPos, 8)                                                                             \
     X(RegisterClipboardFormatA, 4)                                                                 \
     X(LoadBitmapA, 8)                                                                              \
-    X(GetDialogBaseUnits, 0)
+    X(GetDialogBaseUnits, 0)                                                                       \
+    X(InvalidateRgn, 12)                                                                           \
+    X(ValidateRgn, 8)                                                                              \
+    X(GetUpdateRgn, 12)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

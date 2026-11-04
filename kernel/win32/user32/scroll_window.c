@@ -181,7 +181,8 @@ static RECT carry_update(GuiWindow *window, RECT scroll_client, int32_t dx, int3
         return (RECT) {0, 0, 0, 0};
     }
 
-    window->update = gui_rect_intersect(gui_rect_offset(before, dx, dy), client);
+    user32_update_offset(window, dx, dy);
+    user32_update_clip(window, client);
 
     return gui_rect_subtract(window->update, before);
 }
@@ -193,7 +194,7 @@ static bool read_rect(const RECT *pointer, RECT *out)
 
 static uint32_t scroll_window(const GuiCall *call, DWORD hWnd, LONG dx, LONG dy,
                               const RECT *prcScroll, const RECT *prcClip, RECT *prcUpdate,
-                              DWORD flags)
+                              uint32_t update_region, DWORD flags)
 {
     GuiWindow *window = user32_window(hWnd);
 
@@ -262,21 +263,24 @@ static uint32_t scroll_window(const GuiCall *call, DWORD hWnd, LONG dx, LONG dy,
     if (prcUpdate != NULL) {
         (void) process_copy_out(prcUpdate, &owed, sizeof(owed));
     }
+    if (update_region != 0 &&
+        user32_region_from_pieces(update_region, uncovered.rects, uncovered.count)) {
+        user32_region_offset(update_region, -left, -top);
+    }
 
     return kind;
 }
 
-/* A region to fill is not one this window system has: the call goes on without it (PROVISIONAL). */
+/* A region given is made what the scroll left to paint, in client coordinates. */
 LONG WINAPI u32_ScrollWindowEx(DWORD hWnd, LONG dx, LONG dy, const RECT *prcScroll,
                                const RECT *prcClip, DWORD hrgnUpdate, RECT *prcUpdate, DWORD flags)
 {
     GuiCall call;
 
-    (void) hrgnUpdate;
-
     gui_gateway_enter(&call, GuiOpScrollWindow);
 
-    uint32_t kind = scroll_window(&call, hWnd, dx, dy, prcScroll, prcClip, prcUpdate, flags);
+    uint32_t kind = scroll_window(&call, hWnd, dx, dy, prcScroll, prcClip, prcUpdate,
+                                  user32_region_object(hrgnUpdate), flags);
 
     gui_gateway_leave(&call);
 
@@ -296,7 +300,8 @@ BOOL WINAPI u32_ScrollWindow(DWORD hWnd, LONG XAmount, LONG YAmount, const RECT 
 
     gui_gateway_enter(&call, GuiOpScrollWindow);
 
-    uint32_t kind = scroll_window(&call, hWnd, XAmount, YAmount, lpRect, lpClipRect, NULL, flags);
+    uint32_t kind =
+        scroll_window(&call, hWnd, XAmount, YAmount, lpRect, lpClipRect, NULL, 0, flags);
 
     gui_gateway_leave(&call);
 

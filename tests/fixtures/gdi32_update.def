@@ -1,0 +1,13 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateRectRgn@16
+CreateEllipticRgn@16
+GetRgnBox@8
+GetRegionData@12
+EqualRgn@8
+DeleteObject@4
+GetClipBox@8
+GetClipRgn@8
+GetPixel@12
+GetStockObject@4
+CreateSolidBrush@4

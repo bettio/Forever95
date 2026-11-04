@@ -121,8 +121,13 @@ typedef struct GuiWindow
     bool destroying;
     /* Told WM_DESTROY: from then on it is not placed any more. */
     bool destroy_told;
-    /* The update region, in client coordinates, as its bounding box. */
+    /*
+     * The update region, in client coordinates, as its bounding box; and,
+     * when it is more than that box, its rectangles exactly, by the window
+     * system's name for them (0 otherwise; ADR-147).
+     */
     RECT update;
+    uint32_t update_region;
     bool update_erase;
     /*
      * Part of the frame was uncovered while the window's thread was not the

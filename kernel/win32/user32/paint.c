@@ -213,8 +213,7 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
         window->paint_owed = true;
     }
     if (!gui_rect_is_empty(part)) {
-        window->update = gui_rect_union(
-            window->update, gui_rect_offset(part, -window->client.left, -window->client.top));
+        user32_update_add(window, gui_rect_offset(part, -window->client.left, -window->client.top));
         window->update_erase = window->update_erase || erase;
     }
 
@@ -269,8 +268,8 @@ void user32_validate(GuiWindow *window, RECT area, bool children)
     RECT part = gui_rect_intersect(area, window->client);
 
     if (!gui_rect_is_empty(part)) {
-        window->update = gui_rect_subtract(
-            window->update, gui_rect_offset(part, -window->client.left, -window->client.top));
+        user32_update_subtract(window,
+                               gui_rect_offset(part, -window->client.left, -window->client.top));
     }
     if (window->frame_whole && !gui_rect_is_empty(gui_rect_intersect(area, window->window)) &&
         (!gui_rect_is_empty(window->update) || !gui_rect_equal(window->window, window->client))) {
@@ -278,7 +277,7 @@ void user32_validate(GuiWindow *window, RECT area, bool children)
         window->frame_dirty = true;
     }
     if (gui_rect_is_empty(window->update)) {
-        window->update = (RECT) {0, 0, 0, 0};
+        user32_update_clear(window);
         window->update_erase = false;
         window->paint_owed = false;
     }
@@ -658,6 +657,11 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
 
     uint32_t hdc = dc->hdc;
 
+    /* What is erased is what is owed, rectangle for rectangle, not its box. */
+    if (window->update_region != 0) {
+        dc->meta_region = user32_update_copy(window);
+    }
+
     user32_send(call, hwnd, WM_ERASEBKGND, hdc, 0, &erased);
     gui_dc_free(&user32_desktop()->dcs, hdc);
 
@@ -737,7 +741,7 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     user32_visible(window, to_screen(window, window->update), &seen);
     if (gui_region_is_empty(&seen)) {
         window->update_erase = false;
-        window->update = (RECT) {0, 0, 0, 0};
+        user32_update_clear(window);
     }
 
     bool erase_pending = window->update_erase;
@@ -761,7 +765,9 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
         return 0;
     }
 
-    memset(&window->update, 0, sizeof(window->update));
+    /* The paint DC draws only into what was owed (Q36RGN update: its clip box is complex). */
+    dc->meta_region = user32_update_take(window);
+    user32_update_clear(window);
     window->paint_owed = false;
     window->internal_paint = false;
     memset(paint, 0, sizeof(*paint));
@@ -1037,6 +1043,111 @@ static bool client_area(const GuiWindow *window, const RECT *lpRect, RECT *area_
     return true;
 }
 
+/*
+ * InvalidateRgn and ValidateRgn: what InvalidateRect and ValidateRect do,
+ * once for each rectangle of the region (client coordinates), which owes
+ * or validates exactly the region; with no region, the whole client.
+ * Children are part of the area unless the window clips them out.
+ */
+static BOOL change_by_region(DWORD hWnd, DWORD hRgn, bool invalidate, bool erase)
+{
+    GuiWindow *window = user32_window(hWnd);
+    const GuiRgn *rgn = user32_region(user32_region_object(hRgn));
+    RECT whole;
+
+    if (window == NULL || (hRgn != 0 && rgn == NULL)) {
+        return FALSE;
+    }
+
+    whole = client_size(window);
+
+    bool children = (window->style & WS_CLIPCHILDREN) == 0;
+    uint32_t count = rgn != NULL ? rgn->count : 1U;
+    uint32_t owner = window->owner_tid;
+
+    gui_lock();
+    for (uint32_t index = 0; index < count; index++) {
+        RECT area = to_screen(window, gui_rect_intersect(rgn != NULL ? rgn->rects[index] : whole,
+                                                         client_size(window)));
+
+        if (invalidate) {
+            user32_invalidate_client(window, area, erase, children);
+        } else {
+            user32_validate(window, area, children);
+        }
+    }
+    gui_unlock();
+    if (invalidate) {
+        user32_queue_changed(owner);
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI u32_InvalidateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpInvalidate);
+
+    BOOL done = change_by_region(hWnd, hRgn, true, bErase != FALSE);
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+BOOL WINAPI u32_ValidateRgn(DWORD hWnd, DWORD hRgn)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpInvalidate);
+
+    BOOL done = change_by_region(hWnd, hRgn, false, false);
+
+    gui_gateway_leave(&call);
+
+    return done;
+}
+
+/*
+ * The update region exactly, in client coordinates, into a region object,
+ * and its type: NULLREGION once nothing is owed (Q36RGN update after). With
+ * @p bErase a background still owed is erased first (PROVISIONAL: Q36RGN
+ * asked only without).
+ */
+LONG WINAPI u32_GetUpdateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase)
+{
+    GuiCall call;
+    LONG answer = (LONG) GUI_RGN_ERROR;
+
+    gui_gateway_enter(&call, GuiOpRedrawWindow);
+
+    GuiWindow *window = user32_window(hWnd);
+    uint32_t target = user32_region_object(hRgn);
+
+    if (window != NULL && bErase != FALSE && window->update_erase &&
+        window->owner_tid == call.context.tid && user32_erase(&call, hWnd)) {
+        window = user32_window(hWnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
+    }
+    if (window != NULL && target != 0) {
+        uint32_t update = user32_update_copy(window);
+        const GuiRgn *rgn = user32_region(update);
+
+        if (rgn != NULL && user32_region_copy_rgn(target, rgn)) {
+            answer = (LONG) gui_rgn_type(rgn);
+        }
+        user32_region_free(update);
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 /* Children are part of what a window's area holds unless the window clips them out. */
 BOOL WINAPI u32_ValidateRect(DWORD hWnd, const RECT *lpRect)
 {
@@ -1177,9 +1288,11 @@ BOOL WINAPI u32_RedrawWindow(DWORD hWnd, const RECT *lprcUpdate, DWORD hrgnUpdat
     gui_gateway_enter(&call, GuiOpRedrawWindow);
 
     GuiWindow *window = hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW ? NULL : user32_window(hWnd);
+    const GuiRgn *rgn = user32_region(user32_region_object(hrgnUpdate));
     RECT area;
 
-    if (hrgnUpdate != 0) {
+    /* A region is the screen's only for a window (PROVISIONAL: the desktop's is refused). */
+    if (hrgnUpdate != 0 && (window == NULL || rgn == NULL)) {
         gui_gateway_leave(&call);
         return FALSE;
     }
@@ -1202,7 +1315,14 @@ BOOL WINAPI u32_RedrawWindow(DWORD hWnd, const RECT *lprcUpdate, DWORD hrgnUpdat
         uint32_t owner = window->owner_tid;
 
         gui_lock();
-        redraw_family(window, area, flags, children);
+        if (rgn != NULL) {
+            /* Rectangle by rectangle, which owes or validates exactly the region. */
+            for (uint32_t index = 0; index < rgn->count; index++) {
+                redraw_family(window, to_screen(window, rgn->rects[index]), flags, children);
+            }
+        } else {
+            redraw_family(window, area, flags, children);
+        }
         gui_unlock();
         user32_queue_changed(owner);
 
