@@ -103,6 +103,14 @@ typedef struct GuiDc
      */
     uint32_t clip_region;
     uint32_t meta_region;
+    /*
+     * What clips the DC's visible region (gui_window_visible_region_flags):
+     * GUI_VISIBLE_STYLES, its window's own styles, or GetDCEx's flags; and
+     * whose visible region it is, 0 for its window's own (GetDCEx's
+     * DCX_PARENTCLIP names the parent, Q36RGN dcex).
+     */
+    uint32_t visible_flags;
+    uint32_t visible_hwnd;
 } GuiDc;
 
 /* A state SaveDC kept: its DC, which level it is, and the DC as it was. */

@@ -96,6 +96,8 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->saved_levels = 0;
     dc->clip_region = 0;
     dc->meta_region = 0;
+    dc->visible_flags = 0;
+    dc->visible_hwnd = 0;
 
     return dc;
 }
@@ -268,6 +270,8 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     dc->caret_hidden = live.caret_hidden;
     dc->memory = live.memory;
     dc->meta_region = live_meta;
+    dc->visible_flags = live.visible_flags;
+    dc->visible_hwnd = live.visible_hwnd;
     if (!live.memory) {
         dc->clip = live.clip;
     }

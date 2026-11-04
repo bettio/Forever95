@@ -224,7 +224,8 @@ extern "C" {
     X(GetDialogBaseUnits)                                                                          \
     X(InvalidateRgn)                                                                               \
     X(ValidateRgn)                                                                                 \
-    X(GetUpdateRgn)
+    X(GetUpdateRgn)                                                                                \
+    X(GetDCEx)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -258,6 +259,7 @@ LONG WINAPI u32_GetDialogBaseUnits(void);
 BOOL WINAPI u32_InvalidateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase);
 BOOL WINAPI u32_ValidateRgn(DWORD hWnd, DWORD hRgn);
 LONG WINAPI u32_GetUpdateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase);
+DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags);
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName);
 BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg);
 DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName);

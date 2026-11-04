@@ -130,6 +130,12 @@ typedef struct GuiWindow
     uint32_t update_region;
     bool update_erase;
     /*
+     * What made the frame owed, in screen coordinates: the box of the areas
+     * that touched it, which WM_NCPAINT's region holds (Q36RGN ncpaint: a
+     * window that went, its whole rectangle, not cut to the frame).
+     */
+    RECT frame_area;
+    /*
      * Part of the frame was uncovered while the window's thread was not the
      * one running, so it could not be told then: its next BeginPaint sends
      * WM_NCPAINT first (Q09EXPOS, child_runs).
@@ -401,6 +407,21 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
  *
  * @param screen The screen's rectangle
  */
+/* What clips a visible region: the window's own styles, or a DC's flags (GetDCEx). */
+#define GUI_VISIBLE_STYLES 0U
+#define GUI_VISIBLE_CHILDREN 0x0008U
+#define GUI_VISIBLE_SIBLINGS 0x0010U
+#define GUI_VISIBLE_EXPLICIT 0x80000000U
+
+/**
+ * @brief gui_window_visible_region, with the window's own siblings and
+ *        children taken out by @p flags rather than by its styles when
+ *        GUI_VISIBLE_EXPLICIT is set (GetDCEx's DCX_CLIPSIBLINGS and
+ *        DCX_CLIPCHILDREN, Q36RGN dcex)
+ */
+void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *window, RECT screen,
+                                     uint32_t flags, GuiRegion *region_out);
+
 void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
                                GuiRegion *region_out);
 

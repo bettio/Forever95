@@ -463,6 +463,16 @@ void user32_update_set(GuiWindow *window, uint32_t region);
 /* Every window of a process gives back its update region, before the process's windows go. */
 void user32_update_release_owner(uint32_t pid);
 
+/*
+ * WM_NCPAINT's region for a frame owed by part (paint.c): a region object of
+ * the window's process holding what made the frame owed, in screen
+ * coordinates, or the whole window when nothing was recorded (Q36RGN
+ * ncpaint; PROVISIONAL for the causes it did not measure). Done gives it
+ * back once the message is answered; 1 and the made-up handle are left.
+ */
+uint32_t user32_frame_region(GuiWindow *window);
+void user32_frame_region_done(uint32_t region);
+
 /* gui_dcs_set_dropped's hook: a DC state's own regions are freed with it. */
 void user32_dc_dropped(void *context, const GuiDc *state);
 

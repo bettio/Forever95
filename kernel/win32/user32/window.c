@@ -2384,6 +2384,7 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
         /* A child hears of its frame even when it has none (Q19DRAW, swp_child_move). */
         if (!gui_region_is_empty(&frame) || window->parent != 0) {
             window->frame_dirty = true;
+            window->frame_area = gui_rect_union(window->frame_area, bounds);
         }
     }
 }
@@ -2742,6 +2743,7 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
         } else {
             window->frame_whole = false;
             window->frame_dirty = true;
+            window->frame_area = gui_rect_union(window->frame_area, window->window);
         }
         if (!gui_rect_is_empty(window->update)) {
             owe_parent(call, window,
@@ -2752,9 +2754,13 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
     }
 
     /* Told now, it owes no frame to its next paint (Q32SBAR, showbar and short). */
+    uint32_t sent = region == 1 ? 1U : user32_frame_region(window);
+
     window->frame_whole = false;
     window->frame_dirty = false;
-    user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
+    window->frame_area = (RECT) {0, 0, 0, 0};
+    user32_send(call, hwnd, WM_NCPAINT, sent, 0, NULL);
+    user32_frame_region_done(sent);
 
     window = user32_window(hwnd);
     if (window != NULL && (always_erase || window->update_erase) && user32_erase(call, hwnd)) {
@@ -2931,7 +2937,9 @@ static void make_lower(const GuiCall *call, const Placement *placement, User32Re
  * SWP_SHOWWINDOW and SWP_HIDEWINDOW: no WM_SHOWWINDOW and no change of the
  * foreground, unlike ShowWindow (Q19DRAW, swp_show and swp_hide). A window
  * shown has its frame and background drawn; one hidden has what it
- * uncovered repainted.
+ * uncovered repainted. A window shown is first put where the same call puts
+ * it, and on top when it asks to be (Q36RGN ncpaint: o shown at a new place
+ * each time, over m; PROVISIONAL: what it is told of the move is not).
  */
 static void make_shown(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
 {
@@ -2943,6 +2951,18 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
 
     bool showing = placement->kind == PlaceShow;
 
+    if (showing && (placement->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) {
+        RECT old_client = window->client;
+
+        window->window = placement->placed;
+        window->client = user32_client_of(window, placement->placed);
+        carry_children(window, window->client.left - old_client.left,
+                       window->client.top - old_client.top);
+        clip_update(window);
+    }
+    if (showing && (placement->flags & SWP_NOZORDER) == 0 && window->parent == 0) {
+        gui_window_raise(&user32_desktop()->windows, window);
+    }
     if (showing && is_dropped_list(window)) {
         user32_save_bits(window);
     }

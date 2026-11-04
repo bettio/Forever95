@@ -5562,6 +5562,17 @@ if(FOREVER95_GUI)
              "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
+    # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
+    # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
+    # the probe finds no SetWindowRgn through GetProcAddress, says so and
+    # leaves its winrgn phase out, so the reference's lines for that phase
+    # are skipped.
+    forever95_add_w95t_test(Q36RGN
+        "95afdc9c803ed9c9c764fdbf5e719c9eacff81c748c0289a4314ba4f2d29063f"
+        REPLACE "|fn|set=1|get=1" "|fn|set=0|get=0"
+        SKIP "\\|env2?\\|" "\\|(setrgn|hit)\\|" "\\|(rgn|rects|px)\\|f=winrgn\\|"
+        ALSO_CPU 486)
+
     # Fonts (Q35FONT): the faces and their sizes, the stock fonts, the
     # mapper's choices, widths, synthesized bold, italic, underline and
     # strike-out, alignment and ExtTextOutA (ADR-144, ADR-145). There is no

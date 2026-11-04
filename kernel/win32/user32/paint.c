@@ -44,6 +44,10 @@ void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out)
     gui_region_intersect(region_out, limit);
 }
 
+/*
+ * A DC's visible region is its window's, or with DCX_PARENTCLIP its
+ * parent's, clipped by the window's styles or by the flags GetDCEx was given.
+ */
 bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
 {
     if (dc->hwnd == 0) {
@@ -51,15 +55,48 @@ bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
         return true;
     }
 
-    const GuiWindow *window = user32_window(dc->hwnd);
+    const GuiWindow *window = user32_window(dc->visible_hwnd != 0 ? dc->visible_hwnd : dc->hwnd);
+    GfxSurface *surface = user32_surface();
+    RECT within = gui_rect_intersect(dc->clip, limit);
 
     if (window == NULL) {
         return false;
     }
+    if (surface == NULL) {
+        gui_region_init(region_out, within);
+        return true;
+    }
 
-    user32_visible(window, gui_rect_intersect(dc->clip, limit), region_out);
+    gui_window_visible_region_flags(&user32_desktop()->windows, window, screen_rect(surface),
+                                    dc->visible_flags, region_out);
+    gui_region_intersect(region_out, within);
 
     return true;
+}
+
+uint32_t user32_frame_region(GuiWindow *window)
+{
+    RECT area = gui_rect_is_empty(window->frame_area) ? window->window : window->frame_area;
+    uint32_t region = user32_region_new();
+    uint32_t handle = 0;
+
+    if (region != 0 && user32_region_set_rect(region, area)) {
+        handle = gui_gdi_create_region(&user32_desktop()->gdi, window->owner_pid, region);
+    }
+    if (handle == 0) {
+        user32_region_free(region);
+        handle = USER32_NCPAINT_PART_REGION;
+    }
+    window->frame_area = (RECT) {0, 0, 0, 0};
+
+    return handle;
+}
+
+void user32_frame_region_done(uint32_t region)
+{
+    if (region != 1 && region != USER32_NCPAINT_PART_REGION) {
+        gui_gdi_delete(&user32_desktop()->gdi, region, false, user32_gdi_freed, NULL);
+    }
 }
 
 /*
@@ -238,6 +275,7 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
                 child->frame_whole = true;
             } else {
                 child->frame_dirty = true;
+                child->frame_area = gui_rect_union(child->frame_area, area);
             }
             /*
              * A child is erased whatever was asked when its parent does not
@@ -275,6 +313,7 @@ void user32_validate(GuiWindow *window, RECT area, bool children)
         (!gui_rect_is_empty(window->update) || !gui_rect_equal(window->window, window->client))) {
         window->frame_whole = false;
         window->frame_dirty = true;
+        window->frame_area = gui_rect_union(window->frame_area, window->window);
     }
     if (gui_rect_is_empty(window->update)) {
         user32_update_clear(window);
@@ -701,11 +740,13 @@ static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
         GuiWindow *child = user32_window(told[index]);
 
         if (child != NULL && (child->frame_whole || child->frame_dirty)) {
-            uint32_t region = child->frame_whole ? 1 : USER32_NCPAINT_PART_REGION;
+            uint32_t region = child->frame_whole ? 1 : user32_frame_region(child);
 
             child->frame_whole = false;
             child->frame_dirty = false;
+            child->frame_area = (RECT) {0, 0, 0, 0};
             user32_send(call, told[index], WM_NCPAINT, region, 0, NULL);
+            user32_frame_region_done(region);
         }
     }
 }
@@ -719,11 +760,13 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     }
 
     if (window->frame_whole || window->frame_dirty) {
-        uint32_t region = window->frame_whole ? 1 : USER32_NCPAINT_PART_REGION;
+        uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
 
         window->frame_whole = false;
         window->frame_dirty = false;
+        window->frame_area = (RECT) {0, 0, 0, 0};
         user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
+        user32_frame_region_done(region);
 
         window = user32_window(hwnd);
         if (window == NULL) {
@@ -801,11 +844,13 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     GuiWindow *window = user32_window(hwnd);
 
     if (window != NULL && (window->frame_whole || window->frame_dirty)) {
-        uint32_t region = window->frame_whole ? 1 : USER32_NCPAINT_PART_REGION;
+        uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
 
         window->frame_whole = false;
         window->frame_dirty = false;
+        window->frame_area = (RECT) {0, 0, 0, 0};
         user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
+        user32_frame_region_done(region);
     }
 
     window = user32_window(hwnd);
@@ -927,9 +972,21 @@ void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Re
              * Any other hears of its frame by part when its frame shows
              * there, when it is a child, even one with none (Q19DRAW,
              * swp_child_move), and whenever a top-level window went, even
-             * from over its client alone (Q30DRAW, scr_uncover).
+             * from over its client alone (Q30DRAW, scr_uncover). What it is
+             * told is the whole of what was uncovered, not cut to its frame
+             * (Q36RGN ncpaint).
              */
             window->frame_dirty = true;
+            window->frame_area = gui_rect_union(window->frame_area, area);
+            /*
+             * A window of the caller's own is erased as well when a top-level
+             * window that went uncovered only its frame, though nothing of
+             * its client is owed (Q36RGN ncpaint3: ERASEBKGND, no PAINT).
+             */
+            if (top_went && window->parent == 0 && call != NULL &&
+                window->owner_tid == call->context.tid) {
+                window->update_erase = true;
+            }
         }
 
         uncovered[uncovered_count++] = window->hwnd;
@@ -1265,6 +1322,7 @@ static void redraw_every_window(RECT area, bool erase)
             window->frame_whole = true;
         } else {
             window->frame_dirty = true;
+            window->frame_area = gui_rect_union(window->frame_area, area);
         }
         user32_invalidate(window, area, erase, true);
         user32_queue_changed(window->owner_tid);
@@ -1425,6 +1483,110 @@ DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
                                   window->hwnd, window->window.left, window->window.top, clip);
 
         hdc = dc != NULL ? dc->hdc : 0;
+    }
+
+    gui_gateway_leave(&call);
+
+    return hdc;
+}
+
+#define DCX_WINDOW 0x00000001U
+#define DCX_CACHE 0x00000002U
+#define DCX_CLIPCHILDREN 0x00000008U
+#define DCX_CLIPSIBLINGS 0x00000010U
+#define DCX_PARENTCLIP 0x00000020U
+#define DCX_EXCLUDERGN 0x00000040U
+#define DCX_INTERSECTRGN 0x00000080U
+
+_Static_assert(DCX_CLIPCHILDREN == GUI_VISIBLE_CHILDREN && DCX_CLIPSIBLINGS == GUI_VISIBLE_SIBLINGS,
+               "GetDCEx's clipping flags are the visible region's");
+
+/*
+ * The window system's clip of a GetDCEx DC: the region given, in screen
+ * coordinates, moved into the DC's device coordinates, or what the DC
+ * covers less it. The region is the system's from then on, as GetDCEx
+ * takes it, and it goes at once (PROVISIONAL: when Windows 95 deletes it
+ * was not measured).
+ */
+static uint32_t dc_ex_region(const GuiCall *call, const GuiDc *dc, DWORD hrgnClip, bool exclude)
+{
+    const GuiRgn *given = user32_region(user32_region_object(hrgnClip));
+    uint32_t region = given != NULL ? user32_region_new() : 0U;
+    RECT whole = gui_rect_offset(dc->clip, -dc->origin_x, -dc->origin_y);
+    bool made = false;
+
+    if (region != 0 && user32_region_copy_rgn(region, given)) {
+        user32_region_offset(region, -dc->origin_x, -dc->origin_y);
+        made = !exclude;
+        if (exclude) {
+            uint32_t cover = user32_region_new();
+
+            made = cover != 0 && user32_region_set_rect(cover, whole) &&
+                   user32_region_combine(cover, cover, region, GUI_RGN_DIFF) &&
+                   user32_region_combine(region, cover, cover, GUI_RGN_COPY);
+            user32_region_free(cover);
+        }
+    }
+    if (!made) {
+        user32_region_free(region);
+        region = 0;
+    }
+    if (given != NULL) {
+        uint32_t deleting = call->context.pid;
+
+        gui_gdi_delete(&user32_desktop()->gdi, hrgnClip, false, user32_gdi_freed, &deleting);
+    }
+
+    return region;
+}
+
+/*
+ * GetDCEx (Q36RGN dcex). A class with no DC of its own gets none without
+ * DCX_CACHE, even with DCX_WINDOW alone. What clips the DC is its flags,
+ * not the window's styles: DCX_CLIPCHILDREN, DCX_CLIPSIBLINGS, and
+ * DCX_PARENTCLIP, which gives the parent's whole client seen from the
+ * child. DCX_INTERSECTRGN and DCX_EXCLUDERGN take a region in screen
+ * coordinates. The update flags changed nothing measured and are not
+ * read (PROVISIONAL). As for GetDC, only the caller's own windows.
+ */
+DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
+{
+    GuiCall call;
+    DWORD hdc = 0;
+
+    gui_gateway_enter(&call, GuiOpGetDC);
+
+    GuiWindow *window = user32_window(hWnd);
+    GfxSurface *surface = user32_surface();
+
+    if ((flags & DCX_CACHE) != 0 && window != NULL && window->owner_tid == call.context.tid) {
+        bool whole = (flags & DCX_WINDOW) != 0;
+        RECT clip = whole ? window->window : window->client;
+        int32_t origin_x = whole ? window->window.left : window->client.left;
+        int32_t origin_y = whole ? window->window.top : window->client.top;
+        const GuiWindow *parent = (flags & DCX_PARENTCLIP) != 0 && window->parent != 0
+                                      ? user32_window(window->parent)
+                                      : NULL;
+
+        if (parent != NULL) {
+            clip = parent->client;
+        }
+        if (surface != NULL) {
+            clip = gui_rect_intersect(clip, screen_rect(surface));
+        }
+
+        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid,
+                                  window->hwnd, origin_x, origin_y, clip);
+
+        if (dc != NULL) {
+            dc->visible_flags =
+                GUI_VISIBLE_EXPLICIT | (flags & (DCX_CLIPCHILDREN | DCX_CLIPSIBLINGS));
+            dc->visible_hwnd = parent != NULL ? parent->hwnd : 0U;
+            if ((flags & (DCX_INTERSECTRGN | DCX_EXCLUDERGN)) != 0 && hrgnClip != 0) {
+                dc->meta_region = dc_ex_region(&call, dc, hrgnClip, (flags & DCX_EXCLUDERGN) != 0);
+            }
+            hdc = dc->hdc;
+        }
     }
 
     gui_gateway_leave(&call);

@@ -468,7 +468,14 @@ static void subtract_siblings_above(GuiWindows *windows, const GuiWindow *window
 void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
                                GuiRegion *region_out)
 {
+    gui_window_visible_region_flags(windows, window, screen, GUI_VISIBLE_STYLES, region_out);
+}
+
+void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *window, RECT screen,
+                                     uint32_t flags, GuiRegion *region_out)
+{
     RECT nothing = {0, 0, 0, 0};
+    bool explicit = (flags & GUI_VISIBLE_EXPLICIT) != 0;
 
     if (!gui_window_shown(windows, window)) {
         gui_region_init(region_out, nothing);
@@ -486,7 +493,10 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
     gui_region_init(region_out, rect);
 
     while (node->parent != 0) {
-        if ((node->style & WS_CLIPSIBLINGS) != 0) {
+        bool siblings = node == window && explicit ? (flags & GUI_VISIBLE_SIBLINGS) != 0
+                                                   : (node->style & WS_CLIPSIBLINGS) != 0;
+
+        if (siblings) {
             subtract_siblings_above(windows, node, region_out);
         }
         node = gui_window_parent(windows, node);
@@ -503,7 +513,7 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
         }
     }
 
-    if ((window->style & WS_CLIPCHILDREN) != 0) {
+    if (explicit ? (flags & GUI_VISIBLE_CHILDREN) != 0 : (window->style & WS_CLIPCHILDREN) != 0) {
         for (uint32_t depth = 0;; depth++) {
             const GuiWindow *child = gui_window_child_at(windows, window, depth);
 
