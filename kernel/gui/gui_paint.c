@@ -94,11 +94,12 @@ void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32
                     const char *text, uint32_t length, GfxColor foreground,
                     const GfxColor *background)
 {
+    GfxFace face = gfx_face_plain(gfx_font_system());
+
     for (uint32_t index = 0; index < clip->count; index++) {
         GfxRect limit = to_gfx(clip->rects[index]);
 
-        gfx_draw_text(surface, &limit, x, y, gfx_font_system(), text, length, foreground,
-                      background);
+        gfx_draw_text(surface, &limit, x, y, &face, text, length, NULL, foreground, background);
     }
 }
 
@@ -304,8 +305,10 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
         bitmap_in(surface, &bar_limit, &caption_icon, caption.left + CAPTION_ICON_INSET,
                   caption.top + CAPTION_ICON_INSET);
     }
-    gfx_draw_text(surface, &text_limit, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, font, title,
-                  (uint32_t) strlen(title), ink, NULL);
+    GfxFace face = gfx_face_plain(font);
+
+    gfx_draw_text(surface, &text_limit, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, &face,
+                  title, (uint32_t) strlen(title), NULL, ink, NULL);
     caption_buttons_in(surface, window, &bar_limit);
 }
 
@@ -483,7 +486,9 @@ static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const cha
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
 
-    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, font, shown, length,
+    GfxFace face = gfx_face_plain(font);
+
+    gfx_draw_text(surface, &limit, text_x + shift, text_y + shift, &face, shown, length, NULL,
                   gui_system_color(GUI_COLOR_BTNTEXT), NULL);
     if (mnemonic >= 0) {
         gfx_fill_rect(surface, &limit, underline_of(text_x + shift, text_y + shift, mnemonic),

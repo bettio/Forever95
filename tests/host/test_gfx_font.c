@@ -15,6 +15,7 @@
 #include "host_test.h"
 
 #include "font.h"
+#include "text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -193,6 +194,217 @@ static void test_glyphs(void)
                 gfx_font_rows(sans, 0x01) == gfx_font_rows(sans, 0x80));
 }
 
+/* ---- styles: the rules phase of Q35FONT, drawn with the committed glyphs ------ */
+
+#define INK_WIDTH 64
+#define INK_HEIGHT 32
+#define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
+#define BLACK GFX_RGB(0x00, 0x00, 0x00)
+
+static uint32_t ink_storage[INK_WIDTH * INK_HEIGHT];
+static GfxSurface ink_surface;
+
+typedef struct RuleFont
+{
+    const char *name;
+    const char *face;
+    uint32_t height;
+} RuleFont;
+
+/* Q35FONT's q35_rule_fonts, at the strikes Windows 95 chose for them; Arial is TrueType. */
+static const RuleFont rule_fonts[] = {
+    {"mss8", "MS Sans Serif", 13}, {"mss10", "MS Sans Serif", 16}, {"sys", "System", 16},
+    {"cour", "Courier", 13},       {"small", "Small Fonts", 11},
+};
+
+/*
+ * Where Wine's glyphs are not Windows 95's: the 'g' of MS Sans Serif 8 and 10
+ * and of Courier, so whatever counts its pixels.
+ */
+static const char *const not_shared[] = {
+    "mss8 r_Hg",   "mss8 u_Hg",  "mss8 uline", "mss8 s_Hg", "mss10 r_Hg",
+    "mss10 uline", "mss10 s_Hg", "cour r_Hg",  "cour u_Hg", "cour s_Hg",
+};
+
+static bool shared(const char *font, const char *line)
+{
+    char key[32];
+
+    snprintf(key, sizeof(key), "%s %s", font, line);
+    for (uint32_t index = 0; index < sizeof(not_shared) / sizeof(not_shared[0]); index++) {
+        if (strcmp(not_shared[index], key) == 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* CRC-32 as PROBEPX's probe_crc32 and zlib compute it. */
+static uint32_t crc32_add(uint32_t crc, const uint8_t *bytes, uint32_t count)
+{
+    crc = ~crc;
+    for (uint32_t index = 0; index < count; index++) {
+        crc ^= bytes[index];
+        for (uint32_t bit = 0; bit < 8; bit++) {
+            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
+        }
+    }
+
+    return ~crc;
+}
+
+/* Text at 2,2 in black on white, transparent, as Q35FONT's q35_draw. */
+static void ink_draw(const GfxFace *face, const char *text)
+{
+    for (uint32_t index = 0; index < INK_WIDTH * INK_HEIGHT; index++) {
+        ink_storage[index] = WHITE;
+    }
+    gfx_surface_init(&ink_surface, ink_storage, INK_WIDTH, INK_HEIGHT,
+                     INK_WIDTH * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_draw_text(&ink_surface, NULL, 2, 2, face, text, (uint32_t) strlen(text), NULL, BLACK, NULL);
+}
+
+static bool inked(const uint32_t *pixels, int32_t x, int32_t y)
+{
+    return pixels[y * INK_WIDTH + x] != WHITE;
+}
+
+/* What PROBEPX's probe_px_ink prints of the pixels, or of those @p over adds to @p base. */
+static void ink_line(const uint32_t *pixels, const uint32_t *base, char *out, size_t size)
+{
+    int32_t box[4] = {INK_WIDTH, INK_HEIGHT, 0, 0};
+    uint32_t count = 0;
+    uint32_t crc = 0;
+
+    for (int32_t y = 0; y < INK_HEIGHT; y++) {
+        for (int32_t x = 0; x < INK_WIDTH; x++) {
+            if (!inked(pixels, x, y) || (base != NULL && inked(base, x, y))) {
+                continue;
+            }
+
+            uint8_t at[8] = {(uint8_t) x, 0, 0, 0, (uint8_t) y, 0, 0, 0};
+
+            crc = crc32_add(crc, at, sizeof(at));
+            count++;
+            box[0] = x < box[0] ? x : box[0];
+            box[1] = y < box[1] ? y : box[1];
+            box[2] = x + 1 > box[2] ? x + 1 : box[2];
+            box[3] = y + 1 > box[3] ? y + 1 : box[3];
+        }
+    }
+    if (count == 0) {
+        box[0] = box[1] = box[2] = box[3] = 0;
+    }
+    if (base == NULL) {
+        snprintf(out, size, "|box=%d,%d,%d,%d|n=%u|crc=0x%08X", box[0], box[1], box[2], box[3],
+                 count, crc);
+    } else {
+        snprintf(out, size, "|n=%u|box=%d,%d,%d,%d", count, box[0], box[1], box[2], box[3]);
+    }
+}
+
+/* The @p nth line starting with @p prefix, from the start of the trace. */
+static const char *nth_line(const char *prefix, uint32_t nth)
+{
+    const char *line = strstr(trace, prefix);
+
+    while (line != NULL && nth-- > 0) {
+        line = strstr(line + 1, prefix);
+    }
+
+    return line;
+}
+
+static uint32_t ink_checks;
+
+static void expect_ink(const RuleFont *font, uint32_t index, const char *what, const char *got)
+{
+    char prefix[48];
+    char message[96];
+
+    if (!shared(font->name, what)) {
+        return;
+    }
+    if (strcmp(what, "uline") == 0 || strcmp(what, "strike") == 0) {
+        snprintf(prefix, sizeof(prefix), "Q35FONT|%s|f=%s", what, font->name);
+    } else {
+        snprintf(prefix, sizeof(prefix), "Q35FONT|ink|f=%s", what);
+    }
+
+    const char *line = strcmp(what, "uline") == 0 || strcmp(what, "strike") == 0
+                           ? nth_line(prefix, 0)
+                           : nth_line(prefix, index);
+    bool same = line != NULL && strncmp(line + strlen(prefix), got, strlen(got)) == 0;
+
+    snprintf(message, sizeof(message), "%s %s is Windows 95's (%s)", font->name, what, got);
+    host_expect(message, same);
+    ink_checks++;
+}
+
+static void test_styles(void)
+{
+    static uint32_t regular[INK_WIDTH * INK_HEIGHT];
+    char got[64];
+
+    for (uint32_t index = 0; index < sizeof(rule_fonts) / sizeof(rule_fonts[0]); index++) {
+        const RuleFont *font = &rule_fonts[index];
+        GfxFace face = gfx_face_plain(strike(font->face, font->height));
+
+        ink_draw(&face, "HI");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "r_HI", got);
+
+        /* Weight 700 emboldens a strike of 400, not System's own 700; 900 emboldens both. */
+        face.bold = face.font->weight < 700;
+        ink_draw(&face, "HI");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "b_HI", got);
+        face.bold = true;
+        ink_draw(&face, "HI");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "x_HI", got);
+        face.bold = false;
+
+        ink_draw(&face, "lI");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "r_lI", got);
+        face.italic = true;
+        ink_draw(&face, "lI");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "i_lI", got);
+        face.italic = false;
+
+        ink_draw(&face, "Hg");
+        memcpy(regular, ink_storage, sizeof(regular));
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "r_Hg", got);
+        face.underline = true;
+        ink_draw(&face, "Hg");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "u_Hg", got);
+        ink_line(ink_storage, regular, got, sizeof(got));
+        expect_ink(font, index, "uline", got);
+        face.underline = false;
+        face.strike_out = true;
+        ink_draw(&face, "Hg");
+        ink_line(ink_storage, NULL, got, sizeof(got));
+        expect_ink(font, index, "s_Hg", got);
+        ink_line(ink_storage, regular, got, sizeof(got));
+        expect_ink(font, index, "strike", got);
+    }
+    host_expect_u32("every rule line the committed glyphs can show was held", ink_checks, 40);
+
+    /* extent0: italic "Hello" in MS Sans Serif 8 reaches 30, its advances 24 and overhang 6. */
+    GfxFace italic = gfx_face_plain(strike("MS Sans Serif", 13));
+
+    italic.italic = true;
+    host_expect_u32("italic overhang (extent0)", (uint32_t) gfx_face_overhang(&italic), 6);
+    host_expect_u32(
+        "italic Hello",
+        (uint32_t) (gfx_text_width(&italic, "Hello", 5, NULL) + gfx_face_overhang(&italic)), 30);
+}
+
 void test_gfx_font(void)
 {
     host_expect("the Q35FONT trace can be read", load_trace());
@@ -203,4 +415,5 @@ void test_gfx_font(void)
     expect_widths("small", "Small Fonts", 11, '1');
     expect_sizes();
     test_glyphs();
+    test_styles();
 }

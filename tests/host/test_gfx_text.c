@@ -88,6 +88,7 @@ static void expect_text(const char *what, GfxRect limit, int32_t x, int32_t y,
 static void test_metrics(void)
 {
     const GfxFont *font = gfx_font_system();
+    GfxFace face = gfx_face_plain(font);
 
     static char spaces[100];
 
@@ -102,12 +103,12 @@ static void test_metrics(void)
     }
     host_expect("every byte is 6 wide", fixed);
 
-    GfxRect extent = gfx_text_extent(font, 2, 3, "abcd", 4);
+    GfxRect extent = gfx_text_extent(&face, 2, 3, "abcd", 4, NULL);
     host_expect("extent",
                 extent.left == 2 && extent.top == 3 && extent.right == 26 && extent.bottom == 15);
 
     memset(spaces, ' ', sizeof(spaces));
-    GfxRect far = gfx_text_extent(font, INT32_MAX - 10, 0, spaces, sizeof(spaces));
+    GfxRect far = gfx_text_extent(&face, INT32_MAX - 10, 0, spaces, sizeof(spaces), NULL);
     host_expect("extent stops at the edge of the plane", far.right == INT32_MAX);
 }
 
@@ -129,47 +130,49 @@ static void test_code_page_map(void)
 static void test_opaque_and_transparent(void)
 {
     const GfxFont *font = gfx_font_system();
+    GfxFace face = gfx_face_plain(font);
     const uint8_t *two[] = {capital_a, e_acute};
     GfxColor paper = PAPER;
     GfxRect all = gfx_rect(0, 0, WIDTH, HEIGHT);
 
     reset();
-    gfx_draw_text(&surface, NULL, 1, 2, font, "A\xE9", 2, INK, &paper);
+    gfx_draw_text(&surface, NULL, 1, 2, &face, "A\xE9", 2, NULL, INK, &paper);
     expect_text("opaque", all, 1, 2, two, 2, true);
 
     reset();
-    gfx_draw_text(&surface, NULL, 1, 2, font, "A\xE9", 2, INK, NULL);
+    gfx_draw_text(&surface, NULL, 1, 2, &face, "A\xE9", 2, NULL, INK, NULL);
     expect_text("transparent", all, 1, 2, two, 2, false);
 
     const uint8_t *fallback[] = {question};
     reset();
-    gfx_draw_text(&surface, NULL, 0, 0, font, "\0", 1, INK, &paper);
+    gfx_draw_text(&surface, NULL, 0, 0, &face, "\0", 1, NULL, INK, &paper);
     expect_text("a NUL byte draws the fallback", all, 0, 0, fallback, 1, true);
 }
 
 static void test_clipping(void)
 {
     const GfxFont *font = gfx_font_system();
+    GfxFace face = gfx_face_plain(font);
     const uint8_t *three[] = {capital_a, capital_a, capital_a};
     GfxColor paper = PAPER;
 
     GfxRect middle = gfx_rect(3, 4, 5, 9);
     reset();
-    gfx_draw_text(&surface, &middle, 0, 1, font, "AAA", 3, INK, &paper);
+    gfx_draw_text(&surface, &middle, 0, 1, &face, "AAA", 3, NULL, INK, &paper);
     expect_text("clipped inside a glyph", middle, 0, 1, three, 3, true);
 
     GfxRect across = gfx_rect(4, 0, 9, HEIGHT);
     reset();
-    gfx_draw_text(&surface, &across, 0, 1, font, "AAA", 3, INK, &paper);
+    gfx_draw_text(&surface, &across, 0, 1, &face, "AAA", 3, NULL, INK, &paper);
     expect_text("clipped across two cells", across, 0, 1, three, 3, true);
 
     GfxRect all = gfx_rect(0, 0, WIDTH, HEIGHT);
     reset();
-    gfx_draw_text(&surface, NULL, -8, -5, font, "AAA", 3, INK, &paper);
+    gfx_draw_text(&surface, NULL, -8, -5, &face, "AAA", 3, NULL, INK, &paper);
     expect_text("off the top left", all, -8, -5, three, 3, true);
 
     reset();
-    gfx_draw_text(&surface, NULL, 30, 10, font, "AAA", 3, INK, &paper);
+    gfx_draw_text(&surface, NULL, 30, 10, &face, "AAA", 3, NULL, INK, &paper);
     expect_text("off the bottom right", all, 30, 10, three, 3, true);
 
     /* Only the last few cells of a long line land on the surface. */
@@ -180,14 +183,14 @@ static void test_clipping(void)
         line[i] = 'A';
     }
     reset();
-    gfx_draw_text(&surface, NULL, -200, 0, font, line, 40, INK, &paper);
+    gfx_draw_text(&surface, NULL, -200, 0, &face, line, 40, NULL, INK, &paper);
     expect_text("a long line mostly left of the surface", all, -200, 0, many, 40, true);
 
     reset();
-    gfx_draw_text(&surface, NULL, WIDTH, 0, font, "AAA", 3, INK, &paper);
-    gfx_draw_text(&surface, NULL, 0, HEIGHT, font, "AAA", 3, INK, &paper);
-    gfx_draw_text(&surface, NULL, 0, 0, font, "AAA", 0, INK, &paper);
-    gfx_draw_text(&surface, NULL, INT32_MAX - 3, 0, font, "AAA", 3, INK, &paper);
+    gfx_draw_text(&surface, NULL, WIDTH, 0, &face, "AAA", 3, NULL, INK, &paper);
+    gfx_draw_text(&surface, NULL, 0, HEIGHT, &face, "AAA", 3, NULL, INK, &paper);
+    gfx_draw_text(&surface, NULL, 0, 0, &face, "AAA", 0, NULL, INK, &paper);
+    gfx_draw_text(&surface, NULL, INT32_MAX - 3, 0, &face, "AAA", 3, NULL, INK, &paper);
     expect_text("nothing visible", all, 0, 0, many, 0, true);
 }
 

@@ -70,7 +70,9 @@ static uint32_t length_of(const char *text)
 static void draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y,
                       const char *text, GfxColor ink, const GfxColor *paper)
 {
-    gfx_draw_text(surface, clip, x, y, gfx_font_system(), text, length_of(text), ink, paper);
+    GfxFace face = gfx_face_plain(gfx_font_system());
+
+    gfx_draw_text(surface, clip, x, y, &face, text, length_of(text), NULL, ink, paper);
 }
 
 /* A raised Windows 95 window edge: light outside top left, dark bottom right. */
