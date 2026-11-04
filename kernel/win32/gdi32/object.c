@@ -118,7 +118,10 @@ static DWORD select_bitmap(GuiDc *dc, DWORD bitmap, const GuiGdiObject *object)
 
 /*
  * A brush is realized as it is selected, unless it still is: the DC's brush
- * origin of that moment is the one it draws from (Q34BMP org35, org35u).
+ * origin of that moment is the one it draws from. Q34BMP showed a new origin
+ * waiting for UnrealizeObject and a selection (org35, org35u); that selecting
+ * the brush again without UnrealizeObject keeps the old origin is the SDK's
+ * account of Windows 95, not measured (PROVISIONAL).
  */
 static void realize(const GuiDc *dc, DWORD brush)
 {

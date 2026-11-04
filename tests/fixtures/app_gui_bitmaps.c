@@ -253,6 +253,7 @@ static unsigned long check_create(void)
 {
     static const unsigned char mono_bits[4] = {0xF0, 0x0F, 0xAA, 0x55};
     unsigned char read[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    unsigned char short_read[4] = {0, 0, 0, 0x77};
     BITMAP shape;
     void *dc = CreateCompatibleDC(screen);
     void *mono;
@@ -261,6 +262,7 @@ static unsigned long check_create(void)
     void *negative;
     void *odd_depth;
     long bytes;
+    long short_bytes;
     int got;
     int mono_depth = 0;
 
@@ -275,13 +277,16 @@ static unsigned long check_create(void)
     CALL(negative = CreateCompatibleBitmap(screen, -1, 4));
     CALL(mono = CreateBitmap(16, 2, 1, 1, mono_bits));
     CALL(bytes = GetBitmapBits(mono, sizeof(read), read));
+    /* A buffer shorter than the bitmap gets only what it has room for. */
+    CALL(short_bytes = GetBitmapBits(mono, 3, short_read));
     CALL(odd_depth = CreateBitmap(5, 5, 1, 7, 0));
 
     int fine = got == 24 && shape.bmType == 0x5250 && shape.bmWidth == 10 &&
                shape.bmHeight == 8 && shape.bmWidthBytes == 40 && shape.bmBitsPixel == 32 &&
                mono_depth && zero == GetCurrentObject(dc, OBJ_BITMAP) && negative == 0 &&
                bytes == 4 && read[0] == 0xF0 && read[1] == 0x0F && read[2] == 0xAA &&
-               read[3] == 0x55 && read[4] == 0 && odd_depth == 0;
+               read[3] == 0x55 && read[4] == 0 && short_bytes == 3 && short_read[2] == 0xAA &&
+               short_read[3] == 0x77 && odd_depth == 0;
 
     DeleteObject(from_dc);
     DeleteObject(mono);
@@ -477,7 +482,11 @@ static unsigned long check_dibs(void *window_dc)
                : 0;
 }
 
-/* A mono pattern in the DC's colours, a hatch over its background, the brush origin. */
+/*
+ * A mono pattern in the DC's colours, a hatch over its background, and the
+ * brush origin, which a brush takes when it is realized: selected again it
+ * keeps the old one, until UnrealizeObject.
+ */
 static unsigned long check_brushes(void *dc)
 {
     static const unsigned short stripes[8] = {0x0F0F, 0x0F0F, 0x0F0F, 0x0F0F,
@@ -488,7 +497,7 @@ static unsigned long check_brushes(void *dc)
     void *pattern_bits = CreateBitmap(8, 8, 1, 1, stripes);
     void *pattern;
     void *hatch;
-    unsigned long pixels[4];
+    unsigned long pixels[7];
     int origin[3];
 
     SelectObject(dc, colour_bitmap);
@@ -509,7 +518,16 @@ static unsigned long check_brushes(void *dc)
 
     CALL(origin[0] = SetBrushOrgEx(dc, 1, 2, &previous));
     CALL(origin[1] = GetBrushOrgEx(dc, &now));
+    SelectObject(dc, GetStockObject(WHITE_BRUSH));
+    SelectObject(dc, hatch);
+    PatBlt(dc, 0, 0, 8, 8, PATCOPY);
+    CALL(pixels[4] = GetPixel(dc, 0, 3));
+    SelectObject(dc, GetStockObject(WHITE_BRUSH));
     CALL(origin[2] = UnrealizeObject(hatch));
+    SelectObject(dc, hatch);
+    PatBlt(dc, 0, 0, 8, 8, PATCOPY);
+    CALL(pixels[5] = GetPixel(dc, 0, 5));
+    CALL(pixels[6] = GetPixel(dc, 0, 3));
     SelectObject(dc, GetStockObject(WHITE_BRUSH));
     SetBrushOrgEx(dc, 0, 0, 0);
     SetTextColor(dc, BLACK);
@@ -519,7 +537,8 @@ static unsigned long check_brushes(void *dc)
 
     return pattern != 0 && pixels[0] == RED && pixels[1] == BLUE && pixels[2] == RED &&
                    pixels[3] == WHITE && origin[0] && previous.x == 0 && previous.y == 0 &&
-                   origin[1] && now.x == 1 && now.y == 2 && origin[2]
+                   origin[1] && now.x == 1 && now.y == 2 && pixels[4] == RED && origin[2] &&
+                   pixels[5] == RED && pixels[6] == WHITE
                ? APP_GUI_BITMAPS_BRUSHES
                : 0;
 }
