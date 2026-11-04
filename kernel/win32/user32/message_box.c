@@ -361,8 +361,9 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
     int32_t width = outer.right - outer.left;
     int32_t height = outer.bottom - outer.top;
 
+    /* A modal frame, whose caption has no icon (Q21MBOX). */
     User32Create request = {
-        .ex_style = 0,
+        .ex_style = WS_EX_DLGMODALFRAME,
         .window_class =
             gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
         .style = style,

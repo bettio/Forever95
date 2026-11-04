@@ -148,6 +148,15 @@ static void test_caption(void)
         }
     }
     host_expect("the title is written in white where Windows 95 put it", inked > 40);
+    /* The title starts 20 pixels into the caption and 2 down; U inks from its second column. */
+    expect_pixel("the title's U, 20 pixels in and 2 down", 65, 48, WHITE);
+    expect_pixel("nothing of it before", 64, 48, NAVY);
+    expect_pixel("nothing of it above", 65, 47, NAVY);
+
+    window.ex_style = WS_EX_DLGMODALFRAME;
+    gui_paint_caption(&surface, &window, "U02PAINT", true, &whole);
+    expect_pixel("a modal frame's caption has no icon", 55, 47, NAVY);
+    expect_pixel("its title's U, 2 pixels in", 47, 48, WHITE);
 }
 
 /*
@@ -179,7 +188,7 @@ static void test_covered(void)
     }
 
     host_expect_u32("nothing drawn under the window above", leaked, 0);
-    expect_pixel("the caption shows left of it", 100, 50, NAVY);
+    expect_pixel("the caption shows left of it", 100, 45, NAVY);
     expect_pixel("the client shows left of it", 100, 200, WHITE);
     expect_pixel("the frame shows below it", 300, 40, LIGHT_3D);
 }

@@ -39,14 +39,15 @@ static GfxSurface surface;
 typedef struct Probed
 {
     const char *name;
+    const char *title;
     uint32_t style;
     RECT window;
 } Probed;
 
 static const Probed probed[] = {
-    {"a", WS_OVERLAPPEDWINDOW, {40, 40, 360, 280}},
-    {"d", WS_DIALOG_CAPTION, {380, 40, 600, 190}},
-    {"max", WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, {-4, -4, 644, 484}},
+    {"a", "Q15A", WS_OVERLAPPEDWINDOW, {40, 40, 360, 280}},
+    {"d", "Q15D", WS_DIALOG_CAPTION, {380, 40, 600, 190}},
+    {"max", "Q15A", WS_OVERLAPPEDWINDOW | WS_MAXIMIZE, {-4, -4, 644, 484}},
 };
 
 #define PROBED_COUNT (sizeof(probed) / sizeof(probed[0]))
@@ -147,7 +148,7 @@ static void check_grid_row(const char *line, uint32_t *points, uint32_t *wrong)
     row_of(line, row, sizeof(row));
     for (int32_t column = 0; column < (int32_t) strlen(row); column++) {
         int32_t x = grid_offset(column, width);
-        uint32_t hit = gui_frame_hit_test(window->style, window->window, client,
+        uint32_t hit = gui_frame_hit_test(window->style, 0, window->window, client,
                                           window->window.left + x, window->window.top + y);
 
         (*points)++;
@@ -207,13 +208,12 @@ static void paint(const Probed *probe, bool active)
     window.window = probe->window;
     window.client = gui_frame_client(window.style, window.window);
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, "", active, &whole);
+    gui_paint_frame(&surface, &window, probe->title, active, &whole);
 }
 
 /*
- * The frame's pixels, outside the client and short of where Windows 95's
- * title starts, 22 pixels in: the title is drawn in another font here. The
- * system menu's icon is Forever95's own, so its box is left out too.
+ * The frame's pixels outside the client, the title's included. The system
+ * menu's icon is Forever95's own, so its box is left out.
  */
 static void check_pixel_row(const Probed *probe, const char *line, uint32_t *pixels,
                             uint32_t *wrong)
@@ -239,12 +239,10 @@ static void check_pixel_row(const Probed *probe, const char *line, uint32_t *pix
         GfxColor expected = colour_of(row[column], &known);
         bool in_client = screen_x >= client.left && screen_x < client.right &&
                          screen_y >= client.top && screen_y < client.bottom;
-        bool in_title = x >= 22 && y < client.top - probe->window.top &&
-                        x < probe->window.right - probe->window.left - 64;
         int32_t frame = gui_frame_width(probe->style);
         bool in_icon = x >= frame + 2 && x < frame + 18 && y >= frame + 2 && y < frame + 16;
 
-        if (!known || in_client || in_title || in_icon) {
+        if (!known || in_client || in_icon) {
             continue;
         }
 
@@ -348,10 +346,35 @@ static void test_no_system_menu(void)
     GuiCaptionButtons buttons = gui_frame_caption_buttons(style, window);
 
     host_expect("no close box without a system menu", gui_rect_is_empty(buttons.close));
-    host_expect_u32("its caption's right end", gui_frame_hit_test(style, window, client, 190, 10),
+    host_expect_u32("its caption's right end",
+                    gui_frame_hit_test(style, 0, window, client, 190, 10), HTCAPTION);
+    host_expect_u32("its caption's left end", gui_frame_hit_test(style, 0, window, client, 8, 10),
                     HTCAPTION);
-    host_expect_u32("its caption's left end", gui_frame_hit_test(style, window, client, 8, 10),
+}
+
+/*
+ * A dialog frame's caption has no icon, as a message box's (Q21MBOX), and
+ * its left end is caption; the close box stays. Without the modal frame the
+ * icon is there and hit as the system menu.
+ */
+static void test_modal_frame(void)
+{
+    RECT window = {0, 0, 200, 100};
+    uint32_t style = WS_CAPTION | WS_SYSMENU;
+    RECT client = gui_frame_client(style, window);
+
+    host_expect("a modal frame's caption has no icon",
+                !gui_frame_has_icon(style, WS_EX_DLGMODALFRAME));
+    host_expect("any other caption with a system menu has one", gui_frame_has_icon(style, 0));
+    host_expect("no system menu, no icon", !gui_frame_has_icon(WS_CAPTION, 0));
+    host_expect_u32("a modal frame's caption's left end",
+                    gui_frame_hit_test(style, WS_EX_DLGMODALFRAME, window, client, 8, 10),
                     HTCAPTION);
+    host_expect_u32("its close box",
+                    gui_frame_hit_test(style, WS_EX_DLGMODALFRAME, window, client, 190, 10),
+                    HTCLOSE);
+    host_expect_u32("the icon of a caption with one",
+                    gui_frame_hit_test(style, 0, window, client, 8, 10), HTSYSMENU);
 }
 
 void test_gui_frame(void)
@@ -364,4 +387,5 @@ void test_gui_frame(void)
         free(trace);
     }
     test_no_system_menu();
+    test_modal_frame();
 }

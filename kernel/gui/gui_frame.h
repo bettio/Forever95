@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "user32_abi.h"
@@ -139,15 +140,24 @@ typedef struct GuiCaptionButtons
 GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window);
 
 /**
+ * @brief Whether a caption shows the system menu's icon: with a system menu,
+ *        but not on a dialog frame's (Q21MBOX: a message box's caption has
+ *        none, its title starts at the left; CALC's dialog has one)
+ */
+bool gui_frame_has_icon(uint32_t style, uint32_t ex_style);
+
+/**
  * @brief Which part of a window a point on the screen is on, as
  *        DefWindowProcA's WM_NCHITTEST answers (Q15NCWIN)
  *
  * A sizing frame's corners reach the caption's height plus the frame along
  * both edges; a dialog frame or a border is HTBORDER all round. In the
  * caption, the system menu's icon and each button are hit across their
- * zones. A maximized window answers the same.
+ * zones; a caption with no icon is caption there (PROVISIONAL: Wine's rule,
+ * not measured). A maximized window answers the same.
  */
-uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x, int32_t y);
+uint32_t gui_frame_hit_test(uint32_t style, uint32_t ex_style, RECT window, RECT client, int32_t x,
+                            int32_t y);
 
 #ifdef __cplusplus
 }

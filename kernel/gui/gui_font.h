@@ -105,6 +105,32 @@ int32_t gui_font_char_width(const GfxFace *face, uint8_t byte);
  */
 int32_t gui_font_base_width(const GfxFace *face);
 
+/*
+ * The window system's own fonts, as SystemParametersInfoA describes them
+ * (Q35FONT ncf): MS Sans Serif, 8 points but for the small captions and
+ * the icon titles, and bold only in captions.
+ */
+typedef enum gui_font_interface_t
+{
+    GuiFontCaption,
+    GuiFontSmallCaption,
+    GuiFontMenu,
+    GuiFontStatus,
+    GuiFontMessage,
+    GuiFontIconTitle,
+} gui_font_interface_t;
+
+/**
+ * @brief The request one of the window system's fonts makes
+ */
+void gui_font_interface(gui_font_interface_t which, GuiFontRequest *out);
+
+/**
+ * @brief The face one of the window system's fonts is drawn in, chosen from
+ *        the strikes the kernel carries
+ */
+GfxFace gui_font_interface_face(gui_font_interface_t which);
+
 #ifdef __cplusplus
 }
 #endif

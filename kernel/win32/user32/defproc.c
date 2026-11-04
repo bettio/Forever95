@@ -468,7 +468,8 @@ static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
         return HTMENU;
     }
 
-    return gui_frame_hit_test(window->style, window->window, window->client, x, y);
+    return gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x,
+                              y);
 }
 
 /*
@@ -535,7 +536,8 @@ static void on_contextmenu(const GuiCall *call, const GuiWindow *window, uint32_
 
     int32_t x = (int16_t) (lparam & 0xFFFFU);
     int32_t y = (int16_t) (lparam >> 16);
-    uint32_t hit = gui_frame_hit_test(window->style, window->window, window->client, x, y);
+    uint32_t hit =
+        gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x, y);
 
     if (hit == HTCAPTION || hit == HTSYSMENU) {
         user32_system_menu_at(call, window->hwnd, x, y);

@@ -9,8 +9,8 @@
 #include <stddef.h>
 
 #include "draw.h"
-#include "font.h"
 #include "gui_edge.h"
+#include "gui_font.h"
 #include "gui_frame.h"
 #include "libk.h"
 #include "text.h"
@@ -106,12 +106,6 @@ void gui_paint_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32
                     const GfxColor *background)
 {
     gui_paint_text_face(surface, clip, x, y, face, text, length, NULL, foreground, background);
-}
-
-/* What the window system's own text is drawn in until it takes Windows 95's faces. */
-static GfxFace system_face(void)
-{
-    return gfx_face_plain(gfx_font_system());
 }
 
 void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area)
@@ -298,6 +292,7 @@ static int32_t title_right(const GuiWindow *window, RECT caption)
     return gui_rect_is_empty(leftmost) ? caption.right : window->window.left + leftmost.left;
 }
 
+/* The title in the caption font, MS Sans Serif 8 bold, in the middle of the bar. */
 static void caption_in(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                        RECT limit)
 {
@@ -305,19 +300,21 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     RECT caption = caption_rect(window);
     GfxColor bar = gui_system_color(active ? GUI_COLOR_ACTIVECAPTION : GUI_COLOR_INACTIVECAPTION);
     GfxColor ink = gui_system_color(active ? GUI_COLOR_CAPTIONTEXT : GUI_COLOR_INACTIVECAPTIONTEXT);
-    GfxFace face = system_face();
+    GfxFace face = gui_font_interface_face(GuiFontCaption);
+    bool icon = gui_frame_has_icon(window->style, window->ex_style);
+    int32_t text_left = caption.left + (icon ? GUI_CAPTION_TEXT_LEFT : GUI_CAPTION_TEXT_INSET);
     int32_t text_top = caption.top + (GUI_CAPTION_BAR - gfx_face_height(&face)) / 2;
     RECT text_area = {caption.left, caption.top, title_right(window, caption), caption.bottom};
     GfxRect bar_limit = to_gfx(clip);
     GfxRect text_limit = to_gfx(gui_rect_intersect(clip, text_area));
 
     gfx_fill_rect(surface, &bar_limit, to_gfx(caption), bar);
-    if ((window->style & WS_SYSMENU) != 0) {
+    if (icon) {
         bitmap_in(surface, &bar_limit, &caption_icon, caption.left + CAPTION_ICON_INSET,
                   caption.top + CAPTION_ICON_INSET);
     }
-    gfx_draw_text(surface, &text_limit, caption.left + GUI_CAPTION_TEXT_LEFT, text_top, &face,
-                  title, (uint32_t) strlen(title), NULL, ink, NULL);
+    gfx_draw_text(surface, &text_limit, text_left, text_top, &face, title, (uint32_t) strlen(title),
+                  NULL, ink, NULL);
     caption_buttons_in(surface, window, &bar_limit);
 }
 
@@ -448,15 +445,18 @@ static uint32_t shown_label(const char *text, char *out, uint32_t out_size, int3
 
 /*
  * A label's mnemonic underline: under its character, as wide as the
- * character's advance, from where the text before it ends.
+ * character's extent, its advance and the overhang a made bold adds
+ * (Q27KMENU: the system menu's bold Close, 9 pixels under its C), from where
+ * the text before it ends.
  */
 static GfxRect underline_of(const GfxFace *face, int32_t x, int32_t y, const char *shown,
                             int32_t mnemonic)
 {
     int32_t left = x + gfx_text_width(face, shown, (uint32_t) mnemonic, NULL);
     int32_t top = y + gfx_face_ascent(face) + LABEL_UNDERLINE_DROP;
+    int32_t width = gfx_face_advance(face, (uint8_t) shown[mnemonic]) + gfx_face_overhang(face);
 
-    return gfx_rect(left, top, left + gfx_face_advance(face, (uint8_t) shown[mnemonic]), top + 1);
+    return gfx_rect(left, top, left + width, top + 1);
 }
 
 void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
@@ -862,7 +862,6 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
     }
 }
 
-#define MENU_TEXT_TOP 3
 #define MENU_CHECK_LEFT 6
 #define MENU_CHECK_TOP 5
 
@@ -871,18 +870,18 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
  * it, in a template's menu and a text box's alike (Q20MENU, Q26RBTN; the
  * 16-colour screen once showed a text box's flat).
  */
-static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                           const char *text, bool grayed, bool selected, bool is_label)
+static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                      const GfxFace *face, const char *text, bool grayed, bool selected,
+                      bool is_label)
 {
     GfxColor color = gui_system_color(selected ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT);
-    GfxFace face = system_face();
 
     if (grayed && !selected) {
         if (is_label) {
-            gui_paint_label(surface, clip, x + 1, y + 1, &face, text,
+            gui_paint_label(surface, clip, x + 1, y + 1, face, text,
                             gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
         } else {
-            gui_paint_text(surface, clip, x + 1, y + 1, &face, text, (uint32_t) strlen(text),
+            gui_paint_text(surface, clip, x + 1, y + 1, face, text, (uint32_t) strlen(text),
                            gui_system_color(GUI_COLOR_BTNHIGHLIGHT), NULL);
         }
         color = gui_system_color(GUI_COLOR_BTNSHADOW);
@@ -891,29 +890,17 @@ static void menu_text_once(GfxSurface *surface, const GuiRegion *clip, int32_t x
     }
 
     if (is_label) {
-        gui_paint_label(surface, clip, x, y, &face, text, color);
+        gui_paint_label(surface, clip, x, y, face, text, color);
     } else {
-        gui_paint_text(surface, clip, x, y, &face, text, (uint32_t) strlen(text), color, NULL);
-    }
-}
-
-/*
- * A menu's default item is bold (Q27KMENU's system menu: Close); with one
- * font, bold is the text drawn again a pixel to the right (PROVISIONAL).
- */
-static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                      const char *text, bool grayed, bool selected, bool is_label, bool bold)
-{
-    menu_text_once(surface, clip, x, y, text, grayed, selected, is_label);
-    if (bold) {
-        menu_text_once(surface, clip, x + 1, y, text, grayed, selected, is_label);
+        gui_paint_text(surface, clip, x, y, face, text, (uint32_t) strlen(text), color, NULL);
     }
 }
 
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
-                        const GuiMenu *menu, uint32_t highlighted)
+                        const GuiMenu *menu, uint32_t highlighted, bool byte_aligned)
 {
-    int32_t char_width = (int32_t) gfx_font_system()->maximum_width;
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    int32_t text_top = bar.top + (GUI_MENU_BAR_ITEM_HEIGHT - gfx_face_height(&face)) / 2;
 
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip_rect =
@@ -925,14 +912,14 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
 
         for (uint32_t position = 0; menu != NULL && position < menu->count; position++) {
             const GuiMenuItem *item = &menu->items[position];
-            RECT place = gui_menu_bar_item(menu, bar, position, char_width);
+            RECT place = gui_menu_bar_item(menu, bar, position, &face, byte_aligned);
             bool selected = position == highlighted;
 
             if (selected) {
                 gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
             }
-            menu_text(surface, &clip, place.left + GUI_MENU_BAR_PADDING, bar.top + MENU_TEXT_TOP,
-                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true, false);
+            menu_text(surface, &clip, place.left + GUI_MENU_BAR_PADDING, text_top, &face,
+                      item->text, (item->flags & GUI_MF_GRAYED) != 0, selected, true);
         }
     }
 }
@@ -958,21 +945,15 @@ void gui_paint_menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x,
     menu_check(surface, clip, x, y, color);
 }
 
+/* A menu's default item is drawn bold (Q27KMENU, run 3's shots: the system menu's Close). */
 void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,
                           const GuiMenu *menu, uint32_t selected)
 {
-    const GfxFont *font = gfx_font_system();
-    uint32_t label_width = 0;
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    GfxFace bold = face;
+    int32_t accelerator_left = gui_menu_accelerator_left(menu, &face);
 
-    for (uint32_t position = 0; position < menu->count; position++) {
-        uint32_t length = gui_menu_label_length(menu->items[position].text);
-
-        label_width = length > label_width ? length : label_width;
-    }
-
-    int32_t accelerator_left = GUI_MENU_POPUP_TEXT_LEFT +
-                               (int32_t) label_width * font->maximum_width +
-                               GUI_MENU_POPUP_ACCEL_GAP;
+    bold.bold = true;
 
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip_rect = gui_rect_intersect(gui_rect_intersect(visible->rects[index], popup),
@@ -1012,18 +993,17 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
                     gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT));
             }
 
-            int32_t text_y = place.top + (GUI_MENU_POPUP_ITEM_HEIGHT - (int32_t) font->height) / 2;
+            int32_t text_y = place.top + GUI_MENU_POPUP_TEXT_TOP;
+            const GfxFace *drawn = (item->flags & GUI_MF_DEFAULT) != 0 ? &bold : &face;
 
-            bool bold = (item->flags & GUI_MF_DEFAULT) != 0;
-
-            menu_text(surface, &clip, place.left + GUI_MENU_POPUP_TEXT_LEFT, text_y, item->text,
-                      grayed, highlighted, true, bold);
+            menu_text(surface, &clip, place.left + GUI_MENU_POPUP_TEXT_LEFT, text_y, drawn,
+                      item->text, grayed, highlighted, true);
 
             const char *tab = gui_menu_accelerator(item->text);
 
             if (tab != NULL) {
-                menu_text(surface, &clip, place.left + accelerator_left, text_y, tab, grayed,
-                          highlighted, false, bold);
+                menu_text(surface, &clip, place.left + accelerator_left, text_y, drawn, tab, grayed,
+                          highlighted, false);
             }
         }
     }

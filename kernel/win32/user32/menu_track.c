@@ -6,7 +6,7 @@
 
 #include "user32.h"
 
-#include "font.h"
+#include "gui_font.h"
 #include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_metrics.h"
@@ -224,9 +224,9 @@ static void mark_hilite(uint32_t handle, uint32_t position)
     }
 }
 
-static int32_t char_width(void)
+static GfxFace menu_face(void)
 {
-    return (int32_t) gfx_font_system()->maximum_width;
+    return gui_font_interface_face(GuiFontMenu);
 }
 
 static RECT bar_rect(const MenuLoop *loop)
@@ -234,6 +234,13 @@ static RECT bar_rect(const MenuLoop *loop)
     const GuiWindow *window = user32_window(loop->owner);
 
     return window != NULL ? user32_menu_bar_rect(window) : (RECT) {0, 0, 0, 0};
+}
+
+static bool bar_byte_aligned(const MenuLoop *loop)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+
+    return window != NULL && (window->class_style & CS_BYTEALIGNCLIENT) != 0;
 }
 
 static void highlight_bar(const MenuLoop *loop, uint32_t position)
@@ -342,7 +349,9 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
         return false;
     }
 
-    gui_menu_popup_size(menu, char_width(), &width, &height);
+    GfxFace face = menu_face();
+
+    gui_menu_popup_size(menu, &face, &width, &height);
     if ((align & TPM_CENTERALIGN) != 0) {
         x -= width / 2;
     } else if ((align & TPM_RIGHTALIGN) != 0) {
@@ -489,11 +498,12 @@ static void open_system_popup(MenuLoop *loop)
         return;
     }
 
+    /* Over the line under the caption, as a bar's popups are over the bar's (Q27KMENU's pixels). */
     RECT below = gui_frame_client(window->style, window->window);
 
     ready_system_menu(loop);
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(0, TRUE), NULL);
-    if (open_popup(loop, popup, below.left, below.top, 0)) {
+    if (open_popup(loop, popup, below.left, below.top - 1, 0)) {
         loop->system_open = true;
     }
 }
@@ -513,7 +523,9 @@ static void open_bar_popup(MenuLoop *loop)
         return;
     }
 
-    RECT item = gui_menu_bar_item(bar, bar_rect(loop), loop->bar_item, char_width());
+    GfxFace face = menu_face();
+    RECT item =
+        gui_menu_bar_item(bar, bar_rect(loop), loop->bar_item, &face, bar_byte_aligned(loop));
 
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(loop->bar_item, 0), NULL);
     (void) open_popup(loop, popup, item.left, item.bottom, 0);
@@ -560,15 +572,16 @@ static bool on_system_icon(const MenuLoop *loop, const GuiInputRecord *record)
     const GuiWindow *window = user32_window(loop->owner);
 
     return loop->system_open && record->message == WM_LBUTTONDOWN && window != NULL &&
-           gui_frame_hit_test(window->style, window->window, window->client, record->x,
-                              record->y) == HTSYSMENU;
+           gui_frame_hit_test(window->style, window->ex_style, window->window, window->client,
+                              record->x, record->y) == HTSYSMENU;
 }
 
 static uint32_t bar_hit(const MenuLoop *loop, int32_t x, int32_t y)
 {
     const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+    GfxFace face = menu_face();
 
-    return bar != NULL ? gui_menu_bar_hit(bar, bar_rect(loop), x, y, char_width())
+    return bar != NULL ? gui_menu_bar_hit(bar, bar_rect(loop), x, y, &face, bar_byte_aligned(loop))
                        : GUI_MENU_NO_POSITION;
 }
 

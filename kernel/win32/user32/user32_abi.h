@@ -441,6 +441,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 
 /* A class that is sent double clicks in its windows' clients. */
 #define CS_DBLCLKS 0x0008U
+/* A class whose windows' clients start on a byte; their menu bar items are whole bytes wide. */
+#define CS_BYTEALIGNCLIENT 0x1000U
 
 /* A push button's kinds. */
 #define BS_PUSHBUTTON 0x00000000U
@@ -556,6 +558,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_MINIMIZEBOX 0x00020000U
 #define WS_MAXIMIZEBOX 0x00010000U
 #define WS_MAXIMIZE 0x01000000U
+#define WS_EX_DLGMODALFRAME 0x00000001U
 #define WS_EX_WINDOWEDGE 0x00000100U
 #define WS_EX_CLIENTEDGE 0x00000200U
 #define WS_EX_TOPMOST 0x00000008U

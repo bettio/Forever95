@@ -8,6 +8,7 @@
 
 #include "gdi32.h"
 #include "gdi32_internal.h"
+#include "gui_font.h"
 #include "gui_frame.h"
 #include "gui_gdi.h"
 #include "gui_metrics.h"
@@ -106,22 +107,25 @@ BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu)
 #define NONCLIENTMETRICS_SIZE 340U
 #define MINIMIZEDMETRICS_SIZE 20U
 #define ICONMETRICS_SIZE 76U
-#define FONT_HEIGHT_8_POINT (-11)
-/* What Windows 95 described its icon titles' and small captions' faces as (Q31DLGX, spi). */
-#define FONT_HEIGHT_ICON (-8)
-#define FONT_HEIGHT_SMALL_CAPTION (-5)
-#define FONT_WEIGHT_NORMAL 400
-#define FONT_WEIGHT_BOLD 700
+#define LOGFONT_FACE 28U
+/*
+ * What SPI_GETICONTITLELOGFONT answered on Windows 95 (Q35FONT iconfont,
+ * Q31DLGX spi): not TRUE, unexplained (PROVISIONAL).
+ */
+#define ICON_TITLE_ANSWER 400
 
-/* A LOGFONTA of MS Sans Serif at @p at, as Windows 95 describes its interface's faces. */
-static void put_font(uint8_t *at, int32_t height, int32_t weight)
+/* A LOGFONTA at @p at describing one of the window system's fonts (Q31DLGX, Q35FONT ncf). */
+static void put_font(uint8_t *at, gui_font_interface_t which)
 {
-    int32_t fields[5] = {height, 0, 0, 0, weight};
-    static const char face[] = "MS Sans Serif";
+    GuiFontRequest request;
+
+    gui_font_interface(which, &request);
+
+    int32_t fields[5] = {request.height, 0, 0, 0, request.weight};
 
     memset(at, 0, LOGFONT_SIZE);
     memcpy(at, fields, sizeof(fields));
-    memcpy(at + 28, face, sizeof(face));
+    memcpy(at + LOGFONT_FACE, request.face, strlen(request.face) + 1U);
 }
 
 static void put_int(uint8_t *at, int32_t value)
@@ -167,7 +171,7 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         put_int(out + 12, GUI_SCREEN_HEIGHT);
         return 16;
     case SPI_GETICONTITLELOGFONT:
-        put_font(out, FONT_HEIGHT_ICON, FONT_WEIGHT_NORMAL);
+        put_font(out, GuiFontIconTitle);
         return LOGFONT_SIZE;
     case SPI_GETNONCLIENTMETRICS: {
         if (size_asked != NONCLIENTMETRICS_SIZE) {
@@ -176,15 +180,15 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         int32_t sizes[6] = {NONCLIENTMETRICS_SIZE, 1, 16, 16, 18, 18};
 
         memcpy(out, sizes, sizeof(sizes));
-        put_font(out + 24, FONT_HEIGHT_8_POINT, FONT_WEIGHT_BOLD);
+        put_font(out + 24, GuiFontCaption);
         put_int(out + 84, 13);
         put_int(out + 88, 15);
-        put_font(out + 92, FONT_HEIGHT_SMALL_CAPTION, FONT_WEIGHT_NORMAL);
+        put_font(out + 92, GuiFontSmallCaption);
         put_int(out + 152, 18);
         put_int(out + 156, 18);
-        put_font(out + 160, FONT_HEIGHT_8_POINT, FONT_WEIGHT_NORMAL);
-        put_font(out + 220, FONT_HEIGHT_8_POINT, FONT_WEIGHT_NORMAL);
-        put_font(out + 280, FONT_HEIGHT_8_POINT, FONT_WEIGHT_NORMAL);
+        put_font(out + 160, GuiFontMenu);
+        put_font(out + 220, GuiFontStatus);
+        put_font(out + 280, GuiFontMessage);
         return NONCLIENTMETRICS_SIZE;
     }
     case SPI_GETMINIMIZEDMETRICS:
@@ -210,7 +214,7 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         put_int(out + 4, 75);
         put_int(out + 8, 75);
         put_int(out + 12, 1);
-        put_font(out + 16, FONT_HEIGHT_ICON, FONT_WEIGHT_NORMAL);
+        put_font(out + 16, GuiFontIconTitle);
         return ICONMETRICS_SIZE;
     default:
         return 0;
@@ -243,7 +247,7 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
     uint32_t size = parameter(uiAction, uiParam, answer);
 
     if (size != 0 && process_copy_out(pvParam, answer, size)) {
-        answered = TRUE;
+        answered = uiAction == SPI_GETICONTITLELOGFONT ? ICON_TITLE_ANSWER : TRUE;
     }
 
     gui_gateway_leave(&call);

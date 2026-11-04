@@ -153,6 +153,11 @@ GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window)
     return buttons;
 }
 
+bool gui_frame_has_icon(uint32_t style, uint32_t ex_style)
+{
+    return has_close(style) && (ex_style & WS_EX_DLGMODALFRAME) == 0;
+}
+
 static bool holds(RECT rect, int32_t x, int32_t y)
 {
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
@@ -181,14 +186,15 @@ static uint32_t sizing_hit(RECT window, int32_t frame, int32_t x, int32_t y)
 }
 
 /* Counted from the frame inwards, each zone as wide as SM_CXSIZE. */
-static uint32_t caption_hit(uint32_t style, RECT window, int32_t frame, int32_t x)
+static uint32_t caption_hit(uint32_t style, uint32_t ex_style, RECT window, int32_t frame,
+                            int32_t x)
 {
     int32_t from_right = window.right - frame - x;
 
     if (!has_close(style)) {
         return HTCAPTION;
     }
-    if (x < window.left + frame + GUI_CAPTION_ZONE) {
+    if (gui_frame_has_icon(style, ex_style) && x < window.left + frame + GUI_CAPTION_ZONE) {
         return HTSYSMENU;
     }
     if (from_right <= GUI_CAPTION_ZONE) {
@@ -227,7 +233,8 @@ static uint32_t scroll_hit(uint32_t style, RECT client, int32_t x, int32_t y)
     return HTBORDER;
 }
 
-uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x, int32_t y)
+uint32_t gui_frame_hit_test(uint32_t style, uint32_t ex_style, RECT window, RECT client, int32_t x,
+                            int32_t y)
 {
     int32_t frame = gui_frame_width(style);
 
@@ -245,7 +252,7 @@ uint32_t gui_frame_hit_test(uint32_t style, RECT window, RECT client, int32_t x,
         return (style & WS_THICKFRAME) != 0 ? sizing_hit(window, frame, x, y) : HTBORDER;
     }
     if (has_caption(style) && y < client.top) {
-        return caption_hit(style, window, frame, x);
+        return caption_hit(style, ex_style, window, frame, x);
     }
 
     return scroll_hit(style, client, x, y);

@@ -600,20 +600,6 @@ uint32_t gui_menu_live(const GuiMenus *menus)
     return object_pool_live(&menus->pool);
 }
 
-uint32_t gui_menu_label_length(const char *text)
-{
-    uint32_t length = 0;
-
-    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t'; index++) {
-        if (text[index] == '&' && text[index + 1] != '\0') {
-            index++;
-        }
-        length++;
-    }
-
-    return length;
-}
-
 const char *gui_menu_accelerator(const char *text)
 {
     for (; *text != '\0'; text++) {
@@ -623,13 +609,6 @@ const char *gui_menu_accelerator(const char *text)
     }
 
     return NULL;
-}
-
-uint32_t gui_menu_accelerator_length(const char *text)
-{
-    const char *accelerator = gui_menu_accelerator(text);
-
-    return accelerator != NULL ? (uint32_t) strlen(accelerator) : 0;
 }
 
 char gui_menu_mnemonic(const char *text)
@@ -643,20 +622,80 @@ char gui_menu_mnemonic(const char *text)
     return 0;
 }
 
-RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, int32_t char_width)
+int32_t gui_menu_label_width(const char *text, const GfxFace *face)
+{
+    int32_t width = 0;
+
+    for (uint32_t index = 0; text[index] != '\0' && text[index] != '\t'; index++) {
+        if (text[index] == '&' && text[index + 1] != '\0') {
+            index++;
+        }
+        width += gfx_face_advance(face, (uint8_t) text[index]);
+    }
+
+    return width;
+}
+
+int32_t gui_menu_accelerator_width(const char *text, const GfxFace *face)
+{
+    const char *accelerator = gui_menu_accelerator(text);
+
+    return accelerator != NULL
+               ? gfx_text_width(face, accelerator, (uint32_t) strlen(accelerator), NULL)
+               : 0;
+}
+
+/* The widest label of a menu's items, and the widest accelerator. */
+static void widest(const GuiMenu *menu, const GfxFace *face, int32_t *label_out,
+                   int32_t *accelerator_out)
+{
+    int32_t label = 0;
+    int32_t accelerator = 0;
+
+    for (uint32_t position = 0; position < menu->count; position++) {
+        int32_t item_label = gui_menu_label_width(menu->items[position].text, face);
+        int32_t item_accelerator = gui_menu_accelerator_width(menu->items[position].text, face);
+
+        label = item_label > label ? item_label : label;
+        accelerator = item_accelerator > accelerator ? item_accelerator : accelerator;
+    }
+
+    *label_out = label;
+    *accelerator_out = accelerator;
+}
+
+int32_t gui_menu_accelerator_left(const GuiMenu *menu, const GfxFace *face)
+{
+    int32_t label;
+    int32_t accelerator;
+
+    widest(menu, face, &label, &accelerator);
+
+    return GUI_MENU_POPUP_TEXT_LEFT + label + GUI_MENU_POPUP_ACCEL_GAP;
+}
+
+static int32_t bar_item_width(const GuiMenuItem *item, const GfxFace *face, bool byte_aligned)
+{
+    int32_t width = 2 * GUI_MENU_BAR_PADDING + gui_menu_label_width(item->text, face);
+
+    if (byte_aligned) {
+        width = (width + GUI_MENU_BAR_BYTE - 1) / GUI_MENU_BAR_BYTE * GUI_MENU_BAR_BYTE;
+    }
+
+    return width;
+}
+
+RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, const GfxFace *face,
+                       bool byte_aligned)
 {
     int32_t left = bar.left;
 
     for (uint32_t index = 0; index < position && index < menu->count; index++) {
-        left += 2 * GUI_MENU_BAR_PADDING +
-                (int32_t) gui_menu_label_length(menu->items[index].text) * char_width;
+        left += bar_item_width(&menu->items[index], face, byte_aligned);
     }
 
     int32_t width =
-        position < menu->count
-            ? 2 * GUI_MENU_BAR_PADDING +
-                  (int32_t) gui_menu_label_length(menu->items[position].text) * char_width
-            : 0;
+        position < menu->count ? bar_item_width(&menu->items[position], face, byte_aligned) : 0;
     RECT item = {left, bar.top, left + width, bar.top + GUI_MENU_BAR_ITEM_HEIGHT};
 
     return item;
@@ -667,10 +706,11 @@ static bool holds(RECT rect, int32_t x, int32_t y)
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, int32_t char_width)
+uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, const GfxFace *face,
+                          bool byte_aligned)
 {
     for (uint32_t position = 0; position < menu->count; position++) {
-        if (holds(gui_menu_bar_item(menu, bar, position, char_width), x, y)) {
+        if (holds(gui_menu_bar_item(menu, bar, position, face, byte_aligned), x, y)) {
             return position;
         }
     }
@@ -684,29 +724,22 @@ static int32_t item_height(const GuiMenuItem *item)
                                                  : GUI_MENU_POPUP_ITEM_HEIGHT;
 }
 
-void gui_menu_popup_size(const GuiMenu *menu, int32_t char_width, int32_t *width_out,
+void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *width_out,
                          int32_t *height_out)
 {
     int32_t height = 2 * GUI_MENU_POPUP_BORDER;
-    uint32_t label = 0;
-    uint32_t accelerator = 0;
+    int32_t label;
+    int32_t accelerator;
 
     for (uint32_t position = 0; position < menu->count; position++) {
-        const GuiMenuItem *item = &menu->items[position];
-        uint32_t item_label = gui_menu_label_length(item->text);
-        uint32_t item_accelerator = gui_menu_accelerator_length(item->text);
-
-        height += item_height(item);
-        label = item_label > label ? item_label : label;
-        accelerator = item_accelerator > accelerator ? item_accelerator : accelerator;
+        height += item_height(&menu->items[position]);
     }
+    widest(menu, face, &label, &accelerator);
 
-    int32_t width = 2 * GUI_MENU_POPUP_BORDER + GUI_MENU_POPUP_TEXT_LEFT +
-                    (int32_t) label * char_width + GUI_MENU_POPUP_TEXT_RIGHT;
-
-    if (accelerator != 0) {
-        width += GUI_MENU_POPUP_ACCEL_GAP + (int32_t) accelerator * char_width;
-    }
+    int32_t width =
+        2 * GUI_MENU_POPUP_BORDER + GUI_MENU_POPUP_TEXT_LEFT + label +
+        (accelerator != 0 ? GUI_MENU_POPUP_ACCEL_GAP + accelerator + GUI_MENU_POPUP_ACCEL_RIGHT
+                          : GUI_MENU_POPUP_TEXT_RIGHT);
 
     *width_out = width;
     *height_out = height;

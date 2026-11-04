@@ -61,8 +61,13 @@ extern "C" {
 /* The caption bar's height, without the line under it. */
 #define GUI_CAPTION_BAR 18
 
-/* Where the title starts, from the caption's left: past the system menu's icon. */
-#define GUI_CAPTION_TEXT_LEFT 18
+/*
+ * Where the title starts, from the caption's left: 2 pixels past the system
+ * menu's icon, or 2 pixels in on a caption with none (Q35FONT ui: the title's
+ * ink matched to the pixel; run 3's message boxes).
+ */
+#define GUI_CAPTION_TEXT_LEFT 20
+#define GUI_CAPTION_TEXT_INSET 2
 
 /**
  * @brief A system colour, as Windows 95 had it (Q06METR); black past the table
@@ -221,14 +226,16 @@ void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rec
  * @brief Draw a menu bar over @p bar: the menu's colour and each item's text
  *        from the left, its mnemonic underlined, grayed ones embossed
  *
- * Each item is where gui_menu_bar_item puts it (Q20MENU). The item at
- * @p highlighted, if any, is filled with the highlight colour, its text in
- * the highlight text colour.
+ * Each item is where gui_menu_bar_item puts it (Q20MENU), its text in the
+ * menu font 6 pixels in and in the middle of the bar (Q35FONT ui). The item
+ * at @p highlighted, if any, is filled with the highlight colour, its text
+ * in the highlight text colour.
  *
  * @param highlighted A position, or GUI_MENU_NO_POSITION
+ * @param byte_aligned Whether the window's class has CS_BYTEALIGNCLIENT
  */
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
-                        const GuiMenu *menu, uint32_t highlighted);
+                        const GuiMenu *menu, uint32_t highlighted, bool byte_aligned);
 
 /**
  * @brief Draw a popup menu at @p popup, as gui_menu_popup_size sized it

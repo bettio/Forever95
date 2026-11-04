@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "format.h"
+#include "gui_font.h"
 #include "gui_menu.h"
 #include "gui_resource.h"
 #include "resource.h"
@@ -564,11 +565,129 @@ static void test_system_menu(void)
                 gui_menu_destroy(&menus, outer) && gui_menu_live(&menus) == 0);
 }
 
+/* A menu of @p count items, each a command's text or NULL for a separator. */
+static uint32_t menu_of(GuiMenus *menus, const char *const *texts, uint32_t count)
+{
+    uint32_t menu = gui_menu_new(menus, OWNER);
+
+    for (uint32_t index = 0; index < count; index++) {
+        (void) gui_menu_append(menus, menu, texts[index] != NULL ? 0 : GUI_MF_SEPARATOR,
+                               (uint16_t) (index + 1), texts[index]);
+    }
+
+    return menu;
+}
+
+static void expect_popup(GuiMenus *menus, const char *what, const char *const *texts,
+                         uint32_t count, int32_t width, int32_t height)
+{
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    uint32_t menu = menu_of(menus, texts, count);
+    int32_t got_width = 0;
+    int32_t got_height = 0;
+    char message[120];
+
+    gui_menu_popup_size(gui_menu_find(menus, menu), &face, &got_width, &got_height);
+    snprintf(message, sizeof(message), "%s: %d by %d, Windows 95's %d by %d", what, got_width,
+             got_height, width, height);
+    host_expect(message, got_width == width && got_height == height);
+    (void) gui_menu_destroy(menus, menu);
+}
+
+#define COUNT(items) ((uint32_t) (sizeof(items) / sizeof((items)[0])))
+
+/*
+ * Where items go, in the menu font, as run 3's shots of Windows 95 measured
+ * them: each popup as wide as its widest label and 48 pixels, or and its
+ * widest accelerator and 54; the accelerators 8 past the widest label; a
+ * bar's items 12 wider than their labels, rounded up to bytes in a window
+ * whose class has CS_BYTEALIGNCLIENT (Notepad's).
+ */
+static void test_geometry(void)
+{
+    static GuiMenus menus;
+    static const char *const calc_edit[] = {"&Copy\tCtrl+C", "&Paste\tCtrl+V"};
+    static const char *const calc_view[] = {"&Scientific", "S&tandard"};
+    static const char *const calc_help[] = {"&Help Topics ", NULL, "&About Calculator"};
+    static const char *const notepad_file[] = {"&New",        "&Open...", "&Save",
+                                               "Save &As...", NULL,       "Page Se&tup...",
+                                               "&Print",      NULL,       "E&xit"};
+    static const char *const notepad_edit[] = {
+        "&Undo\tCtrl+Z",  NULL,           "Cu&t\tCtrl+X", "&Copy\tCtrl+C",
+        "&Paste\tCtrl+V", "De&lete\tDel", NULL,           "Select &All",
+        "Time/&Date\tF5", NULL,           "&Word Wrap"};
+    static const char *const notepad_search[] = {"&Find...", "Find &Next\tF3"};
+    static const char *const notepad_help[] = {"&Help Topics", NULL, "&About Notepad"};
+    static const char *const edit_context[] = {"&Undo",  NULL,      "Cu&t", "&Copy",
+                                               "&Paste", "&Delete", NULL,   "Select &All"};
+    static const char *const calc_bar[] = {"&Edit", "&View", "&Help"};
+    static const char *const notepad_bar[] = {"&File", "&Edit", "&Search", "&Help"};
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+
+    gui_menus_init(&menus);
+    expect_popup(&menus, "CALC's Edit", calc_edit, COUNT(calc_edit), 109, 40);
+    expect_popup(&menus, "CALC's View", calc_view, COUNT(calc_view), 91, 40);
+    expect_popup(&menus, "CALC's Help", calc_help, COUNT(calc_help), 126, 49);
+    expect_popup(&menus, "Notepad's File", notepad_file, COUNT(notepad_file), 113, 143);
+    expect_popup(&menus, "Notepad's Edit", notepad_edit, COUNT(notepad_edit), 137, 169);
+    expect_popup(&menus, "Notepad's Search", notepad_search, COUNT(notepad_search), 111, 40);
+    expect_popup(&menus, "Notepad's Help", notepad_help, COUNT(notepad_help), 120, 49);
+    expect_popup(&menus, "a text box's", edit_context, COUNT(edit_context), 92, 126);
+
+    uint32_t edit = menu_of(&menus, notepad_edit, COUNT(notepad_edit));
+
+    host_expect_u32("Notepad's Edit's accelerators, 84 into an item",
+                    (uint32_t) gui_menu_accelerator_left(gui_menu_find(&menus, edit), &face), 84);
+    (void) gui_menu_destroy(&menus, edit);
+
+    uint32_t outer = gui_menu_system_create(&menus, OWNER);
+    uint32_t system = gui_menu_submenu(&menus, outer, 0);
+    int32_t width = 0;
+    int32_t height = 0;
+
+    /* Its Close is the default item, drawn bold but measured as the others. */
+    gui_menu_popup_size(gui_menu_find(&menus, system), &face, &width, &height);
+    host_expect("the system menu, 127 by 117", width == 127 && height == 117);
+    host_expect_u32("its accelerator 72 into an item",
+                    (uint32_t) gui_menu_accelerator_left(gui_menu_find(&menus, system), &face), 72);
+    (void) gui_menu_destroy(&menus, outer);
+
+    RECT bar = {43, 61, 316, 80};
+    uint32_t calc = menu_of(&menus, calc_bar, COUNT(calc_bar));
+    const GuiMenu *calc_menu = gui_menu_find(&menus, calc);
+
+    host_expect_u32("CALC's View, 30 in",
+                    (uint32_t) gui_menu_bar_item(calc_menu, bar, 1, &face, false).left, 73);
+    host_expect_u32("its Help, 65 in",
+                    (uint32_t) gui_menu_bar_item(calc_menu, bar, 2, &face, false).left, 108);
+    host_expect_u32("a point at 72 is on Edit",
+                    gui_menu_bar_hit(calc_menu, bar, 72, 70, &face, false), 0);
+
+    RECT notepad_rect = {44, 62, 556, 81};
+    uint32_t notepad = menu_of(&menus, notepad_bar, COUNT(notepad_bar));
+    const GuiMenu *notepad_menu = gui_menu_find(&menus, notepad);
+    RECT help = gui_menu_bar_item(notepad_menu, notepad_rect, 3, &face, true);
+
+    host_expect_u32("Notepad's Edit, a byte-aligned window's, at 76",
+                    (uint32_t) gui_menu_bar_item(notepad_menu, notepad_rect, 1, &face, true).left,
+                    76);
+    host_expect_u32("its Search at 108",
+                    (uint32_t) gui_menu_bar_item(notepad_menu, notepad_rect, 2, &face, true).left,
+                    108);
+    host_expect("its Help from 156 to 196", help.left == 156 && help.right == 196);
+    host_expect_u32("a point at 75 is still on File",
+                    gui_menu_bar_hit(notepad_menu, notepad_rect, 75, 70, &face, true), 0);
+    (void) gui_menu_destroy(&menus, calc);
+    (void) gui_menu_destroy(&menus, notepad);
+    host_expect_u32("nothing left", gui_menu_live(&menus), 0);
+}
+
 void test_gui_menu(void)
 {
     test_built_menu();
     test_program_menu();
     test_system_menu();
+    test_geometry();
 
     static Image image;
 

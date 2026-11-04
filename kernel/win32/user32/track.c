@@ -566,8 +566,8 @@ static bool track_caption_button(const GuiCall *call, uint32_t hwnd, uint32_t hi
         const GuiWindow *window = user32_window(hwnd);
         POINT now = pointer_now();
 
-        inside = !escape && gui_frame_hit_test(window->style, window->window, window->client, now.x,
-                                               now.y) == hit;
+        inside = !escape && gui_frame_hit_test(window->style, window->ex_style, window->window,
+                                               window->client, now.x, now.y) == hit;
         push_button(hwnd, inside ? hit : 0);
         if (escape || record.message == WM_LBUTTONUP) {
             break;

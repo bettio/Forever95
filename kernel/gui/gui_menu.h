@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "object_pool.h"
+#include "text.h"
 #include "user32_abi.h"
 
 /*
@@ -270,31 +271,36 @@ bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, 
                             uint32_t *position_out, uint32_t *item_flags_out);
 
 /*
- * Where a menu's items are on the screen (Q20MENU). A menu bar's items start
- * at the client's left, each as wide as its text and 6 pixels either side,
- * and 18 of the bar's 19 rows high. A popup is a raised frame and a pixel of
- * face, 3 pixels in all on each side; its items are 17 pixels high and its
- * separators 9, and an item's text starts 21 pixels in, past the check mark.
- * Widths follow the font, which is not Windows 95's, so how wide a popup is
- * and where its accelerators go are this kernel's (PROVISIONAL).
+ * Where a menu's items are on the screen (Q20MENU), measured in the menu
+ * font. A menu bar's items start at the client's left, each as wide as its
+ * label and 6 pixels either side, and 18 of the bar's 19 rows high. A popup
+ * is a raised frame and a pixel of face, 3 pixels in all on each side; its
+ * items are 17 pixels high and its separators 9. An item's label starts 21
+ * pixels in, past the check mark, and a pixel down; the accelerators start
+ * together, 8 pixels past the widest label, and the popup is 21 pixels
+ * wider than its widest label, or 19 than its widest accelerator (every
+ * popup of run 3's shots, CALC's, Notepad's and the system menu among
+ * them). A menu's default item is drawn bold but measured as the others
+ * are (the system menu's Close: PROVISIONAL, its label is not the widest).
+ * In a window whose class has CS_BYTEALIGNCLIENT each bar item is as wide
+ * as that rounded up to whole bytes, 8 pixels (Notepad's 32, 32, 48 and 40;
+ * PROVISIONAL: the class style is the one difference found from CALC's,
+ * Task Manager's and the probes' bars, which are not rounded).
  */
 #define GUI_MENU_BAR_ITEM_HEIGHT 18
 #define GUI_MENU_BAR_PADDING 6
+#define GUI_MENU_BAR_BYTE 8
 #define GUI_MENU_POPUP_BORDER 3
 #define GUI_MENU_POPUP_ITEM_HEIGHT 17
 #define GUI_MENU_POPUP_SEPARATOR_HEIGHT 9
 #define GUI_MENU_POPUP_TEXT_LEFT 21
-#define GUI_MENU_POPUP_ACCEL_GAP 12
-#define GUI_MENU_POPUP_TEXT_RIGHT 20
+#define GUI_MENU_POPUP_TEXT_TOP 1
+#define GUI_MENU_POPUP_ACCEL_GAP 8
+#define GUI_MENU_POPUP_TEXT_RIGHT 21
+#define GUI_MENU_POPUP_ACCEL_RIGHT 19
 
 /* What gui_menu_bar_hit and gui_menu_popup_hit answer for a point on no item. */
 #define GUI_MENU_NO_POSITION 0xFFFFFFFFU
-
-/**
- * @brief How many characters an item's label shows: the text before any tab,
- *        without the '&' that marks the mnemonic ("&&" shows one)
- */
-uint32_t gui_menu_label_length(const char *text);
 
 /**
  * @brief The accelerator's text, after the label's tab, or NULL for none
@@ -302,29 +308,44 @@ uint32_t gui_menu_label_length(const char *text);
 const char *gui_menu_accelerator(const char *text);
 
 /**
- * @brief How many characters follow the tab, the accelerator's text; 0 for none
- */
-uint32_t gui_menu_accelerator_length(const char *text);
-
-/**
  * @brief The mnemonic's character, as typed, or 0 for none
  */
 char gui_menu_mnemonic(const char *text);
 
 /**
- * @brief A menu bar item's rectangle, @p bar being the whole bar
+ * @brief How wide an item's label is drawn in @p face: the text before any
+ *        tab, without the '&' that marks the mnemonic ("&&" shows one)
  */
-RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, int32_t char_width);
+int32_t gui_menu_label_width(const char *text, const GfxFace *face);
+
+/**
+ * @brief How wide an item's accelerator is drawn in @p face, 0 for none
+ */
+int32_t gui_menu_accelerator_width(const char *text, const GfxFace *face);
+
+/**
+ * @brief Where a popup's accelerators start, from an item's left
+ */
+int32_t gui_menu_accelerator_left(const GuiMenu *menu, const GfxFace *face);
+
+/**
+ * @brief A menu bar item's rectangle, @p bar being the whole bar
+ *
+ * @param byte_aligned Whether the window's class has CS_BYTEALIGNCLIENT
+ */
+RECT gui_menu_bar_item(const GuiMenu *menu, RECT bar, uint32_t position, const GfxFace *face,
+                       bool byte_aligned);
 
 /**
  * @brief The bar item under a point, or GUI_MENU_NO_POSITION
  */
-uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, int32_t char_width);
+uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, const GfxFace *face,
+                          bool byte_aligned);
 
 /**
  * @brief A popup's size for its items, in pixels
  */
-void gui_menu_popup_size(const GuiMenu *menu, int32_t char_width, int32_t *width_out,
+void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *width_out,
                          int32_t *height_out);
 
 /**

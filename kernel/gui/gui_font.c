@@ -8,6 +8,8 @@
 
 #include <stddef.h>
 
+#include "libk.h"
+
 #define SCALE_MAX 8
 #define DEFAULT_CHARACTER 16
 #define NORMAL_WEIGHT 400
@@ -23,6 +25,9 @@
 #define PENALTY_FACE 10000
 #define PENALTY_CHARSET 65000
 #define DEVICE_RESOLUTION 96
+
+#define INTERFACE_FACE "MS Sans Serif"
+#define INTERFACE_BOLD 700
 
 static char folded(char letter)
 {
@@ -173,4 +178,26 @@ int32_t gui_font_base_width(const GfxFace *face)
         gfx_text_width(face, letters, sizeof(letters) - 1U, NULL) + gfx_face_overhang(face);
 
     return (extent / 26 + 1) / 2;
+}
+
+void gui_font_interface(gui_font_interface_t which, GuiFontRequest *out)
+{
+    static const int8_t heights[] = {
+        [GuiFontCaption] = -11, [GuiFontSmallCaption] = -5, [GuiFontMenu] = -11,
+        [GuiFontStatus] = -11,  [GuiFontMessage] = -11,     [GuiFontIconTitle] = -8,
+    };
+
+    memset(out, 0, sizeof(*out));
+    out->height = heights[which];
+    out->weight = which == GuiFontCaption ? INTERFACE_BOLD : NORMAL_WEIGHT;
+    memcpy(out->face, INTERFACE_FACE, sizeof(INTERFACE_FACE));
+}
+
+GfxFace gui_font_interface_face(gui_font_interface_t which)
+{
+    GuiFontRequest request;
+
+    gui_font_interface(which, &request);
+
+    return gui_font_choose(gfx_font_at(0), gfx_font_count(), &request);
 }

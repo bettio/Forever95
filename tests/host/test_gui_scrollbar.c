@@ -501,12 +501,12 @@ static void test_hits(void)
             continue;
         }
         snprintf(message, sizeof(message), "hit %s", spots[i].name);
-        host_expect_u32(message,
-                        gui_frame_hit_test(style, window, client, x + spots[i].dx, y + spots[i].dy),
-                        (uint32_t) field(line, "r", -1));
+        host_expect_u32(
+            message, gui_frame_hit_test(style, 0, window, client, x + spots[i].dx, y + spots[i].dy),
+            (uint32_t) field(line, "r", -1));
     }
     host_expect_u32("the size box of a window that cannot be sized does nothing",
-                    gui_frame_hit_test(0x00300000U, client, (RECT) {44, 63, 324, 244}, 330, 250),
+                    gui_frame_hit_test(0x00300000U, 0, client, (RECT) {44, 63, 324, 244}, 330, 250),
                     HTBORDER);
 }
 
