@@ -195,7 +195,12 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         put_int(out + 4, 154);
         put_int(out + 8, 0);
         put_int(out + 12, 0);
-        put_int(out + 16, 8);
+        /*
+         * Minimized windows stay on the desktop as icons, arranged from the
+         * bottom left, as under Program Manager (Q31DLGX); Explorer's
+         * taskbar hides them instead (ARW_HIDE).
+         */
+        put_int(out + 16, 0);
         return MINIMIZEDMETRICS_SIZE;
     case SPI_GETICONMETRICS:
         if (size_asked != ICONMETRICS_SIZE) {

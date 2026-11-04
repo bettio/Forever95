@@ -116,7 +116,6 @@ __declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWi
 #define WM_NCPAINT 0x0085U
 #define WM_NCACTIVATE 0x0086U
 #define WM_TIMER 0x0113U
-#define WM_QUERYNEWPALETTE 0x030FU
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_HIDE 0
 #define SW_SHOW 5
@@ -285,12 +284,13 @@ static int matches(const Entry *expected, int expected_count, const Painted *pai
 
 #define COUNT(array) ((int) (sizeof(array) / sizeof((array)[0])))
 
-/* The first window shown: every window of the application hears it is active (setup 08-24). */
+/*
+ * The first window shown: every window of the application hears it is active,
+ * and nothing shown is above it to rise past (setup 08-22).
+ */
 static const Entry show_a[] = {
     {'a', WM_SHOWWINDOW, 1},
     {'a', WM_WINDOWPOSCHANGING, 0x43},
-    {'a', WM_QUERYNEWPALETTE, 0},
-    {'a', WM_WINDOWPOSCHANGING, 0x03},
     {'a', WM_ACTIVATEAPP, 1},
     {'b', WM_ACTIVATEAPP, 1},
     {'a', WM_NCACTIVATE, STATE(1, '0')},
@@ -300,7 +300,7 @@ static const Entry show_a[] = {
     {'a', WM_NCPAINT, WHOLE},
     {'a', WM_GETTEXT, 0},
     {'a', WM_ERASEBKGND, 0},
-    /* Not 0x1847: b was made after a, so a was not on top (setup 21). */
+    /* Not 0x1847: b was made after a, so a was not on top (setup 19). */
     {'a', WM_WINDOWPOSCHANGED, 0x1843},
     {'a', WM_SIZE, 0},
     {'a', WM_MOVE, 0},
@@ -308,15 +308,13 @@ static const Entry show_a[] = {
 };
 static const Painted show_a_paints[] = {{'a', 0, 0, 312, 213, 0}};
 
-/* The second: a gives way, naming b, before b's palette is asked for (setup 25-43). */
+/* The second: a gives way, naming b, before b hears it is active (setup 23-39). */
 static const Entry show_b[] = {
     {'b', WM_SHOWWINDOW, 1},
     {'b', WM_WINDOWPOSCHANGING, 0x43},
     {'a', WM_NCACTIVATE, STATE(0, 'b')},
     {'a', WM_GETTEXT, 0},
     {'a', WM_ACTIVATE, STATE(0, 'b')},
-    {'b', WM_QUERYNEWPALETTE, 0},
-    {'b', WM_WINDOWPOSCHANGING, 0x03},
     {'b', WM_NCACTIVATE, STATE(1, 'a')},
     {'b', WM_GETTEXT, 0},
     {'b', WM_ACTIVATE, STATE(1, 'a')},
@@ -325,7 +323,7 @@ static const Entry show_b[] = {
     {'b', WM_NCPAINT, WHOLE},
     {'b', WM_GETTEXT, 0},
     {'b', WM_ERASEBKGND, 0},
-    /* Nor was b, once a had been shown and raised (setup 40). */
+    /* Nor was b, once a had been shown above it (setup 36). */
     {'b', WM_WINDOWPOSCHANGED, 0x1843},
     {'b', WM_SIZE, 0},
     {'b', WM_MOVE, 0},
@@ -335,7 +333,8 @@ static const Painted show_b_paints[] = {{'b', 0, 0, 312, 213, 0}};
 
 /*
  * b destroyed: a is told at once what it shows again, is handed the
- * foreground and brought up, and paints the uncovered corner (destroy_b).
+ * foreground with nothing shown above it, so it stays where it is, and
+ * paints the uncovered corner (destroy_b).
  */
 static const Entry destroy_b[] = {
     {'b', WM_WINDOWPOSCHANGING, 0x97},
@@ -345,13 +344,8 @@ static const Entry destroy_b[] = {
     {'b', WM_WINDOWPOSCHANGED, 0x1897},
     {'b', WM_NCACTIVATE, STATE(0, 'a')},
     {'b', WM_ACTIVATE, STATE(0, 'a')},
-    {'a', WM_QUERYNEWPALETTE, 0},
-    {'a', WM_WINDOWPOSCHANGING, 0x03},
-    {'a', WM_NCPAINT, WHOLE},
-    {'a', WM_GETTEXT, 0},
-    {'a', WM_ERASEBKGND, 0},
-    {'a', WM_WINDOWPOSCHANGED, 0x1803},
     {'a', WM_NCACTIVATE, STATE(1, 'b')},
+    {'a', WM_GETTEXT, 0},
     {'a', WM_ACTIVATE, STATE(1, 'b')},
     {'b', WM_KILLFOCUS, 'a'},
     {'a', WM_SETFOCUS, 'b'},
@@ -405,13 +399,8 @@ static const Entry hide_b[] = {
     {'b', WM_WINDOWPOSCHANGED, 0x1887},
     {'b', WM_NCACTIVATE, STATE(0, 'a')},
     {'b', WM_ACTIVATE, STATE(0, 'a')},
-    {'a', WM_QUERYNEWPALETTE, 0},
-    {'a', WM_WINDOWPOSCHANGING, 0x03},
-    {'a', WM_NCPAINT, WHOLE},
-    {'a', WM_GETTEXT, 0},
-    {'a', WM_ERASEBKGND, 0},
-    {'a', WM_WINDOWPOSCHANGED, 0x1803},
     {'a', WM_NCACTIVATE, STATE(1, 'b')},
+    {'a', WM_GETTEXT, 0},
     {'a', WM_ACTIVATE, STATE(1, 'b')},
     {'b', WM_KILLFOCUS, 'a'},
     {'a', WM_SETFOCUS, 'b'},

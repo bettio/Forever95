@@ -42,8 +42,6 @@
  */
 #define SWP_CHILD_EXTRA 0x0014U
 
-#define WM_QUERYNEWPALETTE 0x030FU
-
 static User32Desktop desktop;
 static bool desktop_ready;
 
@@ -463,11 +461,10 @@ static bool overlapped(const GuiWindow *window, RECT gone)
 
 /*
  * A window that is hidden or destroyed while in the foreground hands it to
- * the next window down. One of the same thread is brought to the top as
- * SetWindowPos does it, repainting its frame and what it has to update
- * (Q09EXPOS, destroy_b 07-12 and hide_b 08-13); one of another thread only
- * hears of it when it next looks for a message (PROVISIONAL: never measured
- * across threads).
+ * the next window down. One of the same thread that something shown still
+ * lies above is brought to the top as SetWindowPos does it; one of another
+ * thread only hears of it when it next looks for a message (PROVISIONAL:
+ * never measured across threads).
  */
 /* Whether @p focus is @p hwnd or one of its children's, however deep. */
 static bool focus_within(uint32_t hwnd, uint32_t focus)
@@ -526,6 +523,8 @@ static void hand_on_focus(const GuiCall *call, uint32_t hwnd)
     state->focus = 0;
 }
 
+static uint32_t others_above(const GuiWindow *window);
+
 static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
@@ -544,24 +543,37 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     }
 
     const GuiWindow *going = user32_window(hwnd);
+    const GuiWindow *taking = user32_window(next);
+
+    /*
+     * The top window shown once the leaving one is gone or hidden takes the
+     * foreground where it is: nothing is raised or told it moved, and
+     * WM_NCACTIVATE redraws its caption (Q09EXPOS, destroy_b and hide_b).
+     * Only something shown still above it, a combo box's dropped list,
+     * brings the moves back (Q33COMBO, destroy).
+     */
+    if (taking == NULL || others_above(taking) == 0) {
+        gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
+        return;
+    }
 
     /*
      * An owned window hands the foreground back to its owner as it went
-     * behind it: no palette, and no move to tell of (Q24FIND, cancel).
+     * behind it, with no move to tell of (Q24FIND, cancel).
      */
     if (going != NULL && going->owner_hwnd == next) {
         /*
          * It moves with its owner and is told so first, whether it stays,
-         * hidden, as an ended dialog does (Q28DLG, modal_ok), or is being
-         * destroyed (Q31DLGX, ind_destroy; Q30DRAW, scr_uncover). Q24FIND's
-         * box, whose procedure is not the probe's, could not show it.
+         * hidden, as an ended dialog does, or is being destroyed (Q28DLG,
+         * modal_ok; Q31DLGX, ind_destroy; Q30DRAW, scr_uncover, all measured
+         * with a taskbar above every window). Q24FIND's box, whose procedure
+         * is not the probe's, could not show it.
          */
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
                         SWP_SHOWING_SECOND | SWP_NOACTIVATE);
         send_window_pos_behind(call, next, hwnd, SWP_SHOWING_SECOND);
     } else if (owner_tid_of(next) == call->context.tid) {
-        const GuiWindow *leaving = user32_window(hwnd);
-        RECT left_behind = leaving != NULL ? leaving->window : (RECT) {0, 0, 0, 0};
+        RECT left_behind = going != NULL ? going->window : (RECT) {0, 0, 0, 0};
         /*
          * A window that kept what was under it put it back: the next is not
          * repainted. A message box's owner is not told it moved either
@@ -569,16 +581,15 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
          * box is owned on Windows 95, while here its owner is kept apart. An
          * unowned dialog's next window is told (Q28DLG, close).
          */
-        bool restored = leaving != NULL && leaving->bits_saved;
+        bool restored = going != NULL && going->bits_saved;
         bool told_moved = !restored || !user32_is_message_box(hwnd);
 
-        user32_send(call, next, WM_QUERYNEWPALETTE, 0, 0, NULL);
         send_window_pos(call, next, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
 
         /*
          * Where the window that went lay over it, its frame is redrawn
-         * active before it is told it is (Q09EXPOS, destroy_b 09-13);
-         * otherwise WM_NCACTIVATE redraws its caption (Q15NCWIN, close).
+         * active before it is told it is (Q09EXPOS, destroy_b, measured with
+         * a taskbar above every window).
          */
         GuiWindow *window = user32_window(next);
 
@@ -606,7 +617,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
 /*
  * A click activates the window it lands in, as Windows 95 hands the
  * foreground on (Q11CLICK, click_a): the foreground window gives way; the
- * clicked one is asked for its palette and raised, its frame drawn active
+ * clicked one, if anything lies above it, is raised, its frame drawn active
  * and whole and what was covered of it erased, all before it is told it is
  * active, by WA_CLICKACTIVE. What was covered is painted from its next
  * WM_PAINT. The pointer then moves over what has changed under it. @p how
@@ -635,10 +646,10 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     /*
      * A hidden window, as a dialog is when its first control is given the
-     * focus, is raised with nothing to draw: no palette and no paint (Q28DLG,
-     * modeless and modal_ok); told WM_WINDOWPOSCHANGED, with SWP_NOREDRAW,
-     * only when it went past a window, as a dialog goes past its combo
-     * boxes' lists (Q33COMBO, dlg).
+     * focus, is raised with nothing to draw: no paint (Q28DLG, modeless and
+     * modal_ok); told WM_WINDOWPOSCHANGED, with SWP_NOREDRAW, only when it
+     * went past a window, as a dialog goes past its combo boxes' lists
+     * (Q33COMBO, dlg).
      */
     if (!window->visible) {
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
@@ -674,10 +685,19 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         return;
     }
 
+    /*
+     * A window nothing shown lies above is activated where it is: no move is
+     * asked about or told (every probe from Q01CREAT to Q31DLGX on the
+     * true-colour screen).
+     */
+    if (others_above(window) == 0) {
+        gain_foreground(call, hwnd, previous, previous_tid, how);
+        return;
+    }
+
     /* Nothing moves under the pointer when the window was already where it goes (Q24FIND). */
     bool moves = gui_window_raise_changes(&state->windows, window);
 
-    user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
     tell_owner_behind(call, hwnd);
 
@@ -799,11 +819,7 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
     return previous;
 }
 
-/*
- * What ShowWindow sends a hidden window it shows, in Windows 95's order
- * (Q01CREAT). WM_QUERYNEWPALETTE comes from a palette display, which the
- * reference machine had; it is sent as it was, and DefWindowProcA ignores it.
- */
+/* What ShowWindow sends a hidden window it shows, in Windows 95's order (Q01CREAT). */
 static bool paints_later(const GuiWindow *window);
 static void draw_after_parent(const GuiCall *call, GuiWindow *window, RECT area, bool whole_frame,
                               User32Repairs *repairs);
@@ -841,11 +857,11 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
                         bool later, User32Repairs *repairs);
 
 /*
- * A child is shown in place: no activation and no palette. Under a parent
- * on the screen that does not clip its children, the parent's background is
- * drawn under it now and the child is drawn, frame and background, from its
- * own next paint (Q31DLGX, defer_back and ind_control). Its size and place
- * were told when it was made, so they are not told again (defer_back).
+ * A child is shown in place, with no activation. Under a parent on the
+ * screen that does not clip its children, the parent's background is drawn
+ * under it now and the child is drawn, frame and background, from its own
+ * next paint (Q31DLGX, defer_back and ind_control). Its size and place were
+ * told when it was made, so they are not told again (defer_back).
  */
 static void show_child(const GuiCall *call, uint32_t hwnd)
 {
@@ -975,9 +991,9 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
     }
 
     /*
-     * The foreground window gives way before the palette is asked for when it
-     * is the same application's (Q09EXPOS, setup 26-30); another
-     * application's is told whenever its thread next looks.
+     * The foreground window gives way before the shown one hears it is
+     * active when it is the same application's (Q09EXPOS, setup 25-27);
+     * another application's is told whenever its thread next looks.
      */
     uint32_t previous = state->active != hwnd ? state->active : 0;
     uint32_t previous_tid = owner_tid_of(previous);
@@ -986,11 +1002,13 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
         lose_foreground(call, previous, hwnd);
     }
 
-    if (!already_active) {
-        user32_send(call, hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
-        send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_SHOWING_SECOND);
-    }
-    if (!keeps_place) {
+    /*
+     * Its owner hears it a second time when it was already active, or when
+     * it is the dialog manager's (Q28DLG, modal_ok; Q24FIND, create); an
+     * owned popup's owner hears it once (Q29BASE, popup; Q30DRAW, scr_cover).
+     */
+    if (!keeps_place && shown != NULL &&
+        (already_active || shown->class_atom == USER32_DIALOG_ATOM)) {
         tell_owner_behind(call, hwnd);
     }
 

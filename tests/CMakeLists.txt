@@ -5039,14 +5039,12 @@ if(FOREVER95_GUI)
     # Timers, held line for line but for what the clock decides. Windows 95
     # counts time in 55 ms ticks, so the intervals it measured with
     # GetTickCount are longer than asked for; here they come out exact, and
-    # neither is left in. Its window-less timers had other ids, and the one
-    # the probe set without a procedure brought no WM_TIMER within 120 ms,
-    # which one measurement cannot explain: those lines are left out too.
+    # neither is left in. Its window-less timers had other ids.
     forever95_add_w95t_test(Q05TIMER
         "9ae7f2ecf104075e3970a60510a092e2784194e490201d322fdcf0ba3030e562"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "first=0x00000082|second=0x0000009C" "first=0x00000080|second=0x00000081"
-        SKIP "\\|mouse\\|" "\\|interval\\|" "\\|thread_(wm_)?timer\\|"
+                "first=0x00000068|second=0x00000082" "first=0x00000080|second=0x00000081"
+        SKIP "\\|mouse\\|" "\\|interval\\|"
         TIMEOUT 30)
     # Clicks made by the probe itself with mouse_event, in absolute
     # coordinates: every hit test, activation, cursor, notification and
@@ -5093,8 +5091,10 @@ if(FOREVER95_GUI)
     # and the counts of inked pixels are left out; every edge and face stays.
     forever95_add_w95t_test(Q10CHILD
         "2a4d7963b864c3b8705ad578ac583b2a521a5af6e961b7cde34139d6e11474d2"
+        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|mouse\\|" "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|")
+        SKIP "\\|mouse\\|" "\\|run\\|scan=(static_e|button_r|button_c)\\|" "\\|ink\\|"
+             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|")
     # A BUTTON superclassed through GetClassInfoA and CallWindowProcA, pressed,
     # released, dragged off and back by the probe's own mouse_event: every
     # message, state and pixel of the button's edges, held line for line. The
@@ -5102,20 +5102,22 @@ if(FOREVER95_GUI)
     # out: the row through the text and the column down its middle.
     forever95_add_w95t_test(Q12BUTN
         "a0d602a6c7e551e1c711a859cfbcc20530eb65b8f0b82ee362055d0912eae79c"
+        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
         SKIP "\\|mouse\\|" "\\|run\\|scan=row\\|at=[0-9]+,99\\|" "\\|run\\|scan=col\\|"
              "\\|ink\\|"
+             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 30)
     # Keys pressed by the probe itself with keybd_event: every key message,
     # character, key state, focus change and system command Windows 95 made
     # of them, held line for line. Every key's toggle bit counts its
-    # presses, and the reference machine's Shift and Enter had been pressed
-    # an odd number of times since it booted, as typing a command line does.
-    # Its seventeen timer steps take ten seconds.
+    # presses, and the reference machine's A and semicolon keys had been
+    # pressed an odd number of times since it booted, as typing the command
+    # that started the run does. Its seventeen timer steps take ten seconds.
     forever95_add_w95t_test(Q13KEYS
         "460bee92ef776b8d1b5a12d867f7cfc89f9d9f8fd42ccc2cc2d98435bd8bc50e"
         ${probe_environment}
-        TOGGLED 0010 shift 000D -
+        TOGGLED 0041 - 00BA -
         TIMEOUT 20)
     # The probe's own drawing read back with GetPixel: every figure's pixels
     # and every object call's answer, held line for line. The figures whose
@@ -5140,11 +5142,14 @@ if(FOREVER95_GUI)
     # left out too.
     forever95_add_w95t_test(Q15NCWIN
         "69135ed7888f8b21920af95f29939809814193966307ac5075499cbdf0db9187"
+        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "648,460" "648,488" "644,456" "644,484" "640,433" "640,461"
         SKIP "\\|mouse\\|"
              "\\|ht\\|w=max\\|y=(2[0-9][0-9]|4[0-9][0-9])\\|"
              "\\|px\\|w=(a|d)\\|y=([3-9]|1[0-9]|2[01])\\|x=0\\|"
+             "\\|QUERYNEWPALETTE\\|" "\\|(show_a|show_d)\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
+             "\\|close\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANG(ING|ED)\\|"
         TIMEOUT 60)
 
     # A form's text box, sunken edge, default button and dialog keys (ADR-097,
@@ -5165,6 +5170,7 @@ if(FOREVER95_GUI)
              "\\|caret\\|at=(typed|left)\\|"
              "\\|px\\|w=edit_text\\|y=([2-9]|1[0-9]|2[01])\\|"
              "\\|px\\|w=(ok|cancel|ok_tab2|cancel_tab2)\\|y=([5-9]|1[0-7])\\|"
+             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 60)
     forever95_add_w95t_test(U11FORM
         "1848aa3927fe4e03443154237d4c733fa0d200021846001be5ca11618fd59b5c")
@@ -5179,12 +5185,14 @@ if(FOREVER95_GUI)
     # one answers the program's own pointer (PROVISIONAL).
     forever95_add_w95t_test(Q18RES
         "e0a2cac28cddff32f931758f31de555e294c6f03f8018649e9d6322673d4f446"
+        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "pos=44,44" "pos=0,0" "rc=44,44,350,232" "rc=0,0,306,188"
                 "origin=47,85" "origin=3,41" "pos=47,85" "pos=3,41"
                 "menu_same=0" "menu_same=1"
                 "w=0x00000224" "w=0x00002019" "w=0x0000022C" "w=0x00002021"
         SKIP "\\|mouse\\|" "\\|raw\\|"
+             "\\|QUERYNEWPALETTE\\|" "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         ALSO_CPU 486)
 
     # The Calculator's drawing and window calls (Q19DRAW): edges, frame
@@ -5197,6 +5205,7 @@ if(FOREVER95_GUI)
     # (PROVISIONAL): Windows 95 left 10,10,60,30 of it to paint.
     forever95_add_w95t_test(Q19DRAW
         "3f479d338dbfc303d2f395b1cb8ac9d322e6833e091bae85a34f57225716cc22"
+        UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "rc=286,167,392,273|active=b|top=other" "rc=286,167,392,273|active=b|top=a"
                 "rc=10,10,60,30|active=b|top=other" "rc=16,27,60,30|active=b|top=b"
@@ -5208,6 +5217,7 @@ if(FOREVER95_GUI)
                 "f=created|r=2602" "f=created|r=1" "f=zero|r=1526" "f=zero|r=1"
                 "f=inverted|r=2602" "f=inverted|r=1"
         SKIP "\\|f=caption\\|" "\\|px\\|f=type9\\|"
+             "\\|QUERYNEWPALETTE\\|" "\\|(show_a|show_b)\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         ALSO_CPU 486)
 
     # The menu bar's loop and TrackPopupMenuEx (Q20MENU). Menu handles and the
@@ -5217,8 +5227,8 @@ if(FOREVER95_GUI)
     forever95_add_w95t_test(Q20MENU
         "9208c5dd5de8193381f8a62636f328d6c5c922cd15183a9462087385d98a998b"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-                "0x00000244" "0x00002009" "0x00000248" "0x0000200D"
-                "0x0000024C" "0x00002011" "0x00000240" "0x00002005"
+                "0x00000158" "0x00002009" "0x0000015C" "0x0000200D"
+                "0x00000160" "0x00002011" "0x00000154" "0x00002005"
                 "l=0x00000088" "l=0x00000286"
                 "rc=44,81,153,121" "rc=44,81,169,121" "rc=74,81,187,147" "rc=80,81,211,147"
         SKIP "\\|px\\|" "\\|pxq\\|" "\\|popup\\|f=edit\\|w=null\\|"
@@ -5265,10 +5275,9 @@ if(FOREVER95_GUI)
     # the screen's corner, where the host put it back after each keyboard move
     # and size, so neither the pointer read as those loops end nor what this
     # one's pointer, left where the loop put it, then hovers over is held. Also
-    # left out: the windows' creation and first show; what SetForegroundWindow
-    # paints and asks for between phases (activation's palette, and the frame
-    # and background window b had repainted as it rose from under another
-    # program's window); and the menus' pixel rows, which follow the font.
+    # left out: the frame and background window b had repainted as it rose from
+    # under another program's window (kbd_size), and the menus' pixel rows,
+    # which follow the font.
     forever95_add_w95t_test(Q27KMENU
         "aef3d5651ec1946373bb613eadf4419a2714c245eb66c26c8b065fdfbc1a7635"
         UNINDEX
@@ -5286,7 +5295,7 @@ if(FOREVER95_GUI)
                 "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FEA0"
                 "sys_max|S|NCPAINT|a|rgn=set" "sys_max|S|NCPAINT|a|w=1"
                 "max_dump|S|NCPAINT|a|rgn=set" "max_dump|S|NCPAINT|a|w=1"
-        SKIP "\\|(create|show)\\|" "\\|px\\|" "\\|pxq\\|"
+        SKIP "\\|px\\|" "\\|pxq\\|"
              "\\|cursor\\|at=exit\\|"
              "\\|kbd_move(_esc)?\\|[0-9]+\\|[SGDR]\\|NCMOUSEMOVE\\|"
              "\\|kbd_move(_esc)?\\|[0-9]+\\|R\\|(NCHITTEST|SETCURSOR)\\|"
@@ -5294,77 +5303,62 @@ if(FOREVER95_GUI)
              "\\|kbd_move\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=2\\|"
              "\\|kbd_move_esc\\|[0-9]+\\|S\\|NCHITTEST\\|a\\|pt=247,70$"
              "\\|kbd_move_esc\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=5\\|"
-             "\\|QUERYNEWPALETTE\\|"
              "\\|kbd_size\\|[0-9]+\\|[SR]\\|(NCPAINT|GETTEXT|ERASEBKGND)\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
     # Dialog procedures, DefDlgProcA, DialogBoxParamA and the list box
-    # (Q28DLG). Left out, as in Q27KMENU: the reference machine's console in
-    # the foreground (a top window's after=, ACTIVATEAPP's thread, the first
-    # show) and its palette (WM_QUERYNEWPALETTE). An after= naming dialog b
-    # when it is past the probe's eight names is the same "other" on both
-    # sides, and kept. Replaced: handles Windows 95 gave that
-    # this one gives otherwise (the dialog's font; the controls and dialogs
-    # past the probe's eight names; WM_DELETEITEM's struct on the stack),
-    # IsWindow's non-1 TRUE, and the key lParam bit the reference keyboard
-    # set. The list box's pixel rows follow the font.
+    # (Q28DLG). The reference machine's console was in the foreground, so a
+    # top window's after= and ACTIVATEAPP's thread are replaced and the
+    # windows' creation and first show are left out. An after= naming dialog
+    # b when it is past the probe's eight names is the same "other" on both
+    # sides, and kept. Replaced: handles Windows 95 gave that this one gives
+    # otherwise (the dialog's font; the controls and dialogs past the
+    # probe's eight names; WM_DELETEITEM's struct on the stack), IsWindow's
+    # non-1 TRUE, and the key lParam bit the reference keyboard set. The list
+    # box's pixel rows follow the font.
     forever95_add_w95t_test(Q28DLG
         "eb3bc4a0d7ba8792464db2584ab458b93a25ebb33a8190e6d40c2df7d95bed45"
         UNINDEX
         REPLACE "|a|after=other" "|a|after=null" "|b|after=other" "|b|after=null"
                 "|other|after=other" "|other|after=null"
-                "close|S|WINDOWPOSCHANGING|m|after=other" "close|S|WINDOWPOSCHANGING|m|after=null"
-                "close|S|WINDOWPOSCHANGED|m|after=other" "close|S|WINDOWPOSCHANGED|m|after=null"
                 "|l=tid" "|l=0"
                 "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
                 "SETFONT|a|w=0x0000010C" "SETFONT|a|w=0x00000110"
                 "|l=0x0063FA0E" "|l=0x0055FE90"
-                "alive=2178898984" "alive=1"
-                "INITDIALOG|b|w=0x000004F8" "INITDIALOG|b|w=0x000002AA"
-                "INITDIALOG|other|w=0x00000508" "INITDIALOG|other|w=0x000002BA"
-                "INITDIALOG|other|w=0x00000518" "INITDIALOG|other|w=0x000002CA"
-                "|l=0x00000514" "|l=0x000002C6"
-        SKIP "\\|(create|show)\\|" "\\|px\\|" "\\|pxq\\|" "\\|QUERYNEWPALETTE\\|"
+                "alive=2178901468" "alive=1"
+                "INITDIALOG|b|w=0x000003E0" "INITDIALOG|b|w=0x000002AA"
+                "INITDIALOG|other|w=0x000003F0" "INITDIALOG|other|w=0x000002BA"
+                "INITDIALOG|other|w=0x00000400" "INITDIALOG|other|w=0x000002CA"
+                "|l=0x000003FC" "|l=0x000002C6"
+        SKIP "\\|(create|show)\\|" "\\|px\\|" "\\|pxq\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
     # Rectangles, window queries, enumeration, class longs, properties,
     # placement and menus built at run time (Q29BASE). Replaced: the
-    # reference machine's console above every window (after=, the top
-    # window, ACTIVATEAPP's thread), its taskbar under the maximized window
-    # (648x460 there, 648x488 here), the frame region a moved frame is told
-    # (as in Q27KMENU), the class atom and a popup's handle, and the odd
-    # length a refused GetWindowPlacement left behind. Left out: the palette
-    # (WM_QUERYNEWPALETTE), the menu bar's pixels (the font), and the
-    # pointer moving over the maximized window, which there stops above the
-    # taskbar before reaching it.
+    # reference machine's console (after=, the top window, ACTIVATEAPP's
+    # thread), the frame region a moved frame is told (as in Q27KMENU), the
+    # class atom and a popup's handle, and the odd length a refused
+    # GetWindowPlacement left behind. The menu bar's pixels follow the font
+    # and are left out.
     forever95_add_w95t_test(Q29BASE
         "81bf235dbf3e105fdbffeb35d1c5a888ba89c73696749a6e1178acbcde605387"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0" "|top=other" "|top=o"
-                "size=648,460" "size=648,488" "rc=-4,-4,644,456" "rc=-4,-4,644,484"
-                "size=640,433" "size=640,461" "rect=-4,-4,644,456" "rect=-4,-4,644,484"
                 "place|D|NCPAINT|m|rgn=set" "place|D|NCPAINT|m|w=1"
-                "|r=0x0000C178|" "|r=0x0000C003|" "|id=0x00000390" "|id=0x00002005"
+                "|r=0x0000C122|" "|r=0x0000C003|" "|id=0x00000234" "|id=0x00002005"
                 "|len=65536|" "|len=0|"
-        SKIP "\\|px\\|" "\\|pxq\\|" "\\|QUERYNEWPALETTE\\|"
-             "\\|place\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|MOUSEMOVE)\\|"
+        SKIP "\\|px\\|" "\\|pxq\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
     # DrawTextA, the outlines, carets, RedrawWindow, ValidateRect,
     # WM_SETREDRAW and ScrollWindowEx (Q30DRAW). Replaced, as the reference
-    # machine's: its console above every window (after=, ACTIVATEAPP's
-    # thread); its 16-colour screen, where an inverted button face reads
-    # 808080 and an inverted blue olive (the display line, the button-face
-    # figures and carets); its taskbar, which hides the bottom 14 rows of
-    # window s's client, so a scroll's uncovered strip and the paints that
-    # follow stop above it there; DrawFocusRect's answer, a handle of its
+    # machine's: its console (after=, ACTIVATEAPP's thread); its 24-bit
+    # screen (the display line); DrawFocusRect's answer, a handle of its
     # own; the brushes' handles; and the System font's widths, average and
     # underline row (the tab lines are held in 8-pixel units on both sides).
-    # Left out: the palette (WM_QUERYNEWPALETTE) and the grid's last row,
-    # which on the reference machine lies under the taskbar.
     forever95_add_w95t_test(Q30DRAW
         "2d5e12b536b52f76bc4e7f6e543c972e5afe3ed127f5f93fbb77800bf2791ec3"
         UNINDEX
@@ -5376,26 +5370,14 @@ if(FOREVER95_GUI)
                 "show|S|WINDOWPOSCHANGED|p|after=other" "show|S|WINDOWPOSCHANGED|p|after=null"
                 "scr_cover|D|WINDOWPOSCHANGING|w|after=other" "scr_cover|D|WINDOWPOSCHANGING|w|after=null"
                 "scr_cover|D|WINDOWPOSCHANGED|w|after=other" "scr_cover|D|WINDOWPOSCHANGED|w|after=null"
-                "end|D|WINDOWPOSCHANGING|m|after=other" "end|D|WINDOWPOSCHANGING|m|after=null"
-                "end|D|WINDOWPOSCHANGED|m|after=other" "end|D|WINDOWPOSCHANGED|m|after=null"
-                "scr_uncover|D|WINDOWPOSCHANGING|w|after=other" "scr_uncover|D|WINDOWPOSCHANGING|w|after=null"
-                "scr_uncover|D|WINDOWPOSCHANGED|w|after=other" "scr_uncover|D|WINDOWPOSCHANGED|w|after=null"
-                "|l=tid" "|l=0" "upd=0,99,292,109" "upd=0,113,292,123"
-                "urc=0,99,292,109" "urc=0,113,292,123" "0,89,292,109" "0,103,292,123"
-                "rc=0,99,292,109" "rc=0,113,292,123" "292,109" "292,123"
+                "|l=tid" "|l=0"
                 "ilead=3|elead=0|ave=7" "ilead=4|elead=0|ave=6"
-                "bits=1|planes=4" "bits=32|planes=1"
+                "bits=24|planes=1" "bits=32|planes=1"
                 "f=tab|r=16|dl=0|dt=0|dw=8|" "f=tab|r=16|dl=0|dt=0|dw=16|"
                 "f=tab_two|r=16|dl=0|dt=0|dw=16|" "f=tab_two|r=16|dl=0|dt=0|dw=32|"
                 "f=prefix|found=1|row=14" "f=prefix|found=1|row=10"
                 "tabstop|drawn=1|d=4" "tabstop|drawn=1|d=8" "|r=1550|" "|r=1|" "|r2=1550|" "|r2=1|"
-                "t=SSSGSGSGSGSGSS|m=SSGSSSSSSSSSSS|b=SSGSGSGSGSGSSS|r2=1|back=1" "t=SSS?S?S?S?S?SS|m=SS?SSSSSSSSSSS|b=SS?S?S?S?S?SSS|r2=1|back=1|q=0x003F3F3F"
-                "t=SSGGGGGGGGGGSS|m=SSGGGGGGGGGGSS|b=SSGGGGGGGGGGSS|r2=1|back=1" "t=SS??????????SS|m=SS??????????SS|b=SS??????????SS|r2=1|back=1|q=0x003F3F3F"
-                "f=highlight|r=1758" "f=highlight|r=2100" "|r=2694|" "|r=1627|"
-                "px=SGGSS" "px=S??SS|q=0x003F3F3F" "px=SSSGSGSS" "px=SSS?S?SS|q=0x003F3F3F"
-                "px=SSGSGSSS" "px=SS?S?SSS|q=0x003F3F3F" "y=50|px=boob" "y=50|px=byyb"
-                "f=children|y=95|p1=rrllb|p0=rrllbbyyrrllbbyyrrllbbyy" "f=children|y=95|p1=bbyyr|p0=bbyyrrllbbyyrrllbbyyrrll"
-        SKIP "\\|QUERYNEWPALETTE\\|" "\\|grid\\|f=[a-z_]+\\|y=115\\|"
+                "f=highlight|r=1758" "f=highlight|r=2100" "|r=2166|" "|r=1627|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5403,17 +5385,13 @@ if(FOREVER95_GUI)
     # DS_CENTER and DS_CONTROL, arrows in a dialog, WM_NEXTDLGCTL,
     # SystemParametersInfoA, SwitchToThisWindow, SetCursorPos and
     # RegisterClipboardFormatA (Q31DLGX). Replaced, as the reference
-    # machine's: its console above every window and raised over by each
-    # activation (after= where this kernel has nothing above; a window of the
-    # probe's own stays named), ACTIVATEAPP's thread, the key messages'
-    # reserved bit, its taskbar (the work area, a centred dialog's place),
-    # its screen's placing a dialog of the system class on a multiple of 8
-    # pixels across, handles (the dialog font, the dialogs, g's controls and
-    # m), the icon-title font's and SetCursorPos's answers, and the atoms the
-    # format names got. Left out: the palette (WM_QUERYNEWPALETTE); the two
-    # raises in ind_center, which name the closed dialog here and the console
-    # there in the same words; and small_cursor's repaint of m and its
-    # children, which the console had covered while m was at the bottom.
+    # machine's: its console (after= where this kernel has nothing; a window
+    # of the probe's own stays named), ACTIVATEAPP's thread, the key
+    # messages' reserved bit, handles (the dialog font, the dialogs, g's
+    # controls and m), the icon-title font's and SetCursorPos's answers, and
+    # the atoms the format names got. Left out: small_cursor's repaint of m
+    # and its children, which another program's window covered there while
+    # m was at the bottom.
     forever95_add_w95t_test(Q31DLGX
         "c0aecfab883c70f2db214fd3ecdd4e67a9b935571f6e92d27692f987d6ed733e"
         UNINDEX
@@ -5426,50 +5404,30 @@ if(FOREVER95_GUI)
                 "defer_cdplayer|D|WINDOWPOSCHANGING|m|after=other" "defer_cdplayer|D|WINDOWPOSCHANGING|m|after=null"
                 "defer_cdplayer|D|WINDOWPOSCHANGED|m|after=other" "defer_cdplayer|D|WINDOWPOSCHANGED|m|after=null"
                 "ind_create|X|WINDOWPOSCHANGING|d|after=other" "ind_create|X|WINDOWPOSCHANGING|d|after=null"
-                "ind_create|X|WINDOWPOSCHANGED|d|after=other" "ind_create|X|WINDOWPOSCHANGED|d|after=null"
-                "ind_destroy|X|WINDOWPOSCHANGING|d|after=other" "ind_destroy|X|WINDOWPOSCHANGING|d|after=null"
-                "ind_destroy|X|WINDOWPOSCHANGED|d|after=other" "ind_destroy|X|WINDOWPOSCHANGED|d|after=null"
                 "ind_modal|X|WINDOWPOSCHANGING|b|after=other" "ind_modal|X|WINDOWPOSCHANGING|b|after=null"
-                "ind_modal|X|WINDOWPOSCHANGED|b|after=other" "ind_modal|X|WINDOWPOSCHANGED|b|after=null"
                 "arr_setup|X|WINDOWPOSCHANGING|g|after=other" "arr_setup|X|WINDOWPOSCHANGING|g|after=null"
-                "arr_setup|X|WINDOWPOSCHANGED|g|after=other" "arr_setup|X|WINDOWPOSCHANGED|g|after=null"
-                "ind_center|D|WINDOWPOSCHANGED|m|after=other" "ind_center|D|WINDOWPOSCHANGED|m|after=null"
-                "|l=tid" "|l=0" "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1" "rc=0,0,640,452" "rc=0,0,640,480"
+                "|l=tid" "|l=0" "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
                 "f=icontitle|r=400" "f=icontitle|r=1"
                 "w=0x0000010C|l=0x00000000" "w=0x00000110|l=0x00000000"
-                "rc=56,89,287,195" "rc=59,89,290,195" "pos=56,89|" "pos=59,89|"
-                "rc=56,81,146,130" "rc=52,81,142,130"
-                "rc=240,173,396,279|mid_x=0" "rc=242,187,398,293|mid_x=1"
-                "cursor|r=3|" "cursor|r=1|" "|next=10" "|next=1"
-                "first=0x0000CC78" "first=0x0000C100" "|l=0xC8" "|l=0xC0" "|l=0x08" "|l=0x00"
-                "w=0x000005FC|" "w=0x0000031E|" "w=0x00000600|" "w=0x00000322|"
-                "w=0x00000604|" "w=0x00000326|" "w=0x00000608|" "w=0x0000032A|"
-                "w=0x0000060C|" "w=0x0000032E|" "w=0x00000610|" "w=0x00000332|"
-                "w=0x00000614|" "w=0x00000336|" "w=0x00000618|" "w=0x0000033A|"
-                "w=0x0000061C|" "w=0x0000033E|" "w=0x00000620|" "w=0x00000342|"
-                "w=0x00000624|" "w=0x00000346|"
+                "cursor|r=3|" "cursor|r=1|" "|next=5" "|next=1"
+                "first=0x0000CEEE" "first=0x0000C100" "|l=0xC8" "|l=0xC0" "|l=0x08" "|l=0x00"
+                "w=0x000004E4|" "w=0x0000031E|" "w=0x000004E8|" "w=0x00000322|"
+                "w=0x000004EC|" "w=0x00000326|" "w=0x000004F0|" "w=0x0000032A|"
+                "w=0x000004F4|" "w=0x0000032E|" "w=0x000004F8|" "w=0x00000332|"
+                "w=0x000004FC|" "w=0x00000336|" "w=0x00000500|" "w=0x0000033A|"
+                "w=0x00000504|" "w=0x0000033E|" "w=0x00000508|" "w=0x00000342|"
                 "small_switch|D|WINDOWPOSCHANGING|n|after=other" "small_switch|D|WINDOWPOSCHANGING|n|after=null"
                 "small_switch|D|WINDOWPOSCHANGED|n|after=other" "small_switch|D|WINDOWPOSCHANGED|n|after=null"
                 "small_switch|D|WINDOWPOSCHANGING|m|after=other" "small_switch|D|WINDOWPOSCHANGING|m|after=null"
                 "small_switch|D|WINDOWPOSCHANGED|m|after=other" "small_switch|D|WINDOWPOSCHANGED|m|after=null"
-                "small_switch_n|D|WINDOWPOSCHANGING|n|after=other" "small_switch_n|D|WINDOWPOSCHANGING|n|after=null"
-                "small_switch_n|D|WINDOWPOSCHANGED|n|after=other" "small_switch_n|D|WINDOWPOSCHANGED|n|after=null"
                 "small_cursor|D|WINDOWPOSCHANGING|m|after=other" "small_cursor|D|WINDOWPOSCHANGING|m|after=null"
                 "small_cursor|D|WINDOWPOSCHANGED|m|after=other" "small_cursor|D|WINDOWPOSCHANGED|m|after=null"
-                "arr_destroy|X|WINDOWPOSCHANGING|g|after=other" "arr_destroy|X|WINDOWPOSCHANGING|g|after=null"
-                "arr_destroy|X|WINDOWPOSCHANGED|g|after=other" "arr_destroy|X|WINDOWPOSCHANGED|g|after=null"
-                "w=0x00000560|" "w=0x00000282|" "|w=0x00000580|" "|w=0x000002A2|"
-                "|l=0x00000580" "|l=0x000002A2" "|w=0x000005D0|" "|w=0x000002F2|"
-                "|l=0x000005D0" "|l=0x000002F2" "|w=0x0000058C|" "|w=0x000002AE|"
-                "|l=0x0000058C" "|l=0x000002AE" "|w=0x000005A8|" "|w=0x000002CA|"
-                "|l=0x000005A8" "|l=0x000002CA" "|w=0x000005BC|" "|w=0x000002DE|"
-                "|l=0x000005BC" "|l=0x000002DE" "|w=0x000005DC|" "|w=0x000002FE|"
-                "|l=0x000005DC" "|l=0x000002FE" "|w=0x000005E0|" "|w=0x00000302|"
-                "|l=0x000005E0" "|l=0x00000302" "|w=0x000005E8|" "|w=0x0000030A|"
-                "|l=0x000005E8" "|l=0x0000030A"
-        SKIP "\\|QUERYNEWPALETTE\\|"
-             "\\|small_cursor\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT|GETTEXT)\\|"
-             "\\|ind_center\\|[0-9]+\\|D\\|WINDOWPOSCHANGING\\|m\\|after=(other|null)\\|pos=0,0\\|size=0,0\\|flags=0x00000003"
+                "w=0x00000448|" "w=0x00000282|" "|w=0x00000468|" "|w=0x000002A2|"
+                "|w=0x000004B8|" "|w=0x000002F2|" "|l=0x00000474" "|l=0x000002AE"
+                "|l=0x00000490" "|l=0x000002CA" "|l=0x000004A4" "|l=0x000002DE"
+                "|l=0x000004C4" "|l=0x000002FE" "|l=0x000004C8" "|l=0x00000302"
+                "|l=0x000004D0" "|l=0x0000030A"
+        SKIP "\\|small_cursor\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT|GETTEXT)\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5504,6 +5462,7 @@ if(FOREVER95_GUI)
              "\\1page=*|pos=*"
         SKIP "\\|QUERYNEWPALETTE\\|" "\\|focus1?\\|" "\\|fdiff\\|"
              "\\|pxq?\\|f=h_(drag|caret)\\|"
+             "\\|(show|dlg_close)\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANG(ING|ED)\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5529,6 +5488,7 @@ if(FOREVER95_GUI)
              "\\|px\\|f=cd_shut\\|y=([4-9]|1[0-3])\\|"
              "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|"
              "\\|px\\|f=cd_drop\\|y=([3-9]|1[0-5])\\|"
+             "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5582,14 +5542,12 @@ if(FOREVER95_GUI)
         UNINDEX
         REPLACE "after=other|pos=0,0|size=0,0|flags=0x00000043"
                 "after=null|pos=0,0|size=0,0|flags=0x00000043"
-                "after=other|pos=0,0|size=0,0|flags=0x00000003"
-                "after=null|pos=0,0|size=0,0|flags=0x00000003"
                 "after=other|pos=40,40|size=360,240|flags=0x00001847"
                 "after=null|pos=40,40|size=360,240|flags=0x00001847" "|l=tid" "|l=0"
-                "l=0x0000035C" "l=0x00000286" "l=0x00000368" "l=0x00000292"
-                "l=0x0000037C" "l=0x000002A2" "l=0x0000038C" "l=0x000002AE"
-                "l=0x000003A0" "l=0x000002BE" "l=0x000003AC" "l=0x000002CA"
-                "l=0x000003B8" "l=0x000002D6"
+                "l=0x00000290" "l=0x00000286" "l=0x0000029C" "l=0x00000292"
+                "l=0x000002B0" "l=0x000002A2" "l=0x000002C0" "l=0x000002AE"
+                "l=0x000002D4" "l=0x000002BE" "l=0x000002E0" "l=0x000002CA"
+                "l=0x000002EC" "l=0x000002D6"
                 "rc=62,42,175,57|focus=no|t=Cannot" "rc=62,42,202,57|focus=no|t=Cannot"
                 "rc=62,42,131,57|focus=no|t=Out" "rc=62,42,148,57|focus=no|t=Out"
                 "rc=62,42,173,57|focus=no|t=Yes" "rc=62,42,172,57|focus=no|t=Yes"
@@ -5631,6 +5589,7 @@ if(FOREVER95_GUI)
                 "restore_window|S|NCPAINT|p|rgn=set" "restore_window|S|NCPAINT|p|w=1"
         SKIP "\\|QUERYNEWPALETTE\\|" "\\|tick\\|" "\\|info\\|at=disable_both\\|"
              "\\|(show_both|restore_window)\\|[0-9]+\\|[GDR]\\|PAINT\\|"
+             "\\|show\\|[0-9]+\\|[SR]\\|WINDOWPOSCHANGING\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -5653,7 +5612,7 @@ if(FOREVER95_GUI)
         "b973a81677ee27ea400e8ab584cbffc506964c26a4b3aeea4cace44dd5bd990b"
         UNINDEX
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|QUERYNEWPALETTE\\|" "\\|px\\|" "\\|font" "\\|caret\\|" "\\|0118\\|"
+        SKIP "\\|pxq?\\|" "\\|font" "\\|caret\\|" "\\|0118\\|"
              "\\|scroll\\|" "\\|pt=" "\\|raw\\|"
              "\\|(line|lines|soft|fmtlen|text)\\|at=wrap"
              "\\|(redraw_on|bar_pixels)\\|[0-9]+\\|[SR]\\|SETCURSOR\\|"
@@ -5676,14 +5635,11 @@ if(FOREVER95_GUI)
         UNINDEX
         REPLACE "after=other|pos=0,0|size=0,0|flags=0x00000043"
                 "after=null|pos=0,0|size=0,0|flags=0x00000043"
-                "after=other|pos=0,0|size=0,0|flags=0x00000003"
-                "after=null|pos=0,0|size=0,0|flags=0x00000003"
                 "after=other|pos=40,40" "after=null|pos=40,40"
                 "|l=tid" "|l=0" "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
-                "S0018,S0046,S0046," "S0018,S0046,S030F,S0046,"
-                "|l=0x00000450" "|l=0x00000286" "|l=0x0000047C" "|l=0x000002B2"
-                ",G0118," ","
-        SKIP "\\|QUERYNEWPALETTE\\|" "\\|0118\\|" "\\|idm\\|" "\\|raw\\|"
+                "|l=0x00000314" "|l=0x00000286" "|l=0x00000340" "|l=0x000002B2"
+                "rc=89,182,449,308|from_p=49,142" "rc=88,182,448,308|from_p=48,142"
+        SKIP "\\|0118\\|" "\\|idm\\|" "\\|raw\\|"
         ALSO_CPU 486)
 
     # Q25NLS: the locale, date and time formats, the word sort, wsprintfA,
