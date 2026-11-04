@@ -32,10 +32,21 @@ extern "C" {
  * nothing: the selected one is deleted by the next DeleteObject after it
  * is deselected (Q14GDI delete_selected, delete_again).
  */
-#define GUI_GDI_CAPACITY 64U
+#define GUI_GDI_CAPACITY 128U
 
 #define GUI_OBJECT_PEN 3U
 #define GUI_OBJECT_BRUSH 4U
+#define GUI_OBJECT_BITMAP 5U
+#define GUI_OBJECT_PALETTE 6U
+
+/* GetObjectType's answers (Q34BMP caps, default, limits). */
+#define GUI_OBJ_PEN 1U
+#define GUI_OBJ_BRUSH 2U
+#define GUI_OBJ_DC 3U
+#define GUI_OBJ_PAL 5U
+#define GUI_OBJ_FONT 6U
+#define GUI_OBJ_BITMAP 7U
+#define GUI_OBJ_MEMDC 10U
 
 /* GetStockObject's indexes this module knows, and their handles. */
 #define GUI_STOCK_WHITE_BRUSH 0U
@@ -81,15 +92,56 @@ extern "C" {
  */
 #define GUI_HALFTONE_BITMAP (GUI_SYSTEM_BRUSH_BASE + 4U * 26U)
 
+/*
+ * The 1x1 monochrome bitmap every memory DC starts with: one object, the
+ * same in every DC (Q34BMP default, same=yes), nobody's and never deleted.
+ * Its handle is this module's, after the halftone bitmap.
+ */
+#define GUI_DEFAULT_BITMAP (GUI_SYSTEM_BRUSH_BASE + 4U * 27U)
+
+/* bmType of a bitmap made for the screen: "PR" (Q34BMP cc_scr); 0 for every other. */
+#define GUI_BITMAP_TYPE_DEVICE 0x5250U
+
+/* The default palette's twenty static colours, which a halftone palette also has here. */
+#define GUI_PALETTE_STATIC 20U
+
 typedef enum
 {
     GuiGdiPen = 1,
     GuiGdiBrush,
     /* A font can be selected, but text is drawn in the one font there is. */
     GuiGdiFont,
-    /* Stock object 9 and DEFAULT_PALETTE: handles a program can hold, nothing more. */
-    GuiGdiOther
+    /* Stock object 9: a handle a program can hold, nothing more. */
+    GuiGdiOther,
+    GuiGdiBitmap,
+    GuiGdiPalette
 } gui_gdi_kind_t;
+
+/* A brush's LOGBRUSH style. */
+#define GUI_BS_SOLID 0U
+#define GUI_BS_NULL 1U
+#define GUI_BS_HATCHED 2U
+#define GUI_BS_PATTERN 3U
+
+/*
+ * A bitmap as GDI describes it. Its pixels are kept by the window system
+ * (ADR-139), one store per object slot; a DIB section's are also in its
+ * owner's memory, at @p section_bits.
+ */
+typedef struct GuiGdiBitmapInfo
+{
+    uint32_t width;
+    uint32_t height;
+    uint32_t planes;
+    uint32_t bits;
+    uint32_t type;
+    bool section;
+    uint32_t section_bits;
+    /* The DIB's own biHeight: negative for one that runs top-down. */
+    int32_t section_height;
+    uint32_t section_bpp;
+    uint32_t section_colors;
+} GuiGdiBitmapInfo;
 
 typedef struct GuiGdiObject
 {
@@ -102,6 +154,13 @@ typedef struct GuiGdiObject
     GfxColor color;
     /* The halftone brush: its colours are the DC's, not its own. */
     bool pattern;
+    /* A brush's style, the hatch it draws, and a pattern brush's own copy of its bitmap. */
+    uint32_t style;
+    uint32_t hatch;
+    uint32_t pattern_bitmap;
+    /* A palette's entry count. */
+    uint32_t colors;
+    GuiGdiBitmapInfo bitmap;
 } GuiGdiObject;
 
 typedef struct GuiGdiObjects
@@ -144,16 +203,72 @@ uint32_t gui_gdi_create_pen(GuiGdiObjects *objects, uint32_t owner_pid, bool vis
 uint32_t gui_gdi_create_brush(GuiGdiObjects *objects, uint32_t owner_pid, GfxColor color);
 
 /**
+ * @brief A hatch brush: the hatch in @p color, the rest in the DC's background colour
+ *
+ * @return Its handle, or 0 for an unknown style or a full table
+ */
+uint32_t gui_gdi_create_hatch_brush(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t style,
+                                    GfxColor color);
+
+/**
+ * @brief A pattern brush drawing @p bitmap_copy, a bitmap made for it alone
+ *
+ * The brush owns the copy: deleting the brush deletes it.
+ *
+ * @return Its handle, or 0 when the table is full
+ */
+uint32_t gui_gdi_create_pattern_brush(GuiGdiObjects *objects, uint32_t owner_pid,
+                                      uint32_t bitmap_copy);
+
+/**
+ * @brief A new bitmap object described by @p bitmap
+ *
+ * @return Its handle, or 0 when the table is full
+ */
+uint32_t gui_gdi_create_bitmap(GuiGdiObjects *objects, uint32_t owner_pid,
+                               const GuiGdiBitmapInfo *bitmap);
+
+/**
+ * @brief A new palette of @p colors entries (the static ones, here)
+ */
+uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t colors);
+
+/**
+ * @brief The default palette's colours, which DIB_PAL_COLORS indexes
+ */
+const GfxColor *gui_gdi_default_palette(void);
+
+/**
+ * @brief The created object's slot, which the window system keeps its pixels by
+ */
+bool gui_gdi_slot(const GuiGdiObjects *objects, uint32_t handle, uint32_t *slot_out);
+
+/**
+ * @brief GetObjectType's answer for anything but a DC, 0 for a handle that names nothing
+ */
+uint32_t gui_gdi_object_type(const GuiGdiObjects *objects, uint32_t handle);
+
+/**
+ * @brief Told of each object a delete or a release frees, before its slot goes
+ */
+typedef void (*GuiGdiFreed)(void *context, const GuiGdiObject *object, uint32_t slot);
+
+/**
  * @brief DeleteObject: whether it succeeded
  *
+ * A pattern brush takes its bitmap copy with it.
+ *
  * @param selected Whether any DC has the object selected, which keeps it
+ * @param freed Told of every object freed, or NULL
  */
-bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected);
+bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected, GuiGdiFreed freed,
+                    void *context);
 
 /**
  * @brief Free every object a process created
  */
-uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid);
+uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid, GuiGdiFreed freed,
+                               void *context);
 
 /**
  * @brief How many created objects are held
@@ -165,15 +280,21 @@ uint32_t gui_gdi_live(const GuiGdiObjects *objects);
 #define GUI_LOGBRUSH_SIZE 12U
 #define GUI_LOGFONT_SIZE 60U
 #define GUI_LOGFONT_FACE_SIZE 32U
-#define GUI_GDI_DESCRIPTION_SIZE GUI_LOGFONT_SIZE
+#define GUI_BITMAP_SIZE 24U
+#define GUI_DIBSECTION_SIZE 84U
+#define GUI_GDI_DESCRIPTION_SIZE GUI_DIBSECTION_SIZE
 
 /**
  * @brief An object described as GetObjectA describes it
  *
  * @param out Room for GUI_GDI_DESCRIPTION_SIZE bytes, little-endian as the
  * program reads them
+ * A bitmap is a BITMAP (bmBits NULL for one that is no DIB section); a DIB
+ * section a DIBSECTION, its header filled in and no bit fields (Q34BMP
+ * dibsec, fields); a palette its entry count as a WORD.
+ *
  * @return How many bytes the description takes, or 0 for a handle that names
- * no pen, brush or font
+ * nothing described
  */
 uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t *out);
 

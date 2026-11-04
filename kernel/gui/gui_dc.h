@@ -55,6 +55,24 @@ typedef struct GuiDc
     int32_t position_y;
     /* A paint DC hid its window's caret, which EndPaint shows again. */
     bool caret_hidden;
+    /*
+     * A memory DC (CreateCompatibleDC) draws into its selected bitmap, whose
+     * pixels are its whole surface: origin 0, 0 and the clip its size.
+     */
+    bool memory;
+    uint32_t bitmap;
+    uint32_t palette;
+    /* SetStretchBltMode's; BLACKONWHITE to start with (Q34BMP stretch prev=1). */
+    uint32_t stretch_mode;
+    /*
+     * SetBrushOrgEx's origin, and the one the selected brush was realized
+     * with, which is what it draws from: a new origin waits for the next
+     * selection after UnrealizeObject (Q34BMP org35, org35u).
+     */
+    int32_t brush_origin_x;
+    int32_t brush_origin_y;
+    int32_t brush_realized_x;
+    int32_t brush_realized_y;
 } GuiDc;
 
 typedef struct GuiDcs
@@ -81,6 +99,13 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
                      int32_t origin_x, int32_t origin_y, RECT clip);
 
 /**
+ * @brief A new memory DC, drawing into the 1x1 default bitmap
+ *
+ * @return The DC, or NULL when the table is full
+ */
+GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid);
+
+/**
  * @brief The DC an HDC names, or NULL
  */
 GuiDc *gui_dc_find(GuiDcs *dcs, uint32_t hdc);
@@ -96,9 +121,14 @@ bool gui_dc_free(GuiDcs *dcs, uint32_t hdc);
 uint32_t gui_dc_release_owner(GuiDcs *dcs, uint32_t owner_pid);
 
 /**
- * @brief Whether any DC has @p object selected as its pen or its brush
+ * @brief Whether any DC has @p object selected: pen, brush, font or bitmap
  */
 bool gui_dc_selects(const GuiDcs *dcs, uint32_t object);
+
+/**
+ * @brief The DC that has @p bitmap selected, or NULL
+ */
+GuiDc *gui_dc_selecting_bitmap(GuiDcs *dcs, uint32_t bitmap);
 
 /**
  * @brief How many DCs are held

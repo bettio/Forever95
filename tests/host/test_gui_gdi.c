@@ -36,9 +36,9 @@ static void test_stock(void)
     host_expect("a stock font is a font",
                 gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_ANSI_VAR_FONT), &object) &&
                     object.kind == GuiGdiFont);
-    host_expect("the palette is something else",
+    host_expect("the palette is a palette of the twenty static colours",
                 gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), &object) &&
-                    object.kind == GuiGdiOther);
+                    object.kind == GuiGdiPalette && object.colors == 20);
     host_expect("a system colour's brush paints it",
                 gui_gdi_find(&objects, gui_gdi_system_brush(13), &object) &&
                     object.kind == GuiGdiBrush && object.visible &&
@@ -46,7 +46,7 @@ static void test_stock(void)
     host_expect_u32("there is none past the last colour", gui_gdi_system_brush(25), 0);
     host_expect("nor between two", !gui_gdi_find(&objects, gui_gdi_system_brush(3) + 1, &object));
     host_expect("deleting one does nothing",
-                gui_gdi_delete(&objects, gui_gdi_system_brush(5), false) &&
+                gui_gdi_delete(&objects, gui_gdi_system_brush(5), false, NULL, NULL) &&
                     gui_gdi_find(&objects, gui_gdi_system_brush(5), &object));
 
     host_expect("GRAY_BRUSH is found",
@@ -61,7 +61,7 @@ static void test_stock(void)
                     object.kind == GuiGdiPen && object.width == 1);
 
     host_expect("deleting a stock object succeeds",
-                gui_gdi_delete(&objects, gui_gdi_stock(GUI_STOCK_BLACK_PEN), false));
+                gui_gdi_delete(&objects, gui_gdi_stock(GUI_STOCK_BLACK_PEN), false, NULL, NULL));
     host_expect("  and changes nothing",
                 gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_BLACK_PEN), &object));
     host_expect_u32("no slot is used for them", gui_gdi_live(&objects), 0);
@@ -105,14 +105,17 @@ static void test_delete(void)
     uint32_t selected = gui_gdi_create_pen(&objects, PID, true, 3, RED);
     uint32_t loose = gui_gdi_create_pen(&objects, PID, true, 1, RED);
 
-    host_expect("an unselected pen is deleted", gui_gdi_delete(&objects, loose, false));
+    host_expect("an unselected pen is deleted", gui_gdi_delete(&objects, loose, false, NULL, NULL));
     host_expect("  and is gone", !gui_gdi_find(&objects, loose, &object));
-    host_expect("  so deleting it again fails", !gui_gdi_delete(&objects, loose, false));
-    host_expect("NULL is refused", !gui_gdi_delete(&objects, 0, false));
+    host_expect("  so deleting it again fails",
+                !gui_gdi_delete(&objects, loose, false, NULL, NULL));
+    host_expect("NULL is refused", !gui_gdi_delete(&objects, 0, false, NULL, NULL));
 
-    host_expect("deleting a selected pen succeeds", gui_gdi_delete(&objects, selected, true));
+    host_expect("deleting a selected pen succeeds",
+                gui_gdi_delete(&objects, selected, true, NULL, NULL));
     host_expect("  and keeps it", gui_gdi_find(&objects, selected, &object));
-    host_expect("once deselected it is deleted", gui_gdi_delete(&objects, selected, false));
+    host_expect("once deselected it is deleted",
+                gui_gdi_delete(&objects, selected, false, NULL, NULL));
     host_expect("  and is gone", !gui_gdi_find(&objects, selected, &object));
     host_expect_u32("nothing is left", gui_gdi_live(&objects), 0);
 }
@@ -125,7 +128,8 @@ static void test_owner_and_reuse(void)
     uint32_t mine = gui_gdi_create_brush(&objects, PID, RED);
     uint32_t theirs = gui_gdi_create_brush(&objects, OTHER_PID, RED);
 
-    host_expect_u32("one process's objects go with it", gui_gdi_release_owner(&objects, PID), 1);
+    host_expect_u32("one process's objects go with it",
+                    gui_gdi_release_owner(&objects, PID, NULL, NULL), 1);
     host_expect("  mine is gone", !gui_gdi_find(&objects, mine, &object));
     host_expect("  theirs is not", gui_gdi_find(&objects, theirs, &object));
 
@@ -133,7 +137,7 @@ static void test_owner_and_reuse(void)
     for (uint32_t round = 0; round < GUI_GDI_CAPACITY; round++) {
         uint32_t handle = gui_gdi_create_brush(&objects, PID, RED);
 
-        gui_gdi_delete(&objects, handle, false);
+        gui_gdi_delete(&objects, handle, false, NULL, NULL);
     }
     host_expect("a freed handle never names the slot's next object",
                 !gui_gdi_find(&objects, mine, &object));
@@ -198,8 +202,8 @@ static void test_describe(void)
         "NULL_BRUSH is BS_NULL",
         (gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_NULL_BRUSH), out), read_u32(out, 0)),
         1);
-    host_expect_u32("the palette is not described",
-                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), out), 0);
+    host_expect_u32("the palette is its entry count (Q34BMP palette obj=20)",
+                    gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE), out), 2);
     host_expect_u32("nor is nothing", gui_gdi_describe(&objects, 0x1234, out), 0);
     host_expect_u32("the scroll bars' halftone is a LOGBRUSH",
                     gui_gdi_describe(&objects, GUI_HALFTONE_BRUSH, out), 12);
@@ -212,6 +216,151 @@ static void test_describe(void)
     host_expect("  which leaves zeros", read_u32(out, 0) == 0 && read_u32(out, 12) == 0);
 }
 
+static uint32_t read_u16(const uint8_t *in, uint32_t offset)
+{
+    return in[offset] | (in[offset + 1] << 8);
+}
+
+/* Q34BMP create, dibsec and caps: what GetObjectA and GetObjectType answer for bitmaps. */
+static void test_bitmaps(void)
+{
+    uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
+    GuiGdiBitmapInfo device = {13, 7, 1, 24, GUI_BITMAP_TYPE_DEVICE, false, 0, 0, 0, 0};
+    GuiGdiBitmapInfo mono = {13, 7, 1, 1, 0, false, 0, 0, 0, 0};
+    GuiGdiBitmapInfo section = {8, 8, 1, 4, 0, true, 0x00560000U, -8, 4, 16};
+
+    gui_gdi_init(&objects);
+
+    uint32_t handle = gui_gdi_create_bitmap(&objects, PID, &device);
+
+    host_expect_u32("a bitmap is described as a BITMAP", gui_gdi_describe(&objects, handle, out),
+                    24);
+    host_expect_u32("  bmType says it is the screen's", read_u32(out, 0), 21072);
+    host_expect_u32("  13 pixels at 24 bits take 40 bytes", read_u32(out, 12), 40);
+    host_expect_u32("  24 bits", read_u16(out, 18), 24);
+    host_expect_u32("  and no bits pointer", read_u32(out, 20), 0);
+    host_expect_u32("it is OBJ_BITMAP", gui_gdi_object_type(&objects, handle), GUI_OBJ_BITMAP);
+
+    handle = gui_gdi_create_bitmap(&objects, PID, &mono);
+    gui_gdi_describe(&objects, handle, out);
+    host_expect("a mono one: type 0, 2 bytes a row",
+                read_u32(out, 0) == 0 && read_u32(out, 12) == 2 && read_u16(out, 18) == 1);
+
+    handle = gui_gdi_create_bitmap(&objects, PID, &section);
+    host_expect_u32("a DIB section is a DIBSECTION", gui_gdi_describe(&objects, handle, out), 84);
+    host_expect_u32("  its rows are DWORDs", read_u32(out, 12), 4);
+    host_expect_u32("  its height is positive in the BITMAP", read_u32(out, 8), 8);
+    host_expect_u32("  bmBits is its memory", read_u32(out, 20), 0x00560000U);
+    host_expect_u32("  biHeight is the DIB's own", read_u32(out, 32), (uint32_t) -8);
+    host_expect_u32("  biSizeImage is filled in", read_u32(out, 44), 32);
+    host_expect_u32("  biClrUsed is the table's size", read_u32(out, 56), 16);
+    host_expect_u32("  no bit fields", read_u32(out, 64), 0);
+
+    host_expect_u32("the default bitmap is described",
+                    gui_gdi_describe(&objects, GUI_DEFAULT_BITMAP, out), 24);
+    host_expect("  as 1x1 mono", read_u32(out, 4) == 1 && read_u32(out, 8) == 1 &&
+                                     read_u32(out, 12) == 2 && read_u16(out, 18) == 1);
+    host_expect("  and deleting it changes nothing",
+                gui_gdi_delete(&objects, GUI_DEFAULT_BITMAP, false, NULL, NULL) &&
+                    gui_gdi_object_type(&objects, GUI_DEFAULT_BITMAP) == GUI_OBJ_BITMAP);
+
+    uint32_t palette = gui_gdi_create_palette(&objects, PID, 20);
+
+    host_expect_u32("a palette is described by its count", gui_gdi_describe(&objects, palette, out),
+                    2);
+    host_expect_u32("  of 20", read_u16(out, 0), 20);
+    host_expect_u32("  and is OBJ_PAL", gui_gdi_object_type(&objects, palette), GUI_OBJ_PAL);
+    host_expect_u32("the default palette's ninth colour is 0xC0DCC0", gui_gdi_default_palette()[8],
+                    GFX_RGB(0xC0, 0xDC, 0xC0));
+    host_expect_u32("a pen is OBJ_PEN",
+                    gui_gdi_object_type(&objects, gui_gdi_stock(GUI_STOCK_BLACK_PEN)), GUI_OBJ_PEN);
+    host_expect_u32("a brush is OBJ_BRUSH",
+                    gui_gdi_object_type(&objects, gui_gdi_stock(GUI_STOCK_BLACK_BRUSH)),
+                    GUI_OBJ_BRUSH);
+    host_expect_u32("nothing is 0", gui_gdi_object_type(&objects, 0x12345), 0);
+}
+
+static uint32_t freed_count;
+static uint32_t freed_slots;
+
+static void count_freed(void *context, const GuiGdiObject *object, uint32_t slot)
+{
+    (void) context;
+    (void) object;
+    freed_count++;
+    freed_slots |= 1U << (slot & 31U);
+}
+
+static void test_brushes(void)
+{
+    uint8_t out[GUI_GDI_DESCRIPTION_SIZE];
+    GuiGdiBitmapInfo copy = {8, 8, 1, 24, GUI_BITMAP_TYPE_DEVICE, false, 0, 0, 0, 0};
+
+    gui_gdi_init(&objects);
+
+    uint32_t hatch = gui_gdi_create_hatch_brush(&objects, PID, 5, RED);
+
+    host_expect("a hatch brush is made", hatch != 0);
+    gui_gdi_describe(&objects, hatch, out);
+    host_expect("  as BS_HATCHED, HS_DIAGCROSS, red", read_u32(out, 0) == GUI_BS_HATCHED &&
+                                                          read_u32(out, 4) == 0x0000FFU &&
+                                                          read_u32(out, 8) == 5);
+    host_expect_u32("no hatch style 6", gui_gdi_create_hatch_brush(&objects, PID, 6, RED), 0);
+
+    uint32_t bitmap = gui_gdi_create_bitmap(&objects, PID, &copy);
+    uint32_t pattern = gui_gdi_create_pattern_brush(&objects, PID, bitmap);
+
+    gui_gdi_describe(&objects, pattern, out);
+    host_expect("a pattern brush is BS_PATTERN naming its bitmap",
+                read_u32(out, 0) == GUI_BS_PATTERN && read_u32(out, 8) == bitmap);
+
+    freed_count = 0;
+    freed_slots = 0;
+    host_expect("deleting the brush succeeds",
+                gui_gdi_delete(&objects, pattern, false, count_freed, NULL));
+    host_expect_u32("  and frees its bitmap copy with it", freed_count, 2);
+    host_expect_u32("  which is gone", gui_gdi_object_type(&objects, bitmap), 0);
+
+    freed_count = 0;
+    gui_gdi_create_bitmap(&objects, PID, &copy);
+    gui_gdi_create_bitmap(&objects, OTHER_PID, &copy);
+    host_expect_u32("a process's end frees its bitmaps",
+                    gui_gdi_release_owner(&objects, PID, count_freed, NULL), 2);
+    host_expect_u32("  telling of each", freed_count, 2);
+}
+
+/* Q34BMP caps and limits: a memory DC's own bitmap, and one bitmap in one DC. */
+static void test_memory_dc(void)
+{
+    GuiDcs dcs;
+
+    gui_dcs_init(&dcs);
+    gui_gdi_init(&objects);
+
+    GuiDc *one = gui_dc_create_memory(&dcs, PID, 1);
+    GuiDc *two = gui_dc_create_memory(&dcs, PID, 1);
+
+    host_expect("memory DCs are made", one != NULL && two != NULL && one->memory);
+    host_expect("  both with the one default bitmap",
+                one->bitmap == GUI_DEFAULT_BITMAP && two->bitmap == GUI_DEFAULT_BITMAP);
+    host_expect("  which draws 1x1", one->clip.right == 1 && one->clip.bottom == 1);
+    host_expect_u32("  stretching BLACKONWHITE", one->stretch_mode, 1);
+
+    GuiGdiBitmapInfo mono = {4, 4, 1, 1, 0, false, 0, 0, 0, 0};
+    uint32_t bitmap = gui_gdi_create_bitmap(&objects, PID, &mono);
+
+    one->bitmap = bitmap;
+    host_expect("a selected bitmap is selected", gui_dc_selects(&dcs, bitmap));
+    host_expect("  by that DC", gui_dc_selecting_bitmap(&dcs, bitmap) == one);
+    host_expect("  and the other is not", gui_dc_selecting_bitmap(&dcs, GUI_DEFAULT_BITMAP) == two);
+    one->bitmap = GUI_DEFAULT_BITMAP;
+    host_expect("once deselected, nothing selects it", !gui_dc_selects(&dcs, bitmap));
+
+    GuiDc *window = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, one->clip);
+
+    host_expect("a window DC is no memory DC", window != NULL && !window->memory);
+}
+
 void test_gui_gdi(void)
 {
     test_stock();
@@ -220,4 +369,7 @@ void test_gui_gdi(void)
     test_owner_and_reuse();
     test_dc_defaults();
     test_describe();
+    test_bitmaps();
+    test_brushes();
+    test_memory_dc();
 }

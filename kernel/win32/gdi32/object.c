@@ -133,7 +133,9 @@ DWORD WINAPI g32_DeleteObject(DWORD hObject)
 
     User32Desktop *state = user32_desktop();
     BOOL deleted =
-        gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject)) ? TRUE : FALSE;
+        gui_gdi_delete(&state->gdi, hObject, gui_dc_selects(&state->dcs, hObject), NULL, NULL)
+            ? TRUE
+            : FALSE;
 
     gui_gateway_leave(&call);
 

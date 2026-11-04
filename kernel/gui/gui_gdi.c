@@ -41,7 +41,7 @@ static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
     {0x090U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
     {0x094U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
     {0x098U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
-    {GUI_STOCK_HANDLE(10U), GuiGdiOther, false, 0, GFX_RGB(0x00, 0x00, 0x00), false},
+    {.handle = GUI_STOCK_HANDLE(10U), .kind = GuiGdiPalette, .colors = GUI_PALETTE_STATIC},
     {0x09CU, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
     {0x110U, GuiGdiFont, true, 0, GFX_RGB(0x00, 0x00, 0x00), false},
 };
@@ -82,9 +82,29 @@ static const StockFont stock_fonts[] = {
 
 #define PS_SOLID 0U
 #define PS_NULL 5U
-#define BS_SOLID 0U
-#define BS_NULL 1U
-#define BS_PATTERN 3U
+#define HATCH_STYLES 6U
+#define BITMAP_INFO_HEADER_SIZE 40U
+
+/*
+ * The default palette's colours: the eight dark VGA ones, the four Windows
+ * adds, then the eight light ones (Q34BMP palcol: index 8 is 0xC0DCC0; the
+ * halftone palette's CRC on a screen with no palette is these twenty).
+ */
+static const GfxColor default_palette[GUI_PALETTE_STATIC] = {
+    GFX_RGB(0, 0, 0),       GFX_RGB(128, 0, 0),     GFX_RGB(0, 128, 0),     GFX_RGB(128, 128, 0),
+    GFX_RGB(0, 0, 128),     GFX_RGB(128, 0, 128),   GFX_RGB(0, 128, 128),   GFX_RGB(192, 192, 192),
+    GFX_RGB(192, 220, 192), GFX_RGB(166, 202, 240), GFX_RGB(255, 251, 240), GFX_RGB(160, 160, 164),
+    GFX_RGB(128, 128, 128), GFX_RGB(255, 0, 0),     GFX_RGB(0, 255, 0),     GFX_RGB(255, 255, 0),
+    GFX_RGB(0, 0, 255),     GFX_RGB(255, 0, 255),   GFX_RGB(0, 255, 255),   GFX_RGB(255, 255, 255),
+};
+
+/* The memory DCs' own bitmap. */
+static const GuiGdiObject default_bitmap = {
+    .handle = GUI_DEFAULT_BITMAP,
+    .kind = GuiGdiBitmap,
+    .visible = true,
+    .bitmap = {.width = 1, .height = 1, .planes = 1, .bits = 1},
+};
 
 static uint32_t handle_of(ObjectPoolRef ref)
 {
@@ -136,7 +156,12 @@ static bool fixed_of(uint32_t handle, GuiGdiObject *object_out)
     if (handle == GUI_HALFTONE_BRUSH) {
         GuiGdiObject brush = {handle, GuiGdiBrush, true, 0, 0, true};
 
+        brush.style = GUI_BS_PATTERN;
         *object_out = brush;
+        return true;
+    }
+    if (handle == GUI_DEFAULT_BITMAP) {
+        *object_out = default_bitmap;
         return true;
     }
 
@@ -151,11 +176,21 @@ static GuiGdiObject *created_of(const GuiGdiObjects *objects, uint32_t handle)
         return NULL;
     }
 
-    GuiGdiObject *object = object_pool_find(&objects->pool, ref, GUI_OBJECT_PEN, OBJECT_POOL_ANY);
+    return object_pool_find(&objects->pool, ref, OBJECT_POOL_ANY, OBJECT_POOL_ANY);
+}
 
-    return object != NULL
-               ? object
-               : object_pool_find(&objects->pool, ref, GUI_OBJECT_BRUSH, OBJECT_POOL_ANY);
+static uint32_t pool_type(gui_gdi_kind_t kind)
+{
+    switch (kind) {
+    case GuiGdiPen:
+        return GUI_OBJECT_PEN;
+    case GuiGdiBitmap:
+        return GUI_OBJECT_BITMAP;
+    case GuiGdiPalette:
+        return GUI_OBJECT_PALETTE;
+    default:
+        return GUI_OBJECT_BRUSH;
+    }
 }
 
 void gui_gdi_init(GuiGdiObjects *objects)
@@ -194,8 +229,8 @@ bool gui_gdi_find(const GuiGdiObjects *objects, uint32_t handle, GuiGdiObject *o
 static uint32_t create(GuiGdiObjects *objects, uint32_t owner_pid, const GuiGdiObject *model)
 {
     ObjectPoolRef ref;
-    uint32_t type = model->kind == GuiGdiPen ? GUI_OBJECT_PEN : GUI_OBJECT_BRUSH;
-    GuiGdiObject *object = object_pool_alloc(&objects->pool, type, owner_pid, &ref);
+    GuiGdiObject *object =
+        object_pool_alloc(&objects->pool, pool_type(model->kind), owner_pid, &ref);
 
     if (object == NULL) {
         return 0;
@@ -227,16 +262,115 @@ uint32_t gui_gdi_create_brush(GuiGdiObjects *objects, uint32_t owner_pid, GfxCol
     return create(objects, owner_pid, &model);
 }
 
-static void free_created(GuiGdiObjects *objects, uint32_t handle)
+uint32_t gui_gdi_create_hatch_brush(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t style,
+                                    GfxColor color)
+{
+    if (style >= HATCH_STYLES) {
+        return 0;
+    }
+
+    GuiGdiObject model = {0, GuiGdiBrush, true, 0, color, false};
+
+    model.style = GUI_BS_HATCHED;
+    model.hatch = style;
+
+    return create(objects, owner_pid, &model);
+}
+
+uint32_t gui_gdi_create_pattern_brush(GuiGdiObjects *objects, uint32_t owner_pid,
+                                      uint32_t bitmap_copy)
+{
+    GuiGdiObject model = {0, GuiGdiBrush, true, 0, 0, false};
+
+    model.style = GUI_BS_PATTERN;
+    model.pattern_bitmap = bitmap_copy;
+
+    return create(objects, owner_pid, &model);
+}
+
+uint32_t gui_gdi_create_bitmap(GuiGdiObjects *objects, uint32_t owner_pid,
+                               const GuiGdiBitmapInfo *bitmap)
+{
+    GuiGdiObject model = {0, GuiGdiBitmap, true, 0, 0, false};
+
+    model.bitmap = *bitmap;
+
+    return create(objects, owner_pid, &model);
+}
+
+uint32_t gui_gdi_create_palette(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t colors)
+{
+    GuiGdiObject model = {0, GuiGdiPalette, true, 0, 0, false};
+
+    model.colors = colors;
+
+    return create(objects, owner_pid, &model);
+}
+
+const GfxColor *gui_gdi_default_palette(void)
+{
+    return default_palette;
+}
+
+bool gui_gdi_slot(const GuiGdiObjects *objects, uint32_t handle, uint32_t *slot_out)
 {
     ObjectPoolRef ref;
 
-    if (ref_of(handle, &ref)) {
-        object_pool_free(&objects->pool, ref);
+    if (created_of(objects, handle) == NULL || !ref_of(handle, &ref)) {
+        return false;
+    }
+
+    *slot_out = ref.index;
+
+    return true;
+}
+
+uint32_t gui_gdi_object_type(const GuiGdiObjects *objects, uint32_t handle)
+{
+    GuiGdiObject object;
+
+    if (!gui_gdi_find(objects, handle, &object)) {
+        return 0;
+    }
+
+    switch (object.kind) {
+    case GuiGdiPen:
+        return GUI_OBJ_PEN;
+    case GuiGdiBrush:
+        return GUI_OBJ_BRUSH;
+    case GuiGdiFont:
+        return GUI_OBJ_FONT;
+    case GuiGdiBitmap:
+        return GUI_OBJ_BITMAP;
+    case GuiGdiPalette:
+        return GUI_OBJ_PAL;
+    default:
+        return 0;
     }
 }
 
-bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected)
+static void free_created(GuiGdiObjects *objects, uint32_t handle, GuiGdiFreed freed, void *context)
+{
+    ObjectPoolRef ref;
+    GuiGdiObject *object = created_of(objects, handle);
+
+    if (object == NULL || !ref_of(handle, &ref)) {
+        return;
+    }
+
+    uint32_t copy = object->kind == GuiGdiBrush ? object->pattern_bitmap : 0;
+
+    if (freed != NULL) {
+        freed(context, object, ref.index);
+    }
+    object_pool_free(&objects->pool, ref);
+    if (copy != 0) {
+        free_created(objects, copy, freed, context);
+    }
+}
+
+bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected, GuiGdiFreed freed,
+                    void *context)
 {
     GuiGdiObject fixed;
 
@@ -249,15 +383,36 @@ bool gui_gdi_delete(GuiGdiObjects *objects, uint32_t handle, bool selected)
     }
 
     if (!selected) {
-        free_created(objects, handle);
+        free_created(objects, handle, freed, context);
     }
 
     return true;
 }
 
-uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid)
+typedef struct Release
 {
-    return object_pool_release_owner(&objects->pool, owner_pid, NULL, NULL);
+    GuiGdiObjects *objects;
+    GuiGdiFreed freed;
+    void *context;
+} Release;
+
+static void release_one(void *object, void *context)
+{
+    const Release *release = context;
+    const GuiGdiObject *gdi = object;
+    ObjectPoolRef ref;
+
+    if (release->freed != NULL && ref_of(gdi->handle, &ref)) {
+        release->freed(release->context, gdi, ref.index);
+    }
+}
+
+uint32_t gui_gdi_release_owner(GuiGdiObjects *objects, uint32_t owner_pid, GuiGdiFreed freed,
+                               void *context)
+{
+    Release release = {objects, freed, context};
+
+    return object_pool_release_owner(&objects->pool, owner_pid, release_one, &release);
 }
 
 uint32_t gui_gdi_live(const GuiGdiObjects *objects)
@@ -276,6 +431,40 @@ static void put_u32(uint8_t *out, uint32_t offset, uint32_t value)
 static uint32_t colorref(GfxColor color)
 {
     return GFX_COLOR_RED(color) | (GFX_COLOR_GREEN(color) << 8) | (GFX_COLOR_BLUE(color) << 16);
+}
+
+static void put_u16(uint8_t *out, uint32_t offset, uint32_t value)
+{
+    out[offset] = (uint8_t) value;
+    out[offset + 1] = (uint8_t) (value >> 8);
+}
+
+/* BITMAP, and for a DIB section the BITMAPINFOHEADER and bit fields after it. */
+static uint32_t describe_bitmap(const GuiGdiBitmapInfo *bitmap, uint8_t *out)
+{
+    uint32_t stride = bitmap->section ? ((bitmap->width * bitmap->bits + 31U) / 32U) * 4U
+                                      : ((bitmap->width * bitmap->bits + 15U) / 16U) * 2U;
+
+    put_u32(out, 0, bitmap->section ? 0 : bitmap->type);
+    put_u32(out, 4, bitmap->width);
+    put_u32(out, 8, bitmap->height);
+    put_u32(out, 12, stride);
+    put_u16(out, 16, bitmap->planes);
+    put_u16(out, 18, bitmap->bits);
+    put_u32(out, 20, bitmap->section ? bitmap->section_bits : 0);
+    if (!bitmap->section) {
+        return GUI_BITMAP_SIZE;
+    }
+
+    put_u32(out, 24, BITMAP_INFO_HEADER_SIZE);
+    put_u32(out, 28, bitmap->width);
+    put_u32(out, 32, (uint32_t) bitmap->section_height);
+    put_u16(out, 36, 1);
+    put_u16(out, 38, bitmap->bits);
+    put_u32(out, 44, stride * bitmap->height);
+    put_u32(out, 56, bitmap->section_colors);
+
+    return GUI_DIBSECTION_SIZE;
 }
 
 static uint32_t describe_font(uint32_t handle, uint8_t *out)
@@ -318,12 +507,21 @@ uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t
         put_u32(out, 12, colorref(object.color));
         return GUI_LOGPEN_SIZE;
     case GuiGdiBrush:
-        put_u32(out, 0, object.pattern ? BS_PATTERN : object.visible ? BS_SOLID : BS_NULL);
+        put_u32(out, 0, !object.visible ? GUI_BS_NULL : object.style);
         put_u32(out, 4, colorref(object.color));
-        put_u32(out, 8, object.pattern ? GUI_HALFTONE_BITMAP : 0);
+        put_u32(out, 8,
+                object.pattern                   ? GUI_HALFTONE_BITMAP
+                : object.style == GUI_BS_HATCHED ? object.hatch
+                : object.style == GUI_BS_PATTERN ? object.pattern_bitmap
+                                                 : 0);
         return GUI_LOGBRUSH_SIZE;
     case GuiGdiFont:
         return describe_font(handle, out);
+    case GuiGdiBitmap:
+        return describe_bitmap(&object.bitmap, out);
+    case GuiGdiPalette:
+        put_u16(out, 0, object.colors);
+        return 2;
     default:
         return 0;
     }

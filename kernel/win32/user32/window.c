@@ -1948,7 +1948,7 @@ void user32_release_process(uint32_t pid)
     user32_saved_bits_release(pid);
     gui_dc_release_owner(&state->dcs, pid);
     gui_defers_release(&state->defers, pid);
-    gui_gdi_release_owner(&state->gdi, pid);
+    gui_gdi_release_owner(&state->gdi, pid, NULL, NULL);
     gui_resources_release_owner(&state->resources, pid);
     gui_menu_release_owner(&state->menus, pid);
     user32_memo_release_owner(pid);
