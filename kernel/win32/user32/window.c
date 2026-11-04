@@ -459,13 +459,6 @@ static bool overlapped(const GuiWindow *window, RECT gone)
            !gui_rect_is_empty(gui_rect_intersect(gone, window->window));
 }
 
-/*
- * A window that is hidden or destroyed while in the foreground hands it to
- * the next window down. One of the same thread that something shown still
- * lies above is brought to the top as SetWindowPos does it; one of another
- * thread only hears of it when it next looks for a message (PROVISIONAL:
- * never measured across threads).
- */
 /* Whether @p focus is @p hwnd or one of its children's, however deep. */
 static bool focus_within(uint32_t hwnd, uint32_t focus)
 {
@@ -525,6 +518,13 @@ static void hand_on_focus(const GuiCall *call, uint32_t hwnd)
 
 static uint32_t others_above(const GuiWindow *window);
 
+/*
+ * A window that is hidden or destroyed while in the foreground hands it to
+ * the next window down. One of the same thread that something shown still
+ * lies above is brought to the top as SetWindowPos does it; one of another
+ * thread only hears of it when it next looks for a message (PROVISIONAL:
+ * never measured across threads).
+ */
 static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
