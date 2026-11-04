@@ -1,0 +1,262 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _BITMAP_H_
+#define _BITMAP_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "draw.h"
+#include "surface.h"
+
+/*
+ * Bitmaps, blits and device-independent bitmaps as Windows 95's GDI does
+ * them (Q34BMP, ADR-139). Every bitmap is a surface here, whatever depth it
+ * declares; what a depth changes is how a colour is stored into it, which the
+ * callers ask for through the mono rules and the DIB row helpers below.
+ */
+
+/* A pattern brush's cell: Windows 95 lays every pattern as 8 by 8 pixels. */
+#define GFX_PATTERN_SIZE 8
+
+/* The stretching modes SetStretchBltMode takes. */
+#define GFX_STRETCH_ANDSCANS 1U
+#define GFX_STRETCH_ORSCANS 2U
+#define GFX_STRETCH_DELETESCANS 3U
+#define GFX_STRETCH_HALFTONE 4U
+
+/**
+ * @brief A ternary raster operation on 24-bit colours
+ *
+ * Bit (P * 4 + S * 2 + D) of @p index, the operation's index byte (bits 16
+ * to 23 of its code), is the result for those three input bits; the code's
+ * low word is never looked at (Q34BMP rop, cc_lowx).
+ */
+GfxColor gfx_rop3(uint8_t index, GfxColor pattern, GfxColor source, GfxColor destination);
+
+/**
+ * @brief Whether an operation reads its source, its pattern or its destination
+ */
+bool gfx_rop3_uses_source(uint8_t index);
+bool gfx_rop3_uses_pattern(uint8_t index);
+bool gfx_rop3_uses_destination(uint8_t index);
+
+/**
+ * @brief Whether a colour is white in a monochrome bitmap
+ *
+ * r + 2g + b of at least 510 (Q34BMP g01: grey 128 and pure green are
+ * white, pure red and blue are black; GetNearestColor: 100 grey is black,
+ * 160 white). The exact threshold is PROVISIONAL inside 401..510.
+ */
+bool gfx_mono_is_white(GfxColor color);
+
+/**
+ * @brief Black or white, as a monochrome bitmap stores @p color
+ */
+GfxColor gfx_mono_of(GfxColor color);
+
+/**
+ * @brief Turn every pixel of @p rect black or white
+ */
+void gfx_mono_quantize(GfxSurface *surface, GfxRect rect);
+
+/**
+ * @brief What a blit lays down where its operation reads a pattern
+ *
+ * A solid brush is one colour. A pattern, hatch or monochrome pattern brush is
+ * its 8 by 8 colours, already resolved against the DC (a monochrome pattern's
+ * 0 bits are the text colour, its 1 bits the background colour), laid from
+ * the origin it was realized with.
+ */
+typedef struct GfxBrush
+{
+    bool patterned;
+    GfxColor color;
+    GfxColor cells[GFX_PATTERN_SIZE * GFX_PATTERN_SIZE];
+    /* In the destination surface's coordinates. */
+    int32_t origin_x;
+    int32_t origin_y;
+} GfxBrush;
+
+/**
+ * @brief A solid brush
+ */
+void gfx_brush_solid(GfxBrush *brush, GfxColor color);
+
+/**
+ * @brief A pattern from 8 rows of bits, the most significant bit leftmost
+ *
+ * @param one The colour of a set bit
+ * @param zero The colour of a clear bit
+ */
+void gfx_brush_bits(GfxBrush *brush, const uint8_t rows[GFX_PATTERN_SIZE], GfxColor one,
+                    GfxColor zero);
+
+/* CreateHatchBrush's styles, HS_HORIZONTAL to HS_DIAGCROSS. */
+#define GFX_HATCH_STYLES 6U
+
+/**
+ * @brief A hatch style's 8 rows, a set bit drawn in the hatch's colour
+ *
+ * HS_DIAGCROSS is Windows 95's (Q34BMP hatch_o); the others are the usual
+ * patterns, unmeasured (PROVISIONAL).
+ *
+ * @return False for a style that does not exist
+ */
+bool gfx_hatch_rows(uint32_t style, uint8_t rows[GFX_PATTERN_SIZE]);
+
+/**
+ * @brief The brush's colour at a destination pixel
+ */
+GfxColor gfx_brush_at(const GfxBrush *brush, int32_t x, int32_t y);
+
+/**
+ * @brief Where a blit's source pixels come from and how they become colours
+ *
+ * A monochrome source paints its black with @p zero and its white with
+ * @p one (the destination DC's text and background colours). A colour source
+ * into a monochrome destination is white exactly where it equals @p key (the
+ * source DC's background colour) and black everywhere else.
+ */
+typedef struct GfxSource
+{
+    const GfxSurface *surface;
+    bool mono;
+    GfxColor zero;
+    GfxColor one;
+    GfxColor key;
+} GfxSource;
+
+/**
+ * @brief One blit: BitBlt or PatBlt
+ *
+ * @p rect is in destination coordinates, normalised; the source pixel for a
+ * destination pixel (x, y) is (x + source_dx, y + source_dy). A source and
+ * destination on the same surface may overlap: it reads as if copied first.
+ * A monochrome destination stores every result black or white.
+ */
+typedef struct GfxBlt
+{
+    GfxSurface *destination;
+    bool destination_mono;
+    GfxRect rect;
+    GfxRect clip;
+    const GfxSource *source;
+    int32_t source_dx;
+    int32_t source_dy;
+    const GfxBrush *brush;
+    uint8_t rop;
+} GfxBlt;
+
+/**
+ * @brief Apply a blit, clipped to its clip and both surfaces
+ */
+void gfx_blt(const GfxBlt *blt);
+
+/**
+ * @brief One StretchBlt
+ *
+ * A negative destination width covers x + width + 1 up to x, mirrored (x = 3,
+ * width -4 is columns 0 to 3); a negative height likewise. Growing repeats a
+ * source pixel; shrinking takes each destination pixel's group of source
+ * pixels and keeps the last of them (DELETESCANS, and HALFTONE, which Windows
+ * 95 does the same way), ANDs them (ANDSCANS) or ORs them (ORSCANS), channel
+ * by channel (Q34BMP stretch).
+ */
+typedef struct GfxStretch
+{
+    GfxSurface *destination;
+    bool destination_mono;
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+    GfxRect clip;
+    const GfxSource *source;
+    int32_t source_x;
+    int32_t source_y;
+    int32_t source_width;
+    int32_t source_height;
+    const GfxBrush *brush;
+    uint8_t rop;
+    uint32_t mode;
+} GfxStretch;
+
+/**
+ * @brief Apply a stretch, clipped to its clip and both surfaces
+ */
+void gfx_stretch(const GfxStretch *stretch);
+
+/**
+ * @brief The bytes of one row of a device-dependent bitmap: rounded to a WORD
+ */
+uint32_t gfx_ddb_stride(uint32_t width, uint32_t bits);
+
+/**
+ * @brief The bytes of one row of a DIB: rounded to a DWORD
+ */
+uint32_t gfx_dib_stride(uint32_t width, uint32_t bits);
+
+/**
+ * @brief How pixels are stored in a row: depth and colour table
+ *
+ * Depths 1, 4 and 8 index @p table (canonical colours); 16 is 5-5-5, 24 is
+ * blue, green, red; 32 is blue, green, red and a byte left alone.
+ */
+typedef struct GfxRowFormat
+{
+    uint32_t bits;
+    const GfxColor *table;
+    uint32_t table_count;
+} GfxRowFormat;
+
+/**
+ * @brief The colour of pixel @p x of a row
+ *
+ * An index past the table is black. A 5-5-5 channel reads as itself times
+ * 8, except 31, which reads 255 (Q34BMP d16b: 0x7C00 is pure red, and the
+ * leftovers' channels are all multiples of 8; PROVISIONAL between).
+ */
+GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format);
+
+/**
+ * @brief Store @p color as pixel @p x of a row
+ */
+void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColor color);
+
+/**
+ * @brief The table index a colour is stored as
+ *
+ * The colour itself when the table has it; for a black and white table, the
+ * monochrome rule; otherwise the nearest entry (PROVISIONAL: only exact
+ * colours were measured).
+ */
+uint32_t gfx_row_index(const GfxRowFormat *format, GfxColor color);
+
+/* The tables GetDIBits writes for a bitmap read at 1, 4 and 8 bits. */
+#define GFX_DIB_TABLE_MAX 256U
+
+/**
+ * @brief Fill GetDIBits' colour table for a depth
+ *
+ * 1: black, white; 4: the sixteen VGA colours in their order; 8: a 3-3-2
+ * cube, red and green at i * 0x20 with 0xFF on top, blue 0, 0x40, 0x80, 0xFF
+ * (Q34BMP getdib, matched by the table's CRC).
+ *
+ * @return How many entries, 0 above 8 bits
+ */
+uint32_t gfx_dib_default_table(uint32_t bits, GfxColor table[GFX_DIB_TABLE_MAX]);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _BITMAP_H_ */

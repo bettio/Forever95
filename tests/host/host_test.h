@@ -133,6 +133,7 @@ void test_reloc(void);
 void test_gfx_surface(void);
 void test_gfx_draw(void);
 void test_gfx_shape(void);
+void test_gfx_bitmap(void);
 void test_gfx_hash(void);
 void test_gfx_text(void);
 void test_gfx_cursor(void);

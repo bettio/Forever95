@@ -1,0 +1,533 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "bitmap.h"
+
+#include <stddef.h>
+
+#define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
+#define BLACK GFX_RGB(0x00, 0x00, 0x00)
+#define CHANNELS 0x00FFFFFFU
+
+/* r + 2g + b of grey 127.5: the two greys Q34BMP found white both reach it. */
+#define MONO_THRESHOLD 510U
+
+static const GfxColor vga_colors[16] = {
+    GFX_RGB(0, 0, 0),       GFX_RGB(128, 0, 0),   GFX_RGB(0, 128, 0),   GFX_RGB(128, 128, 0),
+    GFX_RGB(0, 0, 128),     GFX_RGB(128, 0, 128), GFX_RGB(0, 128, 128), GFX_RGB(192, 192, 192),
+    GFX_RGB(128, 128, 128), GFX_RGB(255, 0, 0),   GFX_RGB(0, 255, 0),   GFX_RGB(255, 255, 0),
+    GFX_RGB(0, 0, 255),     GFX_RGB(255, 0, 255), GFX_RGB(0, 255, 255), GFX_RGB(255, 255, 255),
+};
+
+GfxColor gfx_rop3(uint8_t index, GfxColor pattern, GfxColor source, GfxColor destination)
+{
+    GfxColor result = 0;
+
+    for (uint32_t term = 0; term < 8; term++) {
+        if ((index & (1U << term)) == 0) {
+            continue;
+        }
+
+        GfxColor p = (term & 4U) != 0 ? pattern : ~pattern;
+        GfxColor s = (term & 2U) != 0 ? source : ~source;
+        GfxColor d = (term & 1U) != 0 ? destination : ~destination;
+
+        result |= p & s & d;
+    }
+
+    return result & CHANNELS;
+}
+
+/* Whether the result changes with one input: compare the halves its bit splits. */
+static bool depends(uint8_t index, uint32_t shift, uint8_t mask)
+{
+    return ((index ^ (index >> shift)) & mask) != 0;
+}
+
+bool gfx_rop3_uses_source(uint8_t index)
+{
+    return depends(index, 2, 0x33);
+}
+
+bool gfx_rop3_uses_pattern(uint8_t index)
+{
+    return depends(index, 4, 0x0F);
+}
+
+bool gfx_rop3_uses_destination(uint8_t index)
+{
+    return depends(index, 1, 0x55);
+}
+
+bool gfx_mono_is_white(GfxColor color)
+{
+    uint32_t weight = GFX_COLOR_RED(color) + 2U * GFX_COLOR_GREEN(color) + GFX_COLOR_BLUE(color);
+
+    return weight >= MONO_THRESHOLD;
+}
+
+GfxColor gfx_mono_of(GfxColor color)
+{
+    return gfx_mono_is_white(color) ? WHITE : BLACK;
+}
+
+void gfx_mono_quantize(GfxSurface *surface, GfxRect rect)
+{
+    rect = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            GfxColor color = gfx_surface_unpack(surface, row[x]);
+
+            row[x] = gfx_surface_pack(surface, gfx_mono_of(color));
+        }
+    }
+}
+
+void gfx_brush_solid(GfxBrush *brush, GfxColor color)
+{
+    brush->patterned = false;
+    brush->color = color & CHANNELS;
+    brush->origin_x = 0;
+    brush->origin_y = 0;
+}
+
+void gfx_brush_bits(GfxBrush *brush, const uint8_t rows[GFX_PATTERN_SIZE], GfxColor one,
+                    GfxColor zero)
+{
+    brush->patterned = true;
+    brush->color = zero & CHANNELS;
+    brush->origin_x = 0;
+    brush->origin_y = 0;
+    for (uint32_t y = 0; y < GFX_PATTERN_SIZE; y++) {
+        for (uint32_t x = 0; x < GFX_PATTERN_SIZE; x++) {
+            bool set = (rows[y] & (0x80U >> x)) != 0;
+
+            brush->cells[y * GFX_PATTERN_SIZE + x] = (set ? one : zero) & CHANNELS;
+        }
+    }
+}
+
+bool gfx_hatch_rows(uint32_t style, uint8_t rows[GFX_PATTERN_SIZE])
+{
+    static const uint8_t hatches[GFX_HATCH_STYLES][GFX_PATTERN_SIZE] = {
+        {0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00},
+        {0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08},
+        {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01},
+        {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},
+        {0x08, 0x08, 0x08, 0xFF, 0x08, 0x08, 0x08, 0x08},
+        {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81},
+    };
+
+    if (style >= GFX_HATCH_STYLES) {
+        return false;
+    }
+    for (uint32_t row = 0; row < GFX_PATTERN_SIZE; row++) {
+        rows[row] = hatches[style][row];
+    }
+
+    return true;
+}
+
+GfxColor gfx_brush_at(const GfxBrush *brush, int32_t x, int32_t y)
+{
+    if (!brush->patterned) {
+        return brush->color;
+    }
+
+    uint32_t column = (uint32_t) (x - brush->origin_x) & (GFX_PATTERN_SIZE - 1U);
+    uint32_t row = (uint32_t) (y - brush->origin_y) & (GFX_PATTERN_SIZE - 1U);
+
+    return brush->cells[row * GFX_PATTERN_SIZE + column];
+}
+
+/* A source pixel as the destination sees it, once its kind has been resolved. */
+static GfxColor source_color(const GfxSource *source, GfxColor raw, bool destination_mono)
+{
+    if (source->mono) {
+        if (destination_mono) {
+            return gfx_mono_of(raw);
+        }
+        return gfx_mono_is_white(raw) ? source->one : source->zero;
+    }
+    if (destination_mono) {
+        return (raw & CHANNELS) == (source->key & CHANNELS) ? WHITE : BLACK;
+    }
+
+    return raw & CHANNELS;
+}
+
+static GfxColor pattern_color(const GfxBrush *brush, int32_t x, int32_t y, bool destination_mono)
+{
+    if (brush == NULL) {
+        return BLACK;
+    }
+
+    GfxColor color = gfx_brush_at(brush, x, y);
+
+    return destination_mono ? gfx_mono_of(color) : color;
+}
+
+static GfxColor read_pixel(const GfxSurface *surface, int32_t x, int32_t y)
+{
+    return gfx_surface_unpack(surface, gfx_surface_row(surface, (uint32_t) y)[x]);
+}
+
+static void write_pixel(GfxSurface *surface, int32_t x, int32_t y, GfxColor color)
+{
+    gfx_surface_row(surface, (uint32_t) y)[x] = gfx_surface_pack(surface, color);
+}
+
+static void blt_pixel(const GfxBlt *blt, int32_t x, int32_t y, bool uses_source)
+{
+    GfxColor source = BLACK;
+
+    if (uses_source) {
+        GfxColor raw = read_pixel(blt->source->surface, x + blt->source_dx, y + blt->source_dy);
+
+        source = source_color(blt->source, raw, blt->destination_mono);
+    }
+
+    GfxColor pattern = pattern_color(blt->brush, x, y, blt->destination_mono);
+    GfxColor destination = read_pixel(blt->destination, x, y);
+    GfxColor result = gfx_rop3(blt->rop, pattern, source, destination);
+
+    if (blt->destination_mono) {
+        result = gfx_mono_of(result);
+    }
+    write_pixel(blt->destination, x, y, result);
+}
+
+void gfx_blt(const GfxBlt *blt)
+{
+    bool uses_source =
+        gfx_rop3_uses_source(blt->rop) && blt->source != NULL && blt->source->surface != NULL;
+    GfxRect area = gfx_rect_intersect(blt->rect, blt->clip);
+
+    area = gfx_rect_intersect(area, gfx_surface_bounds(blt->destination));
+    if (uses_source) {
+        GfxRect bounds = gfx_surface_bounds(blt->source->surface);
+
+        bounds.left -= blt->source_dx;
+        bounds.right -= blt->source_dx;
+        bounds.top -= blt->source_dy;
+        bounds.bottom -= blt->source_dy;
+        area = gfx_rect_intersect(area, bounds);
+    }
+    if (gfx_rect_is_empty(area)) {
+        return;
+    }
+
+    /*
+     * On one surface, walk away from where the source lies, so that no
+     * pixel is read after it has been written.
+     */
+    bool same = uses_source && blt->source->surface->pixels == blt->destination->pixels;
+    bool upward = same && blt->source_dy < 0;
+    bool leftward = same && blt->source_dy == 0 && blt->source_dx < 0;
+
+    for (int32_t step = 0; step < area.bottom - area.top; step++) {
+        int32_t y = upward ? area.bottom - 1 - step : area.top + step;
+
+        for (int32_t column = 0; column < area.right - area.left; column++) {
+            int32_t x = leftward ? area.right - 1 - column : area.left + column;
+
+            blt_pixel(blt, x, y, uses_source);
+        }
+    }
+}
+
+/*
+ * One axis of a stretch: which source pixels destination pixel i takes.
+ * Growing repeats a pixel; shrinking gives each destination pixel the group
+ * that falls on it.
+ */
+static void stretch_group(uint32_t i, uint32_t destination, uint32_t source, uint32_t *first,
+                          uint32_t *count)
+{
+    *first = i * source / destination;
+    if (destination >= source) {
+        *count = 1;
+        return;
+    }
+
+    *count = (i + 1U) * source / destination - *first;
+}
+
+static int32_t magnitude(int32_t value)
+{
+    return value < 0 ? -value : value;
+}
+
+/* A source position along an axis: a negative extent runs the other way. */
+static int32_t source_at(int32_t origin, int32_t extent, uint32_t offset)
+{
+    return extent < 0 ? origin - (int32_t) offset : origin + (int32_t) offset;
+}
+
+static bool on_surface(const GfxSurface *surface, int32_t x, int32_t y)
+{
+    return x >= 0 && y >= 0 && (uint32_t) x < surface->width && (uint32_t) y < surface->height;
+}
+
+static GfxColor combine(uint32_t mode, GfxColor acc, GfxColor next, bool first)
+{
+    if (first) {
+        return next;
+    }
+    switch (mode) {
+    case GFX_STRETCH_ANDSCANS:
+        return acc & next;
+    case GFX_STRETCH_ORSCANS:
+        return acc | next;
+    default:
+        return next;
+    }
+}
+
+static GfxColor stretch_source(const GfxStretch *stretch, uint32_t column, uint32_t row,
+                               bool *found)
+{
+    uint32_t source_width = (uint32_t) magnitude(stretch->source_width);
+    uint32_t source_height = (uint32_t) magnitude(stretch->source_height);
+    uint32_t first_x;
+    uint32_t count_x;
+    uint32_t first_y;
+    uint32_t count_y;
+    GfxColor acc = BLACK;
+    bool any = false;
+
+    stretch_group(column, (uint32_t) magnitude(stretch->width), source_width, &first_x, &count_x);
+    stretch_group(row, (uint32_t) magnitude(stretch->height), source_height, &first_y, &count_y);
+    for (uint32_t j = 0; j < count_y; j++) {
+        int32_t y = source_at(stretch->source_y, stretch->source_height, first_y + j);
+
+        for (uint32_t i = 0; i < count_x; i++) {
+            int32_t x = source_at(stretch->source_x, stretch->source_width, first_x + i);
+
+            if (!on_surface(stretch->source->surface, x, y)) {
+                continue;
+            }
+            acc = combine(stretch->mode, acc, read_pixel(stretch->source->surface, x, y), !any);
+            any = true;
+        }
+    }
+    *found = any;
+
+    return acc;
+}
+
+void gfx_stretch(const GfxStretch *stretch)
+{
+    bool uses_source = gfx_rop3_uses_source(stretch->rop) && stretch->source != NULL &&
+                       stretch->source->surface != NULL;
+    uint32_t width = (uint32_t) magnitude(stretch->width);
+    uint32_t height = (uint32_t) magnitude(stretch->height);
+    GfxRect clip = gfx_rect_intersect(stretch->clip, gfx_surface_bounds(stretch->destination));
+
+    if (uses_source && (stretch->source_width == 0 || stretch->source_height == 0)) {
+        return;
+    }
+    for (uint32_t row = 0; row < height; row++) {
+        int32_t y = source_at(stretch->y, stretch->height, row);
+
+        if (y < clip.top || y >= clip.bottom) {
+            continue;
+        }
+        for (uint32_t column = 0; column < width; column++) {
+            int32_t x = source_at(stretch->x, stretch->width, column);
+            GfxColor source = BLACK;
+
+            if (x < clip.left || x >= clip.right) {
+                continue;
+            }
+            if (uses_source) {
+                bool found;
+                GfxColor raw = stretch_source(stretch, column, row, &found);
+
+                if (!found) {
+                    continue;
+                }
+                source = source_color(stretch->source, raw, stretch->destination_mono);
+            }
+
+            GfxColor pattern = pattern_color(stretch->brush, x, y, stretch->destination_mono);
+            GfxColor result =
+                gfx_rop3(stretch->rop, pattern, source, read_pixel(stretch->destination, x, y));
+
+            if (stretch->destination_mono) {
+                result = gfx_mono_of(result);
+            }
+            write_pixel(stretch->destination, x, y, result);
+        }
+    }
+}
+
+uint32_t gfx_ddb_stride(uint32_t width, uint32_t bits)
+{
+    return ((width * bits + 15U) / 16U) * 2U;
+}
+
+uint32_t gfx_dib_stride(uint32_t width, uint32_t bits)
+{
+    return ((width * bits + 31U) / 32U) * 4U;
+}
+
+static uint32_t expand_five(uint32_t value)
+{
+    return value == 31U ? 255U : value << 3;
+}
+
+GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format)
+{
+    uint32_t index;
+
+    switch (format->bits) {
+    case 1:
+        index = (row[x / 8U] >> (7U - x % 8U)) & 1U;
+        break;
+    case 4:
+        index = (row[x / 2U] >> ((x % 2U) != 0 ? 0U : 4U)) & 0x0FU;
+        break;
+    case 8:
+        index = row[x];
+        break;
+    case 16: {
+        uint32_t word = (uint32_t) row[x * 2U] | ((uint32_t) row[x * 2U + 1U] << 8);
+
+        return GFX_RGB(expand_five((word >> 10) & 31U), expand_five((word >> 5) & 31U),
+                       expand_five(word & 31U));
+    }
+    case 24:
+        return GFX_RGB(row[x * 3U + 2U], row[x * 3U + 1U], row[x * 3U]);
+    case 32:
+        return GFX_RGB(row[x * 4U + 2U], row[x * 4U + 1U], row[x * 4U]);
+    default:
+        return BLACK;
+    }
+
+    if (format->table == NULL || index >= format->table_count) {
+        return BLACK;
+    }
+
+    return format->table[index] & CHANNELS;
+}
+
+static uint32_t distance(GfxColor a, GfxColor b)
+{
+    int32_t red = (int32_t) GFX_COLOR_RED(a) - (int32_t) GFX_COLOR_RED(b);
+    int32_t green = (int32_t) GFX_COLOR_GREEN(a) - (int32_t) GFX_COLOR_GREEN(b);
+    int32_t blue = (int32_t) GFX_COLOR_BLUE(a) - (int32_t) GFX_COLOR_BLUE(b);
+
+    return (uint32_t) (red * red + green * green + blue * blue);
+}
+
+uint32_t gfx_row_index(const GfxRowFormat *format, GfxColor color)
+{
+    uint32_t best = 0;
+    uint32_t best_distance = UINT32_MAX;
+
+    color &= CHANNELS;
+    if (format->table == NULL || format->table_count == 0) {
+        return 0;
+    }
+    if (format->table_count == 2 && (format->table[0] & CHANNELS) == BLACK &&
+        (format->table[1] & CHANNELS) == WHITE) {
+        return gfx_mono_is_white(color) ? 1U : 0U;
+    }
+    for (uint32_t index = 0; index < format->table_count; index++) {
+        uint32_t gap = distance(color, format->table[index]);
+
+        if (gap < best_distance) {
+            best = index;
+            best_distance = gap;
+        }
+    }
+
+    return best;
+}
+
+void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColor color)
+{
+    uint32_t red = GFX_COLOR_RED(color);
+    uint32_t green = GFX_COLOR_GREEN(color);
+    uint32_t blue = GFX_COLOR_BLUE(color);
+
+    switch (format->bits) {
+    case 1: {
+        uint8_t bit = (uint8_t) (0x80U >> (x % 8U));
+
+        if (gfx_row_index(format, color) != 0) {
+            row[x / 8U] |= bit;
+        } else {
+            row[x / 8U] &= (uint8_t) ~bit;
+        }
+        break;
+    }
+    case 4: {
+        uint32_t index = gfx_row_index(format, color) & 0x0FU;
+        uint32_t shift = (x % 2U) != 0 ? 0U : 4U;
+
+        row[x / 2U] = (uint8_t) ((row[x / 2U] & ~(0x0FU << shift)) | (index << shift));
+        break;
+    }
+    case 8:
+        row[x] = (uint8_t) gfx_row_index(format, color);
+        break;
+    case 16: {
+        uint32_t word = ((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3);
+
+        row[x * 2U] = (uint8_t) word;
+        row[x * 2U + 1U] = (uint8_t) (word >> 8);
+        break;
+    }
+    case 24:
+        row[x * 3U] = (uint8_t) blue;
+        row[x * 3U + 1U] = (uint8_t) green;
+        row[x * 3U + 2U] = (uint8_t) red;
+        break;
+    case 32:
+        row[x * 4U] = (uint8_t) blue;
+        row[x * 4U + 1U] = (uint8_t) green;
+        row[x * 4U + 2U] = (uint8_t) red;
+        break;
+    default:
+        break;
+    }
+}
+
+/* The cube's red and green levels: i * 0x20, the top one pushed to 0xFF. */
+static uint32_t cube_level(uint32_t level)
+{
+    return level == 7U ? 0xFFU : level * 0x20U;
+}
+
+uint32_t gfx_dib_default_table(uint32_t bits, GfxColor table[GFX_DIB_TABLE_MAX])
+{
+    static const uint32_t blue_levels[4] = {0x00, 0x40, 0x80, 0xFF};
+
+    switch (bits) {
+    case 1:
+        table[0] = BLACK;
+        table[1] = WHITE;
+        return 2;
+    case 4:
+        for (uint32_t index = 0; index < 16; index++) {
+            table[index] = vga_colors[index];
+        }
+        return 16;
+    case 8:
+        for (uint32_t index = 0; index < 256; index++) {
+            table[index] = GFX_RGB(cube_level((index >> 5) & 7U), cube_level((index >> 2) & 7U),
+                                   blue_levels[index & 3U]);
+        }
+        return 256;
+    default:
+        return 0;
+    }
+}

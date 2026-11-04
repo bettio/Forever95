@@ -68,6 +68,7 @@ static const Suite suites[] = {
     {"gfx_surface", test_gfx_surface},
     {"gfx_draw", test_gfx_draw},
     {"gfx_shape", test_gfx_shape},
+    {"gfx_bitmap", test_gfx_bitmap},
     {"sha256", test_sha256},
     {"gfx_hash", test_gfx_hash},
     {"gfx_text", test_gfx_text},

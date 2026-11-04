@@ -1,0 +1,702 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "host_test.h"
+
+#include "bitmap.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * The blits, stretches, brushes and DIB conversions Q34BMP measured on
+ * Windows 95, done again here and compared with the trace itself,
+ * w95tests/REF/OSR2/RESULTS/AUTO/Q34BMP.TXT: its pixel strips, its raster
+ * operations' read-backs and its GetDIBits checksums. The pictures are the
+ * probe's own, rebuilt from its source.
+ */
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q34BMP.TXT"
+
+#define MAX_LINES 1024
+#define MAX_LINE 512
+#define MAX_SIDE 16
+#define UNKNOWN 0xFF000000U
+
+#define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
+#define BLACK GFX_RGB(0x00, 0x00, 0x00)
+
+static const GfxColor vga[16] = {
+    GFX_RGB(0, 0, 0),       GFX_RGB(128, 0, 0),   GFX_RGB(0, 128, 0),   GFX_RGB(128, 128, 0),
+    GFX_RGB(0, 0, 128),     GFX_RGB(128, 0, 128), GFX_RGB(0, 128, 128), GFX_RGB(192, 192, 192),
+    GFX_RGB(128, 128, 128), GFX_RGB(255, 0, 0),   GFX_RGB(0, 255, 0),   GFX_RGB(255, 255, 0),
+    GFX_RGB(0, 0, 255),     GFX_RGB(255, 0, 255), GFX_RGB(0, 255, 255), GFX_RGB(255, 255, 255),
+};
+
+static char trace[MAX_LINES][MAX_LINE];
+static uint32_t trace_count;
+
+static void load_trace(void)
+{
+    FILE *file = fopen(TRACE_PATH, "rb");
+
+    trace_count = 0;
+    if (file == NULL) {
+        return;
+    }
+    while (trace_count < MAX_LINES && fgets(trace[trace_count], MAX_LINE, file) != NULL) {
+        trace[trace_count][strcspn(trace[trace_count], "\r\n")] = '\0';
+        trace_count++;
+    }
+    fclose(file);
+}
+
+/* The value of "|key=" in a line, copied out, or false. */
+static bool field(const char *line, const char *key, char *out, size_t size)
+{
+    char pattern[32];
+    const char *at;
+    size_t length;
+
+    snprintf(pattern, sizeof(pattern), "|%s=", key);
+    at = strstr(line, pattern);
+    if (at == NULL) {
+        return false;
+    }
+    at += strlen(pattern);
+    length = strcspn(at, "|");
+    if (length >= size) {
+        length = size - 1;
+    }
+    memcpy(out, at, length);
+    out[length] = '\0';
+
+    return true;
+}
+
+static bool is_kind(const char *line, const char *kind)
+{
+    char pattern[32];
+
+    snprintf(pattern, sizeof(pattern), "Q34BMP|%s|", kind);
+
+    return strncmp(line, pattern, strlen(pattern)) == 0;
+}
+
+/* The line of a kind whose f= is name. */
+static const char *find_line(const char *kind, const char *name)
+{
+    char value[64];
+
+    for (uint32_t index = 0; index < trace_count; index++) {
+        if (is_kind(trace[index], kind) && field(trace[index], "f", value, sizeof(value)) &&
+            strcmp(value, name) == 0) {
+            return trace[index];
+        }
+    }
+
+    return NULL;
+}
+
+static uint32_t hex_field(const char *line, const char *key)
+{
+    char value[32];
+
+    if (line == NULL || !field(line, key, value, sizeof(value))) {
+        return 0xDEADBEEFU;
+    }
+
+    return (uint32_t) strtoul(value, NULL, 16);
+}
+
+/* The letters PROBEPX gives the sixteen VGA colours. */
+static GfxColor fixed_letter(char letter)
+{
+    static const struct
+    {
+        char letter;
+        GfxColor color;
+    } letters[] = {
+        {'K', GFX_RGB(0, 0, 0)},       {'N', GFX_RGB(0, 0, 128)},     {'G', GFX_RGB(128, 128, 128)},
+        {'S', GFX_RGB(192, 192, 192)}, {'W', GFX_RGB(255, 255, 255)}, {'T', GFX_RGB(0, 128, 128)},
+        {'m', GFX_RGB(128, 0, 0)},     {'e', GFX_RGB(0, 128, 0)},     {'o', GFX_RGB(128, 128, 0)},
+        {'p', GFX_RGB(128, 0, 128)},   {'r', GFX_RGB(255, 0, 0)},     {'l', GFX_RGB(0, 255, 0)},
+        {'y', GFX_RGB(255, 255, 0)},   {'b', GFX_RGB(0, 0, 255)},     {'f', GFX_RGB(255, 0, 255)},
+        {'c', GFX_RGB(0, 255, 255)},
+    };
+
+    for (size_t index = 0; index < sizeof(letters) / sizeof(letters[0]); index++) {
+        if (letters[index].letter == letter) {
+            return letters[index].color;
+        }
+    }
+
+    return UNKNOWN;
+}
+
+/* A letter defined on one of the strip's "pxk" lines. */
+static GfxColor legend_letter(const char *name, char letter)
+{
+    char key[2] = {letter, '\0'};
+    char value[16];
+
+    for (uint32_t index = 0; index < trace_count; index++) {
+        char strip[64];
+
+        if (is_kind(trace[index], "pxk") && field(trace[index], "f", strip, sizeof(strip)) &&
+            strcmp(strip, name) == 0 && field(trace[index], key, value, sizeof(value))) {
+            return (GfxColor) strtoul(value, NULL, 16);
+        }
+    }
+
+    return UNKNOWN;
+}
+
+/* A strip's pixels as Windows 95 read them back; UNKNOWN where the trace cannot say. */
+static bool expected_strip(const char *name, GfxColor out[MAX_SIDE][MAX_SIDE], uint32_t *width,
+                           uint32_t *height)
+{
+    bool any = false;
+
+    *width = 0;
+    *height = 0;
+    for (uint32_t index = 0; index < trace_count; index++) {
+        char strip[64];
+        char text[64];
+        char row[MAX_SIDE + 1];
+
+        if (!is_kind(trace[index], "px") || !field(trace[index], "f", strip, sizeof(strip)) ||
+            strcmp(strip, name) != 0 || !field(trace[index], "y", text, sizeof(text)) ||
+            !field(trace[index], "r0", row, sizeof(row))) {
+            continue;
+        }
+
+        uint32_t y = (uint32_t) strtoul(text, NULL, 10);
+
+        for (uint32_t x = 0; row[x] != '\0' && x < MAX_SIDE && y < MAX_SIDE; x++) {
+            GfxColor color = fixed_letter(row[x]);
+
+            if (color == UNKNOWN && row[x] != '?') {
+                color = legend_letter(name, row[x]);
+            }
+            out[y][x] = color;
+            if (x + 1 > *width) {
+                *width = x + 1;
+            }
+        }
+        if (y + 1 > *height) {
+            *height = y + 1;
+        }
+        any = true;
+    }
+
+    return any;
+}
+
+static uint32_t pixels[MAX_SIDE * MAX_SIDE];
+static uint32_t source_pixels[MAX_SIDE * MAX_SIDE];
+
+static void make_surface(GfxSurface *surface, uint32_t *storage, uint32_t width, uint32_t height)
+{
+    gfx_surface_init(surface, storage, width, height, width * 4U, gfx_format_xrgb8888());
+}
+
+static void fill(GfxSurface *surface, GfxColor color)
+{
+    for (uint32_t y = 0; y < surface->height; y++) {
+        for (uint32_t x = 0; x < surface->width; x++) {
+            gfx_surface_row(surface, y)[x] = color;
+        }
+    }
+}
+
+static void set_pixel(GfxSurface *surface, uint32_t x, uint32_t y, GfxColor color)
+{
+    gfx_surface_row(surface, y)[x] = color;
+}
+
+static void expect_strip(const char *name, const GfxSurface *surface)
+{
+    GfxColor expected[MAX_SIDE][MAX_SIDE];
+    uint32_t width;
+    uint32_t height;
+    char what[96];
+    bool same = true;
+    uint32_t known = 0;
+
+    if (!expected_strip(name, expected, &width, &height)) {
+        snprintf(what, sizeof(what), "Q34BMP has a strip %s", name);
+        host_expect(what, false);
+        return;
+    }
+    for (uint32_t y = 0; y < height && y < surface->height; y++) {
+        for (uint32_t x = 0; x < width && x < surface->width; x++) {
+            GfxColor want = expected[y][x];
+            GfxColor got = gfx_surface_read(surface, x, y);
+
+            if (want == UNKNOWN) {
+                continue;
+            }
+            known++;
+            if (want != got) {
+                if (same) {
+                    printf("    %s (%u,%u): got %06X, Windows 95 %06X\n", name, x, y, got, want);
+                }
+                same = false;
+            }
+        }
+    }
+    snprintf(what, sizeof(what), "strip %s: %u pixels as Windows 95's", name, known);
+    host_expect(what, same && known != 0);
+}
+
+/* ---- raster operations ------------------------------------------------------ */
+
+static void test_rops(void)
+{
+    for (uint32_t index = 0; index < trace_count; index++) {
+        const char *line = trace[index];
+        char name[32];
+        char what[96];
+
+        if (!is_kind(line, "rop") || !field(line, "f", name, sizeof(name))) {
+            continue;
+        }
+
+        uint32_t code = hex_field(line, "r");
+        uint8_t rop = (uint8_t) (code >> 16);
+        GfxSurface destination;
+        GfxSurface source_surface;
+        GfxSource source = {&source_surface, false, BLACK, WHITE, WHITE};
+        GfxBrush brush;
+        uint8_t rows[GFX_PATTERN_SIZE];
+        uint32_t read = 0;
+
+        /* Pixel i holds pattern bit 2, source bit 1 and destination bit 0 of i. */
+        make_surface(&destination, pixels, 8, 1);
+        make_surface(&source_surface, source_pixels, 8, 1);
+        for (uint32_t x = 0; x < 8; x++) {
+            set_pixel(&destination, x, 0, (x & 1U) != 0 ? WHITE : BLACK);
+            set_pixel(&source_surface, x, 0, (x & 2U) != 0 ? WHITE : BLACK);
+        }
+        memset(rows, 0x0F, sizeof(rows));
+        gfx_brush_bits(&brush, rows, WHITE, BLACK);
+
+        GfxBlt blt = {
+            &destination, false, gfx_rect(0, 0, 8, 1), gfx_rect(0, 0, 8, 1), &source, 0, 0,
+            &brush,       rop};
+
+        gfx_blt(&blt);
+        for (uint32_t x = 0; x < 8; x++) {
+            if (gfx_surface_read(&destination, x, 0) == WHITE) {
+                read |= 1U << x;
+            }
+        }
+        snprintf(what, sizeof(what), "rop %s: truth table", name);
+        host_expect_u32(what, read, hex_field(line, "idx"));
+
+        /* Three colours, one pixel. */
+        set_pixel(&destination, 0, 0, GFX_RGB(0x55, 0xAA, 0x0F));
+        set_pixel(&source_surface, 0, 0, GFX_RGB(0x33, 0xCC, 0xF0));
+        gfx_brush_solid(&brush, GFX_RGB(0x0F, 0x55, 0xAA));
+        blt.rect = gfx_rect(0, 0, 1, 1);
+        gfx_blt(&blt);
+
+        GfxColor mixed = gfx_surface_read(&destination, 0, 0);
+        uint32_t colorref =
+            (GFX_COLOR_BLUE(mixed) << 16) | (GFX_COLOR_GREEN(mixed) << 8) | GFX_COLOR_RED(mixed);
+
+        snprintf(what, sizeof(what), "rop %s: colours", name);
+        host_expect_u32(what, colorref, hex_field(line, "c"));
+    }
+    host_expect("rop: uses source", gfx_rop3_uses_source(0xCC) && !gfx_rop3_uses_source(0xF0) &&
+                                        !gfx_rop3_uses_source(0x55));
+    host_expect("rop: uses pattern", gfx_rop3_uses_pattern(0xF0) && !gfx_rop3_uses_pattern(0xCC));
+    host_expect("rop: uses destination",
+                gfx_rop3_uses_destination(0x55) && !gfx_rop3_uses_destination(0xCC));
+}
+
+/* ---- monochrome ------------------------------------------------------------- */
+
+static void test_mono(void)
+{
+    GfxSurface destination;
+    GfxSurface source_surface;
+    GfxBrush brush;
+    uint8_t rows[GFX_PATTERN_SIZE];
+
+    /* m2c: mono 0x0F onto colour, the destination's red text and blue background. */
+    make_surface(&source_surface, source_pixels, 8, 1);
+    for (uint32_t x = 0; x < 8; x++) {
+        set_pixel(&source_surface, x, 0, x >= 4 ? WHITE : BLACK);
+    }
+    make_surface(&destination, pixels, 8, 1);
+    fill(&destination, BLACK);
+
+    GfxSource mono = {&source_surface, true, GFX_RGB(255, 0, 0), GFX_RGB(0, 0, 255), WHITE};
+    GfxBlt blt = {&destination, false, gfx_rect(0, 0, 8, 1), gfx_rect(0, 0, 8, 1), &mono, 0, 0,
+                  NULL,         0xCC};
+
+    gfx_blt(&blt);
+    expect_strip("m2c", &destination);
+
+    /* c2m: only the source's background colour itself is white. */
+    static const GfxColor row[8] = {
+        GFX_RGB(10, 20, 30),    GFX_RGB(200, 100, 50), GFX_RGB(10, 20, 31), GFX_RGB(10, 20, 30),
+        GFX_RGB(255, 255, 255), GFX_RGB(0, 0, 0),      GFX_RGB(11, 20, 30), GFX_RGB(10, 20, 30),
+    };
+
+    for (uint32_t x = 0; x < 8; x++) {
+        set_pixel(&source_surface, x, 0, row[x]);
+    }
+    fill(&destination, BLACK);
+
+    GfxSource colour = {&source_surface, false, BLACK, WHITE, GFX_RGB(10, 20, 30)};
+
+    blt.destination_mono = true;
+    blt.source = &colour;
+    gfx_blt(&blt);
+    expect_strip("c2m", &destination);
+
+    /* mpat: a mono pattern brush, 0 the text colour and 1 the background. */
+    static const uint16_t stripes[8] = {0x0F0F, 0xF0F0, 0x0F0F, 0xF0F0,
+                                        0x3333, 0xCCCC, 0xFFFF, 0x0000};
+
+    for (uint32_t y = 0; y < 8; y++) {
+        rows[y] = (uint8_t) (stripes[y] & 0xFFU);
+    }
+    gfx_brush_bits(&brush, rows, GFX_RGB(0, 0, 255), GFX_RGB(255, 0, 0));
+    make_surface(&destination, pixels, 8, 8);
+    fill(&destination, BLACK);
+    blt.destination_mono = false;
+    blt.source = NULL;
+    blt.brush = &brush;
+    blt.rect = gfx_rect(0, 0, 8, 8);
+    blt.clip = blt.rect;
+    blt.rop = 0xF0;
+    gfx_blt(&blt);
+    expect_strip("mpat", &destination);
+
+    /* A hatch brush lays the DC's background colour even when it is transparent. */
+    host_expect("hatch: HS_DIAGCROSS exists", gfx_hatch_rows(5, rows));
+    gfx_brush_bits(&brush, rows, GFX_RGB(255, 0, 0), GFX_RGB(0, 0, 255));
+    fill(&destination, WHITE);
+    gfx_blt(&blt);
+    expect_strip("hatch_o", &destination);
+    expect_strip("hatch_t", &destination);
+    host_expect("hatch: no seventh style", !gfx_hatch_rows(6, rows));
+
+    host_expect("mono: grey 128 and green are white",
+                gfx_mono_is_white(GFX_RGB(128, 128, 128)) && gfx_mono_is_white(GFX_RGB(0, 255, 0)));
+    host_expect("mono: red, blue and teal are black", !gfx_mono_is_white(GFX_RGB(255, 0, 0)) &&
+                                                          !gfx_mono_is_white(GFX_RGB(0, 0, 255)) &&
+                                                          !gfx_mono_is_white(GFX_RGB(0, 128, 128)));
+    host_expect("mono: GetNearestColor's greys", !gfx_mono_is_white(GFX_RGB(100, 100, 100)) &&
+                                                     gfx_mono_is_white(GFX_RGB(160, 160, 160)));
+}
+
+/* ---- stretching ------------------------------------------------------------- */
+
+typedef struct Stretch
+{
+    const char *name;
+    int source_kind;
+    int32_t width;
+    int32_t height;
+    int32_t x;
+    int32_t y;
+    int32_t dest_width;
+    int32_t dest_height;
+    uint32_t mode;
+} Stretch;
+
+enum
+{
+    SOURCE_SIXTEEN,
+    SOURCE_MONO_CHECKER,
+    SOURCE_COLOUR_CHECKER
+};
+
+static void make_source(GfxSurface *surface, int kind)
+{
+    if (kind == SOURCE_SIXTEEN) {
+        make_surface(surface, source_pixels, 4, 4);
+        for (uint32_t y = 0; y < 4; y++) {
+            for (uint32_t x = 0; x < 4; x++) {
+                set_pixel(surface, x, y, vga[(y * 4 + x + 1) % 16]);
+            }
+        }
+        return;
+    }
+    make_surface(surface, source_pixels, 8, 8);
+    for (uint32_t y = 0; y < 8; y++) {
+        for (uint32_t x = 0; x < 8; x++) {
+            if (kind == SOURCE_MONO_CHECKER) {
+                /* 0x5555 on even rows, 0xAAAA on odd ones, most significant bit first. */
+                bool set = ((x + y) & 1U) != 0;
+
+                set_pixel(surface, x, y, set ? WHITE : BLACK);
+            } else {
+                set_pixel(surface, x, y,
+                          ((x + y) & 1U) != 0 ? GFX_RGB(255, 0, 0) : GFX_RGB(0, 0, 255));
+            }
+        }
+    }
+}
+
+static void test_stretch(void)
+{
+    static const Stretch stretches[] = {
+        {"grow", SOURCE_SIXTEEN, 4, 4, 0, 0, 8, 8, GFX_STRETCH_DELETESCANS},
+        {"mirror", SOURCE_SIXTEEN, 4, 4, 3, 0, -4, 4, GFX_STRETCH_DELETESCANS},
+        {"flip", SOURCE_SIXTEEN, 4, 4, 0, 3, 4, -4, GFX_STRETCH_DELETESCANS},
+        {"shr_cc", SOURCE_SIXTEEN, 4, 4, 0, 0, 2, 2, GFX_STRETCH_DELETESCANS},
+        {"shr_bow", SOURCE_SIXTEEN, 4, 4, 0, 0, 2, 2, GFX_STRETCH_ANDSCANS},
+        {"shr_wob", SOURCE_SIXTEEN, 4, 4, 0, 0, 2, 2, GFX_STRETCH_ORSCANS},
+        {"shr_ht", SOURCE_SIXTEEN, 4, 4, 0, 0, 2, 2, GFX_STRETCH_HALFTONE},
+        {"mck_bow", SOURCE_MONO_CHECKER, 8, 8, 0, 0, 4, 4, GFX_STRETCH_ANDSCANS},
+        {"mck_wob", SOURCE_MONO_CHECKER, 8, 8, 0, 0, 4, 4, GFX_STRETCH_ORSCANS},
+        {"mck_cc", SOURCE_MONO_CHECKER, 8, 8, 0, 0, 4, 4, GFX_STRETCH_DELETESCANS},
+        {"cck_bow", SOURCE_COLOUR_CHECKER, 8, 8, 0, 0, 4, 4, GFX_STRETCH_ANDSCANS},
+        {"cck_wob", SOURCE_COLOUR_CHECKER, 8, 8, 0, 0, 4, 4, GFX_STRETCH_ORSCANS},
+        {"cck_ht", SOURCE_COLOUR_CHECKER, 8, 8, 0, 0, 4, 4, GFX_STRETCH_HALFTONE},
+    };
+
+    for (size_t index = 0; index < sizeof(stretches) / sizeof(stretches[0]); index++) {
+        const Stretch *one = &stretches[index];
+        GfxSurface destination;
+        GfxSurface source_surface;
+
+        make_source(&source_surface, one->source_kind);
+        make_surface(&destination, pixels, 8, 8);
+        fill(&destination, WHITE);
+
+        /* The mono checker paints with the memory DC's black text on white. */
+        GfxSource source = {&source_surface, one->source_kind == SOURCE_MONO_CHECKER, BLACK, WHITE,
+                            WHITE};
+        GfxStretch stretch = {&destination,
+                              false,
+                              one->x,
+                              one->y,
+                              one->dest_width,
+                              one->dest_height,
+                              gfx_rect(0, 0, 8, 8),
+                              &source,
+                              0,
+                              0,
+                              one->width,
+                              one->height,
+                              NULL,
+                              0xCC,
+                              one->mode};
+
+        gfx_stretch(&stretch);
+        expect_strip(one->name, &destination);
+    }
+}
+
+/* ---- PatBlt and brush origins ----------------------------------------------- */
+
+static void patblt(GfxSurface *surface, GfxRect rect, const GfxBrush *brush, uint8_t rop)
+{
+    GfxBlt blt = {surface, false, rect, gfx_surface_bounds(surface), NULL, 0, 0, brush, rop};
+
+    gfx_blt(&blt);
+}
+
+static void test_patblt(void)
+{
+    GfxSurface square;
+    GfxBrush red;
+    GfxBrush blue;
+    GfxBrush pattern;
+
+    make_surface(&square, pixels, 8, 8);
+    fill(&square, BLACK);
+    gfx_brush_solid(&red, GFX_RGB(255, 0, 0));
+    gfx_brush_solid(&blue, GFX_RGB(0, 0, 255));
+    patblt(&square, gfx_rect(0, 0, 8, 8), &red, 0xF0);
+    patblt(&square, gfx_rect(0, 0, 4, 8), &blue, 0x5A);
+    patblt(&square, gfx_rect(0, 4, 8, 6), &blue, 0x55);
+    patblt(&square, gfx_rect(6, 0, 8, 2), &blue, 0x00);
+    patblt(&square, gfx_rect(6, 6, 8, 8), &blue, 0xFF);
+    /* PatBlt(2, 6, -2, -2) covers columns 0 and 1 of rows 4 and 5. */
+    patblt(&square, gfx_rect(0, 4, 2, 6), &blue, 0xF0);
+    expect_strip("ops", &square);
+
+    pattern.patterned = true;
+    for (uint32_t y = 0; y < 8; y++) {
+        for (uint32_t x = 0; x < 8; x++) {
+            pattern.cells[y * 8 + x] = vga[(x + y * 3) % 16];
+        }
+    }
+    pattern.origin_x = 0;
+    pattern.origin_y = 0;
+    patblt(&square, gfx_rect(0, 0, 8, 8), &pattern, 0xF0);
+    expect_strip("org00", &square);
+    /* An origin set while the brush is selected waits for the next realization. */
+    expect_strip("org35", &square);
+    pattern.origin_x = 3;
+    pattern.origin_y = 5;
+    patblt(&square, gfx_rect(0, 0, 8, 8), &pattern, 0xF0);
+    expect_strip("org35u", &square);
+}
+
+/* ---- DIBs ------------------------------------------------------------------- */
+
+static uint32_t crc32(uint32_t crc, const uint8_t *bytes, size_t length)
+{
+    crc = ~crc;
+    for (size_t index = 0; index < length; index++) {
+        crc ^= bytes[index];
+        for (uint32_t bit = 0; bit < 8; bit++) {
+            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
+        }
+    }
+
+    return ~crc;
+}
+
+static void test_getdib(void)
+{
+    static const uint32_t depths[4] = {1, 4, 8, 24};
+    GfxSurface bitmap;
+
+    make_surface(&bitmap, pixels, 8, 4);
+    for (uint32_t y = 0; y < 4; y++) {
+        for (uint32_t x = 0; x < 8; x++) {
+            set_pixel(&bitmap, x, y, vga[(x + y * 8) % 16]);
+        }
+    }
+    for (size_t index = 0; index < 4; index++) {
+        uint32_t bits = depths[index];
+        GfxColor table[GFX_DIB_TABLE_MAX];
+        uint32_t count = gfx_dib_default_table(bits, table);
+        GfxRowFormat format = {bits, table, count};
+        uint32_t stride = gfx_dib_stride(8, bits);
+        uint8_t out[4 * 32];
+        uint8_t quads[GFX_DIB_TABLE_MAX * 4];
+        char name[8];
+        char what[96];
+
+        memset(out, 0, sizeof(out));
+        /* Bottom-up: the DIB's first row is the bitmap's last. */
+        for (uint32_t row = 0; row < 4; row++) {
+            for (uint32_t x = 0; x < 8; x++) {
+                gfx_row_write(out + row * stride, x, &format,
+                              gfx_surface_read(&bitmap, x, 3U - row));
+            }
+        }
+        for (uint32_t entry = 0; entry < count; entry++) {
+            quads[entry * 4] = (uint8_t) GFX_COLOR_BLUE(table[entry]);
+            quads[entry * 4 + 1] = (uint8_t) GFX_COLOR_GREEN(table[entry]);
+            quads[entry * 4 + 2] = (uint8_t) GFX_COLOR_RED(table[entry]);
+            quads[entry * 4 + 3] = 0;
+        }
+        snprintf(name, sizeof(name), "g%02u", bits);
+
+        const char *line = find_line("getdib", name);
+
+        snprintf(what, sizeof(what), "getdib %s: pixels' CRC", name);
+        host_expect_u32(what, crc32(0, out, stride * 4U), hex_field(line, "crc"));
+        snprintf(what, sizeof(what), "getdib %s: table's CRC", name);
+        host_expect_u32(what, crc32(0, quads, count * 4U), hex_field(line, "tcrc"));
+
+        /* And back: every pixel reads as the colour it was. */
+        bool round_trip = true;
+
+        for (uint32_t x = 0; x < 8; x++) {
+            GfxColor want = gfx_surface_read(&bitmap, x, 3);
+
+            if (bits >= 4 && gfx_row_read(out, x, &format) != want) {
+                round_trip = false;
+            }
+        }
+        snprintf(what, sizeof(what), "getdib %s: colours read back", name);
+        host_expect(what, round_trip);
+    }
+}
+
+/* A 4x2 four-bit DIB of indexes 1..8 with the VGA colours as its table (the probe's q34_dib4). */
+static void dib4_surface(GfxSurface *surface)
+{
+    static const uint8_t bits[8] = {0x12, 0x34, 0, 0, 0x56, 0x78, 0, 0};
+    GfxRowFormat format = {4, vga, 16};
+
+    make_surface(surface, source_pixels, 4, 2);
+    for (uint32_t row = 0; row < 2; row++) {
+        for (uint32_t x = 0; x < 4; x++) {
+            set_pixel(surface, x, 1U - row, gfx_row_read(bits + row * 4U, x, &format));
+        }
+    }
+}
+
+static void test_dib_blits(void)
+{
+    GfxSurface target;
+    GfxSurface dib;
+    GfxSource source = {&dib, false, BLACK, WHITE, WHITE};
+
+    dib4_surface(&dib);
+    make_surface(&target, pixels, 8, 4);
+
+    fill(&target, WHITE);
+    GfxBlt blt = {&target, false, gfx_rect(2, 1, 6, 3), gfx_rect(0, 0, 8, 4), &source, -2, -1,
+                  NULL,    0xCC};
+
+    gfx_blt(&blt);
+    expect_strip("todev", &target);
+
+    fill(&target, WHITE);
+    GfxStretch stretch = {&target, false, 0, 0, 8,    4,    gfx_rect(0, 0, 8, 4), &source,
+                          0,       0,     4, 2, NULL, 0xCC, GFX_STRETCH_ANDSCANS};
+
+    gfx_stretch(&stretch);
+    expect_strip("sdib", &target);
+
+    fill(&target, WHITE);
+    stretch.x = 7;
+    stretch.width = -8;
+    stretch.rop = 0x66;
+    gfx_stretch(&stretch);
+    expect_strip("sdibmx", &target);
+}
+
+static void test_rows(void)
+{
+    uint8_t row[8] = {0x00, 0x7C, 0, 0, 0, 0, 0, 0};
+    GfxRowFormat five = {16, NULL, 0};
+
+    host_expect_u32("row: 5-5-5 red reads 255", gfx_row_read(row, 0, &five), GFX_RGB(255, 0, 0));
+    row[0] = 0x08;
+    row[1] = 0x01;
+    host_expect_u32("row: 5-5-5 channels read times 8", gfx_row_read(row, 0, &five),
+                    GFX_RGB(0, 64, 64));
+    host_expect_u32("ddb: 13 pixels at 24 bits take 40 bytes", gfx_ddb_stride(13, 24), 40);
+    host_expect_u32("ddb: 13 pixels at 1 bit take 2 bytes", gfx_ddb_stride(13, 1), 2);
+    host_expect_u32("ddb: 13 pixels at 8 bits take 14 bytes", gfx_ddb_stride(13, 8), 14);
+    host_expect_u32("dib: 8 pixels at 24 bits take 24 bytes", gfx_dib_stride(8, 24), 24);
+    host_expect_u32("dib: 8 pixels at 1 bit take 4 bytes", gfx_dib_stride(8, 1), 4);
+}
+
+void test_gfx_bitmap(void)
+{
+    load_trace();
+    host_expect("Q34BMP's trace is there", trace_count > 400);
+    if (trace_count == 0) {
+        return;
+    }
+    test_rops();
+    test_mono();
+    test_stretch();
+    test_patblt();
+    test_getdib();
+    test_dib_blits();
+    test_rows();
+}
