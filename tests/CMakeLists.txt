@@ -51,6 +51,9 @@ set(FOREVER95_SCENE_DIALOG_SHA256 "aba2d2916f36f6686472dc7716ef4ad78799b4aa924d2
 # at as a PNG before it was pinned.
 set(FOREVER95_SCENE_SCROLLBAR_SHA256 "bd02189e5ab903ff2e62a0f5135f3eccfb7e37ffa0071ef4bb151b5cdb9bcab6")
 set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4b2d94133fe58fa0e34")
+# The owner-drawn controls and the static kinds, looked at as a PNG before it
+# was pinned.
+set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "7990ae6e1a29f2f6c915420777224d496e3e14342e9c45be139d6605db4bcb47")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "551244f1fe352f4958775ed84116dfcccf812fe65d52289073b58d497d20cb1d")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "f8a2191cc41d78d23b903f932ad64a1e71b1013ee44a2f9ebf3d267fa8dd4478")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "38c49970a290050a54a09311c9ce6914096a9a6269c0ec5feac8ffa76ac902f4")
@@ -5722,6 +5725,43 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # Owner draw and the static kinds (Q39ODRAW): owner-drawn list boxes, fixed
+    # and variable, sorted by WM_COMPAREITEM; an owner-drawn combo box; an
+    # owner-drawn button and static; owner-drawn menu items in a popup and in
+    # the bar; and every kind of static (ADR-152, ADR-153, ADR-154).
+    # Replaced, as the reference machine's: its console (after=), ACTIVATEAPP's
+    # thread, and the popup menu's handle. Masked on both sides: what Windows 95
+    # left in the structures as its stack had it, which changed from run to run
+    # (a fixed box's and the combo box's rows' WM_MEASUREITEM item and value,
+    # the width the combo box's field and every variable row was first asked
+    # with, each menu's first itemWidth, and an owner-drawn button's and
+    # static's item). Left out: the paint the window owes after a list box
+    # gets its scroll bar while being filled, which Windows 95 left this
+    # overlapped window and no dialog (Q28DLG), for no reason found yet; and in
+    # the committed tree, whose System font is Wine's copy, the text statics'
+    # ink, which a local build with Windows 95's fonts holds.
+    set(q39odraw_skip
+        "\\|env2?\\|"
+        "\\|(lf_fill|lv_fill)\\|[0-9]+\\|([GD]\\|PAINT\\|m\\||R\\|PAINT\\|)")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q39odraw_skip "\\|ink\\|f=(simple|nowrap|sunken)\\|")
+    endif()
+    forever95_add_w95t_test(Q39ODRAW
+        "799f51f8b09d3b81528ec77962752923bc6fcdd8605b26c12ec92d4ae0160f66"
+        UNINDEX
+        REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
+                "w=0x00000278|l=0x00000000" "w=0x00002001|l=0x00000000"
+                "|l=0x00000278" "|l=0x00002001"
+        MASK "(\\|mi2?\\|t=[23]\\|id=[13]\\|)item=[0-9]+(\\|w=[0-9]+\\|h=[0-9]+\\|)data=0x[0-9A-F]+"
+             "\\1item=*\\2data=*"
+             "(\\|mi2?\\|t=3\\|id=3\\|item=-1\\|)w=[0-9]+" "\\1w=*"
+             "(\\|mi2?\\|t=2\\|id=2\\|item=[0-9]+\\|)w=[0-9]+" "\\1w=*"
+             "(\\|mi\\|t=1\\|id=0\\|item=(300|401)\\|)w=[0-9]+" "\\1w=*"
+             "(\\|di\\|t=[45]\\|id=[56]\\|)item=-?[0-9]+" "\\1item=*"
+        SKIP ${q39odraw_skip}
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # Fonts (Q35FONT): the faces and their sizes, the stock fonts, the
     # mapper's choices, widths, synthesized bold, italic, underline and
     # strike-out, alignment and ExtTextOutA (ADR-144, ADR-145). There is no
@@ -6058,6 +6098,45 @@ if(FOREVER95_GUI)
             "GUI_FRAME_READY: scene=combo"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=combo fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_COMBO_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    # A list box with several items selected, an owner-drawn list box, combo
+    # box, button and static, each drawn by the program, and the other kinds
+    # of static (ADR-151..153), in a memfb and on the 486, and on the screen
+    # GRUB set up.
+    forever95_build_pe_fixture(
+        NAME app_gui_owner_scene
+        SOURCE app_gui_owner_scene.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_owner_scene.def
+        PROFILE minimal
+        OUT_VARIABLE gui_owner_scene_fixture)
+    forever95_add_qemu_test(
+        NAME gui.owner_draw
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_owner_scene_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=owner_draw fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_OWNER_DRAW_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME gui.owner_draw_screendump
+        APP "${gui_owner_scene_fixture}"
+        SCREENDUMP "${FOREVER95_SCENE_OWNER_DRAW_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=owner_draw"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=owner_draw fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_OWNER_DRAW_SHA256}"
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")

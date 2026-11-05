@@ -203,6 +203,8 @@
 #define GUI_SCROLLBAR_SCREENDUMP_SUITE "gui.scrollbar_screendump"
 #define GUI_COMBO_SUITE "gui.combo"
 #define GUI_COMBO_SCREENDUMP_SUITE "gui.combo_screendump"
+#define GUI_OWNER_DRAW_SUITE "gui.owner_draw"
+#define GUI_OWNER_DRAW_SCREENDUMP_SUITE "gui.owner_draw_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
@@ -6312,6 +6314,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
 #define GUI_DIALOG_SCENE "dialog"
 #define GUI_SCROLLBAR_SCENE "scrollbar"
 #define GUI_COMBO_SCENE "combo"
+#define GUI_OWNER_DRAW_SCENE "owner_draw"
 
 static const char *frame_scene;
 static bool frame_captured;
@@ -7590,6 +7593,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_COMBO_SCENE, false);
     } else if (strcmp(name, GUI_COMBO_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_COMBO_SCENE, true);
+    } else if (strcmp(name, GUI_OWNER_DRAW_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_OWNER_DRAW_SCENE, false);
+    } else if (strcmp(name, GUI_OWNER_DRAW_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_OWNER_DRAW_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
