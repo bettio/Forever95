@@ -1,0 +1,8 @@
+# From the middle of the screen, 320,240, onto U11FORM's text box (its
+# window is at 150,155, the box 216x24 at 100,40 of its client), where a
+# middle click, which the box ignores, makes the form take a record there and
+# the pointer the I-beam; then out onto the bare desktop at 600,450, where it
+# is the arrow again. Two moves in a row would be one (gui_input_queue_push).
+move 40 -12
+click middle
+move 240 222

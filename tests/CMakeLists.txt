@@ -65,6 +65,7 @@ set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "77699d98b9cb76a25f9bed8602a034db827ba35bd
 set(FOREVER95_SCENE_MAXIMIZE_SHA256 "20c811e3408ae574313736fed2a3d30d75c67ce2903ced9980d6abea589003cc")
 set(FOREVER95_SCENE_RESTORE_SHA256 "91baf39d5eee86e70bd300a0d0798ab05a2c74de777e848f7cf18ce7b365c2d8")
 set(FOREVER95_SCENE_FORM_SHA256 "886dbb41c4794f2a9064a3d6b2bb24ed6085cb8c9cc8a4caf69488ff79164748")
+set(FOREVER95_SCENE_CURSOR_DESKTOP_SHA256 "fc33d4b3889945cb7e837a229fd9aabf93e1ad9c709c68154b6fb2c2029923dd")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
@@ -4282,6 +4283,36 @@ if(FOREVER95_GUI)
         APP "${FOREVER95_W95T_U11FORM_HAND}"
         INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/form_u11form.script"
         SCREENDUMP "${FOREVER95_SCENE_FORM_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=Forever95"
+            "GUI_FRAME_READY: scene=window"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    # The pointer over U11FORM's text box takes the I-beam, and out on the bare
+    # desktop it is the arrow again (ADR-150, PROVISIONAL: the desktop's arrow
+    # was never read back).
+    forever95_add_qemu_test(
+        NAME gui.cursor_desktop
+        SUITE gui.window
+        DIRECT
+        ALSO_CPU 486
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_desktop_u11form.script"
+        LABELS "gui;input"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=Forever95"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CURSOR_DESKTOP_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.cursor_desktop_screendump
+        SUITE gui.window_screendump
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_desktop_u11form.script"
+        SCREENDUMP "${FOREVER95_SCENE_CURSOR_DESKTOP_SHA256}"
         LABELS "gui;gfx;input"
         EXPECT
             "GUI: desktop multiboot-fb"
