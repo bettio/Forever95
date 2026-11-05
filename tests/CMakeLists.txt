@@ -7465,6 +7465,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_about_help_shown PASS"
             "CHECK: gui_about_prefix PASS"
             "CHECK: gui_about_widest PASS"
+            "CHECK: gui_about_save_prompt PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

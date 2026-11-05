@@ -587,6 +587,7 @@
 #define APP_GUI_ABOUT_HELP_SHOWN 0x0100
 #define APP_GUI_ABOUT_PREFIX 0x0200
 #define APP_GUI_ABOUT_WIDEST 0x0400
+#define APP_GUI_ABOUT_SAVE_PROMPT 0x0800
 
 /* gui.strings, one bit per check the USER32 strings program makes (NP1). */
 #define APP_USER_STRINGS_CHAR_STEPS 0x0001

@@ -294,11 +294,15 @@ static uint32_t create_child(const GuiCall *call, uint32_t box, const char *clas
  * pixel wider again, rounded up to units: that is what put Q21MBOX's "Out
  * of memory" buttons and box, and SHOTSU's "The operation stopped." box, a
  * unit right of where the box's own width centres them, while "Cannot start
- * Help." and "Do you want to save the changes?" stayed. The buttons go at
- * half of what is left, rounded left. The box's corner goes where a client
- * that wide would sit centred across the screen in units, which leaves its
- * frame three pixels right of the middle, and 5 units below where the same
- * rule puts it down the screen.
+ * Help." and "Do you want to save the changes?" stayed. That is only so
+ * while the text alone is wider than the buttons' row: a box as wide as its
+ * buttons is centred by its own width, even where its text ties with them
+ * (Windows 95 shot N12: Notepad's save prompt, three buttons; a rule that
+ * fits all thirteen boxes measured, where adding the pixel always fits
+ * twelve). The buttons go at half of what is left, rounded left. The
+ * box's corner goes where a client that wide would sit centred across the
+ * screen in units, which leaves its frame three pixels right of the middle,
+ * and 5 units below where the same rule puts it down the screen.
  */
 static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const char *text,
                            const char *caption, uint32_t type)
@@ -341,11 +345,9 @@ static uint32_t create_box(const GuiCall *call, MessageBoxState *state, const ch
     int32_t centred = text_x + text_wide + text_right;
     int32_t below = text_y + text_cy;
 
-    if (buttons + BOX_BUTTONS_SIDES > cx) {
+    if (buttons + BOX_BUTTONS_SIDES >= cx) {
         cx = buttons + BOX_BUTTONS_SIDES;
-    }
-    if (buttons + BOX_BUTTONS_SIDES > centred) {
-        centred = buttons + BOX_BUTTONS_SIDES;
+        centred = cx;
     }
     if (icon && BOX_MARGIN + BOX_ICON > below) {
         below = BOX_MARGIN + BOX_ICON;

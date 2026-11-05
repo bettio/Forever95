@@ -19,7 +19,8 @@
  * A message box shows its text's ampersands as they are, with no mnemonic
  * underlined, and a text too long for one line is broken at Windows 95's
  * widest line: the box made for the longest text SHOTSU showed has the very
- * rectangle Windows 95 gave it.
+ * rectangle Windows 95 gave it, and so has Notepad's save prompt, whose
+ * three buttons are as wide as its text.
  * With no help engine, WinHelpA closes and places its help quietly and
  * TRUE, and for a command that would show something puts up a box over the
  * caller instead, TRUE once it is answered. One
@@ -48,6 +49,7 @@ typedef struct
 #define MB_OK 0x0000U
 #define MB_OKCANCEL 0x0001U
 #define MB_YESNO 0x0004U
+#define MB_YESNOCANCEL 0x0003U
 #define IDCANCEL 2
 #define IDYES 6
 #define VK_RETURN 0x0D
@@ -62,6 +64,7 @@ typedef struct
 #define HELP_TIMER 2U
 #define PREFIX_TIMER 3U
 #define WIDEST_TIMER 4U
+#define SAVE_TIMER 5U
 #define WM_GETFONT 0x0031U
 #define HELP_QUIT 0x0002U
 #define HELP_CONTENTS 0x0003U
@@ -85,6 +88,11 @@ typedef struct
 #define WIDEST_TOP 205
 #define WIDEST_RIGHT 519
 #define WIDEST_BOTTOM 318
+/* Where Windows 95 put Notepad's save prompt (shot N12): 266 by 126. */
+#define SAVE_LEFT 191
+#define SAVE_TOP 198
+#define SAVE_RIGHT 457
+#define SAVE_BOTTOM 324
 
 typedef struct
 {
@@ -150,12 +158,16 @@ static const char widest_text[] =
 
 static const char ampersands[] = "&&&&";
 
+/* Notepad's own question before New drops changed text. */
+static const char save_text[] = "The text in the Untitled file has changed.\n\nDo you want to save the changes?";
+
 static volatile unsigned long long_text_height;
 static volatile unsigned long long_text_last_ink;
 static volatile int icon_drawn;
 static volatile int help_box_up;
 static volatile int ampersands_drawn;
 static volatile int widest_placed;
+static volatile int save_placed;
 
 /* The icon's middle is drawn and its corner shows the box through it. */
 static int icon_shown(void *box)
@@ -239,6 +251,14 @@ static int widest_box(void *box)
            rect.top == WIDEST_TOP && rect.right == WIDEST_RIGHT && rect.bottom == WIDEST_BOTTOM;
 }
 
+static int save_box(void *box)
+{
+    RECT rect;
+
+    return GetWindowRect(box, &rect) != 0 && rect.left == SAVE_LEFT && rect.top == SAVE_TOP &&
+           rect.right == SAVE_RIGHT && rect.bottom == SAVE_BOTTOM;
+}
+
 static void press(unsigned char vk, unsigned char scan)
 {
     keybd_event(vk, scan, 0, 0);
@@ -277,6 +297,13 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         KillTimer(hwnd, WIDEST_TIMER);
         widest_placed = widest_box(GetActiveWindow());
         press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
+    if (message == WM_TIMER && wparam == SAVE_TIMER) {
+        KillTimer(hwnd, SAVE_TIMER);
+        save_placed = save_box(GetActiveWindow());
+        press(VK_ESCAPE, SCAN_ESCAPE);
         return 0;
     }
 
@@ -349,6 +376,13 @@ void mainCRTStartup(void)
         SetTimer(window, WIDEST_TIMER, 10, 0);
         if (MessageBoxA(window, widest_text, "Box 5", MB_OK) == 1 && widest_placed) {
             bits |= APP_GUI_ABOUT_WIDEST;
+        }
+
+        SetTimer(window, SAVE_TIMER, 10, 0);
+        if (MessageBoxA(window, save_text, "Notepad", MB_YESNOCANCEL | MB_ICONEXCLAMATION) ==
+                IDCANCEL &&
+            save_placed) {
+            bits |= APP_GUI_ABOUT_SAVE_PROMPT;
         }
 
         if (WinHelpA(window, "FIXTURE.HLP", HELP_QUIT, 0) == 1 &&
