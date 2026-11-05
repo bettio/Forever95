@@ -9,3 +9,4 @@ GetPixel@12
 GetObjectA@12
 DeleteObject@4
 DeleteDC@4
+CreateSolidBrush@4

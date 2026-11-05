@@ -232,7 +232,9 @@ extern "C" {
     X(CreateIcon)                                                                                  \
     X(GetIconInfo)                                                                                 \
     X(DestroyIcon)                                                                                 \
-    X(DestroyCursor)
+    X(DestroyCursor)                                                                               \
+    X(DrawIcon)                                                                                    \
+    X(DrawIconEx)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -276,6 +278,10 @@ DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cP
 BOOL WINAPI u32_GetIconInfo(DWORD hIcon, ICONINFO *piconinfo);
 BOOL WINAPI u32_DestroyIcon(DWORD hIcon);
 BOOL WINAPI u32_DestroyCursor(DWORD hCursor);
+BOOL WINAPI u32_DrawIcon(DWORD hDC, LONG X, LONG Y, DWORD hIcon);
+BOOL WINAPI u32_DrawIconEx(DWORD hdc, LONG xLeft, LONG yTop, DWORD hIcon, LONG cxWidth,
+                           LONG cyWidth, DWORD istepIfAniCur, DWORD hbrFlickerFreeDraw,
+                           DWORD diFlags);
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName);
 BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg);
 DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName);

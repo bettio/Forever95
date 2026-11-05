@@ -16,3 +16,6 @@ DefWindowProcA@16
 GetClassLongA@8
 SetClassLongA@12
 GetDC@4
+DrawIcon@16
+DrawIconEx@36
+FillRect@12

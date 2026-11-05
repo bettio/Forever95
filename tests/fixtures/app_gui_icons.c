@@ -9,8 +9,8 @@
  *
  * Icons and cursors as a program uses them: the system's loaded and
  * described, its own made from bitmaps and from bits, copied at other sizes,
- * loaded at other sizes, destroyed, and given to window classes, which make
- * a small icon from an icon. It leaves an icon and its classes' small icons
+ * loaded at other sizes, destroyed, given to window classes, which make a
+ * small icon from an icon, and drawn. It leaves an icon and its classes' small icons
  * for its end to give back. One bit per rule that held, with the app_checks
  * signature (ADR-029).
  */
@@ -50,6 +50,14 @@ typedef struct
 
 typedef struct
 {
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
     int fIcon;
     unsigned long xHotspot;
     unsigned long yHotspot;
@@ -85,6 +93,13 @@ typedef struct
 #define COLOR_WINDOW 5
 #define OBM_CLOSE 32754
 #define WHITE 0x00FFFFFFUL
+#define GREEN 0x00008000UL
+#define RED 0x000000FFUL
+#define DI_MASK 1
+#define DI_IMAGE 2
+#define DI_NORMAL 3
+#define DI_COMPAT 4
+#define DI_DEFAULTSIZE 8
 
 #define IDI_APPLICATION ((const char *) 32512)
 #define IDI_WINLOGO ((const char *) 32517)
@@ -133,6 +148,12 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 __declspec(dllimport) int __stdcall GetObjectA(void *hgdiobj, int cbBuffer, void *lpvObject);
 __declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 __declspec(dllimport) int __stdcall DeleteDC(void *hdc);
+__declspec(dllimport) int __stdcall DrawIcon(void *hDC, int X, int Y, void *hIcon);
+__declspec(dllimport) int __stdcall DrawIconEx(void *hdc, int xLeft, int yTop, void *hIcon,
+                                               int cxWidth, int cyWidth, unsigned int istep,
+                                               void *hbrFlickerFreeDraw, unsigned int diFlags);
+__declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -474,6 +495,78 @@ static unsigned long check_class(void)
     return ok ? APP_GUI_ICONS_CLASS : 0;
 }
 
+static void green(void *dc, void *brush)
+{
+    RECT all = {0, 0, 48, 48};
+
+    CALL(FillRect(dc, &all, brush));
+}
+
+/*
+ * The made icon drawn on green: rows 0 to 7 clear, a white square at 4,4
+ * to 11,11 on black. A clear pixel shows its image XORed with the green.
+ */
+static unsigned long check_draw(void)
+{
+    void *canvas;
+    void *mono_canvas;
+    void *old;
+    void *brush;
+    void *red;
+    int normal;
+    int compat;
+    int drawicon;
+    int ok;
+
+    CALL(canvas = CreateCompatibleBitmap(screen, 48, 48));
+    CALL(brush = CreateSolidBrush(GREEN));
+    CALL(red = CreateSolidBrush(RED));
+    CALL(old = SelectObject(memory, canvas));
+
+    green(memory, brush);
+    CALL(normal = DrawIconEx(memory, 0, 0, made_icon, 0, 0, 0, 0, DI_NORMAL));
+    ok = normal && GetPixel(memory, 5, 5) == 0x00FF7FFFUL && GetPixel(memory, 0, 0) == GREEN &&
+         GetPixel(memory, 5, 10) == WHITE && GetPixel(memory, 0, 10) == 0 &&
+         GetPixel(memory, 40, 40) == GREEN;
+
+    green(memory, brush);
+    CALL(DrawIconEx(memory, 0, 0, made_icon, 0, 0, 0, 0, DI_MASK));
+    ok = ok && GetPixel(memory, 0, 0) == WHITE && GetPixel(memory, 0, 10) == 0;
+    green(memory, brush);
+    CALL(DrawIconEx(memory, 0, 0, made_icon, 0, 0, 0, 0, DI_IMAGE));
+    ok = ok && GetPixel(memory, 5, 5) == WHITE && GetPixel(memory, 0, 0) == 0;
+    green(memory, brush);
+    CALL(compat = DrawIconEx(memory, 0, 0, made_icon, 0, 0, 0, 0, DI_COMPAT));
+    ok = ok && !compat && GetPixel(memory, 0, 10) == GREEN;
+
+    /* Halved: each pixel the last of its group, rows counted from the bottom. */
+    green(memory, brush);
+    CALL(DrawIconEx(memory, 0, 0, made_icon, 16, 16, 0, 0, DI_NORMAL));
+    ok = ok && GetPixel(memory, 2, 2) == 0x00FF7FFFUL && GetPixel(memory, 2, 6) == 0 &&
+         GetPixel(memory, 20, 20) == GREEN;
+
+    green(memory, brush);
+    CALL(DrawIconEx(memory, 0, 0, made_icon, 0, 0, 0, red, DI_NORMAL));
+    ok = ok && GetPixel(memory, 0, 0) == RED && GetPixel(memory, 5, 10) == WHITE;
+
+    green(memory, brush);
+    CALL(drawicon = DrawIcon(memory, 0, 0, LoadIconA(0, IDI_APPLICATION)));
+    ok = ok && drawicon && GetPixel(memory, 40, 40) == GREEN;
+
+    CALL(mono_canvas = CreateBitmap(48, 48, 1, 1, 0));
+    CALL(SelectObject(memory, mono_canvas));
+    CALL(DrawIconEx(memory, 0, 0, made_icon, 0, 0, 0, 0, DI_NORMAL));
+    ok = ok && GetPixel(memory, 5, 5) == WHITE && GetPixel(memory, 0, 10) == 0;
+
+    CALL(SelectObject(memory, old));
+    CALL(DeleteObject(canvas));
+    CALL(DeleteObject(mono_canvas));
+    CALL(DeleteObject(brush));
+    CALL(DeleteObject(red));
+
+    return ok ? APP_GUI_ICONS_DRAW : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long bits = 0;
@@ -488,6 +581,7 @@ void mainCRTStartup(void)
     bits |= check_load();
     bits |= check_destroy();
     bits |= check_class();
+    bits |= check_draw();
     /* made_icon and the classes' small icons are left for the end of the process. */
     CALL(DeleteDC(memory));
     if (stack_balanced) {

@@ -6149,13 +6149,10 @@ static const StatusCheck gui_font_checks[] = {
 #define GUI_FONT_CHECKS_LEN (sizeof(gui_font_checks) / sizeof(gui_font_checks[0]))
 
 static const StatusCheck gui_icon_checks[] = {
-    {"icons_system", APP_GUI_ICONS_SYSTEM},
-    {"icons_create", APP_GUI_ICONS_CREATE},
-    {"icons_copy", APP_GUI_ICONS_COPY},
-    {"icons_load", APP_GUI_ICONS_LOAD},
-    {"icons_destroy", APP_GUI_ICONS_DESTROY},
-    {"icons_class", APP_GUI_ICONS_CLASS},
-    {"icons_stack_balance", APP_GUI_ICONS_STACK_BALANCE},
+    {"icons_system", APP_GUI_ICONS_SYSTEM},   {"icons_create", APP_GUI_ICONS_CREATE},
+    {"icons_copy", APP_GUI_ICONS_COPY},       {"icons_load", APP_GUI_ICONS_LOAD},
+    {"icons_destroy", APP_GUI_ICONS_DESTROY}, {"icons_class", APP_GUI_ICONS_CLASS},
+    {"icons_draw", APP_GUI_ICONS_DRAW},       {"icons_stack_balance", APP_GUI_ICONS_STACK_BALANCE},
 };
 
 #define GUI_ICON_CHECKS_LEN (sizeof(gui_icon_checks) / sizeof(gui_icon_checks[0]))

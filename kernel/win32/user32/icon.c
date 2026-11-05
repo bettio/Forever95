@@ -976,3 +976,110 @@ void user32_icon_forget(uint32_t icon)
 {
     icon_destroy(icon);
 }
+
+#define DI_MASK 0x0001U
+#define DI_IMAGE 0x0002U
+#define DI_NORMAL 0x0003U
+#define DI_DEFAULTSIZE 0x0008U
+
+/* Whether a DC draws into a monochrome bitmap, which keeps every result black or white. */
+static bool mono_destination(const GuiDc *dc)
+{
+    GuiGdiObject object;
+
+    return dc->memory && gui_gdi_find(&user32_desktop()->gdi, dc->bitmap, &object) &&
+           object.kind == GuiGdiBitmap && object.bitmap.bits * object.bitmap.planes == 1U;
+}
+
+/*
+ * DrawIconEx (Q37ICON draw): the mask ANDed and the image XORed, or either
+ * alone copied (DI_MASK, DI_IMAGE), nothing for neither; at the picture's
+ * own size for 0, SM_CXICON's with DI_DEFAULTSIZE, stretched to any other.
+ * A flicker-free brush fills the icon's box first, as drawing it offscreen
+ * and copying it does. FALSE when nothing is drawn (PROVISIONAL, Wine's: the
+ * probe did not read the answer).
+ */
+static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon, LONG cx, LONG cy,
+                      DWORD brush, DWORD flags)
+{
+    GuiDc *dc = gdi32_own_dc(call, hdc);
+    const GfxIconImage *image = user32_icon_image(icon);
+    GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
+    GuiRegion visible;
+    User32Parts parts;
+    const GuiRegion *part;
+    GfxBrush ground;
+    bool grounded = brush != 0 && dc != NULL && gdi32_brush(dc, brush, &ground);
+
+    if (dc == NULL || image == NULL || (flags & DI_NORMAL) == 0 || cx < 0 || cy < 0) {
+        return FALSE;
+    }
+
+    uint32_t width = (uint32_t) cx;
+    uint32_t height = (uint32_t) cy;
+
+    if (width == 0) {
+        width = (flags & DI_DEFAULTSIZE) != 0 ? (uint32_t) gui_metric(GUI_SM_CXICON) : image->width;
+    }
+    if (height == 0) {
+        height =
+            (flags & DI_DEFAULTSIZE) != 0 ? (uint32_t) gui_metric(GUI_SM_CYICON) : image->height;
+    }
+    if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
+        return TRUE;
+    }
+
+    int32_t left = gui_dc_screen_x(dc, x);
+    int32_t top = gui_dc_screen_y(dc, y);
+    bool mono = mono_destination(dc);
+    uint32_t parts_drawn = (flags & DI_MASK) != 0 ? GFX_ICON_DRAW_MASK : 0U;
+
+    if ((flags & DI_IMAGE) != 0) {
+        parts_drawn |= GFX_ICON_DRAW_IMAGE;
+    }
+    user32_dc_begin(dc, &visible);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t index = 0; index < part->count; index++) {
+            RECT piece = part->rects[index];
+            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+
+            gfx_icon_draw(surface, &limit, left, top, width, height, image, parts_drawn,
+                          grounded ? &ground : NULL, mono);
+        }
+    }
+    user32_dc_end(dc, &visible);
+
+    return TRUE;
+}
+
+BOOL WINAPI u32_DrawIconEx(DWORD hdc, LONG xLeft, LONG yTop, DWORD hIcon, LONG cxWidth,
+                           LONG cyWidth, DWORD istepIfAniCur, DWORD hbrFlickerFreeDraw,
+                           DWORD diFlags)
+{
+    GuiCall call;
+
+    (void) istepIfAniCur;
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    BOOL drawn =
+        draw_icon(&call, hdc, xLeft, yTop, hIcon, cxWidth, cyWidth, hbrFlickerFreeDraw, diFlags);
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+/* At SM_CXICON's size, with its top left at x, y (Q37ICON drawicon: the 32x32 area). */
+BOOL WINAPI u32_DrawIcon(DWORD hDC, LONG X, LONG Y, DWORD hIcon)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    BOOL drawn = draw_icon(&call, hDC, X, Y, hIcon, 0, 0, 0, DI_NORMAL | DI_DEFAULTSIZE);
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}

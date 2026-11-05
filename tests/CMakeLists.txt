@@ -6770,6 +6770,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: icons_load PASS"
             "CHECK: icons_destroy PASS"
             "CHECK: icons_class PASS"
+            "CHECK: icons_draw PASS"
             "CHECK: icons_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
