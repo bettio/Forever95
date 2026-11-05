@@ -69,21 +69,31 @@ RECT gui_frame_client(uint32_t style, RECT window)
     return client;
 }
 
+static RECT inset(RECT rect, int32_t by)
+{
+    rect.left += by;
+    rect.top += by;
+    rect.right -= by;
+    rect.bottom -= by;
+    if (rect.right < rect.left) {
+        rect.right = rect.left;
+    }
+    if (rect.bottom < rect.top) {
+        rect.bottom = rect.top;
+    }
+
+    return rect;
+}
+
 RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window)
 {
     RECT client = gui_frame_client(style, window);
 
+    if ((ex_style & WS_EX_STATICEDGE) != 0) {
+        client = inset(client, GUI_FRAME_STATIC_EDGE);
+    }
     if ((ex_style & WS_EX_CLIENTEDGE) != 0) {
-        client.left += GUI_FRAME_CLIENT_EDGE;
-        client.top += GUI_FRAME_CLIENT_EDGE;
-        client.right -= GUI_FRAME_CLIENT_EDGE;
-        client.bottom -= GUI_FRAME_CLIENT_EDGE;
-        if (client.right < client.left) {
-            client.right = client.left;
-        }
-        if (client.bottom < client.top) {
-            client.bottom = client.top;
-        }
+        client = inset(client, GUI_FRAME_CLIENT_EDGE);
     }
 
     return client;

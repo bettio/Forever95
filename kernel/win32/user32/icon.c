@@ -1,7 +1,11 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1993 David W. Metcalfe (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 #include "user32.h"
@@ -337,8 +341,8 @@ static void default_size(IconRequest *request, uint32_t flags)
  * handle at the size it has, a copy of the caller's at any other. A shared
  * load answers the object the same load made before (Q37ICON shared).
  */
-static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *name,
-                          const IconRequest *asked, uint32_t flags, bool *created_out)
+static uint32_t load_icon_named(const GuiCall *call, uint32_t instance, const PeResourceName *name,
+                                const IconRequest *asked, uint32_t flags, bool *created_out)
 {
     IconRequest request = *asked;
     uint32_t pid = call->context.pid;
@@ -355,10 +359,9 @@ static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *na
     key.mono = request.mono;
 
     if (instance == 0) {
-        uint32_t id = (uint32_t) (uintptr_t) name;
-        uint32_t system = (id & 0xFFFF0000U) != 0
-                              ? 0
-                              : (request.cursor ? gui_cursor_system(id) : gui_icon_system(id));
+        uint32_t id = name->id;
+        uint32_t system =
+            !name->by_id ? 0 : (request.cursor ? gui_cursor_system(id) : gui_icon_system(id));
         const GfxIconImage *image = user32_icon_image(system);
 
         if (system == 0 || image == NULL) {
@@ -382,7 +385,7 @@ static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *na
     } else {
         PeResourceData group;
 
-        if (!user32_resource_find(
+        if (!user32_resource_find_named(
                 instance, request.cursor ? PE_RESOURCE_GROUP_CURSOR : PE_RESOURCE_GROUP_ICON, name,
                 &group)) {
             return 0;
@@ -412,6 +415,21 @@ static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *na
     return icon->handle;
 }
 
+/* The same, for a name a program passed: a system one only by number. */
+static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *name,
+                          const IconRequest *asked, uint32_t flags, bool *created_out)
+{
+    uint32_t id = (uint32_t) (uintptr_t) name;
+    PeResourceName resource = pe_resource_id((uint16_t) id);
+
+    *created_out = false;
+    if (instance == 0 ? (id & 0xFFFF0000U) != 0 : !user32_resource_name(name, &resource)) {
+        return 0;
+    }
+
+    return load_icon_named(call, instance, &resource, asked, flags, created_out);
+}
+
 /*
  * A bitmap resource as LoadImageA makes one: LoadBitmapA's, then with
  * LR_LOADMAP3DCOLORS the three greys of a DIB with a colour table made the
@@ -421,17 +439,16 @@ static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *na
  * A colour is mapped wherever it is, not only where its index is
  * (PROVISIONAL: they differ only when two entries share a colour).
  */
-static uint32_t load_bitmap(const GuiCall *call, uint32_t instance, const char *name,
-                            uint32_t flags)
+static uint32_t load_bitmap_named(const GuiCall *call, uint32_t instance,
+                                  const PeResourceName *name, uint32_t flags)
 {
-    uint32_t id = (uint32_t) (uintptr_t) name;
     PeResourceData data;
     uint8_t header[DIB_HEADER_BYTES];
 
     if (instance == 0) {
-        return (id & 0xFFFF0000U) == 0 ? user32_system_bitmap(call->context.pid, id) : 0;
+        return name->by_id ? user32_system_bitmap(call->context.pid, name->id) : 0;
     }
-    if (!user32_resource_find(instance, PE_RESOURCE_BITMAP, name, &data)) {
+    if (!user32_resource_find_named(instance, PE_RESOURCE_BITMAP, name, &data)) {
         return 0;
     }
 
@@ -472,6 +489,57 @@ static uint32_t load_bitmap(const GuiCall *call, uint32_t instance, const char *
     user32_bitmap_settle(bitmap, gfx_surface_bounds(&surface));
 
     return bitmap;
+}
+
+static uint32_t load_bitmap(const GuiCall *call, uint32_t instance, const char *name,
+                            uint32_t flags)
+{
+    uint32_t id = (uint32_t) (uintptr_t) name;
+    PeResourceName resource = pe_resource_id((uint16_t) id);
+
+    if (instance == 0 ? (id & 0xFFFF0000U) != 0 : !user32_resource_name(name, &resource)) {
+        return 0;
+    }
+
+    return load_bitmap_named(call, instance, &resource, flags);
+}
+
+/*
+ * A static control's icon, named by its text: one of its module's icons as
+ * LoadIconA finds it, or else a cursor, or else the system's (PROVISIONAL:
+ * Wine's order; Q39ODRAW measured only the module's icon).
+ *
+ * From Wine's STATIC_LoadIconA (user32/static.c), changed November 2026.
+ */
+uint32_t user32_static_icon(const GuiCall *call, uint32_t instance, const char *text)
+{
+    PeResourceName name = pe_resource_named(text);
+    IconRequest icon = {false, 0, 0, false};
+    IconRequest cursor = {true, 0, 0, false};
+    uint32_t handle = 0;
+    bool created;
+
+    if (instance != 0) {
+        handle =
+            load_icon_named(call, instance, &name, &icon, LR_SHARED | LR_DEFAULTSIZE, &created);
+    }
+    if (handle == 0 && instance != 0) {
+        handle =
+            load_icon_named(call, instance, &name, &cursor, LR_SHARED | LR_DEFAULTSIZE, &created);
+    }
+    if (handle == 0) {
+        handle = load_icon_named(call, 0, &name, &icon, LR_SHARED | LR_DEFAULTSIZE, &created);
+    }
+
+    return handle;
+}
+
+/* A static control's bitmap, named by its text, as LoadBitmapA finds it in its module. */
+uint32_t user32_static_bitmap(const GuiCall *call, uint32_t instance, const char *text)
+{
+    PeResourceName name = pe_resource_named(text);
+
+    return instance != 0 ? load_bitmap_named(call, instance, &name, 0) : 0;
 }
 
 /*

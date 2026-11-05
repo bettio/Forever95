@@ -101,8 +101,15 @@ RECT gui_frame_client(uint32_t style, RECT window);
  */
 #define GUI_FRAME_CLIENT_EDGE 2
 
+/*
+ * WS_EX_STATICEDGE: a sunken line inside the frame, outside a client edge,
+ * shadow grey above and left and white below and right, as a static control
+ * made with SS_SUNKEN shows it (Q39ODRAW kinds: 156 pixels round 50x30).
+ */
+#define GUI_FRAME_STATIC_EDGE 1
+
 /**
- * @brief The client rectangle, with the extended style's client edge too
+ * @brief The client rectangle, with the extended style's edges too
  */
 RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window);
 

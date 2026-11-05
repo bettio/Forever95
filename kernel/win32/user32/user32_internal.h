@@ -1169,6 +1169,14 @@ const GfxIconImage *user32_caption_icon(const GuiWindow *window);
 void user32_icon_forget(uint32_t icon);
 void user32_icons_release(uint32_t pid);
 
+/*
+ * A static control's picture, named by its text ("Q39I", or "#123" for a
+ * number), from the module at @p instance: an icon as LoadIconA loads it, a
+ * bitmap as LoadBitmapA does; 0 when there is none.
+ */
+uint32_t user32_static_icon(const GuiCall *call, uint32_t instance, const char *text);
+uint32_t user32_static_bitmap(const GuiCall *call, uint32_t instance, const char *text);
+
 /* A key press's character posted, as TranslateMessage does; false for anything but a key. */
 bool user32_translate(const GuiCall *call, const MSG *message);
 
@@ -1318,6 +1326,10 @@ bool user32_resource_name(const char *pointer, PeResourceName *name_out);
 /* Where a resource of the module at @p instance lies. */
 bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
                           PeResourceData *data_out);
+
+/* The same, for a name already copied in. */
+bool user32_resource_find_named(uint32_t instance, uint16_t type, const PeResourceName *name,
+                                PeResourceData *data_out);
 
 /*
  * A resource's bytes, copied into a buffer that the next call reuses, or

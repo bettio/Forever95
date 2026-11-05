@@ -125,6 +125,12 @@ bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
     return user32_resource_name(name, &resource) && find_named(instance, type, &resource, data_out);
 }
 
+bool user32_resource_find_named(uint32_t instance, uint16_t type, const PeResourceName *name,
+                                PeResourceData *data_out)
+{
+    return find_named(instance, type, name, data_out);
+}
+
 const uint8_t *user32_resource_bytes_named(uint32_t instance, uint16_t type,
                                            const PeResourceName *name, PeResourceData *data_out)
 {

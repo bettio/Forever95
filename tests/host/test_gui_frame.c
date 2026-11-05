@@ -384,6 +384,25 @@ static void test_modal_frame(void)
                     gui_frame_hit_test(style, 0, window, client, 8, 10), HTSYSMENU);
 }
 
+/*
+ * A static edge is one pixel inside the frame and outside a client edge, a
+ * sunken line all round (Q39ODRAW kinds: SS_SUNKEN's 156 pixels round 50x30).
+ */
+static void test_static_edge(void)
+{
+    RECT window = {10, 20, 60, 50};
+    RECT client = gui_frame_client_ex(WS_CHILD, WS_EX_STATICEDGE, window);
+    RECT both = gui_frame_client_ex(WS_CHILD, WS_EX_STATICEDGE | WS_EX_CLIENTEDGE, window);
+    RECT bordered = gui_frame_client_ex(WS_CHILD | WS_BORDER, WS_EX_STATICEDGE, window);
+
+    host_expect("a static edge takes a pixel all round",
+                client.left == 11 && client.top == 21 && client.right == 59 && client.bottom == 49);
+    host_expect("a client edge goes inside it",
+                both.left == 13 && both.top == 23 && both.right == 57 && both.bottom == 47);
+    host_expect("a border goes outside it", bordered.left == 12 && bordered.top == 22 &&
+                                                bordered.right == 58 && bordered.bottom == 48);
+}
+
 void test_gui_frame(void)
 {
     char *trace = load_trace();
@@ -395,4 +414,5 @@ void test_gui_frame(void)
     }
     test_no_system_menu();
     test_modal_frame();
+    test_static_edge();
 }

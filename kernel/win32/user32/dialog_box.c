@@ -131,6 +131,16 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
 
         uint32_t style = control.style;
         uint32_t ex_style = control.ex_style | WS_EX_NOPARENTNOTIFY;
+        char title[LIBK_DEC32_SIZE + 1] = "#";
+
+        /*
+         * A control named by number keeps it as "#n", by which a static's
+         * picture is found (an SS_ICON written ICON 123; PROVISIONAL: Windows
+         * 95 hands the control the number itself).
+         */
+        if (control.title.by_id) {
+            libk_u32_to_dec(control.title.id, &title[1]);
+        }
 
         if (three_d && (style & WS_BORDER) != 0) {
             style &= ~WS_BORDER;
@@ -150,7 +160,7 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
             /* An extended template's id past 16 bits is cut to them (Q31DLGX, ex_create). */
             .menu = control.id & 0xFFFFU,
             .instance = instance,
-            .name = control.title.by_id ? "" : control.title.text,
+            .name = control.title.by_id ? title : control.title.text,
             .class_name = class_name,
         };
 

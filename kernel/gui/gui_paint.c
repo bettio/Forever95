@@ -358,6 +358,12 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
         gfx_frame_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
 
+    /* A static edge is a sunken line: shadow grey above and left, white below and right. */
+    if ((window->ex_style & WS_EX_STATICEDGE) != 0) {
+        edge_in(surface, &limit, to_gfx(client), GUI_BDR_SUNKENOUTER, 0);
+        client = gui_frame_client_ex(window->style, WS_EX_STATICEDGE, window->window);
+    }
+
     /*
      * A client edge is sunken: shadow grey above and left, white below and
      * right, and inside it black and light grey (Q16EDIT).

@@ -1,11 +1,17 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1993 David W. Metcalfe (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 #include "user32.h"
 
+#include "bitmap.h"
+#include "gui_edge.h"
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
@@ -78,7 +84,9 @@
 #define BS_3STATE 0x00000005U
 #define BS_AUTO3STATE 0x00000006U
 #define BS_GROUPBOX 0x00000007U
+#define BS_USERBUTTON 0x00000008U
 #define BS_AUTORADIOBUTTON 0x00000009U
+#define BS_OWNERDRAW 0x0000000BU
 
 #define WS_GROUP 0x00020000U
 #define WS_TABSTOP 0x00010000U
@@ -94,9 +102,38 @@
 #define STATIC_TYPE_MASK 0x0000001FU
 #define SS_CENTER 0x00000001U
 #define SS_RIGHT 0x00000002U
+#define SS_ICON 0x00000003U
+#define SS_BLACKRECT 0x00000004U
+#define SS_GRAYRECT 0x00000005U
+#define SS_WHITERECT 0x00000006U
+#define SS_BLACKFRAME 0x00000007U
+#define SS_GRAYFRAME 0x00000008U
+#define SS_WHITEFRAME 0x00000009U
 #define SS_SIMPLE 0x0000000BU
 #define SS_LEFTNOWORDWRAP 0x0000000CU
+#define SS_OWNERDRAW 0x0000000DU
+#define SS_BITMAP 0x0000000EU
+#define SS_ETCHEDHORZ 0x00000010U
+#define SS_ETCHEDVERT 0x00000011U
+#define SS_ETCHEDFRAME 0x00000012U
 #define SS_NOPREFIX 0x00000080U
+#define SS_CENTERIMAGE 0x00000200U
+#define SS_SUNKEN 0x00001000U
+
+/* A static's picture, which it keeps in its control state. */
+#define STM_SETICON 0x0170U
+#define STM_GETICON 0x0171U
+#define STM_SETIMAGE 0x0172U
+#define STM_GETIMAGE 0x0173U
+#define IMAGE_BITMAP 0U
+#define IMAGE_ICON 1U
+#define IMAGE_CURSOR 2U
+
+/* An etched line is two pixels thick (Q39ODRAW kind). */
+#define ETCHED_LINE 2
+
+/* SRCCOPY, as its ternary operation's index. */
+#define ROP_SRCCOPY 0xCCU
 
 #define DT_CENTER 0x00000001U
 #define DT_RIGHT 0x00000002U
@@ -224,15 +261,195 @@ static uint32_t static_format(uint32_t style)
     return (style & SS_NOPREFIX) != 0 ? format | DT_NOPREFIX : format;
 }
 
+static uint32_t static_kind(const GuiWindow *window)
+{
+    return window->style & STATIC_TYPE_MASK;
+}
+
+static RECT client_box(const GuiWindow *window)
+{
+    RECT box = {0, 0, window->client.right - window->client.left,
+                window->client.bottom - window->client.top};
+
+    return box;
+}
+
 /*
- * A static control fills itself with the brush its parent answers
- * WM_CTLCOLORSTATIC with and writes its text as DrawTextA writes it in its
- * font, from its top: at the left, in the middle or at the right as
- * SS_LEFT, SS_CENTER or SS_RIGHT say, broken at words to its width, its
- * mnemonic underlined in place of the '&' unless SS_NOPREFIX says it has
- * none (the Find box's "Fi&nd what:"), in the colours the parent chose, all
- * over its rectangle, with no border (Q10CHILD). The other kinds of static
- * are drawn as text too (PROVISIONAL).
+ * An owner-drawn static asks its parent to draw all of it, its client whole
+ * and its item 0, after the colour question (Q39ODRAW show and so_redraw:
+ * WM_CTLCOLORSTATIC, then WM_DRAWITEM with ODT_STATIC and ODA_DRAWENTIRE).
+ */
+static void draw_owner_static(const GuiCall *call, const GuiWindow *window, uint32_t hdc)
+{
+    DRAWITEMSTRUCT item = {ODT_STATIC,
+                           window->id,
+                           0,
+                           ODA_DRAWENTIRE,
+                           (window->style & WS_DISABLED) != 0 ? ODS_DISABLED : 0U,
+                           window->hwnd,
+                           hdc,
+                           client_box(window),
+                           0};
+
+    user32_draw_item(call, window->parent, &item);
+}
+
+/* A bitmap's picture copied to the screen with its top left at x, y. */
+static void draw_picture(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
+                         const GfxSurface *picture, bool mono, const GuiDc *dc)
+{
+    GfxSource source = {picture, mono, dc->text_color, dc->background_color, 0};
+    GfxRect rect = gfx_rect(x, y, x + (int32_t) picture->width, y + (int32_t) picture->height);
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT piece = visible->rects[index];
+        GfxBlt one = {.destination = surface,
+                      .rect = rect,
+                      .clip = gfx_rect(piece.left, piece.top, piece.right, piece.bottom),
+                      .source = &source,
+                      .source_dx = -x,
+                      .source_dy = -y,
+                      .rop = ROP_SRCCOPY};
+
+        gfx_blt(&one);
+    }
+}
+
+static bool bitmap_is_mono(uint32_t bitmap)
+{
+    GuiGdiObject object;
+
+    return gui_gdi_find(&user32_desktop()->gdi, bitmap, &object) && object.kind == GuiGdiBitmap &&
+           object.bitmap.bits * object.bitmap.planes == 1U;
+}
+
+/*
+ * A bitmap static copies its bitmap to its top left. Centred, it first fills
+ * itself with the colour of the bitmap's top left pixel (Q39ODRAW bmpctr: all
+ * 50x30 but the bitmap's own eight grey pixels differ from the face, which
+ * leaves which pixel PROVISIONAL: the bitmap's corners are neither grey).
+ */
+static void draw_static_bitmap(GfxSurface *surface, const GuiRegion *visible,
+                               const GuiWindow *window, const GuiDc *dc)
+{
+    GfxSurface picture;
+    uint32_t bitmap = window->control_state;
+    bool mono = bitmap_is_mono(bitmap);
+    int32_t x = window->client.left;
+    int32_t y = window->client.top;
+
+    if (bitmap == 0) {
+        return;
+    }
+    user32_bitmap_pull(bitmap);
+    if (!user32_bitmap_surface(bitmap, &picture)) {
+        return;
+    }
+    if ((window->style & SS_CENTERIMAGE) != 0) {
+        GfxColor corner = gfx_surface_read(&picture, 0, 0);
+
+        if (mono) {
+            corner = gfx_mono_is_white(corner) ? dc->background_color : dc->text_color;
+        }
+        gui_paint_fill(surface, visible, window->client, corner);
+        x += (window->client.right - window->client.left) / 2 - (int32_t) picture.width / 2;
+        y += (window->client.bottom - window->client.top) / 2 - (int32_t) picture.height / 2;
+    }
+    draw_picture(surface, visible, x, y, &picture, mono, dc);
+}
+
+/*
+ * An icon static fills itself with its brush and draws its icon at its top
+ * left, or in its middle with SS_CENTERIMAGE (Q39ODRAW icon: 32x32, all but
+ * the icon's own grey pixels drawn).
+ */
+static void draw_static_icon(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                             GfxColor fill)
+{
+    const GfxIconImage *image =
+        window->control_state != 0 ? user32_icon_image(window->control_state) : NULL;
+    int32_t x = window->client.left;
+    int32_t y = window->client.top;
+
+    gui_paint_fill(surface, visible, window->client, fill);
+    if (image == NULL) {
+        return;
+    }
+    if ((window->style & SS_CENTERIMAGE) != 0) {
+        x += (window->client.right - window->client.left) / 2 - (int32_t) image->width / 2;
+        y += (window->client.bottom - window->client.top) / 2 - (int32_t) image->height / 2;
+    }
+    gui_paint_icon(surface, visible, x, y, image);
+}
+
+/*
+ * The rectangles and frames are the 3D colours: black the dark shadow, grey
+ * the shadow, white the highlight (Q39ODRAW px: blkframe's outline is black;
+ * PROVISIONAL for grey and white, which the probe saw only as not the face).
+ * A frame is a line round its client, which it leaves as it was inside.
+ */
+static GfxColor static_shade(uint32_t kind)
+{
+    switch (kind) {
+    case SS_BLACKRECT:
+    case SS_BLACKFRAME:
+        return gui_system_color(GUI_COLOR_3DDKSHADOW);
+    case SS_GRAYRECT:
+    case SS_GRAYFRAME:
+        return gui_system_color(GUI_COLOR_BTNSHADOW);
+    default:
+        return gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
+    }
+}
+
+/*
+ * The etched kinds are DrawEdge's EDGE_ETCHED: along the top and bottom of a
+ * line across, the left and right of a line down, all round a frame
+ * (Q39ODRAW px: etchf's two rings, shadow then highlight; the lines only seen
+ * as not the face, PROVISIONAL).
+ */
+static void draw_etched(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                        uint32_t kind)
+{
+    uint32_t sides = kind == SS_ETCHEDHORZ   ? GUI_BF_TOP | GUI_BF_BOTTOM
+                     : kind == SS_ETCHEDVERT ? GUI_BF_LEFT | GUI_BF_RIGHT
+                                             : GUI_BF_RECT;
+
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT piece = visible->rects[index];
+        GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+        RECT rect = window->client;
+
+        (void) gui_edge_draw(surface, &limit, &rect, GUI_BDR_SUNKENOUTER | GUI_BDR_RAISEDINNER,
+                             sides);
+    }
+}
+
+static void draw_frame(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
+                       GfxColor color)
+{
+    for (uint32_t index = 0; index < visible->count; index++) {
+        RECT piece = visible->rects[index];
+        GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+
+        gfx_frame_rect(surface, &limit,
+                       gfx_rect(window->client.left, window->client.top, window->client.right,
+                                window->client.bottom),
+                       color);
+    }
+}
+
+/*
+ * A static control asks its parent for colours with WM_CTLCOLORSTATIC,
+ * whatever its kind (Q39ODRAW kinds: fifteen kinds, fifteen questions). A
+ * text static fills itself with the brush answered and writes its text as
+ * DrawTextA writes it in its font, from its top: at the left, in the middle
+ * or at the right as SS_LEFT, SS_CENTER or SS_RIGHT say, broken at words to
+ * its width, its mnemonic underlined in place of the '&' unless SS_NOPREFIX
+ * says it has none (the Find box's "Fi&nd what:"), in the colours the parent
+ * chose, all over its rectangle, with no border (Q10CHILD). The other kinds
+ * draw their pictures, rectangles, frames and lines; an owner-drawn one has
+ * its parent draw it.
  */
 static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 {
@@ -245,6 +462,11 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     }
 
     window = user32_window(hwnd);
+    if (window != NULL && static_kind(window) == SS_OWNERDRAW) {
+        draw_owner_static(call, window, hdc);
+        return;
+    }
+
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
 
@@ -254,6 +476,7 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
     GfxColor fill;
     GuiRegion visible;
+    uint32_t kind = static_kind(window);
 
     if (!user32_brush_color(brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
@@ -261,16 +484,42 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, fill);
+    switch (kind) {
+    case SS_ICON:
+        draw_static_icon(surface, &visible, window, fill);
+        break;
+    case SS_BITMAP:
+        draw_static_bitmap(surface, &visible, window, dc);
+        break;
+    case SS_BLACKRECT:
+    case SS_GRAYRECT:
+    case SS_WHITERECT:
+        gui_paint_fill(surface, &visible, window->client, static_shade(kind));
+        break;
+    case SS_BLACKFRAME:
+    case SS_GRAYFRAME:
+    case SS_WHITEFRAME:
+        draw_frame(surface, &visible, window, static_shade(kind));
+        break;
+    case SS_ETCHEDHORZ:
+    case SS_ETCHEDVERT:
+    case SS_ETCHEDFRAME:
+        draw_etched(surface, &visible, window, kind);
+        break;
+    default: {
+        const char *text = user32_message_box_text(hwnd);
+        GfxFace face = user32_window_face(window);
 
-    const char *text = user32_message_box_text(hwnd);
-    GfxFace face = user32_window_face(window);
-
-    if (text == NULL) {
-        text = window->title;
+        if (text == NULL) {
+            text = window->title;
+        }
+        gui_paint_fill(surface, &visible, window->client, fill);
+        user32_draw_text_face(surface, &visible, &face, window->client, text,
+                              (uint32_t) strlen(text), static_format(window->style),
+                              dc->text_color);
+        break;
     }
-    user32_draw_text_face(surface, &visible, &face, window->client, text, (uint32_t) strlen(text),
-                          static_format(window->style), dc->text_color);
+    }
     user32_draw_end();
 }
 
@@ -287,6 +536,18 @@ static bool is_radio(uint32_t type)
 static bool is_three_state(uint32_t type)
 {
     return type == BS_3STATE || type == BS_AUTO3STATE;
+}
+
+/*
+ * An owner-drawn button tells its parent of a double click and does nothing
+ * else (Q39ODRAW bo_dbl: BN_DOUBLECLICKED, nothing drawn, no click at the
+ * release); so do a radio button and a user button (PROVISIONAL: Windows
+ * NT's rule). Every other kind takes it as the press it also is, so two
+ * quick clicks are two.
+ */
+static bool tells_double_click(uint32_t type)
+{
+    return is_radio(type) || type == BS_OWNERDRAW || type == BS_USERBUTTON;
 }
 
 static bool is_check(uint32_t type)
@@ -393,13 +654,89 @@ static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 }
 
 /*
- * A button asks its parent for colours as every control does, then draws
- * itself in the system's, as Windows 95's push buttons ignore the brush.
+ * An owner-drawn button asks for colours, then has its parent draw it: all
+ * of it for a paint, its focus for a change of focus, its being pushed in or
+ * let out for a change of state, with the state it has now (Q39ODRAW
+ * bo_press: ODA_FOCUS with ODS_FOCUS, then ODA_SELECT with ODS_SELECTED too;
+ * bo_release: ODA_SELECT with ODS_FOCUS).
  */
-static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+static void draw_owner_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action)
 {
     const GuiWindow *window = user32_window(hwnd);
 
+    user32_dc_select_window_font(hdc, window);
+    if (window != NULL && window->parent != 0) {
+        user32_send(call, window->parent, WM_CTLCOLORBTN, hdc, hwnd, NULL);
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+
+    uint32_t state = window->control_state;
+    DRAWITEMSTRUCT item = {ODT_BUTTON,
+                           window->id,
+                           0,
+                           action,
+                           ((state & BST_FOCUS) != 0 ? ODS_FOCUS : 0U) |
+                               ((state & BST_PUSHED) != 0 ? ODS_SELECTED : 0U) |
+                               ((window->style & WS_DISABLED) != 0 ? ODS_DISABLED : 0U),
+                           hwnd,
+                           hdc,
+                           client_box(window),
+                           0};
+
+    user32_draw_item(call, window->parent, &item);
+}
+
+/*
+ * An owner-drawn button's background is the brush its parent answers, laid
+ * before the owner draws on it (Q39ODRAW show: two WM_CTLCOLORBTN, then the
+ * WM_DRAWITEM). Every other kind draws all of itself when it paints.
+ */
+static void erase_owner_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    uint32_t brush = 0;
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->parent != 0) {
+        user32_send(call, window->parent, WM_CTLCOLORBTN, hdc, hwnd, &brush);
+    }
+
+    window = user32_window(hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+    GfxSurface *surface = user32_surface();
+
+    if (window == NULL || dc == NULL || surface == NULL) {
+        return;
+    }
+
+    GfxColor fill;
+    GuiRegion visible;
+
+    if (!user32_brush_color(brush, &fill)) {
+        fill = gui_system_color(GUI_COLOR_BTNFACE);
+    }
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_fill(surface, &visible, window->client, fill);
+    user32_draw_end();
+}
+
+/*
+ * A button asks its parent for colours as every control does, then draws
+ * itself in the system's, as Windows 95's push buttons ignore the brush.
+ * @p action is what an owner-drawn one tells its parent changed.
+ */
+static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (button_type(window) == BS_OWNERDRAW) {
+        draw_owner_button(call, hwnd, hdc, action);
+        return;
+    }
     if (is_check(button_type(window))) {
         draw_check(call, hwnd, hdc);
         return;
@@ -434,6 +771,21 @@ static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     user32_draw_end();
 }
 
+static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    draw_button_as(call, hwnd, hdc, ODA_DRAWENTIRE);
+}
+
+static void draw_button_focus(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    draw_button_as(call, hwnd, hdc, ODA_FOCUS);
+}
+
+static void draw_button_select(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
+{
+    draw_button_as(call, hwnd, hdc, ODA_SELECT);
+}
+
 typedef void (*control_draw_t)(const GuiCall *call, uint32_t hwnd, uint32_t hdc);
 
 static void paint(const GuiCall *call, uint32_t hwnd, control_draw_t draw)
@@ -464,13 +816,158 @@ static void draw_now(const GuiCall *call, uint32_t hwnd, control_draw_t draw)
     }
 }
 
+/*
+ * A sunken static has a static edge, which takes a pixel from its client all
+ * round before its client is reckoned (Q39ODRAW sunken: the line round all
+ * 50x30; PROVISIONAL that it is the extended style, as Wine makes it).
+ *
+ * From Wine's StaticWndProc_common (user32/static.c), changed November 2026.
+ */
+static void sink(uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && (window->style & SS_SUNKEN) != 0) {
+        window->ex_style |= WS_EX_STATICEDGE;
+        window->client = user32_client_of(window, window->window);
+    }
+}
+
+static void resize(const GuiCall *call, uint32_t hwnd, int32_t width, int32_t height)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        RECT placed = {window->window.left, window->window.top, window->window.left + width,
+                       window->window.top + height};
+
+        user32_place_window(call, hwnd, placed, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/* Whether a picture suits a static: an icon or a cursor an SS_ICON, a bitmap an SS_BITMAP. */
+static bool picture_fits(const GuiWindow *window, uint32_t type)
+{
+    uint32_t kind = window != NULL ? static_kind(window) : 0;
+
+    return kind == SS_ICON ? type == IMAGE_ICON || type == IMAGE_CURSOR
+                           : kind == SS_BITMAP && type == IMAGE_BITMAP;
+}
+
+/*
+ * A static takes a picture and, unless it centres it, becomes the picture's
+ * size where it is (Q39ODRAW kind: the icon's 50x30 made 32x32, the
+ * bitmap's 16x8, the centred bitmap's kept). The picture it had is answered.
+ */
+static uint32_t take_picture(const GuiCall *call, uint32_t hwnd, uint32_t picture)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return 0;
+    }
+
+    uint32_t previous = window->control_state;
+    int32_t width = 0;
+    int32_t height = 0;
+
+    window->control_state = picture;
+    if (picture == 0 || (window->style & SS_CENTERIMAGE) != 0) {
+        return previous;
+    }
+    if (static_kind(window) == SS_ICON) {
+        const GfxIconImage *image = user32_icon_image(picture);
+
+        if (image != NULL) {
+            width = (int32_t) image->width;
+            height = (int32_t) image->height;
+        }
+    } else {
+        GfxSurface surface;
+
+        if (user32_bitmap_surface(picture, &surface)) {
+            width = (int32_t) surface.width;
+            height = (int32_t) surface.height;
+        }
+    }
+    if (width > 0 && height > 0) {
+        resize(call, hwnd, width, height);
+    }
+
+    return previous;
+}
+
+/*
+ * As it is made, a picture static loads the picture its text names from the
+ * module that made it, and an etched line becomes two pixels thick and two
+ * shorter than it was asked, where it is (Q39ODRAW kind: 50x30 made 48x2
+ * across and 2x28 down; PROVISIONAL why, which the probe could not see).
+ */
+static void on_static_create(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t kind = window != NULL ? static_kind(window) : 0;
+
+    if (kind == SS_ICON) {
+        (void) take_picture(call, hwnd, user32_static_icon(call, window->instance, window->title));
+    } else if (kind == SS_BITMAP) {
+        (void) take_picture(call, hwnd,
+                            user32_static_bitmap(call, window->instance, window->title));
+    } else if (kind == SS_ETCHEDHORZ) {
+        resize(call, hwnd, window->window.right - window->window.left - ETCHED_LINE, ETCHED_LINE);
+    } else if (kind == SS_ETCHEDVERT) {
+        resize(call, hwnd, ETCHED_LINE, window->window.bottom - window->window.top - ETCHED_LINE);
+    }
+}
+
+/* STM_SETICON and STM_SETIMAGE: a picture of the static's kind, shown at once. */
+static uint32_t set_picture(const GuiCall *call, uint32_t hwnd, uint32_t type, uint32_t picture)
+{
+    if (!picture_fits(user32_window(hwnd), type)) {
+        return 0;
+    }
+
+    uint32_t previous = take_picture(call, hwnd, picture);
+
+    draw_now(call, hwnd, draw_static);
+
+    return previous;
+}
+
+static uint32_t picture_of(uint32_t hwnd, uint32_t type)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return picture_fits(window, type) ? window->control_state : 0;
+}
+
 static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                  uint32_t wparam, uint32_t lparam)
 {
     switch (message) {
+    case WM_NCCREATE:
+        sink(hwnd);
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
+
+    case WM_CREATE:
+        on_static_create(call, hwnd);
+        return 0;
+
     case WM_PAINT:
         paint(call, hwnd, draw_static);
         return 0;
+
+    case STM_SETICON:
+        return set_picture(call, hwnd, IMAGE_ICON, wparam);
+
+    case STM_GETICON:
+        return picture_of(hwnd, IMAGE_ICON);
+
+    case STM_SETIMAGE:
+        return set_picture(call, hwnd, wparam, lparam);
+
+    case STM_GETIMAGE:
+        return picture_of(hwnd, wparam);
 
     case WM_NCHITTEST:
         /* A label lets the pointer through to what is under it. */
@@ -759,7 +1256,7 @@ static uint32_t button_set_check(const GuiCall *call, uint32_t hwnd, uint32_t ch
  */
 static void lose_focus_look(const GuiCall *call, uint32_t hwnd)
 {
-    draw_now(call, hwnd, draw_button);
+    draw_now(call, hwnd, draw_button_focus);
 
     GuiWindow *window = user32_window(hwnd);
 
@@ -779,6 +1276,9 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case WM_ERASEBKGND:
         /* The face is drawn with the rest of the button (Q12BUTN answers 1). */
+        if (button_type(user32_window(hwnd)) == BS_OWNERDRAW) {
+            erase_owner_button(call, hwnd, wparam);
+        }
         return TRUE;
 
     case WM_NCHITTEST:
@@ -809,7 +1309,7 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
      */
     case WM_SETFOCUS: {
         set_button_state(hwnd, BST_FOCUS, true);
-        draw_now(call, hwnd, draw_button);
+        draw_now(call, hwnd, draw_button_focus);
 
         const GuiWindow *window = user32_window(hwnd);
 
@@ -853,6 +1353,13 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         if (is_check(type)) {
             return DLGC_BUTTON | (is_radio(type) ? DLGC_RADIOBUTTON : 0);
         }
+        /*
+         * An owner-drawn button is no push button to a dialog, which never
+         * makes it the default (PROVISIONAL: Wine's answer).
+         */
+        if (type == BS_OWNERDRAW) {
+            return DLGC_BUTTON;
+        }
 
         return DLGC_BUTTON | (type == BS_DEFPUSHBUTTON ? DLGC_DEFPUSHBUTTON : DLGC_UNDEFPUSHBUTTON);
     }
@@ -868,16 +1375,11 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case BM_SETSTATE:
         set_button_state(hwnd, BST_PUSHED, wparam != 0);
-        draw_now(call, hwnd, draw_button);
+        draw_now(call, hwnd, draw_button_select);
         return 0;
 
-    /*
-     * A radio button tells its parent of a double click; every other kind
-     * takes it as the press it also is, so two quick clicks are two
-     * (PROVISIONAL: Windows NT's rule, not measured on Windows 95).
-     */
     case WM_LBUTTONDBLCLK:
-        if (is_radio(button_type(user32_window(hwnd)))) {
+        if (tells_double_click(button_type(user32_window(hwnd)))) {
             const GuiWindow *window = user32_window(hwnd);
 
             if (window != NULL && window->parent != 0) {
