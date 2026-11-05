@@ -403,25 +403,22 @@ static GfxColor static_shade(uint32_t kind)
 }
 
 /*
- * The etched kinds are DrawEdge's EDGE_ETCHED: along the top and bottom of a
- * line across, the left and right of a line down, all round a frame
- * (Q39ODRAW px: etchf's two rings, shadow then highlight; the lines only seen
- * as not the face, PROVISIONAL).
+ * Every etched kind is DrawEdge's EDGE_ETCHED all round its client: a frame
+ * is two rings, shadow then highlight (Q39ODRAW px, etchf), and a line
+ * across ends its shadow row in highlight, which only the right side drawn
+ * over it gives (run 3's shots N13 and C09, the about box's line; Q39ODRAW's
+ * lines were only seen as not the face). A line down is taken to be drawn
+ * the same way (PROVISIONAL).
  */
-static void draw_etched(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
-                        uint32_t kind)
+static void draw_etched(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window)
 {
-    uint32_t sides = kind == SS_ETCHEDHORZ   ? GUI_BF_TOP | GUI_BF_BOTTOM
-                     : kind == SS_ETCHEDVERT ? GUI_BF_LEFT | GUI_BF_RIGHT
-                                             : GUI_BF_RECT;
-
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT piece = visible->rects[index];
         GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
         RECT rect = window->client;
 
         (void) gui_edge_draw(surface, &limit, &rect, GUI_BDR_SUNKENOUTER | GUI_BDR_RAISEDINNER,
-                             sides);
+                             GUI_BF_RECT);
     }
 }
 
@@ -504,7 +501,7 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     case SS_ETCHEDHORZ:
     case SS_ETCHEDVERT:
     case SS_ETCHEDFRAME:
-        draw_etched(surface, &visible, window, kind);
+        draw_etched(surface, &visible, window);
         break;
     default: {
         const char *text = user32_message_box_text(hwnd);
