@@ -271,8 +271,11 @@ def compile_check(view):
             os.unlink(objpath)
             with open(full, "rb") as handle:
                 text = handle.read().decode("latin-1")
+            # The words are banned from the code; prose in a comment ("a
+            # double click") may use them.
+            code = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
             for token in ("//", "float ", "double ", "__int64", "__try"):
-                if token in text and "from the" not in text:
+                if token in code:
                     fail("banned %r in raw fixture %s" % (token, rel))
 
 def rc_check():
