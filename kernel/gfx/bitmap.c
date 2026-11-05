@@ -242,21 +242,27 @@ void gfx_blt(const GfxBlt *blt)
     }
 }
 
-/*
- * One axis of a stretch: which source pixels destination pixel i takes.
- * Growing repeats a pixel; shrinking gives each destination pixel the group
- * that falls on it.
- */
-static void stretch_group(uint32_t i, uint32_t destination, uint32_t source, uint32_t *first,
-                          uint32_t *count)
+void gfx_stretch_span(uint32_t index, uint32_t destination, uint32_t source, bool rows,
+                      uint32_t *first, uint32_t *count)
 {
-    *first = i * source / destination;
+    if (rows) {
+        uint32_t from_end = destination - 1U - index;
+        uint32_t last = source - 1U - from_end * source / destination;
+
+        *count = destination >= source
+                     ? 1U
+                     : (from_end + 1U) * source / destination - from_end * source / destination;
+        *first = last + 1U - *count;
+        return;
+    }
+
+    *first = index * source / destination;
     if (destination >= source) {
         *count = 1;
         return;
     }
 
-    *count = (i + 1U) * source / destination - *first;
+    *count = (index + 1U) * source / destination - *first;
 }
 
 static int32_t magnitude(int32_t value)
@@ -302,8 +308,10 @@ static GfxColor stretch_source(const GfxStretch *stretch, uint32_t column, uint3
     GfxColor acc = BLACK;
     bool any = false;
 
-    stretch_group(column, (uint32_t) magnitude(stretch->width), source_width, &first_x, &count_x);
-    stretch_group(row, (uint32_t) magnitude(stretch->height), source_height, &first_y, &count_y);
+    gfx_stretch_span(column, (uint32_t) magnitude(stretch->width), source_width, false, &first_x,
+                     &count_x);
+    gfx_stretch_span(row, (uint32_t) magnitude(stretch->height), source_height, true, &first_y,
+                     &count_y);
     for (uint32_t j = 0; j < count_y; j++) {
         int32_t y = source_at(stretch->source_y, stretch->source_height, first_y + j);
 

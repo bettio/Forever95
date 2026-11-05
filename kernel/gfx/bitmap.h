@@ -170,7 +170,8 @@ void gfx_blt(const GfxBlt *blt);
  * source pixel; shrinking takes each destination pixel's group of source
  * pixels and keeps the last of them (DELETESCANS, and HALFTONE, which Windows
  * 95 does the same way), ANDs them (ANDSCANS) or ORs them (ORSCANS), channel
- * by channel (Q34BMP stretch).
+ * by channel (Q34BMP stretch). Which pixels fall on which is
+ * gfx_stretch_span's.
  */
 typedef struct GfxStretch
 {
@@ -195,6 +196,23 @@ typedef struct GfxStretch
  * @brief Apply a stretch, clipped to its clip and both surfaces
  */
 void gfx_stretch(const GfxStretch *stretch);
+
+/**
+ * @brief The source pixels a stretch gives destination pixel @p index of one
+ * axis: @p count of them from @p first, the last of which a shrink keeps
+ *
+ * Columns are counted from the left: growing repeats pixel index * source /
+ * destination, and shrinking gives each destination pixel the group that
+ * falls on it (Q34BMP stretch). Rows are counted from the bottom, as a DIB
+ * stores them: a row grown from 16 to 40 repeats source - 1 - (destination -
+ * 1 - index) * source / destination (Q37ICON grow, where columns counted the
+ * same way miss). Every ratio Q34BMP measured is whole, where both ways
+ * agree; a shrink's rows by another ratio are PROVISIONAL.
+ *
+ * @param rows Whether the axis is the vertical one
+ */
+void gfx_stretch_span(uint32_t index, uint32_t destination, uint32_t source, bool rows,
+                      uint32_t *first, uint32_t *count);
 
 /**
  * @brief The bytes of one row of a device-dependent bitmap: rounded to a WORD

@@ -12,8 +12,14 @@
 
 #include "host_test.h"
 
+#include "format.h"
 #include "gui_paint.h"
 #include "icon.h"
+#include "resource.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define WIDTH 48
 #define HEIGHT 40
@@ -138,9 +144,605 @@ static void test_drawn(void)
     host_expect("nothing past the clip is drawn", clipped);
 }
 
+/*
+ * Q37ICON's own pictures, read from the probe's binary as Windows 95 read them, and what the
+ * trace says Windows 95 made of them (w95tests/REF/OSR2/RESULTS/AUTO/Q37ICON.TXT): which picture
+ * a size picks, what GetIconInfo's bitmaps hold (CRCs of 24-bit rows, bottom first), what a
+ * picture drawn on green reads back, and DrawIconEx's areas.
+ */
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define Q37_TRACE STRINGIFY(FOREVER95_W95T_RESULTS) "/Q37ICON.TXT"
+#define Q37_EXE STRINGIFY(FOREVER95_W95T_RESULTS) "/../../BIN/Q37ICON.EXE"
+
+#define TRACE_LINES 600
+#define TRACE_LINE 512
+#define SCREEN_DEPTH 24U
+#define DC_SIDE 48
+#define GREEN GFX_RGB(0x00, 0x80, 0x00)
+#define RED GFX_RGB(0xFF, 0x00, 0x00)
+#define PICTURE_BYTES (GFX_ICON_SIDE_MAX * GFX_ICON_SIDE_MAX * 5U)
+#define DRAW_BOTH (GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE)
+
+typedef struct Image
+{
+    uint8_t *bytes;
+    uint32_t size;
+} Image;
+
+static char trace[TRACE_LINES][TRACE_LINE];
+static uint32_t trace_count;
+static Image q37;
+static PeResourceSource q37_source;
+static bool q37_loaded;
+
+static void load_trace(void)
+{
+    FILE *file = fopen(Q37_TRACE, "rb");
+
+    trace_count = 0;
+    if (file == NULL) {
+        return;
+    }
+    while (trace_count < TRACE_LINES && fgets(trace[trace_count], TRACE_LINE, file) != NULL) {
+        trace[trace_count][strcspn(trace[trace_count], "\r\n")] = '\0';
+        trace_count++;
+    }
+    fclose(file);
+}
+
+/* The first line of a kind for f=name, or NULL. */
+static const char *line_of(const char *kind, const char *name)
+{
+    char prefix[64];
+
+    snprintf(prefix, sizeof(prefix), "Q37ICON|%s|f=%s|", kind, name);
+    for (uint32_t index = 0; index < trace_count; index++) {
+        if (strncmp(trace[index], prefix, strlen(prefix)) == 0) {
+            return trace[index];
+        }
+    }
+
+    return NULL;
+}
+
+/* A field's text, up to the next '|'. */
+static bool field(const char *line, const char *key, char *out, size_t size)
+{
+    char pattern[32];
+    const char *at;
+
+    if (line == NULL) {
+        return false;
+    }
+    snprintf(pattern, sizeof(pattern), "|%s=", key);
+    at = strstr(line, pattern);
+    if (at == NULL) {
+        return false;
+    }
+    at += strlen(pattern);
+
+    size_t length = strcspn(at, "|");
+
+    if (length >= size) {
+        return false;
+    }
+    memcpy(out, at, length);
+    out[length] = '\0';
+
+    return true;
+}
+
+static uint32_t hex_field(const char *line, const char *key)
+{
+    char value[32];
+
+    return field(line, key, value, sizeof(value)) ? (uint32_t) strtoul(value, NULL, 16) : 0xDEADU;
+}
+
+static uint32_t number_field(const char *line, const char *key)
+{
+    char value[32];
+
+    return field(line, key, value, sizeof(value)) ? (uint32_t) strtoul(value, NULL, 10) : 0xDEADU;
+}
+
+static bool image_read(void *context, uint32_t rva, void *out, uint32_t size)
+{
+    const Image *image = context;
+
+    if (rva > image->size || size > image->size - rva) {
+        return false;
+    }
+    memcpy(out, image->bytes + rva, size);
+
+    return true;
+}
+
+static bool load_q37(void)
+{
+    FILE *file = fopen(Q37_EXE, "rb");
+    static uint8_t raw[1 << 20];
+    PeHeaders headers;
+
+    if (file == NULL) {
+        return false;
+    }
+
+    size_t size = fread(raw, 1, sizeof(raw), file);
+
+    fclose(file);
+    if (pe_validate(raw, (uint32_t) size, PeImageWindowsExecutable, &headers) != PeOk) {
+        return false;
+    }
+    q37.size = headers.size_of_image;
+    q37.bytes = calloc(1, q37.size);
+    if (q37.bytes == NULL ||
+        pe_map_image(&headers, raw, (uint32_t) size, q37.bytes, q37.size) != PeOk) {
+        return false;
+    }
+    q37_source.read = image_read;
+    q37_source.context = &q37;
+    q37_source.directory_rva =
+        headers.data_directory[IMAGE_DIRECTORY_ENTRY_RESOURCE].VirtualAddress;
+    q37_source.directory_size = headers.data_directory[IMAGE_DIRECTORY_ENTRY_RESOURCE].Size;
+
+    return true;
+}
+
+/* Reads a resource's bytes, offsets counted from its start. */
+typedef struct ResourceBytes
+{
+    uint32_t rva;
+    uint32_t size;
+} ResourceBytes;
+
+static bool resource_read(void *context, uint32_t offset, void *out, uint32_t size)
+{
+    const ResourceBytes *resource = context;
+
+    if (offset > resource->size || size > resource->size - offset) {
+        return false;
+    }
+
+    return image_read(&q37, resource->rva + offset, out, size);
+}
+
+static bool find(uint16_t type, PeResourceName name, ResourceBytes *out)
+{
+    PeResourceName kind = pe_resource_id(type);
+    PeResourceData data;
+
+    if (pe_resource_find(&q37_source, &kind, &name, &data) != PeResourceFound) {
+        return false;
+    }
+    out->rva = data.rva;
+    out->size = data.size;
+
+    return true;
+}
+
+static uint8_t storage_a[PICTURE_BYTES];
+static uint8_t storage_b[PICTURE_BYTES];
+
+/*
+ * Load a picture of a group as LoadImageA does: the entry the size picks, decoded, resized when
+ * it is another size. @p cursor reads RT_GROUP_CURSOR, whose entries say twice the height.
+ */
+static bool load_picture(const char *group, bool cursor, uint32_t width, uint32_t height,
+                         uint32_t depth, GfxIconImage *out)
+{
+    ResourceBytes directory;
+    GfxIconEntry entries[16];
+    uint16_t ids[16];
+    uint8_t header[6];
+    GfxIconImage natural;
+
+    if (!find(cursor ? PE_RESOURCE_GROUP_CURSOR : PE_RESOURCE_GROUP_ICON, pe_resource_named(group),
+              &directory) ||
+        !resource_read(&directory, 0, header, sizeof(header))) {
+        return false;
+    }
+
+    uint32_t count = (uint32_t) (header[4] | (header[5] << 8));
+
+    if (count > 16) {
+        return false;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        uint8_t entry[14];
+
+        if (!resource_read(&directory, 6 + 14 * index, entry, sizeof(entry))) {
+            return false;
+        }
+        if (cursor) {
+            entries[index].width = (uint32_t) (entry[0] | (entry[1] << 8));
+            entries[index].height = (uint32_t) (entry[2] | (entry[3] << 8)) / 2U;
+        } else {
+            entries[index].width = entry[0] != 0 ? entry[0] : 256U;
+            entries[index].height = entry[1] != 0 ? entry[1] : 256U;
+        }
+        entries[index].bits = (uint32_t) (entry[6] | (entry[7] << 8));
+        ids[index] = (uint16_t) (entry[12] | (entry[13] << 8));
+    }
+
+    uint32_t chosen = gfx_icon_choose(entries, count, width, height, depth);
+    ResourceBytes picture;
+    uint32_t skip = 0;
+    int32_t hot_x = 0;
+    int32_t hot_y = 0;
+
+    if (chosen >= count || !find(cursor ? PE_RESOURCE_CURSOR : PE_RESOURCE_ICON,
+                                 pe_resource_id(ids[chosen]), &picture)) {
+        return false;
+    }
+    if (cursor) {
+        uint8_t hot[4];
+
+        if (!resource_read(&picture, 0, hot, sizeof(hot))) {
+            return false;
+        }
+        hot_x = hot[0] | (hot[1] << 8);
+        hot_y = hot[2] | (hot[3] << 8);
+        skip = 4;
+    }
+
+    ResourceBytes dib = {picture.rva + skip, picture.size - skip};
+    uint32_t dib_width;
+    uint32_t dib_height;
+    uint32_t bits;
+
+    if (gfx_icon_dib_shape(resource_read, &dib, dib.size, &dib_width, &dib_height, &bits) !=
+        GfxIconOk) {
+        return false;
+    }
+    gfx_icon_layout(&natural, dib_width, dib_height, bits == 1, storage_a);
+    if (gfx_icon_dib_decode(resource_read, &dib, dib.size, &natural) != GfxIconOk) {
+        return false;
+    }
+    if (cursor) {
+        natural.hot_x = hot_x;
+        natural.hot_y = hot_y;
+    }
+    if ((width == 0 || width == dib_width) && (height == 0 || height == dib_height)) {
+        *out = natural;
+        return true;
+    }
+    gfx_icon_layout(out, width, height, natural.mono, storage_b);
+    gfx_icon_resize(&natural, out, cursor);
+
+    return true;
+}
+
+static uint32_t crc32_bytes(uint32_t crc, const uint8_t *bytes, uint32_t size)
+{
+    crc = ~crc;
+    for (uint32_t index = 0; index < size; index++) {
+        crc ^= bytes[index];
+        for (int bit = 0; bit < 8; bit++) {
+            crc = (crc & 1U) != 0 ? (crc >> 1) ^ 0xEDB88320U : crc >> 1;
+        }
+    }
+
+    return ~crc;
+}
+
+static uint32_t crc_color_row(uint32_t crc, GfxColor color)
+{
+    uint8_t bgr[3] = {(uint8_t) color, (uint8_t) (color >> 8), (uint8_t) (color >> 16)};
+
+    return crc32_bytes(crc, bgr, sizeof(bgr));
+}
+
+/*
+ * GetIconInfo's mask bitmap read back as the probe does: 24-bit rows, bottom first. A
+ * monochrome picture's holds its XOR image under the mask.
+ */
+static uint32_t mask_crc(const GfxIconImage *image)
+{
+    uint32_t crc = 0;
+
+    if (image->mono) {
+        for (uint32_t row = image->height; row-- > 0;) {
+            for (uint32_t x = 0; x < image->width; x++) {
+                crc = crc_color_row(crc, gfx_icon_xor(image, x, row));
+            }
+        }
+    }
+    for (uint32_t row = image->height; row-- > 0;) {
+        for (uint32_t x = 0; x < image->width; x++) {
+            crc = crc_color_row(crc, gfx_icon_masked(image, x, row) ? GFX_RGB(255, 255, 255)
+                                                                    : GFX_RGB(0, 0, 0));
+        }
+    }
+
+    return crc;
+}
+
+static uint32_t color_crc(const GfxIconImage *image)
+{
+    uint32_t crc = 0;
+
+    for (uint32_t row = image->height; row-- > 0;) {
+        for (uint32_t x = 0; x < image->width; x++) {
+            crc = crc_color_row(crc, gfx_icon_xor(image, x, row));
+        }
+    }
+
+    return crc;
+}
+
+/* The ico line: hot spot, mask size and CRC, colour size and CRC. */
+static void expect_info(const char *name, const GfxIconImage *image, bool colors_too)
+{
+    const char *line = line_of("ico", name);
+    char what[96];
+    char want[32];
+    char got[32];
+
+    snprintf(what, sizeof(what), "%s is in the trace", name);
+    host_expect(what, line != NULL);
+    if (line == NULL) {
+        return;
+    }
+    snprintf(got, sizeof(got), "%d,%d", image->hot_x, image->hot_y);
+    field(line, "hot", want, sizeof(want));
+    snprintf(what, sizeof(what), "%s hot spot", name);
+    host_expect_string(what, got, want);
+    snprintf(got, sizeof(got), "%u,%u", image->width, image->height * (image->mono ? 2U : 1U));
+    field(line, "mask", want, sizeof(want));
+    snprintf(what, sizeof(what), "%s mask size", name);
+    host_expect_string(what, got, want);
+    snprintf(what, sizeof(what), "%s mask", name);
+    host_expect_u32(what, mask_crc(image), hex_field(line, "mcrc"));
+    if (colors_too) {
+        snprintf(what, sizeof(what), "%s colours", name);
+        host_expect_u32(what, image->mono ? 0 : color_crc(image), hex_field(line, "ccrc"));
+    }
+}
+
+static uint32_t dc_pixels[DC_SIDE * DC_SIDE];
+static GfxSurface dc;
+
+static void green(void)
+{
+    gfx_surface_init(&dc, dc_pixels, DC_SIDE, DC_SIDE, DC_SIDE * GFX_BYTES_PER_PIXEL,
+                     gfx_format_xrgb8888());
+    for (uint32_t index = 0; index < DC_SIDE * DC_SIDE; index++) {
+        dc_pixels[index] = gfx_surface_pack(&dc, GREEN);
+    }
+}
+
+static uint32_t colorref(GfxColor color)
+{
+    return ((color & 0xFFU) << 16) | (color & 0xFF00U) | ((color >> 16) & 0xFFU);
+}
+
+static void draw(const GfxIconImage *image, uint32_t width, uint32_t height, uint32_t parts,
+                 const GfxBrush *ground)
+{
+    GfxRect all = gfx_rect(0, 0, DC_SIDE, DC_SIDE);
+
+    gfx_icon_draw(&dc, &all, 0, 0, width, height, image, parts, ground, false);
+}
+
+/* The pick line: the picture drawn at its own size on green, four pixels read back. */
+static void expect_pick(const char *name, const GfxIconImage *image)
+{
+    const char *line = line_of("pick", name);
+    char what[96];
+
+    green();
+    draw(image, image->width, image->height, DRAW_BOTH, NULL);
+    snprintf(what, sizeof(what), "%s marker", name);
+    host_expect_u32(what, colorref(gfx_surface_read(&dc, 3, 3)), hex_field(line, "marker"));
+    snprintf(what, sizeof(what), "%s corner", name);
+    host_expect_u32(what, colorref(gfx_surface_read(&dc, 0, 0)), hex_field(line, "corner"));
+    snprintf(what, sizeof(what), "%s middle", name);
+    host_expect_u32(what, colorref(gfx_surface_read(&dc, 7, 9)), hex_field(line, "mid"));
+    snprintf(what, sizeof(what), "%s far", name);
+    host_expect_u32(what, colorref(gfx_surface_read(&dc, 40, 40)), hex_field(line, "far"));
+}
+
+/* An area line: the DC's top-left corner as COLORREFs, top row first, and how many are not green.
+ */
+static void expect_area(const char *name, uint32_t side)
+{
+    const char *line = line_of("area", name);
+    uint32_t crc = 0;
+    uint32_t count = 0;
+    char what[96];
+
+    for (uint32_t y = 0; y < side; y++) {
+        for (uint32_t x = 0; x < side; x++) {
+            GfxColor color = gfx_surface_read(&dc, x, y);
+            uint32_t value = colorref(color);
+            uint8_t bytes[4] = {(uint8_t) value, (uint8_t) (value >> 8), (uint8_t) (value >> 16),
+                                (uint8_t) (value >> 24)};
+
+            crc = crc32_bytes(crc, bytes, sizeof(bytes));
+            count += color != GREEN ? 1U : 0U;
+        }
+    }
+    snprintf(what, sizeof(what), "area %s drawn", name);
+    host_expect_u32(what, count, number_field(line, "n"));
+    snprintf(what, sizeof(what), "area %s pixels", name);
+    host_expect_u32(what, crc, hex_field(line, "crc"));
+}
+
+static void test_q37_choice(void)
+{
+    GfxIconImage image;
+
+    host_expect("LoadIconA's choice loads",
+                load_picture("Q37I", false, 32, 32, SCREEN_DEPTH, &image));
+    expect_info("loadicon", &image, true);
+    expect_pick("loadicon", &image);
+    host_expect("a size of 0 loads", load_picture("Q37I", false, 0, 0, SCREEN_DEPTH, &image));
+    expect_info("li_0", &image, true);
+    host_expect("16x16 loads", load_picture("Q37I", false, 16, 16, SCREEN_DEPTH, &image));
+    expect_info("li_16", &image, true);
+    expect_pick("li_16", &image);
+    host_expect("LR_MONOCHROME loads", load_picture("Q37I", false, 32, 32, 1, &image));
+    expect_info("li_mono", &image, true);
+    expect_pick("li_mono", &image);
+}
+
+/*
+ * A colour picture of another size: the masks and hot spots are held, and so are li_24's
+ * read-back pixels; the colours as a whole are not (gfx_icon_resize, PROVISIONAL).
+ */
+static void test_q37_resized(void)
+{
+    GfxIconImage image;
+
+    host_expect("24x24 loads", load_picture("Q37I", false, 24, 24, SCREEN_DEPTH, &image));
+    expect_info("li_24", &image, false);
+    expect_pick("li_24", &image);
+    host_expect("48x48 loads", load_picture("Q37I", false, 48, 48, SCREEN_DEPTH, &image));
+    expect_info("li_48", &image, false);
+    host_expect("Q37S at 32 loads", load_picture("Q37S", false, 32, 32, SCREEN_DEPTH, &image));
+    expect_info("ls_32", &image, false);
+}
+
+static void test_q37_cursor(void)
+{
+    GfxIconImage image;
+
+    host_expect("the cursor loads", load_picture("Q37C", true, 32, 32, SCREEN_DEPTH, &image));
+    expect_info("loadcur", &image, true);
+    expect_pick("lc_0", &image);
+    host_expect("the cursor at 16 loads", load_picture("Q37C", true, 16, 16, SCREEN_DEPTH, &image));
+    expect_info("lc_16", &image, true);
+    expect_pick("lc_16", &image);
+}
+
+/* CopyImage to 16x16 averages each 2x2 block, rounding down. */
+static void test_q37_copy(void)
+{
+    static uint8_t storage[PICTURE_BYTES];
+    GfxIconImage image;
+    GfxIconImage copy;
+
+    host_expect("the original loads", load_picture("Q37I", false, 32, 32, SCREEN_DEPTH, &image));
+    gfx_icon_layout(&copy, 16, 16, false, storage);
+    gfx_icon_resize(&image, &copy, false);
+    expect_info("copy16", &copy, true);
+    expect_pick("copy16", &copy);
+}
+
+static void test_q37_draw(void)
+{
+    GfxIconImage icon;
+    GfxBrush red;
+    static const struct
+    {
+        const char *name;
+        uint32_t parts;
+    } kinds[] = {
+        {"normal", DRAW_BOTH}, {"mask", GFX_ICON_DRAW_MASK}, {"image", GFX_ICON_DRAW_IMAGE},
+        {"compat", 0},         {"ncompat", DRAW_BOTH},
+    };
+
+    host_expect("Q37I loads", load_picture("Q37I", false, 32, 32, SCREEN_DEPTH, &icon));
+    green();
+    draw(&icon, 32, 32, DRAW_BOTH, NULL);
+    expect_area("drawicon", 34);
+    expect_area("defsize", 34);
+    green();
+    draw(&icon, 16, 16, DRAW_BOTH, NULL);
+    expect_area("shrink", 18);
+
+    host_expect("Q37S loads", load_picture("Q37S", false, 16, 16, SCREEN_DEPTH, &icon));
+    for (uint32_t index = 0; index < sizeof(kinds) / sizeof(kinds[0]); index++) {
+        green();
+        draw(&icon, 16, 16, kinds[index].parts, NULL);
+        expect_area(kinds[index].name, 18);
+    }
+    green();
+    draw(&icon, 40, 40, DRAW_BOTH, NULL);
+    expect_area("grow", 42);
+    gfx_brush_solid(&red, RED);
+    green();
+    draw(&icon, 16, 16, DRAW_BOTH, &red);
+    expect_area("flicker", 18);
+}
+
+/* CreateIconIndirect's and CreateIcon's pictures, made from the probe's own bits. */
+static void test_q37_create(void)
+{
+    static uint8_t storage[PICTURE_BYTES];
+    GfxIconImage image;
+
+    gfx_icon_layout(&image, 32, 32, false, storage);
+    for (uint32_t y = 0; y < 32; y++) {
+        for (uint32_t x = 0; x < 32; x++) {
+            bool white = x >= 4 && x < 12 && y >= 4 && y < 12;
+
+            gfx_icon_set(&image, x, y, y < 8, white ? GFX_RGB(255, 255, 255) : GFX_RGB(0, 0, 0));
+        }
+    }
+    expect_info("indirect", &image, true);
+    expect_pick("indirect", &image);
+
+    gfx_icon_layout(&image, 32, 32, true, storage);
+    for (uint32_t y = 0; y < 32; y++) {
+        for (uint32_t x = 0; x < 32; x++) {
+            /* The probe's XOR bytes: 0xF0 in a row's first two, 0x0F in its last two. */
+            uint8_t byte = x / 8U < 2U ? 0xF0U : 0x0FU;
+            bool white = ((byte >> (7U - x % 8U)) & 1U) != 0;
+
+            gfx_icon_set(&image, x, y, y < 8, white ? GFX_RGB(255, 255, 255) : GFX_RGB(0, 0, 0));
+        }
+    }
+    expect_info("createicon", &image, true);
+    expect_pick("createicon", &image);
+}
+
+/* Rows count from the bottom when a stretch grows (Q37ICON grow); columns from the left. */
+static void test_stretch_span(void)
+{
+    uint32_t first;
+    uint32_t count;
+    uint32_t rows[40];
+    uint32_t columns[40];
+
+    for (uint32_t index = 0; index < 40; index++) {
+        gfx_stretch_span(index, 40, 16, true, &first, &count);
+        rows[index] = first;
+        gfx_stretch_span(index, 40, 16, false, &first, &count);
+        columns[index] = first;
+    }
+    host_expect_u32("a grown row repeats from the bottom", rows[39], 15);
+    host_expect_u32("the first grown row", rows[0], 0);
+    host_expect_u32("row 1 of 40 is source row 0", rows[1], 0);
+    host_expect_u32("row 2 of 40 is source row 1", rows[2], 1);
+    host_expect_u32("column 2 of 40 is source column 0", columns[2], 0);
+    gfx_stretch_span(0, 2, 4, true, &first, &count);
+    host_expect("a whole shrink's rows keep the last of their group", first == 0 && count == 2);
+    gfx_stretch_span(1, 2, 4, false, &first, &count);
+    host_expect("and its columns", first == 2 && count == 2);
+}
+
 void test_gfx_icon(void)
 {
     test_converted();
     test_runs();
     test_drawn();
+    test_stretch_span();
+
+    load_trace();
+    host_expect("Q37ICON's trace is read", trace_count > 400);
+    q37_loaded = load_q37();
+    host_expect("Q37ICON.EXE is read", q37_loaded);
+    if (!q37_loaded || trace_count == 0) {
+        return;
+    }
+    test_q37_choice();
+    test_q37_resized();
+    test_q37_cursor();
+    test_q37_copy();
+    test_q37_draw();
+    test_q37_create();
 }
