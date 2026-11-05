@@ -352,6 +352,30 @@ typedef struct
 _Static_assert(sizeof(SYSTEMTIME) == 16, "the Win32 structure is eight WORDs");
 _Static_assert(offsetof(SYSTEMTIME, wDay) == 6, "the weekday comes before the day");
 
+typedef struct
+{
+    DWORD dwLowDateTime;
+    DWORD dwHighDateTime;
+} FILETIME;
+
+_Static_assert(sizeof(FILETIME) == 8, "the Win32 structure is two DWORDs");
+
+typedef struct
+{
+    LONG Bias;
+    WORD StandardName[32];
+    SYSTEMTIME StandardDate;
+    LONG StandardBias;
+    WORD DaylightName[32];
+    SYSTEMTIME DaylightDate;
+    LONG DaylightBias;
+} TIME_ZONE_INFORMATION;
+
+_Static_assert(sizeof(TIME_ZONE_INFORMATION) == 172, "the Win32 structure is 172 bytes");
+
+#define TIME_ZONE_ID_INVALID 0xFFFFFFFFU
+#define TIME_ZONE_ID_STANDARD 1
+
 /*
  * Every protection a Win32 program can name. The page tables enforce what an
  * 80386 can: no access, read-only and read-write, with no execute bit, so the

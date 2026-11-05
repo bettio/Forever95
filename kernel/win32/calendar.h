@@ -39,6 +39,39 @@ bool calendar_valid(uint32_t year, uint32_t month, uint32_t day);
  */
 uint32_t calendar_weekday(uint32_t year, uint32_t month, uint32_t day);
 
+/*
+ * A moment as SYSTEMTIME holds it, without the Windows types, so the host
+ * builds it too.
+ */
+typedef struct CalendarTime
+{
+    uint32_t year;
+    uint32_t month;
+    uint32_t day_of_week;
+    uint32_t day;
+    uint32_t hour;
+    uint32_t minute;
+    uint32_t second;
+    uint32_t milliseconds;
+} CalendarTime;
+
+/**
+ * @brief A moment as FILETIME counts it: 100-nanosecond steps since
+ * 1601-01-01 00:00
+ *
+ * The weekday is not read.
+ *
+ * @return false for a date that does not exist or a time past 23:59:59.999
+ */
+bool calendar_to_filetime(const CalendarTime *time, uint64_t *filetime_out);
+
+/**
+ * @brief The moment a FILETIME names, with its weekday
+ *
+ * @return false for a count with its top bit set, as Windows refuses it
+ */
+bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out);
+
 #ifdef __cplusplus
 }
 #endif

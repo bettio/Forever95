@@ -457,6 +457,16 @@
 #define APP_PROCSETUP_DEBUG_STRING 0x0020
 #define APP_PROCSETUP_STACK_BALANCE 0x0040
 
+/*
+ * k32.systime, one bit per check the system time program makes (G1). The
+ * harness starts the clock at 2026-10-31 13:05:09, a Saturday.
+ */
+#define APP_SYSTIME_ZONE 0x0001
+#define APP_SYSTIME_SYSTEM 0x0002
+#define APP_SYSTIME_FILE_TIME 0x0004
+#define APP_SYSTIME_REFUSED 0x0008
+#define APP_SYSTIME_STACK_BALANCE 0x0010
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

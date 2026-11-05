@@ -1,0 +1,193 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * The system time program, against a clock the harness starts at 2026-10-31
+ * 13:05:09: GetTimeZoneInformation as Q53GAME saw the reference machine's
+ * zone, GetSystemTime equal to the local time there, FILETIME counts there
+ * and back, a date that does not exist and a count with its top bit set
+ * refused, and SetLocalTime refused. It reports what it found in its exit
+ * status (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned short wYear;
+    unsigned short wMonth;
+    unsigned short wDayOfWeek;
+    unsigned short wDay;
+    unsigned short wHour;
+    unsigned short wMinute;
+    unsigned short wSecond;
+    unsigned short wMilliseconds;
+} SYSTEMTIME;
+
+typedef struct
+{
+    unsigned long dwLowDateTime;
+    unsigned long dwHighDateTime;
+} FILETIME;
+
+typedef struct
+{
+    long Bias;
+    unsigned short StandardName[32];
+    SYSTEMTIME StandardDate;
+    long StandardBias;
+    unsigned short DaylightName[32];
+    SYSTEMTIME DaylightDate;
+    long DaylightBias;
+} TIME_ZONE_INFORMATION;
+
+__declspec(dllimport) unsigned long __stdcall GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTzi);
+__declspec(dllimport) void __stdcall GetSystemTime(SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) void __stdcall GetLocalTime(SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int __stdcall SystemTimeToFileTime(const SYSTEMTIME *lpSystemTime,
+                                                         FILETIME *lpFileTime);
+__declspec(dllimport) int __stdcall FileTimeToSystemTime(const FILETIME *lpFileTime,
+                                                         SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int __stdcall FileTimeToLocalFileTime(const FILETIME *lpFileTime,
+                                                            FILETIME *lpLocalFileTime);
+__declspec(dllimport) int __stdcall LocalFileTimeToFileTime(const FILETIME *lpLocalFileTime,
+                                                            FILETIME *lpFileTime);
+__declspec(dllimport) int __stdcall SetLocalTime(const SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+
+#define ERROR_ACCESS_DENIED 5
+#define ERROR_INVALID_PARAMETER 87
+
+static unsigned long before_call;
+static int stack_balanced = 1;
+
+#define CALL(expression)                                                                           \
+    (before_call = app_stack_pointer(), (expression));                                             \
+    stack_balanced = stack_balanced && before_call == app_stack_pointer()
+
+static int same_name(const unsigned short *wide, const char *name)
+{
+    unsigned long i;
+
+    for (i = 0; name[i] != '\0'; i++) {
+        if (wide[i] != (unsigned char) name[i]) {
+            return 0;
+        }
+    }
+
+    return wide[i] == 0;
+}
+
+static int zone_right(void)
+{
+    TIME_ZONE_INFORMATION zone;
+    unsigned long answer;
+
+    CALL(answer = GetTimeZoneInformation(&zone));
+
+    return answer == 1 && zone.Bias == 0 && zone.StandardBias == 0 && zone.DaylightBias == -60 &&
+           same_name(zone.StandardName, "GMT Standard Time") && zone.StandardDate.wMonth == 10 &&
+           zone.StandardDate.wDay == 5 && zone.StandardDate.wHour == 3 &&
+           zone.DaylightDate.wMonth == 3 && zone.DaylightDate.wDay == 5;
+}
+
+static int system_time_right(void)
+{
+    SYSTEMTIME utc;
+    SYSTEMTIME local;
+
+    CALL(GetSystemTime(&utc));
+    CALL(GetLocalTime(&local));
+
+    return utc.wYear == 2026 && utc.wMonth == 10 && utc.wDay == 31 && utc.wDayOfWeek == 6 &&
+           utc.wHour == local.wHour && utc.wMinute == local.wMinute && utc.wHour == 13;
+}
+
+/*
+ * 2026-11-05 12:34:56.789 is 0x01DD6D2210B97C50 ticks, 2000-02-29
+ * 23:59:59.999 0x01BF8311163618F0, and 1601-01-01 is 0.
+ */
+static int file_time_right(void)
+{
+    static const SYSTEMTIME moment = {2026, 11, 0, 5, 12, 34, 56, 789};
+    static const SYSTEMTIME leap = {2000, 2, 0, 29, 23, 59, 59, 999};
+    SYSTEMTIME back;
+    FILETIME ticks;
+    FILETIME local;
+    int answer;
+    int right;
+
+    CALL(answer = SystemTimeToFileTime(&moment, &ticks));
+    right = answer && ticks.dwLowDateTime == 0x10B97C50UL && ticks.dwHighDateTime == 0x01DD6D22UL;
+    CALL(answer = FileTimeToSystemTime(&ticks, &back));
+    right = right && answer && back.wYear == 2026 && back.wMonth == 11 && back.wDay == 5 &&
+            back.wDayOfWeek == 4 && back.wHour == 12 && back.wMinute == 34 &&
+            back.wSecond == 56 && back.wMilliseconds == 789;
+    CALL(answer = SystemTimeToFileTime(&leap, &ticks));
+    right = right && answer && ticks.dwLowDateTime == 0x163618F0UL &&
+            ticks.dwHighDateTime == 0x01BF8311UL;
+    CALL(answer = FileTimeToLocalFileTime(&ticks, &local));
+    right = right && answer && local.dwLowDateTime == ticks.dwLowDateTime &&
+            local.dwHighDateTime == ticks.dwHighDateTime;
+    CALL(answer = LocalFileTimeToFileTime(&local, &ticks));
+    right = right && answer && local.dwLowDateTime == ticks.dwLowDateTime;
+    ticks.dwLowDateTime = 0;
+    ticks.dwHighDateTime = 0;
+    CALL(answer = FileTimeToSystemTime(&ticks, &back));
+
+    return right && answer && back.wYear == 1601 && back.wMonth == 1 && back.wDay == 1 &&
+           back.wDayOfWeek == 1;
+}
+
+static int refusals_right(void)
+{
+    static const SYSTEMTIME nonsense = {2026, 2, 0, 29, 0, 0, 0, 0};
+    SYSTEMTIME back;
+    FILETIME ticks = {0, 0x80000000UL};
+    int answer;
+    int right;
+
+    SetLastError(0);
+    CALL(answer = SystemTimeToFileTime(&nonsense, &ticks));
+    right = !answer && GetLastError() == ERROR_INVALID_PARAMETER;
+    ticks.dwLowDateTime = 0;
+    ticks.dwHighDateTime = 0x80000000UL;
+    SetLastError(0);
+    CALL(answer = FileTimeToSystemTime(&ticks, &back));
+    right = right && !answer && GetLastError() == ERROR_INVALID_PARAMETER;
+    SetLastError(0);
+    CALL(answer = SetLocalTime(&nonsense));
+
+    return right && !answer && GetLastError() == ERROR_ACCESS_DENIED;
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+
+    if (zone_right()) {
+        checks |= APP_SYSTIME_ZONE;
+    }
+    if (system_time_right()) {
+        checks |= APP_SYSTIME_SYSTEM;
+    }
+    if (file_time_right()) {
+        checks |= APP_SYSTIME_FILE_TIME;
+    }
+    if (refusals_right()) {
+        checks |= APP_SYSTIME_REFUSED;
+    }
+    if (stack_balanced) {
+        checks |= APP_SYSTIME_STACK_BALANCE;
+    }
+
+    SetLastError(0);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

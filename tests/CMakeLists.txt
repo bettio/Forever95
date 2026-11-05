@@ -2769,6 +2769,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # G1: the system time, the zone and FILETIME counts.
+    forever95_build_pe_fixture(
+        NAME app_systime
+        SOURCE app_systime.c
+        DEF kernel32_systime.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SYSTIME_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.systime
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SYSTIME_FIXTURE}"
+        RTC 2026-10-31T13:05:09
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.systime"
+            "CHECK: systime_zone PASS"
+            "CHECK: systime_system PASS"
+            "CHECK: systime_file_time PASS"
+            "CHECK: systime_refused PASS"
+            "CHECK: systime_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

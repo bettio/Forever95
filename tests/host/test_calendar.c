@@ -22,6 +22,57 @@ typedef struct
     uint32_t weekday;
 } KnownDay;
 
+/*
+ * FILETIME counts worked out from the calendar: 1601-01-01 is 0, the Unix
+ * epoch 0x019DB1DED53E8000, and two moments with milliseconds.
+ */
+static void test_filetime(void)
+{
+    static const CalendarTime epoch = {1970, 1, 0, 1, 0, 0, 0, 0};
+    static const CalendarTime moment = {2026, 11, 0, 5, 12, 34, 56, 789};
+    static const CalendarTime leap = {2000, 2, 0, 29, 23, 59, 59, 999};
+    static const CalendarTime first = {1601, 1, 0, 1, 0, 0, 0, 0};
+    static const CalendarTime cycle = {2001, 1, 0, 1, 0, 0, 0, 0};
+    CalendarTime bad = moment;
+    CalendarTime back;
+    uint64_t ticks = 0;
+
+    host_expect("the epoch", calendar_to_filetime(&epoch, &ticks));
+    host_expect("its count", ticks == 0x019DB1DED53E8000ULL);
+    host_expect("a moment", calendar_to_filetime(&moment, &ticks));
+    host_expect("its count", ticks == 0x01DD6D2210B97C50ULL);
+    host_expect("back", calendar_from_filetime(ticks, &back));
+    host_expect_u32("year", back.year, 2026);
+    host_expect_u32("month", back.month, 11);
+    host_expect_u32("day", back.day, 5);
+    host_expect_u32("Thursday", back.day_of_week, 4);
+    host_expect_u32("hour", back.hour, 12);
+    host_expect_u32("minute", back.minute, 34);
+    host_expect_u32("second", back.second, 56);
+    host_expect_u32("milliseconds", back.milliseconds, 789);
+
+    host_expect("February 29", calendar_to_filetime(&leap, &ticks));
+    host_expect("its count", ticks == 0x01BF8311163618F0ULL);
+    host_expect("back", calendar_from_filetime(ticks, &back));
+    host_expect_u32("still February", back.month, 2);
+    host_expect_u32("the 29th", back.day, 29);
+    host_expect_u32("one ms short of March", back.milliseconds, 999);
+
+    host_expect("the first day", calendar_to_filetime(&first, &ticks));
+    host_expect("is zero", ticks == 0);
+    host_expect("a new 400-year cycle", calendar_to_filetime(&cycle, &ticks));
+    host_expect("back", calendar_from_filetime(ticks, &back));
+    host_expect_u32("its year", back.year, 2001);
+    host_expect_u32("January 1", back.day, 1);
+
+    bad.day = 31;
+    host_expect("November 31 refused", !calendar_to_filetime(&bad, &ticks));
+    bad = moment;
+    bad.milliseconds = 1000;
+    host_expect("1000 ms refused", !calendar_to_filetime(&bad, &ticks));
+    host_expect("the top bit refused", !calendar_from_filetime(0x8000000000000000ULL, &back));
+}
+
 void test_calendar(void)
 {
     static const KnownDay known[] = {
@@ -58,4 +109,6 @@ void test_calendar(void)
                         calendar_weekday(known[index].year, known[index].month, known[index].day),
                         known[index].weekday);
     }
+
+    test_filetime();
 }

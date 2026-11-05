@@ -1,0 +1,13 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetTimeZoneInformation@4
+GetSystemTime@4
+GetLocalTime@4
+SystemTimeToFileTime@8
+FileTimeToSystemTime@8
+FileTimeToLocalFileTime@8
+LocalFileTimeToFileTime@8
+SetLocalTime@4
+GetLastError@0
+SetLastError@4
+ExitProcess@4

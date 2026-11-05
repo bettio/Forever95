@@ -302,6 +302,20 @@ BOOL WINAPI k32_WriteProfileStringA(const char *lpAppName, const char *lpKeyName
 
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
+DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);
+
+void WINAPI k32_GetSystemTime(SYSTEMTIME *lpSystemTime);
+
+BOOL WINAPI k32_SystemTimeToFileTime(const SYSTEMTIME *lpSystemTime, FILETIME *lpFileTime);
+
+BOOL WINAPI k32_FileTimeToSystemTime(const FILETIME *lpFileTime, SYSTEMTIME *lpSystemTime);
+
+BOOL WINAPI k32_FileTimeToLocalFileTime(const FILETIME *lpFileTime, FILETIME *lpLocalFileTime);
+
+BOOL WINAPI k32_LocalFileTimeToFileTime(const FILETIME *lpLocalFileTime, FILETIME *lpFileTime);
+
+BOOL WINAPI k32_SetLocalTime(const SYSTEMTIME *lpSystemTime);
+
 int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData);
 
 int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,

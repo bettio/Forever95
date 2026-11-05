@@ -179,7 +179,14 @@ extern "C" {
     X(SetUnhandledExceptionFilter, 4)                                                              \
     X(OutputDebugStringA, 4)                                                                       \
     X(Beep, 8)                                                                                     \
-    X(GetCommandLineW, 0)
+    X(GetCommandLineW, 0)                                                                          \
+    X(GetTimeZoneInformation, 4)                                                                   \
+    X(GetSystemTime, 4)                                                                            \
+    X(SystemTimeToFileTime, 8)                                                                     \
+    X(FileTimeToSystemTime, 8)                                                                     \
+    X(FileTimeToLocalFileTime, 8)                                                                  \
+    X(LocalFileTimeToFileTime, 8)                                                                  \
+    X(SetLocalTime, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
