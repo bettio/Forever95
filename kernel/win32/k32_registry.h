@@ -52,10 +52,11 @@ extern "C" {
 
 /*
  * Names beyond the historical set, each added with its own milestone or task
- * group and never as a stub: kernel32-api-contract.md section 25 lists the
- * first extensions and the protected-runtime specification's section 21 the
- * later ones, and a program built only against the seventeen never imports
- * them.
+ * group and never as a stub of mine: kernel32-api-contract.md section 25 lists
+ * the first extensions and the protected-runtime specification's section 21
+ * the later ones, and a program built only against the seventeen never imports
+ * them. The names Windows 95 itself exports only as failing stubs answer as
+ * its stubs do (KERNEL32_W95_STUBS in kernel32/kernel32.h).
  */
 #define KERNEL32_EXTENSIONS(X)                                                                     \
     X(ReadFile, 20)                                                                                \
@@ -137,7 +138,31 @@ extern "C" {
     X(_lwrite, 12)                                                                                 \
     X(_llseek, 12)                                                                                 \
     X(_lclose, 4)                                                                                  \
-    X(GetCurrentProcessId, 0)
+    X(GetCurrentProcessId, 0)                                                                      \
+    X(GetModuleFileNameW, 12)                                                                      \
+    X(FindNextFileW, 8)                                                                            \
+    X(FindFirstFileW, 8)                                                                           \
+    X(FreeEnvironmentStringsW, 4)                                                                  \
+    X(GetEnvironmentStringsW, 0)                                                                   \
+    X(GetStringTypeW, 16)                                                                          \
+    X(LCMapStringW, 24)                                                                            \
+    X(SetEnvironmentVariableW, 8)                                                                  \
+    X(GetLocaleInfoW, 16)                                                                          \
+    X(CompareStringW, 24)                                                                          \
+    X(GetCurrentDirectoryW, 8)                                                                     \
+    X(SetCurrentDirectoryW, 4)                                                                     \
+    X(SetFileAttributesW, 8)                                                                       \
+    X(GetFullPathNameW, 16)                                                                        \
+    X(CreateDirectoryW, 8)                                                                         \
+    X(DeleteFileW, 4)                                                                              \
+    X(MoveFileW, 8)                                                                                \
+    X(RemoveDirectoryW, 4)                                                                         \
+    X(GetDriveTypeW, 4)                                                                            \
+    X(HeapUnlock, 4)                                                                               \
+    X(HeapWalk, 8)                                                                                 \
+    X(HeapLock, 4)                                                                                 \
+    X(HeapCompact, 8)                                                                              \
+    X(CreateFileW, 28)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

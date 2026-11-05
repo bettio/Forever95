@@ -30,6 +30,54 @@ extern "C" {
 
 KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 
+/*
+ * The names Windows 95 exports only as failing stubs: each sets the last error
+ * to ERROR_CALL_NOT_IMPLEMENTED, does nothing and removes its arguments. Each
+ * entry here is the name, how many DWORDs its arguments take and its answer; a
+ * program that calls one sees what it would see there. The registry lists the
+ * same names, in the same order, with their argument bytes.
+ */
+#define K32_W95_STUB_INVALID 0xFFFFFFFFU
+
+#define KERNEL32_W95_STUBS(X)                                                                      \
+    X(GetModuleFileNameW, 3, 0)                                                                    \
+    X(FindNextFileW, 2, 0)                                                                         \
+    X(FindFirstFileW, 2, K32_W95_STUB_INVALID)                                                     \
+    X(FreeEnvironmentStringsW, 1, 0)                                                               \
+    X(GetEnvironmentStringsW, 0, 0)                                                                \
+    X(GetStringTypeW, 4, 0)                                                                        \
+    X(LCMapStringW, 6, 0)                                                                          \
+    X(SetEnvironmentVariableW, 2, 0)                                                               \
+    X(GetLocaleInfoW, 4, 0)                                                                        \
+    X(CompareStringW, 6, 0)                                                                        \
+    X(GetCurrentDirectoryW, 2, 0)                                                                  \
+    X(SetCurrentDirectoryW, 1, 0)                                                                  \
+    X(SetFileAttributesW, 2, 0)                                                                    \
+    X(GetFullPathNameW, 4, 0)                                                                      \
+    X(CreateDirectoryW, 2, 0)                                                                      \
+    X(DeleteFileW, 1, 0)                                                                           \
+    X(MoveFileW, 2, 0)                                                                             \
+    X(RemoveDirectoryW, 1, 0)                                                                      \
+    X(GetDriveTypeW, 1, 0)                                                                         \
+    X(HeapUnlock, 1, 0)                                                                            \
+    X(HeapWalk, 2, 0)                                                                              \
+    X(HeapLock, 1, 0)                                                                              \
+    X(HeapCompact, 2, 0)                                                                           \
+    X(CreateFileW, 7, 0)
+
+#define K32_W95_STUB_PARAMS_0 void
+#define K32_W95_STUB_PARAMS_1 DWORD
+#define K32_W95_STUB_PARAMS_2 DWORD, DWORD
+#define K32_W95_STUB_PARAMS_3 DWORD, DWORD, DWORD
+#define K32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
+#define K32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
+#define K32_W95_STUB_PARAMS_7 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
+
+#define KERNEL32_DECLARE_W95_STUB(name, dwords, answer)                                            \
+    DWORD WINAPI k32_##name(K32_W95_STUB_PARAMS_##dwords);
+
+KERNEL32_W95_STUBS(KERNEL32_DECLARE_W95_STUB)
+
 /* Implemented, so declared with the signatures their callers were compiled
    against rather than as generated stubs. The registry repeats the argument
    bytes each one removes, and the fixture .def files, which programs link

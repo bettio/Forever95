@@ -426,6 +426,15 @@
 #define APP_LSTR_COPY_LIMITED 0x0080
 
 /*
+ * k32.w95stubs, one bit per check the stub program makes over every name
+ * Windows 95 exports only as a failing stub (G1).
+ */
+#define APP_W95STUBS_ANSWERS 0x0001
+#define APP_W95STUBS_ERRORS 0x0002
+#define APP_W95STUBS_STACK_BALANCE 0x0004
+#define APP_W95STUBS_INVALID 0x0008
+
+/*
  * k32.localtime, one bit per check the local time program makes (NP1). The
  * harness starts the clock at 2026-10-31 13:05:09, a Saturday.
  */

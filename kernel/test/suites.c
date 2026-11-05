@@ -133,6 +133,7 @@
 #define K32_HEAP_SUITE "k32.heap"
 #define K32_GLOBAL_SUITE "k32.global"
 #define K32_LSTR_SUITE "k32.lstr"
+#define K32_W95STUBS_SUITE "k32.w95stubs"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3426,6 +3427,19 @@ static void run_files_checks(const SuiteContext *context)
 
     run_self_checking_application(context, files_checks,
                                   sizeof(files_checks) / sizeof(files_checks[0]));
+}
+
+static void run_w95stubs_checks(const SuiteContext *context)
+{
+    static const AppCheck w95stubs_checks[] = {
+        {"w95stubs_answers", APP_W95STUBS_ANSWERS},
+        {"w95stubs_errors", APP_W95STUBS_ERRORS},
+        {"w95stubs_stack_balance", APP_W95STUBS_STACK_BALANCE},
+        {"w95stubs_invalid", APP_W95STUBS_INVALID},
+    };
+
+    run_self_checking_application(context, w95stubs_checks,
+                                  sizeof(w95stubs_checks) / sizeof(w95stubs_checks[0]));
 }
 
 static void run_lstr_checks(const SuiteContext *context)
@@ -7482,6 +7496,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_environment_checks(context);
     } else if (strcmp(name, K32_LSTR_SUITE) == 0) {
         run_lstr_checks(context);
+    } else if (strcmp(name, K32_W95STUBS_SUITE) == 0) {
+        run_w95stubs_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {

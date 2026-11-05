@@ -2683,6 +2683,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # G1: the names Windows 95 exports only as failing stubs, answering as they
+    # do there; NT 4.0's C runtime imports them.
+    forever95_build_pe_fixture(
+        NAME app_w95stubs
+        SOURCE app_w95stubs.c
+        DEF kernel32_w95stubs.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_W95STUBS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.w95stubs
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_W95STUBS_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.w95stubs"
+            "CHECK: w95stubs_answers PASS"
+            "CHECK: w95stubs_errors PASS"
+            "CHECK: w95stubs_stack_balance PASS"
+            "CHECK: w95stubs_invalid PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # TG27: the lstr calls, which answer as for no string when handed a bad
     # one, as Windows 95's do, rather than fault.
     forever95_build_pe_fixture(
