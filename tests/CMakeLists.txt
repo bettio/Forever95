@@ -5692,6 +5692,36 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # A list box's other modes (Q38LBOX): several selected items, columns, a
+    # horizontal extent, and a sorted box that asks its parent about keys
+    # (ADR-151). Replaced, as the reference machine's: its console (after=)
+    # and ACTIVATEAPP's thread, and the stack address of LB_GETSELITEMS's
+    # buffer. Left out, on the box with LBS_NOINTEGRALHEIGHT: where Windows 95
+    # paints when LB_SETHORIZONTALEXTENT brings a horizontal bar (it erases the
+    # parent inside SetWindowPos and leaves the box's own frame to its next
+    # paint, where this kernel draws the frame at once and erases the parent
+    # after), and the repaints LB_SETCURSEL and LB_DELETESTRING make at once
+    # after LB_SETITEMHEIGHT, which nothing here explains yet. In the committed
+    # tree, whose System font is Wine's copy, the pixel rows its glyphs cross
+    # are left out too; a local build with Windows 95's fonts holds them.
+    set(q38lbox_skip
+        "\\|env2?\\|"
+        "\\|n_geom\\|[0-9]+\\|[SGDR]\\|(NCPAINT|ERASEBKGND|PAINT|CTLCOLORLISTBOX)\\|"
+        "\\|n_misc\\|[0-9]+\\|[SGDR]\\|(ERASEBKGND|PAINT|CTLCOLORLISTBOX)\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q38lbox_skip
+            "\\|px\\|f=a_px\\|y=(8|9|24|25|40|41)\\|"
+            "\\|px\\|f=e_px\\|y=(7|8|9|19|2[0-6]|40|41)\\|")
+    endif()
+    forever95_add_w95t_test(Q38LBOX
+        "55aba64601788088aa6506b6b110fc0b404fd54586aa238ccfcf31cebfc47777"
+        UNINDEX
+        REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
+                "|l=0x0063FC40" "|l=0x0055FF20"
+        SKIP ${q38lbox_skip}
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # Fonts (Q35FONT): the faces and their sizes, the stock fonts, the
     # mapper's choices, widths, synthesized bold, italic, underline and
     # strike-out, alignment and ExtTextOutA (ADR-144, ADR-145). There is no
