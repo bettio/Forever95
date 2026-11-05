@@ -1,0 +1,34 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q53GAME's own resources: data under a number, a name, a custom type name
+ * and a custom type number, and bitmaps with the OS/2 header.
+ */
+
+300 RCDATA
+BEGIN
+    "W95T-300"
+END
+
+Q53NAMED RCDATA
+BEGIN
+    "W95T-NAM"
+END
+
+7 GAMEDAT
+BEGIN
+    "W95T-GAM"
+END
+
+301 400
+BEGIN
+    "W95T-400"
+END
+
+101 BITMAP "SRC\\PROBE\\Q53C1.BMP"
+102 BITMAP "SRC\\PROBE\\Q53C4.BMP"
+103 BITMAP "SRC\\PROBE\\Q53C8.BMP"
+104 BITMAP "SRC\\PROBE\\Q53C24.BMP"
+Q53CORE BITMAP "SRC\\PROBE\\Q53C4.BMP"
