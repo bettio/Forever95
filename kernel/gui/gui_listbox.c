@@ -194,13 +194,15 @@ static int32_t make_room(GuiListBox *list, int32_t index, uint32_t length)
     if (list->selection >= index) {
         list->selection++;
     }
-    if (list->caret >= index) {
-        list->caret++;
-    }
     if (list->anchor >= index) {
         list->anchor++;
     }
-    /* The first item takes the caret (Q39ODRAW, lf_click2: the focus drawn on item 0). */
+
+    /*
+     * The first item takes the caret, which stays where it is as more come,
+     * whatever comes before it (Q39ODRAW: lf's focus drawn on item 0, and lv's
+     * too after six items sorted in ahead of it).
+     */
     if (list->count == 1) {
         list->caret = 0;
     }

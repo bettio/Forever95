@@ -217,6 +217,13 @@ bool user32_combo_dropped(uint32_t combo)
     return state != NULL && state->dropped;
 }
 
+bool user32_combo_simple(uint32_t combo)
+{
+    const Combo *state = combo_of(combo);
+
+    return state != NULL && state->kind == GUI_CBS_SIMPLE;
+}
+
 static uint32_t pack(uint32_t low, uint32_t high)
 {
     return (low & 0xFFFFU) | (high << 16);
@@ -362,6 +369,40 @@ static uint32_t on_nccreate(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
  * CBS_HASSTRINGS unless it draws its own items. A drop-down is cut to its
  * field's height.
  */
+/*
+ * An owner-drawn box asks its owner how high its field is, as item -1, then
+ * how high a fixed list's rows are, before its parent hears it was made
+ * (Q39ODRAW, create: 18 then 16 asked, 20 and 15 answered).
+ */
+static void measure_parts(const GuiCall *call, uint32_t hwnd, int32_t *row_height)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    Combo *combo = combo_of(hwnd);
+
+    if (window == NULL || combo == NULL) {
+        return;
+    }
+
+    uint32_t id = window->id & 0xFFFFU;
+    uint32_t parent = window->parent;
+    bool fixed = (window->style & CBS_OWNERDRAWFIXED) != 0;
+    MEASUREITEMSTRUCT field = {ODT_COMBOBOX, id, 0xFFFFFFFFU, 0, (uint32_t) combo->field, 0};
+
+    if (user32_measure_item(call, parent, id, &field)) {
+        combo = combo_of(hwnd);
+        if (combo != NULL && field.itemHeight != 0) {
+            combo->field = (int32_t) field.itemHeight;
+        }
+    }
+    if (fixed) {
+        MEASUREITEMSTRUCT row = {ODT_COMBOBOX, id, 0, 0, (uint32_t) *row_height, 0};
+
+        if (user32_measure_item(call, parent, id, &row) && row.itemHeight != 0) {
+            *row_height = (int32_t) row.itemHeight;
+        }
+    }
+}
+
 static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -390,15 +431,26 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
     combo->kind = kind == 0 ? GUI_CBS_SIMPLE : kind;
 
     GfxFace face = user32_window_face(window);
+    int32_t row_height = gfx_face_height(&face);
 
-    combo->field = gui_combo_field_height(gfx_face_height(&face));
+    combo->field = gui_combo_field_height(row_height);
+    if ((style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) != 0) {
+        measure_parts(call, hwnd, &row_height);
+        window = user32_window(hwnd);
+        combo = combo_of(hwnd);
+        if (window == NULL || combo == NULL) {
+            return 0xFFFFFFFFU;
+        }
+    }
     combo->list_height = window->window.bottom - window->window.top - closed_height(combo);
     if (combo->list_height < 0) {
         combo->list_height = 0;
     }
     combo->dropped_index = -1;
 
-    uint32_t list_style = LBS_NOTIFY | LBS_HASSTRINGS | LBS_COMBOBOX | (style & WS_VSCROLL) |
+    uint32_t list_style = LBS_NOTIFY | LBS_COMBOBOX | (style & WS_VSCROLL) |
+                          (style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) |
+                          ((style & CBS_HASSTRINGS) != 0 ? LBS_HASSTRINGS : 0) |
                           ((style & CBS_SORT) != 0 ? LBS_SORT : 0) |
                           ((style & CBS_NOINTEGRALHEIGHT) != 0 ? LBS_NOINTEGRALHEIGHT : 0) |
                           ((style & CBS_DISABLENOSCROLL) != 0 ? LBS_DISABLENOSCROLL : 0);
@@ -427,6 +479,9 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
     made->id = COMBO_LIST_ID;
     combo->list = list;
     user32_listbox_attach(list, hwnd);
+    if ((style & CBS_OWNERDRAWFIXED) != 0) {
+        user32_listbox_set_row_height(list, row_height);
+    }
 
     window = user32_window(hwnd);
     if (kind_now != GUI_CBS_DROPDOWNLIST && window != NULL) {
@@ -446,6 +501,44 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
     place_parts(call, hwnd, false);
 
     return 0;
+}
+
+/*
+ * What the list asks its owner, the box passes on to its own parent, the
+ * structure first made the box's: ODT_COMBOBOX, the box's id and window
+ * (Q33COMBO, cb_reset: the list's WM_DELETEITEM, then the box's; Q39ODRAW:
+ * t=3, id=3, the box).
+ */
+static uint32_t forward_owner_draw(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                   uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t answer = 0;
+    uint32_t fields[12];
+    uint32_t size = message == WM_DRAWITEM      ? sizeof(DRAWITEMSTRUCT)
+                    : message == WM_MEASUREITEM ? sizeof(MEASUREITEMSTRUCT)
+                    : message == WM_COMPAREITEM ? sizeof(COMPAREITEMSTRUCT)
+                                                : sizeof(DELETEITEMSTRUCT);
+    void *structure = (void *) (uintptr_t) lparam;
+
+    if (window == NULL || window->parent == 0 || !process_copy_in(fields, structure, size)) {
+        return 0;
+    }
+    fields[0] = ODT_COMBOBOX;
+    fields[1] = window->id & 0xFFFFU;
+    if (message == WM_DRAWITEM) {
+        fields[5] = hwnd;
+    } else if (message == WM_COMPAREITEM) {
+        fields[2] = hwnd;
+    } else if (message == WM_DELETEITEM) {
+        fields[3] = hwnd;
+    }
+    if (!process_copy_out(structure, fields, size)) {
+        return 0;
+    }
+    (void) user32_send(call, window->parent, message, window->id & 0xFFFFU, lparam, &answer);
+
+    return answer;
 }
 
 /*
@@ -490,8 +583,11 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
     user32_set_window_font(hwnd, font, false);
 
     GfxFace face = user32_window_face(user32_window(hwnd));
+    const GuiWindow *window = user32_window(hwnd);
 
-    combo->field = gui_combo_field_height(gfx_face_height(&face));
+    if (window != NULL && (window->style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) == 0) {
+        combo->field = gui_combo_field_height(gfx_face_height(&face));
+    }
     if (edit != 0) {
         user32_send(call, edit, WM_SETFONT, font, FALSE, NULL);
     }
@@ -500,10 +596,10 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
     }
     place_parts(call, hwnd, true);
     if (redraw != 0) {
-        GuiWindow *window = user32_window(hwnd);
+        GuiWindow *shown = user32_window(hwnd);
 
-        if (window != NULL) {
-            user32_invalidate(window, window->window, true, true);
+        if (shown != NULL) {
+            user32_invalidate(shown, shown->window, true, true);
         }
     }
 
@@ -584,7 +680,9 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
         user32_send(call, parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
     }
     if (drop_list && list != 0 && from_paint) {
-        ask_item(call, list);
+        if ((window->style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) == 0) {
+            ask_item(call, list);
+        }
         if (parent != 0 && user32_window(hwnd) != NULL) {
             user32_send(call, parent, WM_CTLCOLOREDIT, hdc, hwnd, &brush);
         }
@@ -610,7 +708,8 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
     bool highlighted = combo->kind == GUI_CBS_DROPDOWNLIST && combo->focused && !combo->dropped;
     char item[COMBO_TEXT_SIZE];
     int32_t selection = user32_listbox_selection(combo->list);
-    bool has_item = combo->kind == GUI_CBS_DROPDOWNLIST && selection >= 0 &&
+    bool owner_drawn = (window->style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) != 0;
+    bool has_item = combo->kind == GUI_CBS_DROPDOWNLIST && selection >= 0 && !owner_drawn &&
                     user32_listbox_item_text(combo->list, selection, item, sizeof(item));
 
     if (!user32_brush_color(brush, &fill)) {
@@ -644,7 +743,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
 
         RECT band = {text.left + 1, text.top + 1, text.right - 1, text.bottom - 1};
 
-        if (highlighted) {
+        if (highlighted && !owner_drawn) {
             gui_paint_fill(surface, &visible, band, background);
         }
         if (has_item) {
@@ -654,11 +753,33 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
                            text.top + (text.bottom - text.top - gfx_face_height(&face)) / 2, &face,
                            item, (uint32_t) strlen(item), foreground, &background);
         }
-        if (highlighted) {
+        if (highlighted && !owner_drawn) {
             draw_focus_ring(surface, &visible, window, band);
         }
     }
     user32_draw_end();
+
+    /*
+     * An owner-drawn box's owner draws the field's item, as the field
+     * (ODS_COMBOBOXEDIT), selected and focused while it is highlighted; no
+     * item is -1 with CB_ERR's value (Q39ODRAW, show and cf_drop).
+     */
+    if (owner_drawn) {
+        DRAWITEMSTRUCT drawn = {ODT_COMBOBOX,
+                                window->id & 0xFFFFU,
+                                (uint32_t) selection,
+                                ODA_DRAWENTIRE,
+                                ODS_COMBOBOXEDIT | (highlighted ? ODS_SELECTED | ODS_FOCUS : 0U) |
+                                    (disabled ? ODS_DISABLED : 0U),
+                                hwnd,
+                                hdc,
+                                {layout.text.left + 1, layout.text.top + 1, layout.text.right - 1,
+                                 layout.text.bottom - 1},
+                                selection >= 0 ? user32_listbox_item_data(combo->list, selection)
+                                               : 0xFFFFFFFFU};
+
+        user32_draw_item(call, window->parent, &drawn);
+    }
 }
 
 static void draw_now(const GuiCall *call, uint32_t hwnd)
@@ -1660,8 +1781,15 @@ static uint32_t set_selection(const GuiCall *call, uint32_t hwnd, uint32_t index
         (void) ask(call, list, LB_SETTOPINDEX, index, 0);
     }
     combo = combo_of(hwnd);
+
+    const GuiWindow *window = user32_window(hwnd);
+
     if (combo != NULL && combo->edit != 0) {
         edit_shows_selection(call, hwnd);
+    } else if (window != NULL &&
+               (window->style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) != 0) {
+        /* An owner-drawn field is drawn at once, asking once (Q39ODRAW, cf_fill). */
+        draw_now(call, hwnd);
     } else {
         redraw(call, hwnd);
     }
@@ -1922,18 +2050,11 @@ uint32_t user32_combo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mes
         user32_combo_selection_gone(call, hwnd);
         return answer;
     }
-    case WM_DELETEITEM: {
-        /* The list's items going are told to the box's parent, as the box's (Q33COMBO, cb_reset).
-         */
-        const GuiWindow *window = user32_window(hwnd);
-        uint32_t answer = 0;
-
-        if (window != NULL && window->parent != 0) {
-            (void) user32_send(call, window->parent, WM_DELETEITEM, window->id & 0xFFFFU, lparam,
-                               &answer);
-        }
-        return answer;
-    }
+    case WM_DELETEITEM:
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_COMPAREITEM:
+        return forward_owner_draw(call, hwnd, message, lparam);
     case CB_GETCOUNT:
         return to_list(call, hwnd, LB_GETCOUNT, 0, 0);
     case CB_GETCURSEL:

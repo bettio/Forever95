@@ -59,11 +59,13 @@
  *   the focus alone does not (Q39ODRAW);
  * - the bar is hidden while every item fits, unless LBS_DISABLENOSCROLL;
  * - the height is cut to whole items, reckoned in the font it has when it
- *   is made, and again when WM_SETFONT changes it; a list box cut to whole
- *   items posts itself a WM_SIZE when it is made, a combo box's list when its
- *   font comes (Q28DLG: a box made 81 pixels tall in the system font kept 4
- *   rows, 4 x 13 once the dialog's font came; `G SIZE lb size=0,0`; Q38LBOX,
- *   settle: one for each box but the one with LBS_NOINTEGRALHEIGHT).
+ *   is made, and again when WM_SETFONT changes it; a box cut to whole items,
+ *   a combo box's list too, posts itself a WM_SIZE when it is made (Q28DLG: a
+ *   box made 81 pixels tall in the system font kept 4 rows, 4 x 13 once the
+ *   dialog's font came; `G SIZE lb size=0,0`; Q38LBOX, settle: one for each
+ *   box but the one with LBS_NOINTEGRALHEIGHT; Q39ODRAW, settle: the combo
+ *   box's list's; Q33COMBO: three in dlg, none in mstruct, whose boxes were
+ *   destroyed before their posts were read).
  *
  * Items are drawn in the box's font, and a row is as high as it is: 16 for
  * the System font, 13 for MS Sans Serif 8, 20 for MS Sans Serif -16 (Q35FONT
@@ -269,6 +271,22 @@ uint32_t user32_listbox_count(uint32_t hwnd)
     const ListBox *box = box_of(hwnd);
 
     return box != NULL ? box->list->count : 0;
+}
+
+uint32_t user32_listbox_item_data(uint32_t hwnd, int32_t index)
+{
+    const ListBox *box = box_of(hwnd);
+
+    return box != NULL ? (uint32_t) gui_listbox_data(box->list, index) : 0xFFFFFFFFU;
+}
+
+void user32_listbox_set_row_height(uint32_t hwnd, int32_t height)
+{
+    ListBox *box = box_of(hwnd);
+
+    if (box != NULL) {
+        (void) gui_listbox_set_item_height(box->list, 0, height);
+    }
 }
 
 int32_t user32_listbox_item_height(uint32_t hwnd)
@@ -511,6 +529,26 @@ static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_
         return;
     }
 
+    /*
+     * An owner-drawn box shows its focus apart from its rows: off before the
+     * paint asks for the colours, on after the last row (Q39ODRAW, cf_drop:
+     * the dropped list's G PAINT).
+     */
+    bool focus_apart = what == ListDrawWhole && shown->owner_drawn &&
+                       row_shown(shown, shown->list->caret) &&
+                       (focused(hwnd) || shown->caret_shown);
+
+    if (focus_apart) {
+        uint32_t state =
+            gui_listbox_is_selected(shown->list, shown->list->caret) ? ODS_SELECTED : 0U;
+
+        send_draw(call, hwnd, hdc, shown->list->caret, ODA_FOCUS, state);
+        shown = box_of(hwnd);
+        if (shown == NULL) {
+            return;
+        }
+    }
+
     GfxColor fill = ask_colours(call, hwnd, hdc);
 
     const GuiWindow *window = user32_window(hwnd);
@@ -552,7 +590,15 @@ static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_
             if (box == NULL || window == NULL) {
                 return;
             }
-            send_draw(call, hwnd, hdc, at, ODA_DRAWENTIRE, item_state(box, window, at));
+            send_draw(call, hwnd, hdc, at, ODA_DRAWENTIRE,
+                      item_state(box, window, at) & ~(focus_apart ? ODS_FOCUS : 0U));
+        }
+        box = box_of(hwnd);
+        if (focus_apart && box != NULL) {
+            uint32_t state =
+                gui_listbox_is_selected(box->list, box->list->caret) ? ODS_SELECTED : 0U;
+
+            send_draw(call, hwnd, hdc, box->list->caret, ODA_FOCUS, state | ODS_FOCUS);
         }
     } else {
         send_draw(call, hwnd, hdc, index, ODA_SELECT, item_state(box, window, index));
@@ -931,7 +977,7 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
                                                GUI_LBS_OWNERDRAWVARIABLE | GUI_LBS_HASSTRINGS));
         box->owner_drawn =
             (window->style & (GUI_LBS_OWNERDRAWFIXED | GUI_LBS_OWNERDRAWVARIABLE)) != 0;
-        if ((window->style & GUI_LBS_OWNERDRAWFIXED) != 0) {
+        if ((window->style & (GUI_LBS_OWNERDRAWFIXED | LBS_COMBOBOX)) == GUI_LBS_OWNERDRAWFIXED) {
             measure_rows(call, hwnd);
             box = box_of(hwnd);
             if (box == NULL) {
@@ -945,8 +991,8 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 
         const GuiWindow *made = user32_window(hwnd);
 
-        if (made != NULL && (made->style & (LBS_NOINTEGRALHEIGHT | LBS_COMBOBOX |
-                                            GUI_LBS_OWNERDRAWVARIABLE)) == 0) {
+        if (made != NULL &&
+            (made->style & (LBS_NOINTEGRALHEIGHT | GUI_LBS_OWNERDRAWVARIABLE)) == 0) {
             MSG size = {hwnd, WM_SIZE, 0, 0, 0, {0, 0}};
 
             (void) user32_post(call, &size);
@@ -960,9 +1006,7 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 /*
  * A font makes the rows as high as it is, and the box fits itself to them
  * from the height it has (Q35FONT ctlh: 50, 41, then 22); an owner-drawn
- * box keeps the heights its owner gave. A combo box's list posts itself a
- * WM_SIZE then, where a list box posted one when it was made (Q33COMBO: dlg's
- * three after the dialog's font, none in mstruct, where no font came).
+ * box keeps the heights its owner gave.
  */
 static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, uint32_t redraw)
 {
@@ -988,10 +1032,6 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
      */
     if (box->combo == 0) {
         fit(call, hwnd, true);
-    } else if ((window->style & LBS_NOINTEGRALHEIGHT) == 0) {
-        MSG size = {hwnd, WM_SIZE, 0, 0, 0, {0, 0}};
-
-        (void) user32_post(call, &size);
     }
     if (redraw != 0) {
         invalidate(hwnd);
@@ -2518,7 +2558,15 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
     case WM_SIZE: {
         const ListBox *box = box_of(hwnd);
 
-        fit(call, hwnd, box == NULL || box->combo == 0 || lparam == 0);
+        /*
+         * A dropped list keeps the height its combo box gave it, the WM_SIZE it
+         * posted itself when it was made included (PROVISIONAL: Q33COMBO's and
+         * Q39ODRAW's came while their lists were up).
+         */
+        bool dropped = box != NULL && box->combo != 0 && user32_combo_dropped(box->combo) &&
+                       !user32_combo_simple(box->combo);
+
+        fit(call, hwnd, !dropped && (box == NULL || box->combo == 0 || lparam == 0));
         /*
          * A list box's size, the one it posts itself included, owes a paint
          * without an erase (Q38LBOX, settle: G SIZE, then G PAINT asking once).

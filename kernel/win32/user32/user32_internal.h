@@ -833,6 +833,16 @@ void user32_listbox_attach(uint32_t hwnd, uint32_t combo);
 int32_t user32_listbox_selection(uint32_t hwnd);
 uint32_t user32_listbox_count(uint32_t hwnd);
 int32_t user32_listbox_item_height(uint32_t hwnd);
+
+/**
+ * @brief Every row of a combo box's list as high as its owner said
+ */
+void user32_listbox_set_row_height(uint32_t hwnd, int32_t height);
+
+/**
+ * @brief An item's value, or CB_ERR's for a bad index
+ */
+uint32_t user32_listbox_item_data(uint32_t hwnd, int32_t index);
 bool user32_listbox_item_text(uint32_t hwnd, int32_t index, char *out, uint32_t size);
 
 /* The combo boxes' state, kept beside the windows and freed with them. */
@@ -842,6 +852,11 @@ uint32_t user32_combo_live(void);
 
 /** @brief Whether a combo box's list is down */
 bool user32_combo_dropped(uint32_t combo);
+
+/**
+ * @brief Whether a combo box is CBS_SIMPLE, its list always there
+ */
+bool user32_combo_simple(uint32_t combo);
 
 /** @brief A combo box's list lost its selected item: the box shows the selection there is now */
 void user32_combo_selection_gone(const GuiCall *call, uint32_t combo);
