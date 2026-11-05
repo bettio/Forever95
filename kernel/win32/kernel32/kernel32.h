@@ -104,6 +104,28 @@ BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
 
 UINT WINAPI k32_SetHandleCount(UINT uNumber);
 
+#define CT_CTYPE1 0x00000001U
+#define CT_CTYPE2 0x00000002U
+#define CT_CTYPE3 0x00000004U
+#define LCMAP_LOWERCASE 0x00000100U
+#define LCMAP_UPPERCASE 0x00000200U
+#define LCMAP_SORTKEY 0x00000400U
+#define LCID_INSTALLED 0x00000001U
+#define LCID_SUPPORTED 0x00000002U
+#define LOCALE_US_ENGLISH 0x00000409U
+
+BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
+                               WORD *lpCharType);
+
+int WINAPI k32_LCMapStringA(DWORD Locale, DWORD dwMapFlags, const char *lpSrcStr, int cchSrc,
+                            char *lpDestStr, int cchDest);
+
+BOOL WINAPI k32_IsValidCodePage(UINT CodePage);
+
+BOOL WINAPI k32_IsValidLocale(DWORD Locale, DWORD dwFlags);
+
+DWORD WINAPI k32_GetUserDefaultLCID(void);
+
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 
 DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);

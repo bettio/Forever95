@@ -328,3 +328,99 @@ sort_result_t sort_compare(const SortText *first, const SortText *second, uint32
 
     return SortEqual;
 }
+
+/*
+ * Windows' script and weight for each letter, a to z (Latin is script 0x0E).
+ * Q53GAME's key for "Abéz" holds a, b, e and z; the rest are Windows NT's
+ * values as far as they are known here (PROVISIONAL), and so are digits
+ * (script 0x0C) and symbols (script 0x07, in this table's order).
+ */
+#define SCRIPT_SYMBOL 0x07U
+#define SCRIPT_DIGIT 0x0CU
+#define SCRIPT_LATIN 0x0EU
+#define KEY_SEPARATOR 0x01U
+#define KEY_PLAIN 0x02U
+#define KEY_UPPER 0x12U
+
+static const uint8_t letter_weights[26] = {
+    0x02, 0x09, 0x0A, 0x1A, 0x21, 0x23, 0x25, 0x2C, 0x32, 0x35, 0x36, 0x48, 0x51,
+    0x70, 0x7C, 0x7E, 0x89, 0x8A, 0x91, 0x99, 0x9F, 0xA2, 0xA4, 0xA7, 0xA8, 0xA9,
+};
+
+/*
+ * An accent's weight in the key, plain being 2. The fit of "Abéz"'s key
+ * length says acute is one byte that is not 2; which byte, and the rest, are
+ * Windows NT's as far as they are known here (PROVISIONAL).
+ */
+static const uint8_t accent_weights[] = {
+    [AccentNone] = KEY_PLAIN,     [AccentAcute] = 0x0E,
+    [AccentGrave] = 0x0F,         [AccentCircumflex] = 0x12,
+    [AccentTilde] = 0x13,         [AccentDiaeresis] = 0x13,
+    [AccentRing] = 0x1A,          [AccentCedilla] = 0x1C,
+    [AccentStroke] = 0x21,        [AccentCaron] = 0x1E,
+    [AccentLigature] = KEY_PLAIN, [AccentHook] = KEY_PLAIN,
+    [AccentOrdinal] = KEY_PLAIN,  [AccentSuperscript] = KEY_PLAIN,
+};
+
+uint32_t sort_key(const uint8_t *text, uint32_t length, uint8_t *out)
+{
+    uint32_t written = 0;
+    uint32_t accents_end;
+    uint32_t cases_end;
+
+    if (!table_ready) {
+        build_table();
+    }
+
+    for (uint32_t i = 0; i < length; i++) {
+        const SortWeight *weight = &table[text[i]];
+
+        if (weight->kind != SortKindWeighted) {
+            continue;
+        }
+        if (weight->primary >= LETTER_FIRST && weight->primary < LETTER_THORN) {
+            out[written++] = SCRIPT_LATIN;
+            out[written++] = letter_weights[(weight->primary - LETTER_FIRST) / 2U];
+        } else if (weight->primary >= DIGIT_FIRST && weight->primary < LETTER_FIRST) {
+            out[written++] = SCRIPT_DIGIT;
+            out[written++] = (uint8_t) (0x03U + 2U * (weight->primary - DIGIT_FIRST));
+        } else {
+            out[written++] = weight->primary < DIGIT_FIRST ? SCRIPT_SYMBOL : SCRIPT_LATIN;
+            out[written++] = (uint8_t) weight->primary;
+        }
+    }
+
+    out[written++] = KEY_SEPARATOR;
+    accents_end = written;
+    for (uint32_t i = 0; i < length; i++) {
+        const SortWeight *weight = &table[text[i]];
+
+        if (weight->kind == SortKindWeighted) {
+            out[written++] = accent_weights[weight->secondary];
+            if (out[written - 1] != KEY_PLAIN) {
+                accents_end = written;
+            }
+        }
+    }
+    written = accents_end;
+
+    out[written++] = KEY_SEPARATOR;
+    cases_end = written;
+    for (uint32_t i = 0; i < length; i++) {
+        const SortWeight *weight = &table[text[i]];
+
+        if (weight->kind == SortKindWeighted) {
+            out[written++] = weight->tertiary != 0 ? KEY_UPPER : KEY_PLAIN;
+            if (out[written - 1] != KEY_PLAIN) {
+                cases_end = written;
+            }
+        }
+    }
+    written = cases_end;
+
+    out[written++] = KEY_SEPARATOR;
+    out[written++] = KEY_SEPARATOR;
+    out[written++] = 0;
+
+    return written;
+}

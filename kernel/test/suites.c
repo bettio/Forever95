@@ -139,6 +139,7 @@
 #define K32_PRIVHEAP_SUITE "k32.privheap"
 #define K32_PROCSETUP_SUITE "k32.procsetup"
 #define K32_SYSTIME_SUITE "k32.systime"
+#define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3503,6 +3504,19 @@ static void run_systime_checks(const SuiteContext *context)
 
     run_self_checking_application(context, systime_checks,
                                   sizeof(systime_checks) / sizeof(systime_checks[0]));
+}
+
+static void run_nlsmore_checks(const SuiteContext *context)
+{
+    static const AppCheck nlsmore_checks[] = {
+        {"nlsmore_types", APP_NLSMORE_TYPES},
+        {"nlsmore_map", APP_NLSMORE_MAP},
+        {"nlsmore_valid", APP_NLSMORE_VALID},
+        {"nlsmore_stack_balance", APP_NLSMORE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, nlsmore_checks,
+                                  sizeof(nlsmore_checks) / sizeof(nlsmore_checks[0]));
 }
 
 static void run_muldiv_checks(const SuiteContext *context)
@@ -7585,6 +7599,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_procsetup_checks(context);
     } else if (strcmp(name, K32_SYSTIME_SUITE) == 0) {
         run_systime_checks(context);
+    } else if (strcmp(name, K32_NLSMORE_SUITE) == 0) {
+        run_nlsmore_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {

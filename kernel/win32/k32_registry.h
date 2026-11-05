@@ -186,7 +186,12 @@ extern "C" {
     X(FileTimeToSystemTime, 8)                                                                     \
     X(FileTimeToLocalFileTime, 8)                                                                  \
     X(LocalFileTimeToFileTime, 8)                                                                  \
-    X(SetLocalTime, 4)
+    X(SetLocalTime, 4)                                                                             \
+    X(GetStringTypeA, 20)                                                                          \
+    X(LCMapStringA, 24)                                                                            \
+    X(IsValidCodePage, 4)                                                                          \
+    X(IsValidLocale, 8)                                                                            \
+    X(GetUserDefaultLCID, 0)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

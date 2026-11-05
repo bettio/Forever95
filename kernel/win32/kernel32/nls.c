@@ -22,6 +22,8 @@
 #include "sort.h"
 #include "thread.h"
 
+#include "ctype_1252.inc"
+
 UINT WINAPI k32_GetACP(void)
 {
     return CODEPAGE_ANSI;
@@ -677,4 +679,175 @@ int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpT
                               const char *lpFormat, char *lpTimeStr, int cchTime)
 {
     return format_answer(locale_format_time, Locale, dwFlags, lpTime, lpFormat, lpTimeStr, cchTime);
+}
+
+/* The longest text LCMapStringA and GetStringTypeA take at once (PROVISIONAL). */
+#define NLS_TEXT_MAX 1024U
+
+static uint8_t nls_text[NLS_TEXT_MAX];
+static uint8_t nls_out[SORT_KEY_MAX(NLS_TEXT_MAX)];
+static WORD nls_types[NLS_TEXT_MAX];
+
+/* A count of -1 is the text up to its NUL, the NUL included, as Windows counts it. */
+static bool copy_text(const char *source, int count, uint32_t *length_out)
+{
+    if (count < 0) {
+        int length = k32_lstrlenA(source);
+
+        if (length < 0 || (uint32_t) length + 1U > NLS_TEXT_MAX) {
+            return false;
+        }
+        count = length + 1;
+    }
+    if ((uint32_t) count > NLS_TEXT_MAX || !process_copy_in(nls_text, source, (uint32_t) count)) {
+        return false;
+    }
+    *length_out = (uint32_t) count;
+
+    return true;
+}
+
+/*
+ * Every locale answers with code page 1252's types: one locale is installed
+ * here, and Q53GAME asked Windows 95 about 0x409 only.
+ */
+BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
+                               WORD *lpCharType)
+{
+    const uint16_t *table;
+    uint32_t length;
+
+    (void) Locale;
+
+    switch (dwInfoType) {
+    case CT_CTYPE1:
+        table = ctype1_1252;
+        break;
+    case CT_CTYPE2:
+        table = ctype2_1252;
+        break;
+    case CT_CTYPE3:
+        table = ctype3_1252;
+        break;
+    default:
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+        return FALSE;
+    }
+    if (!copy_text(lpSrcStr, cchSrc, &length)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    for (uint32_t i = 0; i < length; i++) {
+        nls_types[i] = table[nls_text[i]];
+    }
+    if (!process_copy_out(lpCharType, nls_types, length * sizeof(WORD))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * Q53GAME lcmap: upper and lower case each count the NUL of a -1 text, a
+ * destination of 0 asks how much is needed, both cases at once is error
+ * 1004 and a destination too small error 122. A sort key is laid out as
+ * Windows lays it out (sort_key).
+ */
+int WINAPI k32_LCMapStringA(DWORD Locale, DWORD dwMapFlags, const char *lpSrcStr, int cchSrc,
+                            char *lpDestStr, int cchDest)
+{
+    uint32_t length;
+    uint32_t answer;
+    DWORD cases = dwMapFlags & (LCMAP_UPPERCASE | LCMAP_LOWERCASE);
+
+    (void) Locale;
+
+    if (cases == (LCMAP_UPPERCASE | LCMAP_LOWERCASE) ||
+        (cases != 0 && (dwMapFlags & LCMAP_SORTKEY) != 0) ||
+        (cases == 0 && (dwMapFlags & LCMAP_SORTKEY) == 0)) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+        return 0;
+    }
+    if (cchDest < 0 || !copy_text(lpSrcStr, cchSrc, &length)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    if ((dwMapFlags & LCMAP_SORTKEY) != 0) {
+        uint32_t text_length = length;
+
+        if (cchSrc < 0) {
+            text_length--;
+        }
+        answer = sort_key(nls_text, text_length, nls_out);
+    } else {
+        for (uint32_t i = 0; i < length; i++) {
+            nls_out[i] = cases == LCMAP_UPPERCASE ? codepage_upper_1252(nls_text[i])
+                                                  : codepage_lower_1252(nls_text[i]);
+        }
+        answer = length;
+    }
+
+    if (cchDest == 0) {
+        return (int) answer;
+    }
+    if (answer > (uint32_t) cchDest) {
+        thread_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+        return 0;
+    }
+    if (!process_copy_out(lpDestStr, nls_out, answer)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
+    }
+
+    return (int) answer;
+}
+
+/* Q53GAME cpvalid: 1252, 437 and 850 are installed; 932, 65001 and 0 are not. */
+BOOL WINAPI k32_IsValidCodePage(UINT CodePage)
+{
+    return CodePage == 1252 || CodePage == 437 || CodePage == 850 ? TRUE : FALSE;
+}
+
+/*
+ * Q53GAME lcvalid and lcsupp: US English and German are installed, Japanese
+ * only supported, 0x1234 neither. Which other locales are is decided by the
+ * language alone here (PROVISIONAL): Western European ones installed, any
+ * language Windows 95 knows of supported.
+ */
+#define LANGUAGE_OF(lcid) ((lcid) & 0x3FFU)
+#define SUBLANGUAGE_OF(lcid) (((lcid) >> 10) & 0x3FU)
+
+static bool western_language(uint32_t language)
+{
+    static const uint8_t western[] = {0x03, 0x06, 0x07, 0x09, 0x0A, 0x0B, 0x0C,
+                                      0x0F, 0x10, 0x13, 0x14, 0x16, 0x1D, 0x2D};
+
+    for (uint32_t i = 0; i < sizeof(western); i++) {
+        if (language == western[i]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+BOOL WINAPI k32_IsValidLocale(DWORD Locale, DWORD dwFlags)
+{
+    uint32_t language = LANGUAGE_OF(Locale);
+
+    if ((Locale >> 16) != 0 || SUBLANGUAGE_OF(Locale) == 0 || language == 0 || language > 0x2F) {
+        return FALSE;
+    }
+    if ((dwFlags & LCID_INSTALLED) != 0) {
+        return western_language(language) ? TRUE : FALSE;
+    }
+
+    return TRUE;
+}
+
+DWORD WINAPI k32_GetUserDefaultLCID(void)
+{
+    return LOCALE_US_ENGLISH;
 }

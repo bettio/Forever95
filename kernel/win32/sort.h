@@ -52,6 +52,19 @@ typedef enum
  */
 sort_result_t sort_compare(const SortText *first, const SortText *second, uint32_t flags);
 
+/* The longest sort key sort_key makes: five bytes a character and five more. */
+#define SORT_KEY_MAX(length) ((length) * 5U + 5U)
+
+/**
+ * @brief LCMapStringA's sort key for 1252 text, laid out as Windows lays it
+ * out: two bytes of each character's weight, 01, its accents, 01, its case,
+ * 01, 01 and a 00, with the trailing plain accents and cases left off
+ *
+ * @param out At least SORT_KEY_MAX(length) bytes
+ * @return the key's length, its final 00 included
+ */
+uint32_t sort_key(const uint8_t *text, uint32_t length, uint8_t *out);
+
 #ifdef __cplusplus
 }
 #endif

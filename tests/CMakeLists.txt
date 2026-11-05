@@ -2797,6 +2797,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # G1: the locale calls a C runtime makes, as Q53GAME saw Windows 95 answer.
+    forever95_build_pe_fixture(
+        NAME app_nlsmore
+        SOURCE app_nlsmore.c
+        DEF kernel32_nlsmore.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_NLSMORE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.nlsmore
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_NLSMORE_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.nlsmore"
+            "CHECK: nlsmore_types PASS"
+            "CHECK: nlsmore_map PASS"
+            "CHECK: nlsmore_valid PASS"
+            "CHECK: nlsmore_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

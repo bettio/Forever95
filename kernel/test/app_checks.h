@@ -467,6 +467,12 @@
 #define APP_SYSTIME_REFUSED 0x0008
 #define APP_SYSTIME_STACK_BALANCE 0x0010
 
+/* k32.nlsmore, one bit per check the locale program makes (G1). */
+#define APP_NLSMORE_TYPES 0x0001
+#define APP_NLSMORE_MAP 0x0002
+#define APP_NLSMORE_VALID 0x0004
+#define APP_NLSMORE_STACK_BALANCE 0x0008
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

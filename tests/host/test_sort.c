@@ -169,6 +169,27 @@ static void test_unreadable(void)
     host_expect("an empty one is never read", sort_compare(&empty, &empty, 0) == SortEqual);
 }
 
+/*
+ * Q53GAME lcmap sortkey: "Abéz" needs 17 bytes, and the trace kept the first
+ * eleven. The rest follows Windows' layout with acute as one non-plain
+ * accent and capital A as the one non-plain case.
+ */
+static void test_key(void)
+{
+    static const uint8_t text[] = {'A', 'b', 0xE9, 'z'};
+    static const uint8_t measured[] = {0x0E, 0x02, 0x0E, 0x09, 0x0E, 0x21,
+                                       0x0E, 0xA9, 0x01, 0x02, 0x02};
+    uint8_t key[SORT_KEY_MAX(4)];
+    uint32_t length = sort_key(text, sizeof(text), key);
+
+    host_expect_u32("Windows 95 needed 17 bytes", length, 17);
+    host_expect("the bytes the trace kept", memcmp(key, measured, sizeof(measured)) == 0);
+    host_expect_u32("the acute accent closes the accents", key[11], 0x0E);
+    host_expect_u32("then a separator", key[12], 0x01);
+    host_expect_u32("capital A's case", key[13], 0x12);
+    host_expect_u32("ends in 00", key[16], 0x00);
+}
+
 void test_sort(void)
 {
     host_expect("the Q25NLS trace can be read", load_trace());
@@ -176,4 +197,5 @@ void test_sort(void)
     test_bytes();
     test_flags();
     test_unreadable();
+    test_key();
 }
