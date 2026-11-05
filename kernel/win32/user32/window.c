@@ -1241,7 +1241,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
 
     window = user32_window(hwnd);
     if (window != NULL) {
-        user32_kill_window_timers(window);
+        user32_forget_window_queue(window);
         if (window->menu != 0) {
             gui_menu_destroy(&state->menus, window->menu);
         }

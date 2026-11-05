@@ -37,6 +37,15 @@
  *   whose selection changed, asking once for each, and moves the caret's
  *   dots by inverting them, asking nothing; LB_SETSEL and its kin only
  *   invalidate;
+ * - LBS_MULTICOLUMN lays items down a column, then on, a horizontal bar
+ *   moving a column at a time; LB_SETHORIZONTALEXTENT gives any other box a
+ *   horizontal bar over that width; a box shows only the bars its style
+ *   asked for;
+ * - LBS_WANTKEYBOARDINPUT asks the parent about every key first
+ *   (WM_VKEYTOITEM);
+ * - a character picks the first item from the top that starts with it
+ *   (Q46PROV, ta; Q38LBOX, s_letter), where a combo box's list goes on from
+ *   its caret;
  * - a press takes the focus (LBN_SETFOCUS), tells the parent
  *   WM_LBTRACKPOINT, selects and holds the pointer; the release sends
  *   LBN_SELCHANGE; a double-click only LBN_DBLCLK;
@@ -44,9 +53,11 @@
  * - deleting an item that holds a value tells the parent WM_DELETEITEM;
  * - the bar is hidden while every item fits, unless LBS_DISABLENOSCROLL;
  * - the height is cut to whole items, reckoned in the font it has when it
- *   is made, and again when WM_SETFONT changes it, which also posts the box
- *   a WM_SIZE (Q28DLG: a box made 81 pixels tall in the system font kept 4
- *   rows, 4 x 13 once the dialog's font came; `G SIZE lb size=0,0`).
+ *   is made, and again when WM_SETFONT changes it; a list box cut to whole
+ *   items posts itself a WM_SIZE when it is made, a combo box's list when its
+ *   font comes (Q28DLG: a box made 81 pixels tall in the system font kept 4
+ *   rows, 4 x 13 once the dialog's font came; `G SIZE lb size=0,0`; Q38LBOX,
+ *   settle: one for each box but the one with LBS_NOINTEGRALHEIGHT).
  *
  * Items are drawn in the box's font, and a row is as high as it is: 16 for
  * the System font, 13 for MS Sans Serif 8, 20 for MS Sans Serif -16 (Q35FONT
@@ -65,6 +76,8 @@
 #define LBS_NOTIFY 0x0001U
 #define LBS_SORT 0x0002U
 #define LBS_NOINTEGRALHEIGHT 0x0100U
+#define LBS_WANTKEYBOARDINPUT 0x0400U
+#define LBS_COMBOBOX 0x8000U
 #define LBS_DISABLENOSCROLL 0x1000U
 
 #define LB_ADDSTRING 0x0180U
@@ -96,6 +109,16 @@
 #define LB_SELITEMRANGE 0x019BU
 #define LB_SETANCHORINDEX 0x019CU
 #define LB_GETANCHORINDEX 0x019DU
+#define LB_GETHORIZONTALEXTENT 0x0193U
+#define LB_SETHORIZONTALEXTENT 0x0194U
+#define LB_SETCOLUMNWIDTH 0x0195U
+#define LB_SETCOUNT 0x01A7U
+#define LB_INITSTORAGE 0x01A8U
+#define LB_ITEMFROMPOINT 0x01A9U
+#define WM_VKEYTOITEM 0x002EU
+
+/* A column is fifteen of the System font's average characters wide until LB_SETCOLUMNWIDTH. */
+#define LISTBOX_COLUMN_CHARACTERS 15
 
 #define VK_F8 0x77U
 
@@ -140,6 +163,8 @@ typedef struct ListBox
     bool caret_shown;
     /* Inside its own WM_PAINT, whose erase asks for the brush it fills with. */
     bool painting;
+    /* WS_VSCROLL and WS_HSCROLL as it was made: the only bars it ever shows. */
+    uint32_t bars;
     /* The characters typed close together, the start of an item looked for, and when the last came.
      */
     char typed[LISTBOX_TYPED_SIZE];
@@ -359,8 +384,8 @@ static void draw_row(GfxSurface *surface, const GuiRegion *clip, const GuiWindow
 
     gui_paint_fill(surface, clip, row, background);
     if (text != NULL) {
-        gui_paint_text(surface, clip, row.left + LISTBOX_TEXT_X, row.top, &face, text, length,
-                       selected ? gui_system_color(GUI_COLOR_HIGHLIGHTTEXT) : text_color,
+        gui_paint_text(surface, clip, row.left + LISTBOX_TEXT_X - list->left, row.top, &face, text,
+                       length, selected ? gui_system_color(GUI_COLOR_HIGHLIGHTTEXT) : text_color,
                        &background);
     }
     if ((focused(window->hwnd) || box->caret_shown) && index == list->caret) {
@@ -375,16 +400,48 @@ typedef enum
     ListDrawWhole
 } list_draw_t;
 
+/* The whole columns the client shows, at least one. */
+static int32_t whole_columns(const GuiListBox *list)
+{
+    int32_t shown = list->column_width > 0 ? list->width / list->column_width : 1;
+
+    return shown > 0 ? shown : 1;
+}
+
+/* One past the last item a view draws: a part row or a part column included. */
+static int32_t view_end(const GuiListBox *list)
+{
+    int32_t end;
+
+    if (list->columns) {
+        int32_t columns = (list->width + list->column_width - 1) / list->column_width;
+
+        end = list->top + list->rows * (columns > 0 ? columns : 1);
+    } else {
+        end = list->top + gui_listbox_page(list) + 1;
+    }
+
+    return end < (int32_t) list->count ? end : (int32_t) list->count;
+}
+
 /*
  * The whole view (the client in the parent's colours, then each row shown)
  * or one row, each asking once. A paint's erase asks first, so a view
  * painted asks twice in all (Q33COMBO, dlg and btn_click; Q38LBOX, a_api
  * and e_homeend: ERASEBKGND asks inside, PAINT asks after).
  */
+/* A row is drawn on its own when any of it shows, a part row or a part column too. */
 static bool row_shown(const ListBox *box, int32_t index)
 {
-    return index >= box->list->top && index < box->list->top + box->list->rows &&
-           index < (int32_t) box->list->count;
+    const GuiListBox *list = box->list;
+
+    if (index < 0 || index >= (int32_t) list->count) {
+        return false;
+    }
+
+    RECT item = gui_listbox_item_rect(list, index);
+
+    return item.left < list->width && item.right > 0 && item.top < list->height && item.bottom > 0;
 }
 
 static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_t what,
@@ -416,12 +473,8 @@ static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_
     user32_draw_begin(&visible);
     if (what == ListDrawWhole) {
         gui_paint_fill(surface, &visible, window->client, fill);
-        for (int32_t row = 0; row <= list->rows; row++) {
-            int32_t at = list->top + row;
-
-            if (at < (int32_t) list->count) {
-                draw_row(surface, &visible, window, box, at, fill, dc->text_color);
-            }
+        for (int32_t at = list->top; at < view_end(list); at++) {
+            draw_row(surface, &visible, window, box, at, fill, dc->text_color);
         }
     } else {
         draw_row(surface, &visible, window, box, index, fill, dc->text_color);
@@ -481,23 +534,41 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    int32_t max;
-    int32_t page;
-    int32_t pos;
-
-    (void) gui_listbox_bar(box->list, &max, &page, &pos);
-
-    GuiScrollChange change = {GUI_SIF_RANGE | GUI_SIF_PAGE | GUI_SIF_POS, 0, max, (uint32_t) page,
-                              pos};
+    uint32_t mask = GUI_SIF_RANGE | GUI_SIF_PAGE | GUI_SIF_POS;
+    int32_t max = 0;
+    int32_t page = 1;
+    int32_t pos = 0;
 
     if ((window->style & LBS_DISABLENOSCROLL) != 0) {
-        change.mask |= GUI_SIF_DISABLENOSCROLL;
+        mask |= GUI_SIF_DISABLENOSCROLL;
     }
 
-    uint32_t bar_before = window->style & WS_VSCROLL;
+    uint32_t bar_before = window->style & (WS_VSCROLL | WS_HSCROLL);
     uint32_t parent = window->parent;
+    bool columns = box->list->columns;
 
-    user32_scroll_change(call, hwnd, GUI_SB_VERT, &change);
+    /* An LBS_MULTICOLUMN box scrolls across only. */
+    if ((box->bars & WS_VSCROLL) != 0) {
+        if (!columns) {
+            (void) gui_listbox_bar(box->list, &max, &page, &pos);
+        }
+
+        GuiScrollChange change = {mask, 0, max, (uint32_t) page, pos};
+
+        user32_scroll_change(call, hwnd, GUI_SB_VERT, &change);
+    }
+    box = box_of(hwnd);
+    if (box != NULL && (box->bars & WS_HSCROLL) != 0) {
+        if (columns) {
+            (void) gui_listbox_column_bar(box->list, &max, &page, &pos);
+        } else {
+            (void) gui_listbox_extent_bar(box->list, &max, &page, &pos);
+        }
+
+        GuiScrollChange change = {mask, 0, max, (uint32_t) page, pos};
+
+        user32_scroll_change(call, hwnd, GUI_SB_HORZ, &change);
+    }
 
     /*
      * A bar that comes or goes changes the box's frame, and the parent behind
@@ -507,9 +578,10 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
     window = user32_window(hwnd);
     GuiWindow *behind = user32_window(parent);
 
-    if (window != NULL && behind != NULL && (window->style & WS_VSCROLL) != bar_before &&
+    if (window != NULL && behind != NULL &&
+        (window->style & (WS_VSCROLL | WS_HSCROLL)) != bar_before &&
         gui_window_shown(&user32_desktop()->windows, window)) {
-        bool shown = bar_before == 0;
+        bool shown = (bar_before & ~window->style) == 0;
         uint32_t owed = user32_update_copy(behind);
         bool owed_erase = behind->update_erase;
 
@@ -575,6 +647,19 @@ static void fit(const GuiCall *call, uint32_t hwnd, bool cut)
     update_bar(call, hwnd);
 }
 
+/* The System font's average character, which a column's width is reckoned in. */
+static int32_t system_character_width(void)
+{
+    GuiFontRequest request;
+
+    (void) gui_gdi_font_request(&user32_desktop()->gdi, gui_gdi_stock(GUI_STOCK_SYSTEM_FONT),
+                                &request);
+
+    GfxFace face = gui_font_choose(gfx_font_at(0), gfx_font_count(), &request);
+
+    return gui_font_base_width(&face);
+}
+
 static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -600,9 +685,21 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
         GfxFace face = user32_window_face(window);
 
         gui_listbox_init(box->list, gfx_face_height(&face));
-        gui_listbox_set_style(box->list,
-                              window->style & (GUI_LBS_MULTIPLESEL | GUI_LBS_EXTENDEDSEL));
+        gui_listbox_set_style(
+            box->list,
+            window->style & (GUI_LBS_MULTIPLESEL | GUI_LBS_EXTENDEDSEL | GUI_LBS_MULTICOLUMN));
+        gui_listbox_set_column_width(box->list,
+                                     LISTBOX_COLUMN_CHARACTERS * system_character_width());
+        box->bars = window->style & (WS_VSCROLL | WS_HSCROLL);
         fit(call, hwnd, true);
+
+        const GuiWindow *made = user32_window(hwnd);
+
+        if (made != NULL && (made->style & (LBS_NOINTEGRALHEIGHT | LBS_COMBOBOX)) == 0) {
+            MSG size = {hwnd, WM_SIZE, 0, 0, 0, {0, 0}};
+
+            (void) user32_post(call, &size);
+        }
         return 0;
     }
 
@@ -611,9 +708,10 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 
 /*
  * A font makes the rows as high as it is, and the box fits itself to them
- * from the height it has (Q35FONT ctlh: 50, 41, then 22); it also posts
- * itself a WM_SIZE, as Windows 95's does (Q28DLG, modeless: `G SIZE lb
- * size=0,0`).
+ * from the height it has (Q35FONT ctlh: 50, 41, then 22). A combo box's
+ * list posts itself a WM_SIZE then, where a list box posted one when it was
+ * made (Q33COMBO: dlg's three after the dialog's font, none in mstruct,
+ * where no font came).
  */
 static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, uint32_t redraw)
 {
@@ -637,8 +735,7 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
      */
     if (box->combo == 0) {
         fit(call, hwnd, true);
-    }
-    if ((window->style & LBS_NOINTEGRALHEIGHT) == 0) {
+    } else if ((window->style & LBS_NOINTEGRALHEIGHT) == 0) {
         MSG size = {hwnd, WM_SIZE, 0, 0, 0, {0, 0}};
 
         (void) user32_post(call, &size);
@@ -656,7 +753,8 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
  * new row (Q28DLG: SETCURSEL 2 then 3 asks twice; End, 11 rows down, three
  * times).
  */
-static void show_selection(const GuiCall *call, uint32_t hwnd, int32_t old, int32_t old_top)
+static void show_selection(const GuiCall *call, uint32_t hwnd, int32_t old, int32_t old_top,
+                           bool keyed)
 {
     const ListBox *box = box_of(hwnd);
 
@@ -665,11 +763,46 @@ static void show_selection(const GuiCall *call, uint32_t hwnd, int32_t old, int3
     }
 
     int32_t now = box->list->selection;
+    int32_t top = box->list->top;
 
-    if (box->list->top != old_top) {
+    if (top != old_top && keyed) {
+        /*
+         * A key: the rows that had it and that have it are drawn where they
+         * were, then the view moves and is painted whole (Q38LBOX, s_keys2:
+         * one, then WM_PAINT; c_keys: two, then WM_PAINT; Q28DLG, End: three
+         * in all).
+         */
+        box->list->top = old_top;
+        if (old >= 0 && old != now) {
+            draw_now(call, hwnd, ListDrawRow, old);
+        }
+        box = box_of(hwnd);
+        if (box != NULL && now >= 0 && now != old) {
+            draw_now(call, hwnd, ListDrawRow, now);
+        }
+        box = box_of(hwnd);
+        if (box == NULL) {
+            return;
+        }
+        box->list->top = top;
         repaint_now(call, hwnd);
         update_bar(call, hwnd);
-    } else if (old >= 0 && old != now) {
+        return;
+    }
+    if (top != old_top) {
+        /*
+         * A call: the view moves and is painted whole first, then the new row
+         * is drawn (Q38LBOX, s_order: LB_SELECTSTRING paints, then asks once;
+         * Q28DLG, setcur11).
+         */
+        repaint_now(call, hwnd);
+        update_bar(call, hwnd);
+        if (now >= 0 && now != old) {
+            draw_now(call, hwnd, ListDrawRow, now);
+        }
+        return;
+    }
+    if (old >= 0 && old != now) {
         draw_now(call, hwnd, ListDrawRow, old);
     }
     if (now >= 0 && now != old) {
@@ -677,7 +810,7 @@ static void show_selection(const GuiCall *call, uint32_t hwnd, int32_t old, int3
     }
 }
 
-static void select_item(const GuiCall *call, uint32_t hwnd, int32_t index)
+static void select_item_as(const GuiCall *call, uint32_t hwnd, int32_t index, bool keyed)
 {
     ListBox *box = box_of(hwnd);
 
@@ -693,7 +826,7 @@ static void select_item(const GuiCall *call, uint32_t hwnd, int32_t index)
     if (old_caret != box->list->caret && old_caret != old && old_caret >= 0) {
         draw_now(call, hwnd, ListDrawRow, old_caret);
     }
-    show_selection(call, hwnd, old, old_top);
+    show_selection(call, hwnd, old, old_top, keyed);
 }
 
 static bool several(const ListBox *box)
@@ -802,6 +935,12 @@ static void show_changes(const GuiCall *call, uint32_t hwnd, const ListSnapshot 
         repaint_now(call, hwnd);
         update_bar(call, hwnd);
     }
+}
+
+/* A selection made by the user: by a key, a letter or a press. */
+static void select_item(const GuiCall *call, uint32_t hwnd, int32_t index)
+{
+    select_item_as(call, hwnd, index, true);
 }
 
 /* A deleted item that held a value: the parent hears of it (Q28DLG, del_sel). */
@@ -960,8 +1099,7 @@ static uint32_t on_item_rect(uint32_t hwnd, int32_t index, uint32_t address)
         return to_result(GUI_LB_ERR);
     }
 
-    int32_t top = gui_listbox_item_top(box->list, index);
-    RECT rect = {0, top, window->client.right - window->client.left, top + box->list->item_height};
+    RECT rect = gui_listbox_item_rect(box->list, index);
 
     return process_copy_out((void *) (uintptr_t) address, &rect, sizeof(rect))
                ? 1U
@@ -1126,6 +1264,18 @@ static int32_t point_y(uint32_t lparam)
 static int32_t point_x(uint32_t lparam)
 {
     return (int32_t) (int16_t) (lparam & 0xFFFFU);
+}
+
+/* The item under a point of the client, by its row, and in several columns by its column too. */
+static int32_t item_under(const ListBox *box, uint32_t lparam)
+{
+    int32_t y = point_y(lparam);
+
+    if (box->list->columns) {
+        return y < 0 ? -1 : gui_listbox_item_from(box->list, point_x(lparam), y);
+    }
+
+    return gui_listbox_item_at(box->list, y);
 }
 
 static bool inside(RECT rect, int32_t x, int32_t y)
@@ -1347,7 +1497,7 @@ static uint32_t on_button_down(const GuiCall *call, uint32_t hwnd, uint32_t wpar
     }
 
     /* WM_LBTRACKPOINT names the item under the point (Q28DLG list_click and list_dbl; Q33COMBO). */
-    int32_t index = gui_listbox_item_at(box->list, point_y(lparam));
+    int32_t index = item_under(box, lparam);
 
     if (window->parent != 0) {
         user32_send(call, window->parent, WM_LBTRACKPOINT, (uint32_t) index, lparam, NULL);
@@ -1393,7 +1543,7 @@ static uint32_t on_mouse_move(const GuiCall *call, uint32_t hwnd, uint32_t lpara
         return 0;
     }
 
-    int32_t index = gui_listbox_item_at(box->list, point_y(lparam));
+    int32_t index = item_under(box, lparam);
 
     if (several(box)) {
         ListSnapshot before;
@@ -1459,8 +1609,46 @@ static bool typed_all(const ListBox *box, char character)
 }
 
 /*
- * A character typed picks the next item after the caret that starts with
- * it, round the list, and so does the same character typed again; another
+ * A plain list box picks the first item from the top that starts with the
+ * character, case ignored, whatever came before and however soon: B and L
+ * typed together stay on banana, C then O on cherry (Q46PROV, ta); with the
+ * caret on item 3, z picks zzz at 1 over Zeta at 14 (Q38LBOX, s_letter).
+ * PROVISIONAL: a search from the caret that tells case apart would give the
+ * same, as both probes typed only lower case.
+ */
+static uint32_t on_letter(const GuiCall *call, uint32_t hwnd, char letter)
+{
+    ListBox *box = box_of(hwnd);
+    int32_t target = box != NULL ? gui_listbox_find(box->list, -1, &letter, 1, false) : -1;
+
+    if (target < 0) {
+        return 0;
+    }
+    if (several(box)) {
+        ListSnapshot before;
+
+        snapshot(box, &before);
+        gui_listbox_key_move(box->list, target, false, false);
+        show_changes(call, hwnd, &before);
+        notify(call, hwnd, LBN_SELCHANGE);
+        return 0;
+    }
+    if (target != box->list->selection) {
+        select_item(call, hwnd, target);
+        box = box_of(hwnd);
+        if (box != NULL) {
+            box->list->anchor = target;
+        }
+        notify(call, hwnd, LBN_SELCHANGE);
+    }
+
+    return 0;
+}
+
+/*
+ * In a combo box's list a character typed picks the next item after the
+ * caret that starts with it, round the list, and so does the same character
+ * typed again; another
  * one typed soon after adds to what was typed, the item that starts with
  * all of it then looked for from the caret on, and when none does nothing
  * moves (Q33COMBO, letters1: b, b go on from Banana to berry; letters2: b,
@@ -1474,6 +1662,9 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
 
     if (box == NULL || character < ' ') {
         return 0;
+    }
+    if (box->combo == 0) {
+        return on_letter(call, hwnd, (char) character);
     }
 
     bool more = box->typed_length != 0 && now - box->typed_tick < LISTBOX_TYPED_TICKS;
@@ -1532,7 +1723,7 @@ static uint32_t on_select_string(const GuiCall *call, uint32_t hwnd, int32_t aft
     int32_t found = gui_listbox_find(box->list, after, text, length, false);
 
     if (found >= 0) {
-        select_item(call, hwnd, found);
+        select_item_as(call, hwnd, found, false);
     }
 
     return to_result(found);
@@ -1546,9 +1737,16 @@ static uint32_t on_set_item_height(const GuiCall *call, uint32_t hwnd, uint32_t 
     if (box == NULL || height == 0 || height > LISTBOX_MAX_ITEM_HEIGHT) {
         return to_result(GUI_LB_ERR);
     }
-    box->list->item_height = (int32_t) height;
+    (void) gui_listbox_set_item_height(box->list, 0, (int32_t) height);
     fit(call, hwnd, box->combo == 0);
-    invalidate(hwnd);
+    /*
+     * A list box is painted in its new rows only when it next paints (Q38LBOX,
+     * n_top: no WM_PAINT after LB_SETITEMHEIGHT); a combo box's list at once.
+     */
+    box = box_of(hwnd);
+    if (box != NULL && box->combo != 0) {
+        invalidate(hwnd);
+    }
 
     return 0;
 }
@@ -1565,7 +1763,7 @@ static uint32_t on_set_item_height(const GuiCall *call, uint32_t hwnd, uint32_t 
  * selection as it was (Q38LBOX, a_keys); Shift+F8 is LBS_EXTENDEDSEL's add
  * mode.
  */
-static uint32_t on_several_key(const GuiCall *call, uint32_t hwnd, uint32_t vk)
+static uint32_t on_several_key(const GuiCall *call, uint32_t hwnd, uint32_t vk, int32_t asked)
 {
     ListBox *box = box_of(hwnd);
     ListSnapshot before;
@@ -1573,18 +1771,20 @@ static uint32_t on_several_key(const GuiCall *call, uint32_t hwnd, uint32_t vk)
     if (box == NULL) {
         return 0;
     }
-    if (vk == VK_F8 && key_down(VK_SHIFT)) {
+    if (asked < 0 && vk == VK_F8 && key_down(VK_SHIFT)) {
         gui_listbox_toggle_add_mode(box->list);
         return 0;
     }
 
-    int32_t target = vk == VK_SPACE ? box->list->caret : gui_listbox_key_target(box->list, vk);
+    int32_t target = asked >= 0       ? asked
+                     : vk == VK_SPACE ? box->list->caret
+                                      : gui_listbox_key_target(box->list, vk);
 
-    if (target < 0) {
+    if (target < 0 || target >= (int32_t) box->list->count) {
         return 0;
     }
     snapshot(box, &before);
-    if (vk == VK_SPACE) {
+    if (asked < 0 && vk == VK_SPACE) {
         gui_listbox_space(box->list);
     } else {
         gui_listbox_key_move(box->list, target, key_down(VK_SHIFT), key_down(VK_CONTROL));
@@ -1609,11 +1809,31 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t vk)
         return 0;
     }
 
+    const GuiWindow *window = user32_window(hwnd);
+    int32_t asked = -1;
+
+    /*
+     * LBS_WANTKEYBOARDINPUT asks the parent about every key first: -2 says it
+     * did all, -1 lets the box act, an index moves the caret there (Q38LBOX,
+     * s_focus, s_keys and s_keys2).
+     */
+    if (window != NULL && (window->style & LBS_WANTKEYBOARDINPUT) != 0 && told(window) != 0) {
+        uint32_t answer = 0;
+
+        user32_send(call, told(window), WM_VKEYTOITEM,
+                    (vk & 0xFFFFU) | ((uint32_t) box->list->caret << 16), hwnd, &answer);
+        box = box_of(hwnd);
+        if (box == NULL || (int32_t) answer == -2) {
+            return 0;
+        }
+        asked = (int32_t) answer;
+    }
     if (several(box)) {
-        return on_several_key(call, hwnd, vk);
+        return on_several_key(call, hwnd, vk, asked);
     }
 
-    int32_t target = gui_listbox_key_target(box->list, vk);
+    int32_t target = asked >= 0 ? (asked < (int32_t) box->list->count ? asked : -1)
+                                : gui_listbox_key_target(box->list, vk);
 
     if (target >= 0 && target != box->list->selection) {
         select_item(call, hwnd, target);
@@ -1683,6 +1903,102 @@ static uint32_t on_vscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
     return 0;
 }
 
+/*
+ * The horizontal bar: a column a step in an LBS_MULTICOLUMN box, a pixel a
+ * step across a horizontal extent, a page of the client's width
+ * (PROVISIONAL: Wine's; Q38LBOX never scrolls across).
+ */
+/* From Wine's LISTBOX_HandleHScroll (user32/listbox.c), changed November 2026. */
+static uint32_t on_hscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
+{
+    ListBox *box = box_of(hwnd);
+
+    if (box == NULL) {
+        return 0;
+    }
+
+    GuiListBox *list = box->list;
+    int32_t code = (int32_t) (wparam & 0xFFFFU);
+    int32_t thumb = (int32_t) (int16_t) (wparam >> 16);
+
+    if (list->columns) {
+        int32_t column = list->top / list->rows;
+        int32_t old_top = list->top;
+        int32_t page = whole_columns(list);
+
+        switch ((uint32_t) code) {
+        case GUI_SB_LINEUP:
+            column--;
+            break;
+        case GUI_SB_LINEDOWN:
+            column++;
+            break;
+        case GUI_SB_PAGEUP:
+            column -= page;
+            break;
+        case GUI_SB_PAGEDOWN:
+            column += page;
+            break;
+        case GUI_SB_THUMBTRACK:
+        case GUI_SB_THUMBPOSITION:
+            column = thumb;
+            break;
+        case GUI_SB_TOP:
+            column = 0;
+            break;
+        case GUI_SB_BOTTOM:
+            column = (int32_t) list->count;
+            break;
+        default:
+            return 0;
+        }
+        gui_listbox_set_column(list, column < 0 ? 0 : column);
+        if (list->top != old_top) {
+            repaint_now(call, hwnd);
+            update_bar(call, hwnd);
+        }
+        return 0;
+    }
+
+    int32_t left = list->left;
+    int32_t last = list->extent - list->width > 0 ? list->extent - list->width : 0;
+
+    switch ((uint32_t) code) {
+    case GUI_SB_LINEUP:
+        left--;
+        break;
+    case GUI_SB_LINEDOWN:
+        left++;
+        break;
+    case GUI_SB_PAGEUP:
+        left -= list->width;
+        break;
+    case GUI_SB_PAGEDOWN:
+        left += list->width;
+        break;
+    case GUI_SB_THUMBTRACK:
+    case GUI_SB_THUMBPOSITION:
+        left = thumb;
+        break;
+    case GUI_SB_TOP:
+        left = 0;
+        break;
+    case GUI_SB_BOTTOM:
+        left = last;
+        break;
+    default:
+        return 0;
+    }
+    left = left < 0 ? 0 : (left > last ? last : left);
+    if (left != list->left) {
+        list->left = left;
+        repaint_now(call, hwnd);
+        update_bar(call, hwnd);
+    }
+
+    return 0;
+}
+
 uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                   uint32_t wparam, uint32_t lparam)
 {
@@ -1705,6 +2021,16 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         const ListBox *box = box_of(hwnd);
 
         fit(call, hwnd, box == NULL || box->combo == 0 || lparam == 0);
+        /*
+         * A list box's size, the one it posts itself included, owes a paint
+         * without an erase (Q38LBOX, settle: G SIZE, then G PAINT asking once).
+         */
+        GuiWindow *sized = user32_window(hwnd);
+
+        box = box_of(hwnd);
+        if (sized != NULL && box != NULL && box->combo == 0) {
+            user32_invalidate(sized, sized->client, false, false);
+        }
         return 0;
     }
     case WM_PAINT:
@@ -1751,6 +2077,42 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
     }
     case WM_VSCROLL:
         return on_vscroll(call, hwnd, wparam);
+    case WM_HSCROLL:
+        return on_hscroll(call, hwnd, wparam);
+    case LB_SETCOLUMNWIDTH: {
+        ListBox *columned = box_of(hwnd);
+
+        if (columned != NULL) {
+            gui_listbox_set_column_width(columned->list, (int32_t) wparam);
+            invalidate(hwnd);
+            update_bar(call, hwnd);
+        }
+        return 0;
+    }
+    case LB_SETHORIZONTALEXTENT: {
+        ListBox *wide = box_of(hwnd);
+
+        if (wide != NULL) {
+            gui_listbox_set_extent(wide->list, (int32_t) (wparam & 0xFFFFU));
+            update_bar(call, hwnd);
+        }
+        return 0;
+    }
+    case LB_GETHORIZONTALEXTENT:
+        return box != NULL ? (uint32_t) box->list->extent : 0;
+    case LB_ITEMFROMPOINT:
+        return box != NULL
+                   ? gui_listbox_item_from_point(box->list, point_x(lparam), point_y(lparam))
+                   : to_result(GUI_LB_ERR);
+    case LB_INITSTORAGE: {
+        ListBox *stored = box_of(hwnd);
+
+        return stored != NULL ? to_result(gui_listbox_init_storage(stored->list, wparam))
+                              : to_result(GUI_LB_ERR);
+    }
+    case LB_SETCOUNT:
+        /* Only a box of LBS_NODATA items takes a count (Q38LBOX, setcount: -1). */
+        return to_result(GUI_LB_ERR);
     case LB_SELECTSTRING:
         return on_select_string(call, hwnd, (int32_t) wparam, lparam);
     case LB_SETITEMHEIGHT:
@@ -1776,7 +2138,7 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
 
         /* A box of several selected items takes none (Q38LBOX, setcursel: -1). */
         if (!several(list_box)) {
-            show_selection(call, hwnd, old, old_top);
+            show_selection(call, hwnd, old, old_top, false);
         }
         return to_result(answer);
     }

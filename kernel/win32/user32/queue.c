@@ -225,12 +225,13 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
     return true;
 }
 
-void user32_kill_window_timers(const GuiWindow *window)
+void user32_forget_window_queue(const GuiWindow *window)
 {
     GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, false);
 
     if (queue != NULL) {
         gui_queue_kill_window_timers(queue, window->hwnd);
+        gui_queue_forget_window(queue, window->hwnd);
     }
 }
 

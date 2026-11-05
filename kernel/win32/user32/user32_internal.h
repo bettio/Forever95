@@ -275,9 +275,9 @@ void user32_queue_changed(uint32_t tid);
 void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, uint32_t lparam);
 
 /**
- * @brief Stop every timer a window has, which dies with it
+ * @brief Stop every timer a window has and drop what was posted to it, which die with it
  */
-void user32_kill_window_timers(const GuiWindow *window);
+void user32_forget_window_queue(const GuiWindow *window);
 
 /**
  * @brief Forget the message queues of a process's threads

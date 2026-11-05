@@ -185,6 +185,14 @@ bool gui_queue_kill_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id);
 void gui_queue_kill_window_timers(GuiQueue *queue, uint32_t hwnd);
 
 /**
+ * @brief Drop every message posted to a window, the others kept in their order
+ *
+ * DestroyWindow flushes them: a list box made and destroyed at once never
+ * gets the WM_SIZE it posted itself (Q32SBAR, class).
+ */
+void gui_queue_forget_window(GuiQueue *queue, uint32_t hwnd);
+
+/**
  * @brief The tick the next timer is due at
  *
  * @return false when no timer runs

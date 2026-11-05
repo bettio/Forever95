@@ -183,6 +183,26 @@ static void test_timers(void)
                 !gui_queue_set_timer(&queue, 0, 0, 0, 10, 0, &id));
 }
 
+/* DestroyWindow flushes what was posted to the window (Q32SBAR, class). */
+static void test_forget(void)
+{
+    MSG message;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+    MSG gone = {window->hwnd, WM_USER, 1, 0, 0, {0, 0}};
+    MSG kept = {0, WM_USER, 2, 0, 0, {0, 0}};
+
+    gui_queue_post(&queue, &gone);
+    gui_queue_post(&queue, &kept);
+    gui_queue_post(&queue, &gone);
+    gui_queue_forget_window(&queue, window->hwnd);
+    host_expect("what was posted to a window goes with it, the rest kept",
+                take(&anything, 0, &message) == WM_USER && message.wParam == 2 &&
+                    take(&anything, 0, &message) == 0);
+}
+
 static void test_filters(void)
 {
     MSG message;
@@ -444,6 +464,7 @@ void test_gui_queue(void)
     test_quit();
     test_timer_coalescing();
     test_timers();
+    test_forget();
     test_filters();
     test_child_paint();
     test_input();

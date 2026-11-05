@@ -142,6 +142,22 @@ void gui_queue_kill_window_timers(GuiQueue *queue, uint32_t hwnd)
     }
 }
 
+void gui_queue_forget_window(GuiQueue *queue, uint32_t hwnd)
+{
+    uint32_t kept = 0;
+
+    for (uint32_t offset = 0; offset < queue->posted_count; offset++) {
+        uint32_t from = (queue->posted_head + offset) % GUI_QUEUE_POSTED_CAPACITY;
+        uint32_t to = (queue->posted_head + kept) % GUI_QUEUE_POSTED_CAPACITY;
+
+        if (queue->posted[from].hwnd != hwnd) {
+            queue->posted[to] = queue->posted[from];
+            kept++;
+        }
+    }
+    queue->posted_count = kept;
+}
+
 /* Ticks wrap; a due time within half the range behind now has passed. */
 static bool has_passed(uint32_t due, uint32_t now)
 {
