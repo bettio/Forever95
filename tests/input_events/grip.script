@@ -1,0 +1,10 @@
+# The grip program's window: 40,40 to 360,280, its client at 44,63, 312
+# by 213, filled by its box, whose bars meet in the box from 340,260 to
+# 356,276. From the middle of the screen, 320,240: a press in that box,
+# then 40 right and 30 down, and let go. The size loop reads where the
+# pointer is, and the whole script is queued before the guest takes any
+# of it, so the window goes to 360 by 270 at once.
+move 28 28
+press left
+move 40 30
+release left

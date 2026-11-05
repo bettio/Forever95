@@ -11,21 +11,21 @@
  * queued before its box is up, and reaches the box's button once the box has
  * the focus. ShellAboutA answers TRUE once closed, its box laid out as Windows
  * 95's: where and how big, its title, the program's name and words in their
- * places, and an icon; Esc answers IDCANCEL, Enter the default button, and the
- * owner has the foreground back afterwards. The boxes' class, #32770, answers
- * to its atom, 32770, as Windows 95's does. A text longer than a window title,
- * one line as Notepad's are, is laid out over several lines: the owner's
- * timer, which the box's loop dispatches, measures the box's text control
- * while it is up, reads its last line's pixels for ink and its icon's middle
- * and corner, and then answers it. A message box shows its text's ampersands
- * as they are, with no mnemonic underlined, and a text too long for one line
- * is broken at Windows 95's widest line: the box made for the longest text
- * SHOTSU showed has the very rectangle Windows 95 gave it, and so has
- * Notepad's save prompt, whose three buttons are as wide as its text. With no
- * help engine, WinHelpA closes and places its help quietly and TRUE, and for a
- * command that would show something puts up a box over the caller instead,
- * TRUE once it is answered. One bit per rule that held, with the app_checks
- * signature (ADR-029).
+ * places, and an icon; Esc ends it too. A message box's Esc answers IDCANCEL,
+ * Enter the default button, and the owner has the foreground back afterwards.
+ * The boxes' class, #32770, answers to its atom, 32770, as Windows 95's does.
+ * A text longer than a window title, one line as Notepad's are, is laid out
+ * over several lines: the owner's timer, which the box's loop dispatches,
+ * measures the box's text control while it is up, reads its last line's pixels
+ * for ink and its icon's middle and corner, and then answers it. A message box
+ * shows its text's ampersands as they are, with no mnemonic underlined, and a
+ * text too long for one line is broken at Windows 95's widest line: the box
+ * made for the longest text SHOTSU showed has the very rectangle Windows 95
+ * gave it, and so has Notepad's save prompt, whose three buttons are as wide
+ * as its text. With no help engine, WinHelpA closes and places its help
+ * quietly and TRUE, and for a command that would show something puts up a box
+ * over the caller instead, TRUE once it is answered. One bit per rule that
+ * held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -67,6 +67,8 @@ typedef struct
 #define WIDEST_TIMER 4U
 #define SAVE_TIMER 5U
 #define ABOUT_TIMER 6U
+#define ABOUT_ESCAPE_TIMER 7U
+#define ABOUT_STUCK_TIMER 8U
 #define STM_GETICON 0x0171U
 #define IDOK 1
 /* The about box's controls, by their ids. */
@@ -193,6 +195,7 @@ static volatile int ampersands_drawn;
 static volatile int widest_placed;
 static volatile int save_placed;
 static volatile int about_laid_out;
+static volatile int about_stuck;
 
 static const char about_name[] = "Fixture#The first line";
 static const char first_line[] = "The first line";
@@ -380,6 +383,21 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         return 0;
     }
 
+    if (message == WM_TIMER && wparam == ABOUT_ESCAPE_TIMER) {
+        KillTimer(hwnd, ABOUT_ESCAPE_TIMER);
+        press(VK_ESCAPE, SCAN_ESCAPE);
+        SetTimer(hwnd, ABOUT_STUCK_TIMER, 500, 0);
+        return 0;
+    }
+
+    /* Esc left the about box up: it is ended with Enter, and the rule failed. */
+    if (message == WM_TIMER && wparam == ABOUT_STUCK_TIMER) {
+        KillTimer(hwnd, ABOUT_STUCK_TIMER);
+        about_stuck = 1;
+        press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
     if (message == WM_TIMER && wparam == SAVE_TIMER) {
         KillTimer(hwnd, SAVE_TIMER);
         save_placed = save_box(GetActiveWindow());
@@ -428,6 +446,14 @@ void mainCRTStartup(void)
             bits |= APP_GUI_ABOUT_ANSWER;
             if (about_laid_out) {
                 bits |= APP_GUI_ABOUT_SHELL_BOX;
+            }
+        }
+
+        SetTimer(window, ABOUT_ESCAPE_TIMER, 10, 0);
+        if (ShellAboutA(window, about_name, "and more", 0) == 1) {
+            KillTimer(window, ABOUT_STUCK_TIMER);
+            if (!about_stuck) {
+                bits |= APP_GUI_ABOUT_SHELL_ESCAPE;
             }
         }
 

@@ -56,6 +56,9 @@ set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4
 set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "acc907649dbd38d1e6f9319ccb6152334815abe10c24bedd0ee44ce59559c238")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
 set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "6a291b082e85b8fded0d81bef9ead44cdf5d24533527321802d266d85d61208c")
+# A window sized by the size box between its child's bars, looked at as a PNG
+# before it was pinned.
+set(FOREVER95_SCENE_GRIP_SHA256 "b4e2f3e1797cc639673afeba61e11797478366efe234545610692c5f4f0c900a")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "551244f1fe352f4958775ed84116dfcccf812fe65d52289073b58d497d20cb1d")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "f8a2191cc41d78d23b903f932ad64a1e71b1013ee44a2f9ebf3d267fa8dd4478")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "38c49970a290050a54a09311c9ce6914096a9a6269c0ec5feac8ffa76ac902f4")
@@ -6528,6 +6531,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # A text box's own scroll bars clicked and dragged by the host, through
     # the router, the box's procedure and the bar's loop.
+    # A child's size box sizes its window (ADR-155): the grip program's box,
+    # whose bars meet at its window's client corner as Notepad's do, dragged
+    # 40 right and 30 down from that box.
+    forever95_build_pe_fixture(
+        NAME app_grip
+        SOURCE app_grip.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_grip.def
+        PROFILE minimal
+        OUT_VARIABLE grip_fixture)
+    forever95_add_qemu_test(
+        NAME gui.grip
+        DIRECT
+        ALSO_CPU 486
+        APP "${grip_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/grip.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=grip"
+            "GUI_FRAME_HASH: scene=grip fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_GRIP_SHA256}"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.grip_screendump
+        APP "${grip_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/grip.script"
+        SCREENDUMP "${FOREVER95_SCENE_GRIP_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=grip"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=grip fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_GRIP_SHA256}"
+        REJECT ${FOREVER95_W95T_REJECT})
+
     forever95_build_pe_fixture(
         NAME app_memo_scroll
         SOURCE app_memo_scroll.c
@@ -7506,6 +7548,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_about_widest PASS"
             "CHECK: gui_about_save_prompt PASS"
             "CHECK: gui_about_shell_box PASS"
+            "CHECK: gui_about_shell_escape PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

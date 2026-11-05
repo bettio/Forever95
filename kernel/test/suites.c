@@ -246,6 +246,9 @@
 #define GUI_MEMO_SCROLL_SUITE "gui.memo_scroll"
 #define GUI_MEMO_SCROLL_SCREENDUMP_SUITE "gui.memo_scroll_screendump"
 #define GUI_MEMO_SCROLL_SCENE "memo_scroll"
+#define GUI_GRIP_SUITE "gui.grip"
+#define GUI_GRIP_SCREENDUMP_SUITE "gui.grip_screendump"
+#define GUI_GRIP_SCENE "grip"
 #define GUI_EDIT_CONTEXT_SUITE "gui.edit_context"
 #define GUI_EDIT_CONTEXT_SCREENDUMP_SUITE "gui.edit_context_screendump"
 #define GUI_EDIT_CONTEXT_SCENE "edit_context"
@@ -5993,6 +5996,7 @@ static const StatusCheck gui_about_checks[] = {
     {"gui_about_widest", APP_GUI_ABOUT_WIDEST},
     {"gui_about_save_prompt", APP_GUI_ABOUT_SAVE_PROMPT},
     {"gui_about_shell_box", APP_GUI_ABOUT_SHELL_BOX},
+    {"gui_about_shell_escape", APP_GUI_ABOUT_SHELL_ESCAPE},
 };
 
 #define GUI_ABOUT_CHECKS_LEN (sizeof(gui_about_checks) / sizeof(gui_about_checks[0]))
@@ -7652,6 +7656,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_answered(context, GUI_NOTEPAD_FIND_SCENE,
                                strcmp(name, GUI_NOTEPAD_FIND_SCREENDUMP_SUITE) == 0,
                                NOTEPAD_EDIT_ID, notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);
+    } else if (strcmp(name, GUI_GRIP_SUITE) == 0 || strcmp(name, GUI_GRIP_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_checks(context, GUI_GRIP_SCENE, strcmp(name, GUI_GRIP_SCREENDUMP_SUITE) == 0,
+                             0);
     } else if (strcmp(name, GUI_MEMO_SCROLL_SUITE) == 0 ||
                strcmp(name, GUI_MEMO_SCROLL_SCREENDUMP_SUITE) == 0) {
         run_gui_input_answered(context, GUI_MEMO_SCROLL_SCENE,

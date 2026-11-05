@@ -296,9 +296,9 @@ bool gui_window_size_box(const GuiWindow *window, RECT *rect_out);
  * The window itself when it has a sizing frame; otherwise the first sizable
  * window up through its parents, not past a window with a caption, whose
  * client's bottom right corner is within an edge of the window's own. A
- * maximized window sizes nothing (Windows 95 shot N01: Notepad's text box
- * shows the grip where it meets its window's corner; the edge, the caption
- * and the maximized window are Windows NT's rule, PROVISIONAL).
+ * maximized window sizes nothing (Windows 95 shots N01 and N14: Notepad's
+ * text box shows the grip where it meets its window's corner, and none
+ * while Notepad is maximized; the edge and the caption are PROVISIONAL).
  */
 const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window);
 
