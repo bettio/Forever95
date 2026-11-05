@@ -1328,11 +1328,7 @@ static bool tell_all_deleted(const GuiCall *call, uint32_t hwnd)
             return false;
         }
 
-        uint32_t data = (uint32_t) gui_listbox_data(box->list, index);
-
-        if (data != 0) {
-            tell_deleted(call, hwnd, index, data);
-        }
+        tell_deleted(call, hwnd, index, (uint32_t) gui_listbox_data(box->list, index));
     }
 
     return box_of(hwnd) != NULL;

@@ -6787,8 +6787,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # The scroll bar and the combo box's needs of the rest of the window system,
     # in two processes: a dialog left up by a program that ended keeps no slot
     # for its pixels; six list boxes at once; a template naming the scroll bar
-    # and the combo box by their ordinals; SB_CTL on a bar and on no bar; a
-    # sorted combo box's field; a check box's focus rectangle.
+    # and the combo box by their ordinals, and an icon static's icon by its
+    # number; SB_CTL on a bar and on no bar; a sorted combo box's field; a
+    # check box's focus rectangle.
     foreach(role 1 2)
         forever95_build_pe_fixture(
             NAME app_gui_controls_${role}
@@ -6816,6 +6817,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_sb_ctl PASS"
             "CHECK: gui_controls_combo PASS"
             "CHECK: gui_controls_focus PASS"
+            "CHECK: gui_controls_icon PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

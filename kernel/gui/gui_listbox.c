@@ -610,6 +610,10 @@ void gui_listbox_space(GuiListBox *list)
     if (list->selecting == GuiListMultiple ||
         (list->selecting == GuiListExtended && list->add_mode)) {
         toggle(list, list->caret);
+        /*
+         * The anchor goes to the item toggled (PROVISIONAL: in Q38LBOX's a_keys
+         * the key that moved the caret there had put it there already).
+         */
         list->anchor = list->caret;
     } else if (list->selecting == GuiListExtended) {
         list->anchor = list->caret;

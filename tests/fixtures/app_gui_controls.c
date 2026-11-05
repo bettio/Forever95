@@ -14,7 +14,8 @@
  * hides it: the pixels come back and its window owes no paint, so the first
  * process gave its slot back as it ended. It makes six list boxes at once,
  * more than there used to be room for; makes a dialog from a template whose
- * items name the scroll bar and the combo box by their ordinals; moves the
+ * items name the scroll bar and the combo box by their ordinals, and an icon
+ * static its icon by number; moves the
  * bar through SB_CTL, which a window that is no bar answers as
  * DefWindowProcA does (Q32SBAR, notbar); fills the sorted combo box, whose
  * field shows the item chosen; and focuses a check box, which draws a focus
@@ -57,6 +58,7 @@ typedef struct
 #define SB_CTL 2
 #define CB_ADDSTRING 0x0143U
 #define CB_SETCURSEL 0x014EU
+#define STM_GETICON 0x0171U
 #define BS_AUTOCHECKBOX 0x0003UL
 #define CHECK_WIDTH 100
 #define CHECK_HEIGHT 20
@@ -101,14 +103,16 @@ __attribute__((aligned(4))) static const unsigned short shown_dialog[] = {
 };
 
 /*
- * A hidden dialog with a scroll bar (SBS_HORZ, id 301) and a sorted
- * drop-down list (CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL, id 302), each
- * class an ordinal, 0x84 and 0x85; every item starts on a DWORD.
+ * A hidden dialog with a scroll bar (SBS_HORZ, id 301), a sorted drop-down
+ * list (CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL, id 302) and an icon static
+ * (SS_ICON, id 303) titled by number, IDI_ASTERISK's 32516, each class an
+ * ordinal, 0x84, 0x85 and 0x82; every item starts on a DWORD.
  */
 __attribute__((aligned(4))) static const unsigned short items_dialog[] = {
-    0x0000, 0x8000, 0x0000, 0x0000, 2, 10, 10, 100, 80, 0, 0, 0,
+    0x0000, 0x8000, 0x0000, 0x0000, 3, 10, 10, 100, 80, 0, 0, 0,
     0x0000, 0x5000, 0x0000, 0x0000, 4, 4, 80, 10, 301, 0xFFFF, 0x0084, 0, 0, 0,
-    0x0103, 0x5020, 0x0000, 0x0000, 4, 20, 80, 60, 302, 0xFFFF, 0x0085, 0, 0,
+    0x0103, 0x5020, 0x0000, 0x0000, 4, 20, 80, 60, 302, 0xFFFF, 0x0085, 0, 0, 0,
+    0x0003, 0x5000, 0x0000, 0x0000, 4, 50, 20, 20, 303, 0xFFFF, 0x0082, 0xFFFF, 0x7F04, 0,
 };
 
 static long __stdcall window_proc(void *window, unsigned int message, unsigned int wparam,
@@ -219,6 +223,14 @@ static unsigned long check_template(void *window)
         SendMessageA(combo, CB_SETCURSEL, 1, 0) == 1 && GetWindowTextA(combo, text, 16) == 4 &&
         same_text(text, "beta")) {
         bits |= APP_GUI_CONTROLS_COMBO;
+    }
+
+    /*
+     * The icon static found the icon its number names: the system's, where
+     * the program has none.
+     */
+    if (SendMessageA(GetDlgItem(dialog, 303), STM_GETICON, 0, 0) != 0) {
+        bits |= APP_GUI_CONTROLS_ICON;
     }
 
     DestroyWindow(dialog);
