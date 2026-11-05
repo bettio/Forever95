@@ -588,11 +588,34 @@ static void on_keyup(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
     (void) user32_post(call, &request);
 }
 
+/* The sizing arrow a border shows, by its hit test (Q37ICON hit), or 0 for none. */
+static uint32_t sizing_cursor(uint32_t hit)
+{
+    switch (hit) {
+    case HTLEFT:
+    case HTRIGHT:
+        return IDC_SIZEWE;
+    case HTTOP:
+    case HTBOTTOM:
+        return IDC_SIZENS;
+    case HTTOPLEFT:
+    case HTBOTTOMRIGHT:
+        return IDC_SIZENWSE;
+    case HTTOPRIGHT:
+    case HTBOTTOMLEFT:
+        return IDC_SIZENESW;
+    default:
+        return 0;
+    }
+}
+
 /*
- * The parent is asked first, and its TRUE is the answer; otherwise the
- * cursor is set, to the arrow, the one shape there is so far, and the
- * answer is 0, as Windows 95's (Q11CLICK), but over a sizing border, where
- * Windows 95 sets a sizing arrow and answers TRUE (Q15NCWIN).
+ * The parent is asked first, and its TRUE is the answer. Otherwise the
+ * cursor is set as Windows 95 sets it (Q37ICON hit): over a sizing border or
+ * the size box the arrow for its sides, answering TRUE (Q15NCWIN); in a
+ * client the class's cursor, if it has one, when the pointer is over the
+ * window itself, not over a child asking first, which then sets its own (an
+ * edit's I-beam); anywhere else the arrow. Those answer 0 (Q11CLICK).
  */
 static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                              uint32_t lparam)
@@ -607,7 +630,24 @@ static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint3
         user32_message_box_to_front(call, window->hwnd);
     }
 
-    return hit >= HTLEFT && hit <= HTBOTTOMRIGHT ? TRUE : 0;
+    uint32_t sizing = sizing_cursor(hit);
+
+    if (sizing != 0) {
+        user32_set_cursor(call, gui_cursor_system(sizing));
+        return TRUE;
+    }
+    if (hit == HTCLIENT) {
+        const GuiClass *window_class =
+            gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom);
+
+        if (wparam == window->hwnd && window_class != NULL && window_class->cursor != 0) {
+            user32_set_cursor(call, window_class->cursor);
+        }
+        return 0;
+    }
+    user32_set_cursor(call, user32_arrow_cursor());
+
+    return 0;
 }
 
 /*

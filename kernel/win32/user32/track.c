@@ -377,6 +377,8 @@ static void key_move(const GuiCall *call, uint32_t hwnd)
     user32_send(call, hwnd, WM_NCHITTEST, 0, pack(at.x, at.y), NULL);
     user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
     user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack(HTNOWHERE, WM_MOUSEMOVE), NULL);
+    /* Moved by keys, the window shows the four-way arrow (PROVISIONAL: never read back). */
+    user32_set_cursor(call, gui_cursor_system(IDC_SIZEALL));
     hold_capture(hwnd);
     for (;;) {
         if (!next_key(call, hwnd, &vk)) {
@@ -452,6 +454,8 @@ static void key_size(const GuiCall *call, uint32_t hwnd)
     place_pointer(at);
     user32_send(call, hwnd, WM_NCHITTEST, 0, pack(at.x, at.y), &hit);
     user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack((int32_t) hit, WM_MOUSEMOVE), NULL);
+    /* Sized by keys, the four-way arrow until a key picks a side (PROVISIONAL, as moving). */
+    user32_set_cursor(call, gui_cursor_system(IDC_SIZEALL));
     user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
     hold_capture(hwnd);
     for (;;) {

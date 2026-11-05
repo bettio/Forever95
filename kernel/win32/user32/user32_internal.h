@@ -1101,6 +1101,21 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out);
 uint32_t user32_arrow_cursor(void);
 
 /*
+ * The cursor each thread set last (its queue's, made if need be), and the
+ * one the screen shows (ADR-150): the cursor of the thread whose window took
+ * the pointer's last record, or the arrow over the bare desktop. A thread
+ * sets its own with user32_set_cursor; it shows only while the pointer is
+ * that thread's.
+ */
+uint32_t *user32_thread_cursor(uint32_t pid, uint32_t tid);
+uint32_t user32_set_cursor(const GuiCall *call, uint32_t cursor);
+void user32_pointer_taken(const GuiCall *call);
+void user32_pointer_on_desktop(void);
+
+/* WM_SETCURSOR as an edit answers it, single-line or multi-line: the I-beam over its client. */
+uint32_t user32_edit_cursor(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam);
+
+/*
  * Icons and cursors (icon.c, ADR-149). user32_icon_image is the picture a
  * handle names, the system's or a program's, or NULL; user32_icon_small_of
  * makes a class's small icon from its icon, the caller's; user32_icon_forget

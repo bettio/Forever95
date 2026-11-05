@@ -38,7 +38,10 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf77
 # Notepad's were pinned again when a caption began to show its class's small
 # icon (ADR-149): CALC's and Notepad's are their own, pixel for pixel as
 # Windows 95 drew them in B0 run 3's shots; every other scene's window has no
-# icon, and its logo's picture is the one captions showed before.
+# icon, and its logo's picture is the one captions showed before. The sized
+# window's and Notepad's wrapped text's were pinned again when the cursor took
+# the shapes Windows 95 gives it (ADR-150): the pointer left on the corner
+# shows the diagonal size arrow, and over the text the I-beam.
 # The dialog (ADR-104): Q18RES's template dialog as first shown, with its
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
@@ -57,7 +60,7 @@ set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "f191ee1fcc40dccb929c838f1d78f1b2231a4d05
 set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "b96ce6324907274a3490c3a6746a381846deb6f746d460b54571b74c4303f14b")
 set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "843e2fc34bdbfdb4de3fa6ce4a50e26bea4dcbd8f56fd185dd4fc637146a6466")
 set(FOREVER95_SCENE_DRAG_SHA256 "327f4918a06ea777932b298bdcfdecbea334096ff98192db9054bc76d70a2214")
-set(FOREVER95_SCENE_SIZE_SHA256 "f7c8db611d31e9d25b4d83a4169754ca6c77f26058a027a3fd5463810d40969c")
+set(FOREVER95_SCENE_SIZE_SHA256 "27d2af9434f807e521ecb00934295e7d2bcaba91d0d57c33a097017ef5eabb3e")
 set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "77699d98b9cb76a25f9bed8602a034db827ba35bdf68ef2316b3f28aaa15f352")
 set(FOREVER95_SCENE_MAXIMIZE_SHA256 "20c811e3408ae574313736fed2a3d30d75c67ce2903ced9980d6abea589003cc")
 set(FOREVER95_SCENE_RESTORE_SHA256 "91baf39d5eee86e70bd300a0d0798ab05a2c74de777e848f7cf18ce7b365c2d8")
@@ -4947,7 +4950,7 @@ if(FOREVER95_GUI)
         # that wraps and hands it the text, the caret at its start. The frame
         # was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
-            "8a4d31264d62e9ff48d1560f5358dfdad6b9fdede45008ef583e849c775a8a5a")
+            "96b7eedc3e439d8f377c0efc3053ffc0ada61e177e572682163e8b1b9a50f098")
         set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
 
         forever95_add_qemu_test(

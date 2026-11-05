@@ -1062,6 +1062,8 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return user32_window_font(hwnd);
     case EM_GETRECT:
         return on_get_rect(hwnd, lparam);
+    case WM_SETCURSOR:
+        return user32_edit_cursor(call, hwnd, wparam, lparam);
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     }

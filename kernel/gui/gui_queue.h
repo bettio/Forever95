@@ -92,6 +92,8 @@ typedef struct GuiQueue
     uint32_t last_time;
     /* Windows keeps one caret per message queue. */
     GuiCaret caret;
+    /* And one cursor: what SetCursor set last, which GetCursor answers (Q37ICON setcursor). */
+    uint32_t cursor;
 } GuiQueue;
 
 /* What GetMessageA's last three arguments ask for; all zero asks for anything. */

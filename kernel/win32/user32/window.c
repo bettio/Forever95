@@ -67,7 +67,7 @@ User32Desktop *user32_desktop(void)
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
 
         gui_pointer_init(&desktop.pointer, bounds);
-        gfx_cursor_init(&desktop.cursor, gfx_cursor_arrow());
+        gfx_cursor_init(&desktop.cursor, gfx_cursor_system(GfxCursorArrow));
         gui_input_queue_init(&desktop.input);
         gui_keyboard_init(&desktop.keyboard);
         desktop_ready = true;

@@ -26,16 +26,93 @@ static uint32_t drawing_depth;
 static bool hidden_for_drawing;
 
 /*
- * SetCursor's cursor and ShowCursor's count, which shows the cursor from 0
- * up (Q19DRAW). Only the arrow has a shape, so any other cursor is drawn as
- * the arrow (PROVISIONAL); a NULL one hides it.
+ * The cursor the screen shows, and ShowCursor's count, which shows it from 0
+ * up (Q19DRAW); a NULL cursor hides it. Each thread keeps the cursor it set
+ * (its queue's); the screen shows the one of the thread whose window took
+ * the pointer's last record, as Windows 95 keeps a cursor per input queue
+ * (Q37ICON h_desktop: GetCursor still says sizenwse once the pointer is over
+ * the desktop). Over the bare desktop it is the arrow, the desktop window's
+ * class cursor. Until the pointer is anyone's, whoever sets a cursor shows
+ * it. ShowCursor's count is the system's (PROVISIONAL: Windows 95 kept it per
+ * queue too, which no probe told apart).
  */
-static uint32_t current_cursor = ARROW_CURSOR;
+static uint32_t shown_cursor = ARROW_CURSOR;
+static uint32_t pointer_tid;
 static int32_t display_count;
 
 static bool cursor_wanted(void)
 {
-    return display_count >= 0 && current_cursor != 0;
+    return display_count >= 0 && shown_cursor != 0;
+}
+
+/* The picture a cursor handle draws: a destroyed one's is the arrow. */
+static const GfxIconImage *shown_image(void)
+{
+    const GfxIconImage *image = user32_icon_image(shown_cursor);
+
+    return image != NULL ? image : gfx_cursor_system(GfxCursorArrow);
+}
+
+/* The screen's cursor in another shape: taken off in its old one and put back in its new. */
+static void reshape(void)
+{
+    User32Desktop *state = user32_desktop();
+    GfxSurface *surface = user32_surface();
+    const GfxIconImage *image = shown_image();
+
+    if (state->cursor.image == image) {
+        user32_move_cursor();
+        return;
+    }
+    if (surface != NULL && state->cursor.shown) {
+        gfx_cursor_hide(&state->cursor, surface);
+    }
+    gfx_cursor_set(&state->cursor, image);
+    user32_move_cursor();
+}
+
+static void show(uint32_t cursor)
+{
+    shown_cursor = cursor;
+    reshape();
+}
+
+uint32_t user32_set_cursor(const GuiCall *call, uint32_t cursor)
+{
+    uint32_t *mine = user32_thread_cursor(call->context.pid, call->context.tid);
+    uint32_t previous;
+
+    if (mine == NULL) {
+        return 0;
+    }
+    previous = *mine;
+    *mine = cursor;
+    if (pointer_tid == 0 || pointer_tid == call->context.tid) {
+        show(cursor);
+    }
+
+    return previous;
+}
+
+/* The pointer's record was taken by one of the caller's windows: its cursor is the screen's. */
+void user32_pointer_taken(const GuiCall *call)
+{
+    uint32_t *mine;
+
+    if (pointer_tid == call->context.tid) {
+        return;
+    }
+    pointer_tid = call->context.tid;
+    mine = user32_thread_cursor(call->context.pid, call->context.tid);
+    if (mine != NULL) {
+        show(*mine);
+    }
+}
+
+void user32_pointer_on_desktop(void)
+{
+    pointer_tid = 0;
+    show(ARROW_CURSOR);
 }
 
 /*
@@ -258,20 +335,51 @@ void user32_move_cursor(void)
     gfx_cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
 }
 
+/*
+ * An edit's WM_SETCURSOR: the default first, which asks the parent; then, over
+ * the edit's own client and if the parent left it alone, the I-beam, though
+ * the class's cursor is the arrow (Q32SBAR cls: Edit's is IDC_ARROW; Q37ICON
+ * h_edit: the I-beam, the parent asked first and answering 0). The edit
+ * answers 0 all the same (Q26RBTN edit_copy).
+ */
+uint32_t user32_edit_cursor(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    uint32_t answer = user32_def_window_proc(call, hwnd, WM_SETCURSOR, wparam, lparam);
+
+    if (answer == 0 && (lparam & 0xFFFFU) == HTCLIENT && wparam == hwnd) {
+        user32_set_cursor(call, gui_cursor_system(IDC_IBEAM));
+    }
+
+    return answer;
+}
+
+/* The caller's own cursor, which the screen shows while the pointer is the caller's. */
 DWORD WINAPI u32_SetCursor(DWORD hCursor)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpCursor);
 
-    uint32_t previous = current_cursor;
-
-    current_cursor = hCursor;
-    user32_move_cursor();
+    uint32_t previous = user32_set_cursor(&call, hCursor);
 
     gui_gateway_leave(&call);
 
     return previous;
+}
+
+/* The cursor the caller set last, wherever the pointer is (Q37ICON h_desktop). */
+DWORD WINAPI u32_GetCursor(void)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpCursor);
+
+    uint32_t *mine = user32_thread_cursor(call.context.pid, call.context.tid);
+    uint32_t cursor = mine != NULL ? *mine : 0;
+
+    gui_gateway_leave(&call);
+
+    return cursor;
 }
 
 LONG WINAPI u32_ShowCursor(BOOL bShow)
@@ -485,7 +593,7 @@ void user32_caret_blink(void)
  * A program's caret calls work on its thread's caret, as Windows 95 keeps one
  * per message queue. The caret belongs to a window of the calling thread
  * (PROVISIONAL: another thread's window is refused); a bitmap of 1 makes it
- * gray, any other is drawn solid, there being no bitmaps yet (PROVISIONAL); a
+ * gray, and any other is drawn solid, its picture not used (PROVISIONAL); a
  * width or height of 0 is the window border's (SM_CXBORDER, SM_CYBORDER).
  */
 BOOL WINAPI u32_CreateCaret(DWORD hWnd, DWORD hBitmap, LONG nWidth, LONG nHeight)

@@ -210,6 +210,10 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
         const GuiWindow *target = target_of(head, &message);
 
         if (target == NULL) {
+            /* The pointer over the bare desktop shows the desktop's arrow. */
+            if (!gui_keyboard_is_key_message(head->message)) {
+                user32_pointer_on_desktop();
+            }
             gui_input_queue_pop(input);
             continue;
         }
@@ -450,6 +454,7 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         return false;
     }
     button_state(state->key_state, raw);
+    user32_pointer_taken(call);
 
     /*
      * A disabled top-level window is told only that the pointer is over it,

@@ -1898,6 +1898,8 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
         }
         return 1;
     }
+    case WM_SETCURSOR:
+        return user32_edit_cursor(call, hwnd, wparam, lparam);
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     }

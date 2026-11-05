@@ -96,14 +96,22 @@ static void test_cursors(void)
     host_expect("past the last cursor is none", gfx_cursor_system(GfxCursorCount) == NULL);
 
 #if !FOREVER95_WIN95_ICONS
-    /* The project's arrow is the one the screen has drawn so far, pixel for pixel. */
+    /*
+     * The project's arrow, pixel for pixel: B black, W white, the rest clear
+     * (ADR-084).
+     */
+    static const char *const screen_arrow[19] = {
+        "B............", "BB...........", "BWB..........", "BWWB.........", "BWWWB........",
+        "BWWWWB.......", "BWWWWWB......", "BWWWWWWB.....", "BWWWWWWWB....", "BWWWWWWWWB...",
+        "BWWWWWWWWWB..", "BWWWWWWWWWWB.", "BWWWWWWBBBBBB", "BWWWBWWB.....", "BWWB.BWWB....",
+        "BWB..BWWB....", "BB....BWWB...", "B.....BWWB...", ".......BB....",
+    };
     const GfxIconImage *arrow = gfx_cursor_system(GfxCursorArrow);
-    const GfxCursorShape *shape = gfx_cursor_arrow();
     bool same = true;
 
     for (uint32_t y = 0; y < 32; y++) {
         for (uint32_t x = 0; x < 32; x++) {
-            char code = x < GFX_CURSOR_WIDTH && y < GFX_CURSOR_HEIGHT ? shape->rows[y][x] : '.';
+            char code = x < 13U && y < 19U ? screen_arrow[y][x] : '.';
             bool masked = code != 'B' && code != 'W';
             GfxColor color = code == 'W' ? GFX_RGB(255, 255, 255) : GFX_RGB(0, 0, 0);
 

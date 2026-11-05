@@ -94,6 +94,7 @@ static GuiQueue *queue_of(uint32_t pid, uint32_t tid, bool create)
     }
 
     gui_queue_init(free_slot, pid, tid);
+    free_slot->cursor = user32_arrow_cursor();
     wait_queue_init(&waiting[free_slot - queues]);
 
     return free_slot;
@@ -116,6 +117,13 @@ GuiCaret *user32_thread_caret(uint32_t pid, uint32_t tid, bool create, uint32_t 
     }
 
     return &queue->caret;
+}
+
+uint32_t *user32_thread_cursor(uint32_t pid, uint32_t tid)
+{
+    GuiQueue *queue = queue_of(pid, tid, true);
+
+    return queue != NULL ? &queue->cursor : NULL;
 }
 
 GuiCaret *user32_caret_slot(uint32_t slot)

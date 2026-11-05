@@ -41,13 +41,13 @@ static bool untouched(void)
     return true;
 }
 
-/* The arrow is drawn at its hot spot and hiding it gives back exactly what was there. */
+/* The arrow is drawn at its hot spot, its tip, and hiding it gives back exactly what was there. */
 static void test_show_hide(void)
 {
     GfxCursor cursor;
 
     reset();
-    gfx_cursor_init(&cursor, gfx_cursor_arrow());
+    gfx_cursor_init(&cursor, gfx_cursor_system(GfxCursorArrow));
     host_expect("hidden at first", !cursor.shown);
 
     gfx_cursor_show(&cursor, &surface, 5, 4);
@@ -75,7 +75,7 @@ static void test_edge(void)
     GfxCursor cursor;
 
     reset();
-    gfx_cursor_init(&cursor, gfx_cursor_arrow());
+    gfx_cursor_init(&cursor, gfx_cursor_system(GfxCursorArrow));
     gfx_cursor_show(&cursor, &surface, WIDTH - 1, HEIGHT - 1);
     host_expect("the tip at the corner",
                 gfx_surface_read(&surface, WIDTH - 1, HEIGHT - 1) == GFX_RGB(0, 0, 0));
@@ -83,8 +83,52 @@ static void test_edge(void)
     host_expect("and put back", untouched());
 }
 
+/*
+ * A cursor whose hot spot is not its corner is drawn around it, and one that
+ * inverts turns what is under it into its opposite, which hiding puts back.
+ */
+static void test_hot_spot_and_inversion(void)
+{
+    GfxCursor cursor;
+    const GfxIconImage *cross = gfx_cursor_system(GfxCursorCross);
+    bool inverted = false;
+
+    reset();
+    gfx_cursor_init(&cursor, cross);
+    gfx_cursor_show(&cursor, &surface, 20, 15);
+
+    int32_t left = 20 - cross->hot_x;
+    int32_t top = 15 - cross->hot_y;
+
+    for (uint32_t y = 0; y < 32 && !inverted; y++) {
+        for (uint32_t x = 0; x < 32 && !inverted; x++) {
+            int32_t at_x = left + (int32_t) x;
+            int32_t at_y = top + (int32_t) y;
+
+            if (gfx_icon_masked(cross, x, y) && gfx_icon_xor(cross, x, y) != 0 && at_x >= 0 &&
+                at_y >= 0 && at_x < WIDTH && at_y < HEIGHT && (at_x != 6 || at_y != 6)) {
+                inverted = gfx_surface_read(&surface, (uint32_t) at_x, (uint32_t) at_y) ==
+                           (GROUND ^ GFX_RGB(0xFF, 0xFF, 0xFF));
+            }
+        }
+    }
+    host_expect("the cross inverts the ground, around its hot spot", inverted);
+    gfx_cursor_hide(&cursor, &surface);
+    host_expect("and hiding it puts it back", untouched());
+
+    gfx_cursor_set(&cursor, gfx_cursor_system(GfxCursorArrow));
+    host_expect("a hidden cursor takes another picture",
+                cursor.image == gfx_cursor_system(GfxCursorArrow));
+    gfx_cursor_show(&cursor, &surface, 5, 4);
+    gfx_cursor_set(&cursor, cross);
+    host_expect("a shown one keeps its picture", cursor.image == gfx_cursor_system(GfxCursorArrow));
+    gfx_cursor_hide(&cursor, &surface);
+    host_expect("put back", untouched());
+}
+
 void test_gfx_cursor(void)
 {
     test_show_hide();
     test_edge();
+    test_hot_spot_and_inversion();
 }

@@ -15,50 +15,50 @@ extern "C" {
 #include <stdint.h>
 
 #include "draw.h"
+#include "icon.h"
 #include "surface.h"
 
 /*
- * A pointer drawn in software over what is on the surface (ADR-084). It
- * keeps the pixels it covers and puts them back when it is hidden, so
- * nothing else has to know it is there, as long as whatever draws hides it
- * first where the two meet (documents/11 §11). It is not a compositor: the
- * surface holds the cursor's pixels while it is shown.
+ * A pointer drawn in software over what is on the surface (ADR-084,
+ * ADR-150). It keeps the pixels it covers and puts them back when it is
+ * hidden, so nothing else has to know it is there, as long as whatever draws
+ * hides it first where the two meet (documents/11 §11). It is not a
+ * compositor: the surface holds the cursor's pixels while it is shown. Its
+ * shape is a cursor's picture, drawn as Windows 95 draws one: the mask ANDed
+ * and the image XORed, so a pixel set in both inverts what is under it.
  */
-#define GFX_CURSOR_WIDTH 13
-#define GFX_CURSOR_HEIGHT 19
-
-typedef struct GfxCursorShape
-{
-    /* Rows top down; 'B' black, 'W' white, anything else not drawn. */
-    const char *rows[GFX_CURSOR_HEIGHT];
-} GfxCursorShape;
+#define GFX_CURSOR_SIDE 32
 
 typedef struct GfxCursor
 {
-    const GfxCursorShape *shape;
+    const GfxIconImage *image;
     bool shown;
-    /* The top left of the shape, its hot spot, when it was shown. */
+    /* The pointer, where the picture's hot spot was, when it was shown. */
     int32_t x;
     int32_t y;
     /* The pixels under it, as the surface held them, row by row. */
     GfxRect saved_rect;
-    uint32_t saved[GFX_CURSOR_WIDTH * GFX_CURSOR_HEIGHT];
+    uint32_t saved[GFX_CURSOR_SIDE * GFX_CURSOR_SIDE];
 } GfxCursor;
 
 /**
- * @brief The arrow, the project's own drawing, with its hot spot at its tip
+ * @brief A hidden cursor of a picture
  */
-const GfxCursorShape *gfx_cursor_arrow(void);
+void gfx_cursor_init(GfxCursor *cursor, const GfxIconImage *image);
 
 /**
- * @brief A hidden cursor of a shape
- */
-void gfx_cursor_init(GfxCursor *cursor, const GfxCursorShape *shape);
-
-/**
- * @brief Keep what is under the shape at x, y and draw it there
+ * @brief Another picture, for the next time it is shown
  *
- * Nothing happens if it is already shown.
+ * Only while it is hidden: a shown cursor keeps the shape it was drawn in.
+ */
+void gfx_cursor_set(GfxCursor *cursor, const GfxIconImage *image);
+
+/**
+ * @brief Keep what is under the picture with its hot spot at x, y and draw it
+ * there
+ *
+ * Nothing happens if it is already shown. A picture bigger than
+ * GFX_CURSOR_SIDE is cut to it.
  */
 void gfx_cursor_show(GfxCursor *cursor, GfxSurface *surface, int32_t x, int32_t y);
 

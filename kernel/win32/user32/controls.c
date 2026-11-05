@@ -135,6 +135,10 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.window_extra = BUTTON_WINDOW_EXTRA;
     (void) gui_class_register(classes, GUI_CLASS_SYSTEM, "Button", &entry);
 
+    /*
+     * An edit's class cursor is the arrow too (Q32SBAR cls); its procedure
+     * sets the I-beam itself (user32_edit_cursor).
+     */
     entry.window_extra = 6;
     entry.style = EDIT_CLASS_STYLE;
     entry.wndproc = procedure_address(USER32_CODE_EDIT_PROC);

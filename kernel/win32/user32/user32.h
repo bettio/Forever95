@@ -234,7 +234,8 @@ extern "C" {
     X(DestroyIcon)                                                                                 \
     X(DestroyCursor)                                                                               \
     X(DrawIcon)                                                                                    \
-    X(DrawIconEx)
+    X(DrawIconEx)                                                                                  \
+    X(GetCursor)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -279,6 +280,7 @@ BOOL WINAPI u32_GetIconInfo(DWORD hIcon, ICONINFO *piconinfo);
 BOOL WINAPI u32_DestroyIcon(DWORD hIcon);
 BOOL WINAPI u32_DestroyCursor(DWORD hCursor);
 BOOL WINAPI u32_DrawIcon(DWORD hDC, LONG X, LONG Y, DWORD hIcon);
+DWORD WINAPI u32_GetCursor(void);
 BOOL WINAPI u32_DrawIconEx(DWORD hdc, LONG xLeft, LONG yTop, DWORD hIcon, LONG cxWidth,
                            LONG cyWidth, DWORD istepIfAniCur, DWORD hbrFlickerFreeDraw,
                            DWORD diFlags);
