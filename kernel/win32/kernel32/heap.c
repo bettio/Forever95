@@ -38,12 +38,9 @@ static uint32_t block_flags(DWORD dwFlags)
     return flags;
 }
 
-/* Only the process heap has a handle a program can hold. */
 static Heap *named_heap(DWORD hHeap)
 {
-    Heap *heap = process_heap();
-
-    return heap != NULL && hHeap == heap->segments[0].base ? heap : NULL;
+    return process_heap_named(hHeap);
 }
 
 /* Success leaves the last error alone, as Windows 95 does. */
@@ -71,6 +68,39 @@ static bool failed(heap_error_t error)
 DWORD WINAPI k32_GetProcessHeap(void)
 {
     return process_heap_handle();
+}
+
+/*
+ * HEAP_NO_SERIALIZE changes nothing here: the kernel is never preempted, so
+ * every heap is serialized. A heap there is no room for is error 8, as
+ * Q42SYS's 2 GB request was.
+ */
+DWORD WINAPI k32_HeapCreate(DWORD flOptions, DWORD dwInitialSize, DWORD dwMaximumSize)
+{
+    (void) flOptions;
+
+    DWORD heap = process_heap_create_private(dwInitialSize, dwMaximumSize);
+
+    if (heap == 0) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+    }
+
+    return heap;
+}
+
+/*
+ * A handle that names no private heap, the process heap's included, is refused
+ * as a bad parameter (PROVISIONAL: Q42SYS destroyed only heaps it made). Its
+ * memory goes, so a block of it used afterwards is a block of no heap.
+ */
+BOOL WINAPI k32_HeapDestroy(DWORD hHeap)
+{
+    if (!process_heap_destroy_private(hHeap)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 void *WINAPI k32_HeapAlloc(DWORD hHeap, DWORD dwFlags, SIZE_T dwBytes)

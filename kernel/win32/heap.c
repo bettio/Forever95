@@ -299,6 +299,7 @@ static bool add_segment(Heap *heap, uint32_t reserve, uint32_t commit)
         commit = size;
     }
     if (!commit_to(heap, segment, base + commit)) {
+        heap->memory.release(heap->memory.context, base);
         return false;
     }
     heap->segments_len++;
@@ -311,6 +312,7 @@ bool heap_create(Heap *heap, const HeapMemory *memory, uint32_t reserve, uint32_
 {
     heap->memory = *memory;
     heap->segments_len = 0;
+    heap->bounded = false;
 
     if (!add_segment(heap, reserve, commit)) {
         return false;
@@ -320,6 +322,14 @@ bool heap_create(Heap *heap, const HeapMemory *memory, uint32_t reserve, uint32_
     return true;
 }
 
+void heap_destroy(Heap *heap)
+{
+    for (uint32_t i = 0; i < heap->segments_len; i++) {
+        heap->memory.release(heap->memory.context, heap->segments[i].base);
+    }
+    heap->segments_len = 0;
+}
+
 static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t *block_out)
 {
     for (uint32_t i = 0; i < heap->segments_len; i++) {
@@ -327,6 +337,10 @@ static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t *block_out)
         if (error != HeapNoMemory) {
             return error;
         }
+    }
+
+    if (heap->bounded) {
+        return HeapNoMemory;
     }
 
     uint32_t reserve = need + HEAP_FIRST_BLOCK_OFFSET;

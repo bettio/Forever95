@@ -166,7 +166,11 @@ extern "C" {
     X(MulDiv, 12)                                                                                  \
     X(IsBadReadPtr, 8)                                                                             \
     X(IsBadWritePtr, 8)                                                                            \
-    X(IsBadCodePtr, 4)
+    X(IsBadCodePtr, 4)                                                                             \
+    X(HeapCreate, 12)                                                                              \
+    X(HeapDestroy, 4)                                                                              \
+    X(HeapValidate, 12)                                                                            \
+    X(DeleteCriticalSection, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

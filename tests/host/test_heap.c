@@ -28,6 +28,7 @@ typedef struct
     uint32_t next_reserve;
     uint32_t refused;
     uint32_t commits;
+    uint32_t releases;
 } Window;
 
 static Window window;
@@ -102,8 +103,17 @@ static bool window_reserve(void *context, uint32_t size, uint32_t *base_out)
     return true;
 }
 
-static const HeapMemory window_memory = {NULL, window_read, window_write, window_commit,
-                                         window_reserve};
+/* Counted only: what a released reservation held is never looked at again. */
+static void window_release(void *context, uint32_t base)
+{
+    (void) context;
+    (void) base;
+
+    window.releases++;
+}
+
+static const HeapMemory window_memory = {NULL,          window_read,    window_write,
+                                         window_commit, window_reserve, window_release};
 
 static Heap heap;
 
@@ -116,6 +126,7 @@ static uint32_t reset(uint32_t reserve)
     window.next_reserve = WINDOW_BASE;
     window.refused = 0;
     window.commits = 0;
+    window.releases = 0;
 
     host_expect("created", heap_create(&heap, &window_memory, reserve, 0x1000, &base));
 
@@ -327,6 +338,37 @@ static void test_segments(void)
     host_expect_u32("nothing refused", window.refused, 0);
 }
 
+/*
+ * Q42SYS's bounded heap: HeapCreate(0, 4096, 65536) took three blocks of
+ * 16384 bytes and refused the fourth, and a block over the maximum.
+ */
+static void test_bounded(void)
+{
+    uint32_t base = reset(0x10000);
+    uint32_t out;
+
+    heap.bounded = true;
+    for (uint32_t i = 0; i < 3; i++) {
+        host_expect_u32("a block within the bound", heap_alloc(&heap, 16384, 0, &out), HeapOk);
+        host_expect("inside the one reservation", out > base && out < base + 0x10000);
+    }
+    host_expect_u32("the fourth refused", heap_alloc(&heap, 16384, 0, &out), HeapNoMemory);
+    host_expect_u32("over the maximum refused", heap_alloc(&heap, 70000, 0, &out), HeapNoMemory);
+    host_expect_u32("still one segment", heap.segments_len, 1);
+    host_expect_u32("nothing refused", window.refused, 0);
+}
+
+static void test_destroy(void)
+{
+    reset(0x10000);
+    alloc(2U * 1024U * 1024U);
+    host_expect_u32("two segments", heap.segments_len, 2);
+
+    heap_destroy(&heap);
+    host_expect_u32("both released", window.releases, 2);
+    host_expect_u32("none left", heap.segments_len, 0);
+}
+
 static void test_corruption(void)
 {
     reset(0x110000);
@@ -419,6 +461,8 @@ void test_heap(void)
     test_refusals();
     test_realloc();
     test_segments();
+    test_bounded();
+    test_destroy();
     test_corruption();
     test_fuzz();
 }
@@ -432,6 +476,7 @@ static void global_reset(void)
     window.next_reserve = WINDOW_BASE;
     window.refused = 0;
     window.commits = 0;
+    window.releases = 0;
 
     host_expect("created", global_memory_create(&global, &window_memory, 0x100000));
 }

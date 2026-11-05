@@ -55,6 +55,9 @@ struct Win32Process
     /* The process heap, once the process has one: none has no segment (ADR-099). */
     Heap heap;
 
+    /* HeapCreate's heaps; a slot with no segment is free. */
+    Heap private_heaps[PROCESS_PRIVATE_HEAPS];
+
     /* Global and Local memory, made on first use (ADR-100). */
     GlobalMemory global;
 
@@ -465,6 +468,11 @@ Heap *process_heap(void)
     Win32Process *process = process_current();
 
     return process == NULL || process->heap.segments_len == 0 ? NULL : &process->heap;
+}
+
+Heap *process_private_heap_of(Win32Process *process, uint32_t index)
+{
+    return &process->private_heaps[index];
 }
 
 LoadedImage *process_loaded_image(void)

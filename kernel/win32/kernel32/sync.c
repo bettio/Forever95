@@ -113,3 +113,24 @@ void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection)
         scheduler_wake(next, 0);
     }
 }
+
+/*
+ * Windows 95 clears the owner when a section is deleted (Q42SYS), so an
+ * owner's later Leave finds nothing to leave. A section threads still wait
+ * for is left as it is: they are handed it as before, since deleting it under
+ * them is the program's error and a stranded waiter would never run again.
+ */
+void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection)
+{
+    CRITICAL_SECTION section;
+
+    load(&section, lpCriticalSection, "DeleteCriticalSection");
+    if (section.LockSemaphore != 0) {
+        return;
+    }
+    section.DebugInfo = 0;
+    section.LockCount = -1;
+    section.RecursionCount = 0;
+    section.OwningThread = 0;
+    store(lpCriticalSection, &section, "DeleteCriticalSection");
+}

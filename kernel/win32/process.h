@@ -175,6 +175,37 @@ bool process_heap_create(Win32Process *process);
  */
 uint32_t process_heap_handle(void);
 
+/* How many heaps of HeapCreate's one process may hold at once. */
+#define PROCESS_PRIVATE_HEAPS 8U
+
+/**
+ * @brief One of a process's private heap slots, with no segment while free
+ */
+Heap *process_private_heap_of(Win32Process *process, uint32_t index);
+
+/**
+ * @brief Make a private heap for the running process, as HeapCreate does
+ *
+ * @param initial Bytes to commit at once
+ * @param maximum The heap's whole size, or 0 for a heap that grows
+ * @return the heap's handle, its first segment's base, or 0 when no slot or
+ *         no room is left
+ */
+uint32_t process_heap_create_private(uint32_t initial, uint32_t maximum);
+
+/**
+ * @brief The running process's heap a handle names: the process heap or a
+ * live private one, else NULL
+ */
+Heap *process_heap_named(uint32_t handle);
+
+/**
+ * @brief Give a private heap's memory back and free its slot
+ *
+ * @return false when the handle names no private heap of the running process
+ */
+bool process_heap_destroy_private(uint32_t handle);
+
 /**
  * @brief A process's Global and Local memory, not ready until first used
  */

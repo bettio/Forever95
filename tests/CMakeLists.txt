@@ -2711,6 +2711,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # G1: private heaps, HeapValidate and DeleteCriticalSection, as Q42SYS and
+    # Q53GAME saw Windows 95 answer.
+    forever95_build_pe_fixture(
+        NAME app_privheap
+        SOURCE app_privheap.c
+        DEF kernel32_privheap.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_PRIVHEAP_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.privheap
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_PRIVHEAP_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.privheap"
+            "CHECK: privheap_growable PASS"
+            "CHECK: privheap_bounded PASS"
+            "CHECK: privheap_destroy PASS"
+            "CHECK: privheap_validate PASS"
+            "CHECK: privheap_critsec PASS"
+            "CHECK: privheap_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

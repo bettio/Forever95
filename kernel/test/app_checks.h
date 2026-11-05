@@ -440,6 +440,14 @@
 #define APP_BADPTR_CODE 0x0004
 #define APP_BADPTR_STACK_BALANCE 0x0008
 
+/* k32.privheap, one bit per check the private-heap program makes (G1). */
+#define APP_PRIVHEAP_GROWABLE 0x0001
+#define APP_PRIVHEAP_BOUNDED 0x0002
+#define APP_PRIVHEAP_DESTROY 0x0004
+#define APP_PRIVHEAP_VALIDATE 0x0008
+#define APP_PRIVHEAP_CRITSEC 0x0010
+#define APP_PRIVHEAP_STACK_BALANCE 0x0020
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

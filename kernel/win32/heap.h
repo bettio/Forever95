@@ -72,8 +72,8 @@ typedef enum
 
 /*
  * How the heap reaches its memory. read and write fail for memory that is not
- * committed; commit makes a page-aligned range usable, and reserve finds room
- * for a new segment.
+ * committed; commit makes a page-aligned range usable, reserve finds room
+ * for a new segment, and release gives a segment's whole reservation back.
  */
 typedef struct
 {
@@ -82,6 +82,7 @@ typedef struct
     bool (*write)(void *context, uint32_t address, const void *buffer, uint32_t size);
     bool (*commit)(void *context, uint32_t address, uint32_t size);
     bool (*reserve)(void *context, uint32_t size, uint32_t *base_out);
+    void (*release)(void *context, uint32_t base);
 } HeapMemory;
 
 typedef struct
@@ -98,6 +99,9 @@ typedef struct
     HeapMemory memory;
     HeapSegment segments[HEAP_SEGMENTS];
     uint32_t segments_len;
+
+    /* A heap made with a maximum size never takes a second segment. */
+    bool bounded;
 } Heap;
 
 /**
@@ -110,6 +114,13 @@ typedef struct
  */
 bool heap_create(Heap *heap, const HeapMemory *memory, uint32_t reserve, uint32_t commit,
                  uint32_t *base_out);
+
+/**
+ * @brief Give every segment back and leave the heap with none
+ *
+ * Nothing is read: blocks still in use go with their segments.
+ */
+void heap_destroy(Heap *heap);
 
 /**
  * @brief Allocate a block of at least size bytes, first fit

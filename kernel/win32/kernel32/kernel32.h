@@ -63,7 +63,8 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(HeapWalk, 2, 0)                                                                              \
     X(HeapLock, 1, 0)                                                                              \
     X(HeapCompact, 2, 0)                                                                           \
-    X(CreateFileW, 7, 0)
+    X(CreateFileW, 7, 0)                                                                           \
+    X(HeapValidate, 3, K32_W95_STUB_INVALID)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD
@@ -190,7 +191,13 @@ void WINAPI k32_EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 
 void WINAPI k32_LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 
+void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+
 DWORD WINAPI k32_GetProcessHeap(void);
+
+DWORD WINAPI k32_HeapCreate(DWORD flOptions, DWORD dwInitialSize, DWORD dwMaximumSize);
+
+BOOL WINAPI k32_HeapDestroy(DWORD hHeap);
 
 void *WINAPI k32_HeapAlloc(DWORD hHeap, DWORD dwFlags, SIZE_T dwBytes);
 

@@ -61,10 +61,16 @@ static bool heap_reserve(void *context, uint32_t size, uint32_t *base_out)
                                  PAGE_NOACCESS, base_out) == RegionsOk;
 }
 
+static void heap_release(void *context, uint32_t base)
+{
+    (void) address_space_release(process_address_space_of(context), base);
+}
+
 bool process_heap_create(Win32Process *process)
 {
     const PeHeaders *headers = &process_loaded_image_of(process)->headers;
-    const HeapMemory memory = {process, heap_read, heap_write, heap_commit, heap_reserve};
+    const HeapMemory memory = {process,     heap_read,    heap_write,
+                               heap_commit, heap_reserve, heap_release};
     uint32_t reserve = headers->size_of_heap_reserve;
     uint32_t base;
 
@@ -85,6 +91,84 @@ uint32_t process_heap_handle(void)
     return heap == NULL ? 0 : heap->segments[0].base;
 }
 
+/*
+ * A heap that may grow reserves only its initial size, rounded to 64 KiB, and
+ * takes more segments as it needs them: Q42SYS's 4 KiB heap refused to grow a
+ * block in place to 100000 bytes and then served 3 MB, which a first
+ * reservation of a megabyte would not have done (PROVISIONAL beyond that). One
+ * with a maximum reserves exactly that and never takes a second segment, which
+ * is how Q42SYS's bounded heap refused its fourth 16 KiB block.
+ */
+uint32_t process_heap_create_private(uint32_t initial, uint32_t maximum)
+{
+    Win32Process *process = process_current();
+
+    if (process == NULL) {
+        return 0;
+    }
+
+    for (uint32_t i = 0; i < PROCESS_PRIVATE_HEAPS; i++) {
+        Heap *heap = process_private_heap_of(process, i);
+
+        if (heap->segments_len != 0) {
+            continue;
+        }
+
+        const HeapMemory memory = {process,     heap_read,    heap_write,
+                                   heap_commit, heap_reserve, heap_release};
+        uint32_t reserve = maximum;
+        uint32_t base;
+
+        if (initial > reserve) {
+            reserve = initial;
+        }
+        if (reserve == 0) {
+            reserve = HEAP_RESERVE_GRANULARITY;
+        }
+        if (!heap_create(heap, &memory, reserve, initial, &base)) {
+            return 0;
+        }
+        heap->bounded = maximum != 0;
+
+        return base;
+    }
+
+    return 0;
+}
+
+Heap *process_heap_named(uint32_t handle)
+{
+    Win32Process *process = process_current();
+    Heap *heap = process_heap();
+
+    if (heap != NULL && handle == heap->segments[0].base) {
+        return heap;
+    }
+    if (process == NULL || handle == 0) {
+        return NULL;
+    }
+    for (uint32_t i = 0; i < PROCESS_PRIVATE_HEAPS; i++) {
+        heap = process_private_heap_of(process, i);
+        if (heap->segments_len != 0 && handle == heap->segments[0].base) {
+            return heap;
+        }
+    }
+
+    return NULL;
+}
+
+bool process_heap_destroy_private(uint32_t handle)
+{
+    Heap *heap = process_heap_named(handle);
+
+    if (heap == NULL || heap == process_heap()) {
+        return false;
+    }
+    heap_destroy(heap);
+
+    return true;
+}
+
 GlobalMemory *process_global_memory(void)
 {
     Win32Process *process = process_current();
@@ -96,7 +180,8 @@ GlobalMemory *process_global_memory(void)
     GlobalMemory *global = process_global_memory_of(process);
 
     if (!global->ready) {
-        const HeapMemory memory = {process, heap_read, heap_write, heap_commit, heap_reserve};
+        const HeapMemory memory = {process,     heap_read,    heap_write,
+                                   heap_commit, heap_reserve, heap_release};
 
         if (!global_memory_create(global, &memory, GLOBAL_MEMORY_RESERVE)) {
             return NULL;
