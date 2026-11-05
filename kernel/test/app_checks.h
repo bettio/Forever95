@@ -434,6 +434,12 @@
 #define APP_W95STUBS_STACK_BALANCE 0x0004
 #define APP_W95STUBS_INVALID 0x0008
 
+/* k32.muldiv, one bit per check the MulDiv program makes (G1). */
+#define APP_MULDIV_ROUNDED 0x0001
+#define APP_MULDIV_REFUSED 0x0002
+#define APP_MULDIV_LAST_ERROR 0x0004
+#define APP_MULDIV_STACK_BALANCE 0x0008
+
 /*
  * k32.localtime, one bit per check the local time program makes (NP1). The
  * harness starts the clock at 2026-10-31 13:05:09, a Saturday.

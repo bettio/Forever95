@@ -164,6 +164,8 @@ void WINAPI k32_ExitThread(DWORD dwExitCode);
 DWORD WINAPI k32_GetCurrentThreadId(void);
 DWORD WINAPI k32_GetCurrentProcessId(void);
 
+int WINAPI k32_MulDiv(int nNumber, int nNumerator, int nDenominator);
+
 BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
 
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);

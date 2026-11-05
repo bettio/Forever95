@@ -162,7 +162,8 @@ extern "C" {
     X(HeapWalk, 8)                                                                                 \
     X(HeapLock, 4)                                                                                 \
     X(HeapCompact, 8)                                                                              \
-    X(CreateFileW, 28)
+    X(CreateFileW, 28)                                                                             \
+    X(MulDiv, 12)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

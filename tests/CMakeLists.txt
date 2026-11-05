@@ -180,6 +180,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_profile.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_calendar.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/muldiv.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_muldiv.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/locale.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_locale.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/sort.c"
@@ -257,7 +259,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2682,6 +2684,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
+    forever95_build_pe_fixture(
+        NAME app_muldiv
+        SOURCE app_muldiv.c
+        DEF kernel32_muldiv.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MULDIV_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.muldiv
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_MULDIV_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.muldiv"
+            "CHECK: muldiv_rounded PASS"
+            "CHECK: muldiv_refused PASS"
+            "CHECK: muldiv_last_error PASS"
+            "CHECK: muldiv_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
 
     # G1: the names Windows 95 exports only as failing stubs, answering as they
     # do there; NT 4.0's C runtime imports them.

@@ -134,6 +134,7 @@
 #define K32_GLOBAL_SUITE "k32.global"
 #define K32_LSTR_SUITE "k32.lstr"
 #define K32_W95STUBS_SUITE "k32.w95stubs"
+#define K32_MULDIV_SUITE "k32.muldiv"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3440,6 +3441,19 @@ static void run_w95stubs_checks(const SuiteContext *context)
 
     run_self_checking_application(context, w95stubs_checks,
                                   sizeof(w95stubs_checks) / sizeof(w95stubs_checks[0]));
+}
+
+static void run_muldiv_checks(const SuiteContext *context)
+{
+    static const AppCheck muldiv_checks[] = {
+        {"muldiv_rounded", APP_MULDIV_ROUNDED},
+        {"muldiv_refused", APP_MULDIV_REFUSED},
+        {"muldiv_last_error", APP_MULDIV_LAST_ERROR},
+        {"muldiv_stack_balance", APP_MULDIV_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, muldiv_checks,
+                                  sizeof(muldiv_checks) / sizeof(muldiv_checks[0]));
 }
 
 static void run_lstr_checks(const SuiteContext *context)
@@ -7498,6 +7512,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_lstr_checks(context);
     } else if (strcmp(name, K32_W95STUBS_SUITE) == 0) {
         run_w95stubs_checks(context);
+    } else if (strcmp(name, K32_MULDIV_SUITE) == 0) {
+        run_muldiv_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {
