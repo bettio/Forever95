@@ -3,21 +3,23 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
-# Takes Windows 95's own pictures and fonts from a Windows 95 disk image, for
-# a local build that draws them (FOREVER95_WIN95_ASSETS, presets *-gui-win95).
+# Takes Windows 95's own pictures, fonts and about box from a Windows 95 disk
+# image, for a local build that shows them (FOREVER95_WIN95_ASSETS, presets
+# *-gui-win95).
 #
 #   tools/win95-assets.sh IMAGE [OUTDIR]
 #
 # IMAGE is a raw hard disk image with a FAT partition at sector 63, as the
 # W95T guest's. It is only read. OUTDIR (default local/win95) must be a
-# directory git ignores: the pictures and fonts are Microsoft's and never
-# leave this machine. It receives USER.EXE, one .ico per system icon, one
-# .cur per system cursor in cursors/, and MANIFEST, the SHA-256 of each; and
-# fonts/: the raster font files Windows 95 loads and their own MANIFEST.
+# directory git ignores: what it takes is Microsoft's and never leaves this
+# machine. It receives USER.EXE, one .ico per system icon, one .cur per
+# system cursor in cursors/, and MANIFEST, the SHA-256 of each; fonts/: the
+# raster font files Windows 95 loads and their own MANIFEST; and shell32/:
+# SHELL32.DLL and REGISTRY, what the about box says, and theirs.
 set -eu
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-    sed -n '7,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '6,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 fi
 
@@ -76,5 +78,17 @@ for name in $fonts; do
 done
 (cd "$out/fonts" && for name in $fonts; do sha256sum "$name.FON"; done) >"$out/fonts/MANIFEST"
 
+# The about box (tools/shell32_about.py): SHELL32.DLL, whose template and
+# strings say most of it, and the three values of the registry Windows 95
+# fills it with, which are all that is taken from the registry.
+mkdir -p "$out/shell32"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/SHELL32.DLL \
+    "$out/shell32/SHELL32.DLL"
+registry=$(mktemp -d)
+trap 'rm -rf "$registry"' EXIT
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM.DAT "$registry/SYSTEM.DAT"
+python3 -I "$root/tools/shell32_about.py" registry "$registry/SYSTEM.DAT" "$out/shell32/REGISTRY"
+(cd "$out/shell32" && sha256sum SHELL32.DLL REGISTRY) >"$out/shell32/MANIFEST"
+
 echo "win95-assets: wrote $out"
-cat "$out/MANIFEST" "$out/fonts/MANIFEST"
+cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST"

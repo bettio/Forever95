@@ -17,3 +17,5 @@ GetDC@4
 ReleaseDC@8
 WinHelpA@16
 SendMessageA@16
+ClientToScreen@8
+GetWindowTextA@12

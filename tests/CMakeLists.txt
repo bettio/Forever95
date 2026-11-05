@@ -54,6 +54,8 @@ set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4
 # The owner-drawn controls and the static kinds, looked at as a PNG before it
 # was pinned.
 set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "acc907649dbd38d1e6f9319ccb6152334815abe10c24bedd0ee44ce59559c238")
+# ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
+set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "6a291b082e85b8fded0d81bef9ead44cdf5d24533527321802d266d85d61208c")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "551244f1fe352f4958775ed84116dfcccf812fe65d52289073b58d497d20cb1d")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "f8a2191cc41d78d23b903f932ad64a1e71b1013ee44a2f9ebf3d267fa8dd4478")
 set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "38c49970a290050a54a09311c9ce6914096a9a6269c0ec5feac8ffa76ac902f4")
@@ -6143,6 +6145,43 @@ if(FOREVER95_GUI)
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
 
+    # ShellAboutA's box, laid out as Windows 95's (ADR-155), in a memfb and on
+    # the 486, and on the screen GRUB set up.
+    forever95_build_pe_fixture(
+        NAME app_gui_about_scene
+        SOURCE app_gui_about_scene.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_about_scene.def shell32_about.def
+        PROFILE minimal
+        OUT_VARIABLE gui_about_scene_fixture)
+    forever95_add_qemu_test(
+        NAME gui.about_box
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_about_scene_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=about_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_ABOUT_BOX_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME gui.about_box_screendump
+        APP "${gui_about_scene_fixture}"
+        SCREENDUMP "${FOREVER95_SCENE_ABOUT_BOX_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=about_box"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=about_box fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_ABOUT_BOX_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
     # G05PEN's wide line on the screen GRUB set up, where QEMU's own
     # screenshot has to agree with the memfb's hash.
     forever95_historical_binary(FOREVER95_W95T_G05PEN "w95tests/REF/OSR2/BIN/G05PEN.EXE"
@@ -7466,6 +7505,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_about_prefix PASS"
             "CHECK: gui_about_widest PASS"
             "CHECK: gui_about_save_prompt PASS"
+            "CHECK: gui_about_shell_box PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -7898,6 +7938,15 @@ set_tests_properties(tools.font_table PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "font_table: PASS")
 
+# The about box's path (ADR-155), held without Windows 95: a template, a
+# string table and a registry of my own come back as the include's words.
+add_test(NAME tools.shell32_about
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_shell32_about.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.shell32_about PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "shell32_about: PASS")
+
 # Where Windows 95's icons and cursors were extracted on this machine, they
 # are checked against their manifest and read as the build will read them.
 if(FOREVER95_WIN95_ASSETS)
@@ -7917,4 +7966,14 @@ if(FOREVER95_WIN95_FONTS)
     set_tests_properties(tools.win95_fonts PROPERTIES
         LABELS "host;local"
         PASS_REGULAR_EXPRESSION "win95_fonts: PASS")
+endif()
+# And what Windows 95's about box says, where it was taken.
+if(FOREVER95_WIN95_ABOUT)
+    add_test(NAME tools.win95_about
+        COMMAND sh -c "cd \"$0/shell32\" && sha256sum --quiet -c MANIFEST && \"$1\" -I \"$2\" include SHELL32.DLL REGISTRY /dev/null && echo win95_about: PASS"
+                "${FOREVER95_WIN95_ASSETS}" "${Python3_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/tools/shell32_about.py")
+    set_tests_properties(tools.win95_about PROPERTIES
+        LABELS "host;local"
+        PASS_REGULAR_EXPRESSION "win95_about: PASS")
 endif()

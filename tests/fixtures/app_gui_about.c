@@ -9,22 +9,23 @@
  *
  * The about box and message boxes, answered from the keyboard: each key is
  * queued before its box is up, and reaches the box's button once the box has
- * the focus. ShellAboutA answers TRUE once closed, Esc answers IDCANCEL, Enter
- * the default button, and the owner has the foreground back afterwards. The
- * boxes' class, #32770, answers to its atom, 32770, as Windows 95's does. A
- * text longer than a window title, one line as Notepad's are, is laid out
- * over several lines: the owner's timer, which the box's loop dispatches,
- * measures the box's text control while it is up, reads its last line's
- * pixels for ink and its icon's middle and corner, and then answers it.
- * A message box shows its text's ampersands as they are, with no mnemonic
- * underlined, and a text too long for one line is broken at Windows 95's
- * widest line: the box made for the longest text SHOTSU showed has the very
- * rectangle Windows 95 gave it, and so has Notepad's save prompt, whose
- * three buttons are as wide as its text.
- * With no help engine, WinHelpA closes and places its help quietly and
- * TRUE, and for a command that would show something puts up a box over the
- * caller instead, TRUE once it is answered. One
- * bit per rule that held, with the app_checks signature (ADR-029).
+ * the focus. ShellAboutA answers TRUE once closed, its box laid out as Windows
+ * 95's: where and how big, its title, the program's name and words in their
+ * places, and an icon; Esc answers IDCANCEL, Enter the default button, and the
+ * owner has the foreground back afterwards. The boxes' class, #32770, answers
+ * to its atom, 32770, as Windows 95's does. A text longer than a window title,
+ * one line as Notepad's are, is laid out over several lines: the owner's
+ * timer, which the box's loop dispatches, measures the box's text control
+ * while it is up, reads its last line's pixels for ink and its icon's middle
+ * and corner, and then answers it. A message box shows its text's ampersands
+ * as they are, with no mnemonic underlined, and a text too long for one line
+ * is broken at Windows 95's widest line: the box made for the longest text
+ * SHOTSU showed has the very rectangle Windows 95 gave it, and so has
+ * Notepad's save prompt, whose three buttons are as wide as its text. With no
+ * help engine, WinHelpA closes and places its help quietly and TRUE, and for a
+ * command that would show something puts up a box over the caller instead,
+ * TRUE once it is answered. One bit per rule that held, with the app_checks
+ * signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -65,6 +66,21 @@ typedef struct
 #define PREFIX_TIMER 3U
 #define WIDEST_TIMER 4U
 #define SAVE_TIMER 5U
+#define ABOUT_TIMER 6U
+#define STM_GETICON 0x0171U
+#define IDOK 1
+/* The about box's controls, by their ids. */
+#define ID_ICON 12297
+#define ID_PRODUCT 13568
+#define ID_OTHER 13581
+/*
+ * Where Windows 95 put its about box from its owner's client (run 3's shots
+ * N13 and C09: 30,33 from Notepad's and the Calculator's), and how big.
+ */
+#define ABOUT_FROM_CLIENT_X 30
+#define ABOUT_FROM_CLIENT_Y 33
+#define ABOUT_WIDTH 348
+#define ABOUT_HEIGHT 283
 #define WM_GETFONT 0x0031U
 #define HELP_QUIT 0x0002U
 #define HELP_CONTENTS 0x0003U
@@ -108,6 +124,12 @@ typedef struct
     long cy;
 } SIZE;
 
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
+
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -145,6 +167,8 @@ __declspec(dllimport) int __stdcall WinHelpA(void *hWndMain, const char *lpszHel
                                              unsigned int uCommand, unsigned long dwData);
 __declspec(dllimport) int __stdcall ShellAboutA(void *hWnd, const char *szApp,
                                                 const char *szOtherStuff, void *hIcon);
+__declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
+__declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 
 static const char long_text[] =
     "This text is longer than a window title can hold, and it is one line, as a program's "
@@ -168,6 +192,28 @@ static volatile int help_box_up;
 static volatile int ampersands_drawn;
 static volatile int widest_placed;
 static volatile int save_placed;
+static volatile int about_laid_out;
+
+static const char about_name[] = "Fixture#The first line";
+static const char first_line[] = "The first line";
+
+static int same(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+/* Whether a control's text ends with @p tail: the system may put words of its own before it. */
+static int text_ends_with(void *control, const char *tail, int tail_length)
+{
+    char text[64];
+    int length = control != 0 ? GetWindowTextA(control, text, sizeof(text)) : 0;
+
+    return length >= tail_length && same(text + length - tail_length, tail);
+}
 
 /* The icon's middle is drawn and its corner shows the box through it. */
 static int icon_shown(void *box)
@@ -259,6 +305,33 @@ static int save_box(void *box)
            rect.right == SAVE_RIGHT && rect.bottom == SAVE_BOTTOM;
 }
 
+static int about_box(void *owner, void *box)
+{
+    POINT origin = {0, 0};
+    RECT rect;
+    RECT icon_rect;
+    char text[32];
+    void *icon = GetDlgItem(box, ID_ICON);
+
+    if (!ClientToScreen(owner, &origin) || !GetWindowRect(box, &rect) ||
+        rect.left != origin.x + ABOUT_FROM_CLIENT_X || rect.top != origin.y + ABOUT_FROM_CLIENT_Y ||
+        rect.right - rect.left != ABOUT_WIDTH || rect.bottom - rect.top != ABOUT_HEIGHT) {
+        return 0;
+    }
+    if (GetWindowTextA(box, text, sizeof(text)) == 0 || !same(text, "About Fixture")) {
+        return 0;
+    }
+    if (icon == 0 || SendMessageA(icon, STM_GETICON, 0, 0) == 0 ||
+        !GetWindowRect(icon, &icon_rect) || icon_rect.right - icon_rect.left != ICON_SIZE ||
+        icon_rect.bottom - icon_rect.top != ICON_SIZE) {
+        return 0;
+    }
+
+    return text_ends_with(GetDlgItem(box, ID_PRODUCT), first_line, sizeof(first_line) - 1) &&
+           GetWindowTextA(GetDlgItem(box, ID_OTHER), text, sizeof(text)) != 0 &&
+           same(text, "and more") && GetDlgItem(box, IDOK) != 0;
+}
+
 static void press(unsigned char vk, unsigned char scan)
 {
     keybd_event(vk, scan, 0, 0);
@@ -296,6 +369,13 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
     if (message == WM_TIMER && wparam == WIDEST_TIMER) {
         KillTimer(hwnd, WIDEST_TIMER);
         widest_placed = widest_box(GetActiveWindow());
+        press(VK_RETURN, SCAN_RETURN);
+        return 0;
+    }
+
+    if (message == WM_TIMER && wparam == ABOUT_TIMER) {
+        KillTimer(hwnd, ABOUT_TIMER);
+        about_laid_out = about_box(hwnd, GetActiveWindow());
         press(VK_RETURN, SCAN_RETURN);
         return 0;
     }
@@ -343,9 +423,12 @@ void mainCRTStartup(void)
     if (window != 0) {
         ShowWindow(window, SW_SHOW);
 
-        press(VK_RETURN, SCAN_RETURN);
-        if (ShellAboutA(window, "Fixture#The first line", "and more", 0) == 1) {
+        SetTimer(window, ABOUT_TIMER, 10, 0);
+        if (ShellAboutA(window, about_name, "and more", 0) == 1) {
             bits |= APP_GUI_ABOUT_ANSWER;
+            if (about_laid_out) {
+                bits |= APP_GUI_ABOUT_SHELL_BOX;
+            }
         }
 
         press(VK_ESCAPE, SCAN_ESCAPE);

@@ -148,6 +148,29 @@ add_custom_command(
     VERBATIM)
 add_custom_target(gfx_icons DEPENDS "${FOREVER95_ICONS_INC}")
 
+# A local build's about box says what Windows 95's does, from its SHELL32.DLL
+# and registry where the assets directory has them (tools/shell32_about.py);
+# one made before they were taken keeps the project's own words.
+set(FOREVER95_WIN95_ABOUT OFF)
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/shell32/MANIFEST")
+    set(FOREVER95_WIN95_ABOUT ON)
+    set(FOREVER95_ABOUT_INC "${FOREVER95_GENERATED_DIR}/shell32_about.inc")
+    add_custom_command(
+        OUTPUT "${FOREVER95_ABOUT_INC}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/shell32_about.py" include
+                "${FOREVER95_WIN95_ASSETS}/shell32/SHELL32.DLL"
+                "${FOREVER95_WIN95_ASSETS}/shell32/REGISTRY"
+                "${FOREVER95_ABOUT_INC}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/shell32_about.py"
+                "${FOREVER95_WIN95_ASSETS}/shell32/SHELL32.DLL"
+                "${FOREVER95_WIN95_ASSETS}/shell32/REGISTRY"
+        COMMENT "Taking the about box's words from Windows 95's SHELL32"
+        VERBATIM)
+    add_custom_target(shell32_about DEPENDS "${FOREVER95_ABOUT_INC}")
+    message(STATUS "the about box says what Windows 95's does, from ${FOREVER95_WIN95_ASSETS}/shell32")
+endif()
+
 # Everything but an entry point. The test kernel adds the controller and its
 # suites to it; the plain kernel adds only the code that runs APP.EXE once.
 add_library(forever95_core OBJECT
@@ -372,6 +395,10 @@ if(FOREVER95_GUI)
         kernel/win32/user32
         "${FOREVER95_GENERATED_DIR}")
     add_dependencies(forever95_core gfx_font gfx_icons)
+    if(FOREVER95_WIN95_ABOUT)
+        target_compile_definitions(forever95_core PRIVATE FOREVER95_WIN95_ABOUT)
+        add_dependencies(forever95_core shell32_about)
+    endif()
 endif()
 
 function(forever95_add_kernel name)

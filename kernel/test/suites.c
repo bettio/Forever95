@@ -205,6 +205,8 @@
 #define GUI_COMBO_SCREENDUMP_SUITE "gui.combo_screendump"
 #define GUI_OWNER_DRAW_SUITE "gui.owner_draw"
 #define GUI_OWNER_DRAW_SCREENDUMP_SUITE "gui.owner_draw_screendump"
+#define GUI_ABOUT_BOX_SUITE "gui.about_box"
+#define GUI_ABOUT_BOX_SCREENDUMP_SUITE "gui.about_box_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
@@ -5990,6 +5992,7 @@ static const StatusCheck gui_about_checks[] = {
     {"gui_about_prefix", APP_GUI_ABOUT_PREFIX},
     {"gui_about_widest", APP_GUI_ABOUT_WIDEST},
     {"gui_about_save_prompt", APP_GUI_ABOUT_SAVE_PROMPT},
+    {"gui_about_shell_box", APP_GUI_ABOUT_SHELL_BOX},
 };
 
 #define GUI_ABOUT_CHECKS_LEN (sizeof(gui_about_checks) / sizeof(gui_about_checks[0]))
@@ -6316,6 +6319,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
 #define GUI_SCROLLBAR_SCENE "scrollbar"
 #define GUI_COMBO_SCENE "combo"
 #define GUI_OWNER_DRAW_SCENE "owner_draw"
+#define GUI_ABOUT_BOX_SCENE "about_box"
 
 static const char *frame_scene;
 static bool frame_captured;
@@ -7600,6 +7604,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_OWNER_DRAW_SCENE, false);
     } else if (strcmp(name, GUI_OWNER_DRAW_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_OWNER_DRAW_SCENE, true);
+    } else if (strcmp(name, GUI_ABOUT_BOX_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_ABOUT_BOX_SCENE, false);
+    } else if (strcmp(name, GUI_ABOUT_BOX_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_ABOUT_BOX_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {

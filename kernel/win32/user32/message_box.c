@@ -1,7 +1,11 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1993, 1994, 1996 Alexandre Julliard (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 #include "user32.h"
@@ -35,6 +39,11 @@
  * The text is the box's own, not its STATIC's 128-byte title: a program's
  * messages run longer (Notepad's "Not enough memory" is 140 bytes). A text
  * longer than the box keeps is cut.
+ *
+ * The same loop runs the boxes the system makes from templates of its own
+ * (user32_system_box, SHELL32's about box): laid out as the dialog manager
+ * lays out a template, each control saying its own text, and ended by OK,
+ * Esc or the close box.
  */
 
 #define MB_TYPEMASK 0x000FU
@@ -68,6 +77,8 @@
 #define WS_SYSMENU 0x00080000U
 #define WS_TABSTOP 0x00010000U
 #define DS_MODALFRAME 0x0080U
+#define WS_EX_CONTROLPARENT 0x00010000U
+#define STM_SETICON 0x0170U
 #define SS_LEFT 0x0000U
 #define SS_NOPREFIX 0x0080U
 
@@ -114,6 +125,8 @@ typedef struct MessageBoxState
     const GfxIconImage *icon;
     bool done;
     uint32_t answer;
+    /* A box made from a template, whose controls each say their own text. */
+    bool from_template;
     /* The text, which its control breaks into lines as DrawTextA does. */
     char text[MESSAGE_BOX_TEXT_SIZE];
 } MessageBoxState;
@@ -240,7 +253,7 @@ const char *user32_message_box_text(uint32_t hwnd)
 
     const MessageBoxState *state = state_of(window->parent);
 
-    return state != NULL ? state->text : NULL;
+    return state != NULL && !state->from_template ? state->text : NULL;
 }
 
 static uint32_t create_child(const GuiCall *call, uint32_t box, const char *class_name,
@@ -460,41 +473,39 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
     }
 }
 
+static MessageBoxState *free_state(const GuiCall *call)
+{
+    if (!gui_op_may_block(call->op)) {
+        return NULL;
+    }
+    for (uint32_t index = 0; index < MESSAGE_BOX_DEPTH; index++) {
+        if (boxes[index].box == 0) {
+            memset(&boxes[index], 0, sizeof(boxes[index]));
+            return &boxes[index];
+        }
+    }
+
+    return NULL;
+}
+
+/* A box is the caller's own window's, or nobody's. */
+static uint32_t owner_of(const GuiCall *call, uint32_t owner)
+{
+    const GuiWindow *owner_window = user32_window(owner);
+
+    return owner_window != NULL && owner_window->owner_tid == call->context.tid ? owner : 0;
+}
+
 /*
  * The owner is told of a box coming up over it as Windows 95 tells it
  * (Q21MBOX): disabled first, which takes its focus, then deactivated as the
  * box is shown, then placed behind the box. Once the box has an answer the
  * owner is enabled, and the box's going hands it the foreground back.
+ *
+ * From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed November 2026.
  */
-uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
-                            uint32_t type)
+static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uint32_t owner)
 {
-    MessageBoxState *state = NULL;
-
-    for (uint32_t index = 0; index < MESSAGE_BOX_DEPTH && state == NULL; index++) {
-        if (boxes[index].box == 0) {
-            state = &boxes[index];
-        }
-    }
-    if (state == NULL || !gui_op_may_block(call->op)) {
-        return 0;
-    }
-
-    memset(state, 0, sizeof(*state));
-    buttons_of(state, type);
-
-    const GuiWindow *owner_window = user32_window(owner);
-
-    if (owner_window == NULL || owner_window->owner_tid != call->context.tid) {
-        owner = 0;
-    }
-
-    uint32_t box = create_box(call, state, text, caption, type);
-
-    if (box == 0) {
-        return 0;
-    }
-
     state->box = box;
     state->owner = owner;
 
@@ -538,6 +549,114 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
     memset(state, 0, sizeof(*state));
 
     return answer;
+}
+
+uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
+                            uint32_t type)
+{
+    MessageBoxState *state = free_state(call);
+
+    if (state == NULL) {
+        return 0;
+    }
+
+    buttons_of(state, type);
+    owner = owner_of(call, owner);
+
+    uint32_t box = create_box(call, state, text, caption, type);
+
+    return box != 0 ? run_box(call, state, box, owner) : 0;
+}
+
+/*
+ * A template's box as the dialog manager makes one (dialog_box.c): its
+ * client and its controls in the units of its font, MS Sans Serif 8, its
+ * corner from its owner's client, a modal frame with no icon in its caption,
+ * and each control told the font.
+ *
+ * From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026.
+ */
+static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const User32Box *layout)
+{
+    GfxFace face = user32_font_face(gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT));
+    int32_t base_x = gui_font_base_width(&face);
+    int32_t base_y = gfx_face_height(&face);
+    uint32_t ex_style = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+    RECT client = {0, 0, gui_dialog_x(layout->cx, base_x), gui_dialog_y(layout->cy, base_y)};
+    RECT outer = gui_metrics_adjust(layout->style, ex_style, client);
+    const GuiWindow *owner_window = user32_window(owner);
+    int32_t x = gui_dialog_x(layout->x, base_x);
+    int32_t y = gui_dialog_y(layout->y, base_y);
+
+    if (owner_window != NULL) {
+        x += owner_window->client.left;
+        y += owner_window->client.top;
+    }
+
+    User32Create request = {
+        .ex_style = ex_style,
+        .window_class =
+            gui_class_find(&user32_desktop()->classes, call->context.pid, USER32_DIALOG_CLASS),
+        .style = layout->style & ~WS_VISIBLE,
+        .x = x,
+        .y = y,
+        .width = outer.right - outer.left,
+        .height = outer.bottom - outer.top,
+        .instance = USER32_IMAGE_BASE,
+        .name = layout->caption,
+        .class_name = USER32_DIALOG_CLASS,
+    };
+    uint32_t box = user32_create_window(call, &request);
+    GuiWindow *window = user32_window(box);
+
+    if (window == NULL) {
+        return 0;
+    }
+    window->dialog_base_x = base_x;
+    window->dialog_base_y = base_y;
+
+    for (uint32_t index = 0; index < layout->count; index++) {
+        const User32BoxItem *item = &layout->items[index];
+        int32_t left = gui_dialog_x(item->x, base_x);
+        int32_t top = gui_dialog_y(item->y, base_y);
+        RECT rect = {left, top, left + gui_dialog_x(item->cx, base_x),
+                     top + gui_dialog_y(item->cy, base_y)};
+
+        (void) create_child(call, box, item->class_name, item->style, rect, item->id, item->text);
+    }
+    if (layout->icon != 0) {
+        uint32_t picture = user32_dialog_item(box, layout->icon_id);
+
+        if (picture != 0) {
+            user32_send(call, picture, STM_SETICON, layout->icon, 0, NULL);
+        }
+    }
+
+    return box;
+}
+
+/*
+ * OK is its default and its focus; Enter, Esc and the close box end it as
+ * the buttons of a message box with OK and Cancel do.
+ */
+uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layout)
+{
+    MessageBoxState *state = free_state(call);
+
+    if (state == NULL) {
+        return 0;
+    }
+
+    state->from_template = true;
+    state->ids[0] = IDOK;
+    state->ids[1] = IDCANCEL;
+    state->count = 2;
+    state->default_id = IDOK;
+    owner = owner_of(call, owner);
+
+    uint32_t box = create_from_template(call, owner, layout);
+
+    return box != 0 ? run_box(call, state, box, owner) : 0;
 }
 
 /*

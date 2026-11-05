@@ -944,7 +944,8 @@ uint32_t user32_combo_edit(uint32_t combo);
 bool user32_combo_extended_ui(uint32_t combo);
 
 /**
- * @brief Whether a window is one of MessageBoxA's boxes
+ * @brief Whether a window is one of MessageBoxA's boxes, or a box the system
+ *        made from its own template (user32_system_box)
  */
 bool user32_is_message_box(uint32_t hwnd);
 
@@ -990,6 +991,44 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
  */
 uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
                             uint32_t type);
+
+/* A control of a box the system makes from a template of its own, in dialog units. */
+typedef struct User32BoxItem
+{
+    const char *class_name;
+    uint32_t id;
+    int16_t x;
+    int16_t y;
+    int16_t cx;
+    int16_t cy;
+    /* Its style, WS_CHILD and WS_VISIBLE aside. */
+    uint32_t style;
+    const char *text;
+} User32BoxItem;
+
+/* Such a box: its frame, its controls, and a picture for one of them. */
+typedef struct User32Box
+{
+    const char *caption;
+    /* From the owner's client, as a template's dialog is placed. */
+    int16_t x;
+    int16_t y;
+    int16_t cx;
+    int16_t cy;
+    uint32_t style;
+    const User32BoxItem *items;
+    uint32_t count;
+    /* The control told STM_SETICON, and the icon; 0 for none. */
+    uint32_t icon_id;
+    uint32_t icon;
+} User32Box;
+
+/**
+ * @brief A modal box from a template the system holds, as DialogBoxIndirect
+ *        would run it: ended by IDOK or IDCANCEL, whose id it answers, or 0
+ *        when it could not be made
+ */
+uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layout);
 
 /**
  * @brief A press on a disabled window whose message box is up brings the box

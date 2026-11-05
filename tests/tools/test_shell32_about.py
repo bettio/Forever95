@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+"""The about box's assets path, without Windows 95.
+
+Builds a PE32 of my own whose DIALOG 14352 has the about box's controls
+with texts of my own, and whose string table has the two formats; and a
+Windows 95 registry of my own with the CurrentVersion key, beside another
+key of that name that does not hold the owner. Then takes the values with
+shell32_about.py and writes the include, which must say exactly those
+texts, as C strings in code page 1252. A template with other controls, and
+a file that is not a registry, must be refused.
+
+  test_shell32_about.py TOOLS_DIR
+"""
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+IDS = [12297, 13568, 13579, 0xFFFF, 13581, 0xFFFF, 13575, 13576, 13095, 13570, 13571, 13580,
+       13572, 1]
+TEXTS = ["", "Made by %s", "", "Copyright ©2026 \"Me\"", "", "Licensed to:", "", "", "",
+         "Memory:", "", "Tables:", "", "OK"]
+
+
+def utf16(text):
+    return text.encode("utf-16-le") + b"\0\0"
+
+
+def dialog(ids, texts):
+    style = 0x80C800C4
+    data = struct.pack("<IIHhhhh", style, 0, len(ids), 20, 20, 228, 159)
+    data += b"\0\0" + b"\0\0" + utf16("About %s") + struct.pack("<H", 8) + utf16("MS Sans Serif")
+    for control_id, text in zip(ids, texts):
+        while len(data) % 4:
+            data += b"\0"
+        data += struct.pack("<IIhhhhH", 0x50000080, 0, 52, 11, 145, 10, control_id)
+        data += b"\xff\xff\x82\x00" + utf16(text) + b"\0\0"
+    return data
+
+
+def strings(block):
+    data = b""
+    for index in range(16):
+        text = block.get(index, "")
+        data += struct.pack("<H", len(text)) + text.encode("utf-16-le")
+    return data
+
+
+def pe_of(resources):
+    """A PE32 with one section holding a resource tree: {type: {number: bytes}}."""
+    rva = 0x1000
+    tree = bytearray()
+    leaves = []
+
+    def directory(entries):
+        start = len(tree)
+        tree.extend(struct.pack("<IIHHHH", 0, 0, 0, 0, 0, len(entries)))
+        slots = []
+        for number in entries:
+            slots.append(len(tree))
+            tree.extend(struct.pack("<II", number, 0))
+        return start, slots
+
+    _, type_slots = directory(list(resources))
+    for slot, kind in zip(type_slots, resources):
+        start, number_slots = directory(list(resources[kind]))
+        struct.pack_into("<I", tree, slot + 4, 0x80000000 | start)
+        for number_slot, number in zip(number_slots, resources[kind]):
+            language, language_slots = directory([1033])
+            struct.pack_into("<I", tree, number_slot + 4, 0x80000000 | language)
+            leaves.append((language_slots[0], resources[kind][number]))
+    for slot, data in leaves:
+        entry = len(tree)
+        tree.extend(struct.pack("<IIII", 0, len(data), 0, 0))
+        struct.pack_into("<I", tree, slot + 4, entry)
+        while len(tree) % 4:
+            tree.append(0)
+        struct.pack_into("<I", tree, entry, rva + len(tree))
+        tree.extend(data)
+
+    header = bytearray(0x200)
+    header[0:2] = b"MZ"
+    struct.pack_into("<I", header, 0x3C, 0x40)
+    header[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", header, 0x44, 0x14C, 1, 0, 0, 0, 0xE0, 0x2102)
+    optional = 0x58
+    struct.pack_into("<H", header, optional, 0x10B)
+    struct.pack_into("<II", header, optional + 112, rva, len(tree))
+    section = optional + 0xE0
+    header[section:section + 8] = b".rsrc\0\0\0"
+    struct.pack_into("<IIII", header, section + 8, len(tree), rva, len(tree), 0x200)
+    return bytes(header) + bytes(tree)
+
+
+def key(name, values):
+    body = name
+    for value_name, text in values:
+        body += struct.pack("<IIHH", 1, 0, len(value_name), len(text)) + value_name + text
+    size = 20 + len(body)
+    return struct.pack("<IIIHHI", size, 0, size, len(name), len(values), 0) + body
+
+
+def registry():
+    records = key(b"CurrentVersion", [(b"Version", b"Old")])
+    records += key(b"CurrentVersion", [(b"ProductType", b"9"), (b"RegisteredOwner", b"Somebody"),
+                                       (b"RegisteredOrganization", b"Somewhere \xe9"),
+                                       (b"Version", b"System 9")])
+    block = b"RGDB" + struct.pack("<I", 0x20 + len(records)) + b"\0" * 24 + records
+    return b"CREG" + struct.pack("<II", 0x00010000, 0x20) + b"\0" * 20 + block
+
+
+def run(tool, *arguments):
+    return subprocess.run([sys.executable, "-I", tool] + list(arguments),
+                          capture_output=True).returncode
+
+
+def main():
+    tool = os.path.join(sys.argv[1], "shell32_about.py")
+    failures = []
+    expected = "\n".join([
+        '#define ABOUT_CAPTION "About %s"',
+        '#define ABOUT_PRODUCT "Made by %s"',
+        '#define ABOUT_SYSTEM "System 9"',
+        '#define ABOUT_COPYRIGHT "Copyright \\xA9" "2026 \\"Me\\""',
+        '#define ABOUT_LICENSED "Licensed to:"',
+        '#define ABOUT_USER "Somebody"',
+        '#define ABOUT_ORGANIZATION "Somewhere \\xE9"',
+        '#define ABOUT_MEMORY "Memory:"',
+        '#define ABOUT_RESOURCES "Tables:"',
+        '#define ABOUT_KB "%s KiB"',
+        '#define ABOUT_FREE "%d%% left"',
+    ])
+
+    with tempfile.TemporaryDirectory() as scratch:
+        def path(name):
+            return os.path.join(scratch, name)
+
+        table = strings({14: "%s KiB", 15: "%d%% left"})
+        with open(path("SHELL32.DLL"), "wb") as out:
+            out.write(pe_of({5: {14352: dialog(IDS, TEXTS)}, 6: {4: table}}))
+        with open(path("OTHER.DLL"), "wb") as out:
+            out.write(pe_of({5: {14352: dialog(IDS[1:], TEXTS[1:])}, 6: {4: table}}))
+        with open(path("SYSTEM.DAT"), "wb") as out:
+            out.write(registry())
+
+        if run(tool, "registry", path("SYSTEM.DAT"), path("REGISTRY")) != 0:
+            failures.append("the registry was refused")
+        elif open(path("REGISTRY"), encoding="utf-8").read() != (
+                "Version=System 9\nRegisteredOwner=Somebody\n"
+                "RegisteredOrganization=Somewhere é\n"):
+            failures.append("the registry's values are not the CurrentVersion key's that holds the owner")
+        if run(tool, "include", path("SHELL32.DLL"), path("REGISTRY"), path("about.inc")) != 0:
+            failures.append("the include was not written")
+        else:
+            lines = open(path("about.inc")).read().splitlines()
+            if "\n".join(line for line in lines if line.startswith("#define")) != expected:
+                failures.append("the include does not say the template's, the table's and the registry's texts")
+        if run(tool, "include", path("OTHER.DLL"), path("REGISTRY"), path("other.inc")) == 0:
+            failures.append("a template with other controls was accepted")
+        if run(tool, "registry", path("OTHER.DLL"), path("x")) == 0:
+            failures.append("a file that is not a registry was accepted")
+
+    for failure in failures:
+        print("FAIL:", failure)
+    print("shell32_about:", "FAIL" if failures else "PASS")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()
