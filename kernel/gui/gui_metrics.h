@@ -19,8 +19,14 @@ extern "C" {
 /* GetSystemMetrics's indexes, SM_CXSCREEN to SM_CMETRICS's 80 as Windows 95 had them. */
 #define GUI_METRICS 80U
 
+#define GUI_SM_CXICON 11U
+#define GUI_SM_CYICON 12U
+#define GUI_SM_CXCURSOR 13U
+#define GUI_SM_CYCURSOR 14U
 #define GUI_SM_CXDOUBLECLK 36U
 #define GUI_SM_CYDOUBLECLK 37U
+#define GUI_SM_CXSMICON 49U
+#define GUI_SM_CYSMICON 50U
 
 /**
  * @brief A system metric, as Windows 95 answered it (Q06METR); 0 past the table

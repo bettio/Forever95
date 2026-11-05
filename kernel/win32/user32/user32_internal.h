@@ -21,6 +21,7 @@ extern "C" {
 #include "gui_defer.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
+#include "gui_icon.h"
 #include "gui_input.h"
 #include "gui_keyboard.h"
 #include "gui_menu.h"
@@ -29,6 +30,7 @@ extern "C" {
 #include "gui_resource.h"
 #include "gui_rgn.h"
 #include "gui_window.h"
+#include "icon.h"
 #include "phys.h"
 #include "resource.h"
 #include "surface.h"
@@ -44,9 +46,11 @@ typedef struct User32Desktop
     GuiDcs dcs;
     /* The pens and brushes programs created; the stock ones need no slot. */
     GuiGdiObjects gdi;
-    /* Icons and accelerator tables loaded from resources, and menus. */
+    /* Accelerator tables loaded from resources, and menus. */
     GuiResources resources;
     GuiMenus menus;
+    /* Programs' icons and cursors; their pictures are icon.c's. */
+    GuiIcons icons;
     /* What programs hang on windows with SetPropA. */
     GuiProps props;
     /* Placements gathered by DeferWindowPos for EndDeferWindowPos. */
@@ -1095,6 +1099,17 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out);
 
 /* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
 uint32_t user32_arrow_cursor(void);
+
+/*
+ * Icons and cursors (icon.c, ADR-149). user32_icon_image is the picture a
+ * handle names, the system's or a program's, or NULL; user32_icon_small_of
+ * makes a class's small icon from its icon, the caller's; user32_icon_forget
+ * destroys one of those again.
+ */
+const GfxIconImage *user32_icon_image(uint32_t handle);
+uint32_t user32_icon_small_of(const GuiCall *call, uint32_t icon);
+void user32_icon_forget(uint32_t icon);
+void user32_icons_release(uint32_t pid);
 
 /* A key press's character posted, as TranslateMessage does; false for anything but a key. */
 bool user32_translate(const GuiCall *call, const MSG *message);

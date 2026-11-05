@@ -221,6 +221,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dialog.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_dialog.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_resource.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_icon.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_icon.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_scrollbar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_scrollbar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_menu.c"
@@ -236,7 +238,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -6737,6 +6739,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bitmaps_palette PASS"
             "CHECK: bitmaps_limits PASS"
             "CHECK: bitmaps_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Icons and cursors as a program uses them (F4, Q37ICON's rules): one bit
+    # per rule, and the icons the program leaves given back at its end.
+    forever95_build_pe_fixture(
+        NAME app_gui_icons
+        SOURCE app_gui_icons.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_icons.def gdi32_icons.def
+        PROFILE minimal
+        OUT_VARIABLE gui_icons_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.icons
+        ALSO_CPU 486
+        APP "${gui_icons_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.icons"
+            "CHECK: thread_exited PASS"
+            "CHECK: icons_system PASS"
+            "CHECK: icons_create PASS"
+            "CHECK: icons_copy PASS"
+            "CHECK: icons_load PASS"
+            "CHECK: icons_destroy PASS"
+            "CHECK: icons_class PASS"
+            "CHECK: icons_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

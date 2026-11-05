@@ -225,7 +225,14 @@ extern "C" {
     X(InvalidateRgn)                                                                               \
     X(ValidateRgn)                                                                                 \
     X(GetUpdateRgn)                                                                                \
-    X(GetDCEx)
+    X(GetDCEx)                                                                                     \
+    X(LoadImageA)                                                                                  \
+    X(CopyImage)                                                                                   \
+    X(CreateIconIndirect)                                                                          \
+    X(CreateIcon)                                                                                  \
+    X(GetIconInfo)                                                                                 \
+    X(DestroyIcon)                                                                                 \
+    X(DestroyCursor)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -260,6 +267,15 @@ BOOL WINAPI u32_InvalidateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase);
 BOOL WINAPI u32_ValidateRgn(DWORD hWnd, DWORD hRgn);
 LONG WINAPI u32_GetUpdateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase);
 DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags);
+DWORD WINAPI u32_LoadImageA(DWORD hInst, const char *name, DWORD type, LONG cx, LONG cy,
+                            DWORD fuLoad);
+DWORD WINAPI u32_CopyImage(DWORD h, DWORD type, LONG cx, LONG cy, DWORD flags);
+DWORD WINAPI u32_CreateIconIndirect(const ICONINFO *piconinfo);
+DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cPlanes,
+                            DWORD cBitsPixel, const uint8_t *lpbANDbits, const uint8_t *lpbXORbits);
+BOOL WINAPI u32_GetIconInfo(DWORD hIcon, ICONINFO *piconinfo);
+BOOL WINAPI u32_DestroyIcon(DWORD hIcon);
+BOOL WINAPI u32_DestroyCursor(DWORD hCursor);
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName);
 BOOL WINAPI u32_TranslateAcceleratorA(DWORD hWnd, DWORD hAccTable, const MSG *lpMsg);
 DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName);

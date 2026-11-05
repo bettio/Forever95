@@ -17,35 +17,25 @@ extern "C" {
 #include "object_pool.h"
 
 /*
- * Icons and accelerator tables loaded from a program's resources (ADR-103).
- * Windows 95 hands out one handle per resource: loading the same icon or the
- * same table again answers the handle it gave the first time (Q18RES). So
- * each object remembers which module and which resource it came from, and a
- * load looks for it before making another. Each belongs to the process that
- * loaded it and goes when that process ends.
+ * Accelerator tables loaded from a program's resources (ADR-103). Windows 95
+ * hands out one handle per resource: loading the same table again answers
+ * the handle it gave the first time (Q18RES). So each table remembers which
+ * module and which resource it came from, and a load looks for it before
+ * making another. Each belongs to the process that loaded it and goes when
+ * that process ends. Icons, loaded the same way, are gui_icon's.
  *
  * Handles are shaped like the created GDI objects' but based elsewhere:
  *
  *   bits 31..16  the slot's generation
- *   bits 15..0   base + 4 * slot + 3
+ *   bits 15..0   0x1700 + 4 * slot + 3
  *
- * with icons based at 0x1600 and tables at 0x1700, clear of windows, DCs,
- * pens, brushes and cursors. The system's icons, IDI_APPLICATION and its five
- * neighbours, are nobody's and have fixed handles from 0x1580. Windows 95's
- * own values were not copied.
- *
- * An icon holds no picture yet: nothing that loads one draws it so far.
+ * clear of windows, DCs, pens, brushes, icons and cursors. Windows 95's own
+ * values were not copied.
  */
-#define GUI_ICON_CAPACITY 32U
 #define GUI_ACCEL_CAPACITY 16U
 #define GUI_ACCEL_ENTRIES 128U
 
-#define GUI_OBJECT_ICON 6U
 #define GUI_OBJECT_ACCEL 7U
-
-/* LoadIconA's IDI_ numbers for the system's icons. */
-#define GUI_IDI_FIRST 32512U
-#define GUI_IDI_COUNT 6U
 
 /* An ACCEL entry's fVirt bits. */
 #define GUI_ACCEL_VIRTKEY 0x01U
@@ -56,13 +46,6 @@ extern "C" {
 
 /* The size of an ACCEL entry in a resource: fVirt, key, cmd and padding. */
 #define GUI_ACCEL_RESOURCE_ENTRY 8U
-
-typedef struct GuiIcon
-{
-    uint32_t handle;
-    uint32_t instance;
-    uint32_t rva;
-} GuiIcon;
 
 typedef struct GuiAccelEntry
 {
@@ -82,9 +65,6 @@ typedef struct GuiAccelTable
 
 typedef struct GuiResources
 {
-    ObjectPool icon_pool;
-    ObjectPoolSlot icon_slots[GUI_ICON_CAPACITY];
-    GuiIcon icons[GUI_ICON_CAPACITY];
     ObjectPool accel_pool;
     ObjectPoolSlot accel_slots[GUI_ACCEL_CAPACITY];
     GuiAccelTable accels[GUI_ACCEL_CAPACITY];
@@ -99,25 +79,6 @@ typedef struct GuiModifiers
 } GuiModifiers;
 
 void gui_resources_init(GuiResources *resources);
-
-/**
- * @brief The handle of a system icon, by its IDI_ number, or 0
- */
-uint32_t gui_icon_system(uint32_t id);
-
-/**
- * @brief The icon a process loaded from a module's resource, made if new
- *
- * @param[out] created Whether this call made it
- * @return Its handle, or 0 when the table is full
- */
-uint32_t gui_icon_load(GuiResources *resources, uint32_t owner_pid, uint32_t instance, uint32_t rva,
-                       bool *created);
-
-/**
- * @brief How many icons a process holds
- */
-uint32_t gui_icon_owned(const GuiResources *resources, uint32_t owner_pid);
 
 /**
  * @brief The table a process loaded from a module's resource, or 0
@@ -161,7 +122,7 @@ bool gui_accel_match(const GuiAccelTable *table, uint32_t message, uint32_t wpar
 uint32_t gui_resources_release_owner(GuiResources *resources, uint32_t owner_pid);
 
 /**
- * @brief How many icons and tables are held, by every process together
+ * @brief How many tables are held, by every process together
  */
 uint32_t gui_resources_live(const GuiResources *resources);
 

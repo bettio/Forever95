@@ -58,6 +58,7 @@ User32Desktop *user32_desktop(void)
         gui_dcs_set_dropped(&desktop.dcs, user32_dc_dropped, NULL);
         gui_gdi_init(&desktop.gdi);
         gui_resources_init(&desktop.resources);
+        gui_icons_init(&desktop.icons);
         gui_menus_init(&desktop.menus);
         gui_props_init(&desktop.props);
         gui_defers_init(&desktop.defers);
@@ -1483,7 +1484,19 @@ static uint16_t register_class(const GuiCall *call, const WNDCLASSA *description
     entry.window_extra = description->cbWndExtra;
     copy_menu_name(&entry, description->lpszMenuName);
 
-    return gui_class_register(&user32_desktop()->classes, call->context.pid, name, &entry);
+    /* A class with an icon and no small one gets a small one made from it (Q37ICON small). */
+    if (entry.icon_small == 0 && entry.icon != 0) {
+        entry.icon_small = user32_icon_small_of(call, entry.icon);
+        entry.icon_small_made = entry.icon_small != 0;
+    }
+
+    uint16_t atom = gui_class_register(&user32_desktop()->classes, call->context.pid, name, &entry);
+
+    if (atom == 0 && entry.icon_small_made) {
+        user32_icon_forget(entry.icon_small);
+    }
+
+    return atom;
 }
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass)
@@ -2006,6 +2019,7 @@ void user32_release_process(uint32_t pid)
     gui_defers_release(&state->defers, pid);
     gui_gdi_release_owner(&state->gdi, pid, user32_gdi_freed, NULL);
     gui_resources_release_owner(&state->resources, pid);
+    user32_icons_release(pid);
     gui_menu_release_owner(&state->menus, pid);
     user32_memo_release_owner(pid);
     user32_listbox_release_owner(pid);
@@ -2028,10 +2042,10 @@ uint32_t user32_live_objects(void)
 
     return gui_window_live(&state->windows) + gui_class_live(&state->classes) +
            gui_dc_live(&state->dcs) + gui_gdi_live(&state->gdi) +
-           gui_resources_live(&state->resources) + gui_menu_live(&state->menus) +
-           user32_live_queues() + user32_memo_live() + user32_listbox_live() + user32_combo_live() +
-           user32_saved_bits_live() + gui_props_count(&state->props) +
-           gui_defers_live(&state->defers) + user32_regions_held();
+           gui_resources_live(&state->resources) + gui_icons_live(&state->icons) +
+           gui_menu_live(&state->menus) + user32_live_queues() + user32_memo_live() +
+           user32_listbox_live() + user32_combo_live() + user32_saved_bits_live() +
+           gui_props_count(&state->props) + gui_defers_live(&state->defers) + user32_regions_held();
 }
 
 /*

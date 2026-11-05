@@ -1,0 +1,18 @@
+LIBRARY USER32.dll
+EXPORTS
+LoadIconA@8
+LoadCursorA@8
+LoadImageA@24
+CopyImage@20
+CreateIconIndirect@4
+CreateIcon@28
+GetIconInfo@8
+DestroyIcon@4
+DestroyCursor@4
+RegisterClassA@4
+RegisterClassExA@4
+CreateWindowExA@48
+DefWindowProcA@16
+GetClassLongA@8
+SetClassLongA@12
+GetDC@4

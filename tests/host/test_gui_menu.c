@@ -315,20 +315,7 @@ static void test_accelerators(const Image *image)
     host_expect("no bytes, no table",
                 gui_accel_create(&resources, OWNER, INSTANCE, 0x1234, bytes, 4) == 0);
 
-    bool created;
-    uint32_t icon = gui_icon_load(&resources, OWNER, INSTANCE, 0x100, &created);
-
-    host_expect("an icon made", icon != 0 && created);
-    host_expect_u32("the same resource again",
-                    gui_icon_load(&resources, OWNER, INSTANCE, 0x100, &created), icon);
-    host_expect("not made again", !created);
-    host_expect("another resource is another icon",
-                gui_icon_load(&resources, OWNER, INSTANCE, 0x200, &created) != icon);
-    host_expect_u32("two icons held", gui_icon_owned(&resources, OWNER), 2);
-    host_expect("IDI_APPLICATION", gui_icon_system(32512) != 0);
-    host_expect("past the system icons", gui_icon_system(32512 + GUI_IDI_COUNT) == 0);
-
-    host_expect_u32("released with the owner", gui_resources_release_owner(&resources, OWNER), 3);
+    host_expect_u32("released with the owner", gui_resources_release_owner(&resources, OWNER), 1);
     host_expect_u32("nothing live", gui_resources_live(&resources), 0);
 }
 

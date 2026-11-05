@@ -286,6 +286,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_region.c
         kernel/gui/gui_rgn.c
         kernel/gui/gui_resource.c
+        kernel/gui/gui_icon.c
         kernel/gui/gui_scrollbar.c
         kernel/gui/gui_window.c
         kernel/gui/gui_atom.c
@@ -344,6 +345,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/paint.c
         kernel/win32/user32/queue.c
         kernel/win32/user32/resource.c
+        kernel/win32/user32/icon.c
         kernel/win32/user32/system.c
         kernel/win32/user32/memo.c
         kernel/win32/wsprintf.c

@@ -187,6 +187,7 @@
 #define GUI_CLIP_SUITE "gui.clip"
 #define GUI_UPDATE_SUITE "gui.update"
 #define GUI_FONTS_SUITE "gui.fonts"
+#define GUI_ICONS_SUITE "gui.icons"
 #define GUI_SHELL_SUITE "gui.shell"
 #define GUI_COMDLG_SUITE "gui.comdlg"
 #define GUI_MEMO_SUITE "gui.memo"
@@ -6147,6 +6148,18 @@ static const StatusCheck gui_font_checks[] = {
 
 #define GUI_FONT_CHECKS_LEN (sizeof(gui_font_checks) / sizeof(gui_font_checks[0]))
 
+static const StatusCheck gui_icon_checks[] = {
+    {"icons_system", APP_GUI_ICONS_SYSTEM},
+    {"icons_create", APP_GUI_ICONS_CREATE},
+    {"icons_copy", APP_GUI_ICONS_COPY},
+    {"icons_load", APP_GUI_ICONS_LOAD},
+    {"icons_destroy", APP_GUI_ICONS_DESTROY},
+    {"icons_class", APP_GUI_ICONS_CLASS},
+    {"icons_stack_balance", APP_GUI_ICONS_STACK_BALANCE},
+};
+
+#define GUI_ICON_CHECKS_LEN (sizeof(gui_icon_checks) / sizeof(gui_icon_checks[0]))
+
 static const StatusCheck gui_shell_checks[] = {
     {"shell_execute", APP_SHELL_EXECUTE},
     {"shell_accept", APP_SHELL_ACCEPT},
@@ -7538,6 +7551,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_update_checks, GUI_UPDATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {
         run_gui_status_checks(context, gui_font_checks, GUI_FONT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_ICONS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_icon_checks, GUI_ICON_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_SUITE) == 0) {
         run_gui_status_checks(context, gui_shell_checks, GUI_SHELL_CHECKS_LEN);
     } else if (strcmp(name, GUI_COMDLG_SUITE) == 0) {

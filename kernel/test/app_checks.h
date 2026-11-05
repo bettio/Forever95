@@ -867,4 +867,17 @@
 #define APP_GUI_FONTS_STOCK 0x0200
 #define APP_GUI_FONTS_STACK_BALANCE 0x0400
 
+/*
+ * The gui.icons test (F4): icons and cursors loaded, made, copied, described,
+ * destroyed and given to classes as Windows 95 does them (Q37ICON), with the
+ * stack balanced across every call.
+ */
+#define APP_GUI_ICONS_SYSTEM 0x0001
+#define APP_GUI_ICONS_CREATE 0x0002
+#define APP_GUI_ICONS_COPY 0x0004
+#define APP_GUI_ICONS_LOAD 0x0008
+#define APP_GUI_ICONS_DESTROY 0x0010
+#define APP_GUI_ICONS_CLASS 0x0020
+#define APP_GUI_ICONS_STACK_BALANCE 0x0040
+
 #endif /* _APP_CHECKS_H_ */

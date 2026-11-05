@@ -47,6 +47,8 @@ typedef struct GuiClass
     uint32_t background;
     uint32_t icon;
     uint32_t icon_small;
+    /* The small icon was made from the icon, for the class, and goes with it. */
+    bool icon_small_made;
     /* lpszMenuName as the program gave it, and the name copied from it. */
     uint32_t menu_name;
     bool menu_by_id;

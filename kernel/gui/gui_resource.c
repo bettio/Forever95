@@ -8,9 +8,7 @@
 
 #include "libk.h"
 
-#define ICON_BASE 0x1600U
 #define ACCEL_BASE 0x1700U
-#define SYSTEM_ICON_BASE 0x1580U
 #define HANDLE_TAG 3U
 #define INDEX_SHIFT 2U
 #define GENERATION_SHIFT 16U
@@ -42,64 +40,8 @@ static bool ref_of(uint32_t base, uint32_t capacity, uint32_t handle, ObjectPool
 
 void gui_resources_init(GuiResources *resources)
 {
-    object_pool_init(&resources->icon_pool, resources->icon_slots, resources->icons,
-                     sizeof(GuiIcon), GUI_ICON_CAPACITY);
     object_pool_init(&resources->accel_pool, resources->accel_slots, resources->accels,
                      sizeof(GuiAccelTable), GUI_ACCEL_CAPACITY);
-}
-
-uint32_t gui_icon_system(uint32_t id)
-{
-    if (id < GUI_IDI_FIRST || id >= GUI_IDI_FIRST + GUI_IDI_COUNT) {
-        return 0;
-    }
-
-    return SYSTEM_ICON_BASE + 4U * (id - GUI_IDI_FIRST);
-}
-
-uint32_t gui_icon_load(GuiResources *resources, uint32_t owner_pid, uint32_t instance, uint32_t rva,
-                       bool *created)
-{
-    *created = false;
-
-    for (uint32_t index = 0; index < GUI_ICON_CAPACITY; index++) {
-        const ObjectPoolSlot *slot = &resources->icon_slots[index];
-        const GuiIcon *icon = &resources->icons[index];
-
-        if (slot->used && slot->owner == owner_pid && icon->instance == instance &&
-            icon->rva == rva) {
-            return icon->handle;
-        }
-    }
-
-    ObjectPoolRef ref;
-    GuiIcon *icon = object_pool_alloc(&resources->icon_pool, GUI_OBJECT_ICON, owner_pid, &ref);
-
-    if (icon == NULL) {
-        return 0;
-    }
-
-    icon->handle = handle_of(ICON_BASE, ref);
-    icon->instance = instance;
-    icon->rva = rva;
-    *created = true;
-
-    return icon->handle;
-}
-
-uint32_t gui_icon_owned(const GuiResources *resources, uint32_t owner_pid)
-{
-    uint32_t count = 0;
-
-    for (uint32_t index = 0; index < GUI_ICON_CAPACITY; index++) {
-        const ObjectPoolSlot *slot = &resources->icon_slots[index];
-
-        if (slot->used && slot->owner == owner_pid) {
-            count++;
-        }
-    }
-
-    return count;
 }
 
 uint32_t gui_accel_loaded(const GuiResources *resources, uint32_t owner_pid, uint32_t instance,
@@ -208,11 +150,10 @@ bool gui_accel_match(const GuiAccelTable *table, uint32_t message, uint32_t wpar
 
 uint32_t gui_resources_release_owner(GuiResources *resources, uint32_t owner_pid)
 {
-    return object_pool_release_owner(&resources->icon_pool, owner_pid, NULL, NULL) +
-           object_pool_release_owner(&resources->accel_pool, owner_pid, NULL, NULL);
+    return object_pool_release_owner(&resources->accel_pool, owner_pid, NULL, NULL);
 }
 
 uint32_t gui_resources_live(const GuiResources *resources)
 {
-    return object_pool_live(&resources->icon_pool) + object_pool_live(&resources->accel_pool);
+    return object_pool_live(&resources->accel_pool);
 }

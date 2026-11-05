@@ -76,6 +76,7 @@ static const Suite suites[] = {
     {"gui_font", test_gui_font},
     {"gfx_cursor", test_gfx_cursor},
     {"gfx_icon", test_gfx_icon},
+    {"gui_icon", test_gui_icon},
     {"gfx_scene", test_gfx_scene},
     {"device_map", test_device_map},
     {"lfb", test_lfb},

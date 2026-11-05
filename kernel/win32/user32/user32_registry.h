@@ -236,7 +236,14 @@ extern "C" {
     X(InvalidateRgn, 12)                                                                           \
     X(ValidateRgn, 8)                                                                              \
     X(GetUpdateRgn, 12)                                                                            \
-    X(GetDCEx, 12)
+    X(GetDCEx, 12)                                                                                 \
+    X(LoadImageA, 24)                                                                              \
+    X(CopyImage, 20)                                                                               \
+    X(CreateIconIndirect, 4)                                                                       \
+    X(CreateIcon, 28)                                                                              \
+    X(GetIconInfo, 8)                                                                              \
+    X(DestroyIcon, 4)                                                                              \
+    X(DestroyCursor, 4)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -226,40 +226,6 @@ LONG WINAPI u32_LoadStringA(DWORD hInstance, DWORD uID, char *lpBuffer, LONG cch
 }
 
 /*
- * The same icon resource loaded twice is the same handle (Q18RES). Windows
- * 95 left the last error 0 after the first icon the probe loaded and alone
- * after every other, a second new icon included; that is kept as seen: the
- * first icon a process loads clears the last error.
- */
-DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName)
-{
-    GuiCall call;
-    User32Desktop *state = user32_desktop();
-    uint32_t handle = 0;
-    PeResourceData data;
-
-    gui_gateway_enter(&call, GuiOpLoadResource);
-
-    if (hInstance == 0) {
-        uint32_t id = (uint32_t) (uintptr_t) lpIconName;
-
-        handle = (id & 0xFFFF0000U) == 0 ? gui_icon_system(id) : 0;
-    } else if (user32_resource_find(hInstance, PE_RESOURCE_GROUP_ICON, lpIconName, &data)) {
-        bool first = gui_icon_owned(&state->resources, call.context.pid) == 0;
-        bool created;
-
-        handle = gui_icon_load(&state->resources, call.context.pid, hInstance, data.rva, &created);
-        if (handle != 0 && created && first) {
-            thread_set_last_error(0);
-        }
-    }
-
-    gui_gateway_leave(&call);
-
-    return handle;
-}
-
-/*
  * A program's bitmap resource, a DIB with no file header, made a bitmap of
  * the screen's depth, or a monochrome one for one bit a pixel; with no
  * instance, one of the system's OBM_ bitmaps, drawn afresh each time

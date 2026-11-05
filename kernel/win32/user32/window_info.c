@@ -587,6 +587,29 @@ static void follow_class(const GuiClass *window_class)
  * each window keeping its own, and the extra byte counts stay as registered
  * (PROVISIONAL until Q29BASE).
  */
+/*
+ * A small icon the class made from its icon is made again from a new icon,
+ * and goes when the program names one of its own (PROVISIONAL: Q37ICON set
+ * neither).
+ */
+static void follow_class_icon(const GuiCall *call, GuiClass *window_class, LONG index, uint32_t old)
+{
+    if ((index != GCL_HICON && index != GCL_HICONSM) || !window_class->icon_small_made) {
+        return;
+    }
+
+    uint32_t made = index == GCL_HICON ? window_class->icon_small : old;
+
+    if (index == GCL_HICON) {
+        window_class->icon_small =
+            window_class->icon != 0 ? user32_icon_small_of(call, window_class->icon) : 0;
+        window_class->icon_small_made = window_class->icon_small != 0;
+    } else {
+        window_class->icon_small_made = false;
+    }
+    user32_icon_forget(made);
+}
+
 DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong)
 {
     GuiCall call;
@@ -612,6 +635,7 @@ DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong)
         memcpy(&old, kept, sizeof(old));
         memcpy(kept, &value, sizeof(value));
         follow_class(window_class);
+        follow_class_icon(&call, window_class, nIndex, old);
     }
 
     gui_gateway_leave(&call);

@@ -85,6 +85,16 @@ typedef struct
     uint32_t lpszClassName;
 } WNDCLASSA;
 
+/* GetIconInfo's and CreateIconIndirect's description of an icon or a cursor. */
+typedef struct
+{
+    uint32_t fIcon;
+    uint32_t xHotspot;
+    uint32_t yHotspot;
+    uint32_t hbmMask;
+    uint32_t hbmColor;
+} ICONINFO;
+
 typedef struct
 {
     uint32_t cbSize;
