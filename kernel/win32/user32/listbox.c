@@ -335,7 +335,7 @@ static void draw_row(GfxSurface *surface, const GuiRegion *clip, const GuiWindow
     RECT row = {window->client.left, top, window->client.right, top + list->item_height};
     uint32_t length = 0;
     const char *text = gui_listbox_text(list, index, &length);
-    bool selected = index == list->selection;
+    bool selected = gui_listbox_is_selected(list, index);
     GfxColor background = selected ? gui_system_color(GUI_COLOR_HIGHLIGHT) : fill;
     GfxFace face = user32_window_face(window);
 
@@ -571,7 +571,7 @@ static void fit(const GuiCall *call, uint32_t hwnd, bool cut)
             height = client_height(window);
         }
     }
-    gui_listbox_set_rows(box->list, gui_listbox_rows_for(height, item_height));
+    gui_listbox_set_view(box->list, window->client.right - window->client.left, height);
     update_bar(call, hwnd);
 }
 

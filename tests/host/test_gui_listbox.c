@@ -8,9 +8,13 @@
  * The list box's items and view, replayed through Q28DLG's list_api and
  * list_fill phases and held to what Windows 95 answered there, read from the
  * trace itself (w95tests/REF/OSR2/RESULTS/AUTO/Q28DLG.TXT): its lb, lbtext
- * and lbview lines, in the probe's order. Then what the trace cannot show:
- * a full box, text kept in order through inserts and deletes, the keys, and
- * hits.
+ * and lbview lines, in the probe's order. Then Q38LBOX's boxes of several
+ * selected items, columns and extent, and its sorted box, gesture by gesture
+ * as the probe made them, held to its st, st2, ans, cols, colbar, ngeom,
+ * nrect, added and sorted lines; Q39ODRAW's WM_COMPAREITEM questions; and
+ * Q46PROV's letters typed into a plain box. Then what the traces cannot
+ * show: a full box, text kept in order through inserts and deletes, the
+ * keys, and hits.
  */
 
 #include "host_test.h"
@@ -24,12 +28,17 @@
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q28DLG.TXT"
+#define Q38_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q38LBOX.TXT"
+#define Q39_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q39ODRAW.TXT"
+#define Q46_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q46PROV.TXT"
 
 #define VK_PRIOR 0x21U
 #define VK_NEXT 0x22U
 #define VK_END 0x23U
 #define VK_HOME 0x24U
+#define VK_LEFT 0x25U
 #define VK_UP 0x26U
+#define VK_RIGHT 0x27U
 #define VK_DOWN 0x28U
 
 /* Q28DLG's box: 13-pixel rows, four of them once the dialog's font came. */
@@ -37,21 +46,88 @@
 #define Q28_ROWS 4
 
 static char trace[262144];
+static char q38[262144];
+static char q39[262144];
+static char q46[262144];
 
-static bool load_trace(void)
+static bool load(const char *path, char *buffer, size_t capacity)
 {
-    FILE *file = fopen(TRACE_PATH, "rb");
+    FILE *file = fopen(path, "rb");
 
     if (file == NULL) {
         return false;
     }
 
-    size_t size = fread(trace, 1, sizeof(trace) - 1, file);
+    size_t size = fread(buffer, 1, capacity - 1, file);
 
-    trace[size] = '\0';
+    buffer[size] = '\0';
     fclose(file);
 
-    return size > 0 && size < sizeof(trace) - 1;
+    return size > 0 && size < capacity - 1;
+}
+
+static bool load_trace(void)
+{
+    return load(TRACE_PATH, trace, sizeof(trace));
+}
+
+/* The next line of @p text, from *@p cursor on, that starts with @p prefix; the cursor moves past
+ * it. */
+static const char *next_line(const char *text, const char **cursor, const char *prefix)
+{
+    const char *from = *cursor != NULL ? *cursor : text;
+    size_t length = strlen(prefix);
+
+    for (const char *line = from; *line != '\0';) {
+        if (strncmp(line, prefix, length) == 0) {
+            const char *end = strchr(line, '\n');
+
+            *cursor = end != NULL ? end + 1 : line + strlen(line);
+            return line;
+        }
+
+        const char *end = strchr(line, '\n');
+
+        if (end == NULL) {
+            break;
+        }
+        line = end + 1;
+    }
+
+    return NULL;
+}
+
+/* The number after @p key on @p line, which ends at its newline. */
+static bool field(const char *line, const char *key, long *value_out)
+{
+    const char *end = line != NULL ? strchr(line, '\n') : NULL;
+    const char *at = line != NULL ? strstr(line, key) : NULL;
+
+    if (at == NULL || (end != NULL && at > end)) {
+        return false;
+    }
+    *value_out = strtol(at + strlen(key), NULL, 10);
+
+    return true;
+}
+
+/* The text after @p key on @p line, up to the next field or the line's end. */
+static bool text_field(const char *line, const char *key, char *out, size_t size)
+{
+    const char *end = line != NULL ? strchr(line, '\n') : NULL;
+    const char *at = line != NULL ? strstr(line, key) : NULL;
+    size_t used = 0;
+
+    if (at == NULL || (end != NULL && at > end) || size == 0) {
+        return false;
+    }
+    for (at += strlen(key);
+         *at != '\0' && *at != '|' && *at != '\r' && *at != '\n' && used < size - 1; at++) {
+        out[used++] = *at;
+    }
+    out[used] = '\0';
+
+    return true;
 }
 
 /* The value after @p key on the first line that starts with @p prefix. */
@@ -315,7 +391,7 @@ static void heights(void)
                     (uint32_t) gui_listbox_rows_for(5, Q28_ITEM_HEIGHT), 1);
 }
 
-/* A sorted box puts each item after every one that does not sort after it, case ignored. */
+/* A sorted box keeps word order, case ignored, and puts an equal item before its twin. */
 static void sorted(void)
 {
     static GuiListBox list;
@@ -336,8 +412,440 @@ static void sorted(void)
         host_expect("in word order", text != NULL && length == strlen(want[index]) &&
                                          memcmp(text, want[index], length) == 0);
     }
-    host_expect_u32("an equal one goes after its twin",
-                    (uint32_t) gui_listbox_sorted_index(&list, "APPLE", 5), 1);
+    host_expect_u32("an equal one goes before its twin",
+                    (uint32_t) gui_listbox_sorted_index(&list, "APPLE", 5), 0);
+}
+
+/* Q38LBOX's st and st2 lines for box @p name, the next of each, held to the box's state now. */
+static const char *q38_st_cursor;
+static const char *q38_st2_cursor;
+
+static void expect_state(const GuiListBox *list, const char *name, const char *when)
+{
+    char prefix[48];
+    char bits[32];
+    char message[128];
+    char items[32];
+    char want_items[32];
+    long count = 0;
+    long got = 0;
+    long caret = 0;
+    long anchor = 0;
+    long current = 0;
+    long top = 0;
+    int32_t selected[8];
+    size_t used = 0;
+
+    snprintf(prefix, sizeof(prefix), "Q38LBOX|st|f=%s|", name);
+
+    const char *line = next_line(q38, &q38_st_cursor, prefix);
+
+    snprintf(message, sizeof(message), "%s, %s: the selection is Windows 95's", name, when);
+    for (uint32_t index = 0; index < list->count && index < 24; index++) {
+        int32_t is = gui_listbox_get_sel(list, (int32_t) index);
+
+        bits[index] = is > 0 ? '1' : (is == 0 ? '0' : 'x');
+    }
+    bits[list->count < 24 ? list->count : 24] = '\0';
+
+    int32_t written = gui_listbox_selected_items(list, selected, 8);
+
+    for (int32_t index = 0; index < written && used < sizeof(items) - 4; index++) {
+        used += (size_t) snprintf(&items[used], sizeof(items) - used, "%s%d", index != 0 ? "," : "",
+                                  (int) selected[index]);
+    }
+    if (used == 0) {
+        snprintf(items, sizeof(items), "-");
+    }
+
+    char want_bits[32];
+
+    host_expect(message, line != NULL && text_field(line, "|sel=", want_bits, sizeof(want_bits)) &&
+                             strcmp(want_bits, bits) == 0 && field(line, "|cnt=", &count) &&
+                             count == gui_listbox_selected_count(list) &&
+                             field(line, "|got=", &got) && got == written &&
+                             text_field(line, "|items=", want_items, sizeof(want_items)) &&
+                             strcmp(want_items, items) == 0);
+
+    snprintf(prefix, sizeof(prefix), "Q38LBOX|st2|f=%s|", name);
+    line = next_line(q38, &q38_st2_cursor, prefix);
+    snprintf(message, sizeof(message), "%s, %s: caret, anchor, current and top are Windows 95's",
+             name, when);
+    host_expect(message, line != NULL && field(line, "|caret=", &caret) && caret == list->caret &&
+                             field(line, "|anchor=", &anchor) && anchor == list->anchor &&
+                             field(line, "|cur=", &current) &&
+                             current == gui_listbox_current(list) && field(line, "|top=", &top) &&
+                             top == list->top);
+}
+
+static void expect_answer(const char *name, int32_t answer)
+{
+    char prefix[64];
+    char message[96];
+    long expected = 0;
+
+    snprintf(prefix, sizeof(prefix), "Q38LBOX|ans|f=%s|", name);
+
+    const char *cursor = NULL;
+    const char *line = next_line(q38, &cursor, prefix);
+
+    snprintf(message, sizeof(message), "%s answers as Windows 95 did", name);
+    host_expect(message, field(line, "|r=", &expected) && (long) answer == expected);
+}
+
+static void fill(GuiListBox *list, char letter, int count)
+{
+    char text[4] = {letter, '0', '0', '\0'};
+
+    for (int index = 0; index < count; index++) {
+        text[1] = (char) ('0' + index / 10);
+        text[2] = (char) ('0' + index % 10);
+        (void) gui_listbox_insert(list, -1, text, 3);
+    }
+}
+
+static void key(GuiListBox *list, uint32_t vk, bool shift)
+{
+    gui_listbox_key_move(list, gui_listbox_key_target(list, vk), shift, false);
+}
+
+/* a: LBS_MULTIPLESEL, 8 items, 120 by 120 with a border, so 7 rows of 16. */
+static void q38_multiple(void)
+{
+    static GuiListBox list;
+    int32_t few[2];
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_style(&list, GUI_LBS_MULTIPLESEL);
+    gui_listbox_set_view(&list, 102, 112);
+    fill(&list, 'a', 8);
+
+    gui_listbox_press(&list, 1, false, false);
+    expect_state(&list, "a", "a click on 1");
+    gui_listbox_press(&list, 3, false, false);
+    expect_state(&list, "a", "a click on 3");
+    gui_listbox_press(&list, 1, false, false);
+    expect_state(&list, "a", "a click on 1 again");
+    key(&list, VK_DOWN, false);
+    key(&list, VK_DOWN, false);
+    gui_listbox_space(&list);
+    key(&list, VK_UP, false);
+    gui_listbox_space(&list);
+    expect_state(&list, "a", "Down, Down, Space, Up, Space");
+    expect_answer("setsel_all", gui_listbox_set_sel(&list, true, -1));
+    expect_state(&list, "a", "LB_SETSEL of every item");
+    expect_answer("setsel_2", gui_listbox_set_sel(&list, false, 2));
+    expect_answer("range", gui_listbox_select_range(&list, false, 4, 6));
+    expect_state(&list, "a", "LB_SELITEMRANGE");
+    /* LB_SELITEMRANGEEX from 7 down to 5 drops 5 to 7. */
+    expect_answer("rangeex", gui_listbox_select_range(&list, false, 5, 7));
+    expect_state(&list, "a", "LB_SELITEMRANGEEX");
+    expect_answer("getitems2", gui_listbox_selected_items(&list, few, 2));
+    expect_answer("setcursel", gui_listbox_select(&list, 3));
+    expect_answer("setcaret", gui_listbox_set_caret(&list, 6));
+    expect_answer("setanchor", gui_listbox_set_anchor(&list, 2));
+    expect_answer("setsel_bad", gui_listbox_set_sel(&list, true, 40));
+    expect_state(&list, "a", "the caret and the anchor set");
+}
+
+/* e: LBS_EXTENDEDSEL, 10 items, 7 rows. Its Ctrl presses and its keys went elsewhere. */
+static void q38_extended(void)
+{
+    static GuiListBox list;
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_style(&list, GUI_LBS_EXTENDEDSEL);
+    gui_listbox_set_view(&list, 102, 112);
+    fill(&list, 'e', 10);
+
+    gui_listbox_press(&list, 2, false, false);
+    expect_state(&list, "e", "a click on 2");
+    gui_listbox_press(&list, 5, true, false);
+    for (int round = 0; round < 6; round++) {
+        expect_state(&list, "e", "Shift and a click on 5");
+    }
+    gui_listbox_press(&list, 1, false, false);
+    gui_listbox_drag(&list, 4);
+    expect_state(&list, "e", "a drag from 1 to 4");
+    key(&list, VK_HOME, false);
+    key(&list, VK_END, true);
+    expect_state(&list, "e", "Home, then Shift and End");
+}
+
+static void expect_columns(const GuiListBox *list, const char *when)
+{
+    static const int32_t items[5] = {0, 3, 4, 5, 19};
+    static const char *const keys[5] = {"|r0=", "|r3=", "|r4=", "|r5=", "|r19="};
+    char prefix[48];
+    char message[96];
+    char want[32];
+    char got[32];
+    long position = 0;
+    long maximum = 0;
+    int32_t bar_max;
+    int32_t page;
+    int32_t bar_pos;
+
+    snprintf(prefix, sizeof(prefix), "Q38LBOX|cols|f=%s|", when);
+
+    const char *cursor = NULL;
+    const char *line = next_line(q38, &cursor, prefix);
+
+    for (int index = 0; index < 5; index++) {
+        RECT rect = gui_listbox_item_rect(list, items[index]);
+
+        snprintf(got, sizeof(got), "%d,%d,%d,%d", (int) rect.left, (int) rect.top, (int) rect.right,
+                 (int) rect.bottom);
+        snprintf(message, sizeof(message), "item %d's place, %s, is Windows 95's",
+                 (int) items[index], when);
+        host_expect(message,
+                    text_field(line, keys[index], want, sizeof(want)) && strcmp(want, got) == 0);
+    }
+
+    (void) gui_listbox_column_bar(list, &bar_max, &page, &bar_pos);
+    snprintf(prefix, sizeof(prefix), "Q38LBOX|colbar|f=%s|", when);
+    cursor = NULL;
+    line = next_line(q38, &cursor, prefix);
+    snprintf(message, sizeof(message), "the columns' bar, %s, is Windows 95's", when);
+    host_expect(message, field(line, "|pos=", &position) && position == bar_pos &&
+                             field(line, "|max=", &maximum) && maximum == bar_max);
+}
+
+/*
+ * c: LBS_MULTICOLUMN, 20 items, 200 by 100 with a border and a horizontal
+ * bar: 198 wide, 5 rows of 16. A column is 120 wide until LB_SETCOLUMNWIDTH:
+ * fifteen times the System font's 8.
+ */
+static void q38_columns(void)
+{
+    static GuiListBox list;
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_style(&list, GUI_LBS_MULTICOLUMN);
+    gui_listbox_set_view(&list, 198, 82);
+    gui_listbox_set_column_width(&list, 120);
+    fill(&list, 'c', 20);
+
+    expect_columns(&list, "before");
+    gui_listbox_set_column_width(&list, 60);
+    expect_columns(&list, "w60");
+    gui_listbox_press(&list, 5, false, false);
+    expect_state(&list, "c", "a click on 5");
+    key(&list, VK_RIGHT, false);
+    key(&list, VK_RIGHT, false);
+    key(&list, VK_DOWN, false);
+    key(&list, VK_END, false);
+    expect_state(&list, "c", "Right, Right, Down, End");
+    expect_columns(&list, "after");
+    key(&list, VK_LEFT, false);
+    key(&list, VK_HOME, false);
+    expect_state(&list, "c", "Left, Home");
+    expect_columns(&list, "left");
+}
+
+/* s: LBS_SORT, 120 by 100 with a border: 6 rows. Two items' first letters are 0xE9 and 0xE4. */
+static void q38_sorted(void)
+{
+    static GuiListBox list;
+    static const char *const in[] = {"beta",
+                                     "Alpha",
+                                     "alpha",
+                                     "_under",
+                                     "10",
+                                     "9",
+                                     "Zeta",
+                                     "\xE9"
+                                     "clair",
+                                     "a-b",
+                                     "ab",
+                                     "a b",
+                                     "\xE4"
+                                     "x",
+                                     "B",
+                                     "b"};
+    const char *added = NULL;
+    const char *sorted = NULL;
+    char message[96];
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_view(&list, 102, 96);
+    for (uint32_t index = 0; index < sizeof(in) / sizeof(in[0]); index++) {
+        uint32_t length = (uint32_t) strlen(in[index]);
+        int32_t at = gui_listbox_insert(&list, gui_listbox_sorted_index(&list, in[index], length),
+                                        in[index], length);
+        const char *line = next_line(q38, &added, "Q38LBOX|added|");
+        long want = 0;
+
+        snprintf(message, sizeof(message), "item %u goes where Windows 95 put it",
+                 (unsigned) index);
+        host_expect(message, field(line, "|at=", &want) && want == at);
+    }
+    for (uint32_t index = 0; index < list.count; index++) {
+        const char *line = next_line(q38, &sorted, "Q38LBOX|sorted|");
+        char want[32];
+        char got[32];
+        uint32_t length = 0;
+        const char *text = gui_listbox_text(&list, (int32_t) index, &length);
+
+        for (uint32_t at = 0; at < length && at < sizeof(got) - 1; at++) {
+            got[at] = (uint8_t) text[at] >= 0x80 ? '?' : text[at];
+        }
+        got[length < sizeof(got) - 1 ? length : sizeof(got) - 1] = '\0';
+        snprintf(message, sizeof(message), "item %u is Windows 95's", (unsigned) index);
+        host_expect(message, text_field(line, "|t=", want, sizeof(want)) && strcmp(want, got) == 0);
+    }
+    expect_answer("find_a", find(&list, -1, "a", false));
+    expect_answer("find_A", find(&list, -1, "A", false));
+    expect_answer("exact_ALPHA", find(&list, -1, "ALPHA", true));
+    expect_answer("find_1_from9", find(&list, 9, "1", false));
+    expect_answer("find_none", find(&list, -1, "q", false));
+    expect_answer("insert", add(&list, 1, "zzz"));
+    expect_answer("selstr", gui_listbox_select(&list, find(&list, -1, "b", false)));
+    expect_state(&list, "s", "LB_SELECTSTRING");
+}
+
+/*
+ * n: LBS_NOINTEGRALHEIGHT, 12 items, 120 by 97 with a border: 118 by 95,
+ * then 79 once LB_SETHORIZONTALEXTENT shows its horizontal bar.
+ */
+static void q38_extent(void)
+{
+    static GuiListBox list;
+    char want[32];
+    char got[32];
+    long maximum = 0;
+    int32_t bar_max;
+    int32_t page;
+    int32_t bar_pos;
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_view(&list, 118, 95);
+    fill(&list, 'n', 12);
+
+    expect_answer("itemh", gui_listbox_item_height(&list, 0));
+    expect_answer("hext0", list.extent);
+    gui_listbox_set_extent(&list, 400);
+    expect_answer("hext", list.extent);
+    host_expect("an extent past the client asks for a bar",
+                gui_listbox_extent_bar(&list, &bar_max, &page, &bar_pos));
+
+    const char *cursor = NULL;
+    const char *line = next_line(q38, &cursor, "Q38LBOX|ngeom|");
+
+    host_expect("the bar's range is Windows 95's",
+                field(line, "|hmax=", &maximum) && maximum == bar_max);
+    gui_listbox_set_view(&list, 118, 79);
+    expect_answer("ifp_top", (int32_t) gui_listbox_item_from_point(&list, 10, 5));
+    expect_answer("ifp_low", (int32_t) gui_listbox_item_from_point(&list, 10, 300));
+    expect_answer("ifp_mid", (int32_t) gui_listbox_item_from_point(&list, 10, 40));
+    expect_answer("settop3", gui_listbox_set_top(&list, 3));
+    expect_answer("gettop", list.top);
+    expect_answer("settop99", gui_listbox_set_top(&list, 99));
+    expect_answer("gettop2", list.top);
+    expect_answer("setitemh", gui_listbox_set_item_height(&list, 0, 20));
+    expect_answer("itemh2", gui_listbox_item_height(&list, 0));
+
+    RECT rect = gui_listbox_item_rect(&list, 4);
+
+    cursor = NULL;
+    line = next_line(q38, &cursor, "Q38LBOX|nrect|");
+    snprintf(got, sizeof(got), "%d,%d,%d,%d", (int) rect.left, (int) rect.top, (int) rect.right,
+             (int) rect.bottom);
+    host_expect("item 4's place is Windows 95's",
+                text_field(line, "|r4=", want, sizeof(want)) && strcmp(want, got) == 0);
+    expect_answer("initstorage", gui_listbox_init_storage(&list, 10));
+    expect_answer("setdata", gui_listbox_set_data(&list, 2, 0x1234));
+    expect_answer("getdata", gui_listbox_data(&list, 2));
+    expect_answer("getdata_bad", gui_listbox_data(&list, 50));
+    expect_answer("textlen_bad", gui_listbox_text_length(&list, 50));
+    expect_answer("setcur", gui_listbox_select(&list, 2));
+    expect_answer("delete", gui_listbox_delete(&list, 2, NULL));
+    expect_answer("cur_after", gui_listbox_current(&list));
+}
+
+/* Q39ODRAW's lv: values 5, 2, 4, 0, 3 and 1 added to a sorted box, each compared by its owner. */
+typedef struct Asked
+{
+    uint32_t value;
+    const char *cursor;
+    bool same;
+} Asked;
+
+static int32_t compare_value(void *context, const GuiListBox *list, int32_t index)
+{
+    Asked *asked = context;
+    const char *line = next_line(q39, &asked->cursor, "Q39ODRAW|ci|");
+    long item = 0;
+    long data = 0;
+    uint32_t held = (uint32_t) gui_listbox_data(list, index);
+
+    if (!field(line, "|i1=", &item) || item != index || !field(line, "|d1=0x", &data)) {
+        asked->same = false;
+    }
+    /* The trace prints d1 in hexadecimal; these values are below 10, so they read the same. */
+    if ((uint32_t) data != held) {
+        asked->same = false;
+    }
+
+    return held > asked->value ? 1 : (held < asked->value ? -1 : 0);
+}
+
+static void q39_compared(void)
+{
+    static GuiListBox list;
+    static const uint32_t values[] = {5, 2, 4, 0, 3, 1};
+    Asked asked = {0, NULL, true};
+    const char *answers = NULL;
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_style(&list, GUI_LBS_OWNERDRAWVARIABLE);
+    for (uint32_t index = 0; index < sizeof(values) / sizeof(values[0]); index++) {
+        asked.value = values[index];
+
+        int32_t at = gui_listbox_insert_data(
+            &list, gui_listbox_sorted_position(&list, compare_value, &asked), values[index]);
+        const char *line = next_line(q39, &answers, "Q39ODRAW|ans|f=lv_add|");
+        long want = 0;
+
+        host_expect("a value goes where Windows 95 put it",
+                    field(line, "|r=", &want) && want == at);
+    }
+    host_expect("the items compared are Windows 95's, in its order", asked.same);
+    host_expect("no question is left over", next_line(q39, &asked.cursor, "Q39ODRAW|ci|") == NULL);
+}
+
+/*
+ * Q46PROV's plain box of apple, apricot, banana, blueberry, cherry and
+ * coconut: each letter picks the first item from the top that starts with
+ * it, with no prefix and no time: B L gives banana, C then O cherry.
+ */
+static void q46_letters(void)
+{
+    static GuiListBox list;
+    static const char *const fruit[] = {"apple",     "apricot", "banana",
+                                        "blueberry", "cherry",  "coconut"};
+    static const char *const typed[] = {"bl", "ap", "co", "ba", "bl"};
+    const char *cursor = NULL;
+
+    gui_listbox_init(&list, 16);
+    for (uint32_t index = 0; index < sizeof(fruit) / sizeof(fruit[0]); index++) {
+        add(&list, -1, fruit[index]);
+    }
+    for (uint32_t round = 0; round < sizeof(typed) / sizeof(typed[0]); round++) {
+        for (const char *letter = typed[round]; *letter != '\0'; letter++) {
+            int32_t found = gui_listbox_find(&list, -1, letter, 1, false);
+
+            if (found >= 0) {
+                gui_listbox_select(&list, found);
+            }
+        }
+
+        const char *line = next_line(q46, &cursor, "Q46PROV|ta|");
+        long want = 0;
+
+        host_expect("the letters leave the selection where Windows 95 did",
+                    field(line, "|cur=", &want) && want == list.selection);
+    }
 }
 
 void test_gui_listbox(void)
@@ -356,4 +864,15 @@ void test_gui_listbox(void)
     full();
     heights();
     sorted();
+
+    host_expect("the Q38LBOX trace can be read", load(Q38_PATH, q38, sizeof(q38)));
+    host_expect("the Q39ODRAW trace can be read", load(Q39_PATH, q39, sizeof(q39)));
+    host_expect("the Q46PROV trace can be read", load(Q46_PATH, q46, sizeof(q46)));
+    q38_multiple();
+    q38_extended();
+    q38_columns();
+    q38_sorted();
+    q38_extent();
+    q39_compared();
+    q46_letters();
 }
