@@ -17,6 +17,9 @@
 /* The arrow's handle, which every thread starts with (gui_icon). */
 #define ARROW_CURSOR 0x1500U
 
+/* The pointer's owner over the bare desktop, a thread ID no thread has. */
+#define POINTER_DESKTOP 0xFFFFFFFFU
+
 /*
  * The software cursor (ADR-084). It is only ever changed here, at a safe
  * point or inside one drawing call, so nothing can draw while it is half
@@ -31,10 +34,13 @@ static bool hidden_for_drawing;
  * (its queue's); the screen shows the one of the thread whose window took
  * the pointer's last record, as Windows 95 keeps a cursor per input queue
  * (Q37ICON h_desktop: GetCursor still says sizenwse once the pointer is over
- * the desktop). Over the bare desktop it is the arrow, the desktop window's
- * class cursor. Until the pointer is anyone's, whoever sets a cursor shows
- * it. ShowCursor's count is the system's (PROVISIONAL: Windows 95 kept it per
- * queue too, which no probe told apart).
+ * the desktop). Over the bare desktop the pointer is the desktop's, and the
+ * screen shows the desktop window's class cursor, the arrow, whatever any
+ * thread sets until one of its windows takes the pointer again
+ * (PROVISIONAL: the screen's cursor cannot be read back). Until the pointer
+ * is anyone's, whoever sets a cursor shows it. ShowCursor's count is the
+ * system's (PROVISIONAL: Windows 95 kept it per queue too, which no probe
+ * told apart).
  */
 static uint32_t shown_cursor = ARROW_CURSOR;
 static uint32_t pointer_tid;
@@ -111,7 +117,7 @@ void user32_pointer_taken(const GuiCall *call)
 
 void user32_pointer_on_desktop(void)
 {
-    pointer_tid = 0;
+    pointer_tid = POINTER_DESKTOP;
     show(ARROW_CURSOR);
 }
 

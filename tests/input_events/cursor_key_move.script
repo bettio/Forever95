@@ -1,0 +1,9 @@
+# The pointer out onto the bare desktop at 600,460, then Alt+Space opens the
+# busy program's system menu and M chooses Move. The loop puts the pointer in
+# the middle of the caption and holds it, so the program's four-way arrow is
+# the screen's, wherever the pointer was. The frame is held in the loop.
+move 280 220
+down alt
+tap spc
+up alt
+tap m

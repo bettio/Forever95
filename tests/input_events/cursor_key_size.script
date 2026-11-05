@@ -1,0 +1,8 @@
+# As cursor_key_move.script, but S chooses Size: the loop puts the pointer in
+# the middle of the window and holds it, with the four-way arrow until a key
+# picks a side. The frame is held in the loop.
+move 280 220
+down alt
+tap spc
+up alt
+tap s

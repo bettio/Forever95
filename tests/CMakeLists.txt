@@ -66,6 +66,9 @@ set(FOREVER95_SCENE_MAXIMIZE_SHA256 "20c811e3408ae574313736fed2a3d30d75c67ce2903
 set(FOREVER95_SCENE_RESTORE_SHA256 "91baf39d5eee86e70bd300a0d0798ab05a2c74de777e848f7cf18ce7b365c2d8")
 set(FOREVER95_SCENE_FORM_SHA256 "886dbb41c4794f2a9064a3d6b2bb24ed6085cb8c9cc8a4caf69488ff79164748")
 set(FOREVER95_SCENE_CURSOR_DESKTOP_SHA256 "fc33d4b3889945cb7e837a229fd9aabf93e1ad9c709c68154b6fb2c2029923dd")
+set(FOREVER95_SCENE_CURSOR_KEY_SHA256 "08e76d74b50ca35748d30616a0c29e5bc2e49b5c9cc92f5b60d1848e34fc786a")
+set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "7e0b08c358ab7f0c14a1db0d7d6d29123d4386f469b541ee0dfea001e8b539b7")
+set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "f0bb57c308b8b5a0c0a081bf88cf76db70a2debaa2fbee6a9f423185d60ccf0f")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
@@ -6490,6 +6493,106 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         APP "${edit_context_fixture}"
         INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/keyboard_menu.script"
         SCREENDUMP "${FOREVER95_SCENE_KEYBOARD_MENU_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=keyboard_menu"
+            "APP_EXIT: 0"
+        REJECT ${FOREVER95_W95T_REJECT})
+
+    # F4: over the bare desktop the pointer is the desktop's. A program that
+    # sets the hourglass at a key typed while the pointer rests there keeps it
+    # to its own thread, and the screen shows the desktop's arrow (ADR-150,
+    # PROVISIONAL: the screen's cursor cannot be read back). A Move chosen by
+    # keys from there takes the pointer onto the window, and the screen then
+    # shows that window's four-way arrow, as does a Size; each frame is held
+    # inside its loop, which the suite's Escape ends.
+    forever95_build_pe_fixture(
+        NAME app_gui_cursor_key
+        SOURCE app_gui_cursor_key.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_cursor_key.def
+        PROFILE minimal
+        OUT_VARIABLE cursor_key_fixture)
+    forever95_add_qemu_test(
+        NAME gui.cursor_key
+        SUITE gui.window
+        DIRECT
+        ALSO_CPU 486
+        APP "${cursor_key_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_key.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=busy"
+            "GUI_FRAME_HASH: scene=window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CURSOR_KEY_SHA256}"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.cursor_key_screendump
+        SUITE gui.window_screendump
+        APP "${cursor_key_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_key.script"
+        SCREENDUMP "${FOREVER95_SCENE_CURSOR_KEY_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_TOP_WINDOW: title=busy"
+            "GUI_FRAME_READY: scene=window"
+            ${window_expect}
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.cursor_key_move
+        SUITE gui.keyboard_menu
+        DIRECT
+        ALSO_CPU 486
+        APP "${cursor_key_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_key_move.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=busy"
+            "GUI_FRAME_HASH: scene=keyboard_menu fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256}"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.cursor_key_move_screendump
+        SUITE gui.keyboard_menu_screendump
+        APP "${cursor_key_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_key_move.script"
+        SCREENDUMP "${FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=keyboard_menu"
+            "APP_EXIT: 0"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.cursor_key_size
+        SUITE gui.keyboard_menu
+        DIRECT
+        ALSO_CPU 486
+        APP "${cursor_key_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_key_size.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=busy"
+            "GUI_FRAME_HASH: scene=keyboard_menu fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256}"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    forever95_add_qemu_test(
+        NAME gui.cursor_key_size_screendump
+        SUITE gui.keyboard_menu_screendump
+        APP "${cursor_key_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/cursor_key_size.script"
+        SCREENDUMP "${FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256}"
         LABELS "gui;gfx;input;win32"
         EXPECT
             "GUI: desktop multiboot-fb"

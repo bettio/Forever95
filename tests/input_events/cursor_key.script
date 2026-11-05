@@ -1,0 +1,6 @@
+# From the middle of the screen, 320,240, inside the busy program's window
+# (40,40, 320 by 240), out onto the bare desktop at 600,460, where the
+# pointer is the desktop's; then a key, at which the program sets the
+# hourglass. Only its thread has it: the screen keeps the desktop's arrow.
+move 280 220
+tap a

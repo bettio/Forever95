@@ -373,7 +373,12 @@ static void key_move(const GuiCall *call, uint32_t hwnd)
     bool cancelled = false;
     uint32_t vk;
 
+    /*
+     * The pointer goes onto the window, which holds it from here on, so its
+     * thread's cursor is the screen's wherever the pointer was before.
+     */
     place_pointer(at);
+    user32_pointer_taken(call);
     user32_send(call, hwnd, WM_NCHITTEST, 0, pack(at.x, at.y), NULL);
     user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
     user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack(HTNOWHERE, WM_MOUSEMOVE), NULL);
@@ -452,6 +457,7 @@ static void key_size(const GuiCall *call, uint32_t hwnd)
     uint32_t vk;
 
     place_pointer(at);
+    user32_pointer_taken(call);
     user32_send(call, hwnd, WM_NCHITTEST, 0, pack(at.x, at.y), &hit);
     user32_send(call, hwnd, WM_SETCURSOR, hwnd, pack((int32_t) hit, WM_MOUSEMOVE), NULL);
     /* Sized by keys, the four-way arrow until a key picks a side (PROVISIONAL, as moving). */
