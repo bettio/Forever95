@@ -1,0 +1,3 @@
+LIBRARY Q59DLL
+EXPORTS
+    Q59DllState
