@@ -480,6 +480,14 @@
 #define APP_FILES2_PROCESSES 0x0008
 #define APP_FILES2_STACK_BALANCE 0x0010
 
+/* k32.privprofile, one bit per check the private profile program makes (G1). */
+#define APP_PRIVPROFILE_DEFAULTS 0x0001
+#define APP_PRIVPROFILE_STRINGS 0x0002
+#define APP_PRIVPROFILE_LISTS 0x0004
+#define APP_PRIVPROFILE_NUMBERS 0x0008
+#define APP_PRIVPROFILE_FILES 0x0010
+#define APP_PRIVPROFILE_STACK_BALANCE 0x0020
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

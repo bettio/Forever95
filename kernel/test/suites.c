@@ -141,6 +141,7 @@
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
+#define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3532,6 +3533,21 @@ static void run_files2_checks(const SuiteContext *context)
 
     run_self_checking_application(context, files2_checks,
                                   sizeof(files2_checks) / sizeof(files2_checks[0]));
+}
+
+static void run_privprofile_checks(const SuiteContext *context)
+{
+    static const AppCheck privprofile_checks[] = {
+        {"privprofile_defaults", APP_PRIVPROFILE_DEFAULTS},
+        {"privprofile_strings", APP_PRIVPROFILE_STRINGS},
+        {"privprofile_lists", APP_PRIVPROFILE_LISTS},
+        {"privprofile_numbers", APP_PRIVPROFILE_NUMBERS},
+        {"privprofile_files", APP_PRIVPROFILE_FILES},
+        {"privprofile_stack_balance", APP_PRIVPROFILE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, privprofile_checks,
+                                  sizeof(privprofile_checks) / sizeof(privprofile_checks[0]));
 }
 
 static void run_muldiv_checks(const SuiteContext *context)
@@ -7618,6 +7634,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_nlsmore_checks(context);
     } else if (strcmp(name, K32_FILES2_SUITE) == 0) {
         run_files2_checks(context);
+    } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
+        run_privprofile_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {

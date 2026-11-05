@@ -2853,6 +2853,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # G1: private profiles, as Q53GAME saw Windows 95 keep one.
+    forever95_build_pe_fixture(
+        NAME app_privprofile
+        SOURCE app_privprofile.c
+        DEF kernel32_privprofile.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_PRIVPROFILE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.privprofile
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_PRIVPROFILE_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.privprofile"
+            "CHECK: privprofile_defaults PASS"
+            "CHECK: privprofile_strings PASS"
+            "CHECK: privprofile_lists PASS"
+            "CHECK: privprofile_numbers PASS"
+            "CHECK: privprofile_files PASS"
+            "CHECK: privprofile_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

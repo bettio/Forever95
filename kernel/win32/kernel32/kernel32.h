@@ -402,6 +402,16 @@ int WINAPI k32_lstrcmpiA(const char *lpString1, const char *lpString2);
 
 char *WINAPI k32_lstrcpynA(char *lpString1, const char *lpString2, int iMaxLength);
 
+UINT WINAPI k32_GetPrivateProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault,
+                                      const char *lpFileName);
+
+DWORD WINAPI k32_GetPrivateProfileStringA(const char *lpAppName, const char *lpKeyName,
+                                          const char *lpDefault, char *lpReturnedString,
+                                          DWORD nSize, const char *lpFileName);
+
+BOOL WINAPI k32_WritePrivateProfileStringA(const char *lpAppName, const char *lpKeyName,
+                                           const char *lpString, const char *lpFileName);
+
 UINT WINAPI k32_GetProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault);
 
 DWORD WINAPI k32_GetProfileStringA(const char *lpAppName, const char *lpKeyName,

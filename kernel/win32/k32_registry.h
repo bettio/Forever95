@@ -224,7 +224,10 @@ extern "C" {
     X(SetFileTime, 16)                                                                             \
     X(TerminateProcess, 8)                                                                         \
     X(ResumeThread, 4)                                                                             \
-    X(SetConsoleCtrlHandler, 8)
+    X(SetConsoleCtrlHandler, 8)                                                                    \
+    X(GetPrivateProfileIntA, 16)                                                                   \
+    X(GetPrivateProfileStringA, 24)                                                                \
+    X(WritePrivateProfileStringA, 16)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

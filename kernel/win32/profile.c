@@ -104,34 +104,98 @@ void profile_delete_section(Profile *profile, const char *section)
     }
 }
 
-uint32_t profile_keys(const Profile *profile, const char *section, char *out, uint32_t size)
-{
-    uint32_t written = 0;
+/* A list of names as the profile calls write it, before it is cut to the caller's buffer. */
+static char list[PROFILE_ENTRIES * PROFILE_NAME_SIZE];
 
+/*
+ * A list that fits is written whole with one more NUL. One that does not is
+ * cut three bytes short of the buffer, mid-name if need be, and closed with
+ * two NULs, the answer then being the buffer less two: Q18RES's WIN.INI key
+ * list in a 4-byte buffer and Q53GAME's private ones in 12 and 8 bytes all
+ * end that way.
+ */
+static uint32_t finish_list(uint32_t length, char *out, uint32_t size)
+{
     if (size == 0) {
         return 0;
     }
+    if (length + 1 <= size) {
+        memcpy(out, list, length);
+        out[length] = '\0';
+        return length;
+    }
+    if (size < 3) {
+        out[0] = '\0';
+        if (size == 2) {
+            out[1] = '\0';
+        }
+        return 0;
+    }
+    memcpy(out, list, size - 3);
+    out[size - 3] = '\0';
+    out[size - 2] = '\0';
+
+    return size - 2;
+}
+
+static uint32_t add_name(uint32_t length, const char *name)
+{
+    uint32_t name_length = (uint32_t) strlen(name);
+
+    memcpy(list + length, name, name_length + 1);
+
+    return length + name_length + 1;
+}
+
+uint32_t profile_keys(const Profile *profile, const char *section, char *out, uint32_t size)
+{
+    uint32_t length = 0;
 
     for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
         const ProfileEntry *entry = &profile->entries[index];
 
-        if (!entry->used || !same_name(entry->section, section)) {
-            continue;
+        if (entry->used && same_name(entry->section, section)) {
+            length = add_name(length, entry->key);
         }
-
-        uint32_t length = (uint32_t) strlen(entry->key);
-
-        if (written + length + 1 > size - 1) {
-            break;
-        }
-
-        memcpy(out + written, entry->key, length + 1);
-        written += length + 1;
     }
 
-    out[written] = '\0';
+    return finish_list(length, out, size);
+}
 
-    return written;
+bool profile_has_section(const Profile *profile, const char *section)
+{
+    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
+        const ProfileEntry *entry = &profile->entries[index];
+
+        if (entry->used && same_name(entry->section, section)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+uint32_t profile_sections(const Profile *profile, char *out, uint32_t size)
+{
+    uint32_t length = 0;
+
+    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
+        const ProfileEntry *entry = &profile->entries[index];
+        bool earlier = false;
+
+        if (!entry->used) {
+            continue;
+        }
+        for (uint32_t before = 0; before < index && !earlier; before++) {
+            earlier = profile->entries[before].used &&
+                      same_name(profile->entries[before].section, entry->section);
+        }
+        if (!earlier) {
+            length = add_name(length, entry->section);
+        }
+    }
+
+    return finish_list(length, out, size);
 }
 
 uint32_t profile_copy(const char *text, char *out, uint32_t size)
@@ -156,7 +220,7 @@ int32_t profile_int(const char *text)
 {
     size_t index = 0;
     bool negative = false;
-    int32_t value = 0;
+    uint32_t value = 0;
 
     while (text[index] == ' ' || text[index] == '\t') {
         index++;
@@ -165,10 +229,35 @@ int32_t profile_int(const char *text)
         negative = true;
         index++;
     }
-    while (text[index] >= '0' && text[index] <= '9') {
-        value = value * 10 + (text[index] - '0');
-        index++;
+    if (text[index] == '0' && (text[index + 1] == 'x' || text[index + 1] == 'X')) {
+        for (index += 2;; index++) {
+            char c = text[index];
+
+            if (c >= '0' && c <= '9') {
+                value = value * 16U + (uint32_t) (c - '0');
+            } else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'f') {
+                value = value * 16U + (uint32_t) ((c | 0x20) - 'a' + 10);
+            } else {
+                break;
+            }
+        }
+    } else {
+        while (text[index] >= '0' && text[index] <= '9') {
+            value = value * 10U + (uint32_t) (text[index] - '0');
+            index++;
+        }
     }
 
-    return negative ? -value : value;
+    return (int32_t) (negative ? 0U - value : value);
+}
+
+uint32_t profile_unquote(char *text, uint32_t length)
+{
+    if (length >= 2 && (text[0] == '"' || text[0] == '\'') && text[length - 1] == text[0]) {
+        memmove(text, text + 1, length - 2);
+        length -= 2;
+        text[length] = '\0';
+    }
+
+    return length;
 }

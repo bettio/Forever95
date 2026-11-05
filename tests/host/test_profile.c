@@ -54,6 +54,53 @@ static void expect_keys(uint32_t size, uint32_t length, const char *bytes, uint3
     host_expect("nothing past the last NUL", out[bytes_len] == 'x');
 }
 
+/*
+ * Q53GAME's private profile, the part the store decides: a key list cut
+ * mid-key, the sections listed, numbers read in hexadecimal and wrapping, and
+ * quotes taken off.
+ */
+static void test_private(void)
+{
+    static const char *const keys[] = {"name", "spaced", "quoted", "single", "num",
+                                       "neg",  "hex",    "tail",   "big",    "blank"};
+    char out[140];
+    char quoted[16] = "\"in quotes\"";
+    char single[16] = "'single'";
+
+    profile_init(&profile);
+    for (uint32_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        host_expect("a key", profile_set(&profile, "game", keys[i], "1"));
+    }
+    host_expect("another section", profile_set(&profile, "other", "k", "v"));
+
+    memset(out, 'x', sizeof(out));
+    host_expect_u32("keys", profile_keys(&profile, "game", out, 128), 53);
+    memset(out, 'x', sizeof(out));
+    host_expect_u32("keys cut", profile_keys(&profile, "GAME", out, 12), 10);
+    host_expect("cut mid-key, two NULs", memcmp(out, "name\0spac\0\0", 11) == 0);
+    host_expect("nothing past them", out[11] == 'x');
+
+    memset(out, 'x', sizeof(out));
+    host_expect_u32("sections", profile_sections(&profile, out, 128), 11);
+    host_expect("game then other", memcmp(out, "game\0other\0\0", 12) == 0);
+    memset(out, 'x', sizeof(out));
+    host_expect_u32("sections cut", profile_sections(&profile, out, 8), 6);
+    host_expect("game alone", memcmp(out, "game\0\0\0", 7) == 0);
+    host_expect("game has keys", profile_has_section(&profile, "Game"));
+    host_expect("nosuch has none", !profile_has_section(&profile, "nosuch"));
+
+    host_expect_u32("0x10", (uint32_t) profile_int("0x10"), 16);
+    host_expect_u32("4294967295", (uint32_t) profile_int("4294967295"), 0xFFFFFFFFU);
+    host_expect_u32("42abc", (uint32_t) profile_int("42abc"), 42);
+    host_expect_u32("-7", (uint32_t) profile_int("-7"), (uint32_t) -7);
+    host_expect_u32("Cards", (uint32_t) profile_int("Cards"), 0);
+
+    host_expect_u32("double quotes", profile_unquote(quoted, 11), 9);
+    host_expect_string("in quotes", quoted, "in quotes");
+    host_expect_u32("single quotes", profile_unquote(single, 8), 6);
+    host_expect_string("single", single, "single");
+}
+
 void test_profile(void)
 {
     profile_init(&profile);
@@ -102,4 +149,6 @@ void test_profile(void)
     host_expect("but takes a new value for a key it has",
                 profile_set(&profile, SECTION, "kAa", "2"));
     host_expect_u32("the one it took", (uint32_t) read_int("kAa", 7), 2);
+
+    test_private();
 }

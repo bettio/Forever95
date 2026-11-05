@@ -60,12 +60,23 @@ void profile_delete_section(Profile *profile, const char *section);
 /**
  * @brief A section's keys, each followed by a NUL, then one more NUL
  *
- * Only whole keys are written, as many as leave room for the last NUL;
- * a section with no keys is a lone NUL. Nothing is written when @p size is 0.
+ * A list too long for @p size is cut three bytes short of it, mid-key if need
+ * be, and ends in two NULs; a section with no keys is a lone NUL. Nothing is
+ * written when @p size is 0.
  *
- * @return How many bytes precede the last NUL
+ * @return How many bytes precede the last NUL, @p size less 2 for a cut list
  */
 uint32_t profile_keys(const Profile *profile, const char *section, char *out, uint32_t size);
+
+/**
+ * @brief Whether a section has any key
+ */
+bool profile_has_section(const Profile *profile, const char *section);
+
+/**
+ * @brief The profile's sections, as profile_keys lists keys
+ */
+uint32_t profile_sections(const Profile *profile, char *out, uint32_t size);
 
 /**
  * @brief Copy as much of @p text as fits with a NUL
@@ -75,10 +86,20 @@ uint32_t profile_keys(const Profile *profile, const char *section, char *out, ui
 uint32_t profile_copy(const char *text, char *out, uint32_t size);
 
 /**
- * @brief A value read as GetProfileIntA reads it: its leading decimal digits,
- *        after any spaces and a minus sign, or 0 when there are none
+ * @brief A value read as GetProfileIntA reads it: its leading digits, after
+ *        any spaces and a minus sign, hexadecimal after "0x", in 32 bits that
+ *        wrap, or 0 when there are none (Q53GAME: "0x10" is 16, "4294967295"
+ *        is -1, "42abc" 42)
  */
 int32_t profile_int(const char *text);
+
+/**
+ * @brief Take a value's matching outer quotes off, double or single, as Windows
+ *        95 reads them (Q53GAME quoted and single)
+ *
+ * @return The new length
+ */
+uint32_t profile_unquote(char *text, uint32_t length);
 
 #ifdef __cplusplus
 }
