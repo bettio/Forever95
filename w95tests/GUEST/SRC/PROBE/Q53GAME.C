@@ -860,14 +860,14 @@ static void q53_nls(void)
             probe_hex("e9", q53_types[0xE9 - 1]);
             q53_error();
             probe_end();
-            /* Every value once, by byte, in rows of eight for the tables. */
-            for (i = 0; i < 255; i += 8) {
+            /* Every value once, by byte, six to a line (the values print as 8 digits). */
+            for (i = 0; i < 255; i += 6) {
                 DWORD j;
 
                 probe_start("ctrow");
                 probe_str("k", kind_names[k]);
                 probe_u32("from", i + 1);
-                for (j = 0; j < 8 && i + j < 255; j++) {
+                for (j = 0; j < 6 && i + j < 255; j++) {
                     q53_field[0] = (char) ('0' + j);
                     q53_field[1] = '\0';
                     probe_hex(q53_field, q53_types[i + j]);

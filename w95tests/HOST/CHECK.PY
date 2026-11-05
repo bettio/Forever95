@@ -277,6 +277,13 @@ def compile_check(view):
             for token in ("//", "float ", "double ", "__int64", "__try"):
                 if token in code:
                     fail("banned %r in raw fixture %s" % (token, rel))
+            # VC2 still knows the 16-bit keywords and refuses them as names
+            # (Q55FILE's "huge" broke the fourth guest run's build); clang
+            # does not know them, so the compile stage cannot catch it.
+            names = re.sub(r'"(\\.|[^"\\])*"', '""', code)
+            for word in ("huge", "near", "far", "pascal", "fortran", "cdecl"):
+                if re.search(r"\b%s\b" % word, names):
+                    fail("VC2 keyword %r used as a name in raw fixture %s" % (word, rel))
 
 def rc_check():
     """

@@ -331,7 +331,8 @@ static const ShotsEntry shots_freecell[] = {
     {ShotsWait, NULL, NULL, 0, 0},
     {ShotsShot, "F07", "statistics", 0, 0},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
-    {ShotsKey, NULL, NULL, VK_F5, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'O', 1},
     {ShotsWait, NULL, NULL, 0, 0},
     {ShotsShot, "F08", "options", 0, 0},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
@@ -933,7 +934,11 @@ void w95t_entry(void)
 
     probe_no_fault_box();
     shots_script = shots_calc;
-    if (probe_has_argument("/notepad")) {
+    /* probe_has_argument matches a prefix, so /notepad2 is asked before /notepad. */
+    if (probe_has_argument("/notepad2")) {
+        id = "SHOTSN2";
+        shots_script = shots_notepad2;
+    } else if (probe_has_argument("/notepad")) {
         id = "SHOTSN";
         shots_script = shots_notepad;
     } else if (probe_has_argument("/extra")) {
@@ -942,9 +947,6 @@ void w95t_entry(void)
     } else if (probe_has_argument("/calc2")) {
         id = "SHOTSC2";
         shots_script = shots_calc2;
-    } else if (probe_has_argument("/notepad2")) {
-        id = "SHOTSN2";
-        shots_script = shots_notepad2;
     } else if (probe_has_argument("/freecell")) {
         id = "SHOTSF";
         shots_script = shots_freecell;

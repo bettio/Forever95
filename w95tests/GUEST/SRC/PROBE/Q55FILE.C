@@ -1049,7 +1049,7 @@ static void q55_times(void)
 {
     TIME_ZONE_INFORMATION zone;
     FILETIME converted;
-    FILETIME huge;
+    FILETIME largest;
     HANDLE file;
     BOOL done;
     DWORD answer;
@@ -1096,9 +1096,9 @@ static void q55_times(void)
     q55_time_line("fixed", "0", &q55_fixed[0]);
     q55_time_line("fixed", "1", &q55_fixed[1]);
     q55_time_line("fixed", "4", &q55_fixed[4]);
-    huge.dwHighDateTime = 0x80000000UL;
-    huge.dwLowDateTime = 0;
-    q55_time_line("huge", "-", &huge);
+    largest.dwHighDateTime = 0x80000000UL;
+    largest.dwLowDateTime = 0;
+    q55_time_line("huge", "-", &largest);
     probe_zero(&converted, sizeof(converted));
     q55_arm();
     done = FileTimeToLocalFileTime(&q55_fixed[0], &converted);
