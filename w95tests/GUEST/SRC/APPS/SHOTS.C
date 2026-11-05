@@ -22,7 +22,20 @@
  *             edit's context menu, the system menu, the save prompt, the
  *             About box, maximized;
  *   /extra    (SHOTSX): the Task Manager, CD Player, Volume Control and the
- *             Registry Editor, whatever windows each shows first.
+ *             Registry Editor, whatever windows each shows first;
+ *   /calc2    (SHOTSC2): the Calculator's scientific view in hexadecimal and
+ *             binary, with Inv and Hyp checked, and after a division by zero;
+ *   /notepad2 (SHOTSN2): Notepad scrolled half way through a long text, the
+ *             "Cannot find" box over the Find box, the Edit menu with a
+ *             selection, a long line without and with word wrap;
+ *   /freecell (SHOTSF), /winmine (SHOTSM), /sol (SHOTSL): Windows NT 4.0's
+ *             FreeCell (game #1 dealt, a card moved, its dialogs), Minesweeper
+ *             (its menu, dialogs, a click, the intermediate board) and
+ *             Solitaire (a card drawn, a card dragged, its dialogs), run from
+ *             C:\W95T\NT4 when the files were copied there (SYNCIN.SH's second
+ *             argument); without them the mode says "absent" and passes.
+ * The second modes are their own entries because the first ones already use
+ * most of the 42 s, and their shots C01-C11 and N01-N14 keep their meaning.
  * A script runs one entry a tick of 500 ms. Keys go out only while the
  * program being driven is in front ("fgmiss" otherwise), clicks only on its
  * windows ("inmiss"). The caret blinks every 10 s while a mode runs, so that
@@ -54,6 +67,10 @@ typedef enum ShotsAct
     ShotsCloseTitle,
     ShotsOwnFront,
     ShotsFront,
+    ShotsClick,
+    ShotsPress,
+    ShotsMove,
+    ShotsRelease,
     ShotsClose,
     ShotsWaitExit,
     ShotsEnd
@@ -195,6 +212,206 @@ static const ShotsEntry shots_extra[] = {
     {ShotsLaunch, "C:\\WINDOWS\\REGEDIT.EXE", NULL, 0, 0},
     {ShotsWait, NULL, NULL, 0, 0},
     {ShotsShot, "X04", "regedit", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_calc2[] = {
+    {ShotsLaunch, "C:\\WINDOWS\\CALC.EXE", "SciCalc", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsStandard, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsKey, NULL, NULL, VK_F6, 1},
+    {ShotsType, "255", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_F5, 1},
+    {ShotsShot, "C12", "hex", 0, 0},
+    {ShotsKey, NULL, NULL, VK_F8, 1},
+    {ShotsShot, "C13", "bin", 0, 0},
+    {ShotsKey, NULL, NULL, VK_F6, 1},
+    {ShotsType, "ih", NULL, 0, 0},
+    {ShotsShot, "C14", "inv_hyp", 0, 0},
+    {ShotsType, "ih", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsType, "1/0=", NULL, 0, 0},
+    {ShotsShot, "C15", "div_zero", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsStandard, NULL, NULL, 1, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_notepad2[] = {
+    {ShotsLaunch, "C:\\WINDOWS\\NOTEPAD.EXE", "Notepad", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 520, 360},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "Line 01 of a text long enough to scroll\rLine 02 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 03 of a text long enough to scroll\rLine 04 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 05 of a text long enough to scroll\rLine 06 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 07 of a text long enough to scroll\rLine 08 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 09 of a text long enough to scroll\rLine 10 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 11 of a text long enough to scroll\rLine 12 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 13 of a text long enough to scroll\rLine 14 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 15 of a text long enough to scroll\rLine 16 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 17 of a text long enough to scroll\rLine 18 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 19 of a text long enough to scroll\rLine 20 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 21 of a text long enough to scroll\rLine 22 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 23 of a text long enough to scroll\rLine 24 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 25 of a text long enough to scroll\rLine 26 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 27 of a text long enough to scroll\rLine 28 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 29 of a text long enough to scroll\rLine 30 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 31 of a text long enough to scroll\rLine 32 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 33 of a text long enough to scroll\rLine 34 of a text long enough to scroll\r", NULL, 0, 0},
+    {ShotsType, "Line 35 of a text long enough to scroll\rLine 36 of a text long enough to scroll", NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_HOME},
+    {ShotsKey, NULL, NULL, VK_NEXT, 1},
+    {ShotsShot, "N15", "scrolled", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'S'},
+    {ShotsKey, NULL, NULL, 'F', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsType, "zzz\r", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N16", "cannot_find", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "N17", "find_text", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_HOME},
+    {ShotsChord, NULL, NULL, VK_SHIFT, VK_END},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShot, "N18", "edit_menu_sel", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_CONTROL, VK_END},
+    {ShotsType, "\rA single line much longer than the window is wide, typed so that the horizontal ", NULL, 0, 0},
+    {ShotsType, "scroll bar has somewhere to go, and its thumb moves along the track to the right.", NULL, 0, 0},
+    {ShotsShot, "N19", "long_line", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsKey, NULL, NULL, 'W', 1},
+    {ShotsShot, "N20", "wrapped_long", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/*
+ * Points are in the game window's client area. A FreeCell column click takes
+ * its bottom card whatever card is under the pointer, and the first free cell
+ * is the top left card place.
+ */
+static const ShotsEntry shots_freecell[] = {
+    {ShotsLaunch, "C:\\W95T\\NT4\\FREECELL.EXE", NULL, 1, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F01", "fresh", 0, 0},
+    {ShotsKey, NULL, NULL, VK_F3, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F02", "select_game", 0, 0},
+    {ShotsType, "1\r", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F03", "game_1", 0, 0},
+    {ShotsClick, NULL, NULL, 40, 160},
+    {ShotsShot, "F04", "selected", 0, 0},
+    {ShotsClick, NULL, NULL, 40, 40},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F05", "moved", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsShot, "F06", "game_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsKey, NULL, NULL, VK_F4, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F07", "statistics", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsKey, NULL, NULL, VK_F5, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F08", "options", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "F09", "resign", 0, 0},
+    {ShotsKey, NULL, NULL, 'Y', 1},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The beginner board's cells are 16 pixels from 12,55; 84,127 is the middle one. */
+static const ShotsEntry shots_winmine[] = {
+    {ShotsLaunch, "C:\\W95T\\NT4\\WINMINE.EXE", NULL, 1, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "M01", "fresh", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsShot, "M02", "game_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsShot, "M03", "help_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'C', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "M04", "custom", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'T', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "M05", "best_times", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsPress, NULL, NULL, 84, 127},
+    {ShotsShot, "M06", "pressed", 0, 0},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "M07", "clicked", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'I', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "M08", "intermediate", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'B', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+/* The deck is the top left card place, the waste pile the one right of it. */
+static const ShotsEntry shots_sol[] = {
+    {ShotsLaunch, "C:\\W95T\\NT4\\SOL.EXE", NULL, 1, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "L01", "fresh", 0, 0},
+    {ShotsClick, NULL, NULL, 40, 50},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "L02", "drawn", 0, 0},
+    {ShotsPress, NULL, NULL, 125, 50},
+    {ShotsMove, NULL, NULL, 200, 150},
+    {ShotsMove, NULL, NULL, 300, 250},
+    {ShotsShot, "L03", "dragging", 0, 0},
+    {ShotsRelease, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "L04", "dropped", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsShot, "L05", "game_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'C', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "L06", "deck", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsKey, NULL, NULL, 'O', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "L07", "options", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
     {ShotsClose, NULL, NULL, 0, 0},
     {ShotsWaitExit, NULL, NULL, 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
@@ -363,12 +580,82 @@ static void shots_right_click(const ShotsEntry *entry)
     mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
 }
 
+/*
+ * The point of an entry in the subject's client area, on the screen; answers
+ * 0 (and says "inmiss") when another program's window is there.
+ */
+static int shots_client_point(const ShotsEntry *entry, POINT *point)
+{
+    DWORD pid = 0;
+    HWND under;
+
+    if (shots_subject == NULL) {
+        probe_start("inmiss");
+        probe_u32("entry", shots_entry);
+        probe_end();
+        return 0;
+    }
+    point->x = entry->a;
+    point->y = entry->b;
+    ClientToScreen(shots_subject, point);
+    under = WindowFromPoint(*point);
+    if (under != NULL) {
+        GetWindowThreadProcessId(under, &pid);
+    }
+    if (pid != shots_pid) {
+        probe_start("inmiss");
+        probe_point("pt", point->x, point->y);
+        probe_end();
+        return 0;
+    }
+    return 1;
+}
+
+static void shots_mouse(const ShotsEntry *entry)
+{
+    POINT point;
+
+    if (entry->act == ShotsRelease) {
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        return;
+    }
+    if (entry->act == ShotsMove) {
+        point.x = entry->a;
+        point.y = entry->b;
+        if (shots_subject != NULL) {
+            ClientToScreen(shots_subject, &point);
+        }
+        SetCursorPos(point.x, point.y);
+        return;
+    }
+    if (!shots_client_point(entry, &point)) {
+        return;
+    }
+    SetCursorPos(point.x, point.y);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    if (entry->act == ShotsClick) {
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    }
+}
+
 static void shots_park(void)
 {
     SetCursorPos(GetSystemMetrics(SM_CXSCREEN) - 1, GetSystemMetrics(SM_CYSCREEN) - 1);
 }
 
 /* ---- the script --------------------------------------------------------------- */
+
+static const char *shots_file_part(const char *path)
+{
+    const char *part = path;
+
+    for (; *path != '\0'; path++) {
+        if (*path == '\\') {
+            part = path + 1;
+        }
+    }
+    return part;
+}
 
 static void shots_launch(const ShotsEntry *entry)
 {
@@ -386,7 +673,7 @@ static void shots_launch(const ShotsEntry *entry)
     }
     shots_subject = started ? shots_top_of_subject(entry->extra) : NULL;
     probe_start("launch");
-    probe_str("f", entry->text + 11);
+    probe_str("f", shots_file_part(entry->text));
     probe_u32("ok", (DWORD) started);
     probe_set("w", shots_subject);
     probe_end();
@@ -507,6 +794,16 @@ static int shots_run(const ShotsEntry *entry)
     switch (entry->act) {
         case ShotsLaunch:
             shots_launch(entry);
+            if (shots_pid == 0 && entry->a == 1) {
+                /* An optional program that is not on this machine. */
+                probe_start("absent");
+                probe_str("f", shots_file_part(entry->text));
+                probe_end();
+                while (shots_script[shots_entry].act != ShotsEnd) {
+                    shots_entry++;
+                }
+                return 0;
+            }
             return 1;
         case ShotsPlace:
         case ShotsSize:
@@ -566,6 +863,12 @@ static int shots_run(const ShotsEntry *entry)
             if (shots_subject != NULL) {
                 SetForegroundWindow(shots_subject);
             }
+            return 1;
+        case ShotsClick:
+        case ShotsPress:
+        case ShotsMove:
+        case ShotsRelease:
+            shots_mouse(entry);
             return 1;
         case ShotsClose:
             shots_close();
@@ -636,6 +939,21 @@ void w95t_entry(void)
     } else if (probe_has_argument("/extra")) {
         id = "SHOTSX";
         shots_script = shots_extra;
+    } else if (probe_has_argument("/calc2")) {
+        id = "SHOTSC2";
+        shots_script = shots_calc2;
+    } else if (probe_has_argument("/notepad2")) {
+        id = "SHOTSN2";
+        shots_script = shots_notepad2;
+    } else if (probe_has_argument("/freecell")) {
+        id = "SHOTSF";
+        shots_script = shots_freecell;
+    } else if (probe_has_argument("/winmine")) {
+        id = "SHOTSM";
+        shots_script = shots_winmine;
+    } else if (probe_has_argument("/sol")) {
+        id = "SHOTSL";
+        shots_script = shots_sol;
     }
     probe_begin(id);
     probe_env("start");
