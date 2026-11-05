@@ -200,6 +200,10 @@ static int32_t make_room(GuiListBox *list, int32_t index, uint32_t length)
     if (list->anchor >= index) {
         list->anchor++;
     }
+    /* The first item takes the caret (Q39ODRAW, lf_click2: the focus drawn on item 0). */
+    if (list->count == 1) {
+        list->caret = 0;
+    }
 
     return index;
 }

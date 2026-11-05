@@ -261,6 +261,28 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                       uint32_t *result_out);
 
 /**
+ * @brief WM_MEASUREITEM to @p owner; what it answered is read back into @p item
+ *
+ * @return false when nothing could be asked
+ */
+bool user32_measure_item(const GuiCall *call, uint32_t owner, uint32_t id, MEASUREITEMSTRUCT *item);
+
+/**
+ * @brief WM_DRAWITEM to @p owner
+ */
+void user32_draw_item(const GuiCall *call, uint32_t owner, const DRAWITEMSTRUCT *item);
+
+/**
+ * @brief WM_COMPAREITEM to @p owner: below 0 when the first sorts first
+ */
+int32_t user32_compare_items(const GuiCall *call, uint32_t owner, const COMPAREITEMSTRUCT *item);
+
+/**
+ * @brief WM_DELETEITEM to @p owner
+ */
+void user32_delete_item(const GuiCall *call, uint32_t owner, const DELETEITEMSTRUCT *item);
+
+/**
  * @brief Wake the thread if it waits in GetMessageA, so it looks again
  */
 void user32_queue_changed(uint32_t tid);

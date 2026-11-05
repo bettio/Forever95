@@ -335,6 +335,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/dialog.c
         kernel/win32/user32/dialog_box.c
         kernel/win32/user32/listbox.c
+        kernel/win32/user32/owner_draw.c
         kernel/win32/user32/scrollbar.c
         kernel/win32/user32/combo.c
         kernel/win32/user32/menu_track.c

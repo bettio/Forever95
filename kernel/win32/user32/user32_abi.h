@@ -167,6 +167,69 @@ typedef struct
     uint32_t lppos;
 } NCCALCSIZE_PARAMS;
 
+/* What an owner-drawn control, or a menu item, asks its owner (WM_MEASUREITEM, WM_DRAWITEM,
+ * WM_COMPAREITEM, WM_DELETEITEM). */
+#define ODT_MENU 1U
+#define ODT_LISTBOX 2U
+#define ODT_COMBOBOX 3U
+#define ODT_BUTTON 4U
+#define ODT_STATIC 5U
+
+#define ODA_DRAWENTIRE 0x0001U
+#define ODA_SELECT 0x0002U
+#define ODA_FOCUS 0x0004U
+
+#define ODS_SELECTED 0x0001U
+#define ODS_GRAYED 0x0002U
+#define ODS_DISABLED 0x0004U
+#define ODS_CHECKED 0x0008U
+#define ODS_FOCUS 0x0010U
+#define ODS_COMBOBOXEDIT 0x1000U
+
+typedef struct
+{
+    uint32_t CtlType;
+    uint32_t CtlID;
+    uint32_t itemID;
+    uint32_t itemWidth;
+    uint32_t itemHeight;
+    uint32_t itemData;
+} MEASUREITEMSTRUCT;
+
+typedef struct
+{
+    uint32_t CtlType;
+    uint32_t CtlID;
+    uint32_t itemID;
+    uint32_t itemAction;
+    uint32_t itemState;
+    uint32_t hwndItem;
+    uint32_t hDC;
+    RECT rcItem;
+    uint32_t itemData;
+} DRAWITEMSTRUCT;
+
+typedef struct
+{
+    uint32_t CtlType;
+    uint32_t CtlID;
+    uint32_t hwndItem;
+    uint32_t itemID1;
+    uint32_t itemData1;
+    uint32_t itemID2;
+    uint32_t itemData2;
+    uint32_t dwLocaleId;
+} COMPAREITEMSTRUCT;
+
+typedef struct
+{
+    uint32_t CtlType;
+    uint32_t CtlID;
+    uint32_t itemID;
+    uint32_t hwndItem;
+    uint32_t itemData;
+} DELETEITEMSTRUCT;
+
 typedef struct
 {
     uint32_t cbSize;
@@ -183,6 +246,10 @@ _Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
 _Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
 _Static_assert(sizeof(WINDOWPLACEMENT) == 44, "WINDOWPLACEMENT is 44 bytes");
 _Static_assert(sizeof(MENUITEMINFOA) == 44, "MENUITEMINFOA is 44 bytes");
+_Static_assert(sizeof(MEASUREITEMSTRUCT) == 24, "MEASUREITEMSTRUCT is 24 bytes");
+_Static_assert(sizeof(DRAWITEMSTRUCT) == 48, "DRAWITEMSTRUCT is 48 bytes");
+_Static_assert(sizeof(COMPAREITEMSTRUCT) == 32, "COMPAREITEMSTRUCT is 32 bytes");
+_Static_assert(sizeof(DELETEITEMSTRUCT) == 20, "DELETEITEMSTRUCT is 20 bytes");
 _Static_assert(offsetof(WNDCLASSA, lpszClassName) == 36, "the class name is last");
 _Static_assert(sizeof(WNDCLASSEXA) == 48, "WNDCLASSEXA is 48 bytes");
 _Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");
@@ -237,6 +304,12 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_CTLCOLORDLG 0x0136U
 #define WM_CTLCOLORSCROLLBAR 0x0137U
 #define WM_CTLCOLORSTATIC 0x0138U
+#define WM_DRAWITEM 0x002BU
+#define WM_MEASUREITEM 0x002CU
+#define WM_DELETEITEM 0x002DU
+#define WM_VKEYTOITEM 0x002EU
+#define WM_CHARTOITEM 0x002FU
+#define WM_COMPAREITEM 0x0039U
 #define WM_SETCURSOR 0x0020U
 #define WM_MOUSEACTIVATE 0x0021U
 #define WM_NCHITTEST 0x0084U

@@ -50,7 +50,13 @@
  *   WM_LBTRACKPOINT, selects and holds the pointer; the release sends
  *   LBN_SELCHANGE; a double-click only LBN_DBLCLK;
  * - the arrows, PgUp, PgDn, Home and End move the selection, LBN_SELCHANGE;
- * - deleting an item that holds a value tells the parent WM_DELETEITEM;
+ * - deleting an item that holds a value tells the parent WM_DELETEITEM, and
+ *   emptying the box or destroying it tells it of each, from the last;
+ * - an owner-drawn box (LBS_OWNERDRAWFIXED, LBS_OWNERDRAWVARIABLE; ADR-152)
+ *   asks its parent the rows' heights (WM_MEASUREITEM), the order of items
+ *   kept as values (WM_COMPAREITEM) and every row's picture (WM_DRAWITEM),
+ *   in Windows 95's order: a selection drawn asks WM_CTLCOLORLISTBOX first,
+ *   the focus alone does not (Q39ODRAW);
  * - the bar is hidden while every item fits, unless LBS_DISABLENOSCROLL;
  * - the height is cut to whole items, reckoned in the font it has when it
  *   is made, and again when WM_SETFONT changes it; a list box cut to whole
@@ -115,7 +121,9 @@
 #define LB_SETCOUNT 0x01A7U
 #define LB_INITSTORAGE 0x01A8U
 #define LB_ITEMFROMPOINT 0x01A9U
-#define WM_VKEYTOITEM 0x002EU
+
+/* The locale WM_COMPAREITEM names (PROVISIONAL: Q39ODRAW does not print it; US English). */
+#define LISTBOX_LOCALE 0x0409U
 
 /* A column is fifteen of the System font's average characters wide until LB_SETCOLUMNWIDTH. */
 #define LISTBOX_COLUMN_CHARACTERS 15
@@ -129,9 +137,7 @@
 
 #define WM_SETFONT 0x0030U
 #define WM_GETFONT 0x0031U
-#define WM_DELETEITEM 0x002DU
 #define WM_LBTRACKPOINT 0x0131U
-#define ODT_LISTBOX 2U
 #define MA_NOACTIVATE 3U
 #define HTVSCROLL 7U
 /* The tallest item LB_SETITEMHEIGHT takes. */
@@ -165,6 +171,8 @@ typedef struct ListBox
     bool painting;
     /* WS_VSCROLL and WS_HSCROLL as it was made: the only bars it ever shows. */
     uint32_t bars;
+    /* Its owner draws its items: LBS_OWNERDRAWFIXED or LBS_OWNERDRAWVARIABLE. */
+    bool owner_drawn;
     /* The characters typed close together, the start of an item looked for, and when the last came.
      */
     char typed[LISTBOX_TYPED_SIZE];
@@ -178,15 +186,6 @@ typedef struct ListBox
     /* A combo box's list: the combo box it tells, and which tells its own parent; else 0. */
     uint32_t combo;
 } ListBox;
-
-typedef struct DELETEITEMSTRUCT
-{
-    uint32_t CtlType;
-    uint32_t CtlID;
-    uint32_t itemID;
-    uint32_t hwndItem;
-    uint32_t itemData;
-} DELETEITEMSTRUCT;
 
 static ListBox boxes[LISTBOX_CAPACITY];
 
@@ -400,6 +399,62 @@ typedef enum
     ListDrawWhole
 } list_draw_t;
 
+/* Who an owner-drawn box asks, and as what. */
+typedef struct ListOwner
+{
+    uint32_t owner;
+    uint32_t type;
+    uint32_t id;
+    uint32_t item_window;
+} ListOwner;
+
+static ListOwner owner_of(const GuiWindow *window)
+{
+    ListOwner owner = {told(window), ODT_LISTBOX, window->id & 0xFFFFU, window->hwnd};
+
+    return owner;
+}
+
+/* A row's state as its owner is told it: selected, and the focus on the caret's row. */
+static uint32_t item_state(const ListBox *box, const GuiWindow *window, int32_t index)
+{
+    uint32_t state = gui_listbox_is_selected(box->list, index) ? ODS_SELECTED : 0U;
+
+    if (index == box->list->caret && (focused(window->hwnd) || box->caret_shown)) {
+        state |= ODS_FOCUS;
+    }
+    if ((window->style & WS_DISABLED) != 0) {
+        state |= ODS_DISABLED;
+    }
+
+    return state;
+}
+
+/* One WM_DRAWITEM, in @p hdc, the row's rectangle in the box's client. */
+static void send_draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, int32_t index,
+                      uint32_t action, uint32_t state)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL) {
+        return;
+    }
+
+    ListOwner owner = owner_of(window);
+    DRAWITEMSTRUCT item = {owner.type,
+                           owner.id,
+                           (uint32_t) index,
+                           action,
+                           state,
+                           owner.item_window,
+                           hdc,
+                           gui_listbox_item_rect(box->list, index),
+                           (uint32_t) gui_listbox_data(box->list, index)};
+
+    user32_draw_item(call, owner.owner, &item);
+}
+
 /* The whole columns the client shows, at least one. */
 static int32_t whole_columns(const GuiListBox *list)
 {
@@ -418,7 +473,10 @@ static int32_t view_end(const GuiListBox *list)
 
         end = list->top + list->rows * (columns > 0 ? columns : 1);
     } else {
-        end = list->top + gui_listbox_page(list) + 1;
+        end = list->top;
+        while (end < (int32_t) list->count && gui_listbox_item_rect(list, end).top < list->height) {
+            end++;
+        }
     }
 
     return end < (int32_t) list->count ? end : (int32_t) list->count;
@@ -473,13 +531,32 @@ static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_
     user32_draw_begin(&visible);
     if (what == ListDrawWhole) {
         gui_paint_fill(surface, &visible, window->client, fill);
-        for (int32_t at = list->top; at < view_end(list); at++) {
+        for (int32_t at = list->top; at < view_end(list) && !box->owner_drawn; at++) {
             draw_row(surface, &visible, window, box, at, fill, dc->text_color);
         }
-    } else {
+    } else if (!box->owner_drawn) {
         draw_row(surface, &visible, window, box, index, fill, dc->text_color);
     }
     user32_draw_end();
+
+    /* The owner draws each row shown, every one whole (Q39ODRAW, lf_fill: five, after two asks). */
+    if (!box->owner_drawn) {
+        return;
+    }
+    if (what == ListDrawWhole) {
+        int32_t end = view_end(list);
+
+        for (int32_t at = list->top; at < end; at++) {
+            box = box_of(hwnd);
+            window = user32_window(hwnd);
+            if (box == NULL || window == NULL) {
+                return;
+            }
+            send_draw(call, hwnd, hdc, at, ODA_DRAWENTIRE, item_state(box, window, at));
+        }
+    } else {
+        send_draw(call, hwnd, hdc, index, ODA_SELECT, item_state(box, window, index));
+    }
 }
 
 static void draw_now(const GuiCall *call, uint32_t hwnd, list_draw_t what, int32_t index)
@@ -496,6 +573,101 @@ static void draw_now(const GuiCall *call, uint32_t hwnd, list_draw_t what, int32
         draw_in(call, hwnd, hdc, what, index);
         user32_end_paint(call, hdc);
     }
+}
+
+static void repaint_now(const GuiCall *call, uint32_t hwnd);
+static void update_bar(const GuiCall *call, uint32_t hwnd);
+static void invert_focus(const GuiCall *call, uint32_t hwnd, int32_t index);
+
+/*
+ * One row of an owner-drawn box drawn now: its selection asks for the
+ * colours first, its focus does not (Q39ODRAW, lf_keys).
+ */
+static void owner_row(const GuiCall *call, uint32_t hwnd, int32_t index, uint32_t action,
+                      uint32_t state)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL || !row_shown(box, index) ||
+        !gui_window_shown(&user32_desktop()->windows, window)) {
+        return;
+    }
+
+    uint32_t hdc = user32_window_dc(call, hwnd);
+
+    if (hdc == 0) {
+        return;
+    }
+    if (action == ODA_SELECT) {
+        (void) ask_colours(call, hwnd, hdc);
+    }
+    send_draw(call, hwnd, hdc, index, action, state);
+    user32_end_paint(call, hdc);
+}
+
+/* The caret's focus drawn on or off its row, while the box shows its focus. */
+static void owner_focus(const GuiCall *call, uint32_t hwnd, int32_t index, bool on)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL || index < 0 || (!focused(hwnd) && !box->caret_shown)) {
+        return;
+    }
+
+    uint32_t state = gui_listbox_is_selected(box->list, index) ? ODS_SELECTED : 0U;
+
+    owner_row(call, hwnd, index, ODA_FOCUS, on ? state | ODS_FOCUS : state);
+}
+
+/*
+ * An owner-drawn box's selection moved to @p target, drawn in Windows 95's
+ * order: the focus off the old caret; for a key, the focus on the new one
+ * and off it again; the old selection drawn off and the new one on, each
+ * asking for the colours, even when it did not move; the focus on (Q39ODRAW:
+ * lf_keys and lv_char2 by keys, lf_click2 by a press).
+ */
+static void owner_move(const GuiCall *call, uint32_t hwnd, int32_t target, bool keyed)
+{
+    ListBox *box = box_of(hwnd);
+
+    if (box == NULL) {
+        return;
+    }
+
+    int32_t caret = box->list->caret;
+    int32_t old = box->list->selection;
+    int32_t old_top = box->list->top;
+
+    owner_focus(call, hwnd, caret, false);
+    box = box_of(hwnd);
+    if (box == NULL) {
+        return;
+    }
+    (void) gui_listbox_select(box->list, target);
+    box->list->anchor = target;
+    if (box->list->top != old_top) {
+        /* The view moved: painted whole (PROVISIONAL: no owner-drawn box of Q39ODRAW scrolls). */
+        repaint_now(call, hwnd);
+        update_bar(call, hwnd);
+        return;
+    }
+    if (keyed) {
+        box->list->selection = old;
+        owner_focus(call, hwnd, target, true);
+        owner_focus(call, hwnd, target, false);
+        box = box_of(hwnd);
+        if (box == NULL) {
+            return;
+        }
+        box->list->selection = target;
+    }
+    if (old >= 0 && old != target) {
+        owner_row(call, hwnd, old, ODA_SELECT, 0);
+    }
+    owner_row(call, hwnd, target, ODA_SELECT, ODS_SELECTED);
+    owner_focus(call, hwnd, target, true);
 }
 
 static void invalidate(uint32_t hwnd)
@@ -573,7 +745,9 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
     /*
      * A bar that comes or goes changes the box's frame, and the parent behind
      * it is erased at once; one that goes also leaves the parent a WM_PAINT
-     * (Q28DLG: ins_tail and list_fill leave none, del0 does).
+     * (Q28DLG: ins_tail and list_fill leave none, del0 does). PROVISIONAL:
+     * in a window that is not a dialog, one that comes leaves a WM_PAINT too
+     * (Q38LBOX, n_geom; Q39ODRAW, lf_fill), which nothing here explains yet.
      */
     window = user32_window(hwnd);
     GuiWindow *behind = user32_window(parent);
@@ -596,6 +770,17 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
             }
         }
         user32_region_free(owed);
+
+        /*
+         * The box itself is erased only when it next paints, its erase asking
+         * then (Q39ODRAW, lf_fill: G PAINT lf asks twice): here its frame
+         * change erased it at once, quietly, so it owes the erase again.
+         */
+        GuiWindow *box_window = user32_window(hwnd);
+
+        if (box_window != NULL) {
+            user32_invalidate(box_window, box_window->client, true, false);
+        }
     }
 }
 
@@ -647,6 +832,61 @@ static void fit(const GuiCall *call, uint32_t hwnd, bool cut)
     update_bar(call, hwnd);
 }
 
+/*
+ * An LBS_OWNERDRAWFIXED box asks once, as it is made, how high its rows are,
+ * before its parent hears it was made; the answer is every row's height
+ * (Q39ODRAW, create: 16 asked, 18 answered).
+ */
+static void measure_rows(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL) {
+        return;
+    }
+
+    ListOwner owner = owner_of(window);
+    MEASUREITEMSTRUCT item = {owner.type, owner.id, 0, 0, (uint32_t) box->list->item_height, 0};
+
+    if (user32_measure_item(call, owner.owner, owner.id, &item)) {
+        box = box_of(hwnd);
+        if (box != NULL) {
+            box->list->item_height = item.itemHeight != 0 ? (int32_t) item.itemHeight : 1;
+        }
+    }
+}
+
+/*
+ * An LBS_OWNERDRAWVARIABLE box asks each item's height as it is added, once
+ * its place is known (Q39ODRAW, lv_fill: after WM_COMPAREITEM).
+ */
+static void measure_item(const GuiCall *call, uint32_t hwnd, int32_t index)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL) {
+        return;
+    }
+
+    ListOwner owner = owner_of(window);
+    MEASUREITEMSTRUCT item = {owner.type,
+                              owner.id,
+                              (uint32_t) index,
+                              0,
+                              (uint32_t) box->list->item_height,
+                              (uint32_t) gui_listbox_data(box->list, index)};
+
+    if (user32_measure_item(call, owner.owner, owner.id, &item)) {
+        box = box_of(hwnd);
+        if (box != NULL) {
+            (void) gui_listbox_set_item_height(
+                box->list, index, item.itemHeight != 0 ? (int32_t) item.itemHeight : 1);
+        }
+    }
+}
+
 /* The System font's average character, which a column's width is reckoned in. */
 static int32_t system_character_width(void)
 {
@@ -685,9 +925,19 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
         GfxFace face = user32_window_face(window);
 
         gui_listbox_init(box->list, gfx_face_height(&face));
-        gui_listbox_set_style(
-            box->list,
-            window->style & (GUI_LBS_MULTIPLESEL | GUI_LBS_EXTENDEDSEL | GUI_LBS_MULTICOLUMN));
+        gui_listbox_set_style(box->list,
+                              window->style & (GUI_LBS_MULTIPLESEL | GUI_LBS_EXTENDEDSEL |
+                                               GUI_LBS_MULTICOLUMN | GUI_LBS_OWNERDRAWFIXED |
+                                               GUI_LBS_OWNERDRAWVARIABLE | GUI_LBS_HASSTRINGS));
+        box->owner_drawn =
+            (window->style & (GUI_LBS_OWNERDRAWFIXED | GUI_LBS_OWNERDRAWVARIABLE)) != 0;
+        if ((window->style & GUI_LBS_OWNERDRAWFIXED) != 0) {
+            measure_rows(call, hwnd);
+            box = box_of(hwnd);
+            if (box == NULL) {
+                return 0xFFFFFFFFU;
+            }
+        }
         gui_listbox_set_column_width(box->list,
                                      LISTBOX_COLUMN_CHARACTERS * system_character_width());
         box->bars = window->style & (WS_VSCROLL | WS_HSCROLL);
@@ -695,7 +945,8 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 
         const GuiWindow *made = user32_window(hwnd);
 
-        if (made != NULL && (made->style & (LBS_NOINTEGRALHEIGHT | LBS_COMBOBOX)) == 0) {
+        if (made != NULL && (made->style & (LBS_NOINTEGRALHEIGHT | LBS_COMBOBOX |
+                                            GUI_LBS_OWNERDRAWVARIABLE)) == 0) {
             MSG size = {hwnd, WM_SIZE, 0, 0, 0, {0, 0}};
 
             (void) user32_post(call, &size);
@@ -708,10 +959,10 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 
 /*
  * A font makes the rows as high as it is, and the box fits itself to them
- * from the height it has (Q35FONT ctlh: 50, 41, then 22). A combo box's
- * list posts itself a WM_SIZE then, where a list box posted one when it was
- * made (Q33COMBO: dlg's three after the dialog's font, none in mstruct,
- * where no font came).
+ * from the height it has (Q35FONT ctlh: 50, 41, then 22); an owner-drawn
+ * box keeps the heights its owner gave. A combo box's list posts itself a
+ * WM_SIZE then, where a list box posted one when it was made (Q33COMBO: dlg's
+ * three after the dialog's font, none in mstruct, where no font came).
  */
 static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, uint32_t redraw)
 {
@@ -726,7 +977,9 @@ static uint32_t on_set_font(const GuiCall *call, uint32_t hwnd, uint32_t font, u
 
     GfxFace face = user32_window_face(window);
 
-    box->list->item_height = gfx_face_height(&face);
+    if (!box->owner_drawn) {
+        box->list->item_height = gfx_face_height(&face);
+    }
 
     /*
      * A combo box's list fits itself to its rows only from the WM_SIZE it
@@ -823,8 +1076,22 @@ static void select_item_as(const GuiCall *call, uint32_t hwnd, int32_t index, bo
     int32_t old_caret = box->list->caret;
 
     (void) gui_listbox_select(box->list, index);
+
+    /*
+     * The caret's dots leave a row that was not selected by inverting them,
+     * asking nothing (Q38LBOX, c_click: one ask for a click from item 0's
+     * caret to item 5).
+     */
     if (old_caret != box->list->caret && old_caret != old && old_caret >= 0) {
-        draw_now(call, hwnd, ListDrawRow, old_caret);
+        int32_t top = box->list->top;
+
+        box->list->top = old_top;
+        invert_focus(call, hwnd, old_caret);
+        box = box_of(hwnd);
+        if (box == NULL) {
+            return;
+        }
+        box->list->top = top;
     }
     show_selection(call, hwnd, old, old_top, keyed);
 }
@@ -884,6 +1151,50 @@ static void invert_focus(const GuiCall *call, uint32_t hwnd, int32_t index)
 }
 
 /*
+ * The same for an owner-drawn box of several selected items: the focus off
+ * the old caret, each changed row's selection, the focus on the new caret
+ * (PROVISIONAL: Q39ODRAW has no such box; the order of its single-selection
+ * box), then the view painted whole if it has to move.
+ */
+static void show_owner_changes(const GuiCall *call, uint32_t hwnd, const ListSnapshot *before,
+                               int32_t top)
+{
+    ListBox *box = box_of(hwnd);
+    int32_t caret = box != NULL ? box->list->caret : -1;
+
+    if (box == NULL) {
+        return;
+    }
+    box->list->caret = before->caret;
+    owner_focus(call, hwnd, before->caret, false);
+    box = box_of(hwnd);
+    if (box == NULL) {
+        return;
+    }
+    box->list->caret = caret;
+    for (int32_t index = 0; index < (int32_t) box->list->count; index++) {
+        if (box->list->items[index].selected != before->selected[index]) {
+            owner_row(call, hwnd, index, ODA_SELECT,
+                      box->list->items[index].selected ? ODS_SELECTED : 0U);
+        }
+        box = box_of(hwnd);
+        if (box == NULL) {
+            return;
+        }
+    }
+    owner_focus(call, hwnd, caret, true);
+    box = box_of(hwnd);
+    if (box == NULL) {
+        return;
+    }
+    box->list->top = top;
+    if (top != before->top) {
+        repaint_now(call, hwnd);
+        update_bar(call, hwnd);
+    }
+}
+
+/*
  * What a press, a drag or a key changed in a box of several selected
  * items, drawn as Windows 95 draws it (Q38LBOX): each row whose selection
  * changed on its own, asking once (a_click3: one; e_shift5: three; e_drag:
@@ -906,6 +1217,10 @@ static void show_changes(const GuiCall *call, uint32_t hwnd, const ListSnapshot 
     bool old_caret_drawn = false;
 
     box->list->top = before->top;
+    if (box->owner_drawn) {
+        show_owner_changes(call, hwnd, before, top);
+        return;
+    }
     for (int32_t index = 0; index < (int32_t) box->list->count; index++) {
         if (box->list->items[index].selected == before->selected[index]) {
             continue;
@@ -952,10 +1267,35 @@ static void tell_deleted(const GuiCall *call, uint32_t hwnd, int32_t index, uint
         return;
     }
 
-    DELETEITEMSTRUCT item = {ODT_LISTBOX, window->id & 0xFFFFU, (uint32_t) index, hwnd, data};
+    ListOwner owner = owner_of(window);
+    DELETEITEMSTRUCT item = {owner.type, owner.id, (uint32_t) index, owner.item_window, data};
 
-    user32_send_with(call, told(window), WM_DELETEITEM, window->id & 0xFFFFU, &item, sizeof(item),
-                     NULL, NULL);
+    user32_delete_item(call, owner.owner, &item);
+}
+
+/*
+ * Every item that held a value, from the last to the first, as emptying or
+ * destroying the box tells them (Q39ODRAW, delete: lv's 5 to 1; end: cf's 3
+ * to 0). False when the box went meanwhile.
+ */
+static bool tell_all_deleted(const GuiCall *call, uint32_t hwnd)
+{
+    const ListBox *box = box_of(hwnd);
+
+    for (int32_t index = box != NULL ? (int32_t) box->list->count - 1 : -1; index >= 0; index--) {
+        box = box_of(hwnd);
+        if (box == NULL) {
+            return false;
+        }
+
+        uint32_t data = (uint32_t) gui_listbox_data(box->list, index);
+
+        if (data != 0) {
+            tell_deleted(call, hwnd, index, data);
+        }
+    }
+
+    return box_of(hwnd) != NULL;
 }
 
 static uint32_t to_result(int32_t value)
@@ -980,7 +1320,42 @@ static bool program_text(uint32_t address, char *out, uint32_t *length_out)
     return true;
 }
 
-/* LB_ADDSTRING (@p index -1) puts the item in order in a sorted box; LB_INSERTSTRING never does. */
+/* A new value's place in a sorted box of values: the owner compares (WM_COMPAREITEM). */
+typedef struct ListCompare
+{
+    const GuiCall *call;
+    uint32_t hwnd;
+    uint32_t data;
+} ListCompare;
+
+/* From Wine's LISTBOX_FindStringPos (user32/listbox.c), changed November 2026. */
+static int32_t compare_value(void *context, const GuiListBox *list, int32_t index)
+{
+    const ListCompare *asked = context;
+    const GuiWindow *window = user32_window(asked->hwnd);
+
+    if (window == NULL) {
+        return 0;
+    }
+
+    ListOwner owner = owner_of(window);
+    COMPAREITEMSTRUCT item = {owner.type,
+                              owner.id,
+                              owner.item_window,
+                              (uint32_t) index,
+                              (uint32_t) gui_listbox_data(list, index),
+                              0xFFFFFFFFU,
+                              asked->data,
+                              LISTBOX_LOCALE};
+
+    return user32_compare_items(asked->call, owner.owner, &item);
+}
+
+/*
+ * LB_ADDSTRING (@p index -1) puts the item in order in a sorted box;
+ * LB_INSERTSTRING never does. A box of values keeps lParam itself; an
+ * LBS_OWNERDRAWVARIABLE box then asks the new row's height.
+ */
 static uint32_t on_insert(const GuiCall *call, uint32_t hwnd, int32_t index, uint32_t address)
 {
     ListBox *box = box_of(hwnd);
@@ -988,19 +1363,34 @@ static uint32_t on_insert(const GuiCall *call, uint32_t hwnd, int32_t index, uin
     char text[LISTBOX_TEXT_SIZE];
     uint32_t length = 0;
 
-    if (box == NULL || window == NULL || !program_text(address, text, &length)) {
+    if (box == NULL || window == NULL ||
+        (box->list->strings && !program_text(address, text, &length))) {
         return to_result(GUI_LB_ERR);
     }
     if (index == -1 && (window->style & LBS_SORT) != 0) {
-        index = gui_listbox_sorted_index(box->list, text, length);
+        if (box->list->strings) {
+            index = gui_listbox_sorted_index(box->list, text, length);
+        } else {
+            ListCompare asked = {call, hwnd, address};
+
+            index = gui_listbox_sorted_position(box->list, compare_value, &asked);
+            box = box_of(hwnd);
+            if (box == NULL) {
+                return to_result(GUI_LB_ERR);
+            }
+        }
         if ((uint32_t) index == box->list->count) {
             index = -1;
         }
     }
 
-    int32_t at = gui_listbox_insert(box->list, index, text, length);
+    int32_t at = box->list->strings ? gui_listbox_insert(box->list, index, text, length)
+                                    : gui_listbox_insert_data(box->list, index, address);
 
     if (at >= 0) {
+        if (box->list->variable) {
+            measure_item(call, hwnd, at);
+        }
         invalidate(hwnd);
         update_bar(call, hwnd);
     }
@@ -1041,16 +1431,12 @@ static uint32_t on_reset(const GuiCall *call, uint32_t hwnd)
     if (box == NULL) {
         return to_result(GUI_LB_ERR);
     }
-    for (int32_t index = 0; index < (int32_t) box->list->count; index++) {
-        uint32_t data = (uint32_t) gui_listbox_data(box->list, index);
-
-        if (data != 0) {
-            tell_deleted(call, hwnd, index, data);
-            box = box_of(hwnd);
-            if (box == NULL) {
-                return TRUE;
-            }
-        }
+    if (!tell_all_deleted(call, hwnd)) {
+        return TRUE;
+    }
+    box = box_of(hwnd);
+    if (box == NULL) {
+        return TRUE;
     }
     gui_listbox_reset(box->list);
     invalidate(hwnd);
@@ -1062,6 +1448,18 @@ static uint32_t on_reset(const GuiCall *call, uint32_t hwnd)
 static uint32_t on_get_text(uint32_t hwnd, int32_t index, uint32_t address)
 {
     const ListBox *box = box_of(hwnd);
+
+    /* A box of values hands back the value itself (PROVISIONAL: Wine's; not traced). */
+    if (box != NULL && !box->list->strings) {
+        uint32_t data = (uint32_t) gui_listbox_data(box->list, index);
+
+        if (gui_listbox_get_sel(box->list, index) == GUI_LB_ERR ||
+            !process_copy_out((void *) (uintptr_t) address, &data, sizeof(data))) {
+            return to_result(GUI_LB_ERR);
+        }
+        return sizeof(data);
+    }
+
     uint32_t length = 0;
     const char *text = box != NULL ? gui_listbox_text(box->list, index, &length) : NULL;
     char copy[LISTBOX_TEXT_SIZE + 1];
@@ -1083,6 +1481,10 @@ static uint32_t on_find(uint32_t hwnd, int32_t after, uint32_t address, bool exa
     char text[LISTBOX_TEXT_SIZE];
     uint32_t length = 0;
 
+    /* A box of values looks for the value itself (PROVISIONAL: Wine's linear search). */
+    if (box != NULL && !box->list->strings) {
+        return to_result(gui_listbox_find_data(box->list, after, address));
+    }
     if (box == NULL || !program_text(address, text, &length)) {
         return to_result(GUI_LB_ERR);
     }
@@ -1241,6 +1643,18 @@ static uint32_t on_focus(const GuiCall *call, uint32_t hwnd, bool gained)
     const ListBox *box = box_of(hwnd);
     GfxSurface *surface = user32_surface();
 
+    /* An owner-drawn box's owner draws the focus (Q39ODRAW, lf_click2 and lf_blur). */
+    if (box != NULL && box->owner_drawn) {
+        int32_t caret = box->list->caret;
+
+        if (caret >= 0) {
+            uint32_t state = gui_listbox_is_selected(box->list, caret) ? ODS_SELECTED : 0U;
+
+            owner_row(call, hwnd, caret, ODA_FOCUS, gained ? state | ODS_FOCUS : state);
+        }
+        notify(call, hwnd, gained ? LBN_SETFOCUS : LBN_KILLFOCUS);
+        return 0;
+    }
     if (window != NULL && box != NULL && surface != NULL && row_shown(box, box->list->caret) &&
         gui_window_shown(&user32_desktop()->windows, window)) {
         GuiRegion visible;
@@ -1513,6 +1927,10 @@ static uint32_t on_button_down(const GuiCall *call, uint32_t hwnd, uint32_t wpar
         snapshot(box, &before);
         gui_listbox_press(box->list, index, (wparam & MK_SHIFT) != 0, (wparam & MK_CONTROL) != 0);
         show_changes(call, hwnd, &before);
+    } else if (box->owner_drawn) {
+        if (index >= 0) {
+            owner_move(call, hwnd, index, false);
+        }
     } else {
         if (index >= 0 && index != box->list->selection) {
             select_item(call, hwnd, index);
@@ -1552,7 +1970,11 @@ static uint32_t on_mouse_move(const GuiCall *call, uint32_t hwnd, uint32_t lpara
         gui_listbox_drag(box->list, index);
         show_changes(call, hwnd, &before);
     } else if (index >= 0 && index != box->list->selection) {
-        select_item(call, hwnd, index);
+        if (box->owner_drawn) {
+            owner_move(call, hwnd, index, false);
+        } else {
+            select_item(call, hwnd, index);
+        }
     }
 
     return 0;
@@ -1609,6 +2031,47 @@ static bool typed_all(const ListBox *box, char character)
 }
 
 /*
+ * A box of values has no text to look in: with LBS_WANTKEYBOARDINPUT it
+ * asks its parent (WM_CHARTOITEM), -2 or -1 leaving it be and an index
+ * moving the caret there as a key does, told even when it did not move
+ * (Q39ODRAW, lv_char and lv_char2).
+ */
+static uint32_t on_char_to_item(const GuiCall *call, uint32_t hwnd, uint32_t character)
+{
+    ListBox *box = box_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t answer = 0;
+
+    if (box == NULL || window == NULL || (window->style & LBS_WANTKEYBOARDINPUT) == 0 ||
+        told(window) == 0) {
+        return 0;
+    }
+    user32_send(call, told(window), WM_CHARTOITEM,
+                (character & 0xFFFFU) | ((uint32_t) box->list->caret << 16), hwnd, &answer);
+    box = box_of(hwnd);
+
+    int32_t target = (int32_t) answer;
+
+    if (box == NULL || target < 0 || target >= (int32_t) box->list->count) {
+        return 0;
+    }
+    if (several(box)) {
+        ListSnapshot before;
+
+        snapshot(box, &before);
+        gui_listbox_key_move(box->list, target, false, false);
+        show_changes(call, hwnd, &before);
+    } else if (box->owner_drawn) {
+        owner_move(call, hwnd, target, true);
+    } else {
+        select_item(call, hwnd, target);
+    }
+    notify(call, hwnd, LBN_SELCHANGE);
+
+    return 0;
+}
+
+/*
  * A plain list box picks the first item from the top that starts with the
  * character, case ignored, whatever came before and however soon: B and L
  * typed together stay on banana, C then O on cherry (Q46PROV, ta); with the
@@ -1630,6 +2093,11 @@ static uint32_t on_letter(const GuiCall *call, uint32_t hwnd, char letter)
         snapshot(box, &before);
         gui_listbox_key_move(box->list, target, false, false);
         show_changes(call, hwnd, &before);
+        notify(call, hwnd, LBN_SELCHANGE);
+        return 0;
+    }
+    if (box->owner_drawn) {
+        owner_move(call, hwnd, target, true);
         notify(call, hwnd, LBN_SELCHANGE);
         return 0;
     }
@@ -1662,6 +2130,9 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
 
     if (box == NULL || character < ' ') {
         return 0;
+    }
+    if (!box->list->strings) {
+        return on_char_to_item(call, hwnd, character);
     }
     if (box->combo == 0) {
         return on_letter(call, hwnd, (char) character);
@@ -1715,12 +2186,15 @@ static uint32_t on_select_string(const GuiCall *call, uint32_t hwnd, int32_t aft
     const ListBox *box = box_of(hwnd);
     char text[LISTBOX_TEXT_SIZE];
     uint32_t length = 0;
+    int32_t found;
 
-    if (box == NULL || !program_text(address, text, &length)) {
+    if (box != NULL && !box->list->strings) {
+        found = gui_listbox_find_data(box->list, after, address);
+    } else if (box == NULL || !program_text(address, text, &length)) {
         return to_result(GUI_LB_ERR);
+    } else {
+        found = gui_listbox_find(box->list, after, text, length, false);
     }
-
-    int32_t found = gui_listbox_find(box->list, after, text, length, false);
 
     if (found >= 0) {
         select_item_as(call, hwnd, found, false);
@@ -1730,12 +2204,23 @@ static uint32_t on_select_string(const GuiCall *call, uint32_t hwnd, int32_t aft
 }
 
 /* LB_SETITEMHEIGHT: every row the new height, the box fitted to it again. */
-static uint32_t on_set_item_height(const GuiCall *call, uint32_t hwnd, uint32_t height)
+static uint32_t on_set_item_height(const GuiCall *call, uint32_t hwnd, int32_t index,
+                                   uint32_t height)
 {
     ListBox *box = box_of(hwnd);
 
     if (box == NULL || height == 0 || height > LISTBOX_MAX_ITEM_HEIGHT) {
         return to_result(GUI_LB_ERR);
+    }
+    /* An LBS_OWNERDRAWVARIABLE box sets the one row named. */
+    if (box->list->variable) {
+        int32_t answer = gui_listbox_set_item_height(box->list, index, (int32_t) height);
+
+        if (answer == 0) {
+            invalidate(hwnd);
+            update_bar(call, hwnd);
+        }
+        return to_result(answer);
     }
     (void) gui_listbox_set_item_height(box->list, 0, (int32_t) height);
     fit(call, hwnd, box->combo == 0);
@@ -1834,6 +2319,16 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t vk)
 
     int32_t target = asked >= 0 ? (asked < (int32_t) box->list->count ? asked : -1)
                                 : gui_listbox_key_target(box->list, vk);
+
+    if (target >= 0 && box->owner_drawn) {
+        owner_move(call, hwnd, target, true);
+        box = box_of(hwnd);
+        if (box != NULL) {
+            keyed_while_down(box, target);
+        }
+        notify(call, hwnd, LBN_SELCHANGE);
+        return 0;
+    }
 
     if (target >= 0 && target != box->list->selection) {
         select_item(call, hwnd, target);
@@ -2007,6 +2502,9 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
     switch (message) {
     case WM_CREATE:
         return on_create(call, hwnd);
+    case WM_DESTROY:
+        (void) tell_all_deleted(call, hwnd);
+        return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     case WM_NCDESTROY:
         user32_listbox_forget(hwnd);
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
@@ -2116,7 +2614,7 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
     case LB_SELECTSTRING:
         return on_select_string(call, hwnd, (int32_t) wparam, lparam);
     case LB_SETITEMHEIGHT:
-        return on_set_item_height(call, hwnd, lparam & 0xFFFFU);
+        return on_set_item_height(call, hwnd, (int32_t) wparam, lparam & 0xFFFFU);
     case LB_ADDSTRING:
         return on_insert(call, hwnd, -1, lparam);
     case LB_INSERTSTRING:
@@ -2247,7 +2745,8 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
     case LB_GETCARETINDEX:
         return box != NULL ? to_result(box->list->caret) : 0;
     case LB_GETITEMHEIGHT:
-        return box != NULL ? (uint32_t) box->list->item_height : 0;
+        return box != NULL ? to_result(gui_listbox_item_height(box->list, (int32_t) wparam))
+                           : to_result(GUI_LB_ERR);
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     }
