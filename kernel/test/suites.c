@@ -135,6 +135,7 @@
 #define K32_LSTR_SUITE "k32.lstr"
 #define K32_W95STUBS_SUITE "k32.w95stubs"
 #define K32_MULDIV_SUITE "k32.muldiv"
+#define K32_BADPTR_SUITE "k32.badptr"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3441,6 +3442,19 @@ static void run_w95stubs_checks(const SuiteContext *context)
 
     run_self_checking_application(context, w95stubs_checks,
                                   sizeof(w95stubs_checks) / sizeof(w95stubs_checks[0]));
+}
+
+static void run_badptr_checks(const SuiteContext *context)
+{
+    static const AppCheck badptr_checks[] = {
+        {"badptr_read", APP_BADPTR_READ},
+        {"badptr_write", APP_BADPTR_WRITE},
+        {"badptr_code", APP_BADPTR_CODE},
+        {"badptr_stack_balance", APP_BADPTR_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, badptr_checks,
+                                  sizeof(badptr_checks) / sizeof(badptr_checks[0]));
 }
 
 static void run_muldiv_checks(const SuiteContext *context)
@@ -7515,6 +7529,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w95stubs_checks(context);
     } else if (strcmp(name, K32_MULDIV_SUITE) == 0) {
         run_muldiv_checks(context);
+    } else if (strcmp(name, K32_BADPTR_SUITE) == 0) {
+        run_badptr_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {

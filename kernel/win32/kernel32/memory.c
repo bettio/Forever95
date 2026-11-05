@@ -345,3 +345,25 @@ void WINAPI k32_GlobalMemoryStatus(MEMORYSTATUS *lpBuffer)
         process_abort("GlobalMemoryStatus");
     }
 }
+
+/*
+ * Whether the program may use a range at this moment, read from its page
+ * tables: a length of 0 is never bad, and NULL, the shared arena, system
+ * memory and a range running into a page it may not touch are (Q42SYS bad).
+ * The answer is about now only, as Windows 95's is.
+ */
+BOOL WINAPI k32_IsBadReadPtr(const void *lp, DWORD ucb)
+{
+    return ucb != 0 && !process_user_readable(lp, ucb);
+}
+
+BOOL WINAPI k32_IsBadWritePtr(void *lp, DWORD ucb)
+{
+    return ucb != 0 && !process_user_writable(lp, ucb);
+}
+
+/* Code is readable memory: a function of the program's own is good, NULL is not (Q42SYS code). */
+BOOL WINAPI k32_IsBadCodePtr(const void *lpfn)
+{
+    return !process_user_readable(lpfn, 1);
+}

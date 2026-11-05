@@ -2685,6 +2685,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # G1: IsBadReadPtr, IsBadWritePtr and IsBadCodePtr on Q42SYS's addresses.
+    forever95_build_pe_fixture(
+        NAME app_badptr
+        SOURCE app_badptr.c
+        DEF kernel32_badptr.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_BADPTR_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.badptr
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_BADPTR_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.badptr"
+            "CHECK: badptr_read PASS"
+            "CHECK: badptr_write PASS"
+            "CHECK: badptr_code PASS"
+            "CHECK: badptr_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

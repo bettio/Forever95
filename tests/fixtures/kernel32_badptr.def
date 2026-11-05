@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+VirtualAlloc@16
+VirtualProtect@16
+IsBadReadPtr@8
+IsBadWritePtr@8
+IsBadCodePtr@4
+SetLastError@4
+ExitProcess@4

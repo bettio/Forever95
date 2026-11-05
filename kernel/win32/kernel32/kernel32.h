@@ -166,6 +166,12 @@ DWORD WINAPI k32_GetCurrentProcessId(void);
 
 int WINAPI k32_MulDiv(int nNumber, int nNumerator, int nDenominator);
 
+BOOL WINAPI k32_IsBadReadPtr(const void *lp, DWORD ucb);
+
+BOOL WINAPI k32_IsBadWritePtr(void *lp, DWORD ucb);
+
+BOOL WINAPI k32_IsBadCodePtr(const void *lpfn);
+
 BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
 
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);
