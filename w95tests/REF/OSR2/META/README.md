@@ -293,6 +293,17 @@ written for this suite on top of COMCTL32, NPAD2 (an MDI text editor) and GALLER
 states and photograph them. SHOTS is one binary run three times, as SHOTSC (the
 Calculator), SHOTSN (Notepad) and SHOTSX (four other accessories).
 
+A fourth run on the same machine passed 129 of 132. It added Q54PROC (starting
+processes), Q56DIR (names and directories on the FAT disk), Q57CON (a console of
+its own and its window), Q58REG (the registry beyond Q42SYS), Q59X87 with its
+Q59DLL (the x87 state a program and its threads start with) and Q60PROV (rules
+measured for marks this project had guessed), and four more SHOTS entries:
+SHOTSC2 (more of the Calculator) and SHOTSF, SHOTSM and SHOTSL, which photograph
+Windows NT 4.0's FreeCell, Minesweeper and Solitaire, copied onto the machine for
+the run and not kept here. Its SHOTS.EXE replaces the third run's: the same three
+modes and four new ones. Three entries failed and are not here: Q53GAME
+overflowed a line, Q55FILE did not build, and SHOTSN2 ran SHOTSN's script.
+
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as

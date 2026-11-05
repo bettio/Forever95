@@ -1,0 +1,102 @@
+Q57CON|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q57CON|env2|when=start|tray=0|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q57CON|phase|p=alloc
+Q57CON|alloc|r=1|err=0x0000FFFF|in_chg=0|out_chg=0|err_chg=0|again=0|again_err=0x00000001
+Q57CON|open|f=CONOUT$|ok=1|err=kept|type=2
+Q57CON|open|f=CONIN$|ok=1|err=kept|type=2
+Q57CON|phase|p=modes
+Q57CON|mode|in_r=1|in=0x00000017|out_r=1|out=0x00000003|file_r=0|err=6
+Q57CON|setmode|case=in_raw|mode=0x00000000|r=1|err=6|back=0x00000000
+Q57CON|setmode|case=in_line|mode=0x00000002|r=1|err=6|back=0x00000002
+Q57CON|setmode|case=in_echo_only|mode=0x00000004|r=0|err=87|back=0x00000002
+Q57CON|setmode|case=in_bad|mode=0x00000080|r=0|err=87|back=0x00000002
+Q57CON|setmode|case=in_back|mode=0x00000017|r=1|err=6|back=0x00000017
+Q57CON|setmode|case=out_none|mode=0x00000000|r=1|err=kept|back=0x00000000
+Q57CON|setmode|case=out_back|mode=0x00000003|r=1|err=kept|back=0x00000003
+Q57CON|phase|p=buffer
+Q57CON|sbinfo|r=1|err=kept|size=80,24|cur=0,0|attr=0x00000007
+Q57CON|sbwin|lt=0,0|rb=79,23|max=80,24
+Q57CON|curinfo|r=1|size=12|visible=1
+Q57CON|setcur|r=1|err=kept|off=0
+Q57CON|cursor|after=setcur|at=10,5
+Q57CON|largest|xy=102,33
+Q57CON|phase|p=title
+Q57CON|gettitle0|r=6|t=Q57CON
+Q57CON|settitle|r=1|err=kept
+Q57CON|gettitle|size=64|r=11|t=Q57 console|err=kept
+Q57CON|gettitle|size=12|r=11|t=Q57 console|err=kept
+Q57CON|gettitle|size=11|r=11|t=Q57 console|err=kept
+Q57CON|gettitle|size=1|r=1|t=Q|err=kept
+Q57CON|window|w=set|class=tty|own=1|r=40,40,532,399
+Q57CON|state|f=K01|what=fresh
+Q57CON|shot|f=K01|file=1|crc=0x2CEFEA19
+Q57CON|shotw|f=K01|c=tty|r=40,40,532,399|crc=0x0D5102BB
+Q57CON|phase|p=write
+Q57CON|wcon|r=1|n=21|err=kept
+Q57CON|cursor|after=wcon|at=0,2
+Q57CON|wfile|r=1|n=30|err=kept
+Q57CON|cursor|after=wfile|at=0,4
+Q57CON|row|t=text|y=0|n=24|c=Hello                 |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=text|y=1|n=24|c=Tab     hereX         |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=text|y=2|n=24|c=Written by WriteFile  |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=text|y=3|n=24|c=LF only               |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=text|y=4|n=24|c=                      |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|fill|cr=1|cn=30|ar=1|an=30|wrap_n=1|wrap=10
+Q57CON|row|t=fill|y=8|n=40|c=     #################|a0=0x00000007|acrc=0xFA1E3D24|err=kept
+Q57CON|row|t=wrap9|y=9|n=80|c=                      |a0=0x00000007|acrc=0x624E6B00|err=kept
+Q57CON|row|t=wrap10|y=10|n=10|c======     |a0=0x00000007|acrc=0xC49900E6|err=kept
+Q57CON|scroll|r=1|err=kept
+Q57CON|row|t=scroll0|y=0|n=24|c=....................  |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=scroll12|y=12|n=24|c=Hello                 |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=scroll13|y=13|n=24|c=Tab     hereX         |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|scrollclip|r=1
+Q57CON|row|t=clip12|y=12|n=24|c=......                |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|row|t=clip13|y=13|n=24|c=....Hello reX         |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|cells|r=1|err=kept|lt=50,1|rb=53,2
+Q57CON|row|t=cells1|y=1|n=56|c=....................  |a0=0x00000007|acrc=0x77AF9FFF|err=kept
+Q57CON|row|t=cells2|y=2|n=56|c=....................  |a0=0x00000007|acrc=0x62994816|err=kept
+Q57CON|state|f=K02|what=text
+Q57CON|shot|f=K02|file=1|crc=0x49A1A54D
+Q57CON|shotw|f=K02|c=tty|r=40,40,532,399|crc=0x9E4193BB
+Q57CON|state|f=K03|what=system_menu
+Q57CON|shot|f=K03|file=1|crc=0x3E268B20
+Q57CON|shotw|f=K03|c=tty|r=40,40,532,399|crc=0xFFAD96BC
+Q57CON|phase|p=input
+Q57CON|window|w=set|class=tty|own=1|r=40,40,532,399
+Q57CON|front|yes=1
+Q57CON|events|r=1|n=17|pr=1|pn=2
+Q57CON|read|r=1|n=17
+Q57CON|rec|i=0|type=1|down=0|rep=1|vk=0x00000041|scan=0x0000001E|ch=0x00000061|ctl=0x00000000
+Q57CON|rec|i=1|type=1|down=0|rep=1|vk=0x00000010|scan=0x0000002A|ch=0x00000000|ctl=0x00000000
+Q57CON|rec|i=2|type=1|down=1|rep=1|vk=0x00000042|scan=0x00000030|ch=0x00000042|ctl=0x00000010
+Q57CON|rec|i=3|type=1|down=1|rep=1|vk=0x00000010|scan=0x0000002A|ch=0x00000000|ctl=0x00000010
+Q57CON|rec|i=4|type=1|down=0|rep=1|vk=0x00000010|scan=0x0000002A|ch=0x00000000|ctl=0x00000000
+Q57CON|rec|i=5|type=1|down=0|rep=1|vk=0x00000042|scan=0x00000030|ch=0x00000042|ctl=0x00000010
+Q57CON|rec|i=6|type=1|down=1|rep=1|vk=0x00000010|scan=0x0000002A|ch=0x00000000|ctl=0x00000010
+Q57CON|rec|i=7|type=1|down=1|rep=1|vk=0x00000070|scan=0x0000003B|ch=0x00000000|ctl=0x00000000
+Q57CON|rec|i=8|type=1|down=0|rep=1|vk=0x00000070|scan=0x0000003B|ch=0x00000000|ctl=0x00000000
+Q57CON|rec|i=9|type=1|down=1|rep=1|vk=0x00000025|scan=0x0000004B|ch=0x00000000|ctl=0x00000100
+Q57CON|rec|i=10|type=1|down=0|rep=1|vk=0x00000025|scan=0x0000004B|ch=0x00000000|ctl=0x00000100
+Q57CON|rec|i=11|type=1|down=0|rep=1|vk=0x00000011|scan=0x0000001D|ch=0x00000000|ctl=0x00000000
+Q57CON|rec|i=12|type=1|down=1|rep=1|vk=0x00000043|scan=0x0000002E|ch=0x00000003|ctl=0x00000008
+Q57CON|rec|i=13|type=1|down=1|rep=1|vk=0x00000011|scan=0x0000001D|ch=0x00000000|ctl=0x00000008
+Q57CON|rec|i=14|type=1|down=0|rep=1|vk=0x00000011|scan=0x0000001D|ch=0x00000000|ctl=0x00000000
+Q57CON|rec|i=15|type=1|down=0|rep=1|vk=0x00000043|scan=0x0000002E|ch=0x00000003|ctl=0x00000008
+Q57CON|rec|i=16|type=1|down=1|rep=1|vk=0x00000011|scan=0x0000001D|ch=0x00000000|ctl=0x00000008
+Q57CON|left|n=0|flush=1
+Q57CON|phase|p=cooked
+Q57CON|line|wait=0x00000000|r=1|n=5|c=abd~~|err=kept
+Q57CON|cursor|after=line|at=0,17
+Q57CON|row|t=echo|y=16|n=24|c=abd                   |a0=0x00000007|acrc=0xE0ACF10B|err=kept
+Q57CON|state|f=K04|what=line
+Q57CON|shot|f=K04|file=1|crc=0x1EB07A54
+Q57CON|shotw|f=K04|c=tty|r=40,40,532,399|crc=0xA2E60F83
+Q57CON|phase|p=ctrl
+Q57CON|ctrlh|add=1|err=kept|ignore=1|unignore=1|remove=0|remove2=0
+Q57CON|phase|p=free
+Q57CON|freecon|r=1|err=0|again=0|err=1
+Q57CON|after|write=0|err=6|mode=0|window=2178901372
+Q57CON|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q57CON|env2|when=end|tray=0|pm=1|pmicon=0|fg=own|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q57CON|mouse|n=0
+W95T|Q57CON|PASS

@@ -1,0 +1,22 @@
+ Q59DLL
+
+ Timestamp is 6aebc7f2 (Thu Nov 05 00:04:02 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 0000013dH .text                   CODE
+ 0002:00000000 0000001aH .bss                    DATA
+ 0003:00000000 00000049H .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _DllMain@12                10001000 f Q59DLL.OBJ
+ 0001:0000008e       _Q59DllState@4             1000108e f Q59DLL.OBJ
+ 0003:00000000       Q59DLL_EXPORTS             10003000   Q59DLL.exp
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+

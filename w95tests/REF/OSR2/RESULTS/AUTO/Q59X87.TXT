@@ -1,0 +1,12 @@
+Q59X87|state|at=entry|cw=0x0000037F|sw=0x00000000|tw=0x0000FFFF
+Q59X87|state|at=dllattach|cw=0x0000037F|sw=0x00000000|tw=0x0000FFFF
+Q59X87|dllattach|n=1
+Q59X87|state|at=main|cw=0x0000037F|sw=0x00000000
+Q59X87|state|at=thread1|cw=0x0000027F|sw=0x00000000|tw=0x0000FFFF
+Q59X87|state|at=thread2|cw=0x0000027F|sw=0x00000000|tw=0x0000FFFF
+Q59X87|parent|set=0x00000372|after=0x00000372|back=0x0000037F
+Q59X87|state|at=dllthread|cw=0x0000027F|sw=0x00000000
+Q59X87|dllthread|n=2
+Q59X87|state|at=fninit|cw=0x0000037F|sw=0x00000000|tw=0x0000FFFF
+Q59X87|mouse|n=0
+W95T|Q59X87|PASS
