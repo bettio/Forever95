@@ -3064,8 +3064,13 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
                                   placement->sized, placement->raised, placement->old_client,
                                   user32_client_of(window, placement->placed));
 
-    /* A window placed hidden is told nothing was drawn (Q33COMBO, cb_drop: 0x101A). */
-    if (!window->visible && (placement->flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) == 0) {
+    /*
+     * A window placed where it does not show, hidden itself or under a hidden
+     * parent, is told nothing was drawn (Q33COMBO, cb_drop: 0x101A; Q38LBOX,
+     * create: a list's bar coming before its parent shows, 0x103F).
+     */
+    if (!gui_window_shown(&user32_desktop()->windows, window) &&
+        (placement->flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) == 0) {
         told |= SWP_NOREDRAW;
     }
     send_window_pos_after(call, placement->hwnd, WM_WINDOWPOSCHANGED, &where, told,
