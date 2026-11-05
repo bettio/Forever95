@@ -69,6 +69,16 @@ def bmp(width, height, bpp, colours, pixel):
     return struct.pack("<2sIHHI", b"BM", offset + len(bits), 0, 0, offset) + head + bits
 
 
+def core_bmp(width, height, bpp, colours, pixel):
+    """An OS/2 1.x bitmap: a 12-byte BITMAPCOREHEADER and RGBTRIPLE colours,
+    the form CARDS.DLL keeps most of its cards in."""
+    bits = rows_bottom_up(width, height, bpp, pixel)
+    head = struct.pack("<IHHHH", 12, width, height, 1, bpp)
+    head += b"".join(bytes((b, g, r)) for r, g, b in colours)
+    offset = 14 + len(head)
+    return struct.pack("<2sIHHI", b"BM", offset + len(bits), 0, 0, offset) + head + bits
+
+
 def icon_image(size, bpp, colours, pixel, mask):
     """One image of an icon or cursor: a DIB of twice the height (XOR rows then
     the AND mask) as .ICO files hold it."""
@@ -112,6 +122,25 @@ def q34_b8():
 
 def q34_b24():
     return bmp(16, 8, 24, [], lambda x, y: ((x * 16) & 0xFF, y * 32, ((x ^ y) * 16) & 0xFF))
+
+
+def q53_c1():
+    return core_bmp(16, 8, 1, [(0, 0, 128), (255, 255, 0)],
+                    lambda x, y: 1 if (x * 3 + y) % 5 < 2 or y == 0 else 0)
+
+
+def q53_c4():
+    return core_bmp(16, 8, 4, VGA, lambda x, y: (x * 3 + y * 5) % 16)
+
+
+def q53_c8():
+    ramp = [((i * 13) & 0xFF, (i * 7 + 40) & 0xFF, (255 - i * 2) & 0xFF) for i in range(128)]
+    return core_bmp(16, 8, 8, ramp, lambda x, y: (y * 16 + x * 5) % 128)
+
+
+def q53_c24():
+    return core_bmp(15, 7, 24, [], lambda x, y: ((x * 17) & 0xFF, (y * 36) & 0xFF,
+                                                 ((x + y) * 9) & 0xFF))
 
 
 def q37_mask(size):
@@ -383,6 +412,10 @@ PICTURES = {
     "SRC/PROBE/Q34B4.BMP": q34_b4,
     "SRC/PROBE/Q34B8.BMP": q34_b8,
     "SRC/PROBE/Q34B24.BMP": q34_b24,
+    "SRC/PROBE/Q53C1.BMP": q53_c1,
+    "SRC/PROBE/Q53C4.BMP": q53_c4,
+    "SRC/PROBE/Q53C8.BMP": q53_c8,
+    "SRC/PROBE/Q53C24.BMP": q53_c24,
 }
 
 

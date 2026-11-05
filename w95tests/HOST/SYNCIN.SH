@@ -6,12 +6,34 @@
 # Write the W95T guest tree into a Windows 95 raw disk image with mtools, no
 # root required. NEVER run this while QEMU has the image open. GUEST/ becomes
 # C:\W95T (OUT and RESULTS are preserved); ROOT/MAKEALL.BAT becomes C:\MAKEALL.BAT.
+#
+# A second argument names a directory of programs that are not ours to publish
+# (other Windows versions' accessories the probes drive): each entry in it is
+# copied into C:\W95T as it is, after the tree. Such files must never be
+# tracked, so the directory has to lie outside the repository or be one git
+# ignores. SYNCOUT copies only OUT, RESULTS and SHOTS back, never these.
 
 set -eu
 
-IMG=${1:?usage: SYNCIN.SH <image>}
+IMG=${1:?usage: SYNCIN.SH <image> [local-directory]}
+EXTRA=${2:-}
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
+
+if [ -n "$EXTRA" ]; then
+    [ -d "$EXTRA" ] || { echo "refusing: $EXTRA is not a directory" >&2; exit 1; }
+    EXTRA=$(CDPATH= cd -- "$EXTRA" && pwd)
+    if git -C "$ROOT" rev-parse --show-toplevel >/dev/null 2>&1; then
+        TOP=$(git -C "$ROOT" rev-parse --show-toplevel)
+        case "$EXTRA/" in
+            "$TOP"/*)
+                if ! git -C "$TOP" check-ignore -q "$EXTRA"; then
+                    echo "refusing: $EXTRA is inside the repository and not ignored" >&2
+                    exit 1
+                fi ;;
+        esac
+    fi
+fi
 
 if command -v pgrep >/dev/null 2>&1; then
     if pgrep -f "qemu.*$(basename -- "$IMG")" >/dev/null 2>&1; then
@@ -84,14 +106,26 @@ done
 mcopy -m -o -i "$IMAGE" "$STAGE/../MAKEALL.STAGED" ::/MAKEALL.BAT
 rm -f "$STAGE/../MAKEALL.STAGED"
 
+EXCLUDES="--exclude OUT --exclude RESULTS"
+if [ -n "$EXTRA" ]; then
+    echo "SYNCIN: copying the local files of $EXTRA ..."
+    for entry in "$EXTRA"/*; do
+        [ -e "$entry" ] || continue
+        mcopy -s -m -o -i "$IMAGE" "$entry" ::/W95T/
+        EXCLUDES="$EXCLUDES --exclude $(basename -- "$entry")"
+    done
+fi
+
 echo "SYNCIN: verifying the read-back ..."
 READBACK=$(mktemp -d)
 mcopy -s -n -i "$IMAGE" ::/W95T "$READBACK/" >/dev/null 2>&1
-if diff -r --exclude OUT --exclude RESULTS "$STAGE" "$READBACK/W95T" >/dev/null 2>&1; then
+# shellcheck disable=SC2086
+if diff -r $EXCLUDES "$STAGE" "$READBACK/W95T" >/dev/null 2>&1; then
     echo "SYNCIN: OK"
 else
     echo "SYNCIN: WARNING: read-back differs from what was staged" >&2
-    diff -r --exclude OUT --exclude RESULTS "$STAGE" "$READBACK/W95T" | head -20 >&2
+    # shellcheck disable=SC2086
+    diff -r $EXCLUDES "$STAGE" "$READBACK/W95T" | head -20 >&2
 fi
 rm -rf "$READBACK"
 sync

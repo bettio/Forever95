@@ -20,6 +20,21 @@ binaries and results come back here.
    `HOST/CHECK.PY` has vetted every file and compiled every source against the
    guest's own headers.
 
+   A few programs drive accessories that are not ours to publish and that the
+   image does not hold: SHOTS' `/freecell`, `/winmine` and `/sol` modes run
+   Windows NT 4.0's FreeCell, Minesweeper and Solitaire from `C:\W95T\NT4`,
+   with NT 4.0's CARDS.DLL and Windows 95's MSVCRT40.DLL beside them under the
+   name MSVCRT.DLL. A second argument names a directory whose entries are
+   copied into `C:\W95T` as they are; it must lie outside the repository or be
+   one git ignores:
+
+   ```sh
+   ./HOST/SYNCIN.SH /path/to/win95hd.img ../local/run4
+   ```
+
+   Without those files, the three modes report the missing program and pass
+   with nothing captured.
+
 2. **In Windows 95**, double-click `C:\MAKEALL.BAT` (build + automatic tests),
    then `C:\W95T\RUNVIS.BAT` (the on-screen window and drawing tests). Shut down
    from the Start menu. With Program Manager as the shell (`HOST/SHELL.SH`), start
