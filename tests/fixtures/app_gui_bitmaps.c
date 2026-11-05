@@ -191,6 +191,7 @@ __declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned lon
 #define WHITE 0x00FFFFFFUL
 #define BLACK 0x00000000UL
 #define ODD 0x00123456UL
+#define YELLOW 0x0000FFFFUL
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -483,6 +484,36 @@ static unsigned long check_dibs(void *window_dc)
 }
 
 /*
+ * A DIB with the 12-byte OS/2 header, three-byte colour entries and one bit a
+ * pixel, as most of CARDS.DLL's cards are: bottom up, so its first row of
+ * bits is the picture's bottom row (yellow then blue), the second its top
+ * (blue then yellow).
+ */
+static unsigned long check_core(void *window_dc)
+{
+    static const unsigned char core[] = {
+        12, 0, 0, 0, 2, 0, 2, 0, 1, 0, 1, 0, /* bcSize, bcWidth, bcHeight, planes, bits */
+        0xFF, 0, 0,                           /* entry 0, blue: B, G, R */
+        0, 0xFF, 0xFF,                        /* entry 1, yellow */
+    };
+    static const unsigned char rows[8] = {0x80, 0, 0, 0, 0x40, 0, 0, 0};
+    unsigned long pixels[4];
+    int lines;
+
+    CALL(lines = SetDIBitsToDevice(window_dc, 80, 0, 2, 2, 0, 0, 0, 2, rows,
+                                   (const BITMAPINFO *) core, DIB_RGB_COLORS));
+    CALL(pixels[0] = GetPixel(window_dc, 80, 1));
+    CALL(pixels[1] = GetPixel(window_dc, 81, 1));
+    CALL(pixels[2] = GetPixel(window_dc, 80, 0));
+    CALL(pixels[3] = GetPixel(window_dc, 81, 0));
+
+    return lines == 2 && pixels[0] == YELLOW && pixels[1] == BLUE && pixels[2] == BLUE &&
+                   pixels[3] == YELLOW
+               ? APP_GUI_BITMAPS_CORE
+               : 0;
+}
+
+/*
  * A mono pattern in the DC's colours, a hatch over its background (HS_CROSS
  * crosses at row 4 and column 4, Q52BMP2 hatch), and the brush origin, which
  * a brush takes when it is realized: selected again it keeps the old one,
@@ -630,6 +661,7 @@ void mainCRTStartup(void)
         bits |= check_blit(dc, window_dc);
         bits |= check_section();
         bits |= check_dibs(window_dc);
+        bits |= check_core(window_dc);
         bits |= check_brushes(dc);
         bits |= check_palette(dc);
         bits |= check_limits(dc);

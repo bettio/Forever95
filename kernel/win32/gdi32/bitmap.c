@@ -104,14 +104,83 @@ static bool dib_fields(const void *info, uint32_t header_size, uint32_t bits,
 }
 
 /*
+ * The colour table after a header of @p header_size bytes: with
+ * DIB_PAL_COLORS every entry is an index into the DC's palette, the default
+ * palette's twenty colours here (Q34BMP palcol); otherwise each is blue,
+ * green, red and, after a BITMAPINFOHEADER, a byte of nothing.
+ */
+static bool dib_table(const void *info, uint32_t header_size, uint32_t usage,
+                      uint32_t rgb_entry_bytes, Dib *out)
+{
+    const uint8_t *table = (const uint8_t *) info + header_size;
+    uint32_t entry_bytes = usage == DIB_PAL_COLORS ? 2U : rgb_entry_bytes;
+
+    for (uint32_t index = 0; index < out->colors; index++) {
+        uint8_t entry[4];
+
+        if (!process_copy_in(entry, table + index * entry_bytes, entry_bytes)) {
+            return false;
+        }
+        if (usage == DIB_PAL_COLORS) {
+            uint32_t palette_index = (uint32_t) entry[0] | ((uint32_t) entry[1] << 8);
+
+            out->table[index] = palette_index < GUI_PALETTE_STATIC
+                                    ? gui_gdi_default_palette()[palette_index]
+                                    : GFX_RGB(0, 0, 0);
+        } else {
+            out->table[index] = GFX_RGB(entry[2], entry[1], entry[0]);
+        }
+    }
+    out->header_bytes = header_size + out->colors * entry_bytes;
+
+    return true;
+}
+
+/*
+ * A DIB with the OS/2 1.x header: 12 bytes of size, 16-bit width and height,
+ * planes and depth, always bottom up and never compressed, and a table of
+ * three-byte entries. Windows 95 takes it wherever a DIB is taken, and most
+ * of the cards in NT 4.0's CARDS.DLL are kept that way.
+ */
+static bool dib_read_core(const void *info, uint32_t usage, Dib *out)
+{
+    BITMAPCOREHEADER core;
+
+    if (!process_copy_in(&core, info, sizeof(core)) || core.bcWidth == 0 || core.bcHeight == 0 ||
+        core.bcWidth > BITMAP_SIDE_MAX || core.bcHeight > BITMAP_SIDE_MAX ||
+        !DIB_DEPTHS_OK(core.bcBitCount)) {
+        return false;
+    }
+
+    out->fields = GfxFieldsNone;
+    out->width = core.bcWidth;
+    out->top_down = false;
+    out->height = core.bcHeight;
+    out->bits = core.bcBitCount;
+    out->stride = gfx_dib_stride(out->width, out->bits);
+    out->colors = out->bits <= 8U ? 1U << out->bits : 0U;
+    if (out->stride > DIB_ROW_MAX) {
+        return false;
+    }
+
+    return dib_table(info, sizeof(core), usage, 3U, out);
+}
+
+/*
  * A DIB's header and colour table: BI_RGB, or BI_BITFIELDS with masks
- * dib_fields takes; with DIB_PAL_COLORS every entry is an index into the
- * DC's palette, the default palette's twenty colours here (Q34BMP palcol).
+ * dib_fields takes, or the OS/2 header dib_read_core reads.
  */
 static bool dib_read(const void *info, uint32_t usage, Dib *out)
 {
     BITMAPINFOHEADER header;
+    DWORD size;
 
+    if (!process_copy_in(&size, info, sizeof(size))) {
+        return false;
+    }
+    if (size == sizeof(BITMAPCOREHEADER)) {
+        return dib_read_core(info, usage, out);
+    }
     if (!process_copy_in(&header, info, sizeof(header)) || header.biSize < sizeof(header) ||
         header.biWidth <= 0 || header.biHeight == 0 || header.biWidth > BITMAP_SIDE_MAX ||
         header.biHeight > BITMAP_SIDE_MAX || header.biHeight < -BITMAP_SIDE_MAX ||
@@ -143,26 +212,9 @@ static bool dib_read(const void *info, uint32_t usage, Dib *out)
         return false;
     }
 
-    const uint8_t *table = (const uint8_t *) info + header.biSize;
-    uint32_t entry_bytes = usage == DIB_PAL_COLORS ? 2U : 4U;
-
-    for (uint32_t index = 0; index < out->colors; index++) {
-        uint8_t entry[4];
-
-        if (!process_copy_in(entry, table + index * entry_bytes, entry_bytes)) {
-            return false;
-        }
-        if (usage == DIB_PAL_COLORS) {
-            uint32_t palette_index = (uint32_t) entry[0] | ((uint32_t) entry[1] << 8);
-
-            out->table[index] = palette_index < GUI_PALETTE_STATIC
-                                    ? gui_gdi_default_palette()[palette_index]
-                                    : GFX_RGB(0, 0, 0);
-        } else {
-            out->table[index] = GFX_RGB(entry[2], entry[1], entry[0]);
-        }
+    if (!dib_table(info, header.biSize, usage, 4U, out)) {
+        return false;
     }
-    out->header_bytes = header.biSize + out->colors * entry_bytes;
     if (out->fields != GfxFieldsNone) {
         out->header_bytes = header.biSize + 3U * sizeof(uint32_t);
     }

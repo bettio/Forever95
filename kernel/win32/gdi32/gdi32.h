@@ -118,6 +118,17 @@ typedef struct
 
 _Static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER is 40 bytes");
 
+typedef struct
+{
+    DWORD bcSize;
+    WORD bcWidth;
+    WORD bcHeight;
+    WORD bcPlanes;
+    WORD bcBitCount;
+} BITMAPCOREHEADER;
+
+_Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
+
 #define BI_RGB 0U
 #define BI_BITFIELDS 3U
 #define DIB_RGB_COLORS 0U
