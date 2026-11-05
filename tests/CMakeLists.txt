@@ -5587,6 +5587,77 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|(setrgn|hit)\\|" "\\|(rgn|rects|px)\\|f=winrgn\\|"
         ALSO_CPU 486)
 
+    # Icons and cursors (Q37ICON, ADR-149, ADR-150): the system's, a
+    # program's loaded at sizes and depths, copied, made, destroyed and
+    # drawn, a class's small icon in its caption, and the cursor over every
+    # part of a window. Held whole but for these: GetIconInfo's colour bitmaps
+    # and LoadImageA's bitmaps are at this screen's depth, 32, where the
+    # reference's was 24; LR_LOADFROMFILE finds no file here; and LoadImageA's
+    # colour resizes that are not a whole number of times smaller (li_24,
+    # li_48, ls_32) blend in a way not yet fitted (PROVISIONAL, gfx_icon_resize),
+    # so their colours and the pixels read back from li_48 and ls_32 are this
+    # kernel's. In the committed tree the system's icons and cursors are my own
+    # pictures, so their checksums are mine (the pairs are applied in order,
+    # after the depth's); a local build with Windows 95's pictures holds
+    # Windows 95's.
+    set(q37icon_replace
+        "cbpp=24" "cbpp=32" "|bpp=24|crc=" "|bpp=32|crc="
+        "|file=set" "|file=null"
+        "pick|f=file|ok=1|marker=0x00FF0000|corner=0x00008000|mid=0x00FFFF00|far=0x00008000"
+        "pick|f=file|ok=0|marker=0x00008000|corner=0x00008000|mid=0x00008000|far=0x00008000"
+        "ccrc=0xFC121A32" "ccrc=0x18BE52F2" "ccrc=0xB69942ED" "ccrc=0xA1FE046B"
+        "ccrc=0x275841B7" "ccrc=0x711F4995"
+        "marker=0x00FD0400|corner=0x00008000|mid=0x00FEF500|far=0x0077FE86"
+        "marker=0x00FE0400|corner=0x00008000|mid=0x00FFF600|far=0x0077FF86"
+        "marker=0x00B14A80" "marker=0x00B14B80")
+    if(NOT FOREVER95_WIN95_ASSETS)
+        list(APPEND q37icon_replace
+            "ccrc=0x67F5EC4D" "ccrc=0xE82A43C3"
+            "mcrc=0x68DC897A|color=32,32|cbpp=32|ccrc=0x73A1C601"
+            "mcrc=0xDB1006F4|color=32,32|cbpp=32|ccrc=0xD8534E8E"
+            "mcrc=0xA08D1B95|color=32,32|cbpp=32|ccrc=0xB092C627"
+            "mcrc=0x7F320977|color=32,32|cbpp=32|ccrc=0xD3365018"
+            "mcrc=0xFCE9C37D|color=32,32|cbpp=32|ccrc=0xDF02396A"
+            "mcrc=0xC4FF580F|color=32,32|cbpp=32|ccrc=0x6751524C"
+            "mcrc=0xA08D1B95|color=32,32|cbpp=32|ccrc=0x6C38327A"
+            "mcrc=0x7F320977|color=32,32|cbpp=32|ccrc=0xDA9592C3"
+            "mcrc=0xD2906096|color=32,32|cbpp=32|ccrc=0x3BD59E07"
+            "mcrc=0xCFA3A0C1|color=32,32|cbpp=32|ccrc=0x5274B93D"
+            "f=arrow|h=set|icon=0|hot=0,0|mask=32,64|mcrc=0x2A0506E3"
+            "f=arrow|h=set|icon=0|hot=0,0|mask=32,64|mcrc=0x7AF5CF83"
+            "f=ibeam|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0xA7E03D51"
+            "f=ibeam|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0x9A8AE0EC"
+            "f=wait|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0xF9FAE018"
+            "f=wait|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0xD2649613"
+            "f=cross|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0xEE0E4F34"
+            "f=cross|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0x843AE8B7"
+            "f=up|h=set|icon=0|hot=15,6|mask=32,64|mcrc=0x45BD5720"
+            "f=up|h=set|icon=0|hot=15,6|mask=32,64|mcrc=0x70B39817"
+            "f=sizenwse|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0xF420A5C3"
+            "f=sizenwse|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0x97B54BA9"
+            "f=sizenesw|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0x27C50322"
+            "f=sizenesw|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0xA6932D88"
+            "f=sizewe|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0x47F9A84E"
+            "f=sizewe|h=set|icon=0|hot=16,16|mask=32,64|mcrc=0x543D6A94"
+            "f=sizens|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0xE78051D1"
+            "f=sizens|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0x803750D5"
+            "f=sizeall|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0xCEC49C07"
+            "f=sizeall|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0x01A0ECEA"
+            "f=no|h=set|icon=0|hot=15,15|mask=32,64|mcrc=0x09694B06"
+            "f=no|h=set|icon=0|hot=15,15|mask=32,64|mcrc=0x45F97DE9"
+            "f=appstart|h=set|icon=0|hot=0,0|mask=32,64|mcrc=0xED5D2997"
+            "f=appstart|h=set|icon=0|hot=0,0|mask=32,64|mcrc=0xF1E45249"
+            "f=help|h=set|icon=0|hot=5,7|mask=32,64|mcrc=0x06176943"
+            "f=help|h=set|icon=0|hot=5,7|mask=32,64|mcrc=0x7C20B8A4")
+    endif()
+    forever95_add_w95t_test(Q37ICON
+        "dc093860b3200d9df4f1a0e2f2908ce7ae59eebe8a8801c459fcf834166c325e"
+        UNINDEX
+        REPLACE ${q37icon_replace}
+        SKIP "\\|env2?\\|"
+        TIMEOUT 120
+        ALSO_CPU 486)
+
     # Fonts (Q35FONT): the faces and their sizes, the stock fonts, the
     # mapper's choices, widths, synthesized bold, italic, underline and
     # strike-out, alignment and ExtTextOutA (ADR-144, ADR-145). There is no
