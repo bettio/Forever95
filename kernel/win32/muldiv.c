@@ -46,11 +46,8 @@ int32_t muldiv(int32_t number, int32_t numerator, int32_t denominator)
     }
     product = (uint64_t) magnitude(number) * magnitude(numerator);
     quotient = divide(product + divisor / 2U, divisor);
-    /*
-     * A negative quotient may reach -2^31, which fits (PROVISIONAL: Q42SYS
-     * measured only a positive overflow; Q53GAME asks the negative one).
-     */
-    if (quotient > (negative ? 0x80000000U : 0x7FFFFFFFU)) {
+    /* -2^31 is refused too, though it would fit (Q53GAME, the fourth guest run). */
+    if (quotient > 0x7FFFFFFFU) {
         return -1;
     }
     return negative ? (int32_t) (0U - (uint32_t) quotient) : (int32_t) quotient;

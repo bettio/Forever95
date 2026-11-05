@@ -17,8 +17,8 @@ extern "C" {
  * @brief @p number times @p numerator over @p denominator, as MulDiv answers
  *
  * The product is kept in 64 bits and the quotient rounded half away from
- * zero. A zero denominator, or a quotient that does not fit in 32 bits,
- * answers -1.
+ * zero. A zero denominator, or a quotient whose magnitude passes
+ * 0x7FFFFFFF, -2^31 included, answers -1.
  */
 int32_t muldiv(int32_t number, int32_t numerator, int32_t denominator);
 

@@ -52,8 +52,13 @@ void test_muldiv(void)
     fclose(file);
     host_expect_u32("every case Q42SYS measured", cases, 14);
 
-    host_expect_u32("the most negative quotient fits", (uint32_t) muldiv(-2147483647 - 1, 1, 1),
-                    0x80000000U);
-    host_expect_u32("its opposite does not", (uint32_t) muldiv(-2147483647 - 1, 1, -1),
-                    0xFFFFFFFFU);
+    /*
+     * Q53GAME's answers (the fourth guest run, which cut that probe's other
+     * lines, so its trace is not in REF yet): -2^31 is refused, though it
+     * would fit, and so is its opposite.
+     */
+    host_expect_u32("the most negative quotient is refused",
+                    (uint32_t) muldiv(-2147483647 - 1, 1, 1), 0xFFFFFFFFU);
+    host_expect_u32("its opposite too", (uint32_t) muldiv(-2147483647 - 1, 1, -1), 0xFFFFFFFFU);
+    host_expect_u32("-0x7FFFFFFF fits", (uint32_t) muldiv(2147483647, -1, 1), 0x80000001U);
 }
