@@ -100,20 +100,34 @@ add_custom_command(
     VERBATIM)
 add_custom_target(gfx_font DEPENDS "${FOREVER95_FONT_INC}")
 
-# The system icons (a message box's) are the project's own pictures, drawn
-# as character art and converted at build time like the font.
+# The system's icons and cursors are the project's own pictures, drawn as
+# character art and converted at build time like the font.
 set(FOREVER95_ICONS_INC "${FOREVER95_GENERATED_DIR}/gfx_icons_system.inc")
+set(FOREVER95_ICON_NAMES application hand question exclamation asterisk winlogo)
+set(FOREVER95_CURSOR_NAMES
+    arrow ibeam wait cross up sizenwse sizenesw sizewe sizens sizeall no appstart help)
 set(FOREVER95_ICON_ART
-    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/hand.txt"
-    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/question.txt"
-    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/exclamation.txt"
-    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/asterisk.txt")
-# A local build draws Windows 95's own icons instead, from the assets
-# directory above.
-set(icon_source --art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/application16.txt"
+    "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo16.txt")
+foreach(name IN LISTS FOREVER95_ICON_NAMES)
+    list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}.txt")
+endforeach()
+foreach(name IN LISTS FOREVER95_CURSOR_NAMES)
+    list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/cursors/${name}.txt")
+endforeach()
+# A local build draws Windows 95's own icons and cursors instead, from the
+# assets directory above.
+set(icon_source --art "${CMAKE_SOURCE_DIR}/kernel/gfx")
 set(icon_inputs ${FOREVER95_ICON_ART})
 if(FOREVER95_WIN95_ASSETS)
-    foreach(file MANIFEST hand.ico question.ico exclamation.ico asterisk.ico)
+    set(win95_pictures MANIFEST)
+    foreach(name IN LISTS FOREVER95_ICON_NAMES)
+        list(APPEND win95_pictures "${name}.ico")
+    endforeach()
+    foreach(name IN LISTS FOREVER95_CURSOR_NAMES)
+        list(APPEND win95_pictures "cursors/${name}.cur")
+    endforeach()
+    foreach(file IN LISTS win95_pictures)
         if(NOT EXISTS "${FOREVER95_WIN95_ASSETS}/${file}")
             message(FATAL_ERROR "FOREVER95_WIN95_ASSETS: no ${file} in ${FOREVER95_WIN95_ASSETS}; "
                                 "run tools/win95-assets.sh <image> first")
@@ -121,7 +135,7 @@ if(FOREVER95_WIN95_ASSETS)
         list(APPEND icon_inputs "${FOREVER95_WIN95_ASSETS}/${file}")
     endforeach()
     list(APPEND icon_source --win95 "${FOREVER95_WIN95_ASSETS}")
-    message(STATUS "drawing Windows 95's icons from ${FOREVER95_WIN95_ASSETS}")
+    message(STATUS "drawing Windows 95's icons and cursors from ${FOREVER95_WIN95_ASSETS}")
 endif()
 add_custom_command(
     OUTPUT "${FOREVER95_ICONS_INC}"
@@ -130,7 +144,7 @@ add_custom_command(
             ${icon_source}
             --output "${FOREVER95_ICONS_INC}"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" ${icon_inputs}
-    COMMENT "Converting the system icons"
+    COMMENT "Converting the system icons and cursors"
     VERBATIM)
 add_custom_target(gfx_icons DEPENDS "${FOREVER95_ICONS_INC}")
 

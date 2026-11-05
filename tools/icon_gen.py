@@ -2,22 +2,29 @@
 # Copyright 2026 Davide Bettio <davide@uninstall.it>
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
-"""Converts the system icons into a C include the kernel draws from.
+"""Converts the system icons and cursors into a C include the kernel draws from.
 
-Each icon is 32x32. By default the pictures are the project's own, drawn as
-character art (one letter per pixel, '.' transparent). With --win95 DIR the
-pictures are read instead from the .ico files that win95-assets.sh extracted
-from a Windows 95 disk image, so that a local build can draw Windows 95's
-own pixels; those files are never part of the tree.
+By default the pictures are the project's own, drawn as character art: an
+icon is 32 (or, as NAME16.txt, 16) rows of as many letters, '.' where the
+screen shows through; a cursor's first line is "hot X Y" and its 32 rows say
+k black, w white, i inverted, '.' clear. With --win95 DIR the pictures are
+read instead from the .ico and .cur files win95-assets.sh extracted from a
+Windows 95 disk image, so that a local build draws Windows 95's own pixels;
+those files are never part of the tree.
 
-Each pixel becomes 0x01RRGGBB when opaque and 0 when transparent.
+Each picture becomes an AND mask (a bit plane, set where the screen shows
+through) and an XOR image: a colour a pixel for an icon, a bit plane for a
+cursor (gfx_icon_layout's layout, kernel/gfx/icon.h).
 """
 import argparse
 import struct
 import sys
 
-SIZE = 32
-ICONS = ("hand", "question", "exclamation", "asterisk")
+# In LoadIconA's order, IDI_APPLICATION (32512) first.
+ICONS = ("application", "hand", "question", "exclamation", "asterisk", "winlogo")
+# In LoadCursorA's order, without IDC_SIZE and IDC_ICON, which Windows 95 answers NULL for.
+CURSORS = ("arrow", "ibeam", "wait", "cross", "up", "sizenwse", "sizenesw", "sizewe", "sizens",
+           "sizeall", "no", "appstart", "help")
 
 # The character art's palette: Windows' 16 standard colours, as letters.
 PALETTE = {
@@ -26,79 +33,197 @@ PALETTE = {
     "B": 0x000080, "w": 0xFFFFFF, "c": 0x00FFFF, "C": 0x008080,
     "m": 0xFF00FF, "M": 0x800080, "n": 0x00FF00, "N": 0x008000,
 }
-OPAQUE = 0x01000000
 
 
-def from_art(path):
+class Picture:
+    def __init__(self, width, height, hot, mono, bits):
+        self.width = width
+        self.height = height
+        self.hot = hot
+        self.mono = mono
+        self.bits = bits
+        self.mask = [[1] * width for _ in range(height)]
+        self.xor = [[0] * width for _ in range(height)]
+
+
+def fail(message):
+    sys.exit(f"icon_gen: {message}")
+
+
+def icon_from_art(path, size):
     rows = [line.rstrip("\n") for line in open(path, encoding="ascii")]
-    if len(rows) != SIZE or any(len(row) != SIZE for row in rows):
-        sys.exit(f"{path}: an icon is {SIZE} rows of {SIZE} characters")
-    pixels = []
-    for row in rows:
-        for letter in row:
+    if len(rows) != size or any(len(row) != size for row in rows):
+        fail(f"{path}: an icon is {size} rows of {size} characters")
+    picture = Picture(size, size, (size // 2, size // 2), False, 4)
+    for y, row in enumerate(rows):
+        for x, letter in enumerate(row):
             if letter == ".":
-                pixels.append(0)
-            elif letter in PALETTE:
-                pixels.append(OPAQUE | PALETTE[letter])
-            else:
-                sys.exit(f"{path}: no colour for {letter!r}")
-    return pixels
+                continue
+            if letter not in PALETTE:
+                fail(f"{path}: no colour for {letter!r}")
+            picture.mask[y][x] = 0
+            picture.xor[y][x] = PALETTE[letter]
+    return picture
 
 
-def from_ico(path):
-    """Reads the 32x32 entry of an .ico: a DIB of XOR colours and an AND mask."""
-    data = open(path, "rb").read()
-    reserved, kind, count = struct.unpack_from("<HHH", data, 0)
-    if reserved != 0 or kind != 1:
-        sys.exit(f"{path}: not an icon file")
-    for index in range(count):
-        width, height, _, _, _, _, size, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * index)
-        if width == SIZE and height == SIZE:
-            return from_dib(path, data[offset:offset + size])
-    sys.exit(f"{path}: no {SIZE}x{SIZE} picture")
+def cursor_from_art(path):
+    lines = [line.rstrip("\n") for line in open(path, encoding="ascii")]
+    head = lines[0].split()
+    rows = lines[1:]
+    if len(head) != 3 or head[0] != "hot" or len(rows) != 32 or any(len(r) != 32 for r in rows):
+        fail(f"{path}: a cursor is 'hot X Y' and 32 rows of 32 characters")
+    picture = Picture(32, 32, (int(head[1]), int(head[2])), True, 1)
+    for y, row in enumerate(rows):
+        for x, letter in enumerate(row):
+            if letter not in ".kwi":
+                fail(f"{path}: {letter!r} is not one of . k w i")
+            picture.mask[y][x] = 1 if letter in ".i" else 0
+            picture.xor[y][x] = 1 if letter in "wi" else 0
+    return picture
 
 
-def from_dib(path, dib):
+def from_dib(path, dib, hot):
     header, width, height, planes, bits = struct.unpack_from("<IiiHH", dib, 0)
-    if width != SIZE or height != 2 * SIZE or planes != 1 or bits not in (1, 4, 8):
-        sys.exit(f"{path}: unsupported picture ({width}x{height}, {bits} bpp)")
+    height //= 2
+    if planes != 1 or bits not in (1, 4, 8):
+        fail(f"{path}: unsupported picture ({width}x{height}, {bits} bpp)")
     colours = struct.unpack_from("<I", dib, 32)[0] or (1 << bits)
     palette = [struct.unpack_from("<I", dib, header + 4 * i)[0] & 0xFFFFFF for i in range(colours)]
     xor_at = header + 4 * colours
-    xor_stride = ((SIZE * bits + 31) // 32) * 4
-    and_at = xor_at + xor_stride * SIZE
-    and_stride = ((SIZE + 31) // 32) * 4
-    pixels = []
-    for y in range(SIZE):
+    xor_stride = ((width * bits + 31) // 32) * 4
+    and_at = xor_at + xor_stride * height
+    and_stride = ((width + 31) // 32) * 4
+    picture = Picture(width, height, hot or (width // 2, height // 2), bits == 1, bits)
+    for y in range(height):
         # A DIB is stored bottom row first.
-        row = SIZE - 1 - y
-        for x in range(SIZE):
-            masked = dib[and_at + row * and_stride + x // 8] >> (7 - x % 8) & 1
+        row = height - 1 - y
+        for x in range(width):
+            picture.mask[y][x] = dib[and_at + row * and_stride + x // 8] >> (7 - x % 8) & 1
             bit = x * bits
             byte = dib[xor_at + row * xor_stride + bit // 8]
             index = byte >> (8 - bits - bit % 8) & ((1 << bits) - 1)
-            if masked:
-                # Windows 95's system icons use the mask only to show the screen through.
-                pixels.append(0)
-            else:
-                pixels.append(OPAQUE | palette[index])
-    return pixels
+            colour = palette[index] if index < len(palette) else 0
+            picture.xor[y][x] = (1 if colour == 0xFFFFFF else 0) if bits == 1 else colour
+    return picture
+
+
+def entries(path, data, kind):
+    reserved, found, count = struct.unpack_from("<HHH", data, 0)
+    if reserved != 0 or found != kind:
+        fail(f"{path}: not an {'icon' if kind == 1 else 'cursor'} file")
+    out = []
+    for index in range(count):
+        width, height, colours, _, planes, bits, size, offset = struct.unpack_from(
+            "<BBBBHHII", data, 6 + 16 * index)
+        out.append((width or 256, height or 256, colours, planes, bits, data[offset:offset + size]))
+    return out
+
+
+def best(found, size):
+    """Of the pictures of one size, the deepest of at most 8 bits a pixel, as a 24-bit screen
+    takes (Q37ICON)."""
+    sized = [entry for entry in found if entry[0] == size and entry[1] == size]
+    if not sized:
+        return None
+    return max(sized, key=lambda entry: struct.unpack_from("<H", entry[5], 14)[0])
+
+
+def icon_from_file(path, size):
+    data = open(path, "rb").read()
+    entry = best(entries(path, data, 1), size)
+    return from_dib(path, entry[5], None) if entry else None
+
+
+def cursor_from_file(path):
+    data = open(path, "rb").read()
+    found = entries(path, data, 2)
+    if not found:
+        fail(f"{path}: no picture")
+    # A .cur's entry keeps the hot spot where an .ico's keeps planes and bits.
+    _, _, _, hot_x, hot_y, dib = found[0]
+    return from_dib(path, dib, (hot_x, hot_y))
+
+
+def plane_bytes(picture, plane):
+    stride = (picture.width + 7) // 8
+    out = []
+    for y in range(picture.height):
+        for byte in range(stride):
+            value = 0
+            for bit in range(8):
+                x = byte * 8 + bit
+                if x < picture.width and plane[y][x]:
+                    value |= 0x80 >> bit
+            out.append(value)
+    while len(out) % 4:
+        out.append(0)
+    return out
+
+
+def emit_bytes(lines, name, values):
+    lines.append(f"static uint8_t {name}[] = {{")
+    for start in range(0, len(values), 12):
+        lines.append("    " + ", ".join(f"0x{v:02X}U" for v in values[start:start + 12]) + ",")
+    lines.append("};")
+
+
+def emit_picture(lines, name, picture):
+    emit_bytes(lines, f"{name}_mask", plane_bytes(picture, picture.mask))
+    if picture.mono:
+        emit_bytes(lines, f"{name}_xor", plane_bytes(picture, picture.xor))
+        color = "NULL"
+        mono_xor = f"{name}_xor"
+    else:
+        lines.append(f"static GfxColor {name}_color[] = {{")
+        flat = [value for row in picture.xor for value in row]
+        for start in range(0, len(flat), 8):
+            lines.append("    " + ", ".join(f"0x{v:06X}U" for v in flat[start:start + 8]) + ",")
+        lines.append("};")
+        color = f"{name}_color"
+        mono_xor = "NULL"
+    return (f"{{{picture.width}U, {picture.height}U, {picture.hot[0]}, {picture.hot[1]}, "
+            f"{'true' if picture.mono else 'false'}, {picture.bits}U, {name}_mask, {mono_xor}, {color}}}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--art", required=True, help="directory of the project's own pictures")
-    parser.add_argument("--win95", help="directory of Windows 95's extracted .ico files")
+    parser.add_argument("--win95", help="directory of Windows 95's extracted .ico and .cur files")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
-    lines = [f"/* Generated by tools/icon_gen.py from {'Windows 95' if args.win95 else 'the project'}'s pictures. */"]
+    origin = "Windows 95" if args.win95 else "the project"
+    lines = [f"/* Generated by tools/icon_gen.py from {origin}'s pictures. */"]
+    icons = []
     for name in ICONS:
-        pixels = from_ico(f"{args.win95}/{name}.ico") if args.win95 else from_art(f"{args.art}/{name}.txt")
-        lines.append(f"[GfxIcon{name.capitalize()}] = {{{{")
-        for start in range(0, len(pixels), 8):
-            lines.append("    " + ", ".join(f"0x{p:08X}U" for p in pixels[start:start + 8]) + ",")
-        lines.append("}},")
+        if args.win95:
+            large = icon_from_file(f"{args.win95}/{name}.ico", 32)
+            small = icon_from_file(f"{args.win95}/{name}.ico", 16)
+        else:
+            large = icon_from_art(f"{args.art}/icons/{name}.txt", 32)
+            try:
+                small = icon_from_art(f"{args.art}/icons/{name}16.txt", 16)
+            except FileNotFoundError:
+                small = None
+        if large is None:
+            fail(f"{name}: no 32x32 picture")
+        entry_large = emit_picture(lines, f"icon_{name}_32", large)
+        entry_small = emit_picture(lines, f"icon_{name}_16", small) if small else "{0}"
+        icons.append((name, entry_large, entry_small))
+    cursors = []
+    for name in CURSORS:
+        picture = (cursor_from_file(f"{args.win95}/cursors/{name}.cur") if args.win95
+                   else cursor_from_art(f"{args.art}/cursors/{name}.txt"))
+        cursors.append((name, emit_picture(lines, f"cursor_{name}", picture)))
+    lines.append("static const GfxIconImage system_icons[GfxIconCount][2] = {")
+    for name, large, small in icons:
+        lines.append(f"    {{{large},")
+        lines.append(f"     {small}}},")
+    lines.append("};")
+    lines.append("static const GfxIconImage system_cursors[GfxCursorCount] = {")
+    for name, entry in cursors:
+        lines.append(f"    {entry},")
+    lines.append("};")
     with open(args.output, "w", encoding="ascii") as out:
         out.write("\n".join(lines) + "\n")
 

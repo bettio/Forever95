@@ -259,11 +259,11 @@ void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int3
                      const GfxFace *face, const char *text, GfxColor color);
 
 /**
- * @brief Draw an icon with its top left at x, y, the screen showing through
- * its transparent pixels
+ * @brief Draw an icon at its size with its top left at x, y, as DrawIcon
+ * does: its mask ANDed onto the screen and its image XORed over it
  */
 void gui_paint_icon(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
-                    const GfxIcon *icon);
+                    const GfxIconImage *icon);
 
 /**
  * @brief Fill a rectangle, both it and the clip in screen coordinates

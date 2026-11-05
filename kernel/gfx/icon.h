@@ -17,53 +17,6 @@
 extern "C" {
 #endif
 
-#define GFX_ICON_SIZE 32U
-
-/* A pixel's colour is drawn only with this bit set; without it the screen shows through. */
-#define GFX_ICON_OPAQUE 0x01000000U
-
-typedef enum gfx_icon_id_t
-{
-    GfxIconHand,
-    GfxIconQuestion,
-    GfxIconExclamation,
-    GfxIconAsterisk,
-    GfxIconCount
-} gfx_icon_id_t;
-
-/* A system icon: 32 rows of 32 pixels, top row first, each 0x01RRGGBB or 0. */
-typedef struct GfxIcon
-{
-    uint32_t pixels[GFX_ICON_SIZE * GFX_ICON_SIZE];
-} GfxIcon;
-
-/**
- * @brief One of the system icons, as the build converted it
- *
- * The pictures are the project's own, or Windows 95's in a build made with
- * FOREVER95_WIN95_ASSETS.
- */
-const GfxIcon *gfx_icon_system(gfx_icon_id_t id);
-
-/**
- * @brief Whether a pixel of an icon is drawn, and in what colour
- *
- * @param icon The icon.
- * @param x Column, below GFX_ICON_SIZE.
- * @param y Row, below GFX_ICON_SIZE.
- * @param color_out The pixel's 0xRRGGBB when it is drawn.
- * @return Whether the pixel covers what is under it.
- */
-bool gfx_icon_pixel(const GfxIcon *icon, uint32_t x, uint32_t y, uint32_t *color_out);
-
-/**
- * @brief How long a row's run of one colour is from a column
- *
- * Drawing an icon one run at a time lets each run be clipped like a fill.
- * A transparent run is as long as the transparency lasts.
- */
-uint32_t gfx_icon_run(const GfxIcon *icon, uint32_t x, uint32_t y);
-
 /*
  * An icon's or a cursor's picture as Windows 95 keeps one (ADR-149): an AND
  * mask, one bit a pixel, set where the screen shows through, and an XOR
@@ -86,6 +39,59 @@ typedef struct GfxIconImage
     uint8_t *mono_xor;
     GfxColor *color;
 } GfxIconImage;
+
+/* The system's icons, in LoadIconA's order from IDI_APPLICATION (32512). */
+typedef enum gfx_icon_id_t
+{
+    GfxIconApplication,
+    GfxIconHand,
+    GfxIconQuestion,
+    GfxIconExclamation,
+    GfxIconAsterisk,
+    GfxIconWinLogo,
+    GfxIconCount
+} gfx_icon_id_t;
+
+/*
+ * The system's cursors, in LoadCursorA's order from IDC_ARROW (32512), less
+ * IDC_SIZE and IDC_ICON, which Windows 95 answers NULL for (Q37ICON system).
+ */
+typedef enum gfx_cursor_id_t
+{
+    GfxCursorArrow,
+    GfxCursorIBeam,
+    GfxCursorWait,
+    GfxCursorCross,
+    GfxCursorUp,
+    GfxCursorSizeNWSE,
+    GfxCursorSizeNESW,
+    GfxCursorSizeWE,
+    GfxCursorSizeNS,
+    GfxCursorSizeAll,
+    GfxCursorNo,
+    GfxCursorAppStarting,
+    GfxCursorHelp,
+    GfxCursorCount
+} gfx_cursor_id_t;
+
+/**
+ * @brief One of the system's icons, at 32 or 16 pixels, as the build
+ * converted it
+ *
+ * The pictures are the project's own, or Windows 95's in a build made with
+ * FOREVER95_WIN95_ASSETS, whose pictures are Q37ICON's system checksums
+ * exactly.
+ *
+ * @return NULL for an icon with no picture of that size
+ */
+const GfxIconImage *gfx_icon_system(gfx_icon_id_t id, uint32_t size);
+
+/**
+ * @brief One of the system's cursors, as the build converted it
+ *
+ * The project's own pictures keep Windows 95's hot spots.
+ */
+const GfxIconImage *gfx_cursor_system(gfx_cursor_id_t id);
 
 /* The widest and tallest picture kept (PROVISIONAL: nothing measured asks for more). */
 #define GFX_ICON_SIDE_MAX 256U

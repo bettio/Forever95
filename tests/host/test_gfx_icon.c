@@ -5,13 +5,14 @@
  */
 
 /*
- * The system icons as the build converted them, and how one is drawn: its
- * opaque pixels in their colours, the ground through the rest, and nothing
+ * The system's icons and cursors as the build converted them, and how one is
+ * drawn: its mask ANDed onto the ground, its image XORed over, and nothing
  * outside the clip.
  */
 
 #include "host_test.h"
 
+#include "cursor.h"
 #include "format.h"
 #include "gui_paint.h"
 #include "icon.h"
@@ -39,70 +40,85 @@ static void reset(void)
     }
 }
 
-static uint32_t count_opaque(const GfxIcon *icon)
+static uint32_t count_opaque(const GfxIconImage *icon)
 {
     uint32_t count = 0;
-    uint32_t color;
 
-    for (uint32_t y = 0; y < GFX_ICON_SIZE; y++) {
-        for (uint32_t x = 0; x < GFX_ICON_SIZE; x++) {
-            count += gfx_icon_pixel(icon, x, y, &color) ? 1 : 0;
+    for (uint32_t y = 0; y < icon->height; y++) {
+        for (uint32_t x = 0; x < icon->width; x++) {
+            count += gfx_icon_masked(icon, x, y) ? 0U : 1U;
         }
     }
 
     return count;
 }
 
-/* Every icon has a picture, with a transparent corner to show the box through. */
+/*
+ * Every system icon has a 32x32 picture, with a transparent corner to show the box through;
+ * the application's and the logo's have a 16x16 one too, as Windows 95's do.
+ */
 static void test_converted(void)
 {
-    uint32_t color;
     bool all = true;
 
     for (uint32_t id = 0; id < GfxIconCount; id++) {
-        const GfxIcon *icon = gfx_icon_system((gfx_icon_id_t) id);
+        const GfxIconImage *icon = gfx_icon_system((gfx_icon_id_t) id, 32);
         uint32_t opaque = icon != NULL ? count_opaque(icon) : 0;
 
-        all = all && icon != NULL && opaque > 100 && opaque < GFX_ICON_SIZE * GFX_ICON_SIZE &&
-              !gfx_icon_pixel(icon, 0, 0, &color);
+        all = all && icon != NULL && icon->width == 32 && icon->height == 32 && !icon->mono &&
+              opaque > 100 && opaque < 32U * 32U && gfx_icon_masked(icon, 0, 0);
     }
     host_expect("every icon has a picture and a transparent corner", all);
-    host_expect("past the last icon is none", gfx_icon_system(GfxIconCount) == NULL);
+    host_expect("past the last icon is none", gfx_icon_system(GfxIconCount, 32) == NULL);
+    host_expect("the application has a small picture",
+                gfx_icon_system(GfxIconApplication, 16) != NULL);
+    host_expect("the logo has a small picture", gfx_icon_system(GfxIconWinLogo, 16) != NULL);
+    host_expect("the hand has none", gfx_icon_system(GfxIconHand, 16) == NULL);
+    host_expect("no size but 32 and 16", gfx_icon_system(GfxIconHand, 24) == NULL);
 }
 
-/* Runs tile each row exactly, whatever the picture. */
-static void test_runs(void)
+/* Every cursor is a 32x32 monochrome picture with Windows 95's hot spot (Q37ICON system). */
+static void test_cursors(void)
 {
-    bool tiled = true;
+    static const int32_t hot[GfxCursorCount][2] = {
+        {0, 0},   {15, 16}, {16, 16}, {15, 16}, {15, 6}, {16, 16}, {16, 16},
+        {16, 16}, {15, 16}, {15, 16}, {15, 15}, {0, 0},  {5, 7},
+    };
+    bool all = true;
 
-    for (uint32_t id = 0; id < GfxIconCount; id++) {
-        const GfxIcon *icon = gfx_icon_system((gfx_icon_id_t) id);
+    for (uint32_t id = 0; id < GfxCursorCount; id++) {
+        const GfxIconImage *cursor = gfx_cursor_system((gfx_cursor_id_t) id);
 
-        for (uint32_t y = 0; y < GFX_ICON_SIZE; y++) {
-            uint32_t x = 0;
+        all = all && cursor != NULL && cursor->width == 32 && cursor->height == 32 &&
+              cursor->mono && cursor->hot_x == hot[id][0] && cursor->hot_y == hot[id][1];
+    }
+    host_expect("every cursor is 32x32, monochrome, with its hot spot", all);
+    host_expect("past the last cursor is none", gfx_cursor_system(GfxCursorCount) == NULL);
 
-            while (x < GFX_ICON_SIZE) {
-                uint32_t run = gfx_icon_run(icon, x, y);
-                uint32_t first = icon->pixels[y * GFX_ICON_SIZE + x];
+#if !FOREVER95_WIN95_ICONS
+    /* The project's arrow is the one the screen has drawn so far, pixel for pixel. */
+    const GfxIconImage *arrow = gfx_cursor_system(GfxCursorArrow);
+    const GfxCursorShape *shape = gfx_cursor_arrow();
+    bool same = true;
 
-                for (uint32_t step = 0; step < run; step++) {
-                    tiled = tiled && icon->pixels[y * GFX_ICON_SIZE + x + step] == first;
-                }
-                tiled = tiled && run > 0 &&
-                        (x + run == GFX_ICON_SIZE ||
-                         icon->pixels[y * GFX_ICON_SIZE + x + run] != first);
-                x += run;
-            }
-            tiled = tiled && x == GFX_ICON_SIZE;
+    for (uint32_t y = 0; y < 32; y++) {
+        for (uint32_t x = 0; x < 32; x++) {
+            char code = x < GFX_CURSOR_WIDTH && y < GFX_CURSOR_HEIGHT ? shape->rows[y][x] : '.';
+            bool masked = code != 'B' && code != 'W';
+            GfxColor color = code == 'W' ? GFX_RGB(255, 255, 255) : GFX_RGB(0, 0, 0);
+
+            same = same && gfx_icon_masked(arrow, x, y) == masked &&
+                   gfx_icon_xor(arrow, x, y) == color;
         }
     }
-    host_expect("runs tile every row", tiled);
+    host_expect("the arrow is the screen's arrow", same);
+#endif
 }
 
-/* What is drawn is the icon pixel for pixel, and the ground where it is transparent. */
+/* An icon is drawn as DrawIcon does: the ground ANDed with its mask, its image XORed over. */
 static void test_drawn(void)
 {
-    const GfxIcon *icon = gfx_icon_system(GfxIconExclamation);
+    const GfxIconImage *icon = gfx_icon_system(GfxIconExclamation, 32);
     GuiRegion clip;
     bool exact = true;
     bool outside = true;
@@ -113,18 +129,18 @@ static void test_drawn(void)
 
     for (uint32_t y = 0; y < HEIGHT; y++) {
         for (uint32_t x = 0; x < WIDTH; x++) {
-            bool inside =
-                x >= LEFT && x < LEFT + GFX_ICON_SIZE && y >= TOP && y < TOP + GFX_ICON_SIZE;
-            uint32_t color;
+            bool inside = x >= LEFT && x < LEFT + 32U && y >= TOP && y < TOP + 32U;
             GfxColor read = gfx_surface_read(&surface, x, y);
 
             if (!inside) {
                 outside = outside && read == GROUND;
-            } else if (gfx_icon_pixel(icon, x - LEFT, y - TOP, &color)) {
-                exact = exact && read == color;
-            } else {
-                exact = exact && read == GROUND;
+                continue;
             }
+
+            GfxColor image = gfx_icon_xor(icon, x - LEFT, y - TOP);
+            GfxColor under = gfx_icon_masked(icon, x - LEFT, y - TOP) ? GROUND : 0;
+
+            exact = exact && read == (under ^ image);
         }
     }
     host_expect("the icon is drawn pixel for pixel", exact);
@@ -728,7 +744,7 @@ static void test_stretch_span(void)
 void test_gfx_icon(void)
 {
     test_converted();
-    test_runs();
+    test_cursors();
     test_drawn();
     test_stretch_span();
 

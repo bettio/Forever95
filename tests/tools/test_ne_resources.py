@@ -4,10 +4,11 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """The Windows 95 assets path, without Windows 95.
 
-Builds a small NE executable around one of the project's own icons, as a
-16-colour DIB with its mask, in a group beside a picture of another size
-and another group, then extracts the group with ne_resources.py and reads
-the result back with icon_gen.py: every pixel must come back as the
+Builds a small NE executable around the project's own pictures: an icon as
+a 16-colour DIB with its mask, in a group beside its 16x16 picture and in
+another group alone, and the arrow cursor in a group cursor with its hot
+spot. Then extracts the groups with ne_resources.py and reads the results
+back with icon_gen.py: every pixel, and the hot spot, must come back as the
 character art says. A file that is not NE, and a group that is not there,
 must be refused.
 
@@ -29,22 +30,36 @@ def load(directory, name):
     return module
 
 
-def dib_of(gen, pixels):
-    """A 32x32 4-bpp DIB with an AND mask, bottom row first, from icon_gen's pixels."""
-    palette = sorted(set(gen.PALETTE.values()))
-    header = struct.pack("<IiiHHIIiiII", 40, 32, 64, 1, 4, 0, 0, 0, 0, 16, 0)
-    colours = b"".join(struct.pack("<I", palette[i] if i < len(palette) else 0) for i in range(16))
+def dib_of(gen, picture):
+    """A DIB with an AND mask, bottom row first: 4 bits a pixel for an icon, 1 for a cursor."""
+    size = picture.width
+    if picture.mono:
+        bits, palette = 1, [0x000000, 0xFFFFFF]
+    else:
+        bits, palette = 4, sorted(set(gen.PALETTE.values()))
+    count = len(palette) if bits == 1 else 16
+    header = struct.pack("<IiiHHIIiiII", 40, size, 2 * size, 1, bits, 0, 0, 0, 0, count, 0)
+    colours = b"".join(struct.pack("<I", palette[i] if i < len(palette) else 0) for i in range(count))
     xor = bytearray()
     mask = bytearray()
-    for y in reversed(range(32)):
-        row = [pixels[y * 32 + x] for x in range(32)]
-        for x in range(0, 32, 2):
-            pair = [palette.index(p & 0xFFFFFF) if p else 0 for p in row[x:x + 2]]
-            xor.append(pair[0] << 4 | pair[1])
-        bits = 0
-        for x in range(32):
-            bits = bits << 1 | (0 if row[x] else 1)
-        mask += struct.pack(">I", bits)
+    for y in reversed(range(size)):
+        if bits == 4:
+            for x in range(0, size, 2):
+                pair = [palette.index(picture.xor[y][x + i]) for i in range(2)]
+                xor.append(pair[0] << 4 | pair[1])
+        else:
+            value = 0
+            for x in range(size):
+                value = value << 1 | picture.xor[y][x]
+            xor += value.to_bytes(size // 8, "big")
+        while len(xor) % 4:
+            xor.append(0)
+        value = 0
+        for x in range(size):
+            value = value << 1 | picture.mask[y][x]
+        mask += value.to_bytes(size // 8, "big")
+        while len(mask) % 4:
+            mask.append(0)
     return header + colours + bytes(xor) + bytes(mask)
 
 
@@ -83,19 +98,29 @@ def group_of(entries):
     return out
 
 
+def same(a, b):
+    return (a is not None and b is not None and a.width == b.width and a.mask == b.mask and
+            a.xor == b.xor and a.hot == b.hot)
+
+
 def main():
     tools, art = sys.argv[1], sys.argv[2]
     ne = load(tools, "ne_resources")
     gen = load(tools, "icon_gen")
     failures = []
 
-    pixels = gen.from_art(os.path.join(art, "exclamation.txt"))
-    dib = dib_of(gen, pixels)
-    small = b"\x01" * 100
+    large = gen.icon_from_art(os.path.join(art, "icons", "application.txt"), 32)
+    small = gen.icon_from_art(os.path.join(art, "icons", "application16.txt"), 16)
+    arrow = gen.cursor_from_art(os.path.join(art, "cursors", "arrow.txt"))
+    large_dib, small_dib, arrow_dib = dib_of(gen, large), dib_of(gen, small), dib_of(gen, arrow)
     image = ne_of([
-        (ne.RT_ICON, [(1, small), (2, dib)]),
-        (ne.RT_GROUP_ICON, [(5, group_of([(32, 2, 1, len(dib), 1)])),
-                            (7, group_of([(16, 16, 4, len(small), 1), (32, 16, 4, len(dib), 2)]))]),
+        (ne.RT_ICON, [(1, small_dib), (2, large_dib)]),
+        (ne.RT_GROUP_ICON, [(5, group_of([(32, 16, 4, len(large_dib), 2)])),
+                            (7, group_of([(16, 16, 4, len(small_dib), 1),
+                                          (32, 16, 4, len(large_dib), 2)]))]),
+        (ne.RT_CURSOR, [(3, struct.pack("<HH", *arrow.hot) + arrow_dib)]),
+        (ne.RT_GROUP_CURSOR, [(9, struct.pack("<HHHHHHHIH", 0, 2, 1, 32, 64, 1, 1,
+                                              4 + len(arrow_dib), 3))]),
     ])
 
     found = ne.resources(image)
@@ -103,11 +128,23 @@ def main():
         path = os.path.join(scratch, "x.ico")
         with open(path, "wb") as out:
             out.write(ne.icon_file(found, 7))
-        if gen.from_ico(path) != pixels:
+        if not same(gen.icon_from_file(path, 32), large):
             failures.append("the 32x32 16-colour picture does not come back pixel for pixel")
+        with open(path, "wb") as out:
+            out.write(ne.icons_file(found, 7))
+        if not same(gen.icon_from_file(path, 32), large):
+            failures.append("the group's 32x32 picture does not come back pixel for pixel")
+        if not same(gen.icon_from_file(path, 16), small):
+            failures.append("the group's 16x16 picture does not come back pixel for pixel")
+        cursor = os.path.join(scratch, "x.cur")
+        with open(cursor, "wb") as out:
+            out.write(ne.cursor_file(found, 9))
+        if not same(gen.cursor_from_file(cursor), arrow):
+            failures.append("the cursor does not come back pixel for pixel with its hot spot")
 
     for name, attempt in (("a file that is not NE", lambda: ne.resources(b"MZ" + b"\0" * 0x80)),
-                          ("a missing group", lambda: ne.icon_file(found, 9))):
+                          ("a missing group", lambda: ne.icon_file(found, 9)),
+                          ("a missing cursor group", lambda: ne.cursor_file(found, 7))):
         try:
             attempt()
             failures.append(f"{name} was accepted")

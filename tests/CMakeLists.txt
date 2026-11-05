@@ -254,11 +254,17 @@ if(FOREVER95_HOST_CC)
     if(FOREVER95_WIN95_FONTS)
         set(host_font_define "-DFOREVER95_WIN95_FONTS=1")
     endif()
+    # And whose icons and cursors.
+    set(host_icon_define "-DFOREVER95_WIN95_ICONS=0")
+    if(FOREVER95_WIN95_ASSETS)
+        set(host_icon_define "-DFOREVER95_WIN95_ICONS=1")
+    endif()
 
     add_custom_command(
         OUTPUT "${host_test_binary}"
         COMMAND "${FOREVER95_HOST_CC}" -std=c11 -Wall -Wextra -g
                 "${host_font_define}"
+                "${host_icon_define}"
                 "-DFOREVER95_FIXTURE_DIR=${CMAKE_SOURCE_DIR}/tests/fixtures"
                 "-DFOREVER95_W95T_RESULTS=${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/AUTO"
                 "-DFOREVER95_LOCAL_DIR=${CMAKE_SOURCE_DIR}/local"
@@ -7512,11 +7518,11 @@ else()
 endif()
 
 # The Windows 95 assets path (tools/win95-assets.sh, FOREVER95_WIN95_ASSETS),
-# held without Windows 95: an NE file of my own carrying one of the project's
-# icons is extracted and read back pixel for pixel.
+# held without Windows 95: an NE file of my own carrying the project's icons
+# and a cursor is extracted and read back pixel for pixel.
 add_test(NAME tools.ne_resources
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_ne_resources.py"
-            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/kernel/gfx")
 set_tests_properties(tools.ne_resources PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "ne_resources: PASS")
@@ -7531,13 +7537,13 @@ set_tests_properties(tools.font_table PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "font_table: PASS")
 
-# Where Windows 95's icons were extracted on this machine, they are checked
-# against their manifest and read as the build will read them.
+# Where Windows 95's icons and cursors were extracted on this machine, they
+# are checked against their manifest and read as the build will read them.
 if(FOREVER95_WIN95_ASSETS)
     add_test(NAME tools.win95_assets
         COMMAND sh -c "cd \"$0\" && sha256sum --quiet -c MANIFEST && \"$1\" -I \"$2\" --art \"$3\" --win95 . --output /dev/null && echo win95_assets: PASS"
                 "${FOREVER95_WIN95_ASSETS}" "${Python3_EXECUTABLE}"
-                "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+                "${CMAKE_SOURCE_DIR}/tools/icon_gen.py" "${CMAKE_SOURCE_DIR}/kernel/gfx")
     set_tests_properties(tools.win95_assets PROPERTIES
         LABELS "host;local"
         PASS_REGULAR_EXPRESSION "win95_assets: PASS")

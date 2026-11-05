@@ -10,37 +10,6 @@
 
 #include "draw.h"
 
-/* The build converts the pictures, so the kernel never reads an icon file (as font.c's font). */
-static const GfxIcon system_icons[GfxIconCount] = {
-#include "gfx_icons_system.inc"
-};
-
-const GfxIcon *gfx_icon_system(gfx_icon_id_t id)
-{
-    return id < GfxIconCount ? &system_icons[id] : NULL;
-}
-
-bool gfx_icon_pixel(const GfxIcon *icon, uint32_t x, uint32_t y, uint32_t *color_out)
-{
-    uint32_t pixel = icon->pixels[y * GFX_ICON_SIZE + x];
-
-    *color_out = pixel & 0x00FFFFFFU;
-
-    return (pixel & GFX_ICON_OPAQUE) != 0;
-}
-
-uint32_t gfx_icon_run(const GfxIcon *icon, uint32_t x, uint32_t y)
-{
-    const uint32_t *row = &icon->pixels[y * GFX_ICON_SIZE];
-    uint32_t end = x + 1;
-
-    while (end < GFX_ICON_SIZE && row[end] == row[x]) {
-        end++;
-    }
-
-    return end - x;
-}
-
 #define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
 #define BLACK GFX_RGB(0x00, 0x00, 0x00)
 
@@ -55,6 +24,28 @@ uint32_t gfx_icon_run(const GfxIcon *icon, uint32_t x, uint32_t y)
 /* A row of a DIB, as wide as GFX_ICON_SIDE_MAX pixels of 32 bits. */
 static uint8_t row_bytes[GFX_ICON_SIDE_MAX * 4U];
 static GfxColor table[GFX_DIB_TABLE_MAX];
+
+/*
+ * The build converts the pictures, so the kernel never reads an icon file
+ * (as font.c's font). They are never written; the tables only point at them.
+ */
+#include "gfx_icons_system.inc"
+
+const GfxIconImage *gfx_icon_system(gfx_icon_id_t id, uint32_t size)
+{
+    if (id >= GfxIconCount || (size != 32U && size != 16U)) {
+        return NULL;
+    }
+
+    const GfxIconImage *image = &system_icons[id][size == 32U ? 0 : 1];
+
+    return image->width != 0 ? image : NULL;
+}
+
+const GfxIconImage *gfx_cursor_system(gfx_cursor_id_t id)
+{
+    return id < GfxCursorCount ? &system_cursors[id] : NULL;
+}
 
 uint32_t gfx_icon_plane_stride(uint32_t width)
 {

@@ -11,9 +11,9 @@
 # IMAGE is a raw hard disk image with a FAT partition at sector 63, as the
 # W95T guest's. It is only read. OUTDIR (default local/win95) must be a
 # directory git ignores: the pictures and fonts are Microsoft's and never
-# leave this machine. It receives USER.EXE, one .ico per system icon and
-# MANIFEST, the SHA-256 of each, and fonts/: the raster font files Windows 95
-# loads and their own MANIFEST.
+# leave this machine. It receives USER.EXE, one .ico per system icon, one
+# .cur per system cursor in cursors/, and MANIFEST, the SHA-256 of each; and
+# fonts/: the raster font files Windows 95 loads and their own MANIFEST.
 set -eu
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -40,14 +40,31 @@ mkdir -p "$out"
 
 MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/USER.EXE "$out/USER.EXE"
 
-# USER.EXE's group icons, by the number Windows 95 gives each.
-for pair in exclamation:101 question:102 hand:103 asterisk:104; do
+# USER.EXE's group icons and group cursors, by the number Windows 95 gives
+# each: they are the pictures LoadIconA and LoadCursorA answer with (Q37ICON
+# system, every checksum). The application's and the logo's carry a 16x16
+# picture too.
+icons="application:100 exclamation:101 question:102 hand:103 asterisk:104 winlogo:105"
+for pair in $icons; do
     name=${pair%%:*}
     group=${pair#*:}
-    python3 -I "$root/tools/ne_resources.py" icon "$out/USER.EXE" "$group" "$out/$name.ico"
+    python3 -I "$root/tools/ne_resources.py" icons "$out/USER.EXE" "$group" "$out/$name.ico"
+done
+cursors="arrow:100 ibeam:101 wait:102 cross:103 up:104 sizenwse:105 sizenesw:106 sizewe:107"
+cursors="$cursors sizens:108 sizeall:109 no:110 appstart:111 help:112"
+mkdir -p "$out/cursors"
+for pair in $cursors; do
+    name=${pair%%:*}
+    group=${pair#*:}
+    python3 -I "$root/tools/ne_resources.py" cursor "$out/USER.EXE" "$group" "$out/cursors/$name.cur"
 done
 
-(cd "$out" && sha256sum USER.EXE hand.ico question.ico exclamation.ico asterisk.ico) >"$out/MANIFEST"
+(
+    cd "$out"
+    sha256sum USER.EXE
+    for pair in $icons; do sha256sum "${pair%%:*}.ico"; done
+    for pair in $cursors; do sha256sum "cursors/${pair%%:*}.cur"; done
+) >"$out/MANIFEST"
 
 # The raster fonts, as tools/font_table.py lists them in the order Windows 95
 # loads them; the build converts them and draws text in them (ADR-144).

@@ -111,7 +111,7 @@ typedef struct MessageBoxState
     /* A box with only OK numbers it IDCANCEL, and answers IDOK for it (Q21MBOX, mb_ok). */
     bool lone_ok;
     /* The icon drawn, or NULL for none. */
-    const GfxIcon *icon;
+    const GfxIconImage *icon;
     bool done;
     uint32_t answer;
     /* The text, which its control breaks into lines as DrawTextA does. */
@@ -185,17 +185,17 @@ static void buttons_of(MessageBoxState *state, uint32_t type)
 }
 
 /* The picture an MB_ICON* asks for; a kind Windows 95 has none for draws none. */
-static const GfxIcon *icon_of(uint32_t type)
+static const GfxIconImage *icon_of(uint32_t type)
 {
     switch (type & MB_ICONMASK) {
     case MB_ICONHAND:
-        return gfx_icon_system(GfxIconHand);
+        return gfx_icon_system(GfxIconHand, 32);
     case MB_ICONQUESTION:
-        return gfx_icon_system(GfxIconQuestion);
+        return gfx_icon_system(GfxIconQuestion, 32);
     case MB_ICONEXCLAMATION:
-        return gfx_icon_system(GfxIconExclamation);
+        return gfx_icon_system(GfxIconExclamation, 32);
     case MB_ICONASTERISK:
-        return gfx_icon_system(GfxIconAsterisk);
+        return gfx_icon_system(GfxIconAsterisk, 32);
     default:
         return NULL;
     }
