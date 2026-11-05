@@ -50,6 +50,7 @@ extern "C" {
 #define GUI_MF_SEPARATOR 0x0800U
 /* An item selected in an open menu; a template's MF_END has the same value and is never kept. */
 #define GUI_MF_HILITE 0x0080U
+#define GUI_MF_OWNERDRAW 0x0100U
 #define GUI_MF_DEFAULT 0x1000U
 #define GUI_MF_SYSMENU 0x2000U
 #define GUI_MF_MOUSESELECT 0x8000U
@@ -66,6 +67,15 @@ typedef struct GuiMenuItem
     uint16_t id;
     /* The menu a popup item opens, or 0. */
     uint32_t submenu;
+    /*
+     * An owner-drawn item's value, which its owner draws it by, and the size
+     * the owner gave it; a bar's item is asked once, a popup's each time it
+     * opens.
+     */
+    uint32_t data;
+    uint16_t drawn_width;
+    uint16_t drawn_height;
+    bool measured;
     char text[GUI_MENU_TEXT_SIZE];
 } GuiMenuItem;
 
@@ -127,11 +137,12 @@ bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t 
  *
  * A command, a separator (GUI_MF_SEPARATOR), or with GUI_MF_POPUP an item
  * that opens the existing menu @p submenu, which it then owns as a
- * template's popup items do. The text is cut to fit.
+ * template's popup items do. The text is cut to fit; an owner-drawn item
+ * (GUI_MF_OWNERDRAW) keeps @p data instead.
  * @return false when either handle names no menu or the menu is full
  */
 bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32_t flags,
-                     uint16_t id, uint32_t submenu, const char *text);
+                     uint16_t id, uint32_t submenu, const char *text, uint32_t data);
 
 /**
  * @brief Take the item at @p place out of its menu
@@ -148,7 +159,7 @@ void gui_menu_take_out(GuiMenus *menus, GuiMenuPlace place, bool destroy);
  * @return false when GUI_MF_POPUP names no menu
  */
 bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16_t id,
-                     uint32_t submenu, const char *text);
+                     uint32_t submenu, const char *text, uint32_t data);
 
 /**
  * @brief Make the item at @p place the only GUI_MF_DEFAULT one of its menu
@@ -298,6 +309,16 @@ bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, 
 #define GUI_MENU_POPUP_ACCEL_GAP 8
 #define GUI_MENU_POPUP_TEXT_RIGHT 21
 #define GUI_MENU_POPUP_ACCEL_RIGHT 19
+
+/**
+ * @brief Whether an item is drawn by its owner (GUI_MF_OWNERDRAW)
+ *
+ * Such an item is as wide as its owner said and twice the menu font's
+ * average character more, and in a popup as high as its owner said; in a
+ * bar it is as high as any (Q39ODRAW: 80 asked, 92 drawn, the bar's 18 high
+ * whatever was asked).
+ */
+bool gui_menu_owner_drawn(const GuiMenuItem *item);
 
 /* What gui_menu_bar_hit and gui_menu_popup_hit answer for a point on no item. */
 #define GUI_MENU_NO_POSITION 0xFFFFFFFFU

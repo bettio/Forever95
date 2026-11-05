@@ -283,6 +283,34 @@ int32_t user32_compare_items(const GuiCall *call, uint32_t owner, const COMPAREI
 void user32_delete_item(const GuiCall *call, uint32_t owner, const DELETEITEMSTRUCT *item);
 
 /**
+ * @brief Ask the owner the size of a menu's owner-drawn items, every one or
+ *        (without @p again) only those never asked
+ */
+void user32_menu_measure(const GuiCall *call, uint32_t owner, uint32_t handle, bool again);
+
+/* An owner-drawn menu item to draw: where, in which DC's coordinates, and how. */
+typedef struct User32MenuDraw
+{
+    uint32_t owner;
+    uint32_t menu;
+    uint32_t position;
+    /* The window the DC draws on, its (0, 0) on the screen, and what it may draw. */
+    uint32_t hwnd;
+    POINT origin;
+    RECT clip;
+    /* The item's rectangle, on the screen. */
+    RECT rect;
+    uint32_t action;
+    bool selected;
+} User32MenuDraw;
+
+/**
+ * @brief WM_DRAWITEM to an owner-drawn menu item's owner, with a DC made for
+ *        the caller on the window the item shows on; nothing for any other item
+ */
+void user32_draw_menu_item(const GuiCall *call, const User32MenuDraw *draw);
+
+/**
  * @brief Wake the thread if it waits in GetMessageA, so it looks again
  */
 void user32_queue_changed(uint32_t tid);
@@ -1091,10 +1119,10 @@ void user32_hide_dropped(const GuiCall *call, uint32_t hwnd);
 RECT user32_menu_bar_rect(const GuiWindow *window);
 
 /**
- * @brief Draw a window's menu bar again, as it is highlighted now, telling
- *        the window nothing
+ * @brief Draw again the menu bar items the highlight moved from and to, as
+ *        they are highlighted now
  */
-void user32_paint_menu_bar(uint32_t hwnd);
+void user32_paint_menu_bar(const GuiCall *call, uint32_t hwnd, uint32_t left, uint32_t reached);
 
 /**
  * @brief Draw one of a window's scroll bars again, as it is now, telling the

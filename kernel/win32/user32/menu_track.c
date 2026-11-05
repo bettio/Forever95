@@ -121,6 +121,8 @@ typedef struct MenuLoop
     bool chosen_system;
     /* A press ended the loop and its release, queued behind it, is the loop's too. */
     bool drop_release;
+    /* The open popup's owner-drawn items are still to be drawn whole by its owner. */
+    bool items_owed;
 } MenuLoop;
 
 /* The command chosen reaches the owner as a posted WM_COMMAND, after the loop (Q20MENU). */
@@ -251,8 +253,13 @@ static void highlight_bar(const MenuLoop *loop, uint32_t position)
         return;
     }
 
+    uint32_t before =
+        window->menu_highlight != 0 ? window->menu_highlight - 1 : GUI_MENU_NO_POSITION;
+
     window->menu_highlight = position != GUI_MENU_NO_POSITION ? position + 1 : 0;
-    user32_paint_menu_bar(loop->owner);
+    if (before != position) {
+        user32_paint_menu_bar(loop->call, loop->owner, before, position);
+    }
 }
 
 bool user32_menu_track_init(PhysAllocator *allocator)
@@ -298,7 +305,8 @@ static void keep_pixels(RECT rect, bool restore)
     user32_draw_end();
 }
 
-static void draw_popup(const MenuLoop *loop)
+/* The open popup, or the part of it @p area covers, drawn as it is. */
+static void draw_popup_area(const MenuLoop *loop, RECT area)
 {
     GfxSurface *surface = user32_surface();
     const GuiWindow *window = user32_window(loop->popup_window);
@@ -309,10 +317,89 @@ static void draw_popup(const MenuLoop *loop)
         return;
     }
 
-    user32_visible(window, window->window, &visible);
+    user32_visible(window, area, &visible);
     user32_draw_begin(&visible);
     gui_paint_menu_popup(surface, &visible, loop->popup_rect, menu, loop->selected);
     user32_draw_end();
+}
+
+static void draw_popup(const MenuLoop *loop)
+{
+    draw_popup_area(loop, loop->popup_rect);
+}
+
+/*
+ * A popup's owner-drawn item drawn by the loop's owner, in a DC whose (0, 0)
+ * is inside the popup's frame (Q39ODRAW menu_popup: rc=0,0,92,20).
+ */
+static void draw_popup_item(const MenuLoop *loop, uint32_t position, uint32_t action)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+    RECT inner = {loop->popup_rect.left + GUI_MENU_POPUP_BORDER,
+                  loop->popup_rect.top + GUI_MENU_POPUP_BORDER,
+                  loop->popup_rect.right - GUI_MENU_POPUP_BORDER,
+                  loop->popup_rect.bottom - GUI_MENU_POPUP_BORDER};
+
+    if (menu == NULL || position >= menu->count) {
+        return;
+    }
+
+    User32MenuDraw draw = {
+        .owner = loop->owner,
+        .menu = loop->popup,
+        .position = position,
+        .hwnd = loop->popup_window,
+        .origin = {inner.left, inner.top},
+        .clip = inner,
+        .rect = gui_menu_popup_item(menu, loop->popup_rect, position),
+        .action = action,
+        .selected = position == loop->selected,
+    };
+
+    user32_draw_menu_item(loop->call, &draw);
+}
+
+/*
+ * An item drawn again as its selection changed: only it, so that its
+ * owner-drawn neighbours keep what their owner drew, and an owner-drawn one
+ * by its owner (Q39ODRAW menu_popup: ODA_SELECT for the item left, then for
+ * the item reached).
+ */
+static void redraw_popup_item(const MenuLoop *loop, uint32_t position)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+    if (menu == NULL || position >= menu->count) {
+        return;
+    }
+    if (gui_menu_owner_drawn(&menu->items[position])) {
+        draw_popup_item(loop, position, ODA_SELECT);
+        return;
+    }
+    draw_popup_area(loop, gui_menu_popup_item(menu, loop->popup_rect, position));
+}
+
+/*
+ * The open popup's owner-drawn items drawn whole by its owner, once the
+ * loop has nothing queued to take: Windows 95 paints a popup as any window,
+ * after the input queued for it (Q39ODRAW menu_popup: Down, Down and Enter
+ * queued, no ODA_DRAWENTIRE at all).
+ */
+static void draw_owed_items(MenuLoop *loop)
+{
+    if (!loop->items_owed) {
+        return;
+    }
+
+    loop->items_owed = false;
+    for (uint32_t position = 0;; position++) {
+        const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+        if (menu == NULL || position >= menu->count) {
+            return;
+        }
+        draw_popup_item(loop, position, ODA_DRAWENTIRE);
+    }
 }
 
 /*
@@ -338,12 +425,19 @@ static GuiWindow *popup_window(const GuiCall *call)
     return window;
 }
 
-/* A popup's window: on top of everything, the process's, and no thread's. */
+/*
+ * A popup's window: on top of everything, the process's, and no thread's. Its
+ * owner-drawn items are measured first, each time it opens (PROVISIONAL:
+ * Q39ODRAW opened its popup once).
+ */
 static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uint32_t align)
 {
-    const GuiMenu *menu = gui_menu_find(menus(), popup);
     int32_t width;
     int32_t height;
+
+    user32_menu_measure(loop->call, loop->owner, popup, true);
+
+    const GuiMenu *menu = gui_menu_find(menus(), popup);
 
     if (menu == NULL) {
         return false;
@@ -391,6 +485,9 @@ static bool open_popup(MenuLoop *loop, uint32_t popup, int32_t x, int32_t y, uin
         keep_pixels(rect, false);
     }
     draw_popup(loop);
+    for (uint32_t position = 0; position < menu->count; position++) {
+        loop->items_owed = loop->items_owed || gui_menu_owner_drawn(&menu->items[position]);
+    }
 
     return true;
 }
@@ -417,6 +514,7 @@ static void close_popup(MenuLoop *loop)
     loop->popup = 0;
     loop->popup_window = 0;
     loop->selected = GUI_MENU_NO_POSITION;
+    loop->items_owed = false;
 }
 
 static const GuiMenuItem *popup_item(const MenuLoop *loop, uint32_t position)
@@ -440,13 +538,15 @@ static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
         return;
     }
 
+    uint32_t before = loop->selected;
+    uint32_t state = item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_CHECKED |
+                                    GUI_MF_POPUP | GUI_MF_OWNERDRAW);
+    uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? position : item->id;
+
     loop->selected = position;
     mark_hilite(loop->popup, position);
-    draw_popup(loop);
-
-    uint32_t state =
-        item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_CHECKED | GUI_MF_POPUP);
-    uint32_t which = (item->flags & GUI_MF_POPUP) != 0 ? position : item->id;
+    redraw_popup_item(loop, before);
+    redraw_popup_item(loop, position);
 
     state |= GUI_MF_HILITE | (by_mouse ? GUI_MF_MOUSESELECT : 0) |
              (loop->system_open ? GUI_MF_SYSMENU : 0);
@@ -476,7 +576,8 @@ static void select_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
         return;
     }
 
-    uint32_t state = bar->items[position].flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP);
+    uint32_t state = bar->items[position].flags &
+                     (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP | GUI_MF_OWNERDRAW);
 
     loop->bar_item = position;
     highlight_bar(loop, position);
@@ -561,6 +662,16 @@ static menu_outcome_t choose(MenuLoop *loop)
 
     loop->chosen = item->id;
     loop->chosen_system = loop->system_open;
+
+    /*
+     * The item chosen is drawn as no longer selected before the loop ends
+     * (Q39ODRAW menu_popup: Enter's ODA_SELECT, then WM_CAPTURECHANGED).
+     */
+    uint32_t before = loop->selected;
+
+    loop->selected = GUI_MENU_NO_POSITION;
+    mark_hilite(loop->popup, GUI_MENU_NO_POSITION);
+    redraw_popup_item(loop, before);
 
     return MenuChosen;
 }
@@ -1010,6 +1121,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                  * before its menu opened).
                  */
                 user32_update_family(loop->call, loop->owner);
+                draw_owed_items(loop);
                 told_idle = true;
                 user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU,
                             popup_named ? loop->popup_window : 0, NULL);

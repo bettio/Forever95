@@ -30,7 +30,7 @@
 #define MIIM_DATA 0x0020U
 
 /* The item flags MENUITEMINFO's fType and fState each describe. */
-#define MENU_TYPE_FLAGS (GUI_MF_SEPARATOR | 0x0200U | 0x4000U | 0x0060U)
+#define MENU_TYPE_FLAGS (GUI_MF_SEPARATOR | GUI_MF_OWNERDRAW | 0x0200U | 0x4000U | 0x0060U)
 #define MENU_STATE_FLAGS (GUI_MF_ENABLE_MASK | GUI_MF_CHECKED | GUI_MF_HILITE | GUI_MF_DEFAULT)
 
 static uint32_t make(void)
@@ -69,7 +69,10 @@ BOOL WINAPI u32_IsMenu(DWORD hMenu)
     return menu;
 }
 
-/* An item's new text: a string, or nothing for a separator, a bitmap or owner draw. */
+/*
+ * An item's new text: a string, or nothing for a separator, a bitmap or owner
+ * draw, whose lpNewItem is the item's value instead.
+ */
 static bool item_text(uint32_t flags, const char *lpNewItem, char *text, uint32_t text_size)
 {
     text[0] = '\0';
@@ -128,7 +131,8 @@ static BOOL insert(DWORD hMenu, DWORD uPosition, DWORD uFlags, DWORD uIDNewItem,
     if (gui_menu_find(menus, hMenu) != NULL) {
         insert_place(menus, hMenu, uPosition, uFlags, &menu, &position);
         inserted = gui_menu_insert(menus, menu, position, item_flags(uFlags),
-                                   popup ? 0 : (uint16_t) uIDNewItem, popup ? uIDNewItem : 0, text)
+                                   popup ? 0 : (uint16_t) uIDNewItem, popup ? uIDNewItem : 0, text,
+                                   (uint32_t) (uintptr_t) lpNewItem)
                        ? TRUE
                        : FALSE;
     }
@@ -168,7 +172,7 @@ BOOL WINAPI u32_ModifyMenuA(DWORD hMnu, DWORD uPosition, DWORD uFlags, DWORD uID
 
     if (gui_menu_locate(menus, hMnu, uPosition, (uFlags & GUI_MF_BYPOSITION) != 0, &place) &&
         gui_menu_modify(menus, place, item_flags(uFlags), popup ? 0 : (uint16_t) uIDNewItem,
-                        popup ? uIDNewItem : 0, text)) {
+                        popup ? uIDNewItem : 0, text, (uint32_t) (uintptr_t) lpNewItem)) {
         modified = TRUE;
     }
 
@@ -346,7 +350,7 @@ BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MEN
             info.hbmpUnchecked = 0;
         }
         if ((info.fMask & MIIM_DATA) != 0) {
-            info.dwItemData = 0;
+            info.dwItemData = item->data;
         }
         found = TRUE;
     }

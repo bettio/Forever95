@@ -360,6 +360,93 @@ static void ask_title(const GuiCall *call, uint32_t hwnd, char *title, uint32_t 
     }
 }
 
+static bool byte_aligned(const GuiWindow *window)
+{
+    return (window->class_style & CS_BYTEALIGNCLIENT) != 0;
+}
+
+static uint32_t bar_highlight(const GuiWindow *window)
+{
+    return window->menu_highlight != 0 ? window->menu_highlight - 1 : GUI_MENU_NO_POSITION;
+}
+
+/*
+ * A bar item drawn by its window, if it is owner-drawn, in a DC whose
+ * (0, 0) is the window's top left (Q39ODRAW menu_bar: rc=39,23,131,41).
+ */
+static void draw_bar_item(const GuiCall *call, uint32_t hwnd, uint32_t position, uint32_t action)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiMenu *menu =
+        window != NULL ? gui_menu_find(&user32_desktop()->menus, window->menu) : NULL;
+
+    if (menu == NULL || position >= menu->count) {
+        return;
+    }
+
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    RECT bar = user32_menu_bar_rect(window);
+    User32MenuDraw draw = {
+        .owner = hwnd,
+        .menu = window->menu,
+        .position = position,
+        .hwnd = hwnd,
+        .origin = {window->window.left, window->window.top},
+        .clip = bar,
+        .rect = gui_menu_bar_item(menu, bar, position, &face, byte_aligned(window)),
+        .action = action,
+        .selected = position == bar_highlight(window),
+    };
+
+    user32_draw_menu_item(call, &draw);
+}
+
+/* The menu bar, or the part of it @p area covers, drawn as it is. */
+static void paint_bar_area(const GuiWindow *window, RECT area)
+{
+    GfxSurface *surface = user32_surface();
+    GuiRegion visible;
+
+    if (surface == NULL) {
+        return;
+    }
+
+    user32_visible(window, area, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_menu_bar(surface, &visible, user32_menu_bar_rect(window),
+                       gui_menu_find(&user32_desktop()->menus, window->menu), bar_highlight(window),
+                       byte_aligned(window));
+    user32_draw_end();
+}
+
+/* The whole bar, then each of its owner-drawn items by the window. */
+static void paint_bar(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
+
+    paint_bar_area(window, user32_menu_bar_rect(window));
+    for (uint32_t position = 0;; position++) {
+        window = user32_window(hwnd);
+
+        const GuiMenu *menu =
+            window != NULL ? gui_menu_find(&user32_desktop()->menus, window->menu) : NULL;
+
+        if (menu == NULL || position >= menu->count) {
+            return;
+        }
+        draw_bar_item(call, hwnd, position, ODA_DRAWENTIRE);
+    }
+}
+
+/*
+ * The menu bar is drawn before the caption asks for the title, its
+ * owner-drawn items by the window (Q39ODRAW menu_bar: WM_DRAWITEM inside
+ * WM_NCPAINT, before WM_GETTEXT); the frame round it does not touch it.
+ */
 void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_only)
 {
     char title[GUI_WINDOW_TITLE_SIZE];
@@ -367,6 +454,13 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
 
     if (window == NULL || !window->visible) {
         return;
+    }
+    if (!caption_only && window->menu != 0) {
+        paint_bar(call, hwnd);
+        window = user32_window(hwnd);
+        if (window == NULL || !window->visible) {
+            return;
+        }
     }
 
     /* Only a caption shows the title, so only a window with one is asked for it (Q11CLICK). */
@@ -394,14 +488,6 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
         gui_paint_caption(surface, window, title, active, icon, &visible);
     } else {
         gui_paint_frame(surface, window, title, active, icon, &visible);
-        if (window->menu != 0) {
-            RECT bar = user32_menu_bar_rect(window);
-
-            gui_paint_menu_bar(
-                surface, &visible, bar, gui_menu_find(&user32_desktop()->menus, window->menu),
-                window->menu_highlight != 0 ? window->menu_highlight - 1 : GUI_MENU_NO_POSITION,
-                (window->class_style & CS_BYTEALIGNCLIENT) != 0);
-        }
     }
     user32_draw_end();
 }
@@ -613,25 +699,38 @@ void user32_paint_scroll_bar(uint32_t hwnd, uint32_t bar)
     user32_draw_end();
 }
 
-void user32_paint_menu_bar(uint32_t hwnd)
+/*
+ * The bar items the highlight left and reached drawn again, the one it left
+ * first: an owner-drawn one by the window, told its selection changed
+ * (PROVISIONAL: Q39ODRAW never moved the highlight onto its bar's item).
+ */
+void user32_paint_menu_bar(const GuiCall *call, uint32_t hwnd, uint32_t left, uint32_t reached)
 {
-    const GuiWindow *window = user32_window(hwnd);
-    GfxSurface *surface = user32_surface();
-    GuiRegion visible;
+    uint32_t positions[2] = {left, reached};
 
-    if (window == NULL || window->menu == 0 || !window->visible || surface == NULL) {
-        return;
+    for (uint32_t index = 0; index < 2U; index++) {
+        const GuiWindow *window = user32_window(hwnd);
+        const GuiMenu *menu = window != NULL && window->visible
+                                  ? gui_menu_find(&user32_desktop()->menus, window->menu)
+                                  : NULL;
+        uint32_t position = positions[index];
+
+        if (menu == NULL) {
+            return;
+        }
+        if (position >= menu->count || (index == 1U && position == left)) {
+            continue;
+        }
+        if (gui_menu_owner_drawn(&menu->items[position])) {
+            draw_bar_item(call, hwnd, position, ODA_SELECT);
+            continue;
+        }
+
+        GfxFace face = gui_font_interface_face(GuiFontMenu);
+
+        paint_bar_area(window, gui_menu_bar_item(menu, user32_menu_bar_rect(window), position,
+                                                 &face, byte_aligned(window)));
     }
-
-    RECT bar = user32_menu_bar_rect(window);
-
-    user32_visible(window, bar, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_menu_bar(
-        surface, &visible, bar, gui_menu_find(&user32_desktop()->menus, window->menu),
-        window->menu_highlight != 0 ? window->menu_highlight - 1 : GUI_MENU_NO_POSITION,
-        (window->class_style & CS_BYTEALIGNCLIENT) != 0);
-    user32_draw_end();
 }
 
 void user32_paint_caption_buttons(uint32_t hwnd)

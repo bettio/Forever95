@@ -443,29 +443,31 @@ static void test_program_menu(void)
     GuiMenuPlace place;
 
     host_expect("an empty menu of the program's", menu != NULL && menu->count == 0);
-    host_expect("a popup item", gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, file, "&File") &&
-                                    menu->items[0].submenu == file &&
-                                    menu->items[0].flags == GUI_MF_POPUP && menu->items[0].id == 0);
-    host_expect("past the end is the end", gui_menu_insert(&menus, bar, 40, 0, 0x301, 0, "&Help") &&
-                                               menu->count == 2 && menu->items[1].id == 0x301);
+    host_expect("a popup item",
+                gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, file, "&File", 0) &&
+                    menu->items[0].submenu == file && menu->items[0].flags == GUI_MF_POPUP &&
+                    menu->items[0].id == 0);
+    host_expect("past the end is the end",
+                gui_menu_insert(&menus, bar, 40, 0, 0x301, 0, "&Help", 0) && menu->count == 2 &&
+                    menu->items[1].id == 0x301);
     host_expect("at a position, the rest move down",
-                gui_menu_insert(&menus, bar, 1, GUI_MF_POPUP, 0, edit, "&Edit") &&
+                gui_menu_insert(&menus, bar, 1, GUI_MF_POPUP, 0, edit, "&Edit", 0) &&
                     menu->items[1].submenu == edit && menu->items[2].id == 0x301);
     host_expect("a popup must name a menu",
-                !gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, 0x12345, "x"));
+                !gui_menu_insert(&menus, bar, 0, GUI_MF_POPUP, 0, 0x12345, "x", 0));
     host_expect("an end flag is not kept",
-                gui_menu_insert(&menus, file, 0, GUI_MF_END, 0x101, 0, "&New") &&
+                gui_menu_insert(&menus, file, 0, GUI_MF_END, 0x101, 0, "&New", 0) &&
                     gui_menu_state(&menus, file, 0x101, 0) == 0);
 
     host_expect("the Help item", gui_menu_locate(&menus, bar, 0x301, false, &place));
     host_expect("changed in place",
-                gui_menu_modify(&menus, place, GUI_MF_GRAYED, 0x302, 0, "&About") &&
+                gui_menu_modify(&menus, place, GUI_MF_GRAYED, 0x302, 0, "&About", 0) &&
                     menu->items[2].id == 0x302 && menu->items[2].flags == GUI_MF_GRAYED &&
                     strcmp(menu->items[2].text, "&About") == 0);
     host_expect("not to a popup of no menu",
-                !gui_menu_modify(&menus, place, GUI_MF_POPUP, 0, 0x12345, "x"));
+                !gui_menu_modify(&menus, place, GUI_MF_POPUP, 0, 0x12345, "x", 0));
 
-    gui_menu_insert(&menus, file, 1, 0, 0x102, 0, "&Open");
+    gui_menu_insert(&menus, file, 1, 0, 0x102, 0, "&Open", 0);
     host_expect("the Open item", gui_menu_locate(&menus, file, 0x102, false, &place));
     gui_menu_set_default(place);
     host_expect("is the default", (gui_menu_state(&menus, file, 0x102, 0) & GUI_MF_DEFAULT) != 0);
@@ -669,12 +671,76 @@ static void test_geometry(void)
     host_expect_u32("nothing left", gui_menu_live(&menus), 0);
 }
 
+/*
+ * Owner-drawn items as Q39ODRAW's: a popup of three asked 60, 70 and 80 wide
+ * and 20 high has rows 92 wide inside its frame (rc=0,0,92,20 and
+ * 0,20,92,40), and a bar's item asked 80 wide is 92 wide after "&Plain"
+ * (rc=39,23,131,41, the bar starting 4 in and 23 down).
+ */
+static void test_owner_drawn(void)
+{
+    static GuiMenus menus;
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    int32_t width = 0;
+    int32_t height = 0;
+
+    gui_menus_init(&menus);
+
+    uint32_t popup = gui_menu_new(&menus, OWNER);
+
+    for (uint32_t index = 0; index < 3U; index++) {
+        (void) gui_menu_insert(&menus, popup, GUI_MENU_ITEMS, GUI_MF_OWNERDRAW,
+                               (uint16_t) (300U + index), 0, "", 10U + index);
+    }
+
+    GuiMenu *menu = gui_menu_find(&menus, popup);
+
+    for (uint32_t index = 0; index < 3U; index++) {
+        menu->items[index].drawn_width = (uint16_t) (60U + 10U * index);
+        menu->items[index].drawn_height = 20;
+        menu->items[index].measured = true;
+    }
+    gui_menu_popup_size(menu, &face, &width, &height);
+    host_expect("three owner-drawn items, 98 by 66", width == 98 && height == 66);
+
+    RECT second = gui_menu_popup_item(menu, (RECT) {0, 0, 98, 66}, 1);
+
+    host_expect("the second's row, 92 by 20 inside the frame",
+                second.left == 3 && second.top == 23 && second.right == 95 && second.bottom == 43);
+    host_expect_u32("its value kept", menu->items[1].data, 11);
+    host_expect("an owner-drawn item has no text", menu->items[1].text[0] == '\0');
+
+    uint32_t bar = gui_menu_new(&menus, OWNER);
+
+    (void) gui_menu_insert(&menus, bar, GUI_MENU_ITEMS, 0, 400, 0, "&Plain", 0);
+    (void) gui_menu_insert(&menus, bar, GUI_MENU_ITEMS, GUI_MF_OWNERDRAW, 401, 0, "", 20);
+
+    GuiMenu *bar_menu = gui_menu_find(&menus, bar);
+
+    bar_menu->items[1].drawn_width = 80;
+    bar_menu->items[1].drawn_height = 20;
+    bar_menu->items[1].measured = true;
+
+    RECT strip = {4, 23, 616, 42};
+    RECT item = gui_menu_bar_item(bar_menu, strip, 1, &face, false);
+
+    host_expect("the bar's item at 39,23 to 131,41, as high as any",
+                item.left == 39 && item.top == 23 && item.right == 131 && item.bottom == 41);
+    host_expect("a plain item's value is not kept",
+                gui_menu_insert(&menus, bar, GUI_MENU_ITEMS, 0, 402, 0, "x", 99) &&
+                    gui_menu_find(&menus, bar)->items[2].data == 0);
+    (void) gui_menu_destroy(&menus, popup);
+    (void) gui_menu_destroy(&menus, bar);
+    host_expect_u32("nothing left", gui_menu_live(&menus), 0);
+}
+
 void test_gui_menu(void)
 {
     test_built_menu();
     test_program_menu();
     test_system_menu();
     test_geometry();
+    test_owner_drawn();
 
     static Image image;
 

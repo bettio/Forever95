@@ -232,7 +232,7 @@ void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rec
  * Each item is where gui_menu_bar_item puts it (Q20MENU), its text in the
  * menu font 6 pixels in and in the middle of the bar (Q35FONT ui). The item
  * at @p highlighted, if any, is filled with the highlight colour, its text
- * in the highlight text colour.
+ * in the highlight text colour. An owner-drawn item is left to its owner.
  *
  * @param highlighted A position, or GUI_MENU_NO_POSITION
  * @param byte_aligned Whether the window's class has CS_BYTEALIGNCLIENT
@@ -246,7 +246,8 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
  * A raised frame over the menu's colour, then each item: its check mark,
  * its label with the mnemonic underlined and its accelerator in a column of
  * its own, embossed when grayed; a separator as a shadow line over a
- * highlight line. The item at @p selected is highlighted (Q20MENU).
+ * highlight line. The item at @p selected is highlighted (Q20MENU). An
+ * owner-drawn item is left to its owner: only the menu's colour is under it.
  *
  * @param selected A position, or GUI_MENU_NO_POSITION
  */

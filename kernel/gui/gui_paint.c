@@ -903,6 +903,9 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
             RECT place = gui_menu_bar_item(menu, bar, position, &face, byte_aligned);
             bool selected = position == highlighted;
 
+            if (gui_menu_owner_drawn(item)) {
+                continue;
+            }
             if (selected) {
                 gui_paint_fill(surface, &clip, place, gui_system_color(GUI_COLOR_HIGHLIGHT));
             }
@@ -963,6 +966,9 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
             bool highlighted = position == selected;
             bool grayed = (item->flags & GUI_MF_GRAYED) != 0;
 
+            if (gui_menu_owner_drawn(item)) {
+                continue;
+            }
             if ((item->flags & GUI_MF_SEPARATOR) != 0) {
                 RECT shadow = {place.left, place.top + 3, place.right, place.top + 4};
                 RECT light = {place.left, place.top + 4, place.right, place.top + 5};

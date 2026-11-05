@@ -7,6 +7,7 @@
 #include "gui_menu.h"
 
 #include "codepage.h"
+#include "gui_font.h"
 #include "libk.h"
 
 #define MENU_BASE 0x2000U
@@ -235,7 +236,7 @@ bool gui_menu_append(GuiMenus *menus, uint32_t handle, uint32_t flags, uint16_t 
 }
 
 bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32_t flags,
-                     uint16_t id, uint32_t submenu, const char *text)
+                     uint16_t id, uint32_t submenu, const char *text, uint32_t data)
 {
     GuiMenu *menu = gui_menu_find(menus, handle);
     bool popup = (flags & GUI_MF_POPUP) != 0;
@@ -258,6 +259,7 @@ bool gui_menu_insert(GuiMenus *menus, uint32_t handle, uint32_t position, uint32
     item->flags = flags & ~GUI_MF_END;
     item->id = popup ? 0 : id;
     item->submenu = popup ? submenu : 0;
+    item->data = (flags & GUI_MF_OWNERDRAW) != 0 ? data : 0;
     set_text(item, text);
 
     return true;
@@ -278,7 +280,7 @@ void gui_menu_take_out(GuiMenus *menus, GuiMenuPlace place, bool destroy)
 }
 
 bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16_t id,
-                     uint32_t submenu, const char *text)
+                     uint32_t submenu, const char *text, uint32_t data)
 {
     bool popup = (flags & GUI_MF_POPUP) != 0;
 
@@ -292,9 +294,15 @@ bool gui_menu_modify(GuiMenus *menus, GuiMenuPlace place, uint32_t flags, uint16
     item->flags = flags & ~GUI_MF_END;
     item->id = popup ? 0 : id;
     item->submenu = popup ? submenu : 0;
+    item->data = (flags & GUI_MF_OWNERDRAW) != 0 ? data : 0;
     set_text(item, text);
 
     return true;
+}
+
+bool gui_menu_owner_drawn(const GuiMenuItem *item)
+{
+    return (item->flags & GUI_MF_OWNERDRAW) != 0;
 }
 
 void gui_menu_set_default(GuiMenuPlace place)
@@ -653,6 +661,10 @@ static void widest(const GuiMenu *menu, const GfxFace *face, int32_t *label_out,
     int32_t accelerator = 0;
 
     for (uint32_t position = 0; position < menu->count; position++) {
+        if (gui_menu_owner_drawn(&menu->items[position])) {
+            continue;
+        }
+
         int32_t item_label = gui_menu_label_width(menu->items[position].text, face);
         int32_t item_accelerator = gui_menu_accelerator_width(menu->items[position].text, face);
 
@@ -674,9 +686,16 @@ int32_t gui_menu_accelerator_left(const GuiMenu *menu, const GfxFace *face)
     return GUI_MENU_POPUP_TEXT_LEFT + label + GUI_MENU_POPUP_ACCEL_GAP;
 }
 
+static int32_t owner_drawn_width(const GuiMenuItem *item, const GfxFace *face)
+{
+    return (int32_t) item->drawn_width + 2 * gui_font_base_width(face);
+}
+
 static int32_t bar_item_width(const GuiMenuItem *item, const GfxFace *face, bool byte_aligned)
 {
-    int32_t width = 2 * GUI_MENU_BAR_PADDING + gui_menu_label_width(item->text, face);
+    int32_t width = gui_menu_owner_drawn(item)
+                        ? owner_drawn_width(item, face)
+                        : 2 * GUI_MENU_BAR_PADDING + gui_menu_label_width(item->text, face);
 
     if (byte_aligned) {
         width = (width + GUI_MENU_BAR_BYTE - 1) / GUI_MENU_BAR_BYTE * GUI_MENU_BAR_BYTE;
@@ -720,6 +739,10 @@ uint32_t gui_menu_bar_hit(const GuiMenu *menu, RECT bar, int32_t x, int32_t y, c
 
 static int32_t item_height(const GuiMenuItem *item)
 {
+    if (gui_menu_owner_drawn(item)) {
+        return item->drawn_height;
+    }
+
     return (item->flags & GUI_MF_SEPARATOR) != 0 ? GUI_MENU_POPUP_SEPARATOR_HEIGHT
                                                  : GUI_MENU_POPUP_ITEM_HEIGHT;
 }
@@ -731,17 +754,32 @@ void gui_menu_popup_size(const GuiMenu *menu, const GfxFace *face, int32_t *widt
     int32_t label;
     int32_t accelerator;
 
+    int32_t drawn = -1;
+    bool written = false;
+
     for (uint32_t position = 0; position < menu->count; position++) {
-        height += item_height(&menu->items[position]);
+        const GuiMenuItem *item = &menu->items[position];
+
+        height += item_height(item);
+        if (gui_menu_owner_drawn(item)) {
+            int32_t width = owner_drawn_width(item, face);
+
+            drawn = width > drawn ? width : drawn;
+        } else {
+            written = written || (item->flags & GUI_MF_SEPARATOR) == 0;
+        }
     }
     widest(menu, face, &label, &accelerator);
 
-    int32_t width =
-        2 * GUI_MENU_POPUP_BORDER + GUI_MENU_POPUP_TEXT_LEFT + label +
-        (accelerator != 0 ? GUI_MENU_POPUP_ACCEL_GAP + accelerator + GUI_MENU_POPUP_ACCEL_RIGHT
-                          : GUI_MENU_POPUP_TEXT_RIGHT);
+    /* A popup of owner-drawn items alone, separators aside, is as wide as its widest one. */
+    int32_t inner = drawn >= 0 && !written
+                        ? 0
+                        : GUI_MENU_POPUP_TEXT_LEFT + label +
+                              (accelerator != 0 ? GUI_MENU_POPUP_ACCEL_GAP + accelerator +
+                                                      GUI_MENU_POPUP_ACCEL_RIGHT
+                                                : GUI_MENU_POPUP_TEXT_RIGHT);
 
-    *width_out = width;
+    *width_out = 2 * GUI_MENU_POPUP_BORDER + (drawn > inner ? drawn : inner);
     *height_out = height;
 }
 

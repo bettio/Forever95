@@ -684,6 +684,19 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         result = on_nccreate(window, lparam);
         break;
     case WM_NCCALCSIZE:
+        /*
+         * A menu bar's owner-drawn items are asked their size the first time
+         * the frame is reckoned with them (Q39ODRAW menu_bar: inside
+         * SetMenu's WM_NCCALCSIZE, not DrawMenuBar's); the bar's height
+         * does not follow them.
+         */
+        if (window->menu != 0) {
+            user32_menu_measure(call, hwnd, window->menu, false);
+            window = user32_window(hwnd);
+            if (window == NULL) {
+                return 0;
+            }
+        }
         result = on_nccalcsize(window, lparam);
         break;
     case WM_NCACTIVATE:
