@@ -773,8 +773,8 @@
 
 /*
  * The gui.controls test: the first process reports LEFT_UP, its dialog shown
- * as it ended; the second BITS, LISTS, TEMPLATE, SB_CTL, COMBO, FOCUS and
- * ICON.
+ * as it ended; the second BITS, LISTS, TEMPLATE, SB_CTL, COMBO, FOCUS, ICON
+ * and GRIP.
  */
 #define APP_GUI_CONTROLS_LEFT_UP 0x0001
 #define APP_GUI_CONTROLS_BITS 0x0001
@@ -784,6 +784,7 @@
 #define APP_GUI_CONTROLS_COMBO 0x0010
 #define APP_GUI_CONTROLS_FOCUS 0x0020
 #define APP_GUI_CONTROLS_ICON 0x0040
+#define APP_GUI_CONTROLS_GRIP 0x0080
 
 /*
  * The gui.bitmaps test (F1): memory DCs, bitmaps drawn into and blitted, DIB

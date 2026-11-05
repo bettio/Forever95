@@ -290,6 +290,19 @@ bool gui_window_scroll_rect(const GuiWindow *window, uint32_t bar, RECT *rect_ou
 bool gui_window_size_box(const GuiWindow *window, RECT *rect_out);
 
 /**
+ * @brief The window a window's size box sizes, or NULL: the box then shows
+ *        the size grip and answers as that window's bottom right corner
+ *
+ * The window itself when it has a sizing frame; otherwise the first sizable
+ * window up through its parents, not past a window with a caption, whose
+ * client's bottom right corner is within an edge of the window's own. A
+ * maximized window sizes nothing (Windows 95 shot N01: Notepad's text box
+ * shows the grip where it meets its window's corner; the edge, the caption
+ * and the maximized window are Windows NT's rule, PROVISIONAL).
+ */
+const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window);
+
+/**
  * @brief The top-level window a window belongs to; itself when it is one
  */
 GuiWindow *gui_window_root(GuiWindows *windows, const GuiWindow *window);

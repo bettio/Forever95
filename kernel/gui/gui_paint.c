@@ -698,14 +698,15 @@ void gui_paint_size_box(GfxSurface *surface, const GuiRegion *visible, RECT rect
  * The box where both bars meet is the size grip on a window that can be
  * sized (Q23SCROL), plain face on any other (PROVISIONAL).
  */
-static void size_box_in(GfxSurface *surface, const GfxRect *clip, const GuiWindow *window)
+static void size_box_in(GfxSurface *surface, const GfxRect *clip, const GuiWindow *window,
+                        bool grip)
 {
     RECT rect;
 
     if (!gui_window_size_box(window, &rect)) {
         return;
     }
-    if ((window->style & WS_THICKFRAME) != 0) {
+    if (grip) {
         (void) gui_edge_frame_control(surface, clip, &rect, GUI_DFC_SCROLL,
                                       GUI_DFCS_SCROLLSIZEGRIP);
     } else {
@@ -713,13 +714,13 @@ static void size_box_in(GfxSurface *surface, const GfxRect *clip, const GuiWindo
     }
 }
 
-static void scroll_bars_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
+static void scroll_bars_in(GfxSurface *surface, const GuiWindow *window, RECT clip, bool grip)
 {
     GfxRect limit = to_gfx(clip);
 
     scroll_bar_in(surface, &limit, window, GUI_SB_VERT);
     scroll_bar_in(surface, &limit, window, GUI_SB_HORZ);
-    size_box_in(surface, &limit, window);
+    size_box_in(surface, &limit, window, grip);
 }
 
 void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t bar,
@@ -735,14 +736,14 @@ void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t
 }
 
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                     const GfxIconImage *icon, const GuiRegion *visible)
+                     const GfxIconImage *icon, bool grip, const GuiRegion *visible)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip = gui_rect_intersect(
             gui_rect_intersect(visible->rects[index], screen_of(surface)), window->window);
 
         frame_in(surface, window, clip);
-        scroll_bars_in(surface, window, clip);
+        scroll_bars_in(surface, window, clip, grip);
     }
 
     gui_paint_caption(surface, window, title, active, icon, visible);

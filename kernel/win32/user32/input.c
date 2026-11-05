@@ -404,21 +404,26 @@ static bool mouse_activate(const GuiCall *call, uint32_t hwnd, uint32_t hit, uin
  * A size grip that answers HTBOTTOMRIGHT is its top-level window's corner:
  * the pointer is that window's, as on its own sizing border, and nothing more
  * is asked of the grip (Q32SBAR, grip_press; PROVISIONAL for a grip anywhere
- * but the corner of a sizable window).
+ * but the corner of a sizable window). A child's own size box that sizes a
+ * window is that window's corner the same way (PROVISIONAL: only its picture
+ * was measured, Windows 95 shot N01).
  */
 static uint32_t size_grip_owner(uint32_t hwnd, uint32_t hit)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
 
-    if (hit != HTBOTTOMRIGHT || window == NULL || window->parent == 0 ||
-        window->class_atom != USER32_SCROLLBAR_ATOM || (window->style & SBS_SIZEGRIP) == 0) {
+    if (hit != HTBOTTOMRIGHT || window == NULL || window->parent == 0) {
         return hwnd;
     }
 
-    const GuiWindow *root = gui_window_root(windows, window);
+    const GuiWindow *sized =
+        window->class_atom == USER32_SCROLLBAR_ATOM && (window->style & SBS_SIZEGRIP) != 0
+            ? gui_window_root(windows, window)
+            : gui_window_box_sizes(windows, window);
 
-    return root != NULL && root->owner_tid == window->owner_tid ? root->hwnd : hwnd;
+    return sized != NULL && sized != window && sized->owner_tid == window->owner_tid ? sized->hwnd
+                                                                                     : hwnd;
 }
 
 /*

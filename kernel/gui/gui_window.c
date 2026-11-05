@@ -170,6 +170,55 @@ bool gui_window_size_box(const GuiWindow *window, RECT *rect_out)
     return true;
 }
 
+/* A bar may stop just short of the frame and still look like its corner (PROVISIONAL). */
+#define CORNER_SLACK 2
+
+static const GuiWindow *innermost_sizable_window(GuiWindows *windows, const GuiWindow *window)
+{
+    const GuiWindow *current = window;
+
+    while (current != NULL && (current->style & WS_THICKFRAME) == 0U) {
+        /* The user sees a titled window as one of its own, so its corner must not size another. */
+        if ((current->style & WS_CAPTION) == WS_CAPTION) {
+            return NULL;
+        }
+        current = gui_window_parent(windows, current);
+    }
+
+    return current;
+}
+
+static bool reaches_inner_corner(const RECT *area, const RECT *inside)
+{
+    return area->right >= inside->right - CORNER_SLACK &&
+           area->bottom >= inside->bottom - CORNER_SLACK;
+}
+
+static const GuiWindow *corner_sizes(GuiWindows *windows, const GuiWindow *window)
+{
+    const GuiWindow *candidate = innermost_sizable_window(windows, window);
+
+    if (candidate == NULL || (candidate->style & WS_MAXIMIZE) != 0U) {
+        return NULL;
+    }
+    if (!reaches_inner_corner(&window->window, &candidate->client)) {
+        return NULL;
+    }
+
+    return candidate;
+}
+
+const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window)
+{
+    RECT box;
+
+    if (!gui_window_size_box(window, &box)) {
+        return NULL;
+    }
+
+    return corner_sizes(windows, window);
+}
+
 GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window)
 {
     return window->parent != 0 ? gui_window_find(windows, window->parent) : NULL;

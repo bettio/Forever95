@@ -487,7 +487,8 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     if (caption_only) {
         gui_paint_caption(surface, window, title, active, icon, &visible);
     } else {
-        gui_paint_frame(surface, window, title, active, icon, &visible);
+        gui_paint_frame(surface, window, title, active, icon,
+                        gui_window_box_sizes(&user32_desktop()->windows, window) != NULL, &visible);
     }
     user32_draw_end();
 }

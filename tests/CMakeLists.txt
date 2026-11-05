@@ -4722,9 +4722,11 @@ if(FOREVER95_GUI)
 
         # "Hi" in the text box, both its scroll bars disabled with nothing to
         # scroll, and the caret as high as a line of SYSTEM_FIXED_FONT, looked
-        # at before it was pinned.
+        # at before it was pinned. Every Notepad scene was pinned again when
+        # the box's corner, where its bars meet, began to show the size grip
+        # (Windows 95 shot N01): those 63 pixels are all that changed.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "5384c614a56a0f5fc3b8d50e41a992ecc9abe21025c5e3814efc62b9de1b4da7")
+            "cdbebe6f55c926fbe97e1550728731e985d6750ff049ec20740a3a53d6b642f5")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -4827,7 +4829,7 @@ if(FOREVER95_GUI)
         # looked at before it was pinned. Closing Notepad then takes the box
         # with it.
         set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
-            "3f42efa176b36824e8e66787c5e416b8f55d81a09b460eac1d012b0d07aaab39")
+            "ad54442c74fd686a4dcbf23f2a8343b12a5df92cc0fcc5fe54be2f2bc7050915")
         forever95_add_qemu_test(
             NAME gui.notepad_find_box
             SUITE gui.notepad_find_box
@@ -4881,7 +4883,7 @@ if(FOREVER95_GUI)
         # Notepad as a person leaves it: a line, Enter, the time and date.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_FINAL_SHA256
-            "6cc6991a68f99deb83bea1dc43297f499cdbc90160a94b2075f8069e8949c1c7")
+            "d9a149ae03b8054b8467c6fba0b0a2722ec478d35870ceee8691134afbfc1559")
         set(notepad_final "GUI_CHILD_TEXT: id=0000000F text=Notes~^1:05 PM 10/31/26")
 
         forever95_add_qemu_test(
@@ -4947,7 +4949,7 @@ if(FOREVER95_GUI)
         # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "05fba7c7f9fc79efec026c62926d4fc90cc7e00ccb2528eb0a1a255307facf6c")
+            "f7acd40c8bd3ce49aa24ae8bc5d6e670957fcba88bea71c2dd5713b7a888917d")
         set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
@@ -5027,7 +5029,7 @@ if(FOREVER95_GUI)
         # pixels down, which is line 4 of 25. The bar's line says so, and the
         # frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256
-            "5d46e31d284ec440ea8eb9223e9028b35b297f3357d958bccbd47a1764d0d691")
+            "4cf52b23f7d4326ae54a1eafe67ba8bb81ef7476d0fcf763284e6102b939173f")
         set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,18,4 h=0,8,9,0")
         forever95_add_qemu_test(
             NAME gui.notepad_scroll
@@ -6789,7 +6791,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # for its pixels; six list boxes at once; a template naming the scroll bar
     # and the combo box by their ordinals, and an icon static's icon by its
     # number; SB_CTL on a bar and on no bar; a sorted combo box's field; a
-    # check box's focus rectangle.
+    # check box's focus rectangle; the size grip of a child whose bars meet
+    # in its sizable window's corner.
     foreach(role 1 2)
         forever95_build_pe_fixture(
             NAME app_gui_controls_${role}
@@ -6818,6 +6821,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_combo PASS"
             "CHECK: gui_controls_focus PASS"
             "CHECK: gui_controls_icon PASS"
+            "CHECK: gui_controls_grip PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

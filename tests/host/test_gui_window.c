@@ -537,6 +537,55 @@ static void test_frame(void)
                                                 second.right == 502 && second.bottom == 364);
 }
 
+/*
+ * Which window a size box sizes: Notepad's text box, both bars shown and
+ * filling its sizable window's client, sizes that window (Windows 95 shot
+ * N01); a box away from the corner, under a maximized window or under a
+ * child with a caption sizes nothing; a sizable window's own box sizes it.
+ */
+static void test_box_sizes(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *frame = shown(PID_A, (RECT) {40, 40, 560, 400});
+
+    frame->style = WS_OVERLAPPEDWINDOW;
+    frame->client = (RECT) {44, 82, 556, 396};
+
+    GuiWindow *text = child_of(frame, (RECT) {44, 82, 556, 396}, WS_VSCROLL | WS_HSCROLL);
+
+    text->client = (RECT) {46, 84, 538, 378};
+
+    GuiWindow *short_text = child_of(frame, (RECT) {44, 82, 500, 300}, WS_VSCROLL | WS_HSCROLL);
+
+    short_text->client = (RECT) {46, 84, 482, 282};
+
+    GuiWindow *one_bar = child_of(frame, (RECT) {44, 82, 556, 396}, WS_VSCROLL);
+
+    one_bar->client = (RECT) {46, 84, 538, 394};
+
+    host_expect("a text box at the corner sizes its window",
+                gui_window_box_sizes(&windows, text) == frame);
+    host_expect("one away from it sizes nothing",
+                gui_window_box_sizes(&windows, short_text) == NULL);
+    host_expect("one bar has no box", gui_window_box_sizes(&windows, one_bar) == NULL);
+
+    frame->style |= WS_MAXIMIZE;
+    host_expect("a maximized window is not sized", gui_window_box_sizes(&windows, text) == NULL);
+    frame->style &= ~WS_MAXIMIZE;
+
+    GuiWindow *panel = child_of(frame, (RECT) {44, 82, 556, 396}, WS_CAPTION);
+    GuiWindow *inner = child_of(panel, (RECT) {44, 82, 556, 396}, WS_VSCROLL | WS_HSCROLL);
+
+    inner->client = (RECT) {44, 82, 540, 380};
+    host_expect("a child with a caption stops the search",
+                gui_window_box_sizes(&windows, inner) == NULL);
+
+    frame->style |= WS_VSCROLL | WS_HSCROLL;
+    host_expect("a sizable window's own box sizes it",
+                gui_window_box_sizes(&windows, frame) == frame);
+}
+
 void test_gui_window(void)
 {
     test_class_scope();
@@ -552,4 +601,5 @@ void test_gui_window(void)
     test_children();
     test_child_region();
     test_frame();
+    test_box_sizes();
 }

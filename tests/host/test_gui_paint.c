@@ -103,7 +103,8 @@ static void test_frame_pixels(void)
 
     reset();
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, "", true, caption_icon(), &whole);
+    gui_paint_frame(&surface, &window, "", true, caption_icon(),
+                    (window.style & WS_THICKFRAME) != 0, &whole);
 
     expect_pixel("the outer top edge", 300, 40, LIGHT_3D);
     expect_pixel("the inner top edge", 300, 41, WHITE);
@@ -141,7 +142,8 @@ static void test_caption(void)
 
     reset();
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, "U02PAINT", false, caption_icon(), &whole);
+    gui_paint_frame(&surface, &window, "U02PAINT", false, caption_icon(),
+                    (window.style & WS_THICKFRAME) != 0, &whole);
     expect_pixel("an inactive caption is grey", 300, 50, SHADOW);
 
     gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
@@ -185,7 +187,7 @@ static void test_covered(void)
     gui_region_init(&visible, window.window);
     gui_region_subtract(&visible, above);
     gui_paint_frame(&surface, &window, "U02PAINT U02PAINT U02PAINT", true, caption_icon(),
-                    &visible);
+                    (window.style & WS_THICKFRAME) != 0, &visible);
     gui_paint_fill(&surface, &visible, window.client, WHITE);
     GfxFace face = spleen();
 

@@ -499,8 +499,18 @@ static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
         return HTMENU;
     }
 
-    return gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x,
-                              y);
+    uint32_t hit =
+        gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x, y);
+    RECT box;
+
+    /* A child's size box that sizes its window is that window's corner (Windows 95 shot N01). */
+    if (hit == HTBORDER && gui_window_size_box(window, &box) && x >= box.left && x < box.right &&
+        y >= box.top && y < box.bottom &&
+        gui_window_box_sizes(&user32_desktop()->windows, window) != NULL) {
+        hit = HTBOTTOMRIGHT;
+    }
+
+    return hit;
 }
 
 /*

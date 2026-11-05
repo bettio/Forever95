@@ -59,6 +59,10 @@ typedef struct
 #define CB_ADDSTRING 0x0143U
 #define CB_SETCURSEL 0x014EU
 #define STM_GETICON 0x0171U
+#define WS_VSCROLL 0x00200000UL
+#define WS_HSCROLL 0x00100000UL
+#define WM_NCHITTEST 0x0084U
+#define HTBOTTOMRIGHT 17
 #define BS_AUTOCHECKBOX 0x0003UL
 #define CHECK_WIDTH 100
 #define CHECK_HEIGHT 20
@@ -96,6 +100,9 @@ __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
 
 /* A dialog with no items, shown as it is made, at 20,20 dialog units, 80 by 40. */
 __attribute__((aligned(4))) static const unsigned short shown_dialog[] = {
@@ -287,6 +294,50 @@ static unsigned long check_focus(void *window)
     return shown > 4 && shown < CHECK_WIDTH * 2 && hidden == shown ? APP_GUI_CONTROLS_FOCUS : 0;
 }
 
+/*
+ * A child with both scroll bars filling a sizable window's client: where its
+ * bars meet, its size box answers as the window's bottom right corner and
+ * shows the size grip, a shadow line near its bottom right and a white one
+ * at its right edge, where a plain box is face grey (Windows 95 shot N01).
+ */
+static unsigned long check_grip(void)
+{
+    unsigned long bits = 0;
+    RECT client;
+    RECT outer;
+    void *frame = CreateWindowExA(0, "F95_CONTROLS", "grip", WS_OVERLAPPEDWINDOW, 100, 100, 200,
+                                  150, 0, 0, GetModuleHandleA(0), 0);
+    void *child;
+    void *dc;
+    long width;
+    long height;
+
+    if (frame == 0) {
+        return 0;
+    }
+    GetClientRect(frame, &client);
+    child = CreateWindowExA(0, "F95_CONTROLS", "", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL,
+                            0, 0, client.right, client.bottom, frame, (void *) 9,
+                            GetModuleHandleA(0), 0);
+    ShowWindow(frame, SW_SHOW);
+    UpdateWindow(frame);
+    GetWindowRect(child, &outer);
+    width = outer.right - outer.left;
+    height = outer.bottom - outer.top;
+    dc = GetWindowDC(child);
+    if (SendMessageA(child, WM_NCHITTEST, 0,
+                     (long) ((outer.right - 8) & 0xFFFF) | ((outer.bottom - 8) << 16)) ==
+            HTBOTTOMRIGHT &&
+        GetPixel(dc, width - 2, height - 1) == 0x808080UL &&
+        GetPixel(dc, width - 1, height - 12) == 0xFFFFFFUL) {
+        bits = APP_GUI_CONTROLS_GRIP;
+    }
+    ReleaseDC(child, dc);
+    DestroyWindow(frame);
+
+    return bits;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -318,6 +369,7 @@ void mainCRTStartup(void)
         bits |= check_lists(window);
         bits |= check_template(window);
         bits |= check_focus(window);
+        bits |= check_grip();
         DestroyWindow(window);
     }
 
