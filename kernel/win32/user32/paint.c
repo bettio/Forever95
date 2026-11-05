@@ -387,11 +387,13 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
 
     user32_visible(window, window->window, &visible);
 
+    const GfxIconImage *icon = user32_caption_icon(window);
+
     user32_draw_begin(&visible);
     if (caption_only) {
-        gui_paint_caption(surface, window, title, active, &visible);
+        gui_paint_caption(surface, window, title, active, icon, &visible);
     } else {
-        gui_paint_frame(surface, window, title, active, &visible);
+        gui_paint_frame(surface, window, title, active, icon, &visible);
         if (window->menu != 0) {
             RECT bar = user32_menu_bar_rect(window);
 

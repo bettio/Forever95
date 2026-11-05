@@ -34,11 +34,15 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf77
 # and maximized and restored, U01EMPTY's close box let go of elsewhere; each
 # inspected as a PNG before it was pinned.
 # Every scene but A was pinned again when captions gained Windows 95's icon
-# and buttons (ADR-094), each looked at again first.
+# and buttons (ADR-094), each looked at again first. The dialog's, CALC's and
+# Notepad's were pinned again when a caption began to show its class's small
+# icon (ADR-149): CALC's and Notepad's are their own, pixel for pixel as
+# Windows 95 drew them in B0 run 3's shots; every other scene's window has no
+# icon, and its logo's picture is the one captions showed before.
 # The dialog (ADR-104): Q18RES's template dialog as first shown, with its
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
-set(FOREVER95_SCENE_DIALOG_SHA256 "76c1b4c638849b8c515417a37b4ffa07780279487672bd8cb689cdb858822b2a")
+set(FOREVER95_SCENE_DIALOG_SHA256 "aba2d2916f36f6686472dc7716ef4ad78799b4aa924d241064335d5ca0fa2050")
 # Q32SBAR's window with its scroll bar controls as it first waits, and the
 # three kinds of combo box with a list down and a field focused, each looked
 # at as a PNG before it was pinned.
@@ -4556,7 +4560,7 @@ if(FOREVER95_GUI)
         # quits its help too, so it exits with 0.
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
-            "d56ba8a494b73e940436e2903eb32cd44202e3fa04e509afc4c19343182657d8")
+            "6c03ae11cbc74f8d7685fe84d14f95188fd5d109c6850d5074e25dd65af8a477")
         foreach(calc_test IN ITEMS click keys menu keys_menu scientific)
             set(calc_suite gui.calc)
             if(calc_test STREQUAL "menu" OR calc_test STREQUAL "scientific")
@@ -4680,7 +4684,7 @@ if(FOREVER95_GUI)
         # scroll, and the caret as high as a line of SYSTEM_FIXED_FONT, looked
         # at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SHA256
-            "2e103486024fca04a75897f003db049ee285391663a2036d288d1440556d1715")
+            "5384c614a56a0f5fc3b8d50e41a992ecc9abe21025c5e3814efc62b9de1b4da7")
 
         forever95_add_qemu_test(
             NAME gui.notepad_start
@@ -4783,7 +4787,7 @@ if(FOREVER95_GUI)
         # looked at before it was pinned. Closing Notepad then takes the box
         # with it.
         set(FOREVER95_SCENE_NOTEPAD_FIND_SHA256
-            "ddd0cf2f261e0d03fb0d2b936cf39f7aca29af08ba7d01f51e1d019fe4b02817")
+            "3f42efa176b36824e8e66787c5e416b8f55d81a09b460eac1d012b0d07aaab39")
         forever95_add_qemu_test(
             NAME gui.notepad_find_box
             SUITE gui.notepad_find_box
@@ -4837,7 +4841,7 @@ if(FOREVER95_GUI)
         # Notepad as a person leaves it: a line, Enter, the time and date.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_FINAL_SHA256
-            "4d9f35a492fd997b4405dd4fd61a312f017c8ca9f779f7f1254667c7f12f82c9")
+            "6cc6991a68f99deb83bea1dc43297f499cdbc90160a94b2075f8069e8949c1c7")
         set(notepad_final "GUI_CHILD_TEXT: id=0000000F text=Notes~^1:05 PM 10/31/26")
 
         forever95_add_qemu_test(
@@ -4903,7 +4907,7 @@ if(FOREVER95_GUI)
         # after itself: the box's text shows its CR, LF and tab as ~, ^ and >.
         # The frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_TYPE_SHA256
-            "b2d2a9f0736973a47740504d9c4e09d030dd28c41f2a7b8a53d3449c432873c2")
+            "05fba7c7f9fc79efec026c62926d4fc90cc7e00ccb2528eb0a1a255307facf6c")
         set(notepad_typed "GUI_CHILD_TEXT: id=0000000F text=Hello!~^>world~^okok")
 
         forever95_add_qemu_test(
@@ -4943,7 +4947,7 @@ if(FOREVER95_GUI)
         # that wraps and hands it the text, the caret at its start. The frame
         # was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_WRAP_SHA256
-            "6f3d3d7c17723823aff63133bf48ba1c271e215958897f9df380d015695c167f")
+            "8a4d31264d62e9ff48d1560f5358dfdad6b9fdede45008ef583e849c775a8a5a")
         set(notepad_wrapped "GUI_CHILD_TEXT: id=0000000F text=the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
 
         forever95_add_qemu_test(
@@ -4983,7 +4987,7 @@ if(FOREVER95_GUI)
         # pixels down, which is line 4 of 25. The bar's line says so, and the
         # frame was looked at before it was pinned.
         set(FOREVER95_SCENE_NOTEPAD_SCROLL_SHA256
-            "1b85c0377944525da48b07c2613fc8ec10fd721aa2b8e9a0252e210df40ac868")
+            "5d46e31d284ec440ea8eb9223e9028b35b297f3357d958bccbd47a1764d0d691")
         set(notepad_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,24,18,4 h=0,8,9,0")
         forever95_add_qemu_test(
             NAME gui.notepad_scroll
@@ -5169,13 +5173,12 @@ if(FOREVER95_GUI)
     # keybd_event, and its reads of the frame through DefWindowProcA and
     # GetPixel: every hit test, frame pixel and message Windows 95 made of
     # them, held line for line (ADR-094..096). The system menu's icon is
-    # Windows 95's logo there and a picture of my own here, so the rows of
-    # the frame's corner it crosses are left out.
+    # Windows 95's logo there, so the rows of the frame's corner it crosses
+    # are not in the reference trace and are left out here.
     forever95_add_w95t_test(Q15NCWIN
         "69135ed7888f8b21920af95f29939809814193966307ac5075499cbdf0db9187"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
-        SKIP "\\|mouse\\|"
-             "\\|px\\|w=(a|d)\\|y=([3-9]|1[0-9]|2[01])\\|x=0\\|"
+        SKIP "\\|mouse\\|" "\\|px\\|w=(a|d)\\|y=([3-9]|1[0-9]|2[01])\\|x=0\\|"
         TIMEOUT 60)
 
     # A form's text box, sunken edge, default button and dialog keys (ADR-097,
@@ -5643,14 +5646,13 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
-    # MessageBoxA (Q21MBOX). Every box's place, size and controls are Windows
-    # 95's, and so are its pixels but for its caption, which this kernel draws
-    # in another face and beside an icon Windows 95's box does not have; in the
-    # committed tree the buttons' labels are Wine's glyphs too. Handles are
-    # Windows 95's own there. Also left out: the pointer, which Windows 95 told
-    # the owner of again, by a move, once a box closed by a key had gone
-    # (settle), and the HTERROR cursor questions it asked a disabled owner from
-    # a record still pending after a click (mb_calc), so the indices with them.
+    # MessageBoxA (Q21MBOX). Every box's place, size and controls are Windows 95's, and so
+    # are its pixels but for its caption, which this kernel draws in another face; in the
+    # committed tree the buttons' labels are Wine's glyphs too. Handles are Windows 95's own
+    # there. Also left out: the pointer, which Windows 95 told the owner of again, by a
+    # move, once a box closed by a key had gone (settle), and the HTERROR cursor questions
+    # it asked a disabled owner from a record still pending after a click (mb_calc), so the
+    # indices with them.
     set(q21mbox_skip "\\|settle\\|[0-9]+\\|[SGDR]\\|(NCHITTEST|SETCURSOR|NCMOUSEMOVE|MOUSEMOVE)\\|"
         "\\|mb_[a-z_]+\\|[0-9]+\\|S\\|SETCURSOR\\|a\\|w=a\\|hit=-2\\|msg=MOUSEMOVE"
         "\\|mb_[a-z_]+\\|[0-9]+\\|R\\|SETCURSOR\\|")

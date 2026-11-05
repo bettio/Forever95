@@ -180,20 +180,12 @@ static void bitmap_in(GfxSurface *surface, const GfxRect *clip, const GuiBitmap 
 }
 
 /*
- * The system menu's icon for a class with none: Forever95's own, a small
- * window, where Windows 95 drew its logo. It takes the place and size the
- * reference machine's did, 2 pixels into the caption (Q15NCWIN); where it
- * is transparent the caption shows through.
+ * Where a caption's small icon goes, and its size, SM_CXSMICON's (Q37ICON
+ * small: 2 pixels in and 1 down).
  */
-static const char *const icon_rows[] = {
-    "................", ".KKKKKKKKKKKKKK.", ".KTTTTTTTTTTTTK.", ".KTTTTTTTTTTTTK.",
-    ".KKKKKKKKKKKKKK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.",
-    ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.", ".KWWWWWWWWWWWWK.",
-    ".KKKKKKKKKKKKKK.", "................",
-};
-static const GuiBitmap caption_icon = {16, 14, icon_rows};
-
-#define CAPTION_ICON_INSET 2
+#define CAPTION_ICON_LEFT 2
+#define CAPTION_ICON_TOP 1
+#define CAPTION_ICON_SIZE 16U
 
 /* The caption buttons' glyphs, black, placed inside their 16x14 button (Q15NCWIN). */
 typedef struct GuiGlyph
@@ -283,7 +275,7 @@ static int32_t title_right(const GuiWindow *window, RECT caption)
 
 /* The title in the caption font, MS Sans Serif 8 bold, in the middle of the bar. */
 static void caption_in(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                       RECT limit)
+                       const GfxIconImage *small_icon, RECT limit)
 {
     RECT clip = gui_rect_intersect(limit, window->window);
     RECT caption = caption_rect(window);
@@ -298,9 +290,10 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     GfxRect text_limit = to_gfx(gui_rect_intersect(clip, text_area));
 
     gfx_fill_rect(surface, &bar_limit, to_gfx(caption), bar);
-    if (icon) {
-        bitmap_in(surface, &bar_limit, &caption_icon, caption.left + CAPTION_ICON_INSET,
-                  caption.top + CAPTION_ICON_INSET);
+    if (icon && small_icon != NULL) {
+        gfx_icon_draw(surface, &bar_limit, caption.left + CAPTION_ICON_LEFT,
+                      caption.top + CAPTION_ICON_TOP, CAPTION_ICON_SIZE, CAPTION_ICON_SIZE,
+                      small_icon, GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE, NULL, false);
     }
     gfx_draw_text(surface, &text_limit, text_left, text_top, &face, title, (uint32_t) strlen(title),
                   NULL, ink, NULL);
@@ -323,14 +316,14 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
 }
 
 void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                       const GuiRegion *visible)
+                       const GfxIconImage *icon, const GuiRegion *visible)
 {
     if ((window->style & WS_CAPTION) != WS_CAPTION) {
         return;
     }
 
     for (uint32_t index = 0; index < visible->count; index++) {
-        caption_in(surface, window, title, active,
+        caption_in(surface, window, title, active, icon,
                    gui_rect_intersect(visible->rects[index], screen_of(surface)));
     }
 }
@@ -736,7 +729,7 @@ void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t
 }
 
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                     const GuiRegion *visible)
+                     const GfxIconImage *icon, const GuiRegion *visible)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip = gui_rect_intersect(
@@ -746,7 +739,7 @@ void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *t
         scroll_bars_in(surface, window, clip);
     }
 
-    gui_paint_caption(surface, window, title, active, visible);
+    gui_paint_caption(surface, window, title, active, icon, visible);
 }
 
 #define CHECK_MARK_SIZE 13

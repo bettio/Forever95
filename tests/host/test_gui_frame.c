@@ -12,6 +12,7 @@
 
 #include "gui_frame.h"
 #include "gui_paint.h"
+#include "icon.h"
 
 /*
  * A window's frame as Q15NCWIN measured it on Windows 95: every point of its
@@ -192,6 +193,12 @@ static GfxColor colour_of(char code, bool *known)
     }
 }
 
+/* A window with no icon shows the system's logo, as USER32 gives it (user32_caption_icon). */
+static const GfxIconImage *caption_icon(void)
+{
+    return gfx_icon_system(GfxIconWinLogo, 16);
+}
+
 static void paint(const Probed *probe, bool active)
 {
     GuiWindow window;
@@ -208,7 +215,7 @@ static void paint(const Probed *probe, bool active)
     window.window = probe->window;
     window.client = gui_frame_client(window.style, window.window);
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, probe->title, active, &whole);
+    gui_paint_frame(&surface, &window, probe->title, active, caption_icon(), &whole);
 }
 
 /*

@@ -14,6 +14,7 @@
 #include "gui_frame.h"
 #include "gui_paint.h"
 #include "gui_region.h"
+#include "icon.h"
 
 #define WIDTH 640
 #define HEIGHT 480
@@ -83,6 +84,12 @@ static void expect_pixel(const char *what, int32_t x, int32_t y, GfxColor expect
     host_expect(message, actual == expected);
 }
 
+/* A window with no icon shows the system's logo, as USER32 gives it (user32_caption_icon). */
+static const GfxIconImage *caption_icon(void)
+{
+    return gfx_icon_system(GfxIconWinLogo, 16);
+}
+
 /*
  * The frame of U02PAINT's window at 40,40, pixel for pixel where Q06METR
  * sampled Windows 95's: two raised edges and button face, an 18-pixel navy
@@ -96,7 +103,7 @@ static void test_frame_pixels(void)
 
     reset();
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, "", true, &whole);
+    gui_paint_frame(&surface, &window, "", true, caption_icon(), &whole);
 
     expect_pixel("the outer top edge", 300, 40, LIGHT_3D);
     expect_pixel("the inner top edge", 300, 41, WHITE);
@@ -134,13 +141,16 @@ static void test_caption(void)
 
     reset();
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, "U02PAINT", false, &whole);
+    gui_paint_frame(&surface, &window, "U02PAINT", false, caption_icon(), &whole);
     expect_pixel("an inactive caption is grey", 300, 50, SHADOW);
 
-    gui_paint_caption(&surface, &window, "U02PAINT", true, &whole);
+    gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
     expect_pixel("activation repaints it navy", 300, 50, NAVY);
 
+#if !FOREVER95_WIN95_ICONS
+    /* The logo's own picture, which a local build replaces with Windows 95's. */
     expect_pixel("the system menu's icon, before the title", 55, 47, BLACK);
+#endif
     expect_pixel("the caption around the icon", 45, 45, NAVY);
     for (int32_t y = 44; y < 62; y++) {
         for (int32_t x = 62; x < 62 + 8 * 6; x++) {
@@ -154,7 +164,7 @@ static void test_caption(void)
     expect_pixel("nothing of it above", 65, 47, NAVY);
 
     window.ex_style = WS_EX_DLGMODALFRAME;
-    gui_paint_caption(&surface, &window, "U02PAINT", true, &whole);
+    gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
     expect_pixel("a modal frame's caption has no icon", 55, 47, NAVY);
     expect_pixel("its title's U, 2 pixels in", 47, 48, WHITE);
 }
@@ -174,7 +184,8 @@ static void test_covered(void)
     reset();
     gui_region_init(&visible, window.window);
     gui_region_subtract(&visible, above);
-    gui_paint_frame(&surface, &window, "U02PAINT U02PAINT U02PAINT", true, &visible);
+    gui_paint_frame(&surface, &window, "U02PAINT U02PAINT U02PAINT", true, caption_icon(),
+                    &visible);
     gui_paint_fill(&surface, &visible, window.client, WHITE);
     GfxFace face = spleen();
 

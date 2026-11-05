@@ -153,6 +153,32 @@ static void on_paint(const GuiCall *call, uint32_t hwnd)
  * window for its title as the frame always does. Windows 95 answers 0
  * (Q10CHILD).
  */
+/*
+ * A window's own icons, which its caption shows before its class's; the
+ * answer is the one replaced (Q37ICON small: NULL for a window that had
+ * none). The caption is drawn again at once when it shows one (PROVISIONAL:
+ * the probe redrew the frame itself).
+ */
+static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t which,
+                           uint32_t icon)
+{
+    uint32_t *kept =
+        which == ICON_SMALL ? &window->icon_small : (which == ICON_BIG ? &window->icon_big : NULL);
+    uint32_t previous;
+
+    if (kept == NULL) {
+        return 0;
+    }
+    previous = *kept;
+    *kept = icon;
+    if (previous != icon && window->visible &&
+        gui_frame_has_icon(window->style, window->ex_style)) {
+        user32_paint_nonclient(call, hwnd, true);
+    }
+
+    return previous;
+}
+
 static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t text)
 {
     if (text == 0) {
@@ -634,6 +660,13 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         break;
     case WM_SETTEXT:
         result = on_settext(call, window, hwnd, lparam);
+        break;
+    case WM_GETICON:
+        result =
+            wparam == ICON_SMALL ? window->icon_small : (wparam == ICON_BIG ? window->icon_big : 0);
+        break;
+    case WM_SETICON:
+        result = on_seticon(call, window, hwnd, wparam, lparam);
         break;
     case WM_NCHITTEST:
         result = on_nchittest(window, lparam);

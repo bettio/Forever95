@@ -77,6 +77,9 @@ typedef struct GuiWindow
     uint32_t id;
     /* A top-level window's menu, or 0. */
     uint32_t menu;
+    /* The icons WM_SETICON gave it, small and big, or 0: its class's show otherwise. */
+    uint32_t icon_small;
+    uint32_t icon_big;
     /*
      * The window's own copy of the system menu, made by GetSystemMenu, as
      * the outer menu gui_menu_system_create makes; 0 while it uses a fresh

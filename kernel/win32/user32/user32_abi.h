@@ -261,6 +261,10 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_MBUTTONUP 0x0208U
 #define WM_MBUTTONDBLCLK 0x0209U
 #define WM_CONTEXTMENU 0x007BU
+#define WM_GETICON 0x007FU
+#define WM_SETICON 0x0080U
+#define ICON_SMALL 0U
+#define ICON_BIG 1U
 /* WM_CONTEXTMENU's point when the keyboard asked: -1, -1. */
 #define CONTEXT_FROM_KEYBOARD 0xFFFFFFFFU
 #define WM_CAPTURECHANGED 0x0215U

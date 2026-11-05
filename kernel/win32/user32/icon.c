@@ -1083,3 +1083,23 @@ BOOL WINAPI u32_DrawIcon(DWORD hDC, LONG X, LONG Y, DWORD hIcon)
 
     return drawn;
 }
+
+const GfxIconImage *user32_caption_icon(const GuiWindow *window)
+{
+    const GuiClass *window_class =
+        gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom);
+    uint32_t candidates[4] = {window->icon_small,
+                              window_class != NULL ? window_class->icon_small : 0, window->icon_big,
+                              window_class != NULL ? window_class->icon : 0};
+
+    for (uint32_t index = 0; index < 4U; index++) {
+        const GfxIconImage *image =
+            candidates[index] != 0 ? user32_icon_image(candidates[index]) : NULL;
+
+        if (image != NULL) {
+            return image;
+        }
+    }
+
+    return gfx_icon_system(GfxIconWinLogo, 16);
+}

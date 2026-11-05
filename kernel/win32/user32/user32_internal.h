@@ -1108,6 +1108,12 @@ uint32_t user32_arrow_cursor(void);
  */
 const GfxIconImage *user32_icon_image(uint32_t handle);
 uint32_t user32_icon_small_of(const GuiCall *call, uint32_t icon);
+
+/*
+ * The small icon a window's caption shows: its own (WM_SETICON), its
+ * class's, its or its class's big one; with none at all the system's logo.
+ */
+const GfxIconImage *user32_caption_icon(const GuiWindow *window);
 void user32_icon_forget(uint32_t icon);
 void user32_icons_release(uint32_t pid);
 

@@ -151,16 +151,19 @@ void gui_paint_size_box(GfxSurface *surface, const GuiRegion *visible, RECT rect
 /**
  * @brief Draw a window's frame and caption, with the title it answered
  *
+ * @param icon The small icon its caption shows, drawn 16x16 two pixels in
+ * and one down as DrawIconEx draws it (Q37ICON small), or NULL for none
+ *
  * @param visible What of the window may be drawn on, in screen coordinates
  */
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                     const GuiRegion *visible);
+                     const GfxIconImage *icon, const GuiRegion *visible);
 
 /**
  * @brief Draw only the caption, as activation changes it
  */
 void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                       const GuiRegion *visible);
+                       const GfxIconImage *icon, const GuiRegion *visible);
 
 /* The glyphs a caption button can show. */
 typedef enum
