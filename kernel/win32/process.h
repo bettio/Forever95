@@ -175,6 +175,20 @@ bool process_heap_create(Win32Process *process);
  */
 uint32_t process_heap_handle(void);
 
+/**
+ * @brief Keep the running process's error mode and answer the one before
+ */
+uint32_t process_swap_error_mode(uint32_t mode);
+
+/**
+ * @brief Keep the running process's unhandled exception filter and answer
+ * the one before
+ *
+ * Only kept: nothing calls it, since an exception in a program ends it
+ * without looking for handlers (ADR-058).
+ */
+uint32_t process_swap_exception_filter(uint32_t filter);
+
 /* How many heaps of HeapCreate's one process may hold at once. */
 #define PROCESS_PRIVATE_HEAPS 8U
 

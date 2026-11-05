@@ -6,6 +6,7 @@
 
 #include "process_env.h"
 
+#include "codepage.h"
 #include "libk.h"
 #include "thread.h"
 #include "user_startup.h"
@@ -80,8 +81,22 @@ bool process_env_place(const ProcessEnv *env, AddressSpace *space)
         address_space_commit(space, base, VM_PAGE_SIZE, PAGE_READWRITE,
                              VmPageWritable | VmPageUser) != RegionsOk ||
         address_space_commit(space, USER_STARTUP_BLOCK, VM_PAGE_SIZE, PAGE_READONLY, VmPageUser) !=
-            RegionsOk) {
+            RegionsOk ||
+        address_space_commit(space, PROCESS_COMMAND_LINE_W, VM_PAGE_SIZE, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk) {
         return false;
+    }
+
+    uint16_t *wide = (uint16_t *) (uintptr_t) PROCESS_COMMAND_LINE_W;
+
+    for (uint32_t i = 0; i < sizeof(env->command_line); i++) {
+        uint16_t character = 0;
+
+        (void) codepage_to_unicode(CODEPAGE_ANSI, (uint8_t) env->command_line[i], &character);
+        wide[i] = character;
+        if (env->command_line[i] == '\0') {
+            break;
+        }
     }
 
     memcpy((void *) (uintptr_t) PARAMETERS_COMMAND_LINE, env->command_line,
@@ -95,6 +110,11 @@ bool process_env_place(const ProcessEnv *env, AddressSpace *space)
 char *process_env_command_line(void)
 {
     return (char *) (uintptr_t) PARAMETERS_COMMAND_LINE;
+}
+
+uint16_t *process_env_command_line_w(void)
+{
+    return (uint16_t *) (uintptr_t) PROCESS_COMMAND_LINE_W;
 }
 
 char *process_env_block(void)

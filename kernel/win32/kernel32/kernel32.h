@@ -85,6 +85,35 @@ KERNEL32_W95_STUBS(KERNEL32_DECLARE_W95_STUB)
    against, are checked against it. */
 void WINAPI k32_ExitProcess(UINT uExitCode);
 
+/* What GetCurrentProcess and GetCurrentThread answer on Windows 95. */
+#define K32_PSEUDO_PROCESS 0x7FFFFFFFU
+#define K32_PSEUDO_THREAD 0xFFFFFFFEU
+
+/* The most handles SetHandleCount grants (Q53GAME handlecount). */
+#define K32_HANDLE_COUNT_MAX 256U
+
+#define DUPLICATE_CLOSE_SOURCE 0x00000001U
+
+DWORD WINAPI k32_GetCurrentProcess(void);
+
+DWORD WINAPI k32_GetCurrentThread(void);
+
+BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
+                                DWORD hTargetProcessHandle, DWORD *lpTargetHandle,
+                                DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwOptions);
+
+UINT WINAPI k32_SetHandleCount(UINT uNumber);
+
+UINT WINAPI k32_SetErrorMode(UINT uMode);
+
+DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);
+
+void WINAPI k32_OutputDebugStringA(const char *lpOutputString);
+
+BOOL WINAPI k32_Beep(DWORD dwFreq, DWORD dwDuration);
+
+uint16_t *WINAPI k32_GetCommandLineW(void);
+
 DWORD WINAPI k32_GetStdHandle(DWORD nStdHandle);
 
 DWORD WINAPI k32_GetFileType(DWORD hFile);

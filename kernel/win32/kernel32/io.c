@@ -61,6 +61,9 @@ BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
 
 BOOL WINAPI k32_CloseHandle(DWORD hObject)
 {
+    if (hObject == K32_PSEUDO_PROCESS || hObject == K32_PSEUDO_THREAD) {
+        return TRUE;
+    }
     if (!handle_table_close(process_handles(), process_address_space(), hObject)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 

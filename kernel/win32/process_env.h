@@ -34,6 +34,12 @@ extern "C" {
 #define PROCESS_ENVIRONMENT_SIZE (VM_PAGE_SIZE - PROCESS_COMMAND_LINE_SIZE)
 
 /*
+ * Its third page, after the startup block: the command line again in UTF-16,
+ * which GetCommandLineW answers on Windows 95 as well.
+ */
+#define PROCESS_COMMAND_LINE_W (PROCESS_PARAMETERS_BASE + 2U * VM_PAGE_SIZE)
+
+/*
  * What a program is told about where it came from and what it runs with. The
  * command line starts with the module path but is a copy, not the same text:
  * a program is entitled to parse the command line in place, and the
@@ -73,6 +79,12 @@ bool process_env_place(const ProcessEnv *env, AddressSpace *space);
  * @brief Where the command line is, in the program's own memory
  */
 char *process_env_command_line(void);
+
+/**
+ * @brief The running program's command line in UTF-16, converted from code
+ * page 1252 when the process was placed
+ */
+uint16_t *process_env_command_line_w(void);
 
 /**
  * @brief Where the environment block is, in the program's own memory

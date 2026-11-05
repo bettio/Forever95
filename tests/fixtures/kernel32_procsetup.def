@@ -1,0 +1,17 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetCurrentProcess@0
+GetCurrentThread@0
+DuplicateHandle@28
+CloseHandle@4
+GetExitCodeThread@8
+SetHandleCount@4
+SetErrorMode@4
+SetUnhandledExceptionFilter@4
+OutputDebugStringA@4
+Beep@8
+GetCommandLineA@0
+GetCommandLineW@0
+GetLastError@0
+SetLastError@4
+ExitProcess@4

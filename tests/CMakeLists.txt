@@ -2740,6 +2740,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # G1: what a C runtime asks before main, as Q53GAME saw Windows 95 answer.
+    forever95_build_pe_fixture(
+        NAME app_procsetup
+        SOURCE app_procsetup.c
+        DEF kernel32_procsetup.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_PROCSETUP_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.procsetup
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_PROCSETUP_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.procsetup"
+            "CHECK: procsetup_pseudo PASS"
+            "CHECK: procsetup_duplicate PASS"
+            "CHECK: procsetup_handle_count PASS"
+            "CHECK: procsetup_modes PASS"
+            "CHECK: procsetup_command_line_w PASS"
+            "CHECK: procsetup_debug_string PASS"
+            "CHECK: procsetup_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

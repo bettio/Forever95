@@ -137,6 +137,7 @@
 #define K32_MULDIV_SUITE "k32.muldiv"
 #define K32_BADPTR_SUITE "k32.badptr"
 #define K32_PRIVHEAP_SUITE "k32.privheap"
+#define K32_PROCSETUP_SUITE "k32.procsetup"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3471,6 +3472,22 @@ static void run_privheap_checks(const SuiteContext *context)
 
     run_self_checking_application(context, privheap_checks,
                                   sizeof(privheap_checks) / sizeof(privheap_checks[0]));
+}
+
+static void run_procsetup_checks(const SuiteContext *context)
+{
+    static const AppCheck procsetup_checks[] = {
+        {"procsetup_pseudo", APP_PROCSETUP_PSEUDO},
+        {"procsetup_duplicate", APP_PROCSETUP_DUPLICATE},
+        {"procsetup_handle_count", APP_PROCSETUP_HANDLE_COUNT},
+        {"procsetup_modes", APP_PROCSETUP_MODES},
+        {"procsetup_command_line_w", APP_PROCSETUP_COMMAND_LINE_W},
+        {"procsetup_debug_string", APP_PROCSETUP_DEBUG_STRING},
+        {"procsetup_stack_balance", APP_PROCSETUP_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, procsetup_checks,
+                                  sizeof(procsetup_checks) / sizeof(procsetup_checks[0]));
 }
 
 static void run_muldiv_checks(const SuiteContext *context)
@@ -7549,6 +7566,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_badptr_checks(context);
     } else if (strcmp(name, K32_PRIVHEAP_SUITE) == 0) {
         run_privheap_checks(context);
+    } else if (strcmp(name, K32_PROCSETUP_SUITE) == 0) {
+        run_procsetup_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {

@@ -58,6 +58,10 @@ struct Win32Process
     /* HeapCreate's heaps; a slot with no segment is free. */
     Heap private_heaps[PROCESS_PRIVATE_HEAPS];
 
+    /* What SetErrorMode and SetUnhandledExceptionFilter were last given. */
+    uint32_t error_mode;
+    uint32_t exception_filter;
+
     /* Global and Local memory, made on first use (ADR-100). */
     GlobalMemory global;
 
@@ -468,6 +472,26 @@ Heap *process_heap(void)
     Win32Process *process = process_current();
 
     return process == NULL || process->heap.segments_len == 0 ? NULL : &process->heap;
+}
+
+uint32_t process_swap_error_mode(uint32_t mode)
+{
+    Win32Process *process = current();
+    uint32_t previous = process->error_mode;
+
+    process->error_mode = mode;
+
+    return previous;
+}
+
+uint32_t process_swap_exception_filter(uint32_t filter)
+{
+    Win32Process *process = current();
+    uint32_t previous = process->exception_filter;
+
+    process->exception_filter = filter;
+
+    return previous;
 }
 
 Heap *process_private_heap_of(Win32Process *process, uint32_t index)

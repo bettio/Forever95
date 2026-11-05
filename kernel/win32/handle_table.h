@@ -112,6 +112,15 @@ const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, 
 Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle);
 
 /**
+ * @brief Open a second handle to what an open one names, as DuplicateHandle
+ * does: a thread handle holds one more reference
+ *
+ * @return The new handle, or WIN32_HANDLE_NONE when the value names no open
+ *         handle or the table is full
+ */
+uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle);
+
+/**
  * @brief Open a new handle to an object
  *
  * @return The handle, or WIN32_HANDLE_NONE when the table is full

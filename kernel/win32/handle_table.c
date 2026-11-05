@@ -126,6 +126,23 @@ Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle)
     return (Thread *) entry->object;
 }
 
+uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL) {
+        return WIN32_HANDLE_NONE;
+    }
+
+    uint32_t copy = handle_table_add(handles, entry->type, entry->object);
+
+    if (copy != WIN32_HANDLE_NONE && entry->type == Win32HandleThread) {
+        ((Thread *) entry->object)->handle_refs++;
+    }
+
+    return copy;
+}
+
 uint32_t handle_table_add(ProcessHandles *handles, win32_handle_type_t type, void *object)
 {
     return win32_handle_insert(&handles->table, type, object);

@@ -47,7 +47,8 @@ typedef enum
 {
     Win32HandleCharInput,
     Win32HandleCharOutput,
-    Win32HandleThread
+    Win32HandleThread,
+    Win32HandleProcess
 } win32_handle_type_t;
 
 typedef struct

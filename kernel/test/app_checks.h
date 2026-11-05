@@ -448,6 +448,15 @@
 #define APP_PRIVHEAP_CRITSEC 0x0010
 #define APP_PRIVHEAP_STACK_BALANCE 0x0020
 
+/* k32.procsetup, one bit per check the process set-up program makes (G1). */
+#define APP_PROCSETUP_PSEUDO 0x0001
+#define APP_PROCSETUP_DUPLICATE 0x0002
+#define APP_PROCSETUP_HANDLE_COUNT 0x0004
+#define APP_PROCSETUP_MODES 0x0008
+#define APP_PROCSETUP_COMMAND_LINE_W 0x0010
+#define APP_PROCSETUP_DEBUG_STRING 0x0020
+#define APP_PROCSETUP_STACK_BALANCE 0x0040
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

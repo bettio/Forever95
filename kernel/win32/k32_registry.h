@@ -170,7 +170,16 @@ extern "C" {
     X(HeapCreate, 12)                                                                              \
     X(HeapDestroy, 4)                                                                              \
     X(HeapValidate, 12)                                                                            \
-    X(DeleteCriticalSection, 4)
+    X(DeleteCriticalSection, 4)                                                                    \
+    X(GetCurrentProcess, 0)                                                                        \
+    X(GetCurrentThread, 0)                                                                         \
+    X(DuplicateHandle, 28)                                                                         \
+    X(SetHandleCount, 4)                                                                           \
+    X(SetErrorMode, 4)                                                                             \
+    X(SetUnhandledExceptionFilter, 4)                                                              \
+    X(OutputDebugStringA, 4)                                                                       \
+    X(Beep, 8)                                                                                     \
+    X(GetCommandLineW, 0)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

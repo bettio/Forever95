@@ -26,6 +26,12 @@ char *WINAPI k32_GetCommandLineA(void)
     return process_env_command_line();
 }
 
+/* Real on Windows 95, one of the few W calls that is (Q53GAME cmdw). */
+uint16_t *WINAPI k32_GetCommandLineW(void)
+{
+    return process_env_command_line_w();
+}
+
 char *WINAPI k32_GetEnvironmentStrings(void)
 {
     return process_env_block();

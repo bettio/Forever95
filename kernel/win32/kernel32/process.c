@@ -6,6 +6,7 @@
 
 #include "kernel32.h"
 
+#include "handle_table.h"
 #include "process.h"
 #include "thread.h"
 
@@ -47,4 +48,116 @@ DWORD WINAPI k32_GetLastError(void)
 void WINAPI k32_SetLastError(DWORD dwErrCode)
 {
     thread_set_last_error(dwErrCode);
+}
+
+/*
+ * The pseudo-handles Windows 95 hands out (Q53GAME pseudo): the same values in
+ * every process and thread, meaning whoever asks. Closing one is TRUE and
+ * does nothing.
+ */
+DWORD WINAPI k32_GetCurrentProcess(void)
+{
+    return K32_PSEUDO_PROCESS;
+}
+
+DWORD WINAPI k32_GetCurrentThread(void)
+{
+    return K32_PSEUDO_THREAD;
+}
+
+static bool names_own_process(DWORD handle)
+{
+    if (handle == K32_PSEUDO_PROCESS) {
+        return true;
+    }
+
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
+
+    return entry != NULL && entry->type == Win32HandleProcess && entry->object == process_current();
+}
+
+/*
+ * Only within the running process, the one any program here can name. A
+ * pseudo-handle gives a real handle to the same process or thread (Q53GAME
+ * dup), and a value that names nothing is error 6.
+ */
+BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
+                                DWORD hTargetProcessHandle, DWORD *lpTargetHandle,
+                                DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwOptions)
+{
+    ProcessHandles *handles = process_handles();
+    uint32_t copy = WIN32_HANDLE_NONE;
+
+    (void) dwDesiredAccess;
+    (void) bInheritHandle;
+
+    if (!names_own_process(hSourceProcessHandle) || !names_own_process(hTargetProcessHandle)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    if (hSourceHandle == K32_PSEUDO_PROCESS) {
+        copy = handle_table_add(handles, Win32HandleProcess, process_current());
+    } else if (hSourceHandle == K32_PSEUDO_THREAD) {
+        Thread *thread = thread_current();
+
+        copy = handle_table_add(handles, Win32HandleThread, thread);
+        if (copy != WIN32_HANDLE_NONE) {
+            thread->handle_refs++;
+        }
+    } else {
+        copy = handle_table_duplicate(handles, hSourceHandle);
+    }
+
+    if (copy == WIN32_HANDLE_NONE) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if (lpTargetHandle != NULL && !process_copy_out(lpTargetHandle, &copy, sizeof(copy))) {
+        handle_table_close(handles, process_address_space(), copy);
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    if ((dwOptions & DUPLICATE_CLOSE_SOURCE) != 0) {
+        handle_table_close(handles, process_address_space(), hSourceHandle);
+    }
+
+    return TRUE;
+}
+
+/* The C runtime's handle table is as large as it asks, up to 256 (Q53GAME). */
+UINT WINAPI k32_SetHandleCount(UINT uNumber)
+{
+    return uNumber < K32_HANDLE_COUNT_MAX ? uNumber : K32_HANDLE_COUNT_MAX;
+}
+
+UINT WINAPI k32_SetErrorMode(UINT uMode)
+{
+    return process_swap_error_mode(uMode);
+}
+
+DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter)
+{
+    return process_swap_exception_filter(lpTopLevelExceptionFilter);
+}
+
+/*
+ * There is no debugger to hear it. Windows 95 leaves the last error alone
+ * (Q53GAME dbgstr), and so does this.
+ */
+void WINAPI k32_OutputDebugStringA(const char *lpOutputString)
+{
+    (void) lpOutputString;
+}
+
+/*
+ * Windows 95 ignores both arguments and plays the default sound, which a
+ * machine without sound does not (PROVISIONAL: unmeasured).
+ */
+BOOL WINAPI k32_Beep(DWORD dwFreq, DWORD dwDuration)
+{
+    (void) dwFreq;
+    (void) dwDuration;
+
+    return TRUE;
 }
