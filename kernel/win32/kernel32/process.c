@@ -161,3 +161,94 @@ BOOL WINAPI k32_Beep(DWORD dwFreq, DWORD dwDuration)
 
     return TRUE;
 }
+
+/*
+ * Q54PROC refused: a program that is not there is error 2, and no names at
+ * all error 87. There is no disk to find one on here (ADR-110), so every
+ * program is one that is not there.
+ */
+static BOOL no_program(bool named)
+{
+    thread_set_last_error(named ? ERROR_FILE_NOT_FOUND : ERROR_INVALID_PARAMETER);
+
+    return FALSE;
+}
+
+BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
+                               void *lpProcessAttributes, void *lpThreadAttributes,
+                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+                               const char *lpCurrentDirectory, void *lpStartupInfo,
+                               void *lpProcessInformation)
+{
+    (void) lpProcessAttributes;
+    (void) lpThreadAttributes;
+    (void) bInheritHandles;
+    (void) dwCreationFlags;
+    (void) lpEnvironment;
+    (void) lpCurrentDirectory;
+    (void) lpStartupInfo;
+    (void) lpProcessInformation;
+
+    return no_program(lpApplicationName != NULL || lpCommandLine != NULL);
+}
+
+BOOL WINAPI k32_CreateProcessW(const uint16_t *lpApplicationName, uint16_t *lpCommandLine,
+                               void *lpProcessAttributes, void *lpThreadAttributes,
+                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+                               const uint16_t *lpCurrentDirectory, void *lpStartupInfo,
+                               void *lpProcessInformation)
+{
+    (void) lpProcessAttributes;
+    (void) lpThreadAttributes;
+    (void) bInheritHandles;
+    (void) dwCreationFlags;
+    (void) lpEnvironment;
+    (void) lpCurrentDirectory;
+    (void) lpStartupInfo;
+    (void) lpProcessInformation;
+
+    return no_program(lpApplicationName != NULL || lpCommandLine != NULL);
+}
+
+/* The running process is the only one a handle here can name, and it is still running. */
+BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
+{
+    DWORD code = STILL_ACTIVE;
+
+    if (!names_own_process(hProcess)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if (!process_copy_out(lpExitCode, &code, sizeof(code))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* Ending itself, the process ends as ExitProcess ends it (Q54PROC terminate's code). */
+BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode)
+{
+    if (!names_own_process(hProcess)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    process_exit(uExitCode);
+
+    return TRUE;
+}
+
+/*
+ * No thread is ever suspended here. Q54PROC resume_running: resuming one that
+ * runs answers -1 and leaves the last error alone.
+ */
+DWORD WINAPI k32_ResumeThread(DWORD hThread)
+{
+    if (hThread != K32_PSEUDO_THREAD &&
+        handle_table_find_thread(process_handles(), hThread) == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+    }
+
+    return 0xFFFFFFFFU;
+}

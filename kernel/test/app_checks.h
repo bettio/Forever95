@@ -473,6 +473,13 @@
 #define APP_NLSMORE_VALID 0x0004
 #define APP_NLSMORE_STACK_BALANCE 0x0008
 
+/* k32.files2, one bit per check the disk, console and process program makes (G1). */
+#define APP_FILES2_PATHS 0x0001
+#define APP_FILES2_DISK 0x0002
+#define APP_FILES2_CONSOLE 0x0004
+#define APP_FILES2_PROCESSES 0x0008
+#define APP_FILES2_STACK_BALANCE 0x0010
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

@@ -126,6 +126,94 @@ BOOL WINAPI k32_IsValidLocale(DWORD Locale, DWORD dwFlags);
 
 DWORD WINAPI k32_GetUserDefaultLCID(void);
 
+BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData);
+
+BOOL WINAPI k32_SetEndOfFile(DWORD hFile);
+
+BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPerCluster,
+                                  DWORD *lpBytesPerSector, DWORD *lpNumberOfFreeClusters,
+                                  DWORD *lpTotalNumberOfClusters);
+
+DWORD WINAPI k32_GetLogicalDrives(void);
+
+DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName);
+
+DWORD WINAPI k32_GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer);
+
+BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName);
+
+BOOL WINAPI k32_SetFileAttributesA(const char *lpFileName, DWORD dwFileAttributes);
+
+DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, char *lpBuffer,
+                                  char **lpFilePart);
+
+DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName);
+
+BOOL WINAPI k32_CreateDirectoryA(const char *lpPathName, void *lpSecurityAttributes);
+
+BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName);
+
+DWORD WINAPI k32_GetFileAttributesW(const uint16_t *lpFileName);
+
+BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileName);
+
+BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode);
+
+BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
+                               void *lpProcessAttributes, void *lpThreadAttributes,
+                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+                               const char *lpCurrentDirectory, void *lpStartupInfo,
+                               void *lpProcessInformation);
+
+BOOL WINAPI k32_CreateProcessW(const uint16_t *lpApplicationName, uint16_t *lpCommandLine,
+                               void *lpProcessAttributes, void *lpThreadAttributes,
+                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+                               const uint16_t *lpCurrentDirectory, void *lpStartupInfo,
+                               void *lpProcessInformation);
+
+BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,
+                             DWORD *lpNumberOfCharsRead, void *lpReserved);
+
+BOOL WINAPI k32_SetConsoleMode(DWORD hConsoleHandle, DWORD dwMode);
+
+BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode);
+
+BOOL WINAPI k32_WriteConsoleA(DWORD hConsoleOutput, const void *lpBuffer,
+                              DWORD nNumberOfCharsToWrite, DWORD *lpNumberOfCharsWritten,
+                              void *lpReserved);
+
+BOOL WINAPI k32_GetFileInformationByHandle(DWORD hFile, void *lpFileInformation);
+
+BOOL WINAPI k32_PeekNamedPipe(DWORD hNamedPipe, void *lpBuffer, DWORD nBufferSize,
+                              DWORD *lpBytesRead, DWORD *lpTotalBytesAvail,
+                              DWORD *lpBytesLeftThisMessage);
+
+BOOL WINAPI k32_ReadConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
+                                  DWORD *lpNumberOfEventsRead);
+
+BOOL WINAPI k32_PeekConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
+                                  DWORD *lpNumberOfEventsRead);
+
+BOOL WINAPI k32_GetNumberOfConsoleInputEvents(DWORD hConsoleInput, DWORD *lpNumberOfEvents);
+
+BOOL WINAPI k32_LockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,
+                         DWORD nNumberOfBytesToLockLow, DWORD nNumberOfBytesToLockHigh);
+
+BOOL WINAPI k32_UnlockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,
+                           DWORD nNumberOfBytesToUnlockLow, DWORD nNumberOfBytesToUnlockHigh);
+
+BOOL WINAPI k32_CreatePipe(DWORD *hReadPipe, DWORD *hWritePipe, void *lpPipeAttributes,
+                           DWORD nSize);
+
+BOOL WINAPI k32_SetFileTime(DWORD hFile, const void *lpCreationTime, const void *lpLastAccessTime,
+                            const void *lpLastWriteTime);
+
+BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode);
+
+DWORD WINAPI k32_ResumeThread(DWORD hThread);
+
+BOOL WINAPI k32_SetConsoleCtrlHandler(DWORD HandlerRoutine, BOOL Add);
+
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 
 DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);

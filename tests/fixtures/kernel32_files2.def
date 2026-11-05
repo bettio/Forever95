@@ -1,0 +1,27 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetCurrentDirectoryA@8
+SetCurrentDirectoryA@4
+GetFullPathNameA@16
+GetFileAttributesA@4
+GetFileAttributesW@4
+GetLogicalDrives@0
+GetDriveTypeA@4
+CreateDirectoryA@8
+RemoveDirectoryA@4
+GetConsoleMode@8
+SetConsoleMode@8
+WriteConsoleA@20
+GetNumberOfConsoleInputEvents@8
+SetConsoleCtrlHandler@8
+SetEndOfFile@4
+CreatePipe@16
+CreateProcessA@40
+GetExitCodeProcess@8
+ResumeThread@4
+GetCurrentProcess@0
+GetCurrentThread@0
+GetStdHandle@4
+GetLastError@0
+SetLastError@4
+ExitProcess@4

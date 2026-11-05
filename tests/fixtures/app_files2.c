@@ -1,0 +1,249 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * The disk, console and process program: the calls a C runtime imports for
+ * files, directories, consoles, pipes and child processes, on a machine whose
+ * C: holds an empty root. The current directory and full paths, attributes of
+ * the root and of names that are not there, refused creation, the console's
+ * modes and its empty input, text written through WriteConsoleA, a program
+ * that cannot be found, and the running process and thread asked about. It
+ * reports what it found in its exit status (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+__declspec(dllimport) unsigned long __stdcall GetCurrentDirectoryA(unsigned long nBufferLength,
+                                                                   char *lpBuffer);
+__declspec(dllimport) int __stdcall SetCurrentDirectoryA(const char *lpPathName);
+__declspec(dllimport) unsigned long __stdcall GetFullPathNameA(const char *lpFileName,
+                                                               unsigned long nBufferLength,
+                                                               char *lpBuffer, char **lpFilePart);
+__declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) unsigned long __stdcall GetFileAttributesW(const unsigned short *lpFileName);
+__declspec(dllimport) unsigned long __stdcall GetLogicalDrives(void);
+__declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *lpRootPathName);
+__declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName, void *lpAttributes);
+__declspec(dllimport) int __stdcall RemoveDirectoryA(const char *lpPathName);
+__declspec(dllimport) int __stdcall GetConsoleMode(void *hConsoleHandle, unsigned long *lpMode);
+__declspec(dllimport) int __stdcall SetConsoleMode(void *hConsoleHandle, unsigned long dwMode);
+__declspec(dllimport) int __stdcall WriteConsoleA(void *hConsoleOutput, const void *lpBuffer,
+                                                  unsigned long nNumberOfCharsToWrite,
+                                                  unsigned long *lpNumberOfCharsWritten,
+                                                  void *lpReserved);
+__declspec(dllimport) int __stdcall GetNumberOfConsoleInputEvents(void *hConsoleInput,
+                                                                  unsigned long *lpNumber);
+__declspec(dllimport) int __stdcall SetConsoleCtrlHandler(void *HandlerRoutine, int Add);
+__declspec(dllimport) int __stdcall SetEndOfFile(void *hFile);
+__declspec(dllimport) int __stdcall CreatePipe(void **hReadPipe, void **hWritePipe,
+                                               void *lpPipeAttributes, unsigned long nSize);
+__declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName,
+                                                   char *lpCommandLine, void *lpProcessAttributes,
+                                                   void *lpThreadAttributes, int bInheritHandles,
+                                                   unsigned long dwCreationFlags,
+                                                   void *lpEnvironment,
+                                                   const char *lpCurrentDirectory,
+                                                   void *lpStartupInfo,
+                                                   void *lpProcessInformation);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
+__declspec(dllimport) void *__stdcall GetCurrentThread(void);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+
+#define ERROR_FILE_NOT_FOUND 2
+#define ERROR_PATH_NOT_FOUND 3
+#define ERROR_ACCESS_DENIED 5
+#define ERROR_INVALID_HANDLE 6
+#define ERROR_NOT_ENOUGH_MEMORY 8
+#define ERROR_INVALID_FUNCTION 1
+#define ERROR_INVALID_PARAMETER 87
+#define ERROR_BUFFER_OVERFLOW 111
+#define ERROR_BAD_PATHNAME 161
+#define STILL_ACTIVE 0x103
+#define KEPT 0xF00DUL
+
+void mainCRTStartup(void);
+
+static unsigned long before_call;
+static int stack_balanced = 1;
+static char path[300];
+static char command[16] = "game.exe";
+
+#define CALL(expression)                                                                           \
+    (before_call = app_stack_pointer(), (expression));                                             \
+    stack_balanced = stack_balanced && before_call == app_stack_pointer()
+
+static int same(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+
+    return *a == *b;
+}
+
+static int failed_with(int answer, unsigned long error)
+{
+    return !answer && GetLastError() == error;
+}
+
+/* Q56DIR cwd and full, with the root current: answers and buffers too small. */
+static int paths_right(void)
+{
+    char *part = 0;
+    unsigned long answer;
+    int ok;
+    int right;
+
+    CALL(answer = GetCurrentDirectoryA(sizeof(path), path));
+    right = answer == 3 && same(path, "C:\\");
+    path[0] = 'x';
+    SetLastError(KEPT);
+    CALL(answer = GetCurrentDirectoryA(2, path));
+    right = right && answer == 4 && path[0] == 'x' && GetLastError() == ERROR_BUFFER_OVERFLOW;
+    CALL(answer = GetFullPathNameA("a\\..\\x.txt", sizeof(path), path, &part));
+    right = right && answer == 8 && same(path, "C:\\x.txt") && part == path + 3;
+    CALL(answer = GetFullPathNameA("sub\\", sizeof(path), path, &part));
+    right = right && answer == 7 && same(path, "C:\\sub\\") && part == 0;
+    SetLastError(KEPT);
+    CALL(answer = GetFullPathNameA("x.txt", 8, path, &part));
+    right = right && answer == 9 && GetLastError() == ERROR_BUFFER_OVERFLOW;
+    CALL(answer = GetFullPathNameA("", sizeof(path), path, &part));
+    right = right && answer == 0 && GetLastError() == ERROR_BAD_PATHNAME;
+    CALL(ok = SetCurrentDirectoryA("\\"));
+    right = right && ok;
+    CALL(ok = SetCurrentDirectoryA("nodir"));
+    right = right && failed_with(ok, ERROR_FILE_NOT_FOUND);
+    CALL(ok = SetCurrentDirectoryA(""));
+
+    return right && failed_with(ok, ERROR_BAD_PATHNAME);
+}
+
+static int disk_right(void)
+{
+    static const unsigned short wide_root[4] = {'C', ':', '\\', 0};
+    static const unsigned short wide_name[6] = {'x', '.', 't', 'x', 't', 0};
+    unsigned long answer;
+    int ok;
+    int right;
+
+    CALL(answer = GetFileAttributesA("C:\\"));
+    right = answer == 0x10;
+    CALL(answer = GetFileAttributesA("x.txt"));
+    right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_FILE_NOT_FOUND;
+    CALL(answer = GetFileAttributesA("a\\b"));
+    right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_PATH_NOT_FOUND;
+    CALL(answer = GetFileAttributesW(wide_root));
+    right = right && answer == 0x10;
+    CALL(answer = GetFileAttributesW(wide_name));
+    right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_FILE_NOT_FOUND;
+    CALL(answer = GetLogicalDrives());
+    right = right && answer == 4;
+    CALL(answer = GetDriveTypeA("C:\\"));
+    right = right && answer == 3;
+    CALL(answer = GetDriveTypeA("Q:\\"));
+    right = right && answer == 1;
+    CALL(ok = CreateDirectoryA("new", 0));
+    right = right && failed_with(ok, ERROR_ACCESS_DENIED);
+    CALL(ok = CreateDirectoryA("a\\b", 0));
+    right = right && failed_with(ok, ERROR_PATH_NOT_FOUND);
+    CALL(ok = RemoveDirectoryA("gone"));
+
+    return right && failed_with(ok, ERROR_PATH_NOT_FOUND);
+}
+
+/* Q57CON mode, setmode and ctrlh, on the standard handles. */
+static int console_right(void)
+{
+    void *in = GetStdHandle(STD_INPUT_HANDLE);
+    void *out = GetStdHandle(STD_OUTPUT_HANDLE);
+    unsigned long mode = 0;
+    unsigned long written = 0;
+    unsigned long events = 9;
+    int ok;
+    int right;
+
+    CALL(ok = GetConsoleMode(in, &mode));
+    right = ok && mode == 0x17;
+    CALL(ok = GetConsoleMode(out, &mode));
+    right = right && ok && mode == 0x3;
+    CALL(ok = GetConsoleMode((void *) 0x7777, &mode));
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE);
+    SetLastError(KEPT);
+    CALL(ok = SetConsoleMode(in, 0x2));
+    right = right && ok && GetLastError() == ERROR_INVALID_HANDLE;
+    CALL(ok = GetConsoleMode(in, &mode));
+    right = right && ok && mode == 0x2;
+    CALL(ok = SetConsoleMode(in, 0x4));
+    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    SetLastError(KEPT);
+    CALL(ok = SetConsoleMode(out, 0));
+    right = right && ok && GetLastError() == KEPT;
+    CALL(ok = GetNumberOfConsoleInputEvents(in, &events));
+    right = right && ok && events == 0;
+    CALL(ok = WriteConsoleA(out, "CONSOLE-TEXT\r\n", 14, &written, 0));
+    right = right && ok && written == 14;
+    CALL(ok = SetConsoleCtrlHandler((void *) mainCRTStartup, 1));
+    right = right && ok;
+    CALL(ok = SetConsoleCtrlHandler((void *) mainCRTStartup, 0));
+    right = right && !ok;
+    CALL(ok = SetEndOfFile(out));
+
+    return right && failed_with(ok, ERROR_INVALID_FUNCTION);
+}
+
+static int processes_right(void)
+{
+    unsigned long code = 0;
+    unsigned long answer;
+    void *read_end;
+    void *write_end;
+    int ok;
+    int right;
+
+    CALL(ok = CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, 0, 0));
+    right = failed_with(ok, ERROR_FILE_NOT_FOUND);
+    CALL(ok = CreateProcessA(0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    CALL(ok = GetExitCodeProcess(GetCurrentProcess(), &code));
+    right = right && ok && code == STILL_ACTIVE;
+    SetLastError(KEPT);
+    CALL(answer = ResumeThread(GetCurrentThread()));
+    right = right && answer == 0xFFFFFFFFUL && GetLastError() == KEPT;
+    CALL(ok = CreatePipe(&read_end, &write_end, 0, 0));
+
+    return right && failed_with(ok, ERROR_NOT_ENOUGH_MEMORY);
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+
+    if (paths_right()) {
+        checks |= APP_FILES2_PATHS;
+    }
+    if (disk_right()) {
+        checks |= APP_FILES2_DISK;
+    }
+    if (console_right()) {
+        checks |= APP_FILES2_CONSOLE;
+    }
+    if (processes_right()) {
+        checks |= APP_FILES2_PROCESSES;
+    }
+    if (stack_balanced) {
+        checks |= APP_FILES2_STACK_BALANCE;
+    }
+
+    SetLastError(0);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

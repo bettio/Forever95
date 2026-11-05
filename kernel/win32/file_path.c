@@ -1,0 +1,133 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "file_path.h"
+
+#include <stddef.h>
+
+#include "libk.h"
+
+static bool is_separator(char c)
+{
+    return c == '\\' || c == '/';
+}
+
+/*
+ * Appends one name to a path that ends in '\'. "." is nothing, ".." takes the
+ * last name off (never the root), and a name keeps no trailing dots. An empty
+ * name, between two separators, is kept as nothing, so the separator after
+ * it doubles as Windows 95's does.
+ */
+static bool append(char *out, uint32_t *length, uint32_t root, const char *name,
+                   uint32_t name_length)
+{
+    if (name_length == 1 && name[0] == '.') {
+        return true;
+    }
+    if (name_length == 2 && name[0] == '.' && name[1] == '.') {
+        if (*length > root) {
+            (*length)--;
+            while (*length > root && out[*length - 1] != '\\') {
+                (*length)--;
+            }
+        }
+        return true;
+    }
+    while (name_length > 0 && name[name_length - 1] == '.') {
+        name_length--;
+    }
+    if (*length + name_length + 1 >= FILE_PATH_MAX) {
+        return false;
+    }
+    memcpy(out + *length, name, name_length);
+    *length += name_length;
+    out[(*length)++] = '\\';
+
+    return true;
+}
+
+static bool append_all(char *out, uint32_t *length, uint32_t root, const char *path)
+{
+    uint32_t start = 0;
+    uint32_t index = 0;
+
+    for (;; index++) {
+        if (path[index] == '\0' || is_separator(path[index])) {
+            bool last_and_empty = path[index] == '\0' && index == start;
+
+            if (!last_and_empty && !append(out, length, root, path + start, index - start)) {
+                return false;
+            }
+            if (path[index] == '\0') {
+                return true;
+            }
+            start = index + 1;
+        }
+    }
+}
+
+file_path_error_t file_path_full(const char *current, const char *name, char *out,
+                                 int32_t *part_out)
+{
+    uint32_t length = 0;
+    const uint32_t root = 3;
+    size_t name_length = strlen(name);
+    bool ends_in_separator = name_length != 0 && is_separator(name[name_length - 1]);
+
+    if (name_length == 0) {
+        return FilePathEmpty;
+    }
+
+    if (name[0] != '\0' && name[1] == ':') {
+        out[0] = name[0];
+        out[1] = ':';
+        out[2] = '\\';
+        length = root;
+        if (is_separator(name[2])) {
+            name += 3;
+        } else {
+            /* Relative to the drive: the current directory if it is this drive's. */
+            if ((current[0] | 0x20) == (name[0] | 0x20) &&
+                !append_all(out, &length, root, current + root)) {
+                return FilePathTooLong;
+            }
+            name += 2;
+        }
+    } else {
+        out[0] = current[0];
+        out[1] = ':';
+        out[2] = '\\';
+        length = root;
+        if (is_separator(name[0])) {
+            name++;
+        } else if (current[root] != '\0' && !append_all(out, &length, root, current + root)) {
+            return FilePathTooLong;
+        }
+    }
+
+    if (!append_all(out, &length, root, name)) {
+        return FilePathTooLong;
+    }
+
+    /* Each name leaves a '\' after it; the last one goes unless the name ended in one. */
+    if (length > root && !ends_in_separator) {
+        length--;
+    }
+    out[length] = '\0';
+
+    if (out[length - 1] == '\\') {
+        *part_out = -1;
+    } else {
+        uint32_t part = length;
+
+        while (out[part - 1] != '\\') {
+            part--;
+        }
+        *part_out = (int32_t) part;
+    }
+
+    return FilePathOk;
+}

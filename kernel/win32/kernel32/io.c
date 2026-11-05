@@ -485,3 +485,92 @@ DWORD WINAPI k32__lclose(DWORD hFile)
 {
     return k32_CloseHandle(hFile) ? 0 : HFILE_ERROR;
 }
+
+/*
+ * The handles there are name character devices, which have no end, no
+ * locks, no times and no file information: Windows 95 answers those calls
+ * on a device as an invalid function (PROVISIONAL), and on a value that
+ * names nothing as an invalid handle.
+ */
+static BOOL not_for_devices(DWORD hFile)
+{
+    thread_set_last_error(handle_table_find_device(process_handles(), hFile) != NULL
+                              ? ERROR_INVALID_FUNCTION
+                              : ERROR_INVALID_HANDLE);
+
+    return FALSE;
+}
+
+BOOL WINAPI k32_SetEndOfFile(DWORD hFile)
+{
+    return not_for_devices(hFile);
+}
+
+BOOL WINAPI k32_LockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,
+                         DWORD nNumberOfBytesToLockLow, DWORD nNumberOfBytesToLockHigh)
+{
+    (void) dwFileOffsetLow;
+    (void) dwFileOffsetHigh;
+    (void) nNumberOfBytesToLockLow;
+    (void) nNumberOfBytesToLockHigh;
+
+    return not_for_devices(hFile);
+}
+
+BOOL WINAPI k32_UnlockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,
+                           DWORD nNumberOfBytesToUnlockLow, DWORD nNumberOfBytesToUnlockHigh)
+{
+    (void) dwFileOffsetLow;
+    (void) dwFileOffsetHigh;
+    (void) nNumberOfBytesToUnlockLow;
+    (void) nNumberOfBytesToUnlockHigh;
+
+    return not_for_devices(hFile);
+}
+
+BOOL WINAPI k32_GetFileInformationByHandle(DWORD hFile, void *lpFileInformation)
+{
+    (void) lpFileInformation;
+
+    return not_for_devices(hFile);
+}
+
+BOOL WINAPI k32_SetFileTime(DWORD hFile, const void *lpCreationTime, const void *lpLastAccessTime,
+                            const void *lpLastWriteTime)
+{
+    (void) lpCreationTime;
+    (void) lpLastAccessTime;
+    (void) lpLastWriteTime;
+
+    return not_for_devices(hFile);
+}
+
+/* No handle here is a pipe. */
+BOOL WINAPI k32_PeekNamedPipe(DWORD hNamedPipe, void *lpBuffer, DWORD nBufferSize,
+                              DWORD *lpBytesRead, DWORD *lpTotalBytesAvail,
+                              DWORD *lpBytesLeftThisMessage)
+{
+    (void) lpBuffer;
+    (void) nBufferSize;
+    (void) lpBytesRead;
+    (void) lpTotalBytesAvail;
+    (void) lpBytesLeftThisMessage;
+
+    return not_for_devices(hNamedPipe);
+}
+
+/*
+ * Windows 95 makes anonymous pipes; there are none here, so the call is
+ * refused as if memory had run out (PROVISIONAL).
+ */
+BOOL WINAPI k32_CreatePipe(DWORD *hReadPipe, DWORD *hWritePipe, void *lpPipeAttributes, DWORD nSize)
+{
+    (void) hReadPipe;
+    (void) hWritePipe;
+    (void) lpPipeAttributes;
+    (void) nSize;
+
+    thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+    return FALSE;
+}

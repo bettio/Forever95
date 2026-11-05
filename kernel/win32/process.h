@@ -176,6 +176,16 @@ bool process_heap_create(Win32Process *process);
 uint32_t process_heap_handle(void);
 
 /**
+ * @brief The running process's console mode, for its input or its outputs
+ */
+uint32_t process_console_mode(bool input);
+
+/**
+ * @brief Keep the running process's console mode, for its input or its outputs
+ */
+void process_set_console_mode(bool input, uint32_t mode);
+
+/**
  * @brief Keep the running process's error mode and answer the one before
  */
 uint32_t process_swap_error_mode(uint32_t mode);

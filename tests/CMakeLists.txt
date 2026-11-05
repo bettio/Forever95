@@ -168,6 +168,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/comdlg32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/file_title.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_title.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/thread_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/process_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
@@ -259,7 +261,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2816,6 +2818,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: nlsmore_map PASS"
             "CHECK: nlsmore_valid PASS"
             "CHECK: nlsmore_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # G1: files, directories, consoles, pipes and processes on an empty C:.
+    forever95_build_pe_fixture(
+        NAME app_files2
+        SOURCE app_files2.c
+        DEF kernel32_files2.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FILES2_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.files2
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_FILES2_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.files2"
+            "APP_STDOUT: CONSOLE-TEXT"
+            "CHECK: files2_paths PASS"
+            "CHECK: files2_disk PASS"
+            "CHECK: files2_console PASS"
+            "CHECK: files2_processes PASS"
+            "CHECK: files2_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

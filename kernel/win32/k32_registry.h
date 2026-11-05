@@ -191,7 +191,40 @@ extern "C" {
     X(LCMapStringA, 24)                                                                            \
     X(IsValidCodePage, 4)                                                                          \
     X(IsValidLocale, 8)                                                                            \
-    X(GetUserDefaultLCID, 0)
+    X(GetUserDefaultLCID, 0)                                                                       \
+    X(FindNextFileA, 8)                                                                            \
+    X(SetEndOfFile, 4)                                                                             \
+    X(GetDiskFreeSpaceA, 20)                                                                       \
+    X(GetLogicalDrives, 0)                                                                         \
+    X(GetFileAttributesA, 4)                                                                       \
+    X(GetCurrentDirectoryA, 8)                                                                     \
+    X(SetCurrentDirectoryA, 4)                                                                     \
+    X(SetFileAttributesA, 8)                                                                       \
+    X(GetFullPathNameA, 16)                                                                        \
+    X(GetDriveTypeA, 4)                                                                            \
+    X(CreateDirectoryA, 8)                                                                         \
+    X(RemoveDirectoryA, 4)                                                                         \
+    X(GetFileAttributesW, 4)                                                                       \
+    X(MoveFileA, 8)                                                                                \
+    X(GetExitCodeProcess, 8)                                                                       \
+    X(CreateProcessA, 40)                                                                          \
+    X(CreateProcessW, 40)                                                                          \
+    X(ReadConsoleA, 20)                                                                            \
+    X(SetConsoleMode, 8)                                                                           \
+    X(GetConsoleMode, 8)                                                                           \
+    X(WriteConsoleA, 20)                                                                           \
+    X(GetFileInformationByHandle, 8)                                                               \
+    X(PeekNamedPipe, 24)                                                                           \
+    X(ReadConsoleInputA, 16)                                                                       \
+    X(PeekConsoleInputA, 16)                                                                       \
+    X(GetNumberOfConsoleInputEvents, 8)                                                            \
+    X(LockFile, 20)                                                                                \
+    X(UnlockFile, 20)                                                                              \
+    X(CreatePipe, 16)                                                                              \
+    X(SetFileTime, 16)                                                                             \
+    X(TerminateProcess, 8)                                                                         \
+    X(ResumeThread, 4)                                                                             \
+    X(SetConsoleCtrlHandler, 8)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
