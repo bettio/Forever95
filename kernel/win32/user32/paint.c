@@ -44,6 +44,22 @@ void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out)
     gui_region_intersect(region_out, limit);
 }
 
+void user32_visible_whole(const GuiWindow *window, RECT limit, GuiRegion *region_out)
+{
+    GfxSurface *surface = user32_surface();
+    uint32_t flags =
+        GUI_VISIBLE_EXPLICIT | ((window->style & WS_CLIPSIBLINGS) != 0 ? GUI_VISIBLE_SIBLINGS : 0U);
+
+    if (surface == NULL) {
+        gui_region_init(region_out, limit);
+        return;
+    }
+
+    gui_window_visible_region_flags(&user32_desktop()->windows, window, screen_rect(surface), flags,
+                                    region_out);
+    gui_region_intersect(region_out, limit);
+}
+
 /*
  * A DC's visible region is its window's, or with DCX_PARENTCLIP its
  * parent's, clipped by the window's styles or by the flags GetDCEx was given.

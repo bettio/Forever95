@@ -229,6 +229,9 @@ void user32_paint_desktop(RECT area);
  */
 void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out);
 
+/* The same, with the window's children counted in whatever its WS_CLIPCHILDREN says. */
+void user32_visible_whole(const GuiWindow *window, RECT limit, GuiRegion *region_out);
+
 /**
  * @brief The caller's window, or NULL
  *

@@ -2348,11 +2348,37 @@ static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint3
     return gui_rect_offset(asked, placed.left - placed_there.left, placed.top - placed_there.top);
 }
 
+/* A piece of a moved window: where its pixels were and where they go. */
+typedef struct CarriedPiece
+{
+    RECT source;
+    RECT target;
+} CarriedPiece;
+
+static CarriedPiece carried[GUI_REGION_CAPACITY * GUI_REGION_CAPACITY];
+
+/*
+ * Whether piece @p one must be copied before @p other: the pieces of a
+ * region are copied from the side the window moves towards, so that none
+ * lands on pixels another has still to read.
+ */
+static bool carried_first(const CarriedPiece *one, const CarriedPiece *other, int32_t dx,
+                          int32_t dy)
+{
+    if (one->source.top != other->source.top) {
+        return dy > 0 ? one->source.top > other->source.top : one->source.top < other->source.top;
+    }
+
+    return dx > 0 ? one->source.left > other->source.left : one->source.left < other->source.left;
+}
+
 /*
  * A window moved and not resized takes its pixels along, as Windows 95
  * copies them, so it is not asked to paint again (Q15NCWIN, move): what of
- * it showed before and shows now is copied, and the rest of what shows now
- * is invalidated.
+ * it showed before and shows now is copied, its children with it, and the
+ * rest of what shows now is invalidated. A child placed past its parent's
+ * client goes with it too (Solitaire's status bar, run 4's shots L01 to
+ * L04).
  */
 static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_before)
 {
@@ -2361,31 +2387,45 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
     int32_t dy = window->window.top - old.top;
     GuiRegion shown_now;
     GuiRegion missing;
+    uint32_t count = 0;
 
-    user32_visible(window, window->window, &shown_now);
+    user32_visible_whole(window, window->window, &shown_now);
     missing = shown_now;
 
     for (uint32_t index = 0; index < shown_before->count; index++) {
-        RECT from = shown_before->rects[index];
-        RECT to = gui_rect_offset(from, dx, dy);
+        RECT to = gui_rect_offset(shown_before->rects[index], dx, dy);
         GuiRegion landing = shown_now;
 
         gui_region_intersect(&landing, to);
         for (uint32_t part = 0; part < landing.count; part++) {
             RECT target = landing.rects[part];
-            RECT source = gui_rect_offset(target, -dx, -dy);
-            GuiRegion drawn;
 
-            gui_region_init(&drawn, gui_rect_union(source, target));
-            if (surface != NULL) {
-                user32_draw_begin(&drawn);
-                gfx_copy_rect(surface,
-                              gfx_rect(source.left, source.top, source.right, source.bottom), dx,
-                              dy);
-                user32_draw_end();
-            }
+            carried[count].source = gui_rect_offset(target, -dx, -dy);
+            carried[count].target = target;
+            count++;
             gui_region_subtract(&missing, target);
         }
+    }
+
+    for (uint32_t index = 1; index < count; index++) {
+        CarriedPiece piece = carried[index];
+        uint32_t at = index;
+
+        while (at > 0 && carried_first(&piece, &carried[at - 1], dx, dy)) {
+            carried[at] = carried[at - 1];
+            at--;
+        }
+        carried[at] = piece;
+    }
+    for (uint32_t index = 0; index < count && surface != NULL; index++) {
+        RECT source = carried[index].source;
+        GuiRegion drawn;
+
+        gui_region_init(&drawn, gui_rect_union(source, carried[index].target));
+        user32_draw_begin(&drawn);
+        gfx_copy_rect(surface, gfx_rect(source.left, source.top, source.right, source.bottom), dx,
+                      dy);
+        user32_draw_end();
     }
 
     if (!gui_region_is_empty(&missing)) {
@@ -2811,7 +2851,7 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
     bool was_shown = gui_window_shown(windows, window);
     GuiRegion shown_before;
 
-    user32_visible(window, old, &shown_before);
+    user32_visible_whole(window, old, &shown_before);
 
     window->window = placed;
     window->client = user32_client_of(window, placed);

@@ -480,6 +480,8 @@ static void test_child_region(void)
     gui_window_visible_region(&windows, a, screen, &region);
     host_expect("unless it has WS_CLIPCHILDREN",
                 !gui_region_contains(&region, 60, 110) && gui_region_contains(&region, 60, 200));
+    host_expect("and then only where the child shows: its parent's frame stays the parent's",
+                !gui_region_contains(&region, 350, 75) && gui_region_contains(&region, 358, 75));
 
     GuiWindow *cover = shown(PID_B, (RECT) {100, 0, 640, 480});
 

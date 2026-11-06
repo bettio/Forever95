@@ -569,8 +569,14 @@ void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *windo
             if (child == NULL) {
                 break;
             }
+            /*
+             * A child shows only inside its parent's client, so the frame
+             * under a child placed past the client's edge stays the
+             * parent's (Solitaire's status bar, one pixel wider than the
+             * client on each side and one below it).
+             */
             if (child->visible) {
-                gui_region_subtract(region_out, child->window);
+                gui_region_subtract(region_out, gui_rect_intersect(child->window, window->client));
             }
         }
     }
