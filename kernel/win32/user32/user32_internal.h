@@ -110,6 +110,31 @@ User32Desktop *user32_desktop(void);
  */
 bool user32_call_msg_filter(const GuiCall *call, uint32_t message_address, uint32_t code);
 
+/*
+ * The codes the window system's own loops hand the filters: MSGF_DIALOGBOX,
+ * MSGF_MESSAGEBOX, MSGF_MENU, MSGF_MOVE, MSGF_SIZE and MSGF_SCROLLBAR.
+ */
+#define USER32_MSGF_DIALOGBOX 0U
+#define USER32_MSGF_MESSAGEBOX 1U
+#define USER32_MSGF_MENU 2U
+#define USER32_MSGF_MOVE 3U
+#define USER32_MSGF_SIZE 4U
+#define USER32_MSGF_SCROLLBAR 5U
+
+/**
+ * @brief Hand a message one of the window system's own loops took to the
+ *        filters, the MSG placed on the program's stack for each
+ *
+ * With no filter installed nothing is called (PROVISIONAL: which messages
+ * Windows 95's loops hand its filters is not measured).
+ *
+ * @return Whether a filter took it: the loop then forgets it
+ */
+bool user32_filter_message(const GuiCall *call, const MSG *message, uint32_t code);
+
+/** @brief The MSG an input record makes for a loop's window, the pointer's in screen terms */
+void user32_message_of_record(const GuiInputRecord *record, uint32_t hwnd, MSG *message_out);
+
 /**
  * @brief The surface windows are drawn on, or NULL when there is none
  */

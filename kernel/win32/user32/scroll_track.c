@@ -166,6 +166,15 @@ static bool next_record(const ScrollPress *press, bool timed, uint32_t deadline,
             return false;
         }
         if (user32_take_tracked_input(record, escape)) {
+            MSG message;
+
+            /* What the message filters take, the bar never sees (PROVISIONAL). */
+            user32_message_of_record(record, window_of(press) != NULL ? window_of(press)->hwnd : 0,
+                                     &message);
+            if (user32_filter_message(press->call, &message, USER32_MSGF_SCROLLBAR)) {
+                *escape = false;
+                continue;
+            }
             return true;
         }
         if (timed && (int32_t) (deadline - scheduler_ticks()) <= 0) {

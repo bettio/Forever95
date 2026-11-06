@@ -526,6 +526,11 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
             user32_post_quit(call, message.wParam);
             break;
         }
+        /* What the message filters take, the box never sees (PROVISIONAL). */
+        if (user32_filter_message(call, &message, USER32_MSGF_MESSAGEBOX)) {
+            continue;
+        }
+
         /* What the box hands back to dispatch it has already translated. */
         uint32_t taken = user32_dialog_key(call, box, &message, 0);
 

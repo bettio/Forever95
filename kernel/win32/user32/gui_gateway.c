@@ -97,3 +97,19 @@ bool gui_gateway_call_procedure(const GuiCall *call, uint32_t procedure, const u
 
     return process_call_user(procedure, arguments, count, result_out);
 }
+
+bool gui_gateway_call_procedure_with(const GuiCall *call, uint32_t procedure,
+                                     const uint32_t *arguments, uint32_t count, const void *payload,
+                                     uint32_t payload_size, uint32_t payload_argument,
+                                     uint32_t *result_out)
+{
+    if (!gui_op_may_call_back(call->op)) {
+        violation(call, "ran program code, which only a client callback may");
+    }
+    if (locked) {
+        violation(call, "ran program code holding the GUI lock");
+    }
+
+    return process_call_user_with(procedure, arguments, count, payload, payload_size,
+                                  payload_argument, NULL, result_out);
+}

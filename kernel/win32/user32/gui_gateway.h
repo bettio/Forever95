@@ -105,6 +105,16 @@ bool gui_gateway_call_back(const GuiCall *call, uint32_t procedure, const uint32
 bool gui_gateway_call_procedure(const GuiCall *call, uint32_t procedure, const uint32_t *arguments,
                                 uint32_t count, uint32_t *result_out);
 
+/**
+ * @brief gui_gateway_call_procedure, with a structure placed on the
+ *        program's stack for the call and argument @p payload_argument its
+ *        address, as gui_gateway_call_back places one
+ */
+bool gui_gateway_call_procedure_with(const GuiCall *call, uint32_t procedure,
+                                     const uint32_t *arguments, uint32_t count, const void *payload,
+                                     uint32_t payload_size, uint32_t payload_argument,
+                                     uint32_t *result_out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1029,6 +1029,13 @@
 #define APP_GUI_ARC_POLYGON_REFUSED 0x0002
 #define APP_GUI_ARC_OWNER 0x0004
 
+/* gui.loop_filters, one bit per loop the filter program saw call its filter (C1, PROVISIONAL). */
+#define APP_GUI_LOOPS_MENU 0x0001
+#define APP_GUI_LOOPS_MESSAGE_BOX 0x0002
+#define APP_GUI_LOOPS_MOVE 0x0004
+#define APP_GUI_LOOPS_DIALOG 0x0008
+#define APP_GUI_LOOPS_UNHOOKED 0x0010
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

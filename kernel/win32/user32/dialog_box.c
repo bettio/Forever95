@@ -915,6 +915,11 @@ static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
         }
         told_idle = false;
 
+        /* What the message filters take, the dialog never sees (PROVISIONAL). */
+        if (user32_filter_message(call, &message, USER32_MSGF_DIALOGBOX)) {
+            continue;
+        }
+
         /* What the dialog hands back to dispatch it has already translated. */
         uint32_t taken = user32_dialog_key(call, hwnd, &message, 0);
 

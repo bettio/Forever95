@@ -622,8 +622,13 @@ uint32_t user32_dialog_message(uint32_t dialog, uint32_t message_address)
 
     gui_gateway_enter(&call, GuiOpDialogMessage);
 
+    /* The message filters see it first, the program's own MSG (PROVISIONAL). */
     if (process_copy_in(&message, (const void *) (uintptr_t) message_address, sizeof(message))) {
-        result = user32_dialog_key(&call, dialog, &message, message_address);
+        if (user32_call_msg_filter(&call, message_address, USER32_MSGF_DIALOGBOX)) {
+            result = DIALOG_TAKEN;
+        } else {
+            result = user32_dialog_key(&call, dialog, &message, message_address);
+        }
     }
 
     gui_gateway_leave(&call);

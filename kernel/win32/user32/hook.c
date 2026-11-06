@@ -7,6 +7,8 @@
 #include "user32.h"
 
 #include "gui_hook.h"
+#include "gui_keyboard.h"
+#include "libk.h"
 #include "process.h"
 #include "thread.h"
 #include "user32_internal.h"
@@ -111,21 +113,66 @@ BOOL WINAPI u32_UnhookWindowsHookEx(DWORD hhk)
  * process installed would need its module mapped into this one, which
  * nothing does yet: that ends this program as an unbuilt type does.
  */
-static uint32_t call_hook(const GuiCall *call, const GuiHook *hook, uint32_t code, uint32_t wparam,
-                          uint32_t lparam)
+static uint32_t call_hook_with(const GuiCall *call, const GuiHook *hook, uint32_t code,
+                               uint32_t wparam, uint32_t lparam, const MSG *message)
 {
     uint32_t procedure = hook->procedure;
     uint32_t arguments[3] = {code, wparam, lparam};
     uint32_t result = 0;
+    bool called;
 
     if (hook->owner_pid != call->context.pid) {
         process_unimplemented("a message filter another process installed");
     }
-    if (!gui_gateway_call_procedure(call, procedure, arguments, 3, &result)) {
+    if (message != NULL) {
+        called = gui_gateway_call_procedure_with(call, procedure, arguments, 3, message,
+                                                 sizeof(*message), 2, &result);
+    } else {
+        called = gui_gateway_call_procedure(call, procedure, arguments, 3, &result);
+    }
+    if (!called) {
         process_abort("hook depth");
     }
 
     return result;
+}
+
+static uint32_t call_hook(const GuiCall *call, const GuiHook *hook, uint32_t code, uint32_t wparam,
+                          uint32_t lparam)
+{
+    return call_hook_with(call, hook, code, wparam, lparam, NULL);
+}
+
+bool user32_filter_message(const GuiCall *call, const MSG *message, uint32_t code)
+{
+    const GuiHook *head =
+        gui_hooks_first(&user32_desktop()->hooks, GUI_WH_SYSMSGFILTER, call->context.tid);
+
+    if (head != NULL && call_hook_with(call, head, code, 0, 0, message) != 0) {
+        return true;
+    }
+
+    head = gui_hooks_first(&user32_desktop()->hooks, GUI_WH_MSGFILTER, call->context.tid);
+
+    return head != NULL && call_hook_with(call, head, code, 0, 0, message) != 0;
+}
+
+void user32_message_of_record(const GuiInputRecord *record, uint32_t hwnd, MSG *message_out)
+{
+    memset(message_out, 0, sizeof(*message_out));
+    message_out->hwnd = hwnd;
+    message_out->message = record->message;
+    message_out->time = record->time;
+    message_out->pt.x = record->x;
+    message_out->pt.y = record->y;
+    if (gui_keyboard_is_key_message(record->message)) {
+        message_out->wParam = record->vk;
+        message_out->lParam = record->lparam;
+    } else {
+        message_out->wParam = record->keys;
+        message_out->lParam =
+            ((uint32_t) (uint16_t) record->x) | ((uint32_t) (uint16_t) record->y << 16);
+    }
 }
 
 bool user32_call_msg_filter(const GuiCall *call, uint32_t message_address, uint32_t code)

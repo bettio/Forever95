@@ -58,14 +58,28 @@ static void hold_capture(uint32_t hwnd)
     user32_desktop()->capture = hwnd;
 }
 
-/* The next record for the loop, waiting for one; false when the window is gone. */
-static bool next_input(const GuiCall *call, uint32_t hwnd, GuiInputRecord *record, bool *escape)
+/* What a loop that hands its input to no filter passes as its code. */
+#define NO_FILTER 0xFFFFFFFFU
+
+/*
+ * The next record for the loop, waiting for one; false when the window is
+ * gone. A record the message filters take is forgotten (PROVISIONAL).
+ */
+static bool next_input(const GuiCall *call, uint32_t hwnd, uint32_t filter, GuiInputRecord *record,
+                       bool *escape)
 {
     for (;;) {
         if (user32_window(hwnd) == NULL) {
             return false;
         }
         if (user32_take_tracked_input(record, escape)) {
+            MSG message;
+
+            user32_message_of_record(record, hwnd, &message);
+            if (filter != NO_FILTER && user32_filter_message(call, &message, filter)) {
+                *escape = false;
+                continue;
+            }
             return true;
         }
         user32_wait_for_input(call);
@@ -115,7 +129,7 @@ static bool wait_for_drag(const GuiCall *call, uint32_t hwnd, POINT start)
 
     hold_capture(hwnd);
     for (;;) {
-        if (!next_input(call, hwnd, &record, &escape)) {
+        if (!next_input(call, hwnd, USER32_MSGF_MOVE, &record, &escape)) {
             return false;
         }
 
@@ -176,7 +190,7 @@ static void track_move(const GuiCall *call, uint32_t hwnd, POINT start)
             user32_show_outline(last);
         }
 
-        if (!next_input(call, hwnd, &record, &escape)) {
+        if (!next_input(call, hwnd, USER32_MSGF_MOVE, &record, &escape)) {
             user32_hide_outline();
             return;
         }
@@ -275,7 +289,7 @@ static void track_size(const GuiCall *call, uint32_t hwnd, uint32_t edge, POINT 
             user32_show_outline(last);
         }
 
-        if (!next_input(call, hwnd, &record, &escape)) {
+        if (!next_input(call, hwnd, USER32_MSGF_SIZE, &record, &escape)) {
             user32_hide_outline();
             return;
         }
@@ -320,10 +334,11 @@ static void place_pointer(POINT at)
  * forgotten, so a release is not left for the window, and the mouse does
  * nothing (PROVISIONAL: not measured). False when the window went.
  */
-static bool next_key(const GuiCall *call, uint32_t hwnd, uint32_t *vk_out)
+static bool next_key(const GuiCall *call, uint32_t hwnd, uint32_t filter, uint32_t *vk_out)
 {
     for (;;) {
         GuiInputRecord record;
+        MSG message;
 
         if (user32_window(hwnd) == NULL) {
             return false;
@@ -333,6 +348,10 @@ static bool next_key(const GuiCall *call, uint32_t hwnd, uint32_t *vk_out)
             continue;
         }
         user32_drop_input();
+        user32_message_of_record(&record, hwnd, &message);
+        if (user32_filter_message(call, &message, filter)) {
+            continue;
+        }
         if (record.message == WM_KEYDOWN || record.message == WM_SYSKEYDOWN) {
             *vk_out = record.vk;
             return true;
@@ -386,7 +405,7 @@ static void key_move(const GuiCall *call, uint32_t hwnd)
     user32_set_cursor(call, gui_cursor_system(IDC_SIZEALL));
     hold_capture(hwnd);
     for (;;) {
-        if (!next_key(call, hwnd, &vk)) {
+        if (!next_key(call, hwnd, USER32_MSGF_MOVE, &vk)) {
             user32_hide_outline();
             return;
         }
@@ -465,7 +484,7 @@ static void key_size(const GuiCall *call, uint32_t hwnd)
     user32_send(call, hwnd, WM_ENTERSIZEMOVE, 0, 0, NULL);
     hold_capture(hwnd);
     for (;;) {
-        if (!next_key(call, hwnd, &vk)) {
+        if (!next_key(call, hwnd, USER32_MSGF_SIZE, &vk)) {
             user32_hide_outline();
             return;
         }
@@ -569,7 +588,7 @@ static bool track_caption_button(const GuiCall *call, uint32_t hwnd, uint32_t hi
     hold_capture(hwnd);
     push_button(hwnd, hit);
     for (;;) {
-        if (!next_input(call, hwnd, &record, &escape)) {
+        if (!next_input(call, hwnd, NO_FILTER, &record, &escape)) {
             return false;
         }
 
@@ -657,7 +676,7 @@ void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t 
         bool escape;
 
         hold_capture(hwnd);
-        while (next_input(call, hwnd, &record, &escape) && !escape &&
+        while (next_input(call, hwnd, NO_FILTER, &record, &escape) && !escape &&
                record.message != WM_LBUTTONUP) {
         }
         user32_release_capture(call);

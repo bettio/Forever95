@@ -1163,6 +1163,15 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         }
         told_idle = false;
 
+        /* What the message filters take, the menu never sees (PROVISIONAL). */
+        MSG filtered;
+
+        user32_message_of_record(&record, loop->owner, &filtered);
+        if (user32_filter_message(loop->call, &filtered, USER32_MSGF_MENU)) {
+            user32_drop_input();
+            continue;
+        }
+
         menu_outcome_t outcome;
 
         if (gui_keyboard_is_key_message(record.message)) {

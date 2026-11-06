@@ -8627,6 +8627,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The window system's own loops hand what they take to a message filter:
+    # a popup menu's, a message box's, a keyboard move's and IsDialogMessageA's.
+    forever95_build_pe_fixture(
+        NAME app_gui_loop_filters
+        SOURCE app_gui_loop_filters.c
+        DEF kernel32_loop_filters.def
+        LIBRARIES user32_loop_filters.def
+        PROFILE minimal
+        OUT_VARIABLE gui_loop_filters_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.loop_filters
+        ALSO_CPU 486
+        APP "${gui_loop_filters_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.loop_filters"
+            "CHECK: gui_loops_menu PASS"
+            "CHECK: gui_loops_message_box PASS"
+            "CHECK: gui_loops_move PASS"
+            "CHECK: gui_loops_dialog PASS"
+            "CHECK: gui_loops_unhooked PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(
