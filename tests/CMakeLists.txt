@@ -7264,6 +7264,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_focus PASS"
             "CHECK: gui_controls_icon PASS"
             "CHECK: gui_controls_grip PASS"
+            "CHECK: gui_controls_disabled PASS"
+            "CHECK: gui_controls_initial_focus PASS"
+            "CHECK: gui_controls_carry PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

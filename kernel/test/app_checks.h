@@ -863,6 +863,9 @@
 #define APP_GUI_CONTROLS_FOCUS 0x0020
 #define APP_GUI_CONTROLS_ICON 0x0040
 #define APP_GUI_CONTROLS_GRIP 0x0080
+#define APP_GUI_CONTROLS_DISABLED 0x0100
+#define APP_GUI_CONTROLS_INITIAL_FOCUS 0x0200
+#define APP_GUI_CONTROLS_CARRY 0x0400
 
 /*
  * The gui.bitmaps test (F1): memory DCs, bitmaps drawn into and blitted, DIB

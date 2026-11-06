@@ -774,7 +774,7 @@ static void test_freecell_small(void)
     gfx_icon_layout(&big, 32, 32, false, big_storage);
     for (uint32_t y = 0; y < 32; y++) {
         for (uint32_t x = 0; x < 32; x++) {
-            gfx_icon_set(&big, x, y, !(x == 3 && y == 1), 0);
+            gfx_icon_set(&big, x, y, !(x == 2 && y == 0), 0);
         }
     }
     gfx_icon_layout(&small, 16, 16, false, small_storage);

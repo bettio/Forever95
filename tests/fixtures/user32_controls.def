@@ -21,3 +21,9 @@ ReleaseDC@8
 GetClientRect@8
 GetWindowRect@8
 GetWindowDC@4
+EnableWindow@8
+CheckRadioButton@16
+IsDlgButtonChecked@8
+GetFocus@0
+MoveWindow@24
+FillRect@12

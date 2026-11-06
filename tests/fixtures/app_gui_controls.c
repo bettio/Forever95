@@ -66,6 +66,9 @@ typedef struct
 #define BS_AUTOCHECKBOX 0x0003UL
 #define CHECK_WIDTH 100
 #define CHECK_HEIGHT 20
+#define WS_CLIPCHILDREN 0x02000000UL
+#define WS_BORDER 0x00800000UL
+#define WS_POPUP 0x80000000UL
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -103,6 +106,15 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) int __stdcall CheckRadioButton(void *hDlg, int nIDFirstButton,
+                                                    int nIDLastButton, int nIDCheckButton);
+__declspec(dllimport) unsigned int __stdcall IsDlgButtonChecked(void *hDlg, int nIDButton);
+__declspec(dllimport) void *__stdcall GetFocus(void);
+__declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWidth, int nHeight,
+                                              int bRepaint);
+__declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
+__declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 
 /* A dialog with no items, shown as it is made, at 20,20 dialog units, 80 by 40. */
 __attribute__((aligned(4))) static const unsigned short shown_dialog[] = {
@@ -122,6 +134,16 @@ __attribute__((aligned(4))) static const unsigned short items_dialog[] = {
     0x0003, 0x5000, 0x0000, 0x0000, 4, 50, 20, 20, 303, 0xFFFF, 0x0082, 0xFFFF, 0x7F04, 0,
 };
 
+/*
+ * A hidden dialog with two radio buttons (BS_RADIOBUTTON), the first
+ * WS_TABSTOP | WS_GROUP, ids 401 and 402, class 0x80.
+ */
+__attribute__((aligned(4))) static const unsigned short radio_dialog[] = {
+    0x0000, 0x8000, 0x0000, 0x0000, 2, 10, 10, 100, 60, 0, 0, 0,
+    0x0004, 0x5003, 0x0000, 0x0000, 4, 4, 60, 10, 401, 0xFFFF, 0x0080, 0, 0, 0,
+    0x0004, 0x5000, 0x0000, 0x0000, 4, 20, 60, 10, 402, 0xFFFF, 0x0080, 0, 0, 0,
+};
+
 static long __stdcall window_proc(void *window, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
@@ -135,6 +157,19 @@ static int __stdcall dialog_proc(void *dialog, unsigned int message, unsigned in
     (void) wparam;
     (void) lparam;
     return message == WM_INITDIALOG;
+}
+
+/* Checks the second radio button, which makes it its group's tab stop. */
+static int __stdcall radio_proc(void *dialog, unsigned int message, unsigned int wparam,
+                                long lparam)
+{
+    (void) wparam;
+    (void) lparam;
+    if (message == WM_INITDIALOG) {
+        CheckRadioButton(dialog, 401, 402, 402);
+        return 1;
+    }
+    return 0;
 }
 
 static int same_text(const char *a, const char *b)
@@ -352,6 +387,159 @@ static unsigned long check_grip(void)
     return bits;
 }
 
+/*
+ * A check box disabled while it shows draws itself again at once, grayed:
+ * its box is the button face's colour inside, not white (Solitaire's Keep
+ * score and CALC's buttons in its error state, run 4's shots L07 and C15).
+ */
+static unsigned long check_disabled(void *window)
+{
+    void *box = CreateWindowExA(0, "Button", "Off", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 10,
+                                180, CHECK_WIDTH, CHECK_HEIGHT, window, (void *) 201,
+                                GetModuleHandleA(0), 0);
+    void *dc;
+    unsigned long before;
+    unsigned long after;
+
+    if (box == 0) {
+        return 0;
+    }
+    UpdateWindow(box);
+    dc = GetDC(box);
+    before = GetPixel(dc, 3, (CHECK_HEIGHT - 13) / 2 + 3);
+    EnableWindow(box, 0);
+    after = GetPixel(dc, 3, (CHECK_HEIGHT - 13) / 2 + 3);
+    ReleaseDC(box, dc);
+    DestroyWindow(box);
+
+    return before == 0xFFFFFFUL && after == 0xC0C0C0UL ? APP_GUI_CONTROLS_DISABLED : 0;
+}
+
+/*
+ * The dialog manager gives the focus to the first tab stop as WM_INITDIALOG
+ * leaves it: the checked radio button, so no radio button is clicked by its
+ * focus (Solitaire's Options box, run 4's shot L07).
+ */
+static unsigned long check_initial_focus(void *window)
+{
+    void *dialog = CreateDialogIndirectParamA(GetModuleHandleA(0), radio_dialog, window,
+                                              (void *) radio_proc, 0);
+    unsigned long bits = 0;
+
+    if (dialog == 0) {
+        return 0;
+    }
+    if (GetFocus() == GetDlgItem(dialog, 402) && IsDlgButtonChecked(dialog, 402) == 1 &&
+        IsDlgButtonChecked(dialog, 401) == 0) {
+        bits = APP_GUI_CONTROLS_INITIAL_FOCUS;
+    }
+    DestroyWindow(dialog);
+
+    return bits;
+}
+
+#define CARRY_LEFT 300
+#define CARRY_TOP 150
+#define CARRY_WIDTH 200
+#define CARRY_HEIGHT 150
+#define CARRY_SHIFT 40
+#define CARRY_STEP 2
+
+static unsigned long carried[(CARRY_WIDTH / CARRY_STEP) * (CARRY_HEIGHT / CARRY_STEP)];
+
+static int under(int x, int y, const RECT *cover)
+{
+    return x >= cover->left && x < cover->right && y >= cover->top && y < cover->bottom;
+}
+
+/*
+ * A window that clips its children, its client striped, a bordered child
+ * one pixel past the client on each side and below it as Solitaire's status
+ * bar is, and another window over its middle: moved 40 down and right, it
+ * shows every pixel it showed before where it shows both times (run 4's
+ * shots L01 to L04). @p compare 0 takes the pixels, 1 compares with them.
+ */
+static int carry_pass(void *screen, const RECT *window_rect, const RECT *cover, int compare)
+{
+    int x;
+    int y;
+    int same = 1;
+
+    for (y = 0; y < CARRY_HEIGHT; y += CARRY_STEP) {
+        for (x = 0; x < CARRY_WIDTH; x += CARRY_STEP) {
+            unsigned long *kept =
+                &carried[(y / CARRY_STEP) * (CARRY_WIDTH / CARRY_STEP) + x / CARRY_STEP];
+            int sx = window_rect->left + x;
+            int sy = window_rect->top + y;
+
+            if (!compare) {
+                *kept = under(sx, sy, cover) ? 0xFFFFFFFFUL : GetPixel(screen, sx, sy);
+            } else if (*kept != 0xFFFFFFFFUL && !under(sx, sy, cover) &&
+                       GetPixel(screen, sx, sy) != *kept) {
+                same = 0;
+            }
+        }
+    }
+
+    return same;
+}
+
+static unsigned long check_carry(void)
+{
+    RECT client;
+    RECT stripe;
+    RECT cover = {CARRY_LEFT + 60, CARRY_TOP + 70, CARRY_LEFT + 100, CARRY_TOP + 100};
+    RECT window_rect;
+    void *screen;
+    void *dc;
+    void *top;
+    void *child;
+    void *window = CreateWindowExA(0, "F95_CONTROLS", "carry",
+                                   WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE, CARRY_LEFT,
+                                   CARRY_TOP, CARRY_WIDTH, CARRY_HEIGHT, 0, 0,
+                                   GetModuleHandleA(0), 0);
+    int same;
+
+    if (window == 0) {
+        return 0;
+    }
+    UpdateWindow(window);
+    GetClientRect(window, &client);
+    dc = GetDC(window);
+    for (stripe.top = 0; stripe.top < client.bottom; stripe.top += 5) {
+        stripe.left = 0;
+        stripe.right = client.right;
+        stripe.bottom = stripe.top + 5;
+        FillRect(dc, &stripe, GetStockObject((stripe.top / 5) % 2 != 0 ? 4 : 0));
+    }
+    ReleaseDC(window, dc);
+    child = CreateWindowExA(0, "Static", "", WS_CHILD | WS_VISIBLE | WS_BORDER, -1,
+                            client.bottom - 20, client.right + 2, 21, window, (void *) 1,
+                            GetModuleHandleA(0), 0);
+    top = CreateWindowExA(0, "F95_CONTROLS", "", WS_POPUP | WS_VISIBLE, cover.left, cover.top,
+                          cover.right - cover.left, cover.bottom - cover.top, 0, 0,
+                          GetModuleHandleA(0), 0);
+    if (child == 0 || top == 0) {
+        DestroyWindow(window);
+        return 0;
+    }
+    UpdateWindow(child);
+    UpdateWindow(top);
+
+    screen = GetDC(0);
+    GetWindowRect(window, &window_rect);
+    (void) carry_pass(screen, &window_rect, &cover, 0);
+    MoveWindow(window, CARRY_LEFT + CARRY_SHIFT, CARRY_TOP + CARRY_SHIFT, CARRY_WIDTH,
+               CARRY_HEIGHT, 1);
+    GetWindowRect(window, &window_rect);
+    same = carry_pass(screen, &window_rect, &cover, 1);
+    ReleaseDC(0, screen);
+    DestroyWindow(top);
+    DestroyWindow(window);
+
+    return same && window_rect.left == CARRY_LEFT + CARRY_SHIFT ? APP_GUI_CONTROLS_CARRY : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -384,6 +572,9 @@ void mainCRTStartup(void)
         bits |= check_template(window);
         bits |= check_focus(window);
         bits |= check_grip();
+        bits |= check_disabled(window);
+        bits |= check_initial_focus(window);
+        bits |= check_carry();
         DestroyWindow(window);
     }
 

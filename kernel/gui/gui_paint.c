@@ -289,7 +289,9 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
  * Where the title must end: a zone and a pixel short of the caption's end for
  * the close box, and two zones more for the minimize and maximize buttons
  * (Minesweeper's caption, run 4's shot M01: "Minesweeper" would end at 98,
- * the title stops at 96, and "Mineswee..." is what Windows 95 drew).
+ * the title stops at 96, and "Mineswee..." is what Windows 95 drew). The
+ * close box's extra pixel is Wine's: M01 holds for a stop at 96 or 97
+ * alike (PROVISIONAL).
  */
 static int32_t title_right(const GuiWindow *window, RECT caption)
 {
