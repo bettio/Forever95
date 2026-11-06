@@ -746,15 +746,15 @@ static void test_obm(void)
         uint32_t id;
         bool crc_held;
     } obms[] = {
-        {"close", 32754, false},    {"uparrow", 32753, false},  {"dnarrow", 32752, false},
-        {"rgarrow", 32751, false},  {"lfarrow", 32750, false},  {"reduce", 32749, false},
-        {"zoom", 32748, false},     {"restore", 32747, false},  {"reduced", 32746, false},
-        {"zoomd", 32745, false},    {"restored", 32744, false}, {"uparrowd", 32743, false},
-        {"dnarrowd", 32742, false}, {"rgarrowd", 32741, false}, {"lfarrowd", 32740, false},
-        {"mnarrow", 32739, false},  {"combo", 32738, false},    {"uparrowi", 32737, false},
-        {"dnarrowi", 32736, false}, {"rgarrowi", 32735, false}, {"lfarrowi", 32734, false},
-        {"size", 32766, true},      {"btsize", 32761, true},    {"check", 32760, false},
-        {"checkbox", 32759, false}, {"btncorn", 32758, false},  {"oldclose", 32767, false},
+        {"close", 32754, false},    {"uparrow", 32753, true},  {"dnarrow", 32752, true},
+        {"rgarrow", 32751, true},   {"lfarrow", 32750, true},  {"reduce", 32749, true},
+        {"zoom", 32748, true},      {"restore", 32747, true},  {"reduced", 32746, true},
+        {"zoomd", 32745, true},     {"restored", 32744, true}, {"uparrowd", 32743, true},
+        {"dnarrowd", 32742, true},  {"rgarrowd", 32741, true}, {"lfarrowd", 32740, true},
+        {"mnarrow", 32739, true},   {"combo", 32738, true},    {"uparrowi", 32737, true},
+        {"dnarrowi", 32736, true},  {"rgarrowi", 32735, true}, {"lfarrowi", 32734, true},
+        {"size", 32766, true},      {"btsize", 32761, true},   {"check", 32760, true},
+        {"checkbox", 32759, false}, {"btncorn", 32758, false}, {"oldclose", 32767, false},
         {"none", 32700, false},
     };
     static uint32_t storage[64 * 64];

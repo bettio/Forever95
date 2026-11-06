@@ -53,7 +53,7 @@ set(FOREVER95_SCENE_SCROLLBAR_SHA256 "bd02189e5ab903ff2e62a0f5135f3eccfb7e37ffa0
 set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4b2d94133fe58fa0e34")
 # The owner-drawn controls and the static kinds, looked at as a PNG before it
 # was pinned.
-set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "acc907649dbd38d1e6f9319ccb6152334815abe10c24bedd0ee44ce59559c238")
+set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "57c0f53471ee9e47edb2e3c37ce8b769e0e305c687297a87d5f3cd2b6113082c")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
 set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "6a291b082e85b8fded0d81bef9ead44cdf5d24533527321802d266d85d61208c")
 # A window sized by the size box between its child's bars, looked at as a PNG
@@ -5907,10 +5907,10 @@ if(FOREVER95_GUI)
     # screen says of its depth and rows is replaced, line by line (CreateBitmap
     # at 24 bits stays 24 here too). Replaced also: the rows of a DIB section
     # nothing wrote, which held an earlier section's bytes there and zeroes
-    # here, and the pixels of the system bitmaps this system draws its own
-    # way (gui_obm.h). Left out: the environment
-    # lines, and GetDIBits at 32 bits, whose layout fits nothing tried
-    # (PROVISIONAL).
+    # here, and the pixels of OBM_CLOSE, OBM_CHECKBOXES and OBM_BTNCORNERS,
+    # the three system bitmaps not yet drawn as Windows 95 draws them
+    # (gui_obm.c). Left out: the environment lines, and GetDIBits at 32 bits,
+    # whose layout fits nothing tried (PROVISIONAL).
     forever95_add_w95t_test(Q34BMP
         "e2459f02e434a235b471fc95f15a0a098bf342bad40c5b0d4acc49f146bdc845"
         REPLACE "|bpp=24|pl=1|ncol=-1|" "|bpp=32|pl=1|ncol=-1|"
@@ -5924,12 +5924,8 @@ if(FOREVER95_GUI)
                 "=0x0027F2D1" "=0x0000FF01" "=0x000CFB41" "=0x0000FF01"
                 "=0x00A8A040" "=0x00000000" "=0x00F6000C" "=0x00000000"
                 "=0x00D80180" "=0x00000000"
-                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0xBB4F8E1A" "crc=0x4C52F7E3"
-                "crc=0x22E2C478" "crc=0x05A6007E" "crc=0x5998E69F" "crc=0x4511C202"
-                "crc=0xD60224DF" "crc=0xCA8B0042" "crc=0x5132BC04" "crc=0x4DBB9899"
-                "crc=0xFA772188" "crc=0xE6FE0515" "crc=0x4681AA32" "crc=0x91FB44B0"
-                "crc=0xAE20B437" "crc=0x34946001" "crc=0xFBE924AE" "crc=0xF34D2356"
-                "crc=0x3E587D5F" "crc=0xA1E4C686" "crc=0xA3992128" "crc=0x0A28F9BD"
+                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0x3E587D5F" "crc=0xA1E4C686"
+                "crc=0xA3992128" "crc=0x0A28F9BD"
         SKIP "\\|env2?\\|" "\\|getdib\\|f=g32\\|"
         ALSO_CPU 486)
 

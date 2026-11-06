@@ -20,7 +20,8 @@ typedef enum
     ObmCaption,
     ObmChecks,
     ObmMenuCheck,
-    ObmMenuArrow
+    ObmMenuArrow,
+    ObmComboArrow
 } obm_kind_t;
 
 #define CAPTION_PUSHED 0x100U
@@ -36,7 +37,12 @@ typedef struct Obm
     uint32_t state;
 } Obm;
 
-/* Q34BMP obm: each id's size and depth on Windows 95. */
+/*
+ * Q34BMP obm: each id's size and depth on Windows 95. Every picture but
+ * OBM_CLOSE, OBM_CHECKBOXES and OBM_BTNCORNERS gives Windows 95's CRC; those
+ * three are only their face, or Windows 3.1's layout, until their pixels are
+ * measured (PROVISIONAL).
+ */
 static const Obm obms[] = {
     {32754, 40, 22, false, ObmFace, 0},
     {32753, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLUP},
@@ -49,12 +55,12 @@ static const Obm obms[] = {
     {32746, 16, 14, false, ObmCaption, GuiCaptionMinimize | CAPTION_PUSHED},
     {32745, 16, 14, false, ObmCaption, GuiCaptionMaximize | CAPTION_PUSHED},
     {32744, 16, 14, false, ObmCaption, GuiCaptionRestore | CAPTION_PUSHED},
-    {32743, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLUP | GUI_DFCS_PUSHED},
-    {32742, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLDOWN | GUI_DFCS_PUSHED},
-    {32741, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLRIGHT | GUI_DFCS_PUSHED},
-    {32740, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLLEFT | GUI_DFCS_PUSHED},
+    {32743, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLUP | GUI_DFCS_PUSHED | GUI_DFCS_FLAT},
+    {32742, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLDOWN | GUI_DFCS_PUSHED | GUI_DFCS_FLAT},
+    {32741, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLRIGHT | GUI_DFCS_PUSHED | GUI_DFCS_FLAT},
+    {32740, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLLEFT | GUI_DFCS_PUSHED | GUI_DFCS_FLAT},
     {32739, 13, 13, true, ObmMenuArrow, 0},
-    {32738, 12, 12, false, ObmScroll, GUI_DFCS_SCROLLCOMBOBOX},
+    {32738, 12, 12, false, ObmComboArrow, 0},
     {32737, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLUP | GUI_DFCS_INACTIVE},
     {32736, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLDOWN | GUI_DFCS_INACTIVE},
     {32735, 16, 16, false, ObmScroll, GUI_DFCS_SCROLLRIGHT | GUI_DFCS_INACTIVE},
@@ -67,6 +73,7 @@ static const Obm obms[] = {
 };
 
 #define CHECK_CELL 13
+#define CAPTION_BUTTON_HEIGHT 14
 #define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
 #define BLACK GFX_RGB(0x00, 0x00, 0x00)
 
@@ -116,14 +123,28 @@ static void draw_checks(GfxSurface *surface)
     }
 }
 
-/* A submenu's arrow, pointing right in the middle (PROVISIONAL). */
+/* A submenu's arrow: four columns pointing right, from column 3 (Q34BMP's CRC). */
 static void draw_menu_arrow(GfxSurface *surface)
 {
     GfxRect whole = gfx_surface_bounds(surface);
 
     for (int32_t column = 0; column < 4; column++) {
-        gfx_fill_rect(surface, &whole, gfx_rect(5 + column, 3 + column, 6 + column, 10 - column),
+        gfx_fill_rect(surface, &whole, gfx_rect(3 + column, 3 + column, 4 + column, 10 - column),
                       BLACK);
+    }
+}
+
+/*
+ * A combo box's arrow is no frame control: no edge, only a triangle of rows
+ * 7, 5, 3 and 1 wide from row 4 around column 5 (Q34BMP's CRC).
+ */
+static void draw_combo_arrow(GfxSurface *surface)
+{
+    GfxRect whole = gfx_surface_bounds(surface);
+    GfxColor ink = gui_system_color(GUI_COLOR_BTNTEXT);
+
+    for (int32_t row = 0; row < 4; row++) {
+        gfx_fill_rect(surface, &whole, gfx_rect(2 + row, 4 + row, 9 - row, 5 + row), ink);
     }
 }
 
@@ -142,10 +163,15 @@ void gui_obm_draw(GfxSurface *surface, uint32_t id)
     case ObmScroll:
         (void) gui_edge_frame_control(surface, &whole, &rect, GUI_DFC_SCROLL, obm->state);
         break;
-    case ObmCaption:
-        gui_paint_caption_glyph(surface, rect, (gui_caption_glyph_t) (obm->state & 0xFFU),
+    case ObmCaption: {
+        /* The taller pictures hold the same button between rows of face (Q34BMP's CRCs). */
+        RECT button = {0, (rect.bottom - CAPTION_BUTTON_HEIGHT) / 2, rect.right, 0};
+
+        button.bottom = button.top + CAPTION_BUTTON_HEIGHT;
+        gui_paint_caption_glyph(surface, button, (gui_caption_glyph_t) (obm->state & 0xFFU),
                                 (obm->state & CAPTION_PUSHED) != 0);
         break;
+    }
     case ObmChecks:
         draw_checks(surface);
         break;
@@ -153,11 +179,14 @@ void gui_obm_draw(GfxSurface *surface, uint32_t id)
         GuiRegion region;
 
         gui_region_init(&region, rect);
-        gui_paint_menu_check(surface, &region, 3, 3, BLACK);
+        gui_paint_menu_check(surface, &region, 2, 3, BLACK);
         break;
     }
     case ObmMenuArrow:
         draw_menu_arrow(surface);
+        break;
+    case ObmComboArrow:
+        draw_combo_arrow(surface);
         break;
     case ObmFace:
     default:
