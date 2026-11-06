@@ -6304,6 +6304,7 @@ static const StatusCheck gui_font_checks[] = {
     {"fonts_enum", APP_GUI_FONTS_ENUM},
     {"fonts_delete", APP_GUI_FONTS_DELETE},
     {"fonts_stock", APP_GUI_FONTS_STOCK},
+    {"fonts_tabs", APP_GUI_FONTS_TABS},
     {"fonts_stack_balance", APP_GUI_FONTS_STACK_BALANCE},
 };
 

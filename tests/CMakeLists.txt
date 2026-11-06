@@ -7740,6 +7740,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fonts_enum PASS"
             "CHECK: fonts_delete PASS"
             "CHECK: fonts_stock PASS"
+            "CHECK: fonts_tabs PASS"
             "CHECK: fonts_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

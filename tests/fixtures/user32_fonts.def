@@ -4,3 +4,4 @@ GetDC@4
 ReleaseDC@8
 FillRect@12
 GetDialogBaseUnits@0
+DrawTextA@20

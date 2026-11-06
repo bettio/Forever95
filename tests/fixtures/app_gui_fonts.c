@@ -378,6 +378,49 @@ static unsigned long check_draw(void)
                : 0;
 }
 
+__declspec(dllimport) int __stdcall DrawTextA(void *hdc, const char *lpString, int nCount,
+                                              RECT *lpRect, unsigned int uFormat);
+
+#define DT_SINGLELINE 0x0020U
+#define DT_EXPANDTABS 0x0040U
+#define DT_NOPREFIX 0x0800U
+#define DT_CALCRECT 0x0400U
+
+/* How far DrawTextA lays "a<tab>b" out: the tab stop and b's extent. */
+static long tab_line(void)
+{
+    RECT rect = {0, 0, 0, 0};
+    SIZE b;
+
+    CALL(GetTextExtentPoint32A(dc, "b", 1, &b));
+    DrawTextA(dc, "a\tb", 3, &rect, DT_CALCRECT | DT_EXPANDTABS | DT_SINGLELINE | DT_NOPREFIX);
+
+    return rect.right - b.cx;
+}
+
+/*
+ * DrawTextA's tabs: eight of the face's tmAveCharWidth, 40 pixels in a
+ * dialog's "8, MS Shell Dlg", which WIN.INI's substitutes make MS Sans Serif
+ * 8 (FreeCell's Statistics box, run 4's shot F07), but 64 in the System
+ * font, eight of its 52-letter average and not of the 7 it reports (Q30DRAW
+ * tab).
+ */
+static unsigned long check_tabs(void)
+{
+    void *shell = CreateFontA(-11, 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0,
+                              "MS Shell Dlg");
+    void *old = SelectObject(dc, shell);
+    long dialog = tab_line();
+    long system;
+
+    SelectObject(dc, GetStockObject(13));
+    system = tab_line();
+    SelectObject(dc, old);
+    DeleteObject(shell);
+
+    return dialog == 40 && system == 64 ? APP_GUI_FONTS_TABS : 0;
+}
+
 /* Two spaces in red cells: where each alignment puts them, and the current position. */
 static unsigned long check_align(void)
 {
@@ -603,6 +646,7 @@ void mainCRTStartup(void)
     bits |= check_enum();
     bits |= check_delete();
     bits |= check_stock();
+    bits |= check_tabs();
 
     /* Left for the process's end to give back. */
     SelectObject(dc, sans(400, 0));
