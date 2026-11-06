@@ -62,6 +62,7 @@ User32Desktop *user32_desktop(void)
         gui_menus_init(&desktop.menus);
         gui_props_init(&desktop.props);
         gui_defers_init(&desktop.defers);
+        gui_hooks_init(&desktop.hooks);
         user32_register_system_classes(&desktop.classes);
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
@@ -2017,6 +2018,7 @@ void user32_release_process(uint32_t pid)
     user32_saved_bits_release(pid);
     gui_dc_release_owner(&state->dcs, pid);
     gui_defers_release(&state->defers, pid);
+    gui_hooks_release_owner(&state->hooks, pid);
     gui_gdi_release_owner(&state->gdi, pid, user32_gdi_freed, NULL);
     gui_resources_release_owner(&state->resources, pid);
     user32_icons_release(pid);
@@ -2045,7 +2047,8 @@ uint32_t user32_live_objects(void)
            gui_resources_live(&state->resources) + gui_icons_live(&state->icons) +
            gui_menu_live(&state->menus) + user32_live_queues() + user32_memo_live() +
            user32_listbox_live() + user32_combo_live() + user32_saved_bits_live() +
-           gui_props_count(&state->props) + gui_defers_live(&state->defers) + user32_regions_held();
+           gui_props_count(&state->props) + gui_defers_live(&state->defers) +
+           gui_hooks_live(&state->hooks) + user32_regions_held();
 }
 
 /*

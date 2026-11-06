@@ -1005,6 +1005,14 @@
 #define APP_GUI_DRAWTEXTEX_UNREADABLE 0x0008
 #define APP_GUI_DRAWTEXTEX_STACK_BALANCE 0x0010
 
+/* gui.hooks, one bit per check the message filter program makes (C1, Q43USER's answers). */
+#define APP_GUI_HOOKS_MEASURED 0x0001
+#define APP_GUI_HOOKS_CHAIN 0x0002
+#define APP_GUI_HOOKS_CHAIN_END 0x0004
+#define APP_GUI_HOOKS_SYSTEM_FIRST 0x0008
+#define APP_GUI_HOOKS_REFUSED 0x0010
+#define APP_GUI_HOOKS_STACK_BALANCE 0x0020
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

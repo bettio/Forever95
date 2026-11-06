@@ -351,6 +351,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_window.c
         kernel/gui/gui_atom.c
         kernel/gui/gui_prop.c
+        kernel/gui/gui_hook.c
         kernel/gui/gui_clipboard.c
         kernel/gui/gui_text.c
         kernel/gui/gui_listbox.c
@@ -391,6 +392,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/gui_gateway.c
         kernel/win32/user32/input.c
         kernel/win32/user32/keyboard.c
+        kernel/win32/user32/hook.c
         kernel/win32/user32/track.c
         kernel/win32/user32/edit.c
         kernel/win32/user32/dialog.c

@@ -21,6 +21,7 @@ extern "C" {
 #include "gui_defer.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
+#include "gui_hook.h"
 #include "gui_icon.h"
 #include "gui_input.h"
 #include "gui_keyboard.h"
@@ -55,6 +56,8 @@ typedef struct User32Desktop
     GuiProps props;
     /* Placements gathered by DeferWindowPos for EndDeferWindowPos. */
     GuiDefers defers;
+    /* The programs' hooks, the message filters. */
+    GuiHooks hooks;
     /* The foreground window and the one with the keyboard focus, or 0. */
     uint32_t active;
     uint32_t focus;
@@ -95,6 +98,17 @@ typedef struct User32Desktop
  * @brief The desktop, set up the first time it is asked for
  */
 User32Desktop *user32_desktop(void);
+
+/**
+ * @brief Hand a message to the message filters, as CallMsgFilterA does
+ *
+ * The system's filters first, then the calling thread's, each chain at its
+ * head; with none installed nothing is called.
+ *
+ * @param message_address The MSG, in the program's memory
+ * @return Whether a filter took it: answered other than 0
+ */
+bool user32_call_msg_filter(const GuiCall *call, uint32_t message_address, uint32_t code);
 
 /**
  * @brief The surface windows are drawn on, or NULL when there is none

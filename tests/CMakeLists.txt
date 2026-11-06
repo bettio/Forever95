@@ -203,6 +203,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_atom.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_atom.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_prop.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_hook.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_hook.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_prop.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_clipboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_clipboard.c"
@@ -271,7 +273,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -8464,6 +8466,60 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # The message filters: Q43USER's CallMsgFilterA with none and with one,
+    # the chains, and what is refused; one filter is left for the reap.
+    forever95_build_pe_fixture(
+        NAME app_gui_hooks
+        SOURCE app_gui_hooks.c
+        DEF kernel32_gui_hooks.def
+        LIBRARIES user32_hooks.def
+        PROFILE minimal
+        OUT_VARIABLE gui_hooks_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.hooks
+        ALSO_CPU 486
+        APP "${gui_hooks_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.hooks"
+            "CHECK: gui_hooks_measured PASS"
+            "CHECK: gui_hooks_chain PASS"
+            "CHECK: gui_hooks_chain_end PASS"
+            "CHECK: gui_hooks_system_first PASS"
+            "CHECK: gui_hooks_refused PASS"
+            "CHECK: gui_hooks_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A hook type that is not built ends the program that asks for it, as
+    # RtlUnwind does: it must never come back as if it had worked.
+    forever95_build_pe_fixture(
+        NAME app_hook_trap
+        SOURCE app_hook_trap.c
+        DEF kernel32_hook_trap.def
+        LIBRARIES user32_hook_trap.def
+        PROFILE minimal
+        OUT_VARIABLE hook_trap_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.hook_trap
+        SUITE k32.exitprocess
+        APP "${hook_trap_fixture}"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: SetWindowsHookExA WH_KEYBOARD"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
 
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.

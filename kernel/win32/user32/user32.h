@@ -249,7 +249,11 @@ extern "C" {
     X(SendNotifyMessageA)                                                                          \
     X(TrackPopupMenu)                                                                              \
     X(AdjustWindowRectEx)                                                                          \
-    X(DrawTextExA)
+    X(DrawTextExA)                                                                                 \
+    X(SetWindowsHookExA)                                                                           \
+    X(UnhookWindowsHookEx)                                                                         \
+    X(CallNextHookEx)                                                                              \
+    X(CallMsgFilterA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -443,6 +447,10 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
                           DWORD uFormat);
 LONG WINAPI u32_DrawTextExA(DWORD hdc, char *lpchText, LONG cchText, RECT *lprc, DWORD dwDTFormat,
                             DRAWTEXTPARAMS *lpDTParams);
+DWORD WINAPI u32_SetWindowsHookExA(LONG idHook, DWORD lpfn, DWORD hMod, DWORD dwThreadId);
+BOOL WINAPI u32_UnhookWindowsHookEx(DWORD hhk);
+LONG WINAPI u32_CallNextHookEx(DWORD hhk, LONG nCode, DWORD wParam, LONG lParam);
+BOOL WINAPI u32_CallMsgFilterA(const MSG *lpMsg, LONG nCode);
 BOOL WINAPI u32_DrawFocusRect(DWORD hDC, const RECT *lprc);
 LONG WINAPI u32_FrameRect(DWORD hDC, const RECT *lprc, DWORD hbr);
 BOOL WINAPI u32_InvertRect(DWORD hDC, const RECT *lprc);
