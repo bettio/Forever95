@@ -9,6 +9,8 @@
 # program's output depends on something Forever95 deliberately does
 # differently, and then it has to be.
 
+include("${CMAKE_CURRENT_LIST_DIR}/W95tSpans.cmake")
+
 set(FOREVER95_W95T_ROOT "${CMAKE_SOURCE_DIR}/w95tests")
 set(FOREVER95_W95T_REFERENCE "${FOREVER95_W95T_ROOT}/REF/OSR2")
 
@@ -50,6 +52,12 @@ set(FOREVER95_W95T_REJECT
 #          line, what the expression matches becomes the text, after REPLACE.
 #          For a value no rule decides, such as a field Windows 95 left as its
 #          stack had it, where the rest of the line is still held.
+#   DROP_SPANS pairs of a start and a stop expression: the reference lines
+#          from one the start matches up to, not including, the next the stop
+#          matches are dropped before anything else is done to them. For a
+#          probe's child process, which cannot run here until processes can
+#          be created: its lines are spans of the trace, and some read exactly
+#          as the parent's do (W95tSpans.cmake).
 #   UNINDEX for a probe whose traced messages include some that come at
 #          points that depend on timing, such as the caret's WM_SYSTIMER:
 #          both sides lose each traced message's index within its phase and
@@ -78,8 +86,8 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES"
-        ${ARGN})
+    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT"
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;DROP_SPANS" ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
         forever95_local_binary(program "apps/w95t/${id}.EXE" "${expected_sha256}")
@@ -131,6 +139,13 @@ function(forever95_add_w95t_test id expected_sha256)
         string(REPLACE "]" "${FOREVER95_W95T_CLOSE_BRACKET}" output "${output}")
         string(REGEX REPLACE "\n$" "" output "${output}")
         string(REPLACE "\n" ";" lines "${output}")
+    endif()
+
+    if(DEFINED W95T_DROP_SPANS)
+        if(DEFINED W95T_LINES)
+            message(FATAL_ERROR "W95T ${id}: DROP_SPANS works on the reference, not on LINES")
+        endif()
+        forever95_w95t_drop_spans(lines "${id}" ${W95T_DROP_SPANS})
     endif()
 
     string(TOLOWER "${id}" name)

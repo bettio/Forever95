@@ -8635,6 +8635,16 @@ set_tests_properties(tools.reg_defaults PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "reg_defaults: PASS")
 
+# The W95T tests' DROP_SPANS (cmake/W95tSpans.cmake), held by cmake -P: spans
+# dropped up to their stops, a child's lines that read like the parent's, and
+# every mistake refused.
+add_test(NAME tools.w95t_spans
+    COMMAND ${CMAKE_COMMAND} -DMODULE=${CMAKE_SOURCE_DIR}/cmake/W95tSpans.cmake -P
+            "${CMAKE_SOURCE_DIR}/tests/tools/test_w95t_spans.cmake")
+set_tests_properties(tools.w95t_spans PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "w95t_spans: PASS")
+
 # The screenshot comparison behind the local shots.* tests, held without QEMU
 # and without Windows 95's pictures: BMPs and frames of my own.
 add_test(NAME tools.shots_compare
