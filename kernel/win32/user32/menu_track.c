@@ -1000,11 +1000,42 @@ static menu_outcome_t ask_menu_char(MenuLoop *loop, uint32_t character)
 }
 
 /*
+ * A letter no item of the open popup names asks the owner with WM_MENUCHAR,
+ * naming the popup with MF_POPUP, and an answer that does not execute or
+ * select one of its items ends the loop, as one about the bar does: FreeCell
+ * left its Game menu at an O (run 4's shot F08). A text box's quiet menu
+ * asks nobody and goes on (PROVISIONAL: neither the message nor the quiet
+ * case was measured).
+ */
+static menu_outcome_t ask_popup_char(MenuLoop *loop, uint32_t character)
+{
+    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+    uint32_t answer = 0;
+
+    if (loop->quiet || menu == NULL) {
+        return MenuGoOn;
+    }
+    user32_send(loop->call, loop->owner, WM_MENUCHAR, pack(character, GUI_MF_POPUP), loop->popup,
+                &answer);
+
+    uint32_t how = answer >> 16;
+    uint32_t position = answer & 0xFFFFU;
+
+    menu = gui_menu_find(menus(), loop->popup);
+    if ((how != MNC_EXECUTE && how != MNC_SELECT) || menu == NULL || position >= menu->count) {
+        return MenuCancelled;
+    }
+    select_item(loop, position, false);
+
+    return how == MNC_EXECUTE ? choose(loop) : MenuGoOn;
+}
+
+/*
  * A letter in an open popup selects the item it names; when it is the only
  * one it is chosen, and when others share it the selection moves to the next
  * of them (Q27KMENU, alt_letter). A grayed item named alone ends the loop
  * with nothing chosen and no selection (gray_open). A letter no item names
- * does nothing (PROVISIONAL: not measured).
+ * asks the owner (ask_popup_char).
  */
 static menu_outcome_t popup_letter(MenuLoop *loop, uint32_t vk)
 {
@@ -1013,7 +1044,7 @@ static menu_outcome_t popup_letter(MenuLoop *loop, uint32_t vk)
     const GuiMenuItem *item = popup_item(loop, position);
 
     if (item == NULL) {
-        return MenuGoOn;
+        return ask_popup_char(loop, lower(vk));
     }
     if (count > 1) {
         select_item(loop, position, false);
