@@ -1,0 +1,50 @@
+# Solitaire, through SHOTS.C's /sol states (shots L01-L07). It opens at
+# Windows 95's size at 0,0 and is dragged by its caption to 40,40, where
+# SHOTS put it; its client area then starts at 44,81. Its deal and its card
+# back are chosen at random and its clock runs, so on the table (L01-L04) the
+# deck, the waste, the columns and the clock's digits are masked; with a menu
+# or a dialog up (L05-L07) only that and the caption and menu bar are held.
+always 639 479 640 480   # this system's pointer, one pixel there
+at 300 10
+press
+at 340 50
+release
+settle
+at 639 479
+mask 54 86 240 186       # the deck and the waste: random back and cards
+mask 44 186 629 404      # the columns and a dragged card: a random deal
+mask 520 448 630 466     # the score and the clock: both follow the random deal
+shot L01 40 40 633 470
+at 84 131                # the deck (client 40,50)
+click
+at 639 479
+mask 54 86 240 186       # the deck and the waste: random back and cards
+mask 44 186 629 404      # the columns and a dragged card: a random deal
+mask 520 448 630 466     # the score and the clock: both follow the random deal
+shot L02 40 40 633 470
+at 169 131               # the waste's top card (client 125,50), dragged
+press
+at 244 231
+at 344 331
+mask 54 86 240 186       # the deck and the waste: random back and cards
+mask 44 186 629 404      # the columns and a dragged card: a random deal
+mask 520 448 630 466     # the score and the clock: both follow the random deal
+shot L03 40 40 633 470
+release
+at 639 479
+mask 54 86 240 186       # the deck and the waste: random back and cards
+mask 44 186 629 404      # the columns and a dragged card: a random deal
+mask 520 448 630 466     # the score and the clock: both follow the random deal
+shot L04 40 40 633 470
+chord alt g
+shot L05 44 81 137 190  40 40 633 81
+key esc
+key esc
+chord alt g
+key c
+shot L06 61 102 334 309  40 40 633 81
+key esc
+chord alt g
+key o
+shot L07 119 132 326 321  40 40 633 81
+key esc

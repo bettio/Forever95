@@ -1,0 +1,50 @@
+# The Calculator, through SHOTS.C's /calc states (shots C01-C11). It opens
+# in the Standard view at Windows 95's size at 0,0 and is dragged by its
+# caption to 40,40, where SHOTS put it.
+always 639 479 640 480   # this system's pointer, one pixel there
+at 150 10
+press
+at 190 50
+release
+settle
+at 639 479
+shot C01 40 40 316 312
+type 12+30=
+shot C02 40 40 316 312
+chord alt e
+mask 60 100 133 118       # Paste: enabled there, the reference machine's clipboard held text
+shot C03 43 80 152 120  40 40 316 312
+key esc
+key esc
+chord alt v
+shot C04 73 80 164 120  40 40 316 312
+key esc
+key esc
+chord alt h
+shot C05 108 80 234 129  40 40 316 312
+key esc
+key esc
+chord alt v
+key s
+shot C06 40 40 541 380
+down ctrl
+key s
+up ctrl
+shot C07 120 130 345 295  40 40 541 380
+chord alt f4             # the Statistics box closes, the Calculator is in front
+chord alt spc
+shot C08 43 61 170 178  40 40 541 380
+key esc
+key esc
+chord alt h
+key a
+mask 350 303 408 340      # the memory and resources figures
+shot C09 73 114 421 397  40 40 541 380
+key ret
+at 502 181               # the C button, right-clicked
+click right
+at 639 479
+shot C10 40 40 541 380
+key esc
+# C11 (inactive) is not compared: SHOTS put its own window in front, and
+# nothing here can; a click on the bare desktop leaves the Calculator active.

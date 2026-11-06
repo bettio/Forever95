@@ -1,0 +1,26 @@
+# The Calculator, through SHOTS.C's /calc2 states (shots C12-C15): the
+# Scientific view in hexadecimal and binary, Inv and Hyp checked, and a
+# division by zero. It is dragged from 0,0 to 40,40 as for /calc.
+always 639 479 640 480   # this system's pointer, one pixel there
+at 150 10
+press
+at 190 50
+release
+settle
+at 639 479
+chord alt v
+key s
+key esc
+key f6
+type 255
+key f5
+shot C12 40 40 541 380
+key f8
+shot C13 40 40 541 380
+key f6
+type ih
+shot C14 40 40 541 380
+type ih
+key esc
+type 1/0=
+shot C15 40 40 541 380

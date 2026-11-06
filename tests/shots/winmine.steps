@@ -1,0 +1,45 @@
+# Minesweeper, through SHOTS.C's /winmine states (shots M01-M08). It opens at
+# Windows 95's size where its profile puts it, 78,40, and is dragged by its
+# caption to 40,40, where SHOTS put it; its client area then starts at 43,80.
+# Its mines are placed at random and its timer runs from the first click, so
+# after the click (M07, M08) only the frame, the menu bar and the counters'
+# places are held: the board and the two counters are masked there.
+always 639 479 640 480   # this system's pointer, one pixel there
+at 150 50
+press
+at 112 50
+release
+settle
+at 639 479
+shot M01 40 40 194 275
+chord alt g
+shot M02 43 80 170 275  40 40 194 275
+key esc
+key esc
+chord alt h
+shot M03 83 80 252 146  40 40 194 275
+key esc
+key esc
+chord alt g
+key c
+shot M04 43 81 229 217  40 40 194 275
+key esc
+chord alt g
+key t
+shot M05 43 127 304 271  40 40 194 275
+key esc
+at 127 207               # the middle cell (client 84,127), held down
+press
+at 639 479
+shot M06 40 40 194 275
+release
+mask 55 135 179 260      # the board: mines are random
+mask 55 96 179 120       # the mine counter and the clock
+shot M07 40 40 194 275
+chord alt g
+key i
+mask 55 135 309 390      # the intermediate board, before any click
+mask 55 96 309 120       # the counters
+shot M08 42 42 324 405
+chord alt g
+key b

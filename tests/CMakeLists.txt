@@ -4880,6 +4880,18 @@ if(FOREVER95_GUI)
     # Windows 95's own Calculator, copied by hand from an installation into
     # local/ and never committed. Nothing holds it to a verdict yet: the
     # image shows how far it gets for a person watching.
+    # Windows 95's screenshots of its programs in fixed states (SHOTS.EXE,
+    # B0 run 3 and B1 run 4), never committed: the shots.* tests replay each
+    # state here and hold it to them, only in the Windows 95 assets build,
+    # whose fonts, icons and cursors are the ones in the pictures.
+    set(FOREVER95_SHOTS_DIR "${PROJECT_SOURCE_DIR}/local/shots"
+        CACHE PATH "Windows 95's screenshots, one directory per guest run")
+    if(FOREVER95_WIN95_FONTS)
+        set(shots_runs SHOTS "${FOREVER95_SHOTS_DIR}/run4" "${FOREVER95_SHOTS_DIR}/run3")
+    else()
+        set(shots_runs)
+    endif()
+
     # Windows NT 4.0's FreeCell, Minesweeper and Solitaire, with NT 4.0's
     # CARDS.DLL, run the Windows 95 way: Windows 95's own MSVCRT40.DLL is
     # given to them under the name they import, MSVCRT.DLL, by the module
@@ -4930,6 +4942,10 @@ if(FOREVER95_GUI)
                     "RUN: exited"
                     "APP_EXIT: 0"
                     "RUN: done")
+            if(shots_runs)
+                string(TOLOWER "${game}" steps_name)
+                forever95_add_shots_test(NAME ${steps_name} IMAGE hand.${game_name} ${shots_runs})
+            endif()
         endforeach()
     endif()
 
@@ -4939,6 +4955,10 @@ if(FOREVER95_GUI)
         forever95_add_hand_image(
             NAME hand.calc
             APP "${FOREVER95_CALC_EXE}")
+        if(shots_runs)
+            forever95_add_shots_test(NAME calc IMAGE hand.calc ${shots_runs})
+            forever95_add_shots_test(NAME calc2 IMAGE hand.calc ${shots_runs})
+        endif()
 
         # The same Calculator used as a person would: sums clicked on its
         # painted keys and typed through its accelerators, its View menu, and
@@ -5066,6 +5086,9 @@ if(FOREVER95_GUI)
         forever95_add_hand_image(
             NAME hand.notepad
             APP "${FOREVER95_NOTEPAD_EXE}")
+        if(shots_runs)
+            forever95_add_shots_test(NAME notepad IMAGE hand.notepad ${shots_runs})
+        endif()
 
         # "Hi" in the text box, both its scroll bars disabled with nothing to
         # scroll, and the caret as high as a line of SYSTEM_FIXED_FONT, looked

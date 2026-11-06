@@ -1,0 +1,74 @@
+# Notepad, through SHOTS.C's /notepad states (shots N01-N14). It opens at
+# 0,0 and is dragged by its caption to 40,40 and by its corner to 520x360,
+# as SHOTS placed and sized it.
+always 639 479 640 480   # this system's pointer, one pixel there
+at 200 10
+press
+at 240 50
+release
+settle
+at 517 379
+press
+at 557 397
+release
+settle
+at 639 479
+shot N01 40 40 560 400
+type Hello from Windows 95\r
+type The quick brown fox jumps over the lazy dog, again and again.\r
+type one\rtwo\rthree\rfour\rfive\rsix\rseven\reight\rnine\rten\r
+type eleven\rtwelve\rthirteen\rfourteen\rfifteen\rsixteen\rthe end
+shot N02 40 40 560 400
+chord alt e
+key a
+shot N03 40 40 560 400
+key end
+chord alt f
+mask 66 179 96 195       # Print: enabled there, the reference machine had a printer
+shot N04 44 81 157 224  40 40 560 400
+key esc
+key esc
+chord alt e
+mask 98 145 194 160      # Paste: enabled there, the reference machine's clipboard held text
+shot N05 76 81 213 250  40 40 560 400
+key esc
+key esc
+chord alt s
+shot N06 108 81 219 121  40 40 560 400
+key esc
+key esc
+chord alt h
+shot N07 156 81 276 130  40 40 560 400
+key esc
+key esc
+chord alt s
+key f
+mask 408 204 428 222     # the Find box's "?" button: left as it is
+mask 378 235 428 250     # Find Next grayed while empty there: left as it is
+shot N08 89 201 449 327  40 40 560 400
+key esc
+chord alt e
+key w
+shot N09 40 40 560 400
+at 300 239               # the text box, right-clicked
+click right
+at 639 479
+mask 322 303 354 318     # Paste: the reference machine's clipboard held text
+shot N10 300 239 392 365  40 40 560 400
+key esc
+chord alt spc
+shot N11 44 62 171 179  40 40 560 400
+key esc
+key esc
+chord alt f
+key n
+shot N12 191 198 457 324  40 40 560 400
+key n
+chord alt h
+key a
+mask 351 304 409 341     # the memory and resources figures
+shot N13 74 115 422 398  40 40 560 400
+key ret
+chord alt spc
+key x
+shot N14 0 0 640 480

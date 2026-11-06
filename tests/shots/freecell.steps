@@ -1,0 +1,39 @@
+# FreeCell, through SHOTS.C's /freecell states (shots F01-F09). The window
+# opens at 0,0 at Windows 95's size and is dragged by its caption to 40,40,
+# where SHOTS put it; its client area then starts at 44,81. The pointer is
+# parked at the screen's last pixel for every shot, where Windows 95's shots
+# show none.
+always 639 479 640 480   # this system's pointer, one pixel there
+at 300 10
+press
+at 340 50
+release
+settle
+at 639 479
+shot F01 40 40 640 480
+key f3
+mask 178 223 215 238     # the game number FreeCell proposes is random
+shot F02 40 40 640 480
+type 1\r
+shot F03 40 40 640 480
+at 84 241                # the first column (client 40,160)
+click
+at 639 479
+shot F04 40 40 640 480
+at 84 121                # the first free cell (client 40,40)
+click
+at 639 479
+shot F05 40 40 640 480
+chord alt g
+shot F06 40 40 640 480
+key esc
+key esc
+key f4
+shot F07 40 40 640 480
+key esc
+chord alt g
+key o
+shot F08 40 40 640 480
+key esc
+# F09 (the resign prompt) is not compared: when Windows 95 took it,
+# FreeCell had been minimized and the shot shows the desktop.
