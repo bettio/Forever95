@@ -214,9 +214,12 @@ void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, 
  *
  * @param check BST_UNCHECKED, BST_CHECKED or BST_INDETERMINATE; an
  *              indeterminate box is drawn checked (PROVISIONAL)
+ * @param disabled Drawn as a disabled control's: the inside in the button
+ *                 face's colour (Solitaire's Keep score, run 4's shot L07)
+ *                 and the mark in the shadow colour
  */
 void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
-                          bool radio, uint32_t check);
+                          bool radio, uint32_t check, bool disabled);
 
 /**
  * @brief Draw a group box: an etched frame from half the label's height down,
@@ -260,6 +263,10 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
  * x, y: up to a tab, each '&' dropped but for "&&", the character after the
  * first underlined across its advance, the row below the baseline
  */
+/* A disabled control's label: embossed, the shadow over a highlight copy a pixel down and right. */
+void gui_paint_label_grayed(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                            const GfxFace *face, const char *text);
+
 void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
                      const GfxFace *face, const char *text, GfxColor color);
 

@@ -881,8 +881,10 @@ static char radio_at(int32_t x, int32_t y)
     return away > 10 ? 'w' : 'k';
 }
 
-static GfxColor check_color(char code, bool checked, bool *draw)
+static GfxColor check_color(char code, bool checked, bool disabled, bool *draw)
 {
+    uint32_t inside = disabled ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW;
+
     *draw = true;
 
     switch (code) {
@@ -895,9 +897,11 @@ static GfxColor check_color(char code, bool checked, bool *draw)
     case 'L':
         return gui_system_color(GUI_COLOR_3DLIGHT);
     case 'k':
-        return gui_system_color(checked ? GUI_COLOR_WINDOWTEXT : GUI_COLOR_WINDOW);
+        return gui_system_color(!checked   ? inside
+                                : disabled ? GUI_COLOR_BTNSHADOW
+                                           : GUI_COLOR_WINDOWTEXT);
     case 'w':
-        return gui_system_color(GUI_COLOR_WINDOW);
+        return gui_system_color(inside);
     default:
         *draw = false;
         return gui_system_color(GUI_COLOR_WINDOW);
@@ -905,7 +909,7 @@ static GfxColor check_color(char code, bool checked, bool *draw)
 }
 
 void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
-                          bool radio, uint32_t check)
+                          bool radio, uint32_t check, bool disabled)
 {
     char (*at)(int32_t x, int32_t y) = radio ? radio_at : check_box_at;
 
@@ -915,7 +919,7 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
         for (int32_t row = 0; row < CHECK_MARK_SIZE; row++) {
             for (int32_t column = 0; column < CHECK_MARK_SIZE; column++) {
                 bool draw;
-                GfxColor color = check_color(at(column, row), check != 0, &draw);
+                GfxColor color = check_color(at(column, row), check != 0, disabled, &draw);
 
                 if (draw) {
                     gfx_fill_rect(surface, &clip,
@@ -929,6 +933,14 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 
 #define MENU_CHECK_LEFT 6
 #define MENU_CHECK_TOP 5
+
+void gui_paint_label_grayed(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
+                            const GfxFace *face, const char *text)
+{
+    gui_paint_label(surface, clip, x + 1, y + 1, face, text,
+                    gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+    gui_paint_label(surface, clip, x, y, face, text, gui_system_color(GUI_COLOR_BTNSHADOW));
+}
 
 /*
  * Grayed text is embossed: highlight a pixel down and right, the shadow over

@@ -256,6 +256,28 @@ static void test_caption_disabled_button(void)
 }
 
 /*
+ * A disabled check box and radio button: the inside in the button face's
+ * colour and the mark in the shadow's (Solitaire's Keep score and CALC's
+ * Dec, run 4's shots L07 and C15).
+ */
+static void test_check_mark_disabled(void)
+{
+    GuiRegion whole;
+
+    reset();
+    gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, false);
+    expect_pixel("an enabled box is white inside", 102, 102, WHITE);
+    expect_pixel("with a black mark", 109, 103, BLACK);
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, true);
+    expect_pixel("a disabled box is the face's colour inside", 102, 102, LIGHT);
+    expect_pixel("with a shadow mark", 109, 103, SHADOW);
+    gui_paint_check_mark(&surface, &whole, 100, 120, true, 1, true);
+    expect_pixel("a disabled radio button likewise", 106, 125, SHADOW);
+    expect_pixel("round its dot", 104, 125, LIGHT);
+}
+
+/*
  * A window under another is drawn only where it shows: not a pixel of the
  * frame, the caption, a fill or the text lands under the window above.
  */
@@ -538,6 +560,7 @@ void test_gui_paint(void)
     test_caption();
     test_caption_ellipsis();
     test_caption_disabled_button();
+    test_check_mark_disabled();
     test_covered();
     test_desktop_and_brushes();
     test_rects();

@@ -588,16 +588,21 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t label_x = window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP;
     int32_t label_y = window->client.top + (height - font_height) / 2;
     bool focused = (window->control_state & BST_FOCUS) != 0;
+    bool disabled = (window->style & WS_DISABLED) != 0;
     RECT label = {label_x - 1, label_y - 1, label_x + label_width(&face, window->title) + 1,
                   label_y + font_height + 2};
 
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
     gui_paint_fill(surface, &visible, window->client, fill);
-    gui_paint_check_mark(surface, &visible, window->client.left,
-                         window->client.top + (height - CHECK_MARK_SIZE) / 2,
-                         is_radio(button_type(window)), window->control_state & BST_CHECK_MASK);
-    gui_paint_label(surface, &visible, label_x, label_y, &face, window->title, dc->text_color);
+    gui_paint_check_mark(
+        surface, &visible, window->client.left, window->client.top + (height - CHECK_MARK_SIZE) / 2,
+        is_radio(button_type(window)), window->control_state & BST_CHECK_MASK, disabled);
+    if (disabled) {
+        gui_paint_label_grayed(surface, &visible, label_x, label_y, &face, window->title);
+    } else {
+        gui_paint_label(surface, &visible, label_x, label_y, &face, window->title, dc->text_color);
+    }
     user32_draw_end();
 
     /*
@@ -1298,6 +1303,15 @@ static uint32_t button_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
 
     case WM_GETFONT:
         return user32_window_font(hwnd);
+
+    /*
+     * Enabled or disabled, it draws itself again at once, as Wine's
+     * button does (CALC's radio buttons and check boxes grayed while its
+     * error shows, run 4's shot C15).
+     */
+    case WM_ENABLE:
+        draw_now(call, hwnd, draw_button);
+        return 0;
 
     /*
      * A radio button given the focus while not checked, other than by a

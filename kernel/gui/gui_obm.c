@@ -118,7 +118,7 @@ static void draw_checks(GfxSurface *surface)
             uint32_t check = (column & 1U) != 0 ? (row == 2 ? 2U : 1U) : 0U;
 
             gui_paint_check_mark(surface, &region, (int32_t) (column * CHECK_CELL),
-                                 (int32_t) (row * CHECK_CELL), row == 1, check);
+                                 (int32_t) (row * CHECK_CELL), row == 1, check, false);
         }
     }
 }
