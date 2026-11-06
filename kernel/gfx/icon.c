@@ -129,6 +129,21 @@ static uint32_t distance(uint32_t a, uint32_t b)
     return a > b ? a - b : b - a;
 }
 
+/* The depth an entry's colour count says, or its own depth when it gives none. */
+static uint32_t counted_bits(const GfxIconEntry *entry)
+{
+    uint32_t bits = 0;
+
+    if (entry->colors == 0) {
+        return entry->bits;
+    }
+    while ((2U << bits) <= entry->colors) {
+        bits++;
+    }
+
+    return bits;
+}
+
 uint32_t gfx_icon_choose(const GfxIconEntry *entries, uint32_t count, uint32_t width,
                          uint32_t height, uint32_t depth)
 {
@@ -155,8 +170,13 @@ uint32_t gfx_icon_choose(const GfxIconEntry *entries, uint32_t count, uint32_t w
         uint32_t best_size =
             distance(entries[best].width, width) + distance(entries[best].height, height);
 
-        if (size < best_size || (size == best_size && distance(entries[index].bits, depth) <
-                                                          distance(entries[best].bits, depth))) {
+        uint32_t bits = distance(entries[index].bits, depth);
+        uint32_t best_bits = distance(entries[best].bits, depth);
+
+        if (size < best_size || (size == best_size && bits < best_bits) ||
+            (size == best_size && bits == best_bits &&
+             distance(counted_bits(&entries[index]), depth) <
+                 distance(counted_bits(&entries[best]), depth))) {
             best = index;
         }
     }
@@ -365,6 +385,26 @@ static GfxColor block_average(const GfxIconImage *from, uint32_t x, uint32_t y, 
     return out;
 }
 
+/*
+ * A block's mask when a colour picture shrinks by a whole ratio: transparent
+ * only where the whole block is, so one opaque pixel keeps it (FreeCell's and
+ * Minesweeper's caption icons, made from their 32x32 pictures: run 4's shots
+ * F01 and M01, every pixel).
+ */
+static bool block_masked(const GfxIconImage *from, uint32_t x, uint32_t y, uint32_t across_x,
+                         uint32_t across_y)
+{
+    for (uint32_t j = 0; j < across_y; j++) {
+        for (uint32_t i = 0; i < across_x; i++) {
+            if (!gfx_icon_masked(from, x * across_x + i, y * across_y + j)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 static int32_t scaled_hot(int32_t hot, uint32_t to, uint32_t from)
 {
     return (int32_t) (((uint32_t) hot * to + from / 2U) / from);
@@ -379,7 +419,9 @@ void gfx_icon_resize(const GfxIconImage *from, GfxIconImage *to, bool cursor)
 
         for (uint32_t x = 0; x < to->width; x++) {
             uint32_t source_x = kept(x, to->width, from->width, false);
-            bool masked = gfx_icon_masked(from, source_x, source_y);
+            bool masked =
+                box ? block_masked(from, x, y, from->width / to->width, from->height / to->height)
+                    : gfx_icon_masked(from, source_x, source_y);
             GfxColor color;
 
             if (from->mono) {

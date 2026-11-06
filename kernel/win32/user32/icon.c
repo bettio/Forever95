@@ -241,6 +241,7 @@ static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_
             entries[index].height = entry[1] != 0 ? entry[1] : 256U;
         }
         entries[index].bits = (uint32_t) (entry[6] | (entry[7] << 8));
+        entries[index].colors = request->cursor ? 0U : entry[2];
         ids[index] = (uint16_t) (entry[12] | (entry[13] << 8));
     }
 

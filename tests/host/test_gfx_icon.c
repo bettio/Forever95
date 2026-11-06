@@ -388,6 +388,7 @@ static bool load_picture(const char *group, bool cursor, uint32_t width, uint32_
             entries[index].height = entry[1] != 0 ? entry[1] : 256U;
         }
         entries[index].bits = (uint32_t) (entry[6] | (entry[7] << 8));
+        entries[index].colors = cursor ? 0U : entry[2];
         ids[index] = (uint16_t) (entry[12] | (entry[13] << 8));
     }
 
@@ -749,12 +750,46 @@ static void test_stretch_span(void)
     host_expect("and its columns", first == 2 && count == 2);
 }
 
+/*
+ * FreeCell's caption icon (run 4's shot F01): of two 4-bit 32x32 pictures,
+ * one of 8 colours and one of 16, the 16-colour one is taken, and its 2x2
+ * blocks stay opaque wherever any pixel of them is.
+ */
+static void test_freecell_small(void)
+{
+    static uint8_t big_storage[PICTURE_BYTES];
+    static uint8_t small_storage[PICTURE_BYTES];
+    const GfxIconEntry entries[] = {
+        {32, 32, 1, 2},
+        {32, 32, 4, 8},
+        {32, 32, 4, 16},
+    };
+    GfxIconImage big;
+    GfxIconImage small;
+
+    host_expect_u32("the 16-colour picture is taken", gfx_icon_choose(entries, 3, 16, 16, 24), 2);
+    host_expect_u32("a monochrome request takes the 2-colour one",
+                    gfx_icon_choose(entries, 3, 32, 32, 1), 0);
+
+    gfx_icon_layout(&big, 32, 32, false, big_storage);
+    for (uint32_t y = 0; y < 32; y++) {
+        for (uint32_t x = 0; x < 32; x++) {
+            gfx_icon_set(&big, x, y, !(x == 3 && y == 1), 0);
+        }
+    }
+    gfx_icon_layout(&small, 16, 16, false, small_storage);
+    gfx_icon_resize(&big, &small, false);
+    host_expect("a block with one opaque pixel stays opaque", !gfx_icon_masked(&small, 1, 0));
+    host_expect("a block with none is transparent", gfx_icon_masked(&small, 0, 0));
+}
+
 void test_gfx_icon(void)
 {
     test_converted();
     test_cursors();
     test_drawn();
     test_stretch_span();
+    test_freecell_small();
 
     load_trace();
     host_expect("Q37ICON's trace is read", trace_count > 400);

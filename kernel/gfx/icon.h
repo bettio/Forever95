@@ -138,6 +138,8 @@ typedef struct GfxIconEntry
     uint32_t width;
     uint32_t height;
     uint32_t bits;
+    /* The entry's colour count, bColorCount: 0 for 256 or more, and for a cursor. */
+    uint32_t colors;
 } GfxIconEntry;
 
 /**
@@ -147,7 +149,11 @@ typedef struct GfxIconEntry
  * of those the depth nearest @p depth, the screen's, the first of a tie
  * (Q37ICON own: a 24-bit screen takes the 8-bit 32x32 over the 4-bit and
  * 1-bit ones; 16x16 takes the 16x16; 24x24 and 48x48 the 8-bit 32x32;
- * LR_MONOCHROME asks for depth 1). A size of 0 is the first entry's.
+ * LR_MONOCHROME asks for depth 1). Two of the same size and depth go by
+ * the depth their colour counts say (FreeCell's group: two 4-bit 32x32
+ * pictures, of 8 and 16 colours, and its caption shows the 16-colour one,
+ * run 4's shot F01; PROVISIONAL beyond that). A size of 0 is the first
+ * entry's.
  *
  * @return Its index, or @p count when there is none
  */
