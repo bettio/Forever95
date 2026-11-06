@@ -264,6 +264,7 @@ add_library(forever95_core OBJECT
     kernel/win32/shared_objects.c
     kernel/win32/shared_views.c
     kernel/win32/atoms.c
+    kernel/win32/registry.c
     kernel/win32/scheduler.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S
