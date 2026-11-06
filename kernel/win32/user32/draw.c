@@ -297,12 +297,24 @@ static int32_t face_width(const char *text, uint32_t length, void *context)
     return gfx_text_width((const GfxFace *) context, text, length, NULL);
 }
 
-/* What DrawTextA's layout measures with: the face's widths, height, leading and average. */
+/*
+ * The width DrawTextA's tabs are counted in: the face's tmAveCharWidth (8
+ * tabs of MS Sans Serif 8 are 40 pixels, Windows 95's FreeCell Statistics box
+ * in run 4's shot F07), but the System font's 52-letter average, 8, where its
+ * tmAveCharWidth says 7 (Q30DRAW tab). PROVISIONAL: the width of an x fits both
+ * as well; MS Sans Serif 10 (average 7, x 6) would tell them apart.
+ */
+static int32_t tab_unit(const GfxFace *face)
+{
+    return libk_strcasecmp(face->font->face, "System") == 0 ? gui_font_base_width(face)
+                                                            : gfx_face_average(face);
+}
+
+/* What DrawTextA's layout measures with: the face's widths, height, leading and tab unit. */
 static GuiTextMetrics face_metrics(GfxFace *face)
 {
     GuiTextMetrics metrics = {face_width, face, gfx_face_height(face),
-                              (int32_t) face->font->external_leading * face->scale,
-                              gui_font_base_width(face)};
+                              (int32_t) face->font->external_leading * face->scale, tab_unit(face)};
 
     return metrics;
 }
@@ -472,8 +484,8 @@ void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const 
 
 /*
  * DrawTextA: the text laid out by gui_draw_text in the DC's face, its lines
- * the face's height apart, tabs every eight of its 52-letter average width
- * (8 for the System font, wider than the 7 its tmAveCharWidth says: Q30DRAW
+ * the face's height apart, tabs every eight of its tab unit (tab_unit: 8
+ * for the System font, wider than the 7 its tmAveCharWidth says: Q30DRAW
  * tab and tabstop, 64 pixels a tab, 32 for DT_TABSTOP's 4), drawn in the DC's
  * colours and clipped to the rectangle unless DT_NOCLIP; DT_CALCRECT draws
  * nothing and gives the rectangle back, and DT_MODIFYSTRING the text an
