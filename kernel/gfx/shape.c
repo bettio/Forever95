@@ -44,6 +44,38 @@ static void put_run(GfxSurface *surface, const GfxRect *clip, int32_t left, int3
     gfx_mix_rect(surface, clip, gfx_rect(left, y, right + 1, y + 1), color, mix);
 }
 
+/*
+ * The brush's part of a shape: its colour, or a hatched or patterned
+ * brush's cell at each pixel, lined up on the brush's origin (Q52BMP2,
+ * rect_h, ell_h and poly_h, rect_p and ell_p).
+ */
+static void brush_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
+                       const GfxShapeStyle *style)
+{
+    if (style->pattern == NULL) {
+        gfx_mix_rect(surface, clip, rect, style->brush, style->mix);
+        return;
+    }
+
+    GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+
+    if (clip != NULL) {
+        area = gfx_rect_intersect(area, *clip);
+    }
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        for (int32_t x = area.left; x < area.right; x++) {
+            gfx_mix_rect(surface, NULL, gfx_rect(x, y, x + 1, y + 1),
+                         gfx_brush_at(style->pattern, x, y), style->mix);
+        }
+    }
+}
+
+static void brush_run(GfxSurface *surface, const GfxRect *clip, int32_t left, int32_t right,
+                      int32_t y, const GfxShapeStyle *style)
+{
+    brush_rect(surface, clip, gfx_rect(left, y, right + 1, y + 1), style);
+}
+
 uint32_t gfx_line_length(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     int32_t dx = abs_i32(x1 - x0);
@@ -203,8 +235,8 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     /* Without a pen the brush stops one short on the right and at the bottom (r_fill). */
     if (style->pen_width == 0) {
         if (style->has_brush) {
-            gfx_mix_rect(surface, clip, gfx_rect(box.left, box.top, box.right - 1, box.bottom - 1),
-                         style->brush, style->mix);
+            brush_rect(surface, clip, gfx_rect(box.left, box.top, box.right - 1, box.bottom - 1),
+                       style);
         }
         return;
     }
@@ -223,9 +255,9 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     int32_t bottom = box.bottom - 1;
 
     if (style->has_brush) {
-        gfx_mix_rect(surface, clip,
-                     gfx_rect(left + after + 1, top + after + 1, right - before, bottom - before),
-                     style->brush, style->mix);
+        brush_rect(surface, clip,
+                   gfx_rect(left + after + 1, top + after + 1, right - before, bottom - before),
+                   style);
     }
 
     /* The sides stop at the top and bottom edges, so no pixel is mixed twice. */
@@ -331,8 +363,7 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
             for (int32_t row = 0; row < height - 1; row++) {
                 Span span = ellipse_row(box, row);
 
-                put_run(surface, clip, span.left, span.right - 1, box.top + row, style->brush,
-                        style->mix);
+                brush_run(surface, clip, span.left, span.right - 1, box.top + row, style);
             }
         }
         return;
@@ -360,7 +391,7 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
             inside_left = span.right + 1;
             inside_right = span.right;
         } else if (style->has_brush) {
-            put_run(surface, clip, inside_left, inside_right, y, style->brush, style->mix);
+            brush_run(surface, clip, inside_left, inside_right, y, style);
         }
 
         for (int32_t x = span.left; x <= span.right; x++) {

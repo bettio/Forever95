@@ -499,6 +499,38 @@ static void test_dda(void)
     }
 }
 
+/* A patterned brush fills with its cells, lined up on its origin; the pen keeps its colour. */
+static void test_pattern(void)
+{
+    static const uint8_t checks[GFX_PATTERN_SIZE] = {0xAA, 0x55, 0xAA, 0x55,
+                                                     0xAA, 0x55, 0xAA, 0x55};
+    GfxBrush brush;
+    GfxShapeStyle style = {1, BLACK, true, WHITE, GFX_MIX_COPYPEN, &brush};
+    uint32_t wrong = 0;
+
+    gfx_brush_bits(&brush, checks, BLACK, WHITE);
+    brush.origin_x = 1;
+    brush.origin_y = 0;
+    clear(40, 40);
+    gfx_draw_rectangle(&surface, NULL, gfx_rect(10, 10, 20, 20), &style);
+    for (int32_t y = 11; y < 19; y++) {
+        for (int32_t x = 11; x < 19; x++) {
+            GfxColor want = ((x - 1 + y) % 2 == 0) ? BLACK : WHITE;
+
+            wrong += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) != want ? 1U : 0U;
+        }
+    }
+    host_expect_u32("the inside is the pattern, from the brush's origin", wrong, 0);
+    host_expect("the outline is the pen's", gfx_surface_read(&surface, 10, 15) == BLACK &&
+                                                gfx_surface_read(&surface, 15, 19) == BLACK);
+
+    clear(40, 40);
+    gfx_draw_ellipse(&surface, NULL, gfx_rect(10, 10, 30, 30), &style);
+    host_expect("an ellipse's inside is the pattern too",
+                gfx_surface_read(&surface, 20, 20) != gfx_surface_read(&surface, 21, 20) &&
+                    gfx_surface_read(&surface, 20, 20) == gfx_surface_read(&surface, 21, 21));
+}
+
 void test_gfx_shape(void)
 {
     host_expect("the Q14GDI trace can be read", load_trace());
@@ -513,6 +545,7 @@ void test_gfx_shape(void)
     test_clip();
     test_mixes();
     test_xor_twice();
+    test_pattern();
     free(trace);
     trace = NULL;
 }

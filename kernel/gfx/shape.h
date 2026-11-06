@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "bitmap.h"
 #include "draw.h"
 #include "surface.h"
 
@@ -43,6 +44,8 @@ typedef struct GfxShapeStyle
      * (PROVISIONAL with any mix but a plain write).
      */
     uint32_t mix;
+    /* A hatched or patterned brush: its cell at each pixel, in place of the one colour. */
+    const GfxBrush *pattern;
 } GfxShapeStyle;
 
 /**

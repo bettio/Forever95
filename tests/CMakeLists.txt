@@ -6206,8 +6206,7 @@ if(FOREVER95_GUI)
     # - section: a section over a file mapping (no CreateFileMappingA here);
     # - wdcbmp, syspal, big: a window DC's bitmap, the system palette, and
     #   bitmaps of 2048x1024 and up, larger than this system makes;
-    # - shapes: hatch and pattern brushes inside Rectangle and Ellipse (solid
-    #   here), and RoundRect and Polygon (absent);
+    # - shapes: RoundRect and Polygon (absent);
     # - the 6x7 ellipses, whose span fit is PROVISIONAL (ADR-092).
     forever95_add_w95t_test(Q52BMP2
         "f4566fab582f62b2b57a38b5ba0cbfb686eaeede96e0008c1a961a712ec00a94"
@@ -6216,7 +6215,7 @@ if(FOREVER95_GUI)
              "\\|(ddb|ddbget|ddbset)\\|" "\\|pxk?\\|f=(04|08|16|24)\\|"
              "\\|g32\\|" "\\|(plbits|plsel)\\|" "\\|px\\|f=planes\\|"
              "\\|(section|secview)\\|" "\\|(wdcbmp|syspal|big)\\|"
-             "\\|(shape|pxk?)\\|f=(rect|ell|rrect|poly)_[hp]\\|"
+             "\\|(shape|pxk?)\\|f=(rrect|poly)_[hp]\\|"
              "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
