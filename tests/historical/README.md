@@ -301,9 +301,11 @@ or are captures rather than tests:
 - The file, console and registry probes (Q55FILE, Q56DIR, Q57CON, Q58REG)
   wait for a file system, a console and a registry. Q56DIR's trace already
   holds `host.file_path`.
-- The probes that measured details for rules already built (Q44PLACE,
-  Q45PIX, Q46PROV, Q47ANSW, Q53GAME, Q60PROV, Q61OBM) are read as data,
-  not run as tests.
+- Some probes are measurements, read as data rather than run as tests.
+  Q46PROV and Q53GAME settled rules the kernel follows now. Q44PLACE,
+  Q45PIX, Q47ANSW and Q60PROV hold the answers to rules still marked
+  PROVISIONAL, which nothing uses yet. Q61OBM waits for the next guest
+  run.
 - The screenshot programs (SHOTSU and the SHOTS modes) capture Windows 95's
   screen. Their pictures stay local, and the `shots.*` tests in the Windows
   95 assets build compare against them.
