@@ -56,7 +56,9 @@ typedef enum
     /* GetMessageA with nothing to retrieve, until a message or a timer's time (ADR-073). */
     ThreadWaitMessage,
     /* Sleep, until its time, which is all that ends it. */
-    ThreadWaitSleep
+    ThreadWaitSleep,
+    /* WaitForSingleObject on an event, until it is set or the time runs out. */
+    ThreadWaitObject
 } thread_wait_kind_t;
 
 /*
@@ -75,6 +77,12 @@ typedef struct
     bool timed_out;
     /* Its place on the queue of what it waits for, if that has one. */
     WaitQueueLink link;
+    /*
+     * The machine-wide object a ThreadWaitObject wait holds a reference to,
+     * kept until the thread runs again or is destroyed, so the object cannot
+     * go away under it (shared_objects.h).
+     */
+    void *object;
 } ThreadWait;
 
 /*

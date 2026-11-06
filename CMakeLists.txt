@@ -259,6 +259,7 @@ add_library(forever95_core OBJECT
     kernel/win32/run_queue.c
     kernel/win32/wait_queue.c
     kernel/win32/object_pool.c
+    kernel/win32/shared_objects.c
     kernel/win32/scheduler.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S

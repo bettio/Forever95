@@ -95,3 +95,9 @@ bool win32_handle_remove(Win32HandleTable *table, uint32_t handle)
 
     return ref_for_handle(handle, &ref) && object_pool_free(&table->pool, ref);
 }
+
+void win32_handle_table_release(Win32HandleTable *table,
+                                void (*release)(void *entry, void *context), void *context)
+{
+    (void) object_pool_release_owner(&table->pool, TABLE_OWNER, release, context);
+}

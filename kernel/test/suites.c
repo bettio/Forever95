@@ -41,6 +41,7 @@
 #include "rtc.h"
 #include "scheduler.h"
 #include "serial.h"
+#include "shared_objects.h"
 #include "syscall.h"
 #include "system_dlls.h"
 #include "thread.h"
@@ -139,6 +140,7 @@
 #define K32_PRIVHEAP_SUITE "k32.privheap"
 #define K32_PROCSETUP_SUITE "k32.procsetup"
 #define K32_SYSMISC_SUITE "k32.sysmisc"
+#define K32_EVENTS_SUITE "k32.events"
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
@@ -3512,6 +3514,22 @@ static void run_sysmisc_checks(const SuiteContext *context)
 
     run_self_checking_application(context, sysmisc_checks,
                                   sizeof(sysmisc_checks) / sizeof(sysmisc_checks[0]));
+}
+
+static void run_events_checks(const SuiteContext *context)
+{
+    static const AppCheck events_checks[] = {
+        {"events_unnamed", APP_EVENTS_UNNAMED},
+        {"events_manual", APP_EVENTS_MANUAL},
+        {"events_automatic", APP_EVENTS_AUTOMATIC},
+        {"events_wake", APP_EVENTS_WAKE},
+        {"events_named", APP_EVENTS_NAMED},
+        {"events_close", APP_EVENTS_CLOSE},
+        {"events_stack_balance", APP_EVENTS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, events_checks,
+                                  sizeof(events_checks) / sizeof(events_checks[0]));
 }
 
 static void run_systime_checks(const SuiteContext *context)
@@ -7531,6 +7549,9 @@ static void finish_program(const SuiteContext *context)
     qemu_test_check("space_destroyed",
                     left_mapped == 0 && phys_snapshot_equal(after, space_baseline));
 
+    /* Events and mappings are the machine's, and a program's handles to them went with it. */
+    qemu_test_check("objects_released", shared_objects_live(shared_objects_machine()) == 0);
+
 #ifdef CONFIG_GUI
     /* Whatever the program left in the window system went with it (ADR-073). */
     qemu_test_check("gui_released", user32_live_objects() == 0);
@@ -7679,6 +7700,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_procsetup_checks(context);
     } else if (strcmp(name, K32_SYSMISC_SUITE) == 0) {
         run_sysmisc_checks(context);
+    } else if (strcmp(name, K32_EVENTS_SUITE) == 0) {
+        run_events_checks(context);
     } else if (strcmp(name, K32_SYSTIME_SUITE) == 0) {
         run_systime_checks(context);
     } else if (strcmp(name, K32_NLSMORE_SUITE) == 0) {

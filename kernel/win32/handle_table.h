@@ -83,7 +83,8 @@ bool handle_table_std_handle(const ProcessHandles *handles, uint32_t selector,
 bool handle_table_set_std_handle(ProcessHandles *handles, uint32_t selector, uint32_t handle);
 
 /**
- * @brief Close a handle, and drop the thread reference it held if it named one
+ * @brief Close a handle, and drop the thread or object reference it held if
+ *        it named one
  *
  * @param space The process's private arena, the loaded one
  * @return false when the value names no open handle
@@ -112,8 +113,26 @@ const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, 
 Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle);
 
 /**
+ * @brief Look up an open handle that names a machine-wide object of a type
+ *
+ * @return The object, a SharedObject, or NULL for a closed handle or one of
+ *         another type
+ */
+void *handle_table_find_object(const ProcessHandles *handles, uint32_t handle,
+                               win32_handle_type_t type);
+
+/**
+ * @brief Give back every machine-wide object reference a process's handles
+ *        hold, as its reap does
+ *
+ * The handles themselves go with the table, which the next process in the
+ * slot makes anew.
+ */
+void handle_table_release_objects(ProcessHandles *handles);
+
+/**
  * @brief Open a second handle to what an open one names, as DuplicateHandle
- * does: a thread handle holds one more reference
+ * does: a thread or object handle holds one more reference
  *
  * @return The new handle, or WIN32_HANDLE_NONE when the value names no open
  *         handle or the table is full

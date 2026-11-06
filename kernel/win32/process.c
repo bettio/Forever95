@@ -415,6 +415,9 @@ size_t process_reap(Win32Process *process)
         execution_context_load_space(NULL);
         process->has_space = false;
 
+        /* Events and mappings are the machine's; a handle to one held a reference. */
+        handle_table_release_objects(&process->handles);
+
         left_mapped = address_space_destroy(&process->space);
     }
 

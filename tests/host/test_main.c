@@ -40,6 +40,7 @@ static const Suite suites[] = {
     {"run_queue", test_run_queue},
     {"wait_queue", test_wait_queue},
     {"object_pool", test_object_pool},
+    {"shared_objects", test_shared_objects},
     {"heap", test_heap},
     {"global_memory", test_global_memory},
     {"profile", test_profile},

@@ -986,4 +986,13 @@
 #define APP_SYSMISC_FILE_SIZE 0x0040
 #define APP_SYSMISC_STACK_BALANCE 0x0080
 
+/* k32.events, one bit per check the events program makes (C1). */
+#define APP_EVENTS_UNNAMED 0x0001
+#define APP_EVENTS_MANUAL 0x0002
+#define APP_EVENTS_AUTOMATIC 0x0004
+#define APP_EVENTS_WAKE 0x0008
+#define APP_EVENTS_NAMED 0x0010
+#define APP_EVENTS_CLOSE 0x0020
+#define APP_EVENTS_STACK_BALANCE 0x0040
+
 #endif /* _APP_CHECKS_H_ */

@@ -509,6 +509,13 @@ BOOL WINAPI k32_IsBadStringPtrA(const char *lpsz, UINT ucchMax);
 
 DWORD WINAPI k32_GetFileSize(DWORD hFile, DWORD *lpFileSizeHigh);
 
+DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, BOOL bInitialState,
+                              const char *lpName);
+
+BOOL WINAPI k32_SetEvent(DWORD hEvent);
+
+BOOL WINAPI k32_ResetEvent(DWORD hEvent);
+
 #ifdef __cplusplus
 }
 #endif

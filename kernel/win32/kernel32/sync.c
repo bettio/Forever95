@@ -6,9 +6,12 @@
 
 #include "kernel32.h"
 
+#include "handle_table.h"
 #include "process.h"
 #include "scheduler.h"
+#include "shared_objects.h"
 #include "thread.h"
+#include "user_access.h"
 
 /*
  * A critical section is the program's own memory, and all three calls are
@@ -189,4 +192,123 @@ LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value)
     }
 
     return old;
+}
+
+/*
+ * An event's name is one of the machine's: any process that gives it opens
+ * the same event. A name too long to be one, or one an object of another
+ * type has, is refused (PROVISIONAL, as Windows NT answers: Windows 95's
+ * answers are not measured yet).
+ */
+DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, BOOL bInitialState,
+                              const char *lpName)
+{
+    char name[SHARED_OBJECT_NAME_SIZE] = "";
+    SharedObject *object;
+    bool existed;
+
+    (void) lpEventAttributes;
+
+    if (lpName != NULL) {
+        switch (process_user_string(name, sizeof(name), lpName)) {
+        case UserAccessOk:
+            break;
+        case UserAccessTooLong:
+            thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
+            return 0;
+        case UserAccessFault:
+        default:
+            thread_set_last_error(ERROR_NOACCESS);
+            return 0;
+        }
+    }
+
+    switch (
+        shared_objects_open(shared_objects_machine(), SharedObjectEvent, name, &object, &existed)) {
+    case SharedObjectsOk:
+        break;
+    case SharedObjectsWrongType:
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return 0;
+    case SharedObjectsNameTooLong:
+        thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
+        return 0;
+    case SharedObjectsFull:
+    default:
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+
+    if (!existed) {
+        object->as.event.manual_reset = bManualReset != FALSE;
+        object->as.event.signalled = bInitialState != FALSE;
+        wait_queue_init(&object->as.event.waiters);
+    }
+
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleEvent, object);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        shared_objects_release(shared_objects_machine(), object);
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+
+    /* Windows 95 sets the last error either way (Q58REG notify_fn: err=0). */
+    thread_set_last_error(existed ? ERROR_ALREADY_EXISTS : ERROR_SUCCESS);
+
+    return handle;
+}
+
+static SharedObject *event_of(DWORD hEvent)
+{
+    SharedObject *object = handle_table_find_object(process_handles(), hEvent, Win32HandleEvent);
+
+    if (object == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+    }
+
+    return object;
+}
+
+/*
+ * A manual-reset event lets every waiter go and stays set. An automatic one
+ * goes to the longest waiter, or stays set for the next wait when there is
+ * none: either way one wait takes the signal.
+ */
+BOOL WINAPI k32_SetEvent(DWORD hEvent)
+{
+    SharedObject *object = event_of(hEvent);
+
+    if (object == NULL) {
+        return FALSE;
+    }
+
+    SharedEvent *event = &object->as.event;
+    Thread *waiter;
+
+    if (event->manual_reset) {
+        event->signalled = true;
+        while ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
+            scheduler_wake(waiter, WAIT_OBJECT_0);
+        }
+    } else if ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
+        scheduler_wake(waiter, WAIT_OBJECT_0);
+    } else {
+        event->signalled = true;
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI k32_ResetEvent(DWORD hEvent)
+{
+    SharedObject *object = event_of(hEvent);
+
+    if (object == NULL) {
+        return FALSE;
+    }
+
+    object->as.event.signalled = false;
+
+    return TRUE;
 }

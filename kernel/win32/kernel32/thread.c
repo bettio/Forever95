@@ -9,6 +9,7 @@
 #include "handle_table.h"
 #include "process.h"
 #include "scheduler.h"
+#include "shared_objects.h"
 #include "syscall.h"
 #include "thread.h"
 #include "tls.h"
@@ -146,13 +147,46 @@ static uint32_t ticks_for(DWORD milliseconds)
 }
 
 /*
- * Only a thread is a waitable object here (spec section 12.4), and it is
- * signalled once it has ended. Waiting for the calling thread itself is
- * allowed, as Win32 allows it, and only ever times out. A timeout is rounded
- * up to whole ticks, so a wait never gives up on fewer ticks than asked for.
+ * A set event lets the wait through at once, and an automatic one is taken
+ * by it. Otherwise the thread waits its turn on the event's queue, which a
+ * SetEvent ends; a timeout of 0 only looks (Q58REG signalled: 258, the last
+ * error left alone).
+ */
+static DWORD wait_for_event(SharedObject *object, DWORD milliseconds)
+{
+    SharedEvent *event = &object->as.event;
+
+    if (event->signalled) {
+        if (!event->manual_reset) {
+            event->signalled = false;
+        }
+
+        return WAIT_OBJECT_0;
+    }
+
+    if (milliseconds == 0) {
+        return WAIT_TIMEOUT;
+    }
+
+    return thread_wait_for_object(object, &event->waiters, ticks_for(milliseconds)) ? WAIT_OBJECT_0
+                                                                                    : WAIT_TIMEOUT;
+}
+
+/*
+ * A thread and an event are the waitable objects here (spec section 12.4). A
+ * thread is signalled once it has ended. Waiting for the calling thread
+ * itself is allowed, as Win32 allows it, and only ever times out. A timeout
+ * is rounded up to whole ticks, so a wait never gives up on fewer ticks than
+ * asked for.
  */
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 {
+    SharedObject *event = handle_table_find_object(process_handles(), hHandle, Win32HandleEvent);
+
+    if (event != NULL) {
+        return wait_for_event(event, dwMilliseconds);
+    }
+
     Thread *target = handle_table_find_thread(process_handles(), hHandle);
 
     if (target == NULL) {

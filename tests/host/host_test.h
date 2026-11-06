@@ -64,6 +64,7 @@ void test_threads(void);
 void test_process_pool(void);
 void test_run_queue(void);
 void test_wait_queue(void);
+void test_shared_objects(void);
 void test_object_pool(void);
 void test_heap(void);
 void test_global_memory(void);

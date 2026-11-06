@@ -246,7 +246,10 @@ extern "C" {
     X(IsDBCSLeadByte, 4)                                                                           \
     X(IsDBCSLeadByteEx, 8)                                                                         \
     X(IsBadStringPtrA, 8)                                                                          \
-    X(GetFileSize, 8)
+    X(GetFileSize, 8)                                                                              \
+    X(CreateEventA, 16)                                                                            \
+    X(SetEvent, 4)                                                                                 \
+    X(ResetEvent, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

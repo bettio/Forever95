@@ -28,6 +28,7 @@
 #include "process.h"
 #include "scheduler.h"
 #include "serial.h"
+#include "shared_objects.h"
 #include "syscall.h"
 #include "system_dlls.h"
 #include "tss.h"
@@ -309,6 +310,11 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     serial_putc('\n');
     report("paging", (cpu_read_cr0() & CPU_CR0_PAGING) != 0 &&
                          cpu_read_cr3() == paging_kernel_space()->directory);
+
+    /* Taken before any program runs, so no run grows the kernel's memory. */
+    if (!shared_objects_boot(&boot->allocator)) {
+        panic("the machine's object table could not be made");
+    }
 
 #ifdef CONFIG_GUI
     display_init(&boot->boot_info, paging_device_map());

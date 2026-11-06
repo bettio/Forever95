@@ -7,7 +7,13 @@
 #include "handle_table.h"
 
 #include "abi.h"
+#include "shared_objects.h"
 #include "thread.h"
+
+static bool names_object(win32_handle_type_t type)
+{
+    return type == Win32HandleEvent;
+}
 
 bool handle_table_init(ProcessHandles *handles)
 {
@@ -88,11 +94,16 @@ bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t h
     }
 
     Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;
+    SharedObject *object = names_object(entry->type) ? entry->object : NULL;
 
     win32_handle_remove(&handles->table, handle);
 
     if (thread != NULL) {
         thread_drop_handle(space, thread);
+    }
+
+    if (object != NULL) {
+        shared_objects_release(shared_objects_machine(), object);
     }
 
     return true;
@@ -126,6 +137,34 @@ Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle)
     return (Thread *) entry->object;
 }
 
+void *handle_table_find_object(const ProcessHandles *handles, uint32_t handle,
+                               win32_handle_type_t type)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL || entry->type != type || !names_object(type)) {
+        return NULL;
+    }
+
+    return entry->object;
+}
+
+static void release_object(void *entry, void *context)
+{
+    const Win32HandleEntry *handle = entry;
+
+    (void) context;
+
+    if (names_object(handle->type)) {
+        shared_objects_release(shared_objects_machine(), handle->object);
+    }
+}
+
+void handle_table_release_objects(ProcessHandles *handles)
+{
+    win32_handle_table_release(&handles->table, release_object, NULL);
+}
+
 uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
 {
     const Win32HandleEntry *entry = handle_table_find(handles, handle);
@@ -138,6 +177,10 @@ uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
 
     if (copy != WIN32_HANDLE_NONE && entry->type == Win32HandleThread) {
         ((Thread *) entry->object)->handle_refs++;
+    }
+
+    if (copy != WIN32_HANDLE_NONE && names_object(entry->type)) {
+        shared_objects_hold(entry->object);
     }
 
     return copy;

@@ -112,6 +112,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_run_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_wait_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_object_pool.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_shared_objects.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_heap.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_char_device.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_reloc.c"
@@ -175,6 +176,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/run_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/wait_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/object_pool.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shared_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/heap.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/global_memory.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
@@ -261,7 +263,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2815,6 +2817,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sysmisc_file_size PASS"
             "CHECK: sysmisc_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # C1: events, as Q58REG saw Windows 95 make one and look at it.
+    forever95_build_pe_fixture(
+        NAME app_events
+        SOURCE app_events.c
+        DEF kernel32_events.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_EVENTS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.events
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_EVENTS_FIXTURE}"
+        LABELS "win32;thread"
+        EXPECT
+            "TEST_BEGIN: k32.events"
+            "CHECK: events_unnamed PASS"
+            "CHECK: events_manual PASS"
+            "CHECK: events_automatic PASS"
+            "CHECK: events_wake PASS"
+            "CHECK: events_named PASS"
+            "CHECK: events_close PASS"
+            "CHECK: events_stack_balance PASS"
+            "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"

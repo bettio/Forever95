@@ -16,6 +16,7 @@
 #include "panic.h"
 #include "process.h"
 #include "scheduler.h"
+#include "shared_objects.h"
 #include "trap_return.h"
 #include "tss.h"
 #include "user_startup.h"
@@ -157,6 +158,14 @@ thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_
     return ThreadOk;
 }
 
+static void release_waited_object(Thread *thread)
+{
+    if (thread->wait.object != NULL) {
+        shared_objects_release(shared_objects_machine(), thread->wait.object);
+        thread->wait.object = NULL;
+    }
+}
+
 void thread_destroy(AddressSpace *space, Thread *thread)
 {
     /*
@@ -165,6 +174,7 @@ void thread_destroy(AddressSpace *space, Thread *thread)
      * slot it points into.
      */
     wait_queue_leave(thread);
+    release_waited_object(thread);
     while (wait_queue_pop(&thread->ended) != NULL) {
     }
 
@@ -401,6 +411,25 @@ bool thread_wait_for_end(Thread *target, uint32_t ticks)
     wait->has_deadline = ticks != THREAD_NO_DEADLINE;
     wait->deadline = scheduler_ticks() + ticks;
     scheduler_block();
+
+    return !wait->timed_out;
+}
+
+bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    shared_objects_hold(object);
+    wait->object = object;
+    wait_queue_push(queue, current_thread);
+    wait->kind = ThreadWaitObject;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
+    scheduler_block();
+
+    release_waited_object(current_thread);
 
     return !wait->timed_out;
 }

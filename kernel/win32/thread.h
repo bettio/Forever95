@@ -251,6 +251,21 @@ bool thread_others_live(const Win32Process *process, const Thread *thread);
 bool thread_wait_for_end(Thread *target, uint32_t ticks);
 
 /**
+ * @brief Block the running thread, from inside the gate, on a machine-wide
+ *        object's queue until it is woken or a number of ticks has passed
+ *
+ * The wait holds a reference to the object, so the object outlives every
+ * handle closed while the thread waits. The reference goes back when the
+ * thread runs again, or when it is destroyed without having run.
+ *
+ * @param object The object waited on, a SharedObject
+ * @param queue Its queue of waiters
+ * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
+ * @return Whether the thread was woken, rather than the time running out
+ */
+bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks);
+
+/**
  * @brief Block the running thread, from inside the gate, for a number of ticks
  *
  * Nothing but the time wakes it. With THREAD_NO_DEADLINE it waits until its

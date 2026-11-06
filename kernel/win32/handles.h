@@ -48,7 +48,9 @@ typedef enum
     Win32HandleCharInput,
     Win32HandleCharOutput,
     Win32HandleThread,
-    Win32HandleProcess
+    Win32HandleProcess,
+    /* A machine-wide object (shared_objects.h): the handle holds one of its references. */
+    Win32HandleEvent
 } win32_handle_type_t;
 
 typedef struct
@@ -106,6 +108,15 @@ const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint3
  * @return Whether the value named a live entry
  */
 bool win32_handle_remove(Win32HandleTable *table, uint32_t handle);
+
+/**
+ * @brief Close every open handle, each entry handed to release first
+ *
+ * @param release Called with each Win32HandleEntry, or NULL
+ * @param context Passed to release
+ */
+void win32_handle_table_release(Win32HandleTable *table,
+                                void (*release)(void *entry, void *context), void *context);
 
 #ifdef __cplusplus
 }
