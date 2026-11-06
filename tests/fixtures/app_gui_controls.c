@@ -540,6 +540,83 @@ static unsigned long check_carry(void)
     return same && window_rect.left == CARRY_LEFT + CARRY_SHIFT ? APP_GUI_CONTROLS_CARRY : 0;
 }
 
+/*
+ * Paints @p window's client in stripes, white and black, five rows each, or
+ * compares its pixels with the ones taken before (@p compare 1), over the
+ * part of the client a window of CARRY_WIDTH by CARRY_HEIGHT has.
+ */
+static int keep_pass(void *window, const RECT *client, int compare)
+{
+    void *dc = GetDC(window);
+    int x;
+    int y;
+    int same = 1;
+
+    for (y = 0; y < client->bottom; y += CARRY_STEP) {
+        for (x = 0; x < client->right; x += CARRY_STEP) {
+            unsigned long *kept =
+                &carried[(y / CARRY_STEP) * (CARRY_WIDTH / CARRY_STEP) + x / CARRY_STEP];
+
+            if (!compare) {
+                *kept = GetPixel(dc, x, y);
+            } else if (GetPixel(dc, x, y) != *kept) {
+                same = 0;
+            }
+        }
+    }
+    ReleaseDC(window, dc);
+
+    return same;
+}
+
+/*
+ * A window whose class asks for no redraw, its client striped, moved and
+ * widened, then moved and narrowed back, as a maximize and a restore place
+ * FreeCell's window: its client's pixels go with it both times, it owes a
+ * paint only for the strip it gained, and nothing once that strip is gone.
+ */
+static unsigned long check_keep(void)
+{
+    RECT client;
+    RECT stripe;
+    RECT owed;
+    void *dc;
+    void *window = CreateWindowExA(0, "F95_CONTROLS", "keep", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                   CARRY_LEFT, CARRY_TOP, CARRY_WIDTH, CARRY_HEIGHT, 0, 0,
+                                   GetModuleHandleA(0), 0);
+    int same;
+    int widened;
+    int narrowed;
+
+    if (window == 0) {
+        return 0;
+    }
+    UpdateWindow(window);
+    GetClientRect(window, &client);
+    dc = GetDC(window);
+    for (stripe.top = 0; stripe.top < client.bottom; stripe.top += 5) {
+        stripe.left = 0;
+        stripe.right = client.right;
+        stripe.bottom = stripe.top + 5;
+        FillRect(dc, &stripe, GetStockObject((stripe.top / 5) % 2 != 0 ? 4 : 0));
+    }
+    ReleaseDC(window, dc);
+    (void) keep_pass(window, &client, 0);
+
+    MoveWindow(window, CARRY_LEFT - CARRY_SHIFT, CARRY_TOP - CARRY_SHIFT,
+               CARRY_WIDTH + CARRY_SHIFT, CARRY_HEIGHT, 1);
+    same = keep_pass(window, &client, 1);
+    widened = GetUpdateRect(window, &owed, 0) && owed.left == client.right && owed.top == 0 &&
+              owed.right == client.right + CARRY_SHIFT && owed.bottom == client.bottom;
+
+    MoveWindow(window, CARRY_LEFT, CARRY_TOP, CARRY_WIDTH, CARRY_HEIGHT, 1);
+    same = same && keep_pass(window, &client, 1);
+    narrowed = !GetUpdateRect(window, &owed, 0);
+    DestroyWindow(window);
+
+    return same && widened && narrowed ? APP_GUI_CONTROLS_KEEP : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -575,6 +652,7 @@ void mainCRTStartup(void)
         bits |= check_disabled(window);
         bits |= check_initial_focus(window);
         bits |= check_carry();
+        bits |= check_keep();
         DestroyWindow(window);
     }
 

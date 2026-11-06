@@ -7037,6 +7037,7 @@ static const StatusCheck controls_second_checks[] = {
     {"gui_controls_disabled", APP_GUI_CONTROLS_DISABLED},
     {"gui_controls_initial_focus", APP_GUI_CONTROLS_INITIAL_FOCUS},
     {"gui_controls_carry", APP_GUI_CONTROLS_CARRY},
+    {"gui_controls_keep", APP_GUI_CONTROLS_KEEP},
 };
 
 #define CONTROLS_SECOND_CHECKS_LEN                                                                 \

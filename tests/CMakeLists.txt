@@ -7234,7 +7234,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # and the combo box by their ordinals, and an icon static's icon by its
     # number; SB_CTL on a bar and on no bar; a sorted combo box's field; a
     # check box's focus rectangle; the size grip of a child whose bars meet
-    # in its sizable window's corner.
+    # in its sizable window's corner; a client's pixels kept through a
+    # maximize-like move and a restore.
     foreach(role 1 2)
         forever95_build_pe_fixture(
             NAME app_gui_controls_${role}
@@ -7267,6 +7268,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_controls_disabled PASS"
             "CHECK: gui_controls_initial_focus PASS"
             "CHECK: gui_controls_carry PASS"
+            "CHECK: gui_controls_keep PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

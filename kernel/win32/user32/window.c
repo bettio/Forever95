@@ -2372,6 +2372,33 @@ static bool carried_first(const CarriedPiece *one, const CarriedPiece *other, in
     return dx > 0 ? one->source.left > other->source.left : one->source.left < other->source.left;
 }
 
+/* Copies the first @p count carried pieces, each from the side they move towards. */
+static void copy_carried(uint32_t count, int32_t dx, int32_t dy)
+{
+    GfxSurface *surface = user32_surface();
+
+    for (uint32_t index = 1; index < count; index++) {
+        CarriedPiece piece = carried[index];
+        uint32_t at = index;
+
+        while (at > 0 && carried_first(&piece, &carried[at - 1], dx, dy)) {
+            carried[at] = carried[at - 1];
+            at--;
+        }
+        carried[at] = piece;
+    }
+    for (uint32_t index = 0; index < count && surface != NULL; index++) {
+        RECT source = carried[index].source;
+        GuiRegion drawn;
+
+        gui_region_init(&drawn, gui_rect_union(source, carried[index].target));
+        user32_draw_begin(&drawn);
+        gfx_copy_rect(surface, gfx_rect(source.left, source.top, source.right, source.bottom), dx,
+                      dy);
+        user32_draw_end();
+    }
+}
+
 /*
  * A window moved and not resized takes its pixels along, as Windows 95
  * copies them, so it is not asked to paint again (Q15NCWIN, move): what of
@@ -2382,7 +2409,6 @@ static bool carried_first(const CarriedPiece *one, const CarriedPiece *other, in
  */
 static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_before)
 {
-    GfxSurface *surface = user32_surface();
     int32_t dx = window->window.left - old.left;
     int32_t dy = window->window.top - old.top;
     GuiRegion shown_now;
@@ -2407,26 +2433,7 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
         }
     }
 
-    for (uint32_t index = 1; index < count; index++) {
-        CarriedPiece piece = carried[index];
-        uint32_t at = index;
-
-        while (at > 0 && carried_first(&piece, &carried[at - 1], dx, dy)) {
-            carried[at] = carried[at - 1];
-            at--;
-        }
-        carried[at] = piece;
-    }
-    for (uint32_t index = 0; index < count && surface != NULL; index++) {
-        RECT source = carried[index].source;
-        GuiRegion drawn;
-
-        gui_region_init(&drawn, gui_rect_union(source, carried[index].target));
-        user32_draw_begin(&drawn);
-        gfx_copy_rect(surface, gfx_rect(source.left, source.top, source.right, source.bottom), dx,
-                      dy);
-        user32_draw_end();
-    }
+    copy_carried(count, dx, dy);
 
     if (!gui_region_is_empty(&missing)) {
         RECT bounds = gui_region_bounds(&missing);
@@ -2482,8 +2489,8 @@ static void clip_update(GuiWindow *window)
     user32_update_clip(window, inside);
 }
 
-/* What a client grew by, to its right and below, is left to paint, erased first or not. */
-static void invalidate_gained_erasing(GuiWindow *window, RECT old_client, bool erase)
+/* What a client grew by, to its right and below, is left to paint, erased first. */
+static void invalidate_gained(GuiWindow *window, RECT old_client)
 {
     int32_t old_width = old_client.right - old_client.left;
     int32_t old_height = old_client.bottom - old_client.top;
@@ -2492,18 +2499,71 @@ static void invalidate_gained_erasing(GuiWindow *window, RECT old_client, bool e
     if (client.right - client.left > old_width) {
         RECT right = {client.left + old_width, client.top, client.right, client.bottom};
 
-        user32_invalidate(window, right, erase, true);
+        user32_invalidate(window, right, true, true);
     }
     if (client.bottom - client.top > old_height) {
         RECT below = {client.left, client.top + old_height, client.right, client.bottom};
 
-        user32_invalidate(window, below, erase, true);
+        user32_invalidate(window, below, true, true);
     }
 }
 
-static void invalidate_gained(GuiWindow *window, RECT old_client)
+/*
+ * A client that moved and changed size, of a class that does not ask to be
+ * drawn again, keeps its pixels: what showed of the old client is copied to
+ * the new one's top left corner, its children's with it, and only the rest
+ * is owed a paint, erased first. FreeCell, whose class is CS_DBLCLKS alone
+ * and which invalidates nothing on WM_SIZE, keeps its board through a
+ * maximize and a restore so. Windows 95 sends the same messages either way
+ * (Q29BASE, place and unplace: NCPAINT, ERASEBKGND, WM_PAINT later); which
+ * pixels it keeps no probe has read back (PROVISIONAL: the default
+ * NCCALCSIZE answer, the client's top left kept).
+ */
+static void carry_client(GuiWindow *window, RECT old_client, const GuiRegion *shown_before)
 {
-    invalidate_gained_erasing(window, old_client, true);
+    RECT client = window->client;
+    int32_t dx = client.left - old_client.left;
+    int32_t dy = client.top - old_client.top;
+    int32_t kept_width = old_client.right - old_client.left;
+    int32_t kept_height = old_client.bottom - old_client.top;
+    RECT kept;
+    GuiRegion shown_now;
+    GuiRegion missing;
+    uint32_t count = 0;
+
+    if (client.right - client.left < kept_width) {
+        kept_width = client.right - client.left;
+    }
+    if (client.bottom - client.top < kept_height) {
+        kept_height = client.bottom - client.top;
+    }
+    kept = (RECT) {client.left, client.top, client.left + kept_width, client.top + kept_height};
+
+    user32_visible_whole(window, window->window, &shown_now);
+    gui_region_intersect(&shown_now, client);
+    missing = shown_now;
+
+    for (uint32_t index = 0; index < shown_before->count; index++) {
+        RECT to =
+            gui_rect_offset(gui_rect_intersect(shown_before->rects[index], old_client), dx, dy);
+        GuiRegion landing = shown_now;
+
+        gui_region_intersect(&landing, gui_rect_intersect(to, kept));
+        for (uint32_t part = 0; part < landing.count; part++) {
+            RECT target = landing.rects[part];
+
+            carried[count].source = gui_rect_offset(target, -dx, -dy);
+            carried[count].target = target;
+            count++;
+            gui_region_subtract(&missing, target);
+        }
+    }
+    copy_carried(count, dx, dy);
+
+    for (uint32_t index = 0; index < missing.count; index++) {
+        user32_invalidate(window, missing.rects[index], true, false);
+    }
+    invalidate_gained(window, old_client);
 }
 
 /* What WM_WINDOWPOSCHANGED adds to the flags asked with: what did not change (Q15NCWIN). */
@@ -2899,7 +2959,11 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
          * Its children's pixels go along with the client: they are not
          * painted again (Q29BASE menu_make and place).
          */
-        if (whole) {
+        bool keeps_client = whole && !later && !class_redraws(window, old_client);
+
+        if (keeps_client) {
+            carry_client(window, old_client, &shown_before);
+        } else if (whole) {
             user32_invalidate(window, window->window, true, false);
         } else {
             invalidate_gained(window, old_client);
@@ -2910,17 +2974,6 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         } else {
             draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, true,
                         later, repairs);
-        }
-
-        /*
-         * Drawn whole only because its client moved, it keeps its pixels
-         * with the client and owes a paint only where it grew (Q29BASE
-         * place, unplace and menu_make).
-         */
-        window = user32_window(hwnd);
-        if (window != NULL && whole && !later && !class_redraws(window, old_client)) {
-            user32_update_clear(window);
-            invalidate_gained_erasing(window, old_client, false);
         }
     }
 
