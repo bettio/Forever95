@@ -503,11 +503,17 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
         uint32_t first = user32_next_tab_stop(hwnd, 0, false);
         uint32_t answer = 0;
 
+        /*
+         * The first tab stop is found again after WM_INITDIALOG, which may
+         * have moved it: Solitaire's Options box checks Draw Three there,
+         * which makes it the group's tab stop, and Windows 95 gives it the
+         * focus (run 4's shot L07), not Draw One, whose focus would click it.
+         */
         user32_send(call, hwnd, WM_INITDIALOG, first, request->param, &answer);
         window = user32_window(hwnd);
         if (window != NULL && answer != 0 && (window->dialog_flags & GUI_DIALOG_ENDED) == 0 &&
             user32_desktop()->focus == before) {
-            focus_control(call, hwnd, first);
+            focus_control(call, hwnd, user32_next_tab_stop(hwnd, 0, false));
         }
     }
 
