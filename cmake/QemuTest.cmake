@@ -363,3 +363,36 @@ function(forever95_add_hand_image)
         LIBRARIES ${HAND_LIBRARIES}
         OUT_VARIABLE iso_file)
 endfunction()
+
+# forever95_add_shots_test(NAME <name> IMAGE <hand image> [SHOTS <dir>...])
+# replays tests/shots/<name>.steps on the runtime image <hand image>.iso and
+# holds every state to Windows 95's screenshot of it, outside its masks, within
+# tests/shots/<name>.budgets (tools/shots_compare.py). The screenshots are
+# Windows 95's own pixels and live only in local/, so the test exists only where
+# they and the Windows 95 assets build do; the first directory holding a shot is
+# used.
+function(forever95_add_shots_test)
+    cmake_parse_arguments(SHOT "" "NAME;IMAGE" "SHOTS" ${ARGN})
+    set(shot_dirs)
+    foreach(dir IN LISTS SHOT_SHOTS)
+        if(EXISTS "${dir}")
+            list(APPEND shot_dirs --shots "${dir}")
+        endif()
+    endforeach()
+    if(NOT shot_dirs)
+        return()
+    endif()
+    add_test(NAME shots.${SHOT_NAME}
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/shots_compare.py"
+                --qemu "${FOREVER95_QEMU}"
+                --iso "${CMAKE_CURRENT_BINARY_DIR}/${SHOT_IMAGE}.iso"
+                --steps "${CMAKE_CURRENT_SOURCE_DIR}/shots/${SHOT_NAME}.steps"
+                --budgets "${CMAKE_CURRENT_SOURCE_DIR}/shots/${SHOT_NAME}.budgets"
+                --out "${CMAKE_CURRENT_BINARY_DIR}/logs/shots.${SHOT_NAME}"
+                ${shot_dirs})
+    set_tests_properties(shots.${SHOT_NAME} PROPERTIES
+        LABELS "qemu;gui;local;shots"
+        TIMEOUT 600
+        PASS_REGULAR_EXPRESSION "SHOTS: PASS"
+        FAIL_REGULAR_EXPRESSION "SHOTS: FAIL|SHOTS_ERROR")
+endfunction()

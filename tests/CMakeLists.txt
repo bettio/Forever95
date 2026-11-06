@@ -8360,6 +8360,15 @@ set_tests_properties(tools.shell32_about PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "shell32_about: PASS")
 
+# The screenshot comparison behind the local shots.* tests, held without QEMU
+# and without Windows 95's pictures: BMPs and frames of my own.
+add_test(NAME tools.shots_compare
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_shots_compare.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.shots_compare PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "shots_compare: PASS")
+
 # Where Windows 95's icons and cursors were extracted on this machine, they
 # are checked against their manifest and read as the build will read them.
 if(FOREVER95_WIN95_ASSETS)
