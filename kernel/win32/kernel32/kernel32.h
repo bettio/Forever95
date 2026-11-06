@@ -530,6 +530,24 @@ BOOL WINAPI k32_FlushViewOfFile(const void *lpBaseAddress, DWORD dwNumberOfBytes
 
 BOOL WINAPI k32_UnmapViewOfFile(const void *lpBaseAddress);
 
+DWORD WINAPI k32_GlobalAddAtomA(const char *lpString);
+
+DWORD WINAPI k32_GlobalFindAtomA(const char *lpString);
+
+DWORD WINAPI k32_GlobalDeleteAtom(DWORD nAtom);
+
+UINT WINAPI k32_GlobalGetAtomNameA(DWORD nAtom, char *lpBuffer, int nSize);
+
+DWORD WINAPI k32_AddAtomA(const char *lpString);
+
+DWORD WINAPI k32_FindAtomA(const char *lpString);
+
+DWORD WINAPI k32_DeleteAtom(DWORD nAtom);
+
+UINT WINAPI k32_GetAtomNameA(DWORD nAtom, char *lpBuffer, int nSize);
+
+BOOL WINAPI k32_InitAtomTable(DWORD nSize);
+
 struct SharedObject;
 
 /**

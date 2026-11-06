@@ -1,0 +1,12 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GlobalAddAtomA@4
+GlobalFindAtomA@4
+GlobalDeleteAtom@4
+GlobalGetAtomNameA@12
+AddAtomA@4
+FindAtomA@4
+DeleteAtom@4
+GetAtomNameA@12
+InitAtomTable@4
+ExitProcess@4

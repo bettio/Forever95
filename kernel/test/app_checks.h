@@ -1009,4 +1009,11 @@
 #define APP_MAPSHARE_SAME_PLACE 0x0004
 #define APP_MAPSHARE_RELEASED 0x0008
 
+/* k32.atoms, one bit per check the atoms program makes (C1, Q42SYS's answers). */
+#define APP_ATOMS_GLOBAL 0x0001
+#define APP_ATOMS_INTEGER 0x0002
+#define APP_ATOMS_LOCAL 0x0004
+#define APP_ATOMS_SHORT_BUFFER 0x0008
+#define APP_ATOMS_STACK_BALANCE 0x0010
+
 #endif /* _APP_CHECKS_H_ */

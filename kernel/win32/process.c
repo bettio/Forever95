@@ -7,6 +7,7 @@
 #include "process.h"
 
 #include "abi.h"
+#include "atoms.h"
 #include "char_device.h"
 #include "handle_table.h"
 #include "idt.h"
@@ -421,6 +422,7 @@ size_t process_reap(Win32Process *process)
         handle_table_release_objects(&process->handles);
         shared_views_release_process(shared_views_machine(), shared_objects_machine(),
                                      process_id(process));
+        atoms_release_owner(atoms_machine(), process_id(process));
 
         left_mapped = address_space_destroy(&process->space);
     }

@@ -42,6 +42,7 @@ static const Suite suites[] = {
     {"object_pool", test_object_pool},
     {"shared_objects", test_shared_objects},
     {"shared_views", test_shared_views},
+    {"atoms", test_atoms},
     {"heap", test_heap},
     {"global_memory", test_global_memory},
     {"profile", test_profile},

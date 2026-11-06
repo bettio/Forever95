@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "app_checks.h"
 #include "app_load.h"
+#include "atoms.h"
 #include "boot_memory.h"
 #include "cpu.h"
 #include "exports.h"
@@ -143,6 +144,7 @@
 #define K32_SYSMISC_SUITE "k32.sysmisc"
 #define K32_EVENTS_SUITE "k32.events"
 #define K32_MAPPING_SUITE "k32.mapping"
+#define K32_ATOMS_SUITE "k32.atoms"
 #define K32_MAPPING_SHARED_SUITE "k32.mapping_shared"
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
@@ -3548,6 +3550,20 @@ static void run_mapping_checks(const SuiteContext *context)
 
     run_self_checking_application(context, mapping_checks,
                                   sizeof(mapping_checks) / sizeof(mapping_checks[0]));
+}
+
+static void run_atoms_checks(const SuiteContext *context)
+{
+    static const AppCheck atoms_checks[] = {
+        {"atoms_global", APP_ATOMS_GLOBAL},
+        {"atoms_integer", APP_ATOMS_INTEGER},
+        {"atoms_local", APP_ATOMS_LOCAL},
+        {"atoms_short_buffer", APP_ATOMS_SHORT_BUFFER},
+        {"atoms_stack_balance", APP_ATOMS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, atoms_checks,
+                                  sizeof(atoms_checks) / sizeof(atoms_checks[0]));
 }
 
 static void run_systime_checks(const SuiteContext *context)
@@ -7646,7 +7662,8 @@ static void finish_program(const SuiteContext *context)
 
     /* Events and mappings are the machine's, and a program's handles and views went with it. */
     qemu_test_check("objects_released", shared_objects_live(shared_objects_machine()) == 0 &&
-                                            shared_views_live(shared_views_machine()) == 0);
+                                            shared_views_live(shared_views_machine()) == 0 &&
+                                            atoms_local_live(atoms_machine()) == 0);
 
 #ifdef CONFIG_GUI
     /* Whatever the program left in the window system went with it (ADR-073). */
@@ -7800,6 +7817,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_events_checks(context);
     } else if (strcmp(name, K32_MAPPING_SUITE) == 0) {
         run_mapping_checks(context);
+    } else if (strcmp(name, K32_ATOMS_SUITE) == 0) {
+        run_atoms_checks(context);
     } else if (strcmp(name, K32_MAPPING_SHARED_SUITE) == 0) {
         run_mapping_shared_checks(context);
     } else if (strcmp(name, K32_SYSTIME_SUITE) == 0) {

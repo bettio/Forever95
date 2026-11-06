@@ -254,7 +254,16 @@ extern "C" {
     X(OpenFileMappingA, 12)                                                                        \
     X(MapViewOfFile, 20)                                                                           \
     X(FlushViewOfFile, 8)                                                                          \
-    X(UnmapViewOfFile, 4)
+    X(UnmapViewOfFile, 4)                                                                          \
+    X(GlobalAddAtomA, 4)                                                                           \
+    X(GlobalFindAtomA, 4)                                                                          \
+    X(GlobalDeleteAtom, 4)                                                                         \
+    X(GlobalGetAtomNameA, 12)                                                                      \
+    X(AddAtomA, 4)                                                                                 \
+    X(FindAtomA, 4)                                                                                \
+    X(DeleteAtom, 4)                                                                               \
+    X(GetAtomNameA, 12)                                                                            \
+    X(InitAtomTable, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 
