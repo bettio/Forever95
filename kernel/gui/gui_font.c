@@ -58,6 +58,34 @@ static bool emboldened(const GfxFont *font, const GuiFontRequest *request)
     return weight_of(request) - (int32_t) font->weight >= BOLD_GAP;
 }
 
+/*
+ * WIN.INI's [FontSubstitutes] as Windows 95 installs it (the reference
+ * image's): a face named on the left is mapped as the face on the right.
+ * The dialogs of programs written for Windows NT ask for "MS Shell Dlg",
+ * which Windows 95 draws in MS Sans Serif. One pair a line, as WIN.INI lists
+ * them, which clang-format would pack into columns.
+ */
+/* clang-format off */
+static const char *const SUBSTITUTES[][2] = {
+    {"Helv", "MS Sans Serif"},
+    {"Tms Rmn", "MS Serif"},
+    {"Times", "Times New Roman"},
+    {"Helvetica", "Arial"},
+    {"MS Shell Dlg", "MS Sans Serif"},
+};
+/* clang-format on */
+
+const char *gui_font_substitute(const char *face)
+{
+    for (uint32_t index = 0; index < sizeof(SUBSTITUTES) / sizeof(SUBSTITUTES[0]); index++) {
+        if (same_face(face, SUBSTITUTES[index][0])) {
+            return SUBSTITUTES[index][1];
+        }
+    }
+
+    return face;
+}
+
 static uint32_t penalty(const GfxFont *font, int32_t scale, const GuiFontRequest *request,
                         bool *allowed)
 {
@@ -92,7 +120,7 @@ static uint32_t penalty(const GfxFont *font, int32_t scale, const GuiFontRequest
         total += (uint32_t) (wide < 0 ? -wide : wide) * PENALTY_WIDTH;
     }
 
-    bool named = same_face(font->face, request->face);
+    bool named = same_face(font->face, gui_font_substitute(request->face));
 
     if (!named) {
         total += PENALTY_FACE;

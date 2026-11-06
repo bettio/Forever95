@@ -235,10 +235,44 @@ static void test_matrix(void)
     host_expect_u32("of them chosen otherwise than Windows 95 did", wrong, 0);
 }
 
+/*
+ * WIN.INI's [FontSubstitutes] on the reference machine: a dialog template's
+ * "8, MS Shell Dlg" (Windows NT 4.0's games) lands on MS Sans Serif 8, and
+ * a request for the substituted face itself is the same request.
+ */
+static void test_substitutes(void)
+{
+    GuiFontRequest request;
+
+    host_expect("MS Shell Dlg is MS Sans Serif",
+                strcmp(gui_font_substitute("MS Shell Dlg"), "MS Sans Serif") == 0);
+    host_expect("the substitutes ignore case",
+                strcmp(gui_font_substitute("ms shell dlg"), "MS Sans Serif") == 0);
+    host_expect("Helv is MS Sans Serif", strcmp(gui_font_substitute("Helv"), "MS Sans Serif") == 0);
+    host_expect("Tms Rmn is MS Serif", strcmp(gui_font_substitute("Tms Rmn"), "MS Serif") == 0);
+    host_expect("Helvetica is Arial", strcmp(gui_font_substitute("Helvetica"), "Arial") == 0);
+    host_expect("Times is Times New Roman",
+                strcmp(gui_font_substitute("Times"), "Times New Roman") == 0);
+    host_expect("a face with no substitute stays",
+                strcmp(gui_font_substitute("MS Shell"), "MS Shell") == 0);
+
+    memset(&request, 0, sizeof(request));
+    request.height = -11;
+    request.weight = 400;
+    snprintf(request.face, sizeof(request.face), "%s", "MS Shell Dlg");
+
+    GfxFace face = gui_font_choose(fonts, font_count, &request);
+
+    host_expect("MS Shell Dlg 8 is drawn in MS Sans Serif",
+                strcmp(face.font->face, "MS Sans Serif") == 0 && face.font->height == 13 &&
+                    face.scale == 1);
+}
+
 void test_gui_font(void)
 {
     host_expect("the Q35FONT trace can be read", load_trace());
     build_faces();
     host_expect_u32("Windows 95's raster strikes", font_count, 41);
     test_matrix();
+    test_substitutes();
 }

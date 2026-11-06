@@ -34,7 +34,8 @@ extern "C" {
  * - weight: 1 for every 10 units apart; bold is made when 200 or more are
  *   missing, and then GetTextMetricsA reports the weight asked;
  * - a strike drawn for another resolution than 96x96 dpi: 300;
- * - another face than the one named: 10000; another character set than ANSI
+ * - another face than the one named (after WIN.INI's substitutes,
+ *   gui_font_substitute): 10000; another character set than ANSI
  *   in a face that was not named: 65000;
  * - lfWidth, when given: 50 a pixel of average width (PROVISIONAL: no trace
  *   asks for a width).
@@ -85,6 +86,9 @@ typedef struct GuiFontMetrics
 /**
  * @brief The face a request is drawn with, from @p count strikes in load order
  */
+/* The face Windows 95 maps a named face to, or the face itself. */
+const char *gui_font_substitute(const char *face);
+
 GfxFace gui_font_choose(const GfxFont *fonts, uint32_t count, const GuiFontRequest *request);
 
 /**
