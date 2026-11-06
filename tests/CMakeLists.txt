@@ -54,6 +54,7 @@ set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4
 # The owner-drawn controls and the static kinds, looked at as a PNG before it
 # was pinned.
 set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "57c0f53471ee9e47edb2e3c37ce8b769e0e305c687297a87d5f3cd2b6113082c")
+set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "ab425168e05feaafae80cd23bc31ea6edb6f07f15931fb3404ea802336f31597")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
 set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "6a291b082e85b8fded0d81bef9ead44cdf5d24533527321802d266d85d61208c")
 # A window sized by the size box between its child's bars, looked at as a PNG
@@ -6788,6 +6789,44 @@ if(FOREVER95_GUI)
             "GUI_FRAME_READY: scene=owner_draw"
             "APP_EXIT: 0"
             "GUI_FRAME_HASH: scene=owner_draw fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_OWNER_DRAW_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    # A tool window's small caption, where SHOTSU's shot U06 has one, with
+    # AdjustWindowRectEx's answers for Q43USER's nine styles first, in a memfb
+    # and on the 486, and on the screen GRUB set up.
+    forever95_build_pe_fixture(
+        NAME app_gui_tool_scene
+        SOURCE app_gui_tool_scene.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_tool_scene.def
+        PROFILE minimal
+        OUT_VARIABLE gui_tool_scene_fixture)
+    forever95_add_qemu_test(
+        NAME gui.tool_window
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_tool_scene_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=tool_window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_TOOL_WINDOW_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+    forever95_add_qemu_test(
+        NAME gui.tool_window_screendump
+        APP "${gui_tool_scene_fixture}"
+        SCREENDUMP "${FOREVER95_SCENE_TOOL_WINDOW_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            "GUI_FRAME_READY: scene=tool_window"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=tool_window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_TOOL_WINDOW_SHA256}"
             "CHECK: frame_captured PASS"
             "TEST_RESULT: PASS"
         REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")

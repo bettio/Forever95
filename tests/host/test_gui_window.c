@@ -498,7 +498,7 @@ static void test_child_region(void)
 static void expect_client(const char *what, uint32_t style, RECT expected)
 {
     RECT window = {40, 40, 360, 280};
-    RECT client = gui_frame_client(style, window);
+    RECT client = gui_frame_client(style, 0, window);
 
     host_expect(what, client.left == expected.left && client.top == expected.top &&
                           client.right == expected.right && client.bottom == expected.bottom);

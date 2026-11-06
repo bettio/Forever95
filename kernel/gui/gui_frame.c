@@ -46,19 +46,41 @@ int32_t gui_frame_width(uint32_t style)
     return 0;
 }
 
-RECT gui_frame_client(uint32_t style, RECT window)
+bool gui_frame_is_small_caption(uint32_t style, uint32_t ex_style)
+{
+    return (style & WS_CAPTION) == WS_CAPTION && (ex_style & WS_EX_TOOLWINDOW) != 0;
+}
+
+int32_t gui_frame_caption_height(uint32_t style, uint32_t ex_style)
+{
+    if ((style & WS_CAPTION) != WS_CAPTION) {
+        return 0;
+    }
+
+    return gui_frame_is_small_caption(style, ex_style) ? GUI_FRAME_SMALL_CAPTION
+                                                       : GUI_FRAME_CAPTION;
+}
+
+int32_t gui_frame_caption_bar(uint32_t style, uint32_t ex_style)
+{
+    if ((style & WS_CAPTION) != WS_CAPTION) {
+        return 0;
+    }
+
+    return gui_frame_is_small_caption(style, ex_style) ? GUI_FRAME_SMALL_CAPTION_BAR
+                                                       : GUI_FRAME_CAPTION_BAR;
+}
+
+RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window)
 {
     int32_t frame = gui_frame_width(style);
     RECT client = {
         window.left + frame,
-        window.top + frame,
+        window.top + frame + gui_frame_caption_height(style, ex_style),
         window.right - frame,
         window.bottom - frame,
     };
 
-    if ((style & WS_CAPTION) == WS_CAPTION) {
-        client.top += GUI_FRAME_CAPTION;
-    }
     if (client.right < client.left) {
         client.right = client.left;
     }
@@ -87,7 +109,7 @@ static RECT inset(RECT rect, int32_t by)
 
 RECT gui_frame_client_ex(uint32_t style, uint32_t ex_style, RECT window)
 {
-    RECT client = gui_frame_client(style, window);
+    RECT client = gui_frame_client(style, ex_style, window);
 
     if ((ex_style & WS_EX_STATICEDGE) != 0) {
         client = inset(client, GUI_FRAME_STATIC_EDGE);
@@ -142,19 +164,26 @@ static RECT button_left_of(int32_t right, int32_t top)
     return button;
 }
 
-GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window)
+GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, RECT window)
 {
     GuiCaptionButtons buttons;
     int32_t frame = gui_frame_width(style);
     int32_t width = window.right - window.left;
     int32_t top = frame + GUI_CAPTION_BUTTON_INSET;
+    int32_t right = width - frame - GUI_CAPTION_BUTTON_INSET;
 
     memset(&buttons, 0, sizeof(buttons));
     if (!has_close(style)) {
         return buttons;
     }
+    if (gui_frame_is_small_caption(style, ex_style)) {
+        RECT close = {right - GUI_SMALL_CAPTION_BUTTON, top, right, top + GUI_SMALL_CAPTION_BUTTON};
 
-    buttons.close = button_left_of(width - frame - GUI_CAPTION_BUTTON_INSET, top);
+        buttons.close = close;
+        return buttons;
+    }
+
+    buttons.close = button_left_of(right, top);
     if (has_min_max(style)) {
         buttons.maximize = button_left_of(buttons.close.left - GUI_CAPTION_BUTTON_INSET, top);
         buttons.minimize = button_left_of(buttons.maximize.left, top);
@@ -165,7 +194,7 @@ GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window)
 
 bool gui_frame_has_icon(uint32_t style, uint32_t ex_style)
 {
-    return has_close(style) && (ex_style & WS_EX_DLGMODALFRAME) == 0;
+    return has_close(style) && (ex_style & (WS_EX_DLGMODALFRAME | WS_EX_TOOLWINDOW)) == 0;
 }
 
 static bool holds(RECT rect, int32_t x, int32_t y)
@@ -173,10 +202,14 @@ static bool holds(RECT rect, int32_t x, int32_t y)
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-/* Which edge or corner of a sizing frame, from how near each edge the point is. */
-static uint32_t sizing_hit(RECT window, int32_t frame, int32_t x, int32_t y)
+/*
+ * Which edge or corner of a sizing frame, from how near each edge the point
+ * is: as near as the frame and the caption's bar, a small one's too
+ * (PROVISIONAL for a tool window).
+ */
+static uint32_t sizing_hit(RECT window, int32_t frame, int32_t bar, int32_t x, int32_t y)
 {
-    int32_t corner = frame + GUI_FRAME_CAPTION_BAR;
+    int32_t corner = frame + bar;
     bool near_left = x < window.left + corner;
     bool near_right = x >= window.right - corner;
     bool near_top = y < window.top + corner;
@@ -203,6 +236,9 @@ static uint32_t caption_hit(uint32_t style, uint32_t ex_style, RECT window, int3
 
     if (!has_close(style)) {
         return HTCAPTION;
+    }
+    if (gui_frame_is_small_caption(style, ex_style)) {
+        return from_right <= GUI_SMALL_CAPTION_ZONE ? HTCLOSE : HTCAPTION;
     }
     if (gui_frame_has_icon(style, ex_style) && x < window.left + frame + GUI_CAPTION_ZONE) {
         return HTSYSMENU;
@@ -259,7 +295,10 @@ uint32_t gui_frame_hit_test(uint32_t style, uint32_t ex_style, RECT window, RECT
                    window.bottom - frame};
 
     if (!holds(inside, x, y)) {
-        return (style & WS_THICKFRAME) != 0 ? sizing_hit(window, frame, x, y) : HTBORDER;
+        int32_t bar = gui_frame_is_small_caption(style, ex_style) ? GUI_FRAME_SMALL_CAPTION_BAR
+                                                                  : GUI_FRAME_CAPTION_BAR;
+
+        return (style & WS_THICKFRAME) != 0 ? sizing_hit(window, frame, bar, x, y) : HTBORDER;
     }
     if (has_caption(style) && y < client.top) {
         return caption_hit(style, ex_style, window, frame, x);

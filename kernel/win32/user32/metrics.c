@@ -63,7 +63,7 @@ DWORD WINAPI u32_GetSysColorBrush(LONG nIndex)
 }
 
 /* The window rectangle a client rectangle needs; a menu bar adds its height. */
-BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu)
+static BOOL adjust(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWORD dwExStyle)
 {
     GuiCall call;
     BOOL adjusted = FALSE;
@@ -72,7 +72,7 @@ BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu)
     gui_gateway_enter(&call, GuiOpQuery);
 
     if (process_copy_in(&rect, lpRect, sizeof(rect))) {
-        rect = gui_metrics_adjust(dwStyle, 0, rect);
+        rect = gui_metrics_adjust(dwStyle, dwExStyle, rect);
         if (bMenu) {
             rect.top -= GUI_MENU_BAR_HEIGHT;
         }
@@ -82,6 +82,20 @@ BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu)
     gui_gateway_leave(&call);
 
     return adjusted;
+}
+
+BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu)
+{
+    return adjust(lpRect, dwStyle, bMenu, 0);
+}
+
+/*
+ * With the extended style's edges, and a tool window's small caption
+ * (Q43USER adjust: nine styles, each answered TRUE).
+ */
+BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWORD dwExStyle)
+{
+    return adjust(lpRect, dwStyle, bMenu, dwExStyle);
 }
 
 /* SystemParametersInfoA's actions that are answered. */

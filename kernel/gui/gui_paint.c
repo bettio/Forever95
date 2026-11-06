@@ -126,7 +126,7 @@ static RECT caption_rect(const GuiWindow *window)
         window->window.left + frame,
         window->window.top + frame,
         window->window.right - frame,
-        window->window.top + frame + GUI_CAPTION_BAR,
+        window->window.top + frame + gui_frame_caption_bar(window->style, window->ex_style),
     };
 
     return caption;
@@ -215,7 +215,13 @@ static const char *const restore_rows[] = {
     "K....KKK", "K....K..", "K....K..", "KKKKKK..",
 };
 
+/* A small caption's close box is 11 pixels square, its cross smaller (U06). */
+static const char *const small_close_rows[] = {
+    "KK..KK", ".KKKK.", "..KK..", ".KKKK.", "KK..KK",
+};
+
 static const GuiGlyph close_glyph = {4, 3, {8, 7, close_rows}};
+static const GuiGlyph small_close_glyph = {2, 3, {6, 5, small_close_rows}};
 static const GuiGlyph minimize_glyph = {4, 9, {6, 2, minimize_rows}};
 static const GuiGlyph maximize_glyph = {3, 2, {9, 9, maximize_rows}};
 static const GuiGlyph restore_glyph = {3, 2, {8, 9, restore_rows}};
@@ -265,11 +271,15 @@ void gui_paint_caption_glyph(GfxSurface *surface, RECT rect, gui_caption_glyph_t
 
 static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, const GfxRect *limit)
 {
-    GuiCaptionButtons buttons = gui_frame_caption_buttons(window->style, window->window);
+    GuiCaptionButtons buttons =
+        gui_frame_caption_buttons(window->style, window->ex_style, window->window);
     int32_t x = window->window.left;
     int32_t y = window->window.top;
     const GuiGlyph *maximize =
         (window->style & WS_MAXIMIZE) != 0 ? &restore_glyph : &maximize_glyph;
+    const GuiGlyph *close = gui_frame_is_small_caption(window->style, window->ex_style)
+                                ? &small_close_glyph
+                                : &close_glyph;
 
     if (!gui_rect_is_empty(buttons.minimize)) {
         caption_button_in(surface, limit, gui_rect_offset(buttons.minimize, x, y), &minimize_glyph,
@@ -280,7 +290,7 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
                           (window->style & WS_MAXIMIZEBOX) != 0);
     }
     if (!gui_rect_is_empty(buttons.close)) {
-        caption_button_in(surface, limit, gui_rect_offset(buttons.close, x, y), &close_glyph,
+        caption_button_in(surface, limit, gui_rect_offset(buttons.close, x, y), close,
                           window->caption_pushed == HTCLOSE, true);
     }
 }
@@ -295,11 +305,15 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
  */
 static int32_t title_right(const GuiWindow *window, RECT caption)
 {
-    GuiCaptionButtons buttons = gui_frame_caption_buttons(window->style, window->window);
+    GuiCaptionButtons buttons =
+        gui_frame_caption_buttons(window->style, window->ex_style, window->window);
     int32_t right = caption.right;
+    int32_t zone = gui_frame_is_small_caption(window->style, window->ex_style)
+                       ? GUI_SMALL_CAPTION_ZONE
+                       : GUI_CAPTION_ZONE;
 
     if (!gui_rect_is_empty(buttons.close)) {
-        right -= GUI_CAPTION_ZONE + 1;
+        right -= zone + 1;
     }
     if (!gui_rect_is_empty(buttons.minimize)) {
         right -= 2 * GUI_CAPTION_ZONE;
@@ -348,7 +362,12 @@ static uint32_t title_fitted(const GfxFace *face, const char *title, int32_t roo
 /* A title as the caption shows it, cut short when it does not fit. */
 static char fitted_title[GUI_WINDOW_TITLE_SIZE + 4U];
 
-/* The title in the caption font, MS Sans Serif 8 bold, in the middle of the bar. */
+/*
+ * The title in the caption font, MS Sans Serif 8 bold, in the middle of the
+ * bar; a small caption's is the small caption font, which asks for a face
+ * smaller than MS Sans Serif has and so gets its 8 in the regular weight
+ * (U06).
+ */
 static void caption_in(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
                        const GfxIconImage *small_icon, RECT limit)
 {
@@ -356,10 +375,11 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     RECT caption = caption_rect(window);
     GfxColor bar = gui_system_color(active ? GUI_COLOR_ACTIVECAPTION : GUI_COLOR_INACTIVECAPTION);
     GfxColor ink = gui_system_color(active ? GUI_COLOR_CAPTIONTEXT : GUI_COLOR_INACTIVECAPTIONTEXT);
-    GfxFace face = gui_font_interface_face(GuiFontCaption);
+    bool small = gui_frame_is_small_caption(window->style, window->ex_style);
+    GfxFace face = gui_font_interface_face(small ? GuiFontSmallCaption : GuiFontCaption);
     bool icon = gui_frame_has_icon(window->style, window->ex_style);
     int32_t text_left = caption.left + (icon ? GUI_CAPTION_TEXT_LEFT : GUI_CAPTION_TEXT_INSET);
-    int32_t text_top = caption.top + (GUI_CAPTION_BAR - gfx_face_height(&face)) / 2;
+    int32_t text_top = caption.top + (caption.bottom - caption.top - gfx_face_height(&face)) / 2;
     RECT text_area = {caption.left, caption.top, title_right(window, caption), caption.bottom};
     GfxRect bar_limit = to_gfx(clip);
     GfxRect text_limit = to_gfx(gui_rect_intersect(clip, text_area));
@@ -415,7 +435,7 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
 {
     GfxRect limit = to_gfx(clip);
     GfxRect outer = to_gfx(window->window);
-    RECT client = gui_frame_client(window->style, window->window);
+    RECT client = gui_frame_client(window->style, window->ex_style, window->window);
     int32_t frame = frame_width(window);
 
     if (frame >= 2) {

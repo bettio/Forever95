@@ -38,6 +38,17 @@ extern "C" {
 #define GUI_FRAME_CAPTION_BAR 18
 
 /*
+ * A tool window's small caption (WS_EX_TOOLWINDOW): SM_CYSMCAPTION, a
+ * 15-pixel bar and the line below it (Q43USER adjust, i=5), with a close
+ * box alone, 11 pixels square, 2 below the bar's top and 2 from the frame,
+ * hit across iSmCaptionWidth, 13 (SHOTSU's tool window, run 4's shot U06).
+ */
+#define GUI_FRAME_SMALL_CAPTION 16
+#define GUI_FRAME_SMALL_CAPTION_BAR 15
+#define GUI_SMALL_CAPTION_BUTTON 11
+#define GUI_SMALL_CAPTION_ZONE 13
+
+/*
  * The caption's buttons: 16x14, 2 pixels below the caption's top, the close
  * box 2 pixels from the frame, the maximize button 2 pixels left of it and
  * minimize against that (Q15NCWIN). Each is hit across SM_CXSIZE, 18 pixels,
@@ -87,13 +98,24 @@ uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style);
 /** @brief The frame's width for a style: 4, 3, 1 or 0 */
 int32_t gui_frame_width(uint32_t style);
 
+/** @brief Whether a window has a tool window's small caption: a caption and WS_EX_TOOLWINDOW */
+bool gui_frame_is_small_caption(uint32_t style, uint32_t ex_style);
+
+/** @brief The caption's height, its bar and the line below: 19, 16 for a small one, or 0 */
+int32_t gui_frame_caption_height(uint32_t style, uint32_t ex_style);
+
+/** @brief The caption's bar alone: 18, 15 for a small one, or 0 */
+int32_t gui_frame_caption_bar(uint32_t style, uint32_t ex_style);
+
 /**
  * @brief The client rectangle a window rectangle leaves for a style
  *
- * Matches Windows 95's AdjustWindowRect for every style measured: a sizing
- * frame of 4, a dialog frame of 3, a border of 1, and a caption of 19.
+ * Matches Windows 95's AdjustWindowRectEx for every style measured: a
+ * sizing frame of 4, a dialog frame of 3, a border of 1, and a caption of
+ * 19, or 16 for a tool window's (Q43USER adjust). The extended style's
+ * edges are gui_frame_client_ex's.
  */
-RECT gui_frame_client(uint32_t style, RECT window);
+RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window);
 
 /*
  * WS_EX_CLIENTEDGE: a sunken edge 2 pixels wide inside the frame and the
@@ -142,14 +164,16 @@ typedef struct GuiCaptionButtons
  *
  * A caption has buttons only with a system menu: the close box always, and
  * the maximize and minimize buttons both when the style asks for either
- * (PROVISIONAL: only both together were measured).
+ * (PROVISIONAL: only both together were measured). A small caption has its
+ * small close box alone (U06).
  */
-GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, RECT window);
+GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, RECT window);
 
 /**
  * @brief Whether a caption shows the system menu's icon: with a system menu,
  *        but not on a dialog frame's (Q21MBOX: a message box's caption has
- *        none, its title starts at the left; CALC's dialog has one)
+ *        none, its title starts at the left; CALC's dialog has one), nor on
+ *        a small caption (U06)
  */
 bool gui_frame_has_icon(uint32_t style, uint32_t ex_style);
 

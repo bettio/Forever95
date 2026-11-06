@@ -142,7 +142,7 @@ static void check_grid_row(const char *line, uint32_t *points, uint32_t *wrong)
         return;
     }
 
-    RECT client = gui_frame_client(window->style, window->window);
+    RECT client = gui_frame_client(window->style, 0, window->window);
     int32_t y = atoi(y_text);
     int32_t width = window->window.right - window->window.left;
 
@@ -213,7 +213,7 @@ static void paint(const Probed *probe, bool active)
     memset(&window, 0, sizeof(window));
     window.style = probe->style;
     window.window = probe->window;
-    window.client = gui_frame_client(window.style, window.window);
+    window.client = gui_frame_client(window.style, window.ex_style, window.window);
     gui_region_init(&whole, window.window);
     gui_paint_frame(&surface, &window, probe->title, active, caption_icon(),
                     (window.style & WS_THICKFRAME) != 0, &whole);
@@ -234,7 +234,7 @@ static void check_pixel_row(const Probed *probe, const char *line, uint32_t *pix
         return;
     }
 
-    RECT client = gui_frame_client(probe->style, probe->window);
+    RECT client = gui_frame_client(probe->style, 0, probe->window);
     int32_t left = atoi(x_text);
     int32_t y = atoi(y_text);
 
@@ -350,8 +350,8 @@ static void test_no_system_menu(void)
 {
     RECT window = {0, 0, 200, 100};
     uint32_t style = WS_CAPTION | WS_THICKFRAME;
-    RECT client = gui_frame_client(style, window);
-    GuiCaptionButtons buttons = gui_frame_caption_buttons(style, window);
+    RECT client = gui_frame_client(style, 0, window);
+    GuiCaptionButtons buttons = gui_frame_caption_buttons(style, 0, window);
 
     host_expect("no close box without a system menu", gui_rect_is_empty(buttons.close));
     host_expect_u32("its caption's right end",
@@ -369,7 +369,7 @@ static void test_modal_frame(void)
 {
     RECT window = {0, 0, 200, 100};
     uint32_t style = WS_CAPTION | WS_SYSMENU;
-    RECT client = gui_frame_client(style, window);
+    RECT client = gui_frame_client(style, 0, window);
 
     host_expect("a modal frame's caption has no icon",
                 !gui_frame_has_icon(style, WS_EX_DLGMODALFRAME));

@@ -600,7 +600,7 @@ static void open_system_popup(MenuLoop *loop)
     }
 
     /* Over the line under the caption, as a bar's popups are over the bar's (Q27KMENU's pixels). */
-    RECT below = gui_frame_client(window->style, window->window);
+    RECT below = gui_frame_client(window->style, window->ex_style, window->window);
 
     ready_system_menu(loop);
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(0, TRUE), NULL);

@@ -650,6 +650,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_EX_CLIENTEDGE 0x00000200U
 #define WS_EX_STATICEDGE 0x00020000U
 #define WS_EX_TOPMOST 0x00000008U
+#define WS_EX_TOOLWINDOW 0x00000080U
 
 /* The stock cursors a program may ask for with no instance. */
 #define IDC_ARROW 32512U

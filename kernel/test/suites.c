@@ -225,6 +225,8 @@
 #define GUI_COMBO_SCREENDUMP_SUITE "gui.combo_screendump"
 #define GUI_OWNER_DRAW_SUITE "gui.owner_draw"
 #define GUI_OWNER_DRAW_SCREENDUMP_SUITE "gui.owner_draw_screendump"
+#define GUI_TOOL_WINDOW_SUITE "gui.tool_window"
+#define GUI_TOOL_WINDOW_SCREENDUMP_SUITE "gui.tool_window_screendump"
 #define GUI_ABOUT_BOX_SUITE "gui.about_box"
 #define GUI_ABOUT_BOX_SCREENDUMP_SUITE "gui.about_box_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
@@ -6684,6 +6686,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
 #define GUI_SCROLLBAR_SCENE "scrollbar"
 #define GUI_COMBO_SCENE "combo"
 #define GUI_OWNER_DRAW_SCENE "owner_draw"
+#define GUI_TOOL_WINDOW_SCENE "tool_window"
 #define GUI_ABOUT_BOX_SCENE "about_box"
 
 static const char *frame_scene;
@@ -8012,6 +8015,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_OWNER_DRAW_SCENE, false);
     } else if (strcmp(name, GUI_OWNER_DRAW_SCREENDUMP_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_OWNER_DRAW_SCENE, true);
+    } else if (strcmp(name, GUI_TOOL_WINDOW_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_TOOL_WINDOW_SCENE, false);
+    } else if (strcmp(name, GUI_TOOL_WINDOW_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_TOOL_WINDOW_SCENE, true);
     } else if (strcmp(name, GUI_ABOUT_BOX_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_ABOUT_BOX_SCENE, false);
     } else if (strcmp(name, GUI_ABOUT_BOX_SCREENDUMP_SUITE) == 0) {

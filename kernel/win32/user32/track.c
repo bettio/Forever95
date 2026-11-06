@@ -365,7 +365,7 @@ static void key_move(const GuiCall *call, uint32_t hwnd)
     }
 
     RECT original = window->window;
-    RECT client = gui_frame_client(window->style, original);
+    RECT client = gui_frame_client(window->style, window->ex_style, original);
     int32_t caption_top = original.top + gui_frame_width(window->style);
     POINT at = {(original.left + original.right) / 2,
                 caption_top + (client.top - caption_top) / 2 - 1};

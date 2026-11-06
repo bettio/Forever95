@@ -58,9 +58,6 @@ extern "C" {
 #define GUI_COLOR_3DDKSHADOW 21U
 #define GUI_COLOR_3DLIGHT 22U
 
-/* The caption bar's height, without the line under it. */
-#define GUI_CAPTION_BAR 18
-
 /*
  * Where the title starts, from the caption's left: 2 pixels past the system
  * menu's icon, or 2 pixels in on a caption with none (Q35FONT ui: the title's

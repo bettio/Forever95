@@ -247,7 +247,8 @@ extern "C" {
     X(GetKeyNameTextA)                                                                             \
     X(SetLastErrorEx)                                                                              \
     X(SendNotifyMessageA)                                                                          \
-    X(TrackPopupMenu)
+    X(TrackPopupMenu)                                                                              \
+    X(AdjustWindowRectEx)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -274,6 +275,7 @@ LONG WINAPI u32_GetSystemMetrics(LONG nIndex);
 DWORD WINAPI u32_GetSysColor(LONG nIndex);
 DWORD WINAPI u32_GetSysColorBrush(LONG nIndex);
 BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu);
+BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWORD dwExStyle);
 LONG WINAPI u32_LoadStringA(DWORD hInstance, DWORD uID, char *lpBuffer, LONG cchBufferMax);
 DWORD WINAPI u32_LoadIconA(DWORD hInstance, const char *lpIconName);
 DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName);

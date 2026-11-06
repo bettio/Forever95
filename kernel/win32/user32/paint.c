@@ -690,7 +690,7 @@ uint32_t user32_saved_bits_live(void)
 
 RECT user32_menu_bar_rect(const GuiWindow *window)
 {
-    RECT frame_client = gui_frame_client(window->style, window->window);
+    RECT frame_client = gui_frame_client(window->style, window->ex_style, window->window);
     RECT bar = {frame_client.left, frame_client.top, frame_client.right,
                 frame_client.top + GUI_MENU_BAR_HEIGHT};
 

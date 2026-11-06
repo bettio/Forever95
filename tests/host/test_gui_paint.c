@@ -72,7 +72,7 @@ static GuiWindow u02_window(void)
     memset(&window, 0, sizeof(window));
     window.style = WS_OVERLAPPEDWINDOW;
     window.window = placed;
-    window.client = gui_frame_client(window.style, placed);
+    window.client = gui_frame_client(window.style, window.ex_style, placed);
 
     return window;
 }
@@ -191,7 +191,7 @@ static void test_caption_ellipsis(void)
     memset(&window, 0, sizeof(window));
     window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     window.window = placed;
-    window.client = gui_frame_client(window.style, placed);
+    window.client = gui_frame_client(window.style, window.ex_style, placed);
 
     reset();
     gui_region_init(&whole, window.window);
@@ -240,9 +240,10 @@ static void test_caption_disabled_button(void)
     memset(&window, 0, sizeof(window));
     window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     window.window = placed;
-    window.client = gui_frame_client(window.style, placed);
+    window.client = gui_frame_client(window.style, window.ex_style, placed);
 
-    GuiCaptionButtons buttons = gui_frame_caption_buttons(window.style, window.window);
+    GuiCaptionButtons buttons =
+        gui_frame_caption_buttons(window.style, window.ex_style, window.window);
     RECT minimize = gui_rect_offset(buttons.minimize, placed.left, placed.top);
     RECT maximize = gui_rect_offset(buttons.maximize, placed.left, placed.top);
 

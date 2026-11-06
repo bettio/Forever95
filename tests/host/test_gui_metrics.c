@@ -16,12 +16,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gui_frame.h"
 #include "gui_metrics.h"
 #include "gui_window.h"
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q06METR.TXT"
+#define ADJUST_TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q43USER.TXT"
 
 #define WS_POPUP 0x80000000U
 #define WS_BORDER 0x00800000U
@@ -111,6 +113,72 @@ static void expect_adjusted(const char *style_name, uint32_t style)
                              adjusted.bottom == measured.bottom);
 }
 
+/*
+ * Q43USER's AdjustWindowRectEx over nine styles, the second with a menu,
+ * each from a client rectangle of 0,0,100,50: the styles and extended
+ * styles the probe asked about, in its order.
+ */
+static void test_adjust_from_trace(void)
+{
+    static const uint32_t styles[9] = {
+        WS_OVERLAPPEDWINDOW,  WS_OVERLAPPEDWINDOW,        WS_OVERLAPPEDWINDOW,
+        WS_POPUP | WS_BORDER, WS_POPUP | WS_CAPTION,      WS_POPUP | WS_CAPTION | WS_SYSMENU,
+        WS_CHILD | WS_BORDER, WS_CAPTION | WS_THICKFRAME, WS_POPUP,
+    };
+    static const uint32_t extended[9] = {
+        0,
+        0,
+        WS_EX_CLIENTEDGE,
+        0,
+        WS_EX_DLGMODALFRAME,
+        WS_EX_TOOLWINDOW,
+        WS_EX_STATICEDGE,
+        WS_EX_WINDOWEDGE,
+        WS_EX_CLIENTEDGE | WS_EX_WINDOWEDGE,
+    };
+    FILE *file = fopen(ADJUST_TRACE_PATH, "rb");
+    char line[160];
+    uint32_t replayed = 0;
+
+    host_expect("the Q43USER trace can be read", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned index;
+        int answer;
+        long left;
+        long top;
+        long right;
+        long bottom;
+        char label[64];
+
+        if (sscanf(line, "Q43USER|adjust|i=%u|r=%d|rc=%ld,%ld,%ld,%ld", &index, &answer, &left,
+                   &top, &right, &bottom) != 6 ||
+            index >= 9) {
+            continue;
+        }
+
+        RECT client = {0, 0, 100, 50};
+        RECT window = gui_metrics_adjust(styles[index], extended[index], client);
+
+        /* The probe's second style asked for a menu bar, which the caller adds. */
+        if (index == 1) {
+            window.top -= GUI_MENU_BAR_HEIGHT;
+        }
+        snprintf(label, sizeof(label), "AdjustWindowRectEx's style %u", index);
+        host_expect_u32(label, (uint32_t) window.left, (uint32_t) left);
+        host_expect_u32(label, (uint32_t) window.top, (uint32_t) top);
+        host_expect_u32(label, (uint32_t) window.right, (uint32_t) right);
+        host_expect_u32(label, (uint32_t) window.bottom, (uint32_t) bottom);
+        replayed++;
+    }
+    fclose(file);
+
+    host_expect_u32("every adjusted style was replayed", replayed, 9);
+}
+
 void test_gui_metrics(void)
 {
     host_expect("the Q06METR trace can be read", load_trace());
@@ -121,4 +189,5 @@ void test_gui_metrics(void)
     expect_adjusted("caption_thick", WS_CAPTION | WS_THICKFRAME);
     expect_adjusted("popup_border", WS_POPUP | WS_BORDER);
     expect_adjusted("popup", WS_POPUP);
+    test_adjust_from_trace();
 }
