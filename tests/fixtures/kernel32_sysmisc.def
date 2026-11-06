@@ -1,0 +1,23 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+InterlockedIncrement@4
+InterlockedDecrement@4
+InterlockedExchange@8
+RtlMoveMemory@12
+DisableThreadLibraryCalls@4
+GetModuleHandleA@4
+GetThreadLocale@0
+GetSystemDefaultLCID@0
+GetUserDefaultLCID@0
+GetUserDefaultLangID@0
+GetSystemDefaultLangID@0
+IsDBCSLeadByte@4
+IsDBCSLeadByteEx@8
+IsBadStringPtrA@8
+GetFileSize@8
+VirtualAlloc@16
+VirtualProtect@16
+GetStdHandle@4
+GetLastError@0
+SetLastError@4
+ExitProcess@4

@@ -67,3 +67,13 @@ void WINAPI k32_RaiseException(DWORD dwExceptionCode, DWORD dwExceptionFlags,
 
     process_raise(dwExceptionCode);
 }
+
+/*
+ * Windows 95's DebugBreak is an int 3 in ring 3: with no debugger attached,
+ * the breakpoint is the program's own unhandled exception, as RaiseException's
+ * is here.
+ */
+void WINAPI k32_DebugBreak(void)
+{
+    process_raise(EXCEPTION_BREAKPOINT);
+}

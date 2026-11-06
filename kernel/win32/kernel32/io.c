@@ -101,6 +101,23 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
     }
 }
 
+/*
+ * There are no files yet (the disk is empty), so nothing has a size. Windows
+ * 95 answers -1 with ERROR_INVALID_HANDLE for an object that is not a file,
+ * and for a value that names nothing (Q42SYS filesize_map, filesize_bad); a
+ * character device answering the same is PROVISIONAL. The high half is left
+ * as it was.
+ */
+DWORD WINAPI k32_GetFileSize(DWORD hFile, DWORD *lpFileSizeHigh)
+{
+    (void) hFile;
+    (void) lpFileSizeHigh;
+
+    thread_set_last_error(ERROR_INVALID_HANDLE);
+
+    return INVALID_FILE_SIZE;
+}
+
 static bool write_device(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                          uint32_t *written_out);
 static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,

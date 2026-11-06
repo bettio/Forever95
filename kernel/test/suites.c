@@ -138,6 +138,7 @@
 #define K32_BADPTR_SUITE "k32.badptr"
 #define K32_PRIVHEAP_SUITE "k32.privheap"
 #define K32_PROCSETUP_SUITE "k32.procsetup"
+#define K32_SYSMISC_SUITE "k32.sysmisc"
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
@@ -3494,6 +3495,23 @@ static void run_procsetup_checks(const SuiteContext *context)
 
     run_self_checking_application(context, procsetup_checks,
                                   sizeof(procsetup_checks) / sizeof(procsetup_checks[0]));
+}
+
+static void run_sysmisc_checks(const SuiteContext *context)
+{
+    static const AppCheck sysmisc_checks[] = {
+        {"sysmisc_interlocked", APP_SYSMISC_INTERLOCKED},
+        {"sysmisc_move", APP_SYSMISC_MOVE},
+        {"sysmisc_thread_calls", APP_SYSMISC_THREAD_CALLS},
+        {"sysmisc_locale", APP_SYSMISC_LOCALE},
+        {"sysmisc_dbcs", APP_SYSMISC_DBCS},
+        {"sysmisc_string_pointer", APP_SYSMISC_STRING_POINTER},
+        {"sysmisc_file_size", APP_SYSMISC_FILE_SIZE},
+        {"sysmisc_stack_balance", APP_SYSMISC_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, sysmisc_checks,
+                                  sizeof(sysmisc_checks) / sizeof(sysmisc_checks[0]));
 }
 
 static void run_systime_checks(const SuiteContext *context)
@@ -7659,6 +7677,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_privheap_checks(context);
     } else if (strcmp(name, K32_PROCSETUP_SUITE) == 0) {
         run_procsetup_checks(context);
+    } else if (strcmp(name, K32_SYSMISC_SUITE) == 0) {
+        run_sysmisc_checks(context);
     } else if (strcmp(name, K32_SYSTIME_SUITE) == 0) {
         run_systime_checks(context);
     } else if (strcmp(name, K32_NLSMORE_SUITE) == 0) {

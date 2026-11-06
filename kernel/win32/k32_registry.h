@@ -232,7 +232,21 @@ extern "C" {
     X(LoadResource, 8)                                                                             \
     X(LockResource, 4)                                                                             \
     X(SizeofResource, 8)                                                                           \
-    X(FreeResource, 4)
+    X(FreeResource, 4)                                                                             \
+    X(InterlockedIncrement, 4)                                                                     \
+    X(InterlockedDecrement, 4)                                                                     \
+    X(InterlockedExchange, 8)                                                                      \
+    X(RtlMoveMemory, 12)                                                                           \
+    X(DisableThreadLibraryCalls, 4)                                                                \
+    X(DebugBreak, 0)                                                                               \
+    X(GetThreadLocale, 0)                                                                          \
+    X(GetSystemDefaultLCID, 0)                                                                     \
+    X(GetUserDefaultLangID, 0)                                                                     \
+    X(GetSystemDefaultLangID, 0)                                                                   \
+    X(IsDBCSLeadByte, 4)                                                                           \
+    X(IsDBCSLeadByteEx, 8)                                                                         \
+    X(IsBadStringPtrA, 8)                                                                          \
+    X(GetFileSize, 8)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

@@ -259,6 +259,15 @@ bool process_user_readable(const void *pointer, uint32_t size);
 bool process_user_writable(const void *pointer, uint32_t size);
 
 /**
+ * @brief Whether the program may read a string it handed the kernel
+ *
+ * user_string_readable against the program's own space: up to the string's
+ * terminator or max bytes, whichever comes first. A pre-check only, as
+ * process_user_readable.
+ */
+bool process_user_string_readable(const char *pointer, uint32_t max);
+
+/**
  * @brief Copy a range the program handed the kernel into kernel memory
  *
  * The one way a body reads program memory: it works on the copy, never on the

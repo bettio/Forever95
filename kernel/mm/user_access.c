@@ -122,3 +122,23 @@ user_access_result_t user_copy_string(const VmSpace *space, char *dest, size_t d
 
     return UserAccessTooLong;
 }
+
+bool user_string_readable(const VmSpace *space, uint32_t address, uint32_t max)
+{
+    for (uint32_t index = 0; index < max; index++) {
+        uint32_t byte_address = address + index;
+
+        /* A byte is only read once its page has been checked, the first and each new one. */
+        bool new_page = index == 0 || (byte_address & (VM_PAGE_SIZE - 1)) == 0;
+
+        if (byte_address < address || (new_page && !user_range_readable(space, byte_address, 1))) {
+            return false;
+        }
+
+        if (*(const char *) frame_byte(space, byte_address) == '\0') {
+            return true;
+        }
+    }
+
+    return true;
+}

@@ -819,6 +819,9 @@ BOOL WINAPI k32_IsValidCodePage(UINT CodePage)
 #define LANGUAGE_OF(lcid) ((lcid) & 0x3FFU)
 #define SUBLANGUAGE_OF(lcid) (((lcid) >> 10) & 0x3FU)
 
+/* A locale's low word is its language identifier; the sort order sits above it. */
+#define LANGID_OF(lcid) ((lcid) & 0xFFFFU)
+
 static bool western_language(uint32_t language)
 {
     static const uint8_t western[] = {0x03, 0x06, 0x07, 0x09, 0x0A, 0x0B, 0x0C,
@@ -850,4 +853,48 @@ BOOL WINAPI k32_IsValidLocale(DWORD Locale, DWORD dwFlags)
 DWORD WINAPI k32_GetUserDefaultLCID(void)
 {
     return LOCALE_US_ENGLISH;
+}
+
+/* The reference machine answers US English for every one of them (Q42SYS locale). */
+DWORD WINAPI k32_GetThreadLocale(void)
+{
+    return LOCALE_US_ENGLISH;
+}
+
+DWORD WINAPI k32_GetSystemDefaultLCID(void)
+{
+    return LOCALE_US_ENGLISH;
+}
+
+DWORD WINAPI k32_GetUserDefaultLangID(void)
+{
+    return LANGID_OF(LOCALE_US_ENGLISH);
+}
+
+DWORD WINAPI k32_GetSystemDefaultLangID(void)
+{
+    return LANGID_OF(LOCALE_US_ENGLISH);
+}
+
+/*
+ * Neither code page this profile has is a double-byte one, so no byte leads
+ * (Q42SYS dbcs). One it does not have is refused with the last error set,
+ * one it has leaves the last error alone (lead932, lead1252).
+ */
+BOOL WINAPI k32_IsDBCSLeadByte(BYTE TestChar)
+{
+    (void) TestChar;
+
+    return FALSE;
+}
+
+BOOL WINAPI k32_IsDBCSLeadByteEx(UINT CodePage, BYTE TestChar)
+{
+    (void) TestChar;
+
+    if (!codepage_is_supported(resolve_code_page(CodePage))) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+    }
+
+    return FALSE;
 }

@@ -2656,6 +2656,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_RAISE_FIXTURE)
 
+    # C1: DebugBreak with no debugger, unhandled at once as RaiseException's is.
+    forever95_build_pe_fixture(
+        NAME app_debugbreak
+        SOURCE app_debugbreak.c
+        DEF kernel32_debugbreak.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DEBUGBREAK_FIXTURE)
+
     forever95_build_pe_fixture(
         NAME app_heap_corrupt
         SOURCE app_heap_corrupt.c
@@ -2775,6 +2783,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: procsetup_command_line_w PASS"
             "CHECK: procsetup_debug_string PASS"
             "CHECK: procsetup_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # C1: the small calls COMCTL32 and Q42SYS ask of KERNEL32, with Windows
+    # 95's answers.
+    forever95_build_pe_fixture(
+        NAME app_sysmisc
+        SOURCE app_sysmisc.c
+        DEF kernel32_sysmisc.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SYSMISC_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.sysmisc
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SYSMISC_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.sysmisc"
+            "CHECK: sysmisc_interlocked PASS"
+            "CHECK: sysmisc_move PASS"
+            "CHECK: sysmisc_thread_calls PASS"
+            "CHECK: sysmisc_locale PASS"
+            "CHECK: sysmisc_dbcs PASS"
+            "CHECK: sysmisc_string_pointer PASS"
+            "CHECK: sysmisc_file_size PASS"
+            "CHECK: sysmisc_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -4316,6 +4355,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION: pid=1 tid="
             " raised code=C000008E"
             "PROCESS_EXIT: pid=1 reason=exception code=C000008E"
+            "RUN: faulted"
+            "RUN: done"
+        REJECT
+            "APP_EXIT: 1"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_runtime_test(
+        NAME runtime.debugbreak
+        APP "${FOREVER95_APP_DEBUGBREAK_FIXTURE}"
+        LABELS "runtime;win32"
+        EXPECT
+            "USER_EXCEPTION: pid=1 tid="
+            " raised code=80000003"
+            "PROCESS_EXIT: pid=1 reason=exception code=80000003"
             "RUN: faulted"
             "RUN: done"
         REJECT

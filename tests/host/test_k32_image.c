@@ -58,8 +58,8 @@ static void test_valid_image(void)
     PeHeaders headers;
 
     host_expect("built", build(sizeof(image), &size) == K32ImageOk);
-    /* The names and the thunks passed a page with the file calls (NP1). */
-    host_expect_u32("headers and a section of thunks and names", size, 0x3000);
+    /* The names and the thunks passed a page with the file calls (NP1), and another with C1's. */
+    host_expect_u32("headers and a section of thunks and names", size, 0x4000);
     host_expect("accepted as a DLL, read as its own file",
                 pe_validate(image, size, PeImageLibrary, &headers) == PeOk);
     host_expect_u32("at KERNEL32's address", headers.image_base, 0xBFF70000U);
@@ -76,9 +76,9 @@ static void test_valid_image(void)
  * registry and the same stand-in startup code. A registry change moves it on
  * purpose, as the heap group's names, the time and lstr ones and the profile
  * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
- * the file calls and GetCurrentProcessId.
+ * the file calls, GetCurrentProcessId and the calls COMCTL32 needs.
  */
-#define K32_IMAGE_SHA256 "50897483679e7ca08643180b1bd6e21dbf248bf5422070b636ac972e478d269a"
+#define K32_IMAGE_SHA256 "bb11cf7ca9f20356a3cf9bc42508ca1fc3c18c5d8df3a155867536033cf5e34c"
 
 static void test_bytes_pinned(void)
 {

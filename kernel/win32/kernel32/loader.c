@@ -212,3 +212,23 @@ BOOL WINAPI k32_FreeLibrary(DWORD hLibModule)
 
     return TRUE;
 }
+
+/*
+ * On Windows 95 the module's DllMain is told no more of threads starting and
+ * ending; nothing here tells a DllMain of threads yet (DLL_THREAD_ATTACH is
+ * not built), so answering is all there is to do. The program's own image
+ * counts as a module and NULL does not (Q42SYS dtlc_exe, dtlc_null); a value
+ * that names no module answers as NULL does, PROVISIONAL.
+ */
+BOOL WINAPI k32_DisableThreadLibraryCalls(DWORD hLibModule)
+{
+    if (hLibModule != 0 &&
+        (hLibModule == process_image_base() || system_dll_at(hLibModule) != NULL ||
+         modules_find_handle(process_modules(), hLibModule) != NULL)) {
+        return TRUE;
+    }
+
+    thread_set_last_error(ERROR_GEN_FAILURE);
+
+    return FALSE;
+}

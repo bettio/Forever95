@@ -561,6 +561,13 @@ bool process_user_writable(const void *pointer, uint32_t size)
     return space != NULL && user_range_writable(space, (uint32_t) (uintptr_t) pointer, size);
 }
 
+bool process_user_string_readable(const char *pointer, uint32_t max)
+{
+    const VmSpace *space = process_space();
+
+    return space != NULL && user_string_readable(space, (uint32_t) (uintptr_t) pointer, max);
+}
+
 bool process_copy_in(void *dest, const void *pointer, uint32_t size)
 {
     const VmSpace *space = process_space();

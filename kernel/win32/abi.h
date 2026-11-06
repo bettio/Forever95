@@ -53,6 +53,7 @@ typedef uint16_t WCHAR;
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_NOT_ENOUGH_MEMORY 8
 #define ERROR_BAD_LENGTH 24
+#define ERROR_GEN_FAILURE 31
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_CALL_NOT_IMPLEMENTED 120
 #define ERROR_INSUFFICIENT_BUFFER 122
@@ -84,6 +85,9 @@ typedef uint16_t WCHAR;
 
 /* SetFilePointer's failure result, which is also a valid low half on success. */
 #define INVALID_SET_FILE_POINTER ((DWORD) 0xFFFFFFFF)
+
+/* GetFileSize's failure result, which is also a valid low half on success. */
+#define INVALID_FILE_SIZE ((DWORD) 0xFFFFFFFF)
 
 #define FILE_TYPE_UNKNOWN 0x0000
 #define FILE_TYPE_DISK 0x0001
@@ -338,6 +342,9 @@ typedef struct
 _Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
 
 #define EXCEPTION_EXECUTE_HANDLER 1
+
+/* The code an int 3 raises, which DebugBreak is on Windows 95. */
+#define EXCEPTION_BREAKPOINT 0x80000003U
 
 /* A date and time as GetLocalTime and the date and time formats take them. */
 typedef struct

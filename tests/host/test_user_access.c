@@ -147,9 +147,36 @@ static void test_strings(void)
     physmap_set_offset(0);
 }
 
+/* IsBadStringPtrA's question, against the cases Q42SYS put to Windows 95 (bad). */
+static void test_string_ranges(void)
+{
+    with_pages();
+    memcpy(frame(RW_FRAME), "KERNEL32", 9);
+    memcpy(frame(RO_FRAME) + VM_PAGE_SIZE - 3, "ab", 3);
+
+    host_expect("a string that ends before an unreadable page",
+                user_string_readable(&space, NOACCESS_PAGE - 3, 8));
+    host_expect("a limit shorter than the string", user_string_readable(&space, RW_PAGE, 4));
+    host_expect("the whole string", user_string_readable(&space, RW_PAGE, 0xFFFFFFFFU));
+    host_expect("a limit of 0 touches nothing", user_string_readable(&space, 0, 0));
+    host_expect("null", !user_string_readable(&space, 0, 4));
+    host_expect("a no-access page", !user_string_readable(&space, NOACCESS_PAGE, 1));
+    host_expect("the kernel", !user_string_readable(&space, VM_USER_LIMIT, 4));
+    host_expect("a range that wraps", !user_string_readable(&space, 0xFFFFFFFFU, 2));
+
+    frame(RO_FRAME)[VM_PAGE_SIZE - 1] = 'c';
+    host_expect("one that runs into an unreadable page",
+                !user_string_readable(&space, NOACCESS_PAGE - 3, 8));
+    host_expect("unless the limit stops it first",
+                user_string_readable(&space, NOACCESS_PAGE - 3, 3));
+
+    physmap_set_offset(0);
+}
+
 void test_user_access(void)
 {
     test_ranges();
     test_copies();
     test_strings();
+    test_string_ranges();
 }

@@ -481,6 +481,34 @@ DWORD WINAPI k32__llseek(DWORD hFile, LONG lOffset, LONG iOrigin);
 
 DWORD WINAPI k32__lclose(DWORD hFile);
 
+LONG WINAPI k32_InterlockedIncrement(LONG *lpAddend);
+
+LONG WINAPI k32_InterlockedDecrement(LONG *lpAddend);
+
+LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value);
+
+void WINAPI k32_RtlMoveMemory(void *Destination, const void *Source, DWORD Length);
+
+BOOL WINAPI k32_DisableThreadLibraryCalls(DWORD hLibModule);
+
+void WINAPI k32_DebugBreak(void);
+
+DWORD WINAPI k32_GetThreadLocale(void);
+
+DWORD WINAPI k32_GetSystemDefaultLCID(void);
+
+DWORD WINAPI k32_GetUserDefaultLangID(void);
+
+DWORD WINAPI k32_GetSystemDefaultLangID(void);
+
+BOOL WINAPI k32_IsDBCSLeadByte(BYTE TestChar);
+
+BOOL WINAPI k32_IsDBCSLeadByteEx(UINT CodePage, BYTE TestChar);
+
+BOOL WINAPI k32_IsBadStringPtrA(const char *lpsz, UINT ucchMax);
+
+DWORD WINAPI k32_GetFileSize(DWORD hFile, DWORD *lpFileSizeHigh);
+
 #ifdef __cplusplus
 }
 #endif

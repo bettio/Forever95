@@ -367,3 +367,42 @@ BOOL WINAPI k32_IsBadCodePtr(const void *lpfn)
 {
     return !process_user_readable(lpfn, 1);
 }
+
+/* As IsBadReadPtr, but the range ends at the string's terminator if it comes first (Q42SYS bad). */
+BOOL WINAPI k32_IsBadStringPtrA(const char *lpsz, UINT ucchMax)
+{
+    return !process_user_string_readable(lpsz, ucchMax);
+}
+
+/* What one pass of RtlMoveMemory carries, within the kernel stack's budget for an array. */
+#define MOVE_WINDOW_SIZE 256U
+
+/*
+ * A range the program cannot reach is a fault in the program on Windows 95;
+ * here it ends the process before anything moves. The bytes go through a small
+ * window, from the end when the destination overlaps the source from above, so
+ * an overlapping move comes out as memmove's would (Q42SYS move).
+ */
+void WINAPI k32_RtlMoveMemory(void *Destination, const void *Source, DWORD Length)
+{
+    uint8_t window[MOVE_WINDOW_SIZE];
+    uint32_t to = (uint32_t) (uintptr_t) Destination;
+    uint32_t from = (uint32_t) (uintptr_t) Source;
+    bool backwards = to > from && to - from < Length;
+
+    if (!process_user_readable(Source, Length) || !process_user_writable(Destination, Length)) {
+        process_abort("RtlMoveMemory");
+    }
+
+    for (uint32_t done = 0; done < Length;) {
+        uint32_t chunk = Length - done < MOVE_WINDOW_SIZE ? Length - done : MOVE_WINDOW_SIZE;
+        uint32_t offset = backwards ? Length - done - chunk : done;
+
+        if (!process_copy_in(window, (const uint8_t *) Source + offset, chunk) ||
+            !process_copy_out((uint8_t *) Destination + offset, window, chunk)) {
+            process_abort("RtlMoveMemory");
+        }
+
+        done += chunk;
+    }
+}

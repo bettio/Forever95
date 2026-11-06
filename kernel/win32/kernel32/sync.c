@@ -134,3 +134,59 @@ void WINAPI k32_DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection)
     section.OwningThread = 0;
     store(lpCriticalSection, &section, "DeleteCriticalSection");
 }
+
+/*
+ * Windows 95 has no XADD to lean on (it runs on a 386), so its increment and
+ * decrement answer only the sign of the new value: 1, 0 or -1, wrapping as
+ * the hardware does (Q42SYS il). The kernel is never preempted, so the copy
+ * in, the change and the copy out are one step to every other thread. A
+ * value the program cannot reach faults there, and ends the process here.
+ */
+static LONG sign_of(LONG value)
+{
+    if (value > 0) {
+        return 1;
+    }
+
+    return value < 0 ? -1 : 0;
+}
+
+static LONG add_to(LONG *addend, uint32_t delta, const char *call)
+{
+    LONG value;
+
+    if (!process_copy_in(&value, addend, sizeof(value))) {
+        process_abort(call);
+    }
+
+    value = (LONG) ((uint32_t) value + delta);
+
+    if (!process_copy_out(addend, &value, sizeof(value))) {
+        process_abort(call);
+    }
+
+    return sign_of(value);
+}
+
+LONG WINAPI k32_InterlockedIncrement(LONG *lpAddend)
+{
+    return add_to(lpAddend, 1U, "InterlockedIncrement");
+}
+
+LONG WINAPI k32_InterlockedDecrement(LONG *lpAddend)
+{
+    return add_to(lpAddend, 0xFFFFFFFFU, "InterlockedDecrement");
+}
+
+/* XCHG is a 386 instruction, so this one answers the old value itself (Q42SYS xchg). */
+LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value)
+{
+    LONG old;
+
+    if (!process_copy_in(&old, Target, sizeof(old)) ||
+        !process_copy_out(Target, &Value, sizeof(Value))) {
+        process_abort("InterlockedExchange");
+    }
+
+    return old;
+}

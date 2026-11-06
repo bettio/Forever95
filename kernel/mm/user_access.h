@@ -92,6 +92,19 @@ bool user_copy_to(const VmSpace *space, uint32_t address, const void *src, uint3
 user_access_result_t user_copy_string(const VmSpace *space, char *dest, size_t dest_size,
                                       uint32_t address);
 
+/**
+ * @brief Whether a program may read a string, up to its terminator or a limit
+ *
+ * The range ends at the first NUL when one comes within max bytes, so a
+ * string that stops short of an unreadable page is readable whatever lies
+ * past it. A limit of 0 touches nothing and is accepted.
+ *
+ * @param space The program's address space
+ * @param address Where the string starts
+ * @param max The most bytes to look at, terminator included
+ */
+bool user_string_readable(const VmSpace *space, uint32_t address, uint32_t max);
+
 #ifdef __cplusplus
 }
 #endif
