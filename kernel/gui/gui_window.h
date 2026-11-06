@@ -267,6 +267,19 @@ GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint
                                    const GuiWindow *parent);
 
 /**
+ * @brief Move a window to another family, as SetParent does
+ *
+ * The window leaves its place and goes on top of its new family: its new
+ * parent's children, or the system's order for @p parent NULL, the
+ * desktop. Its rectangles stay where they are on the screen; placing it is
+ * the caller's. A window cannot go under itself or under one of its own
+ * descendants.
+ *
+ * @return false, and nothing changed, for a parent that would make a cycle
+ */
+bool gui_window_set_parent(GuiWindows *windows, GuiWindow *window, const GuiWindow *parent);
+
+/**
  * @brief A window's parent, or NULL for a top-level window or an orphan
  */
 GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window);

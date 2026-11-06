@@ -173,6 +173,18 @@ static bool is_child(const GuiWindow *window)
     return window->parent != 0;
 }
 
+/*
+ * Windows 95 decides how a window is placed, shown and activated by its
+ * style, WS_CHILD, and not by where it is in the tree. The two differ only
+ * for a window SetParent moved and for a combo box's dropped list: a child
+ * on the desktop, and a window with no WS_CHILD inside another (Q43USER,
+ * setparent0 and setparentt).
+ */
+static bool styled_child(const GuiWindow *window)
+{
+    return (window->style & WS_CHILD) != 0;
+}
+
 /* A combo box's list, which keeps what is under it while it is down (ADR-137). */
 static bool is_dropped_list(const GuiWindow *window)
 {
@@ -224,7 +236,7 @@ static void send_window_pos(const GuiCall *call, uint32_t hwnd, uint32_t message
     RECT where = as_placed(window, window->window);
 
     send_window_pos_at(call, hwnd, message, placed ? &where : NULL,
-                       is_child(window) ? flags | SWP_CHILD_EXTRA : flags);
+                       styled_child(window) ? flags | SWP_CHILD_EXTRA : flags);
 }
 
 /* WM_WINDOWPOSCHANGING naming the window @p hwnd is to go behind, with no geometry. */
@@ -420,6 +432,13 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
 
     tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
     tell(call, hwnd, WM_ACTIVATE, how, named);
+
+    /* A child on the desktop takes the focus only now (Q43USER, end_m; PROVISIONAL for others). */
+    window = user32_window(hwnd);
+    if (window != NULL && styled_child(window) && state->focus != hwnd &&
+        window->owner_tid == call->context.tid) {
+        user32_set_focus(call, hwnd);
+    }
 }
 
 /* The other thread's window told it lost the foreground, if it is still to be, then this one won.
@@ -645,7 +664,8 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     User32Desktop *state = user32_desktop();
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || state->active == hwnd || is_child(window)) {
+    /* A child on the desktop can be active, and a window inside another without WS_CHILD. */
+    if (window == NULL || state->active == hwnd || (is_child(window) && styled_child(window))) {
         return;
     }
 
@@ -887,6 +907,23 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
  * next paint (Q31DLGX, defer_back and ind_control). Its size and place were
  * told when it was made, so they are not told again (defer_back).
  */
+/*
+ * Whether a window's parents' clients leave nothing of it to see: one moved
+ * past its parent's edge has nothing to draw (Q43USER, setparentt).
+ */
+static bool clipped_away(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    RECT area = window->window;
+
+    for (const GuiWindow *parent = gui_window_parent(windows, window); parent != NULL;
+         parent = gui_window_parent(windows, parent)) {
+        area = gui_rect_intersect(area, parent->client);
+    }
+
+    return gui_rect_is_empty(area);
+}
+
 static void show_child(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -903,7 +940,7 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
 
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
-    if (gui_window_shown(windows, window)) {
+    if (gui_window_shown(windows, window) && !clipped_away(window)) {
         /* Drawn now, it is drawn after its parent's background under it (Q32SBAR, showbar). */
         if (paints_later(window)) {
             draw_placed(call, hwnd, 1, false, true, &repairs);
@@ -995,7 +1032,13 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
      * the program's own class puts its owner behind it (Q28DLG, modeless and
      * modal_ok). Why the class decides is not known (PROVISIONAL).
      */
-    bool already_active = state->active == hwnd;
+    /*
+     * A child on the desktop is shown as a top-level window is, its frame
+     * and background drawn at once, but takes no activation (Q43USER,
+     * setparent0).
+     */
+    bool inert = shown != NULL && styled_child(shown);
+    bool already_active = state->active == hwnd || inert;
     bool keeps_place =
         already_active && shown != NULL &&
         (shown->owner_hwnd == 0 || shown->class_atom == USER32_DIALOG_ATOM || made_visible);
@@ -1019,7 +1062,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
      * active when it is the same application's (Q09EXPOS, setup 25-27);
      * another application's is told whenever its thread next looks.
      */
-    uint32_t previous = state->active != hwnd ? state->active : 0;
+    uint32_t previous = state->active != hwnd && !inert ? state->active : 0;
     uint32_t previous_tid = owner_tid_of(previous);
 
     if (previous != 0) {
@@ -1046,12 +1089,20 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
 
-    if (state->active != hwnd) {
+    if (state->active != hwnd && !inert) {
         gain_foreground(call, hwnd, previous, previous_tid, WA_ACTIVE);
     }
 
-    /* The frame and the background are drawn now, from inside ShowWindow (Q01CREAT). */
+    /*
+     * The frame and the background are drawn now, from inside ShowWindow
+     * (Q01CREAT); a window with no frame is not told again from its
+     * BeginPaint (Q43USER, setparent0).
+     */
     user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->frame_whole = false;
+    }
 
     window = user32_window(hwnd);
     if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
@@ -1143,7 +1194,8 @@ void user32_hide_quietly(const GuiCall *call, uint32_t hwnd)
  * A child tells its parent it was created or is going, and so does each
  * parent above it that is itself a child, until one asks not to
  * (WS_EX_NOPARENTNOTIFY) or the top-level window has been told
- * (PROVISIONAL until measured).
+ * (PROVISIONAL until measured). A window without WS_CHILD inside another
+ * tells nothing (Q43USER, end_m).
  */
 static void notify_parents_above(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
                                  uint32_t lparam)
@@ -1151,7 +1203,8 @@ static void notify_parents_above(const GuiCall *call, uint32_t hwnd, uint32_t wp
     GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *window = user32_window(hwnd);
 
-    while (window != NULL && is_child(window) && (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
+    while (window != NULL && is_child(window) && styled_child(window) &&
+           (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
         const GuiWindow *parent = gui_window_parent(windows, window);
 
         if (parent == NULL) {
@@ -1179,7 +1232,8 @@ static void notify_parents(const GuiCall *call, uint32_t hwnd, uint32_t event)
     }
     if (event != WM_CREATE) {
         notify_parents_above(call, hwnd, event | (window->id << 16), hwnd);
-    } else if (is_child(window) && (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
+    } else if (is_child(window) && styled_child(window) &&
+               (window->ex_style & WS_EX_NOPARENTNOTIFY) == 0) {
         user32_send(call, window->parent, WM_PARENTNOTIFY, event | (window->id << 16), hwnd, NULL);
     }
 }
@@ -2626,6 +2680,22 @@ static uint32_t changed_flags(uint32_t flags, bool moved, bool sized, bool raise
 static bool below_shown(const GuiWindow *window)
 {
     GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *parent = gui_window_parent(windows, window);
+
+    /* A window inside another goes past its siblings alone (Q43USER, setparentt). */
+    if (parent != NULL) {
+        for (uint32_t depth = 0;; depth++) {
+            const GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+
+            if (sibling == NULL || sibling == window) {
+                return false;
+            }
+            if (sibling->visible) {
+                return true;
+            }
+        }
+    }
+
     uint32_t depth = gui_window_depth(windows, window);
 
     for (uint32_t above = 0; above < depth; above++) {
@@ -2755,8 +2825,11 @@ static void ask_move(const GuiCall *call, Placement *placement)
         return;
     }
 
-    /* A child placed without SWP_NOACTIVATE is told, changed or not (Q19DRAW, swp_child). */
-    if (is_child(window) && (flags & SWP_NOACTIVATE) == 0) {
+    /*
+     * A child placed without SWP_NOACTIVATE is told, changed or not, and
+     * so is one on the desktop (Q19DRAW, swp_child; Q43USER, setparent0).
+     */
+    if (styled_child(window) && (flags & SWP_NOACTIVATE) == 0) {
         user32_send(call, hwnd, WM_CHILDACTIVATE, 0, 0, NULL);
         window = user32_window(hwnd);
         if (window == NULL) {
@@ -3299,8 +3372,14 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
         out->flags = flags;
     }
 
-    /* A window raised without SWP_NOACTIVATE is activated if it is not already. */
-    return !child && !bottom && (flags & (SWP_NOACTIVATE | SWP_NOZORDER)) == 0;
+    /*
+     * A window raised without SWP_NOACTIVATE is activated if it is not
+     * already, and so is a window without WS_CHILD inside another, moved
+     * without changing the order (Q43USER, setparentt: activated inside a
+     * placement of 0x05). A top-level window moved so is not (PROVISIONAL).
+     */
+    return !styled_child(window) && !bottom && (flags & SWP_NOACTIVATE) == 0 &&
+           ((flags & SWP_NOZORDER) == 0 || child);
 }
 
 /*
@@ -3370,6 +3449,65 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
     }
 
     place_all(call, placements, count, activate);
+}
+
+/*
+ * SetParent: the window is hidden, moved to its new family, placed where it
+ * was in its old parent's client but in the new one's, and shown again if it
+ * was shown (Q43USER: setparent, setparent0, setparentt). One that goes to
+ * the desktop gains WS_CLIPSIBLINGS (setparent0: 0x54000000). The answer is
+ * the old parent, the desktop for a top-level window. A window not of the
+ * caller's, a parent that is no window, or one that would make a cycle,
+ * answers NULL and changes nothing (PROVISIONAL).
+ */
+DWORD WINAPI u32_SetParent(DWORD hWndChild, DWORD hWndNewParent)
+{
+    GuiCall call;
+    DWORD old = 0;
+
+    gui_gateway_enter(&call, GuiOpSetParent);
+
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindow *window = user32_window(hWndChild);
+    bool to_desktop = hWndNewParent == 0 || hWndNewParent == USER32_DESKTOP_WINDOW;
+    const GuiWindow *parent = to_desktop ? NULL : user32_window(hWndNewParent);
+    bool cycle = false;
+
+    for (const GuiWindow *above = parent; window != NULL && above != NULL;
+         above = gui_window_parent(windows, above)) {
+        cycle = cycle || above == window;
+    }
+
+    if (window != NULL && window->owner_pid == call.context.pid && (to_desktop || parent != NULL) &&
+        !cycle) {
+        RECT where = as_placed(window, window->window);
+        bool was_visible = window->visible;
+        uint32_t parent_hwnd = to_desktop ? 0 : hWndNewParent;
+
+        old = window->parent != 0 ? window->parent : USER32_DESKTOP_WINDOW;
+        if (was_visible) {
+            hide(&call, hWndChild);
+        }
+
+        window = user32_window(hWndChild);
+        parent = user32_window(parent_hwnd);
+        if (window != NULL && (to_desktop || parent != NULL) &&
+            gui_window_set_parent(windows, window, parent)) {
+            if (to_desktop) {
+                window->style |= WS_CLIPSIBLINGS;
+            }
+            (void) user32_set_window_pos(&call, hWndChild, 0, where.left, where.top, 0, 0,
+                                         SWP_NOSIZE | SWP_NOZORDER);
+            window = user32_window(hWndChild);
+            if (window != NULL && was_visible && !window->visible) {
+                show(&call, hWndChild);
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return old;
 }
 
 BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx, LONG cy,

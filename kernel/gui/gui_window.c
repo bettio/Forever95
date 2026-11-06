@@ -139,6 +139,29 @@ GuiWindow *gui_window_create_child(GuiWindows *windows, uint32_t owner_pid, uint
     return window;
 }
 
+bool gui_window_set_parent(GuiWindows *windows, GuiWindow *window, const GuiWindow *parent)
+{
+    for (const GuiWindow *above = parent; above != NULL;
+         above = gui_window_parent(windows, above)) {
+        if (above == window) {
+            return false;
+        }
+    }
+
+    uint32_t slot = slot_of(windows, window);
+
+    unlink(windows, slot);
+    if (parent != NULL) {
+        window->parent = parent->hwnd;
+        link_child_on_top(windows, slot);
+    } else {
+        window->parent = 0;
+        link_on_top(windows, slot);
+    }
+
+    return true;
+}
+
 bool gui_window_scroll_rect(const GuiWindow *window, uint32_t bar, RECT *rect_out)
 {
     RECT client = window->client;

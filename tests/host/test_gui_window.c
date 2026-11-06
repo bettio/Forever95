@@ -588,6 +588,53 @@ static void test_box_sizes(void)
                 gui_window_box_sizes(&windows, frame) == frame);
 }
 
+/* SetParent's move between families (Q43USER: setparent, setparent0, setparentt). */
+static void test_set_parent(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *m = shown(PID_A, (RECT) {20, 20, 420, 320});
+    GuiWindow *p = shown(PID_A, (RECT) {440, 20, 620, 170});
+
+    m->client = (RECT) {24, 43, 416, 316};
+    p->client = (RECT) {444, 43, 616, 166};
+
+    GuiWindow *e = child_of(m, (RECT) {34, 263, 154, 287}, 0);
+    GuiWindow *c = child_of(m, (RECT) {224, 243, 284, 263}, 0);
+    GuiWindow *inner = child_of(c, (RECT) {230, 250, 240, 260}, 0);
+
+    host_expect("c moves under p", gui_window_set_parent(&windows, c, p));
+    host_expect("its parent is p, and it is p's top child",
+                gui_window_parent(&windows, c) == p && gui_window_child_at(&windows, p, 0) == c);
+    host_expect("m keeps only e", gui_window_child_at(&windows, m, 0) == e &&
+                                      gui_window_child_at(&windows, m, 1) == NULL);
+    host_expect("its own child comes with it", gui_window_root(&windows, inner) == p);
+    host_expect("nothing moved on the screen",
+                c->window.left == 224 && c->window.top == 243 && inner->window.left == 230);
+    host_expect("p's family paints after p",
+                gui_window_next_in_paint_order(&windows, p) == c &&
+                    gui_window_next_in_paint_order(&windows, c) == inner);
+
+    host_expect("c goes to the desktop", gui_window_set_parent(&windows, c, NULL));
+    host_expect("on top of every window", gui_window_at_depth(&windows, 0) == c &&
+                                              gui_window_parent(&windows, c) == NULL &&
+                                              gui_window_child_at(&windows, p, 0) == NULL);
+    host_expect("still with its child", gui_window_parent(&windows, inner) == c);
+
+    host_expect("p goes into m", gui_window_set_parent(&windows, p, m));
+    host_expect(
+        "as m's top child, out of the system's order",
+        gui_window_child_at(&windows, m, 0) == p && gui_window_child_at(&windows, m, 1) == e &&
+            gui_window_at_depth(&windows, 0) == c && gui_window_at_depth(&windows, 1) == m &&
+            gui_window_at_depth(&windows, 2) == NULL);
+
+    host_expect("m cannot go into p, its own child", !gui_window_set_parent(&windows, m, p));
+    host_expect("nor into itself", !gui_window_set_parent(&windows, m, m));
+    host_expect("and stays where it was", gui_window_parent(&windows, m) == NULL &&
+                                              gui_window_at_depth(&windows, 1) == m &&
+                                              gui_window_parent(&windows, p) == m);
+}
+
 void test_gui_window(void)
 {
     test_class_scope();
@@ -604,4 +651,5 @@ void test_gui_window(void)
     test_child_region();
     test_frame();
     test_box_sizes();
+    test_set_parent();
 }

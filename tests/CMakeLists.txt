@@ -6349,6 +6349,32 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # The USER32 calls Windows 95's COMCTL32 imports (Q43USER): key names and
+    # states, notices, SetParent three ways, TrackPopupMenu, DrawTextExA,
+    # GrayStringA, a message filter and AdjustWindowRectEx. The reference
+    # session had pressed keys before the probe ran: Ctrl and A were toggled,
+    # Shift and A pressed since GetAsyncKeyState last asked, and the left
+    # button's toggle and its async low bit depend on what clicked last. Its
+    # menu handle is Windows 95's own. The text DrawTextExA drew is Wine's
+    # System font in the committed tree.
+    set(q43user_skip "\\|env2?\\|" "\\|mouse\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q43user_skip "\\|ink\\|f=dtx\\|")
+    endif()
+    forever95_add_w95t_test(Q43USER
+        "68dc77b5b9b3c3ed1dafb157e198425ff92ca9e4dafc5a749490eff638b208ba"
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "0x00000338" "0x00002001"
+                "|ctrl=1|" "|ctrl=0|" "|a=1|" "|a=0|"
+                "|when=rest|ks_shift=0x00000000|as_shift=0x00000001|"
+                "|when=rest|ks_shift=0x00000000|as_shift=0x00000000|"
+                "|f=as_a|r=1" "|f=as_a|r=0"
+        MASK "\\|lbtn=(0|1)$" "|lbtn=X" "\\|lbtn=12[89]$" "|lbtn=Y"
+             "as_lbtn=0x0000800[01]" "as_lbtn=Z"
+        SKIP ${q43user_skip}
+        ALSO_CPU 486
+        TIMEOUT 60)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)

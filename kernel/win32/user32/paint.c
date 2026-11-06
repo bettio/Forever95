@@ -247,10 +247,26 @@ static RECT client_size(const GuiWindow *window)
     return client;
 }
 
+/*
+ * What of an area a window's parents let it show: each parent's client
+ * clips its children, so a child wholly outside its parent's has nothing to
+ * paint (Q43USER, setparent and setparentt: no WM_PAINT for a window placed
+ * past its new parent's edge).
+ */
+static RECT within_parents(GuiWindows *windows, const GuiWindow *window, RECT area)
+{
+    for (const GuiWindow *parent = gui_window_parent(windows, window); parent != NULL;
+         parent = gui_window_parent(windows, parent)) {
+        area = gui_rect_intersect(area, parent->client);
+    }
+
+    return area;
+}
+
 void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
 {
     GuiWindows *windows = &user32_desktop()->windows;
-    RECT part = gui_rect_intersect(area, window->client);
+    RECT part = gui_rect_intersect(within_parents(windows, window, area), window->client);
 
     /*
      * A window with no frame whose whole client is invalidated has the whole
@@ -285,8 +301,9 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
          * it was touched, by part otherwise (Q19DRAW, swp_top_noact).
          */
         RECT touched = gui_rect_intersect(area, child->window);
+        bool outside = gui_rect_is_empty(within_parents(windows, child, child->window));
 
-        if (child->visible && !gui_rect_is_empty(touched)) {
+        if (child->visible && !outside && !gui_rect_is_empty(touched)) {
             if (gui_rect_equal(touched, child->window)) {
                 child->frame_whole = true;
             } else {

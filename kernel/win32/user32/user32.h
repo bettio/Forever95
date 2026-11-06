@@ -254,7 +254,8 @@ extern "C" {
     X(UnhookWindowsHookEx)                                                                         \
     X(CallNextHookEx)                                                                              \
     X(CallMsgFilterA)                                                                              \
-    X(GrayStringA)
+    X(GrayStringA)                                                                                 \
+    X(SetParent)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -454,6 +455,7 @@ LONG WINAPI u32_CallNextHookEx(DWORD hhk, LONG nCode, DWORD wParam, LONG lParam)
 BOOL WINAPI u32_CallMsgFilterA(const MSG *lpMsg, LONG nCode);
 BOOL WINAPI u32_GrayStringA(DWORD hDC, DWORD hBrush, DWORD lpOutputFunc, DWORD lpData, LONG nCount,
                             LONG X, LONG Y, LONG nWidth, LONG nHeight);
+DWORD WINAPI u32_SetParent(DWORD hWndChild, DWORD hWndNewParent);
 BOOL WINAPI u32_DrawFocusRect(DWORD hDC, const RECT *lprc);
 LONG WINAPI u32_FrameRect(DWORD hDC, const RECT *lprc, DWORD hbr);
 BOOL WINAPI u32_InvertRect(DWORD hDC, const RECT *lprc);
