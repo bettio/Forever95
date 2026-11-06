@@ -7599,6 +7599,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     if(FOREVER95_WIN95_FONTS)
         set(gui_fonts_arguments "win95")
     endif()
+    # G1: the games' drawing calls, as Q53GAME saw Windows 95 answer them.
+    forever95_build_pe_fixture(
+        NAME app_gui_gamegdi
+        SOURCE app_gui_gamegdi.c
+        DEF kernel32_gamegdi.def
+        LIBRARIES user32_gamegdi.def gdi32_gamegdi.def
+        PROFILE minimal
+        OUT_VARIABLE gui_gamegdi_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.gamegdi
+        ALSO_CPU 486
+        APP "${gui_gamegdi_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.gamegdi"
+            "CHECK: thread_exited PASS"
+            "CHECK: gamegdi_information PASS"
+            "CHECK: gamegdi_origins PASS"
+            "CHECK: gamegdi_flash PASS"
+            "CHECK: gamegdi_dda PASS"
+            "CHECK: gamegdi_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     forever95_build_pe_fixture(
         NAME app_gui_fonts
         SOURCE app_gui_fonts.c

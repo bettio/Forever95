@@ -55,6 +55,19 @@ void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t
                    int32_t y1, GfxColor color, uint32_t mix);
 
 /**
+ * @brief How many pixels gfx_draw_line lights for a line: one a step along
+ *        its major axis, the end left out
+ */
+uint32_t gfx_line_length(int32_t x0, int32_t y0, int32_t x1, int32_t y1);
+
+/**
+ * @brief The pixel gfx_draw_line lights @p index steps from (x0, y0), going
+ *        towards (x1, y1), as LineDDA hands them out (Q53GAME linedda)
+ */
+void gfx_line_point(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t index, int32_t *x_out,
+                    int32_t *y_out);
+
+/**
  * @brief A line drawn with a pen @p width pixels wide, both ends included
  */
 void gfx_draw_wide_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0,

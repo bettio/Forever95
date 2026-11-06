@@ -128,7 +128,10 @@ extern "C" {
     X(ExcludeClipRect, 20)                                                                         \
     X(OffsetClipRgn, 12)                                                                           \
     X(PtVisible, 12)                                                                               \
-    X(RectVisible, 8)
+    X(RectVisible, 8)                                                                              \
+    X(CreateICA, 16)                                                                               \
+    X(GetDCOrgEx, 8)                                                                               \
+    X(LineDDA, 24)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

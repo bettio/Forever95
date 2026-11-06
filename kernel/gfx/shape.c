@@ -44,6 +44,43 @@ static void put_run(GfxSurface *surface, const GfxRect *clip, int32_t left, int3
     gfx_mix_rect(surface, clip, gfx_rect(left, y, right + 1, y + 1), color, mix);
 }
 
+uint32_t gfx_line_length(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    int32_t dx = abs_i32(x1 - x0);
+    int32_t dy = abs_i32(y1 - y0);
+
+    return (uint32_t) (dx >= dy ? dx : dy);
+}
+
+/*
+ * gfx_draw_line walks from the lower end of the major axis; a line drawn from
+ * the other end has the same pixels, met in the other order, and leaves out
+ * the lower end instead.
+ */
+void gfx_line_point(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t index, int32_t *x_out,
+                    int32_t *y_out)
+{
+    int32_t length = (int32_t) gfx_line_length(x0, y0, x1, y1);
+
+    if (abs_i32(x1 - x0) >= abs_i32(y1 - y0)) {
+        int32_t step = x0 < x1 ? (int32_t) index : length - (int32_t) index;
+        int32_t ax = x0 < x1 ? x0 : x1;
+        int32_t ay = x0 < x1 ? y0 : y1;
+        int32_t dy = x0 < x1 ? y1 - y0 : y0 - y1;
+
+        *x_out = ax + step;
+        *y_out = ay + round_ratio(dy * step, length);
+    } else {
+        int32_t step = y0 < y1 ? (int32_t) index : length - (int32_t) index;
+        int32_t ay = y0 < y1 ? y0 : y1;
+        int32_t ax = y0 < y1 ? x0 : x1;
+        int32_t dx = y0 < y1 ? x1 - x0 : x0 - x1;
+
+        *y_out = ay + step;
+        *x_out = ax + round_ratio(dx * step, length);
+    }
+}
+
 void gfx_draw_line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
                    int32_t y1, GfxColor color, uint32_t mix)
 {

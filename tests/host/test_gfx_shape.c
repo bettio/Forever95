@@ -455,6 +455,50 @@ static void test_xor_twice(void)
                                                      gfx_surface_read(&surface, 2, 9) != WHITE);
 }
 
+/*
+ * Q53GAME linedda (run 4; the probe's trace is not in REF): the points
+ * Windows 95's LineDDA handed out for each line, a hex digit of x then one of
+ * y per point, in the order given.
+ */
+typedef struct
+{
+    int32_t x0;
+    int32_t y0;
+    int32_t x1;
+    int32_t y1;
+    const char *points;
+} DdaLine;
+
+static void test_dda(void)
+{
+    static const DdaLine lines[] = {
+        {2, 6, 12, 6, "2636465666768696A6B6"},   {12, 6, 2, 6, "C6B6A696867666564636"},
+        {6, 2, 6, 12, "62636465666768696A6B"},   {6, 12, 6, 2, "6C6B6A69686766656463"},
+        {2, 2, 10, 10, "2233445566778899"},      {10, 10, 2, 2, "AA99887766554433"},
+        {2, 4, 13, 8, "2434455565768697A7B7C8"}, {13, 8, 2, 4, "D8C8B7A797867665554534"},
+        {4, 2, 8, 13, "42435455566768797A7B8C"}, {8, 13, 4, 2, "8D8C7B7A79686756555443"},
+        {2, 11, 12, 5, "2B3A4A5969788797A6B6"},  {7, 7, 7, 7, ""},
+    };
+
+    for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+        const DdaLine *line = &lines[i];
+        uint32_t length = gfx_line_length(line->x0, line->y0, line->x1, line->y1);
+        char got[64];
+
+        host_expect_u32("points", length, (uint32_t) strlen(line->points) / 2);
+        for (uint32_t index = 0; index < length; index++) {
+            int32_t x;
+            int32_t y;
+
+            gfx_line_point(line->x0, line->y0, line->x1, line->y1, index, &x, &y);
+            got[index * 2] = "0123456789ABCDEF"[x & 15];
+            got[index * 2 + 1] = "0123456789ABCDEF"[y & 15];
+        }
+        got[length * 2] = '\0';
+        host_expect_string("LineDDA's points", got, line->points);
+    }
+}
+
 void test_gfx_shape(void)
 {
     host_expect("the Q14GDI trace can be read", load_trace());
@@ -462,6 +506,7 @@ void test_gfx_shape(void)
         return;
     }
 
+    test_dda();
     test_figures();
     test_cross();
     test_large_ellipse();

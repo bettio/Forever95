@@ -1,0 +1,13 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateICA@16
+CreateCompatibleDC@4
+DeleteDC@4
+GetDeviceCaps@8
+GetObjectType@4
+Rectangle@20
+GetPixel@12
+SelectObject@8
+GetStockObject@4
+GetDCOrgEx@8
+LineDDA@24

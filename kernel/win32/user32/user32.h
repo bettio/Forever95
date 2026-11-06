@@ -235,7 +235,8 @@ extern "C" {
     X(DestroyCursor)                                                                               \
     X(DrawIcon)                                                                                    \
     X(DrawIconEx)                                                                                  \
-    X(GetCursor)
+    X(GetCursor)                                                                                   \
+    X(FlashWindow)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -323,6 +324,8 @@ BOOL WINAPI u32_DrawFrameControl(DWORD hdc, RECT *lprc, DWORD uType, DWORD uStat
 BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, LONG cx, LONG cy,
                              DWORD uFlags);
 BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable);
+
+BOOL WINAPI u32_FlashWindow(DWORD hWnd, BOOL bInvert);
 LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType);
 
 char *WINAPI u32_CharNextA(const char *lpsz);

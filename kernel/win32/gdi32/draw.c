@@ -8,6 +8,7 @@
 
 #include "gdi32_internal.h"
 #include "gui_gateway.h"
+#include "process.h"
 #include "shape.h"
 #include "user32_internal.h"
 
@@ -129,7 +130,8 @@ static BOOL draw_box(shape_kind_t kind, DWORD hdc, LONG left, LONG top, LONG rig
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
-    if (dc != NULL) {
+    /* An information context has nothing to draw on (Q53GAME icdraw). */
+    if (dc != NULL && !dc->information) {
         Shape shape = {kind,
                        gfx_rect(gui_dc_screen_x(dc, left), gui_dc_screen_y(dc, top),
                                 gui_dc_screen_x(dc, right), gui_dc_screen_y(dc, bottom)),
@@ -186,4 +188,42 @@ DWORD WINAPI g32_GetPixel(DWORD hdc, LONG nXPos, LONG nYPos)
     gui_gateway_leave(&call);
 
     return colour;
+}
+
+/*
+ * Each point LineTo would light, from the first end towards the second, the
+ * second left out, handed to the program's procedure with its data (Q53GAME
+ * linedda: every line the probe drew, in both directions). A line of no
+ * length has no point and answers FALSE; any other answers TRUE (Windows 95
+ * answered a large odd value, which is no more than TRUE).
+ */
+BOOL WINAPI g32_LineDDA(LONG nXStart, LONG nYStart, LONG nXEnd, LONG nYEnd, DWORD lpLineFunc,
+                        LONG lpData)
+{
+    GuiCall call;
+    uint32_t length = gfx_line_length(nXStart, nYStart, nXEnd, nYEnd);
+
+    if (length == 0) {
+        return FALSE;
+    }
+
+    gui_gateway_enter(&call, GuiOpLineDda);
+
+    for (uint32_t index = 0; index < length; index++) {
+        int32_t x;
+        int32_t y;
+        uint32_t ignored;
+
+        gfx_line_point(nXStart, nYStart, nXEnd, nYEnd, index, &x, &y);
+
+        uint32_t arguments[3] = {(uint32_t) x, (uint32_t) y, (uint32_t) lpData};
+
+        if (!gui_gateway_call_procedure(&call, lpLineFunc, arguments, 3, &ignored)) {
+            process_abort("LineDDA depth");
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return TRUE;
 }

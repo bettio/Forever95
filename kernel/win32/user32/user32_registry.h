@@ -246,7 +246,8 @@ extern "C" {
     X(DestroyCursor, 4)                                                                            \
     X(DrawIcon, 16)                                                                                \
     X(DrawIconEx, 36)                                                                              \
-    X(GetCursor, 0)
+    X(GetCursor, 0)                                                                                \
+    X(FlashWindow, 8)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

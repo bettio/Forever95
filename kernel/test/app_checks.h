@@ -932,6 +932,13 @@
 #define APP_GUI_UPDATE_SCROLL 0x0040
 #define APP_GUI_UPDATE_STACK_BALANCE 0x0080
 
+/* gui.gamegdi, one bit per check the games' drawing program makes (G1). */
+#define APP_GUI_GAMEGDI_INFORMATION 0x0001
+#define APP_GUI_GAMEGDI_ORIGINS 0x0002
+#define APP_GUI_GAMEGDI_FLASH 0x0004
+#define APP_GUI_GAMEGDI_DDA 0x0008
+#define APP_GUI_GAMEGDI_STACK_BALANCE 0x0010
+
 /*
  * The gui.fonts test (F2): fonts made, measured, mapped, drawn, aligned,
  * enumerated, deleted and stocked as Windows 95 does them (Q35FONT), with the

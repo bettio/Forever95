@@ -68,6 +68,11 @@ typedef struct GuiDc
      * pixels are its whole surface: origin 0, 0 and the clip its size.
      */
     bool memory;
+    /*
+     * An information context (CreateICA): the screen's to ask about, with
+     * nowhere to draw (Q53GAME icdraw).
+     */
+    bool information;
     uint32_t bitmap;
     uint32_t palette;
     /* SetStretchBltMode's; BLACKONWHITE to start with (Q34BMP stretch prev=1). */

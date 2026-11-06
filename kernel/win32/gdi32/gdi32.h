@@ -253,12 +253,23 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(ExcludeClipRect)                                                                             \
     X(OffsetClipRgn)                                                                               \
     X(PtVisible)                                                                                   \
-    X(RectVisible)
+    X(RectVisible)                                                                                 \
+    X(CreateICA)                                                                                   \
+    X(GetDCOrgEx)                                                                                  \
+    X(LineDDA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
 BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint);
 BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd);
+
+BOOL WINAPI g32_LineDDA(LONG nXStart, LONG nYStart, LONG nXEnd, LONG nYEnd, DWORD lpLineFunc,
+                        LONG lpData);
+
+DWORD WINAPI g32_CreateICA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,
+                           const void *lpdvmInit);
+
+BOOL WINAPI g32_GetDCOrgEx(DWORD hdc, POINT *lpPoint);
 BOOL WINAPI g32_Rectangle(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
                           LONG nBottomRect);
 BOOL WINAPI g32_Ellipse(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,

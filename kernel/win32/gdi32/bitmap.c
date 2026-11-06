@@ -817,12 +817,80 @@ DWORD WINAPI g32_CreateCompatibleDC(DWORD hdc)
     return made;
 }
 
-/* A memory DC goes, and its bitmap is selected nowhere any more; any other DC stays. */
+/*
+ * An information context of the display: a DC of the screen to ask about,
+ * GetDeviceCaps and GetObjectType answering as for the screen's, with
+ * nothing to draw on (Q53GAME ic, iccap, icdraw). Any driver name is the
+ * display's (PROVISIONAL: Q53GAME asked for "DISPLAY" only; asking for a
+ * printer was left out of the probe).
+ */
+DWORD WINAPI g32_CreateICA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,
+                           const void *lpdvmInit)
+{
+    GuiCall call;
+    DWORD made = 0;
+
+    (void) lpszDriver;
+    (void) lpszDevice;
+    (void) lpszOutput;
+    (void) lpdvmInit;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gui_dc_create_memory(&user32_desktop()->dcs, call.context.pid, call.context.tid);
+
+    if (dc != NULL) {
+        RECT nothing = {0, 0, 0, 0};
+
+        dc->memory = false;
+        dc->information = true;
+        dc->clip = nothing;
+        made = dc->hdc;
+    }
+
+    gui_gateway_leave(&call);
+
+    return made;
+}
+
+/*
+ * Where a DC's (0, 0) is on the screen: a window's corner or its client's,
+ * the screen's own 0, 0, and 0, 0 for a memory DC or an information context;
+ * the viewport origin plays no part (Q53GAME dcorg).
+ */
+BOOL WINAPI g32_GetDCOrgEx(DWORD hdc, POINT *lpPoint)
+{
+    GuiCall call;
+    BOOL answered = FALSE;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL) {
+        POINT origin = {0, 0};
+
+        if (!dc->memory && !dc->information) {
+            origin.x = dc->origin_x;
+            origin.y = dc->origin_y;
+        }
+        answered = process_copy_out(lpPoint, &origin, sizeof(origin)) ? TRUE : FALSE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answered;
+}
+
+/* A memory DC goes, and its bitmap is selected nowhere any more; so does an
+   information context; any other DC stays. */
 BOOL gdi32_delete_memory_dc(const GuiCall *call, DWORD hdc)
 {
     const GuiDc *dc = gdi32_own_dc(call, hdc);
 
-    return dc != NULL && dc->memory && gui_dc_free(&user32_desktop()->dcs, hdc) ? TRUE : FALSE;
+    return dc != NULL && (dc->memory || dc->information) && gui_dc_free(&user32_desktop()->dcs, hdc)
+               ? TRUE
+               : FALSE;
 }
 
 /* What a bitmap of @p width by @p height made for the screen or a DC is. */

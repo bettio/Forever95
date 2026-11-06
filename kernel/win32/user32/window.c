@@ -3358,6 +3358,38 @@ BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable)
     return was_disabled;
 }
 
+/* What FlashWindow answers when the caption was drawn active. */
+#define FLASH_FRAME_ON 64
+
+/*
+ * Q53GAME flash: inverting sends the window WM_NCACTIVATE for the look its
+ * caption does not have, and not inverting sends the one its activation
+ * calls for; the answer is 64 when the caption was drawn active before the
+ * call, else 0. No timer flashes it again.
+ */
+BOOL WINAPI u32_FlashWindow(DWORD hWnd, BOOL bInvert)
+{
+    GuiCall call;
+    BOOL was_on = FALSE;
+
+    gui_gateway_enter(&call, GuiOpSendMessage);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && window->owner_tid == call.context.tid) {
+        bool active = window->active;
+        bool wanted = bInvert ? !active : user32_desktop()->active == hWnd;
+        uint32_t ignored;
+
+        was_on = active ? FLASH_FRAME_ON : FALSE;
+        user32_send(&call, hWnd, WM_NCACTIVATE, wanted ? TRUE : FALSE, 0, &ignored);
+    }
+
+    gui_gateway_leave(&call);
+
+    return was_on;
+}
+
 void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
 {
     place_window_told(call, hwnd, placed, flags, NULL);
