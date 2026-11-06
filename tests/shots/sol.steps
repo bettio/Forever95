@@ -42,6 +42,18 @@ key esc
 key esc
 chord alt g
 key c
+# The selected back's frame, three pixels round it, follows the random back:
+# the gaps between the backs are left out, every pixel of the backs held.
+mask 76 131 79 270
+mask 112 131 121 270
+mask 154 131 163 270
+mask 196 131 205 270
+mask 238 131 247 270
+mask 280 131 289 270
+mask 322 131 325 270
+mask 76 131 325 134
+mask 76 196 325 205
+mask 76 267 325 270
 shot L06 61 102 334 309  40 40 633 81
 key esc
 chord alt g

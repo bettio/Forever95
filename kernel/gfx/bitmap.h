@@ -202,12 +202,17 @@ void gfx_stretch(const GfxStretch *stretch);
  * axis: @p count of them from @p first, the last of which a shrink keeps
  *
  * Columns are counted from the left: growing repeats pixel index * source /
- * destination, and shrinking gives each destination pixel the group that
- * falls on it (Q34BMP stretch). Rows are counted from the bottom, as a DIB
- * stores them: a row grown from 16 to 40 repeats source - 1 - (destination -
- * 1 - index) * source / destination (Q37ICON grow, where columns counted the
- * same way miss). Every ratio Q34BMP measured is whole, where both ways
- * agree; a shrink's rows by another ratio are PROVISIONAL.
+ * destination. Shrinking gives each destination pixel the source pixels
+ * whose middle falls on it, a middle just on a boundary going to the pixel
+ * before: source pixel s goes to ((2s + 1) * destination - 2) / (2 *
+ * source). At a whole ratio that is the group Q34BMP measured; at another it
+ * is what CARDS.DLL's card backs show, 71 by 96 shrunk to 33 by 62, every
+ * pixel of the twelve (run 4's shot L06). Rows are counted from the bottom,
+ * as a DIB stores them: a row grown from 16 to 40 repeats source - 1 -
+ * (destination - 1 - index) * source / destination (Q37ICON grow, where
+ * columns counted the same way miss). A shrink's rows come out alike from
+ * either end at the ratios measured, and are counted from the bottom as well
+ * (PROVISIONAL).
  *
  * @param rows Whether the axis is the vertical one
  */

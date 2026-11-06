@@ -242,27 +242,43 @@ void gfx_blt(const GfxBlt *blt)
     }
 }
 
+/*
+ * The first source pixel a shrink gives destination pixel @p index: the
+ * first s with (2s + 1) * destination - 2 >= 2 * index * source.
+ */
+static uint32_t shrink_first(uint32_t index, uint32_t destination, uint32_t source)
+{
+    if (index == 0) {
+        return 0;
+    }
+
+    uint32_t first =
+        (2U * index * source + 2U - destination + 2U * destination - 1U) / (2U * destination);
+
+    return first < source ? first : source;
+}
+
 void gfx_stretch_span(uint32_t index, uint32_t destination, uint32_t source, bool rows,
                       uint32_t *first, uint32_t *count)
 {
+    if (destination < source) {
+        uint32_t at = rows ? destination - 1U - index : index;
+        uint32_t from = shrink_first(at, destination, source);
+
+        *count = shrink_first(at + 1U, destination, source) - from;
+        *first = rows ? source - from - *count : from;
+        return;
+    }
+
+    *count = 1;
     if (rows) {
         uint32_t from_end = destination - 1U - index;
-        uint32_t last = source - 1U - from_end * source / destination;
 
-        *count = destination >= source
-                     ? 1U
-                     : (from_end + 1U) * source / destination - from_end * source / destination;
-        *first = last + 1U - *count;
+        *first = source - 1U - from_end * source / destination;
         return;
     }
 
     *first = index * source / destination;
-    if (destination >= source) {
-        *count = 1;
-        return;
-    }
-
-    *count = (index + 1U) * source / destination - *first;
 }
 
 static int32_t magnitude(int32_t value)

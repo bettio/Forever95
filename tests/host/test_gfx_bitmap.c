@@ -808,6 +808,46 @@ static void test_obm(void)
     }
 }
 
+/*
+ * CARDS.DLL's card backs, 71 by 96, shrunk to 33 by 62 in Solitaire's Select
+ * Card Back box with ANDSCANS: each destination pixel's first source column
+ * and row, as run 4's shot L06 shows them (every pixel of the twelve backs
+ * comes out of these groups).
+ */
+static void test_card_back_span(void)
+{
+    /* clang-format off */
+    static const uint32_t columns[33] = {
+        0, 2, 4, 6, 9, 11, 13, 15, 17, 19, 22, 24, 26, 28, 30, 32, 34,
+        37, 39, 41, 43, 45, 47, 50, 52, 54, 56, 58, 60, 62, 65, 67, 69,
+    };
+    static const uint32_t rows[62] = {
+        0, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31,
+        33, 34, 36, 37, 39, 40, 42, 43, 45, 46, 48, 50, 51, 53, 54, 56, 57, 59, 60, 62,
+        63, 65, 67, 68, 70, 71, 73, 74, 76, 77, 79, 81, 82, 84, 85, 87, 88, 90, 91, 93, 94,
+    };
+    /* clang-format on */
+    bool columns_match = true;
+    bool rows_match = true;
+    uint32_t covered = 0;
+    uint32_t first;
+    uint32_t count;
+
+    for (uint32_t index = 0; index < 33; index++) {
+        gfx_stretch_span(index, 33, 71, false, &first, &count);
+        columns_match = columns_match && first == columns[index] &&
+                        first + count == (index < 32 ? columns[index + 1] : 71U);
+    }
+    for (uint32_t index = 0; index < 62; index++) {
+        gfx_stretch_span(index, 62, 96, true, &first, &count);
+        rows_match = rows_match && first == rows[index] &&
+                     first + count == (index < 61 ? rows[index + 1] : 96U);
+        covered += count;
+    }
+    host_expect("a card back's columns shrink 71 to 33 as Windows 95's", columns_match);
+    host_expect("and its rows 96 to 62", rows_match && covered == 96);
+}
+
 void test_gfx_bitmap(void)
 {
     load_trace();
@@ -818,6 +858,7 @@ void test_gfx_bitmap(void)
     test_rops();
     test_mono();
     test_stretch();
+    test_card_back_span();
     test_patblt();
     test_getdib();
     test_dib_blits();
