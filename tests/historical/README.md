@@ -109,8 +109,8 @@ These are the W95T `D` fixtures. None of them links a C runtime.
   - An export table with ordinal base 1, no forwarders, and every export
     named.
 
-The tests run them with 512 MiB, so that `0x10000000` is memory, as it was on
-the machine that made the reference results.
+`0x10000000` is a virtual address in each program's own space, so the tests
+run them in 64 MiB like everything else.
 
 ### D01IMPL.EXE and D01LIB.DLL — `dll.vc2.implicit`
 
@@ -177,13 +177,11 @@ the machine that made the reference results.
   - `D13LIBB.DLL`: D13BTag, D13BCounter, D13BBase.
   - `KERNEL32.dll`: WriteFile, GetStdHandle, ExitProcess.
 - **Expected:** exit code 0 and
-  `W95T|D13RELO|PASS|base_a=0x10000000|base_b=...|moved=...|hdr_rebased=0|moved_hdr_base=0x10000000`.
-  - Windows 95 moved D13LIBB to `0x00410000`, the first free 64 KiB
-    boundary after the program. This kernel places a moved image highest
-    fit, so `base_b` and `moved` differ.
-  - Those two values are notes, not checks, and the test does not assert
-    them.
-  - Everything else is asserted, the unrewritten header included.
+  `W95T|D13RELO|PASS|base_a=0x10000000|base_b=0x00410000|moved=0x00410000|hdr_rebased=0|moved_hdr_base=0x10000000`,
+  byte for byte the line Windows 95 printed.
+  - D13LIBB moves to `0x00410000`, the lowest free 64 KiB boundary above
+    the program, as on Windows 95.
+  - The moved DLL's header keeps naming its preferred base.
 
 ### D02LOAD.EXE and D02LIB.DLL — `dll.vc2.explicit`
 
@@ -232,78 +230,80 @@ the machine that made the reference results.
 - **Expected:** `W95T|D06ATCH|PASS` and exit code 0, exactly as on Windows 95.
 - **Also checked by the kernel after the exit:** that the DLL is gone again.
 
-## The W95T console programs — `w95t.*`
+## The W95T programs — `w95t.*`
 
-Every console program of the W95T suite whose imports Forever95 provides has
-a test of its own, named after it in lower case: `w95t.p01exit` to
-`w95t.c11cpp`, 22 of them. They run through one generic suite, `w95t.run`,
-and nothing about them is written down twice.
+Every W95T program that Forever95 can run is a test of its own, named after
+it in lower case (`w95t.p01exit`, `w95t.u07bcmd`, `w95t.q22memo`, ...).
+The programs come in three kinds:
 
-- **The binary** is pinned by SHA-256 like the ones above.
+- **Console programs** (P, I, M, T and C): they check themselves and print
+  a verdict line. They run in both build trees.
+- **Window programs** (U and G): they run with `/auto`, given after `--` on
+  the module line (ADR-071), and close themselves. The G programs' frames
+  are pinned as well (`gui.gdi.*`). They run in the GUI tree.
+- **Probes** (Q): these print a trace of what Windows 95 did: messages in
+  order, answers, pixel strips. They check nothing themselves. Here they
+  are held to that trace line for line.
+
+All of them go through one generic suite, `w95t.run`, and
+`forever95_add_w95t_test` (`cmake/W95tTests.cmake`) builds each test from
+the reference record. Nothing about them is written down twice:
+
+- **The binary** is `REF/OSR2/BIN/<ID>.EXE`, pinned by SHA-256 like the ones
+  above, and so is any DLL a test brings with it.
 - **The exit status and the standard input file** come from
-  `w95tests/GUEST/LISTS/AUTO.LST`, which is the list the suite's own runner
-  used. Configure refuses a test whose status disagrees with
+  `w95tests/GUEST/LISTS/AUTO.LST`, the list the suite's own runner used.
+  Configure refuses a test whose status disagrees with
   `REF/OSR2/RESULTS/AUTO.TXT`.
 - **The output** is `REF/OSR2/RESULTS/AUTO/<ID>.TXT`, every line of it, in
-  full. The programs end their lines with CR LF and the records keep LF, so
-  each line is asserted with its CR, which is what pins where it ends.
+  order. The programs end their lines with CR LF and the records keep LF,
+  so each line is asserted with its CR.
 - **Standard input** is the data file converted to CR LF, as
-  `w95tests/HOST/SYNCIN.SH` converted it before the guest saw it. I02ECHO
-  counts the bytes it read, and reports 20 on Windows 95.
-- **The kernel checks** only what a program cannot see for itself: that it
+  `w95tests/HOST/SYNCIN.SH` converted it before the guest saw it.
+- **The kernel checks** what a program cannot see for itself: that it
   exited rather than being stopped, and that the boot objects are unchanged
-  afterwards. It also prints free memory before and after the run.
-
-| Test | Program | What it exercises |
-|---|---|---|
-| `w95t.p01exit` | P01EXIT | exit status 37, no output |
-| `w95t.p02write` | P02WRITE | `WriteFile` to standard output |
-| `w95t.p03data` | P03DATA | initialised data |
-| `w95t.p04bss` | P04BSS | zero-filled `.bss` |
-| `w95t.p05rdata` | P05RDATA | read-only data |
-| `w95t.p06stack` | P06STACK | stack frames |
-| `w95t.p07args` | P07ARGS | `GetCommandLineA` |
-| `w95t.p09modul` | P09MODUL | module handle and path |
-| `w95t.p10vers` | P10VERS | `GetVersion` |
-| `w95t.p13base` | P13BASE | image base and size |
-| `w95t.i01hello` | I01HELLO | a prompt, then a name read from standard input |
-| `w95t.i02echo` | I02ECHO | standard input echoed to its end |
-| `w95t.i03upper` | I03UPPER | standard input transformed |
-| `w95t.m01vall` | M01VALL | `VirtualAlloc` reserve with `PAGE_NOACCESS`, commit, release |
-| `w95t.m02vfree` | M02VFREE | decommit and release |
-| `w95t.m20work` | M20WORK | a 256 KiB allocation walked and hashed |
-| `w95t.c01ml` | C01ML | static CRT startup |
-| `w95t.c04argv` | C04ARGV | `argc` and `argv` |
-| `w95t.c06str` | C06STR | CRT string functions |
-| `w95t.c07heap` | C07HEAP | `malloc` and `realloc` |
-| `w95t.c09fmt` | C09FMT | `sprintf` with integers |
-| `w95t.c11cpp` | C11CPP | a C++ class: `new`, `delete`, virtual calls |
+  afterwards.
 
 ### Where the lines differ from Windows 95, and why
 
-Three programs print their command line or their own path. On Windows 95 the
-suite ran them as `C:\W95T\OUT\BIN\<ID>.EXE`, P07ARGS with `ALPHA BETA` and
-C04ARGV with `one two three`. Here every program is `C:\APP.EXE` and is given
-no arguments. Each still passes its own checks, and its test asserts what it
-prints here:
+Some lines depend on the machine, not on what the program did. Examples
+are the reference machine's screen depth, what else it had open, handle
+values, and timings. Some others depend on something Forever95 deliberately
+does differently. For those lines, a test may replace text in the reference
+(`REPLACE`), leave lines out (`SKIP`), mask a field on both sides (`MASK`),
+compare a probe's messages without their indexes (`UNINDEX`), read a key's
+toggle bit the other way (`TOGGLED`), stop the verdict line at a value
+(`UNTIL`), or give its lines outright (`LINES`). Each of these carries a
+comment in `tests/CMakeLists.txt` that says why. Every other line is Windows
+95's, byte for byte.
 
-- P07ARGS: `W95T|P07ARGS|PASS|args=1|length=10|cmd=C:\APP.EXE`
-- P09MODUL: `W95T|P09MODUL|PASS|path=C:\APP.EXE|base=0x00400000`
-- C04ARGV: `arg 0 = C:\APP.EXE`, then `W95T|C04ARGV|PASS|argc=1`
+Two cases that are policy rather than the machine:
 
-M01VALL prints the base its reservation got, `0x00650000` on Windows 95.
-Where a reservation goes is placement policy, like where D13's moved DLL
-goes, so only the line up to `base=0x` is asserted.
-
-Every other line is Windows 95's, byte for byte.
+- A program that prints its own path says `C:\APP.EXE` here, not
+  `C:\W95T\OUT\BIN\<ID>.EXE`. P07ARGS, P09MODUL and C04ARGV give their
+  lines for that reason. They are run with the arguments they had on
+  Windows 95.
+- M01VALL prints the base its reservation got. Where a reservation goes is
+  placement policy, so only the line up to `base=0x` is asserted.
 
 ### What is not here yet
 
-The rest of the W95T console programs import something Forever95 does not
-provide yet: `SetLastError` (P12LERR), `FreeEnvironmentStringsA` (P08ENV),
-`GetSystemInfo` (P11INFO), `VirtualProtect` and `VirtualQuery` (M03VPROT,
-M04VQRY), the heap and `Global`/`Local` families (M05HEAP, M07GLOB, M08LOCL),
-`GlobalMemoryStatus` (M09MEMST), threads (T01THRD), the multithreaded CRT's
-TLS and critical sections (C02MT), `MultiByteToWideChar` and
-`SetEnvironmentVariableA` (C05ENV), and MSVCRT20.DLL (C03MD). Each gets its
-test when what it needs exists.
+The suite's other programs wait for something Forever95 does not have yet,
+or are captures rather than tests:
+
+- C03MD needs MSVCRT20.DLL.
+- Q08SCOPE, Q09EXPOS, Q17BAD and Q54PROC start child processes with
+  `CreateProcessA`. Q09EXPOS's measurements are held anyway, by
+  `gui.uncover`.
+- Q40MDI and Q41MDIB need MDI. Q42SYS and Q43USER, and the COMCTL32 probes
+  Q48CCA to Q51CCD, need the calls the next groups add. So do the
+  applications NPAD2 and GALLERY.
+- The file, console and registry probes (Q55FILE, Q56DIR, Q57CON, Q58REG)
+  wait for a file system, a console and a registry. Q56DIR's trace already
+  holds `host.file_path`.
+- The probes that measured details for rules already built (Q44PLACE,
+  Q45PIX, Q46PROV, Q47ANSW, Q53GAME, Q60PROV, Q61OBM) are read as data,
+  not run as tests.
+- The screenshot programs (SHOTSU and the SHOTS modes) capture Windows 95's
+  screen. Their pictures stay local, and the `shots.*` tests in the Windows
+  95 assets build compare against them.

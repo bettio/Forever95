@@ -14,8 +14,10 @@ Then, for the on-screen window and drawing tests, double-click:
 Follow the instruction boxes: usually just close each window; for the button
 tests click the button first; for the message-box test click a button.
 
-When everything has finished, shut Windows 95 down from the Start menu before
-the disk image is copied back.
+When everything has finished, shut Windows 95 down (File, Exit Windows in
+Program Manager, or the Start menu) before the disk image is copied back.
+RUNVIS.BAT is only needed for the on-screen tests; the probes run in
+MAKEALL.BAT.
 
 Individual steps, if you prefer them:
 

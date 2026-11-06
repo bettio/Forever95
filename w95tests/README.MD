@@ -35,10 +35,19 @@ binaries and results come back here.
    Without those files, the three modes report the missing program and pass
    with nothing captured.
 
-2. **In Windows 95**, double-click `C:\MAKEALL.BAT` (build + automatic tests),
-   then `C:\W95T\RUNVIS.BAT` (the on-screen window and drawing tests). Shut down
-   from the Start menu. With Program Manager as the shell (`HOST/SHELL.SH`), start
-   it with File, Run and shut down with File, Exit Windows.
+2. **In Windows 95**, run `C:\MAKEALL.BAT` (build, automatic tests and probes).
+   `C:\W95T\RUNVIS.BAT` (the on-screen window and drawing tests, which need a
+   person) is only needed when those changed. The reference guest uses Program
+   Manager as its shell (`HOST/SHELL.SH`), so start it with File, Run and shut
+   down with File, Exit Windows. With Explorer, use the Start menu.
+
+   The probes' traces depend on the machine, so every run is made the same way:
+   - QEMU with `-vga cirrus` and Windows 95's Cirrus driver in True Color;
+     without it Windows 95 falls back to 16 colours;
+   - Caps Lock off before MAKEALL starts;
+   - Program Manager minimized;
+   - the host's pointer kept out of the guest's window until `TSTRUN TOTAL`,
+     because the probes move the mouse themselves.
 
 3. **Read the results back out** into a directory of their own:
 
@@ -70,10 +79,17 @@ binaries and results come back here.
   programs that are applications rather than probes: NPAD2, GALLERY, SHOTSU and
   SHOTS.
 - `ROOT/MAKEALL.BAT` becomes `C:\MAKEALL.BAT`, the one-click entry point.
-- `HOST/` holds the host scripts: `CHECK.PY`, `SYNCIN.SH`, `SYNCOUT.SH`.
+- `HOST/` holds the host scripts: `CHECK.PY` (vets every file and compiles every
+  source against the guest's headers), `SYNCIN.SH` and `SYNCOUT.SH` (in and out
+  of the image), `MKART.PY` (draws the probes' own bitmaps, icons and cursors,
+  so no Windows 95 picture is ever needed) and `SHELL.SH` (makes Program
+  Manager or Explorer the guest's shell).
 - `CATALOG.TSV` is the machine-readable index of every fixture.
-- `REF/OSR2/` (created on the way back) holds the built binaries, logs and
-  results captured from the reference machine.
+- `REF/OSR2/` holds the built binaries, logs and results captured from the
+  reference machine, but not the 14 programs that have Visual C++'s C runtime
+  inside; `REF/OSR2/META/README.md` says what each guest run measured.
+  Forever95's `w95t.*` tests run these binaries and hold them to these results
+  (`tests/historical/README.md`).
 
 ## Result protocol
 
@@ -88,9 +104,8 @@ W95T|<ID>|FAIL|check=<n>|reason=<label>|...
 `DOC/TESTFMT.MD` has the full format; `DOC/ADDTEST.MD` explains how to add one
 test without working out the build first.
 
-## What this first round deliberately leaves out
+## What the suite leaves out
 
-Malformed-PE fixtures and the `PEPATCH` generator, the QMP screenshot helper,
-the generated `API-COV.TSV`, and the registry/network phases. They are additive
-and do not change anything here. See the Forever95 knowledge base for the
-milestone mapping.
+Malformed-PE fixtures (the kernel's own `pe.*` tests build those on the host),
+networking, and DOS programs. Programs that need something only a guest run
+can show are written as probes and wait for the next batched guest run.
