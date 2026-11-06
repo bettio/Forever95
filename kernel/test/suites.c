@@ -234,6 +234,7 @@
 #define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
 #define GUI_CLICK_SUITE "gui.click"
 #define GUI_MOUSE_EVENT_SUITE "gui.mouse_event"
+#define GUI_KEYBOARD_SUITE "gui.keyboard"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -6587,6 +6588,19 @@ static const StatusCheck gui_mouse_checks[] = {
 
 #define GUI_MOUSE_CHECKS_LEN (sizeof(gui_mouse_checks) / sizeof(gui_mouse_checks[0]))
 
+static const StatusCheck gui_keyboard_checks[] = {
+    {"gui_keyboard_held", APP_GUI_KEYBOARD_HELD},
+    {"gui_keyboard_released", APP_GUI_KEYBOARD_RELEASED},
+    {"gui_keyboard_set", APP_GUI_KEYBOARD_SET},
+    {"gui_keyboard_layout", APP_GUI_KEYBOARD_LAYOUT},
+    {"gui_keyboard_map", APP_GUI_KEYBOARD_MAP},
+    {"gui_keyboard_names", APP_GUI_KEYBOARD_NAMES},
+    {"gui_keyboard_unwritable", APP_GUI_KEYBOARD_UNWRITABLE},
+    {"gui_keyboard_stack_balance", APP_GUI_KEYBOARD_STACK_BALANCE},
+};
+
+#define GUI_KEYBOARD_CHECKS_LEN (sizeof(gui_keyboard_checks) / sizeof(gui_keyboard_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -7990,6 +8004,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_frame_checks(context, GUI_ABOUT_BOX_SCENE, true);
     } else if (strcmp(name, GUI_MOUSE_EVENT_SUITE) == 0) {
         run_gui_status_checks(context, gui_mouse_checks, GUI_MOUSE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_KEYBOARD_SUITE) == 0) {
+        run_gui_status_checks(context, gui_keyboard_checks, GUI_KEYBOARD_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
         run_gui_click_activate_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {

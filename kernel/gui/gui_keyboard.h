@@ -40,6 +40,26 @@ extern "C" {
 #define GUI_KEY_PREVIOUS (1U << 30)
 #define GUI_KEY_TRANSITION (1U << 31)
 
+/* What GetKeyboardType answers for the type, its subtype and the function keys (Q43USER). */
+#define GUI_KEYBOARD_TYPE 4U
+#define GUI_KEYBOARD_SUBTYPE 0U
+#define GUI_KEYBOARD_FUNCTION_KEYS 12U
+
+/* The US layout, as GetKeyboardLayout and GetKeyboardLayoutNameA name it (Q43USER). */
+#define GUI_KEYBOARD_LAYOUT 0x04090409U
+#define GUI_KEYBOARD_LAYOUT_NAME "00000409"
+
+/* MapVirtualKeyA's three ways; a fourth, and anything past it, answers 0 (Q43USER). */
+#define GUI_KEYBOARD_VK_TO_SCAN 0U
+#define GUI_KEYBOARD_SCAN_TO_VK 1U
+#define GUI_KEYBOARD_VK_TO_CHAR 2U
+
+/* The bit of a key message's lParam that asks GetKeyNameTextA not to tell left from right. */
+#define GUI_KEY_DONT_CARE (1U << 25)
+
+/* Room for the longest key name, "Right Windows", and its terminator. */
+#define GUI_KEY_NAME_SIZE 16U
+
 /*
  * The keyboard as it is now, as the devices report it: what the router
  * decides each message from. A program reads another state, the one
@@ -47,7 +67,10 @@ extern "C" {
  */
 typedef struct GuiKeyboard
 {
+    /* The mouse's buttons are here too, by their virtual keys, as GetAsyncKeyState reads them. */
     uint8_t state[GUI_KEY_COUNT];
+    /* One bit a key: pressed since GetAsyncKeyState last asked about it. */
+    uint8_t pressed[GUI_KEY_COUNT / 8U];
     /* Alt went down and no other key has since; its release is a system key. */
     bool alt_alone;
 } GuiKeyboard;
@@ -118,6 +141,44 @@ bool gui_keyboard_char(const uint8_t *state, uint32_t vk, uint32_t *char_out);
  * @brief Whether a message is one of the four a key makes
  */
 bool gui_keyboard_is_key_message(uint32_t message);
+
+/**
+ * @brief Follow a mouse button, by its virtual key, as the devices report it
+ *
+ * Pressing it is remembered for GetAsyncKeyState, as a key's press is.
+ */
+void gui_keyboard_button(GuiKeyboard *keyboard, uint32_t vk, bool down);
+
+/**
+ * @brief GetAsyncKeyState's answer, as a SHORT
+ *
+ * The top bit while the key is down now, the low bit when it was pressed
+ * since the last time this was asked about it, which asking forgets
+ * (Q43USER, shift: 0x8001 and then 0x8000 with Shift held).
+ */
+uint32_t gui_keyboard_async(GuiKeyboard *keyboard, uint32_t vk);
+
+/**
+ * @brief MapVirtualKeyA's answer on a US layout, or 0 for none
+ *
+ * A virtual key maps to the scan code of the key that gives it without
+ * the extended prefix, so the keypad's '/' has none, and to the character
+ * it makes unshifted, a letter's capital, where the keypad's digits make
+ * none (Q43USER). A scan code maps to the virtual key its key gives with Num
+ * Lock off.
+ */
+uint32_t gui_keyboard_map(uint32_t code, uint32_t mode);
+
+/**
+ * @brief A key's name, from a key message's lParam, as GetKeyNameTextA gives it
+ *
+ * The name is Windows 95's for the key's scan code, extended or not, or
+ * else the character the key makes. At most @p size characters are written,
+ * the terminator only when it fits (Q43USER, kn_short: 1 for a size of 1).
+ *
+ * @return the number of characters written, 0 for a key without a name
+ */
+uint32_t gui_keyboard_key_name(uint32_t lparam, char *out, uint32_t size);
 
 #ifdef __cplusplus
 }

@@ -6,9 +6,15 @@
 
 #include "host_test.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "gui_keyboard.h"
+
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q43USER.TXT"
 
 /* HID usages and set 1 codes of the keys the tests press. */
 #define USAGE_A 0x04U
@@ -246,6 +252,216 @@ static void test_num_lock(void)
                 gui_keyboard_vk(USAGE_ENTER, false) == gui_keyboard_vk(USAGE_KEYPAD_ENTER, false));
 }
 
+static void test_async(void)
+{
+    GuiKeyboard keyboard;
+    GuiKeyStroke out;
+
+    gui_keyboard_init(&keyboard);
+    host_expect_u32("a key never pressed is up and not pressed",
+                    gui_keyboard_async(&keyboard, VK_SHIFT), 0);
+    out = stroke(&keyboard, USAGE_LEFT_SHIFT, 0x2A, true);
+    host_expect_u32("held and pressed since", gui_keyboard_async(&keyboard, VK_SHIFT), 0x8001);
+    host_expect_u32("asking again forgets the press", gui_keyboard_async(&keyboard, VK_SHIFT),
+                    0x8000);
+    out = stroke(&keyboard, USAGE_LEFT_SHIFT, 0x2A, false);
+    host_expect_u32("let go, nothing", gui_keyboard_async(&keyboard, VK_SHIFT), 0);
+    out = stroke(&keyboard, USAGE_A, 0x1E, true);
+    out = stroke(&keyboard, USAGE_A, 0x1E, false);
+    host_expect_u32("a press already let go still answers its low bit",
+                    gui_keyboard_async(&keyboard, 'A'), 1);
+    host_expect_u32("once", gui_keyboard_async(&keyboard, 'A'), 0);
+    host_expect("the keys are apart: Shift was not pressed again",
+                gui_keyboard_async(&keyboard, VK_SHIFT) == 0);
+
+    gui_keyboard_button(&keyboard, VK_LBUTTON, true);
+    gui_keyboard_button(&keyboard, VK_LBUTTON, true);
+    host_expect_u32("a button is a key", gui_keyboard_async(&keyboard, VK_LBUTTON), 0x8001);
+    host_expect_u32("held, a button counts its press once",
+                    gui_keyboard_async(&keyboard, VK_LBUTTON), 0x8000);
+    gui_keyboard_button(&keyboard, VK_LBUTTON, false);
+    host_expect_u32("and is let go", gui_keyboard_async(&keyboard, VK_LBUTTON), 0);
+    host_expect("a button does not toggle the state the router reads",
+                keyboard.state[VK_LBUTTON] == 0);
+    host_expect_u32("past the keys, nothing", gui_keyboard_async(&keyboard, GUI_KEY_COUNT), 0);
+    (void) out;
+}
+
+/* Q43USER's key table: each line's name, scan code, extended bit and "don't care" bit. */
+typedef struct TraceKey
+{
+    const char *name;
+    uint32_t scan;
+    uint32_t extended;
+    uint32_t dont_care;
+} TraceKey;
+
+/* clang-format off */
+static const TraceKey trace_keys[] = {
+    {"a", 0x1E, 0, 0}, {"one", 0x02, 0, 0}, {"f1", 0x3B, 0, 0}, {"enter", 0x1C, 0, 0},
+    {"esc", 0x01, 0, 0}, {"space", 0x39, 0, 0}, {"tab", 0x0F, 0, 0}, {"back", 0x0E, 0, 0},
+    {"lshift", 0x2A, 0, 0}, {"rshift", 0x36, 0, 0}, {"ctrl", 0x1D, 0, 0},
+    {"rctrl", 0x1D, 1, 0}, {"alt", 0x38, 0, 0}, {"ralt", 0x38, 1, 0}, {"left", 0x4B, 1, 0},
+    {"num4", 0x4B, 0, 0}, {"ins", 0x52, 1, 0}, {"del", 0x53, 1, 0}, {"home", 0x47, 1, 0},
+    {"numlock", 0x45, 0, 0}, {"numdiv", 0x35, 1, 0}, {"numenter", 0x1C, 1, 0},
+    {"rshiftdc", 0x36, 0, 1}, {"caps", 0x3A, 0, 0}, {"minus", 0x0C, 0, 0},
+    {"none", 0x7F, 0, 0},
+};
+/* clang-format on */
+
+static const TraceKey *trace_key(const char *name)
+{
+    for (size_t index = 0; index < sizeof(trace_keys) / sizeof(trace_keys[0]); index++) {
+        if (strcmp(trace_keys[index].name, name) == 0) {
+            return &trace_keys[index];
+        }
+    }
+
+    return NULL;
+}
+
+static uint32_t trace_lparam(const TraceKey *key)
+{
+    return (key->scan << GUI_KEY_SCAN_SHIFT) | (key->extended << 24) | (key->dont_care << 25);
+}
+
+/* What one "kn" line says, replayed. */
+static void replay_name(const char *line, uint32_t *replayed)
+{
+    char name[32];
+    char text[32];
+    int answer;
+
+    if (sscanf(line, "Q43USER|kn|f=%31[^|]|r=%d|t=%31[^\r\n]", name, &answer, text) != 3) {
+        return;
+    }
+
+    const TraceKey *key = trace_key(name);
+    char got[GUI_KEY_NAME_SIZE];
+    char label[96];
+
+    host_expect("each traced key is in the table", key != NULL);
+    if (key == NULL) {
+        return;
+    }
+
+    memset(got, 0x55, sizeof(got));
+    uint32_t written = gui_keyboard_key_name(trace_lparam(key), got, sizeof(got));
+
+    snprintf(label, sizeof(label), "%s's name is %s", name, text);
+    host_expect_u32(label, written, (uint32_t) answer);
+    host_expect_string(label, written == 0 ? "-" : got, text);
+    (*replayed)++;
+}
+
+static void replay_map(const char *line, uint32_t *replayed)
+{
+    unsigned code;
+    unsigned first;
+    unsigned second;
+    char label[96];
+
+    if (sscanf(line, "Q43USER|vk|vk=0x%x|m0=0x%x|m2=0x%x", &code, &first, &second) == 3) {
+        snprintf(label, sizeof(label), "virtual key 0x%02X's scan code", code);
+        host_expect_u32(label, gui_keyboard_map(code, GUI_KEYBOARD_VK_TO_SCAN), first);
+        snprintf(label, sizeof(label), "virtual key 0x%02X's character", code);
+        host_expect_u32(label, gui_keyboard_map(code, GUI_KEYBOARD_VK_TO_CHAR), second);
+        (*replayed)++;
+    } else if (sscanf(line, "Q43USER|sc|scan=0x%x|m1=0x%x|m3=0x%x", &code, &first, &second) == 3) {
+        snprintf(label, sizeof(label), "scan code 0x%02X's virtual key", code);
+        host_expect_u32(label, gui_keyboard_map(code, GUI_KEYBOARD_SCAN_TO_VK), first);
+        snprintf(label, sizeof(label), "scan code 0x%02X in the fourth way", code);
+        host_expect_u32(label, gui_keyboard_map(code, 3), second);
+        (*replayed)++;
+    }
+}
+
+static void replay_layout(const char *line, uint32_t *replayed)
+{
+    unsigned layout;
+    char name[16];
+    int type;
+    int subtype;
+    int keys;
+
+    if (sscanf(line, "Q43USER|layout|hkl=0x%x|name=%15[^|]|type=%d|sub=%d|fkeys=%d", &layout, name,
+               &type, &subtype, &keys) != 5) {
+        return;
+    }
+
+    host_expect_u32("the layout", GUI_KEYBOARD_LAYOUT, layout);
+    host_expect_string("its name", GUI_KEYBOARD_LAYOUT_NAME, name);
+    host_expect_u32("the keyboard's type", GUI_KEYBOARD_TYPE, (uint32_t) type);
+    host_expect_u32("its subtype", GUI_KEYBOARD_SUBTYPE, (uint32_t) subtype);
+    host_expect_u32("its function keys", GUI_KEYBOARD_FUNCTION_KEYS, (uint32_t) keys);
+    (*replayed)++;
+}
+
+/* Q43USER's key names, codes and layout, line by line. */
+static void test_from_trace(void)
+{
+    FILE *file = fopen(TRACE_PATH, "rb");
+    char line[256];
+    uint32_t names = 0;
+    uint32_t maps = 0;
+    uint32_t layouts = 0;
+
+    host_expect("Q43USER's trace opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        replay_name(line, &names);
+        replay_map(line, &maps);
+        replay_layout(line, &layouts);
+        if (strncmp(line, "Q43USER|ans|f=kn_short|r=", 25) == 0) {
+            char tiny[3] = {'x', 'x', 'x'};
+            uint32_t written = gui_keyboard_key_name(0x1EU << GUI_KEY_SCAN_SHIFT, tiny, 1);
+
+            host_expect_u32("a size of 1 takes one character", written,
+                            (uint32_t) strtoul(line + 25, NULL, 10));
+            host_expect("and no terminator past it", tiny[0] == 'A' && tiny[1] == 'x');
+        }
+    }
+    fclose(file);
+
+    host_expect_u32("every traced name was replayed", names, 26);
+    host_expect_u32("every traced code was replayed", maps, 19);
+    host_expect_u32("the layout line was replayed", layouts, 1);
+}
+
+static void test_names(void)
+{
+    char name[GUI_KEY_NAME_SIZE];
+
+    host_expect_u32(
+        "the longest name fits",
+        gui_keyboard_key_name((0x5CU << GUI_KEY_SCAN_SHIFT) | GUI_KEY_EXTENDED, name, sizeof(name)),
+        13);
+    host_expect_string("as Windows 95 names it", name, "Right Windows");
+    host_expect_u32("a key named by its character: ';'",
+                    gui_keyboard_key_name(0x27U << GUI_KEY_SCAN_SHIFT, name, sizeof(name)), 1);
+    host_expect_string("is ';'", name, ";");
+    host_expect_u32(
+        "an extended key with no name has none",
+        gui_keyboard_key_name((0x1EU << GUI_KEY_SCAN_SHIFT) | GUI_KEY_EXTENDED, name, sizeof(name)),
+        0);
+    host_expect_string("and its buffer is emptied", name, "");
+    host_expect_u32("a size of 0 writes nothing",
+                    gui_keyboard_key_name(0x01U << GUI_KEY_SCAN_SHIFT, name, 0), 0);
+    host_expect_u32(
+        "Num Lock is the extended 0x45",
+        gui_keyboard_key_name((0x45U << GUI_KEY_SCAN_SHIFT) | GUI_KEY_EXTENDED, name, sizeof(name)),
+        8);
+    host_expect_u32("the keypad's '.' has no character",
+                    gui_keyboard_map(VK_DECIMAL, GUI_KEYBOARD_VK_TO_CHAR), 0);
+    host_expect_u32("but a scan code", gui_keyboard_map(VK_DECIMAL, GUI_KEYBOARD_VK_TO_SCAN), 0x53);
+    host_expect_u32("no virtual key has no scan code", gui_keyboard_map(0, 0), 0);
+    host_expect_u32("past the table, no virtual key", gui_keyboard_map(0x59, 1), 0);
+    host_expect_u32("a fifth way answers nothing", gui_keyboard_map('A', 4), 0);
+}
+
 void test_gui_keyboard(void)
 {
     test_vk();
@@ -255,4 +471,7 @@ void test_gui_keyboard(void)
     test_retrieve();
     test_chars();
     test_num_lock();
+    test_async();
+    test_from_trace();
+    test_names();
 }

@@ -130,6 +130,16 @@ static uint32_t modifier_keys(void)
     return bits;
 }
 
+/* The buttons as GetAsyncKeyState reads them, beside the keys. */
+static void follow_buttons(User32Desktop *state)
+{
+    uint32_t keys = state->pointer.keys;
+
+    gui_keyboard_button(&state->keyboard, VK_LBUTTON, (keys & MK_LBUTTON) != 0);
+    gui_keyboard_button(&state->keyboard, VK_RBUTTON, (keys & MK_RBUTTON) != 0);
+    gui_keyboard_button(&state->keyboard, VK_MBUTTON, (keys & MK_MBUTTON) != 0);
+}
+
 /* A key's message is decided as it happens, from the keyboard as it is then. */
 static void route_key(const InputEvent *event)
 {
@@ -168,6 +178,7 @@ void user32_route_input(void)
         gui_pointer_change_t change = gui_pointer_apply(&state->pointer, &event, screen);
         uint32_t message = gui_pointer_message(change, state->pointer.button);
 
+        follow_buttons(state);
         user32_move_cursor();
         if (message == 0) {
             continue;

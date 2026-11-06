@@ -1,0 +1,21 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+ShowWindow@8
+GetMessageA@16
+DispatchMessageA@4
+DefWindowProcA@16
+SetTimer@16
+KillTimer@8
+keybd_event@16
+GetKeyState@4
+GetKeyboardState@4
+SetKeyboardState@4
+GetAsyncKeyState@4
+GetKeyboardLayout@4
+GetKeyboardLayoutNameA@4
+GetKeyboardType@4
+MapVirtualKeyA@8
+GetKeyNameTextA@12

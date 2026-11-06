@@ -390,6 +390,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/defproc.c
         kernel/win32/user32/gui_gateway.c
         kernel/win32/user32/input.c
+        kernel/win32/user32/keyboard.c
         kernel/win32/user32/track.c
         kernel/win32/user32/edit.c
         kernel/win32/user32/dialog.c

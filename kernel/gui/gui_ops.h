@@ -101,7 +101,8 @@ typedef enum
     X(GuiOpRedrawWindow, GuiClassSyncMutation | GuiClassClientCallback)                            \
     X(GuiOpScrollWindow, GuiClassSyncMutation | GuiClassClientCallback)                            \
     X(GuiOpDeferWindowPos, GuiClassSyncMutation)                                                   \
-    X(GuiOpLineDda, GuiClassSyncQuery | GuiClassClientCallback)
+    X(GuiOpLineDda, GuiClassSyncQuery | GuiClassClientCallback)                                    \
+    X(GuiOpKeyboardState, GuiClassSyncQuery | GuiClassSyncMutation)
 
 #define GUI_OP_ENUM(op, classes) op,
 

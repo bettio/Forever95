@@ -8333,6 +8333,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The keyboard calls COMCTL32 needs, with Q43USER's answers: Shift held and
+    # let go, the state set and put back, the layout, the codes and the names.
+    forever95_build_pe_fixture(
+        NAME app_gui_keyboard
+        SOURCE app_gui_keyboard.c
+        DEF kernel32_gui_keyboard.def
+        LIBRARIES user32_keyboard.def
+        PROFILE minimal
+        OUT_VARIABLE gui_keyboard_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.keyboard
+        ALSO_CPU 486
+        APP "${gui_keyboard_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.keyboard"
+            "CHECK: gui_keyboard_held PASS"
+            "CHECK: gui_keyboard_released PASS"
+            "CHECK: gui_keyboard_set PASS"
+            "CHECK: gui_keyboard_layout PASS"
+            "CHECK: gui_keyboard_map PASS"
+            "CHECK: gui_keyboard_names PASS"
+            "CHECK: gui_keyboard_unwritable PASS"
+            "CHECK: gui_keyboard_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

@@ -247,7 +247,15 @@ extern "C" {
     X(DrawIcon, 16)                                                                                \
     X(DrawIconEx, 36)                                                                              \
     X(GetCursor, 0)                                                                                \
-    X(FlashWindow, 8)
+    X(FlashWindow, 8)                                                                              \
+    X(GetKeyboardState, 4)                                                                         \
+    X(SetKeyboardState, 4)                                                                         \
+    X(GetAsyncKeyState, 4)                                                                         \
+    X(GetKeyboardLayout, 4)                                                                        \
+    X(GetKeyboardLayoutNameA, 4)                                                                   \
+    X(GetKeyboardType, 4)                                                                          \
+    X(MapVirtualKeyA, 8)                                                                           \
+    X(GetKeyNameTextA, 12)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

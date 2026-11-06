@@ -978,6 +978,16 @@
 #define APP_GUI_ICONS_DRAW 0x0040
 #define APP_GUI_ICONS_STACK_BALANCE 0x0080
 
+/* gui.keyboard, one bit per check the keyboard program makes (C1, Q43USER's answers). */
+#define APP_GUI_KEYBOARD_HELD 0x0001
+#define APP_GUI_KEYBOARD_RELEASED 0x0002
+#define APP_GUI_KEYBOARD_SET 0x0004
+#define APP_GUI_KEYBOARD_LAYOUT 0x0008
+#define APP_GUI_KEYBOARD_MAP 0x0010
+#define APP_GUI_KEYBOARD_NAMES 0x0020
+#define APP_GUI_KEYBOARD_UNWRITABLE 0x0040
+#define APP_GUI_KEYBOARD_STACK_BALANCE 0x0080
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

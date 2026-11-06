@@ -236,7 +236,15 @@ extern "C" {
     X(DrawIcon)                                                                                    \
     X(DrawIconEx)                                                                                  \
     X(GetCursor)                                                                                   \
-    X(FlashWindow)
+    X(FlashWindow)                                                                                 \
+    X(GetKeyboardState)                                                                            \
+    X(SetKeyboardState)                                                                            \
+    X(GetAsyncKeyState)                                                                            \
+    X(GetKeyboardLayout)                                                                           \
+    X(GetKeyboardLayoutNameA)                                                                      \
+    X(GetKeyboardType)                                                                             \
+    X(MapVirtualKeyA)                                                                              \
+    X(GetKeyNameTextA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -326,6 +334,14 @@ BOOL WINAPI u32_SetWindowPos(DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y, 
 BOOL WINAPI u32_EnableWindow(DWORD hWnd, BOOL bEnable);
 
 BOOL WINAPI u32_FlashWindow(DWORD hWnd, BOOL bInvert);
+BOOL WINAPI u32_GetKeyboardState(BYTE *lpKeyState);
+BOOL WINAPI u32_SetKeyboardState(const BYTE *lpKeyState);
+LONG WINAPI u32_GetAsyncKeyState(LONG vKey);
+DWORD WINAPI u32_GetKeyboardLayout(DWORD idThread);
+BOOL WINAPI u32_GetKeyboardLayoutNameA(char *pwszKLID);
+LONG WINAPI u32_GetKeyboardType(LONG nTypeFlag);
+DWORD WINAPI u32_MapVirtualKeyA(DWORD uCode, DWORD uMapType);
+LONG WINAPI u32_GetKeyNameTextA(LONG lParam, char *lpString, LONG nSize);
 LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType);
 
 char *WINAPI u32_CharNextA(const char *lpsz);

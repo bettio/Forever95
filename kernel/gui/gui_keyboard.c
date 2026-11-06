@@ -99,6 +99,116 @@ static const GuiKeyChars other_keys[] = {
 
 static const char digits_shifted[] = ")!@#$%^&*(";
 
+/*
+ * The set 1 scan codes from 0x01 to 0x58 on a US layout, the keypad's as
+ * they are with Num Lock off (Q43USER: 0x4B is VK_LEFT, 0x53 VK_DELETE).
+ * That 0x45 is Num Lock is PROVISIONAL.
+ */
+/* clang-format off */
+static const uint8_t scan_vk[0x59] = {
+    [0x01] = VK_ESCAPE, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+    VK_OEM_MINUS, VK_OEM_PLUS, VK_BACK, VK_TAB,
+    [0x10] = 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', VK_OEM_4, VK_OEM_6,
+    VK_RETURN, VK_CONTROL,
+    [0x1E] = 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', VK_OEM_1, VK_OEM_7, VK_OEM_3,
+    VK_SHIFT, VK_OEM_5,
+    [0x2C] = 'Z', 'X', 'C', 'V', 'B', 'N', 'M', VK_OEM_COMMA, VK_OEM_PERIOD, VK_OEM_2,
+    VK_SHIFT, VK_MULTIPLY, VK_MENU, VK_SPACE, VK_CAPITAL,
+    [0x3B] = VK_F1, VK_F1 + 1, VK_F1 + 2, VK_F1 + 3, VK_F1 + 4, VK_F1 + 5, VK_F1 + 6,
+    VK_F1 + 7, VK_F1 + 8, VK_F1 + 9,
+    [0x45] = VK_NUMLOCK, VK_SCROLL, VK_HOME, VK_UP, VK_PRIOR, VK_SUBTRACT, VK_LEFT, VK_CLEAR,
+    VK_RIGHT, VK_ADD, VK_END, VK_DOWN, VK_NEXT, VK_INSERT, VK_DELETE,
+    [0x57] = VK_F1 + 10, VK_F1 + 11,
+};
+
+/* The keypad's scan codes for VK_NUMPAD0 to VK_NUMPAD9. */
+static const uint8_t keypad_scan[10] = {
+    0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49,
+};
+/* clang-format on */
+
+#define SCAN_LEFT_SHIFT 0x2AU
+#define SCAN_RIGHT_SHIFT 0x36U
+#define SCAN_KEYPAD_PERIOD 0x53U
+
+typedef struct GuiKeyName
+{
+    uint8_t scan;
+    const char *name;
+} GuiKeyName;
+
+/*
+ * The names Windows 95 gives the keys of a US keyboard, by scan code, plain
+ * and extended; a key not named here is named by its character. Q43USER read
+ * 26 of them back through GetKeyNameTextA; the rest are PROVISIONAL until each
+ * is asked.
+ */
+/* clang-format off */
+static const GuiKeyName plain_names[] = {
+    {0x01, "Esc"},
+    {0x0E, "Backspace"},
+    {0x0F, "Tab"},
+    {0x1C, "Enter"},
+    {0x1D, "Ctrl"},
+    {0x2A, "Shift"},
+    {0x36, "Right Shift"},
+    {0x37, "Num *"},
+    {0x38, "Alt"},
+    {0x39, "Space"},
+    {0x3A, "Caps Lock"},
+    {0x3B, "F1"},
+    {0x3C, "F2"},
+    {0x3D, "F3"},
+    {0x3E, "F4"},
+    {0x3F, "F5"},
+    {0x40, "F6"},
+    {0x41, "F7"},
+    {0x42, "F8"},
+    {0x43, "F9"},
+    {0x44, "F10"},
+    {0x45, "Pause"},
+    {0x46, "Scroll Lock"},
+    {0x47, "Num 7"},
+    {0x48, "Num 8"},
+    {0x49, "Num 9"},
+    {0x4A, "Num -"},
+    {0x4B, "Num 4"},
+    {0x4C, "Num 5"},
+    {0x4D, "Num 6"},
+    {0x4E, "Num +"},
+    {0x4F, "Num 1"},
+    {0x50, "Num 2"},
+    {0x51, "Num 3"},
+    {0x52, "Num 0"},
+    {0x53, "Num Del"},
+    {0x56, "Help"},
+    {0x57, "F11"},
+    {0x58, "F12"},
+};
+
+static const GuiKeyName extended_names[] = {
+    {0x01, "Print Screen"},
+    {0x1C, "Num Enter"},
+    {0x1D, "Right Ctrl"},
+    {0x35, "Num /"},
+    {0x38, "Right Alt"},
+    {0x45, "Num Lock"},
+    {0x47, "Home"},
+    {0x48, "Up"},
+    {0x49, "Page Up"},
+    {0x4B, "Left"},
+    {0x4D, "Right"},
+    {0x4F, "End"},
+    {0x50, "Down"},
+    {0x51, "Page Down"},
+    {0x52, "Ins"},
+    {0x53, "Del"},
+    {0x5B, "Left Windows"},
+    {0x5C, "Right Windows"},
+    {0x5D, "Application"},
+};
+/* clang-format on */
+
 void gui_keyboard_init(GuiKeyboard *keyboard)
 {
     memset(keyboard, 0, sizeof(*keyboard));
@@ -141,6 +251,12 @@ static bool held(const uint8_t *state, uint32_t vk)
     return (state[vk] & GUI_KEY_DOWN) != 0;
 }
 
+/* Every press counts, a repeat's too (PROVISIONAL). */
+static void note_press(GuiKeyboard *keyboard, uint32_t vk)
+{
+    keyboard->pressed[vk / 8U] |= (uint8_t) (1U << (vk % 8U));
+}
+
 /* The scan code and extended bit the lParam carries, from the set 1 code the event keeps. */
 static uint32_t scan_bits(uint16_t scan)
 {
@@ -170,6 +286,7 @@ bool gui_keyboard_apply(GuiKeyboard *keyboard, const InputKeyEvent *event, GuiKe
             state[vk] ^= GUI_KEY_TOGGLED;
         }
         state[vk] |= GUI_KEY_DOWN;
+        note_press(keyboard, vk);
     } else {
         state[vk] &= (uint8_t) ~GUI_KEY_DOWN;
     }
@@ -278,4 +395,138 @@ bool gui_keyboard_char(const uint8_t *state, uint32_t vk, uint32_t *char_out)
     *char_out = value;
 
     return true;
+}
+
+void gui_keyboard_button(GuiKeyboard *keyboard, uint32_t vk, bool down)
+{
+    if (vk >= GUI_KEY_COUNT) {
+        return;
+    }
+
+    if (down) {
+        if (!held(keyboard->state, vk)) {
+            note_press(keyboard, vk);
+        }
+        keyboard->state[vk] |= GUI_KEY_DOWN;
+    } else {
+        keyboard->state[vk] &= (uint8_t) ~GUI_KEY_DOWN;
+    }
+}
+
+uint32_t gui_keyboard_async(GuiKeyboard *keyboard, uint32_t vk)
+{
+    if (vk >= GUI_KEY_COUNT) {
+        return 0;
+    }
+
+    uint8_t bit = (uint8_t) (1U << (vk % 8U));
+    uint32_t answer = held(keyboard->state, vk) ? 0x8000U : 0;
+
+    if ((keyboard->pressed[vk / 8U] & bit) != 0) {
+        answer |= 1U;
+        keyboard->pressed[vk / 8U] &= (uint8_t) ~bit;
+    }
+
+    return answer;
+}
+
+/* The character a key makes on its own: a letter's capital, and nothing for the keypad's digits. */
+static uint32_t plain_char(uint32_t vk)
+{
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) {
+        return vk;
+    }
+    /* The keypad's '.' goes with its digits, which Num Lock decides (PROVISIONAL). */
+    if (vk == VK_DECIMAL) {
+        return 0;
+    }
+
+    for (size_t index = 0; index < sizeof(other_keys) / sizeof(other_keys[0]); index++) {
+        if (other_keys[index].vk == vk) {
+            return other_keys[index].plain;
+        }
+    }
+
+    return 0;
+}
+
+static uint32_t vk_scan(uint32_t vk)
+{
+    if (vk == 0) {
+        return 0;
+    }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD0 + 9U) {
+        return keypad_scan[vk - VK_NUMPAD0];
+    }
+    if (vk == VK_DECIMAL) {
+        return SCAN_KEYPAD_PERIOD;
+    }
+
+    for (uint32_t scan = 1; scan < sizeof(scan_vk); scan++) {
+        if (scan_vk[scan] == vk) {
+            return scan;
+        }
+    }
+
+    return 0;
+}
+
+uint32_t gui_keyboard_map(uint32_t code, uint32_t mode)
+{
+    switch (mode) {
+    case GUI_KEYBOARD_VK_TO_SCAN:
+        return vk_scan(code);
+    case GUI_KEYBOARD_SCAN_TO_VK:
+        return code < sizeof(scan_vk) ? scan_vk[code] : 0;
+    case GUI_KEYBOARD_VK_TO_CHAR:
+        return plain_char(code);
+    default:
+        return 0;
+    }
+}
+
+static const char *find_name(const GuiKeyName *names, size_t count, uint32_t scan)
+{
+    for (size_t index = 0; index < count; index++) {
+        if (names[index].scan == scan) {
+            return names[index].name;
+        }
+    }
+
+    return NULL;
+}
+
+uint32_t gui_keyboard_key_name(uint32_t lparam, char *out, uint32_t size)
+{
+    uint32_t scan = (lparam >> GUI_KEY_SCAN_SHIFT) & 0xFFU;
+    bool extended = (lparam & GUI_KEY_EXTENDED) != 0;
+    char character[2] = {0, 0};
+    const char *name;
+
+    /* Not telling left from right names Right Shift as Shift (Q43USER, rshiftdc). */
+    if ((lparam & GUI_KEY_DONT_CARE) != 0 && !extended && scan == SCAN_RIGHT_SHIFT) {
+        scan = SCAN_LEFT_SHIFT;
+    }
+
+    if (extended) {
+        name = find_name(extended_names, sizeof(extended_names) / sizeof(extended_names[0]), scan);
+    } else {
+        name = find_name(plain_names, sizeof(plain_names) / sizeof(plain_names[0]), scan);
+        if (name == NULL) {
+            character[0] = (char) plain_char(gui_keyboard_map(scan, GUI_KEYBOARD_SCAN_TO_VK));
+            name = character[0] > ' ' ? character : NULL;
+        }
+    }
+
+    uint32_t length = name != NULL ? (uint32_t) strlen(name) : 0;
+    uint32_t written = length < size ? length : size;
+
+    if (written != 0) {
+        memcpy(out, name, written);
+    }
+    if (written < size) {
+        out[written] = '\0';
+    }
+
+    return written;
 }
