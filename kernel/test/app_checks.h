@@ -1013,6 +1013,12 @@
 #define APP_GUI_HOOKS_REFUSED 0x0010
 #define APP_GUI_HOOKS_STACK_BALANCE 0x0020
 
+/* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
+#define APP_GUI_GRAY_MEASURED 0x0001
+#define APP_GUI_GRAY_BRUSH 0x0002
+#define APP_GUI_GRAY_ANSWER 0x0004
+#define APP_GUI_GRAY_STACK_BALANCE 0x0008
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

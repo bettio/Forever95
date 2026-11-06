@@ -1,7 +1,12 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1993, 1994 Alexandre Julliard (functions marked "From Wine")
+ * Copyright 2002 Bill Medland (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 #include "user32.h"
@@ -15,6 +20,7 @@
 #include "gui_gateway.h"
 #include "gui_gdi.h"
 #include "gui_paint.h"
+#include "irq.h"
 #include "libk.h"
 #include "process.h"
 #include "thread.h"
@@ -585,6 +591,132 @@ LONG WINAPI u32_DrawTextExA(DWORD hdc, char *lpchText, LONG cchText, RECT *lprc,
         given.uiLengthDrawn = drawn;
         (void) process_copy_out(lpDTParams, &given, sizeof(given));
     }
+
+    return answer;
+}
+
+/* GrayStringA's raster operations: Wine's, which explain what Windows 95 drew. */
+#define ROP_PATCOPY 0x00F00021U
+#define ROP_PATTERN_THROUGH_SOURCE 0x00E20746U
+#define OBJ_FONT 6U
+#define BLACK_BRUSH 4
+#define WHITE 0x00FFFFFFU
+
+/* Every other pixel of a mask taken out, so that what is left looks grey. */
+static void gray_out(uint32_t bitmap)
+{
+    GfxSurface surface;
+
+    if (!user32_bitmap_surface(bitmap, &surface)) {
+        return;
+    }
+
+    irq_window_enter();
+    for (uint32_t y = 0; y < surface.height; y++) {
+        uint32_t *row = gfx_surface_row(&surface, y);
+
+        for (uint32_t x = (y + 1U) % 2U; x < surface.width; x += 2U) {
+            row[x] = 0;
+        }
+    }
+    irq_window_leave();
+}
+
+/*
+ * GrayStringA as Windows 95 drew it, which Wine's algorithm explains: the
+ * text, or whatever the procedure draws, goes white on black into a
+ * monochrome memory DC with the DC's font, every other pixel of it is taken
+ * out, and what is left is laid on the DC in its brush, the one given or
+ * else the DC's own. GetDC's white brush on a white window shows nothing
+ * (Q43USER, graystring: TRUE both ways, and not a pixel drawn). Without a
+ * size the text's own extent is taken. The procedure is called once, with
+ * the memory DC, the data and the count, and its answer is the answer; a
+ * count of 0 with data that is not a string reached it as 1 (Q43USER,
+ * len=1; PROVISIONAL).
+ */
+/* From Wine's TEXT_GrayString (user32/text.c), changed November 2026. */
+BOOL WINAPI u32_GrayStringA(DWORD hDC, DWORD hBrush, DWORD lpOutputFunc, DWORD lpData, LONG nCount,
+                            LONG X, LONG Y, LONG nWidth, LONG nHeight)
+{
+    GuiCall call;
+    BOOL answer = TRUE;
+    uint32_t length = 0;
+    int32_t width = nWidth;
+    int32_t height = nHeight;
+
+    gui_gateway_enter(&call, GuiOpGrayString);
+
+    GuiDc *dc = gdi32_own_dc(&call, hDC);
+
+    if (dc == NULL) {
+        gui_gateway_leave(&call);
+        return FALSE;
+    }
+
+    bool text =
+        draw_text_copy_in((const char *) (uintptr_t) lpData, nCount == 0 ? -1 : nCount, &length);
+
+    if (nCount == 0 && lpOutputFunc != 0 && (!text || length == 0)) {
+        length = 1;
+    }
+    if ((width == 0 || height == 0) && lpOutputFunc == 0 && text) {
+        GfxFace face;
+
+        gdi32_dc_face(dc, &face, NULL);
+        if (width == 0) {
+            width = gfx_text_width(&face, draw_text_in, length, NULL) + gfx_face_overhang(&face);
+        }
+        if (height == 0) {
+            height = gfx_face_height(&face);
+        }
+    }
+    if (width <= 0 || height <= 0) {
+        gui_gateway_leave(&call);
+        return TRUE;
+    }
+
+    DWORD memory = g32_CreateCompatibleDC(hDC);
+    DWORD mask = g32_CreateBitmap(width, height, 1, 1, NULL);
+    DWORD old_bitmap = g32_SelectObject(memory, mask);
+    DWORD old_brush = g32_SelectObject(memory, g32_GetStockObject(BLACK_BRUSH));
+
+    g32_PatBlt(memory, 0, 0, width, height, ROP_PATCOPY);
+    g32_SelectObject(memory, old_brush);
+    g32_SetTextColor(memory, WHITE);
+    g32_SetBkColor(memory, 0);
+
+    DWORD old_font = g32_SelectObject(memory, g32_GetCurrentObject(hDC, OBJ_FONT));
+
+    if (lpOutputFunc != 0) {
+        uint32_t arguments[3] = {memory, lpData, length};
+        uint32_t result = 0;
+
+        if (!gui_gateway_call_procedure(&call, lpOutputFunc, arguments, 3, &result)) {
+            process_abort("GrayStringA depth");
+        }
+        answer = result != 0 ? TRUE : FALSE;
+    } else {
+        g32_TextOutA(memory, 0, 0, (const char *) (uintptr_t) lpData, (LONG) length);
+    }
+    g32_SelectObject(memory, old_font);
+    gray_out(mask);
+
+    DWORD given = hBrush != 0 ? g32_SelectObject(hDC, hBrush) : 0;
+    DWORD ink = g32_SetTextColor(hDC, 0);
+    DWORD paper = g32_SetBkColor(hDC, WHITE);
+
+    g32_BitBlt(hDC, X, Y, width, height, memory, 0, 0, ROP_PATTERN_THROUGH_SOURCE);
+    g32_SetTextColor(hDC, ink);
+    g32_SetBkColor(hDC, paper);
+    if (given != 0) {
+        g32_SelectObject(hDC, given);
+    }
+
+    g32_SelectObject(memory, old_bitmap);
+    g32_DeleteObject(mask);
+    g32_DeleteDC(memory);
+
+    gui_gateway_leave(&call);
 
     return answer;
 }

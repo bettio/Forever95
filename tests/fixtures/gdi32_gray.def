@@ -1,0 +1,5 @@
+LIBRARY GDI32.dll
+EXPORTS
+TextOutA@20
+GetPixel@12
+GetStockObject@4

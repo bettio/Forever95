@@ -8521,6 +8521,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
             "APP_EXIT:")
 
+    # GrayStringA: Q43USER's calls answered and drawn as Windows 95 did, a
+    # black brush showing the grey, and a procedure's answer.
+    forever95_build_pe_fixture(
+        NAME app_gui_gray
+        SOURCE app_gui_gray.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_gray.def gdi32_gray.def
+        PROFILE minimal
+        OUT_VARIABLE gui_gray_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.gray
+        ALSO_CPU 486
+        APP "${gui_gray_fixture}"
+        LABELS "gui;win32;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.gray"
+            "CHECK: gui_gray_measured PASS"
+            "CHECK: gui_gray_brush PASS"
+            "CHECK: gui_gray_answer PASS"
+            "CHECK: gui_gray_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

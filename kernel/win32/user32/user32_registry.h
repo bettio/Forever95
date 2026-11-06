@@ -264,7 +264,8 @@ extern "C" {
     X(SetWindowsHookExA, 16)                                                                       \
     X(UnhookWindowsHookEx, 4)                                                                      \
     X(CallNextHookEx, 16)                                                                          \
-    X(CallMsgFilterA, 8)
+    X(CallMsgFilterA, 8)                                                                           \
+    X(GrayStringA, 36)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
