@@ -815,6 +815,15 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case WM_SYSKEYDOWN:
         on_syskeydown(call, window, wparam, lparam);
         break;
+    case WM_NOTIFYFORMAT:
+        /*
+         * Every window here is an ANSI one, which is what a 4.70 control asking
+         * its parent at creation is told (Q48CCA, track and updown). Asked to
+         * ask again, a window answers nothing (PROVISIONAL: Windows 95 was only
+         * measured asked).
+         */
+        result = lparam == NF_QUERY ? NFR_ANSI : 0U;
+        break;
     default:
         break;
     }

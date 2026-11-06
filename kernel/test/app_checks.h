@@ -1036,6 +1036,11 @@
 #define APP_GUI_LOOPS_DIALOG 0x0008
 #define APP_GUI_LOOPS_UNHOOKED 0x0010
 
+/* gui.control_messages, one bit per check the common-control program makes (C2, Q48CCA). */
+#define APP_GUI_CTLMSG_FORMAT_QUERY 0x0001
+#define APP_GUI_CTLMSG_FORMAT_OTHER 0x0002
+#define APP_GUI_CTLMSG_STACK_BALANCE 0x0004
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

@@ -344,6 +344,11 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_MBUTTONUP 0x0208U
 #define WM_MBUTTONDBLCLK 0x0209U
 #define WM_CONTEXTMENU 0x007BU
+/* What a 4.70 common control asks its parent at creation, and the answer of an ANSI window. */
+#define WM_NOTIFYFORMAT 0x0055U
+#define NF_QUERY 3U
+#define NF_REQUERY 4U
+#define NFR_ANSI 1U
 #define WM_GETICON 0x007FU
 #define WM_SETICON 0x0080U
 #define ICON_SMALL 0U

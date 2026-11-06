@@ -244,6 +244,7 @@
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
 #define GUI_ARC_SUITE "gui.arc"
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
+#define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -6680,6 +6681,15 @@ static const StatusCheck gui_loop_filters_checks[] = {
 #define GUI_LOOP_FILTERS_CHECKS_LEN                                                                \
     (sizeof(gui_loop_filters_checks) / sizeof(gui_loop_filters_checks[0]))
 
+static const StatusCheck gui_control_messages_checks[] = {
+    {"gui_ctlmsg_format_query", APP_GUI_CTLMSG_FORMAT_QUERY},
+    {"gui_ctlmsg_format_other", APP_GUI_CTLMSG_FORMAT_OTHER},
+    {"gui_ctlmsg_stack_balance", APP_GUI_CTLMSG_STACK_BALANCE},
+};
+
+#define GUI_CONTROL_MESSAGES_CHECKS_LEN                                                            \
+    (sizeof(gui_control_messages_checks) / sizeof(gui_control_messages_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -8104,6 +8114,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_arc_checks, GUI_ARC_CHECKS_LEN);
     } else if (strcmp(name, GUI_LOOP_FILTERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_loop_filters_checks, GUI_LOOP_FILTERS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_control_messages_checks,
+                              GUI_CONTROL_MESSAGES_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
         run_gui_click_activate_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {

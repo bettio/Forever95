@@ -8656,6 +8656,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What Windows 95's 4.70 common controls ask of the window system, as
+    # Q48CCA saw it answered: the form of their notices.
+    forever95_build_pe_fixture(
+        NAME app_gui_control_messages
+        SOURCE app_gui_control_messages.c
+        DEF kernel32_control_messages.def
+        LIBRARIES user32_control_messages.def
+        PROFILE minimal
+        OUT_VARIABLE gui_control_messages_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.control_messages
+        ALSO_CPU 486
+        APP "${gui_control_messages_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.control_messages"
+            "CHECK: gui_ctlmsg_format_query PASS"
+            "CHECK: gui_ctlmsg_format_other PASS"
+            "CHECK: gui_ctlmsg_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(
