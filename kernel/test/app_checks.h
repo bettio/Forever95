@@ -488,6 +488,12 @@
 #define APP_PRIVPROFILE_FILES 0x0010
 #define APP_PRIVPROFILE_STACK_BALANCE 0x0020
 
+/* k32.resdata, one bit per check the resource data program makes (G1). */
+#define APP_RESDATA_FOUND 0x0001
+#define APP_RESDATA_MISSING 0x0002
+#define APP_RESDATA_NULLS 0x0004
+#define APP_RESDATA_STACK_BALANCE 0x0008
+
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001
 #define APP_MULDIV_REFUSED 0x0002

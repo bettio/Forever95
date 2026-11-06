@@ -227,7 +227,12 @@ extern "C" {
     X(SetConsoleCtrlHandler, 8)                                                                    \
     X(GetPrivateProfileIntA, 16)                                                                   \
     X(GetPrivateProfileStringA, 24)                                                                \
-    X(WritePrivateProfileStringA, 16)
+    X(WritePrivateProfileStringA, 16)                                                              \
+    X(FindResourceA, 12)                                                                           \
+    X(LoadResource, 8)                                                                             \
+    X(LockResource, 4)                                                                             \
+    X(SizeofResource, 8)                                                                           \
+    X(FreeResource, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

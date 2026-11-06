@@ -216,6 +216,7 @@ add_library(forever95_core OBJECT
     kernel/pe/validate.c
     kernel/win32/calendar.c
     kernel/win32/file_path.c
+    kernel/win32/module_resources.c
     kernel/win32/muldiv.c
     kernel/win32/locale.c
     kernel/win32/sort.c
@@ -245,6 +246,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/thread.c
     kernel/win32/kernel32/time.c
     kernel/win32/kernel32/disk.c
+    kernel/win32/kernel32/resource.c
     kernel/win32/kernel32/console.c
     kernel/win32/process.c
     kernel/win32/process_env.c

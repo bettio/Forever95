@@ -2881,6 +2881,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # G1: resources read as data, as Q53GAME saw Windows 95 hand them out.
+    forever95_build_pe_fixture(
+        NAME app_resdata
+        SOURCE app_resdata.c
+        DEF kernel32_resdata.def
+        RESOURCES app_resdata.rc
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_RESDATA_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.resdata
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_RESDATA_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.resdata"
+            "CHECK: resdata_found PASS"
+            "CHECK: resdata_missing PASS"
+            "CHECK: resdata_nulls PASS"
+            "CHECK: resdata_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: MulDiv, rounding and refusing as Q42SYS saw Windows 95 do.
     forever95_build_pe_fixture(
         NAME app_muldiv

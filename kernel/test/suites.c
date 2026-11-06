@@ -142,6 +142,7 @@
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
+#define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -3548,6 +3549,19 @@ static void run_privprofile_checks(const SuiteContext *context)
 
     run_self_checking_application(context, privprofile_checks,
                                   sizeof(privprofile_checks) / sizeof(privprofile_checks[0]));
+}
+
+static void run_resdata_checks(const SuiteContext *context)
+{
+    static const AppCheck resdata_checks[] = {
+        {"resdata_found", APP_RESDATA_FOUND},
+        {"resdata_missing", APP_RESDATA_MISSING},
+        {"resdata_nulls", APP_RESDATA_NULLS},
+        {"resdata_stack_balance", APP_RESDATA_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, resdata_checks,
+                                  sizeof(resdata_checks) / sizeof(resdata_checks[0]));
 }
 
 static void run_muldiv_checks(const SuiteContext *context)
@@ -7636,6 +7650,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_files2_checks(context);
     } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
         run_privprofile_checks(context);
+    } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {
+        run_resdata_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {

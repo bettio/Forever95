@@ -1,0 +1,5 @@
+// Q53GAME's resources: by number, by name, of a type of its own and of a numbered type.
+300 10 { "W95T-300" }
+Q53NAMED 10 { "W95T-NAM" }
+7 GAMEDAT { "W95T-GAM" }
+301 400 { "W95T-400" }

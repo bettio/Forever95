@@ -65,6 +65,8 @@ typedef struct
 {
     uint32_t rva;
     uint32_t size;
+    /* Where the data entry naming them lies, which FindResource answers. */
+    uint32_t entry_rva;
 } PeResourceData;
 
 typedef enum
@@ -104,6 +106,14 @@ PeResourceName pe_resource_named(const char *name);
  */
 pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeResourceName *type,
                                       const PeResourceName *name, PeResourceData *out);
+
+/**
+ * @brief Read the data entry at @p entry_rva back, as pe_resource_find found it
+ *
+ * @return PeResourceBroken when the entry does not lie inside the directory
+ */
+pe_resource_lookup_t pe_resource_entry(const PeResourceSource *source, uint32_t entry_rva,
+                                       PeResourceData *out);
 
 /**
  * @brief Find string @p id of the string table

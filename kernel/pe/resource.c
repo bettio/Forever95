@@ -226,16 +226,24 @@ pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeRe
         return PeResourceBroken;
     }
 
+    return pe_resource_entry(source, source->directory_rva + target, out);
+}
+
+pe_resource_lookup_t pe_resource_entry(const PeResourceSource *source, uint32_t entry_rva,
+                                       PeResourceData *out)
+{
+    uint32_t offset = entry_rva - source->directory_rva;
     uint32_t rva;
     uint32_t size;
 
-    if (!read_u32(source, target, &rva) || !read_u32(source, target + 4, &size) ||
-        (uint64_t) rva + size > UINT32_MAX) {
+    if (entry_rva < source->directory_rva || !read_u32(source, offset, &rva) ||
+        !read_u32(source, offset + 4, &size) || (uint64_t) rva + size > UINT32_MAX) {
         return PeResourceBroken;
     }
 
     out->rva = rva;
     out->size = size;
+    out->entry_rva = entry_rva;
 
     return PeResourceFound;
 }

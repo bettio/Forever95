@@ -1,0 +1,11 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+FindResourceA@12
+LoadResource@8
+LockResource@4
+SizeofResource@8
+FreeResource@4
+GetModuleHandleA@4
+GetLastError@0
+SetLastError@4
+ExitProcess@4

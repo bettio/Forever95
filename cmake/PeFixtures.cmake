@@ -13,6 +13,8 @@ find_program(FOREVER95_FIXTURE_CLANG NAMES clang-21 clang-20 clang-19 clang)
 find_program(FOREVER95_FIXTURE_DLLTOOL
     NAMES llvm-dlltool-21 llvm-dlltool-20 llvm-dlltool-19 llvm-dlltool)
 find_program(FOREVER95_FIXTURE_LD NAMES ld.bfd ld)
+find_program(FOREVER95_FIXTURE_RC NAMES llvm-rc-21 llvm-rc-20 llvm-rc-19 llvm-rc)
+find_program(FOREVER95_FIXTURE_CVTRES NAMES llvm-cvtres-21 llvm-cvtres-20 llvm-cvtres-19 llvm-cvtres)
 
 # The cross binutils read ELF only, so the i386 audit (ADR-050) disassembles
 # the fixtures with llvm's objdump instead.
@@ -63,7 +65,7 @@ endif()
 # movable, as it does a library.
 function(forever95_build_pe_fixture)
     cmake_parse_arguments(FIXTURE "RELOCATABLE"
-        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS"
+        "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS;RESOURCES"
         "LIBRARIES;DEFINES" ${ARGN})
 
     # DEFINES lets one source build several variants that differ in a constant.
@@ -140,6 +142,24 @@ function(forever95_build_pe_fixture)
         list(APPEND verify_arguments --output-text "${FIXTURE_OUTPUT}")
     endif()
 
+    # RESOURCES is a resource script, compiled and converted to an object the
+    # way Visual C++ 2.0's RC and CVTRES do, for a program that reads its own.
+    set(resource_inputs "")
+    if(DEFINED FIXTURE_RESOURCES)
+        set(resource_file "${fixture_dir}/${FIXTURE_NAME}.res")
+        set(resource_object "${fixture_dir}/${FIXTURE_NAME}.res.obj")
+        add_custom_command(
+            OUTPUT "${resource_object}"
+            COMMAND "${FOREVER95_FIXTURE_RC}" /fo "${resource_file}"
+                    "${source_dir}/${FIXTURE_RESOURCES}"
+            COMMAND "${FOREVER95_FIXTURE_CVTRES}" /machine:x86 "/out:${resource_object}"
+                    "${resource_file}"
+            DEPENDS "${source_dir}/${FIXTURE_RESOURCES}"
+            COMMENT "Compiling resources of PE fixture ${FIXTURE_NAME}"
+            VERBATIM)
+        set(resource_inputs "${resource_object}")
+    endif()
+
     set(export_options "")
     set(export_inputs "")
     if(DEFINED FIXTURE_EXPORTS)
@@ -152,11 +172,11 @@ function(forever95_build_pe_fixture)
         OUTPUT "${fixture_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
                 -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
-                ${export_options} "${object_file}" ${export_inputs} ${import_libraries}
-                -o "${fixture_file}"
+                ${export_options} "${object_file}" ${resource_inputs} ${export_inputs}
+                ${import_libraries} -o "${fixture_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
-        DEPENDS "${object_file}" ${export_inputs} ${import_libraries}
+        DEPENDS "${object_file}" ${resource_inputs} ${export_inputs} ${import_libraries}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
         COMMENT "Linking and checking PE fixture ${FIXTURE_NAME}"
         VERBATIM)
