@@ -11,7 +11,8 @@
  * context of the display, which answers like the screen and draws nothing;
  * GetDCOrgEx of a client, a window, the screen, a memory DC, the information
  * context and nothing; FlashWindow's answers as the caption turns over; and
- * LineDDA's points, which are LineTo's. It reports what it found in its exit
+ * LineDDA's points, which are LineTo's; and a one-bit bitmap of red and white
+ * loaded in colour. It reports what it found in its exit
  * status (ADR-029).
  */
 
@@ -37,6 +38,17 @@ typedef struct
     long x;
     long y;
 } POINT;
+
+typedef struct
+{
+    long bmType;
+    long bmWidth;
+    long bmHeight;
+    long bmWidthBytes;
+    unsigned short bmPlanes;
+    unsigned short bmBitsPixel;
+    void *bmBits;
+} BITMAP;
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
@@ -68,6 +80,7 @@ __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) int __stdcall FlashWindow(void *hWnd, int bInvert);
+__declspec(dllimport) void *__stdcall LoadBitmapA(void *hInstance, const char *lpBitmapName);
 __declspec(dllimport) void *__stdcall CreateICA(const char *lpszDriver, const char *lpszDevice,
                                                const char *lpszOutput, const void *lpdvmInit);
 __declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
@@ -80,6 +93,8 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int
 __declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 __declspec(dllimport) int __stdcall GetDCOrgEx(void *hdc, POINT *lpPoint);
+__declspec(dllimport) int __stdcall GetObjectA(void *hgdiobj, int cbBuffer, void *lpvObject);
+__declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 __declspec(dllimport) int __stdcall LineDDA(int nXStart, int nYStart, int nXEnd, int nYEnd,
                                            void *lpLineFunc, long lpData);
 
@@ -199,6 +214,31 @@ static int flash_right(void *window)
     return right;
 }
 
+/*
+ * A one-bit bitmap with a black and white table loads monochrome; one with a
+ * red and white table, as CARDS.DLL's red number cards are, keeps its red
+ * and loads at the screen's depth.
+ */
+static int bitmaps_right(void)
+{
+    void *mono;
+    void *red;
+    BITMAP mono_info;
+    BITMAP red_info;
+    int right;
+
+    CALL(mono = LoadBitmapA(GetModuleHandleA(0), (const char *) 1));
+    CALL(red = LoadBitmapA(GetModuleHandleA(0), (const char *) 2));
+    right = mono != 0 && red != 0 && GetObjectA(mono, sizeof(mono_info), &mono_info) != 0 &&
+            GetObjectA(red, sizeof(red_info), &red_info) != 0;
+    right = right && mono_info.bmBitsPixel == 1 && red_info.bmBitsPixel > 1 &&
+            mono_info.bmWidth == 8 && red_info.bmWidth == 8;
+    DeleteObject(mono);
+    DeleteObject(red);
+
+    return right;
+}
+
 /* Q53GAME linedda s_l and zero. */
 static int dda_right(void)
 {
@@ -252,6 +292,9 @@ void mainCRTStartup(void)
     }
     if (dda_right()) {
         checks |= APP_GUI_GAMEGDI_DDA;
+    }
+    if (bitmaps_right()) {
+        checks |= APP_GUI_GAMEGDI_BITMAPS;
     }
     if (stack_balanced) {
         checks |= APP_GUI_GAMEGDI_STACK_BALANCE;

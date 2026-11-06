@@ -6315,6 +6315,7 @@ static const StatusCheck gui_gamegdi_checks[] = {
     {"gamegdi_flash", APP_GUI_GAMEGDI_FLASH},
     {"gamegdi_dda", APP_GUI_GAMEGDI_DDA},
     {"gamegdi_stack_balance", APP_GUI_GAMEGDI_STACK_BALANCE},
+    {"gamegdi_bitmaps", APP_GUI_GAMEGDI_BITMAPS},
 };
 
 #define GUI_GAMEGDI_CHECKS_LEN (sizeof(gui_gamegdi_checks) / sizeof(gui_gamegdi_checks[0]))

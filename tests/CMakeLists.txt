@@ -7616,6 +7616,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_gui_gamegdi.c
         DEF kernel32_gamegdi.def
         LIBRARIES user32_gamegdi.def gdi32_gamegdi.def
+        RESOURCES app_gui_gamegdi.rc
         PROFILE minimal
         OUT_VARIABLE gui_gamegdi_fixture)
 
@@ -7632,6 +7633,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gamegdi_flash PASS"
             "CHECK: gamegdi_dda PASS"
             "CHECK: gamegdi_stack_balance PASS"
+            "CHECK: gamegdi_bitmaps PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

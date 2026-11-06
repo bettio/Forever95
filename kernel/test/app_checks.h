@@ -938,6 +938,7 @@
 #define APP_GUI_GAMEGDI_FLASH 0x0004
 #define APP_GUI_GAMEGDI_DDA 0x0008
 #define APP_GUI_GAMEGDI_STACK_BALANCE 0x0010
+#define APP_GUI_GAMEGDI_BITMAPS 0x0020
 
 /*
  * The gui.fonts test (F2): fonts made, measured, mapped, drawn, aligned,

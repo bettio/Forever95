@@ -11,3 +11,5 @@ SelectObject@8
 GetStockObject@4
 GetDCOrgEx@8
 LineDDA@24
+GetObjectA@12
+DeleteObject@4

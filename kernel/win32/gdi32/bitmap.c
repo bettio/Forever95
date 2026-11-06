@@ -1463,8 +1463,11 @@ BOOL WINAPI g32_GdiFlush(void)
 
 /*
  * A bitmap made from a packed DIB in a program's memory, as LoadBitmapA
- * makes one from a resource: monochrome for one bit, the screen's depth for
- * any other (Q34BMP load).
+ * makes one from a resource: monochrome for one bit with a black and white
+ * table, the screen's depth for any other (Q34BMP load). A one-bit DIB of
+ * other colours keeps them: CARDS.DLL's red number cards are one bit, red
+ * and white, and Windows 95 draws them red. Only black then white makes a
+ * monochrome bitmap, as Wine decides (PROVISIONAL for white then black).
  */
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
 {
@@ -1474,7 +1477,10 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
     if (!dib_read(packed, DIB_RGB_COLORS, &dib)) {
         return 0;
     }
-    device_info(&info, dib.width, dib.height, dib.bits == 1U);
+    bool black_and_white = dib.bits == 1U && dib.colors >= 2U && dib.table[0] == GFX_RGB(0, 0, 0) &&
+                           dib.table[1] == GFX_RGB(0xFF, 0xFF, 0xFF);
+
+    device_info(&info, dib.width, dib.height, black_and_white);
 
     uint32_t handle = user32_bitmap_create(pid, &info);
     const uint8_t *bits = (const uint8_t *) packed + dib.header_bytes;

@@ -1,0 +1,4 @@
+// A one-bit bitmap with a black and white table, and one with a red and white table,
+// as CARDS.DLL's black and red number cards have.
+1 BITMAP "app_gui_gamegdi_mono.bmp"
+2 BITMAP "app_gui_gamegdi_red.bmp"
