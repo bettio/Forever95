@@ -573,7 +573,8 @@ static int keep_pass(void *window, const RECT *client, int compare)
  * A window whose class asks for no redraw, its client striped, moved and
  * widened, then moved and narrowed back, as a maximize and a restore place
  * FreeCell's window: its client's pixels go with it both times, it owes a
- * paint only for the strip it gained, and nothing once that strip is gone.
+ * paint only for the strip it gained, and nothing once that strip is gone;
+ * then moved again from under a window over its client.
  */
 static unsigned long check_keep(void)
 {
@@ -584,9 +585,11 @@ static unsigned long check_keep(void)
     void *window = CreateWindowExA(0, "F95_CONTROLS", "keep", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                    CARRY_LEFT, CARRY_TOP, CARRY_WIDTH, CARRY_HEIGHT, 0, 0,
                                    GetModuleHandleA(0), 0);
+    void *cover;
     int same;
     int widened;
     int narrowed;
+    int uncovered = 0;
 
     if (window == 0) {
         return 0;
@@ -612,9 +615,24 @@ static unsigned long check_keep(void)
     MoveWindow(window, CARRY_LEFT, CARRY_TOP, CARRY_WIDTH, CARRY_HEIGHT, 1);
     same = same && keep_pass(window, &client, 1);
     narrowed = !GetUpdateRect(window, &owed, 0);
+
+    /*
+     * What another window hid of the old client cannot be carried: moved
+     * out from under it, it is owed a paint too, left of the strip gained.
+     */
+    cover = CreateWindowExA(0, "F95_CONTROLS", "", WS_POPUP | WS_VISIBLE, CARRY_LEFT + 80,
+                            CARRY_TOP + 70, 40, 40, 0, 0, GetModuleHandleA(0), 0);
+    if (cover != 0) {
+        UpdateWindow(cover);
+        MoveWindow(window, CARRY_LEFT - CARRY_SHIFT, CARRY_TOP - CARRY_SHIFT,
+                   CARRY_WIDTH + CARRY_SHIFT, CARRY_HEIGHT, 1);
+        uncovered = GetUpdateRect(window, &owed, 0) && owed.left < client.right &&
+                    owed.right == client.right + CARRY_SHIFT;
+        DestroyWindow(cover);
+    }
     DestroyWindow(window);
 
-    return same && widened && narrowed ? APP_GUI_CONTROLS_KEEP : 0;
+    return same && widened && narrowed && uncovered ? APP_GUI_CONTROLS_KEEP : 0;
 }
 
 void mainCRTStartup(void)
