@@ -8592,6 +8592,16 @@ set_tests_properties(tools.shell32_about PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "shell32_about: PASS")
 
+# The registry's defaults (ADR-161), REGEDIT4 text turned into the table the
+# kernel reads at boot: every kind of line, the escapes, the refusals, and
+# the keys the probes read.
+add_test(NAME tools.reg_defaults
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_reg_defaults.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32/defaults.reg")
+set_tests_properties(tools.reg_defaults PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "reg_defaults: PASS")
+
 # The screenshot comparison behind the local shots.* tests, held without QEMU
 # and without Windows 95's pictures: BMPs and frames of my own.
 add_test(NAME tools.shots_compare

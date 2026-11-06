@@ -148,6 +148,22 @@ add_custom_command(
     VERBATIM)
 add_custom_target(gfx_icons DEPENDS "${FOREVER95_ICONS_INC}")
 
+# The registry a boot starts with, written as REGEDIT4 text and turned into a
+# table at build time, so no parser of that text runs in the kernel.
+set(FOREVER95_REGISTRY_INC "${FOREVER95_GENERATED_DIR}/registry_defaults.inc")
+add_custom_command(
+    OUTPUT "${FOREVER95_REGISTRY_INC}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_GENERATED_DIR}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/reg_defaults.py"
+            --input "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32/defaults.reg"
+            --source-name kernel/win32/advapi32/defaults.reg
+            --output "${FOREVER95_REGISTRY_INC}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/reg_defaults.py"
+            "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32/defaults.reg"
+    COMMENT "Converting the registry's defaults"
+    VERBATIM)
+add_custom_target(registry_defaults DEPENDS "${FOREVER95_REGISTRY_INC}")
+
 # A local build's about box says what Windows 95's does, from its SHELL32.DLL
 # and registry where the assets directory has them (tools/shell32_about.py);
 # one made before they were taken keeps the project's own words.
@@ -265,6 +281,7 @@ add_library(forever95_core OBJECT
     kernel/win32/shared_views.c
     kernel/win32/atoms.c
     kernel/win32/registry.c
+    kernel/win32/registry_boot.c
     kernel/win32/scheduler.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S
@@ -284,6 +301,10 @@ target_include_directories(forever95_core PUBLIC
     kernel/pe
     kernel/win32
     kernel/win32/kernel32)
+
+# Every build reads the registry's defaults, which are made before the kernel.
+target_include_directories(forever95_core PRIVATE "${FOREVER95_GENERATED_DIR}")
+add_dependencies(forever95_core registry_defaults)
 
 target_compile_options(forever95_core PUBLIC ${FOREVER95_KERNEL_FLAGS} $<$<CONFIG:Debug>:-Og>)
 # A serial build links none of the graphics code, and check-serial holds it

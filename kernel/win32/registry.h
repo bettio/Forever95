@@ -15,6 +15,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "phys.h"
+
 /*
  * The live registry: the machine's one tree of keys and values, kept in the
  * kernel for the boot (ADR-161). Every rule here is one Q42SYS or Q58REG saw
@@ -253,6 +255,19 @@ registry_result_t registry_enum_value(const Registry *registry, uint32_t handle,
  * not (Q42SYS info).
  */
 registry_result_t registry_info(const Registry *registry, uint32_t handle, RegistryInfo *info_out);
+
+/**
+ * @brief Make the machine's registry in frames taken at boot, and fill it
+ *        with the defaults the source tree writes as REGEDIT4 text
+ *
+ * @return false when the frames could not be had or a default did not fit
+ */
+bool registry_boot(PhysAllocator *allocator);
+
+/**
+ * @brief The machine's registry
+ */
+Registry *registry_machine(void);
 
 /**
  * @brief How many keys are made, live or kept open after a delete

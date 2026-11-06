@@ -1,0 +1,30 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.txt]
+@="txtfile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\txtfile]
+@="Text Document"
+
+[HKEY_LOCAL_MACHINE\Config\0001\Display]
+
+[HKEY_LOCAL_MACHINE\Config\0001\Enum]
+
+[HKEY_LOCAL_MACHINE\Config\0001\System]
+
+[HKEY_USERS\.Default\AppEvents\Schemes\Apps\.Default]
+
+[HKEY_USERS\.Default\Control Panel\Desktop]
+
+[HKEY_USERS\.Default\keyboard layout]
+
+[HKEY_USERS\.Default\Network]
+
+[HKEY_USERS\.Default\RemoteAccess]
+
+[HKEY_USERS\.Default\Software]
+
+[HKEY_DYN_DATA\Config Manager]
+
+[HKEY_DYN_DATA\PerfStats]
+

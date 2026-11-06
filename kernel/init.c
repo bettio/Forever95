@@ -28,6 +28,7 @@
 #include "pic.h"
 #include "pit.h"
 #include "process.h"
+#include "registry.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "shared_objects.h"
@@ -330,6 +331,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
         !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator)) {
         panic("the machine's object table could not be made");
     }
+    report("registry", registry_boot(&boot->allocator));
 
 #ifdef CONFIG_GUI
     display_init(&boot->boot_info, paging_device_map());
