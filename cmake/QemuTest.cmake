@@ -340,9 +340,10 @@ function(forever95_add_runtime_test)
 endfunction()
 
 # forever95_add_hand_image makes an image nobody tests, for a person to boot
-# and use: the runtime kernel and one program, which waits for them.
+# and use: the runtime kernel and one program, which waits for them, with the
+# DLLs LIBRARIES names, each a module named after its file.
 function(forever95_add_hand_image)
-    cmake_parse_arguments(HAND "" "NAME;APP;ARGS" "" ${ARGN})
+    cmake_parse_arguments(HAND "" "NAME;APP;ARGS" "LIBRARIES" ${ARGN})
 
     if(NOT FOREVER95_CAN_BUILD_ISO)
         return()
@@ -359,5 +360,6 @@ function(forever95_add_hand_image)
         COMMAND_LINE ""
         APP "${HAND_APP}"
         APP_ARGUMENTS "${app_arguments}"
+        LIBRARIES ${HAND_LIBRARIES}
         OUT_VARIABLE iso_file)
 endfunction()

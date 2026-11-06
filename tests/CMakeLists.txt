@@ -4880,6 +4880,59 @@ if(FOREVER95_GUI)
     # Windows 95's own Calculator, copied by hand from an installation into
     # local/ and never committed. Nothing holds it to a verdict yet: the
     # image shows how far it gets for a person watching.
+    # Windows NT 4.0's FreeCell, Minesweeper and Solitaire, with NT 4.0's
+    # CARDS.DLL, run the Windows 95 way: Windows 95's own MSVCRT40.DLL is
+    # given to them under the name they import, MSVCRT.DLL, by the module
+    # line alone. All of them are copied by hand from installations into
+    # local/ and never committed (G1).
+    set(FOREVER95_NT4_DIR "${PROJECT_SOURCE_DIR}/local/apps/nt4"
+        CACHE PATH "Windows NT 4.0's FREECELL.EXE, WINMINE.EXE, SOL.EXE and CARDS.DLL")
+    set(FOREVER95_MSVCRT40_DLL "${PROJECT_SOURCE_DIR}/local/sys/MSVCRT40.DLL"
+        CACHE FILEPATH "Windows 95's MSVCRT40.DLL, the NT 4.0 games' C runtime")
+    if(EXISTS "${FOREVER95_MSVCRT40_DLL}" AND EXISTS "${FOREVER95_NT4_DIR}/CARDS.DLL")
+        set(games_dir "${CMAKE_CURRENT_BINARY_DIR}/games")
+        file(MAKE_DIRECTORY "${games_dir}")
+        configure_file("${FOREVER95_MSVCRT40_DLL}" "${games_dir}/MSVCRT.DLL" COPYONLY)
+        set(games_libraries "${FOREVER95_NT4_DIR}/CARDS.DLL" "${games_dir}/MSVCRT.DLL")
+
+        foreach(game IN ITEMS FREECELL WINMINE SOL)
+            if(NOT EXISTS "${FOREVER95_NT4_DIR}/${game}.EXE")
+                continue()
+            endif()
+            string(TOLOWER "${game}" game_name)
+            if(game_name STREQUAL "sol")
+                set(game_name solitaire)
+            endif()
+            forever95_add_hand_image(
+                NAME hand.${game_name}
+                APP "${FOREVER95_NT4_DIR}/${game}.EXE"
+                LIBRARIES ${games_libraries})
+
+            # Each game played by keys through the runtime kernel, as a person
+            # would, and ended: FreeCell deals game #1 and resigns it.
+            if(game STREQUAL "FREECELL")
+                set(game_script freecell_game1)
+            elseif(game STREQUAL "WINMINE")
+                set(game_script winmine_new)
+            else()
+                set(game_script solitaire_deal)
+            endif()
+            forever95_add_runtime_test(
+                NAME runtime.gui_${game_name}
+                APP "${FOREVER95_NT4_DIR}/${game}.EXE"
+                LIBRARIES ${games_libraries}
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/${game_script}.script"
+                INPUT_READY "RUN: waiting for input"
+                TIMEOUT 60
+                LABELS "runtime;gui;input;games"
+                EXPECT
+                    "RUN: waiting for input"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done")
+        endforeach()
+    endif()
+
     set(FOREVER95_CALC_EXE "${PROJECT_SOURCE_DIR}/local/CALC.EXE"
         CACHE FILEPATH "Windows 95 CALC.EXE, for the hand.calc image")
     if(EXISTS "${FOREVER95_CALC_EXE}")

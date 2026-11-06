@@ -1,0 +1,9 @@
+# NT 4.0's FreeCell: F3 asks for a game number, 1 and Enter deal game #1,
+# Alt+F4 asks whether to resign it, and Y does. FreeCell ends on that press.
+tap f3
+tap 1
+tap ret
+down alt
+tap f4
+up alt
+down y

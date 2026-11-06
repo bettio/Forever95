@@ -1,0 +1,4 @@
+# NT 4.0's Solitaire: F2 deals again, Alt+F4 ends it on the press.
+tap f2
+down alt
+down f4
