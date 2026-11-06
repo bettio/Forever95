@@ -516,6 +516,30 @@ BOOL WINAPI k32_SetEvent(DWORD hEvent);
 
 BOOL WINAPI k32_ResetEvent(DWORD hEvent);
 
+DWORD WINAPI k32_CreateFileMappingA(DWORD hFile, const void *lpFileMappingAttributes,
+                                    DWORD flProtect, DWORD dwMaximumSizeHigh,
+                                    DWORD dwMaximumSizeLow, const char *lpName);
+
+DWORD WINAPI k32_OpenFileMappingA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName);
+
+DWORD WINAPI k32_MapViewOfFile(DWORD hFileMappingObject, DWORD dwDesiredAccess,
+                               DWORD dwFileOffsetHigh, DWORD dwFileOffsetLow,
+                               DWORD dwNumberOfBytesToMap);
+
+BOOL WINAPI k32_FlushViewOfFile(const void *lpBaseAddress, DWORD dwNumberOfBytesToFlush);
+
+BOOL WINAPI k32_UnmapViewOfFile(const void *lpBaseAddress);
+
+struct SharedObject;
+
+/**
+ * @brief Give a file mapping's pages and its place in the window back
+ *
+ * The machine's object table calls it with each object whose last reference
+ * goes; anything but a mapping is left alone.
+ */
+void kernel32_mapping_teardown(struct SharedObject *object);
+
 #ifdef __cplusplus
 }
 #endif

@@ -78,7 +78,7 @@ static void test_valid_image(void)
  * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
  * the file calls, GetCurrentProcessId and the calls COMCTL32 needs.
  */
-#define K32_IMAGE_SHA256 "f7398d423a3c43ee8f30943c1476f5c52056cbe346c386dee73656373b0b8c99"
+#define K32_IMAGE_SHA256 "fbfc862ec268ce0dd3f1f376eb940e4f6469219e42ea28e4b0f204f3e7ba3001"
 
 static void test_bytes_pinned(void)
 {

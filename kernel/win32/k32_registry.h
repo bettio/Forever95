@@ -249,7 +249,12 @@ extern "C" {
     X(GetFileSize, 8)                                                                              \
     X(CreateEventA, 16)                                                                            \
     X(SetEvent, 4)                                                                                 \
-    X(ResetEvent, 4)
+    X(ResetEvent, 4)                                                                               \
+    X(CreateFileMappingA, 24)                                                                      \
+    X(OpenFileMappingA, 12)                                                                        \
+    X(MapViewOfFile, 20)                                                                           \
+    X(FlushViewOfFile, 8)                                                                          \
+    X(UnmapViewOfFile, 4)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

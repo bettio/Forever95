@@ -113,6 +113,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_wait_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_object_pool.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_shared_objects.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_shared_views.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_heap.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_char_device.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_reloc.c"
@@ -177,6 +178,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/wait_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/object_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shared_objects.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/shared_views.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/heap.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/global_memory.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
@@ -263,7 +265,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path char_device reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2851,6 +2853,65 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "FAIL_REASON:"
             "PANIC:")
+
+    # C1: anonymous file mappings in the shared arena, as Q42SYS saw Windows 95
+    # place, count and refuse them.
+    forever95_build_pe_fixture(
+        NAME app_mapping
+        SOURCE app_mapping.c
+        DEF kernel32_mapping.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MAPPING_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.mapping
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_MAPPING_FIXTURE}"
+        LABELS "win32;mm"
+        EXPECT
+            "TEST_BEGIN: k32.mapping"
+            "CHECK: mapping_anonymous PASS"
+            "CHECK: mapping_views PASS"
+            "CHECK: mapping_refusals PASS"
+            "CHECK: mapping_named PASS"
+            "CHECK: mapping_close PASS"
+            "CHECK: mapping_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # C1: one named mapping, two processes, each seeing the other's words.
+    forever95_build_pe_fixture(
+        NAME app_mapshare
+        SOURCE app_mapshare.c
+        DEF kernel32_mapshare.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MAPSHARE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.mapping_shared
+        APP "${FOREVER95_APP_MAPSHARE_FIXTURE}"
+        NEXT_APP "${FOREVER95_APP_MAPSHARE_FIXTURE}"
+        LABELS "win32;mm;process"
+        EXPECT
+            "TEST_BEGIN: k32.mapping_shared"
+            "CHECK: mapshare_two_live PASS"
+            "CHECK: mapshare_ended PASS"
+            "CHECK: mapshare_mapped PASS"
+            "CHECK: mapshare_seen PASS"
+            "CHECK: mapshare_same_place PASS"
+            "CHECK: mapshare_released PASS"
+            "CHECK: mapshare_frames PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # G1: the system time, the zone and FILETIME counts.
     forever95_build_pe_fixture(

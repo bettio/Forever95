@@ -42,6 +42,7 @@
 #include "scheduler.h"
 #include "serial.h"
 #include "shared_objects.h"
+#include "shared_views.h"
 #include "syscall.h"
 #include "system_dlls.h"
 #include "thread.h"
@@ -141,6 +142,8 @@
 #define K32_PROCSETUP_SUITE "k32.procsetup"
 #define K32_SYSMISC_SUITE "k32.sysmisc"
 #define K32_EVENTS_SUITE "k32.events"
+#define K32_MAPPING_SUITE "k32.mapping"
+#define K32_MAPPING_SHARED_SUITE "k32.mapping_shared"
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
@@ -3532,6 +3535,21 @@ static void run_events_checks(const SuiteContext *context)
                                   sizeof(events_checks) / sizeof(events_checks[0]));
 }
 
+static void run_mapping_checks(const SuiteContext *context)
+{
+    static const AppCheck mapping_checks[] = {
+        {"mapping_anonymous", APP_MAPPING_ANONYMOUS},
+        {"mapping_views", APP_MAPPING_VIEWS},
+        {"mapping_refusals", APP_MAPPING_REFUSALS},
+        {"mapping_named", APP_MAPPING_NAMED},
+        {"mapping_close", APP_MAPPING_CLOSE},
+        {"mapping_stack_balance", APP_MAPPING_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, mapping_checks,
+                                  sizeof(mapping_checks) / sizeof(mapping_checks[0]));
+}
+
 static void run_systime_checks(const SuiteContext *context)
 {
     static const AppCheck systime_checks[] = {
@@ -5063,6 +5081,83 @@ static void run_isolation_checks(const SuiteContext *context)
     qemu_test_check("isolation_frames", left_mapped == 0 && process_count() == 0 &&
                                             phys_snapshot_equal(after, baseline) &&
                                             cpu_read_cr3() == paging_kernel_space()->directory);
+}
+
+/*
+ * Two processes share one named mapping (C1): the first makes it and parks,
+ * the second opens it and parks, then each is resumed to its end. Each finds
+ * the other's words at its own view's address, and once both are reaped the
+ * mapping, its pages and its place in the window are gone.
+ */
+static void run_mapping_shared_checks(const SuiteContext *context)
+{
+    static const AppCheck mapshare_checks[] = {
+        {"mapshare_mapped", APP_MAPSHARE_MAPPED},
+        {"mapshare_seen", APP_MAPSHARE_SEEN},
+        {"mapshare_same_place", APP_MAPSHARE_SAME_PLACE},
+        {"mapshare_released", APP_MAPSHARE_RELEASED},
+    };
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    process_outcome_t first_outcome = ProcessFailed;
+    process_outcome_t second_outcome = ProcessFailed;
+
+    syscall_allow_yield(true);
+
+    Win32Process *first = spawn_named(context, first_program);
+
+    if (first != NULL) {
+        first_outcome = process_start(first);
+    }
+
+    Win32Process *second = first != NULL ? spawn_named(context, second_program) : NULL;
+
+    if (second != NULL) {
+        second_outcome = process_start(second);
+    }
+
+    bool both_parked = first_outcome == ProcessParked && second_outcome == ProcessParked;
+
+    qemu_test_check("mapshare_two_live", both_parked && process_count() == 2 &&
+                                             shared_objects_live(shared_objects_machine()) == 1);
+
+    if (both_parked) {
+        first_outcome = process_resume(first);
+        second_outcome = process_resume(second);
+    }
+
+    syscall_allow_yield(false);
+
+    qemu_test_check("mapshare_ended",
+                    first_outcome == ProcessExited && second_outcome == ProcessExited);
+
+    Win32Process *processes[] = {first, second};
+    size_t left_mapped = 0;
+
+    for (size_t i = 0; i < 2; i++) {
+        uint32_t code = 0;
+
+        if (processes[i] != NULL) {
+            inspect(processes[i]);
+            code = process_exit_code();
+        }
+
+        report_app_checks(mapshare_checks, sizeof(mapshare_checks) / sizeof(mapshare_checks[0]),
+                          code);
+    }
+
+    for (size_t i = 0; i < 2; i++) {
+        if (processes[i] != NULL) {
+            left_mapped += process_reap(processes[i]);
+        }
+    }
+
+    PhysSnapshot after = phys_snapshot(context->allocator);
+
+    report_phys("after_reap", after);
+    qemu_test_check("mapshare_frames", left_mapped == 0 && process_count() == 0 &&
+                                           phys_snapshot_equal(after, baseline) &&
+                                           shared_objects_live(shared_objects_machine()) == 0 &&
+                                           shared_views_live(shared_views_machine()) == 0);
 }
 
 /* Where the program's exported worker is, found the way GetProcAddress would. */
@@ -7549,8 +7644,9 @@ static void finish_program(const SuiteContext *context)
     qemu_test_check("space_destroyed",
                     left_mapped == 0 && phys_snapshot_equal(after, space_baseline));
 
-    /* Events and mappings are the machine's, and a program's handles to them went with it. */
-    qemu_test_check("objects_released", shared_objects_live(shared_objects_machine()) == 0);
+    /* Events and mappings are the machine's, and a program's handles and views went with it. */
+    qemu_test_check("objects_released", shared_objects_live(shared_objects_machine()) == 0 &&
+                                            shared_views_live(shared_views_machine()) == 0);
 
 #ifdef CONFIG_GUI
     /* Whatever the program left in the window system went with it (ADR-073). */
@@ -7702,6 +7798,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_sysmisc_checks(context);
     } else if (strcmp(name, K32_EVENTS_SUITE) == 0) {
         run_events_checks(context);
+    } else if (strcmp(name, K32_MAPPING_SUITE) == 0) {
+        run_mapping_checks(context);
+    } else if (strcmp(name, K32_MAPPING_SHARED_SUITE) == 0) {
+        run_mapping_shared_checks(context);
     } else if (strcmp(name, K32_SYSTIME_SUITE) == 0) {
         run_systime_checks(context);
     } else if (strcmp(name, K32_NLSMORE_SUITE) == 0) {

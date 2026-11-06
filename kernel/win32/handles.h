@@ -49,8 +49,9 @@ typedef enum
     Win32HandleCharOutput,
     Win32HandleThread,
     Win32HandleProcess,
-    /* A machine-wide object (shared_objects.h): the handle holds one of its references. */
-    Win32HandleEvent
+    /* Machine-wide objects (shared_objects.h): each such handle holds one of its references. */
+    Win32HandleEvent,
+    Win32HandleMapping
 } win32_handle_type_t;
 
 typedef struct

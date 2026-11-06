@@ -18,6 +18,7 @@
 #include "gdt.h"
 #include "idt.h"
 #include "irq.h"
+#include "kernel32.h"
 #include "libk.h"
 #include "multiboot1.h"
 #include "paging.h"
@@ -29,6 +30,7 @@
 #include "scheduler.h"
 #include "serial.h"
 #include "shared_objects.h"
+#include "shared_views.h"
 #include "syscall.h"
 #include "system_dlls.h"
 #include "tss.h"
@@ -173,6 +175,15 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
     bool sound = kernel && physmap && kernel_stacks && thunks && !vm_lookup(space, 0, NULL, NULL) &&
                  !vm_lookup(space, PHYSMAP_LIMIT, NULL, NULL);
 
+    /* The file-mapping window's tables, open to programs, shared, and nothing mapped yet. */
+    for (uint32_t va = VM_SHARED_VIEWS_BASE; va - VM_SHARED_VIEWS_BASE < VM_SHARED_VIEWS_SIZE;
+         va += VM_TABLE_SPAN) {
+        uint32_t window = vm_directory_flags(space, va);
+        sound = sound && (window & VmPagePresent) != 0 && (window & VmPageUser) != 0 &&
+                !vm_lookup(space, va, NULL, NULL);
+    }
+    sound = sound && (vm_directory_flags(space, VM_SHARED_BASE) & VmPagePresent) == 0;
+
 #ifdef CONFIG_GUI
     /* The device window's tables, shared the same way, and nothing mapped yet. */
     for (uint32_t va = DEVICE_MAP_BASE; va - DEVICE_MAP_BASE < DEVICE_MAP_SIZE; va += 0x400000U) {
@@ -312,7 +323,8 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                          cpu_read_cr3() == paging_kernel_space()->directory);
 
     /* Taken before any program runs, so no run grows the kernel's memory. */
-    if (!shared_objects_boot(&boot->allocator)) {
+    shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, VM_SHARED_VIEWS_SIZE);
+    if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown)) {
         panic("the machine's object table could not be made");
     }
 

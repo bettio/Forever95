@@ -12,7 +12,7 @@
 
 static bool names_object(win32_handle_type_t type)
 {
-    return type == Win32HandleEvent;
+    return type == Win32HandleEvent || type == Win32HandleMapping;
 }
 
 bool handle_table_init(ProcessHandles *handles)

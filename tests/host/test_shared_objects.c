@@ -22,7 +22,7 @@ static void test_unnamed(void)
     SharedObject *second = NULL;
     bool existed = true;
 
-    shared_objects_init(&table, slots, objects, SMALL_CAPACITY);
+    shared_objects_init(&table, slots, objects, SMALL_CAPACITY, NULL);
 
     host_expect("an unnamed object is made",
                 shared_objects_open(&table, SharedObjectEvent, "", &first, &existed) ==
@@ -48,7 +48,7 @@ static void test_named(void)
     SharedObject *other = NULL;
     bool existed = true;
 
-    shared_objects_init(&table, slots, objects, SMALL_CAPACITY);
+    shared_objects_init(&table, slots, objects, SMALL_CAPACITY, NULL);
 
     host_expect("a named object is made", shared_objects_open(&table, SharedObjectEvent, "W95T",
                                                               &made, &existed) == SharedObjectsOk &&
@@ -90,7 +90,7 @@ static void test_limits(void)
     SharedObject *one_more = NULL;
     bool existed;
 
-    shared_objects_init(&table, slots, objects, SMALL_CAPACITY);
+    shared_objects_init(&table, slots, objects, SMALL_CAPACITY, NULL);
     memset(long_name, 'n', SHARED_OBJECT_NAME_SIZE);
     long_name[SHARED_OBJECT_NAME_SIZE] = '\0';
 

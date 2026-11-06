@@ -20,6 +20,8 @@
 #include "process_env.h"
 #include "scheduler.h"
 #include "serial.h"
+#include "shared_objects.h"
+#include "shared_views.h"
 #include "syscall.h"
 #include "thread.h"
 #include "tls.h"
@@ -415,8 +417,10 @@ size_t process_reap(Win32Process *process)
         execution_context_load_space(NULL);
         process->has_space = false;
 
-        /* Events and mappings are the machine's; a handle to one held a reference. */
+        /* Events and mappings are the machine's; a handle or a view held a reference. */
         handle_table_release_objects(&process->handles);
+        shared_views_release_process(shared_views_machine(), shared_objects_machine(),
+                                     process_id(process));
 
         left_mapped = address_space_destroy(&process->space);
     }

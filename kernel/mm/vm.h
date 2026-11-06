@@ -35,6 +35,19 @@ extern "C" {
 #define VM_SYSTEM_DLL_BASE 0xBFE00000U
 
 /*
+ * The part of the shared arena that file mappings are placed in. Its tables
+ * are made at boot and shared by every process directory, so a view is at
+ * the same address in every process, as on Windows 95. It starts above the
+ * arena's first 4 MiB, which has no table at all: 0x80000000 itself stays
+ * one no program may touch (Q42SYS bad shared).
+ */
+#define VM_SHARED_VIEWS_BASE 0x80400000U
+#define VM_SHARED_VIEWS_SIZE 0x01000000U
+
+/* What one page table covers. */
+#define VM_TABLE_SPAN 0x00400000U
+
+/*
  * The per-thread kernel stacks, at the start of the reserved kernel arena above
  * the direct map (protected-runtime spec §5.5). Sixty-four slots of a guard
  * page and a 16 KiB stack each, all inside one page table.

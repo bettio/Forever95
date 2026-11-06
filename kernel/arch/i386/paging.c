@@ -71,6 +71,17 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
         return false;
     }
 
+    /*
+     * Made now, before any process directory copies the kernel's, because a
+     * table added later would be missing from every directory made before it.
+     */
+    for (uint32_t va = VM_SHARED_VIEWS_BASE; va - VM_SHARED_VIEWS_BASE < VM_SHARED_VIEWS_SIZE;
+         va += VM_TABLE_SPAN) {
+        if (vm_add_table(&kernel_space, va) != VmOk) {
+            return false;
+        }
+    }
+
 #ifdef CONFIG_GUI
     if (device_map_init(&device_map, &kernel_space, allocator) != DeviceMapOk) {
         return false;

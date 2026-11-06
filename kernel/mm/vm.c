@@ -26,19 +26,22 @@ static bool is_user_arena(uint32_t va)
 }
 
 /*
- * The one table of the user arena that belongs to no process: the one
- * covering the system-DLL arena, built in the kernel's directory at boot and
- * copied into every process directory like the kernel's own (ADR-057).
+ * The tables of the user arena that belong to no process: the one covering
+ * the system-DLL arena, and the file-mapping window's. Each is built in the
+ * kernel's directory at boot and copied into every process directory like
+ * the kernel's own (ADR-057), so what is mapped through it is mapped for
+ * every process at once.
  */
-static bool is_system_dll_table(uint32_t va)
+static bool is_shared_table(uint32_t va)
 {
-    return directory_index(va) == directory_index(VM_SYSTEM_DLL_BASE);
+    return directory_index(va) == directory_index(VM_SYSTEM_DLL_BASE) ||
+           (va >= VM_SHARED_VIEWS_BASE && va - VM_SHARED_VIEWS_BASE < VM_SHARED_VIEWS_SIZE);
 }
 
 /* A table a process directory owns, and so frees, rather than shares. */
 static bool is_private_table(uint32_t va)
 {
-    return is_user_arena(va) && !is_system_dll_table(va);
+    return is_user_arena(va) && !is_shared_table(va);
 }
 
 static uint32_t table_index(uint32_t va)

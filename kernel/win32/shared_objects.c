@@ -15,14 +15,15 @@
 static SharedObjects machine;
 
 void shared_objects_init(SharedObjects *table, ObjectPoolSlot *slots, SharedObject *objects,
-                         uint32_t capacity)
+                         uint32_t capacity, shared_object_teardown_t teardown)
 {
     memset(objects, 0, capacity * sizeof(objects[0]));
     object_pool_init(&table->pool, slots, objects, sizeof(objects[0]), capacity);
     table->objects = objects;
+    table->teardown = teardown;
 }
 
-bool shared_objects_boot(PhysAllocator *allocator)
+bool shared_objects_boot(PhysAllocator *allocator, shared_object_teardown_t teardown)
 {
     PhysRange slots;
     PhysRange objects;
@@ -35,7 +36,7 @@ bool shared_objects_boot(PhysAllocator *allocator)
     }
 
     shared_objects_init(&machine, phys_to_virt(slots.base), phys_to_virt(objects.base),
-                        SHARED_OBJECTS_CAPACITY);
+                        SHARED_OBJECTS_CAPACITY, teardown);
 
     return true;
 }
@@ -134,6 +135,10 @@ bool shared_objects_release(SharedObjects *table, SharedObject *object)
 {
     if (--object->references != 0) {
         return false;
+    }
+
+    if (table->teardown != NULL) {
+        table->teardown(object);
     }
 
     object->name[0] = '\0';

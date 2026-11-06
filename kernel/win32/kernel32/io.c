@@ -59,15 +59,28 @@ BOOL WINAPI k32_SetStdHandle(DWORD nStdHandle, DWORD hHandle)
     return TRUE;
 }
 
+/*
+ * Closing a file mapping sets the last error to 0 (Q42SYS close_map); a
+ * pseudo-handle leaves it alone (Q53GAME). Every other kind leaving it alone
+ * is PROVISIONAL.
+ */
 BOOL WINAPI k32_CloseHandle(DWORD hObject)
 {
     if (hObject == K32_PSEUDO_PROCESS || hObject == K32_PSEUDO_THREAD) {
         return TRUE;
     }
+
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hObject);
+    bool mapping = entry != NULL && entry->type == Win32HandleMapping;
+
     if (!handle_table_close(process_handles(), process_address_space(), hObject)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return FALSE;
+    }
+
+    if (mapping) {
+        thread_set_last_error(ERROR_SUCCESS);
     }
 
     return TRUE;

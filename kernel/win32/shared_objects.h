@@ -49,7 +49,16 @@ typedef struct
     WaitQueue waiters;
 } SharedEvent;
 
+/* An anonymous file mapping: its pages, made once, at one place in the shared window. */
 typedef struct
+{
+    uint32_t base;
+    uint32_t size;
+    uint32_t pages;
+    bool writable;
+} SharedMapping;
+
+typedef struct SharedObject
 {
     shared_object_type_t type;
     uint32_t references;
@@ -58,13 +67,18 @@ typedef struct
     union
     {
         SharedEvent event;
+        SharedMapping mapping;
     } as;
 } SharedObject;
+
+/* What an object's last reference sets going, before its slot is freed: a mapping's memory. */
+typedef void (*shared_object_teardown_t)(SharedObject *object);
 
 typedef struct
 {
     ObjectPool pool;
     SharedObject *objects;
+    shared_object_teardown_t teardown;
 } SharedObjects;
 
 typedef enum
@@ -82,9 +96,10 @@ typedef enum
  * @param slots The pool's slots, capacity of them
  * @param objects The objects, capacity of them
  * @param capacity How many objects the table holds
+ * @param teardown Called with each object whose last reference goes, or NULL
  */
 void shared_objects_init(SharedObjects *table, ObjectPoolSlot *slots, SharedObject *objects,
-                         uint32_t capacity);
+                         uint32_t capacity, shared_object_teardown_t teardown);
 
 /**
  * @brief Make the machine's table in frames taken at boot
@@ -92,9 +107,10 @@ void shared_objects_init(SharedObjects *table, ObjectPoolSlot *slots, SharedObje
  * Taken once, before any program runs, so nothing a program does grows the
  * kernel's memory.
  *
+ * @param teardown As shared_objects_init's
  * @return false when the frames could not be had
  */
-bool shared_objects_boot(PhysAllocator *allocator);
+bool shared_objects_boot(PhysAllocator *allocator, shared_object_teardown_t teardown);
 
 /**
  * @brief The machine's table
@@ -135,8 +151,8 @@ void shared_objects_hold(SharedObject *object);
 /**
  * @brief Give a reference back
  *
- * The last one frees the object and its name. An event's waiters each hold
- * a reference, so none is left on it by then.
+ * The last one tears the object down, then frees it and its name. An
+ * event's waiters each hold a reference, so none is left on it by then.
  *
  * @return true when that was the last reference
  */

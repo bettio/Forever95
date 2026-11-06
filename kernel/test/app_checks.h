@@ -995,4 +995,18 @@
 #define APP_EVENTS_CLOSE 0x0020
 #define APP_EVENTS_STACK_BALANCE 0x0040
 
+/* k32.mapping, one bit per check the file-mapping program makes (C1, Q42SYS's answers). */
+#define APP_MAPPING_ANONYMOUS 0x0001
+#define APP_MAPPING_VIEWS 0x0002
+#define APP_MAPPING_REFUSALS 0x0004
+#define APP_MAPPING_NAMED 0x0008
+#define APP_MAPPING_CLOSE 0x0010
+#define APP_MAPPING_STACK_BALANCE 0x0020
+
+/* k32.mapping_shared, one bit per check each of the two sharing processes makes. */
+#define APP_MAPSHARE_MAPPED 0x0001
+#define APP_MAPSHARE_SEEN 0x0002
+#define APP_MAPSHARE_SAME_PLACE 0x0004
+#define APP_MAPSHARE_RELEASED 0x0008
+
 #endif /* _APP_CHECKS_H_ */

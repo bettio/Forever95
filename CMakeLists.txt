@@ -235,6 +235,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/global.c
     kernel/win32/kernel32/io.c
     kernel/win32/kernel32/math.c
+    kernel/win32/kernel32/mapping.c
     kernel/win32/kernel32/memory.c
     kernel/win32/kernel32/nls.c
     kernel/win32/kernel32/process.c
@@ -260,6 +261,7 @@ add_library(forever95_core OBJECT
     kernel/win32/wait_queue.c
     kernel/win32/object_pool.c
     kernel/win32/shared_objects.c
+    kernel/win32/shared_views.c
     kernel/win32/scheduler.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S
