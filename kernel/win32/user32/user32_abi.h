@@ -241,7 +241,17 @@ typedef struct
     int32_t nTrackPos;
 } SCROLLINFO;
 
+typedef struct
+{
+    uint32_t cbSize;
+    int32_t iTabLength;
+    int32_t iLeftMargin;
+    int32_t iRightMargin;
+    uint32_t uiLengthDrawn;
+} DRAWTEXTPARAMS;
+
 _Static_assert(sizeof(MSG) == 28, "MSG is 28 bytes");
+_Static_assert(sizeof(DRAWTEXTPARAMS) == 20, "DRAWTEXTPARAMS is 20 bytes");
 _Static_assert(offsetof(MSG, time) == 16, "the time follows lParam");
 _Static_assert(sizeof(WNDCLASSA) == 40, "WNDCLASSA is 40 bytes");
 _Static_assert(sizeof(WINDOWPLACEMENT) == 44, "WINDOWPLACEMENT is 44 bytes");

@@ -248,7 +248,8 @@ extern "C" {
     X(SetLastErrorEx)                                                                              \
     X(SendNotifyMessageA)                                                                          \
     X(TrackPopupMenu)                                                                              \
-    X(AdjustWindowRectEx)
+    X(AdjustWindowRectEx)                                                                          \
+    X(DrawTextExA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -440,6 +441,8 @@ BOOL WINAPI u32_GetMenuItemInfoA(DWORD hMenu, DWORD uItem, BOOL fByPosition, MEN
 BOOL WINAPI u32_SetMenuDefaultItem(DWORD hMenu, DWORD uItem, DWORD fByPos);
 LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect,
                           DWORD uFormat);
+LONG WINAPI u32_DrawTextExA(DWORD hdc, char *lpchText, LONG cchText, RECT *lprc, DWORD dwDTFormat,
+                            DRAWTEXTPARAMS *lpDTParams);
 BOOL WINAPI u32_DrawFocusRect(DWORD hDC, const RECT *lprc);
 LONG WINAPI u32_FrameRect(DWORD hDC, const RECT *lprc, DWORD hbr);
 BOOL WINAPI u32_InvertRect(DWORD hDC, const RECT *lprc);

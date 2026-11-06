@@ -167,6 +167,51 @@ static void test_ellipses(void)
                                        memcmp(laid.modified, "aaa bb...", 9) == 0);
 }
 
+static void lay_ex(const GuiTextMetrics *metrics, const char *text, uint32_t format, int32_t width,
+                   uint32_t tab_length, int32_t left, int32_t right)
+{
+    RECT rect = {20, 30, 20 + width, 30 + 100};
+    GuiDrawTextParams params = {tab_length, left, right};
+
+    gui_draw_text_layout_ex(text, (uint32_t) strlen(text), format, rect, metrics, &params, &laid);
+}
+
+/*
+ * DrawTextExA's DRAWTEXTPARAMS. Q43USER's own call cannot tell its
+ * iTabLength of 4 from the 4 in its format's second byte (0x4D0), so the
+ * tab length is held here with the two apart.
+ */
+static void test_params(void)
+{
+    uint32_t format = GUI_DT_EXPANDTABS | GUI_DT_TABSTOP | GUI_DT_CALCRECT | 0x0200U;
+
+    lay_ex(&varied, "a\tb", format, 200, 3, 0, 0);
+    host_expect("the tabs come from the parameters, not the format's second byte",
+                laid.runs[1].x == 21);
+    host_expect("which stays the format's flags: DT_CALCRECT is honoured",
+                laid.calc.right == 20 + 21 + width_of(&varied, "b"));
+    host_expect("and so is DT_EXTERNALLEADING", laid.answer == 18);
+    lay_ex(&varied, "a\tb", GUI_DT_EXPANDTABS | GUI_DT_TABSTOP, 200, 0, 0, 0);
+    host_expect("a tab length of 0 stops every eight", laid.runs[1].x == 56);
+    lay_ex(&varied, "a\tb", GUI_DT_EXPANDTABS, 200, 3, 0, 0);
+    host_expect("without DT_TABSTOP the length is not used", laid.runs[1].x == 56);
+
+    lay_ex(&fixed, "ab", 0, 200, 0, 3, 5);
+    host_expect("the left margin moves a line in", laid.lines[0].x == 3);
+    host_expect("the calculated rectangle takes both margins",
+                laid.calc.left == 20 && laid.calc.right == 20 + 3 + 12 + 5);
+    lay_ex(&fixed, "ab", GUI_DT_RIGHT, 200, 0, 3, 5);
+    host_expect("the right margin moves a right-aligned line in", laid.lines[0].x == 200 - 5 - 12);
+    lay_ex(&fixed, "ab", GUI_DT_CENTER, 200, 0, 4, 8);
+    host_expect("a centred line is centred between the margins", laid.lines[0].x == 92);
+    lay_ex(&fixed, "aaa bbb ccc", GUI_DT_WORDBREAK, 6 * 7 + 8, 0, 4, 4);
+    host_expect("words break to the room the margins leave",
+                laid.line_count == 2 && laid.lines[0].width == 42 && laid.lines[1].width == 18);
+    host_expect("and every character is counted laid out", laid.length_drawn == 11);
+    lay(&fixed, "ab", 0, 200, 100);
+    host_expect("DrawTextA has no margins", laid.lines[0].x == 0 && laid.calc.right == 32);
+}
+
 void test_gui_draw_text(void)
 {
     test_lines();
@@ -174,4 +219,5 @@ void test_gui_draw_text(void)
     test_tabs_and_prefixes();
     test_alignment();
     test_ellipses();
+    test_params();
 }

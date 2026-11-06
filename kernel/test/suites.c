@@ -238,6 +238,7 @@
 #define GUI_MOUSE_EVENT_SUITE "gui.mouse_event"
 #define GUI_KEYBOARD_SUITE "gui.keyboard"
 #define GUI_NOTIFY_SUITE "gui.notify"
+#define GUI_DRAWTEXTEX_SUITE "gui.drawtextex"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -6617,6 +6618,16 @@ static const StatusCheck gui_notify_checks[] = {
 
 #define GUI_NOTIFY_CHECKS_LEN (sizeof(gui_notify_checks) / sizeof(gui_notify_checks[0]))
 
+static const StatusCheck gui_drawtextex_checks[] = {
+    {"gui_drawtextex_calc", APP_GUI_DRAWTEXTEX_CALC},
+    {"gui_drawtextex_draw", APP_GUI_DRAWTEXTEX_DRAW},
+    {"gui_drawtextex_plain", APP_GUI_DRAWTEXTEX_PLAIN},
+    {"gui_drawtextex_unreadable", APP_GUI_DRAWTEXTEX_UNREADABLE},
+    {"gui_drawtextex_stack_balance", APP_GUI_DRAWTEXTEX_STACK_BALANCE},
+};
+
+#define GUI_DRAWTEXTEX_CHECKS_LEN (sizeof(gui_drawtextex_checks) / sizeof(gui_drawtextex_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -8029,6 +8040,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_keyboard_checks, GUI_KEYBOARD_CHECKS_LEN);
     } else if (strcmp(name, GUI_NOTIFY_SUITE) == 0) {
         run_gui_status_checks(context, gui_notify_checks, GUI_NOTIFY_CHECKS_LEN);
+    } else if (strcmp(name, GUI_DRAWTEXTEX_SUITE) == 0) {
+        run_gui_status_checks(context, gui_drawtextex_checks, GUI_DRAWTEXTEX_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
         run_gui_click_activate_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {

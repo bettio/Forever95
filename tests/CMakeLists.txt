@@ -8436,6 +8436,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # DrawTextExA's tab length, margins and count drawn, with Q43USER's two
+    # calls answered as Windows 95 answered them.
+    forever95_build_pe_fixture(
+        NAME app_gui_drawtextex
+        SOURCE app_gui_drawtextex.c
+        DEF kernel32_gui_keyboard.def
+        LIBRARIES user32_drawtextex.def
+        PROFILE minimal
+        OUT_VARIABLE gui_drawtextex_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.drawtextex
+        ALSO_CPU 486
+        APP "${gui_drawtextex_fixture}"
+        LABELS "gui;win32;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.drawtextex"
+            "CHECK: gui_drawtextex_calc PASS"
+            "CHECK: gui_drawtextex_draw PASS"
+            "CHECK: gui_drawtextex_plain PASS"
+            "CHECK: gui_drawtextex_unreadable PASS"
+            "CHECK: gui_drawtextex_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

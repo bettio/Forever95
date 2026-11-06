@@ -23,6 +23,8 @@ typedef struct
     uint32_t flags;
     int32_t tab_width;
     int32_t limit;
+    int32_t left_margin;
+    int32_t right_margin;
     GuiDrawText *out;
 } Layout;
 
@@ -338,9 +340,14 @@ static void align(Layout *layout, RECT rect, int32_t lines_height)
         GuiDrawTextLine *line = &out->lines[index];
 
         if ((layout->flags & GUI_DT_CENTER) != 0) {
-            line->x = (rect.left + rect.right - line->width) / 2 - rect.left;
+            line->x = (rect.left + layout->left_margin + rect.right - layout->right_margin -
+                       line->width) /
+                          2 -
+                      rect.left;
         } else if ((layout->flags & GUI_DT_RIGHT) != 0) {
-            line->x = width - line->width;
+            line->x = width - layout->right_margin - line->width;
+        } else {
+            line->x = layout->left_margin;
         }
         line->y += shift_y;
     }
@@ -351,8 +358,20 @@ static void align(Layout *layout, RECT rect, int32_t lines_height)
 void gui_draw_text_layout(const char *text, uint32_t length, uint32_t format, RECT rect,
                           const GuiTextMetrics *metrics, GuiDrawText *out)
 {
-    uint32_t tabs = (format & GUI_DT_TABSTOP) != 0 ? (format >> 8) & 0xFFU : TAB_DEFAULT;
-    Layout layout = {metrics, gui_draw_text_flags(format), 0, rect.right - rect.left, out};
+    GuiDrawTextParams params = {(format & GUI_DT_TABSTOP) != 0 ? (format >> 8) & 0xFFU : 0, 0, 0};
+
+    gui_draw_text_layout_ex(text, length, gui_draw_text_flags(format), rect, metrics, &params, out);
+}
+
+void gui_draw_text_layout_ex(const char *text, uint32_t length, uint32_t format, RECT rect,
+                             const GuiTextMetrics *metrics, const GuiDrawTextParams *params,
+                             GuiDrawText *out)
+{
+    uint32_t tabs = (format & GUI_DT_TABSTOP) != 0 ? params->tab_length : TAB_DEFAULT;
+    int32_t room = rect.right - rect.left - params->left_margin - params->right_margin;
+    Layout layout = {
+        metrics, format, 0, room, params->left_margin, params->right_margin, out,
+    };
     int32_t line_height = metrics->height;
     int32_t y = 0;
     int32_t widest = 0;
@@ -370,6 +389,7 @@ void gui_draw_text_layout(const char *text, uint32_t length, uint32_t format, RE
     if (length > GUI_DRAW_TEXT_SIZE) {
         length = GUI_DRAW_TEXT_SIZE;
     }
+    out->length_drawn = length;
 
     while (
         next_source(text, length, &at, (layout.flags & GUI_DT_SINGLELINE) != 0, &broken, &line)) {
@@ -393,5 +413,7 @@ void gui_draw_text_layout(const char *text, uint32_t length, uint32_t format, RE
         out->answer = 1;
         return;
     }
-    out->calc = (RECT) {rect.left, rect.top, rect.left + widest, rect.top + out->answer};
+    out->calc = (RECT) {rect.left, rect.top,
+                        rect.left + params->left_margin + widest + params->right_margin,
+                        rect.top + out->answer};
 }

@@ -99,16 +99,42 @@ typedef struct GuiDrawText
     bool ellipsis;
     char modified[GUI_DRAW_TEXT_SIZE + 8];
     uint32_t modified_length;
+    /* How many of the caller's characters were laid out, as DRAWTEXTPARAMS's uiLengthDrawn. */
+    uint32_t length_drawn;
     /* Room to work a line out in, kept here and not on the kernel's stack. */
     char line[GUI_DRAW_TEXT_SIZE + 8];
     char tail[GUI_DRAW_TEXT_SIZE];
 } GuiDrawText;
 
+/*
+ * What DrawTextExA's DRAWTEXTPARAMS adds: where DT_TABSTOP's tabs stop, in
+ * average widths (0 for eight), and margins inside the rectangle.
+ */
+typedef struct GuiDrawTextParams
+{
+    uint32_t tab_length;
+    int32_t left_margin;
+    int32_t right_margin;
+} GuiDrawTextParams;
+
 /**
- * @brief Lay @p length bytes of @p text out in @p rect as @p format asks
+ * @brief Lay @p length bytes of @p text out in @p rect as DrawTextA's
+ *        @p format asks, DT_TABSTOP's count in its second byte
  */
 void gui_draw_text_layout(const char *text, uint32_t length, uint32_t format, RECT rect,
                           const GuiTextMetrics *metrics, GuiDrawText *out);
+
+/**
+ * @brief Lay text out as DrawTextExA does
+ *
+ * The format is taken whole: DT_TABSTOP's tabs come from @p params, so the
+ * flags in the format's second byte stay flags. The margins narrow the room
+ * the lines have and move them in from the sides, and DT_CALCRECT's
+ * rectangle grows by both (Q43USER, dtx_calc: 10 + 3 + 89 + 5 = 107).
+ */
+void gui_draw_text_layout_ex(const char *text, uint32_t length, uint32_t format, RECT rect,
+                             const GuiTextMetrics *metrics, const GuiDrawTextParams *params,
+                             GuiDrawText *out);
 
 /**
  * @brief The format with DT_TABSTOP's count taken out of the flags it shares bits with

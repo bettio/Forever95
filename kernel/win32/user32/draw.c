@@ -17,6 +17,7 @@
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
+#include "thread.h"
 #include "user32_internal.h"
 
 bool user32_brush_color(uint32_t brush, GfxColor *color_out)
@@ -489,9 +490,10 @@ void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const 
  * tab and tabstop, 64 pixels a tab, 32 for DT_TABSTOP's 4), drawn in the DC's
  * colours and clipped to the rectangle unless DT_NOCLIP; DT_CALCRECT draws
  * nothing and gives the rectangle back, and DT_MODIFYSTRING the text an
- * ellipsis left.
+ * ellipsis left. DrawTextExA's @p params take the format whole.
  */
-LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect, DWORD uFormat)
+static LONG draw_text(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect, DWORD uFormat,
+                      const GuiDrawTextParams *params, uint32_t *drawn_out)
 {
     GuiCall call;
     LONG answer = 0;
@@ -501,7 +503,9 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
     gui_gateway_enter(&call, GuiOpDraw);
 
     GuiDc *dc = gdi32_own_dc(&call, hDC);
-    uint32_t flags = gui_draw_text_flags(uFormat);
+    uint32_t flags = params != NULL ? uFormat : gui_draw_text_flags(uFormat);
+
+    *drawn_out = 0;
 
     /* A count of 0 is answered 1 before anything is looked at (Q30DRAW, count0). */
     if (nCount == 0) {
@@ -514,8 +518,14 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
 
         GuiTextMetrics metrics = face_metrics(&face);
 
-        gui_draw_text_layout(draw_text_in, length, uFormat, rect, &metrics, &draw_text_laid);
+        if (params != NULL) {
+            gui_draw_text_layout_ex(draw_text_in, length, uFormat, rect, &metrics, params,
+                                    &draw_text_laid);
+        } else {
+            gui_draw_text_layout(draw_text_in, length, uFormat, rect, &metrics, &draw_text_laid);
+        }
         answer = draw_text_laid.answer;
+        *drawn_out = draw_text_laid.length_drawn;
         if ((flags & GUI_DT_CALCRECT) != 0) {
             (void) process_copy_out(lpRect, &draw_text_laid.calc, sizeof(draw_text_laid.calc));
         } else {
@@ -533,6 +543,48 @@ LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lp
     }
 
     gui_gateway_leave(&call);
+
+    return answer;
+}
+
+LONG WINAPI u32_DrawTextA(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect, DWORD uFormat)
+{
+    uint32_t drawn;
+
+    return draw_text(hDC, lpString, nCount, lpRect, uFormat, NULL, &drawn);
+}
+
+/*
+ * DrawTextA with DRAWTEXTPARAMS: DT_TABSTOP's tabs every iTabLength average
+ * widths, eight for 0 (PROVISIONAL), the margins inside the rectangle, and
+ * uiLengthDrawn the characters laid out (Q43USER, dtx_calc and dtx_draw:
+ * all 28 of its text, the answer and the calculated rectangle with its
+ * margins). Without the structure, nothing is moved in and nothing written
+ * back (PROVISIONAL).
+ */
+LONG WINAPI u32_DrawTextExA(DWORD hdc, char *lpchText, LONG cchText, RECT *lprc, DWORD dwDTFormat,
+                            DRAWTEXTPARAMS *lpDTParams)
+{
+    DRAWTEXTPARAMS given;
+    GuiDrawTextParams params = {0, 0, 0};
+    uint32_t drawn;
+
+    if (lpDTParams != NULL) {
+        if (!process_copy_in(&given, lpDTParams, sizeof(given))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return 0;
+        }
+        params.tab_length = given.iTabLength > 0 ? (uint32_t) given.iTabLength : 0;
+        params.left_margin = given.iLeftMargin;
+        params.right_margin = given.iRightMargin;
+    }
+
+    LONG answer = draw_text(hdc, lpchText, cchText, lprc, dwDTFormat, &params, &drawn);
+
+    if (lpDTParams != NULL) {
+        given.uiLengthDrawn = drawn;
+        (void) process_copy_out(lpDTParams, &given, sizeof(given));
+    }
 
     return answer;
 }

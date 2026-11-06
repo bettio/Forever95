@@ -259,7 +259,8 @@ extern "C" {
     X(SetLastErrorEx, 8)                                                                           \
     X(SendNotifyMessageA, 16)                                                                      \
     X(TrackPopupMenu, 28)                                                                          \
-    X(AdjustWindowRectEx, 16)
+    X(AdjustWindowRectEx, 16)                                                                      \
+    X(DrawTextExA, 24)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
