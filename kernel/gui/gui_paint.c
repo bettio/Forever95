@@ -163,8 +163,9 @@ static GfxColor bitmap_color(char code)
     }
 }
 
-static void bitmap_in(GfxSurface *surface, const GfxRect *clip, const GuiBitmap *bitmap, int32_t x,
-                      int32_t y)
+/* A bitmap's pixels in their own colours, or all in @p only when it is given. */
+static void bitmap_shape_in(GfxSurface *surface, const GfxRect *clip, const GuiBitmap *bitmap,
+                            int32_t x, int32_t y, const GfxColor *only)
 {
     for (int32_t row = 0; row < bitmap->height; row++) {
         for (int32_t column = 0; column < bitmap->width; column++) {
@@ -173,10 +174,16 @@ static void bitmap_in(GfxSurface *surface, const GfxRect *clip, const GuiBitmap 
             if (code != '.') {
                 gfx_fill_rect(surface, clip,
                               gfx_rect(x + column, y + row, x + column + 1, y + row + 1),
-                              bitmap_color(code));
+                              only != NULL ? *only : bitmap_color(code));
             }
         }
     }
+}
+
+static void bitmap_in(GfxSurface *surface, const GfxRect *clip, const GuiBitmap *bitmap, int32_t x,
+                      int32_t y)
+{
+    bitmap_shape_in(surface, clip, bitmap, x, y, NULL);
 }
 
 /*
@@ -219,18 +226,30 @@ static void edge_in(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint
 /*
  * A caption button is a push button's face and edges with a glyph on it.
  * Held down it is sunken and the glyph moves a pixel down and right, as a
- * push button's label does (PROVISIONAL: never measured).
+ * push button's label does (PROVISIONAL: never measured). A button the
+ * style does not ask for, shown because its pair is, is embossed: the glyph
+ * in the shadow colour over a copy in the highlight colour a pixel down and
+ * right (CALC's maximize box, run 3's and run 4's shots C01 to C15).
  */
 static void caption_button_in(GfxSurface *surface, const GfxRect *limit, RECT rect,
-                              const GuiGlyph *glyph, bool pushed)
+                              const GuiGlyph *glyph, bool pushed, bool enabled)
 {
     GfxRect outer = to_gfx(rect);
     int32_t shift = pushed ? 1 : 0;
+    int32_t x = rect.left + glyph->x + shift;
+    int32_t y = rect.top + glyph->y + shift;
 
     gfx_fill_rect(surface, limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     edge_in(surface, limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
-    bitmap_in(surface, limit, &glyph->bitmap, rect.left + glyph->x + shift,
-              rect.top + glyph->y + shift);
+    if (enabled) {
+        bitmap_in(surface, limit, &glyph->bitmap, x, y);
+    } else {
+        GfxColor highlight = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
+        GfxColor shadow = gui_system_color(GUI_COLOR_BTNSHADOW);
+
+        bitmap_shape_in(surface, limit, &glyph->bitmap, x + 1, y + 1, &highlight);
+        bitmap_shape_in(surface, limit, &glyph->bitmap, x, y, &shadow);
+    }
 }
 
 void gui_paint_caption_glyph(GfxSurface *surface, RECT rect, gui_caption_glyph_t glyph, bool pushed)
@@ -240,7 +259,7 @@ void gui_paint_caption_glyph(GfxSurface *surface, RECT rect, gui_caption_glyph_t
     GfxRect limit = gfx_surface_bounds(surface);
 
     if ((uint32_t) glyph < sizeof(glyphs) / sizeof(glyphs[0])) {
-        caption_button_in(surface, &limit, rect, glyphs[glyph], pushed);
+        caption_button_in(surface, &limit, rect, glyphs[glyph], pushed, true);
     }
 }
 
@@ -254,13 +273,15 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
 
     if (!gui_rect_is_empty(buttons.minimize)) {
         caption_button_in(surface, limit, gui_rect_offset(buttons.minimize, x, y), &minimize_glyph,
-                          window->caption_pushed == HTMINBUTTON);
+                          window->caption_pushed == HTMINBUTTON,
+                          (window->style & WS_MINIMIZEBOX) != 0);
         caption_button_in(surface, limit, gui_rect_offset(buttons.maximize, x, y), maximize,
-                          window->caption_pushed == HTMAXBUTTON);
+                          window->caption_pushed == HTMAXBUTTON,
+                          (window->style & WS_MAXIMIZEBOX) != 0);
     }
     if (!gui_rect_is_empty(buttons.close)) {
         caption_button_in(surface, limit, gui_rect_offset(buttons.close, x, y), &close_glyph,
-                          window->caption_pushed == HTCLOSE);
+                          window->caption_pushed == HTCLOSE, true);
     }
 }
 

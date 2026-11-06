@@ -212,6 +212,49 @@ static void test_caption_ellipsis(void)
     host_expect("and nothing above them", dots == 6);
 }
 
+/* How many pixels of @p color lie inside a caption button, its edges left out. */
+static uint32_t inside_button(RECT button, GfxColor color)
+{
+    uint32_t count = 0;
+
+    for (int32_t y = button.top + 2; y < button.bottom - 2; y++) {
+        for (int32_t x = button.left + 2; x < button.right - 2; x++) {
+            count += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == color ? 1U : 0U;
+        }
+    }
+
+    return count;
+}
+
+/*
+ * CALC's caption: a minimize box but no maximize box in its style. Windows
+ * 95 still shows both buttons, the maximize glyph embossed, in the shadow
+ * colour over a highlight copy (run 3's and run 4's shots C01 to C15).
+ */
+static void test_caption_disabled_button(void)
+{
+    GuiWindow window;
+    RECT placed = {40, 40, 300, 300};
+    GuiRegion whole;
+
+    memset(&window, 0, sizeof(window));
+    window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    window.window = placed;
+    window.client = gui_frame_client(window.style, placed);
+
+    GuiCaptionButtons buttons = gui_frame_caption_buttons(window.style, window.window);
+    RECT minimize = gui_rect_offset(buttons.minimize, placed.left, placed.top);
+    RECT maximize = gui_rect_offset(buttons.maximize, placed.left, placed.top);
+
+    reset();
+    gui_region_init(&whole, window.window);
+    gui_paint_caption(&surface, &window, "Calculator", true, caption_icon(), &whole);
+    host_expect("the minimize glyph is black", inside_button(minimize, BLACK) > 0);
+    host_expect("the maximize glyph has no black", inside_button(maximize, BLACK) == 0);
+    host_expect("the maximize glyph is in the shadow colour", inside_button(maximize, SHADOW) > 0);
+    host_expect("over a highlight copy", inside_button(maximize, WHITE) > 0);
+}
+
 /*
  * A window under another is drawn only where it shows: not a pixel of the
  * frame, the caption, a fill or the text lands under the window above.
@@ -494,6 +537,7 @@ void test_gui_paint(void)
     test_frame_pixels();
     test_caption();
     test_caption_ellipsis();
+    test_caption_disabled_button();
     test_covered();
     test_desktop_and_brushes();
     test_rects();

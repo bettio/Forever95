@@ -607,7 +607,9 @@ static uint32_t button_command(const GuiWindow *window, uint32_t hit)
  * border to size it by that edge, both as WM_SYSCOMMAND with the point
  * (Q15NCWIN); a maximized window does neither (drag_max). A caption button
  * pressed and let go over it asks for what it is for, with the point it
- * was let go at (close, maximize, restore).
+ * was let go at (close, maximize, restore). A minimize or maximize button
+ * the style does not ask for, drawn embossed, takes no press, as Wine's
+ * NC_TrackMinMaxBox ignores one (PROVISIONAL: not measured).
  */
 void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam)
 {
@@ -623,7 +625,8 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, lparam, NULL);
     } else if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT && !maximized) {
         user32_send(call, hwnd, WM_SYSCOMMAND, SC_SIZE | (hit - HTLEFT + WMSZ_LEFT), lparam, NULL);
-    } else if ((hit == HTCLOSE || hit == HTMAXBUTTON || hit == HTMINBUTTON) &&
+    } else if ((hit == HTCLOSE || (hit == HTMAXBUTTON && (window->style & WS_MAXIMIZEBOX) != 0) ||
+                (hit == HTMINBUTTON && (window->style & WS_MINIMIZEBOX) != 0)) &&
                gui_op_may_block(call->op) && track_caption_button(call, hwnd, hit)) {
         window = user32_window(hwnd);
         if (window != NULL) {

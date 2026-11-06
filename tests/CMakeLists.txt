@@ -45,7 +45,7 @@ set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf77
 # The dialog (ADR-104): Q18RES's template dialog as first shown, with its
 # menu bar, check boxes and radio buttons, inspected as a PNG before it was
 # pinned.
-set(FOREVER95_SCENE_DIALOG_SHA256 "aba2d2916f36f6686472dc7716ef4ad78799b4aa924d241064335d5ca0fa2050")
+set(FOREVER95_SCENE_DIALOG_SHA256 "cff49c77044dd9fc0cdb1dcb4a217bdd98cf1400f7e6246f692dc6aa4f6d1698")
 # Q32SBAR's window with its scroll bar controls as it first waits, and the
 # three kinds of combo box with a list down and a field focused, each looked
 # at as a PNG before it was pinned.
@@ -4967,7 +4967,7 @@ if(FOREVER95_GUI)
         # quits its help too, so it exits with 0.
         # 12 + 30 = clicked, looked at before it was pinned.
         set(FOREVER95_SCENE_CALC_SHA256
-            "6c03ae11cbc74f8d7685fe84d14f95188fd5d109c6850d5074e25dd65af8a477")
+            "4df2625b313c1be319ba84b25ecb974059858c48fbe2c72ad27236ab6e460ec7")
         foreach(calc_test IN ITEMS click keys menu keys_menu scientific)
             set(calc_suite gui.calc)
             if(calc_test STREQUAL "menu" OR calc_test STREQUAL "scientific")
