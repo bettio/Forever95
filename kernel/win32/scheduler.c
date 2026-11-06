@@ -92,8 +92,11 @@ static void load_fpu(const Thread *next)
 {
     if (next->fpu_valid) {
         fpu_restore(&next->fpu);
-    } else {
-        fpu_reset();
+        return;
+    }
+    fpu_reset();
+    if (next->fpu_control != 0) {
+        fpu_set_control(next->fpu_control);
     }
 }
 

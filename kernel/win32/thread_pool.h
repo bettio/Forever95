@@ -135,6 +135,13 @@ typedef struct Thread
     FpuState fpu;
     bool fpu_valid;
 
+    /*
+     * The control word it starts with, set after FNINIT; 0 keeps FNINIT's
+     * 0x037F. A program's CreateThread threads start at 0x027F, 53-bit
+     * precision, on Windows 95 (Q59X87).
+     */
+    uint16_t fpu_control;
+
     ThreadWait wait;
 
     /*

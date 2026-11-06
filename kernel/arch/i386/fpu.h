@@ -60,6 +60,11 @@ void fpu_restore(const FpuState *state);
  */
 void fpu_reset(void);
 
+/**
+ * @brief Load the x87 control word
+ */
+void fpu_set_control(uint16_t control);
+
 #ifdef __cplusplus
 }
 #endif

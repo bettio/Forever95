@@ -45,6 +45,7 @@ set(FOREVER95_W95T_REJECT
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 #   TIMEOUT seconds, as for forever95_add_qemu_test.
+#   LIBRARIES pairs of a DLL's file name in REF's BIN and its SHA-256.
 #   MASK   pairs of a regular expression and text: on both sides, in every
 #          line, what the expression matches becomes the text, after REPLACE.
 #          For a value no rule decides, such as a field Windows 95 left as its
@@ -77,7 +78,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED;MASK"
+    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT" "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES"
         ${ARGN})
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
@@ -297,6 +298,20 @@ function(forever95_add_w95t_test id expected_sha256)
     if(DEFINED W95T_TIMEOUT)
         list(APPEND test_arguments TIMEOUT "${W95T_TIMEOUT}")
     endif()
+
+    # LIBRARIES pairs a DLL's file name in REF's BIN with its SHA-256, pinned
+    # as the program is; each goes in as a module named after its file.
+    list(LENGTH W95T_LIBRARIES libraries_length)
+    set(library_index 0)
+    while(library_index LESS libraries_length)
+        list(GET W95T_LIBRARIES ${library_index} library_name)
+        math(EXPR library_index "${library_index} + 1")
+        list(GET W95T_LIBRARIES ${library_index} library_sha256)
+        math(EXPR library_index "${library_index} + 1")
+        forever95_historical_binary(library "w95tests/REF/OSR2/BIN/${library_name}"
+            "${library_sha256}")
+        list(APPEND test_arguments LIBRARIES "${library}")
+    endwhile()
 
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
     if(W95T_SKIP)

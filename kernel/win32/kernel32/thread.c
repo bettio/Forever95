@@ -17,6 +17,14 @@
 #define MAXIMUM_STACK_SIZE 0x10000000U
 
 /*
+ * Windows 95 starts a program's own threads with the x87 at 53-bit precision,
+ * though the program's first thread and its DLLs' attach start at 64
+ * (Q59X87: 0x027F against 0x037F), and a creator's control word does not
+ * reach them.
+ */
+#define CREATED_THREAD_FPU_CONTROL 0x027FU
+
+/*
  * The new thread starts in the startup code, which calls the start routine
  * and hands what it returns to ExitThread's path (spec section 10.5). No
  * creation flag is honoured: CREATE_SUSPENDED would need a suspend count this
@@ -65,6 +73,7 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
 
     thread->reclaimable = true;
     thread->handle_refs = 1;
+    thread->fpu_control = CREATED_THREAD_FPU_CONTROL;
 
     /*
      * Checked writable before the thread existed, and nothing has run since, so

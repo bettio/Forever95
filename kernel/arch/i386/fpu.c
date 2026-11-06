@@ -67,3 +67,8 @@ void fpu_reset(void)
 {
     __asm__ __volatile__("fninit");
 }
+
+void fpu_set_control(uint16_t control)
+{
+    __asm__ __volatile__("fldcw %0" : : "m"(control));
+}

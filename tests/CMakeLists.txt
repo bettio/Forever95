@@ -2553,6 +2553,17 @@ forever95_add_w95t_test(Q17HEAP
          "\\|(gmove_entry|gmove_entry_locked|gmove_lock|lmove_lock)\\|"
     ALSO_CPU 486)
 
+# The x87 a program's threads start with (Q59X87): the primary thread and
+# a DLL's attach at 0x037F, CreateThread's threads at 0x027F. No thread
+# tells a DLL it started or ended here (DLL_THREAD_ATTACH is not sent),
+# so the probe's DLL-thread lines are left out.
+forever95_add_w95t_test(Q59X87
+    "1305e6567be8330cac42de893152f7b2abf211ae403bfc41d7169ef297f13d01"
+    LIBRARIES Q59DLL.DLL
+        "1b53ab80841e58646906548af34ae7248e349593d05cfc3a39a7cff688cd3397"
+    SKIP "\\|dllthread\\|" "\\|at=dllthread\\|" "\\|mouse\\|"
+    ALSO_CPU 486)
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
