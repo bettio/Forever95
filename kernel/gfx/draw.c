@@ -159,6 +159,25 @@ void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     }
 }
 
+void gfx_xor_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t phase,
+                      GfxColor on, GfxColor off)
+{
+    GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));
+    if (clip != NULL) {
+        area = gfx_rect_intersect(area, *clip);
+    }
+
+    uint32_t masks[2] = {gfx_surface_pack(surface, off), gfx_surface_pack(surface, on)};
+
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+
+        for (int32_t x = area.left; x < area.right; x++) {
+            row[x] ^= masks[((uint32_t) (x + y) + phase + 1U) & 1U];
+        }
+    }
+}
+
 void gfx_invert_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect)
 {
     GfxRect area = gfx_rect_intersect(rect, gfx_surface_bounds(surface));

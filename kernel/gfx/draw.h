@@ -106,6 +106,13 @@ void gfx_frame_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxC
  */
 void gfx_invert_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t phase);
 
+/*
+ * A halftone pattern XORed in two colours: the pixels gfx_invert_halftone
+ * would invert with @p on, the others with @p off.
+ */
+void gfx_xor_halftone(GfxSurface *surface, const GfxRect *clip, GfxRect rect, uint32_t phase,
+                      GfxColor on, GfxColor off);
+
 /**
  * @brief Invert every pixel of @p rect: drawn twice, it is gone
  */

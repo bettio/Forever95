@@ -246,6 +246,9 @@ static unsigned long check_template(void *window)
 }
 
 /* How many of a check box's pixels differ from what @p seen holds, which it then takes. */
+/* How many of the pixels changed last became black. */
+static int changed_black;
+
 static int changed_pixels(void *box, unsigned long *seen)
 {
     void *dc = GetDC(box);
@@ -257,7 +260,10 @@ static int changed_pixels(void *box, unsigned long *seen)
         for (x = 0; x < CHECK_WIDTH; x++) {
             unsigned long pixel = GetPixel(dc, x, y);
 
-            changed += pixel != seen[y * CHECK_WIDTH + x];
+            if (pixel != seen[y * CHECK_WIDTH + x]) {
+                changed++;
+                changed_black += pixel == 0;
+            }
             seen[y * CHECK_WIDTH + x] = pixel;
         }
     }
@@ -269,7 +275,10 @@ static int changed_pixels(void *box, unsigned long *seen)
 /*
  * A check box draws a focus rectangle round its label as it takes the focus
  * and takes it away as it loses it: pixels change both times, and only a
- * rectangle's dots, so not the whole label.
+ * rectangle's dots, so not the whole label. The dots are DrawFocusRect's
+ * halftone in the DC's colours, and DefWindowProcA's WM_CTLCOLORSTATIC gave
+ * it the button face's background, so on the face they come out black
+ * (Solitaire's Options box, run 4's shot L07).
  */
 static unsigned long check_focus(void *window)
 {
@@ -279,6 +288,7 @@ static unsigned long check_focus(void *window)
                                 GetModuleHandleA(0), 0);
     int shown;
     int hidden;
+    int black;
 
     if (box == 0) {
         return 0;
@@ -286,12 +296,16 @@ static unsigned long check_focus(void *window)
     UpdateWindow(box);
     (void) changed_pixels(box, seen);
     SetFocus(box);
+    changed_black = 0;
     shown = changed_pixels(box, seen);
+    black = changed_black;
     SetFocus(window);
     hidden = changed_pixels(box, seen);
     DestroyWindow(box);
 
-    return shown > 4 && shown < CHECK_WIDTH * 2 && hidden == shown ? APP_GUI_CONTROLS_FOCUS : 0;
+    return shown > 4 && shown < CHECK_WIDTH * 2 && hidden == shown && black == shown
+               ? APP_GUI_CONTROLS_FOCUS
+               : 0;
 }
 
 /*

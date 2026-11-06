@@ -627,7 +627,8 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
                 } else if (kind == OutlineFrame) {
                     gfx_fill_rect(surface, &limit, drawn, color);
                 } else {
-                    gfx_invert_halftone(surface, &limit, drawn, phase);
+                    gfx_xor_halftone(surface, &limit, drawn, phase, dc->background_color,
+                                     dc->text_color);
                 }
             }
         }
