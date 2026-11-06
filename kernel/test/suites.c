@@ -6684,6 +6684,10 @@ static const StatusCheck gui_loop_filters_checks[] = {
 static const StatusCheck gui_control_messages_checks[] = {
     {"gui_ctlmsg_format_query", APP_GUI_CTLMSG_FORMAT_QUERY},
     {"gui_ctlmsg_format_other", APP_GUI_CTLMSG_FORMAT_OTHER},
+    {"gui_ctlmsg_style_in_create", APP_GUI_CTLMSG_STYLE_IN_CREATE},
+    {"gui_ctlmsg_style_window", APP_GUI_CTLMSG_STYLE_WINDOW},
+    {"gui_ctlmsg_style_rewritten", APP_GUI_CTLMSG_STYLE_REWRITTEN},
+    {"gui_ctlmsg_other_longs", APP_GUI_CTLMSG_OTHER_LONGS},
     {"gui_ctlmsg_stack_balance", APP_GUI_CTLMSG_STACK_BALANCE},
 };
 

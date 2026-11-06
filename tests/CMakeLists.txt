@@ -8657,7 +8657,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # What Windows 95's 4.70 common controls ask of the window system, as
-    # Q48CCA saw it answered: the form of their notices.
+    # Q48CCA saw it answered: the form of their notices, and the messages that
+    # tell a window its style changes.
     forever95_build_pe_fixture(
         NAME app_gui_control_messages
         SOURCE app_gui_control_messages.c
@@ -8675,6 +8676,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.control_messages"
             "CHECK: gui_ctlmsg_format_query PASS"
             "CHECK: gui_ctlmsg_format_other PASS"
+            "CHECK: gui_ctlmsg_style_in_create PASS"
+            "CHECK: gui_ctlmsg_style_window PASS"
+            "CHECK: gui_ctlmsg_style_rewritten PASS"
+            "CHECK: gui_ctlmsg_other_longs PASS"
             "CHECK: gui_ctlmsg_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

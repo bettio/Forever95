@@ -66,6 +66,8 @@ static void test_classes(void)
     host_expect("GetMessage calls back, to deliver what another thread left",
                 gui_op_may_call_back(GuiOpGetMessage));
     host_expect("DefWindowProc calls back", gui_op_may_call_back(GuiOpDefWindowProc));
+    host_expect("a style change calls back", gui_op_may_call_back(GuiOpWindowStyle));
+    host_expect("a style change does not block", !gui_op_may_block(GuiOpWindowStyle));
     host_expect("a query does not", !gui_op_may_call_back(GuiOpGetClientRect));
     host_expect("a post does not", !gui_op_may_call_back(GuiOpPostMessage));
     host_expect("resolving a dispatch does not: USER32 calls the procedure itself",

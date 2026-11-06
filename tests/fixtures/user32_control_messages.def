@@ -5,3 +5,5 @@ CreateWindowExA@48
 DestroyWindow@4
 DefWindowProcA@16
 SendMessageA@16
+GetWindowLongA@8
+SetWindowLongA@12

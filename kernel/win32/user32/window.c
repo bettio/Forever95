@@ -4023,17 +4023,76 @@ DWORD WINAPI u32_GetWindowLongA(DWORD hWnd, LONG nIndex)
 }
 
 /*
+ * A style is changed as Windows 95 changes it (Q48CCA, progress: a bar adding
+ * WS_EX_STATICEDGE in its WM_CREATE): the window is told before, with the
+ * style it has and the one asked for, and told again once that one is in
+ * place. A new style written into the structure by WM_STYLECHANGING is the
+ * one kept (PROVISIONAL: what Windows 95 does with it is not measured).
+ */
+static uint32_t set_style(uint32_t hwnd, LONG index, uint32_t value)
+{
+    GuiCall call;
+    uint32_t old = 0;
+
+    gui_gateway_enter(&call, GuiOpWindowStyle);
+
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        thread_set_last_error(ERROR_INVALID_WINDOW_HANDLE);
+        gui_gateway_leave(&call);
+        return 0;
+    }
+    if (window->owner_pid != call.context.pid) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+        gui_gateway_leave(&call);
+        return 0;
+    }
+
+    old =
+        index == GWL_STYLE ? window->style | (window->visible ? WS_VISIBLE : 0U) : window->ex_style;
+
+    STYLESTRUCT change = {old, value};
+    STYLESTRUCT answered;
+    uint32_t address = 0;
+
+    if (user32_send_with(&call, hwnd, WM_STYLECHANGING, (uint32_t) index, &change, sizeof(change),
+                         &address, NULL) &&
+        process_copy_in(&answered, (const void *) (uintptr_t) address, sizeof(answered))) {
+        change.styleNew = answered.styleNew;
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        if (index == GWL_STYLE) {
+            window->style = change.styleNew & ~WS_VISIBLE;
+        } else {
+            window->ex_style = change.styleNew;
+        }
+        user32_send_with(&call, hwnd, WM_STYLECHANGED, (uint32_t) index, &change, sizeof(change),
+                         NULL, NULL);
+    }
+
+    gui_gateway_leave(&call);
+
+    return old;
+}
+
+/*
  * Only the caller's own windows can be changed. A new style keeps the
  * window's visibility, which only ShowWindow and SetWindowPos change here,
  * and a new parent is not taken (both PROVISIONAL). A new procedure is what
  * every message the window gets from then on goes to, which is how a program
- * subclasses a control. Windows 95's WM_STYLECHANGING and WM_STYLECHANGED
- * are not sent (PROVISIONAL).
+ * subclasses a control.
  */
 DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
 {
     GuiCall call;
     uint32_t old = 0;
+
+    if (nIndex == GWL_STYLE || nIndex == GWL_EXSTYLE) {
+        return set_style(hWnd, nIndex, dwNewLong);
+    }
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
@@ -4048,12 +4107,7 @@ DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
         thread_set_last_error(ERROR_INVALID_INDEX);
     } else {
         memcpy(&old, kept, sizeof(old));
-        if (nIndex == GWL_STYLE) {
-            uint32_t style = dwNewLong & ~WS_VISIBLE;
-
-            old |= window->visible ? WS_VISIBLE : 0U;
-            memcpy(kept, &style, sizeof(style));
-        } else if (nIndex != GWL_HWNDPARENT) {
+        if (nIndex != GWL_HWNDPARENT) {
             memcpy(kept, &dwNewLong, sizeof(dwNewLong));
         }
     }

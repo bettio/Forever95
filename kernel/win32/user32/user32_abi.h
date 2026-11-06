@@ -167,6 +167,13 @@ typedef struct
     uint32_t lppos;
 } NCCALCSIZE_PARAMS;
 
+/* WM_STYLECHANGING's and WM_STYLECHANGED's lParam: the style before and after. */
+typedef struct
+{
+    uint32_t styleOld;
+    uint32_t styleNew;
+} STYLESTRUCT;
+
 /* What an owner-drawn control, or a menu item, asks its owner (WM_MEASUREITEM, WM_DRAWITEM,
  * WM_COMPAREITEM, WM_DELETEITEM). */
 #define ODT_MENU 1U
@@ -270,6 +277,7 @@ _Static_assert(offsetof(PAINTSTRUCT, rcPaint) == 8, "rcPaint follows fErase");
 _Static_assert(sizeof(MINMAXINFO) == 40, "MINMAXINFO is 40 bytes");
 _Static_assert(sizeof(WINDOWPOS) == 28, "WINDOWPOS is 28 bytes");
 _Static_assert(sizeof(NCCALCSIZE_PARAMS) == 52, "NCCALCSIZE_PARAMS is 52 bytes");
+_Static_assert(sizeof(STYLESTRUCT) == 8, "STYLESTRUCT is 8 bytes");
 _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 
 /* Which bar a scroll call names. */
@@ -344,6 +352,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_MBUTTONUP 0x0208U
 #define WM_MBUTTONDBLCLK 0x0209U
 #define WM_CONTEXTMENU 0x007BU
+#define WM_STYLECHANGING 0x007CU
+#define WM_STYLECHANGED 0x007DU
 /* What a 4.70 common control asks its parent at creation, and the answer of an ANSI window. */
 #define WM_NOTIFYFORMAT 0x0055U
 #define NF_QUERY 3U
