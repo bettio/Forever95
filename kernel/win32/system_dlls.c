@@ -6,6 +6,7 @@
 
 #include "system_dlls.h"
 
+#include "advapi32_registry.h"
 #include "frames.h"
 #include "k32_image.h"
 #include "libk.h"
@@ -37,6 +38,7 @@ typedef enum
     SystemDllShell32,
     SystemDllComdlg32,
 #endif
+    SystemDllAdvapi32,
     SystemDllCount
 } system_dll_index_t;
 
@@ -93,6 +95,14 @@ static void describe(void)
         .arg_bytes = comdlg32_registry_arg_bytes,
     };
 #endif
+    dlls[SystemDllAdvapi32] = (SysDllImage) {
+        .export_name = "ADVAPI32.dll",
+        .base = ADVAPI32_IMAGE_BASE,
+        .first_id = 5 * SYSCALL_NAMESPACE_SIZE,
+        .count = advapi32_registry_count(),
+        .name = advapi32_registry_name,
+        .arg_bytes = advapi32_registry_arg_bytes,
+    };
 
     described = true;
 }

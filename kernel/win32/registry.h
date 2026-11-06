@@ -256,6 +256,27 @@ registry_result_t registry_enum_value(const Registry *registry, uint32_t handle,
  */
 registry_result_t registry_info(const Registry *registry, uint32_t handle, RegistryInfo *info_out);
 
+/*
+ * Room for what one call copies in from a program: a path, a value name with
+ * room to be one too long, and the most data a value takes plus one byte, so
+ * a string one too long is seen to be. Taken at boot with the registry: one
+ * call at a time uses it, since the kernel is never preempted and no
+ * registry call waits.
+ */
+#define REGISTRY_PATH_SIZE 1024U
+
+typedef struct
+{
+    char path[REGISTRY_PATH_SIZE];
+    char name[REGISTRY_NAME_MAX + 2U];
+    uint8_t data[REGISTRY_DATA_MAX + 1U];
+} RegistryScratch;
+
+/**
+ * @brief The machine's scratch room for the registry calls
+ */
+RegistryScratch *registry_scratch(void);
+
 /**
  * @brief Make the machine's registry in frames taken at boot, and fill it
  *        with the defaults the source tree writes as REGEDIT4 text

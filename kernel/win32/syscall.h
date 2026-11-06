@@ -19,9 +19,9 @@ extern "C" {
 /*
  * Syscall IDs are split into namespaces of 0x1000 each, one per system DLL
  * (PRABI-1 §14): KERNEL32 from 0x0000, USER32 from 0x1000, GDI32 from
- * 0x2000, SHELL32 from 0x3000 and COMDLG32 from 0x4000. A build without the
- * GUI answers only KERNEL32's; the other four keep their IDs, with nothing
- * behind them.
+ * 0x2000, SHELL32 from 0x3000, COMDLG32 from 0x4000 and ADVAPI32 from
+ * 0x5000. A build without the GUI answers KERNEL32's and ADVAPI32's; the
+ * other four keep their IDs, with nothing behind them.
  */
 #define SYSCALL_NAMESPACE_SIZE 0x1000U
 

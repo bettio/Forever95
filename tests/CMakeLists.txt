@@ -170,6 +170,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32/gdi32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/shell32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/comdlg32_registry.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32/advapi32_registry.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32/file_title.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_title.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
@@ -311,6 +312,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/shell32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32"
+                -I "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
@@ -1238,7 +1240,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_syscall_bad.c
         DEF kernel32_exit.def
         PROFILE minimal
-        DEFINES BAD_SYSCALL_ID=0x5000
+        DEFINES BAD_SYSCALL_ID=0x6000
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
@@ -2056,8 +2058,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:")
 
     # An ID nothing answers to stops the program, whether it is past the end
-    # of KERNEL32's functions or in a namespace with none (0x5000: USER32,
-    # GDI32, SHELL32 and COMDLG32 own the four before it in a GUI build). So does the startup
+    # of KERNEL32's functions or in a namespace with none (0x6000: USER32,
+    # GDI32, SHELL32, COMDLG32 and ADVAPI32 own the five before it). So does the startup
     # code's callback return when the kernel made no call into the program:
     # there is nothing to go back to. Returning from the gate would let the
     # program exit normally, so APP_EXIT: fails all three.
@@ -2070,7 +2072,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             set(reason "APP: fault syscall 0000F001")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
-            set(reason "APP: fault syscall 00005000")
+            set(reason "APP: fault syscall 00006000")
         endif()
 
         forever95_add_qemu_test(
@@ -2947,6 +2949,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: atoms_short_buffer PASS"
             "CHECK: atoms_stack_balance PASS"
             "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # C1: the registry through ADVAPI32, in every build: Q42SYS's registry
+    # phase and Q58REG's defaults, refusals and multiple values.
+    forever95_build_pe_fixture(
+        NAME app_registry
+        SOURCE app_registry.c
+        DEF kernel32_registry.def
+        LIBRARIES advapi32_registry.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_REGISTRY_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME advapi32.registry
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_REGISTRY_FIXTURE}"
+        LABELS "win32;dll"
+        EXPECT
+            "TEST_BEGIN: advapi32.registry"
+            "CHECK: registry_keys PASS"
+            "CHECK: registry_values PASS"
+            "CHECK: registry_listing PASS"
+            "CHECK: registry_refusals PASS"
+            "CHECK: registry_defaults PASS"
+            "CHECK: registry_multiple PASS"
+            "CHECK: registry_deleted PASS"
+            "CHECK: registry_stack_balance PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"

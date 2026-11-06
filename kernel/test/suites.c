@@ -145,6 +145,7 @@
 #define K32_EVENTS_SUITE "k32.events"
 #define K32_MAPPING_SUITE "k32.mapping"
 #define K32_ATOMS_SUITE "k32.atoms"
+#define ADVAPI32_REGISTRY_SUITE "advapi32.registry"
 #define K32_MAPPING_SHARED_SUITE "k32.mapping_shared"
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
@@ -3564,6 +3565,23 @@ static void run_atoms_checks(const SuiteContext *context)
 
     run_self_checking_application(context, atoms_checks,
                                   sizeof(atoms_checks) / sizeof(atoms_checks[0]));
+}
+
+static void run_registry_checks(const SuiteContext *context)
+{
+    static const AppCheck registry_checks[] = {
+        {"registry_keys", APP_REGISTRY_KEYS},
+        {"registry_values", APP_REGISTRY_VALUES},
+        {"registry_listing", APP_REGISTRY_LISTING},
+        {"registry_refusals", APP_REGISTRY_REFUSALS},
+        {"registry_defaults", APP_REGISTRY_DEFAULTS},
+        {"registry_multiple", APP_REGISTRY_MULTIPLE},
+        {"registry_deleted", APP_REGISTRY_DELETED},
+        {"registry_stack_balance", APP_REGISTRY_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, registry_checks,
+                                  sizeof(registry_checks) / sizeof(registry_checks[0]));
 }
 
 static void run_systime_checks(const SuiteContext *context)
@@ -7824,6 +7842,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_mapping_checks(context);
     } else if (strcmp(name, K32_ATOMS_SUITE) == 0) {
         run_atoms_checks(context);
+    } else if (strcmp(name, ADVAPI32_REGISTRY_SUITE) == 0) {
+        run_registry_checks(context);
     } else if (strcmp(name, K32_MAPPING_SHARED_SUITE) == 0) {
         run_mapping_shared_checks(context);
     } else if (strcmp(name, K32_SYSTIME_SUITE) == 0) {

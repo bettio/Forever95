@@ -27,6 +27,7 @@ typedef struct
 #include "registry_defaults.inc"
 
 static Registry machine;
+static RegistryScratch *scratch;
 
 static bool take(PhysAllocator *allocator, uint32_t size, void **out)
 {
@@ -50,6 +51,7 @@ bool registry_boot(PhysAllocator *allocator)
     if (!take(allocator, REGISTRY_KEY_CAPACITY * sizeof(RegistryKey), &keys) ||
         !take(allocator, REGISTRY_VALUE_CAPACITY * sizeof(RegistryValue), &values) ||
         !take(allocator, REGISTRY_ARENA_SIZE, &arena) ||
+        !take(allocator, sizeof(RegistryScratch), (void **) &scratch) ||
         !registry_init(&machine, keys, REGISTRY_KEY_CAPACITY, values, REGISTRY_VALUE_CAPACITY,
                        arena, REGISTRY_ARENA_SIZE)) {
         return false;
@@ -79,4 +81,9 @@ bool registry_boot(PhysAllocator *allocator)
 Registry *registry_machine(void)
 {
     return &machine;
+}
+
+RegistryScratch *registry_scratch(void)
+{
+    return scratch;
 }

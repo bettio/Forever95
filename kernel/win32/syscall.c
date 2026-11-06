@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "advapi32.h"
 #include "k32_registry.h"
 #include "kernel32.h"
 #include "libk.h"
@@ -53,6 +54,10 @@ static const SyscallBody kernel32_bodies[] = {KERNEL32_EXPORTS(KERNEL32_BODY)};
 
 #define KERNEL32_BODIES_LEN (sizeof(kernel32_bodies) / sizeof(kernel32_bodies[0]))
 
+#define ADVAPI32_BODY(name, arg_bytes) (SyscallBody) adv32_##name,
+
+static const SyscallBody advapi32_bodies[] = {ADVAPI32_EXPORTS(ADVAPI32_BODY)};
+
 typedef struct
 {
     const SyscallBody *bodies;
@@ -87,6 +92,7 @@ static const SyscallNamespace namespaces[] = {
     {NULL, 0, NULL},
     {NULL, 0, NULL},
 #endif
+    {advapi32_bodies, Advapi32IndexCount, advapi32_registry_arg_bytes},
 };
 
 #define NAMESPACES_LEN (sizeof(namespaces) / sizeof(namespaces[0]))

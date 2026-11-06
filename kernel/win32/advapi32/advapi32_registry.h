@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _ADVAPI32_REGISTRY_H_
+#define _ADVAPI32_REGISTRY_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * ADVAPI32's exports, listed as the other system DLLs' are: append only,
+ * each name's place being its syscall ID within ADVAPI32's namespace. Only
+ * what a measured program calls is here: the registry calls Windows 95's
+ * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress.
+ */
+#define ADVAPI32_EXPORTS(X)                                                                        \
+    X(RegCloseKey, 4)                                                                              \
+    X(RegCreateKeyA, 12)                                                                           \
+    X(RegCreateKeyExA, 36)                                                                         \
+    X(RegDeleteKeyA, 8)                                                                            \
+    X(RegDeleteValueA, 8)                                                                          \
+    X(RegEnumKeyA, 16)                                                                             \
+    X(RegEnumKeyExA, 32)                                                                           \
+    X(RegEnumValueA, 32)                                                                           \
+    X(RegFlushKey, 4)                                                                              \
+    X(RegOpenKeyA, 12)                                                                             \
+    X(RegOpenKeyExA, 20)                                                                           \
+    X(RegQueryInfoKeyA, 48)                                                                        \
+    X(RegQueryValueA, 16)                                                                          \
+    X(RegQueryValueExA, 24)                                                                        \
+    X(RegSetValueA, 20)                                                                            \
+    X(RegSetValueExA, 24)                                                                          \
+    X(RegNotifyChangeKeyValue, 20)                                                                 \
+    X(RegQueryMultipleValuesA, 20)
+
+/*
+ * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside
+ * the system-DLL arena and clear of every other image.
+ */
+#define ADVAPI32_IMAGE_BASE 0xBFEC0000U
+
+#define ADVAPI32_INDEX(name, arg_bytes) Advapi32Index##name,
+
+typedef enum
+{
+    ADVAPI32_EXPORTS(ADVAPI32_INDEX) Advapi32IndexCount
+} advapi32_index_t;
+
+uint32_t advapi32_registry_count(void);
+
+const char *advapi32_registry_name(uint32_t index);
+
+uint32_t advapi32_registry_arg_bytes(uint32_t index);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _ADVAPI32_REGISTRY_H_ */

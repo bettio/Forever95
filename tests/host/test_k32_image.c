@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "advapi32_registry.h"
 #include "comdlg32_registry.h"
 #include "format.h"
 #include "gdi32_registry.h"
@@ -160,14 +161,19 @@ static void test_gui_dlls(void)
     check_gui_dll("COMDLG32", "COMDLG32.dll", COMDLG32_IMAGE_BASE, 0x4000,
                   comdlg32_registry_count(), comdlg32_registry_name, comdlg32_registry_arg_bytes,
                   NULL);
+    check_gui_dll("ADVAPI32", "ADVAPI32.dll", ADVAPI32_IMAGE_BASE, 0x5000,
+                  advapi32_registry_count(), advapi32_registry_name, advapi32_registry_arg_bytes,
+                  NULL);
     host_expect("DispatchMessageA is the one export that is code",
                 user32_registry_user_entry(User32IndexDispatchMessageA) ==
                         USER32_CODE_DISPATCH_MESSAGE &&
                     user32_registry_user_entry(User32IndexGetMessageA) == SYSDLL_IMAGE_THUNKED);
-    host_expect("the four images do not overlap",
+    host_expect("the six images do not overlap",
                 USER32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= K32_IMAGE_BASE &&
                     SHELL32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= USER32_IMAGE_BASE &&
-                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= SHELL32_IMAGE_BASE);
+                    COMDLG32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= SHELL32_IMAGE_BASE &&
+                    GDI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= COMDLG32_IMAGE_BASE &&
+                    ADVAPI32_IMAGE_BASE + SYSDLL_IMAGE_MAX_SIZE <= GDI32_IMAGE_BASE);
 }
 
 static void test_every_export(void)

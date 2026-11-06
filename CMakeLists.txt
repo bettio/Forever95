@@ -282,6 +282,8 @@ add_library(forever95_core OBJECT
     kernel/win32/atoms.c
     kernel/win32/registry.c
     kernel/win32/registry_boot.c
+    kernel/win32/advapi32/advapi32_registry.c
+    kernel/win32/advapi32/registry_calls.c
     kernel/win32/scheduler.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S
@@ -300,6 +302,7 @@ target_include_directories(forever95_core PUBLIC
     kernel/mm
     kernel/pe
     kernel/win32
+    kernel/win32/advapi32
     kernel/win32/kernel32)
 
 # Every build reads the registry's defaults, which are made before the kernel.
