@@ -111,8 +111,13 @@ static int map_right(void)
     right = right && answer == 0 && GetLastError() == ERROR_INVALID_FLAGS;
     SetLastError(0);
     CALL(answer = LCMapStringA(0x409, LCMAP_UPPERCASE, "abcdef", -1, out, 3));
+    right = right && answer == 0 && GetLastError() == ERROR_INSUFFICIENT_BUFFER;
+    SetLastError(0);
+    CALL(answer = LCMapStringA(0x409, LCMAP_UPPERCASE, "abcdef", -1, out, 6));
+    right = right && answer == 0 && GetLastError() == ERROR_INSUFFICIENT_BUFFER;
+    CALL(answer = LCMapStringA(0x409, LCMAP_UPPERCASE, "abcdef", -1, out, 7));
 
-    return right && answer == 0 && GetLastError() == ERROR_INSUFFICIENT_BUFFER;
+    return right && answer == 7 && same(out, "ABCDEF", 7);
 }
 
 static int valid_right(void)

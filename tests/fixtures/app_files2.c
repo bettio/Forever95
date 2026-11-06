@@ -110,6 +110,10 @@ static int paths_right(void)
     SetLastError(KEPT);
     CALL(answer = GetCurrentDirectoryA(2, path));
     right = right && answer == 4 && path[0] == 'x' && GetLastError() == ERROR_BUFFER_OVERFLOW;
+    CALL(answer = GetCurrentDirectoryA(3, path));
+    right = right && answer == 4 && path[0] == 'x';
+    CALL(answer = GetCurrentDirectoryA(4, path));
+    right = right && answer == 3 && same(path, "C:\\");
     CALL(answer = GetFullPathNameA("a\\..\\x.txt", sizeof(path), path, &part));
     right = right && answer == 8 && same(path, "C:\\x.txt") && part == path + 3;
     CALL(answer = GetFullPathNameA("sub\\", sizeof(path), path, &part));

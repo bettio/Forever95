@@ -65,6 +65,12 @@ static void test_filetime(void)
     host_expect_u32("its year", back.year, 2001);
     host_expect_u32("January 1", back.day, 1);
 
+    /* A whole year of days is the next year's first day, not the year's 366th. */
+    host_expect("1602-01-01", calendar_from_filetime(365ULL * 864000000000ULL, &back));
+    host_expect_u32("the next year", back.year, 1602);
+    host_expect_u32("in January", back.month, 1);
+    host_expect_u32("its first day", back.day, 1);
+
     bad.day = 31;
     host_expect("November 31 refused", !calendar_to_filetime(&bad, &ticks));
     bad = moment;
