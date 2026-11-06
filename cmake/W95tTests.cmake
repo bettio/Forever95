@@ -219,6 +219,7 @@ function(forever95_add_w95t_test id expected_sha256)
             string(REPLACE "${replace_from}" "${replace_to}" line "${line}")
         endwhile()
 
+        set(unmasked "${line}")
         set(mask_index 0)
         while(mask_index LESS mask_length)
             list(GET W95T_MASK ${mask_index} mask_pattern)
@@ -245,10 +246,10 @@ function(forever95_add_w95t_test id expected_sha256)
             endif()
         endif()
 
-        # An unindexed line no longer appears as the program prints it, so only
-        # the in-order check below holds it; so does a line with a bracket,
-        # which a marker cannot carry.
-        if(NOT W95T_UNINDEX AND NOT line MATCHES
+        # An unindexed line, or a masked one, no longer appears as the program
+        # prints it, so only the in-order check below holds it; so does a line
+        # with a bracket, which a marker cannot carry.
+        if(NOT W95T_UNINDEX AND line STREQUAL unmasked AND NOT line MATCHES
                                 "${FOREVER95_W95T_OPEN_BRACKET}|${FOREVER95_W95T_CLOSE_BRACKET}")
             list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
         endif()
