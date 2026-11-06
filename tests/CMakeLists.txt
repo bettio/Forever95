@@ -6228,6 +6228,53 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|(setrgn|hit)\\|" "\\|(rgn|rects|px)\\|f=winrgn\\|"
         ALSO_CPU 486)
 
+    # What a big DLL asks of the system (Q42SYS, C1): the registry, file
+    # mappings, critical sections, Interlocked, atoms, the DBCS and locale
+    # calls and the pointer checks, held line for line. Its three cases in
+    # child processes cannot run until processes can be created (T1), so
+    # their spans are dropped and the parent's "ended" lines read as the
+    # failed spawns they are here. Windows 95 answered FlushViewOfFile and
+    # UnmapViewOfFile with pointers of its own, where TRUE is answered here,
+    # and placed the mapping at an address of its own.
+    forever95_add_w95t_test(Q42SYS
+        "4e4302f0831d772a9a4f3521f742b9dc0e80ae325723eb4b43fed776e2fcdbcd"
+        DROP_SPANS "\\|case\\|n=" "\\|ended\\|n="
+        REPLACE "|stopped=0|code=0x00000000" "|spawn=failed"
+                "|stopped=0|code=0xFFFFFFFF" "|spawn=failed"
+                "|f=flush|r=-2124377032|" "|f=flush|r=1|"
+                "|f=unmap2|r=-2124377032|" "|f=unmap2|r=1|"
+                "|f=unmap2_again|r=-2124379508|" "|f=unmap2_again|r=1|"
+        MASK "\\|low=0x[0-9A-F]+\\|" "|low=X|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|")
+
+    # The rest of the registry (Q58REG, C1): one handle shared by every open
+    # of a key, the predefined keys, enumeration, flushing, the Windows 3.1
+    # calls and multiple values, held line for line. Its six child processes
+    # cannot run until processes can be created (T1): their spans are
+    # dropped, the parent's "ended" lines read as failed spawns, and the
+    # three answers the parent got from what children left are what they
+    # are without them. The limits only a child measured are held by
+    # host.registry, from this same trace. Handles are this registry's own
+    # values, and what only the reference machine's registry held (327
+    # classes, one value in its configuration) is not here.
+    forever95_add_w95t_test(Q58REG
+        "25534d2f39194a346a0f01165712a8e17a3c21019a0fd0fe853685409f5c9100"
+        DROP_SPANS "\\|case\\|n=" "\\|ended\\|n="
+        REPLACE "|stopped=0|code=0x00000000" "|spawn=failed"
+                "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=2|val=0"
+                "|f=hkcr|msub=51|" "|f=hkcr|msub=8|"
+                "|f=lm_classes|r=0|err=61453|sub=327|val=0"
+                "|f=lm_classes|r=0|err=61453|sub=2|val=0"
+                "|f=lm_classes|msub=51|" "|f=lm_classes|msub=8|"
+                "|f=hkcc|r=0|err=61453|sub=3|val=1" "|f=hkcc|r=0|err=61453|sub=3|val=0"
+                "|f=hkcc|msub=8|mcls=0|mname=12|mdata=4" "|f=hkcc|msub=8|mcls=0|mname=0|mdata=0"
+                "|f=fromchild|r=0|err=61453|type=1|size=3"
+                "|f=fromchild|r=2|err=61453|type=0|size=16"
+                "|f=x6_use|r=0|" "|f=x6_use|r=1010|"
+                "|f=x6_close2|r=0|" "|f=x6_close2|r=1010|"
+        MASK "\\|h=0x[0-9A-F]+" "|h=H" "\\|d=-?[0-9]+" "|d=D" "\\|ptr=0x[0-9A-F]+" "|ptr=P"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|qdata\\|f=fromchild\\|")
+
     # Icons and cursors (Q37ICON, ADR-149, ADR-150): the system's, a
     # program's loaded at sizes and depths, copied, made, destroyed and
     # drawn, a class's small icon in its caption, and the cursor over every
