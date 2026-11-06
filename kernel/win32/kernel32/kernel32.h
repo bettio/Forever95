@@ -548,6 +548,8 @@ UINT WINAPI k32_GetAtomNameA(DWORD nAtom, char *lpBuffer, int nSize);
 
 BOOL WINAPI k32_InitAtomTable(DWORD nSize);
 
+void WINAPI k32_ReinitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+
 struct SharedObject;
 
 /**

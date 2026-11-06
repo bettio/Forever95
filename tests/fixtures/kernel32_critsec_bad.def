@@ -1,0 +1,4 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+EnterCriticalSection@4
+ExitProcess@4

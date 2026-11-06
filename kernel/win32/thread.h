@@ -276,37 +276,58 @@ bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks);
 void thread_sleep(uint32_t ticks);
 
 /**
- * @brief Queue the running thread for a critical section it has to wait for
+ * @brief Take the pool of critical-section objects from frames at boot
  *
- * The caller blocks it once the section is written back with the name this
- * gives, and it runs again when an exit hands it the section. The section's
- * waiters queue on a kernel object that exists while any of
- * them waits, and the section's LockSemaphore names it, as the event Windows
- * 95 keeps there does (ADR-067). A name that finds no queue of the running
- * thread's process gets a new queue and a new name.
- *
- * @param[in,out] lock_semaphore The name as the section holds it; receives
- *                the name to store back before the section is written
+ * @return false when the frames could not be had
  */
-void thread_queue_for_section(uint32_t *lock_semaphore);
+bool thread_sections_boot(PhysAllocator *allocator);
 
 /**
- * @brief Take the thread that has waited longest for a critical section
+ * @brief Make a critical-section object for the running thread's process
  *
- * The queue goes back to the pool once nobody waits on it, and the name with
- * it.
+ * Windows 95 keeps a section's state in an object of its own and only names
+ * it from the program's structure (ADR-160): the name this gives is what
+ * the structure holds.
  *
- * @param[in,out] lock_semaphore The name as the section holds it; receives 0
- *                when the queue is gone
- * @return The thread, or NULL when the name finds no queue of the running
- *         thread's process, or nobody on it
+ * @param address Where the program's structure is, to know it again by
+ * @return The name, never 0 and never a TID, or 0 when the pool is full
  */
-Thread *thread_take_section_waiter(uint32_t *lock_semaphore);
+uint32_t thread_section_create(uint32_t address);
 
 /**
- * @brief How many critical-section queues exist, over every process
+ * @brief Whether a name is a live section of the running thread's process,
+ *        made for a structure at an address
  */
-uint32_t thread_section_queues_live(void);
+bool thread_section_is(uint32_t name, uint32_t address);
+
+/**
+ * @brief Delete a section of the running thread's process
+ *
+ * One that threads still wait on is left for them, and for the reap.
+ *
+ * @return false when the name finds no section of the process
+ */
+bool thread_section_delete(uint32_t name);
+
+/**
+ * @brief Enter a section, waiting for it if another thread owns it
+ *
+ * @return false when the name finds no section of the process
+ */
+bool thread_section_enter(uint32_t name);
+
+/**
+ * @brief Leave a section the running thread owns, handing it to the thread
+ *        that has waited longest when the last entry is left
+ *
+ * A thread that does not own it changes nothing.
+ */
+void thread_section_leave(uint32_t name);
+
+/**
+ * @brief How many critical-section objects exist, over every process
+ */
+uint32_t thread_sections_live(void);
 
 /**
  * @brief Whether any blocked thread waits with a deadline

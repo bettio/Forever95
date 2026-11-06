@@ -14,6 +14,7 @@
 #include "object_pool.h"
 #include "paging.h"
 #include "panic.h"
+#include "physmap.h"
 #include "process.h"
 #include "scheduler.h"
 #include "shared_objects.h"
@@ -31,30 +32,39 @@
 static ThreadPool thread_pool;
 static Thread *current_thread;
 
-/* Counts the waits made on a critical section, which are served in this order. */
 /*
- * A critical section's waiters, while it has any (ADR-067). Every queue that
- * exists has a waiter or belongs to a process that stopped with threads on
- * it, which its reap gives back, so there can never be more queues than
- * threads.
+ * A critical section's state, which Windows 95 keeps out of the program's
+ * structure: the structure only names the object (ADR-160). The object also
+ * remembers where the structure was, so initializing a structure that names a
+ * live section deletes that section only if it is this structure's own.
  */
 typedef struct
 {
+    uint32_t owner_tid;
+    uint32_t recursion;
+    uint32_t address;
     WaitQueue waiters;
-} SectionQueue;
+} Section;
 
-#define SECTION_QUEUE_TYPE 1U
+#define SECTION_TYPE 1U
 
-/* Nonzero, so a section nobody waited on holds no name. */
-#define SECTION_NAME_SLOT_BITS 8U
+/*
+ * The sections every process has made and not deleted, the C runtime's
+ * locks among them: LIBCMT makes three at start and more as it needs them,
+ * MSVCRT40 four, COMCTL32 one.
+ */
+#define SECTION_CAPACITY 512U
+
+/* A name's low bits are the slot plus one, so no name is 0; bit 31 makes it no TID. */
+#define SECTION_NAME_SLOT_BITS 10U
 #define SECTION_NAME_SLOT_MASK ((1U << SECTION_NAME_SLOT_BITS) - 1U)
+#define SECTION_NAME_FLAG 0x80000000U
 
-_Static_assert(THREAD_POOL_SIZE < SECTION_NAME_SLOT_MASK, "every slot fits a name's low bits");
+_Static_assert(SECTION_CAPACITY < SECTION_NAME_SLOT_MASK, "every slot fits a name's low bits");
+_Static_assert((OBJECT_POOL_GENERATION_MAX << SECTION_NAME_SLOT_BITS) < SECTION_NAME_FLAG,
+               "a generation never reaches the flag");
 
-static ObjectPool section_queues;
-static ObjectPoolSlot section_queue_slots[THREAD_POOL_SIZE];
-static SectionQueue section_queue_storage[THREAD_POOL_SIZE];
-static bool section_queues_ready;
+static ObjectPool sections;
 
 static Win32ThreadBlock *block_of(const Thread *thread)
 {
@@ -198,7 +208,7 @@ void thread_destroy(AddressSpace *space, Thread *thread)
     thread_pool_free(&thread_pool, thread);
 }
 
-static void release_section_queues(const Win32Process *process);
+static void release_sections(const Win32Process *process);
 
 void thread_destroy_process(Win32Process *process, AddressSpace *space)
 {
@@ -212,7 +222,7 @@ void thread_destroy_process(Win32Process *process, AddressSpace *space)
     }
 
     /* After the threads, which may still be on the queues. */
-    release_section_queues(process);
+    release_sections(process);
 }
 
 void thread_stop_others(const Win32Process *process, const Thread *keep)
@@ -446,94 +456,164 @@ void thread_sleep(uint32_t ticks)
     scheduler_block();
 }
 
-static void section_queues_init(void)
+bool thread_sections_boot(PhysAllocator *allocator)
 {
-    if (!section_queues_ready) {
-        object_pool_init(&section_queues, section_queue_slots, section_queue_storage,
-                         sizeof(section_queue_storage[0]), THREAD_POOL_SIZE);
-        section_queues_ready = true;
+    PhysRange slots;
+    PhysRange storage;
+
+    if (phys_allocate_aligned_range(allocator, SECTION_CAPACITY * sizeof(ObjectPoolSlot),
+                                    PHYS_FRAME_SIZE, &slots) != PhysOk ||
+        phys_allocate_aligned_range(allocator, SECTION_CAPACITY * sizeof(Section), PHYS_FRAME_SIZE,
+                                    &storage) != PhysOk) {
+        return false;
     }
+
+    object_pool_init(&sections, phys_to_virt(slots.base), phys_to_virt(storage.base),
+                     sizeof(Section), SECTION_CAPACITY);
+
+    return true;
+}
+
+static uint32_t current_pid(void)
+{
+    return process_id(current_thread->process);
 }
 
 static uint32_t section_name(ObjectPoolRef ref)
 {
-    return (ref.generation << SECTION_NAME_SLOT_BITS) | (ref.index + 1);
+    return SECTION_NAME_FLAG | (ref.generation << SECTION_NAME_SLOT_BITS) | (ref.index + 1);
 }
 
 /*
  * The name comes back from the program's memory, so it is trusted for
  * nothing: the pool proves the slot, the generation, the type and that the
- * queue is this process's before it is used.
+ * section is this process's before it is used.
  */
-static SectionQueue *find_section_queue(uint32_t name, ObjectPoolRef *ref_out)
+static Section *find_section(uint32_t name, ObjectPoolRef *ref_out)
 {
     uint32_t slot = name & SECTION_NAME_SLOT_MASK;
 
-    section_queues_init();
-
-    if (slot == 0) {
+    if ((name & SECTION_NAME_FLAG) == 0 || slot == 0) {
         return NULL;
     }
 
     ref_out->index = slot - 1;
-    ref_out->generation = name >> SECTION_NAME_SLOT_BITS;
+    ref_out->generation = (name & ~SECTION_NAME_FLAG) >> SECTION_NAME_SLOT_BITS;
 
-    return object_pool_find(&section_queues, *ref_out, SECTION_QUEUE_TYPE,
-                            process_id(current_thread->process));
+    return object_pool_find(&sections, *ref_out, SECTION_TYPE, current_pid());
 }
 
-void thread_queue_for_section(uint32_t *lock_semaphore)
+uint32_t thread_section_create(uint32_t address)
 {
     ObjectPoolRef ref;
-    SectionQueue *queue = find_section_queue(*lock_semaphore, &ref);
+    Section *section = object_pool_alloc(&sections, SECTION_TYPE, current_pid(), &ref);
 
-    if (queue == NULL) {
-        queue = object_pool_alloc(&section_queues, SECTION_QUEUE_TYPE,
-                                  process_id(current_thread->process), &ref);
-        if (queue == NULL) {
-            panic("more critical-section queues than threads");
-        }
-        *lock_semaphore = section_name(ref);
+    if (section == NULL) {
+        return 0;
     }
 
-    ThreadWait *wait = &current_thread->wait;
+    section->owner_tid = 0;
+    section->recursion = 0;
+    section->address = address;
+    wait_queue_init(&section->waiters);
 
-    wait_queue_push(&queue->waiters, current_thread);
-    wait->kind = ThreadWaitSection;
-    wait->target = *lock_semaphore;
-    wait->has_deadline = false;
+    return section_name(ref);
 }
 
-Thread *thread_take_section_waiter(uint32_t *lock_semaphore)
+bool thread_section_is(uint32_t name, uint32_t address)
 {
     ObjectPoolRef ref;
-    SectionQueue *queue = find_section_queue(*lock_semaphore, &ref);
+    const Section *section = find_section(name, &ref);
 
-    if (queue == NULL) {
-        return NULL;
-    }
-
-    Thread *next = wait_queue_pop(&queue->waiters);
-
-    if (wait_queue_count(&queue->waiters) == 0) {
-        object_pool_free(&section_queues, ref);
-        *lock_semaphore = 0;
-    }
-
-    return next;
+    return section != NULL && section->address == address;
 }
 
-uint32_t thread_section_queues_live(void)
+/*
+ * A section threads still wait on is left as it is: they are handed it as
+ * before, since deleting it under them is the program's error and a stranded
+ * waiter would never run again. The reap gives it back.
+ */
+bool thread_section_delete(uint32_t name)
 {
-    section_queues_init();
+    ObjectPoolRef ref;
+    Section *section = find_section(name, &ref);
 
-    return object_pool_live(&section_queues);
+    if (section == NULL) {
+        return false;
+    }
+
+    if (wait_queue_count(&section->waiters) == 0) {
+        object_pool_free(&sections, ref);
+    }
+
+    return true;
 }
 
-static void release_section_queues(const Win32Process *process)
+/*
+ * A thread that has to wait is handed the section by the leave that frees
+ * it, and finds itself the owner when it runs again, so the order is fair
+ * and a woken waiter never has to try again.
+ */
+bool thread_section_enter(uint32_t name)
 {
-    section_queues_init();
-    object_pool_release_owner(&section_queues, process_id(process), NULL, NULL);
+    ObjectPoolRef ref;
+    Section *section = find_section(name, &ref);
+    uint32_t tid = current_thread->tid;
+
+    if (section == NULL) {
+        return false;
+    }
+
+    if (section->owner_tid == 0) {
+        section->owner_tid = tid;
+        section->recursion = 1;
+    } else if (section->owner_tid == tid) {
+        section->recursion++;
+    } else {
+        ThreadWait *wait = &current_thread->wait;
+
+        wait_queue_push(&section->waiters, current_thread);
+        wait->kind = ThreadWaitSection;
+        wait->target = name;
+        wait->has_deadline = false;
+        scheduler_block();
+    }
+
+    return true;
+}
+
+/* A thread that does not own the section changes nothing. */
+void thread_section_leave(uint32_t name)
+{
+    ObjectPoolRef ref;
+    Section *section = find_section(name, &ref);
+
+    if (section == NULL || section->owner_tid != current_thread->tid || section->recursion == 0) {
+        return;
+    }
+
+    if (--section->recursion != 0) {
+        return;
+    }
+
+    Thread *next = wait_queue_pop(&section->waiters);
+
+    section->owner_tid = next != NULL ? next->tid : 0;
+    section->recursion = next != NULL ? 1 : 0;
+
+    if (next != NULL) {
+        scheduler_wake(next, 0);
+    }
+}
+
+uint32_t thread_sections_live(void)
+{
+    return object_pool_live(&sections);
+}
+
+static void release_sections(const Win32Process *process)
+{
+    (void) object_pool_release_owner(&sections, process_id(process), NULL, NULL);
 }
 
 static bool waits_with_deadline(const Thread *thread)

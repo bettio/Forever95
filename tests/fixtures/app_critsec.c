@@ -7,13 +7,18 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The TG18 critical section program. Two threads each add APP_CRITSEC_ROUNDS
- * to one counter, reading it, yielding, and writing it back one higher. Only
+ * The critical section program. Two threads each add APP_CRITSEC_ROUNDS to
+ * one counter, reading it, yielding, and writing it back one higher. Only
  * mutual exclusion keeps every addition: without it, the other thread runs
- * between a read and its write, and one of the two additions is lost. The
- * primary thread also enters the section three times over and checks the
- * owner and count the section records, and the worker leaves a section the
- * primary holds, which must change nothing.
+ * between a read and its write, and one of the two additions is lost.
+ *
+ * The section is laid out as Windows 95 lays it out (Q42SYS cs): DebugInfo
+ * 4, a name of the kernel's in OwningThread that is no thread's ID, and every
+ * other field 0, through every Enter and Leave. So recursion and ownership
+ * are seen in what the other thread can do: the primary enters three times,
+ * the worker leaves a section it does not own and then waits to enter it,
+ * and gets in only at the primary's third leave. Delete clears the name, and
+ * ReinitializeCriticalSection makes the section anew.
  */
 
 #include "app_checks.h"
@@ -43,19 +48,33 @@ typedef struct
 __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) void __stdcall DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) void __stdcall ReinitializeCriticalSection(
+    CRITICAL_SECTION *lpCriticalSection);
 
 #define INFINITE 0xFFFFFFFFUL
 #define YIELD 0xF005UL
 
-/* The steps of the owner check, each thread waiting for the other's. */
+/* What Windows 95's InitializeCriticalSection writes in DebugInfo. */
+#define SECTION_DEBUG_INFO 4UL
+
+/* How many times the primary yields while the worker waits, so a wrong wake shows. */
+#define WATCH_YIELDS 8
+
+/* The steps of the ownership check, each thread waiting for the other's. */
 #define STEP_ROUNDS_DONE 1UL
 #define STEP_HELD 2UL
 #define STEP_LEFT 3UL
+#define STEP_WAITING 4UL
+#define STEP_ENTERED 5UL
 
 static CRITICAL_SECTION section;
 static volatile unsigned long counter;
 static volatile unsigned long primary_step;
 static volatile unsigned long worker_step;
+
+/* The name Initialize gave the section, which no Enter or Leave may change. */
+static unsigned long name;
 
 static void yield(void)
 {
@@ -80,15 +99,16 @@ static void add_rounds(void)
     }
 }
 
-static int is_free(void)
+/* Q42SYS init, entered2 and left: every field as Initialize left it. */
+static int fields_kept(void)
 {
-    return section.LockCount == -1 && section.RecursionCount == 0 && section.OwningThread == 0;
+    return section.DebugInfo == (void *) SECTION_DEBUG_INFO && section.LockCount == 0 &&
+           section.RecursionCount == 0 && section.OwningThread == name &&
+           section.LockSemaphore == 0 && section.SpinCount == 0;
 }
 
 static unsigned long __stdcall worker(void *argument)
 {
-    unsigned long bits = 0;
-
     (void) argument;
 
     add_rounds();
@@ -98,28 +118,43 @@ static unsigned long __stdcall worker(void *argument)
         yield();
     }
 
-    /* Not the owner: nothing may change, and the primary still holds it after. */
+    /* Not the owner: this changes nothing, which the wait below shows. */
     LeaveCriticalSection(&section);
     worker_step = STEP_LEFT;
 
-    return APP_CHECKS_STATUS(bits | APP_CRITSEC_NOT_OWNER);
-}
-
-static unsigned long check_recursion(void)
-{
-    unsigned long bits = 0;
-    unsigned long tid = GetCurrentThreadId();
-
-    EnterCriticalSection(&section);
-    EnterCriticalSection(&section);
-    EnterCriticalSection(&section);
-
-    if (section.RecursionCount == 3 && section.LockCount == 2) {
-        bits |= APP_CRITSEC_RECURSION;
+    while (primary_step < STEP_LEFT) {
+        yield();
     }
 
-    if (section.OwningThread == tid) {
-        bits |= APP_CRITSEC_OWNER;
+    worker_step = STEP_WAITING;
+    EnterCriticalSection(&section);
+    worker_step = STEP_ENTERED;
+    LeaveCriticalSection(&section);
+
+    return APP_CHECKS_STATUS(0);
+}
+
+/* Whether the worker stayed out for a while, the section still held. */
+static int worker_kept_out(void)
+{
+    int i;
+
+    for (i = 0; i < WATCH_YIELDS; i++) {
+        yield();
+    }
+
+    return worker_step == STEP_WAITING;
+}
+
+static unsigned long check_ownership(void)
+{
+    unsigned long bits = APP_CRITSEC_RECURSION | APP_CRITSEC_NOT_OWNER | APP_CRITSEC_FIELDS;
+
+    EnterCriticalSection(&section);
+    EnterCriticalSection(&section);
+    EnterCriticalSection(&section);
+    if (!fields_kept()) {
+        bits &= ~APP_CRITSEC_FIELDS;
     }
 
     primary_step = STEP_HELD;
@@ -127,20 +162,56 @@ static unsigned long check_recursion(void)
         yield();
     }
 
-    if (section.RecursionCount != 3 || section.OwningThread != tid) {
-        bits &= ~APP_CRITSEC_OWNER;
+    primary_step = STEP_LEFT;
+    while (worker_step < STEP_WAITING) {
+        yield();
+    }
+
+    /* The worker's own leave let nothing go: three entries still hold it out. */
+    if (!worker_kept_out()) {
+        bits &= ~APP_CRITSEC_NOT_OWNER;
     }
 
     LeaveCriticalSection(&section);
     LeaveCriticalSection(&section);
-    if (section.RecursionCount != 1 || section.OwningThread != tid) {
-        bits &= ~APP_CRITSEC_RECURSION;
+    if (!worker_kept_out() || !fields_kept()) {
+        bits &= ~(APP_CRITSEC_RECURSION | APP_CRITSEC_FIELDS);
     }
 
     LeaveCriticalSection(&section);
-    if (is_free()) {
+    while (worker_step < STEP_ENTERED) {
+        yield();
+    }
+    if (fields_kept()) {
         bits |= APP_CRITSEC_FREED;
     }
+
+    return bits;
+}
+
+/* Q42SYS deleted and reinit: the name goes, and Reinitialize makes the section anew. */
+static unsigned long check_delete(void)
+{
+    unsigned long bits = 0;
+
+    DeleteCriticalSection(&section);
+    if (section.DebugInfo == 0 && section.OwningThread == 0 && section.LockCount == 0 &&
+        section.RecursionCount == 0) {
+        bits |= APP_CRITSEC_DELETED;
+    }
+
+    InitializeCriticalSection(&section);
+    EnterCriticalSection(&section);
+    ReinitializeCriticalSection(&section);
+    if (section.DebugInfo == (void *) SECTION_DEBUG_INFO && section.OwningThread != 0 &&
+        section.OwningThread != GetCurrentThreadId() && section.LockCount == 0) {
+        bits |= APP_CRITSEC_REINITIALIZED;
+    }
+
+    /* Anew means free: one enter and one leave, and the section deletes cleanly. */
+    EnterCriticalSection(&section);
+    LeaveCriticalSection(&section);
+    DeleteCriticalSection(&section);
 
     return bits;
 }
@@ -154,7 +225,8 @@ void mainCRTStartup(void)
     section.LockCount = 0x5A5A;
     section.OwningThread = 0x5A5A;
     InitializeCriticalSection(&section);
-    if (is_free()) {
+    name = section.OwningThread;
+    if (name != 0 && name != 0x5A5A && name != GetCurrentThreadId() && fields_kept()) {
         bits |= APP_CRITSEC_INITIALIZED;
     }
 
@@ -165,21 +237,22 @@ void mainCRTStartup(void)
 
     add_rounds();
 
-    /* With the worker still waiting to enter, LockCount would count it too. */
     while (worker_step < STEP_ROUNDS_DONE) {
         yield();
-    }
-
-    bits |= check_recursion();
-
-    if (WaitForSingleObject(thread, INFINITE) == 0 && GetExitCodeThread(thread, &code) &&
-        APP_CHECKS_HAS_SIGNATURE(code)) {
-        bits |= APP_CHECKS_BITS(code);
     }
 
     if (counter == 2 * APP_CRITSEC_ROUNDS) {
         bits |= APP_CRITSEC_EXCLUSIVE;
     }
+
+    bits |= check_ownership();
+
+    if (WaitForSingleObject(thread, INFINITE) != 0 || !GetExitCodeThread(thread, &code) ||
+        !APP_CHECKS_HAS_SIGNATURE(code)) {
+        bits &= ~APP_CRITSEC_FREED;
+    }
+
+    bits |= check_delete();
 
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

@@ -6093,9 +6093,14 @@ static const StatusCheck tls_checks[] = {
 #define TLS_CHECKS_LEN (sizeof(tls_checks) / sizeof(tls_checks[0]))
 
 static const StatusCheck critsec_checks[] = {
-    {"critsec_initialized", APP_CRITSEC_INITIALIZED}, {"critsec_exclusive", APP_CRITSEC_EXCLUSIVE},
-    {"critsec_recursion", APP_CRITSEC_RECURSION},     {"critsec_owner", APP_CRITSEC_OWNER},
-    {"critsec_not_owner", APP_CRITSEC_NOT_OWNER},     {"critsec_freed", APP_CRITSEC_FREED},
+    {"critsec_initialized", APP_CRITSEC_INITIALIZED},
+    {"critsec_exclusive", APP_CRITSEC_EXCLUSIVE},
+    {"critsec_recursion", APP_CRITSEC_RECURSION},
+    {"critsec_fields", APP_CRITSEC_FIELDS},
+    {"critsec_not_owner", APP_CRITSEC_NOT_OWNER},
+    {"critsec_freed", APP_CRITSEC_FREED},
+    {"critsec_deleted", APP_CRITSEC_DELETED},
+    {"critsec_reinitialized", APP_CRITSEC_REINITIALIZED},
 };
 
 #define CRITSEC_CHECKS_LEN (sizeof(critsec_checks) / sizeof(critsec_checks[0]))
@@ -7325,10 +7330,10 @@ static void run_thread_critsec_checks(const SuiteContext *context)
     qemu_test_check("critsec_contended", stats->blocks > 0 && stats->wakes == stats->blocks);
 
     /*
-     * Each queue goes back with its last waiter, so none is left once the
-     * program ends, before the reap could give them back for it.
+     * The program deleted the one section it made, so none is left once it
+     * ends, before the reap could give it back.
      */
-    qemu_test_check("section_queues_released", thread_section_queues_live() == 0);
+    qemu_test_check("sections_released", thread_sections_live() == 0);
 
     check_reaped(context, &process, 1, baseline);
 }
@@ -7554,7 +7559,7 @@ static void run_finish_line_checks(const SuiteContext *context)
     qemu_test_check("finish_frames", phys_snapshot_equal(end, boot) && process_count() == 0 &&
                                          thread_current() == NULL);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
-    qemu_test_check("section_queues_released", thread_section_queues_live() == 0);
+    qemu_test_check("sections_released", thread_sections_live() == 0);
 }
 
 /*

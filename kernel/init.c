@@ -34,6 +34,7 @@
 #include "shared_views.h"
 #include "syscall.h"
 #include "system_dlls.h"
+#include "thread.h"
 #include "tss.h"
 
 /* Long enough for a host path on QEMU's direct path plus a few words. */
@@ -326,7 +327,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     /* Taken before any program runs, so no run grows the kernel's memory. */
     shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, VM_SHARED_VIEWS_SIZE);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
-        !atoms_boot(&boot->allocator)) {
+        !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator)) {
         panic("the machine's object table could not be made");
     }
 

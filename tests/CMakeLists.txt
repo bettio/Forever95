@@ -2670,6 +2670,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_DEBUGBREAK_FIXTURE)
 
+    # C1: a critical section never initialized, an access violation as on
+    # Windows 95.
+    forever95_build_pe_fixture(
+        NAME app_critsec_bad
+        SOURCE app_critsec_bad.c
+        DEF kernel32_critsec_bad.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CRITSEC_BAD_FIXTURE)
+
     forever95_build_pe_fixture(
         NAME app_heap_corrupt
         SOURCE app_heap_corrupt.c
@@ -4241,11 +4250,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: critsec_initialized PASS"
             "CHECK: critsec_exclusive PASS"
             "CHECK: critsec_recursion PASS"
-            "CHECK: critsec_owner PASS"
+            "CHECK: critsec_fields PASS"
             "CHECK: critsec_not_owner PASS"
             "CHECK: critsec_freed PASS"
+            "CHECK: critsec_deleted PASS"
+            "CHECK: critsec_reinitialized PASS"
             "CHECK: critsec_contended PASS"
-            "CHECK: section_queues_released PASS"
+            "CHECK: sections_released PASS"
             "CHECK: thread_frames PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -4399,7 +4410,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: thread_frames PASS"
             "CHECK: finish_frames PASS"
             "CHECK: boot_objects_intact PASS"
-            "CHECK: section_queues_released PASS"
+            "CHECK: sections_released PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -4491,6 +4502,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION: pid=1 tid="
             " raised code=80000003"
             "PROCESS_EXIT: pid=1 reason=exception code=80000003"
+            "RUN: faulted"
+            "RUN: done"
+        REJECT
+            "APP_EXIT: 1"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_runtime_test(
+        NAME runtime.critsec_bad
+        APP "${FOREVER95_APP_CRITSEC_BAD_FIXTURE}"
+        LABELS "runtime;win32;negative"
+        EXPECT
+            "USER_EXCEPTION: pid=1 tid="
+            " raised code=C0000005"
+            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
             "RUN: faulted"
             "RUN: done"
         REJECT

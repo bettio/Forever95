@@ -107,9 +107,9 @@ typedef uint16_t WCHAR;
 
 /*
  * The layout the Windows headers give a program, which allocates the object
- * itself. The state lives in it, not in the kernel: the lock is free with
- * LockCount at -1, and the owner is a TID (ADR-062). DebugInfo, LockSemaphore
- * and SpinCount are kept at zero.
+ * itself. The state lives in an object of the kernel's. As on Windows 95,
+ * Initialize writes 4 in DebugInfo and the object's name in OwningThread, and
+ * every other field stays 0 (ADR-160).
  */
 typedef struct
 {
@@ -347,6 +347,9 @@ _Static_assert(sizeof(EXCEPTION_POINTERS) == 8, "two pointers");
 
 /* The code an int 3 raises, which DebugBreak is on Windows 95. */
 #define EXCEPTION_BREAKPOINT 0x80000003U
+
+/* What Windows 95 raises for a critical section it cannot use (ADR-160). */
+#define EXCEPTION_ACCESS_VIOLATION 0xC0000005U
 
 /* A date and time as GetLocalTime and the date and time formats take them. */
 typedef struct
