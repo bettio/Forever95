@@ -752,10 +752,11 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown);
  * A @p quiet menu is one of the window system's own: its owner hears only
  * of selections, and what it covered is repainted.
  *
+ * @param opened_out Receives whether the popup opened at all, or NULL
  * @return The command chosen, or 0
  */
 uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,
-                                 int32_t y, uint32_t owner, bool quiet);
+                                 int32_t y, uint32_t owner, bool quiet, bool *opened_out);
 
 /**
  * @brief The next input record waiting for any window, of any kind, left

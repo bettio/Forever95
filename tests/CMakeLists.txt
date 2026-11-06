@@ -8365,6 +8365,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SendNotifyMessageA to the caller's own window and another thread's,
+    # SetLastErrorEx, and TrackPopupMenu's answers (Q43USER).
+    forever95_build_pe_fixture(
+        NAME app_gui_notify
+        SOURCE app_gui_notify.c
+        DEF kernel32_gui_notify.def
+        LIBRARIES user32_notify.def
+        PROFILE minimal
+        OUT_VARIABLE gui_notify_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.notify
+        ALSO_CPU 486
+        APP "${gui_notify_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.notify"
+            "CHECK: gui_notify_own PASS"
+            "CHECK: gui_notify_other PASS"
+            "CHECK: gui_notify_not_a_window PASS"
+            "CHECK: gui_notify_last_error PASS"
+            "CHECK: gui_notify_track_chosen PASS"
+            "CHECK: gui_notify_track_cancelled PASS"
+            "CHECK: gui_notify_track_returned PASS"
+            "CHECK: gui_notify_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

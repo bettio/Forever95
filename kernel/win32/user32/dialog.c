@@ -652,6 +652,36 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     return result;
 }
 
+/*
+ * A window of the calling thread is sent the message at once. Another
+ * thread's is left a notice its own thread delivers when it next asks for
+ * a message, and the caller does not wait for it (Q43USER, notify: TRUE
+ * both times, the other thread's procedure not yet called when it
+ * returned, and called once after). Not a window: FALSE (PROVISIONAL).
+ */
+BOOL WINAPI u32_SendNotifyMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
+{
+    GuiCall call;
+    BOOL answer = FALSE;
+
+    gui_gateway_enter(&call, GuiOpSendMessage);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        if (window->owner_tid == call.context.tid) {
+            (void) user32_send(&call, hWnd, Msg, wParam, lParam, NULL);
+        } else {
+            user32_notify(window, Msg, wParam, lParam);
+        }
+        answer = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 #define BM_SETCHECK 0x00F1U
 
 /*

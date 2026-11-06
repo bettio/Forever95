@@ -120,6 +120,14 @@ DWORD WINAPI u32_CharUpperBuffA(char *lpsz, DWORD cchLength)
     return done;
 }
 
+/* The kind of error is not kept: the code alone is the last error (Q43USER, ex5 and ex6). */
+void WINAPI u32_SetLastErrorEx(DWORD dwErrCode, DWORD dwType)
+{
+    (void) dwType;
+
+    thread_set_last_error(dwErrCode);
+}
+
 /* There is no sound; Windows 95 answers TRUE for every kind it was asked for (Q19DRAW). */
 BOOL WINAPI u32_MessageBeep(DWORD uType)
 {

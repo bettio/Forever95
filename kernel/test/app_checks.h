@@ -988,6 +988,16 @@
 #define APP_GUI_KEYBOARD_UNWRITABLE 0x0040
 #define APP_GUI_KEYBOARD_STACK_BALANCE 0x0080
 
+/* gui.notify, one bit per check the notice and popup program makes (C1, Q43USER's answers). */
+#define APP_GUI_NOTIFY_OWN 0x0001
+#define APP_GUI_NOTIFY_OTHER 0x0002
+#define APP_GUI_NOTIFY_NOT_A_WINDOW 0x0004
+#define APP_GUI_NOTIFY_LAST_ERROR 0x0008
+#define APP_GUI_NOTIFY_TRACK_CHOSEN 0x0010
+#define APP_GUI_NOTIFY_TRACK_CANCELLED 0x0020
+#define APP_GUI_NOTIFY_TRACK_RETURNED 0x0040
+#define APP_GUI_NOTIFY_STACK_BALANCE 0x0080
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

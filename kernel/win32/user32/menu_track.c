@@ -1368,9 +1368,13 @@ void user32_system_menu_at(const GuiCall *call, uint32_t hwnd, int32_t x, int32_
 }
 
 uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t flags, int32_t x,
-                                 int32_t y, uint32_t owner, bool quiet)
+                                 int32_t y, uint32_t owner, bool quiet, bool *opened_out)
 {
     MenuLoop loop;
+
+    if (opened_out != NULL) {
+        *opened_out = false;
+    }
 
     memset(&loop, 0, sizeof(loop));
     loop.call = call;
@@ -1387,6 +1391,9 @@ uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t fl
     if (!open_popup(&loop, menu, x, y, flags)) {
         finish(&loop, true);
         return 0;
+    }
+    if (opened_out != NULL) {
+        *opened_out = true;
     }
 
     menu_outcome_t outcome = run(&loop, false);
@@ -1451,11 +1458,12 @@ void user32_menu_keyboard_track(const GuiCall *call, uint32_t hwnd, uint32_t cha
 
 /*
  * The popup opens with its top left at the point unless the flags say
- * otherwise, and nothing selected. TPM_RETURNCMD answers the command, or 0;
- * without it the command is posted and the answer is TRUE, or 0 when
- * nothing was chosen (Q20MENU, track_*). TPM_RIGHTBUTTON lets the right
- * button choose too (Q26RBTN). Only the caller's own window can own the
- * menu.
+ * otherwise, and nothing selected. TPM_RETURNCMD answers the command, or 0
+ * (Q20MENU, track_*). Without it the command chosen is posted, and the
+ * answer is TRUE once the popup opened, whether anything was chosen or not
+ * (Q43USER, track3: TRUE for a popup Esc closed); a popup that cannot open
+ * answers FALSE (PROVISIONAL). TPM_RIGHTBUTTON lets the right button choose
+ * too (Q26RBTN). Only the caller's own window can own the menu.
  */
 BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWORD hWnd,
                                  const void *lptpm)
@@ -1471,17 +1479,33 @@ BOOL WINAPI u32_TrackPopupMenuEx(DWORD hMenu, DWORD uFlags, LONG x, LONG y, DWOR
 
     if (window != NULL && window->owner_tid == call.context.tid &&
         gui_menu_find(menus(), hMenu) != NULL) {
-        uint32_t chosen = user32_track_popup_menu(&call, hMenu, uFlags, x, y, hWnd, false);
+        bool opened;
+        uint32_t chosen = user32_track_popup_menu(&call, hMenu, uFlags, x, y, hWnd, false, &opened);
 
-        if (chosen != 0 && (uFlags & TPM_RETURNCMD) != 0) {
+        if ((uFlags & TPM_RETURNCMD) != 0) {
             answer = chosen;
-        } else if (chosen != 0) {
-            post_command(&call, hWnd, (uint16_t) chosen);
-            answer = TRUE;
+        } else {
+            if (chosen != 0) {
+                post_command(&call, hWnd, (uint16_t) chosen);
+            }
+            answer = opened ? TRUE : FALSE;
         }
     }
 
     gui_gateway_leave(&call);
 
     return answer;
+}
+
+/*
+ * TrackPopupMenuEx without its TPMPARAMS; the rectangle and the reserved word
+ * are not looked at (PROVISIONAL).
+ */
+BOOL WINAPI u32_TrackPopupMenu(DWORD hMenu, DWORD uFlags, LONG x, LONG y, LONG nReserved,
+                               DWORD hWnd, const RECT *prcRect)
+{
+    (void) nReserved;
+    (void) prcRect;
+
+    return u32_TrackPopupMenuEx(hMenu, uFlags, x, y, hWnd, NULL);
 }

@@ -244,7 +244,10 @@ extern "C" {
     X(GetKeyboardLayoutNameA)                                                                      \
     X(GetKeyboardType)                                                                             \
     X(MapVirtualKeyA)                                                                              \
-    X(GetKeyNameTextA)
+    X(GetKeyNameTextA)                                                                             \
+    X(SetLastErrorEx)                                                                              \
+    X(SendNotifyMessageA)                                                                          \
+    X(TrackPopupMenu)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -342,6 +345,10 @@ BOOL WINAPI u32_GetKeyboardLayoutNameA(char *pwszKLID);
 LONG WINAPI u32_GetKeyboardType(LONG nTypeFlag);
 DWORD WINAPI u32_MapVirtualKeyA(DWORD uCode, DWORD uMapType);
 LONG WINAPI u32_GetKeyNameTextA(LONG lParam, char *lpString, LONG nSize);
+void WINAPI u32_SetLastErrorEx(DWORD dwErrCode, DWORD dwType);
+BOOL WINAPI u32_SendNotifyMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
+BOOL WINAPI u32_TrackPopupMenu(DWORD hMenu, DWORD uFlags, LONG x, LONG y, LONG nReserved,
+                               DWORD hWnd, const RECT *prcRect);
 LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType);
 
 char *WINAPI u32_CharNextA(const char *lpsz);
