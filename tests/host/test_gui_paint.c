@@ -21,6 +21,9 @@
 #define SENTINEL 0x00A5A5A5U
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000U
+#define WS_OVERLAPPED_CAPTION 0x00C00000U
+#define WS_SYSMENU 0x00080000U
+#define WS_MINIMIZEBOX 0x00020000U
 
 #define LIGHT GFX_RGB(0xC0, 0xC0, 0xC0)
 #define LIGHT_3D GFX_RGB(0xDF, 0xDF, 0xDF)
@@ -169,6 +172,44 @@ static void test_caption(void)
     gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
     expect_pixel("a modal frame's caption has no icon", 55, 47, NAVY);
     expect_pixel("its title's U, 2 pixels in", 47, 48, WHITE);
+}
+
+/*
+ * Minesweeper's caption at 40,40, 154 wide, with no sizing frame: the title
+ * stops 19 + 36 pixels short of the caption's end, at 136, and "Minesweeper"
+ * would end at 138, so Windows 95 wrote "Mineswee..." (run 4's shot M01): its
+ * dots on the baseline at 120, 124 and 128, and nothing of the title after.
+ */
+static void test_caption_ellipsis(void)
+{
+    GuiWindow window;
+    RECT placed = {40, 40, 194, 275};
+    GuiRegion whole;
+    uint32_t past = 0;
+    uint32_t dots = 0;
+
+    memset(&window, 0, sizeof(window));
+    window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    window.window = placed;
+    window.client = gui_frame_client(window.style, placed);
+
+    reset();
+    gui_region_init(&whole, window.window);
+    gui_paint_caption(&surface, &window, "Minesweeper", true, caption_icon(), &whole);
+    for (int32_t y = 44; y < 62; y++) {
+        for (int32_t x = 130; x < 139; x++) {
+            past += gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == WHITE ? 1U : 0U;
+        }
+    }
+    host_expect("nothing of the title past its dots", past == 0);
+    for (int32_t x = 120; x < 130; x++) {
+        dots += gfx_surface_read(&surface, (uint32_t) x, 55) == WHITE ? 1U : 0U;
+    }
+    host_expect("three bold dots on the baseline", dots == 6);
+    for (int32_t x = 120; x < 130; x++) {
+        dots -= gfx_surface_read(&surface, (uint32_t) x, 54) == WHITE ? 1U : 0U;
+    }
+    host_expect("and nothing above them", dots == 6);
 }
 
 /*
@@ -452,6 +493,7 @@ void test_gui_paint(void)
 {
     test_frame_pixels();
     test_caption();
+    test_caption_ellipsis();
     test_covered();
     test_desktop_and_brushes();
     test_rects();

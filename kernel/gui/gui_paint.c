@@ -264,14 +264,66 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
     }
 }
 
-/* The title stops short of the leftmost button. */
+/*
+ * Where the title must end: a zone and a pixel short of the caption's end for
+ * the close box, and two zones more for the minimize and maximize buttons
+ * (Minesweeper's caption, run 4's shot M01: "Minesweeper" would end at 98,
+ * the title stops at 96, and "Mineswee..." is what Windows 95 drew).
+ */
 static int32_t title_right(const GuiWindow *window, RECT caption)
 {
     GuiCaptionButtons buttons = gui_frame_caption_buttons(window->style, window->window);
-    RECT leftmost = !gui_rect_is_empty(buttons.minimize) ? buttons.minimize : buttons.close;
+    int32_t right = caption.right;
 
-    return gui_rect_is_empty(leftmost) ? caption.right : window->window.left + leftmost.left;
+    if (!gui_rect_is_empty(buttons.close)) {
+        right -= GUI_CAPTION_ZONE + 1;
+    }
+    if (!gui_rect_is_empty(buttons.minimize)) {
+        right -= 2 * GUI_CAPTION_ZONE;
+    }
+
+    return right;
 }
+
+/*
+ * A title too wide for its room ends in "...": as much of it as fits with
+ * the dots after it, as DrawTextA's DT_END_ELLIPSIS cuts a line.
+ */
+static uint32_t title_fitted(const GfxFace *face, const char *title, int32_t room, char *out,
+                             uint32_t size)
+{
+    static const char dots[] = "...";
+    uint32_t length = (uint32_t) strlen(title);
+    int32_t overhang = gfx_face_overhang(face);
+
+    if (length >= size) {
+        length = size - 1U;
+    }
+    memcpy(out, title, length);
+    out[length] = '\0';
+    if (gfx_text_width(face, out, length, NULL) + overhang <= room) {
+        return length;
+    }
+
+    uint32_t kept = length;
+
+    while (kept > 0) {
+        kept--;
+        if (kept + sizeof(dots) > size) {
+            continue;
+        }
+        memcpy(out + kept, dots, sizeof(dots));
+        if (gfx_text_width(face, out, kept + sizeof(dots) - 1U, NULL) + overhang <= room) {
+            return kept + (uint32_t) sizeof(dots) - 1U;
+        }
+    }
+    memcpy(out, dots, sizeof(dots));
+
+    return (uint32_t) sizeof(dots) - 1U;
+}
+
+/* A title as the caption shows it, cut short when it does not fit. */
+static char fitted_title[GUI_WINDOW_TITLE_SIZE + 4U];
 
 /* The title in the caption font, MS Sans Serif 8 bold, in the middle of the bar. */
 static void caption_in(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
@@ -295,8 +347,11 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
                       caption.top + CAPTION_ICON_TOP, CAPTION_ICON_SIZE, CAPTION_ICON_SIZE,
                       small_icon, GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE, NULL, false);
     }
-    gfx_draw_text(surface, &text_limit, text_left, text_top, &face, title, (uint32_t) strlen(title),
-                  NULL, ink, NULL);
+    uint32_t shown =
+        title_fitted(&face, title, text_area.right - text_left, fitted_title, sizeof(fitted_title));
+
+    gfx_draw_text(surface, &text_limit, text_left, text_top, &face, fitted_title, shown, NULL, ink,
+                  NULL);
     caption_buttons_in(surface, window, &bar_limit);
 }
 
