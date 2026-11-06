@@ -1,0 +1,11 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+ShowWindow@8
+DefWindowProcA@16
+SendMessageA@16
+GetDC@4
+ReleaseDC@8
+GetActiveWindow@0

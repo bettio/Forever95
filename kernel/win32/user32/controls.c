@@ -959,6 +959,10 @@ static uint32_t static_procedure(const GuiCall *call, uint32_t hwnd, uint32_t me
         paint(call, hwnd, draw_static);
         return 0;
 
+    case WM_ERASEBKGND:
+        /* Everything is drawn in WM_PAINT; the erase is answered as done (Q43USER, show: 1). */
+        return TRUE;
+
     case STM_SETICON:
         return set_picture(call, hwnd, IMAGE_ICON, wparam);
 

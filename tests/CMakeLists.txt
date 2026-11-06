@@ -8549,6 +8549,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Showing and hiding as Q43USER measured: a static's answer to
+    # WM_ERASEBKGND, ShowWindow's hide flags, and WM_SIZE at the first show.
+    forever95_build_pe_fixture(
+        NAME app_gui_hide_rules
+        SOURCE app_gui_hide_rules.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_hide_rules.def
+        PROFILE minimal
+        OUT_VARIABLE gui_hide_rules_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.hide_rules
+        ALSO_CPU 486
+        APP "${gui_hide_rules_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.hide_rules"
+            "CHECK: gui_hide_static_erase PASS"
+            "CHECK: gui_hide_flags PASS"
+            "CHECK: gui_hide_size_once PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(

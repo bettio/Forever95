@@ -1019,6 +1019,11 @@
 #define APP_GUI_GRAY_ANSWER 0x0004
 #define APP_GUI_GRAY_STACK_BALANCE 0x0008
 
+/* gui.hide_rules, one bit per rule of showing and hiding the program checks (C1, Q43USER). */
+#define APP_GUI_HIDE_STATIC_ERASE 0x0001
+#define APP_GUI_HIDE_FLAGS 0x0002
+#define APP_GUI_HIDE_SIZE_ONCE 0x0004
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

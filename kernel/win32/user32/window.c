@@ -1076,6 +1076,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
                          window->client.bottom - window->client.top);
     uint32_t origin = pack(window->client.left, window->client.top);
 
+    window->size_told = true;
     user32_send(call, hwnd, WM_SIZE, 0, size, NULL);
     user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
 }
@@ -1109,9 +1110,16 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
     hand_on_foreground(call, hwnd);
 }
 
+/*
+ * ShowWindow's hide leaves the order and the activation alone, unless it
+ * hides the active window (Q43USER, setparentt: 0x97 for an inactive
+ * top-level window; Q09EXPOS and Q44PLACE: 0x83 for the active one).
+ */
 static void hide(const GuiCall *call, uint32_t hwnd)
 {
-    hide_with(call, hwnd, true, SWP_HIDING, SWP_HIDDEN);
+    uint32_t quiet = user32_desktop()->active == hwnd ? 0 : SWP_NOACTIVATE | SWP_NOZORDER;
+
+    hide_with(call, hwnd, true, SWP_HIDING | quiet, SWP_HIDDEN | quiet);
 }
 
 /*
