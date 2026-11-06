@@ -242,6 +242,7 @@
 #define GUI_HOOKS_SUITE "gui.hooks"
 #define GUI_GRAY_SUITE "gui.gray"
 #define GUI_HIDE_RULES_SUITE "gui.hide_rules"
+#define GUI_ARC_SUITE "gui.arc"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -6659,6 +6660,14 @@ static const StatusCheck gui_hide_rules_checks[] = {
 
 #define GUI_HIDE_RULES_CHECKS_LEN (sizeof(gui_hide_rules_checks) / sizeof(gui_hide_rules_checks[0]))
 
+static const StatusCheck gui_arc_checks[] = {
+    {"gui_arc_upper_half", APP_GUI_ARC_UPPER_HALF},
+    {"gui_arc_polygon_refused", APP_GUI_ARC_POLYGON_REFUSED},
+    {"gui_arc_owner", APP_GUI_ARC_OWNER},
+};
+
+#define GUI_ARC_CHECKS_LEN (sizeof(gui_arc_checks) / sizeof(gui_arc_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -8079,6 +8088,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_gray_checks, GUI_GRAY_CHECKS_LEN);
     } else if (strcmp(name, GUI_HIDE_RULES_SUITE) == 0) {
         run_gui_status_checks(context, gui_hide_rules_checks, GUI_HIDE_RULES_CHECKS_LEN);
+    } else if (strcmp(name, GUI_ARC_SUITE) == 0) {
+        run_gui_status_checks(context, gui_arc_checks, GUI_ARC_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
         run_gui_click_activate_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {

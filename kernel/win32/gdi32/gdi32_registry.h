@@ -131,7 +131,10 @@ extern "C" {
     X(RectVisible, 8)                                                                              \
     X(CreateICA, 16)                                                                               \
     X(GetDCOrgEx, 8)                                                                               \
-    X(LineDDA, 24)
+    X(LineDDA, 24)                                                                                 \
+    X(Polygon, 12)                                                                                 \
+    X(Arc, 36)                                                                                     \
+    X(SetObjectOwner, 8)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

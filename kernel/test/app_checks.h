@@ -1024,6 +1024,11 @@
 #define APP_GUI_HIDE_FLAGS 0x0002
 #define APP_GUI_HIDE_SIZE_ONCE 0x0004
 
+/* gui.arc, one bit per check the Arc, Polygon and SetObjectOwner program makes (C1). */
+#define APP_GUI_ARC_UPPER_HALF 0x0001
+#define APP_GUI_ARC_POLYGON_REFUSED 0x0002
+#define APP_GUI_ARC_OWNER 0x0004
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

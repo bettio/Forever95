@@ -16,7 +16,9 @@ typedef enum
 {
     ShapeLine,
     ShapeRectangle,
-    ShapeEllipse
+    ShapeEllipse,
+    ShapePolygon,
+    ShapeArc
 } shape_kind_t;
 
 typedef struct Shape
@@ -25,7 +27,14 @@ typedef struct Shape
     /* In screen coordinates. */
     GfxRect box;
     GfxShapeStyle style;
+    /* A polygon's points, or an arc's start and end, in screen coordinates. */
+    const GfxPoint *points;
+    uint32_t count;
 } Shape;
+
+/* A polygon's points as Polygon read them, kept off the kernel's stack. */
+static POINT polygon_given[GFX_POLYGON_MAX_POINTS];
+static GfxPoint polygon_points[GFX_POLYGON_MAX_POINTS];
 
 static GfxRect to_gfx(RECT rect)
 {
@@ -95,6 +104,13 @@ static void draw(const GuiDc *dc, const Shape *shape)
             case ShapeEllipse:
                 gfx_draw_ellipse(surface, &limit, shape->box, &shape->style);
                 break;
+            case ShapePolygon:
+                gfx_draw_polygon(surface, &limit, shape->points, shape->count, &shape->style);
+                break;
+            case ShapeArc:
+                gfx_draw_arc(surface, &limit, shape->box, shape->points[0], shape->points[1],
+                             &shape->style);
+                break;
             }
         }
     }
@@ -145,7 +161,7 @@ static BOOL draw_box(shape_kind_t kind, DWORD hdc, LONG left, LONG top, LONG rig
         Shape shape = {kind,
                        gfx_rect(gui_dc_screen_x(dc, left), gui_dc_screen_y(dc, top),
                                 gui_dc_screen_x(dc, right), gui_dc_screen_y(dc, bottom)),
-                       style_of(dc)};
+                       style_of(dc), NULL, 0};
 
         draw(dc, &shape);
         drawn = TRUE;
@@ -165,6 +181,79 @@ BOOL WINAPI g32_Rectangle(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
 BOOL WINAPI g32_Ellipse(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect)
 {
     return draw_box(ShapeEllipse, hdc, nLeftRect, nTopRect, nRightRect, nBottomRect);
+}
+
+/*
+ * The points are read before anything is drawn; fewer than two, more than
+ * this draws, or points it cannot read answer FALSE (PROVISIONAL).
+ */
+BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t count =
+        nCount < 2 || (uint32_t) nCount > GFX_POLYGON_MAX_POINTS ? 0 : (uint32_t) nCount;
+
+    if (dc != NULL && !dc->information && count != 0 &&
+        process_copy_in(polygon_given, lpPoints, count * sizeof(POINT))) {
+        for (uint32_t index = 0; index < count; index++) {
+            polygon_points[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
+            polygon_points[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
+        }
+
+        Shape shape = {ShapePolygon, gfx_rect(0, 0, 0, 0), style_of(dc), polygon_points, count};
+
+        draw(dc, &shape);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                    LONG nXStartArc, LONG nYStartArc, LONG nXEndArc, LONG nYEndArc)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && !dc->information) {
+        GfxPoint radials[2] = {
+            {gui_dc_screen_x(dc, nXStartArc), gui_dc_screen_y(dc, nYStartArc)},
+            {gui_dc_screen_x(dc, nXEndArc), gui_dc_screen_y(dc, nYEndArc)},
+        };
+        Shape shape = {ShapeArc,
+                       gfx_rect(gui_dc_screen_x(dc, nLeftRect), gui_dc_screen_y(dc, nTopRect),
+                                gui_dc_screen_x(dc, nRightRect), gui_dc_screen_y(dc, nBottomRect)),
+                       style_of(dc), radials, 2};
+
+        draw(dc, &shape);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+/*
+ * An object is no process's to give away here, and any object GDI knows
+ * answers TRUE (PROVISIONAL).
+ */
+BOOL WINAPI g32_SetObjectOwner(DWORD hObject, DWORD hOwner)
+{
+    (void) hOwner;
+
+    return g32_GetObjectType(hObject) != 0 ? TRUE : FALSE;
 }
 
 /*

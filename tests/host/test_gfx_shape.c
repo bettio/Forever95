@@ -531,6 +531,95 @@ static void test_pattern(void)
                     gfx_surface_read(&surface, 20, 20) == gfx_surface_read(&surface, 21, 21));
 }
 
+/*
+ * Q52BMP2's polygon, a triangle with a black pen: its outline is the black
+ * pixels of the trace, its inside the hatched ones, and nothing else is
+ * touched.
+ */
+static void test_polygon(void)
+{
+    static const GfxPoint triangle[3] = {{1, 14}, {8, 1}, {14, 14}};
+    GfxShapeStyle style = {1, BLACK, true, WHITE, GFX_MIX_COPYPEN, NULL};
+    FILE *file = fopen(STRINGIFY(FOREVER95_W95T_RESULTS) "/Q52BMP2.TXT", "rb");
+    char line[160];
+    uint32_t rows = 0;
+    uint32_t wrong = 0;
+    GfxColor untouched = GFX_RGB(0x12, 0x34, 0x56);
+
+    host_expect("Q52BMP2's trace opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+
+    clear(16, 16);
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 16, 16), untouched);
+    gfx_draw_polygon(&surface, NULL, triangle, 3, &style);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned y;
+        char pixels[20];
+
+        if (sscanf(line, "Q52BMP2|px|f=poly_h|y=%u|x=0|r0=%16s", &y, pixels) != 2 || y >= 16) {
+            continue;
+        }
+        for (uint32_t x = 0; x < 16; x++) {
+            GfxColor got = gfx_surface_read(&surface, x, y);
+            GfxColor want = pixels[x] == 'K' ? BLACK : pixels[x] == 'T' ? untouched : WHITE;
+
+            wrong += got != want ? 1U : 0U;
+        }
+        rows++;
+    }
+    fclose(file);
+
+    host_expect_u32("all 16 of the polygon's rows were read", rows, 16);
+    host_expect_u32("its 256 pixels, outline, inside and outside, as Windows 95's", wrong, 0);
+    host_expect("one point draws nothing", (gfx_draw_polygon(&surface, NULL, triangle, 1, &style),
+                                            gfx_surface_read(&surface, 8, 8) == WHITE));
+}
+
+/* An arc from the right of an ellipse to its left is its upper half, the end's pixel left out. */
+static void test_arc(void)
+{
+    GfxShapeStyle style = {1, BLACK, false, WHITE, GFX_MIX_COPYPEN, NULL};
+    GfxShapeStyle whole = {1, BLACK, false, WHITE, GFX_MIX_COPYPEN, NULL};
+    GfxPoint right = {40, 20};
+    GfxPoint left = {0, 20};
+    uint32_t upper = 0;
+    uint32_t lower = 0;
+    uint32_t outline = 0;
+
+    clear(40, 40);
+    gfx_draw_ellipse(&surface, NULL, gfx_rect(0, 0, 40, 40), &whole);
+    for (uint32_t y = 0; y < 40; y++) {
+        for (uint32_t x = 0; x < 40; x++) {
+            outline += gfx_surface_read(&surface, x, y) == BLACK ? 1U : 0U;
+        }
+    }
+
+    clear(40, 40);
+    gfx_draw_arc(&surface, NULL, gfx_rect(0, 0, 40, 40), right, left, &style);
+    for (uint32_t y = 0; y < 40; y++) {
+        for (uint32_t x = 0; x < 40; x++) {
+            if (gfx_surface_read(&surface, x, y) == BLACK) {
+                upper += y < 20 ? 1U : 0U;
+                lower += y >= 20 ? 1U : 0U;
+            }
+        }
+    }
+    host_expect("the arc is the upper half", upper != 0 && lower == 0);
+    host_expect_u32("and half of the outline", upper, outline / 2);
+
+    clear(40, 40);
+    gfx_draw_arc(&surface, NULL, gfx_rect(0, 0, 40, 40), right, right, &style);
+    upper = 0;
+    for (uint32_t y = 0; y < 40; y++) {
+        for (uint32_t x = 0; x < 40; x++) {
+            upper += gfx_surface_read(&surface, x, y) == BLACK ? 1U : 0U;
+        }
+    }
+    host_expect_u32("radials that coincide draw the whole outline", upper, outline);
+}
+
 void test_gfx_shape(void)
 {
     host_expect("the Q14GDI trace can be read", load_trace());
@@ -546,6 +635,8 @@ void test_gfx_shape(void)
     test_mixes();
     test_xor_twice();
     test_pattern();
+    test_polygon();
+    test_arc();
     free(trace);
     trace = NULL;
 }

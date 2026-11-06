@@ -88,6 +88,40 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
 void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                       const GfxShapeStyle *style);
 
+/* The most points a polygon takes (PROVISIONAL). */
+#define GFX_POLYGON_MAX_POINTS 128U
+
+typedef struct GfxPoint
+{
+    int32_t x;
+    int32_t y;
+} GfxPoint;
+
+/**
+ * @brief Polygon: the points joined in order, the last back to the first
+ *
+ * Each edge is drawn as LineTo draws it, and the inside is filled
+ * alternately: on each row, a pixel whose left edge lies at or after one
+ * crossing of the edges with the row's top and before the next, taking the
+ * crossings in pairs (Q52BMP2, poly_h: all 256 pixels). ALTERNATE is the
+ * only mode; fewer than two points or more than GFX_POLYGON_MAX_POINTS draw
+ * nothing.
+ */
+void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                      uint32_t count, const GfxShapeStyle *style);
+
+/**
+ * @brief Arc: the ellipse's outline from one radial counterclockwise to another
+ *
+ * The radials run from the box's centre through the start and the end
+ * point; the outline's pixels from the first, which is in, to the second,
+ * which is not, are drawn with the pen. Radials that coincide draw the
+ * whole outline (PROVISIONAL: U11's arc, the upper half of its ellipse less
+ * the end radial's pixel, is the only one seen).
+ */
+void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
+                  GfxPoint end, const GfxShapeStyle *style);
+
 /**
  * @brief How far one row of an ellipse starts in from its box
  *

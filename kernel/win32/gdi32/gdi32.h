@@ -256,7 +256,10 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(RectVisible)                                                                                 \
     X(CreateICA)                                                                                   \
     X(GetDCOrgEx)                                                                                  \
-    X(LineDDA)
+    X(LineDDA)                                                                                     \
+    X(Polygon)                                                                                     \
+    X(Arc)                                                                                         \
+    X(SetObjectOwner)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -265,6 +268,10 @@ BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd);
 
 BOOL WINAPI g32_LineDDA(LONG nXStart, LONG nYStart, LONG nXEnd, LONG nYEnd, DWORD lpLineFunc,
                         LONG lpData);
+BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount);
+BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                    LONG nXStartArc, LONG nYStartArc, LONG nXEndArc, LONG nYEndArc);
+BOOL WINAPI g32_SetObjectOwner(DWORD hObject, DWORD hOwner);
 
 DWORD WINAPI g32_CreateICA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,
                            const void *lpdvmInit);

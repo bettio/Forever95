@@ -6206,7 +6206,7 @@ if(FOREVER95_GUI)
     # - section: a section over a file mapping (no CreateFileMappingA here);
     # - wdcbmp, syspal, big: a window DC's bitmap, the system palette, and
     #   bitmaps of 2048x1024 and up, larger than this system makes;
-    # - shapes: RoundRect and Polygon (absent);
+    # - shapes: RoundRect (absent);
     # - the 6x7 ellipses, whose span fit is PROVISIONAL (ADR-092).
     forever95_add_w95t_test(Q52BMP2
         "f4566fab582f62b2b57a38b5ba0cbfb686eaeede96e0008c1a961a712ec00a94"
@@ -6215,7 +6215,7 @@ if(FOREVER95_GUI)
              "\\|(ddb|ddbget|ddbset)\\|" "\\|pxk?\\|f=(04|08|16|24)\\|"
              "\\|g32\\|" "\\|(plbits|plsel)\\|" "\\|px\\|f=planes\\|"
              "\\|(section|secview)\\|" "\\|(wdcbmp|syspal|big)\\|"
-             "\\|(shape|pxk?)\\|f=(rrect|poly)_[hp]\\|"
+             "\\|(shape|pxk?)\\|f=rrect_[hp]\\|"
              "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
@@ -8594,6 +8594,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_hide_static_erase PASS"
             "CHECK: gui_hide_flags PASS"
             "CHECK: gui_hide_size_once PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Arc, Polygon's refusals and SetObjectOwner, which COMCTL32 imports.
+    forever95_build_pe_fixture(
+        NAME app_gui_arc
+        SOURCE app_gui_arc.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_arc.def gdi32_arc.def
+        PROFILE minimal
+        OUT_VARIABLE gui_arc_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.arc
+        ALSO_CPU 486
+        APP "${gui_arc_fixture}"
+        LABELS "gui;win32;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.arc"
+            "CHECK: gui_arc_upper_half PASS"
+            "CHECK: gui_arc_polygon_refused PASS"
+            "CHECK: gui_arc_owner PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

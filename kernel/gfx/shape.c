@@ -408,3 +408,169 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
         }
     }
 }
+
+/* The ceiling of numerator / denominator, the denominator positive. */
+static int32_t ceil_ratio(int32_t numerator, int32_t denominator)
+{
+    int32_t quotient = numerator / denominator;
+
+    return numerator % denominator != 0 && numerator > 0 ? quotient + 1 : quotient;
+}
+
+/* Where each row's top meets the edges, pixel by pixel: the first column at or after it. */
+static int32_t polygon_crossings[GFX_POLYGON_MAX_POINTS];
+
+static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                         uint32_t count, const GfxShapeStyle *style)
+{
+    int32_t top = points[0].y;
+    int32_t bottom = points[0].y;
+
+    for (uint32_t index = 1; index < count; index++) {
+        top = min_i32(top, points[index].y);
+        bottom = max_i32(bottom, points[index].y);
+    }
+
+    for (int32_t y = top; y < bottom; y++) {
+        uint32_t crossings = 0;
+
+        for (uint32_t index = 0; index < count; index++) {
+            GfxPoint from = points[index];
+            GfxPoint to = points[(index + 1U) % count];
+
+            if (from.y == to.y || y < min_i32(from.y, to.y) || y >= max_i32(from.y, to.y)) {
+                continue;
+            }
+
+            int32_t rise = to.y - from.y;
+            int32_t numerator = from.x * rise + (y - from.y) * (to.x - from.x);
+
+            if (rise < 0) {
+                rise = -rise;
+                numerator = -numerator;
+            }
+
+            int32_t column = ceil_ratio(numerator, rise);
+            uint32_t at = crossings++;
+
+            while (at > 0 && polygon_crossings[at - 1U] > column) {
+                polygon_crossings[at] = polygon_crossings[at - 1U];
+                at--;
+            }
+            polygon_crossings[at] = column;
+        }
+
+        for (uint32_t index = 0; index + 1U < crossings; index += 2U) {
+            if (polygon_crossings[index] < polygon_crossings[index + 1U]) {
+                brush_run(surface, clip, polygon_crossings[index],
+                          polygon_crossings[index + 1U] - 1, y, style);
+            }
+        }
+    }
+}
+
+void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                      uint32_t count, const GfxShapeStyle *style)
+{
+    if (count < 2U || count > GFX_POLYGON_MAX_POINTS) {
+        return;
+    }
+
+    if (style->has_brush) {
+        fill_polygon(surface, clip, points, count, style);
+    }
+    if (style->pen_width == 0) {
+        return;
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        GfxPoint from = points[index];
+        GfxPoint to = points[(index + 1U) % count];
+
+        if (style->pen_width == 1) {
+            gfx_draw_line(surface, clip, from.x, from.y, to.x, to.y, style->pen, style->mix);
+        } else {
+            gfx_draw_wide_line(surface, clip, from.x, from.y, to.x, to.y, style->pen_width,
+                               style->pen, style->mix);
+        }
+    }
+}
+
+/* Twice a point's place from the box's centre, upwards positive, as the radials are measured. */
+static GfxPoint from_centre(GfxRect box, int32_t x, int32_t y)
+{
+    GfxPoint vector = {2 * x - (box.left + box.right - 1), (box.top + box.bottom - 1) - 2 * y};
+
+    return vector;
+}
+
+static int32_t cross(GfxPoint a, GfxPoint b)
+{
+    return a.x * b.y - a.y * b.x;
+}
+
+/* Whether a vector lies from the start radial counterclockwise up to, not on, the end radial. */
+static bool in_sweep(GfxPoint start, GfxPoint end, GfxPoint vector)
+{
+    int32_t turn = cross(start, end);
+    int32_t from_start = cross(start, vector);
+    int32_t to_end = cross(vector, end);
+    bool on_start = from_start == 0 && start.x * vector.x + start.y * vector.y > 0;
+
+    if (turn == 0 && start.x * end.x + start.y * end.y > 0) {
+        return true;
+    }
+    if (turn > 0) {
+        return (from_start > 0 || on_start) && to_end > 0;
+    }
+    if (turn < 0) {
+        return !(cross(end, vector) >= 0 && cross(vector, start) > 0) || on_start;
+    }
+
+    return from_start > 0 || on_start;
+}
+
+void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
+                  GfxPoint end, const GfxShapeStyle *style)
+{
+    GfxRect box = normalised(rect);
+    int32_t height = box.bottom - box.top;
+
+    if (!drawable(box) || box.right - box.left < 2 || height < 2 || style->pen_width == 0) {
+        return;
+    }
+
+    GfxPoint from = from_centre(box, start.x, start.y);
+    GfxPoint to = from_centre(box, end.x, end.y);
+
+    /* The outline is gfx_draw_ellipse's, every pixel of a row's span with a neighbour outside. */
+    for (int32_t row = 0; row < height; row++) {
+        Span span = ellipse_row(box, row);
+        int32_t y = box.top + row;
+        int32_t inside_left = span.right + 1;
+        int32_t inside_right = span.right;
+
+        if (row > 0 && row < height - 1) {
+            Span above = ellipse_row(box, row - 1);
+            Span below = ellipse_row(box, row + 1);
+
+            inside_left = max_i32(span.left + 1, max_i32(above.left, below.left));
+            inside_right = min_i32(span.right - 1, min_i32(above.right, below.right));
+        }
+
+        for (int32_t x = span.left; x <= span.right; x++) {
+            if (x >= inside_left && x <= inside_right) {
+                x = inside_right;
+                continue;
+            }
+            if (!in_sweep(from, to, from_centre(box, x, y))) {
+                continue;
+            }
+            if (style->pen_width == 1) {
+                put_run(surface, clip, x, x, y, style->pen, style->mix);
+            } else {
+                pen_square(surface, clip, x, y, style->pen_width, style->pen, style->mix);
+            }
+        }
+    }
+}

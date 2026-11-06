@@ -1,0 +1,7 @@
+LIBRARY GDI32.dll
+EXPORTS
+Arc@36
+Polygon@12
+SetObjectOwner@8
+GetPixel@12
+GetStockObject@4
