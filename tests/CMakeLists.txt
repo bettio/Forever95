@@ -8838,6 +8838,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What a child of a window that clips its children, and the window, are
+    # told of their frames and backgrounds inside the call that places the
+    # child, in Windows 95's order (Q48CCA's controls and their parent).
+    forever95_build_pe_fixture(
+        NAME app_gui_clip_paint
+        SOURCE app_gui_clip_paint.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_clip_paint.def
+        PROFILE minimal
+        OUT_VARIABLE gui_clip_paint_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.clip_paint
+        ALSO_CPU 486
+        APP "${gui_clip_paint_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.clip_paint"
+            "CHECK: gui_clip_moved PASS"
+            "CHECK: gui_clip_grown PASS"
+            "CHECK: gui_clip_shrunk PASS"
+            "CHECK: gui_clip_never_painted PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A popup menu's loop hands the program its timers while it runs, and a
     # timer chooses an item with the keyboard from inside TrackPopupMenu.
     forever95_build_pe_fixture(

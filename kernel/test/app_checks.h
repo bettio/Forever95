@@ -1053,6 +1053,12 @@
 #define APP_GUI_CTLMSG_STATIC_EDGE 0x2000
 #define APP_GUI_CTLMSG_CORNER_ROUTED 0x4000
 
+/* gui.clip_paint, one bit per check the clipping-parent paint program makes (C2, Q48CCA). */
+#define APP_GUI_CLIP_MOVED 0x0001
+#define APP_GUI_CLIP_GROWN 0x0002
+#define APP_GUI_CLIP_SHRUNK 0x0004
+#define APP_GUI_CLIP_NEVER_PAINTED 0x0008
+
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002

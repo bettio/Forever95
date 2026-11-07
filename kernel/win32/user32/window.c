@@ -2584,6 +2584,24 @@ static void clip_update(GuiWindow *window)
     user32_update_clip(window, inside);
 }
 
+/* Whether a window owes all of itself: its whole frame, or, with none, its whole client. */
+static bool owes_whole(const GuiWindow *window)
+{
+    RECT inside = {0, 0, window->client.right - window->client.left,
+                   window->client.bottom - window->client.top};
+
+    return window->frame_whole ||
+           (!gui_rect_is_empty(inside) && gui_rect_equal(window->window, window->client) &&
+            gui_rect_equal(gui_rect_intersect(window->update, inside), inside));
+}
+
+/* Whether a client is wider or taller than it was. */
+static bool client_grew(const GuiWindow *window, RECT old_client)
+{
+    return window->client.right - window->client.left > old_client.right - old_client.left ||
+           window->client.bottom - window->client.top > old_client.bottom - old_client.top;
+}
+
 /* What a client grew by, to its right and below, is left to paint, erased first. */
 static void invalidate_gained(GuiWindow *window, RECT old_client)
 {
@@ -3060,13 +3078,26 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         bool later = paints_later(window) && !in_place;
 
         /*
-         * A child whose class draws it again when its size changes is drawn
-         * after its parent's background, which is erased where the child was
-         * and is now, even where the parent clips it out (Q32SBAR, short and
-         * thick: m erased first, the bar grown or shrunk after).
+         * A child resized inside a parent that clips it, and left owing any
+         * of itself, is drawn after its parent's background, which is erased
+         * where the child was and is now, even where the parent clips it
+         * out: a child its class draws again (Q32SBAR, short and thick: m
+         * erased first, the bar grown or shrunk after), one moved as well,
+         * one that gained a strip (Q48CCA, status_size: the status bars
+         * moved, shrunk and grown back), one with a frame to draw
+         * (PROVISIONAL), and one still owing a paint, which owes it again,
+         * its frame whole when all of it was owed (updown: the buddy
+         * narrowed before it ever painted). One with no frame that only
+         * shrank in place, owing nothing, keeps its pixels and is told
+         * nothing (status_size: the top bar narrowed).
          */
         GuiWindow *parent = user32_window(window->parent);
-        bool parent_first = sized && !later && parent != NULL && class_redraws(window, old_client);
+        bool owed_whole = owes_whole(window);
+        bool owes = whole || client_grew(window, old_client) ||
+                    !gui_rect_equal(window->window, window->client) ||
+                    !gui_rect_equal(old, old_client) || gui_update_pending(window);
+        bool parent_first = sized && !later && parent != NULL && owes;
+        bool told_nothing = sized && !later && parent != NULL && !owes;
 
         /*
          * Its children's pixels go along with the client: they are not
@@ -3083,8 +3114,9 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
         }
         if (parent_first) {
             window->update_erase = true;
-            draw_after_parent(call, window, gui_rect_union(old, placed), whole_frame, repairs);
-        } else {
+            draw_after_parent(call, window, gui_rect_union(old, placed), whole_frame || owed_whole,
+                              repairs);
+        } else if (!told_nothing) {
             draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, true,
                         later, repairs);
         }
