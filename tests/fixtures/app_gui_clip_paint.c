@@ -16,8 +16,9 @@
  * shrank, owing nothing, is told nothing. What a child's going uncovers of a
  * sibling is repaired at once, after the parent. A child under what its
  * parent owed is told again when the parent is resized. A sibling under a
- * child drawn after its parent is drawn again with it. It reports what it
- * found in its exit status (ADR-029).
+ * child drawn after its parent is drawn again with it. Every window is told
+ * in painting order, a parent before its children and the sibling on top
+ * first. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -285,6 +286,33 @@ static unsigned long check_sibling(void)
     return k7 != 0 && k8 != 0 && told_exactly(expected, 5) ? APP_GUI_CLIP_SIBLING : 0;
 }
 
+/*
+ * A clipping child under a sibling on top of it, owing the area under its
+ * own child, grows: the parent, the sibling on top, the child, then its
+ * child, in painting order, though its child was found first.
+ */
+static unsigned long check_paint_order(void)
+{
+    static const long expected[] = {0,  ERASED, 11, NC_PART, 11, ERASED,   12,
+                                    NC_PART, 12, ERASED, 13, NC_WHOLE, 13, ERASED};
+    RECT under = {5, 5, 55, 25};
+    void *top = child(11, 10, 240, 200, 50);
+    void *clipping = CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                                     20, 250, 100, 40, parent, (void *) 12, GetModuleHandleA(0),
+                                     0);
+    void *inner = clipping != 0
+                      ? CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_VISIBLE, 5, 5, 50, 20,
+                                        clipping, (void *) 13, GetModuleHandleA(0), 0)
+                      : 0;
+
+    pump();
+    InvalidateRect(clipping, &under, 1);
+    listen();
+    SetWindowPos(clipping, 0, 0, 0, 110, 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return top != 0 && inner != 0 && told_exactly(expected, 7) ? APP_GUI_CLIP_ORDER : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -309,6 +337,7 @@ void mainCRTStartup(void)
     checks |= check_uncovered();
     checks |= check_owed_under();
     checks |= check_sibling();
+    checks |= check_paint_order();
 
     DestroyWindow(parent);
     ExitProcess(APP_CHECKS_STATUS(checks));

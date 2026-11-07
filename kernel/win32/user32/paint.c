@@ -1051,10 +1051,32 @@ void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd)
     }
 }
 
+/*
+ * The windows are told in painting order, whatever order they were found
+ * in: a parent before its children, and of siblings the one on top first,
+ * so that one under it, which it does not clip, is drawn after it, as
+ * Windows 95 tells them (GALLERY: its pages, under the tab control, drawn
+ * after it, a page's progress bars last).
+ */
 void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs)
 {
-    for (uint32_t index = 0; index < repairs->count; index++) {
-        user32_repair_now(call, repairs->hwnds[index]);
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t ordered[USER32_REPAIRS];
+    uint32_t count = 0;
+
+    for (const GuiWindow *window = gui_window_next_in_paint_order(windows, NULL);
+         window != NULL && count < repairs->count;
+         window = gui_window_next_in_paint_order(windows, window)) {
+        for (uint32_t index = 0; index < repairs->count; index++) {
+            if (repairs->hwnds[index] == window->hwnd) {
+                ordered[count++] = window->hwnd;
+                break;
+            }
+        }
+    }
+
+    for (uint32_t index = 0; index < count; index++) {
+        user32_repair_now(call, ordered[index]);
     }
 }
 

@@ -1064,6 +1064,7 @@
 #define APP_GUI_CLIP_UNCOVERED 0x0010
 #define APP_GUI_CLIP_OWED_UNDER 0x0020
 #define APP_GUI_CLIP_SIBLING 0x0040
+#define APP_GUI_CLIP_ORDER 0x0080
 
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
