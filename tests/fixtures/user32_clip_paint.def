@@ -6,5 +6,6 @@ DestroyWindow@4
 DefWindowProcA@16
 SetWindowPos@28
 GetWindowLongA@8
+InvalidateRect@12
 PeekMessageA@20
 DispatchMessageA@4

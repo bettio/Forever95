@@ -13,8 +13,11 @@
  * resized and left owing any of itself has its parent erased first: one
  * moved as well is drawn whole, one grown in place by part, and one that
  * never painted owes its whole frame again. One with no frame that only
- * shrank, owing nothing, is told nothing. It reports what it found in its
- * exit status (ADR-029).
+ * shrank, owing nothing, is told nothing. What a child's going uncovers of a
+ * sibling is repaired at once, after the parent. A child under what its
+ * parent owed is told again when the parent is resized. A sibling under a
+ * child drawn after its parent is drawn again with it. It reports what it
+ * found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -44,6 +47,14 @@ typedef struct
     long y;
 } MSG;
 
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -59,6 +70,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd,
                                                 unsigned int wMsgFilterMin,
                                                 unsigned int wMsgFilterMax,
@@ -224,6 +236,55 @@ static unsigned long check_never_painted(void)
     return k3 != 0 && told_exactly(expected, 3) ? APP_GUI_CLIP_NEVER_PAINTED : 0;
 }
 
+/* A child above another goes: the parent, then the strip of the one below, inside the call. */
+static unsigned long check_uncovered(void)
+{
+    static const long expected[] = {0, ERASED, 5, NC_PART, 5, ERASED};
+    void *k4 = child(4, 10, 130, 60, 20);
+    void *k5 = child(5, 50, 130, 60, 20);
+
+    pump();
+    listen();
+    DestroyWindow(k4);
+
+    return k4 != 0 && k5 != 0 && told_exactly(expected, 3) ? APP_GUI_CLIP_UNCOVERED : 0;
+}
+
+/*
+ * The parent owes the area under a child, which owes nothing itself; grown,
+ * the parent is told its frame and background, then the child is told again.
+ */
+static unsigned long check_owed_under(void)
+{
+    static const long expected[] = {0, NC_PART, 0, ERASED, 6, NC_WHOLE, 6, ERASED};
+    RECT under = {10, 170, 110, 190};
+    void *k6 = child(6, 10, 170, 100, 20);
+
+    pump();
+    InvalidateRect(parent, &under, 1);
+    listen();
+    SetWindowPos(parent, 0, 0, 0, 420, 320, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return k6 != 0 && told_exactly(expected, 4) ? APP_GUI_CLIP_OWED_UNDER : 0;
+}
+
+/*
+ * A child placed from nothing onto the edge of one above it: the parent,
+ * the one above by the part it covers, then the child placed, whole.
+ */
+static unsigned long check_sibling(void)
+{
+    static const long expected[] = {0, ERASED, 7, NC_PART, 7, ERASED, 8, NC_WHOLE, 8, ERASED};
+    void *k7 = child(7, 10, 210, 100, 20);
+    void *k8 = child(8, 0, 0, 0, 0);
+
+    pump();
+    listen();
+    SetWindowPos(k8, 0, 105, 210, 30, 20, SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return k7 != 0 && k8 != 0 && told_exactly(expected, 5) ? APP_GUI_CLIP_SIBLING : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -245,6 +306,9 @@ void mainCRTStartup(void)
     checks |= check_grown(k2);
     checks |= check_shrunk(k2);
     checks |= check_never_painted();
+    checks |= check_uncovered();
+    checks |= check_owed_under();
+    checks |= check_sibling();
 
     DestroyWindow(parent);
     ExitProcess(APP_CHECKS_STATUS(checks));

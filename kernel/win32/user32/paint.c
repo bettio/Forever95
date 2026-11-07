@@ -1010,6 +1010,23 @@ static bool within(GuiWindows *windows, const GuiWindow *window, uint32_t ancest
 }
 
 /*
+ * Whether a window is repaired along with its top-level window: it is that
+ * window, or every window it sits on clips its children, so that each is
+ * drawn without them and they after it.
+ */
+static bool drawn_with_parents(const GuiWindow *window)
+{
+    while (window != NULL && window->parent != 0) {
+        window = user32_window(window->parent);
+        if (window == NULL || (window->style & WS_CLIPCHILDREN) == 0) {
+            return false;
+        }
+    }
+
+    return window != NULL;
+}
+
+/*
  * Every window below the one that went that the area now shows gets what
  * it shows of the area added to its update region, which is reported as its
  * bounding box, with an erase; a window whose frame shows there is marked
@@ -1137,9 +1154,12 @@ void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Re
 
         /*
          * A child is repaired from its own BeginPaint, frame and background,
-         * even the caller's (Q19DRAW, swp_move and swp_hide).
+         * even the caller's (Q19DRAW, swp_move and swp_hide), unless the
+         * windows it sits on clip their children: then it is repaired now,
+         * after them, as its top-level window is (Q48CCA, updown_wrap: the
+         * up-down its buddy's going uncovered; Q44PLACE, t_hide).
          */
-        if (call != NULL && window->owner_tid == call->context.tid && window->parent == 0) {
+        if (call != NULL && window->owner_tid == call->context.tid && drawn_with_parents(window)) {
             user32_repairs_add(repairs, uncovered[index]);
         } else {
             user32_queue_changed(window->owner_tid);

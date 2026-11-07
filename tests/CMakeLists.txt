@@ -8838,9 +8838,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # What a child of a window that clips its children, and the window, are
-    # told of their frames and backgrounds inside the call that places the
-    # child, in Windows 95's order (Q48CCA's controls and their parent).
+    # What a window that clips its children, and the children, are told of
+    # their frames and backgrounds inside the calls that place and destroy
+    # them, in Windows 95's order (Q48CCA's controls and their parent).
     forever95_build_pe_fixture(
         NAME app_gui_clip_paint
         SOURCE app_gui_clip_paint.c
@@ -8860,6 +8860,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_clip_grown PASS"
             "CHECK: gui_clip_shrunk PASS"
             "CHECK: gui_clip_never_painted PASS"
+            "CHECK: gui_clip_uncovered PASS"
+            "CHECK: gui_clip_owed_under PASS"
+            "CHECK: gui_clip_sibling PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

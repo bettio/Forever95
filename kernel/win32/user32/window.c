@@ -2595,6 +2595,63 @@ static bool owes_whole(const GuiWindow *window)
             gui_rect_equal(gui_rect_intersect(window->update, inside), inside));
 }
 
+/*
+ * An area of a window invalidated, frame and background: the frame is told
+ * whole when the window then owes all of itself, what it owed before
+ * included (Q48CCA, updown: the buddy that never painted, NCPAINT(1) for a
+ * strip of it), and by part otherwise.
+ */
+static void owe_frame_too(GuiWindow *window, RECT area)
+{
+    user32_invalidate(window, area, true, false);
+    if (gui_rect_equal(area, window->window) || owes_whole(window)) {
+        window->frame_whole = true;
+    } else {
+        window->frame_dirty = true;
+        window->frame_area = gui_rect_union(window->frame_area, area);
+    }
+}
+
+/*
+ * A window resized keeps its pixels, but not those it still owes a paint:
+ * what it owes is invalidated again, its children's share with it, and a
+ * child of a window that clips its children is told of its frame and
+ * background there now, after the window (Q48CCA, status_size: the status
+ * bar under what its parent owed from the bar's move, told again as the
+ * parent grew back; the top bar, under nothing owed, told nothing;
+ * PROVISIONAL for a window moved).
+ */
+static void retell_children_owed(const GuiCall *call, GuiWindow *window, User32Repairs *repairs)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiRgn *exact = user32_region(window->update_region);
+    RECT owed = gui_rect_offset(window->update, window->client.left, window->client.top);
+
+    if (gui_rect_is_empty(window->update)) {
+        return;
+    }
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            return;
+        }
+
+        RECT in_client = gui_rect_offset(child->window, -window->client.left, -window->client.top);
+        bool under = exact != NULL
+                         ? gui_rgn_overlaps(exact, in_client)
+                         : !gui_rect_is_empty(gui_rect_intersect(window->update, in_client));
+
+        if (!child->visible || child->owner_tid != call->context.tid || !under) {
+            continue;
+        }
+
+        owe_frame_too(child, gui_rect_intersect(owed, child->window));
+        user32_repairs_add(repairs, child->hwnd);
+    }
+}
+
 /* Whether a client is wider or taller than it was. */
 static bool client_grew(const GuiWindow *window, RECT old_client)
 {
@@ -2776,20 +2833,46 @@ static bool paints_later(const GuiWindow *window)
  * A child drawn with its parent's background under it erased first, where it
  * was and is now, even where the parent clips it out: its parent repaired,
  * then its frame and background drawn (Q32SBAR, showbar, short and thick).
+ * The siblings there are drawn again with it, in their order, as the
+ * parent's invalidation reaches every child under it (Q48CCA, updown: the
+ * buddy under the up-down that placed itself on its edge).
  */
 static void draw_after_parent(const GuiCall *call, GuiWindow *window, RECT area, bool whole_frame,
                               User32Repairs *repairs)
 {
+    GuiWindows *windows = &user32_desktop()->windows;
     GuiWindow *parent = user32_window(window->parent);
 
-    if (parent != NULL) {
-        user32_invalidate(parent, gui_rect_intersect(area, parent->client), true, false);
-        if (parent->owner_tid == call->context.tid) {
-            user32_repairs_add(repairs, parent->hwnd);
-        }
-    }
     window->frame_whole = whole_frame;
     window->frame_dirty = !whole_frame;
+    if (parent == NULL) {
+        user32_repairs_add(repairs, window->hwnd);
+        return;
+    }
+
+    area = gui_rect_intersect(area, parent->client);
+    user32_invalidate(parent, area, true, false);
+    if (parent->owner_tid == call->context.tid) {
+        user32_repairs_add(repairs, parent->hwnd);
+    }
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+
+        if (sibling == NULL) {
+            break;
+        }
+
+        RECT under = gui_rect_intersect(area, sibling->window);
+
+        if (sibling == window) {
+            user32_repairs_add(repairs, window->hwnd);
+        } else if (sibling->visible && sibling->owner_tid == call->context.tid &&
+                   !gui_rect_is_empty(under)) {
+            owe_frame_too(sibling, under);
+            user32_repairs_add(repairs, sibling->hwnd);
+        }
+    }
     user32_repairs_add(repairs, window->hwnd);
 }
 
@@ -3105,6 +3188,9 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
          */
         bool keeps_client = whole && !later && !class_redraws(window, old_client);
 
+        if (sized && !later && (window->style & WS_CLIPCHILDREN) != 0) {
+            retell_children_owed(call, window, repairs);
+        }
         if (keeps_client) {
             carry_client(window, old_client, &shown_before);
         } else if (whole) {
