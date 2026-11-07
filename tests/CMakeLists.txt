@@ -2870,6 +2870,54 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # C2: the flat thunks' connection with no Win16 behind it (ADR-165): a DLL
+    # that connects a thunk in its DllMain attaches; one whose thunk data is
+    # not a thunk's does not.
+    forever95_build_pe_library(
+        NAME THUNKLS.DLL
+        SOURCE lib_thunk_ls.c
+        EXPORTS lib_thunk_ls.def
+        DEF kernel32_thunk_dll.def
+        ENTRY _DllMain@12
+        IMAGE_BASE 0x10200000
+        OUT_VARIABLE FOREVER95_THUNKLS_FIXTURE)
+
+    forever95_build_pe_library(
+        NAME THUNKBAD.DLL
+        SOURCE lib_thunk_bad.c
+        EXPORTS lib_thunk_bad.def
+        DEF kernel32_thunk_dll.def
+        ENTRY _DllMain@12
+        IMAGE_BASE 0x10300000
+        OUT_VARIABLE FOREVER95_THUNKBAD_FIXTURE)
+
+    forever95_build_pe_fixture(
+        NAME app_thunks
+        SOURCE app_thunks.c
+        DEF kernel32_thunks.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_THUNKS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.thunks
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_THUNKS_FIXTURE}"
+        LIBRARIES "${FOREVER95_THUNKLS_FIXTURE}" "${FOREVER95_THUNKBAD_FIXTURE}"
+        LABELS "win32;dll"
+        EXPECT
+            "TEST_BEGIN: k32.thunks"
+            "CHECK: k32_thunks_attach PASS"
+            "CHECK: k32_thunks_refused PASS"
+            "CHECK: k32_thunks_reasons PASS"
+            "CHECK: k32_thunks_map_fix PASS"
+            "CHECK: k32_thunks_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # C1: events, as Q58REG saw Windows 95 make one and look at it.
     forever95_build_pe_fixture(
         NAME app_events

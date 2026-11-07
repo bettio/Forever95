@@ -550,6 +550,11 @@ BOOL WINAPI k32_InitAtomTable(DWORD nSize);
 
 void WINAPI k32_ReinitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 
+BOOL WINAPI k32_ThunkConnect32(DWORD pThunkData, const char *pszThunkFun16, const char *pszDll16,
+                               const char *pszDll32, DWORD hInst32, DWORD dwReason);
+
+DWORD WINAPI k32_MapSLFix(DWORD sptr);
+
 struct SharedObject;
 
 /**

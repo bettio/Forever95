@@ -266,7 +266,9 @@ extern "C" {
     X(DeleteAtom, 4, 184)                                                                          \
     X(GetAtomNameA, 12, 277)                                                                       \
     X(InitAtomTable, 4, 473)                                                                       \
-    X(ReinitializeCriticalSection, 4, 583)
+    X(ReinitializeCriticalSection, 4, 583)                                                         \
+    X(ThunkConnect32, 24, 690)                                                                     \
+    X(MapSLFix, 4, 526)
 
 #define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
 

@@ -1050,6 +1050,13 @@
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002
 #define APP_GUI_MENU_TIMERS_STACK_BALANCE 0x0004
 
+/* k32.thunks, one bit per check the flat-thunk program makes (C2, ADR-165). */
+#define APP_THUNKS_ATTACH 0x0001
+#define APP_THUNKS_REFUSED 0x0002
+#define APP_THUNKS_REASONS 0x0004
+#define APP_THUNKS_MAP_FIX 0x0008
+#define APP_THUNKS_STACK_BALANCE 0x0010
+
 /* k32.ordinals, one bit per check the program importing KERNEL32 by ordinal makes (C2). */
 #define APP_K32ORD_BOUND 0x0001
 #define APP_K32ORD_CALLED 0x0002

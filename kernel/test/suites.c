@@ -146,6 +146,7 @@
 #define K32_MAPPING_SUITE "k32.mapping"
 #define K32_ATOMS_SUITE "k32.atoms"
 #define K32_ORDINALS_SUITE "k32.ordinals"
+#define K32_THUNKS_SUITE "k32.thunks"
 #define ADVAPI32_REGISTRY_SUITE "advapi32.registry"
 #define K32_MAPPING_SHARED_SUITE "k32.mapping_shared"
 #define K32_SYSTIME_SUITE "k32.systime"
@@ -3545,6 +3546,20 @@ static void run_ordinals_checks(const SuiteContext *context)
 
     run_self_checking_application(context, ordinals_checks,
                                   sizeof(ordinals_checks) / sizeof(ordinals_checks[0]));
+}
+
+static void run_thunks_checks(const SuiteContext *context)
+{
+    static const AppCheck thunks_checks[] = {
+        {"k32_thunks_attach", APP_THUNKS_ATTACH},
+        {"k32_thunks_refused", APP_THUNKS_REFUSED},
+        {"k32_thunks_reasons", APP_THUNKS_REASONS},
+        {"k32_thunks_map_fix", APP_THUNKS_MAP_FIX},
+        {"k32_thunks_stack_balance", APP_THUNKS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, thunks_checks,
+                                  sizeof(thunks_checks) / sizeof(thunks_checks[0]));
 }
 
 static void run_events_checks(const SuiteContext *context)
@@ -7975,6 +7990,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_atoms_checks(context);
     } else if (strcmp(name, K32_ORDINALS_SUITE) == 0) {
         run_ordinals_checks(context);
+    } else if (strcmp(name, K32_THUNKS_SUITE) == 0) {
+        run_thunks_checks(context);
     } else if (strcmp(name, ADVAPI32_REGISTRY_SUITE) == 0) {
         run_registry_checks(context);
     } else if (strcmp(name, K32_MAPPING_SHARED_SUITE) == 0) {

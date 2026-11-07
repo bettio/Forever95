@@ -77,10 +77,11 @@ static void test_valid_image(void)
  * registry and the same stand-in startup code. A registry change moves it on
  * purpose, as the heap group's names, the time and lstr ones and the profile
  * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
- * the file calls, GetCurrentProcessId and the calls COMCTL32 needs, and
- * Windows 95's ordinals, which give the function table a slot for each.
+ * the file calls, GetCurrentProcessId and the calls COMCTL32 needs,
+ * Windows 95's ordinals, which give the function table a slot for each, and
+ * the flat thunks' calls.
  */
-#define K32_IMAGE_SHA256 "1fe24001579e5482755a5074685e92b99f4043bfa9822bffd1f3be0d1128cf99"
+#define K32_IMAGE_SHA256 "f3afbb48265fcaf74f005c25c92872977983f36dbd02e1a2b760b1b869f3b4cd"
 
 static void test_bytes_pinned(void)
 {

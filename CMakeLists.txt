@@ -266,6 +266,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/disk.c
     kernel/win32/kernel32/resource.c
     kernel/win32/kernel32/console.c
+    kernel/win32/kernel32/thunk.c
     kernel/win32/process.c
     kernel/win32/process_env.c
     kernel/win32/process_heap.c
