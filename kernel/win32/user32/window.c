@@ -1371,6 +1371,21 @@ static void destroy_owned(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/* Whether the last pointer message went to @p hwnd or to a window inside it. */
+static bool holds_pointer(uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    for (const GuiWindow *at = user32_window(user32_desktop()->pointer_window); at != NULL;
+         at = gui_window_parent(windows, at)) {
+        if (at->hwnd == hwnd) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -1425,7 +1440,20 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 
     hand_on_foreground(call, hwnd);
     send_destroy(call, hwnd);
+
+    /*
+     * The window the pointer was last over going moves the pointer again
+     * over what is now under it; another window under the pointer going does
+     * not, as COMCTL32's status bar whose grip handed the pointer to its
+     * parent does not (Q48CCA, track_vert and status_grip).
+     */
+    bool pointer_went = holds_pointer(hwnd);
+
     free_family(call, hwnd);
+    if (pointer_went) {
+        user32_desktop()->pointer_window = 0;
+        user32_pointer_moved_under();
+    }
 
     return true;
 }

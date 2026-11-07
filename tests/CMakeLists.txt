@@ -8799,8 +8799,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # What Windows 95's 4.70 common controls ask of the window system, as
     # Q48CCA saw it answered: the form of their notices, the messages that
     # tell a window its style changes, properties found by atom, the frames
-    # and placements their creation and going bring, the static edge, and a
-    # grip's corner that sizes its window.
+    # and placements their creation and going bring, the static edge, a
+    # grip's corner that sizes its window, and the pointer moved again when
+    # the window it was last over goes.
     forever95_build_pe_fixture(
         NAME app_gui_control_messages
         SOURCE app_gui_control_messages.c
@@ -8830,6 +8831,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_ctlmsg_child_activate PASS"
             "CHECK: gui_ctlmsg_static_edge PASS"
             "CHECK: gui_ctlmsg_corner_routed PASS"
+            "CHECK: gui_ctlmsg_destroy_moves PASS"
             "CHECK: gui_ctlmsg_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

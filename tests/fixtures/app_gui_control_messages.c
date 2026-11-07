@@ -20,7 +20,9 @@
  * answers HTBOTTOMRIGHT where it meets a sizable window's client corner, as
  * the status bar does at its grip, is that window's corner: the pointer's
  * messages go to the window, which is sized, and the child is told nothing
- * but the hit tests. It reports what it found in its exit status (ADR-029).
+ * but the hit tests; that child going moves nothing, while a child the
+ * pointer's messages went to going moves the pointer again over its
+ * window. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -326,6 +328,7 @@ static unsigned long corner_moves;
 static unsigned long corner_presses;
 static unsigned long corner_sized;
 static unsigned long corner_notices;
+static unsigned long corner_client_moves;
 
 /* A grip that is all corner: every point of it answers HTBOTTOMRIGHT, and it writes down the rest. */
 static long __stdcall grip_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
@@ -361,6 +364,8 @@ static long __stdcall corner_proc(void *hwnd, unsigned int message, unsigned int
         corner_sized++;
     } else if (message == WM_PARENTNOTIFY && (wparam & 0xFFFFU) == WM_LBUTTONDOWN) {
         corner_notices++;
+    } else if (message == WM_MOUSEMOVE) {
+        corner_client_moves++;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -698,13 +703,64 @@ static unsigned long check_corner_routed(void)
     mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
     mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
     pump();
+    corner_client_moves = 0;
+    DestroyWindow(grip);
+    pump();
     DestroyWindow(corner_window);
 
     return corner_hit_tests >= 2 && grip_told == 0 && corner_cursor_moves >= 1 &&
                    corner_cursor_presses == 1 && corner_moves >= 1 && corner_presses == 1 &&
-                   corner_sized == 2 && corner_notices == 0
+                   corner_sized == 2 && corner_notices == 0 && corner_client_moves == 0
                ? APP_GUI_CTLMSG_CORNER_ROUTED
                : 0;
+}
+
+static unsigned long holder_moves;
+
+/* A window that counts the pointer's moves over its client. */
+static long __stdcall holder_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    if (message == WM_MOUSEMOVE) {
+        holder_moves++;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/*
+ * The child the pointer's messages went to goes, and the pointer moves
+ * again over the window now under it, which is told so though nothing
+ * moved (Q48CCA, track_vert: the vertical trackbar destroyed).
+ */
+static unsigned long check_destroy_moves(void)
+{
+    RECT kid_rect = {0, 0, 0, 0};
+    void *holder = CreateWindowExA(0, "F95_CTLMSG_H", "holder", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                   120, 120, 300, 200, 0, 0, GetModuleHandleA(0), 0);
+    void *kid = holder != 0 ? CreateWindowExA(0, "F95_CTLMSG_C", "", WS_CHILD | WS_VISIBLE, 20, 20,
+                                              100, 60, holder, (void *) 15, GetModuleHandleA(0), 0)
+                            : 0;
+    unsigned long before;
+
+    if (kid == 0) {
+        if (holder != 0) {
+            DestroyWindow(holder);
+        }
+        return 0;
+    }
+    UpdateWindow(holder);
+    pump();
+    GetWindowRect(kid, &kid_rect);
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
+                absolute((kid_rect.left + kid_rect.right) / 2, 640),
+                absolute((kid_rect.top + kid_rect.bottom) / 2, 480), 0, 0);
+    pump();
+    before = holder_moves;
+    DestroyWindow(kid);
+    pump();
+    DestroyWindow(holder);
+
+    return before == 0 && holder_moves >= 1 ? APP_GUI_CTLMSG_DESTROY_MOVES : 0;
 }
 
 void mainCRTStartup(void)
@@ -723,6 +779,7 @@ void mainCRTStartup(void)
     register_class("F95_CTLMSG_O", (void *) order_proc);
     register_class("F95_CTLMSG_K", (void *) corner_proc);
     register_class("F95_CTLMSG_R", (void *) grip_proc);
+    register_class("F95_CTLMSG_H", (void *) holder_proc);
     parent = CreateWindowExA(0, "F95_CTLMSG_P", "p", WS_OVERLAPPEDWINDOW, 20, 20, 400, 300, 0, 0,
                              GetModuleHandleA(0), 0);
     child = parent != 0 ? CreateWindowExA(0, "F95_CTLMSG_C", "", WS_CHILD, 10, 10, 50, 20, parent,
@@ -740,6 +797,7 @@ void mainCRTStartup(void)
     checks |= check_child_activate(parent);
     checks |= check_static_edge();
     checks |= check_corner_routed();
+    checks |= check_destroy_moves();
 
     style_window = CreateWindowExA(0, "F95_CTLMSG_S", "", WS_CHILD, 10, 40, 50, 20, parent,
                                    (void *) 8, GetModuleHandleA(0), 0);

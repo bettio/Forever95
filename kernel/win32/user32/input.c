@@ -543,6 +543,7 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     }
 
     message->hwnd = hwnd;
+    state->pointer_window = hwnd;
     if (hit != HTCLIENT) {
         message->message = raw - WM_MOUSEMOVE + WM_NCMOUSEMOVE;
         message->wParam = hit;

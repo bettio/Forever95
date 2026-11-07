@@ -64,6 +64,11 @@ typedef struct User32Desktop
     /* The window every pointer message goes to while it holds it, or 0. */
     uint32_t capture;
     GuiPointer pointer;
+    /*
+     * The window the last pointer message went to. When it goes, the pointer
+     * moves again over whatever is under it (Q48CCA, track_vert).
+     */
+    uint32_t pointer_window;
     /* The last press, which the next may make a double click. */
     GuiDoubleClick double_click;
     /* Input waiting for the thread whose window it turns out to be for. */

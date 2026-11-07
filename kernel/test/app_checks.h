@@ -1052,6 +1052,7 @@
 #define APP_GUI_CTLMSG_CHILD_ACTIVATE 0x1000
 #define APP_GUI_CTLMSG_STATIC_EDGE 0x2000
 #define APP_GUI_CTLMSG_CORNER_ROUTED 0x4000
+#define APP_GUI_CTLMSG_DESTROY_MOVES 0x8000
 
 /* gui.clip_paint, one bit per check the clipping-parent paint program makes (C2, Q48CCA). */
 #define APP_GUI_CLIP_MOVED 0x0001
