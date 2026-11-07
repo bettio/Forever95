@@ -43,12 +43,14 @@ typedef struct
     void (*unmap)(void *context, PhysRange image);
     /*
      * The system DLLs, whose images the kernel maps into every process
-     * (ADR-072). False when canonical names none of them. Otherwise *found_out
-     * says whether it exports symbol_name, and *address_out receives where;
-     * a NULL symbol_name, an ordinal, is never found.
+     * (ADR-072). False when canonical names none of them. Otherwise *error_out
+     * says whether it exports symbol_name, or with a NULL symbol_name the
+     * ordinal, and *address_out receives where: PeOk, PeUnknownImport, or
+     * PeOrdinalImportUnsupported for an ordinal of a DLL whose ordinals are not
+     * Windows 95's (ADR-164).
      */
-    bool (*system)(const char *canonical, const char *symbol_name, uint32_t *address_out,
-                   bool *found_out);
+    bool (*system)(const char *canonical, const char *symbol_name, uint32_t ordinal,
+                   uint32_t *address_out, pe_error_t *error_out);
     void *context;
 } ModuleLoader;
 
@@ -126,9 +128,11 @@ bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE]);
 /**
  * @brief The pe_resolver_t for every image in the process
  *
- * KERNEL32 answers from the synthetic registry, by name only. Any other DLL
- * is loaded on first use, with everything it imports in turn, and then looked
- * up by name or ordinal. context is the ModuleRegistry.
+ * The system DLLs answer from their synthetic registries, by name, and by
+ * ordinal where their ordinals are Windows 95's, which today is KERNEL32's
+ * (ADR-164). Any other DLL is loaded on first use, with everything it imports
+ * in turn, and then looked up by name or ordinal. context is the
+ * ModuleRegistry.
  */
 pe_error_t modules_resolve_import(void *context, const char *dll_name, const char *symbol_name,
                                   uint32_t ordinal, uint32_t *address_out);

@@ -77,6 +77,7 @@ extern "C" {
 
 #define PE_IMPORT_DESCRIPTOR_SIZE 20
 #define PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET 0
+#define PE_IMPORT_TIME_DATE_STAMP_OFFSET 4
 #define PE_IMPORT_NAME_OFFSET 12
 #define PE_IMPORT_FIRST_THUNK_OFFSET 16
 
@@ -271,6 +272,8 @@ _Static_assert(offsetof(IMAGE_SECTION_HEADER, Characteristics) == PE_SECTION_CHA
 _Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, OriginalFirstThunk) ==
                    PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET,
                "OriginalFirstThunk offset");
+_Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, TimeDateStamp) == PE_IMPORT_TIME_DATE_STAMP_OFFSET,
+               "TimeDateStamp offset");
 _Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, Name) == PE_IMPORT_NAME_OFFSET, "Name offset");
 _Static_assert(offsetof(IMAGE_IMPORT_DESCRIPTOR, FirstThunk) == PE_IMPORT_FIRST_THUNK_OFFSET,
                "FirstThunk offset");
@@ -354,7 +357,8 @@ typedef enum
  * The loader does not own the export table; the Win32 layer does, and passes
  * one of these in (pe-loader-spec.md section 13). Which DLLs exist, and
  * whether a DLL can be imported from by ordinal, is the resolver's decision
- * too, so the walk refuses neither on its own (ADR-043).
+ * too, so the walk refuses neither on its own (ADR-043); it refuses only a
+ * bound IAT read for ordinals, whose entries are addresses.
  *
  * @param context Whatever the caller passed to pe_resolve_imports
  * @param dll_name NUL-terminated DLL name exactly as the image spells it

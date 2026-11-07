@@ -65,8 +65,13 @@ static void unmap_library(void *context, PhysRange image)
     app_unmap_library(process_address_space_of(context), image);
 }
 
-static bool resolve_system(const char *canonical, const char *symbol_name, uint32_t *address_out,
-                           bool *found_out)
+/*
+ * A system DLL's import by ordinal is bound only when its ordinals are
+ * Windows 95's, so that the number means what it means there (ADR-164); an
+ * ordinal Windows 95 has and nothing here answers is unknown, as a name is.
+ */
+static bool resolve_system(const char *canonical, const char *symbol_name, uint32_t ordinal,
+                           uint32_t *address_out, pe_error_t *error_out)
 {
     const SysDllImage *dll = system_dll_named(canonical);
 
@@ -74,7 +79,13 @@ static bool resolve_system(const char *canonical, const char *symbol_name, uint3
         return false;
     }
 
-    *found_out = symbol_name != NULL && system_dll_export(dll, symbol_name, address_out);
+    if (symbol_name != NULL) {
+        *error_out = system_dll_export(dll, symbol_name, address_out) ? PeOk : PeUnknownImport;
+    } else if (!sysdll_image_has_ordinals(dll)) {
+        *error_out = PeOrdinalImportUnsupported;
+    } else {
+        *error_out = system_dll_export_ordinal(dll, ordinal, address_out) ? PeOk : PeUnknownImport;
+    }
 
     return true;
 }

@@ -57,6 +57,14 @@ const SysDllImage *system_dll_at(uint32_t handle);
 bool system_dll_export(const SysDllImage *dll, const char *symbol_name, uint32_t *address_out);
 
 /**
+ * @brief The address Windows 95's ordinal resolves to in a system DLL that has them
+ *
+ * @return false when the DLL's ordinals are not Windows 95's or none of its
+ * functions has this one
+ */
+bool system_dll_export_ordinal(const SysDllImage *dll, uint32_t ordinal, uint32_t *address_out);
+
+/**
  * @brief The size of a system DLL's image once installed, 0 before
  */
 uint32_t system_dll_size(uint32_t index);

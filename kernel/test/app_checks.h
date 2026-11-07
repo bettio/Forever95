@@ -1050,6 +1050,11 @@
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002
 #define APP_GUI_MENU_TIMERS_STACK_BALANCE 0x0004
 
+/* k32.ordinals, one bit per check the program importing KERNEL32 by ordinal makes (C2). */
+#define APP_K32ORD_BOUND 0x0001
+#define APP_K32ORD_CALLED 0x0002
+#define APP_K32ORD_STACK_BALANCE 0x0004
+
 /* k32.sysmisc, one bit per check the small-calls program makes (C1, Q42SYS's answers). */
 #define APP_SYSMISC_INTERLOCKED 0x0001
 #define APP_SYSMISC_MOVE 0x0002

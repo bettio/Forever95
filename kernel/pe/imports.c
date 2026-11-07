@@ -71,11 +71,15 @@ static bool copy_name_at_rva(const uint8_t *image, uint32_t image_size, uint32_t
  * it can be read for names as well -- but only after each entry has been shown
  * to be a usable descriptor. pe-loader-spec.md section 15 is explicit that an
  * image whose names cannot be reconstructed safely is refused rather than
- * dereferenced on the chance that the values are RVAs.
+ * dereferenced on the chance that the values are RVAs. A bound one, whose
+ * descriptor carries a time stamp, holds addresses there instead: as a
+ * KERNEL32 address reads as an ordinal, and KERNEL32 now has Windows 95's,
+ * such an entry would bind by chance to whatever its low half numbers, so it
+ * is refused before anything is resolved.
  */
 static pe_error_t resolve_one_dll(uint8_t *image, uint32_t image_size, uint32_t lookup_rva,
-                                  uint32_t iat_rva, pe_resolver_t resolver, void *context,
-                                  PeImportSummary *out)
+                                  uint32_t iat_rva, bool bound_iat, pe_resolver_t resolver,
+                                  void *context, PeImportSummary *out)
 {
     for (uint32_t index = 0;; index++) {
         uint32_t thunk_rva = lookup_rva + index * PE_THUNK_SIZE;
@@ -97,16 +101,17 @@ static pe_error_t resolve_one_dll(uint8_t *image, uint32_t image_size, uint32_t 
         uint32_t ordinal = 0;
 
         /*
-         * Whether a DLL may be imported from by ordinal is the resolver's call.
-         * Synthetic KERNEL32 has no ordinals, and a bound image's pre-resolved
-         * addresses read as this form, so that is where such an image is still
-         * refused.
+         * Whether a DLL may be imported from by ordinal is the resolver's call;
+         * only the low sixteen bits are the ordinal, as Windows reads them.
          */
         if ((entry & IMAGE_ORDINAL_FLAG32) != 0) {
             ordinal = entry & 0xFFFFU;
             symbol = NULL;
             out->symbol_name[0] = '#';
             libk_u32_to_dec(ordinal, &out->symbol_name[1]);
+            if (bound_iat) {
+                return PeOrdinalImportUnsupported;
+            }
         } else {
             uint64_t name_rva = (uint64_t) entry + PE_IMPORT_BY_NAME_NAME_OFFSET;
 
@@ -170,11 +175,14 @@ pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t im
 
         uint32_t base = (uint32_t) descriptor_rva;
         uint32_t original_first_thunk;
+        uint32_t time_date_stamp;
         uint32_t name_rva;
         uint32_t first_thunk;
 
         if (!read_u32_at_rva(bytes, image_size, base + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET,
                              &original_first_thunk) ||
+            !read_u32_at_rva(bytes, image_size, base + PE_IMPORT_TIME_DATE_STAMP_OFFSET,
+                             &time_date_stamp) ||
             !read_u32_at_rva(bytes, image_size, base + PE_IMPORT_NAME_OFFSET, &name_rva) ||
             !read_u32_at_rva(bytes, image_size, base + PE_IMPORT_FIRST_THUNK_OFFSET,
                              &first_thunk)) {
@@ -194,9 +202,10 @@ pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t im
         }
 
         uint32_t lookup_rva = (original_first_thunk != 0) ? original_first_thunk : first_thunk;
+        bool bound_iat = original_first_thunk == 0 && time_date_stamp != 0;
 
-        pe_error_t error =
-            resolve_one_dll(bytes, image_size, lookup_rva, first_thunk, resolver, context, out);
+        pe_error_t error = resolve_one_dll(bytes, image_size, lookup_rva, first_thunk, bound_iat,
+                                           resolver, context, out);
 
         if (error != PeOk) {
             return error;

@@ -22,22 +22,31 @@
  * bodies are both written from the same headers. The .def files are what the
  * fixture programs are linked against, and their import libraries keep the
  * @N, so a count that disagrees with one of them is a count some program was
- * compiled against differently.
+ * compiled against differently. A line that also gives an ordinal, which the
+ * program then imports by, has to give Windows 95's for that name.
  */
 static void check_def_line(const char *file, const char *line, int *checked)
 {
     char name[128];
     unsigned bytes;
+    unsigned ordinal;
+    int fields = sscanf(line, "%127[A-Za-z0-9_]@%u @%u", name, &bytes, &ordinal);
 
-    if (sscanf(line, "%127[A-Za-z0-9_]@%u", name, &bytes) != 2) {
+    if (fields < 2) {
         return;
     }
 
     char what[256];
     uint32_t id;
-    bool known = k32_registry_find(name, &id);
+    bool known;
 
-    snprintf(what, sizeof(what), "%s: %s is registered", file, name);
+    if (fields == 3) {
+        known = k32_registry_find_ordinal(ordinal, &id) && strcmp(k32_registry_name(id), name) == 0;
+        snprintf(what, sizeof(what), "%s: %s is Windows 95's ordinal %u", file, name, ordinal);
+    } else {
+        known = k32_registry_find(name, &id);
+        snprintf(what, sizeof(what), "%s: %s is registered", file, name);
+    }
     host_expect(what, known);
     if (!known) {
         return;

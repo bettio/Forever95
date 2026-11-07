@@ -164,6 +164,19 @@ bool system_dll_export(const SysDllImage *dll, const char *symbol_name, uint32_t
     return true;
 }
 
+bool system_dll_export_ordinal(const SysDllImage *dll, uint32_t ordinal, uint32_t *address_out)
+{
+    uint32_t index;
+
+    if (!sysdll_image_find_ordinal(dll, ordinal, &index)) {
+        return false;
+    }
+
+    *address_out = sysdll_image_export_address(dll, index);
+
+    return true;
+}
+
 uint32_t system_dll_size(uint32_t index)
 {
     return index < SystemDllCount ? sizes[index] : 0;

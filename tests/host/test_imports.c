@@ -411,6 +411,22 @@ static void test_prebound_first_thunk_is_refused(void)
 
     put_u32(&image, IAT_RVA, 0x7FF77777U);
     expect_error("wild iat refused", &image, PeBadRva);
+
+    /*
+     * Bound, with its time stamp, to a DLL that does answer ordinals: what
+     * reads as ordinal 7 is an address's low half, and is not looked up.
+     * Unbound, the same entry is an import by ordinal.
+     */
+    build_empty(&image);
+    dll = put_string(&image, "Ordinals.dll");
+    put_u32(&image, IAT_RVA, IMAGE_ORDINAL_FLAG32 | 7);
+    put_descriptor(&image, 0, 0, dll, IAT_RVA);
+    put_u32(&image, DESCRIPTORS_RVA + PE_IMPORT_TIME_DATE_STAMP_OFFSET, 0x320C1CA0U);
+    expect_error("a bound iat is not read for ordinals", &image, PeOrdinalImportUnsupported);
+
+    put_u32(&image, IAT_RVA, IMAGE_ORDINAL_FLAG32 | 7);
+    put_u32(&image, DESCRIPTORS_RVA + PE_IMPORT_TIME_DATE_STAMP_OFFSET, 0);
+    expect_error("an unbound one is", &image, PeOk);
 }
 
 static void test_missing_iat(void)

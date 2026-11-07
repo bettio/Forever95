@@ -1433,7 +1433,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     set(pe_import_defects
         "unknown_dll|unknown-dll|DLL_NOT_FOUND MISSING.DLL"
         "unknown_symbol|unknown-symbol|UNKNOWN_IMPORT KERNEL32.DLL!MissingName"
-        "ordinal_import|ordinal-import|ORDINAL_IMPORT_UNSUPPORTED"
+        "ordinal_import|ordinal-import|UNKNOWN_IMPORT KERNEL32.DLL!#1"
+        "ordinal_import_advapi32|ordinal-import-advapi32|ORDINAL_IMPORT_UNSUPPORTED ADVAPI32.DLL!#1"
         "bad_import_rva|bad-import-rva|BAD_RVA"
         "unterminated_dll_name|unterminated-dll-name|UNTERMINATED_DLL_NAME"
         "unterminated_import_name|unterminated-import-name|UNTERMINATED_IMPORT_NAME"
@@ -2836,6 +2837,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sysmisc_string_pointer PASS"
             "CHECK: sysmisc_file_size PASS"
             "CHECK: sysmisc_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # C2: KERNEL32 imported by Windows 95's own ordinals, as COMCTL32 imports
+    # its #36.
+    forever95_build_pe_fixture(
+        NAME app_k32_ordinals
+        SOURCE app_k32_ordinals.c
+        DEF kernel32_ordinals.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_K32_ORDINALS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.ordinals
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_K32_ORDINALS_FIXTURE}"
+        LABELS "win32;pe"
+        EXPECT
+            "TEST_BEGIN: k32.ordinals"
+            "CHECK: k32_ordinals_bound PASS"
+            "CHECK: k32_ordinals_called PASS"
+            "CHECK: k32_ordinals_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

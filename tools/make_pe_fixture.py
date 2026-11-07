@@ -637,6 +637,13 @@ def mutate(input_path, defect, output_path):
         at = image.import_symbol_name_offset(thunk=2)
         write_c_string(data, at, "MissingName", len("ExitProcess"))
     elif defect == "ordinal-import":
+        # Windows 95's #1, VxDCall0, which KERNEL32 here does not have.
+        image.put_u32(image.import_lookup_offset(), ORDINAL_FLAG | 1)
+    elif defect == "ordinal-import-advapi32":
+        # A system DLL whose ordinals are not Windows 95's yet: the same
+        # length as the name it replaces, so nothing else has to move.
+        at = image.import_dll_name_offset()
+        write_c_string(data, at, "ADVAPI32.dll", len("KERNEL32.dll"))
         image.put_u32(image.import_lookup_offset(), ORDINAL_FLAG | 1)
     elif defect == "bad-import-rva":
         # Inside the image, so the header check passes, but too close to the

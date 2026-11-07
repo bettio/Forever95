@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+AddAtomA@4 @50 NONAME
+GetVersion@0 @429 NONAME
+lstrlenA@4 @781 NONAME
+GetModuleHandleA@4
+GetProcAddress@8
+ExitProcess@4
