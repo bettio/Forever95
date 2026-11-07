@@ -2855,18 +2855,6 @@ static void ask_move(const GuiCall *call, Placement *placement)
         return;
     }
 
-    /*
-     * A child placed without SWP_NOACTIVATE is told, changed or not, and
-     * so is one on the desktop (Q19DRAW, swp_child; Q43USER, setparent0).
-     */
-    if (styled_child(window) && (flags & SWP_NOACTIVATE) == 0) {
-        user32_send(call, hwnd, WM_CHILDACTIVATE, 0, 0, NULL);
-        window = user32_window(hwnd);
-        if (window == NULL) {
-            return;
-        }
-    }
-
     RECT placed = placement->placed;
     RECT old = window->window;
 
@@ -2882,10 +2870,6 @@ static void ask_move(const GuiCall *call, Placement *placement)
              : below_shown(window));
     placement->reframed = (flags & SWP_FRAMECHANGED) != 0;
 
-    if (!placement->moved && !placement->sized && !placement->raised && !placement->reframed) {
-        return;
-    }
-
     /*
      * Only a size that changes, or a frame, is calculated: a move that keeps
      * the size asks for none, whatever its flags (Q30DRAW, scr_children_out).
@@ -2896,6 +2880,21 @@ static void ask_move(const GuiCall *call, Placement *placement)
                                    0};
 
         user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
+    }
+
+    /*
+     * A child placed without SWP_NOACTIVATE is told, changed or not, and so
+     * is one on the desktop (Q19DRAW, swp_child; Q43USER, setparent0), once
+     * its frame is calculated if it is: every placement Windows 95 was traced
+     * making tells it after WM_NCCALCSIZE (Q41MDIB; Q48CCA, status).
+     */
+    window = user32_window(hwnd);
+    if (window != NULL && styled_child(window) && (flags & SWP_NOACTIVATE) == 0) {
+        user32_send(call, hwnd, WM_CHILDACTIVATE, 0, 0, NULL);
+    }
+
+    if (!placement->moved && !placement->sized && !placement->raised && !placement->reframed) {
+        return;
     }
 
     placement->live = user32_window(hwnd) != NULL;

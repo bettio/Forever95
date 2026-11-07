@@ -14,8 +14,9 @@
  * before and after; a property set by its name is found by the name's
  * global atom, as COMCTL32's subclassing reads the one it set; a control's
  * frame is what it made itself in WM_NCCREATE, and after WM_CREATE it is
- * told its new size and its old place; and a child that goes is told it is
- * hidden first. It reports what it found in its exit status (ADR-029).
+ * told its new size and its old place; a child that goes is told it is
+ * hidden first; and a child placed is told it is activated once its frame
+ * is calculated. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -101,6 +102,9 @@ __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long
 #define WM_SHOWWINDOW 0x0018U
 #define WM_WINDOWPOSCHANGING 0x0046U
 #define WM_NCCREATE 0x0081U
+#define WM_CHILDACTIVATE 0x0022U
+#define WM_WINDOWPOSCHANGED 0x0047U
+#define WM_NCCALCSIZE 0x0083U
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_BORDER 0x00800000UL
@@ -249,6 +253,23 @@ static long __stdcall going_proc(void *hwnd, unsigned int message, unsigned int 
                                        ? wparam
                                        : ((const WINDOWPOS *) lparam)->flags;
         going_count++;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+#define ORDER_MAX 8
+
+static unsigned int order[ORDER_MAX];
+static unsigned int order_count;
+
+/* A window that writes down the placement messages it gets, in order. */
+static long __stdcall order_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                 long lparam)
+{
+    if ((message == WM_WINDOWPOSCHANGING || message == WM_NCCALCSIZE ||
+         message == WM_CHILDACTIVATE || message == WM_WINDOWPOSCHANGED) &&
+        order_count < ORDER_MAX) {
+        order[order_count++] = message;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -475,6 +496,33 @@ static unsigned long check_destroy_hidden(void *parent)
     return child != 0 && top != 0 && child_told && top_told ? APP_GUI_CTLMSG_DESTROY_HIDDEN : 0;
 }
 
+/*
+ * A child given a new size is told it is activated after its frame is
+ * calculated; one only moved, with no frame to calculate, right after it
+ * is asked.
+ */
+static unsigned long check_child_activate(void *parent)
+{
+    void *child = CreateWindowExA(0, "F95_CTLMSG_O", "", WS_CHILD, 10, 130, 40, 20, parent,
+                                  (void *) 12, GetModuleHandleA(0), 0);
+    int sized;
+    int moved;
+
+    order_count = 0;
+    SetWindowPos(child, 0, 0, 0, 60, 30, SWP_NOMOVE | SWP_NOZORDER);
+    sized = order_count == 4 && order[0] == WM_WINDOWPOSCHANGING && order[1] == WM_NCCALCSIZE &&
+            order[2] == WM_CHILDACTIVATE && order[3] == WM_WINDOWPOSCHANGED;
+
+    order_count = 0;
+    SetWindowPos(child, 0, 15, 135, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    moved = order_count == 3 && order[0] == WM_WINDOWPOSCHANGING &&
+            order[1] == WM_CHILDACTIVATE && order[2] == WM_WINDOWPOSCHANGED;
+
+    DestroyWindow(child);
+
+    return child != 0 && sized && moved ? APP_GUI_CTLMSG_CHILD_ACTIVATE : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -488,6 +536,7 @@ void mainCRTStartup(void)
     register_class("F95_CTLMSG_E", (void *) edged_proc);
     register_class("F95_CTLMSG_F", (void *) framed_proc);
     register_class("F95_CTLMSG_G", (void *) going_proc);
+    register_class("F95_CTLMSG_O", (void *) order_proc);
     parent = CreateWindowExA(0, "F95_CTLMSG_P", "p", WS_OVERLAPPEDWINDOW, 20, 20, 400, 300, 0, 0,
                              GetModuleHandleA(0), 0);
     child = parent != 0 ? CreateWindowExA(0, "F95_CTLMSG_C", "", WS_CHILD, 10, 10, 50, 20, parent,
@@ -502,6 +551,7 @@ void mainCRTStartup(void)
     checks |= check_nccreate_frame(parent);
     checks |= check_create_move(parent);
     checks |= check_destroy_hidden(parent);
+    checks |= check_child_activate(parent);
 
     style_window = CreateWindowExA(0, "F95_CTLMSG_S", "", WS_CHILD, 10, 40, 50, 20, parent,
                                    (void *) 8, GetModuleHandleA(0), 0);
