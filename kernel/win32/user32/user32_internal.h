@@ -651,6 +651,15 @@ void user32_wait_for_input(const GuiCall *call);
 void user32_wait_for_input_until(const GuiCall *call, uint32_t deadline);
 
 /**
+ * @brief Block, as user32_wait_for_input does, but no later than the
+ *        caller's next timer, if it has one
+ *
+ * With no timer the wait is untimed, so a thread waiting this way is idle
+ * as one in GetMessageA is. A timer already due returns at once.
+ */
+void user32_wait_for_input_or_timer(const GuiCall *call);
+
+/**
  * @brief Take one of the caller's timers that is due, as WM_TIMER, for a
  *        modal loop to send to its window
  */

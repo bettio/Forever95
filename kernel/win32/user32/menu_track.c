@@ -24,7 +24,9 @@
  * nothing out while it runs; unlike it, it reads the keyboard's records in
  * their turn too, and leaves a press outside the menu in the queue for the
  * window it lands on (Q20MENU, menu_outside). Each time the queue runs dry
- * the owner is sent WM_ENTERIDLE, naming the popup open, if any.
+ * the owner is sent WM_ENTERIDLE, naming the popup open, if any. The
+ * program's timers still come due while it runs, after its input, as
+ * Windows 95's do (Q48CCA, status_menu: the probe's steps go on inside it).
  *
  * A popup is a window of the process's and of no thread's, so nothing is
  * ever sent to it and nothing asks it to paint: the loop draws it. It keeps
@@ -1131,8 +1133,30 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
 }
 
 /*
+ * Send the program the timers that came due, each to its window; a timer
+ * with no window has nowhere to be sent and is dropped (PROVISIONAL), as in
+ * the scroll bar's loop. True if any was sent.
+ */
+static bool send_due_timers(const MenuLoop *loop)
+{
+    MSG timer;
+    bool sent = false;
+
+    while (user32_take_due_timer(loop->call, &timer)) {
+        if (timer.hwnd != 0) {
+            user32_send(loop->call, timer.hwnd, WM_TIMER, timer.wParam, timer.lParam, NULL);
+            sent = true;
+        }
+    }
+
+    return sent;
+}
+
+/*
  * Read the queue until the loop ends, telling the owner each time it is
- * idle; false when the owner went meanwhile.
+ * idle; false when the owner went meanwhile. A timer handed out ends the
+ * idle as input does, so the owner is told again after it (PROVISIONAL:
+ * Q48CCA's timers each queued a key).
  */
 static menu_outcome_t run(MenuLoop *loop, bool popup_named)
 {
@@ -1145,6 +1169,10 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
             return MenuCancelled;
         }
         if (!user32_peek_input(&record)) {
+            if (send_due_timers(loop)) {
+                told_idle = false;
+                continue;
+            }
             if (!told_idle) {
                 /*
                  * What the owner owes is painted before it is told the
@@ -1158,7 +1186,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                             popup_named ? loop->popup_window : 0, NULL);
                 continue;
             }
-            user32_wait_for_input(loop->call);
+            user32_wait_for_input_or_timer(loop->call);
             continue;
         }
         told_idle = false;

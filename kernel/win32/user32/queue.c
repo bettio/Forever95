@@ -298,6 +298,26 @@ void user32_wait_for_input(const GuiCall *call)
     wait_on_queue(call, false, 0);
 }
 
+void user32_wait_for_input_or_timer(const GuiCall *call)
+{
+    GuiQueue *queue = caller_queue(call, true);
+    uint32_t due = 0;
+    bool timed;
+
+    if (queue == NULL) {
+        return;
+    }
+
+    gui_lock();
+    timed = gui_queue_next_due(queue, &due);
+    gui_unlock();
+    if (timed && (int32_t) (due - scheduler_ticks()) <= 0) {
+        return;
+    }
+
+    wait_on_queue(call, timed, due);
+}
+
 void user32_wait_for_input_until(const GuiCall *call, uint32_t deadline)
 {
     GuiQueue *queue = caller_queue(call, true);

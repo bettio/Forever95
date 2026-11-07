@@ -245,6 +245,7 @@
 #define GUI_ARC_SUITE "gui.arc"
 #define GUI_LOOP_FILTERS_SUITE "gui.loop_filters"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
+#define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
 #define GUI_CLICK_ACTIVATE_SUITE "gui.click_activate"
 #define GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE "gui.click_activate_screendump"
@@ -6694,6 +6695,15 @@ static const StatusCheck gui_control_messages_checks[] = {
 #define GUI_CONTROL_MESSAGES_CHECKS_LEN                                                            \
     (sizeof(gui_control_messages_checks) / sizeof(gui_control_messages_checks[0]))
 
+static const StatusCheck gui_menu_timers_checks[] = {
+    {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
+    {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
+    {"gui_menu_timers_stack_balance", APP_GUI_MENU_TIMERS_STACK_BALANCE},
+};
+
+#define GUI_MENU_TIMERS_CHECKS_LEN                                                                 \
+    (sizeof(gui_menu_timers_checks) / sizeof(gui_menu_timers_checks[0]))
+
 static void run_gui_status_checks(const SuiteContext *context, const StatusCheck *checks,
                                   size_t checks_len)
 {
@@ -8121,6 +8131,8 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_control_messages_checks,
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SUITE) == 0) {
         run_gui_click_activate_checks(context, false);
     } else if (strcmp(name, GUI_CLICK_ACTIVATE_SCREENDUMP_SUITE) == 0) {

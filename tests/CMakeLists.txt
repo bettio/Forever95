@@ -8688,6 +8688,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A popup menu's loop hands the program its timers while it runs, and a
+    # timer chooses an item with the keyboard from inside TrackPopupMenu.
+    forever95_build_pe_fixture(
+        NAME app_gui_menu_timers
+        SOURCE app_gui_menu_timers.c
+        DEF kernel32_menu_timers.def
+        LIBRARIES user32_menu_timers.def
+        PROFILE minimal
+        OUT_VARIABLE gui_menu_timers_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.menu_timers
+        ALSO_CPU 486
+        APP "${gui_menu_timers_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.menu_timers"
+            "CHECK: gui_menu_timers_inside PASS"
+            "CHECK: gui_menu_timers_idle PASS"
+            "CHECK: gui_menu_timers_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Two processes' windows placed as Q09EXPOS's are, the lower one clicked
     # by the host where the upper one does not cover it.
     forever95_build_pe_fixture(
