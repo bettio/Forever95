@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "k32_image.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "modules.h"
@@ -89,10 +90,12 @@ DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
 
 /*
  * A name whose upper sixteen bits are zero is an ordinal, which is how Win32
- * packs both into one argument. The system DLLs have names only, as Windows
- * 95's KERNEL32 does for GetProcAddress, and the program's own image is never
- * searched: the handles that work are the ones LoadLibraryA and the program's
- * imports hand out (ADR-045).
+ * packs both into one argument. Windows 95's KERNEL32 refuses any ordinal of
+ * its own with ERROR_NOT_SUPPORTED, though a program's imports may bind by
+ * them (ADR-164); the other system DLLs have names only until their ordinals
+ * are Windows 95's. The program's own image is never searched: the handles
+ * that work are the ones LoadLibraryA and the program's imports hand out
+ * (ADR-045).
  */
 DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
 {
@@ -112,7 +115,8 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
             return address;
         }
 
-        thread_set_last_error(ERROR_PROC_NOT_FOUND);
+        thread_set_last_error(by_ordinal && system->base == K32_IMAGE_BASE ? ERROR_NOT_SUPPORTED
+                                                                           : ERROR_PROC_NOT_FOUND);
 
         return 0;
     }

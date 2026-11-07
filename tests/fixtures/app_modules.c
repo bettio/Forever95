@@ -24,6 +24,7 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) unsigned long __stdcall LibAAdd(unsigned long a, unsigned long b);
 
 #define ERROR_INVALID_HANDLE 6
+#define ERROR_NOT_SUPPORTED 50
 #define ERROR_MOD_NOT_FOUND 126
 #define ERROR_PROC_NOT_FOUND 127
 
@@ -134,13 +135,20 @@ void mainCRTStartup(void)
         checks |= APP_MODULES_GPA_BAD_HANDLE;
     }
 
+    /*
+     * Windows 95's KERNEL32 refuses its own ordinals, whether or not the
+     * number is one of its functions: 1 is not one here, 374 is GetProcAddress.
+     */
     void *kernel32 = CALL(GetModuleHandleA("KERNEL32"));
     void *exit_process = CALL(GetProcAddress(kernel32, "ExitProcess"));
     void *kernel32_ordinal = CALL(GetProcAddress(kernel32, (const char *) 1));
     unsigned long kernel32_error = CALL(GetLastError());
+    void *kernel32_known = CALL(GetProcAddress(kernel32, (const char *) 374));
+    unsigned long kernel32_known_error = CALL(GetLastError());
 
     if (kernel32 == KERNEL32_HANDLE && exit_process == (void *) ExitProcess &&
-        kernel32_ordinal == 0 && kernel32_error == ERROR_PROC_NOT_FOUND) {
+        kernel32_ordinal == 0 && kernel32_error == ERROR_NOT_SUPPORTED && kernel32_known == 0 &&
+        kernel32_known_error == ERROR_NOT_SUPPORTED) {
         checks |= APP_MODULES_GPA_KERNEL32;
     }
 
