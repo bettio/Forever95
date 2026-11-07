@@ -10,6 +10,8 @@
 
 #include "libk.h"
 #include "syscall_limits.h"
+#include "sysdll_image.h"
+#include "user_startup.h"
 
 typedef struct
 {
@@ -102,4 +104,22 @@ uint32_t k32_registry_ordinal(uint32_t id)
 bool k32_registry_named(uint32_t id)
 {
     return id < ENTRIES_LEN && (entries[id].ordinal & K32_ORDINAL_NO_NAME) == 0;
+}
+
+uint32_t k32_registry_user_entry(uint32_t id)
+{
+    switch (id) {
+    case K32IndexSMapLS:
+        return USER_STARTUP_SMAPLS;
+    case K32IndexSMapLS_IP_EBP_12:
+        return USER_STARTUP_SMAPLS_IP_EBP_12;
+    case K32IndexSUnMapLS:
+        return USER_STARTUP_SUNMAPLS;
+    case K32IndexSUnMapLS_IP_EBP_12:
+        return USER_STARTUP_SUNMAPLS_IP_EBP_12;
+    case K32IndexUnMapSLFixArray:
+        return USER_STARTUP_UNMAPSLFIXARRAY;
+    default:
+        return SYSDLL_IMAGE_THUNKED;
+    }
 }

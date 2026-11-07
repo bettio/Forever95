@@ -2918,6 +2918,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # C2: the 16:16 pointer calls, KERNEL32's own code since their values
+    # come and go in registers, answered as where no 16-bit selector exists.
+    forever95_build_pe_fixture(
+        NAME app_selectors
+        SOURCE app_selectors.c
+        DEF kernel32_selectors.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SELECTORS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.selectors
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SELECTORS_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.selectors"
+            "CHECK: k32_selectors_map PASS"
+            "CHECK: k32_selectors_map_in_frame PASS"
+            "CHECK: k32_selectors_unmap PASS"
+            "CHECK: k32_selectors_unmap_array PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # C1: events, as Q58REG saw Windows 95 make one and look at it.
     forever95_build_pe_fixture(
         NAME app_events

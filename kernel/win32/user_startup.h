@@ -46,7 +46,18 @@ extern "C" {
 #define USER_STARTUP_DETACH 0x80
 #define USER_STARTUP_CALLBACK_RETURN 0xE0
 #define USER_STARTUP_THREAD 0x100
-#define USER_STARTUP_CODE_SIZE 0x120
+
+/*
+ * KERNEL32's exports whose values come and go in registers, which no thunk
+ * can serve since a thunk's first move is into EAX (ADR-165): Windows 95's
+ * 16:16 pointer calls, answered as they are where no 16-bit selector exists.
+ */
+#define USER_STARTUP_SMAPLS 0x120
+#define USER_STARTUP_SMAPLS_IP_EBP_12 0x130
+#define USER_STARTUP_SUNMAPLS 0x150
+#define USER_STARTUP_SUNMAPLS_IP_EBP_12 0x160
+#define USER_STARTUP_UNMAPSLFIXARRAY 0x170
+#define USER_STARTUP_CODE_SIZE 0x180
 
 /*
  * Calls into the kernel that no DLL exports: IDs in a namespace of their own

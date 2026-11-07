@@ -20,7 +20,7 @@ SysDllImage k32_image_describe(const uint8_t *user_code, uint32_t user_code_size
         .count = k32_registry_count(),
         .name = k32_registry_name,
         .arg_bytes = k32_registry_arg_bytes,
-        .user_entry = NULL,
+        .user_entry = k32_registry_user_entry,
         .user_code = user_code,
         .user_code_size = user_code_size,
         .ordinal = k32_registry_ordinal,

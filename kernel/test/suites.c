@@ -147,6 +147,7 @@
 #define K32_ATOMS_SUITE "k32.atoms"
 #define K32_ORDINALS_SUITE "k32.ordinals"
 #define K32_THUNKS_SUITE "k32.thunks"
+#define K32_SELECTORS_SUITE "k32.selectors"
 #define ADVAPI32_REGISTRY_SUITE "advapi32.registry"
 #define K32_MAPPING_SHARED_SUITE "k32.mapping_shared"
 #define K32_SYSTIME_SUITE "k32.systime"
@@ -1204,7 +1205,8 @@ static bool is_k32_image_valid(PeHeaders *headers, PeExports *exports)
 
 /*
  * Each thunk read back as bytes: mov eax, its own ID; int 0x30; ret with the
- * registry's argument bytes, and found by its name in the export table.
+ * registry's argument bytes, and found by its name in the export table. An
+ * export that is KERNEL32's own code is found where that code is.
  */
 static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *exports)
 {
@@ -1216,6 +1218,15 @@ static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *expo
         if (pe_exports_find_name(exports, image, k32_registry_name(id), &rva) != PeExportFound ||
             rva >= headers->size_of_image) {
             return false;
+        }
+
+        uint32_t entry = k32_registry_user_entry(id);
+
+        if (entry != SYSDLL_IMAGE_THUNKED) {
+            if (K32_IMAGE_BASE + rva != k32_image_user_code_address(entry)) {
+                return false;
+            }
+            continue;
         }
 
         const uint8_t *thunk = image + rva;
@@ -1683,10 +1694,23 @@ static bool k32_thunk_of(const char *name, uint32_t *address_out)
 }
 
 /* Inside the thunks, and so not kernel code, whichever thunk it is. */
+/* A KERNEL32 import lands on a thunk, or on one of the exports that are KERNEL32's own code. */
 static bool is_k32_thunk(uint32_t address)
 {
-    return address >= k32_image_thunk_address(0) &&
-           address < k32_image_thunk_address(k32_registry_count());
+    if (address >= k32_image_thunk_address(0) &&
+        address < k32_image_thunk_address(k32_registry_count())) {
+        return true;
+    }
+
+    for (uint32_t id = 0; id < k32_registry_count(); id++) {
+        uint32_t entry = k32_registry_user_entry(id);
+
+        if (entry != SYSDLL_IMAGE_THUNKED && address == k32_image_user_code_address(entry)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 static bool exit_process_is_patched(void)
@@ -3560,6 +3584,19 @@ static void run_thunks_checks(const SuiteContext *context)
 
     run_self_checking_application(context, thunks_checks,
                                   sizeof(thunks_checks) / sizeof(thunks_checks[0]));
+}
+
+static void run_selectors_checks(const SuiteContext *context)
+{
+    static const AppCheck selectors_checks[] = {
+        {"k32_selectors_map", APP_SELECTORS_MAP},
+        {"k32_selectors_map_in_frame", APP_SELECTORS_MAP_IN_FRAME},
+        {"k32_selectors_unmap", APP_SELECTORS_UNMAP},
+        {"k32_selectors_unmap_array", APP_SELECTORS_UNMAP_ARRAY},
+    };
+
+    run_self_checking_application(context, selectors_checks,
+                                  sizeof(selectors_checks) / sizeof(selectors_checks[0]));
 }
 
 static void run_events_checks(const SuiteContext *context)
@@ -7992,6 +8029,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ordinals_checks(context);
     } else if (strcmp(name, K32_THUNKS_SUITE) == 0) {
         run_thunks_checks(context);
+    } else if (strcmp(name, K32_SELECTORS_SUITE) == 0) {
+        run_selectors_checks(context);
     } else if (strcmp(name, ADVAPI32_REGISTRY_SUITE) == 0) {
         run_registry_checks(context);
     } else if (strcmp(name, K32_MAPPING_SHARED_SUITE) == 0) {

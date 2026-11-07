@@ -270,7 +270,31 @@ extern "C" {
     X(ThunkConnect32, 24, 690)                                                                     \
     X(MapSLFix, 4, 526)
 
-#define KERNEL32_EXPORTS(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
+/*
+ * Exports that are code in KERNEL32's own image rather than thunks, since
+ * their values come and go in registers (ADR-165). They have no syscall
+ * bodies, and as they come after every extension their places may move as
+ * the extensions grow; nothing holds their IDs.
+ */
+#define KERNEL32_CODE(X)                                                                           \
+    X(SMapLS, 0, 594)                                                                              \
+    X(SMapLS_IP_EBP_12, 0, 595)                                                                    \
+    X(SUnMapLS, 0, 604)                                                                            \
+    X(SUnMapLS_IP_EBP_12, 0, 605)                                                                  \
+    X(UnMapSLFixArray, 8, 703)
+
+/* The exports with bodies behind the gate, in syscall ID order. */
+#define KERNEL32_GATED(X) KERNEL32_HISTORICAL(X) KERNEL32_EXTENSIONS(X)
+
+#define KERNEL32_EXPORTS(X) KERNEL32_GATED(X) KERNEL32_CODE(X)
+
+#define K32_INDEX(name, arg_bytes, ordinal) K32Index##name,
+
+/* Each export's place in the registry, which for a gated one is its syscall ID. */
+typedef enum
+{
+    KERNEL32_EXPORTS(K32_INDEX) K32IndexCount
+} k32_index_t;
 
 /* PRABI-1 §14 gives KERNEL32 the IDs from 0x0000 to 0x0FFF. */
 #define K32_REGISTRY_ID_LIMIT 0x1000U
@@ -323,6 +347,12 @@ uint32_t k32_registry_ordinal(uint32_t id);
  * @brief Whether Windows 95 exports the function at an ID by name as well
  */
 bool k32_registry_named(uint32_t id);
+
+/**
+ * @brief Where in KERNEL32's own code the export at an ID is, or
+ *        SYSDLL_IMAGE_THUNKED when it is a thunk into the gate
+ */
+uint32_t k32_registry_user_entry(uint32_t id);
 
 /**
  * @brief Name registered at an ID

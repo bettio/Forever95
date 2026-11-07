@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+SMapLS@0
+SMapLS_IP_EBP_12@0
+SUnMapLS@0
+SUnMapLS_IP_EBP_12@0
+UnMapSLFixArray@8

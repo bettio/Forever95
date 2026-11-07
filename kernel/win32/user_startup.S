@@ -103,6 +103,57 @@ user_startup_code:
     movl $USER_STARTUP_SYSCALL_THREAD_RETURNED, %eax
     int $IDT_SYSCALL_VECTOR
 
+/*
+ * SMapLS gives a linear address in EAX its 16:16 pointer in EAX, with a token
+ * to free it by in EDX. There is no 16-bit selector here, so an address below
+ * 0x10000 is the pointer itself, and any other is one no selector can be had
+ * for: 0. ECX is kept (PROVISIONAL).
+ */
+.org USER_STARTUP_SMAPLS, 0xCC
+    cmpl $0xFFFF, %eax
+    jbe 1f
+    xorl %eax, %eax
+1:  xorl %edx, %edx
+    ret
+
+/*
+ * The same for the pointer at [EBP+12] of the caller's frame, as a flat
+ * thunk calls it: the pointer comes back in EAX, and the slot is given the
+ * token, ECX left pointing at it.
+ */
+.org USER_STARTUP_SMAPLS_IP_EBP_12, 0xCC
+    leal 12(%ebp), %ecx
+    movl (%ecx), %eax
+    cmpl $0xFFFF, %eax
+    jbe 1f
+    xorl %eax, %eax
+1:  xorl %edx, %edx
+    movl %edx, (%ecx)
+    ret
+
+/*
+ * Freeing a token, in ECX, or the one at [EBP+12]: every token handed out here
+ * is 0, so there is nothing to let go of. EAX and EDX, in which callers keep
+ * an answer across it, are left alone, ECX is the token, and the zero flag
+ * says whether it was 0.
+ */
+.org USER_STARTUP_SUNMAPLS, 0xCC
+    orl %ecx, %ecx
+    ret
+
+.org USER_STARTUP_SUNMAPLS_IP_EBP_12, 0xCC
+    movl 12(%ebp), %ecx
+    orl %ecx, %ecx
+    ret
+
+/*
+ * UnMapSLFixArray(count, array) undoes what MapSLFix fixed, which here is
+ * nothing, so the array is not even read; every register is kept, as
+ * Windows 95 keeps EAX and EDX.
+ */
+.org USER_STARTUP_UNMAPSLFIXARRAY, 0xCC
+    ret $8
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

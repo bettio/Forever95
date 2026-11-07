@@ -50,7 +50,8 @@ void syscall_abi_violation(void);
 
 #define KERNEL32_BODY(name, arg_bytes, ordinal) (SyscallBody) k32_##name,
 
-static const SyscallBody kernel32_bodies[] = {KERNEL32_EXPORTS(KERNEL32_BODY)};
+/* The exports that are KERNEL32's own code come after these and have no body. */
+static const SyscallBody kernel32_bodies[] = {KERNEL32_GATED(KERNEL32_BODY)};
 
 #define KERNEL32_BODIES_LEN (sizeof(kernel32_bodies) / sizeof(kernel32_bodies[0]))
 

@@ -79,9 +79,9 @@ static void test_valid_image(void)
  * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
  * the file calls, GetCurrentProcessId and the calls COMCTL32 needs,
  * Windows 95's ordinals, which give the function table a slot for each, and
- * the flat thunks' calls.
+ * the flat thunks' calls, five of them code of KERNEL32's own.
  */
-#define K32_IMAGE_SHA256 "f3afbb48265fcaf74f005c25c92872977983f36dbd02e1a2b760b1b869f3b4cd"
+#define K32_IMAGE_SHA256 "139cd7bff0df783ee9b40213cc2d953aa9469de8c7df3e22ca29386a9eb50eaf"
 
 static void test_bytes_pinned(void)
 {
@@ -201,12 +201,20 @@ static void test_every_export(void)
         snprintf(what, sizeof(what), "%s is found by name", name);
         host_expect(what, pe_exports_find_name(&exports, image, name, &rva) == PeExportFound);
 
-        snprintf(what, sizeof(what), "%s is the thunk the syscall ID names", name);
-        host_expect(what, K32_IMAGE_BASE + rva == k32_image_thunk_address(id) &&
-                              rva + K32_IMAGE_THUNK_SIZE <= size);
+        uint32_t entry = k32_registry_user_entry(id);
 
-        snprintf(what, sizeof(what), "%s enters with its ID and pops its arguments", name);
-        host_expect(what, thunk_decodes(image + rva, id, k32_registry_arg_bytes(id)));
+        if (entry != SYSDLL_IMAGE_THUNKED) {
+            snprintf(what, sizeof(what), "%s is KERNEL32's own code", name);
+            host_expect(what, K32_IMAGE_BASE + rva == k32_image_user_code_address(entry) &&
+                                  entry < USER_STARTUP_CODE_SIZE);
+        } else {
+            snprintf(what, sizeof(what), "%s is the thunk the syscall ID names", name);
+            host_expect(what, K32_IMAGE_BASE + rva == k32_image_thunk_address(id) &&
+                                  rva + K32_IMAGE_THUNK_SIZE <= size);
+
+            snprintf(what, sizeof(what), "%s enters with its ID and pops its arguments", name);
+            host_expect(what, thunk_decodes(image + rva, id, k32_registry_arg_bytes(id)));
+        }
 
         uint32_t by_ordinal = 0;
 
@@ -216,6 +224,13 @@ static void test_every_export(void)
                                                   &by_ordinal) == PeExportFound &&
                               by_ordinal == rva);
     }
+
+    host_expect("the 16:16 pointer calls are the code exports, and only they",
+                k32_registry_user_entry(K32IndexSMapLS) == USER_STARTUP_SMAPLS &&
+                    k32_registry_user_entry(K32IndexUnMapSLFixArray) ==
+                        USER_STARTUP_UNMAPSLFIXARRAY &&
+                    k32_registry_user_entry(K32IndexMapSLFix) == SYSDLL_IMAGE_THUNKED &&
+                    k32_registry_user_entry(K32IndexExitProcess) == SYSDLL_IMAGE_THUNKED);
 
     uint32_t rva;
     uint32_t by_name;
