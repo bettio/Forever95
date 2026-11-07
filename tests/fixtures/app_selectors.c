@@ -32,6 +32,9 @@ __declspec(dllimport) void __stdcall UnMapSLFixArray(unsigned long count, unsign
 #define SENTINEL_EDI 0x33333333UL
 #define LOW_ADDRESS 0x00001234UL
 #define HIGH_ADDRESS 0x00402000UL
+/* The last address that is its own pointer, and the first that is not. */
+#define LAST_LOW 0x0000FFFFUL
+#define FIRST_HIGH 0x00010000UL
 
 typedef struct
 {
@@ -137,18 +140,26 @@ static int callee_saved_kept(const Registers *seen)
     return seen->ebx == SENTINEL_EBX && seen->esi == SENTINEL_ESI && seen->edi == SENTINEL_EDI;
 }
 
-/* A low address is its own pointer; a high one gets none. EDX, the token, is 0; ECX is kept. */
+/*
+ * A low address is its own pointer; a high one gets none, from 0x10000 on.
+ * EDX, the token, is 0; ECX is kept.
+ */
 static unsigned long check_map(void)
 {
     Registers low;
     Registers high;
+    Registers last_low;
+    Registers first_high;
 
     call_with_eax((void *) SMapLS, LOW_ADDRESS, &low);
     call_with_eax((void *) SMapLS, HIGH_ADDRESS, &high);
+    call_with_eax((void *) SMapLS, LAST_LOW, &last_low);
+    call_with_eax((void *) SMapLS, FIRST_HIGH, &first_high);
 
     return low.eax == LOW_ADDRESS && low.edx == 0 && low.ecx == SENTINEL_ECX && low.zero == 1 &&
                    low.carry == 0 && callee_saved_kept(&low) && high.eax == 0 && high.edx == 0 &&
-                   high.ecx == SENTINEL_ECX && high.zero == 1 && callee_saved_kept(&high)
+                   high.ecx == SENTINEL_ECX && high.zero == 1 && callee_saved_kept(&high) &&
+                   last_low.eax == LAST_LOW && first_high.eax == 0
                ? APP_SELECTORS_MAP
                : 0;
 }
@@ -170,9 +181,20 @@ static unsigned long check_map_in_frame(void)
     call_in_frame((void *) SMapLS_IP_EBP_12, frame, &high, &ebp_high);
     unsigned long high_slot = frame[3];
 
+    Registers edge;
+    unsigned long ebp_edge;
+    unsigned long last_low_eax;
+
+    frame[3] = LAST_LOW;
+    call_in_frame((void *) SMapLS_IP_EBP_12, frame, &edge, &ebp_edge);
+    last_low_eax = edge.eax;
+    frame[3] = FIRST_HIGH;
+    call_in_frame((void *) SMapLS_IP_EBP_12, frame, &edge, &ebp_edge);
+
     return low.eax == LOW_ADDRESS && low.ecx == (unsigned long) &frame[3] && low.edx == 0 &&
                    low_slot == 0 && ebp_low == (unsigned long) frame && high.eax == 0 &&
-                   high.edx == 0 && high_slot == 0 && ebp_high == (unsigned long) frame
+                   high.edx == 0 && high_slot == 0 && ebp_high == (unsigned long) frame &&
+                   last_low_eax == LAST_LOW && edge.eax == 0
                ? APP_SELECTORS_MAP_IN_FRAME
                : 0;
 }
