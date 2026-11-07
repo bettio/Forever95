@@ -93,11 +93,13 @@ others configuring warns and leaves them out.
 cmake --preset dev-gui
 cmake --build build-dev-gui --target \
     tests/hand.calc.iso tests/hand.notepad.iso \
-    tests/hand.winmine.iso tests/hand.freecell.iso tests/hand.solitaire.iso
+    tests/hand.winmine.iso tests/hand.freecell.iso tests/hand.solitaire.iso \
+    tests/hand.gallery.iso
 ```
 
 Each ISO holds GRUB, the Forever95 kernel and one program, together with the
-DLLs it needs. Run `cmake --preset dev-gui` again after adding files to
+DLLs it needs. `hand.gallery` is a gallery of the common controls, one of
+this project's own test programs, run with Windows 95's `COMCTL32.DLL`. Run `cmake --preset dev-gui` again after adding files to
 `local/`. A target that does not exist means its files were not found.
 
 ### 4. Run one

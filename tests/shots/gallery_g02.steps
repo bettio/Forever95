@@ -1,0 +1,10 @@
+# GALLERY's sliders page (shot G02), reached by GALLERY's own /auto script,
+# which stops there (/hold 2): the trackbar moved by keys, the up-down
+# clicked, and Ctrl+Alt+K lost in the up-down's buddy. Its window is at
+# 10,10, 600 by 440. The status bar's last part still shows how far the
+# progress page's bars got, which the timers decide (shot G01).
+always 639 479 640 480   # this system's pointer, one pixel there
+wait 9
+settle
+mask 488 430 540 446     # the status bar's last part: the progress percentage
+shot G02 10 10 610 450

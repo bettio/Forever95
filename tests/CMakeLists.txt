@@ -5455,6 +5455,34 @@ if(FOREVER95_GUI)
             REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
+    # GALLERY, the common controls' gallery, for a person to try, with
+    # Windows 95's own COMCTL32 (a local copy only, held to its bytes as
+    # w95t.q48cca has it): its progress and sliders pages are the controls
+    # this kernel holds, its later pages the ones still to come. Two more
+    # images run its own script and stop at checkpoint 1 or 2 (/hold), for
+    # the shots of those pages.
+    forever95_local_binary(gallery_comctl32 "sys/COMCTL32.DLL"
+        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca")
+    if(gallery_comctl32)
+        forever95_historical_binary(gallery_exe "w95tests/REF/OSR2/BIN/GALLERY.EXE"
+            "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1")
+        forever95_add_hand_image(
+            NAME hand.gallery
+            APP "${gallery_exe}"
+            LIBRARIES "${gallery_comctl32}")
+        if(shots_runs)
+            foreach(checkpoint IN ITEMS 1 2)
+                forever95_add_hand_image(
+                    NAME hand.gallery_g0${checkpoint}
+                    APP "${gallery_exe}"
+                    ARGS "/auto /hold ${checkpoint}"
+                    LIBRARIES "${gallery_comctl32}")
+                forever95_add_shots_test(NAME gallery_g0${checkpoint}
+                    IMAGE hand.gallery_g0${checkpoint} ${shots_runs})
+            endforeach()
+        endif()
+    endif()
+
     # Windows 95's own Notepad, copied by hand into local/ and never
     # committed, as CALC.EXE is. Its dialogs are COMDLG32's cancelled ones and
     # there is no file system (ADR-110, ADR-111), so what it can do is its
