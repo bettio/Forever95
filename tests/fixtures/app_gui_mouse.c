@@ -13,9 +13,11 @@
  * placed on the child absolutely and moved on relatively, the child is
  * clicked, which activates a, the button is clicked, and then pressed and
  * dragged off onto the child before it is released. Last, it holds Shift
- * down with keybd_event, and a move tells the child so. One bit per thing the
- * windows were told as they should have been, with the app_checks signature
- * (ADR-029).
+ * down with keybd_event, and a move tells the child so. Then a child that
+ * lets the pointer through, over another made after it and so below it,
+ * hands a press to the one below, and where nothing lies below, to a. One
+ * bit per thing the windows were told as they should have been, with the
+ * app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -108,6 +110,15 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define KID_Y 193
 #define BUTTON_X 134
 #define BUTTON_Y 99
+/*
+ * The cover at 180,20 120x140 in a's client, the child under it at 190,40
+ * 100x80: the middle of the one under, and a point of the cover below it.
+ */
+#define UNDER_X 284
+#define UNDER_Y 143
+#define COVER_X 229
+#define COVER_Y 213
+#define HTTRANSPARENT (-1)
 
 #define PACK(x, y) ((long) (((unsigned long) (unsigned short) (x)) | ((unsigned long) (y) << 16)))
 
@@ -123,6 +134,9 @@ static int commands;
 static unsigned int command_wparam;
 static long command_lparam;
 static int notified;
+static int under_presses;
+static int cover_presses;
+static int a_presses;
 static int click_activated;
 
 static unsigned long absolute(long pixel, long extent)
@@ -150,9 +164,35 @@ static long __stdcall kid_proc(void *hwnd, unsigned int message, unsigned int wp
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
+/* A child the pointer passes through. */
+static long __stdcall cover_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                 long lparam)
+{
+    if (message == WM_NCHITTEST) {
+        return HTTRANSPARENT;
+    }
+    if (message == WM_LBUTTONDOWN) {
+        cover_presses++;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/* The child under the cover. */
+static long __stdcall under_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                 long lparam)
+{
+    if (message == WM_LBUTTONDOWN) {
+        under_presses++;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
+    if (message == WM_LBUTTONDOWN && hwnd == window_a) {
+        a_presses++;
+    }
     if (message == WM_COMMAND) {
         commands++;
         command_wparam = wparam;
@@ -209,6 +249,8 @@ void mainCRTStartup(void)
 
     register_class("F95_MOUSE", (void *) window_proc, COLOR_WINDOW);
     register_class("F95_MOUSE_KID", (void *) kid_proc, COLOR_BTNFACE);
+    register_class("F95_MOUSE_COVER", (void *) cover_proc, COLOR_BTNFACE);
+    register_class("F95_MOUSE_UNDER", (void *) under_proc, COLOR_WINDOW);
 
     window_a = CreateWindowExA(0, "F95_MOUSE", "a", WS_OVERLAPPEDWINDOW, 40, 40, 320, 240, 0, 0,
                                GetModuleHandleA(0), 0);
@@ -282,6 +324,25 @@ void mainCRTStartup(void)
         pump();
         if (kid_last_keys == 0) {
             bits |= APP_GUI_MOUSE_SHIFT;
+        }
+    }
+
+    CreateWindowExA(0, "F95_MOUSE_COVER", "", WS_CHILD | WS_VISIBLE, 180, 20, 120, 140, window_a,
+                    0, GetModuleHandleA(0), 0);
+    CreateWindowExA(0, "F95_MOUSE_UNDER", "", WS_CHILD | WS_VISIBLE, 190, 40, 100, 80, window_a, 0,
+                    GetModuleHandleA(0), 0);
+    pump();
+    place(UNDER_X, UNDER_Y);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pump();
+    if (under_presses == 1 && cover_presses == 0 && a_presses == 0) {
+        place(COVER_X, COVER_Y);
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        pump();
+        if (under_presses == 1 && cover_presses == 0 && a_presses == 1) {
+            bits |= APP_GUI_MOUSE_THROUGH;
         }
     }
 

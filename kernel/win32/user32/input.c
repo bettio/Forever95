@@ -495,14 +495,25 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
                 break;
             }
 
+            /*
+             * A child that lets the pointer through hands it to what lies
+             * under it there: a sibling below it, as deep as the point goes,
+             * and failing one its parent (GALLERY: the tab control's display
+             * area over the page under it; a group box over nothing, the
+             * dialog).
+             */
             window = user32_window(hwnd);
-            const GuiWindow *parent =
-                window != NULL ? gui_window_parent(&state->windows, window) : NULL;
+            const GuiWindow *under =
+                window != NULL ? gui_window_below_at(&state->windows, window, x, y) : NULL;
+            const GuiWindow *next =
+                under != NULL
+                    ? under
+                    : (window != NULL ? gui_window_parent(&state->windows, window) : NULL);
 
-            if (parent == NULL || parent->owner_tid != call->context.tid) {
+            if (next == NULL || next->owner_tid != call->context.tid) {
                 return false;
             }
-            hwnd = parent->hwnd;
+            hwnd = next->hwnd;
         }
         hwnd = size_grip_owner(hwnd, hit);
 

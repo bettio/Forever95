@@ -602,6 +602,41 @@ static void test_box_sizes(void)
                 gui_window_corner_sizes(&windows, high_bar) == NULL);
 }
 
+/*
+ * Past a child that lets the point through: the next sibling below holding
+ * it, as deep as the point goes; none below, or a disabled one, leaves it to
+ * the parent (GALLERY: the tab control over its pages).
+ */
+static void test_below_at(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *frame = shown(PID_A, (RECT) {0, 0, 400, 300});
+
+    frame->client = (RECT) {4, 23, 396, 296};
+
+    GuiWindow *tabs = child_of(frame, (RECT) {8, 27, 392, 292}, 0);
+    GuiWindow *hidden = child_of(frame, (RECT) {12, 50, 388, 288}, 0);
+    GuiWindow *page = child_of(frame, (RECT) {12, 50, 388, 288}, 0);
+    GuiWindow *button = child_of(page, (RECT) {20, 60, 100, 90}, 0);
+
+    hidden->visible = false;
+    host_expect("the page's button under the tabs",
+                gui_window_below_at(&windows, tabs, 30, 70) == button);
+    host_expect("the page itself beside the button",
+                gui_window_below_at(&windows, tabs, 200, 200) == page);
+    host_expect("nothing below the tabs' own strip",
+                gui_window_below_at(&windows, tabs, 30, 30) == NULL);
+    host_expect("nothing below the last child",
+                gui_window_below_at(&windows, page, 30, 70) == NULL);
+
+    page->style |= WS_DISABLED;
+    host_expect("a disabled page leaves it to the parent",
+                gui_window_below_at(&windows, tabs, 30, 70) == NULL);
+    host_expect("a top-level window has no siblings here",
+                gui_window_below_at(&windows, frame, 30, 70) == NULL);
+}
+
 /* SetParent's move between families (Q43USER: setparent, setparent0, setparentt). */
 static void test_set_parent(void)
 {
@@ -666,4 +701,5 @@ void test_gui_window(void)
     test_frame();
     test_box_sizes();
     test_set_parent();
+    test_below_at();
 }

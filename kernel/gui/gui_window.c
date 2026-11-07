@@ -610,18 +610,9 @@ static bool holds(RECT rect, int32_t x, int32_t y)
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
-GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y)
+/* The deepest child of @p found that holds the point, or @p found itself. */
+static GuiWindow *descend(GuiWindows *windows, GuiWindow *found, int32_t x, int32_t y)
 {
-    GuiWindow *found = NULL;
-
-    for (uint32_t depth = 0; depth < windows->order_len && found == NULL; depth++) {
-        GuiWindow *window = &windows->storage[windows->order[depth]];
-
-        if (window->visible && holds(window->window, x, y)) {
-            found = window;
-        }
-    }
-
     while (found != NULL && holds(found->client, x, y)) {
         GuiWindow *hit = NULL;
 
@@ -645,6 +636,46 @@ GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y)
     }
 
     return found;
+}
+
+GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y)
+{
+    GuiWindow *found = NULL;
+
+    for (uint32_t depth = 0; depth < windows->order_len && found == NULL; depth++) {
+        GuiWindow *window = &windows->storage[windows->order[depth]];
+
+        if (window->visible && holds(window->window, x, y)) {
+            found = window;
+        }
+    }
+
+    return descend(windows, found, x, y);
+}
+
+GuiWindow *gui_window_below_at(GuiWindows *windows, const GuiWindow *window, int32_t x, int32_t y)
+{
+    GuiWindow *parent = gui_window_parent(windows, window);
+    bool below = false;
+
+    if (parent == NULL) {
+        return NULL;
+    }
+
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *sibling = gui_window_child_at(windows, parent, depth);
+
+        if (sibling == NULL) {
+            return NULL;
+        }
+        if (sibling == window) {
+            below = true;
+            continue;
+        }
+        if (below && sibling->visible && holds(sibling->window, x, y)) {
+            return (sibling->style & WS_DISABLED) != 0 ? NULL : descend(windows, sibling, x, y);
+        }
+    }
 }
 
 void gui_window_desktop_region(GuiWindows *windows, RECT area, RECT screen, GuiRegion *region_out)

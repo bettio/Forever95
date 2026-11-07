@@ -473,6 +473,16 @@ void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, REC
 GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y);
 
 /**
+ * @brief Where the point goes past a child that lets it through
+ *
+ * The next sibling below @p window that holds the point, and the deepest of
+ * its children that holds it, as gui_window_from_point descends; NULL when
+ * no sibling below holds it, or the one that does is disabled, and the
+ * point is the parent's.
+ */
+GuiWindow *gui_window_below_at(GuiWindows *windows, const GuiWindow *window, int32_t x, int32_t y);
+
+/**
  * @brief What of an area the desktop shows: the area on the screen, less
  *        every visible top-level window
  *
