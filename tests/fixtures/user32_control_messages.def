@@ -10,5 +10,8 @@ SetWindowLongA@12
 SetPropA@12
 SetWindowPos@28
 GetClientRect@8
+UpdateWindow@4
+GetWindowDC@4
+ReleaseDC@8
 GetPropA@8
 RemovePropA@8

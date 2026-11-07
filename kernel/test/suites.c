@@ -6777,6 +6777,7 @@ static const StatusCheck gui_control_messages_checks[] = {
     {"gui_ctlmsg_create_move", APP_GUI_CTLMSG_CREATE_MOVE},
     {"gui_ctlmsg_destroy_hidden", APP_GUI_CTLMSG_DESTROY_HIDDEN},
     {"gui_ctlmsg_child_activate", APP_GUI_CTLMSG_CHILD_ACTIVATE},
+    {"gui_ctlmsg_static_edge", APP_GUI_CTLMSG_STATIC_EDGE},
     {"gui_ctlmsg_stack_balance", APP_GUI_CTLMSG_STACK_BALANCE},
 };
 

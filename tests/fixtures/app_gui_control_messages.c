@@ -15,8 +15,9 @@
  * global atom, as COMCTL32's subclassing reads the one it set; a control's
  * frame is what it made itself in WM_NCCREATE, and after WM_CREATE it is
  * told its new size and its old place; a child that goes is told it is
- * hidden first; and a child placed is told it is activated once its frame
- * is calculated. It reports what it found in its exit status (ADR-029).
+ * hidden first; a child placed is told it is activated once its frame is
+ * calculated; and a static edge is drawn outside a thin border. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -86,6 +87,10 @@ __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) int __stdcall SetPropA(void *hWnd, const char *lpString, void *hData);
 __declspec(dllimport) void *__stdcall GetPropA(void *hWnd, const char *lpString);
 __declspec(dllimport) void *__stdcall RemovePropA(void *hWnd, const char *lpString);
@@ -523,6 +528,38 @@ static unsigned long check_child_activate(void *parent)
     return child != 0 && sized && moved ? APP_GUI_CTLMSG_CHILD_ACTIVATE : 0;
 }
 
+/*
+ * A thin border inside a static edge, as the vertical progress bar shows on
+ * Windows 95: going out from the client, black, then the edge's white below
+ * and right, its grey above and left.
+ */
+static unsigned long check_static_edge(void)
+{
+    void *shown = CreateWindowExA(0, "F95_CTLMSG_C", "", WS_POPUP | WS_VISIBLE, 400, 300, 120, 80,
+                                  0, 0, GetModuleHandleA(0), 0);
+    void *edged = CreateWindowExA(WS_EX_STATICEDGE, "F95_CTLMSG_C", "",
+                                  WS_CHILD | WS_VISIBLE | WS_BORDER, 10, 10, 40, 30, shown,
+                                  (void *) 13, GetModuleHandleA(0), 0);
+    void *dc;
+    int right;
+    int bottom;
+    int top_left;
+
+    if (shown == 0 || edged == 0) {
+        return 0;
+    }
+    UpdateWindow(shown);
+    dc = GetWindowDC(edged);
+    right = GetPixel(dc, 39, 15) == 0x00FFFFFFUL && GetPixel(dc, 38, 15) == 0;
+    bottom = GetPixel(dc, 20, 29) == 0x00FFFFFFUL && GetPixel(dc, 20, 28) == 0;
+    top_left = GetPixel(dc, 0, 15) == 0x00808080UL && GetPixel(dc, 1, 15) == 0 &&
+               GetPixel(dc, 20, 0) == 0x00808080UL && GetPixel(dc, 20, 1) == 0;
+    ReleaseDC(edged, dc);
+    DestroyWindow(shown);
+
+    return right && bottom && top_left ? APP_GUI_CTLMSG_STATIC_EDGE : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -552,6 +589,7 @@ void mainCRTStartup(void)
     checks |= check_create_move(parent);
     checks |= check_destroy_hidden(parent);
     checks |= check_child_activate(parent);
+    checks |= check_static_edge();
 
     style_window = CreateWindowExA(0, "F95_CTLMSG_S", "", WS_CHILD, 10, 40, 50, 20, parent,
                                    (void *) 8, GetModuleHandleA(0), 0);

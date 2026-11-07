@@ -437,6 +437,19 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
     GfxRect outer = to_gfx(window->window);
     RECT client = gui_frame_client(window->style, window->ex_style, window->window);
     int32_t frame = frame_width(window);
+    bool static_edge = (window->ex_style & WS_EX_STATICEDGE) != 0;
+
+    /*
+     * A static edge is a sunken line, shadow grey above and left and white
+     * below and right, and it goes outside a thin border, as Windows 95 draws
+     * it (Q48CCA, progress: the vertical bar's edge reads black, then white,
+     * going out). Inside a window edge it is drawn as before (PROVISIONAL:
+     * never measured).
+     */
+    if (static_edge && frame < 2) {
+        edge_in(surface, &limit, outer, GUI_BDR_SUNKENOUTER, 0);
+        outer = gfx_rect(outer.left + 1, outer.top + 1, outer.right - 1, outer.bottom - 1);
+    }
 
     if (frame >= 2) {
         RECT above_client = {window->window.left, window->window.top, window->window.right,
@@ -456,9 +469,10 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
         gfx_frame_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_WINDOWFRAME));
     }
 
-    /* A static edge is a sunken line: shadow grey above and left, white below and right. */
-    if ((window->ex_style & WS_EX_STATICEDGE) != 0) {
+    if (static_edge && frame >= 2) {
         edge_in(surface, &limit, to_gfx(client), GUI_BDR_SUNKENOUTER, 0);
+    }
+    if (static_edge) {
         client = gui_frame_client_ex(window->style, WS_EX_STATICEDGE, window->window);
     }
 

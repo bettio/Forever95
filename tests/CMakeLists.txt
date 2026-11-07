@@ -8803,7 +8803,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_control_messages
         SOURCE app_gui_control_messages.c
         DEF kernel32_control_messages.def
-        LIBRARIES user32_control_messages.def
+        LIBRARIES user32_control_messages.def gdi32_control_messages.def
         PROFILE minimal
         OUT_VARIABLE gui_control_messages_fixture)
 
@@ -8826,6 +8826,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_ctlmsg_create_move PASS"
             "CHECK: gui_ctlmsg_destroy_hidden PASS"
             "CHECK: gui_ctlmsg_child_activate PASS"
+            "CHECK: gui_ctlmsg_static_edge PASS"
             "CHECK: gui_ctlmsg_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

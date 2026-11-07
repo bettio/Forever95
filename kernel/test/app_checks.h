@@ -1050,6 +1050,7 @@
 #define APP_GUI_CTLMSG_CREATE_MOVE 0x0400
 #define APP_GUI_CTLMSG_DESTROY_HIDDEN 0x0800
 #define APP_GUI_CTLMSG_CHILD_ACTIVATE 0x1000
+#define APP_GUI_CTLMSG_STATIC_EDGE 0x2000
 
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
