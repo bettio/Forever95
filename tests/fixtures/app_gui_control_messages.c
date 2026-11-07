@@ -11,9 +11,11 @@
  * Q48CCA saw Windows 95 answer it: a control asks its parent at creation
  * which form its notices take, and DefWindowProcA says ANSI; a control that
  * changes its own style, as the progress bar does in its WM_CREATE, is told
- * before and after; and a property set by its name is found by the name's
- * global atom, as COMCTL32's subclassing reads the one it set. It reports
- * what it found in its exit status (ADR-029).
+ * before and after; a property set by its name is found by the name's
+ * global atom, as COMCTL32's subclassing reads the one it set; a control's
+ * frame is what it made itself in WM_NCCREATE, and after WM_CREATE it is
+ * told its new size and its old place; and a child that goes is told it is
+ * hidden first. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -46,6 +48,25 @@ typedef struct
     unsigned long styleNew;
 } STYLESTRUCT;
 
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
+    void *hwnd;
+    void *hwndInsertAfter;
+    int x;
+    int y;
+    int cx;
+    int cy;
+    unsigned int flags;
+} WINDOWPOS;
+
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -61,6 +82,9 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall SetPropA(void *hWnd, const char *lpString, void *hData);
 __declspec(dllimport) void *__stdcall GetPropA(void *hWnd, const char *lpString);
 __declspec(dllimport) void *__stdcall RemovePropA(void *hWnd, const char *lpString);
@@ -72,6 +96,20 @@ __declspec(dllimport) unsigned short __stdcall GlobalDeleteAtom(unsigned short n
 __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
 
 #define WM_CREATE 0x0001U
+#define WM_MOVE 0x0003U
+#define WM_SIZE 0x0005U
+#define WM_SHOWWINDOW 0x0018U
+#define WM_WINDOWPOSCHANGING 0x0046U
+#define WM_NCCREATE 0x0081U
+#define WS_POPUP 0x80000000UL
+#define WS_VISIBLE 0x10000000UL
+#define WS_BORDER 0x00800000UL
+#define WS_EX_CLIENTEDGE 0x00000200UL
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
+#define SWP_NOACTIVATE 0x0010U
+#define SWP_FRAMECHANGED 0x0020U
 #define WM_NOTIFY 0x004EU
 #define WM_NOTIFYFORMAT 0x0055U
 #define WM_STYLECHANGING 0x007CU
@@ -159,6 +197,60 @@ static int seen_is(unsigned int at, unsigned int message, int index, unsigned lo
     return at < SEEN_MAX && seen[at].message == message && seen[at].index == (unsigned int) index &&
            seen[at].old_style == old_style && seen[at].new_style == new_style &&
            seen[at].style_then == style_then;
+}
+
+/* A control that gives itself a client edge in WM_NCCREATE and answers it alone, as the hot key does. */
+static long __stdcall edged_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (message == WM_NCCREATE) {
+        SetWindowLongA(hwnd, GWL_EXSTYLE,
+                       GetWindowLongA(hwnd, GWL_EXSTYLE) | (long) WS_EX_CLIENTEDGE);
+        return 1;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static long last_move;
+static long last_size;
+
+/* A control that gives itself a static edge in WM_CREATE, as the progress bar does. */
+static long __stdcall framed_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    if (message == WM_CREATE) {
+        SetWindowLongA(hwnd, GWL_EXSTYLE,
+                       GetWindowLongA(hwnd, GWL_EXSTYLE) | (long) WS_EX_STATICEDGE);
+        SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                     SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        return 0;
+    }
+    if (message == WM_MOVE) {
+        last_move = lparam;
+    } else if (message == WM_SIZE) {
+        last_size = lparam;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+#define SEEN_GOING_MAX 4
+
+static unsigned int going[SEEN_GOING_MAX];
+static unsigned long going_flags[SEEN_GOING_MAX];
+static unsigned int going_count;
+
+/* A window that writes down how it is told it goes: WM_SHOWWINDOW, then the placement. */
+static long __stdcall going_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                 long lparam)
+{
+    if ((message == WM_SHOWWINDOW || message == WM_WINDOWPOSCHANGING) &&
+        going_count < SEEN_GOING_MAX) {
+        going[going_count] = message;
+        going_flags[going_count] = message == WM_SHOWWINDOW
+                                       ? wparam
+                                       : ((const WINDOWPOS *) lparam)->flags;
+        going_count++;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
 static void register_class(const char *name, void *procedure)
@@ -330,6 +422,59 @@ static unsigned long check_property_references(void *window, void *doomed)
                : 0;
 }
 
+/* The client is reckoned from the styles WM_NCCREATE left: a border and a client edge. */
+static unsigned long check_nccreate_frame(void *parent)
+{
+    RECT client = {0, 0, 0, 0};
+    void *edged = CreateWindowExA(0, "F95_CTLMSG_E", "", WS_CHILD | WS_BORDER, 20, 20, 160, 22,
+                                  parent, (void *) 9, GetModuleHandleA(0), 0);
+
+    if (edged != 0) {
+        GetClientRect(edged, &client);
+        DestroyWindow(edged);
+    }
+
+    return edged != 0 && client.right == 154 && client.bottom == 16 ? APP_GUI_CTLMSG_NCCREATE_FRAME
+                                                                     : 0;
+}
+
+/* Told its new size, inside its new edge, and the place it had before WM_CREATE. */
+static unsigned long check_create_move(void *parent)
+{
+    void *framed = CreateWindowExA(0, "F95_CTLMSG_F", "", WS_CHILD | WS_BORDER, 20, 50, 300, 18,
+                                   parent, (void *) 10, GetModuleHandleA(0), 0);
+
+    if (framed != 0) {
+        DestroyWindow(framed);
+    }
+
+    return framed != 0 && last_size == ((14L << 16) | 296) && last_move == ((51L << 16) | 21)
+               ? APP_GUI_CTLMSG_CREATE_MOVE
+               : 0;
+}
+
+/* A visible child is told it is hidden before it goes; a top-level window is not. */
+static unsigned long check_destroy_hidden(void *parent)
+{
+    void *child = CreateWindowExA(0, "F95_CTLMSG_G", "", WS_CHILD | WS_VISIBLE, 10, 100, 40, 20,
+                                  parent, (void *) 11, GetModuleHandleA(0), 0);
+    int child_told;
+    int top_told;
+
+    going_count = 0;
+    DestroyWindow(child);
+    child_told = going_count == 2 && going[0] == WM_SHOWWINDOW && going_flags[0] == 0 &&
+                 going[1] == WM_WINDOWPOSCHANGING && going_flags[1] == 0x97;
+
+    void *top = CreateWindowExA(0, "F95_CTLMSG_G", "", WS_POPUP | WS_VISIBLE, 300, 300, 40, 20, 0,
+                                0, GetModuleHandleA(0), 0);
+    going_count = 0;
+    DestroyWindow(top);
+    top_told = going_count >= 1 && going[0] == WM_WINDOWPOSCHANGING;
+
+    return child != 0 && top != 0 && child_told && top_told ? APP_GUI_CTLMSG_DESTROY_HIDDEN : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -340,6 +485,9 @@ void mainCRTStartup(void)
     register_class("F95_CTLMSG_P", (void *) parent_proc);
     register_class("F95_CTLMSG_C", (void *) DefWindowProcA);
     register_class("F95_CTLMSG_S", (void *) style_proc);
+    register_class("F95_CTLMSG_E", (void *) edged_proc);
+    register_class("F95_CTLMSG_F", (void *) framed_proc);
+    register_class("F95_CTLMSG_G", (void *) going_proc);
     parent = CreateWindowExA(0, "F95_CTLMSG_P", "p", WS_OVERLAPPEDWINDOW, 20, 20, 400, 300, 0, 0,
                              GetModuleHandleA(0), 0);
     child = parent != 0 ? CreateWindowExA(0, "F95_CTLMSG_C", "", WS_CHILD, 10, 10, 50, 20, parent,
@@ -351,6 +499,9 @@ void mainCRTStartup(void)
 
     checks |= check_format(parent, child);
     checks |= check_format_other(parent, child);
+    checks |= check_nccreate_frame(parent);
+    checks |= check_create_move(parent);
+    checks |= check_destroy_hidden(parent);
 
     style_window = CreateWindowExA(0, "F95_CTLMSG_S", "", WS_CHILD, 10, 40, 50, 20, parent,
                                    (void *) 8, GetModuleHandleA(0), 0);

@@ -1395,6 +1395,18 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 
     mark_destroying(window);
 
+    /*
+     * A child is told it is hidden first, and a top-level window is not
+     * (Q48CCA's controls and Q40MDI's children; Q01CREAT and Q03PAINT).
+     */
+    if (window->visible && styled_child(window)) {
+        user32_send(call, hwnd, WM_SHOWWINDOW, FALSE, 0, NULL);
+        window = user32_window(hwnd);
+        if (window == NULL) {
+            return true;
+        }
+    }
+
     if (window->visible) {
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_DESTROYING);
 
@@ -1437,7 +1449,14 @@ static void tell_size(const GuiCall *call, uint32_t hwnd)
     user32_send(call, hwnd, WM_MOVE, 0, origin, NULL);
 }
 
-static void announce_child(const GuiCall *call, uint32_t hwnd)
+/*
+ * The size is the client's as it is now, but the place is where it was
+ * reckoned before WM_CREATE: a progress bar that gives itself an edge there
+ * is told its new size and its old place (Q48CCA, progress: 296,14 at
+ * 21,51). Only that case was measured (PROVISIONAL for a child that moves
+ * itself in WM_CREATE).
+ */
+static void announce_child(const GuiCall *call, uint32_t hwnd, RECT created_client)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -1446,12 +1465,13 @@ static void announce_child(const GuiCall *call, uint32_t hwnd)
     }
 
     RECT client = as_placed(window, window->client);
+    RECT created = as_placed(window, created_client);
 
     window->size_told = true;
 
     user32_send(call, hwnd, WM_SIZE, 0,
                 pack(client.right - client.left, client.bottom - client.top), NULL);
-    user32_send(call, hwnd, WM_MOVE, 0, pack(client.left, client.top), NULL);
+    user32_send(call, hwnd, WM_MOVE, 0, pack(created.left, created.top), NULL);
     notify_parents(call, hwnd, WM_CREATE);
 }
 
@@ -1895,7 +1915,17 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
         abandon(call, hwnd, false);
     }
 
-    if (user32_window(hwnd) != NULL) {
+    /*
+     * The client is reckoned at WM_NCCALCSIZE, from the styles the window has
+     * by then: COMCTL32's hot key gives itself a client edge in WM_NCCREATE
+     * (Q48CCA, hotkey: 154x16 inside 160x22 with WS_BORDER).
+     */
+    RECT created_client = placed;
+
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->client = user32_client_of(window, window->window);
+        created_client = window->client;
         user32_send_with(call, hwnd, WM_NCCALCSIZE, 0, &proposed, sizeof(proposed), NULL, NULL);
     }
 
@@ -1906,7 +1936,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
 
     if (user32_window(hwnd) != NULL && parent != NULL) {
-        announce_child(call, hwnd);
+        announce_child(call, hwnd, created_client);
     } else if (user32_window(hwnd) != NULL && (dwStyle & WS_POPUP) != 0) {
         tell_size(call, hwnd);
     }

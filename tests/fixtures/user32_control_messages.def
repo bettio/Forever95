@@ -8,5 +8,7 @@ SendMessageA@16
 GetWindowLongA@8
 SetWindowLongA@12
 SetPropA@12
+SetWindowPos@28
+GetClientRect@8
 GetPropA@8
 RemovePropA@8
