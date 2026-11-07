@@ -6515,6 +6515,48 @@ if(FOREVER95_GUI)
         ALSO_CPU 486
         TIMEOUT 60)
 
+    # Windows 95's own COMCTL32 4.70, loaded unchanged (ADR-165, ADR-166), and
+    # its progress bars, status bars, trackbars, up-down controls and hot key
+    # (Q48CCA), held line for line where a local copy of the DLL is. Replaced:
+    # the reference machine's console (after=) and the thread ACTIVATEAPP
+    # names, and the menus' handles, which are Windows 95's own as ours are
+    # this kernel's. Masked: MenuHelp's lParam, an address on COMCTL32's stack;
+    # the menu popup the menu loop's WM_ENTERIDLE names; the fields Windows 95
+    # left as its stack had them, a status bar's DRAWITEMSTRUCT type, action
+    # and state and a trackbar's custom-draw rectangle at its prepaint stage;
+    # and every value a held arrow's repeats decide: Windows 95's timers step
+    # by 55 ms and ours by 10 ms, so the arrow repeats 25 times there and 26
+    # here, and each later position is one acceleration step on (the only
+    # positions in the hundreds). In the committed tree the text's pixels are
+    # Wine's fonts; a local build with Windows 95's fonts holds them.
+    set(q48cca_skip "\\|env2?\\|" "\\|mouse\\|")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q48cca_skip "\\|ink\\|")
+    endif()
+    forever95_add_w95t_test(Q48CCA
+        "a21f84288803f45f67169aaaabf88b6f876d631285a5c2a3c9b003a1fc4d3524"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "INITMENU|p|w=0x0000033C" "INITMENU|p|w=0x00002001"
+                "w=0x00900000|l=0x0000033C" "w=0x00900000|l=0x00002001"
+                "INITMENUPOPUP|p|w=0x00000340" "INITMENUPOPUP|p|w=0x00002005"
+                "|l=0x00000340" "|l=0x00002005"
+        MASK "(\\|USER\\+001\\|sb\\|w=0x000001FF\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|ENTERIDLE\\|p\\|w=0x00000002\\|l=)0x[0-9A-F]+" "\\1*"
+             "(\\|di\\|)t=[0-9]+(\\|id=301\\|item=1\\|)act=0x[0-9A-F]+\\|st=0x[0-9A-F]+"
+             "\\1t=*\\2act=*|st=*"
+             "(\\|cd2\\|rc=)-?[0-9]+,-?[0-9]+,-?[0-9]+,-?[0-9]+" "\\1*"
+             "(\\|held\\|deltas=)[0-9]+" "\\1*"
+             "(\\|VSCROLL\\|p\\|code=[48]\\|pos=)1[0-9][0-9]" "\\1*"
+             "(\\|SETTEXT\\|ed\\|text=)1[0-9][0-9]" "\\1*"
+             "(\\|ud\\|pos=)1[0-9][0-9]" "\\1*"
+             "(\\|buddy\\|when=(held|keys)\\|pos=)0x000000[0-9A-F][0-9A-F]\\|t=1[0-9][0-9]"
+             "\\1*|t=*"
+        SKIP ${q48cca_skip}
+        TIMEOUT 60)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
@@ -9258,6 +9300,17 @@ add_test(NAME tools.w95t_spans
 set_tests_properties(tools.w95t_spans PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "w95t_spans: PASS")
+
+# A DLL only a local copy holds (cmake/HistoricalBinaries.cmake), held by
+# cmake -P: missing, it is left out quietly; with other bytes, with a
+# warning; with the pinned ones, it is found.
+add_test(NAME tools.local_binary
+    COMMAND ${CMAKE_COMMAND} -DMODULE=${CMAKE_SOURCE_DIR}/cmake/HistoricalBinaries.cmake
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/local_binary -P
+            "${CMAKE_SOURCE_DIR}/tests/tools/test_local_binary.cmake")
+set_tests_properties(tools.local_binary PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "local_binary: PASS")
 
 # The screenshot comparison behind the local shots.* tests, held without QEMU
 # and without Windows 95's pictures: BMPs and frames of my own.

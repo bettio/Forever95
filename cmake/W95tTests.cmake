@@ -48,6 +48,11 @@ set(FOREVER95_W95T_REJECT
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 #   TIMEOUT seconds, as for forever95_add_qemu_test.
 #   LIBRARIES pairs of a DLL's file name in REF's BIN and its SHA-256.
+#   LOCAL_LIBRARIES pairs of a DLL's path under local/ and its SHA-256: a DLL
+#          that is not ours to publish, which only a local copy holds.
+#          Without it, or with other bytes, the test is not added
+#          (forever95_local_binary).
+#   LABELS more labels for the test, beside w95t and historical.
 #   MASK   pairs of a regular expression and text: on both sides, in every
 #          line, what the expression matches becomes the text, after REPLACE.
 #          For a value no rule decides, such as a field Windows 95 left as its
@@ -87,13 +92,31 @@ set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
     cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;DROP_SPANS" ${ARGN})
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS" ${ARGN})
+
+    # A DLL only a local copy holds goes in as a module named after its file,
+    # as REF's do; without it there is no test.
+    set(local_libraries)
+    list(LENGTH W95T_LOCAL_LIBRARIES local_length)
+    set(local_index 0)
+    while(local_index LESS local_length)
+        list(GET W95T_LOCAL_LIBRARIES ${local_index} local_path)
+        math(EXPR local_index "${local_index} + 1")
+        list(GET W95T_LOCAL_LIBRARIES ${local_index} local_sha256)
+        math(EXPR local_index "${local_index} + 1")
+        forever95_local_binary(local_library "${local_path}" "${local_sha256}")
+        if(local_library STREQUAL "")
+            return()
+        endif()
+        list(APPEND local_libraries "${local_library}")
+    endwhile()
 
     if(id IN_LIST FOREVER95_W95T_UNPUBLISHED)
         forever95_local_binary(program "apps/w95t/${id}.EXE" "${expected_sha256}")
         if(NOT program)
             return()
         endif()
+        list(APPEND W95T_LABELS local)
     else()
         forever95_historical_binary(program "w95tests/REF/OSR2/BIN/${id}.EXE"
             "${expected_sha256}")
@@ -328,6 +351,9 @@ function(forever95_add_w95t_test id expected_sha256)
             "${library_sha256}")
         list(APPEND test_arguments LIBRARIES "${library}")
     endwhile()
+    foreach(library IN LISTS local_libraries)
+        list(APPEND test_arguments LIBRARIES "${library}")
+    endforeach()
 
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
     if(W95T_SKIP)
@@ -345,7 +371,7 @@ function(forever95_add_w95t_test id expected_sha256)
         SUITE w95t.run
         APP "${program}"
         ${test_arguments}
-        LABELS "w95t;historical"
+        LABELS w95t historical ${W95T_LABELS}
         EXPECT ${expect}
         REJECT ${reject})
 endfunction()
