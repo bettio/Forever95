@@ -48,7 +48,7 @@ uint32_t syscall_invoke(SyscallBody body, const uint32_t *arguments, uint32_t ar
 
 void syscall_abi_violation(void);
 
-#define KERNEL32_BODY(name, arg_bytes) (SyscallBody) k32_##name,
+#define KERNEL32_BODY(name, arg_bytes, ordinal) (SyscallBody) k32_##name,
 
 static const SyscallBody kernel32_bodies[] = {KERNEL32_EXPORTS(KERNEL32_BODY)};
 

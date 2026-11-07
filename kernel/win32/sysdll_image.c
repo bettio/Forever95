@@ -21,7 +21,11 @@
 #define IMAGE_FILE_32BIT_MACHINE 0x0100U
 #define IMAGE_SCN_CNT_CODE 0x00000020U
 
-/* Ordinals are not part of the contract here (ADR-045); they simply start at 1. */
+/*
+ * Ordinals start at 1, as Windows 95's do. A DLL that takes Windows 95's
+ * ordinals has them from its description (ADR-164); any other numbers its
+ * exports in registry order, which is all its contract asks (ADR-057).
+ */
 #define ORDINAL_BASE 1U
 
 #define OPCODE_MOV_EAX_IMM32 0xB8U
@@ -64,17 +68,69 @@ static void write_thunk(uint8_t *slot, uint32_t id, uint32_t arg_bytes)
     }
 }
 
-/*
- * The name table has to be sorted for a binary search to find anything, and
- * the registry is in syscall ID order. An insertion sort of a few dozen IDs.
- */
-static void sort_ids_by_name(const SysDllImage *dll, uint16_t *ids)
+static uint32_t ordinal_of(const SysDllImage *dll, uint32_t index)
 {
-    for (uint32_t i = 0; i < dll->count; i++) {
-        ids[i] = (uint16_t) i;
+    return dll->ordinal != NULL ? dll->ordinal(index) : index + ORDINAL_BASE;
+}
+
+static bool is_named(const SysDllImage *dll, uint32_t index)
+{
+    return dll->ordinal == NULL || dll->named == NULL || dll->named(index);
+}
+
+static uint32_t function_slots(const SysDllImage *dll)
+{
+    return dll->ordinal != NULL ? dll->ordinals : dll->count;
+}
+
+static uint32_t named_count(const SysDllImage *dll)
+{
+    uint32_t named = 0;
+
+    for (uint32_t index = 0; index < dll->count; index++) {
+        named += is_named(dll, index) ? 1U : 0U;
     }
 
-    for (uint32_t i = 1; i < dll->count; i++) {
+    return named;
+}
+
+/* Every ordinal inside the table, and no two the same. */
+static bool are_ordinals_sound(const SysDllImage *dll)
+{
+    uint32_t slots = function_slots(dll);
+
+    for (uint32_t index = 0; index < dll->count; index++) {
+        uint32_t ordinal = ordinal_of(dll, index);
+
+        if (ordinal < ORDINAL_BASE || ordinal - ORDINAL_BASE >= slots) {
+            return false;
+        }
+        for (uint32_t earlier = 0; earlier < index; earlier++) {
+            if (ordinal_of(dll, earlier) == ordinal) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/*
+ * The name table has to be sorted for a binary search to find anything, and
+ * the registry is in syscall ID order. An insertion sort of a few hundred
+ * IDs, of the named exports only.
+ */
+static uint32_t sort_ids_by_name(const SysDllImage *dll, uint16_t *ids)
+{
+    uint32_t count = 0;
+
+    for (uint32_t index = 0; index < dll->count; index++) {
+        if (is_named(dll, index)) {
+            ids[count++] = (uint16_t) index;
+        }
+    }
+
+    for (uint32_t i = 1; i < count; i++) {
         uint16_t id = ids[i];
         uint32_t j = i;
 
@@ -84,6 +140,8 @@ static void sort_ids_by_name(const SysDllImage *dll, uint16_t *ids)
         }
         ids[j] = id;
     }
+
+    return count;
 }
 
 typedef struct
@@ -102,17 +160,20 @@ static ExportLayout layout_exports(const SysDllImage *dll)
 {
     ExportLayout layout;
     uint32_t strings = 0;
+    uint32_t named = named_count(dll);
 
     for (uint32_t index = 0; index < dll->count; index++) {
-        strings += (uint32_t) strlen(dll->name(index)) + 1;
+        if (is_named(dll, index)) {
+            strings += (uint32_t) strlen(dll->name(index)) + 1;
+        }
     }
 
     layout.user_code = SYSDLL_IMAGE_THUNK_RVA + dll->count * SYSDLL_IMAGE_THUNK_SIZE;
     layout.directory = align_up(layout.user_code + dll->user_code_size, sizeof(uint32_t));
     layout.functions = layout.directory + PE_EXPORT_DIRECTORY_SIZE;
-    layout.names = layout.functions + dll->count * PE_EXPORT_FUNCTION_SIZE;
-    layout.ordinals = layout.names + dll->count * PE_EXPORT_NAME_SIZE;
-    layout.dll_name = layout.ordinals + dll->count * PE_EXPORT_NAME_ORDINAL_SIZE;
+    layout.names = layout.functions + function_slots(dll) * PE_EXPORT_FUNCTION_SIZE;
+    layout.ordinals = layout.names + named * PE_EXPORT_NAME_SIZE;
+    layout.dll_name = layout.ordinals + named * PE_EXPORT_NAME_ORDINAL_SIZE;
     layout.strings = layout.dll_name + (uint32_t) strlen(dll->export_name) + 1;
     layout.end = layout.strings + strings;
 
@@ -124,31 +185,34 @@ static void write_exports(const SysDllImage *dll, uint8_t *image, const ExportLa
     /* Too big for the kernel's stack at this many names; images are built one at a time. */
     static uint16_t ids[SYSDLL_IMAGE_MAX_EXPORTS];
     uint32_t directory = layout->directory;
-    uint32_t count = dll->count;
+    uint32_t named = sort_ids_by_name(dll, ids);
 
     put_u32(image, directory + offsetof(IMAGE_EXPORT_DIRECTORY, Name), layout->dll_name);
     put_u32(image, directory + PE_EXPORT_BASE_OFFSET, ORDINAL_BASE);
-    put_u32(image, directory + PE_EXPORT_NUMBER_OF_FUNCTIONS_OFFSET, count);
-    put_u32(image, directory + PE_EXPORT_NUMBER_OF_NAMES_OFFSET, count);
+    put_u32(image, directory + PE_EXPORT_NUMBER_OF_FUNCTIONS_OFFSET, function_slots(dll));
+    put_u32(image, directory + PE_EXPORT_NUMBER_OF_NAMES_OFFSET, named);
     put_u32(image, directory + PE_EXPORT_ADDRESS_OF_FUNCTIONS_OFFSET, layout->functions);
     put_u32(image, directory + PE_EXPORT_ADDRESS_OF_NAMES_OFFSET, layout->names);
     put_u32(image, directory + PE_EXPORT_ADDRESS_OF_NAME_ORDINALS_OFFSET, layout->ordinals);
     memcpy(image + layout->dll_name, dll->export_name, strlen(dll->export_name) + 1);
 
-    for (uint32_t index = 0; index < count; index++) {
-        put_u32(image, layout->functions + index * PE_EXPORT_FUNCTION_SIZE,
+    /* A slot no function takes stays 0, which the format reads as no export. */
+    for (uint32_t index = 0; index < dll->count; index++) {
+        uint32_t slot = ordinal_of(dll, index) - ORDINAL_BASE;
+
+        put_u32(image, layout->functions + slot * PE_EXPORT_FUNCTION_SIZE,
                 sysdll_image_export_address(dll, index) - dll->base);
     }
 
-    sort_ids_by_name(dll, ids);
-
+    /* A name leads to its function's slot, not to its place in the registry. */
     uint32_t string = layout->strings;
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = 0; i < named; i++) {
         const char *name = dll->name(ids[i]);
         uint32_t length = (uint32_t) strlen(name) + 1;
+        uint16_t slot = (uint16_t) (ordinal_of(dll, ids[i]) - ORDINAL_BASE);
 
         put_u32(image, layout->names + i * PE_EXPORT_NAME_SIZE, string);
-        put_u16(image, layout->ordinals + i * PE_EXPORT_NAME_ORDINAL_SIZE, ids[i]);
+        put_u16(image, layout->ordinals + i * PE_EXPORT_NAME_ORDINAL_SIZE, slot);
         memcpy(image + string, name, length);
         string += length;
     }
@@ -209,6 +273,9 @@ sysdll_image_error_t sysdll_image_build(const SysDllImage *dll, uint8_t *image, 
     if (dll->count > SYSDLL_IMAGE_MAX_EXPORTS || size_of_image > capacity) {
         return SysDllImageTooSmall;
     }
+    if (!are_ordinals_sound(dll)) {
+        return SysDllImageBadOrdinal;
+    }
 
     memset(image, 0, size_of_image);
     write_headers(dll, image, section_size, &layout);
@@ -250,7 +317,28 @@ uint32_t sysdll_image_export_address(const SysDllImage *dll, uint32_t index)
 bool sysdll_image_find(const SysDllImage *dll, const char *name, uint32_t *index_out)
 {
     for (uint32_t index = 0; index < dll->count; index++) {
-        if (strcmp(dll->name(index), name) == 0) {
+        if (is_named(dll, index) && strcmp(dll->name(index), name) == 0) {
+            *index_out = index;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool sysdll_image_has_ordinals(const SysDllImage *dll)
+{
+    return dll->ordinal != NULL;
+}
+
+bool sysdll_image_find_ordinal(const SysDllImage *dll, uint32_t ordinal, uint32_t *index_out)
+{
+    if (!sysdll_image_has_ordinals(dll)) {
+        return false;
+    }
+
+    for (uint32_t index = 0; index < dll->count; index++) {
+        if (dll->ordinal(index) == ordinal) {
             *index_out = index;
             return true;
         }

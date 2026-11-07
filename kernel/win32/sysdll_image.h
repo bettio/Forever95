@@ -49,13 +49,19 @@ typedef enum
 {
     SysDllImageOk,
     SysDllImageTooSmall,
-    SysDllImageNoMemory
+    SysDllImageNoMemory,
+    SysDllImageBadOrdinal
 } sysdll_image_error_t;
 
 /*
  * What one system DLL is made of. Export i is registered name i; its thunk
  * enters the gate with syscall ID first_id + i, and its address is that thunk
  * unless user_entry says it is a place in the user code instead.
+ *
+ * A DLL whose ordinals are Windows 95's (ADR-164) says so with ordinal: export
+ * i then sits in the function table's slot for Windows 95's ordinal, the table
+ * has ordinals slots, and named says which exports Windows 95 names. With
+ * ordinal NULL, export i is ordinal i + 1 and every export is named.
  */
 typedef struct SysDllImage
 {
@@ -71,19 +77,25 @@ typedef struct SysDllImage
     /* Code placed right after the thunks, not exported by name. */
     const uint8_t *user_code;
     uint32_t user_code_size;
+    /* NULL when ordinals follow the registry; then named and ordinals are not read. */
+    uint32_t (*ordinal)(uint32_t index);
+    bool (*named)(uint32_t index);
+    uint32_t ordinals;
 } SysDllImage;
 
 /**
  * @brief Build the image, headers and all
  *
- * The export table names every registered function, sorted as the format
- * requires, and function i is export i.
+ * The export table names every named function, sorted as the format
+ * requires, and puts each function in the slot of its ordinal.
  *
  * @param dll What to build
  * @param[out] image Receives the image; every byte up to the size is written
  * @param capacity Bytes available at image
  * @param[out] size_out Receives SizeOfImage
- * @return SysDllImageOk, or SysDllImageTooSmall when capacity cannot hold it
+ * @return SysDllImageOk, SysDllImageTooSmall when capacity cannot hold it, or
+ * SysDllImageBadOrdinal when two functions share an ordinal or one lies
+ * outside the table
  */
 sysdll_image_error_t sysdll_image_build(const SysDllImage *dll, uint8_t *image, uint32_t capacity,
                                         uint32_t *size_out);
@@ -109,11 +121,26 @@ uint32_t sysdll_image_export_address(const SysDllImage *dll, uint32_t index);
  * @brief Find an export by name
  *
  * Exported names are matched exactly, as the loader matches them (ADR-014).
+ * A function exported by ordinal only is not found by its name.
  *
  * @param[out] index_out Receives the export's index when found
  * @return true when the DLL exports the name
  */
 bool sysdll_image_find(const SysDllImage *dll, const char *name, uint32_t *index_out);
+
+/**
+ * @brief Whether the DLL's ordinals are Windows 95's, so a program may import by them
+ */
+bool sysdll_image_has_ordinals(const SysDllImage *dll);
+
+/**
+ * @brief Find an export by Windows 95's ordinal
+ *
+ * @param[out] index_out Receives the export's index when found
+ * @return true when the DLL's ordinals are Windows 95's and one of its
+ * functions has @p ordinal
+ */
+bool sysdll_image_find_ordinal(const SysDllImage *dll, uint32_t ordinal, uint32_t *index_out);
 
 #ifdef __cplusplus
 }

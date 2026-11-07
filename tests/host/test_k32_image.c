@@ -77,9 +77,10 @@ static void test_valid_image(void)
  * registry and the same stand-in startup code. A registry change moves it on
  * purpose, as the heap group's names, the time and lstr ones and the profile
  * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
- * the file calls, GetCurrentProcessId and the calls COMCTL32 needs.
+ * the file calls, GetCurrentProcessId and the calls COMCTL32 needs, and
+ * Windows 95's ordinals, which give the function table a slot for each.
  */
-#define K32_IMAGE_SHA256 "5b11a391927359275d0f7bda3beb2969dc6f915def120cdff5b42322dc595b1c"
+#define K32_IMAGE_SHA256 "1fe24001579e5482755a5074685e92b99f4043bfa9822bffd1f3be0d1128cf99"
 
 static void test_bytes_pinned(void)
 {
@@ -188,6 +189,8 @@ static void test_every_export(void)
     host_expect("its export table reads",
                 pe_exports_read(headers.data_directory[0], image, size, &exports) == PeOk);
     host_expect_u32("one name per registered function", exports.names_len, k32_registry_count());
+    host_expect_u32("a slot for each of Windows 95's ordinals", exports.functions_len, 782);
+    host_expect_u32("numbered from 1", exports.ordinal_base, 1);
 
     for (uint32_t id = 0; id < k32_registry_count(); id++) {
         const char *name = k32_registry_name(id);
@@ -203,9 +206,30 @@ static void test_every_export(void)
 
         snprintf(what, sizeof(what), "%s enters with its ID and pops its arguments", name);
         host_expect(what, thunk_decodes(image + rva, id, k32_registry_arg_bytes(id)));
+
+        uint32_t by_ordinal = 0;
+
+        snprintf(what, sizeof(what), "%s is found by Windows 95's ordinal %u", name,
+                 k32_registry_ordinal(id));
+        host_expect(what, pe_exports_find_ordinal(&exports, image, k32_registry_ordinal(id),
+                                                  &by_ordinal) == PeExportFound &&
+                              by_ordinal == rva);
     }
 
     uint32_t rva;
+    uint32_t by_name;
+    /* VxDCall0, an ordinal-only call into the VMM; 49 and 51, more of the same; and 101. */
+    host_expect("an ordinal of Windows 95's that KERNEL32 lacks is an empty slot",
+                pe_exports_find_ordinal(&exports, image, 1, &rva) == PeExportMissing &&
+                    pe_exports_find_ordinal(&exports, image, 49, &rva) == PeExportMissing &&
+                    pe_exports_find_ordinal(&exports, image, 51, &rva) == PeExportMissing &&
+                    pe_exports_find_ordinal(&exports, image, 101, &rva) == PeExportMissing);
+    host_expect("past Windows 95's last ordinal there is nothing",
+                pe_exports_find_ordinal(&exports, image, 783, &rva) == PeExportMissing);
+    host_expect("AddAtomA is the one ordinal below 102 with a name",
+                pe_exports_find_name(&exports, image, "AddAtomA", &rva) == PeExportFound &&
+                    pe_exports_find_ordinal(&exports, image, 50, &by_name) == PeExportFound &&
+                    by_name == rva);
     host_expect("a name KERNEL32 lacks is missing",
                 pe_exports_find_name(&exports, image, "TerminateThread", &rva) == PeExportMissing);
     host_expect("case matters",
@@ -238,6 +262,114 @@ static void test_user_code(void)
                 start + USER_STARTUP_CODE_SIZE <= exports.VirtualAddress);
 }
 
+/*
+ * A DLL of three with Windows 95's kind of ordinals, 2, 5 and 9, where 5 has
+ * no name: before any registry needed it, the builder's sparse table, its
+ * names and its refusals.
+ */
+static const uint32_t sparse_ordinals[] = {2, 5, 9};
+static const char *const sparse_names[] = {"Second", "Fifth", "Ninth"};
+static uint32_t sparse_ordinal_value[3];
+
+static const char *sparse_name(uint32_t index)
+{
+    return sparse_names[index];
+}
+
+static uint32_t sparse_arg_bytes(uint32_t index)
+{
+    return 4 * index;
+}
+
+static uint32_t sparse_ordinal(uint32_t index)
+{
+    return sparse_ordinal_value[index];
+}
+
+static bool sparse_named(uint32_t index)
+{
+    return index != 1;
+}
+
+static SysDllImage sparse_dll(void)
+{
+    SysDllImage dll = {
+        .export_name = "SPARSE.dll",
+        .base = 0xBFE00000U,
+        .first_id = 0x7000,
+        .count = 3,
+        .name = sparse_name,
+        .arg_bytes = sparse_arg_bytes,
+        .ordinal = sparse_ordinal,
+        .named = sparse_named,
+        .ordinals = 9,
+    };
+
+    memcpy(sparse_ordinal_value, sparse_ordinals, sizeof(sparse_ordinal_value));
+
+    return dll;
+}
+
+static void test_ordinal_table(void)
+{
+    SysDllImage dll = sparse_dll();
+    uint32_t size = 0;
+    uint32_t index = 0;
+    uint32_t rva = 0;
+    PeHeaders headers;
+    PeExports exports;
+
+    host_expect("a sparse table builds",
+                sysdll_image_build(&dll, image, sizeof(image), &size) == SysDllImageOk);
+    host_expect("and reads",
+                pe_validate(image, size, PeImageLibrary, &headers) == PeOk &&
+                    pe_exports_read(headers.data_directory[0], image, size, &exports) == PeOk);
+    host_expect_u32("nine slots", exports.functions_len, 9);
+    host_expect_u32("two names", exports.names_len, 2);
+
+    for (uint32_t at = 0; at < 3; at++) {
+        char what[96];
+        uint32_t thunk = sysdll_image_thunk_address(&dll, at) - dll.base;
+
+        snprintf(what, sizeof(what), "ordinal %u leads to export %u's thunk", sparse_ordinals[at],
+                 at);
+        host_expect(what, pe_exports_find_ordinal(&exports, image, sparse_ordinals[at], &rva) ==
+                                  PeExportFound &&
+                              rva == thunk && thunk_decodes(image + rva, 0x7000 + at, 4 * at));
+    }
+    host_expect("a named export is found by name, at its own slot",
+                pe_exports_find_name(&exports, image, "Ninth", &rva) == PeExportFound &&
+                    rva == sysdll_image_thunk_address(&dll, 2) - dll.base);
+    host_expect("one with no name is not",
+                pe_exports_find_name(&exports, image, "Fifth", &rva) == PeExportMissing &&
+                    !sysdll_image_find(&dll, "Fifth", &index));
+    host_expect("the slots between are empty",
+                pe_exports_find_ordinal(&exports, image, 1, &rva) == PeExportMissing &&
+                    pe_exports_find_ordinal(&exports, image, 3, &rva) == PeExportMissing &&
+                    pe_exports_find_ordinal(&exports, image, 8, &rva) == PeExportMissing);
+    host_expect("the builder's own lookup finds every ordinal",
+                sysdll_image_has_ordinals(&dll) && sysdll_image_find_ordinal(&dll, 5, &index) &&
+                    index == 1 && !sysdll_image_find_ordinal(&dll, 3, &index));
+
+    sparse_ordinal_value[2] = 5;
+    host_expect("two exports sharing an ordinal are refused",
+                sysdll_image_build(&dll, image, sizeof(image), &size) == SysDllImageBadOrdinal);
+    sparse_ordinal_value[2] = 10;
+    host_expect("an ordinal past the table is refused",
+                sysdll_image_build(&dll, image, sizeof(image), &size) == SysDllImageBadOrdinal);
+    sparse_ordinal_value[2] = 0;
+    host_expect("ordinal 0 is refused",
+                sysdll_image_build(&dll, image, sizeof(image), &size) == SysDllImageBadOrdinal);
+
+    SysDllImage plain = sparse_dll();
+
+    plain.ordinal = NULL;
+    host_expect("a DLL without Windows 95's ordinals cannot be looked up by one",
+                !sysdll_image_has_ordinals(&plain) &&
+                    !sysdll_image_find_ordinal(&plain, 1, &index) &&
+                    sysdll_image_find(&plain, "Fifth", &index) && index == 1);
+}
+
 void test_k32_image(void)
 {
     test_valid_image();
@@ -245,4 +377,5 @@ void test_k32_image(void)
     test_every_export();
     test_user_code();
     test_gui_dlls();
+    test_ordinal_table();
 }

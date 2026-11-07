@@ -23,6 +23,9 @@ SysDllImage k32_image_describe(const uint8_t *user_code, uint32_t user_code_size
         .user_entry = NULL,
         .user_code = user_code,
         .user_code_size = user_code_size,
+        .ordinal = k32_registry_ordinal,
+        .named = k32_registry_named,
+        .ordinals = K32_REGISTRY_ORDINALS,
     };
 
     return dll;

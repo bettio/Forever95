@@ -15,24 +15,31 @@ typedef struct
 {
     const char *name;
     uint32_t arg_bytes;
+    /* Windows 95's ordinal, with K32_ORDINAL_NO_NAME for a function it does not name. */
+    uint32_t ordinal;
 } K32RegistryEntry;
 
-#define K32_REGISTRY_ENTRY(name, arg_bytes) {#name, arg_bytes},
+#define K32_REGISTRY_ENTRY(name, arg_bytes, ordinal) {#name, arg_bytes, ordinal},
 
 static const K32RegistryEntry entries[] = {KERNEL32_EXPORTS(K32_REGISTRY_ENTRY)};
 
 #define ENTRIES_LEN (sizeof(entries) / sizeof(entries[0]))
 
 /* Counted on its own list, so an extension can never make up for a lost name. */
-#define K32_REGISTRY_COUNT_ENTRY(name, arg_bytes) +1
+#define K32_REGISTRY_COUNT_ENTRY(name, arg_bytes, ordinal) +1
 
 _Static_assert(0 KERNEL32_HISTORICAL(K32_REGISTRY_COUNT_ENTRY) == 17,
                "the historical import set is seventeen names");
 _Static_assert(ENTRIES_LEN < K32_REGISTRY_ID_LIMIT, "KERNEL32 outgrew its syscall namespace");
 
-#define K32_REGISTRY_CHECK_BYTES(name, arg_bytes)                                                  \
+#define K32_ORDINAL_NUMBER(ordinal) ((ordinal) & ~K32_ORDINAL_NO_NAME)
+
+#define K32_REGISTRY_CHECK_BYTES(name, arg_bytes, ordinal)                                         \
     _Static_assert((arg_bytes) % 4 == 0 && (arg_bytes) <= SYSCALL_MAX_ARG_BYTES,                   \
-                   #name " removes a whole number of dwords, within the maximum");
+                   #name " removes a whole number of dwords, within the maximum");                 \
+    _Static_assert(K32_ORDINAL_NUMBER(ordinal) >= 1 &&                                             \
+                       K32_ORDINAL_NUMBER(ordinal) <= K32_REGISTRY_ORDINALS,                       \
+                   #name " has one of Windows 95's ordinals");
 
 KERNEL32_EXPORTS(K32_REGISTRY_CHECK_BYTES)
 
@@ -44,7 +51,7 @@ uint32_t k32_registry_count(void)
 bool k32_registry_find(const char *name, uint32_t *id_out)
 {
     for (size_t i = 0; i < ENTRIES_LEN; i++) {
-        if (strcmp(entries[i].name, name) == 0) {
+        if ((entries[i].ordinal & K32_ORDINAL_NO_NAME) == 0 && strcmp(entries[i].name, name) == 0) {
             *id_out = (uint32_t) i;
             return true;
         }
@@ -69,4 +76,30 @@ uint32_t k32_registry_arg_bytes(uint32_t id)
     }
 
     return entries[id].arg_bytes;
+}
+
+bool k32_registry_find_ordinal(uint32_t ordinal, uint32_t *id_out)
+{
+    for (size_t i = 0; i < ENTRIES_LEN; i++) {
+        if (K32_ORDINAL_NUMBER(entries[i].ordinal) == ordinal) {
+            *id_out = (uint32_t) i;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+uint32_t k32_registry_ordinal(uint32_t id)
+{
+    if (id >= ENTRIES_LEN) {
+        return 0;
+    }
+
+    return K32_ORDINAL_NUMBER(entries[id].ordinal);
+}
+
+bool k32_registry_named(uint32_t id)
+{
+    return id < ENTRIES_LEN && (entries[id].ordinal & K32_ORDINAL_NO_NAME) == 0;
 }

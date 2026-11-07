@@ -113,8 +113,45 @@ static void test_ids(void)
     host_expect("ExitProcess keeps its ID", k32_registry_find("ExitProcess", &id) && id == 3);
 }
 
+/*
+ * Each function has one of Windows 95's ordinals and no other function has it;
+ * a few, written out here, hold the column to Windows 95's.
+ */
+static void test_ordinals(void)
+{
+    uint32_t count = k32_registry_count();
+    bool in_range = true;
+    bool unique = true;
+    bool round_trip = true;
+
+    for (uint32_t id = 0; id < count; id++) {
+        uint32_t ordinal = k32_registry_ordinal(id);
+        uint32_t found = 0;
+
+        in_range = in_range && ordinal >= 1 && ordinal <= K32_REGISTRY_ORDINALS;
+        round_trip = round_trip && k32_registry_find_ordinal(ordinal, &found) && found == id;
+        for (uint32_t earlier = 0; earlier < id; earlier++) {
+            unique = unique && k32_registry_ordinal(earlier) != ordinal;
+        }
+    }
+
+    host_expect("every ordinal is one of Windows 95's", in_range);
+    host_expect("no two functions share one", unique);
+    host_expect("an ordinal finds its own function", round_trip);
+
+    uint32_t id;
+    host_expect("AddAtomA is Windows 95's 50",
+                k32_registry_find("AddAtomA", &id) && k32_registry_ordinal(id) == 50);
+    host_expect("GetProcAddress is its 374",
+                k32_registry_find("GetProcAddress", &id) && k32_registry_ordinal(id) == 374);
+    host_expect("lstrlenA is its 781, the last of ours",
+                k32_registry_find("lstrlenA", &id) && k32_registry_ordinal(id) == 781);
+    host_expect("ordinal 1, VxDCall0, is none of ours", !k32_registry_find_ordinal(1, &id));
+}
+
 void test_k32_registry(void)
 {
     test_def_files_agree();
     test_ids();
+    test_ordinals();
 }
