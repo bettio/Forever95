@@ -77,8 +77,8 @@ extern "C" {
  * @param rect In the surface's coordinates; with BF_ADJUST it is moved in
  *             past the rings on the sides named
  * @return Always true: every combination draws something or nothing, as
- *         Windows 95 answered 1 for each (BF_DIAGONAL draws nothing here,
- *         PROVISIONAL)
+ *         Windows 95 answered 1 for each (PROVISIONAL for BF_DIAGONAL, whose
+ *         answer was not measured)
  */
 bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t edge,
                    uint32_t flags);

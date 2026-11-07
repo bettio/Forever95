@@ -333,6 +333,62 @@ static void test_clip(void)
     host_expect("nothing is drawn outside the clip", clean);
 }
 
+#define THUMB_TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q48CCA.TXT"
+#define THUMB_WIDTH 11
+#define THUMB_HEIGHT 23
+
+/*
+ * The pointed end of COMCTL32's trackbar thumb, 11 by 23 at the bottom of the
+ * bar: two DrawEdge calls make the point (EDGE_RAISED, BF_SOFT |
+ * BF_DIAGONAL_ENDTOPLEFT, then the same square five to the right with
+ * BF_DIAGONAL_ENDBOTTOMLEFT), on the face colour: Q48CCA's rows 18 to 22 of
+ * the thumb pixel for pixel; row 17 is the body's, drawn first.
+ */
+static void test_thumb_point(void)
+{
+    FILE *file = fopen(THUMB_TRACE_PATH, "rb");
+    char line[160];
+    uint32_t rows = 0;
+    uint32_t wrong = 0;
+    RECT left = {0, 17, 6, 23};
+    RECT right = {5, 17, 11, 23};
+
+    host_expect("Q48CCA's trace opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+
+    gfx_surface_init(&surface, pixels, THUMB_WIDTH, THUMB_HEIGHT, THUMB_WIDTH * GFX_BYTES_PER_PIXEL,
+                     gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, THUMB_WIDTH, THUMB_HEIGHT),
+                  GFX_RGB(0xC0, 0xC0, 0xC0));
+    gui_edge_draw(&surface, NULL, &left, GUI_EDGE_RAISED,
+                  GUI_BF_SOFT | GUI_BF_DIAGONAL | GUI_BF_TOP | GUI_BF_LEFT);
+    gui_edge_draw(&surface, NULL, &right, GUI_EDGE_RAISED,
+                  GUI_BF_DIAGONAL | GUI_BF_BOTTOM | GUI_BF_LEFT);
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned y;
+        char want[THUMB_WIDTH + 2];
+
+        if (sscanf(line, "Q48CCA|px|f=thumb|y=%u|x=0|r0=%12s", &y, want) != 2 || y < 18 ||
+            y >= THUMB_HEIGHT) {
+            continue;
+        }
+        for (uint32_t x = 0; x < THUMB_WIDTH; x++) {
+            GfxColor got = gfx_surface_read(&surface, x, y);
+            char seen = got == GFX_RGB(0xDF, 0xDF, 0xDF) ? '0' : letter_of(got);
+
+            wrong += seen != want[x] ? 1U : 0U;
+        }
+        rows++;
+    }
+    fclose(file);
+
+    host_expect_u32("the point's five rows were read", rows, 5);
+    host_expect_u32("its 55 pixels are Windows 95's", wrong, 0);
+}
+
 void test_gui_edge(void)
 {
     host_expect("the Q19DRAW trace can be read", load_trace(TRACE_PATH));
@@ -354,4 +410,6 @@ void test_gui_edge(void)
     test_scroll_figures();
     free(trace);
     trace = NULL;
+
+    test_thumb_point();
 }

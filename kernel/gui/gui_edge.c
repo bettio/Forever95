@@ -13,6 +13,7 @@
 
 #include "draw.h"
 #include "gui_paint.h"
+#include "shape.h"
 
 typedef struct Ring
 {
@@ -101,10 +102,168 @@ static RECT draw_ring(GfxSurface *surface, const GfxRect *clip, RECT rect, Ring 
     return rect;
 }
 
+static void line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
+                 int32_t y1, GfxColor line_color)
+{
+    if (surface != NULL) {
+        gfx_draw_line(surface, clip, x0, y0, x1, y1, line_color, 0);
+    }
+}
+
+/*
+ * A diagonal edge (BF_DIAGONAL) is two lines across a square of the
+ * rectangle's smaller side, the outer one in the outer ring's colour and the
+ * inner one beside it in the inner ring's, both the bottom right colours
+ * when BF_BOTTOM is named and the top left ones otherwise. The ends follow
+ * Wine's drawing, which gives Windows 95's pixels for the trackbar's pointed
+ * thumb (Q48CCA, track_draw: its soft top-left half and its bottom-left
+ * half); BF_MIDDLE fills the side the named corner is on with the face
+ * colour, and BF_ADJUST moves the named sides in past the lines (PROVISIONAL
+ * beyond those two halves).
+ */
+/* From Wine's UITOOLS95_DrawDiagEdge (user32/uitools.c), changed November 2026. */
+static void draw_diagonal(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t edge,
+                          uint32_t flags)
+{
+    int32_t width = rect->right - rect->left;
+    int32_t height = rect->bottom - rect->top;
+    int32_t small = width < height ? width : height;
+    bool bottom = (flags & GUI_BF_BOTTOM) != 0;
+    Ring outer = ring_of(edge & 0x3U, true, flags);
+    Ring inner = ring_of(edge & 0xCU, false, flags);
+    int32_t add = (outer.present ? 1 : 0) + (inner.present ? 1 : 0);
+    int32_t spx;
+    int32_t spy;
+    int32_t epx;
+    int32_t epy;
+    int32_t ix0;
+    int32_t iy0;
+    int32_t ix1;
+    int32_t iy1;
+    GfxPoint points[4];
+
+    switch (flags & GUI_BF_RECT) {
+    case 0:
+    case GUI_BF_LEFT:
+    case GUI_BF_BOTTOM:
+    case GUI_BF_LEFT | GUI_BF_BOTTOM:
+        epx = rect->left - 1;
+        spx = epx + small;
+        epy = rect->bottom;
+        spy = epy - small;
+        break;
+    case GUI_BF_LEFT | GUI_BF_TOP:
+    case GUI_BF_RIGHT | GUI_BF_BOTTOM:
+        epx = rect->left - 1;
+        spx = epx + small;
+        epy = rect->top - 1;
+        spy = epy + small;
+        break;
+    default:
+        spx = rect->left;
+        epx = spx + small;
+        spy = rect->bottom - 1;
+        epy = spy - small;
+        break;
+    }
+
+    if (outer.present) {
+        line(surface, clip, spx, spy, epx, epy, bottom ? outer.bottom_right : outer.top_left);
+    }
+
+    switch (flags & GUI_BF_RECT) {
+    case GUI_BF_BOTTOM | GUI_BF_RIGHT:
+        ix0 = spx - 1;
+        iy0 = spy;
+        ix1 = epx;
+        iy1 = epy + 1;
+        points[0] = (GfxPoint) {spx - add, spy};
+        points[1] = (GfxPoint) {rect->left, rect->bottom - 1};
+        points[2] = (GfxPoint) {epx + 1, epy + 1 + add};
+        points[3] = points[2];
+        break;
+    case GUI_BF_BOTTOM | GUI_BF_RIGHT | GUI_BF_TOP:
+    case GUI_BF_RECT:
+    case GUI_BF_TOP | GUI_BF_RIGHT:
+    case GUI_BF_RIGHT | GUI_BF_TOP | GUI_BF_LEFT:
+        ix0 = spx + 1;
+        iy0 = spy;
+        ix1 = epx;
+        iy1 = epy + 1;
+        points[0] = (GfxPoint) {epx - 1, epy + 1 + add};
+        points[1] = (GfxPoint) {rect->right - 1, rect->top + add};
+        points[2] = (GfxPoint) {rect->right - 1, rect->bottom - 1};
+        points[3] = (GfxPoint) {spx + add, spy};
+        break;
+    case GUI_BF_TOP | GUI_BF_LEFT:
+        ix0 = spx;
+        iy0 = spy - 1;
+        ix1 = epx + 1;
+        iy1 = epy;
+        points[0] = (GfxPoint) {epx + 1 + add, epy + 1};
+        points[1] = (GfxPoint) {rect->right - 1, rect->top};
+        points[2] = (GfxPoint) {rect->right - 1, rect->bottom - 1 - add};
+        points[3] = (GfxPoint) {spx, spy - add};
+        break;
+    case GUI_BF_TOP:
+    case GUI_BF_BOTTOM | GUI_BF_TOP:
+    case GUI_BF_BOTTOM | GUI_BF_TOP | GUI_BF_LEFT:
+        ix0 = spx + 1;
+        iy0 = spy - 1;
+        ix1 = epx;
+        iy1 = epy;
+        points[0] = (GfxPoint) {epx - 1, epy + 1};
+        points[1] = (GfxPoint) {rect->right - 1, rect->top};
+        points[2] = (GfxPoint) {rect->right - 1, rect->bottom - 1 - add};
+        points[3] = (GfxPoint) {spx + add, spy - add};
+        break;
+    case GUI_BF_RIGHT:
+    case GUI_BF_RIGHT | GUI_BF_LEFT:
+    case GUI_BF_RIGHT | GUI_BF_LEFT | GUI_BF_BOTTOM:
+        ix0 = spx;
+        iy0 = spy;
+        ix1 = epx - 1;
+        iy1 = epy + 1;
+        points[0] = (GfxPoint) {spx, spy};
+        points[1] = (GfxPoint) {rect->left, rect->top + add};
+        points[2] = (GfxPoint) {epx - 1 - add, epy + 1 + add};
+        points[3] = points[2];
+        break;
+    default:
+        ix0 = spx - 1;
+        iy0 = spy;
+        ix1 = epx;
+        iy1 = epy - 1;
+        points[0] = (GfxPoint) {spx - add, spy};
+        points[1] = (GfxPoint) {rect->left, rect->top};
+        points[2] = (GfxPoint) {epx + 1, epy - 1 - add};
+        points[3] = points[2];
+        break;
+    }
+
+    if (inner.present) {
+        line(surface, clip, ix0, iy0, ix1, iy1, bottom ? inner.bottom_right : inner.top_left);
+    }
+
+    if ((flags & GUI_BF_MIDDLE) != 0 && surface != NULL) {
+        GfxShapeStyle face = {1, color(GUI_COLOR_BTNFACE), true, color(GUI_COLOR_BTNFACE), 0, NULL};
+
+        gfx_draw_polygon(surface, clip, points, 4, &face);
+    }
+
+    if ((flags & GUI_BF_ADJUST) != 0) {
+        rect->left += (flags & GUI_BF_LEFT) != 0 ? add : 0;
+        rect->right -= (flags & GUI_BF_RIGHT) != 0 ? add : 0;
+        rect->top += (flags & GUI_BF_TOP) != 0 ? add : 0;
+        rect->bottom -= (flags & GUI_BF_BOTTOM) != 0 ? add : 0;
+    }
+}
+
 bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t edge,
                    uint32_t flags)
 {
     if ((flags & GUI_BF_DIAGONAL) != 0) {
+        draw_diagonal(surface, clip, rect, edge, flags);
         return true;
     }
 
