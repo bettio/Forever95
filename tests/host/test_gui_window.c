@@ -586,6 +586,20 @@ static void test_box_sizes(void)
     frame->style |= WS_VSCROLL | WS_HSCROLL;
     host_expect("a sizable window's own box sizes it",
                 gui_window_box_sizes(&windows, frame) == frame);
+    frame->style &= ~(WS_VSCROLL | WS_HSCROLL);
+
+    /* A status bar has no box, and its corner is its window's corner all the same (Q48CCA). */
+    GuiWindow *bar = child_of(frame, (RECT) {44, 374, 556, 396}, 0);
+    GuiWindow *short_bar = child_of(frame, (RECT) {44, 374, 500, 396}, 0);
+    GuiWindow *high_bar = child_of(frame, (RECT) {44, 300, 556, 322}, 0);
+
+    host_expect("a bar has no box", gui_window_box_sizes(&windows, bar) == NULL);
+    host_expect("a bar at the corner sizes its window",
+                gui_window_corner_sizes(&windows, bar) == frame);
+    host_expect("a bar short of its right side sizes nothing",
+                gui_window_corner_sizes(&windows, short_bar) == NULL);
+    host_expect("a bar above its bottom sizes nothing",
+                gui_window_corner_sizes(&windows, high_bar) == NULL);
 }
 
 /* SetParent's move between families (Q43USER: setparent, setparent0, setparentt). */

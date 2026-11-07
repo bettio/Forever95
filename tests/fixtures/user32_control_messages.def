@@ -15,3 +15,7 @@ GetWindowDC@4
 ReleaseDC@8
 GetPropA@8
 RemovePropA@8
+GetWindowRect@8
+PeekMessageA@20
+DispatchMessageA@4
+mouse_event@20

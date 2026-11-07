@@ -16,8 +16,11 @@
  * frame is what it made itself in WM_NCCREATE, and after WM_CREATE it is
  * told its new size and its old place; a child that goes is told it is
  * hidden first; a child placed is told it is activated once its frame is
- * calculated; and a static edge is drawn outside a thin border. It reports
- * what it found in its exit status (ADR-029).
+ * calculated; a static edge is drawn outside a thin border; and a child that
+ * answers HTBOTTOMRIGHT where it meets a sizable window's client corner, as
+ * the status bar does at its grip, is that window's corner: the pointer's
+ * messages go to the window, which is sized, and the child is told nothing
+ * but the hit tests. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -61,6 +64,17 @@ typedef struct
 typedef struct
 {
     void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
+typedef struct
+{
+    void *hwnd;
     void *hwndInsertAfter;
     int x;
     int y;
@@ -97,6 +111,13 @@ __declspec(dllimport) void *__stdcall RemovePropA(void *hWnd, const char *lpStri
 __declspec(dllimport) unsigned short __stdcall GlobalAddAtomA(const char *lpString);
 __declspec(dllimport) unsigned short __stdcall GlobalFindAtomA(const char *lpString);
 __declspec(dllimport) unsigned short __stdcall GlobalDeleteAtom(unsigned short nAtom);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long dwData,
+                                                 unsigned long dwExtraInfo);
 
 #define MAKEINTATOM(atom) ((const char *) (unsigned long) (unsigned short) (atom))
 __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
@@ -134,6 +155,23 @@ __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
 #define NM_CLICK (-2)
+#define WM_SETCURSOR 0x0020U
+#define WM_MOUSEACTIVATE 0x0021U
+#define WM_NCHITTEST 0x0084U
+#define WM_NCMOUSEMOVE 0x00A0U
+#define WM_NCLBUTTONDOWN 0x00A1U
+#define WM_SYSCOMMAND 0x0112U
+#define WM_MOUSEMOVE 0x0200U
+#define WM_LBUTTONDOWN 0x0201U
+#define WM_PARENTNOTIFY 0x0210U
+#define WM_ENTERSIZEMOVE 0x0231U
+#define HTBOTTOMRIGHT 17
+#define SC_SIZE_BOTTOMRIGHT 0xF008U
+#define PM_REMOVE 0x0001U
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
 
 #define SEEN_MAX 8
 
@@ -275,6 +313,54 @@ static long __stdcall order_proc(void *hwnd, unsigned int message, unsigned int 
          message == WM_CHILDACTIVATE || message == WM_WINDOWPOSCHANGED) &&
         order_count < ORDER_MAX) {
         order[order_count++] = message;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static void *corner_window;
+static unsigned long corner_hit_tests;
+static unsigned long grip_told;
+static unsigned long corner_cursor_moves;
+static unsigned long corner_cursor_presses;
+static unsigned long corner_moves;
+static unsigned long corner_presses;
+static unsigned long corner_sized;
+static unsigned long corner_notices;
+
+/* A grip that is all corner: every point of it answers HTBOTTOMRIGHT, and it writes down the rest. */
+static long __stdcall grip_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (message == WM_NCHITTEST) {
+        corner_hit_tests++;
+        return HTBOTTOMRIGHT;
+    }
+    if (message == WM_SETCURSOR || message == WM_MOUSEACTIVATE || message == WM_NCMOUSEMOVE ||
+        message == WM_NCLBUTTONDOWN || message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN) {
+        grip_told++;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/* The sizable window the grip sits in, writing down what the pointer tells it. */
+static long __stdcall corner_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    unsigned int hit = (unsigned int) (lparam & 0xFFFF);
+    unsigned int cause = (unsigned int) ((unsigned long) lparam >> 16);
+
+    if (message == WM_SETCURSOR && (void *) wparam == hwnd && hit == HTBOTTOMRIGHT) {
+        corner_cursor_moves += cause == WM_MOUSEMOVE;
+        corner_cursor_presses += cause == WM_LBUTTONDOWN;
+    } else if (message == WM_NCMOUSEMOVE && wparam == HTBOTTOMRIGHT) {
+        corner_moves++;
+    } else if (message == WM_NCLBUTTONDOWN && wparam == HTBOTTOMRIGHT) {
+        corner_presses++;
+    } else if (message == WM_SYSCOMMAND && wparam == SC_SIZE_BOTTOMRIGHT) {
+        corner_sized++;
+    } else if (message == WM_ENTERSIZEMOVE) {
+        corner_sized++;
+    } else if (message == WM_PARENTNOTIFY && (wparam & 0xFFFFU) == WM_LBUTTONDOWN) {
+        corner_notices++;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -560,6 +646,67 @@ static unsigned long check_static_edge(void)
     return right && bottom && top_left ? APP_GUI_CTLMSG_STATIC_EDGE : 0;
 }
 
+static unsigned long absolute(long pixel, long extent)
+{
+    return ((unsigned long) pixel * 65536UL + 32768UL) / (unsigned long) extent;
+}
+
+/* Everything the pointer queued, dispatched; the size loop a press starts takes its release. */
+static void pump(void)
+{
+    MSG message;
+    int rounds = 0;
+
+    while (rounds++ < 64 && PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+/*
+ * A grip that fills its sizable window's client corner, as the status bar's
+ * does (Q48CCA, status_grip): hit tests are asked of it, and everything after
+ * goes to the window, the cursor asked with the window's own handle, the
+ * press its size loop with no notice of a child's click.
+ */
+static unsigned long check_corner_routed(void)
+{
+    RECT client = {0, 0, 0, 0};
+    RECT grip_rect = {0, 0, 0, 0};
+    void *grip;
+
+    corner_window = CreateWindowExA(0, "F95_CTLMSG_K", "corner",
+                                    WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 300, 200, 0, 0,
+                                    GetModuleHandleA(0), 0);
+    if (corner_window == 0) {
+        return 0;
+    }
+    GetClientRect(corner_window, &client);
+    grip = CreateWindowExA(0, "F95_CTLMSG_R", "", WS_CHILD | WS_VISIBLE, client.right - 40,
+                           client.bottom - 20, 40, 20, corner_window, (void *) 14,
+                           GetModuleHandleA(0), 0);
+    if (grip == 0) {
+        DestroyWindow(corner_window);
+        return 0;
+    }
+    UpdateWindow(corner_window);
+    pump();
+    GetWindowRect(grip, &grip_rect);
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, absolute(grip_rect.right - 3, 640),
+                absolute(grip_rect.bottom - 3, 480), 0, 0);
+    pump();
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pump();
+    DestroyWindow(corner_window);
+
+    return corner_hit_tests >= 2 && grip_told == 0 && corner_cursor_moves >= 1 &&
+                   corner_cursor_presses == 1 && corner_moves >= 1 && corner_presses == 1 &&
+                   corner_sized == 2 && corner_notices == 0
+               ? APP_GUI_CTLMSG_CORNER_ROUTED
+               : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -574,6 +721,8 @@ void mainCRTStartup(void)
     register_class("F95_CTLMSG_F", (void *) framed_proc);
     register_class("F95_CTLMSG_G", (void *) going_proc);
     register_class("F95_CTLMSG_O", (void *) order_proc);
+    register_class("F95_CTLMSG_K", (void *) corner_proc);
+    register_class("F95_CTLMSG_R", (void *) grip_proc);
     parent = CreateWindowExA(0, "F95_CTLMSG_P", "p", WS_OVERLAPPEDWINDOW, 20, 20, 400, 300, 0, 0,
                              GetModuleHandleA(0), 0);
     child = parent != 0 ? CreateWindowExA(0, "F95_CTLMSG_C", "", WS_CHILD, 10, 10, 50, 20, parent,
@@ -590,6 +739,7 @@ void mainCRTStartup(void)
     checks |= check_destroy_hidden(parent);
     checks |= check_child_activate(parent);
     checks |= check_static_edge();
+    checks |= check_corner_routed();
 
     style_window = CreateWindowExA(0, "F95_CTLMSG_S", "", WS_CHILD, 10, 40, 50, 20, parent,
                                    (void *) 8, GetModuleHandleA(0), 0);

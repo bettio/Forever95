@@ -316,6 +316,15 @@ bool gui_window_size_box(const GuiWindow *window, RECT *rect_out);
 const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window);
 
 /**
+ * @brief The window a window's bottom right corner sizes, or NULL
+ *
+ * As gui_window_box_sizes, for a window that need not have a size box: one
+ * that answers HTBOTTOMRIGHT where it meets that window's corner, as
+ * COMCTL32's status bar does at its grip (Q48CCA, status_grip).
+ */
+const GuiWindow *gui_window_corner_sizes(GuiWindows *windows, const GuiWindow *window);
+
+/**
  * @brief The top-level window a window belongs to; itself when it is one
  */
 GuiWindow *gui_window_root(GuiWindows *windows, const GuiWindow *window);

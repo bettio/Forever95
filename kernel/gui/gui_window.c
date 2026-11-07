@@ -193,6 +193,17 @@ bool gui_window_size_box(const GuiWindow *window, RECT *rect_out)
     return true;
 }
 
+const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window)
+{
+    RECT box;
+
+    if (!gui_window_size_box(window, &box)) {
+        return NULL;
+    }
+
+    return gui_window_corner_sizes(windows, window);
+}
+
 /* A bar may stop just short of the frame and still look like its corner (PROVISIONAL). */
 #define CORNER_SLACK 2
 
@@ -217,7 +228,7 @@ static bool reaches_inner_corner(const RECT *area, const RECT *inside)
            area->bottom >= inside->bottom - CORNER_SLACK;
 }
 
-static const GuiWindow *corner_sizes(GuiWindows *windows, const GuiWindow *window)
+const GuiWindow *gui_window_corner_sizes(GuiWindows *windows, const GuiWindow *window)
 {
     const GuiWindow *candidate = innermost_sizable_window(windows, window);
 
@@ -229,17 +240,6 @@ static const GuiWindow *corner_sizes(GuiWindows *windows, const GuiWindow *windo
     }
 
     return candidate;
-}
-
-const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window)
-{
-    RECT box;
-
-    if (!gui_window_size_box(window, &box)) {
-        return NULL;
-    }
-
-    return corner_sizes(windows, window);
 }
 
 GuiWindow *gui_window_parent(GuiWindows *windows, const GuiWindow *window)
