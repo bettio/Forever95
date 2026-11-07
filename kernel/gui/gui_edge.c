@@ -426,13 +426,16 @@ static void draw_push(GfxSurface *surface, const GfxRect *clip, RECT rect, uint3
  * 12 pixel cell would tell 29% from 30% (PROVISIONAL). Across, it sits at the
  * cell's middle; along, it starts where its depth leaves equal room, a left
  * arrow three or more deep a pixel before that and a right arrow an odd number
- * deep a pixel after (Q32SBAR). An up or down arrow starts 34% of its
- * cell's square down that square, rounded up, the square at the cell's
- * middle: 6 in the squares of 15, 16 and 17 pixels whichever way it points
- * (Q32SBAR, Q23SCROL up.17, Q33COMBO's drop button) and 4 in an up-down's 9
- * pixel button (Q48CCA), which every factor above a third and up to 35.3%
- * gives; no half of the room left over would. An up or down arrow of odd
- * depth was never measured (PROVISIONAL).
+ * deep a pixel after (Q32SBAR). An up arrow starts 34% of its cell's
+ * square down that square, rounded up, the square at the cell's middle: 6
+ * in the squares of 15, 16 and 17 pixels (Q32SBAR, Q23SCROL up.17) and 4 in
+ * an up-down's 9 pixel button (Q48CCA), which every factor above a third and
+ * up to 35.3% gives; no half of the room left over would. A down arrow is
+ * that one turned over in the square: 3 down in a 9 pixel button (GALLERY's
+ * up-downs, shot G02), and 6 in the squares of 15 and 16 pixels, where both
+ * come to the same (Q32SBAR; Q33COMBO's drop button, 16 by 17). A down
+ * arrow in a square of 17 and an arrow of odd depth pointing up or down
+ * were never measured (PROVISIONAL).
  */
 /* From Wine's UITOOLS95_DrawFrameScroll (user32/uitools.c), changed from September 2026 on. */
 static int32_t arrow_depth(int32_t width, int32_t height)
@@ -451,7 +454,12 @@ static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint
     int32_t middle_x = rect.left + (width - 1) / 2 + shift;
     int32_t middle_y = rect.top + (height - 1) / 2 + shift;
     int32_t square = width < height ? width : height;
-    int32_t top = rect.top + (height - square) / 2 + (34 * square + 99) / 100 + shift;
+    int32_t square_top = rect.top + (height - square) / 2;
+    int32_t up_top = square_top + (34 * square + 99) / 100;
+    int32_t top = (kind == GUI_DFCS_SCROLLDOWN || kind == GUI_DFCS_SCROLLCOMBOBOX
+                       ? 2 * square_top + square - up_top - depth
+                       : up_top) +
+                  shift;
     int32_t left = rect.left + (width - depth) / 2 + shift;
 
     for (int32_t step = 0; step < depth; step++) {

@@ -432,6 +432,38 @@ static void test_updown_arrow(void)
     host_expect_u32("its 135 pixels, arrow and edges, are Windows 95's", wrong, 0);
 }
 
+/*
+ * A down arrow in a 15 by 9 button is the up arrow of the same button turned
+ * over: Windows 95 drew GALLERY's up-downs' lower buttons with its two rows 3
+ * and 4 down (shot G02), where Q48CCA's upper button has them 4 and 5 down.
+ * The rows inside the frame, 2 to 6, are read across the button's middle
+ * three columns, 6 to 8.
+ */
+static void test_down_arrow(void)
+{
+    static const char *const down[] = {"SSS", "KKK", "SKS", "SSS", "SSS"};
+    static const char *const up[] = {"SSS", "SSS", "SKS", "KKK", "SSS"};
+    RECT button = {0, 0, 15, 9};
+    uint32_t wrong = 0;
+
+    for (uint32_t pass = 0; pass < 2; pass++) {
+        const char *const *want = pass == 0 ? down : up;
+
+        gfx_surface_init(&surface, pixels, 16, 9, 16 * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+        gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 16, 9), DESKTOP);
+        (void) gui_edge_frame_control(&surface, NULL, &button, GUI_DFC_SCROLL,
+                                      pass == 0 ? GUI_DFCS_SCROLLDOWN : GUI_DFCS_SCROLLUP);
+        for (uint32_t y = 2; y < 7; y++) {
+            for (uint32_t x = 6; x < 9; x++) {
+                wrong +=
+                    letter_of(gfx_surface_read(&surface, x, y)) != want[y - 2][x - 6] ? 1U : 0U;
+            }
+        }
+    }
+
+    host_expect_u32("the arrows' rows in a 15 by 9 button", wrong, 0);
+}
+
 void test_gui_edge(void)
 {
     host_expect("the Q19DRAW trace can be read", load_trace(TRACE_PATH));
@@ -456,4 +488,5 @@ void test_gui_edge(void)
 
     test_thumb_point();
     test_updown_arrow();
+    test_down_arrow();
 }
