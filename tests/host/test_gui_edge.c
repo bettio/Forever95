@@ -389,6 +389,49 @@ static void test_thumb_point(void)
     host_expect_u32("its 55 pixels are Windows 95's", wrong, 0);
 }
 
+/*
+ * An up-down control's upper button, 15 by 9 under the control's own frame:
+ * DrawFrameControl's up arrow in it, two deep, starts 4 down (Q48CCA, ud:
+ * its rows 2 to 10, the frame's column 15 left out).
+ */
+static void test_updown_arrow(void)
+{
+    FILE *file = fopen(THUMB_TRACE_PATH, "rb");
+    char line[160];
+    uint32_t rows = 0;
+    uint32_t wrong = 0;
+    RECT button = {0, 2, 15, 11};
+
+    host_expect("Q48CCA's trace opens again", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+
+    gfx_surface_init(&surface, pixels, 16, 11, 16 * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 16, 11), DESKTOP);
+    (void) gui_edge_frame_control(&surface, NULL, &button, GUI_DFC_SCROLL, GUI_DFCS_SCROLLUP);
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned y;
+        char want[20];
+
+        if (sscanf(line, "Q48CCA|px|f=ud|y=%u|x=0|r0=%17s", &y, want) != 2 || y < 2 || y > 10) {
+            continue;
+        }
+        for (uint32_t x = 0; x < 15; x++) {
+            GfxColor got = gfx_surface_read(&surface, x, y);
+            char seen = got == GFX_RGB(0xDF, 0xDF, 0xDF) ? '0' : letter_of(got);
+
+            wrong += seen != want[x] ? 1U : 0U;
+        }
+        rows++;
+    }
+    fclose(file);
+
+    host_expect_u32("the button's nine rows were read", rows, 9);
+    host_expect_u32("its 135 pixels, arrow and edges, are Windows 95's", wrong, 0);
+}
+
 void test_gui_edge(void)
 {
     host_expect("the Q19DRAW trace can be read", load_trace(TRACE_PATH));
@@ -412,4 +455,5 @@ void test_gui_edge(void)
     trace = NULL;
 
     test_thumb_point();
+    test_updown_arrow();
 }
