@@ -2911,12 +2911,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: k32_thunks_reasons PASS"
             "CHECK: k32_thunks_map_fix PASS"
             "CHECK: k32_thunks_stack_balance PASS"
+            "CHECK: k32_thunks_stubs PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
             "FAIL_REASON:"
             "PANIC:")
+
+    # A call into 16-bit code ends the program by name (ADR-165): through a
+    # thunk's QT stub, FT_Thunk itself, and FreeLibrary16, imported as #36 as
+    # COMCTL32 imports it.
+    foreach(trap IN ITEMS qt ft free16)
+        if(trap STREQUAL "qt")
+            set(trap_name QT_Thunk)
+            set(trap_libraries LIBRARIES "${FOREVER95_THUNKLS_FIXTURE}")
+        elseif(trap STREQUAL "ft")
+            set(trap_name FT_Thunk)
+            set(trap_libraries "")
+        else()
+            set(trap_name FreeLibrary16)
+            set(trap_libraries "")
+        endif()
+        forever95_build_pe_fixture(
+            NAME app_trap_${trap}
+            SOURCE app_trap_${trap}.c
+            DEF kernel32_trap_${trap}.def
+            PROFILE minimal
+            OUT_VARIABLE trap_fixture)
+        forever95_add_qemu_test(
+            NAME k32.trap_${trap}
+            SUITE k32.exitprocess
+            APP "${trap_fixture}"
+            ${trap_libraries}
+            LABELS "win32;negative"
+            EXPECT_FAILURE
+            EXPECT
+                "APP: entered"
+                "K32_UNIMPLEMENTED: ${trap_name}"
+                "CHECK: kernel_stack_restored PASS"
+                "CHECK: exit_code FAIL"
+            REJECT
+                "TEST_RESULT: PASS"
+                "APP_EXIT:")
+    endforeach()
 
     # C2: the 16:16 pointer calls, KERNEL32's own code since their values
     # come and go in registers, answered as where no 16-bit selector exists.

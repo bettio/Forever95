@@ -9,10 +9,11 @@
  *
  * KERNEL32's flat-thunk connection with no Win16 behind it (ADR-165): a DLL
  * whose DllMain connects a 32-to-16 thunk first still attaches, as on a
- * Windows 95 where its 16-bit half loaded, and one whose thunk data is not a
- * thunk's does not. Detaching, and the reasons with nothing to connect, answer
- * TRUE. MapSLFix finds no 16-bit selector to map. It reports what it found in
- * its exit status (ADR-029).
+ * Windows 95 where its 16-bit half loaded, with its two stubs written to lead
+ * to QT_Thunk and FT_Prolog; one whose thunk data is not a thunk's does not
+ * attach. Detaching, and the reasons with nothing to connect, answer TRUE.
+ * MapSLFix finds no 16-bit selector to map. It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -41,6 +42,10 @@ __declspec(dllimport) int __stdcall ThunkConnect32(void *pThunkData, const char 
                                                    const char *pszDll16, const char *pszDll32,
                                                    void *hInst32, unsigned long dwReason);
 __declspec(dllimport) void *__stdcall MapSLFix(unsigned long sptr);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
+
+typedef ThunkData32 *(__stdcall *ThunkDataProc)(void);
 
 #define DLL_PROCESS_DETACH 0
 #define DLL_PROCESS_ATTACH 1
@@ -69,6 +74,48 @@ static int connect(void *data, unsigned long reason)
     return answer;
 }
 
+static unsigned long stub_target(const unsigned char *stub, unsigned int at)
+{
+    unsigned long target = 0;
+    unsigned int byte;
+
+    for (byte = 0; byte < 4; byte++) {
+        target |= (unsigned long) stub[at + byte] << (8 * byte);
+    }
+    return target;
+}
+
+static int rest_untouched(const unsigned char *stub, unsigned int from)
+{
+    unsigned int at;
+
+    for (at = from; at < STUB_SIZE; at++) {
+        if (stub[at] != 0xCC) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/*
+ * mov eax, QT_Thunk; jmp eax, and push FT_Prolog; ret, the rest of each room
+ * left as it was, and no 16-bit target table.
+ */
+static int stubs_written(void *library)
+{
+    void *kernel32 = GetModuleHandleA("KERNEL32");
+    unsigned long qt_thunk = (unsigned long) GetProcAddress(kernel32, "QT_Thunk");
+    unsigned long ft_prolog = (unsigned long) GetProcAddress(kernel32, "FT_Prolog");
+    ThunkDataProc find = (ThunkDataProc) GetProcAddress(library, "ThunkData");
+    const ThunkData32 *data = find != 0 ? find() : 0;
+
+    return data != 0 && qt_thunk != 0 && ft_prolog != 0 && data->target_table == 0 &&
+           data->qt_area[0] == 0xB8 && stub_target(data->qt_area, 1) == qt_thunk &&
+           data->qt_area[5] == 0xFF && data->qt_area[6] == 0xE0 && rest_untouched(data->qt_area, 7) &&
+           data->ft_area[0] == 0x68 && stub_target(data->ft_area, 1) == ft_prolog &&
+           data->ft_area[5] == 0xC3 && rest_untouched(data->ft_area, 6);
+}
+
 /* A DLL that connects its thunk in DllMain loads, and frees; one that cannot does not. */
 static unsigned long check_dlls(void)
 {
@@ -79,6 +126,9 @@ static unsigned long check_dlls(void)
     int freed = 0;
 
     CALL(good = LoadLibraryA("THUNKLS.DLL"));
+    if (good != 0 && stubs_written(good)) {
+        checks |= APP_THUNKS_STUBS;
+    }
     if (good != 0) {
         CALL(freed = FreeLibrary(good));
     }

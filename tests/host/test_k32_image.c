@@ -79,9 +79,10 @@ static void test_valid_image(void)
  * calls did, and so do GetLocalTime, the locale calls, lstrcmpiA/lstrcpynA,
  * the file calls, GetCurrentProcessId and the calls COMCTL32 needs,
  * Windows 95's ordinals, which give the function table a slot for each, and
- * the flat thunks' calls, five of them code of KERNEL32's own.
+ * the flat thunks' calls, five of them code of KERNEL32's own and one with
+ * no name.
  */
-#define K32_IMAGE_SHA256 "139cd7bff0df783ee9b40213cc2d953aa9469de8c7df3e22ca29386a9eb50eaf"
+#define K32_IMAGE_SHA256 "ece461c0563180169f44bf47d0d76cdb5237ea00e9cee3e97e6a2a5d775403e3"
 
 static void test_bytes_pinned(void)
 {
@@ -189,7 +190,14 @@ static void test_every_export(void)
 
     host_expect("its export table reads",
                 pe_exports_read(headers.data_directory[0], image, size, &exports) == PeOk);
-    host_expect_u32("one name per registered function", exports.names_len, k32_registry_count());
+
+    uint32_t named = 0;
+
+    for (uint32_t id = 0; id < k32_registry_count(); id++) {
+        named += k32_registry_named(id) ? 1U : 0U;
+    }
+    host_expect_u32("one name per function Windows 95 names", exports.names_len, named);
+    host_expect_u32("FreeLibrary16 alone has none", k32_registry_count() - named, 1);
     host_expect_u32("a slot for each of Windows 95's ordinals", exports.functions_len, 782);
     host_expect_u32("numbered from 1", exports.ordinal_base, 1);
 
@@ -197,6 +205,17 @@ static void test_every_export(void)
         const char *name = k32_registry_name(id);
         uint32_t rva = 0;
         char what[128];
+
+        if (!k32_registry_named(id)) {
+            snprintf(what, sizeof(what), "%s is not found by name", name);
+            host_expect(what, pe_exports_find_name(&exports, image, name, &rva) == PeExportMissing);
+            snprintf(what, sizeof(what), "%s is its ordinal's thunk", name);
+            host_expect(what, pe_exports_find_ordinal(&exports, image, k32_registry_ordinal(id),
+                                                      &rva) == PeExportFound &&
+                                  K32_IMAGE_BASE + rva == k32_image_thunk_address(id) &&
+                                  thunk_decodes(image + rva, id, k32_registry_arg_bytes(id)));
+            continue;
+        }
 
         snprintf(what, sizeof(what), "%s is found by name", name);
         host_expect(what, pe_exports_find_name(&exports, image, name, &rva) == PeExportFound);

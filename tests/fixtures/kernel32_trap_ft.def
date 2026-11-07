@@ -1,0 +1,4 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+FT_Thunk@0
+ExitProcess@4

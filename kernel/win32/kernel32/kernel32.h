@@ -17,9 +17,18 @@ extern "C" {
 /*
  * RtlUnwind stays here for good. Pretending an unwind succeeded would corrupt
  * the caller's control flow, so a program that reaches it is stopped rather
- * than answered (kernel32-api-contract.md section 23).
+ * than answered (kernel32-api-contract.md section 23). The calls that would
+ * run 16-bit code stay too: there is no Win16 here, so there is nothing for
+ * them to call or free (ADR-165).
  */
-#define KERNEL32_STUBS(X) X(RtlUnwind)
+#define KERNEL32_STUBS(X)                                                                          \
+    X(RtlUnwind)                                                                                   \
+    X(FT_Thunk)                                                                                    \
+    X(FT_Exit20)                                                                                   \
+    X(FT_Exit24)                                                                                   \
+    X(FreeLibrary16)                                                                               \
+    X(QT_Thunk)                                                                                    \
+    X(FT_Prolog)
 
 /*
  * A stub takes no arguments and never returns, so the byte count it would

@@ -1062,6 +1062,7 @@
 #define APP_THUNKS_REASONS 0x0004
 #define APP_THUNKS_MAP_FIX 0x0008
 #define APP_THUNKS_STACK_BALANCE 0x0010
+#define APP_THUNKS_STUBS 0x0020
 
 /* k32.ordinals, one bit per check the program importing KERNEL32 by ordinal makes (C2). */
 #define APP_K32ORD_BOUND 0x0001

@@ -268,7 +268,13 @@ extern "C" {
     X(InitAtomTable, 4, 473)                                                                       \
     X(ReinitializeCriticalSection, 4, 583)                                                         \
     X(ThunkConnect32, 24, 690)                                                                     \
-    X(MapSLFix, 4, 526)
+    X(MapSLFix, 4, 526)                                                                            \
+    X(FT_Thunk, 0, 234)                                                                            \
+    X(FT_Exit20, 20, 221)                                                                          \
+    X(FT_Exit24, 24, 222)                                                                          \
+    X(FreeLibrary16, 4, 36 | K32_ORDINAL_NO_NAME)                                                  \
+    X(QT_Thunk, 0, 561)                                                                            \
+    X(FT_Prolog, 0, 233)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

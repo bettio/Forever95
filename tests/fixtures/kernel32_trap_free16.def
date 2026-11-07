@@ -1,0 +1,4 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+FreeLibrary16@4 @36 NONAME
+ExitProcess@4

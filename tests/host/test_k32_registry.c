@@ -110,7 +110,12 @@ static void test_ids(void)
         const char *name = k32_registry_name(id);
 
         host_expect("every ID is named", name != NULL);
-        host_expect("a name finds its own ID", k32_registry_find(name, &found) && found == id);
+        if (k32_registry_named(id)) {
+            host_expect("a name finds its own ID", k32_registry_find(name, &found) && found == id);
+        } else {
+            host_expect("a function exported by ordinal only is not found by its name",
+                        !k32_registry_find(name, &found));
+        }
     }
 
     host_expect("past the end has no name", k32_registry_name(count) == NULL);
@@ -156,6 +161,9 @@ static void test_ordinals(void)
     host_expect("lstrlenA is its 781, the last of ours",
                 k32_registry_find("lstrlenA", &id) && k32_registry_ordinal(id) == 781);
     host_expect("ordinal 1, VxDCall0, is none of ours", !k32_registry_find_ordinal(1, &id));
+    host_expect("36 is FreeLibrary16, which Windows 95 does not name",
+                k32_registry_find_ordinal(36, &id) &&
+                    strcmp(k32_registry_name(id), "FreeLibrary16") == 0 && !k32_registry_named(id));
 }
 
 void test_k32_registry(void)

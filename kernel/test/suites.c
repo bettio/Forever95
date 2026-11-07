@@ -1172,6 +1172,18 @@ static void run_space_checks(PhysAllocator *allocator)
                     left == 0 && phys_snapshot_equal(phys_snapshot(allocator), before));
 }
 
+/* The functions Windows 95 names; FreeLibrary16 it exports by ordinal only. */
+static uint32_t k32_named_count(void)
+{
+    uint32_t named = 0;
+
+    for (uint32_t id = 0; id < k32_registry_count(); id++) {
+        named += k32_registry_named(id) ? 1U : 0U;
+    }
+
+    return named;
+}
+
 /*
  * The image is read where programs see it, as a DLL file would be: the same
  * validator and export parser the loader uses for any other DLL must accept it.
@@ -1200,13 +1212,14 @@ static bool is_k32_image_valid(PeHeaders *headers, PeExports *exports)
            headers->image_base == K32_IMAGE_BASE &&
            pe_exports_read(headers->data_directory[IMAGE_DIRECTORY_ENTRY_EXPORT], image,
                            headers->size_of_image, exports) == PeOk &&
-           exports->names_len == k32_registry_count();
+           exports->names_len == k32_named_count();
 }
 
 /*
  * Each thunk read back as bytes: mov eax, its own ID; int 0x30; ret with the
- * registry's argument bytes, and found by its name in the export table. An
- * export that is KERNEL32's own code is found where that code is.
+ * registry's argument bytes, and found by its name in the export table, or by
+ * its ordinal when Windows 95 gives it no name. An export that is KERNEL32's
+ * own code is found where that code is.
  */
 static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *exports)
 {
@@ -1214,9 +1227,12 @@ static bool are_k32_thunks_sound(const PeHeaders *headers, const PeExports *expo
 
     for (uint32_t id = 0; id < k32_registry_count(); id++) {
         uint32_t rva;
+        pe_export_lookup_t found =
+            k32_registry_named(id)
+                ? pe_exports_find_name(exports, image, k32_registry_name(id), &rva)
+                : pe_exports_find_ordinal(exports, image, k32_registry_ordinal(id), &rva);
 
-        if (pe_exports_find_name(exports, image, k32_registry_name(id), &rva) != PeExportFound ||
-            rva >= headers->size_of_image) {
+        if (found != PeExportFound || rva >= headers->size_of_image) {
             return false;
         }
 
@@ -3580,6 +3596,7 @@ static void run_thunks_checks(const SuiteContext *context)
         {"k32_thunks_reasons", APP_THUNKS_REASONS},
         {"k32_thunks_map_fix", APP_THUNKS_MAP_FIX},
         {"k32_thunks_stack_balance", APP_THUNKS_STACK_BALANCE},
+        {"k32_thunks_stubs", APP_THUNKS_STUBS},
     };
 
     run_self_checking_application(context, thunks_checks,
