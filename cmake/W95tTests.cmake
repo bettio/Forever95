@@ -63,6 +63,12 @@ set(FOREVER95_W95T_REJECT
 #          probe's child process, which cannot run here until processes can
 #          be created: its lines are spans of the trace, and some read exactly
 #          as the parent's do (W95tSpans.cmake).
+#   UNTIL_LINE text where the part of a run that is held ends: the reference
+#          is cut before its first line holding it, after DROP_SPANS; the
+#          run ends once the program prints such a line; and nothing from
+#          there on is held, the program's verdict and its end included. For
+#          a program whose later part this kernel cannot run yet, such as
+#          GALLERY's pages of the controls still to come.
 #   UNINDEX for a probe whose traced messages include some that come at
 #          points that depend on timing, such as the caret's WM_SYSTIMER:
 #          both sides lose each traced message's index within its phase and
@@ -91,7 +97,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;MEMORY;ALSO_CPU;TIMEOUT"
+    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS" ${ARGN})
 
     # A DLL only a local copy holds goes in as a module named after its file,
@@ -169,6 +175,23 @@ function(forever95_add_w95t_test id expected_sha256)
             message(FATAL_ERROR "W95T ${id}: DROP_SPANS works on the reference, not on LINES")
         endif()
         forever95_w95t_drop_spans(lines "${id}" ${W95T_DROP_SPANS})
+    endif()
+
+    if(DEFINED W95T_UNTIL_LINE)
+        set(kept)
+        set(cut_found FALSE)
+        foreach(line IN LISTS lines)
+            string(FIND "${line}" "${W95T_UNTIL_LINE}" at)
+            if(NOT at EQUAL -1)
+                set(cut_found TRUE)
+                break()
+            endif()
+            list(APPEND kept "${line}")
+        endforeach()
+        if(NOT cut_found)
+            message(FATAL_ERROR "W95T ${id}: no reference line holds \"${W95T_UNTIL_LINE}\"")
+        endif()
+        set(lines ${kept})
     endif()
 
     string(TOLOWER "${id}" name)
@@ -291,19 +314,21 @@ function(forever95_add_w95t_test id expected_sha256)
     string(REPLACE "${FOREVER95_W95T_CLOSE_BRACKET}" "]" stdout_text "${stdout_text}")
     file(WRITE "${stdout_file}" "${stdout_text}")
 
-    if(mode STREQUAL "LINE" AND NOT verdict_found)
+    if(mode STREQUAL "LINE" AND NOT verdict_found AND NOT DEFINED W95T_UNTIL_LINE)
         message(FATAL_ERROR "W95T ${id}: no W95T|${id}|PASS line in its reference output")
     endif()
 
-    list(APPEND expect
-        "APP_EXIT: ${exit_code}${FOREVER95_LF}"
-        "CHECK: process_exited PASS"
-        "CHECK: iat_no_kernel_text PASS"
-        "CHECK: via_syscall_gate PASS"
-        "CHECK: boot_objects_intact PASS"
-        "CHECK: process_space PASS"
-        "CHECK: space_destroyed PASS"
-        "TEST_RESULT: PASS")
+    if(NOT DEFINED W95T_UNTIL_LINE)
+        list(APPEND expect
+            "APP_EXIT: ${exit_code}${FOREVER95_LF}"
+            "CHECK: process_exited PASS"
+            "CHECK: iat_no_kernel_text PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: boot_objects_intact PASS"
+            "CHECK: process_space PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS")
+    endif()
 
     set(reject ${FOREVER95_W95T_REJECT})
     if(NOT lines)
@@ -356,6 +381,9 @@ function(forever95_add_w95t_test id expected_sha256)
     endforeach()
 
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
+    if(DEFINED W95T_UNTIL_LINE)
+        list(APPEND test_arguments STDOUT_UNTIL "${W95T_UNTIL_LINE}")
+    endif()
     if(W95T_SKIP)
         list(APPEND test_arguments STDOUT_SKIP ${W95T_SKIP})
     endif()

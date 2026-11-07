@@ -40,7 +40,10 @@
 # STDOUT_UNINDEX drops a probe's order lines and each traced message's index
 # from the program's lines, as W95tTests.cmake's UNINDEX does to the file;
 # STDOUT_MASK gives pairs of a pattern and the text that replaces what it
-# matches in the program's lines, as MASK does to the file.
+# matches in the program's lines, as MASK does to the file. STDOUT_UNTIL ends
+# the run once a program line holds its text, and holds the program's lines
+# only up to that one, as W95tTests.cmake's UNTIL_LINE cuts the file; the
+# guest's own end is not looked for.
 #
 # SCREENDUMP gives the SHA-256 a QEMU screenshot's pixels must have. The
 # harness takes it when the guest prints GUI_FRAME_READY, saves it next to the
@@ -148,7 +151,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -208,6 +211,9 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args --stdout-exact "${TEST_STDOUT_EXACT}")
         if(TEST_STDOUT_UNINDEX)
             list(APPEND harness_args --stdout-unindex)
+        endif()
+        if(DEFINED TEST_STDOUT_UNTIL)
+            list(APPEND harness_args --stdout-until "${TEST_STDOUT_UNTIL}")
         endif()
         foreach(pattern IN LISTS TEST_STDOUT_SKIP)
             list(APPEND harness_args --stdout-skip "${pattern}")

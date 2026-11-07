@@ -30,6 +30,7 @@ FAIL_MARKER = "TEST_RESULT: FAIL"
 PANIC_MARKER = "PANIC:"
 EXCEPTION_MARKER = "CPU_EXCEPTION:"
 USER_EXCEPTION_MARKER = "USER_EXCEPTION:"
+STDOUT_PREFIX = "APP_STDOUT: "
 
 # The guest's frame protocol (ADR-070): it reports the hash of what it drew,
 # says the frame is ready, and waits for one byte on its serial line.
@@ -198,12 +199,20 @@ def inject_input(process, qmp_socket, batches, deadline):
         pass
 
 
+def until_line(output, until, prefix=STDOUT_PREFIX):
+    """Whether a whole program line holding @p until has been printed."""
+    return any(line.startswith(prefix) and until in line
+               for line in output.split("\n")[:-1])
+
+
 def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None,
-              input_ready=INPUT_READY_MARKER):
+              input_ready=INPUT_READY_MARKER, until=None):
     """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
     still leaves behind everything it managed to print before being killed.
+    With @p until, the guest is ended once a whole program line holding it has
+    come: what it does after that is not looked at.
     """
     deadline = time.monotonic() + timeout
     process = subprocess.Popen(
@@ -221,6 +230,10 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
         injected = False
         for chunk in iter(lambda: process.stdout.read1(4096), b""):
             chunks.append(chunk)
+            if until is not None and b"\n" in chunk and until_line(
+                    b"".join(chunks).decode("utf-8", errors="replace"), until):
+                process.kill()
+                break
             if screendump and not captured and FRAME_READY_MARKER.encode() in b"".join(chunks):
                 captured = True
                 try:
@@ -330,15 +343,13 @@ def check_screendump(output, path, golden):
     return failures, summary
 
 
-STDOUT_PREFIX = "APP_STDOUT: "
-
 
 PROBE_ORDER = re.compile(r"\|order\|")
 PROBE_INDEX = re.compile(r"^([^|]+\|[^|]+\|)[0-9]+\|([SGDRPX]\|)")
 
 
 def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="program",
-                 reference="Windows 95 printed", unindex=False, masks=()):
+                 reference="Windows 95 printed", unindex=False, masks=(), until=None):
     """Hold the program's output lines to a file of them, in order.
 
     Each line of the file is "=" and the whole line, or "^" and a prefix the
@@ -346,12 +357,18 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
     before comparing, as the file already left them out, and what a mask's
     pattern matches becomes its text, as it did in the file. Unordered markers
     cannot see a line that repeats one already expected, or one that should
-    not be there at all; this can.
+    not be there at all; this can. With @p until, the program's lines end
+    before the first that holds it, as the file's did.
     """
     patterns = [re.compile(skip) for skip in skips]
     replacements = [(re.compile(pattern), text) for pattern, text in masks]
     actual = [line[len(prefix):] for line in output.splitlines()
               if line.startswith(prefix)]
+    if until is not None:
+        ends = [index for index, line in enumerate(actual) if until in line]
+        if not ends:
+            return [f"{source} output never printed a line holding: {until}"]
+        actual = actual[:ends[0]]
     actual = [line for line in actual if not any(p.search(line) for p in patterns)]
     if unindex:
         actual = [PROBE_INDEX.sub(r"\1\2", line) for line in actual
@@ -379,7 +396,9 @@ def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
     """Return a list of failure reasons; empty means the test passed.
 
     A marker named in expect is never also treated as an automatic failure, so
-    a test can assert on the very diagnostics that normally end a run.
+    a test can assert on the very diagnostics that normally end a run. With no
+    done marker, as for a run ended at a program line, the guest's own end is
+    not looked for.
     """
     failures = []
 
@@ -393,7 +412,9 @@ def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
         if marker in output and not asserted(marker) and not expect_failure:
             failures.append(f"guest reported {marker}")
 
-    if expect_failure:
+    if done_marker is None:
+        pass
+    elif expect_failure:
         # The guest has to reach a conclusion; it just must not be success.
         if done_marker in output:
             failures.append(f"HOST_RESULT: unexpected {done_marker}")
@@ -444,6 +465,10 @@ def main():
                         help="program lines that --stdout-exact leaves out (repeatable)")
     parser.add_argument("--stdout-unindex", action="store_true",
                         help="drop probe order lines and message indices before --stdout-exact")
+    parser.add_argument("--stdout-until", metavar="TEXT",
+                        help="end the run once a program line holds TEXT, and hold "
+                             "--stdout-exact only to the lines before it; the guest's "
+                             "own end is not looked for")
     parser.add_argument("--stdout-mask", action="append", default=[], nargs=2,
                         metavar=("REGEX", "TEXT"),
                         help="what REGEX matches in a program line becomes TEXT before "
@@ -489,7 +514,8 @@ def main():
     command = build_command(args)
     try:
         output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
-                                                args.qmp_socket, input_batches, args.input_ready)
+                                                args.qmp_socket, input_batches, args.input_ready,
+                                                args.stdout_until)
     finally:
         if socket_dir:
             for name in os.listdir(socket_dir):
@@ -512,12 +538,13 @@ def main():
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(output, encoding="utf-8")
 
-    failures += evaluate(output, timed_out, args.expect, args.reject,
-                         args.expect_failure, args.done_marker)
+    failures += evaluate(output, timed_out, args.expect, args.reject, args.expect_failure,
+                         None if args.stdout_until else args.done_marker)
 
     if args.stdout_exact:
         failures += check_stdout(output, args.stdout_exact, args.stdout_skip,
-                                 unindex=args.stdout_unindex, masks=args.stdout_mask)
+                                 unindex=args.stdout_unindex, masks=args.stdout_mask,
+                                 until=args.stdout_until)
 
     if input_batches is not None and args.input_ready not in output:
         failures.append(f"missing {args.input_ready}")

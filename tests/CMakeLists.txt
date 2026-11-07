@@ -6557,6 +6557,25 @@ if(FOREVER95_GUI)
         SKIP ${q48cca_skip}
         TIMEOUT 60)
 
+    # GALLERY, the common controls' gallery, with Windows 95's own COMCTL32 as
+    # for Q48CCA: its start, the progress page and the sliders page, held line
+    # for line up to its List page, whose list view and later pages are
+    # controls still to come. Replaced: a screenshot's file, which needs a
+    # file system. Masked: the screenshots' checksums, which shots.gallery
+    # holds in the assets tree, and the point LVN_INSERTITEM leaves as the
+    # stack had it.
+    forever95_add_w95t_test(GALLERY
+        "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        UNTIL_LINE "GALLERY|list|00|"
+        REPLACE "|file=1|" "|file=0|"
+        MASK "(\\|shotw?\\|f=G0[12]\\|.*crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|lv2\\|pt=)-?[0-9]+,-?[0-9]+" "\\1*"
+        SKIP "\\|env2?\\|"
+        TIMEOUT 60)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
@@ -9312,6 +9331,16 @@ add_test(NAME tools.local_binary
 set_tests_properties(tools.local_binary PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "local_binary: PASS")
+
+# The harness's prefix mode (--stdout-until), held without QEMU on a guest of
+# my own: the run ends at the first whole line holding the text, and the
+# program's lines are held only up to it.
+add_test(NAME tools.run_qemu_test
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_run_qemu_test.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_CURRENT_BINARY_DIR}/run_qemu_test")
+set_tests_properties(tools.run_qemu_test PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "run_qemu_test: PASS")
 
 # The screenshot comparison behind the local shots.* tests, held without QEMU
 # and without Windows 95's pictures: BMPs and frames of my own.
