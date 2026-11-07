@@ -23,6 +23,7 @@
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define Q18RES_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/../../BIN/Q18RES.EXE"
 #define CALC_PATH STRINGIFY(FOREVER95_LOCAL_DIR) "/CALC.EXE"
+#define COMCTL32_PATH STRINGIFY(FOREVER95_LOCAL_DIR) "/sys/COMCTL32.DLL"
 
 typedef struct
 {
@@ -43,7 +44,8 @@ static bool image_read(void *context, uint32_t rva, void *out, uint32_t size)
     return true;
 }
 
-static bool load_image(const char *path, Image *image, PeResourceSource *source)
+static bool load_image(const char *path, pe_image_kind_t kind, Image *image,
+                       PeResourceSource *source)
 {
     FILE *file = fopen(path, "rb");
 
@@ -58,7 +60,7 @@ static bool load_image(const char *path, Image *image, PeResourceSource *source)
 
     PeHeaders headers;
 
-    if (pe_validate(raw, (uint32_t) size, PeImageWindowsExecutable, &headers) != PeOk) {
+    if (pe_validate(raw, (uint32_t) size, kind, &headers) != PeOk) {
         return false;
     }
 
@@ -137,7 +139,8 @@ static void test_q18res(void)
     static Image image;
     PeResourceSource source;
 
-    host_expect("Q18RES.EXE loads", load_image(Q18RES_PATH, &image, &source));
+    host_expect("Q18RES.EXE loads",
+                load_image(Q18RES_PATH, PeImageWindowsExecutable, &image, &source));
     if (image.bytes == NULL) {
         return;
     }
@@ -194,7 +197,7 @@ static void test_calc(void)
     PeResourceSource source;
 
     /* The Calculator is a local copy only; without it there is nothing to hold. */
-    if (!load_image(CALC_PATH, &image, &source)) {
+    if (!load_image(CALC_PATH, PeImageWindowsExecutable, &image, &source)) {
         return;
     }
 
@@ -303,9 +306,130 @@ static void test_broken(void)
     host_expect("data that wraps around", broken_find("AB") == PeResourceBroken);
 }
 
+/*
+ * Windows 95's COMCTL32, a local copy only, has its resources in 24
+ * languages, Arabic first: its hot key's "None" is the US English string.
+ */
+static void test_comctl32(void)
+{
+    static Image image;
+    PeResourceSource source;
+
+    if (!load_image(COMCTL32_PATH, PeImageLibrary, &image, &source)) {
+        return;
+    }
+
+    expect_string(&source, 1026, "None");
+}
+
+/*
+ * One type with one resource in the languages given, laid out by hand: root
+ * at 0, the type's directory at 0x18, the languages' at 0x30, their data
+ * entries from 0x80, each sized by its language plus one so that the one
+ * found says which it is, and a named language's string at 0xF0, its data
+ * entry at 0xC0.
+ */
+static uint8_t languages[0x100];
+
+static void languages_put32(uint32_t offset, uint32_t value)
+{
+    memcpy(languages + offset, &value, sizeof(value));
+}
+
+static void languages_put16(uint32_t offset, uint16_t value)
+{
+    memcpy(languages + offset, &value, sizeof(value));
+}
+
+static void build_languages(bool with_named, const uint16_t *ids, uint32_t count)
+{
+    uint32_t entry = 0x30 + 16;
+
+    memset(languages, 0, sizeof(languages));
+    languages_put16(0x00 + 14, 1);
+    languages_put32(0x10, 10);
+    languages_put32(0x14, 0x80000000U | 0x18);
+    languages_put16(0x18 + 14, 1);
+    languages_put32(0x28, 1);
+    languages_put32(0x2C, 0x80000000U | 0x30);
+    languages_put16(0x30 + 12, with_named ? 1 : 0);
+    languages_put16(0x30 + 14, (uint16_t) count);
+    if (with_named) {
+        languages_put32(entry, 0x80000000U | 0xF0);
+        languages_put32(entry + 4, 0xC0);
+        languages_put32(0xC0, 0x1000);
+        languages_put32(0xC4, 0xFFFF);
+        languages_put16(0xF0, 1);
+        languages_put16(0xF2, 'X');
+        entry += 8;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        languages_put32(entry + 8 * i, ids[i]);
+        languages_put32(entry + 8 * i + 4, 0x80 + 16 * i);
+        languages_put32(0x80 + 16 * i, 0x1000);
+        languages_put32(0x80 + 16 * i + 4, ids[i] + 1U);
+    }
+}
+
+static bool languages_read(void *context, uint32_t rva, void *out, uint32_t size)
+{
+    (void) context;
+
+    if (rva > sizeof(languages) || size > sizeof(languages) - rva) {
+        return false;
+    }
+
+    memcpy(out, languages + rva, size);
+
+    return true;
+}
+
+/* The language of the entry found, or 0xFFFFFFFF when none is. */
+static uint32_t language_found(bool with_named, const uint16_t *ids, uint32_t count)
+{
+    PeResourceSource source = {languages_read, NULL, 0, sizeof(languages)};
+    PeResourceName type = pe_resource_id(10);
+    PeResourceName name = pe_resource_id(1);
+    PeResourceData data;
+
+    build_languages(with_named, ids, count);
+
+    return pe_resource_find(&source, &type, &name, &data) == PeResourceFound ? data.size - 1
+                                                                             : 0xFFFFFFFFU;
+}
+
+/*
+ * Windows 95's order for a request of no language: neutral, the user's
+ * default, the system's default, US English, English, then the first
+ * numbered language; a language named by a string is never taken.
+ */
+static void test_languages(void)
+{
+    static const uint16_t arabic_us[] = {0x401, 0x409};
+    static const uint16_t us_default[] = {0x409, 0x800};
+    static const uint16_t english_user[] = {0x009, 0x400};
+    static const uint16_t english_us[] = {0x009, 0x409};
+    static const uint16_t french_british[] = {0x40C, 0x809};
+    static const uint16_t neutral_us[] = {0x000, 0x409};
+    static const uint16_t french[] = {0x40C};
+
+    host_expect_u32("US English over Arabic", language_found(false, arabic_us, 2), 0x409);
+    host_expect_u32("the system default over US English", language_found(false, us_default, 2),
+                    0x800);
+    host_expect_u32("the user default over English", language_found(false, english_user, 2), 0x400);
+    host_expect_u32("US English over English", language_found(false, english_us, 2), 0x409);
+    host_expect_u32("none wanted, the first", language_found(false, french_british, 2), 0x40C);
+    host_expect_u32("neutral first", language_found(false, neutral_us, 2), 0x000);
+    host_expect_u32("a named language is passed over", language_found(true, french, 1), 0x40C);
+    host_expect_u32("a named language alone is no language", language_found(true, french, 0),
+                    0xFFFFFFFFU);
+}
+
 void test_pe_resource(void)
 {
     test_q18res();
     test_calc();
+    test_comctl32();
     test_broken();
+    test_languages();
 }

@@ -3259,6 +3259,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: resdata_missing PASS"
             "CHECK: resdata_nulls PASS"
             "CHECK: resdata_stack_balance PASS"
+            "CHECK: resdata_languages PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -493,6 +493,7 @@
 #define APP_RESDATA_MISSING 0x0002
 #define APP_RESDATA_NULLS 0x0004
 #define APP_RESDATA_STACK_BALANCE 0x0008
+#define APP_RESDATA_LANGUAGES 0x0010
 
 /* k32.muldiv, one bit per check the MulDiv program makes (G1). */
 #define APP_MULDIV_ROUNDED 0x0001

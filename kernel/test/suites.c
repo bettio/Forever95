@@ -3742,6 +3742,7 @@ static void run_resdata_checks(const SuiteContext *context)
         {"resdata_missing", APP_RESDATA_MISSING},
         {"resdata_nulls", APP_RESDATA_NULLS},
         {"resdata_stack_balance", APP_RESDATA_STACK_BALANCE},
+        {"resdata_languages", APP_RESDATA_LANGUAGES},
     };
 
     run_self_checking_application(context, resdata_checks,

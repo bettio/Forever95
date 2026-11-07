@@ -10,8 +10,9 @@
  * The resource data program: Q53GAME's four resources, numbered, named, of a
  * type of their own and of a numbered type, found, loaded, locked, sized and
  * freed, then ones that are not there, a NULL module, and NULL handles, held
- * to Windows 95's answers. It reports what it found in its exit status
- * (ADR-029).
+ * to Windows 95's answers, and a resource in several languages, of which the
+ * one Windows 95's order takes is found. It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -93,6 +94,13 @@ void mainCRTStartup(void)
         found_right(module, "#7", "GAMEDAT", "W95T-GAM") &&
         found_right(module, "#301", "#400", "W95T-400")) {
         checks |= APP_RESDATA_FOUND;
+    }
+
+    /* A resource in several languages: the one Windows 95's order takes. */
+    if (found_right(module, (const char *) 320, RT_RCDATA, "LANG-409") &&
+        found_right(module, (const char *) 321, RT_RCDATA, "LANG-800") &&
+        found_right(module, (const char *) 322, RT_RCDATA, "LANG-40C")) {
+        checks |= APP_RESDATA_LANGUAGES;
     }
 
     /* Q53GAME missing and null_mod. */

@@ -90,7 +90,12 @@ PeResourceName pe_resource_id(uint16_t id);
 PeResourceName pe_resource_named(const char *name);
 
 /**
- * @brief Find a resource's data by type and name, in its first language
+ * @brief Find a resource's data by type and name, in the language Windows 95 takes
+ *
+ * Of a resource's languages, the neutral one comes first, then the user's and
+ * the system's defaults, US English and English, and failing those the first
+ * numbered language, as Windows 95's FindResourceA takes them for a request of
+ * no language on a US English system (PROVISIONAL).
  *
  * Every directory, entry and name is read through the source and checked
  * against the resource directory's bounds before it is used; the tree has

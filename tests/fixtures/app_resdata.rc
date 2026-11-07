@@ -3,3 +3,19 @@
 Q53NAMED 10 { "W95T-NAM" }
 7 GAMEDAT { "W95T-GAM" }
 301 400 { "W95T-400" }
+
+// One resource in several languages, of which a request for none takes
+// Windows 95's choice: US English over Arabic, the system default over
+// Arabic, and the first of two it does not want.
+LANGUAGE 0x01, 0x01
+320 10 { "LANG-401" }
+LANGUAGE 0x09, 0x01
+320 10 { "LANG-409" }
+LANGUAGE 0x01, 0x01
+321 10 { "LANG-401" }
+LANGUAGE 0x00, 0x02
+321 10 { "LANG-800" }
+LANGUAGE 0x0C, 0x01
+322 10 { "LANG-40C" }
+LANGUAGE 0x09, 0x02
+322 10 { "LANG-809" }

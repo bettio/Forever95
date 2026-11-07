@@ -131,23 +131,93 @@ static pe_resource_lookup_t find_entry(const PeResourceSource *source, uint32_t 
     return PeResourceMissing;
 }
 
-/* The first entry of a language directory, whatever the language. */
-static pe_resource_lookup_t first_entry(const PeResourceSource *source, uint32_t offset,
-                                        uint32_t *target)
-{
-    uint16_t named;
-    uint16_t numbered;
+#define LANGUAGE_TARGET_OFFSET 4U
+#define LANGUAGE_FALLBACK_COUNT 5U
+#define LAST_OFFSET 0xFFFFFFFFU
 
-    if (!read_u16(source, offset + DIRECTORY_NAMED_OFFSET, &named) ||
-        !read_u16(source, offset + DIRECTORY_ID_OFFSET, &numbered)) {
+/* Lower ranks are preferred; the fallback languages take the ranks before these. */
+enum
+{
+    RankFirstEntry = LANGUAGE_FALLBACK_COUNT,
+    RankNone
+};
+
+/*
+ * The languages a request for no language in particular takes, in turn: the
+ * neutral one, the user's default, the system's default, US English, English.
+ * PROVISIONAL, and more so for a locale other than US English.
+ */
+static const uint16_t fallback_languages[LANGUAGE_FALLBACK_COUNT] = {0x000U, 0x400U, 0x800U, 0x409U,
+                                                                     0x009U};
+
+static uint32_t language_rank(uint32_t number, bool is_first)
+{
+    for (uint32_t i = 0U; i < LANGUAGE_FALLBACK_COUNT; i++) {
+        if (number == fallback_languages[i]) {
+            return i;
+        }
+    }
+
+    return is_first ? RankFirstEntry : RankNone;
+}
+
+static pe_resource_lookup_t language_entry(const PeResourceSource *source, uint32_t offset,
+                                           uint32_t *target)
+{
+    /* A damaged offset must not wrap around and read from the start of the source. */
+    if (offset > LAST_OFFSET - DIRECTORY_SIZE) {
         return PeResourceBroken;
     }
-    if (named + numbered == 0) {
+
+    uint16_t numbered_count;
+
+    if (!read_u16(source, offset + DIRECTORY_ID_OFFSET, &numbered_count)) {
+        return PeResourceBroken;
+    }
+    if (numbered_count == 0U) {
         return PeResourceMissing;
     }
 
-    return read_u32(source, offset + DIRECTORY_SIZE + 4, target) ? PeResourceFound
-                                                                 : PeResourceBroken;
+    uint16_t named_count;
+
+    if (!read_u16(source, offset + DIRECTORY_NAMED_OFFSET, &named_count)) {
+        return PeResourceBroken;
+    }
+
+    uint32_t best_rank = RankNone;
+    uint32_t best_entry = 0U;
+
+    /* Only the first fallback ends the search early, as any other could still be outranked. */
+    for (uint32_t i = 0U; i < numbered_count && best_rank != 0U; i++) {
+        uint32_t distance = DIRECTORY_SIZE + ((uint32_t) named_count + i) * ENTRY_SIZE;
+
+        if (distance + ENTRY_SIZE > LAST_OFFSET - offset) {
+            return PeResourceBroken;
+        }
+
+        uint32_t entry = offset + distance;
+        uint32_t number;
+
+        if (!read_u32(source, entry, &number)) {
+            return PeResourceBroken;
+        }
+
+        uint32_t rank = language_rank(number, i == 0U);
+
+        if (rank < best_rank) {
+            best_rank = rank;
+            best_entry = entry;
+        }
+    }
+
+    if (best_rank == RankNone) {
+        return PeResourceMissing;
+    }
+    if (!read_u32(source, best_entry + LANGUAGE_TARGET_OFFSET, target)) {
+        return PeResourceBroken;
+    }
+
+    return PeResourceFound;
 }
 
 PeResourceName pe_resource_id(uint16_t id)
@@ -218,7 +288,7 @@ pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeRe
         return PeResourceBroken;
     }
 
-    found = first_entry(source, target & ~SUBDIRECTORY_FLAG, &target);
+    found = language_entry(source, target & ~SUBDIRECTORY_FLAG, &target);
     if (found != PeResourceFound) {
         return found;
     }
