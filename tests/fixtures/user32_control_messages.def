@@ -7,3 +7,6 @@ DefWindowProcA@16
 SendMessageA@16
 GetWindowLongA@8
 SetWindowLongA@12
+SetPropA@12
+GetPropA@8
+RemovePropA@8

@@ -15,6 +15,7 @@
 #include "user32.h"
 
 #include "abi.h"
+#include "atoms.h"
 #include "codepage.h"
 #include "gui_region.h"
 #include "libk.h"
@@ -643,37 +644,64 @@ DWORD WINAPI u32_SetClassLongA(DWORD hWnd, LONG nIndex, LONG dwNewLong)
     return old;
 }
 
-/* A property's name: a string, or an integer atom in a pointer's low sixteen bits. */
-static bool read_key(const char *lpString, char *name, uint32_t name_size, GuiPropKey *key)
+/*
+ * A property's name is a global atom, as Win32 documents it: a string is
+ * looked up in the machine's global atom table, an integer atom is itself,
+ * and setting a property by a string adds the string there, the property
+ * holding that reference until it is taken off or its window goes
+ * (PROVISIONAL: those counts are NT's, unmeasured on Windows 95). So a
+ * property set by its name is found by its atom, as COMCTL32 finds the
+ * subclass property it set by name (Q48CCA, updown). False for a name that
+ * cannot be read or is empty (Q29BASE props), and for one that names no
+ * atom when only looking; *held_out says whether a reference was taken.
+ */
+static bool property_atom(const char *lpString, bool adding, uint16_t *atom_out, bool *held_out)
 {
     uint32_t value = (uint32_t) (uintptr_t) lpString;
+    char name[ATOM_NAME_SIZE];
 
+    *held_out = false;
     if ((value & 0xFFFF0000U) == 0) {
-        key->name = NULL;
-        key->atom = (uint16_t) value;
-        return true;
+        *atom_out = (uint16_t) value;
+        return *atom_out != 0;
     }
-    key->name = name;
-    key->atom = 0;
+    if (process_user_string(name, sizeof(name), lpString) != UserAccessOk || name[0] == '\0') {
+        return false;
+    }
+    if (atoms_integer(name, atom_out)) {
+        return *atom_out != 0;
+    }
+    if (adding) {
+        *atom_out = atoms_add(atoms_machine(), ATOMS_GLOBAL, name);
+        *held_out = *atom_out != 0;
+    } else {
+        *atom_out = atoms_find(atoms_machine(), ATOMS_GLOBAL, name);
+    }
 
-    return process_user_string(name, name_size, lpString) == UserAccessOk;
+    return *atom_out != 0;
+}
+
+void user32_release_property_atom(uint16_t atom)
+{
+    atoms_delete(atoms_machine(), ATOMS_GLOBAL, atom);
 }
 
 BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData)
 {
     GuiCall call;
-    char name[GUI_PROP_NAME_SIZE];
-    GuiPropKey key;
+    uint16_t atom = 0;
+    bool held = false;
+    bool spare = false;
     BOOL set = FALSE;
-
-    if (!read_key(lpString, name, sizeof(name), &key)) {
-        return FALSE;
-    }
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
-    if (user32_window(hWnd) != NULL) {
-        set = gui_prop_set(&user32_desktop()->props, hWnd, key, hData) ? TRUE : FALSE;
+    if (user32_window(hWnd) != NULL && property_atom(lpString, true, &atom, &held)) {
+        set =
+            gui_prop_set(&user32_desktop()->props, hWnd, atom, hData, held, &spare) ? TRUE : FALSE;
+        if (held && (set == FALSE || spare)) {
+            user32_release_property_atom(atom);
+        }
     }
 
     gui_gateway_leave(&call);
@@ -684,17 +712,14 @@ BOOL WINAPI u32_SetPropA(DWORD hWnd, const char *lpString, DWORD hData)
 DWORD WINAPI u32_GetPropA(DWORD hWnd, const char *lpString)
 {
     GuiCall call;
-    char name[GUI_PROP_NAME_SIZE];
-    GuiPropKey key;
+    uint16_t atom = 0;
+    bool held = false;
     uint32_t value = 0;
-
-    if (!read_key(lpString, name, sizeof(name), &key)) {
-        return 0;
-    }
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
-    if (user32_window(hWnd) == NULL || !gui_prop_get(&user32_desktop()->props, hWnd, key, &value)) {
+    if (user32_window(hWnd) == NULL || !property_atom(lpString, false, &atom, &held) ||
+        !gui_prop_get(&user32_desktop()->props, hWnd, atom, &value)) {
         value = 0;
     }
 
@@ -706,19 +731,18 @@ DWORD WINAPI u32_GetPropA(DWORD hWnd, const char *lpString)
 DWORD WINAPI u32_RemovePropA(DWORD hWnd, const char *lpString)
 {
     GuiCall call;
-    char name[GUI_PROP_NAME_SIZE];
-    GuiPropKey key;
+    uint16_t atom = 0;
+    bool held = false;
+    bool was_held = false;
     uint32_t value = 0;
-
-    if (!read_key(lpString, name, sizeof(name), &key)) {
-        return 0;
-    }
 
     gui_gateway_enter(&call, GuiOpWindowLong);
 
-    if (user32_window(hWnd) == NULL ||
-        !gui_prop_remove(&user32_desktop()->props, hWnd, key, &value)) {
+    if (user32_window(hWnd) == NULL || !property_atom(lpString, false, &atom, &held) ||
+        !gui_prop_remove(&user32_desktop()->props, hWnd, atom, &value, &was_held)) {
         value = 0;
+    } else if (was_held) {
+        user32_release_property_atom(atom);
     }
 
     gui_gateway_leave(&call);

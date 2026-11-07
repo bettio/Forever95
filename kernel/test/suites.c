@@ -6771,6 +6771,8 @@ static const StatusCheck gui_control_messages_checks[] = {
     {"gui_ctlmsg_style_window", APP_GUI_CTLMSG_STYLE_WINDOW},
     {"gui_ctlmsg_style_rewritten", APP_GUI_CTLMSG_STYLE_REWRITTEN},
     {"gui_ctlmsg_other_longs", APP_GUI_CTLMSG_OTHER_LONGS},
+    {"gui_ctlmsg_prop_atoms", APP_GUI_CTLMSG_PROP_ATOMS},
+    {"gui_ctlmsg_prop_references", APP_GUI_CTLMSG_PROP_REFERENCES},
     {"gui_ctlmsg_stack_balance", APP_GUI_CTLMSG_STACK_BALANCE},
 };
 

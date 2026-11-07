@@ -1322,7 +1322,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd)
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     user32_caret_forget(hwnd);
-    gui_props_release_window(&state->props, hwnd);
+    gui_props_release_window(&state->props, hwnd, user32_release_property_atom);
 
     GuiWindow *gone = user32_window(hwnd);
 
@@ -1635,7 +1635,7 @@ static void abandon(const GuiCall *call, uint32_t hwnd, bool created)
     user32_listbox_forget(hwnd);
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
-    gui_props_release_window(&user32_desktop()->props, hwnd);
+    gui_props_release_window(&user32_desktop()->props, hwnd, user32_release_property_atom);
 
     GuiWindow *gone = user32_window(hwnd);
 
@@ -2073,7 +2073,7 @@ void user32_release_process(uint32_t pid)
             exposed[exposed_count++] = window->window;
         }
         if (window->owner_pid == pid) {
-            gui_props_release_window(&state->props, window->hwnd);
+            gui_props_release_window(&state->props, window->hwnd, user32_release_property_atom);
         }
     }
 

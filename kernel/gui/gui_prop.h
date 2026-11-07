@@ -16,23 +16,24 @@ extern "C" {
 
 /*
  * Window properties (SetPropA, GetPropA, RemovePropA): a value a program
- * hangs on a window under a name, or under an integer atom. One table for
- * the machine, each entry naming its window, and every entry of a window
- * goes with it. Names are matched without case, as Windows 95 keeps them
- * as atoms. A string name and an integer atom never match each other here:
- * nothing gives a program the atom of a name (no GlobalAddAtomA yet).
- * Pure, so the host tests it.
+ * hangs on a window under an atom. A name is a global atom, as Win32 has it,
+ * which the caller looks up or adds before it comes here, so a property set
+ * by its name is found by its atom and the other way round, and names match
+ * as atoms do, without case (COMCTL32 sets its subclass property by name and
+ * reads it by atom). One table for the machine, each entry naming its
+ * window, and every entry of a window goes with it. An entry made under a
+ * name holds the reference the caller took on its atom, and says so when it
+ * goes, for the caller to give back. Pure, so the host tests it.
  */
 
 #define GUI_PROP_CAPACITY 128U
-#define GUI_PROP_NAME_SIZE 64U
 
 typedef struct GuiProp
 {
     uint32_t hwnd;
-    /* An integer atom, or 0 when the name is a string. */
     uint16_t atom;
-    char name[GUI_PROP_NAME_SIZE];
+    /* The entry holds a reference on its atom, taken when it was set by name. */
+    bool held;
     uint32_t value;
 } GuiProp;
 
@@ -41,37 +42,39 @@ typedef struct GuiProps
     GuiProp entries[GUI_PROP_CAPACITY];
 } GuiProps;
 
-/* A property's name: a string, or with @p name NULL the integer atom. */
-typedef struct GuiPropKey
-{
-    const char *name;
-    uint16_t atom;
-} GuiPropKey;
-
 void gui_props_init(GuiProps *props);
 
 /**
- * @brief Hang @p value on @p hwnd under @p key, replacing what was there
+ * @brief Hang @p value on @p hwnd under @p atom, replacing what was there
  *
- * @return false for an empty name (Q29BASE props), a name too long to keep,
- * atom 0, or a full table
+ * @param held The caller took a reference on @p atom for this entry
+ * @param[out] spare_out True when the entry held a reference already, so the
+ * caller's is not kept and is its to give back
+ * @return false for atom 0 or a full table; then nothing is kept either
  */
-bool gui_prop_set(GuiProps *props, uint32_t hwnd, GuiPropKey key, uint32_t value);
+bool gui_prop_set(GuiProps *props, uint32_t hwnd, uint16_t atom, uint32_t value, bool held,
+                  bool *spare_out);
 
 /**
- * @brief The value under @p key, if @p hwnd has one
+ * @brief The value under @p atom, if @p hwnd has one
  */
-bool gui_prop_get(const GuiProps *props, uint32_t hwnd, GuiPropKey key, uint32_t *value_out);
+bool gui_prop_get(const GuiProps *props, uint32_t hwnd, uint16_t atom, uint32_t *value_out);
 
 /**
- * @brief Take the value under @p key off @p hwnd
+ * @brief Take the value under @p atom off @p hwnd
+ *
+ * @param[out] held_out Whether the entry held a reference on the atom, now the caller's to give
+ * back
  */
-bool gui_prop_remove(GuiProps *props, uint32_t hwnd, GuiPropKey key, uint32_t *value_out);
+bool gui_prop_remove(GuiProps *props, uint32_t hwnd, uint16_t atom, uint32_t *value_out,
+                     bool *held_out);
 
 /**
  * @brief Forget every property of a window that is gone
+ *
+ * @param release Called with each atom an entry held a reference on
  */
-void gui_props_release_window(GuiProps *props, uint32_t hwnd);
+void gui_props_release_window(GuiProps *props, uint32_t hwnd, void (*release)(uint16_t atom));
 
 /**
  * @brief How many properties are held, for the leak checks

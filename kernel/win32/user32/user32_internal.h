@@ -1009,6 +1009,11 @@ bool user32_is_message_box(uint32_t hwnd);
 uint32_t user32_window_extra(const GuiWindow *window, uint32_t offset);
 
 /**
+ * @brief Give back the reference a property set by name held on its global atom
+ */
+void user32_release_property_atom(uint16_t atom);
+
+/**
  * @brief Set four of a window's extra bytes, if the class's cbWndExtra holds them
  */
 void user32_set_window_extra(GuiWindow *window, uint32_t offset, uint32_t value);

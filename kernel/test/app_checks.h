@@ -1044,6 +1044,8 @@
 #define APP_GUI_CTLMSG_STYLE_WINDOW 0x0010
 #define APP_GUI_CTLMSG_STYLE_REWRITTEN 0x0020
 #define APP_GUI_CTLMSG_OTHER_LONGS 0x0040
+#define APP_GUI_CTLMSG_PROP_ATOMS 0x0080
+#define APP_GUI_CTLMSG_PROP_REFERENCES 0x0100
 
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001

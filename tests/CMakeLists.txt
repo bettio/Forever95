@@ -8820,6 +8820,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_ctlmsg_style_window PASS"
             "CHECK: gui_ctlmsg_style_rewritten PASS"
             "CHECK: gui_ctlmsg_other_longs PASS"
+            "CHECK: gui_ctlmsg_prop_atoms PASS"
+            "CHECK: gui_ctlmsg_prop_references PASS"
             "CHECK: gui_ctlmsg_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

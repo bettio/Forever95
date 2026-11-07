@@ -11,7 +11,9 @@
  * Q48CCA saw Windows 95 answer it: a control asks its parent at creation
  * which form its notices take, and DefWindowProcA says ANSI; a control that
  * changes its own style, as the progress bar does in its WM_CREATE, is told
- * before and after. It reports what it found in its exit status (ADR-029).
+ * before and after; and a property set by its name is found by the name's
+ * global atom, as COMCTL32's subclassing reads the one it set. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -59,6 +61,14 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) int __stdcall SetPropA(void *hWnd, const char *lpString, void *hData);
+__declspec(dllimport) void *__stdcall GetPropA(void *hWnd, const char *lpString);
+__declspec(dllimport) void *__stdcall RemovePropA(void *hWnd, const char *lpString);
+__declspec(dllimport) unsigned short __stdcall GlobalAddAtomA(const char *lpString);
+__declspec(dllimport) unsigned short __stdcall GlobalFindAtomA(const char *lpString);
+__declspec(dllimport) unsigned short __stdcall GlobalDeleteAtom(unsigned short nAtom);
+
+#define MAKEINTATOM(atom) ((const char *) (unsigned long) (unsigned short) (atom))
 __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
 
 #define WM_CREATE 0x0001U
@@ -268,6 +278,58 @@ static unsigned long check_other_longs(void *style_window)
                : 0;
 }
 
+/*
+ * Set by name, found by the name's global atom, which the setting made; set
+ * by a global atom, found by its name, in any case.
+ */
+static unsigned long check_property_atoms(void *window)
+{
+    unsigned short made;
+    unsigned short own = GlobalAddAtomA("F95Other");
+    void *by_atom;
+    void *by_name;
+
+    CALL(SetPropA(window, "F95SubclassInfo", (void *) 0x1234));
+    made = GlobalFindAtomA("F95SubclassInfo");
+    CALL(by_atom = GetPropA(window, MAKEINTATOM(made)));
+    CALL(SetPropA(window, MAKEINTATOM(own), (void *) 0x5678));
+    CALL(by_name = GetPropA(window, "f95OTHER"));
+
+    return made >= 0xC000 && by_atom == (void *) 0x1234 && own >= 0xC000 &&
+                   by_name == (void *) 0x5678
+               ? APP_GUI_CTLMSG_PROP_ATOMS
+               : 0;
+}
+
+/*
+ * The reference a name's property holds goes with it, taken off or with its
+ * window, while a program's own reference stays (PROVISIONAL: NT's counts).
+ */
+static unsigned long check_property_references(void *window, void *doomed)
+{
+    unsigned short own = GlobalFindAtomA("F95Other");
+    void *taken;
+
+    CALL(taken = RemovePropA(window, MAKEINTATOM(GlobalFindAtomA("F95SubclassInfo"))));
+    unsigned short after_remove = GlobalFindAtomA("F95SubclassInfo");
+
+    CALL(RemovePropA(window, "F95Other"));
+    unsigned short own_kept = GlobalFindAtomA("F95Other");
+
+    GlobalDeleteAtom(own);
+
+    CALL(SetPropA(doomed, "F95Doomed", (void *) 1));
+    unsigned short doomed_atom = GlobalFindAtomA("F95Doomed");
+
+    DestroyWindow(doomed);
+
+    return taken == (void *) 0x1234 && after_remove == 0 && own_kept == own &&
+                   GlobalFindAtomA("F95Other") == 0 && doomed_atom != 0 &&
+                   GlobalFindAtomA("F95Doomed") == 0
+               ? APP_GUI_CTLMSG_PROP_REFERENCES
+               : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -297,6 +359,8 @@ void mainCRTStartup(void)
         checks |= check_style_window(style_window);
         checks |= check_style_rewritten(style_window);
         checks |= check_other_longs(style_window);
+        checks |= check_property_atoms(style_window);
+        checks |= check_property_references(style_window, child);
     }
     if (stack_balanced) {
         checks |= APP_GUI_CTLMSG_STACK_BALANCE;
