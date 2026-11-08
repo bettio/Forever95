@@ -274,7 +274,11 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
 
     process_set_program_made(child);
     process_set_error_mode_of(child, request->error_mode);
-    process_queue(child);
+    if (request->suspended) {
+        process_queue_held(child);
+    } else {
+        process_queue(child);
+    }
     *child_out = child;
 
     return ProcessSpawnOk;

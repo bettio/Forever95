@@ -528,6 +528,11 @@ thread_error_t process_create_primary_thread(Win32Process *process);
 thread_error_t process_create_child_thread(Win32Process *process);
 
 /**
+ * @brief Start a child whose thread is held until a ResumeThread
+ */
+void process_queue_held(Win32Process *process);
+
+/**
  * @brief The current process's handles
  */
 ProcessHandles *process_handles(void);

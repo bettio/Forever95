@@ -27,10 +27,10 @@
 
 /*
  * The new thread starts in the startup code, which calls the start routine
- * and hands what it returns to ExitThread's path (spec section 10.5). No
- * creation flag is honoured: CREATE_SUSPENDED would need a suspend count this
- * kernel does not have, and a program that asked for it would otherwise run
- * a thread it expected to be held (spec section 12.1, ADR-062).
+ * and hands what it returns to ExitThread's path (spec section 10.5).
+ * CREATE_SUSPENDED holds it until a ResumeThread, as a suspended child's
+ * thread is held (Q54PROC); any other flag is refused (spec section 12.1,
+ * ADR-062).
  *
  * Windows 95 refuses a NULL lpThreadId. Nothing measured that, so it is
  * accepted here, as later Windows versions do.
@@ -38,7 +38,7 @@
 DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
                               void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId)
 {
-    if (dwCreationFlags != 0 || dwStackSize > MAXIMUM_STACK_SIZE) {
+    if ((dwCreationFlags & ~CREATE_SUSPENDED) != 0 || dwStackSize > MAXIMUM_STACK_SIZE) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
@@ -87,7 +87,11 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
         process_copy_out(lpThreadId, &tid, sizeof(tid));
     }
 
-    scheduler_add(thread);
+    if ((dwCreationFlags & CREATE_SUSPENDED) != 0) {
+        thread->suspend_count = 1;
+    } else {
+        scheduler_add(thread);
+    }
 
     return handle;
 }

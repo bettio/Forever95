@@ -43,7 +43,8 @@ __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               void *lpOverlapped);
 
 #define STD_OUTPUT_HANDLE ((unsigned long) -11)
-#define CREATE_SUSPENDED 0x00000004UL
+/* No flag CreateThread knows: CREATE_SUSPENDED is the one it does (process.spawn holds it). */
+#define UNKNOWN_CREATION_FLAG 0x00000008UL
 #define STILL_ACTIVE 0x00000103UL
 #define WAIT_OBJECT_0 0x00000000UL
 #define WAIT_TIMEOUT 0x00000102UL
@@ -242,7 +243,7 @@ static unsigned long check_refusals(unsigned long bits)
         bits &= ~APP_THREADS_BAD_HANDLE;
     }
 
-    if (CreateThread(0, 0, cycle_worker, 0, CREATE_SUSPENDED, &tid) == 0 &&
+    if (CreateThread(0, 0, cycle_worker, 0, UNKNOWN_CREATION_FLAG, &tid) == 0 &&
         GetLastError() == ERROR_INVALID_PARAMETER && tid == 0) {
         bits |= APP_THREADS_FLAGS;
     }

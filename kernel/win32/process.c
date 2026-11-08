@@ -891,6 +891,19 @@ void process_queue(Win32Process *process)
     scheduler_add(thread);
 }
 
+/*
+ * A child made with CREATE_SUSPENDED: it is running as far as anyone asking
+ * can tell (Q54PROC held: 258, STILL_ACTIVE), but its thread waits for a
+ * ResumeThread before the scheduler sees it.
+ */
+void process_queue_held(Win32Process *process)
+{
+    Thread *thread = prepare_start(process);
+
+    set_state(process, ProcessSlotRunning);
+    thread->suspend_count = 1;
+}
+
 process_outcome_t process_resume(Win32Process *process)
 {
     Thread *thread = process->primary;

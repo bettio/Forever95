@@ -168,6 +168,8 @@ typedef struct Thread
      */
     bool reclaimable;
     uint32_t handle_refs;
+    /* How many ResumeThreads it waits for before it is queued: 1 when made held. */
+    uint32_t suspend_count;
 
     /* The threads waiting for it to end, woken by its return. */
     WaitQueue ended;

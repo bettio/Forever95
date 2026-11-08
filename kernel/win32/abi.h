@@ -197,6 +197,9 @@ typedef struct
 
 _Static_assert(sizeof(SECURITY_ATTRIBUTES) == 12, "the Win32 i386 structure is 12 bytes");
 
+/* CreateProcessA's and CreateThread's flag for a thread held until ResumeThread. */
+#define CREATE_SUSPENDED 0x00000004U
+
 /* What CreateProcessA hands back: the two handles, then the two ids. */
 typedef struct
 {

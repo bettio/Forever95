@@ -12,6 +12,7 @@
 #include "process.h"
 #include "process_env.h"
 #include "process_spawn.h"
+#include "scheduler.h"
 #include "thread.h"
 
 /*
@@ -356,8 +357,6 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     static SpawnArguments arguments;
     PROCESS_INFORMATION information;
 
-    (void) dwCreationFlags;
-
     if (lpApplicationName == NULL && lpCommandLine == NULL) {
         return refuse(ERROR_INVALID_PARAMETER);
     }
@@ -404,7 +403,8 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
                                    arguments.startup.lpTitle != NULL ? arguments.title : NULL,
                                    arguments.environment,
                                    arguments.environment_size,
-                                   bInheritHandles != FALSE ? process_handles() : NULL};
+                                   bInheritHandles != FALSE ? process_handles() : NULL,
+                                   (dwCreationFlags & CREATE_SUSPENDED) != 0};
     Win32Process *child;
     pe_error_t load_error = PeOk;
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
@@ -497,15 +497,30 @@ BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode)
 }
 
 /*
- * No thread is ever suspended here. Q54PROC resume_running: resuming one that
- * runs answers -1 and leaves the last error alone.
+ * A held thread's count goes down by one, and at 0 the thread is queued; the
+ * answer is the count before (Q54PROC held: 1). Resuming one that is not held
+ * answers -1 and leaves the last error alone (Q54PROC resume_running).
  */
 DWORD WINAPI k32_ResumeThread(DWORD hThread)
 {
-    if (hThread != K32_PSEUDO_THREAD &&
-        handle_table_find_thread(process_handles(), hThread) == NULL) {
+    Thread *thread = hThread == K32_PSEUDO_THREAD
+                         ? thread_current()
+                         : handle_table_find_thread(process_handles(), hThread);
+
+    if (thread == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
+        return 0xFFFFFFFFU;
+    }
+    if (thread->suspend_count == 0 || thread->state != ThreadNew) {
+        return 0xFFFFFFFFU;
     }
 
-    return 0xFFFFFFFFU;
+    DWORD previous = thread->suspend_count;
+
+    thread->suspend_count--;
+    if (thread->suspend_count == 0) {
+        scheduler_add(thread);
+    }
+
+    return previous;
 }

@@ -474,6 +474,7 @@
 #define APP_SPAWN_INHERIT 0x1000
 #define APP_SPAWN_DUPLICATE 0x2000
 #define APP_SPAWN_TERMINATE 0x4000
+#define APP_SPAWN_SUSPENDED 0x8000
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The

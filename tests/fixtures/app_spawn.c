@@ -24,7 +24,9 @@
  * file, here an event; and a handle copied into a running child and back
  * names the same event. A child another process ends ends with the code it
  * was given, and its thread with 0xFFFFFFFF, as Q54PROC's terminated child.
- * It reports what it found in its exit status (ADR-029).
+ * A child made with CREATE_SUSPENDED waits for ResumeThread, and so does a
+ * thread CreateThread holds. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -73,6 +75,12 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
+__declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                  unsigned long dwStackSize,
+                                                  unsigned long(__stdcall *lpStartAddress)(void *),
+                                                  void *lpParameter, unsigned long dwCreationFlags,
+                                                  unsigned long *lpThreadId);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) unsigned long __stdcall GetCurrentProcessId(void);
@@ -115,6 +123,7 @@ typedef struct
 #define STARTF_USEPOSITION 0x00000004
 #define SW_SHOWMINNOACTIVE 7
 #define DUPLICATE_CLOSE_SOURCE 0x00000001
+#define CREATE_SUSPENDED 0x00000004
 #define DUPLICATE_SAME_ACCESS 0x00000002
 #define STILL_ACTIVE 0x103
 #define WAIT_OBJECT_0 0
@@ -728,6 +737,59 @@ static int terminate_right(void)
     return right;
 }
 
+static volatile int held_thread_ran;
+
+static unsigned long __stdcall held_thread(void *parameter)
+{
+    (void) parameter;
+    held_thread_ran = 1;
+
+    return 0;
+}
+
+/* Q54PROC held and resume_running, and a thread CreateThread holds the same way. */
+static int suspended_right(void)
+{
+    static char line[] = "\"C:\\APP.EXE\" /child 1";
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    unsigned long code = 0;
+    unsigned long resumed;
+    unsigned long tid;
+    void *thread;
+    int right;
+
+    plain_startup(&startup);
+    if (!CreateProcessA("C:\\APP.EXE", line, 0, 0, 1, CREATE_SUSPENDED, 0, 0, &startup,
+                        &process)) {
+        return 0;
+    }
+    right = WaitForSingleObject(process.hProcess, 100) == WAIT_TIMEOUT &&
+            GetExitCodeProcess(process.hProcess, &code) && code == STILL_ACTIVE;
+    SetLastError(KEPT);
+    CALL(resumed = ResumeThread(process.hThread));
+    right = right && resumed == 1 && GetLastError() == KEPT &&
+            wait_code(&process) == (process.dwProcessId ^ process.dwThreadId);
+
+    if (!start(CHILD_SLEEP, &process)) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(resumed = ResumeThread(process.hThread));
+    right = right && resumed == 0xFFFFFFFFUL && GetLastError() == KEPT;
+    wait_code(&process);
+
+    CALL(thread = CreateThread(0, 0, held_thread, 0, CREATE_SUSPENDED, &tid));
+    Sleep(50);
+    right = right && thread != 0 && !held_thread_ran;
+    CALL(resumed = ResumeThread(thread));
+    right = right && resumed == 1 && WaitForSingleObject(thread, INFINITE) == WAIT_OBJECT_0 &&
+            held_thread_ran;
+    CloseHandle(thread);
+
+    return right;
+}
+
 /* Two children left behind: one that outlives this program, one blocked for good. */
 static int left_behind(void)
 {
@@ -825,6 +887,9 @@ void mainCRTStartup(void)
     }
     if (terminate_right()) {
         checks |= APP_SPAWN_TERMINATE;
+    }
+    if (suspended_right()) {
+        checks |= APP_SPAWN_SUSPENDED;
     }
     if (left_behind()) {
         checks |= APP_SPAWN_LEFT_BEHIND;

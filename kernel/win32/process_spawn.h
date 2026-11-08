@@ -98,6 +98,8 @@ typedef struct
     uint32_t environment_size;
     /* The parent's table, whose inheritable handles the child gets, or NULL. */
     const ProcessHandles *inherit_from;
+    /* CREATE_SUSPENDED: the child's thread waits for a ResumeThread. */
+    bool suspended;
 } ProcessChildRequest;
 
 /**
