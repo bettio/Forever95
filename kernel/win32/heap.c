@@ -211,14 +211,26 @@ static bool take(const Heap *heap, uint32_t block, uint32_t available, uint32_t 
     return write_header(heap, block, HEAP_TAG_USED, available);
 }
 
-/* Put a block of need bytes at the segment's top, if the reservation allows. */
+/*
+ * Put a block of need bytes at the segment's top, if the reservation allows.
+ * What the commit leaves after it becomes a free block, as Windows 95's heap
+ * keeps its unused space, so a program that writes past its last block writes
+ * over a header the next walk reads (Q17BAD case 12).
+ */
 static bool extend(const Heap *heap, HeapSegment *segment, uint32_t block, uint32_t need)
 {
     if (need > segment->limit - block || !commit_to(heap, segment, block + need) ||
         !write_header(heap, block, HEAP_TAG_USED, need)) {
         return false;
     }
-    segment->top = block + need;
+
+    uint32_t end = block + need;
+    uint32_t rest = segment->committed - end;
+
+    if (rest >= HEAP_MIN_BLOCK && write_header(heap, end, HEAP_TAG_FREE, rest)) {
+        end = segment->committed;
+    }
+    segment->top = end;
 
     return true;
 }
@@ -397,7 +409,11 @@ heap_error_t heap_free(Heap *heap, uint32_t address)
     if (!write_header(heap, block, HEAP_TAG_FREE, length)) {
         return HeapInvalidBlock;
     }
-    if (block + length == segment->top) {
+
+    /* Freed into the unused space after it, the block is the top again. */
+    uint32_t end;
+
+    if (merge_following(heap, segment, block + length, &end) == HeapOk && end == segment->top) {
         segment->top = block;
     }
 

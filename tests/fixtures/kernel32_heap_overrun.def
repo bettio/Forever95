@@ -1,0 +1,5 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetProcessHeap@0
+HeapAlloc@12
+ExitProcess@4

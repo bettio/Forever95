@@ -2695,6 +2695,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_HEAP_CORRUPT_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_heap_overrun
+        SOURCE app_heap_overrun.c
+        DEF kernel32_heap_overrun.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_HEAP_OVERRUN_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_global
         SOURCE app_global.c
         DEF kernel32_global.def
@@ -3531,6 +3538,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_runtime_test(
         NAME runtime.heap_corrupt
         APP "${FOREVER95_APP_HEAP_CORRUPT_FIXTURE}"
+        LABELS "runtime;win32;mm"
+        EXPECT
+            "APP: entered"
+            "RUN: exited"
+            "APP_EXIT: 4294967295"
+            "RUN: done"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The same case as Q17BAD makes it, on a fresh heap's only block: what it
+    # overruns is the header of the heap's unused space after it.
+    forever95_add_runtime_test(
+        NAME runtime.heap_overrun
+        APP "${FOREVER95_APP_HEAP_OVERRUN_FIXTURE}"
         LABELS "runtime;win32;mm"
         EXPECT
             "APP: entered"

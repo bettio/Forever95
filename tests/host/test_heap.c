@@ -389,6 +389,34 @@ static void test_corruption(void)
     host_expect_u32("nothing refused", window.refused, 0);
 }
 
+/*
+ * Q17BAD case 12: past a fresh heap's only block lies its unused space, as one
+ * free block, so an overrun of the block destroys a header the next
+ * allocation reads.
+ */
+static void test_tail(void)
+{
+    uint32_t base = reset(0x110000);
+    uint32_t a = alloc(32);
+    uint32_t end = a + 32;
+    uint32_t out;
+
+    host_expect_u32("the rest of the page is one free block", word_at(end),
+                    HEAP_TAG_FREE | (base + HEAP_PAGE_SIZE - end));
+    host_expect_u32("a block fits in it", alloc(16), end + HEAP_HEADER_SIZE);
+    host_expect_u32("and the rest is free again", word_at(end + 20),
+                    HEAP_TAG_FREE | (base + HEAP_PAGE_SIZE - end - 20));
+
+    reset(0x110000);
+    a = alloc(32);
+    for (uint32_t i = 0; i < 16; i++) {
+        put_word(a + 4 * i, 0x41414141U);
+    }
+    host_expect_u32("the next allocation sees the overrun", heap_alloc(&heap, 32, 0, &out),
+                    HeapCorrupt);
+    host_expect_u32("nothing refused", window.refused, 0);
+}
+
 /* A small deterministic generator, so a failure repeats. */
 static uint32_t lcg_state;
 
@@ -464,6 +492,7 @@ void test_heap(void)
     test_bounded();
     test_destroy();
     test_corruption();
+    test_tail();
     test_fuzz();
 }
 
