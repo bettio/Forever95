@@ -479,6 +479,8 @@
 /* app_spawn.c /control (T1): the calls the first sixteen bits have no room for. */
 #define APP_SPAWN_CONTROL_WINEXEC 0x0001
 #define APP_SPAWN_CONTROL_STACK_BALANCE 0x0002
+#define APP_SPAWN_CONTROL_OPEN 0x0004
+#define APP_SPAWN_CONTROL_POOL 0x0008
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The

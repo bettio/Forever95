@@ -25,8 +25,10 @@
  * names the same event. A child another process ends ends with the code it
  * was given, and its thread with 0xFFFFFFFF, as Q54PROC's terminated child.
  * A child made with CREATE_SUSPENDED waits for ResumeThread, and so does a
- * thread CreateThread holds. Started with /control, it holds WinExec's
- * answers instead. It reports what it found in its exit status (ADR-029).
+ * thread CreateThread holds. Started with /control, it holds WinExec's and
+ * OpenProcess's answers instead, and that the sixteenth process is refused
+ * while fifteen children and itself fill the pool. It reports what it found
+ * in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -77,6 +79,8 @@ __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned lo
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
 __declspec(dllimport) unsigned int __stdcall WinExec(const char *lpCmdLine, unsigned int uCmdShow);
+__declspec(dllimport) void *__stdcall OpenProcess(unsigned long dwDesiredAccess, int bInheritHandle,
+                                                 unsigned long dwProcessId);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                   unsigned long dwStackSize,
                                                   unsigned long(__stdcall *lpStartAddress)(void *),
@@ -124,6 +128,9 @@ typedef struct
 #define STARTF_USEPOSITION 0x00000004
 #define SW_SHOWMINNOACTIVE 7
 #define SW_SHOWNORMAL 1
+#define PROCESS_ALL_ACCESS 0x001F0FFFUL
+#define ERROR_NOT_ENOUGH_MEMORY 8
+#define POOL_CHILDREN 15
 #define DUPLICATE_CLOSE_SOURCE 0x00000001
 #define CREATE_SUSPENDED 0x00000004
 #define DUPLICATE_SAME_ACCESS 0x00000002
@@ -836,6 +843,59 @@ static int winexec_right(void)
     return right && answer == 0 && GetLastError() == ERROR_BAD_EXE_FORMAT;
 }
 
+/* Q54PROC open and open_bad: a new handle to a running child, none for an id nobody has. */
+static int open_right(void)
+{
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    void *opened;
+    void *bogus;
+    int right;
+
+    if (!start(CHILD_SLEEP, &process)) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(opened = OpenProcess(PROCESS_ALL_ACCESS, 0, process.dwProcessId));
+    right = opened != 0 && opened != process.hProcess && GetLastError() == KEPT;
+    SetLastError(KEPT);
+    CALL(bogus = OpenProcess(PROCESS_ALL_ACCESS, 0, 0x12345678));
+    right = right && bogus == 0 && GetLastError() == ERROR_INVALID_PARAMETER;
+    right = right && WaitForSingleObject(opened, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(opened, &code) &&
+            code == (process.dwProcessId ^ process.dwThreadId);
+    CALL(right = right && CloseHandle(opened));
+    wait_code(&process);
+
+    return right;
+}
+
+/* Fifteen children and this program fill the pool; the next is refused, then fits again. */
+static int pool_right(void)
+{
+    PROCESS_INFORMATION children[POOL_CHILDREN];
+    PROCESS_INFORMATION extra;
+    int started = 0;
+    int refused;
+    int i;
+
+    while (started < POOL_CHILDREN && start(CHILD_BLOCKED, &children[started])) {
+        started++;
+    }
+    SetLastError(KEPT);
+    refused = started == POOL_CHILDREN && !start(CHILD_BLOCKED, &extra) &&
+              GetLastError() == ERROR_NOT_ENOUGH_MEMORY;
+    for (i = 0; i < started; i++) {
+        TerminateProcess(children[i].hProcess, 0);
+        WaitForSingleObject(children[i].hProcess, INFINITE);
+        CloseHandle(children[i].hThread);
+        CloseHandle(children[i].hProcess);
+    }
+
+    return refused && start(CHILD_IDS, &extra) &&
+           wait_code(&extra) == (extra.dwProcessId ^ extra.dwThreadId);
+}
+
 /* /control: the calls the other checks have no bit left for. */
 static void control(void)
 {
@@ -843,6 +903,12 @@ static void control(void)
 
     if (winexec_right()) {
         checks |= APP_SPAWN_CONTROL_WINEXEC;
+    }
+    if (open_right()) {
+        checks |= APP_SPAWN_CONTROL_OPEN;
+    }
+    if (pool_right()) {
+        checks |= APP_SPAWN_CONTROL_POOL;
     }
     if (stack_balanced) {
         checks |= APP_SPAWN_CONTROL_STACK_BALANCE;

@@ -2877,6 +2877,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: process.spawn_control"
             "CHECK: spawn_winexec PASS"
             "CHECK: spawn_control_stack_balance PASS"
+            "CHECK: spawn_open PASS"
+            "CHECK: spawn_pool PASS"
             "APP_STDOUT: spawn: winexec child"
             "CHECK: processes_released PASS"
             "CHECK: space_destroyed PASS"

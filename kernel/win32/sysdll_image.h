@@ -26,8 +26,12 @@ extern "C" {
  */
 #define SYSDLL_IMAGE_ALIGNMENT 0x1000U
 
-/* Room for four pages, far more than any registry needs; the build checks. */
-#define SYSDLL_IMAGE_MAX_SIZE 0x4000U
+/*
+ * Room for eight pages. KERNEL32 filled the first four with T1's calls, and the
+ * console and file calls to come will want more; the DLLs are 0x10000 apart,
+ * and the build checks. It sizes only the buffer each image is built in.
+ */
+#define SYSDLL_IMAGE_MAX_SIZE 0x8000U
 
 /*
  * Each thunk is `mov eax, id; int 0x30; ret n` (ret with no operand when n is

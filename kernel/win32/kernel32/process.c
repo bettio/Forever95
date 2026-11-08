@@ -515,6 +515,35 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
     return WINEXEC_STARTED;
 }
 
+/*
+ * A running process, by its id: a new handle each time, the last error left
+ * alone (Q54PROC open), inheritable when bInheritHandle says so. An id no
+ * running process has is NULL with 87 (open_bad); one that has ended is not
+ * opened either (PROVISIONAL). The access asked for is not checked.
+ */
+DWORD WINAPI k32_OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwProcessId)
+{
+    Win32Process *process = process_find_running(dwProcessId);
+
+    (void) dwDesiredAccess;
+
+    if (process == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleProcess, process);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+    process_hold(process);
+    handle_table_set_inheritable(process_handles(), handle, bInheritHandle != FALSE);
+
+    return handle;
+}
+
 /* STILL_ACTIVE until the process has ended, its status after (Q54PROC running, reaped). */
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
 {

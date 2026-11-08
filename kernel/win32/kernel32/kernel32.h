@@ -197,6 +197,8 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
 
 UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow);
 
+DWORD WINAPI k32_OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwProcessId);
+
 BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,
                              DWORD *lpNumberOfCharsRead, void *lpReserved);
 

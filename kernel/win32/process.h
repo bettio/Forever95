@@ -89,6 +89,11 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
 size_t process_reap(Win32Process *process);
 
 /**
+ * @brief The running process a PID names, or NULL
+ */
+Win32Process *process_find_running(uint32_t pid);
+
+/**
  * @brief Mark a process as one a program started, which the kernel collects
  *        itself once it has ended (ADR-168)
  */

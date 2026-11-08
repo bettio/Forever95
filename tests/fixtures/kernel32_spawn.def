@@ -8,6 +8,7 @@ TerminateProcess@8
 ResumeThread@4
 CreateThread@24
 WinExec@8
+OpenProcess@12
 CloseHandle@4
 GetCommandLineA@0
 GetCurrentProcessId@0

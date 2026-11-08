@@ -954,6 +954,17 @@ void process_thread_gone(Win32Process *process)
     free_slot_if_unnamed(process);
 }
 
+Win32Process *process_find_running(uint32_t pid)
+{
+    uint32_t slot;
+
+    if (!process_pool_find(&process_pool, pid, &slot) || !processes[slot].running) {
+        return NULL;
+    }
+
+    return &processes[slot];
+}
+
 void process_set_program_made(Win32Process *process)
 {
     process->program_made = true;
