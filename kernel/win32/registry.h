@@ -136,6 +136,7 @@ typedef struct
 /* What one of a key's values is, as a lookup or a listing gives it. */
 typedef struct
 {
+    /* name_length bytes, then a NUL. */
     const char *name;
     uint32_t name_length;
     uint32_t type;

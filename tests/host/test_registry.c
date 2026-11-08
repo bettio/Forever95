@@ -35,8 +35,10 @@ static Registry registry;
 static uint8_t big[66 * 1024];
 static char text[512];
 
+/* The kernel takes the registry's frames at boot without zeroing them: so is the arena here. */
 static void fresh(void)
 {
+    memset(arena, 0xA5, sizeof(arena));
     host_expect("made", registry_init(&registry, keys, REGISTRY_KEY_CAPACITY, values,
                                       REGISTRY_VALUE_CAPACITY, arena, sizeof(arena)));
 }
@@ -152,6 +154,9 @@ static void registry_value_rules(void)
                     registry_enum_value(&registry, key, 3, &view) == RegistryOk &&
                     view.name_length == 0 && view.data_length == 8 &&
                     registry_enum_value(&registry, key, 5, &view) == RegistryNoMoreItems);
+    host_expect("a listed name ends in a NUL, which RegEnumValueA hands out with it",
+                registry_enum_value(&registry, key, 1, &view) == RegistryOk &&
+                    view.name_length == 2 && view.name[2] == '\0');
     host_expect("Q42SYS info: the longest subkey counts its terminator, the longest name not",
                 registry_info(&registry, key, &info) == RegistryOk && info.subkeys == 1 &&
                     info.longest_subkey == 4 && info.values == 5 && info.longest_value_name == 5 &&

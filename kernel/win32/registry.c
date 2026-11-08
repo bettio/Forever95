@@ -643,7 +643,8 @@ registry_result_t registry_set(Registry *registry, uint32_t handle, const char *
             continue;
         }
 
-        if (!arena_copy(registry, given, name_length, &stored_name)) {
+        /* With its NUL, as a key's name is: RegEnumValueA hands out a string. */
+        if (!arena_copy(registry, given, name_length != 0 ? name_length + 1U : 0, &stored_name)) {
             arena_release(registry, stored_data, length);
             return RegistryNoMemory;
         }
