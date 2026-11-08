@@ -6105,6 +6105,51 @@ if(FOREVER95_GUI)
                 "arrow=0x0000151E|arrow_again=0x0000151E|ibeam=0x00001516"
                 "arrow=0x00001500|arrow_again=0x00001500|ibeam=0x00001504"
         SKIP "\\|mouse\\|")
+    # One process's view of another's windows and classes (Q08SCOPE, T1): the
+    # child started with its parent's window reads it, posts to it, repaints
+    # it and is refused its destruction; the parent cannot use the child's
+    # class, and the child's window goes with the child. Replaced: the class
+    # atoms, this kernel's as in Q07HANDL; IsWindow, which answers 1 where
+    # Windows 95 gave a pointer; GetWindowRect, which answers 1 where Windows
+    # 95 left 0xC9 behind, one sample too few to model; and the child's HWND,
+    # posted raw in USER+102's l=. The child's lines and the parent's pump meet
+    # in the order the scheduler ran them, as on Windows 95: the posted
+    # messages, and the PAINT the child's InvalidateRect asked for, whenever
+    # the parent's 20 ms wait next ran out. The child's end stays a barrier,
+    # since it comes after an 800 ms sleep the parent's lines fall in.
+    forever95_add_w95t_test(Q08SCOPE
+        "4c80ad50f9b965ee1338e235cd0bae25b3c46f4bce1acbf65b272088bd87a2e5"
+        UNINDEX
+        REPLACE "ret=0x0000C122" "ret=0x0000C003" "ret=0x0000C127" "ret=0x0000C004"
+                "|ret=0x81DF6560|" "|ret=0x00000001|" "is_window=2178901792" "is_window=1"
+                "child_window_rect_parent|ret=0x000000C9" "child_window_rect_parent|ret=0x00000001"
+                "|l=0x000001DC" "|l=0x00000286"
+        INTERLEAVED
+            "\\|child_(register|window|is_window|parent|client|find|post|invalidate|destroy|ready)"
+            "\\|start\\|P\\|USER\\+10[12]\\||\\|parent_(uses_child_class_live|sees_child)\\|"
+            "\\|start\\|P\\|PAINT\\|"
+        LABELS process
+        TIMEOUT 20)
+    # What a covered window is told when it is uncovered (Q09EXPOS), held line
+    # for line through every step of its timer, the last a child process whose
+    # window takes b's place and which exits without destroying it (T1).
+    # Replaced, as in Q29BASE: the reference machine's console (after=, the top
+    # window, setup's ACTIVATEAPP thread). Left out: the parent's ticks while
+    # the child lives, since how many fall before it ends depends on how fast
+    # it starts. The child's lines and its parent's meet in the order the
+    # scheduler ran them; the child's end stays a barrier, so the parent's
+    # repaint must still follow it. In one run of four Windows 95 sent
+    # WM_SYNCPAINT there; the reference holds the other three's WM_PAINT.
+    forever95_add_w95t_test(Q09EXPOS
+        "73be3a497bacc04d5b3526ca609b9e1807fc39ded72f1511a73f439978e829b7"
+        UNINDEX
+        REPLACE "after=other" "after=null" "|top|window=other" "|top|window=b"
+                "setup|S|ACTIVATEAPP|a|w=1|l=tid" "setup|S|ACTIVATEAPP|a|w=1|l=0"
+                "setup|S|ACTIVATEAPP|other|w=1|l=tid" "setup|S|ACTIVATEAPP|other|w=1|l=0"
+        SKIP "\\|mouse\\|" "\\|child_runs\\|[0-9]+\\|[GD]\\|TIMER\\|"
+        INTERLEAVED "\\|(child|cs)\\||\\|paint\\|window=c\\|" "\\|child_runs\\|"
+        LABELS process
+        TIMEOUT 30)
     # Child windows, STATIC and BUTTON, read back through the screen's DC:
     # every edge, face and scan. Their text is in the System font, whose copy
     # in the committed tree is Wine's, not every letter of which is Windows

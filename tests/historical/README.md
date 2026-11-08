@@ -292,14 +292,13 @@ The suite's other programs wait for something Forever95 does not have yet,
 or are captures rather than tests:
 
 - C03MD needs MSVCRT20.DLL.
-- Q08SCOPE, Q09EXPOS and Q54PROC start child processes and are not held
-  yet. Q09EXPOS's measurements are held anyway, by `gui.uncover`.
-- Q40MDI and Q41MDIB need MDI. Q42SYS and Q43USER, and the COMCTL32 probes
-  Q48CCA to Q51CCD, need the calls the next groups add. So do the
-  applications NPAD2 and GALLERY.
-- The file, console and registry probes (Q55FILE, Q56DIR, Q57CON, Q58REG)
-  wait for a file system, a console and a registry. Q56DIR's trace already
-  holds `host.file_path`.
+- Q40MDI and Q41MDIB need MDI. The COMCTL32 probes Q49CCB to Q51CCD need
+  the complex common controls, and so does the application NPAD2. GALLERY
+  is held as far as its List page.
+- The file and console probes (Q55FILE, Q56DIR, Q57CON) wait for a file
+  system and a console. Q56DIR's trace already holds `host.file_path`.
+- Q54PROC runs whole, but one of its checks creates a file, so until there
+  is a file system it is held failing that check and no other.
 - Some probes are measurements, read as data rather than run as tests.
   Q46PROV and Q53GAME settled rules the kernel follows now. Q44PLACE,
   Q45PIX, Q47ANSW and Q60PROV hold the answers to rules still marked
