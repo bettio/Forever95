@@ -3554,6 +3554,7 @@ static void run_procsetup_checks(const SuiteContext *context)
         {"procsetup_command_line_w", APP_PROCSETUP_COMMAND_LINE_W},
         {"procsetup_debug_string", APP_PROCSETUP_DEBUG_STRING},
         {"procsetup_stack_balance", APP_PROCSETUP_STACK_BALANCE},
+        {"procsetup_process_wait", APP_PROCSETUP_PROCESS_WAIT},
     };
 
     run_self_checking_application(context, procsetup_checks,

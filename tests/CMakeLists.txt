@@ -2813,6 +2813,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: procsetup_command_line_w PASS"
             "CHECK: procsetup_debug_string PASS"
             "CHECK: procsetup_stack_balance PASS"
+            "CHECK: procsetup_process_wait PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

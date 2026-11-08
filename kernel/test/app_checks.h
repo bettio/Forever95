@@ -456,6 +456,7 @@
 #define APP_PROCSETUP_COMMAND_LINE_W 0x0010
 #define APP_PROCSETUP_DEBUG_STRING 0x0020
 #define APP_PROCSETUP_STACK_BALANCE 0x0040
+#define APP_PROCSETUP_PROCESS_WAIT 0x0080
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The

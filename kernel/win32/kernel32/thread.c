@@ -172,12 +172,29 @@ static DWORD wait_for_event(SharedObject *object, DWORD milliseconds)
                                                                                     : WAIT_TIMEOUT;
 }
 
+/* A process is signalled once it has ended (Q54PROC running: 258 at 0 and at 100 ms). */
+static DWORD wait_for_process(Win32Process *process, DWORD milliseconds)
+{
+    if (!process_running(process)) {
+        return WAIT_OBJECT_0;
+    }
+
+    if (milliseconds == 0) {
+        return WAIT_TIMEOUT;
+    }
+
+    return thread_wait_for_process(process_ended_queue(process), process_id(process),
+                                   ticks_for(milliseconds))
+               ? WAIT_OBJECT_0
+               : WAIT_TIMEOUT;
+}
+
 /*
- * A thread and an event are the waitable objects here (spec section 12.4). A
- * thread is signalled once it has ended. Waiting for the calling thread
- * itself is allowed, as Win32 allows it, and only ever times out. A timeout
- * is rounded up to whole ticks, so a wait never gives up on fewer ticks than
- * asked for.
+ * A thread, a process and an event are the waitable objects here (spec
+ * section 12.4). A thread or a process is signalled once it has ended.
+ * Waiting for the calling thread or process itself is allowed, as Win32
+ * allows it, and only ever times out. A timeout is rounded up to whole ticks,
+ * so a wait never gives up on fewer ticks than asked for.
  */
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 {
@@ -185,6 +202,14 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 
     if (event != NULL) {
         return wait_for_event(event, dwMilliseconds);
+    }
+
+    Win32Process *process = hHandle == K32_PSEUDO_PROCESS
+                                ? process_current()
+                                : handle_table_find_process(process_handles(), hHandle);
+
+    if (process != NULL) {
+        return wait_for_process(process, dwMilliseconds);
     }
 
     Thread *target = handle_table_find_thread(process_handles(), hHandle);

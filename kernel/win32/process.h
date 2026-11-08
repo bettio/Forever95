@@ -581,6 +581,31 @@ uint32_t process_exit_code_of(const Win32Process *process);
 uint32_t process_exception_code(void);
 
 /**
+ * @brief Count one more handle naming a process, in whichever table it is
+ */
+void process_hold(Win32Process *process);
+
+/**
+ * @brief Count one handle fewer naming a process
+ */
+void process_drop(Win32Process *process);
+
+/**
+ * @brief How many handles name a process
+ */
+uint32_t process_references(const Win32Process *process);
+
+/**
+ * @brief Whether a process has been started and has not ended
+ */
+bool process_running(const Win32Process *process);
+
+/**
+ * @brief The queue of threads waiting for a process to end
+ */
+WaitQueue *process_ended_queue(Win32Process *process);
+
+/**
  * @brief Terminate the process with a status
  *
  * Called from inside the syscall gate. When DLLs have to hear the process end,

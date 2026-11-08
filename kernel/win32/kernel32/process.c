@@ -65,15 +65,19 @@ DWORD WINAPI k32_GetCurrentThread(void)
     return K32_PSEUDO_THREAD;
 }
 
-static bool names_own_process(DWORD handle)
+/* The process a value names: the caller for the pseudo-handle, or a handle's process. */
+static Win32Process *named_process(DWORD handle)
 {
     if (handle == K32_PSEUDO_PROCESS) {
-        return true;
+        return process_current();
     }
 
-    const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
+    return handle_table_find_process(process_handles(), handle);
+}
 
-    return entry != NULL && entry->type == Win32HandleProcess && entry->object == process_current();
+static bool names_own_process(DWORD handle)
+{
+    return named_process(handle) == process_current();
 }
 
 /*
@@ -98,6 +102,9 @@ BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
 
     if (hSourceHandle == K32_PSEUDO_PROCESS) {
         copy = handle_table_add(handles, Win32HandleProcess, process_current());
+        if (copy != WIN32_HANDLE_NONE) {
+            process_hold(process_current());
+        }
     } else if (hSourceHandle == K32_PSEUDO_THREAD) {
         Thread *thread = thread_current();
 
@@ -192,15 +199,18 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     return no_program(lpApplicationName != NULL || lpCommandLine != NULL);
 }
 
-/* The running process is the only one a handle here can name, and it is still running. */
+/* STILL_ACTIVE until the process has ended, its status after (Q54PROC running, reaped). */
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
 {
-    DWORD code = STILL_ACTIVE;
+    const Win32Process *process = named_process(hProcess);
 
-    if (!names_own_process(hProcess)) {
+    if (process == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
+
+    DWORD code = process_running(process) ? STILL_ACTIVE : process_exit_code_of(process);
+
     if (!process_copy_out(lpExitCode, &code, sizeof(code))) {
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;

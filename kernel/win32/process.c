@@ -27,6 +27,7 @@
 #include "thread.h"
 #include "tls.h"
 #include "user_startup.h"
+#include "wait_queue.h"
 
 #ifdef CONFIG_GUI
 #include "user32.h"
@@ -44,6 +45,10 @@
 
 struct Win32Process
 {
+    /* How many handles, in any process's table, name it. */
+    uint32_t references;
+    /* The threads waiting for it to end, which its end wakes. */
+    WaitQueue ended;
     uint32_t exit_code;
     /* The exception that ended it, for the kernel's own report: a program reads exit_code. */
     uint32_t exception_code;
@@ -711,6 +716,12 @@ static void end(Win32Process *process)
 #endif
     process->running = false;
     set_state(process, ProcessSlotExited);
+
+    Thread *waiter;
+
+    while ((waiter = wait_queue_pop(&process->ended)) != NULL) {
+        scheduler_wake(waiter, 0);
+    }
 }
 
 process_outcome_t process_outcome(const Win32Process *process)
@@ -811,6 +822,34 @@ uint32_t process_exit_code_of(const Win32Process *process)
 uint32_t process_exception_code(void)
 {
     return current()->exception_code;
+}
+
+void process_hold(Win32Process *process)
+{
+    process->references++;
+}
+
+void process_drop(Win32Process *process)
+{
+    if (process->references == 0) {
+        panic("a process handle was closed that held no reference");
+    }
+    process->references--;
+}
+
+uint32_t process_references(const Win32Process *process)
+{
+    return process->references;
+}
+
+bool process_running(const Win32Process *process)
+{
+    return process->running;
+}
+
+WaitQueue *process_ended_queue(Win32Process *process)
+{
+    return &process->ended;
 }
 
 void process_exit(uint32_t code)

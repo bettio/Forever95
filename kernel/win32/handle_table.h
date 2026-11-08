@@ -113,6 +113,13 @@ const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, 
 Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle);
 
 /**
+ * @brief The process a handle names, whichever process that is
+ *
+ * @return The process, or NULL when the value names no process handle
+ */
+Win32Process *handle_table_find_process(const ProcessHandles *handles, uint32_t handle);
+
+/**
  * @brief Look up an open handle that names a machine-wide object of a type
  *
  * @return The object, a SharedObject, or NULL for a closed handle or one of

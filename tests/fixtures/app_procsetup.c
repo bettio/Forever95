@@ -12,7 +12,9 @@
  * DuplicateHandle of each and of a value that names nothing, SetHandleCount's
  * cap, SetErrorMode and SetUnhandledExceptionFilter answering what they were
  * given before, GetCommandLineW as the command line in UTF-16, and
- * OutputDebugStringA leaving the last error alone. It reports what it found
+ * OutputDebugStringA leaving the last error alone. A real handle to its own
+ * process is one it can wait on and ask for an exit code, as Q54PROC's
+ * running child's handle was, until it is closed. It reports what it found
  * in its exit status (ADR-029).
  */
 
@@ -28,6 +30,9 @@ __declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle, 
                                                     int bInheritHandle, unsigned long dwOptions);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned int __stdcall SetHandleCount(unsigned int uNumber);
 __declspec(dllimport) unsigned int __stdcall SetErrorMode(unsigned int uMode);
 __declspec(dllimport) void *__stdcall SetUnhandledExceptionFilter(void *lpFilter);
@@ -41,6 +46,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define DUPLICATE_SAME_ACCESS 0x00000002
 #define ERROR_INVALID_HANDLE 6
 #define STILL_ACTIVE 0x103
+#define WAIT_TIMEOUT 0x102
+#define WAIT_FAILED 0xFFFFFFFFUL
 #define SEM_FAILCRITICALERRORS 0x0001
 #define KEPT 0xF00DUL
 
@@ -91,6 +98,30 @@ static int duplicate_right(void)
     return right && !answer && GetLastError() == ERROR_INVALID_HANDLE;
 }
 
+/* Q54PROC running and closed: 258 at 0 and after a while, STILL_ACTIVE, then 6. */
+static int process_wait_right(void)
+{
+    void *process = GetCurrentProcess();
+    void *real = 0;
+    unsigned long code = 0;
+    unsigned long waited;
+    unsigned long later;
+    int answer;
+    int right;
+
+    CALL(answer = DuplicateHandle(process, process, process, &real, 0, 0, DUPLICATE_SAME_ACCESS));
+    SetLastError(KEPT);
+    CALL(waited = WaitForSingleObject(real, 0));
+    CALL(later = WaitForSingleObject(real, 20));
+    right = answer && waited == WAIT_TIMEOUT && later == WAIT_TIMEOUT && GetLastError() == KEPT;
+    CALL(answer = GetExitCodeProcess(real, &code));
+    right = right && answer && code == STILL_ACTIVE;
+    CALL(right = right && CloseHandle(real));
+    CALL(waited = WaitForSingleObject(real, 0));
+
+    return right && waited == WAIT_FAILED && GetLastError() == ERROR_INVALID_HANDLE;
+}
+
 static int command_line_right(void)
 {
     const char *narrow = GetCommandLineA();
@@ -119,6 +150,9 @@ void mainCRTStartup(void)
     }
     if (duplicate_right()) {
         checks |= APP_PROCSETUP_DUPLICATE;
+    }
+    if (process_wait_right()) {
+        checks |= APP_PROCSETUP_PROCESS_WAIT;
     }
 
     /* Q53GAME handlecount: 20, 255, 300 capped to 256, and 0. */

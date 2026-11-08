@@ -425,6 +425,21 @@ bool thread_wait_for_end(Thread *target, uint32_t ticks)
     return !wait->timed_out;
 }
 
+bool thread_wait_for_process(WaitQueue *ended, uint32_t pid, uint32_t ticks)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait_queue_push(ended, current_thread);
+    wait->kind = ThreadWaitProcess;
+    wait->target = pid;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
+    scheduler_block();
+
+    return !wait->timed_out;
+}
+
 bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks)
 {
     ThreadWait *wait = &current_thread->wait;

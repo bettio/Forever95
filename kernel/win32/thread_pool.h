@@ -58,7 +58,9 @@ typedef enum
     /* Sleep, until its time, which is all that ends it. */
     ThreadWaitSleep,
     /* WaitForSingleObject on an event, until it is set or the time runs out. */
-    ThreadWaitObject
+    ThreadWaitObject,
+    /* WaitForSingleObject on a process, until it ends or the time runs out. */
+    ThreadWaitProcess
 } thread_wait_kind_t;
 
 /*
@@ -68,7 +70,7 @@ typedef enum
 typedef struct
 {
     thread_wait_kind_t kind;
-    /* The TID waited for, or the name of the critical section's queue. */
+    /* The TID or PID waited for, or the name of the critical section's queue. */
     uint32_t target;
     uint32_t result;
     /* The tick the wait gives up at, if it gives up at all, and whether it did. */

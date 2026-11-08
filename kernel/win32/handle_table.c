@@ -7,6 +7,7 @@
 #include "handle_table.h"
 
 #include "abi.h"
+#include "process.h"
 #include "shared_objects.h"
 #include "thread.h"
 
@@ -94,12 +95,17 @@ bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t h
     }
 
     Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;
+    Win32Process *process = entry->type == Win32HandleProcess ? entry->object : NULL;
     SharedObject *object = names_object(entry->type) ? entry->object : NULL;
 
     win32_handle_remove(&handles->table, handle);
 
     if (thread != NULL) {
         thread_drop_handle(space, thread);
+    }
+
+    if (process != NULL) {
+        process_drop(process);
     }
 
     if (object != NULL) {
@@ -124,6 +130,17 @@ const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, 
     }
 
     return entry;
+}
+
+Win32Process *handle_table_find_process(const ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL || entry->type != Win32HandleProcess) {
+        return NULL;
+    }
+
+    return (Win32Process *) entry->object;
 }
 
 Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle)
@@ -158,6 +175,9 @@ static void release_object(void *entry, void *context)
     if (names_object(handle->type)) {
         shared_objects_release(shared_objects_machine(), handle->object);
     }
+    if (handle->type == Win32HandleProcess) {
+        process_drop(handle->object);
+    }
 }
 
 void handle_table_release_objects(ProcessHandles *handles)
@@ -177,6 +197,10 @@ uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
 
     if (copy != WIN32_HANDLE_NONE && entry->type == Win32HandleThread) {
         ((Thread *) entry->object)->handle_refs++;
+    }
+
+    if (copy != WIN32_HANDLE_NONE && entry->type == Win32HandleProcess) {
+        process_hold(entry->object);
     }
 
     if (copy != WIN32_HANDLE_NONE && names_object(entry->type)) {
