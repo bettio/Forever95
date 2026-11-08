@@ -2,7 +2,9 @@
 # Copyright 2026 Davide Bettio <davide@uninstall.it>
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
-"""tools/run_qemu_test.py's prefix mode (--stdout-until), held without QEMU.
+"""tools/run_qemu_test.py's prefix mode (--stdout-until), its interleaved
+streams (--stdout-interleaved) and its allowed faults (--allow-fault), held
+without QEMU.
 
 A guest of my own, a Python process, prints program lines and then hangs: the
 run ends at the first whole line that holds the text, long before its
@@ -10,6 +12,11 @@ timeout, and not when that line has only begun, in the same piece of output
 as a whole line before it. The program's lines are held
 only up to that line, with skips and masks as before; a run that never
 printed it fails. With no done marker, the guest's verdict is not looked for.
+
+A parent's line and its child's, in either order around each other, compare
+equal when they are in different streams; a stream's own order, and a line's
+place against the lines no stream holds, still count. Each allowed fault lets
+exactly one USER_EXCEPTION line through, and has to be used.
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -83,6 +90,55 @@ def main():
            harness.evaluate(output, False, [], [], False, None) == [])
     expect("with one, it is",
            harness.evaluate(output, False, [], [], False, harness.PASS_MARKER) != [])
+
+    def program(*lines):
+        return "".join(f"APP_STDOUT: {line}\r\n" for line in lines)
+
+    interleaved = os.path.join(work, "interleaved.txt")
+    with open(interleaved, "w", encoding="latin-1") as file:
+        file.write("=P|spawn|child=1\n=P|child|n=1\n=P|c_start|cb=68\n=P|c_cmd|len=28\n"
+                   "=P|reaped|case=one\n")
+    streams = [r"\|(child|c_[a-z]+)\|", r"\|spawn\|"]
+    child_first = program("P|child|n=1", "P|c_start|cb=68", "P|c_cmd|len=28", "P|spawn|child=1",
+                          "P|reaped|case=one")
+    expect("a parent's line moved across three of its child's compares equal",
+           harness.check_stdout(child_first, interleaved, [], interleaved=streams) == [])
+    expect("without the streams that order counts",
+           harness.check_stdout(child_first, interleaved, []) != [])
+    across = program("P|spawn|child=1", "P|child|n=1", "P|c_start|cb=68", "P|reaped|case=one",
+                     "P|c_cmd|len=28")
+    expect("a child's line moved across a line no stream holds is seen",
+           harness.check_stdout(across, interleaved, [], interleaved=streams) != [])
+    swapped = program("P|spawn|child=1", "P|c_start|cb=68", "P|child|n=1", "P|c_cmd|len=28",
+                      "P|reaped|case=one")
+    expect("a stream's own two lines swapped are seen",
+           harness.check_stdout(swapped, interleaved, [], interleaved=streams) != [])
+    three = [r"\|a\|", r"\|b\|", r"\|c\|"]
+    with open(interleaved, "w", encoding="latin-1") as file:
+        file.write("=P|a|1\n=P|b|1\n=P|c|1\n=P|a|2\n")
+    expect("three streams",
+           harness.check_stdout(program("P|c|1", "P|a|1", "P|b|1", "P|a|2"), interleaved, [],
+                                interleaved=three) == [])
+
+    fault = "USER_EXCEPTION: pid=4 tid=5 raised code=80000003\n"
+    faulted = fault + "PROCESS_EXIT: pid=4\n" + harness.PASS_MARKER + "\n"
+    allowed = ["raised code=80000003"]
+    expect("an allowed fault passes",
+           harness.evaluate(faulted, False, [], [], False, harness.PASS_MARKER, allowed) == [])
+    expect("unallowed, the same fault fails",
+           harness.evaluate(faulted, False, [], [], False, harness.PASS_MARKER) != [])
+    expect("an allowance that covers another fault fails",
+           harness.evaluate(faulted, False, [], [], False, harness.PASS_MARKER,
+                            ["vector=0E"]) != [])
+    twice = fault + faulted
+    expect("a second fault one allowance does not cover fails",
+           harness.evaluate(twice, False, [], [], False, harness.PASS_MARKER, allowed) != [])
+    expect("two allowances, two faults",
+           harness.evaluate(twice, False, [], [], False, harness.PASS_MARKER,
+                            allowed + allowed) == [])
+    expect("an allowance nothing used fails",
+           harness.evaluate(harness.PASS_MARKER + "\n", False, [], [], False,
+                            harness.PASS_MARKER, allowed) != [])
 
     for failure in failures:
         print(f"FAIL {failure}")

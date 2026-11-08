@@ -74,6 +74,26 @@ set(FOREVER95_W95T_REJECT
 #          both sides lose each traced message's index within its phase and
 #          the phases' order lines, so that SKIP can leave those messages out
 #          and the rest is still held in order.
+#   DROP_AFTER pairs of an expression and a count: after the one reference
+#          line the expression matches, which is kept, the count of lines
+#          that follow are dropped, after DROP_SPANS. For a child's lines that
+#          cannot be printed here yet and repeat other lines word for word,
+#          so no DROP_SPANS stop can mark where they end (W95tSpans.cmake).
+#   INTERLEAVED two or more expressions, each the lines of one stream: on
+#          both sides, each run of lines the streams match is put in stream
+#          order, each stream's lines keeping their own. A line no stream
+#          matches stays where it is, and no line moves across it. For a
+#          parent and its children, whose lines meet in one output in the
+#          order the scheduler happened to run them, on Windows 95 too.
+#   FAILED_CHECK a check's number and its reason: the verdict expected is the
+#          probe's FAIL line for exactly that check, with exit status 1, in
+#          place of its PASS. For a probe one of whose checks needs what this
+#          kernel does not have yet, such as a file it creates, while every
+#          other line it prints is still held. Once the probe passes here,
+#          the test fails and says so.
+#   FAULTS texts, each allowing exactly one USER_EXCEPTION line that holds
+#          it, which must then appear: for a probe whose child faults on
+#          purpose, as Windows 95 ended it silently with the fault box off.
 
 # The value of @p field in @p line with its toggle bit, the lowest, flipped.
 function(forever95_w95t_flip_toggle line_variable field)
@@ -98,7 +118,23 @@ set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
     cmake_parse_arguments(W95T "UNINDEX" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT"
-        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS" ${ARGN})
+        "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
+        ${ARGN})
+
+    if(DEFINED W95T_FAILED_CHECK)
+        list(LENGTH W95T_FAILED_CHECK failed_length)
+        if(NOT failed_length EQUAL 2)
+            message(FATAL_ERROR "W95T ${id}: FAILED_CHECK takes a check's number and its reason")
+        endif()
+        list(GET W95T_FAILED_CHECK 0 failed_number)
+        list(GET W95T_FAILED_CHECK 1 failed_reason)
+        if(NOT failed_number MATCHES "^[1-9][0-9]*$")
+            message(FATAL_ERROR "W95T ${id}: FAILED_CHECK's number is \"${failed_number}\"")
+        endif()
+        if(DEFINED W95T_UNTIL OR DEFINED W95T_UNTIL_LINE)
+            message(FATAL_ERROR "W95T ${id}: FAILED_CHECK holds the whole verdict, so not with UNTIL")
+        endif()
+    endif()
 
     # A DLL only a local copy holds goes in as a module named after its file,
     # as REF's do; without it there is no test.
@@ -167,6 +203,7 @@ function(forever95_add_w95t_test id expected_sha256)
         string(REPLACE "[" "${FOREVER95_W95T_OPEN_BRACKET}" output "${output}")
         string(REPLACE "]" "${FOREVER95_W95T_CLOSE_BRACKET}" output "${output}")
         string(REGEX REPLACE "\n$" "" output "${output}")
+        forever95_w95t_hide_backslashes(output)
         string(REPLACE "\n" ";" lines "${output}")
     endif()
 
@@ -175,6 +212,13 @@ function(forever95_add_w95t_test id expected_sha256)
             message(FATAL_ERROR "W95T ${id}: DROP_SPANS works on the reference, not on LINES")
         endif()
         forever95_w95t_drop_spans(lines "${id}" ${W95T_DROP_SPANS})
+    endif()
+
+    if(DEFINED W95T_DROP_AFTER)
+        if(DEFINED W95T_LINES)
+            message(FATAL_ERROR "W95T ${id}: DROP_AFTER works on the reference, not on LINES")
+        endif()
+        forever95_w95t_drop_after(lines "${id}" ${W95T_DROP_AFTER})
     endif()
 
     if(DEFINED W95T_UNTIL_LINE)
@@ -221,6 +265,7 @@ function(forever95_add_w95t_test id expected_sha256)
     set(last_key "")
 
     foreach(line IN LISTS lines)
+        string(REPLACE "${FOREVER95_W95T_BACKSLASH}" "\\" line "${line}")
         set(skipped FALSE)
         foreach(pattern IN LISTS W95T_SKIP)
             if(line MATCHES "${pattern}")
@@ -278,6 +323,14 @@ function(forever95_add_w95t_test id expected_sha256)
         if(line MATCHES "^W95T\\|${id}\\|PASS")
             set(verdict_found TRUE)
 
+            if(DEFINED W95T_FAILED_CHECK)
+                if(NOT line STREQUAL "W95T|${id}|PASS")
+                    message(FATAL_ERROR "W95T ${id}: FAILED_CHECK needs a plain PASS, not \"${line}\"")
+                endif()
+                set(line "W95T|${id}|FAIL|check=${failed_number}|reason=${failed_reason}")
+                set(unmasked "${line}")
+            endif()
+
             if(DEFINED W95T_UNTIL)
                 string(FIND "${line}" "${W95T_UNTIL}" cut)
                 if(cut EQUAL -1)
@@ -294,13 +347,25 @@ function(forever95_add_w95t_test id expected_sha256)
 
         # An unindexed line, or a masked one, no longer appears as the program
         # prints it, so only the in-order check below holds it; so does a line
-        # with a bracket, which a marker cannot carry.
+        # with a bracket, or one that ends in a backslash, which a marker
+        # cannot carry.
         if(NOT W95T_UNINDEX AND line STREQUAL unmasked AND NOT line MATCHES
-                                "${FOREVER95_W95T_OPEN_BRACKET}|${FOREVER95_W95T_CLOSE_BRACKET}")
+                                "${FOREVER95_W95T_OPEN_BRACKET}|${FOREVER95_W95T_CLOSE_BRACKET}|\\\\$")
             list(APPEND expect "APP_STDOUT: ${line}${FOREVER95_CR}")
         endif()
+        forever95_w95t_hide_backslashes(line)
         list(APPEND exact_lines "=${line}")
     endforeach()
+
+    if(DEFINED W95T_FAILED_CHECK AND NOT verdict_found)
+        message(FATAL_ERROR "W95T ${id}: FAILED_CHECK found no PASS verdict to hold as failed")
+    endif()
+    if(DEFINED W95T_FAILED_CHECK)
+        set(exit_code 1)
+    endif()
+    if(DEFINED W95T_INTERLEAVED)
+        forever95_w95t_check_streams("${id}" "${exact_lines}" ${W95T_INTERLEAVED})
+    endif()
 
     # The same lines once more, in order and with nothing between them: the
     # markers above cannot see a line printed twice where the reference had
@@ -312,6 +377,7 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     string(REPLACE "${FOREVER95_W95T_OPEN_BRACKET}" "[" stdout_text "${stdout_text}")
     string(REPLACE "${FOREVER95_W95T_CLOSE_BRACKET}" "]" stdout_text "${stdout_text}")
+    string(REPLACE "${FOREVER95_W95T_BACKSLASH}" "\\" stdout_text "${stdout_text}")
     file(WRITE "${stdout_file}" "${stdout_text}")
 
     if(mode STREQUAL "LINE" AND NOT verdict_found AND NOT DEFINED W95T_UNTIL_LINE)
@@ -333,6 +399,12 @@ function(forever95_add_w95t_test id expected_sha256)
     set(reject ${FOREVER95_W95T_REJECT})
     if(NOT lines)
         list(APPEND reject "APP_STDOUT:")
+    endif()
+    if(DEFINED W95T_FAILED_CHECK)
+        list(REMOVE_ITEM reject "|FAIL|")
+    endif()
+    if(DEFINED W95T_FAULTS)
+        list(REMOVE_ITEM reject "USER_EXCEPTION:")
     endif()
 
     # The suite fed the programs its data files as SYNCIN.SH copies them into
@@ -392,6 +464,12 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(W95T_MASK)
         list(APPEND test_arguments STDOUT_MASK ${W95T_MASK})
+    endif()
+    if(W95T_INTERLEAVED)
+        list(APPEND test_arguments STDOUT_INTERLEAVED ${W95T_INTERLEAVED})
+    endif()
+    if(W95T_FAULTS)
+        list(APPEND test_arguments ALLOW_FAULTS ${W95T_FAULTS})
     endif()
 
     forever95_add_qemu_test(

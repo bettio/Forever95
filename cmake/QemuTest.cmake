@@ -43,7 +43,10 @@
 # matches in the program's lines, as MASK does to the file. STDOUT_UNTIL ends
 # the run once a program line holds its text, and holds the program's lines
 # only up to that one, as W95tTests.cmake's UNTIL_LINE cuts the file; the
-# guest's own end is not looked for.
+# guest's own end is not looked for. STDOUT_INTERLEAVED gives the expressions
+# of streams whose runs of lines are compared stream by stream on both sides,
+# as W95tTests.cmake's INTERLEAVED says. ALLOW_FAULTS gives texts, each of
+# which lets exactly one USER_EXCEPTION line that holds it through, and must.
 #
 # SCREENDUMP gives the SHA-256 a QEMU screenshot's pixels must have. The
 # harness takes it when the guest prints GUI_FRAME_READY, saves it next to the
@@ -152,7 +155,7 @@ endfunction()
 
 function(forever95_add_qemu_test)
     cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
-        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK" ${ARGN})
+        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -227,7 +230,13 @@ function(forever95_add_qemu_test)
             math(EXPR mask_index "${mask_index} + 1")
             list(APPEND harness_args --stdout-mask "${mask_pattern}" "${mask_text}")
         endwhile()
+        foreach(pattern IN LISTS TEST_STDOUT_INTERLEAVED)
+            list(APPEND harness_args --stdout-interleaved "${pattern}")
+        endforeach()
     endif()
+    foreach(fault IN LISTS TEST_ALLOW_FAULTS)
+        list(APPEND harness_args --allow-fault "${fault}")
+    endforeach()
     if(TEST_INPUT_SCRIPT)
         list(APPEND harness_args --input-script "${TEST_INPUT_SCRIPT}")
     endif()

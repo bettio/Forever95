@@ -348,8 +348,42 @@ PROBE_ORDER = re.compile(r"\|order\|")
 PROBE_INDEX = re.compile(r"^([^|]+\|[^|]+\|)[0-9]+\|([SGDRPX]\|)")
 
 
+def interleave(lines, streams, text=lambda line: line):
+    """Put each run of lines the streams match in stream order.
+
+    A run is consecutive lines that each match some stream; within it, the
+    first stream's lines come first, then the next stream's, each keeping its
+    own order. A line no stream matches stays where it is, and nothing moves
+    across it. So only the order the scheduler chose between the streams is
+    forgotten, never a stream's own order or a line's place against the rest.
+    A line goes to the first stream that matches it.
+    """
+    if not streams:
+        return list(lines)
+
+    def stream_of(line):
+        for index, pattern in enumerate(streams):
+            if pattern.search(text(line)):
+                return index
+        return None
+
+    result = []
+    run = []
+    for line in lines:
+        stream = stream_of(line)
+        if stream is None:
+            result += [entry for _, entry in sorted(run, key=lambda pair: pair[0])]
+            run = []
+            result.append(line)
+        else:
+            run.append((stream, line))
+    result += [entry for _, entry in sorted(run, key=lambda pair: pair[0])]
+    return result
+
+
 def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="program",
-                 reference="Windows 95 printed", unindex=False, masks=(), until=None):
+                 reference="Windows 95 printed", unindex=False, masks=(), until=None,
+                 interleaved=()):
     """Hold the program's output lines to a file of them, in order.
 
     Each line of the file is "=" and the whole line, or "^" and a prefix the
@@ -358,7 +392,8 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
     pattern matches becomes its text, as it did in the file. Unordered markers
     cannot see a line that repeats one already expected, or one that should
     not be there at all; this can. With @p until, the program's lines end
-    before the first that holds it, as the file's did.
+    before the first that holds it, as the file's did. With @p interleaved,
+    both sides go through interleave() first.
     """
     patterns = [re.compile(skip) for skip in skips]
     replacements = [(re.compile(pattern), text) for pattern, text in masks]
@@ -376,6 +411,9 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
     for pattern, text in replacements:
         actual = [pattern.sub(text, line) for line in actual]
     wanted = Path(expected_path).read_text(encoding="latin-1").splitlines()
+    streams = [re.compile(pattern) for pattern in interleaved]
+    actual = interleave(actual, streams)
+    wanted = interleave(wanted, streams, text=lambda line: line[1:])
 
     for index, line in enumerate(wanted):
         if index >= len(actual):
@@ -392,13 +430,16 @@ def check_stdout(output, expected_path, skips, prefix=STDOUT_PREFIX, source="pro
     return []
 
 
-def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
+def evaluate(output, timed_out, expect, reject, expect_failure, done_marker,
+             allowed_faults=()):
     """Return a list of failure reasons; empty means the test passed.
 
     A marker named in expect is never also treated as an automatic failure, so
     a test can assert on the very diagnostics that normally end a run. With no
     done marker, as for a run ended at a program line, the guest's own end is
-    not looked for.
+    not looked for. Each of @p allowed_faults lets exactly one USER_EXCEPTION
+    line that holds it through, and has to: a fault it does not cover, and
+    one that never happened, both fail.
     """
     failures = []
 
@@ -409,8 +450,20 @@ def evaluate(output, timed_out, expect, reject, expect_failure, done_marker):
         return any(marker in wanted for wanted in expect)
 
     for marker in (FAIL_MARKER, PANIC_MARKER, EXCEPTION_MARKER, USER_EXCEPTION_MARKER):
+        if marker == USER_EXCEPTION_MARKER and allowed_faults:
+            continue
         if marker in output and not asserted(marker) and not expect_failure:
             failures.append(f"guest reported {marker}")
+
+    if allowed_faults:
+        faults = [line for line in output.splitlines() if USER_EXCEPTION_MARKER in line]
+        for allowed in allowed_faults:
+            covered = next((line for line in faults if allowed in line), None)
+            if covered is None:
+                failures.append(f"missing allowed fault: {allowed}")
+            else:
+                faults.remove(covered)
+        failures += [f"guest reported {fault}" for fault in faults]
 
     if done_marker is None:
         pass
@@ -473,6 +526,12 @@ def main():
                         metavar=("REGEX", "TEXT"),
                         help="what REGEX matches in a program line becomes TEXT before "
                              "--stdout-exact (repeatable)")
+    parser.add_argument("--stdout-interleaved", action="append", default=[], metavar="REGEX",
+                        help="a stream of program lines whose runs --stdout-exact compares "
+                             "stream by stream, in the order given (repeatable)")
+    parser.add_argument("--allow-fault", action="append", default=[], metavar="TEXT",
+                        help="let exactly one USER_EXCEPTION line holding TEXT through, "
+                             "which must appear (repeatable)")
     parser.add_argument("--input-script", metavar="FILE",
                         help="input to inject through QMP once the guest prints "
                              f"{INPUT_READY_MARKER}")
@@ -539,12 +598,12 @@ def main():
     log_path.write_text(output, encoding="utf-8")
 
     failures += evaluate(output, timed_out, args.expect, args.reject, args.expect_failure,
-                         None if args.stdout_until else args.done_marker)
+                         None if args.stdout_until else args.done_marker, args.allow_fault)
 
     if args.stdout_exact:
         failures += check_stdout(output, args.stdout_exact, args.stdout_skip,
                                  unindex=args.stdout_unindex, masks=args.stdout_mask,
-                                 until=args.stdout_until)
+                                 until=args.stdout_until, interleaved=args.stdout_interleaved)
 
     if input_batches is not None and args.input_ready not in output:
         failures.append(f"missing {args.input_ready}")
