@@ -45,6 +45,8 @@
 struct Win32Process
 {
     uint32_t exit_code;
+    /* The exception that ended it, for the kernel's own report: a program reads exit_code. */
+    uint32_t exception_code;
     bool running;
     bool failed;
     bool faulted;
@@ -752,6 +754,7 @@ static Thread *prepare_start(Win32Process *process)
     execution_context_load_space(process);
 
     process->exit_code = 0;
+    process->exception_code = 0;
     process->failed = false;
     process->faulted = false;
     process->detaching = false;
@@ -803,6 +806,11 @@ uint32_t process_exit_code(void)
 uint32_t process_exit_code_of(const Win32Process *process)
 {
     return process->exit_code;
+}
+
+uint32_t process_exception_code(void)
+{
+    return current()->exception_code;
 }
 
 void process_exit(uint32_t code)
@@ -891,9 +899,11 @@ __attribute__((noreturn)) void process_abort(const char *reason)
     }
 
     /*
-     * No exit code, for the same reason an unimplemented entry point leaves
-     * none: the program did not terminate, it was stopped.
+     * The program did not terminate, it was stopped, so the run is not an
+     * ordinary exit. Whoever asks for its code reads what a process the system
+     * ended reads (PROVISIONAL: Windows 95 has no such stop to measure).
      */
+    current()->exit_code = PROCESS_ABNORMAL_EXIT_CODE;
     current()->failed = true;
     end(current());
 
@@ -989,7 +999,8 @@ __attribute__((noreturn)) void process_fault(const TrapFrame *frame, uint32_t cr
         panic("a ring 3 exception was raised with no process running");
     }
 
-    current()->exit_code = code;
+    current()->exception_code = code;
+    current()->exit_code = PROCESS_ABNORMAL_EXIT_CODE;
     current()->faulted = true;
     end(current());
 
@@ -1020,7 +1031,8 @@ __attribute__((noreturn)) void process_raise(uint32_t code)
         panic("an exception was raised with no process running");
     }
 
-    current()->exit_code = code;
+    current()->exception_code = code;
+    current()->exit_code = PROCESS_ABNORMAL_EXIT_CODE;
     current()->faulted = true;
     end(current());
 
@@ -1039,9 +1051,11 @@ __attribute__((noreturn)) void process_unimplemented(const char *name)
     }
 
     /*
-     * Deliberately no exit code: the caller never got an answer, so giving the
-     * run one would let it look like an ordinary termination.
+     * The caller never got an answer, so the run must not look like an
+     * ordinary termination; whoever asks for the code reads what a process the
+     * system ended reads (PROVISIONAL, as for an abort).
      */
+    current()->exit_code = PROCESS_ABNORMAL_EXIT_CODE;
     current()->failed = true;
     end(current());
 

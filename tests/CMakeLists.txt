@@ -3706,7 +3706,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PROCESS_EXIT: pid=3 reason=exception code=C0000005"
             "APP_STDOUT: W95T|P12LERR|PASS"
             "PROCESS_RUN: pid=2 name=NEXT.EXE exit=00000000 image=00400000"
-            "PROCESS_RUN: pid=3 name=APP.EXE exit=C0000005"
+            "PROCESS_RUN: pid=3 name=APP.EXE exit=FFFFFFFF"
         REJECT
             "APP: fault"
             "FAIL_REASON:"

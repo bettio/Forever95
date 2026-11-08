@@ -202,6 +202,13 @@ uint32_t process_swap_exception_filter(uint32_t filter);
 /* How many heaps of HeapCreate's one process may hold at once. */
 #define PROCESS_PRIVATE_HEAPS 8U
 
+/*
+ * The exit code of a process an exception ended, whatever the exception:
+ * Windows 95 gave it to Q42SYS's child that called DebugBreak and to Q17BAD's
+ * child whose heap was written over, both with the fault box off.
+ */
+#define PROCESS_ABNORMAL_EXIT_CODE 0xFFFFFFFFU
+
 /**
  * @brief One of a process's private heap slots, with no segment while free
  */
@@ -564,6 +571,14 @@ uint32_t process_exit_code(void);
  * @brief The status a process terminated with
  */
 uint32_t process_exit_code_of(const Win32Process *process);
+
+/**
+ * @brief The exception that ended the current process, or 0
+ *
+ * Only the kernel's report and its tests read it. A program asking for the
+ * exit code reads PROCESS_ABNORMAL_EXIT_CODE instead.
+ */
+uint32_t process_exception_code(void);
 
 /**
  * @brief Terminate the process with a status

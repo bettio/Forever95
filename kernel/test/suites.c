@@ -6068,7 +6068,8 @@ static void run_sched_early_end_checks(const SuiteContext *context, bool worker_
 
     if (worker_faults) {
         qemu_test_check("sched_faulted", process_outcome(process) == ProcessFaulted &&
-                                             process_exit_code() == SCHED_ACCESS_VIOLATION);
+                                             process_exception_code() == SCHED_ACCESS_VIOLATION &&
+                                             process_exit_code() == PROCESS_ABNORMAL_EXIT_CODE);
         qemu_test_check("sched_sibling_stopped", primary->state == ThreadTerminated && last_ran);
     } else {
         uint32_t wanted = APP_SCHED_SHARED | APP_SCHED_REGISTERS | APP_SCHED_STACK |
@@ -6131,8 +6132,10 @@ static void run_sched_fault_other_runs_checks(const SuiteContext *context)
     write_trace(stats);
 
     inspect(faulting);
-    qemu_test_check("sched_fault_contained", process_outcome(faulting) == ProcessFaulted &&
-                                                 process_exit_code() == SCHED_ACCESS_VIOLATION);
+    qemu_test_check("sched_fault_contained",
+                    process_outcome(faulting) == ProcessFaulted &&
+                        process_exception_code() == SCHED_ACCESS_VIOLATION &&
+                        process_exit_code() == PROCESS_ABNORMAL_EXIT_CODE);
     qemu_test_check("sched_exited", process_outcome(survivor) == ProcessExited);
     qemu_test_check("sched_round_robin",
                     trace_is_round_robin(stats, tids, 3) &&
@@ -7707,7 +7710,8 @@ static void run_thread_fault_isolated_checks(const SuiteContext *context)
 
     inspect(processes[0]);
     qemu_test_check("thread_faulted", process_outcome(processes[0]) == ProcessFaulted &&
-                                          process_exit_code() == SCHED_ACCESS_VIOLATION);
+                                          process_exception_code() == SCHED_ACCESS_VIOLATION &&
+                                          process_exit_code() == PROCESS_ABNORMAL_EXIT_CODE);
 
     inspect(processes[1]);
     qemu_test_check("thread_exited", process_outcome(processes[1]) == ProcessExited);
@@ -7764,7 +7768,7 @@ static void run_finish_line_checks(const SuiteContext *context)
     finish_step("memory");
     run_finish_program(context, FINISH_MEMORY_PROGRAM, ProcessExited, 0);
     finish_step("fault");
-    run_finish_program(context, FINISH_FAULT_PROGRAM, ProcessFaulted, SCHED_ACCESS_VIOLATION);
+    run_finish_program(context, FINISH_FAULT_PROGRAM, ProcessFaulted, PROCESS_ABNORMAL_EXIT_CODE);
     finish_step("after_fault");
     run_finish_program(context, BOOT_APPLICATION_MODULE_NAME, ProcessExited, 0);
 
