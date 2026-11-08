@@ -10,15 +10,49 @@
 
 #include "libk.h"
 
-/*
- * Each slot has its own atom, so a name registered again after its class was
- * released gets the same one. Windows 95 gives two processes' classes of one
- * name one atom, since atoms name strings; nothing measured depends on that,
- * and a slot's atom is simpler (PROVISIONAL, ADR-073).
- */
 static uint16_t atom_of(uint32_t slot)
 {
     return (uint16_t) (GUI_CLASS_ATOM_BASE + slot);
+}
+
+static bool atom_held(const GuiClassTable *table, uint16_t atom)
+{
+    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+        if (table->classes[slot].used && table->classes[slot].atom == atom) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * Atoms name strings: a name a program's class has already keeps its atom in
+ * every process (Q08SCOPE: the child's W95T_Q08 got its parent's 0xC122). A
+ * new name takes the first atom no class holds, so one registered again after
+ * its class was released gets the same one, and two names never share one.
+ * The system's classes keep theirs apart (PROVISIONAL).
+ */
+static uint16_t atom_for(const GuiClassTable *table, uint32_t owner_pid, const char *name)
+{
+    if (owner_pid != GUI_CLASS_SYSTEM) {
+        for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+            const GuiClass *entry = &table->classes[slot];
+
+            if (entry->used && entry->owner_pid != GUI_CLASS_SYSTEM &&
+                libk_strcasecmp(entry->name, name) == 0) {
+                return entry->atom;
+            }
+        }
+    }
+
+    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
+        if (!atom_held(table, atom_of(slot))) {
+            return atom_of(slot);
+        }
+    }
+
+    return 0;
 }
 
 static const GuiClass *find_owned(const GuiClassTable *table, uint32_t owner_pid, const char *name)
@@ -95,10 +129,12 @@ uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char
             continue;
         }
 
+        uint16_t atom = atom_for(table, owner_pid, name);
+
         *entry = *description;
         entry->used = true;
         entry->owner_pid = owner_pid;
-        entry->atom = atom_of(slot);
+        entry->atom = atom;
         memcpy(entry->name, name, length + 1);
 
         return entry->atom;

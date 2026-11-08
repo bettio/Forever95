@@ -45,25 +45,30 @@ static void test_class_scope(void)
     host_expect_u32("twice is refused", gui_class_register(&classes, PID_A, "W95T_U09", &entry), 0);
     host_expect_u32("in another case too", gui_class_register(&classes, PID_A, "w95t_u09", &entry),
                     0);
-    host_expect("another process may use the name",
-                gui_class_register(&classes, PID_B, "W95T_U09", &entry) != 0);
+    host_expect_u32("another process may use the name, and gets its atom (Q08SCOPE)",
+                    gui_class_register(&classes, PID_B, "W95T_U09", &entry), atom);
+
+    uint16_t own = gui_class_register(&classes, PID_B, "W95T_U09C", &entry);
+
+    host_expect_u32("a new name gets the first atom no class holds", own, atom + 1U);
 
     const GuiClass *found = gui_class_find(&classes, PID_A, "w95T_u09");
 
     host_expect("found in any case", found != NULL && found->wndproc == 0x401000 &&
                                          found->owner_pid == PID_A && found->atom == atom);
     host_expect("by its atom", gui_class_find_atom(&classes, PID_A, atom) == found);
-    host_expect("not by another process's atom",
-                gui_class_find_atom(&classes, PID_B, atom) == NULL);
+    host_expect("not by another process's atom", gui_class_find_atom(&classes, PID_A, own) == NULL);
     host_expect("a name nobody registered", gui_class_find(&classes, PID_A, "OTHER") == NULL);
     host_expect_u32("an empty name is refused", gui_class_register(&classes, PID_A, "", &entry), 0);
 
-    host_expect_u32("two live", gui_class_live(&classes), 2);
+    host_expect_u32("three live", gui_class_live(&classes), 3);
     host_expect_u32("the process's one goes", gui_class_release_owner(&classes, PID_A), 1);
     host_expect("and only it", gui_class_find(&classes, PID_A, "W95T_U09") == NULL &&
                                    gui_class_find(&classes, PID_B, "W95T_U09") != NULL);
-    host_expect("the name is free again",
-                gui_class_register(&classes, PID_A, "W95T_U09", &entry) != 0);
+    host_expect_u32("a new name never takes an atom a live class holds",
+                    gui_class_register(&classes, PID_A, "OTHER", &entry), atom + 2U);
+    host_expect_u32("the name is free again, with the atom it still has",
+                    gui_class_register(&classes, PID_A, "W95T_U09", &entry), atom);
 }
 
 /* The system's classes serve every process, unless one registers the name itself. */
