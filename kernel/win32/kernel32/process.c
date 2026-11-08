@@ -87,11 +87,6 @@ static Win32Process *named_process(DWORD handle)
     return handle_table_find_process(process_handles(), handle);
 }
 
-static bool names_own_process(DWORD handle)
-{
-    return named_process(handle) == process_current();
-}
-
 /* A running process's table, which another may copy handles into and out of. */
 static ProcessHandles *live_table(DWORD process_handle)
 {
@@ -476,14 +471,27 @@ BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
     return TRUE;
 }
 
-/* Ending itself, the process ends as ExitProcess ends it (Q54PROC terminate's code). */
+/*
+ * Another process ends where its threads are, with the code given, and none
+ * of its DLLs hears of it; its threads end with 0xFFFFFFFF. A process that
+ * has ended already keeps its code, and the call still answers TRUE, the last
+ * error left alone (Q54PROC terminate, terminate2). Ending itself, a process
+ * ends as ExitProcess ends it.
+ */
 BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode)
 {
-    if (!names_own_process(hProcess)) {
+    Win32Process *process = named_process(hProcess);
+
+    if (process == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
-    process_exit(uExitCode);
+    if (process == process_current()) {
+        process_exit(uExitCode);
+        return TRUE;
+    }
+
+    process_terminate(process, uExitCode);
 
     return TRUE;
 }

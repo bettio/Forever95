@@ -22,8 +22,9 @@
  * there is. A child gets its parent's inheritable handles at the same values
  * and no others, as Q54PROC's inherited and not_inherited children did with a
  * file, here an event; and a handle copied into a running child and back
- * names the same event. It reports what it found in its exit status
- * (ADR-029).
+ * names the same event. A child another process ends ends with the code it
+ * was given, and its thread with 0xFFFFFFFF, as Q54PROC's terminated child.
+ * It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -71,6 +72,7 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
+__declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) unsigned long __stdcall GetCurrentProcessId(void);
@@ -697,6 +699,35 @@ static int duplicate_right(void)
     return right;
 }
 
+/* Q54PROC terminate and terminate2: the code given, then the same, the thread's 0xFFFFFFFF. */
+static int terminate_right(void)
+{
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    unsigned long thread_code = 0;
+    int ended;
+    int again;
+    int right;
+
+    if (!start(CHILD_BLOCKED, &process)) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(ended = TerminateProcess(process.hProcess, 0x1234));
+    right = ended && GetLastError() == KEPT &&
+            WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(process.hProcess, &code) && code == 0x1234;
+    SetLastError(KEPT);
+    CALL(again = TerminateProcess(process.hProcess, 7));
+    right = right && again && GetLastError() == KEPT &&
+            GetExitCodeProcess(process.hProcess, &code) && code == 0x1234 &&
+            GetExitCodeThread(process.hThread, &thread_code) && thread_code == FAULTED;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+
+    return right;
+}
+
 /* Two children left behind: one that outlives this program, one blocked for good. */
 static int left_behind(void)
 {
@@ -791,6 +822,9 @@ void mainCRTStartup(void)
     }
     if (duplicate_right()) {
         checks |= APP_SPAWN_DUPLICATE;
+    }
+    if (terminate_right()) {
+        checks |= APP_SPAWN_TERMINATE;
     }
     if (left_behind()) {
         checks |= APP_SPAWN_LEFT_BEHIND;

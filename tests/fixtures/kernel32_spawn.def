@@ -4,6 +4,7 @@ CreateProcessA@40
 WaitForSingleObject@8
 GetExitCodeProcess@8
 GetExitCodeThread@8
+TerminateProcess@8
 CloseHandle@4
 GetCommandLineA@0
 GetCurrentProcessId@0
