@@ -88,6 +88,22 @@ void object_pool_init(ObjectPool *pool, ObjectPoolSlot *slots, void *storage, si
 void *object_pool_alloc(ObjectPool *pool, uint32_t type, uint32_t owner, ObjectPoolRef *ref_out);
 
 /**
+ * @brief Take one slot by name, at a generation no lower than its own
+ *
+ * For a name decided elsewhere: a handle a child inherits keeps the value its
+ * parent's table gave it. The slot leaves the free list wherever it is in it,
+ * and its generation moves up to the name's, never down, so no value this
+ * pool issued before can name the object.
+ *
+ * @param ref The name the object is to have
+ * @param type What the object is, never OBJECT_POOL_ANY
+ * @param owner Who holds it, never OBJECT_POOL_ANY
+ * @return The object, zeroed, or NULL when the slot is out of range, taken,
+ *         retired, or already past the name's generation
+ */
+void *object_pool_alloc_at(ObjectPool *pool, ObjectPoolRef ref, uint32_t type, uint32_t owner);
+
+/**
  * @brief Find an object by name
  *
  * @param ref As the holder of the name gave it, trusted for nothing

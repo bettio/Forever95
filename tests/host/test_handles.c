@@ -219,8 +219,48 @@ static void test_retired_slot(void)
     host_expect("the last value stays closed", win32_handle_lookup(&table, last) == NULL);
 }
 
+/* An inherited handle keeps its value, generation and all, in another table. */
+static void test_insert_at(void)
+{
+    Win32HandleTable parent;
+    Win32HandleTable child;
+
+    win32_handle_table_init(&parent);
+    win32_handle_table_init(&child);
+
+    uint32_t closed = win32_handle_insert(&parent, Win32HandleCharOutput, &output_object);
+
+    win32_handle_remove(&parent, closed);
+    for (size_t i = 0; i + 1 < WIN32_HANDLE_CAPACITY; i++) {
+        win32_handle_insert(&parent, Win32HandleCharOutput, &spare_object);
+    }
+
+    uint32_t value = win32_handle_insert(&parent, Win32HandleEvent, &input_object);
+    Win32HandleEntry entry = {Win32HandleEvent, &input_object, true};
+
+    host_expect("a reused slot's value", (value & 0xFFF) == (closed & 0xFFF) && value != closed);
+    host_expect("taken in the other table", win32_handle_insert_at(&child, value, &entry));
+
+    const Win32HandleEntry *found = win32_handle_lookup(&child, value);
+
+    host_expect("names the same object there", found != NULL && found->type == Win32HandleEvent &&
+                                                   found->object == &input_object &&
+                                                   found->inheritable);
+    host_expect("the slot's older value names nothing",
+                win32_handle_lookup(&child, closed) == NULL);
+    host_expect("not twice", !win32_handle_insert_at(&child, value, &entry));
+    host_expect("not a value no table issues", !win32_handle_insert_at(&child, 3, &entry));
+    host_expect("not between slots", !win32_handle_insert_at(&child, value + 1, &entry));
+
+    uint32_t next = win32_handle_insert(&child, Win32HandleCharOutput, &spare_object);
+
+    host_expect("an insert goes around it", next != WIN32_HANDLE_NONE && next != value);
+    host_expect("an insert is not inheritable", !win32_handle_lookup(&child, next)->inheritable);
+}
+
 void test_handles(void)
 {
+    test_insert_at();
     test_issued_values();
     test_lookup_resolves();
     test_lookup_rejects();

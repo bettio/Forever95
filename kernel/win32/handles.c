@@ -78,6 +78,25 @@ uint32_t win32_handle_insert(Win32HandleTable *table, win32_handle_type_t type, 
     return handle_for_ref(ref);
 }
 
+bool win32_handle_insert_at(Win32HandleTable *table, uint32_t handle, const Win32HandleEntry *entry)
+{
+    ObjectPoolRef ref;
+
+    if (!ref_for_handle(handle, &ref)) {
+        return false;
+    }
+
+    Win32HandleEntry *taken =
+        object_pool_alloc_at(&table->pool, ref, (uint32_t) entry->type, TABLE_OWNER);
+
+    if (taken == NULL) {
+        return false;
+    }
+    *taken = *entry;
+
+    return true;
+}
+
 const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint32_t handle)
 {
     ObjectPoolRef ref;

@@ -58,6 +58,8 @@ typedef struct
 {
     win32_handle_type_t type;
     void *object;
+    /* Whether a child started with bInheritHandles gets it, at the same value. */
+    bool inheritable;
 } Win32HandleEntry;
 
 /*
@@ -87,6 +89,19 @@ void win32_handle_table_init(Win32HandleTable *table);
  * @return The handle value, or WIN32_HANDLE_NONE when the table is full
  */
 uint32_t win32_handle_insert(Win32HandleTable *table, win32_handle_type_t type, void *object);
+
+/**
+ * @brief Insert an object under a value decided elsewhere
+ *
+ * What a child inherits keeps its parent's value, generation included.
+ *
+ * @param handle The value it is to have, as handed out by some table
+ * @param entry What the value is to name, copied
+ * @return Whether the value now names it; false when the value is not one a
+ *         table issues, or its slot is taken or past that generation
+ */
+bool win32_handle_insert_at(Win32HandleTable *table, uint32_t handle,
+                            const Win32HandleEntry *entry);
 
 /**
  * @brief Resolve a handle value received from an application

@@ -69,8 +69,57 @@ static const char *field(const char *line, const char *key, char *out, size_t si
     return out;
 }
 
+typedef struct
+{
+    const char *command_line;
+    file_path_error_t error;
+    const char *program;
+} ProgramCase;
+
+/* How a command line names its program (Q54PROC's quoted path, WinExec's bare ones). */
+static void test_program_names(void)
+{
+    static const ProgramCase cases[] = {
+        {"\"C:\\APP.EXE\" /child 00000001", FilePathOk, "C:\\APP.EXE"},
+        {"C:\\W95T\\NOPE.EXE", FilePathOk, "C:\\W95T\\NOPE.EXE"},
+        {"  OUT\\BIN\\Q54PROC.EXE /child 4", FilePathOk, "OUT\\BIN\\Q54PROC.EXE"},
+        {"\"C:\\Program Files\\x.exe\" -a", FilePathOk, "C:\\Program Files\\x.exe"},
+        {"\"C:\\open", FilePathOk, "C:\\open.EXE"},
+        {"notepad readme.txt", FilePathOk, "notepad.EXE"},
+        {"C:\\DIR.D\\NAME", FilePathOk, "C:\\DIR.D\\NAME.EXE"},
+        {"\t", FilePathEmpty, ""},
+        {"\"\"", FilePathEmpty, ""},
+    };
+    char out[FILE_PATH_MAX];
+    char long_name[FILE_PATH_MAX + 8];
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        file_path_error_t error = file_path_program(cases[i].command_line, out);
+
+        host_expect_u32(cases[i].command_line, error, cases[i].error);
+        if (error == FilePathOk) {
+            host_expect(cases[i].command_line, strcmp(out, cases[i].program) == 0);
+        }
+    }
+
+    memset(long_name, 'a', sizeof(long_name) - 1);
+    long_name[sizeof(long_name) - 1] = '\0';
+    host_expect_u32("a name longer than a path", file_path_program(long_name, out),
+                    FilePathTooLong);
+    long_name[FILE_PATH_MAX - 3] = '\0';
+    host_expect_u32("no room left for .EXE", file_path_program(long_name, out), FilePathTooLong);
+
+    host_expect("a name in the root", strcmp(file_path_root_name("C:\\APP.EXE"), "APP.EXE") == 0);
+    host_expect("in lower case", strcmp(file_path_root_name("c:\\x"), "x") == 0);
+    host_expect("not the root itself", file_path_root_name("C:\\") == NULL);
+    host_expect("not below a directory", file_path_root_name("C:\\W95T\\NOPE.EXE") == NULL);
+    host_expect("not on another drive", file_path_root_name("D:\\APP.EXE") == NULL);
+}
+
 void test_file_path(void)
 {
+    test_program_names();
+
     FILE *file = fopen(TRACE_PATH, "rb");
     char line[512];
     uint32_t checked = 0;

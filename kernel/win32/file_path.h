@@ -44,6 +44,28 @@ typedef enum
 file_path_error_t file_path_full(const char *current, const char *name, char *out,
                                  int32_t *part_out);
 
+/**
+ * @brief The program a command line names, as CreateProcessA and WinExec read it
+ *
+ * Blanks before the name are skipped. A name in quotes runs to the closing
+ * quote, or to the end without one; any other name runs to the first blank.
+ * A last name without a '.' gets ".EXE" (PROVISIONAL: Win32's documented rule,
+ * not measured on Windows 95).
+ *
+ * @param out FILE_PATH_MAX bytes
+ * @return FilePathOk, FilePathEmpty when no name is there, or FilePathTooLong
+ */
+file_path_error_t file_path_program(const char *command_line, char *out);
+
+/**
+ * @brief The name a full path gives in the root of drive C:
+ *
+ * @param full A path as file_path_full makes it
+ * @return The name after "C:\", or NULL for the root itself, another drive,
+ *         or a name below a directory
+ */
+const char *file_path_root_name(const char *full);
+
 #ifdef __cplusplus
 }
 #endif

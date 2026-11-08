@@ -88,6 +88,61 @@ void *object_pool_alloc(ObjectPool *pool, uint32_t type, uint32_t owner, ObjectP
     return object;
 }
 
+/* Unlink a free slot from wherever it is in the list: the list is short, and this is rare. */
+static void take_free(ObjectPool *pool, uint32_t index)
+{
+    uint32_t previous = NO_SLOT;
+    uint32_t at = pool->free_head;
+
+    while (at != index) {
+        previous = at;
+        at = pool->slots[at].next_free;
+    }
+
+    uint32_t next = pool->slots[index].next_free;
+
+    if (previous == NO_SLOT) {
+        pool->free_head = next;
+    } else {
+        pool->slots[previous].next_free = next;
+    }
+    if (pool->free_tail == index) {
+        pool->free_tail = previous;
+    }
+}
+
+void *object_pool_alloc_at(ObjectPool *pool, ObjectPoolRef ref, uint32_t type, uint32_t owner)
+{
+    if (ref.index >= pool->capacity || ref.generation > OBJECT_POOL_GENERATION_MAX) {
+        return NULL;
+    }
+
+    ObjectPoolSlot *slot = &pool->slots[ref.index];
+
+    if (slot->used || slot->retired || slot->generation > ref.generation) {
+        return NULL;
+    }
+
+    take_free(pool, ref.index);
+
+    slot->type = type;
+    slot->owner = owner;
+    slot->generation = ref.generation;
+    slot->used = true;
+    slot->next_free = NO_SLOT;
+
+    pool->live++;
+    if (pool->live > pool->high_water) {
+        pool->high_water = pool->live;
+    }
+
+    void *object = object_at(pool, ref.index);
+
+    memset(object, 0, pool->object_size);
+
+    return object;
+}
+
 static ObjectPoolSlot *live_slot(const ObjectPool *pool, ObjectPoolRef ref)
 {
     if (ref.index >= pool->capacity) {

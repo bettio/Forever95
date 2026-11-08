@@ -192,9 +192,70 @@ static void test_release_owner(void)
                     0);
 }
 
+/* A slot taken by name leaves the free list wherever it was in it. */
+static void test_alloc_at(void)
+{
+    ObjectPoolRef refs[CAPACITY];
+    ObjectPoolRef extra;
+
+    reset();
+    ObjectPoolRef middle = {2, 5};
+    Object *object = object_pool_alloc_at(&pool, middle, TYPE_A, OWNER_1);
+
+    host_expect("taken from the middle", object != NULL);
+    host_expect("found by that name", object_pool_find(&pool, middle, TYPE_A, OWNER_1) == object);
+    host_expect("not twice", object_pool_alloc_at(&pool, middle, TYPE_A, OWNER_1) == NULL);
+    for (uint32_t i = 0; i < CAPACITY - 1; i++) {
+        host_expect("the others still come", object_pool_alloc(&pool, TYPE_A, OWNER_1, &refs[i]));
+        host_expect("never the slot taken", refs[i].index != 2);
+    }
+    host_expect("then the pool is full", object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra) == NULL);
+    host_expect_u32("all live", object_pool_live(&pool), CAPACITY);
+
+    reset();
+    ObjectPoolRef tail = {CAPACITY - 1, 0};
+
+    host_expect("taken from the tail", object_pool_alloc_at(&pool, tail, TYPE_A, OWNER_1));
+    for (uint32_t i = 0; i < CAPACITY - 1; i++) {
+        object_pool_alloc(&pool, TYPE_A, OWNER_1, &refs[i]);
+    }
+    host_expect("freed", object_pool_free(&pool, tail));
+    host_expect("the tail comes back last", object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra) &&
+                                                extra.index == CAPACITY - 1 &&
+                                                extra.generation == 1);
+
+    reset();
+    ObjectPoolRef head = {0, 0};
+
+    host_expect("taken from the head", object_pool_alloc_at(&pool, head, TYPE_A, OWNER_1));
+    object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra);
+    host_expect_u32("the next one after it", extra.index, 1);
+    object_pool_free(&pool, head);
+    host_expect("never back to a generation already used",
+                object_pool_alloc_at(&pool, head, TYPE_A, OWNER_1) == NULL);
+
+    ObjectPoolRef past = {0, OBJECT_POOL_GENERATION_MAX + 1};
+    ObjectPoolRef outside = {CAPACITY, 0};
+
+    host_expect("not past the last generation",
+                object_pool_alloc_at(&pool, past, TYPE_A, OWNER_1) == NULL);
+    host_expect("not outside the pool",
+                object_pool_alloc_at(&pool, outside, TYPE_A, OWNER_1) == NULL);
+
+    reset();
+    slots[1].generation = OBJECT_POOL_GENERATION_MAX;
+    ObjectPoolRef last = {1, OBJECT_POOL_GENERATION_MAX};
+
+    host_expect("the last generation", object_pool_alloc_at(&pool, last, TYPE_A, OWNER_1));
+    object_pool_free(&pool, last);
+    host_expect("a retired slot is never taken",
+                object_pool_alloc_at(&pool, last, TYPE_A, OWNER_1) == NULL);
+}
+
 void test_object_pool(void)
 {
     test_alloc_find_free();
+    test_alloc_at();
     test_stale_names();
     test_fifo_reuse();
     test_retirement();

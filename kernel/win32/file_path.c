@@ -131,3 +131,70 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
 
     return FilePathOk;
 }
+
+static bool is_blank(char c)
+{
+    return c == ' ' || c == '\t';
+}
+
+file_path_error_t file_path_program(const char *command_line, char *out)
+{
+    uint32_t length = 0;
+    uint32_t last = 0;
+    bool quoted = false;
+
+    while (is_blank(*command_line)) {
+        command_line++;
+    }
+    if (*command_line == '"') {
+        quoted = true;
+        command_line++;
+    }
+    for (; *command_line != '\0'; command_line++) {
+        char c = *command_line;
+
+        if (quoted ? c == '"' : is_blank(c)) {
+            break;
+        }
+        if (length + 1 >= FILE_PATH_MAX) {
+            return FilePathTooLong;
+        }
+        if (is_separator(c)) {
+            last = length + 1;
+        }
+        out[length++] = c;
+    }
+    out[length] = '\0';
+
+    if (length == 0) {
+        return FilePathEmpty;
+    }
+
+    bool extension = false;
+
+    for (uint32_t at = last; at < length; at++) {
+        extension = extension || out[at] == '.';
+    }
+    if (!extension) {
+        if (length + sizeof(".EXE") > FILE_PATH_MAX) {
+            return FilePathTooLong;
+        }
+        memcpy(&out[length], ".EXE", sizeof(".EXE"));
+    }
+
+    return FilePathOk;
+}
+
+const char *file_path_root_name(const char *full)
+{
+    if ((full[0] | 0x20) != 'c' || full[1] != ':' || full[2] != '\\' || full[3] == '\0') {
+        return NULL;
+    }
+    for (const char *at = &full[3]; *at != '\0'; at++) {
+        if (*at == '\\') {
+            return NULL;
+        }
+    }
+
+    return &full[3];
+}
