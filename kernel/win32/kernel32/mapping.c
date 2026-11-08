@@ -107,14 +107,16 @@ static bool make_pages(SharedMapping *mapping)
     return true;
 }
 
-static uint32_t add_handle(SharedObject *object)
+static uint32_t add_handle(SharedObject *object, bool inheritable)
 {
     uint32_t handle = handle_table_add(process_handles(), Win32HandleMapping, object);
 
     if (handle == WIN32_HANDLE_NONE) {
         shared_objects_release(shared_objects_machine(), object);
         thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return handle;
     }
+    handle_table_set_inheritable(process_handles(), handle, inheritable);
 
     return handle;
 }
@@ -135,8 +137,6 @@ DWORD WINAPI k32_CreateFileMappingA(DWORD hFile, const void *lpFileMappingAttrib
     uint32_t protection = flProtect & PROTECTION_MASK;
     SharedObject *object;
     bool existed;
-
-    (void) lpFileMappingAttributes;
 
     if (!copy_name(lpName, name)) {
         return 0;
@@ -194,7 +194,7 @@ DWORD WINAPI k32_CreateFileMappingA(DWORD hFile, const void *lpFileMappingAttrib
         }
     }
 
-    uint32_t handle = add_handle(object);
+    uint32_t handle = add_handle(object, k32_inherit_requested(lpFileMappingAttributes));
 
     if (handle != WIN32_HANDLE_NONE) {
         thread_set_last_error(existed ? ERROR_ALREADY_EXISTS : ERROR_SUCCESS);
@@ -213,7 +213,6 @@ DWORD WINAPI k32_OpenFileMappingA(DWORD dwDesiredAccess, BOOL bInheritHandle, co
     char name[SHARED_OBJECT_NAME_SIZE];
 
     (void) dwDesiredAccess;
-    (void) bInheritHandle;
 
     if (lpName == NULL) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
@@ -231,7 +230,7 @@ DWORD WINAPI k32_OpenFileMappingA(DWORD dwDesiredAccess, BOOL bInheritHandle, co
         return 0;
     }
 
-    return add_handle(object);
+    return add_handle(object, bInheritHandle != FALSE);
 }
 
 /*

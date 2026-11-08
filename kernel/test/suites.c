@@ -3577,6 +3577,8 @@ static void run_spawn_checks(const SuiteContext *context)
         {"spawn_startup", APP_SPAWN_STARTUP},
         {"spawn_environment", APP_SPAWN_ENVIRONMENT},
         {"spawn_directory", APP_SPAWN_DIRECTORY},
+        {"spawn_inherit", APP_SPAWN_INHERIT},
+        {"spawn_duplicate", APP_SPAWN_DUPLICATE},
     };
 
     run_self_checking_application(context, spawn_checks,

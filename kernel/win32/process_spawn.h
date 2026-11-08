@@ -96,6 +96,8 @@ typedef struct
     /* The child's environment block, its entries and the empty one after. */
     const char *environment;
     uint32_t environment_size;
+    /* The parent's table, whose inheritable handles the child gets, or NULL. */
+    const ProcessHandles *inherit_from;
 } ProcessChildRequest;
 
 /**

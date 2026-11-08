@@ -69,6 +69,14 @@ DWORD WINAPI k32_GetCurrentThread(void)
     return K32_PSEUDO_THREAD;
 }
 
+bool k32_inherit_requested(const void *attributes)
+{
+    SECURITY_ATTRIBUTES copy;
+
+    return attributes != NULL && process_copy_in(&copy, attributes, sizeof(copy)) &&
+           copy.bInheritHandle != FALSE;
+}
+
 /* The process a value names: the caller for the pseudo-handle, or a handle's process. */
 static Win32Process *named_process(DWORD handle)
 {
@@ -84,53 +92,66 @@ static bool names_own_process(DWORD handle)
     return named_process(handle) == process_current();
 }
 
+/* A running process's table, which another may copy handles into and out of. */
+static ProcessHandles *live_table(DWORD process_handle)
+{
+    Win32Process *process = named_process(process_handle);
+
+    return process != NULL && process_running(process) ? process_handles_of(process) : NULL;
+}
+
 /*
- * Only within the running process, the one any program here can name. A
- * pseudo-handle gives a real handle to the same process or thread (Q53GAME
- * dup), and a value that names nothing is error 6.
+ * Between any two running processes the caller has handles to, its own
+ * included. A pseudo-handle gives a real handle to the caller's own process
+ * or thread (Q53GAME dup), and only when the caller is the source
+ * (PROVISIONAL: another process's pseudo-handles were not measured). A value
+ * that names nothing, or a process that has ended, is error 6. The copy is
+ * inheritable when bInheritHandle says so, and DUPLICATE_CLOSE_SOURCE closes
+ * the source in its own table.
  */
 BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
                                 DWORD hTargetProcessHandle, DWORD *lpTargetHandle,
                                 DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwOptions)
 {
-    ProcessHandles *handles = process_handles();
+    ProcessHandles *source = live_table(hSourceProcessHandle);
+    ProcessHandles *target = live_table(hTargetProcessHandle);
     uint32_t copy = WIN32_HANDLE_NONE;
 
     (void) dwDesiredAccess;
-    (void) bInheritHandle;
 
-    if (!names_own_process(hSourceProcessHandle) || !names_own_process(hTargetProcessHandle)) {
+    if (source == NULL || target == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
 
-    if (hSourceHandle == K32_PSEUDO_PROCESS) {
-        copy = handle_table_add(handles, Win32HandleProcess, process_current());
+    if (hSourceHandle == K32_PSEUDO_PROCESS && source == process_handles()) {
+        copy = handle_table_add(target, Win32HandleProcess, process_current());
         if (copy != WIN32_HANDLE_NONE) {
             process_hold(process_current());
         }
-    } else if (hSourceHandle == K32_PSEUDO_THREAD) {
+    } else if (hSourceHandle == K32_PSEUDO_THREAD && source == process_handles()) {
         Thread *thread = thread_current();
 
-        copy = handle_table_add(handles, Win32HandleThread, thread);
+        copy = handle_table_add(target, Win32HandleThread, thread);
         if (copy != WIN32_HANDLE_NONE) {
             thread->handle_refs++;
         }
     } else {
-        copy = handle_table_duplicate(handles, hSourceHandle);
+        copy = handle_table_copy(source, hSourceHandle, target, false);
     }
 
     if (copy == WIN32_HANDLE_NONE) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
+    handle_table_set_inheritable(target, copy, bInheritHandle != FALSE);
     if (lpTargetHandle != NULL && !process_copy_out(lpTargetHandle, &copy, sizeof(copy))) {
-        handle_table_close(handles, copy);
+        handle_table_close(target, copy);
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
     if ((dwOptions & DUPLICATE_CLOSE_SOURCE) != 0) {
-        handle_table_close(handles, hSourceHandle);
+        handle_table_close(source, hSourceHandle);
     }
 
     return TRUE;
@@ -340,8 +361,6 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     static SpawnArguments arguments;
     PROCESS_INFORMATION information;
 
-    (void) lpProcessAttributes;
-    (void) lpThreadAttributes;
     (void) dwCreationFlags;
 
     if (lpApplicationName == NULL && lpCommandLine == NULL) {
@@ -389,7 +408,8 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
                                    &arguments.startup,
                                    arguments.startup.lpTitle != NULL ? arguments.title : NULL,
                                    arguments.environment,
-                                   arguments.environment_size};
+                                   arguments.environment_size,
+                                   bInheritHandles != FALSE ? process_handles() : NULL};
     Win32Process *child;
     pe_error_t load_error = PeOk;
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
@@ -419,6 +439,10 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     }
     primary->handle_refs++;
     primary->reclaimable = true;
+    handle_table_set_inheritable(handles, information.hProcess,
+                                 k32_inherit_requested(lpProcessAttributes));
+    handle_table_set_inheritable(handles, information.hThread,
+                                 k32_inherit_requested(lpThreadAttributes));
     information.dwProcessId = process_id(child);
     information.dwThreadId = primary->tid;
 

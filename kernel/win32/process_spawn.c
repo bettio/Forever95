@@ -256,6 +256,9 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
 
     process_env_give_start(process_env_of(child), request->startup, request->title,
                            request->environment, request->environment_size);
+    if (request->inherit_from != NULL) {
+        handle_table_inherit(process_handles_of(child), request->inherit_from);
+    }
     give_std_handles(process_handles_of(child), request->startup);
 
     *load_error_out = process_load_executable(child, request->program);

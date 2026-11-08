@@ -99,6 +99,14 @@ KERNEL32_W95_STUBS(KERNEL32_DECLARE_W95_STUB)
 void WINAPI k32_ExitProcess(UINT uExitCode);
 
 /**
+ * @brief Whether SECURITY_ATTRIBUTES ask for a handle a child inherits
+ *
+ * No attributes, or attributes the program cannot read, ask for none
+ * (PROVISIONAL for the unreadable).
+ */
+bool k32_inherit_requested(const void *attributes);
+
+/**
  * @brief The Win32 error for why a program or a DLL could not be loaded
  */
 DWORD k32_load_error(pe_error_t error);

@@ -15,6 +15,11 @@ GetStartupInfoA@4
 GetEnvironmentVariableA@12
 SetEnvironmentVariableA@8
 GetEnvironmentStrings@0
+CreateEventA@16
+SetEvent@4
+ResetEvent@4
+GetCurrentProcess@0
+DuplicateHandle@28
 GetStdHandle@4
 WriteFile@20
 ExitProcess@4

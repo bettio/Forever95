@@ -112,6 +112,29 @@ const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, 
 Thread *handle_table_find_thread(const ProcessHandles *handles, uint32_t handle);
 
 /**
+ * @brief Copy a handle into a table, its own or another process's, holding
+ *        what it names once more
+ *
+ * A standard device stays in its own process's table.
+ *
+ * @param inheritable Whether the copy goes to a child started with
+ *        bInheritHandles
+ * @return The copy's value in the table it went to, or WIN32_HANDLE_NONE
+ */
+uint32_t handle_table_copy(ProcessHandles *from, uint32_t handle, ProcessHandles *to,
+                           bool inheritable);
+
+/**
+ * @brief Say whether a child started with bInheritHandles gets a handle
+ */
+bool handle_table_set_inheritable(ProcessHandles *handles, uint32_t handle, bool inheritable);
+
+/**
+ * @brief Give a child its parent's inheritable handles, at the same values
+ */
+void handle_table_inherit(ProcessHandles *child, const ProcessHandles *parent);
+
+/**
  * @brief The process a handle names, whichever process that is
  *
  * @return The process, or NULL when the value names no process handle

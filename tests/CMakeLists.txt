@@ -2847,6 +2847,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: spawn_startup PASS"
             "CHECK: spawn_environment PASS"
             "CHECK: spawn_directory PASS"
+            "CHECK: spawn_inherit PASS"
+            "CHECK: spawn_duplicate PASS"
             "USER_EXCEPTION: pid=6 tid="
             "PROCESS_EXIT: pid=6 reason=exception code=C0000005"
             "APP_STDOUT: spawn: outlived"

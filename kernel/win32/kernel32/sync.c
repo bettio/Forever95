@@ -193,8 +193,6 @@ DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, 
     SharedObject *object;
     bool existed;
 
-    (void) lpEventAttributes;
-
     if (lpName != NULL) {
         switch (process_user_string(name, sizeof(name), lpName)) {
         case UserAccessOk:
@@ -238,6 +236,8 @@ DWORD WINAPI k32_CreateEventA(const void *lpEventAttributes, BOOL bManualReset, 
         thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
         return 0;
     }
+    handle_table_set_inheritable(process_handles(), handle,
+                                 k32_inherit_requested(lpEventAttributes));
 
     /* Windows 95 sets the last error either way (Q58REG notify_fn: err=0). */
     thread_set_last_error(existed ? ERROR_ALREADY_EXISTS : ERROR_SUCCESS);

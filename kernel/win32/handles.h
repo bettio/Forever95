@@ -104,6 +104,21 @@ bool win32_handle_insert_at(Win32HandleTable *table, uint32_t handle,
                             const Win32HandleEntry *entry);
 
 /**
+ * @brief Say whether a child started with bInheritHandles gets a handle
+ *
+ * @return false when the value names no live entry
+ */
+bool win32_handle_set_inheritable(Win32HandleTable *table, uint32_t handle, bool inheritable);
+
+/**
+ * @brief Visit every live entry of a table with the value that names it
+ */
+void win32_handle_table_each(const Win32HandleTable *table,
+                             void (*visit)(const Win32HandleEntry *entry, uint32_t value,
+                                           void *context),
+                             void *context);
+
+/**
  * @brief Resolve a handle value received from an application
  *
  * @param table Table to search

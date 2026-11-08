@@ -188,29 +188,87 @@ void handle_table_release_objects(ProcessHandles *handles)
     win32_handle_table_release(&handles->table, release_object, NULL);
 }
 
-uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
+/* One more handle names what an entry names, in whichever table. */
+static void hold_entry(const Win32HandleEntry *entry)
 {
-    const Win32HandleEntry *entry = handle_table_find(handles, handle);
-
-    if (entry == NULL) {
-        return WIN32_HANDLE_NONE;
-    }
-
-    uint32_t copy = handle_table_add(handles, entry->type, entry->object);
-
-    if (copy != WIN32_HANDLE_NONE && entry->type == Win32HandleThread) {
+    if (entry->type == Win32HandleThread) {
         ((Thread *) entry->object)->handle_refs++;
     }
 
-    if (copy != WIN32_HANDLE_NONE && entry->type == Win32HandleProcess) {
+    if (entry->type == Win32HandleProcess) {
         process_hold(entry->object);
     }
 
-    if (copy != WIN32_HANDLE_NONE && names_object(entry->type)) {
+    if (names_object(entry->type)) {
         shared_objects_hold(entry->object);
+    }
+}
+
+/*
+ * Only what any process may hold is copied: a standard device is the
+ * process's own, so a value naming one is refused rather than handed to a
+ * table that would outlive it (PROVISIONAL).
+ */
+static bool shareable(const Win32HandleEntry *entry)
+{
+    return entry->type != Win32HandleCharInput && entry->type != Win32HandleCharOutput;
+}
+
+uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
+{
+    return handle_table_copy(handles, handle, handles, false);
+}
+
+uint32_t handle_table_copy(ProcessHandles *from, uint32_t handle, ProcessHandles *to,
+                           bool inheritable)
+{
+    const Win32HandleEntry *entry = handle_table_find(from, handle);
+
+    if (entry == NULL || (from != to && !shareable(entry))) {
+        return WIN32_HANDLE_NONE;
+    }
+
+    uint32_t copy = handle_table_add(to, entry->type, entry->object);
+
+    if (copy != WIN32_HANDLE_NONE) {
+        hold_entry(entry);
+        win32_handle_set_inheritable(&to->table, copy, inheritable);
     }
 
     return copy;
+}
+
+bool handle_table_set_inheritable(ProcessHandles *handles, uint32_t handle, bool inheritable)
+{
+    return win32_handle_set_inheritable(&handles->table, handle, inheritable);
+}
+
+/*
+ * The child's table gets every inheritable entry of its parent's at the same
+ * value, generation and all, each holding its object as the parent's does. A
+ * value the child's own standard handles already have is left to them.
+ */
+typedef struct
+{
+    const ProcessHandles *parent;
+    ProcessHandles *child;
+} Inheritance;
+
+static void inherit_entry(const Win32HandleEntry *entry, uint32_t value, void *context)
+{
+    Inheritance *inheritance = context;
+
+    if (entry->inheritable && shareable(entry) &&
+        win32_handle_insert_at(&inheritance->child->table, value, entry)) {
+        hold_entry(entry);
+    }
+}
+
+void handle_table_inherit(ProcessHandles *child, const ProcessHandles *parent)
+{
+    Inheritance inheritance = {parent, child};
+
+    win32_handle_table_each(&parent->table, inherit_entry, &inheritance);
 }
 
 uint32_t handle_table_add(ProcessHandles *handles, win32_handle_type_t type, void *object)

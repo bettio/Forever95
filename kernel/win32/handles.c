@@ -97,6 +97,36 @@ bool win32_handle_insert_at(Win32HandleTable *table, uint32_t handle, const Win3
     return true;
 }
 
+bool win32_handle_set_inheritable(Win32HandleTable *table, uint32_t handle, bool inheritable)
+{
+    ObjectPoolRef ref;
+    Win32HandleEntry *entry;
+
+    if (!ref_for_handle(handle, &ref) ||
+        (entry = object_pool_find(&table->pool, ref, OBJECT_POOL_ANY, OBJECT_POOL_ANY)) == NULL) {
+        return false;
+    }
+    entry->inheritable = inheritable;
+
+    return true;
+}
+
+void win32_handle_table_each(const Win32HandleTable *table,
+                             void (*visit)(const Win32HandleEntry *entry, uint32_t value,
+                                           void *context),
+                             void *context)
+{
+    for (uint32_t index = 0; index < WIN32_HANDLE_CAPACITY; index++) {
+        const ObjectPoolSlot *slot = &table->slots[index];
+
+        if (slot->used) {
+            ObjectPoolRef ref = {index, slot->generation};
+
+            visit(&table->entries[index], handle_for_ref(ref), context);
+        }
+    }
+}
+
 const Win32HandleEntry *win32_handle_lookup(const Win32HandleTable *table, uint32_t handle)
 {
     ObjectPoolRef ref;

@@ -38,8 +38,6 @@
 DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
                               void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId)
 {
-    (void) lpThreadAttributes;
-
     if (dwCreationFlags != 0 || dwStackSize > MAXIMUM_STACK_SIZE) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
@@ -74,6 +72,8 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
 
     thread->reclaimable = true;
     thread->handle_refs = 1;
+    handle_table_set_inheritable(process_handles(), handle,
+                                 k32_inherit_requested(lpThreadAttributes));
     thread->fpu_control = CREATED_THREAD_FPU_CONTROL;
 
     /*

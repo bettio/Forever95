@@ -19,7 +19,11 @@
  * for good, which the run ends. Each child also reads what it was started
  * with, as Q54PROC's report child does: the STARTUPINFOA its parent gave,
  * the environment it inherited or was given, and the one current directory
- * there is. It reports what it found in its exit status (ADR-029).
+ * there is. A child gets its parent's inheritable handles at the same values
+ * and no others, as Q54PROC's inherited and not_inherited children did with a
+ * file, here an event; and a handle copied into a running child and back
+ * names the same event. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -81,6 +85,23 @@ __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA(const char
 __declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
                                                             const char *lpValue);
 __declspec(dllimport) char *__stdcall GetEnvironmentStrings(void);
+__declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
+                                                  int bInitialState, const char *lpName);
+__declspec(dllimport) int __stdcall SetEvent(void *hEvent);
+__declspec(dllimport) int __stdcall ResetEvent(void *hEvent);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
+__declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle, void *hSourceHandle,
+                                                    void *hTargetProcessHandle,
+                                                    void **lpTargetHandle,
+                                                    unsigned long dwDesiredAccess,
+                                                    int bInheritHandle, unsigned long dwOptions);
+
+typedef struct
+{
+    unsigned long nLength;
+    void *lpSecurityDescriptor;
+    int bInheritHandle;
+} SECURITY_ATTRIBUTES;
 
 #define ERROR_FILE_NOT_FOUND 2
 #define ERROR_INVALID_HANDLE 6
@@ -91,6 +112,8 @@ __declspec(dllimport) char *__stdcall GetEnvironmentStrings(void);
 #define STARTF_USESIZE 0x00000002
 #define STARTF_USEPOSITION 0x00000004
 #define SW_SHOWMINNOACTIVE 7
+#define DUPLICATE_CLOSE_SOURCE 0x00000001
+#define DUPLICATE_SAME_ACCESS 0x00000002
 #define STILL_ACTIVE 0x103
 #define WAIT_OBJECT_0 0
 #define WAIT_TIMEOUT 0x102
@@ -112,6 +135,12 @@ __declspec(dllimport) char *__stdcall GetEnvironmentStrings(void);
 #define CHILD_PLAIN_STARTUP '9'
 #define CHILD_INHERITED 'a'
 #define CHILD_BLOCK 'b'
+#define CHILD_HANDLES 'c'
+
+/* What the handles child reports: which of the two values it was given worked. */
+#define HANDLES_REPORTED 0x10UL
+#define HANDLES_INHERITED 0x01UL
+#define HANDLES_KEPT 0x02UL
 
 /* What the command-line child is started with, and checks it reads back. */
 static char command_line_child[] = "\"C:\\APP.EXE\" /child 6 with  two spaces";
@@ -209,6 +238,53 @@ static int environment_as(const char *wanted, int with_path)
            (with_path || entries() == 3);
 }
 
+/* The two values after "/child c": eight hex digits each, as the parent wrote them. */
+static void *hex_after(int index)
+{
+    const char *line = GetCommandLineA();
+    unsigned long value = 0;
+    int i;
+
+    for (; *line != '\0'; line++) {
+        if (line[0] == '/' && line[1] == 'c' && line[2] == 'h' && line[6] == ' ' &&
+            line[7] == CHILD_HANDLES) {
+            break;
+        }
+    }
+    if (*line == '\0') {
+        return 0;
+    }
+    line += 9 + index * 9;
+    for (i = 0; i < 8; i++) {
+        char c = line[i];
+
+        value = value * 16 + (unsigned long) (c <= '9' ? c - '0' : c - 'A' + 10);
+    }
+
+    return (void *) value;
+}
+
+/* Q54PROC c_write: a value the child inherited names the object; one it did not, nothing (6). */
+static unsigned long handles_used(void)
+{
+    unsigned long code = HANDLES_REPORTED;
+
+    SetLastError(KEPT);
+    if (SetEvent(hex_after(0))) {
+        code |= HANDLES_INHERITED;
+    } else if (GetLastError() != ERROR_INVALID_HANDLE) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    if (SetEvent(hex_after(1))) {
+        code |= HANDLES_KEPT;
+    } else if (GetLastError() != ERROR_INVALID_HANDLE) {
+        return 0;
+    }
+
+    return code;
+}
+
 static void child(char part)
 {
     unsigned long ids = GetCurrentProcessId() ^ GetCurrentThreadId();
@@ -245,6 +321,9 @@ static void child(char part)
         break;
     case CHILD_BLOCK:
         ExitProcess(environment_as("custom", 0) ? 1 : 2);
+        break;
+    case CHILD_HANDLES:
+        ExitProcess(handles_used());
         break;
     default:
         break;
@@ -534,6 +613,90 @@ static int directory_right(void)
     return !started && GetLastError() == ERROR_DIRECTORY;
 }
 
+static void put_hex(char *at, unsigned long value)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    int i;
+
+    for (i = 7; i >= 0; i--) {
+        at[i] = digits[value & 0xF];
+        value >>= 4;
+    }
+}
+
+/* The handles child, told two values, with or without its parent's inheritable handles. */
+static unsigned long handles_code(void *inherited, void *kept, int inherit)
+{
+    static char line[] = "\"C:\\APP.EXE\" /child c 00000000 00000000";
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+
+    put_hex(&line[sizeof(line) - 18], (unsigned long) inherited);
+    put_hex(&line[sizeof(line) - 9], (unsigned long) kept);
+    plain_startup(&startup);
+    if (!CreateProcessA("C:\\APP.EXE", line, 0, 0, inherit, 0, 0, 0, &startup, &process)) {
+        return 0;
+    }
+
+    return wait_code(&process);
+}
+
+/* Q54PROC inherited and not_inherited, with events in place of its file. */
+static int inherit_right(void)
+{
+    SECURITY_ATTRIBUTES security;
+    void *inherited;
+    void *kept;
+    int right;
+
+    security.nLength = sizeof(security);
+    security.lpSecurityDescriptor = 0;
+    security.bInheritHandle = 1;
+    CALL(inherited = CreateEventA(&security, 1, 0, 0));
+    CALL(kept = CreateEventA(0, 1, 0, 0));
+    right = inherited != 0 && kept != 0 &&
+            handles_code(inherited, kept, 1) == (HANDLES_REPORTED | HANDLES_INHERITED) &&
+            WaitForSingleObject(inherited, 0) == WAIT_OBJECT_0;
+    ResetEvent(inherited);
+    right = right && handles_code(inherited, kept, 0) == HANDLES_REPORTED &&
+            WaitForSingleObject(inherited, 0) == WAIT_TIMEOUT;
+    CloseHandle(inherited);
+    CloseHandle(kept);
+
+    return right;
+}
+
+/* An event copied into a running child and back, the second copy closing the child's. */
+static int duplicate_right(void)
+{
+    PROCESS_INFORMATION process;
+    void *event;
+    void *in_child = 0;
+    void *back = 0;
+    void *again = 0;
+    int right;
+
+    CALL(event = CreateEventA(0, 1, 0, 0));
+    if (event == 0 || !start(CHILD_SLEEP, &process)) {
+        return 0;
+    }
+    CALL(right = DuplicateHandle(GetCurrentProcess(), event, process.hProcess, &in_child, 0, 0,
+                                 DUPLICATE_SAME_ACCESS));
+    CALL(right = right && DuplicateHandle(process.hProcess, in_child, GetCurrentProcess(), &back, 0,
+                                          0, DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE));
+    right = right && back != 0 && back != event && SetEvent(back) &&
+            WaitForSingleObject(event, 0) == WAIT_OBJECT_0;
+    SetLastError(KEPT);
+    CALL(right = right && !DuplicateHandle(process.hProcess, in_child, GetCurrentProcess(), &again,
+                                           0, 0, DUPLICATE_SAME_ACCESS) &&
+                 GetLastError() == ERROR_INVALID_HANDLE);
+    wait_code(&process);
+    CloseHandle(back);
+    CloseHandle(event);
+
+    return right;
+}
+
 /* Two children left behind: one that outlives this program, one blocked for good. */
 static int left_behind(void)
 {
@@ -622,6 +785,12 @@ void mainCRTStartup(void)
     }
     if (directory_right()) {
         checks |= APP_SPAWN_DIRECTORY;
+    }
+    if (inherit_right()) {
+        checks |= APP_SPAWN_INHERIT;
+    }
+    if (duplicate_right()) {
+        checks |= APP_SPAWN_DUPLICATE;
     }
     if (left_behind()) {
         checks |= APP_SPAWN_LEFT_BEHIND;

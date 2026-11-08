@@ -187,6 +187,16 @@ _Static_assert(offsetof(STARTUPINFOA, hStdError) == 64, "hStdError is last");
 /* What makes the three handle members meaningful to a program. */
 #define STARTF_USESTDHANDLES 0x00000100
 
+/* What a program says of a handle it makes: here, only whether a child inherits it. */
+typedef struct
+{
+    DWORD nLength;
+    void *lpSecurityDescriptor;
+    BOOL bInheritHandle;
+} SECURITY_ATTRIBUTES;
+
+_Static_assert(sizeof(SECURITY_ATTRIBUTES) == 12, "the Win32 i386 structure is 12 bytes");
+
 /* What CreateProcessA hands back: the two handles, then the two ids. */
 typedef struct
 {
