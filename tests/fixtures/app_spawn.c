@@ -26,9 +26,11 @@
  * was given, and its thread with 0xFFFFFFFF, as Q54PROC's terminated child.
  * A child made with CREATE_SUSPENDED waits for ResumeThread, and so does a
  * thread CreateThread holds. Started with /control, it holds WinExec's and
- * OpenProcess's answers instead, and that the sixteenth process is refused
- * while fifteen children and itself fill the pool. It reports what it found
- * in its exit status (ADR-029).
+ * OpenProcess's answers instead, that the sixteenth process is refused while
+ * fifteen children and itself fill the pool, that an ended child stays what
+ * its handle names however many processes come after it, and that closing
+ * the last handle to another process's ended thread leaves this one's own
+ * memory alone. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -78,6 +80,7 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
+__declspec(dllimport) void __stdcall ExitThread(unsigned long dwExitCode);
 __declspec(dllimport) unsigned int __stdcall WinExec(const char *lpCmdLine, unsigned int uCmdShow);
 __declspec(dllimport) void *__stdcall OpenProcess(unsigned long dwDesiredAccess, int bInheritHandle,
                                                  unsigned long dwProcessId);
@@ -157,6 +160,11 @@ typedef struct
 #define CHILD_BLOCK 'b'
 #define CHILD_HANDLES 'c'
 #define CHILD_WINEXEC 'e'
+#define CHILD_THREAD_ENDS 'f'
+#define CHILD_LEFT_LINE 'g'
+#define THREAD_ENDS_CODE 0x77UL
+#define PROCESS_ENDS_CODE 0x66UL
+#define CYCLE_CHILDREN 16
 
 /* What the handles child reports: which of the two values it was given worked. */
 #define HANDLES_REPORTED 0x10UL
@@ -306,9 +314,20 @@ static unsigned long handles_used(void)
     return code;
 }
 
+/* Keeps its process going a while after the primary thread has ended. */
+static unsigned long __stdcall outliving_thread(void *parameter)
+{
+    (void) parameter;
+    Sleep(300);
+    ExitProcess(PROCESS_ENDS_CODE);
+
+    return 0;
+}
+
 static void child(char part)
 {
     unsigned long ids = GetCurrentProcessId() ^ GetCurrentThreadId();
+    unsigned long tid;
 
     switch (part) {
     case CHILD_SLEEP:
@@ -348,6 +367,16 @@ static void child(char part)
         break;
     case CHILD_WINEXEC:
         app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: winexec child\r\n");
+        break;
+    case CHILD_THREAD_ENDS:
+        if (CreateThread(0, 0, outliving_thread, 0, 0, &tid) != 0) {
+            ExitThread(THREAD_ENDS_CODE);
+        }
+        break;
+    case CHILD_LEFT_LINE:
+        /* No line end: only the run's end, which ends this child, sends it on. */
+        app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: left behind");
+        Sleep(INFINITE);
         break;
     default:
         break;
@@ -896,6 +925,63 @@ static int pool_right(void)
            wait_code(&extra) == (extra.dwProcessId ^ extra.dwThreadId);
 }
 
+/*
+ * A process that has ended keeps its slot while a handle names it, however
+ * many processes come and go after it: its code and its end stay its own.
+ */
+static int slot_kept_right(void)
+{
+    PROCESS_INFORMATION first;
+    PROCESS_INFORMATION other;
+    unsigned long code = 0;
+    int right;
+    int i;
+
+    if (!start(CHILD_IDS, &first)) {
+        return 0;
+    }
+    right = WaitForSingleObject(first.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+            CloseHandle(first.hThread);
+    for (i = 0; i < CYCLE_CHILDREN && right; i++) {
+        right = start(CHILD_IDS, &other) &&
+                wait_code(&other) == (other.dwProcessId ^ other.dwThreadId);
+    }
+    right = right && GetExitCodeProcess(first.hProcess, &code) &&
+            code == (first.dwProcessId ^ first.dwThreadId) &&
+            WaitForSingleObject(first.hProcess, 0) == WAIT_OBJECT_0;
+    CALL(right = right && CloseHandle(first.hProcess));
+
+    return right;
+}
+
+/*
+ * A child's primary thread ends while another of its threads goes on, and
+ * this program closes the last handle to it: the thread goes from the child's
+ * memory, not from this program's, where the same addresses hold this
+ * program's own stack and thread block.
+ */
+static int thread_handle_right(void)
+{
+    PROCESS_INFORMATION process;
+    unsigned long thread_code = 0;
+    unsigned long code = 0;
+    int right;
+
+    if (!start(CHILD_THREAD_ENDS, &process)) {
+        return 0;
+    }
+    right = WaitForSingleObject(process.hThread, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeThread(process.hThread, &thread_code) &&
+            thread_code == THREAD_ENDS_CODE &&
+            WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT;
+    CALL(right = CloseHandle(process.hThread) && right);
+    right = right && WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(process.hProcess, &code) && code == PROCESS_ENDS_CODE;
+    CloseHandle(process.hProcess);
+
+    return right;
+}
+
 /* /control: the calls the other checks have no bit left for. */
 static void control(void)
 {
@@ -910,6 +996,12 @@ static void control(void)
     if (pool_right()) {
         checks |= APP_SPAWN_CONTROL_POOL;
     }
+    if (slot_kept_right()) {
+        checks |= APP_SPAWN_CONTROL_SLOT_KEPT;
+    }
+    if (thread_handle_right()) {
+        checks |= APP_SPAWN_CONTROL_THREAD_HANDLE;
+    }
     if (stack_balanced) {
         checks |= APP_SPAWN_CONTROL_STACK_BALANCE;
     }
@@ -917,17 +1009,22 @@ static void control(void)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
-/* runtime.spawn: one child that prints a line, and its code as this program's. */
+/*
+ * runtime.spawn: one child that prints a line, and its code as this program's;
+ * another left blocked with half a line written, which the run's end ends.
+ */
 static void runtime_parent(void)
 {
     PROCESS_INFORMATION process;
+    PROCESS_INFORMATION left;
     unsigned long code = 0;
 
     if (!start(CHILD_RUNTIME, &process) ||
         WaitForSingleObject(process.hProcess, INFINITE) != WAIT_OBJECT_0 ||
-        !GetExitCodeProcess(process.hProcess, &code)) {
+        !GetExitCodeProcess(process.hProcess, &code) || !start(CHILD_LEFT_LINE, &left)) {
         ExitProcess(1);
     }
+    Sleep(300);
     ExitProcess(code);
 }
 

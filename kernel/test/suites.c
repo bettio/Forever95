@@ -3595,6 +3595,8 @@ static void run_spawn_control_checks(const SuiteContext *context)
         {"spawn_control_stack_balance", APP_SPAWN_CONTROL_STACK_BALANCE},
         {"spawn_open", APP_SPAWN_CONTROL_OPEN},
         {"spawn_pool", APP_SPAWN_CONTROL_POOL},
+        {"spawn_slot_kept", APP_SPAWN_CONTROL_SLOT_KEPT},
+        {"spawn_thread_handle", APP_SPAWN_CONTROL_THREAD_HANDLE},
     };
 
     run_self_checking_application(context, control_checks,

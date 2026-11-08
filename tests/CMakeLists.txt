@@ -2916,6 +2916,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: spawn_control_stack_balance PASS"
             "CHECK: spawn_open PASS"
             "CHECK: spawn_pool PASS"
+            "CHECK: spawn_slot_kept PASS"
+            "CHECK: spawn_thread_handle PASS"
             "APP_STDOUT: spawn: winexec child"
             "CHECK: processes_released PASS"
             "CHECK: space_destroyed PASS"
@@ -2940,6 +2942,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: spawn: child ran"
             "RUN: exited"
             "APP_EXIT: 7"
+            "APP_STDOUT: spawn: left behind"
             "RUN: done"
         REJECT
             "PANIC:"

@@ -144,9 +144,10 @@ _Static_assert(PROCESS_TITLE + PROCESS_TITLE_SIZE <= PROCESS_COMMAND_LINE_W + VM
 
 /*
  * What Windows 95 handed Q54PROC's children: the parent's fields as given,
- * the size 68 whatever it said, the title as a copy of the child's own, and
- * no desktop. The reserved fields are not passed on (PROVISIONAL: a C
- * runtime's inherited descriptors travel in them, unmeasured).
+ * the size 68, the title as a copy of the child's own, and no desktop. The
+ * size is 68 whatever the parent said (PROVISIONAL: every parent measured
+ * said 68). The reserved fields are not passed on (PROVISIONAL: a C runtime's
+ * inherited descriptors travel in them, unmeasured).
  */
 void process_env_give_start(ProcessEnv *env, const STARTUPINFOA *startup, const char *title,
                             const char *environment, uint32_t environment_size)

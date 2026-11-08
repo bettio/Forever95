@@ -481,6 +481,8 @@
 #define APP_SPAWN_CONTROL_STACK_BALANCE 0x0002
 #define APP_SPAWN_CONTROL_OPEN 0x0004
 #define APP_SPAWN_CONTROL_POOL 0x0008
+#define APP_SPAWN_CONTROL_SLOT_KEPT 0x0010
+#define APP_SPAWN_CONTROL_THREAD_HANDLE 0x0020
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The
