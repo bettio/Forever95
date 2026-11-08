@@ -35,6 +35,9 @@ KERNEL32_STUBS(KERNEL32_DEFINE_STUB)
 #define K32_W95_STUB_ARGS_6                                                                        \
     K32_W95_STUB_ARGS_4, DWORD a4 K32_W95_STUB_UNUSED, DWORD a5 K32_W95_STUB_UNUSED
 #define K32_W95_STUB_ARGS_7 K32_W95_STUB_ARGS_6, DWORD a6 K32_W95_STUB_UNUSED
+#define K32_W95_STUB_ARGS_10                                                                       \
+    K32_W95_STUB_ARGS_7, DWORD a7 K32_W95_STUB_UNUSED, DWORD a8 K32_W95_STUB_UNUSED,               \
+        DWORD a9 K32_W95_STUB_UNUSED
 
 #define KERNEL32_DEFINE_W95_STUB(name, dwords, answer)                                             \
     DWORD WINAPI k32_##name(K32_W95_STUB_ARGS_##dwords)                                            \

@@ -73,7 +73,9 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(HeapLock, 1, 0)                                                                              \
     X(HeapCompact, 2, 0)                                                                           \
     X(CreateFileW, 7, 0)                                                                           \
-    X(HeapValidate, 3, K32_W95_STUB_INVALID)
+    X(HeapValidate, 3, K32_W95_STUB_INVALID)                                                       \
+    X(GetFileAttributesW, 1, K32_W95_STUB_INVALID)                                                 \
+    X(CreateProcessW, 10, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD
@@ -82,6 +84,7 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
 #define K32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
 #define K32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
 #define K32_W95_STUB_PARAMS_7 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
+#define K32_W95_STUB_PARAMS_10 K32_W95_STUB_PARAMS_7, DWORD, DWORD, DWORD
 
 #define KERNEL32_DECLARE_W95_STUB(name, dwords, answer)                                            \
     DWORD WINAPI k32_##name(K32_W95_STUB_PARAMS_##dwords);
@@ -162,8 +165,6 @@ BOOL WINAPI k32_CreateDirectoryA(const char *lpPathName, void *lpSecurityAttribu
 
 BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName);
 
-DWORD WINAPI k32_GetFileAttributesW(const uint16_t *lpFileName);
-
 BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileName);
 
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode);
@@ -172,12 +173,6 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
                                void *lpProcessAttributes, void *lpThreadAttributes,
                                BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
                                const char *lpCurrentDirectory, void *lpStartupInfo,
-                               void *lpProcessInformation);
-
-BOOL WINAPI k32_CreateProcessW(const uint16_t *lpApplicationName, uint16_t *lpCommandLine,
-                               void *lpProcessAttributes, void *lpThreadAttributes,
-                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
-                               const uint16_t *lpCurrentDirectory, void *lpStartupInfo,
                                void *lpProcessInformation);
 
 BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,

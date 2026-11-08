@@ -12,8 +12,10 @@
  * C: holds an empty root. The current directory and full paths, attributes of
  * the root and of names that are not there, refused creation, the console's
  * modes and its empty input, text written through WriteConsoleA, a program
- * that cannot be found, and the running process and thread asked about. It
- * reports what it found in its exit status (ADR-029).
+ * that cannot be found, and the running process and thread asked about. The
+ * two wide calls Windows 95 only stubs, GetFileAttributesW and CreateProcessW,
+ * answer as its stubs do. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -51,6 +53,15 @@ __declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName
                                                    const char *lpCurrentDirectory,
                                                    void *lpStartupInfo,
                                                    void *lpProcessInformation);
+__declspec(dllimport) int __stdcall CreateProcessW(const unsigned short *lpApplicationName,
+                                                   unsigned short *lpCommandLine,
+                                                   void *lpProcessAttributes,
+                                                   void *lpThreadAttributes, int bInheritHandles,
+                                                   unsigned long dwCreationFlags,
+                                                   void *lpEnvironment,
+                                                   const unsigned short *lpCurrentDirectory,
+                                                   void *lpStartupInfo,
+                                                   void *lpProcessInformation);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
 __declspec(dllimport) void *__stdcall GetCurrentProcess(void);
@@ -66,6 +77,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_INVALID_FUNCTION 1
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_BUFFER_OVERFLOW 111
+#define ERROR_CALL_NOT_IMPLEMENTED 120
 #define ERROR_BAD_PATHNAME 161
 #define STILL_ACTIVE 0x103
 #define KEPT 0xF00DUL
@@ -146,10 +158,11 @@ static int disk_right(void)
     right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_FILE_NOT_FOUND;
     CALL(answer = GetFileAttributesA("a\\b"));
     right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_PATH_NOT_FOUND;
+    /* A stub on Windows 95: -1 and 120, even for the root. */
     CALL(answer = GetFileAttributesW(wide_root));
-    right = right && answer == 0x10;
+    right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED;
     CALL(answer = GetFileAttributesW(wide_name));
-    right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_FILE_NOT_FOUND;
+    right = right && answer == 0xFFFFFFFFUL && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED;
     CALL(answer = GetLogicalDrives());
     right = right && answer == 4;
     CALL(answer = GetDriveTypeA("C:\\"));
@@ -207,6 +220,7 @@ static int console_right(void)
 
 static int processes_right(void)
 {
+    static const unsigned short wide_game[9] = {'g', 'a', 'm', 'e', '.', 'e', 'x', 'e', 0};
     unsigned long code = 0;
     unsigned long answer;
     void *read_end;
@@ -218,6 +232,9 @@ static int processes_right(void)
     right = failed_with(ok, ERROR_FILE_NOT_FOUND);
     CALL(ok = CreateProcessA(0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
     right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    /* A stub on Windows 95, whatever it is given. */
+    CALL(ok = CreateProcessW(wide_game, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
     CALL(ok = GetExitCodeProcess(GetCurrentProcess(), &code));
     right = right && ok && code == STILL_ACTIVE;
     SetLastError(KEPT);

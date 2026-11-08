@@ -192,24 +192,6 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     return no_program(lpApplicationName != NULL || lpCommandLine != NULL);
 }
 
-BOOL WINAPI k32_CreateProcessW(const uint16_t *lpApplicationName, uint16_t *lpCommandLine,
-                               void *lpProcessAttributes, void *lpThreadAttributes,
-                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
-                               const uint16_t *lpCurrentDirectory, void *lpStartupInfo,
-                               void *lpProcessInformation)
-{
-    (void) lpProcessAttributes;
-    (void) lpThreadAttributes;
-    (void) bInheritHandles;
-    (void) dwCreationFlags;
-    (void) lpEnvironment;
-    (void) lpCurrentDirectory;
-    (void) lpStartupInfo;
-    (void) lpProcessInformation;
-
-    return no_program(lpApplicationName != NULL || lpCommandLine != NULL);
-}
-
 /* The running process is the only one a handle here can name, and it is still running. */
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
 {

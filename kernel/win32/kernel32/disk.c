@@ -244,55 +244,6 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
     return attributes_of(resolve(lpFileName));
 }
 
-/* Real on Windows 95: the name is narrowed to 1252 and asked about. */
-DWORD WINAPI k32_GetFileAttributesW(const uint16_t *lpFileName)
-{
-    uint16_t wide[FILE_PATH_MAX];
-    char narrow[FILE_PATH_MAX];
-    uint32_t i = 0;
-
-    if (lpFileName == NULL) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
-        return INVALID_FILE_ATTRIBUTES;
-    }
-    for (; i < FILE_PATH_MAX; i++) {
-        if (!process_copy_in(&wide[i], &lpFileName[i], sizeof(wide[i]))) {
-            thread_set_last_error(ERROR_INVALID_PARAMETER);
-            return INVALID_FILE_ATTRIBUTES;
-        }
-        narrow[i] = wide[i] < 0x100 ? (char) wide[i] : '?';
-        if (wide[i] == 0) {
-            break;
-        }
-    }
-    if (i == FILE_PATH_MAX) {
-        thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
-        return INVALID_FILE_ATTRIBUTES;
-    }
-
-    path_kind_t kind = PathRefused;
-    int32_t part;
-
-    switch (file_path_full(CURRENT_DIRECTORY, narrow, full_copy, &part)) {
-    case FilePathEmpty:
-        kind = PathEmpty;
-        break;
-    case FilePathOk:
-        kind = full_copy[3] == '\0' ? PathRoot : PathInRoot;
-        for (uint32_t at = 3; kind == PathInRoot && full_copy[at] != '\0'; at++) {
-            if (full_copy[at] == '\\' && full_copy[at + 1] != '\0') {
-                kind = PathDeeper;
-            }
-        }
-        break;
-    case FilePathTooLong:
-    default:
-        break;
-    }
-
-    return attributes_of(kind);
-}
-
 /* The root's attributes are not a program's to change (PROVISIONAL). */
 BOOL WINAPI k32_SetFileAttributesA(const char *lpFileName, DWORD dwFileAttributes)
 {
