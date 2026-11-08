@@ -18,7 +18,8 @@
  * parent owed is told again when the parent is resized. A sibling under a
  * child drawn after its parent is drawn again with it. Every window is told
  * in painting order, a parent before its children and the sibling on top
- * first. It reports what it found in its exit status (ADR-029).
+ * first. A clipping child shown is drawn with its children inside
+ * ShowWindow. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -71,6 +72,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd,
                                                 unsigned int wMsgFilterMin,
@@ -90,6 +92,7 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define SWP_NOZORDER 0x0004U
 #define SWP_NOACTIVATE 0x0010U
 #define PM_REMOVE 0x0001U
+#define SW_SHOW 5
 #define COLOR_WINDOW 5
 
 #define TOLD_MAX 16
@@ -313,6 +316,29 @@ static unsigned long check_paint_order(void)
     return top != 0 && inner != 0 && told_exactly(expected, 7) ? APP_GUI_CLIP_ORDER : 0;
 }
 
+/*
+ * A hidden child that clips its children, with a child of its own, shown:
+ * inside ShowWindow the parent's background, the child's frame and
+ * background, then its child's, as Windows 95 draws a clipping window's
+ * children with it (Q44PLACE, show), and so a list view on a page shown is
+ * not erased later over the header it paints over (GALLERY).
+ */
+static unsigned long check_shown_page(void)
+{
+    static const long expected[] = {0, ERASED, 14, NC_WHOLE, 14, ERASED, 15, NC_WHOLE, 15, ERASED};
+    void *page = CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_CLIPCHILDREN, 250, 10, 120, 60,
+                                 parent, (void *) 14, GetModuleHandleA(0), 0);
+    void *inner = page != 0 ? CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_VISIBLE, 10, 10,
+                                              50, 20, page, (void *) 15, GetModuleHandleA(0), 0)
+                            : 0;
+
+    pump();
+    listen();
+    ShowWindow(page, SW_SHOW);
+
+    return inner != 0 && told_exactly(expected, 5) ? APP_GUI_CLIP_SHOWN : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -338,6 +364,7 @@ void mainCRTStartup(void)
     checks |= check_owed_under();
     checks |= check_sibling();
     checks |= check_paint_order();
+    checks |= check_shown_page();
 
     DestroyWindow(parent);
     ExitProcess(APP_CHECKS_STATUS(checks));

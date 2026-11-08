@@ -941,13 +941,24 @@ static void show_child(const GuiCall *call, uint32_t hwnd)
     window->visible = true;
     user32_invalidate(window, window->window, true, true);
     if (gui_window_shown(windows, window) && !clipped_away(window)) {
-        /* Drawn now, it is drawn after its parent's background under it (Q32SBAR, showbar). */
-        if (paints_later(window)) {
-            draw_placed(call, hwnd, 1, false, true, &repairs);
-        } else {
+        /*
+         * Drawn now, it is drawn after its parent's background under it
+         * (Q32SBAR, showbar), and its children with it when it clips them,
+         * as a top-level window's are: GALLERY's list page shown, its list
+         * view is erased then, not after the header it paints over has
+         * painted.
+         */
+        bool now = !paints_later(window);
+
+        if (now) {
             draw_after_parent(call, window, window->window, true, &repairs);
+        } else {
+            draw_placed(call, hwnd, 1, false, true, &repairs);
         }
         user32_repairs_run(call, &repairs);
+        if (now) {
+            repair_clipped_children(call, hwnd);
+        }
     }
 
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN);

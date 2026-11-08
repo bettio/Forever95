@@ -9,3 +9,4 @@ GetWindowLongA@8
 InvalidateRect@12
 PeekMessageA@20
 DispatchMessageA@4
+ShowWindow@8
