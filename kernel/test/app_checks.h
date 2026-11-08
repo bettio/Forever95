@@ -476,6 +476,10 @@
 #define APP_SPAWN_TERMINATE 0x4000
 #define APP_SPAWN_SUSPENDED 0x8000
 
+/* app_spawn.c /control (T1): the calls the first sixteen bits have no room for. */
+#define APP_SPAWN_CONTROL_WINEXEC 0x0001
+#define APP_SPAWN_CONTROL_STACK_BALANCE 0x0002
+
 /*
  * k32.systime, one bit per check the system time program makes (G1). The
  * harness starts the clock at 2026-10-31 13:05:09, a Saturday.

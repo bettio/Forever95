@@ -192,6 +192,11 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
                                const char *lpCurrentDirectory, void *lpStartupInfo,
                                void *lpProcessInformation);
 
+/* What WinExec answers for a program it started: above 31, Q54PROC measured no more. */
+#define WINEXEC_STARTED 33U
+
+UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow);
+
 BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,
                              DWORD *lpNumberOfCharsRead, void *lpReserved);
 

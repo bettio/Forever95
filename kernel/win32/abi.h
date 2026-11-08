@@ -187,6 +187,9 @@ _Static_assert(offsetof(STARTUPINFOA, hStdError) == 64, "hStdError is last");
 /* What makes the three handle members meaningful to a program. */
 #define STARTF_USESTDHANDLES 0x00000100
 
+/* What makes wShowWindow meaningful. */
+#define STARTF_USESHOWWINDOW 0x00000001
+
 /* What a program says of a handle it makes: here, only whether a child inherits it. */
 typedef struct
 {

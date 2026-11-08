@@ -274,7 +274,8 @@ extern "C" {
     X(FT_Exit24, 24, 222)                                                                          \
     X(FreeLibrary16, 4, 36 | K32_ORDINAL_NO_NAME)                                                  \
     X(QT_Thunk, 0, 561)                                                                            \
-    X(FT_Prolog, 0, 233)
+    X(FT_Prolog, 0, 233)                                                                           \
+    X(WinExec, 8, 730)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

@@ -25,8 +25,8 @@
  * names the same event. A child another process ends ends with the code it
  * was given, and its thread with 0xFFFFFFFF, as Q54PROC's terminated child.
  * A child made with CREATE_SUSPENDED waits for ResumeThread, and so does a
- * thread CreateThread holds. It reports what it found in its exit status
- * (ADR-029).
+ * thread CreateThread holds. Started with /control, it holds WinExec's
+ * answers instead. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -76,6 +76,7 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
 __declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
+__declspec(dllimport) unsigned int __stdcall WinExec(const char *lpCmdLine, unsigned int uCmdShow);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                   unsigned long dwStackSize,
                                                   unsigned long(__stdcall *lpStartAddress)(void *),
@@ -122,6 +123,7 @@ typedef struct
 #define STARTF_USESIZE 0x00000002
 #define STARTF_USEPOSITION 0x00000004
 #define SW_SHOWMINNOACTIVE 7
+#define SW_SHOWNORMAL 1
 #define DUPLICATE_CLOSE_SOURCE 0x00000001
 #define CREATE_SUSPENDED 0x00000004
 #define DUPLICATE_SAME_ACCESS 0x00000002
@@ -147,6 +149,7 @@ typedef struct
 #define CHILD_INHERITED 'a'
 #define CHILD_BLOCK 'b'
 #define CHILD_HANDLES 'c'
+#define CHILD_WINEXEC 'e'
 
 /* What the handles child reports: which of the two values it was given worked. */
 #define HANDLES_REPORTED 0x10UL
@@ -335,6 +338,9 @@ static void child(char part)
         break;
     case CHILD_HANDLES:
         ExitProcess(handles_used());
+        break;
+    case CHILD_WINEXEC:
+        app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: winexec child\r\n");
         break;
     default:
         break;
@@ -807,6 +813,44 @@ static int left_behind(void)
     return right;
 }
 
+/* Q54PROC winexec: started, not there, below a missing directory, no program. */
+static int winexec_right(void)
+{
+    static char self[] = "\"C:\\APP.EXE\" /child e";
+    unsigned int answer;
+    int right;
+
+    SetLastError(KEPT);
+    CALL(answer = WinExec(self, SW_SHOWMINNOACTIVE));
+    right = answer > 31 && GetLastError() == 0;
+    Sleep(300);
+    SetLastError(KEPT);
+    CALL(answer = WinExec("C:\\W95T\\NOPE.EXE", SW_SHOWNORMAL));
+    right = right && answer == ERROR_FILE_NOT_FOUND && GetLastError() == ERROR_FILE_NOT_FOUND;
+    SetLastError(KEPT);
+    CALL(answer = WinExec("C:\\W95T\\NODIR\\NOPE.EXE", SW_SHOWNORMAL));
+    right = right && answer == ERROR_FILE_NOT_FOUND && GetLastError() == ERROR_FILE_NOT_FOUND;
+    SetLastError(KEPT);
+    CALL(answer = WinExec("C:\\REV.TXT", SW_SHOWNORMAL));
+
+    return right && answer == 0 && GetLastError() == ERROR_BAD_EXE_FORMAT;
+}
+
+/* /control: the calls the other checks have no bit left for. */
+static void control(void)
+{
+    unsigned long checks = 0;
+
+    if (winexec_right()) {
+        checks |= APP_SPAWN_CONTROL_WINEXEC;
+    }
+    if (stack_balanced) {
+        checks |= APP_SPAWN_CONTROL_STACK_BALANCE;
+    }
+
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 /* runtime.spawn: one child that prints a line, and its code as this program's. */
 static void runtime_parent(void)
 {
@@ -847,6 +891,9 @@ void mainCRTStartup(void)
     }
     if (has_word("/runtime")) {
         runtime_parent();
+    }
+    if (has_word("/control")) {
+        control();
     }
 
     if (ended_right()) {

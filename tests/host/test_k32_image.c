@@ -80,9 +80,9 @@ static void test_valid_image(void)
  * the file calls, GetCurrentProcessId and the calls COMCTL32 needs,
  * Windows 95's ordinals, which give the function table a slot for each, and
  * the flat thunks' calls, five of them code of KERNEL32's own and one with
- * no name.
+ * no name, and WinExec.
  */
-#define K32_IMAGE_SHA256 "ece461c0563180169f44bf47d0d76cdb5237ea00e9cee3e97e6a2a5d775403e3"
+#define K32_IMAGE_SHA256 "105a229f16edafee6367c6d3d2d217ec83c70c46f7663a7a8e5df61f7fcaaebc"
 
 static void test_bytes_pinned(void)
 {

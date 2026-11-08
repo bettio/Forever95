@@ -2864,6 +2864,31 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # The same program, /control: WinExec, which keeps no handle to its child.
+    forever95_add_qemu_test(
+        NAME process.spawn_control
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SPAWN_FIXTURE}"
+        ARGS "/control"
+        LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/REV.TXT"
+        LABELS "process;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: process.spawn_control"
+            "CHECK: spawn_winexec PASS"
+            "CHECK: spawn_control_stack_balance PASS"
+            "APP_STDOUT: spawn: winexec child"
+            "CHECK: processes_released PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # The runtime kernel with a child: its line comes out, the program's
     # outcome and status are its own, and the run ends once nothing is left.
     forever95_add_runtime_test(

@@ -341,6 +341,56 @@ static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
 }
 
 /*
+ * The child of what has been read, and the caller's two handles to it. The
+ * child runs from here on: one with no handle to it could never be ended, so
+ * a table too full for them ends it there.
+ */
+static DWORD start_child(const SpawnArguments *arguments, const BootObject *program, bool inherit,
+                         bool suspended, PROCESS_INFORMATION *information)
+{
+    ProcessChildRequest request = {program,
+                                   arguments->command_line,
+                                   process_error_mode(),
+                                   &arguments->startup,
+                                   arguments->startup.lpTitle != NULL ? arguments->title : NULL,
+                                   arguments->environment,
+                                   arguments->environment_size,
+                                   inherit ? process_handles() : NULL,
+                                   suspended};
+    Win32Process *child;
+    pe_error_t load_error = PeOk;
+    process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
+
+    if (spawned != ProcessSpawnOk) {
+        return spawn_error(spawned, load_error);
+    }
+
+    Thread *primary = process_primary_thread(child);
+    ProcessHandles *handles = process_handles();
+
+    memset(information, 0, sizeof(*information));
+    information->hProcess = handle_table_add(handles, Win32HandleProcess, child);
+    if (information->hProcess == WIN32_HANDLE_NONE) {
+        process_terminate(child, PROCESS_ABNORMAL_EXIT_CODE);
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    process_hold(child);
+
+    information->hThread = handle_table_add(handles, Win32HandleThread, primary);
+    if (information->hThread == WIN32_HANDLE_NONE) {
+        handle_table_close(handles, information->hProcess);
+        process_terminate(child, PROCESS_ABNORMAL_EXIT_CODE);
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    primary->handle_refs++;
+    primary->reclaimable = true;
+    information->dwProcessId = process_id(child);
+    information->dwThreadId = primary->tid;
+
+    return ERROR_SUCCESS;
+}
+
+/*
  * Q54PROC's answers: a program that is not there is 2, a file that is no
  * program 193, and no names at all 87. A child that starts leaves the last
  * error alone when its parent hands it standard handles and lets it inherit,
@@ -396,50 +446,18 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
         return refuse(error);
     }
 
-    ProcessChildRequest request = {program,
-                                   arguments.command_line,
-                                   process_error_mode(),
-                                   &arguments.startup,
-                                   arguments.startup.lpTitle != NULL ? arguments.title : NULL,
-                                   arguments.environment,
-                                   arguments.environment_size,
-                                   bInheritHandles != FALSE ? process_handles() : NULL,
-                                   (dwCreationFlags & CREATE_SUSPENDED) != 0};
-    Win32Process *child;
-    pe_error_t load_error = PeOk;
-    process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
-
-    if (spawned != ProcessSpawnOk) {
-        return refuse(spawn_error(spawned, load_error));
+    error = start_child(&arguments, program, bInheritHandles != FALSE,
+                        (dwCreationFlags & CREATE_SUSPENDED) != 0, &information);
+    if (error != ERROR_SUCCESS) {
+        return refuse(error);
     }
 
-    Thread *primary = process_primary_thread(child);
     ProcessHandles *handles = process_handles();
 
-    memset(&information, 0, sizeof(information));
-
-    /* The child is running already: with no handle to it, nothing could ever end it. */
-    information.hProcess = handle_table_add(handles, Win32HandleProcess, child);
-    if (information.hProcess == WIN32_HANDLE_NONE) {
-        process_terminate(child, PROCESS_ABNORMAL_EXIT_CODE);
-        return refuse(ERROR_NOT_ENOUGH_MEMORY);
-    }
-    process_hold(child);
-
-    information.hThread = handle_table_add(handles, Win32HandleThread, primary);
-    if (information.hThread == WIN32_HANDLE_NONE) {
-        handle_table_close(handles, information.hProcess);
-        process_terminate(child, PROCESS_ABNORMAL_EXIT_CODE);
-        return refuse(ERROR_NOT_ENOUGH_MEMORY);
-    }
-    primary->handle_refs++;
-    primary->reclaimable = true;
     handle_table_set_inheritable(handles, information.hProcess,
                                  k32_inherit_requested(lpProcessAttributes));
     handle_table_set_inheritable(handles, information.hThread,
                                  k32_inherit_requested(lpThreadAttributes));
-    information.dwProcessId = process_id(child);
-    information.dwThreadId = primary->tid;
 
     /* Checked writable before the child existed, and nothing has run since. */
     process_copy_out(lpProcessInformation, &information, sizeof(information));
@@ -449,6 +467,52 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     }
 
     return TRUE;
+}
+
+/*
+ * The program the command line names, started as CreateProcessA starts one,
+ * with uCmdShow for its window and nothing inherited (PROVISIONAL: WinExec's
+ * child's STARTUPINFOA was not measured), and no handle kept to it. Q54PROC
+ * winexec: a start answers above 31, here 33 (PROVISIONAL), with the last
+ * error 0; a program not there answers 2, below a missing directory too, and
+ * a file that is no program 0, each with its error as the last error.
+ */
+UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
+{
+    static SpawnArguments arguments;
+    PROCESS_INFORMATION information;
+
+    if (lpCmdLine == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    DWORD error = read_names(NULL, lpCmdLine, &arguments);
+    const BootObject *program = error == ERROR_SUCCESS ? find_program(arguments.name) : NULL;
+
+    if (error == ERROR_SUCCESS && program == NULL) {
+        error = ERROR_FILE_NOT_FOUND;
+    }
+    if (error == ERROR_SUCCESS) {
+        memset(&arguments.startup, 0, sizeof(arguments.startup));
+        arguments.startup.cb = sizeof(arguments.startup);
+        arguments.startup.dwFlags = STARTF_USESHOWWINDOW;
+        arguments.startup.wShowWindow = (WORD) uCmdShow;
+        error = read_environment(NULL, &arguments);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = start_child(&arguments, program, false, false, &information);
+    }
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? (UINT) error : 0;
+    }
+
+    handle_table_close(process_handles(), information.hThread);
+    handle_table_close(process_handles(), information.hProcess);
+    thread_set_last_error(ERROR_SUCCESS);
+
+    return WINEXEC_STARTED;
 }
 
 /* STILL_ACTIVE until the process has ended, its status after (Q54PROC running, reaped). */

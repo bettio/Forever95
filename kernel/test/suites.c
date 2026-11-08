@@ -349,6 +349,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 /* TG15: the pool's limit, reached with processes that are ready and never run. */
 #define PROCESS_POOL_FULL_SUITE "process.pool_full"
 #define PROCESS_SPAWN_SUITE "process.spawn"
+#define PROCESS_SPAWN_CONTROL_SUITE "process.spawn_control"
 
 /*
  * TG16: two threads of one process taking turns on explicit yields, the
@@ -3585,6 +3586,17 @@ static void run_spawn_checks(const SuiteContext *context)
 
     run_self_checking_application(context, spawn_checks,
                                   sizeof(spawn_checks) / sizeof(spawn_checks[0]));
+}
+
+static void run_spawn_control_checks(const SuiteContext *context)
+{
+    static const AppCheck control_checks[] = {
+        {"spawn_winexec", APP_SPAWN_CONTROL_WINEXEC},
+        {"spawn_control_stack_balance", APP_SPAWN_CONTROL_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, control_checks,
+                                  sizeof(control_checks) / sizeof(control_checks[0]));
 }
 
 static void run_sysmisc_checks(const SuiteContext *context)
@@ -8107,6 +8119,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_procsetup_checks(context);
     } else if (strcmp(name, PROCESS_SPAWN_SUITE) == 0) {
         run_spawn_checks(context);
+    } else if (strcmp(name, PROCESS_SPAWN_CONTROL_SUITE) == 0) {
+        run_spawn_control_checks(context);
     } else if (strcmp(name, K32_SYSMISC_SUITE) == 0) {
         run_sysmisc_checks(context);
     } else if (strcmp(name, K32_EVENTS_SUITE) == 0) {
