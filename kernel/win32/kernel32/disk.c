@@ -29,7 +29,6 @@
 
 #define ERROR_BUFFER_OVERFLOW 111
 #define ERROR_BAD_PATHNAME 161
-#define ERROR_DIRECTORY 267
 
 static char name_copy[FILE_PATH_MAX];
 static char full_copy[FILE_PATH_MAX];

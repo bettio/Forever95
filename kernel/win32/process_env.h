@@ -40,6 +40,13 @@ extern "C" {
 #define PROCESS_COMMAND_LINE_W (PROCESS_PARAMETERS_BASE + 2U * VM_PAGE_SIZE)
 
 /*
+ * The same page, past the UTF-16 command line: the title a parent gave its
+ * child in STARTUPINFOA, which GetStartupInfoA's lpTitle points at.
+ */
+#define PROCESS_TITLE (PROCESS_COMMAND_LINE_W + 2U * PROCESS_COMMAND_LINE_SIZE)
+#define PROCESS_TITLE_SIZE 256U
+
+/*
  * What a program is told about where it came from and what it runs with. The
  * command line starts with the module path but is a copy, not the same text:
  * a program is entitled to parse the command line in place, and the
@@ -49,6 +56,12 @@ typedef struct ProcessEnv
 {
     char image_path[PROCESS_COMMAND_LINE_SIZE];
     char command_line[PROCESS_COMMAND_LINE_SIZE];
+    /*
+     * What a parent asked its child to start with, which GetStartupInfoA
+     * answers; a process the boot started was given none.
+     */
+    bool startup_given;
+    STARTUPINFOA startup;
 } ProcessEnv;
 
 /**
@@ -107,12 +120,29 @@ char *process_env_block(void);
 const char *process_env_module_path(const ProcessEnv *env);
 
 /**
- * @brief Fill a STARTUPINFOA the way the contract describes it
+ * @brief Give a child what its parent asked it to start with
  *
- * Everything the contract does not name is zero; the standard handles are the
- * ones the process's slots hold now.
+ * The environment block replaces the one placed, and the title is written in
+ * the child's own memory, where its STARTUPINFOA points; so the child's space
+ * has to be the loaded one.
+ *
+ * @param startup The parent's STARTUPINFOA, as it gave it
+ * @param title Its title, or NULL for none
+ * @param environment The child's block, its entries and the empty one after
+ * @param environment_size How many bytes of it, at most PROCESS_ENVIRONMENT_SIZE
  */
-void process_env_startup_info(const ProcessHandles *handles, STARTUPINFOA *info);
+void process_env_give_start(ProcessEnv *env, const STARTUPINFOA *startup, const char *title,
+                            const char *environment, uint32_t environment_size);
+
+/**
+ * @brief Fill a STARTUPINFOA as GetStartupInfoA answers it
+ *
+ * A child reads what its parent gave it (Q54PROC c_start). A process the boot
+ * started reads zero but what the contract names: the size, and its standard
+ * handles, the ones its slots hold now.
+ */
+void process_env_startup_info(const ProcessEnv *env, const ProcessHandles *handles,
+                              STARTUPINFOA *info);
 
 #ifdef __cplusplus
 }

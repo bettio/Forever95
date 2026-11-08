@@ -340,7 +340,7 @@ void WINAPI k32_GetStartupInfoA(STARTUPINFOA *lpStartupInfo)
      */
     STARTUPINFOA info;
 
-    process_env_startup_info(process_handles(), &info);
+    process_env_startup_info(process_env(), process_handles(), &info);
 
     if (!process_copy_out(lpStartupInfo, &info, sizeof(info))) {
         process_abort("GetStartupInfoA");

@@ -548,6 +548,11 @@ TlsSlots *process_tls(void);
 const ProcessEnv *process_env(void);
 
 /**
+ * @brief A process's name, command line and start, for the one building it
+ */
+ProcessEnv *process_env_of(Win32Process *process);
+
+/**
  * @brief The thread a process starts on, or NULL before it has one
  */
 Thread *process_primary_thread(const Win32Process *process);

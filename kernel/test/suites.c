@@ -3574,6 +3574,9 @@ static void run_spawn_checks(const SuiteContext *context)
         {"spawn_command_line", APP_SPAWN_COMMAND_LINE},
         {"spawn_left_behind", APP_SPAWN_LEFT_BEHIND},
         {"spawn_stack_balance", APP_SPAWN_STACK_BALANCE},
+        {"spawn_startup", APP_SPAWN_STARTUP},
+        {"spawn_environment", APP_SPAWN_ENVIRONMENT},
+        {"spawn_directory", APP_SPAWN_DIRECTORY},
     };
 
     run_self_checking_application(context, spawn_checks,

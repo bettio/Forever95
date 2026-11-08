@@ -468,6 +468,9 @@
 #define APP_SPAWN_COMMAND_LINE 0x0040
 #define APP_SPAWN_LEFT_BEHIND 0x0080
 #define APP_SPAWN_STACK_BALANCE 0x0100
+#define APP_SPAWN_STARTUP 0x0200
+#define APP_SPAWN_ENVIRONMENT 0x0400
+#define APP_SPAWN_DIRECTORY 0x0800
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The

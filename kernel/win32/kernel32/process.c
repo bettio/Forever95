@@ -186,7 +186,73 @@ typedef struct
     char name[FILE_PATH_MAX];
     char command_line[PROCESS_COMMAND_LINE_SIZE];
     STARTUPINFOA startup;
+    char title[PROCESS_TITLE_SIZE];
+    char environment[PROCESS_ENVIRONMENT_SIZE];
+    uint32_t environment_size;
+    char directory[FILE_PATH_MAX];
 } SpawnArguments;
+
+/* Where a block's entries end: past the empty entry, or 0 when none fits the size. */
+static uint32_t block_size(const char *block, uint32_t size)
+{
+    for (uint32_t at = 0; at + 1 < size; at++) {
+        if (block[at] == '\0' && (at == 0 || block[at + 1] == '\0')) {
+            return at == 0 ? 1 : at + 2;
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * The child's environment: the block the parent named, or else the parent's
+ * own as it stands, with whatever SetEnvironmentVariableA made of it (Q54PROC
+ * env_block, env_inherited). One with no end inside what a block can hold
+ * here is refused (PROVISIONAL).
+ */
+static DWORD read_environment(const void *environment, SpawnArguments *arguments)
+{
+    const char *from = environment != NULL ? environment : process_env_block();
+    uint32_t size = sizeof(arguments->environment);
+
+    memset(arguments->environment, 0, size);
+    for (uint32_t at = 0; at < size; at++) {
+        if (!process_copy_in(&arguments->environment[at], &from[at], 1)) {
+            break;
+        }
+        if (at > 0 && arguments->environment[at] == '\0' &&
+            arguments->environment[at - 1] == '\0') {
+            break;
+        }
+    }
+
+    arguments->environment_size = block_size(arguments->environment, size);
+
+    return arguments->environment_size != 0 ? ERROR_SUCCESS : ERROR_INVALID_PARAMETER;
+}
+
+/*
+ * The child's current directory has to be one there is: only the root of C:
+ * until there is a file system (ADR-156). Any other is refused with the
+ * error NT gives (PROVISIONAL: Windows 95's was not measured).
+ */
+static DWORD read_directory(const char *directory, SpawnArguments *arguments)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    if (directory == NULL) {
+        return ERROR_SUCCESS;
+    }
+    if (process_user_string(arguments->directory, sizeof(arguments->directory), directory) !=
+            UserAccessOk ||
+        file_path_full(K32_CURRENT_DIRECTORY, arguments->directory, full, &part) != FilePathOk ||
+        libk_strcasecmp(full, K32_CURRENT_DIRECTORY) != 0) {
+        return ERROR_DIRECTORY;
+    }
+
+    return ERROR_SUCCESS;
+}
 
 /*
  * The application name, or the program the command line names, and the
@@ -277,8 +343,6 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     (void) lpProcessAttributes;
     (void) lpThreadAttributes;
     (void) dwCreationFlags;
-    (void) lpEnvironment;
-    (void) lpCurrentDirectory;
 
     if (lpApplicationName == NULL && lpCommandLine == NULL) {
         return refuse(ERROR_INVALID_PARAMETER);
@@ -302,11 +366,30 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
         !process_copy_in(&arguments.startup, lpStartupInfo, sizeof(arguments.startup))) {
         return refuse(ERROR_NOACCESS);
     }
+    if (arguments.startup.lpTitle != NULL &&
+        process_user_string(arguments.title, sizeof(arguments.title), arguments.startup.lpTitle) !=
+            UserAccessOk) {
+        return refuse(ERROR_INVALID_PARAMETER);
+    }
     if (!process_user_writable(lpProcessInformation, sizeof(information))) {
         return refuse(ERROR_NOACCESS);
     }
 
-    ProcessChildRequest request = {program, arguments.command_line, process_error_mode()};
+    error = read_directory(lpCurrentDirectory, &arguments);
+    if (error == ERROR_SUCCESS) {
+        error = read_environment(lpEnvironment, &arguments);
+    }
+    if (error != ERROR_SUCCESS) {
+        return refuse(error);
+    }
+
+    ProcessChildRequest request = {program,
+                                   arguments.command_line,
+                                   process_error_mode(),
+                                   &arguments.startup,
+                                   arguments.startup.lpTitle != NULL ? arguments.title : NULL,
+                                   arguments.environment,
+                                   arguments.environment_size};
     Win32Process *child;
     pe_error_t load_error = PeOk;
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);

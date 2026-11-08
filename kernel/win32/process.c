@@ -705,6 +705,11 @@ TlsSlots *process_tls(void)
     return &current()->tls;
 }
 
+ProcessEnv *process_env_of(Win32Process *process)
+{
+    return &process->env;
+}
+
 const ProcessEnv *process_env(void)
 {
     return &current()->env;

@@ -16,8 +16,10 @@
  * error a start leaves, twenty children one after the other, one that
  * faults, the command line a child is given, and two children left behind:
  * one that outlives its parent and prints a line after it, and one blocked
- * for good, which the run ends. It reports what it found in its exit status
- * (ADR-029).
+ * for good, which the run ends. Each child also reads what it was started
+ * with, as Q54PROC's report child does: the STARTUPINFOA its parent gave,
+ * the environment it inherited or was given, and the one current directory
+ * there is. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -72,11 +74,23 @@ __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) void __stdcall GetStartupInfoA(STARTUPINFOA *lpStartupInfo);
+__declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA(const char *lpName,
+                                                                      char *lpBuffer,
+                                                                      unsigned long nSize);
+__declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
+                                                            const char *lpValue);
+__declspec(dllimport) char *__stdcall GetEnvironmentStrings(void);
 
 #define ERROR_FILE_NOT_FOUND 2
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_BAD_EXE_FORMAT 193
+#define ERROR_DIRECTORY 267
+#define STARTF_USESHOWWINDOW 0x00000001
+#define STARTF_USESIZE 0x00000002
+#define STARTF_USEPOSITION 0x00000004
+#define SW_SHOWMINNOACTIVE 7
 #define STILL_ACTIVE 0x103
 #define WAIT_OBJECT_0 0
 #define WAIT_TIMEOUT 0x102
@@ -94,6 +108,10 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define CHILD_OUTLIVES '5'
 #define CHILD_COMMAND_LINE '6'
 #define CHILD_RUNTIME '7'
+#define CHILD_STARTUP '8'
+#define CHILD_PLAIN_STARTUP '9'
+#define CHILD_INHERITED 'a'
+#define CHILD_BLOCK 'b'
 
 /* What the command-line child is started with, and checks it reads back. */
 static char command_line_child[] = "\"C:\\APP.EXE\" /child 6 with  two spaces";
@@ -130,6 +148,67 @@ static char child_part(void)
     return 0;
 }
 
+static int text_is(const char *text, const char *wanted)
+{
+    return text != 0 && same(text, wanted);
+}
+
+/* Q54PROC startup: everything the parent gave, the title copied, no desktop. */
+static int startup_as_given(void)
+{
+    STARTUPINFOA startup;
+
+    GetStartupInfoA(&startup);
+
+    return startup.cb == sizeof(startup) &&
+           startup.dwFlags ==
+               (STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW | STARTF_USEPOSITION | STARTF_USESIZE) &&
+           startup.wShowWindow == SW_SHOWMINNOACTIVE && text_is(startup.lpTitle, "Q54TITLE") &&
+           startup.dwX == 11 && startup.dwY == 22 && startup.dwXSize == 333 &&
+           startup.dwYSize == 144 && startup.lpDesktop == 0 && startup.cbReserved2 == 0 &&
+           startup.hStdOutput == GetStdHandle(STD_OUTPUT_HANDLE);
+}
+
+/* Q54PROC report: the standard handles alone, nothing else said. */
+static int startup_plain(void)
+{
+    STARTUPINFOA startup;
+
+    GetStartupInfoA(&startup);
+
+    return startup.cb == sizeof(startup) && startup.dwFlags == STARTF_USESTDHANDLES &&
+           startup.wShowWindow == 0 && startup.lpTitle == 0 && startup.lpDesktop == 0 &&
+           startup.hStdOutput == GetStdHandle(STD_OUTPUT_HANDLE);
+}
+
+static int entries(void)
+{
+    const char *block = GetEnvironmentStrings();
+    int count = 0;
+
+    while (*block != '\0') {
+        while (*block != '\0') {
+            block++;
+        }
+        block++;
+        count++;
+    }
+
+    return count;
+}
+
+/* Q54PROC env_inherited and env_block: the parent's variable, or the block alone. */
+static int environment_as(const char *wanted, int with_path)
+{
+    char value[16];
+    char path[16];
+    unsigned long length = GetEnvironmentVariableA("Q54VAR", value, sizeof(value));
+    unsigned long path_length = GetEnvironmentVariableA("PATH", path, sizeof(path));
+
+    return length != 0 && same(value, wanted) && (path_length != 0) == with_path &&
+           (with_path || entries() == 3);
+}
+
 static void child(char part)
 {
     unsigned long ids = GetCurrentProcessId() ^ GetCurrentThreadId();
@@ -155,6 +234,18 @@ static void child(char part)
         app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: child ran\r\n");
         ExitProcess(7);
         break;
+    case CHILD_STARTUP:
+        ExitProcess(startup_as_given() ? 1 : 2);
+        break;
+    case CHILD_PLAIN_STARTUP:
+        ExitProcess(startup_plain() ? 1 : 2);
+        break;
+    case CHILD_INHERITED:
+        ExitProcess(environment_as("inherited", 1) ? 1 : 2);
+        break;
+    case CHILD_BLOCK:
+        ExitProcess(environment_as("custom", 0) ? 1 : 2);
+        break;
     default:
         break;
     }
@@ -162,27 +253,56 @@ static void child(char part)
     ExitProcess(ids);
 }
 
-/* "C:\APP.EXE" /child N, started as Q54PROC starts its children. */
-static int start(char part, PROCESS_INFORMATION *process)
+static void plain_startup(STARTUPINFOA *startup)
 {
-    static char line[] = "\"C:\\APP.EXE\" /child 0";
-    STARTUPINFOA startup;
     unsigned long i;
 
-    for (i = 0; i < sizeof(startup); i++) {
-        ((char *) &startup)[i] = 0;
+    for (i = 0; i < sizeof(*startup); i++) {
+        ((char *) startup)[i] = 0;
     }
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
-    startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    startup->cb = sizeof(*startup);
+    startup->dwFlags = STARTF_USESTDHANDLES;
+    startup->hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup->hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+    startup->hStdError = GetStdHandle(STD_ERROR_HANDLE);
+}
+
+/* "C:\APP.EXE" /child N, started with what Q54PROC starts its children with. */
+static int start_with(char part, STARTUPINFOA *startup, void *environment,
+                      const char *directory, PROCESS_INFORMATION *process)
+{
+    static char line[] = "\"C:\\APP.EXE\" /child 0";
+    unsigned long i;
+
     line[sizeof(line) - 2] = part;
     for (i = 0; i < sizeof(*process); i++) {
         ((char *) process)[i] = 0;
     }
 
-    return CreateProcessA("C:\\APP.EXE", line, 0, 0, 1, 0, 0, 0, &startup, process);
+    return CreateProcessA("C:\\APP.EXE", line, 0, 0, 1, 0, environment, directory, startup,
+                          process);
+}
+
+static int start(char part, PROCESS_INFORMATION *process)
+{
+    STARTUPINFOA startup;
+
+    plain_startup(&startup);
+
+    return start_with(part, &startup, 0, 0, process);
+}
+
+/* What a started child ended with, and nothing of it left open. */
+static unsigned long wait_code(PROCESS_INFORMATION *process)
+{
+    unsigned long code = 0;
+
+    WaitForSingleObject(process->hProcess, INFINITE);
+    GetExitCodeProcess(process->hProcess, &code);
+    CloseHandle(process->hThread);
+    CloseHandle(process->hProcess);
+
+    return code;
 }
 
 /* Q54PROC spawn and reaped: the handles, the ids, the waits and both codes. */
@@ -356,6 +476,64 @@ static int command_line_right(void)
     return right;
 }
 
+/* Q54PROC startup and report: a child reads back the STARTUPINFOA it was given. */
+static int startup_right(void)
+{
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    int right;
+
+    plain_startup(&startup);
+    startup.dwFlags |= STARTF_USESHOWWINDOW | STARTF_USEPOSITION | STARTF_USESIZE;
+    startup.wShowWindow = SW_SHOWMINNOACTIVE;
+    startup.lpTitle = "Q54TITLE";
+    startup.dwX = 11;
+    startup.dwY = 22;
+    startup.dwXSize = 333;
+    startup.dwYSize = 144;
+    right = start_with(CHILD_STARTUP, &startup, 0, "C:\\", &process) && wait_code(&process) == 1;
+    plain_startup(&startup);
+
+    return right && start_with(CHILD_PLAIN_STARTUP, &startup, 0, 0, &process) &&
+           wait_code(&process) == 1;
+}
+
+/* Q54PROC env_inherited and env_block: what the parent set, or the block it named. */
+static int environment_right(void)
+{
+    static char block[] = "Q54VAR=custom\0A=1\0Z=last\0";
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    int right;
+
+    plain_startup(&startup);
+    SetEnvironmentVariableA("Q54VAR", "inherited");
+    right = start_with(CHILD_INHERITED, &startup, 0, 0, &process) && wait_code(&process) == 1;
+    right = right && start_with(CHILD_BLOCK, &startup, block, 0, &process) &&
+            wait_code(&process) == 1;
+    SetEnvironmentVariableA("Q54VAR", 0);
+
+    return right;
+}
+
+/* The one directory there is until a file system: the root, and nothing below it. */
+static int directory_right(void)
+{
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    int started;
+
+    plain_startup(&startup);
+    if (!start_with(CHILD_IDS, &startup, 0, "c:\\", &process) ||
+        wait_code(&process) != (process.dwProcessId ^ process.dwThreadId)) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(started = start_with(CHILD_IDS, &startup, 0, "C:\\W95T\\OUT", &process));
+
+    return !started && GetLastError() == ERROR_DIRECTORY;
+}
+
 /* Two children left behind: one that outlives this program, one blocked for good. */
 static int left_behind(void)
 {
@@ -435,6 +613,15 @@ void mainCRTStartup(void)
     }
     if (command_line_right()) {
         checks |= APP_SPAWN_COMMAND_LINE;
+    }
+    if (startup_right()) {
+        checks |= APP_SPAWN_STARTUP;
+    }
+    if (environment_right()) {
+        checks |= APP_SPAWN_ENVIRONMENT;
+    }
+    if (directory_right()) {
+        checks |= APP_SPAWN_DIRECTORY;
     }
     if (left_behind()) {
         checks |= APP_SPAWN_LEFT_BEHIND;

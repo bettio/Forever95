@@ -90,6 +90,12 @@ typedef struct
     const char *command_line;
     /* SetErrorMode's mode, which the child starts with (PROVISIONAL). */
     uint32_t error_mode;
+    /* The parent's STARTUPINFOA, and the title it named, or NULL. */
+    const STARTUPINFOA *startup;
+    const char *title;
+    /* The child's environment block, its entries and the empty one after. */
+    const char *environment;
+    uint32_t environment_size;
 } ProcessChildRequest;
 
 /**

@@ -13,6 +13,7 @@
 #include "libk.h"
 #include "modules.h"
 #include "panic.h"
+#include "process_env.h"
 #include "system_dlls.h"
 #include "thread.h"
 
@@ -215,6 +216,27 @@ const BootObject *process_spawn_find_program(const char *name)
 }
 
 /*
+ * The standard handles a parent hands over, where they name something the
+ * child holds; any other stays the child's own (PROVISIONAL: a value naming
+ * nothing in the child was not measured). A parent's own standard handles
+ * are the same values in every table, so they always do.
+ */
+static void give_std_handles(ProcessHandles *handles, const STARTUPINFOA *startup)
+{
+    static const uint32_t selectors[] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
+    const DWORD values[] = {startup->hStdInput, startup->hStdOutput, startup->hStdError};
+
+    if ((startup->dwFlags & STARTF_USESTDHANDLES) == 0) {
+        return;
+    }
+    for (size_t i = 0; i < sizeof(selectors) / sizeof(selectors[0]); i++) {
+        if (handle_table_find(handles, values[i]) != NULL) {
+            handle_table_set_std_handle(handles, selectors[i], values[i]);
+        }
+    }
+}
+
+/*
  * The child's space is loaded from its creation on, so the caller's last
  * error, which goes through the thread block at the same address in every
  * space, must not be written in here; the caller's space is loaded again on
@@ -231,6 +253,10 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
     if (error != ProcessSpawnOk) {
         return error;
     }
+
+    process_env_give_start(process_env_of(child), request->startup, request->title,
+                           request->environment, request->environment_size);
+    give_std_handles(process_handles_of(child), request->startup);
 
     *load_error_out = process_load_executable(child, request->program);
     if (*load_error_out != PeOk) {

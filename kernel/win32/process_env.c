@@ -139,8 +139,53 @@ const char *process_env_module_path(const ProcessEnv *env)
     return env->image_path;
 }
 
-void process_env_startup_info(const ProcessHandles *handles, STARTUPINFOA *info)
+_Static_assert(PROCESS_TITLE + PROCESS_TITLE_SIZE <= PROCESS_COMMAND_LINE_W + VM_PAGE_SIZE,
+               "the title fits the page after the UTF-16 command line");
+
+/*
+ * What Windows 95 handed Q54PROC's children: the parent's fields as given,
+ * the size 68 whatever it said, the title as a copy of the child's own, and
+ * no desktop. The reserved fields are not passed on (PROVISIONAL: a C
+ * runtime's inherited descriptors travel in them, unmeasured).
+ */
+void process_env_give_start(ProcessEnv *env, const STARTUPINFOA *startup, const char *title,
+                            const char *environment, uint32_t environment_size)
 {
+    env->startup = *startup;
+    env->startup.cb = sizeof(env->startup);
+    env->startup.lpReserved = NULL;
+    env->startup.lpDesktop = NULL;
+    env->startup.cbReserved2 = 0;
+    env->startup.lpReserved2 = NULL;
+    env->startup.lpTitle = NULL;
+    env->startup_given = true;
+
+    if (title != NULL) {
+        size_t length = strlen(title);
+
+        if (length >= PROCESS_TITLE_SIZE) {
+            length = PROCESS_TITLE_SIZE - 1;
+        }
+        memcpy((void *) (uintptr_t) PROCESS_TITLE, title, length);
+        ((char *) (uintptr_t) PROCESS_TITLE)[length] = '\0';
+        env->startup.lpTitle = (char *) (uintptr_t) PROCESS_TITLE;
+    }
+
+    if (environment_size > PROCESS_ENVIRONMENT_SIZE) {
+        environment_size = PROCESS_ENVIRONMENT_SIZE;
+    }
+    memset((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, 0, PROCESS_ENVIRONMENT_SIZE);
+    memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, environment, environment_size);
+}
+
+void process_env_startup_info(const ProcessEnv *env, const ProcessHandles *handles,
+                              STARTUPINFOA *info)
+{
+    if (env->startup_given) {
+        *info = env->startup;
+        return;
+    }
+
     /*
      * Zeroed here rather than left alone: the caller's block is its own
      * memory and may arrive holding anything at all.
