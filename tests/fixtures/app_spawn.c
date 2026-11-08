@@ -1,0 +1,447 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * The process program: it starts itself again with CreateProcessA, as
+ * Q54PROC does, and holds what Windows 95 answered that probe. A child takes
+ * its part from its command line and ends with what it saw in its exit code,
+ * which the parent reads back. The handles and ids a start gives, a wait on
+ * the child and on its thread, the codes each ends with, a child still
+ * running, a handle closed, the programs that cannot be started, the last
+ * error a start leaves, twenty children one after the other, one that
+ * faults, the command line a child is given, and two children left behind:
+ * one that outlives its parent and prints a line after it, and one blocked
+ * for good, which the run ends. It reports what it found in its exit status
+ * (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX;
+    unsigned long dwY;
+    unsigned long dwXSize;
+    unsigned long dwYSize;
+    unsigned long dwXCountChars;
+    unsigned long dwYCountChars;
+    unsigned long dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow;
+    unsigned short cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput;
+    void *hStdOutput;
+    void *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
+__declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName,
+                                                   char *lpCommandLine, void *lpProcessAttributes,
+                                                   void *lpThreadAttributes, int bInheritHandles,
+                                                   unsigned long dwCreationFlags,
+                                                   void *lpEnvironment,
+                                                   const char *lpCurrentDirectory,
+                                                   STARTUPINFOA *lpStartupInfo,
+                                                   PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) unsigned long __stdcall GetCurrentProcessId(void);
+__declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+
+#define ERROR_FILE_NOT_FOUND 2
+#define ERROR_INVALID_HANDLE 6
+#define ERROR_INVALID_PARAMETER 87
+#define ERROR_BAD_EXE_FORMAT 193
+#define STILL_ACTIVE 0x103
+#define WAIT_OBJECT_0 0
+#define WAIT_TIMEOUT 0x102
+#define WAIT_FAILED 0xFFFFFFFFUL
+#define INFINITE 0xFFFFFFFFUL
+#define STARTF_USESTDHANDLES 0x00000100
+#define KEPT 0x5454UL
+#define FAULTED 0xFFFFFFFFUL
+
+/* The children, by the number after "/child". */
+#define CHILD_IDS '1'
+#define CHILD_SLEEP '2'
+#define CHILD_FAULT '3'
+#define CHILD_BLOCKED '4'
+#define CHILD_OUTLIVES '5'
+#define CHILD_COMMAND_LINE '6'
+#define CHILD_RUNTIME '7'
+
+/* What the command-line child is started with, and checks it reads back. */
+static char command_line_child[] = "\"C:\\APP.EXE\" /child 6 with  two spaces";
+
+static unsigned long before_call;
+static int stack_balanced = 1;
+
+#define CALL(expression)                                                                           \
+    (before_call = app_stack_pointer(), (expression));                                             \
+    stack_balanced = stack_balanced && before_call == app_stack_pointer()
+
+static int same(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+
+    return *a == *b;
+}
+
+/* The character after "/child " in the command line, or 0 for the parent. */
+static char child_part(void)
+{
+    const char *line = GetCommandLineA();
+
+    for (; *line != '\0'; line++) {
+        if (line[0] == '/' && line[1] == 'c' && line[2] == 'h' && line[3] == 'i' &&
+            line[4] == 'l' && line[5] == 'd' && line[6] == ' ') {
+            return line[7];
+        }
+    }
+
+    return 0;
+}
+
+static void child(char part)
+{
+    unsigned long ids = GetCurrentProcessId() ^ GetCurrentThreadId();
+
+    switch (part) {
+    case CHILD_SLEEP:
+        Sleep(200);
+        break;
+    case CHILD_FAULT:
+        __asm__ __volatile__("movl $0, %%eax\n\tmovl %%eax, (%%eax)" : : : "eax", "memory");
+        break;
+    case CHILD_BLOCKED:
+        Sleep(INFINITE);
+        break;
+    case CHILD_OUTLIVES:
+        Sleep(300);
+        app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: outlived\r\n");
+        break;
+    case CHILD_COMMAND_LINE:
+        ExitProcess(same(GetCommandLineA(), command_line_child) ? 1 : 2);
+        break;
+    case CHILD_RUNTIME:
+        app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: child ran\r\n");
+        ExitProcess(7);
+        break;
+    default:
+        break;
+    }
+
+    ExitProcess(ids);
+}
+
+/* "C:\APP.EXE" /child N, started as Q54PROC starts its children. */
+static int start(char part, PROCESS_INFORMATION *process)
+{
+    static char line[] = "\"C:\\APP.EXE\" /child 0";
+    STARTUPINFOA startup;
+    unsigned long i;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+    startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    line[sizeof(line) - 2] = part;
+    for (i = 0; i < sizeof(*process); i++) {
+        ((char *) process)[i] = 0;
+    }
+
+    return CreateProcessA("C:\\APP.EXE", line, 0, 0, 1, 0, 0, 0, &startup, process);
+}
+
+/* Q54PROC spawn and reaped: the handles, the ids, the waits and both codes. */
+static int ended_right(void)
+{
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    unsigned long thread_code = 0;
+    unsigned long waited;
+    unsigned long thread_waited;
+    int started;
+    int right;
+
+    SetLastError(KEPT);
+    CALL(started = start(CHILD_IDS, &process));
+    right = started && GetLastError() == KEPT && process.hProcess != 0 && process.hThread != 0 &&
+            process.hProcess != process.hThread && process.dwProcessId != 0 &&
+            process.dwThreadId != 0;
+    if (!started) {
+        return 0;
+    }
+    CALL(waited = WaitForSingleObject(process.hProcess, INFINITE));
+    CALL(thread_waited = WaitForSingleObject(process.hThread, 0));
+    CALL(right = right && GetExitCodeProcess(process.hProcess, &code));
+    CALL(right = right && GetExitCodeThread(process.hThread, &thread_code));
+    right = right && waited == WAIT_OBJECT_0 && thread_waited == WAIT_OBJECT_0 &&
+            code == (process.dwProcessId ^ process.dwThreadId) && thread_code != code;
+    CALL(right = right && CloseHandle(process.hThread) && CloseHandle(process.hProcess));
+
+    return right;
+}
+
+/* Q54PROC running, then closed: 258 and STILL_ACTIVE, then 6 for a closed handle. */
+static int running_right(void)
+{
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    unsigned long first;
+    unsigned long thread_first;
+    unsigned long last;
+    int right;
+
+    if (!start(CHILD_SLEEP, &process)) {
+        return 0;
+    }
+    CALL(first = WaitForSingleObject(process.hProcess, 0));
+    CALL(thread_first = WaitForSingleObject(process.hThread, 0));
+    CALL(right = GetExitCodeProcess(process.hProcess, &code));
+    right = right && first == WAIT_TIMEOUT && thread_first == WAIT_TIMEOUT && code == STILL_ACTIVE;
+    CALL(last = WaitForSingleObject(process.hProcess, INFINITE));
+    CALL(right = right && last == WAIT_OBJECT_0 && CloseHandle(process.hThread) &&
+                 CloseHandle(process.hProcess));
+    SetLastError(KEPT);
+    CALL(last = WaitForSingleObject(process.hProcess, 0));
+    right = right && last == WAIT_FAILED && GetLastError() == ERROR_INVALID_HANDLE;
+    SetLastError(KEPT);
+    CALL(right = right && !CloseHandle(process.hProcess));
+
+    return right && GetLastError() == ERROR_INVALID_HANDLE;
+}
+
+static int refused_with(const char *application, char *command_line, unsigned long error)
+{
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    unsigned long i;
+    int started;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    process.hProcess = (void *) 1;
+    SetLastError(KEPT);
+    CALL(started = CreateProcessA(application, command_line, 0, 0, 0, 0, 0, 0, &startup,
+                                  &process));
+
+    return !started && GetLastError() == error && process.hProcess == (void *) 1;
+}
+
+/* Q54PROC refused: not there, below a directory that is not there, no names, no program. */
+static int refused_right(void)
+{
+    return refused_with("C:\\NOPE.EXE", 0, ERROR_FILE_NOT_FOUND) &&
+           refused_with("C:\\W95T\\APP.EXE", 0, ERROR_FILE_NOT_FOUND) &&
+           refused_with(0, 0, ERROR_INVALID_PARAMETER) &&
+           refused_with("C:\\REV.TXT", 0, ERROR_BAD_EXE_FORMAT);
+}
+
+/* Q54PROC cmdonly: the command line alone names the program, and 6 is left behind. */
+static int command_only_right(void)
+{
+    static char line[] = "\"C:\\APP.EXE\" /child 1";
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    unsigned long code = 0;
+    unsigned long i;
+    int started;
+    int right;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    SetLastError(KEPT);
+    CALL(started = CreateProcessA(0, line, 0, 0, 0, 0, 0, 0, &startup, &process));
+    right = started && GetLastError() == ERROR_INVALID_HANDLE;
+    if (!started) {
+        return 0;
+    }
+    CALL(right = right && WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+                 GetExitCodeProcess(process.hProcess, &code) &&
+                 code == (process.dwProcessId ^ process.dwThreadId));
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+
+    return right;
+}
+
+static int code_of(char part, unsigned long wanted)
+{
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+    int right;
+
+    if (!start(part, &process)) {
+        return 0;
+    }
+    right = WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(process.hProcess, &code) && code == wanted;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+
+    return right;
+}
+
+/* More children than the pool has slots, each gone before the next. */
+static int many_right(void)
+{
+    int right = 1;
+    int i;
+
+    for (i = 0; i < 20 && right; i++) {
+        right = ended_right();
+    }
+
+    return right;
+}
+
+/* The command line exactly as given, spaces and quotes included. */
+static int command_line_right(void)
+{
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    unsigned long code = 0;
+    unsigned long i;
+    int right;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    if (!CreateProcessA(0, command_line_child, 0, 0, 0, 0, 0, 0, &startup, &process)) {
+        return 0;
+    }
+    right = WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeProcess(process.hProcess, &code) && code == 1;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+
+    return right;
+}
+
+/* Two children left behind: one that outlives this program, one blocked for good. */
+static int left_behind(void)
+{
+    PROCESS_INFORMATION outlives;
+    PROCESS_INFORMATION blocked;
+    int right = start(CHILD_OUTLIVES, &outlives) && start(CHILD_BLOCKED, &blocked);
+
+    if (right) {
+        CloseHandle(outlives.hThread);
+        CloseHandle(outlives.hProcess);
+        CloseHandle(blocked.hThread);
+    }
+
+    /* The blocked child's process handle stays open as the run ends. */
+    return right;
+}
+
+/* runtime.spawn: one child that prints a line, and its code as this program's. */
+static void runtime_parent(void)
+{
+    PROCESS_INFORMATION process;
+    unsigned long code = 0;
+
+    if (!start(CHILD_RUNTIME, &process) ||
+        WaitForSingleObject(process.hProcess, INFINITE) != WAIT_OBJECT_0 ||
+        !GetExitCodeProcess(process.hProcess, &code)) {
+        ExitProcess(1);
+    }
+    ExitProcess(code);
+}
+
+static int has_word(const char *word)
+{
+    const char *line = GetCommandLineA();
+    unsigned long i;
+
+    for (; *line != '\0'; line++) {
+        for (i = 0; word[i] != '\0' && line[i] == word[i]; i++) {
+        }
+        if (word[i] == '\0') {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+    char part = child_part();
+
+    if (part != 0) {
+        child(part);
+    }
+    if (has_word("/runtime")) {
+        runtime_parent();
+    }
+
+    if (ended_right()) {
+        checks |= APP_SPAWN_ENDED;
+    }
+    if (running_right()) {
+        checks |= APP_SPAWN_RUNNING;
+    }
+    if (refused_right()) {
+        checks |= APP_SPAWN_REFUSED;
+    }
+    if (command_only_right()) {
+        checks |= APP_SPAWN_COMMAND_ONLY;
+    }
+    if (code_of(CHILD_FAULT, FAULTED)) {
+        checks |= APP_SPAWN_FAULTED;
+    }
+    if (many_right()) {
+        checks |= APP_SPAWN_MANY;
+    }
+    if (command_line_right()) {
+        checks |= APP_SPAWN_COMMAND_LINE;
+    }
+    if (left_behind()) {
+        checks |= APP_SPAWN_LEFT_BEHIND;
+    }
+    if (stack_balanced) {
+        checks |= APP_SPAWN_STACK_BALANCE;
+    }
+
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

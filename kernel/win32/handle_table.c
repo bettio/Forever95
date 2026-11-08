@@ -86,7 +86,7 @@ bool handle_table_set_std_handle(ProcessHandles *handles, uint32_t selector, uin
     }
 }
 
-bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t handle)
+bool handle_table_close(ProcessHandles *handles, uint32_t handle)
 {
     const Win32HandleEntry *entry = win32_handle_lookup(&handles->table, handle);
 
@@ -101,7 +101,7 @@ bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t h
     win32_handle_remove(&handles->table, handle);
 
     if (thread != NULL) {
-        thread_drop_handle(space, thread);
+        thread_drop_handle(thread);
     }
 
     if (process != NULL) {
@@ -177,6 +177,9 @@ static void release_object(void *entry, void *context)
     }
     if (handle->type == Win32HandleProcess) {
         process_drop(handle->object);
+    }
+    if (handle->type == Win32HandleThread) {
+        thread_drop_handle(handle->object);
     }
 }
 

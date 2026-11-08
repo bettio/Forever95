@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "abi.h"
+#include "format.h"
 #include "k32_registry.h"
 
 /*
@@ -96,6 +97,14 @@ KERNEL32_W95_STUBS(KERNEL32_DECLARE_W95_STUB)
    bytes each one removes, and the fixture .def files, which programs link
    against, are checked against it. */
 void WINAPI k32_ExitProcess(UINT uExitCode);
+
+/**
+ * @brief The Win32 error for why a program or a DLL could not be loaded
+ */
+DWORD k32_load_error(pe_error_t error);
+
+/* The current directory, the root of the empty C: until there is a file system (ADR-156). */
+#define K32_CURRENT_DIRECTORY "C:\\"
 
 /* What GetCurrentProcess and GetCurrentThread answer on Windows 95. */
 #define K32_PSEUDO_PROCESS 0x7FFFFFFFU

@@ -186,6 +186,17 @@ _Static_assert(offsetof(STARTUPINFOA, hStdError) == 64, "hStdError is last");
 /* What makes the three handle members meaningful to a program. */
 #define STARTF_USESTDHANDLES 0x00000100
 
+/* What CreateProcessA hands back: the two handles, then the two ids. */
+typedef struct
+{
+    DWORD hProcess;
+    DWORD hThread;
+    DWORD dwProcessId;
+    DWORD dwThreadId;
+} PROCESS_INFORMATION;
+
+_Static_assert(sizeof(PROCESS_INFORMATION) == 16, "the Win32 i386 structure is 16 bytes");
+
 /*
  * Naturally aligned, not packed: the two default-character bytes and the twelve
  * lead bytes are byte arrays, so the structure is 20 bytes with MaxCharSize

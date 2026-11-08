@@ -252,7 +252,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     idt_init();
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
-    idt_set_user_return_handler(scheduler_preempt);
+    idt_set_user_return_handler(process_return_to_user);
     pic_init();
     fpu_init();
     pit_init();

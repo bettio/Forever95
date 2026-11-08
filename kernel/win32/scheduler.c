@@ -178,6 +178,7 @@ static void run_until_none_can(void)
 
         if (next != NULL) {
             switch_to(NULL, &runner_context, next);
+            process_collect();
             continue;
         }
 

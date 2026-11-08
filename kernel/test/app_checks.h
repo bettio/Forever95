@@ -458,6 +458,17 @@
 #define APP_PROCSETUP_STACK_BALANCE 0x0040
 #define APP_PROCSETUP_PROCESS_WAIT 0x0080
 
+/* app_spawn.c (T1): what CreateProcessA gave, and what each child ended with (Q54PROC). */
+#define APP_SPAWN_ENDED 0x0001
+#define APP_SPAWN_RUNNING 0x0002
+#define APP_SPAWN_REFUSED 0x0004
+#define APP_SPAWN_COMMAND_ONLY 0x0008
+#define APP_SPAWN_FAULTED 0x0010
+#define APP_SPAWN_MANY 0x0020
+#define APP_SPAWN_COMMAND_LINE 0x0040
+#define APP_SPAWN_LEFT_BEHIND 0x0080
+#define APP_SPAWN_STACK_BALANCE 0x0100
+
 /*
  * k32.systime, one bit per check the system time program makes (G1). The
  * harness starts the clock at 2026-10-31 13:05:09, a Saturday.

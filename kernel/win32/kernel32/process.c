@@ -6,8 +6,12 @@
 
 #include "kernel32.h"
 
+#include "file_path.h"
 #include "handle_table.h"
+#include "libk.h"
 #include "process.h"
+#include "process_env.h"
+#include "process_spawn.h"
 #include "thread.h"
 
 /*
@@ -121,12 +125,12 @@ BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
         return FALSE;
     }
     if (lpTargetHandle != NULL && !process_copy_out(lpTargetHandle, &copy, sizeof(copy))) {
-        handle_table_close(handles, process_address_space(), copy);
+        handle_table_close(handles, copy);
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
     if ((dwOptions & DUPLICATE_CLOSE_SOURCE) != 0) {
-        handle_table_close(handles, process_address_space(), hSourceHandle);
+        handle_table_close(handles, hSourceHandle);
     }
 
     return TRUE;
@@ -169,34 +173,180 @@ BOOL WINAPI k32_Beep(DWORD dwFreq, DWORD dwDuration)
     return TRUE;
 }
 
-/*
- * Q54PROC refused: a program that is not there is error 2, and no names at
- * all error 87. There is no disk to find one on here (ADR-110), so every
- * program is one that is not there.
- */
-static BOOL no_program(bool named)
+static BOOL refuse(DWORD error)
 {
-    thread_set_last_error(named ? ERROR_FILE_NOT_FOUND : ERROR_INVALID_PARAMETER);
+    thread_set_last_error(error);
 
     return FALSE;
 }
 
+/* What CreateProcessA has read of its arguments before anything starts. */
+typedef struct
+{
+    char name[FILE_PATH_MAX];
+    char command_line[PROCESS_COMMAND_LINE_SIZE];
+    STARTUPINFOA startup;
+} SpawnArguments;
+
+/*
+ * The application name, or the program the command line names, and the
+ * command line, which is the application name when there is none. A name
+ * the program cannot be read from is a name of nothing (PROVISIONAL), and a
+ * command line longer than this kernel keeps one is refused as a parameter
+ * (PROVISIONAL: ADR-071's 128 bytes are this kernel's, not Windows 95's).
+ */
+static DWORD read_names(const char *application, const char *command_line,
+                        SpawnArguments *arguments)
+{
+    const char *line = command_line != NULL ? command_line : application;
+
+    switch (process_user_string(arguments->command_line, sizeof(arguments->command_line), line)) {
+    case UserAccessOk:
+        break;
+    case UserAccessTooLong:
+        return ERROR_INVALID_PARAMETER;
+    default:
+        return ERROR_NOACCESS;
+    }
+
+    if (application != NULL) {
+        return process_user_string(arguments->name, sizeof(arguments->name), application) ==
+                       UserAccessOk
+                   ? ERROR_SUCCESS
+                   : ERROR_FILE_NOT_FOUND;
+    }
+
+    return file_path_program(arguments->command_line, arguments->name) == FilePathOk
+               ? ERROR_SUCCESS
+               : ERROR_FILE_NOT_FOUND;
+}
+
+/*
+ * Until there is a file system (T10), a program is one of the boot's modules,
+ * found by a path in the root of C:, whose current directory is all there is
+ * (ADR-156). Anything else is not there: 2, below a directory that is not
+ * there too, as WinExec's nodir case measured (Q54PROC).
+ */
+static const BootObject *find_program(const char *name)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    if (file_path_full(K32_CURRENT_DIRECTORY, name, full, &part) != FilePathOk) {
+        return NULL;
+    }
+
+    const char *root_name = file_path_root_name(full);
+
+    return root_name != NULL ? process_spawn_find_program(root_name) : NULL;
+}
+
+static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
+{
+    switch (error) {
+    case ProcessSpawnNotFound:
+        return ERROR_FILE_NOT_FOUND;
+    case ProcessSpawnLoadFailed:
+        return k32_load_error(load_error);
+    case ProcessSpawnBadName:
+        return ERROR_INVALID_PARAMETER;
+    case ProcessSpawnPoolFull:
+    case ProcessSpawnNoMemory:
+    default:
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+}
+
+/*
+ * Q54PROC's answers: a program that is not there is 2, a file that is no
+ * program 193, and no names at all 87. A child that starts leaves the last
+ * error alone when its parent hands it standard handles and lets it inherit,
+ * and sets 6 when neither (cmdonly, relative; PROVISIONAL: which of the two
+ * decides was not measured). The ids go to whoever asked, with a handle to
+ * the child and one to its thread.
+ */
 BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
                                void *lpProcessAttributes, void *lpThreadAttributes,
                                BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
                                const char *lpCurrentDirectory, void *lpStartupInfo,
                                void *lpProcessInformation)
 {
+    static SpawnArguments arguments;
+    PROCESS_INFORMATION information;
+
     (void) lpProcessAttributes;
     (void) lpThreadAttributes;
-    (void) bInheritHandles;
     (void) dwCreationFlags;
     (void) lpEnvironment;
     (void) lpCurrentDirectory;
-    (void) lpStartupInfo;
-    (void) lpProcessInformation;
 
-    return no_program(lpApplicationName != NULL || lpCommandLine != NULL);
+    if (lpApplicationName == NULL && lpCommandLine == NULL) {
+        return refuse(ERROR_INVALID_PARAMETER);
+    }
+
+    DWORD error = read_names(lpApplicationName, lpCommandLine, &arguments);
+
+    if (error != ERROR_SUCCESS) {
+        return refuse(error);
+    }
+
+    /* A program that is not there is 2 whatever else came with it. */
+    const BootObject *program = find_program(arguments.name);
+
+    if (program == NULL) {
+        return refuse(ERROR_FILE_NOT_FOUND);
+    }
+
+    memset(&arguments.startup, 0, sizeof(arguments.startup));
+    if (lpStartupInfo != NULL &&
+        !process_copy_in(&arguments.startup, lpStartupInfo, sizeof(arguments.startup))) {
+        return refuse(ERROR_NOACCESS);
+    }
+    if (!process_user_writable(lpProcessInformation, sizeof(information))) {
+        return refuse(ERROR_NOACCESS);
+    }
+
+    ProcessChildRequest request = {program, arguments.command_line, process_error_mode()};
+    Win32Process *child;
+    pe_error_t load_error = PeOk;
+    process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
+
+    if (spawned != ProcessSpawnOk) {
+        return refuse(spawn_error(spawned, load_error));
+    }
+
+    Thread *primary = process_primary_thread(child);
+    ProcessHandles *handles = process_handles();
+
+    memset(&information, 0, sizeof(information));
+
+    /* The child is running already: with no handle to it, nothing could ever end it. */
+    information.hProcess = handle_table_add(handles, Win32HandleProcess, child);
+    if (information.hProcess == WIN32_HANDLE_NONE) {
+        process_terminate(child, PROCESS_ABNORMAL_EXIT_CODE);
+        return refuse(ERROR_NOT_ENOUGH_MEMORY);
+    }
+    process_hold(child);
+
+    information.hThread = handle_table_add(handles, Win32HandleThread, primary);
+    if (information.hThread == WIN32_HANDLE_NONE) {
+        handle_table_close(handles, information.hProcess);
+        process_terminate(child, PROCESS_ABNORMAL_EXIT_CODE);
+        return refuse(ERROR_NOT_ENOUGH_MEMORY);
+    }
+    primary->handle_refs++;
+    primary->reclaimable = true;
+    information.dwProcessId = process_id(child);
+    information.dwThreadId = primary->tid;
+
+    /* Checked writable before the child existed, and nothing has run since. */
+    process_copy_out(lpProcessInformation, &information, sizeof(information));
+
+    if (!bInheritHandles || (arguments.startup.dwFlags & STARTF_USESTDHANDLES) == 0) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+    }
+
+    return TRUE;
 }
 
 /* STILL_ACTIVE until the process has ended, its status after (Q54PROC running, reaped). */

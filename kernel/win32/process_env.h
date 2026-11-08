@@ -64,6 +64,16 @@ typedef struct ProcessEnv
 bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *arguments);
 
 /**
+ * @brief Replace the command line with one a program gave, as it gave it
+ *
+ * A program that starts another passes the whole command line, its own
+ * quoting of the path included, and the child reads it back unchanged.
+ *
+ * @return false when it does not fit the 128 bytes the page keeps for it
+ */
+bool process_env_set_command_line(ProcessEnv *env, const char *command_line);
+
+/**
  * @brief Reserve the parameters and startup block pages, and fill the first
  *
  * The command line and environment are written through their own addresses,

@@ -73,7 +73,7 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
     const Win32HandleEntry *entry = handle_table_find(process_handles(), hObject);
     bool mapping = entry != NULL && entry->type == Win32HandleMapping;
 
-    if (!handle_table_close(process_handles(), process_address_space(), hObject)) {
+    if (!handle_table_close(process_handles(), hObject)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return FALSE;

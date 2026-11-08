@@ -140,9 +140,10 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
 
 /*
  * Win32's codes for why a load failed. Windows 95's own have not been
- * measured (ADR-045).
+ * measured (ADR-045), save one: a file that is no program is 193 (Q54PROC
+ * text, from CreateProcessA and WinExec alike).
  */
-static DWORD load_error(pe_error_t error)
+DWORD k32_load_error(pe_error_t error)
 {
     switch (error) {
     case PeDllNotFound:
@@ -194,7 +195,7 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
     pe_error_t error = process_load_library(name, &handle);
 
     if (error != PeOk) {
-        thread_set_last_error(load_error(error));
+        thread_set_last_error(k32_load_error(error));
 
         return 0;
     }

@@ -355,13 +355,25 @@ void thread_expire_deadlines(uint32_t now);
 /**
  * @brief Give up one handle's hold on a thread
  *
- * A thread CreateThread made is destroyed here when it has ended and this
- * was the last handle naming it.
+ * A thread a handle kept is destroyed here when it has ended and this was the
+ * last handle naming it, in its own process's arena, whichever process's
+ * table held the handle.
  *
- * @param space Its process's private arena, the loaded one
  * @param thread The thread the handle named
  */
-void thread_drop_handle(AddressSpace *space, Thread *thread);
+void thread_drop_handle(Thread *thread);
+
+/**
+ * @brief Give a thread that has ended its exit code, and wake whoever waits
+ *        for it, in any process
+ */
+void thread_end_with(Thread *thread, uint32_t exit_code);
+
+/**
+ * @brief Whether any thread slot, an ended thread kept for a handle included,
+ *        belongs to the process
+ */
+bool thread_any_of(const Win32Process *process);
 
 /**
  * @brief Zero one TLS slot in every thread of a process

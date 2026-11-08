@@ -348,6 +348,7 @@ static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 
 /* TG15: the pool's limit, reached with processes that are ready and never run. */
 #define PROCESS_POOL_FULL_SUITE "process.pool_full"
+#define PROCESS_SPAWN_SUITE "process.spawn"
 
 /*
  * TG16: two threads of one process taking turns on explicit yields, the
@@ -2208,16 +2209,16 @@ static void check_entered_through_frame(const Thread *thread, PhysRange stack)
     serial_write_hex8(thread->context.esp);
     serial_putc('\n');
 
-    qemu_test_check(
-        "entered_via_trap_frame",
-        thread->state == ThreadTerminated && thread == thread_current() && thread->frame != NULL &&
-            (uint32_t) (uintptr_t) thread->frame == thread->kernel_stack.top - sizeof(TrapFrame) &&
-            entry.esp == stack.base + stack.size &&
-            (entry.eflags & ~CPU_EFLAGS_RESUME) == THREAD_INITIAL_EFLAGS &&
-            entry.cs == GDT_SELECTOR_USER_CODE && entry.ss == GDT_SELECTOR_USER_DATA &&
-            entry.fs == GDT_SELECTOR_THREAD_DATA &&
-            thread->context.esp >= thread->kernel_stack.base &&
-            thread->context.esp < thread->kernel_stack.top);
+    qemu_test_check("entered_via_trap_frame",
+                    thread->state == ThreadTerminated && thread->frame != NULL &&
+                        (uint32_t) (uintptr_t) thread->frame ==
+                            thread->kernel_stack.top - sizeof(TrapFrame) &&
+                        entry.esp == stack.base + stack.size &&
+                        (entry.eflags & ~CPU_EFLAGS_RESUME) == THREAD_INITIAL_EFLAGS &&
+                        entry.cs == GDT_SELECTOR_USER_CODE && entry.ss == GDT_SELECTOR_USER_DATA &&
+                        entry.fs == GDT_SELECTOR_THREAD_DATA &&
+                        thread->context.esp >= thread->kernel_stack.base &&
+                        thread->context.esp < thread->kernel_stack.top);
 }
 
 /*
@@ -3559,6 +3560,24 @@ static void run_procsetup_checks(const SuiteContext *context)
 
     run_self_checking_application(context, procsetup_checks,
                                   sizeof(procsetup_checks) / sizeof(procsetup_checks[0]));
+}
+
+static void run_spawn_checks(const SuiteContext *context)
+{
+    static const AppCheck spawn_checks[] = {
+        {"spawn_ended", APP_SPAWN_ENDED},
+        {"spawn_running", APP_SPAWN_RUNNING},
+        {"spawn_refused", APP_SPAWN_REFUSED},
+        {"spawn_command_only", APP_SPAWN_COMMAND_ONLY},
+        {"spawn_faulted", APP_SPAWN_FAULTED},
+        {"spawn_many", APP_SPAWN_MANY},
+        {"spawn_command_line", APP_SPAWN_COMMAND_LINE},
+        {"spawn_left_behind", APP_SPAWN_LEFT_BEHIND},
+        {"spawn_stack_balance", APP_SPAWN_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, spawn_checks,
+                                  sizeof(spawn_checks) / sizeof(spawn_checks[0]));
 }
 
 static void run_sysmisc_checks(const SuiteContext *context)
@@ -7879,12 +7898,26 @@ static void finish_program(const SuiteContext *context)
         return;
     }
 
-    const Thread *thread = thread_current();
+    /*
+     * The program's own thread, whichever thread ran last: a child it started
+     * may have run after it. What it started and left behind ends with it and
+     * is collected first, so that nothing names the program when it is reaped.
+     */
+    const Thread *thread = process_primary_thread(process_current());
+
+    if (thread == NULL) {
+        thread = thread_current();
+    }
+
     uint32_t tid = thread != NULL ? thread->tid : 0;
     KernelStack kernel_stack = thread != NULL ? thread->kernel_stack : (KernelStack) {0, 0};
 
+    process_end_others(process_current());
+
     size_t left_mapped = reap_program();
     PhysSnapshot after = phys_snapshot(context->allocator);
+
+    qemu_test_check("processes_released", process_count() == 0);
 
     /*
      * The thread's slot is free and its kernel stack unmapped; that its frames
@@ -8065,6 +8098,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_privheap_checks(context);
     } else if (strcmp(name, K32_PROCSETUP_SUITE) == 0) {
         run_procsetup_checks(context);
+    } else if (strcmp(name, PROCESS_SPAWN_SUITE) == 0) {
+        run_spawn_checks(context);
     } else if (strcmp(name, K32_SYSMISC_SUITE) == 0) {
         run_sysmisc_checks(context);
     } else if (strcmp(name, K32_EVENTS_SUITE) == 0) {

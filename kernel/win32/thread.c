@@ -176,17 +176,15 @@ static void release_waited_object(Thread *thread)
     }
 }
 
-void thread_destroy(AddressSpace *space, Thread *thread)
+/*
+ * Everything a thread holds but its slot: its place on any queue, the object
+ * it waited on, its block, its stack and its kernel stack. Each is given back
+ * once, so a thread released already gives back nothing more.
+ */
+static void release_resources(AddressSpace *space, Thread *thread)
 {
-    /*
-     * A process that stalled is reaped with its threads still waiting, on
-     * each other among others, so neither side of a wait may outlive the
-     * slot it points into.
-     */
     wait_queue_leave(thread);
     release_waited_object(thread);
-    while (wait_queue_pop(&thread->ended) != NULL) {
-    }
 
     if (thread == current_thread) {
         current_thread = NULL;
@@ -195,14 +193,30 @@ void thread_destroy(AddressSpace *space, Thread *thread)
 
     if (thread->tib != 0) {
         address_space_decommit(space, thread->tib, VM_PAGE_SIZE);
+        thread->tib = 0;
     }
 
     if (thread->stack_base != 0) {
         address_space_release(space, thread->stack_base);
+        thread->stack_base = 0;
     }
 
     if (thread->kernel_stack.top != 0) {
         kernel_stack_unmap(paging_kernel_space(), thread_pool_slot(&thread_pool, thread));
+        thread->kernel_stack.top = 0;
+        thread->kernel_stack.base = 0;
+    }
+}
+
+void thread_destroy(AddressSpace *space, Thread *thread)
+{
+    /*
+     * A process that stalled is reaped with its threads still waiting, on
+     * each other among others, so neither side of a wait may outlive the
+     * slot it points into.
+     */
+    release_resources(space, thread);
+    while (wait_queue_pop(&thread->ended) != NULL) {
     }
 
     thread_pool_free(&thread_pool, thread);
@@ -212,21 +226,50 @@ static void release_sections(const Win32Process *process);
 
 void thread_destroy_process(Win32Process *process, AddressSpace *space)
 {
-
+    /*
+     * A thread a handle still names, in another process's table, keeps its
+     * slot: its code and its end are still asked about. It goes with the last
+     * handle (thread_drop_handle).
+     */
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
         Thread *thread = &thread_pool.threads[i];
 
-        if (thread->state != ThreadFree && thread->process == process) {
-            thread_destroy(space, thread);
+        if (thread->state == ThreadFree || thread->process != process) {
+            continue;
         }
+        if (thread->handle_refs != 0) {
+            release_resources(space, thread);
+            thread->state = ThreadTerminated;
+            thread->reclaimable = true;
+            continue;
+        }
+        thread_destroy(space, thread);
     }
 
     /* After the threads, which may still be on the queues. */
     release_sections(process);
 }
 
+void thread_end_with(Thread *thread, uint32_t exit_code)
+{
+    Thread *waiter;
+
+    thread->exit_code = exit_code;
+    while ((waiter = wait_queue_pop(&thread->ended)) != NULL) {
+        scheduler_wake(waiter, exit_code);
+    }
+}
+
+/*
+ * Every thread stops before any waiter wakes: a waiter that is itself one of
+ * the threads stopping must be off its queue by then, never woken. What is
+ * left waiting belongs to other processes. A thread stopped this way ends
+ * with 0xFFFFFFFF, as Q54PROC's terminated child's did.
+ */
 void thread_stop_others(const Win32Process *process, const Thread *keep)
 {
+    bool stopped[THREAD_POOL_SIZE] = {false};
+
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
         Thread *thread = &thread_pool.threads[i];
 
@@ -238,7 +281,27 @@ void thread_stop_others(const Win32Process *process, const Thread *keep)
         scheduler_remove(thread);
         wait_queue_leave(thread);
         thread->state = ThreadTerminated;
+        stopped[i] = true;
     }
+
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        if (stopped[i]) {
+            thread_end_with(&thread_pool.threads[i], PROCESS_ABNORMAL_EXIT_CODE);
+        }
+    }
+}
+
+bool thread_any_of(const Win32Process *process)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        const Thread *thread = &thread_pool.threads[i];
+
+        if (thread->state != ThreadFree && thread->process == process) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /*
@@ -665,7 +728,7 @@ static bool reclaimable_now(const Thread *thread)
            thread != current_thread;
 }
 
-void thread_drop_handle(AddressSpace *space, Thread *thread)
+void thread_drop_handle(Thread *thread)
 {
     if (thread->handle_refs == 0) {
         panic("a thread handle was closed that held no reference");
@@ -674,7 +737,10 @@ void thread_drop_handle(AddressSpace *space, Thread *thread)
     thread->handle_refs--;
 
     if (reclaimable_now(thread)) {
-        thread_destroy(space, thread);
+        Win32Process *owner = thread->process;
+
+        thread_destroy(process_address_space_of(owner), thread);
+        process_thread_gone(owner);
     }
 }
 
@@ -701,10 +767,10 @@ void thread_reclaim_ended(const Win32Process *process, AddressSpace *space)
 }
 
 /*
- * A thread that ends only ever wakes threads of its own process, and a process
- * that ends stops every one of its threads, the blocked ones included: so a
- * thread waits only for a sibling. What the sibling returned comes back in the
- * waiter's own wait record, not from the sibling's slot.
+ * The private wait (0xF008) is for a sibling only. WaitForSingleObject may
+ * wait for a thread of another process, which every end of that thread wakes
+ * (thread_return, thread_end_with). What the sibling returned comes back in
+ * the waiter's own wait record, not from the sibling's slot.
  */
 uint32_t thread_wait(uint32_t tid)
 {

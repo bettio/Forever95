@@ -81,6 +81,46 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
                                     const BootObject *program, const BootObject *input,
                                     Win32Process **process_out, pe_error_t *load_error_out);
 
+/* What a program asks for when it starts another (CreateProcessA, WinExec). */
+typedef struct
+{
+    /* The executable, found in the boot's catalog. */
+    const BootObject *program;
+    /* The whole command line as the program gave it, which the child reads back. */
+    const char *command_line;
+    /* SetErrorMode's mode, which the child starts with (PROVISIONAL). */
+    uint32_t error_mode;
+} ProcessChildRequest;
+
+/**
+ * @brief The program a name finds in the boot's catalog
+ *
+ * APP.EXE, in any case, is the application object; any other name is a
+ * module's file name. Until there is a file system (T10), the catalog is the
+ * whole of what a program can start (ADR-168).
+ *
+ * @return The object, or NULL when the name is no module's
+ */
+const BootObject *process_spawn_find_program(const char *name);
+
+/**
+ * @brief Start a program's child, from inside the program's call
+ *
+ * The child gets its own space, image, DLLs, heap and primary thread, which
+ * waits for the scheduler; its thread never becomes the current one. The
+ * kernel collects the child once it ends. The caller's space is loaded again
+ * whatever happens, and the caller's last error is left alone: the caller
+ * sets it from what comes back.
+ *
+ * @param request What the program asked for
+ * @param[out] child_out Receives the child, which already runs
+ * @param[out] load_error_out Receives what stopped the load, for
+ *        ProcessSpawnLoadFailed; nothing is left of the child then
+ * @return ProcessSpawnOk, or why there is no child
+ */
+process_spawn_error_t process_spawn_child(const ProcessChildRequest *request,
+                                          Win32Process **child_out, pe_error_t *load_error_out);
+
 /**
  * @brief process_spawn for the object with a name
  *

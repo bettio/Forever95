@@ -2578,6 +2578,21 @@ forever95_add_w95t_test(Q59X87
     SKIP "\\|dllthread\\|" "\\|at=dllthread\\|" "\\|mouse\\|"
     ALSO_CPU 486)
 
+# Wrong pointers given to the heap and Global calls (Q17BAD), each in a child
+# process of its own (T1), held line for line: the answers, the last errors,
+# and how each child ended, case 12's heap written over included, which ends
+# its child with 0xFFFFFFFF at the next allocation (ADR-099). GlobalFree hands
+# back the stack address and the freed handle it was given, so those two are
+# this kernel's own values: its stacks lie elsewhere, and a moveable handle is
+# its slot's address plus 2 (ADR-100).
+forever95_add_w95t_test(Q17BAD
+    "be481127bbee9107473e370292648eccf6ea274dfdc9f96958126d3b646b8936"
+    REPLACE "|name=gfree_stack|r=0x0063FE00|" "|name=gfree_stack|r=0x0055FFC0|"
+            "|name=gfree_twice|r=0x0051004E|" "|name=gfree_twice|r=0x0056000E|"
+    LABELS process
+    TIMEOUT 30
+    ALSO_CPU 486)
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
@@ -2798,6 +2813,67 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         DEF kernel32_procsetup.def
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_PROCSETUP_FIXTURE)
+
+    # T1: a program starts itself again with CreateProcessA, as Q54PROC does,
+    # waits for each child and reads what it ended with (ADR-168). A text
+    # module stands for the file that is no program. Two children are left
+    # behind: one outlives its parent and prints after it, one is blocked for
+    # good and ends with the run; nothing of either may be left.
+    forever95_build_pe_fixture(
+        NAME app_spawn
+        SOURCE app_spawn.c
+        DEF kernel32_spawn.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SPAWN_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME process.spawn
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SPAWN_FIXTURE}"
+        LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/REV.TXT"
+        LABELS "process;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: process.spawn"
+            "CHECK: spawn_ended PASS"
+            "CHECK: spawn_running PASS"
+            "CHECK: spawn_refused PASS"
+            "CHECK: spawn_command_only PASS"
+            "CHECK: spawn_faulted PASS"
+            "CHECK: spawn_many PASS"
+            "CHECK: spawn_command_line PASS"
+            "CHECK: spawn_left_behind PASS"
+            "CHECK: spawn_stack_balance PASS"
+            "USER_EXCEPTION: pid=6 tid="
+            "PROCESS_EXIT: pid=6 reason=exception code=C0000005"
+            "APP_STDOUT: spawn: outlived"
+            "CHECK: processes_released PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The runtime kernel with a child: its line comes out, the program's
+    # outcome and status are its own, and the run ends once nothing is left.
+    forever95_add_runtime_test(
+        NAME runtime.spawn
+        APP "${FOREVER95_APP_SPAWN_FIXTURE}"
+        ARGS "/runtime"
+        LABELS "runtime;process;win32"
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: spawn: child ran"
+            "RUN: exited"
+            "APP_EXIT: 7"
+            "RUN: done"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
 
     forever95_add_qemu_test(
         NAME k32.procsetup
@@ -6424,18 +6500,16 @@ if(FOREVER95_GUI)
 
     # What a big DLL asks of the system (Q42SYS, C1): the registry, file
     # mappings, critical sections, Interlocked, atoms, the DBCS and locale
-    # calls and the pointer checks, held line for line. Its three cases in
-    # child processes cannot run until processes can be created (T1), so
-    # their spans are dropped and the parent's "ended" lines read as the
-    # failed spawns they are here. Windows 95 answered FlushViewOfFile and
+    # calls and the pointer checks, held line for line, its three cases in
+    # child processes included (T1). The third child calls DebugBreak, which
+    # Windows 95 ended silently with 0xFFFFFFFF, the fault box off; here the
+    # kernel reports that one fault. Windows 95 answered FlushViewOfFile and
     # UnmapViewOfFile with pointers of its own, where TRUE is answered here,
     # and placed the mapping at an address of its own.
     forever95_add_w95t_test(Q42SYS
         "4e4302f0831d772a9a4f3521f742b9dc0e80ae325723eb4b43fed776e2fcdbcd"
-        DROP_SPANS "\\|case\\|n=" "\\|ended\\|n="
-        REPLACE "|stopped=0|code=0x00000000" "|spawn=failed"
-                "|stopped=0|code=0xFFFFFFFF" "|spawn=failed"
-                "|f=flush|r=-2124377032|" "|f=flush|r=1|"
+        FAULTS "raised code=80000003"
+        REPLACE "|f=flush|r=-2124377032|" "|f=flush|r=1|"
                 "|f=unmap2|r=-2124377032|" "|f=unmap2|r=1|"
                 "|f=unmap2_again|r=-2124379508|" "|f=unmap2_again|r=1|"
         MASK "\\|low=0x[0-9A-F]+\\|" "|low=X|"
@@ -6443,31 +6517,26 @@ if(FOREVER95_GUI)
 
     # The rest of the registry (Q58REG, C1): one handle shared by every open
     # of a key, the predefined keys, enumeration, flushing, the Windows 3.1
-    # calls and multiple values, held line for line. Its six child processes
-    # cannot run until processes can be created (T1): their spans are
-    # dropped, the parent's "ended" lines read as failed spawns, and the
-    # three answers the parent got from what children left are what they
-    # are without them. The limits only a child measured are held by
-    # host.registry, from this same trace. Handles are this registry's own
-    # values, and what only the reference machine's registry held (327
-    # classes, one value in its configuration) is not here.
+    # calls and multiple values, held line for line, its six child processes
+    # included (T1): a child uses its parent's key, and what a child leaves
+    # open stays counted after it ends. A child's standard handles are this
+    # kernel's table's first three values, where TSTRUN's capture file gave
+    # 8, 7 and 7. Handles are this registry's own values, and what only the
+    # reference machine's registry held (327 classes, one value in its
+    # configuration) is not here.
     forever95_add_w95t_test(Q58REG
         "25534d2f39194a346a0f01165712a8e17a3c21019a0fd0fe853685409f5c9100"
-        DROP_SPANS "\\|case\\|n=" "\\|ended\\|n="
-        REPLACE "|stopped=0|code=0x00000000" "|spawn=failed"
-                "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=2|val=0"
+        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=2|val=0"
                 "|f=hkcr|msub=51|" "|f=hkcr|msub=8|"
                 "|f=lm_classes|r=0|err=61453|sub=327|val=0"
                 "|f=lm_classes|r=0|err=61453|sub=2|val=0"
                 "|f=lm_classes|msub=51|" "|f=lm_classes|msub=8|"
                 "|f=hkcc|r=0|err=61453|sub=3|val=1" "|f=hkcc|r=0|err=61453|sub=3|val=0"
                 "|f=hkcc|msub=8|mcls=0|mname=12|mdata=4" "|f=hkcc|msub=8|mcls=0|mname=0|mdata=0"
-                "|f=fromchild|r=0|err=61453|type=1|size=3"
-                "|f=fromchild|r=2|err=61453|type=0|size=16"
-                "|f=x6_use|r=0|" "|f=x6_use|r=1010|"
-                "|f=x6_close2|r=0|" "|f=x6_close2|r=1010|"
+                "|std|in=0x00000008|out=0x00000007|err=0x00000007|"
+                "|std|in=0x00000104|out=0x00000108|err=0x0000010C|"
         MASK "\\|h=0x[0-9A-F]+" "|h=H" "\\|d=-?[0-9]+" "|d=D" "\\|ptr=0x[0-9A-F]+" "|ptr=P"
-        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|qdata\\|f=fromchild\\|")
+        SKIP "\\|env2?\\|" "\\|mouse\\|")
 
     # Icons and cursors (Q37ICON, ADR-149, ADR-150): the system's, a
     # program's loaded at sizes and depths, copied, made, destroyed and

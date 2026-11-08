@@ -65,23 +65,70 @@ typedef enum
  * @param image_name The executable's file name, which its path and command
  *        line are made from
  * @param arguments What follows the path on its command line, possibly empty
+ * @param command_line The whole command line as a program gave it, which
+ *        replaces the one the name and arguments make, or NULL
  * @param[out] process_out Receives the process
  * @return ProcessCreateOk, or what was missing
  */
 process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
-                                      const char *arguments, Win32Process **process_out);
+                                      const char *arguments, const char *command_line,
+                                      Win32Process **process_out);
 
 /**
  * @brief Give back everything a process holds, and its slot
  *
- * Its threads first, with everything they own, then its address space. The
- * kernel's directory is loaded afterwards, and the process is no longer the
- * current one. Its PID never names another process.
+ * What its handles named first, then its threads, with everything they own,
+ * then its address space. A thread another process's table still names
+ * stays, ended, and so does the slot while any handle names the process or
+ * such a thread is left. The kernel's directory is loaded afterwards, and the
+ * process is no longer the current one. Its PID never names another process.
  *
  * @return How many pages were still mapped in its space, which a clean
  *         teardown leaves at zero
  */
 size_t process_reap(Win32Process *process);
+
+/**
+ * @brief Mark a process as one a program started, which the kernel collects
+ *        itself once it has ended (ADR-168)
+ */
+void process_set_program_made(Win32Process *process);
+
+/**
+ * @brief Release every process a program started that has ended and has none
+ *        of its threads on the CPU, and free each slot nothing names
+ *
+ * The space loaded before is loaded again, the running thread's, or the
+ * kernel's in the controller.
+ */
+void process_collect(void);
+
+/**
+ * @brief What runs as a thread goes back to ring 3: collection, then the
+ *        scheduler's preemption
+ */
+void process_return_to_user(const TrapFrame *frame);
+
+/**
+ * @brief A thread kept for a handle has gone: its process's slot may go too
+ */
+void process_thread_gone(Win32Process *process);
+
+/**
+ * @brief End a process none of whose threads is the running one, as
+ *        TerminateProcess does: no DLL hears of it
+ *
+ * @param code Its exit code; every thread of it ends with 0xFFFFFFFF
+ */
+void process_terminate(Win32Process *process, uint32_t code);
+
+/**
+ * @brief End every process still running but one, and collect each a program
+ *        started, as a run ends
+ *
+ * @param keep The process the controller reaps itself, or NULL
+ */
+void process_end_others(const Win32Process *keep);
 
 /**
  * @brief A process's page directory, for loading it; NULL once it is reaped
@@ -198,6 +245,16 @@ uint32_t process_swap_error_mode(uint32_t mode);
  * without looking for handlers (ADR-058).
  */
 uint32_t process_swap_exception_filter(uint32_t filter);
+
+/**
+ * @brief SetErrorMode's mode in the current process
+ */
+uint32_t process_error_mode(void);
+
+/**
+ * @brief Give a process the mode SetErrorMode would have given it
+ */
+void process_set_error_mode_of(Win32Process *process, uint32_t mode);
 
 /* How many heaps of HeapCreate's one process may hold at once. */
 #define PROCESS_PRIVATE_HEAPS 8U
@@ -458,6 +515,17 @@ __attribute__((noreturn)) void process_abort(const char *reason);
  * @return ThreadOk, or why nothing was created
  */
 thread_error_t process_create_primary_thread(Win32Process *process);
+
+/**
+ * @brief Create a program's child's primary thread, without making it current
+ *
+ * The child is built inside its parent's call, whose thread stays the one
+ * running; the scheduler starts the child's thread later.
+ *
+ * @param process The child being built, whose directory is loaded
+ * @return ThreadOk, or why nothing was created
+ */
+thread_error_t process_create_child_thread(Win32Process *process);
 
 /**
  * @brief The current process's handles

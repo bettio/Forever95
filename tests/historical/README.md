@@ -292,9 +292,8 @@ The suite's other programs wait for something Forever95 does not have yet,
 or are captures rather than tests:
 
 - C03MD needs MSVCRT20.DLL.
-- Q08SCOPE, Q09EXPOS, Q17BAD and Q54PROC start child processes with
-  `CreateProcessA`. Q09EXPOS's measurements are held anyway, by
-  `gui.uncover`.
+- Q08SCOPE, Q09EXPOS and Q54PROC start child processes and are not held
+  yet. Q09EXPOS's measurements are held anyway, by `gui.uncover`.
 - Q40MDI and Q41MDIB need MDI. Q42SYS and Q43USER, and the COMCTL32 probes
   Q48CCA to Q51CCD, need the calls the next groups add. So do the
   applications NPAD2 and GALLERY.

@@ -83,13 +83,12 @@ bool handle_table_std_handle(const ProcessHandles *handles, uint32_t selector,
 bool handle_table_set_std_handle(ProcessHandles *handles, uint32_t selector, uint32_t handle);
 
 /**
- * @brief Close a handle, and drop the thread or object reference it held if
- *        it named one
+ * @brief Close a handle, and drop the thread, process or object reference it
+ *        held if it named one
  *
- * @param space The process's private arena, the loaded one
  * @return false when the value names no open handle
  */
-bool handle_table_close(ProcessHandles *handles, AddressSpace *space, uint32_t handle);
+bool handle_table_close(ProcessHandles *handles, uint32_t handle);
 
 /**
  * @brief Look up an open handle of any type

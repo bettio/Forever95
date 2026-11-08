@@ -49,6 +49,13 @@ struct Win32Process
     uint32_t references;
     /* The threads waiting for it to end, which its end wakes. */
     WaitQueue ended;
+    /*
+     * Started by a program, so the kernel collects it once it has ended; the
+     * controller reaps what it started itself, after reading it (ADR-168).
+     */
+    bool program_made;
+    /* Its threads, space and handles are gone; the slot stays while anything names it. */
+    bool released;
     uint32_t exit_code;
     /* The exception that ended it, for the kernel's own report: a program reads exit_code. */
     uint32_t exception_code;
@@ -117,6 +124,9 @@ struct Win32Process
  */
 static ProcessPool process_pool;
 static Win32Process processes[PROCESS_POOL_SIZE];
+
+/* Processes programs started that have ended and not yet been released. */
+static uint32_t collect_pending;
 
 /*
  * The process whose startup lists are being written. The module registry's
@@ -366,7 +376,8 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
 }
 
 process_create_error_t process_create(PhysAllocator *allocator, const char *image_name,
-                                      const char *arguments, Win32Process **process_out)
+                                      const char *arguments, const char *command_line,
+                                      Win32Process **process_out)
 {
     uint32_t slot;
 
@@ -380,7 +391,8 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     process->console_input_mode = CONSOLE_INPUT_MODE_FIRST;
     process->console_output_mode = CONSOLE_OUTPUT_MODE_FIRST;
 
-    if (!process_env_set_image(&process->env, image_name, arguments)) {
+    if (!process_env_set_image(&process->env, image_name, arguments) ||
+        (command_line != NULL && !process_env_set_command_line(&process->env, command_line))) {
         process_pool_free(&process_pool, slot);
         return ProcessCreateBadName;
     }
@@ -407,7 +419,30 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     return ProcessCreateOk;
 }
 
-size_t process_reap(Win32Process *process)
+/* Whether any thread slot, a zombie's included, still belongs to the process. */
+static bool has_threads(const Win32Process *process)
+{
+    return thread_any_of(process);
+}
+
+/*
+ * The slot goes back once the process is released and nothing names it: no
+ * handle in any table, and no thread kept for a handle of its own.
+ */
+static void free_slot_if_unnamed(Win32Process *process)
+{
+    if (process->released && process->references == 0 && !has_threads(process)) {
+        process_pool_free(&process_pool, (uint32_t) (process - processes));
+    }
+}
+
+/*
+ * Everything of the process but its slot. What its table named goes first,
+ * so its own threads no longer counted by it can go with the rest, and a
+ * thread another table still names stays behind, ended, without its stacks.
+ * A directory must not be freed while CR3 still points at it.
+ */
+static size_t release(Win32Process *process)
 {
     size_t left_mapped = 0;
 
@@ -416,17 +451,14 @@ size_t process_reap(Win32Process *process)
 #endif
 
     if (process->has_space) {
-        /*
-         * The threads go first, while the arena their stacks and blocks are
-         * in still exists. A directory must not be freed while CR3 still
-         * points at it.
-         */
-        thread_destroy_process(process, &process->space);
-        execution_context_load_space(NULL);
-        process->has_space = false;
-
         /* Events and mappings are the machine's; a handle or a view held a reference. */
         handle_table_release_objects(&process->handles);
+        thread_destroy_process(process, &process->space);
+        if (execution_context_loaded() == process) {
+            execution_context_load_space(NULL);
+        }
+        process->has_space = false;
+
         shared_views_release_process(shared_views_machine(), shared_objects_machine(),
                                      process_id(process));
         atoms_release_owner(atoms_machine(), process_id(process));
@@ -434,9 +466,23 @@ size_t process_reap(Win32Process *process)
         left_mapped = address_space_destroy(&process->space);
     }
 
+    process->released = true;
     execution_context_forget(process);
 
-    process_pool_free(&process_pool, (uint32_t) (process - processes));
+    return left_mapped;
+}
+
+size_t process_reap(Win32Process *process)
+{
+    /* The controller reads a process after it ends; it is never left there for collection. */
+    if (process->program_made && !process->released && !process->running) {
+        collect_pending--;
+    }
+
+    size_t left_mapped = release(process);
+
+    execution_context_load_space(NULL);
+    free_slot_if_unnamed(process);
 
     return left_mapped;
 }
@@ -526,6 +572,16 @@ uint32_t process_swap_error_mode(uint32_t mode)
     process->error_mode = mode;
 
     return previous;
+}
+
+uint32_t process_error_mode(void)
+{
+    return current()->error_mode;
+}
+
+void process_set_error_mode_of(Win32Process *process, uint32_t mode)
+{
+    process->error_mode = mode;
 }
 
 uint32_t process_swap_exception_filter(uint32_t filter)
@@ -659,17 +715,33 @@ static void flush_output(void)
     handle_table_flush_output(&current()->handles);
 }
 
-thread_error_t process_create_primary_thread(Win32Process *process)
+static thread_error_t create_primary(Win32Process *process, bool make_current)
 {
     thread_error_t error =
         thread_create(process, &process->space, THREAD_STACK_SIZE, &process->primary);
 
     if (error == ThreadOk) {
-        thread_make_current(process->primary);
+        if (make_current) {
+            thread_make_current(process->primary);
+        }
         set_state(process, ProcessSlotReady);
     }
 
     return error;
+}
+
+thread_error_t process_create_primary_thread(Win32Process *process)
+{
+    return create_primary(process, true);
+}
+
+/*
+ * A program's child gets its thread while the program's own thread is the
+ * one running, inside its call: the child's waits for the scheduler.
+ */
+thread_error_t process_create_child_thread(Win32Process *process)
+{
+    return create_primary(process, false);
 }
 
 Thread *process_primary_thread(const Win32Process *process)
@@ -705,7 +777,18 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t stack_size,
  */
 static void end(Win32Process *process)
 {
-    thread_stop_others(process, thread_current());
+    Thread *ending = thread_current();
+
+    thread_stop_others(process, ending);
+
+    /*
+     * The thread that ends the process ends with it. Unless it returned a code
+     * of its own, it reads as the others do (PROVISIONAL: Q54PROC showed only
+     * that its code is not the process's).
+     */
+    if (ending != NULL && ending->process == process) {
+        thread_end_with(ending, ending->returned ? ending->exit_code : PROCESS_ABNORMAL_EXIT_CODE);
+    }
 #ifdef CONFIG_GUI
     /*
      * Its windows leave the screen as it ends, not when the controller reaps
@@ -722,6 +805,10 @@ static void end(Win32Process *process)
     while ((waiter = wait_queue_pop(&process->ended)) != NULL) {
         scheduler_wake(waiter, 0);
     }
+
+    if (process->program_made) {
+        collect_pending++;
+    }
 }
 
 process_outcome_t process_outcome(const Win32Process *process)
@@ -737,13 +824,19 @@ process_outcome_t process_outcome(const Win32Process *process)
     return process->failed ? ProcessFailed : ProcessExited;
 }
 
-/* Until the thread ends or parks; the process is current while it runs. */
+/*
+ * Until the thread ends or parks; the process is current while it runs. The
+ * controller reads the process once the run is over, so its space is loaded
+ * again then, whichever thread ran last: a child it started may have.
+ */
 static process_outcome_t run_until_stopped(Win32Process *process, Thread *thread)
 {
     execution_context_load_space(process);
     set_state(process, ProcessSlotRunning);
 
     thread_run(thread);
+
+    execution_context_load_space(process);
 
     if (thread->state == ThreadParked) {
         set_state(process, ProcessSlotParked);
@@ -835,6 +928,91 @@ void process_drop(Win32Process *process)
         panic("a process handle was closed that held no reference");
     }
     process->references--;
+    free_slot_if_unnamed(process);
+}
+
+void process_thread_gone(Win32Process *process)
+{
+    free_slot_if_unnamed(process);
+}
+
+void process_set_program_made(Win32Process *process)
+{
+    process->program_made = true;
+}
+
+/*
+ * A process a program started is released by the kernel itself once it has
+ * ended, at the first point after that when none of its threads is on the
+ * CPU: on the way back to ring 3 of whichever thread runs next, or in the
+ * controller once nothing runs. Never inside end(), whose caller is still
+ * on its own thread's stack. Whatever space was loaded before is loaded
+ * again, so the thread about to run returns into its own.
+ */
+void process_collect(void)
+{
+    if (collect_pending == 0) {
+        return;
+    }
+
+    const Thread *running = thread_current();
+    bool on_cpu = running != NULL && running->state == ThreadRunning;
+    Win32Process *loaded = execution_context_loaded();
+
+    for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
+        Win32Process *process = &processes[i];
+
+        if (process_pool.slots[i].state != ProcessSlotExited || !process->program_made ||
+            process->released || (on_cpu && running->process == process)) {
+            continue;
+        }
+
+        if (loaded == process) {
+            loaded = NULL;
+        }
+        release(process);
+        collect_pending--;
+        free_slot_if_unnamed(process);
+    }
+
+    execution_context_load_space(on_cpu ? running->process : loaded);
+}
+
+/*
+ * Another process, or the controller, ends a process none of whose threads
+ * is running: they stop where they are, each ending with 0xFFFFFFFF, and
+ * none of its DLLs hears of it, as TerminateProcess has it. What it wrote
+ * and had not yet finished a line of is written out.
+ */
+void process_terminate(Win32Process *process, uint32_t code)
+{
+    if (!process->running) {
+        return;
+    }
+
+    process->exit_code = code;
+    handle_table_flush_output(&process->handles);
+    thread_stop_others(process, NULL);
+    end(process);
+}
+
+void process_end_others(const Win32Process *keep)
+{
+    for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
+        Win32Process *process = &processes[i];
+
+        if (process != keep && process_pool.slots[i].state != ProcessSlotFree && process->running) {
+            process_terminate(process, PROCESS_ABNORMAL_EXIT_CODE);
+        }
+    }
+
+    process_collect();
+}
+
+void process_return_to_user(const TrapFrame *frame)
+{
+    process_collect();
+    scheduler_preempt(frame);
 }
 
 uint32_t process_references(const Win32Process *process)
@@ -902,6 +1080,9 @@ void process_exit(uint32_t code)
 void process_end_thread(uint32_t code)
 {
     if (!thread_others_live(current(), thread_current())) {
+        /* Its code is its own, even as it ends the process (PROVISIONAL, unmeasured). */
+        thread_current()->exit_code = code;
+        thread_current()->returned = true;
         process_exit(code);
         return;
     }

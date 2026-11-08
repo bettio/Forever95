@@ -72,6 +72,18 @@ bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *
     return true;
 }
 
+bool process_env_set_command_line(ProcessEnv *env, const char *command_line)
+{
+    size_t length = strlen(command_line);
+
+    if (length >= sizeof(env->command_line)) {
+        return false;
+    }
+    memcpy(env->command_line, command_line, length + 1);
+
+    return true;
+}
+
 bool process_env_place(const ProcessEnv *env, AddressSpace *space)
 {
     uint32_t base;

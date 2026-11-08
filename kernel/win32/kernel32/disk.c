@@ -21,7 +21,7 @@
 #include "process.h"
 #include "thread.h"
 
-#define CURRENT_DIRECTORY "C:\\"
+#define CURRENT_DIRECTORY K32_CURRENT_DIRECTORY
 #define DRIVE_C_BIT 0x00000004U
 
 #define DRIVE_NO_ROOT_DIR 1U

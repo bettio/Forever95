@@ -8,9 +8,11 @@
 
 #include "app_load.h"
 #include "boot_info.h"
+#include "execution_context.h"
 #include "handle_table.h"
 #include "libk.h"
 #include "modules.h"
+#include "panic.h"
 #include "system_dlls.h"
 #include "thread.h"
 
@@ -104,9 +106,9 @@ static bool image_name(const BootObject *program, char *name, size_t name_size)
     return boot_object_file_name(program, name, name_size);
 }
 
-process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
-                                          PhysAllocator *allocator, const BootObject *program,
-                                          Win32Process **process_out)
+static process_spawn_error_t spawn_empty(const BootObjectCatalog *catalog, PhysAllocator *allocator,
+                                         const BootObject *program, const char *command_line,
+                                         Win32Process **process_out)
 {
     char name[BOOT_MODULE_NAME_SIZE];
     char arguments[BOOT_MODULE_NAME_SIZE];
@@ -116,7 +118,7 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
         return ProcessSpawnBadName;
     }
 
-    switch (process_create(allocator, name, arguments, process_out)) {
+    switch (process_create(allocator, name, arguments, command_line, process_out)) {
     case ProcessCreateOk:
         break;
 
@@ -138,6 +140,13 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
     modules_init(process_modules_of(*process_out), &loader);
 
     return ProcessSpawnOk;
+}
+
+process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
+                                          PhysAllocator *allocator, const BootObject *program,
+                                          Win32Process **process_out)
+{
+    return spawn_empty(catalog, allocator, program, NULL, process_out);
 }
 
 pe_error_t process_load_executable(Win32Process *process, const BootObject *program)
@@ -192,6 +201,74 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
     *process_out = process;
 
     return ProcessSpawnOk;
+}
+
+const BootObject *process_spawn_find_program(const char *name)
+{
+    if (library_catalog == NULL) {
+        return NULL;
+    }
+
+    return libk_strcasecmp(name, BOOT_APPLICATION_MODULE_NAME) == 0
+               ? boot_objects_application(library_catalog)
+               : boot_objects_find(library_catalog, name);
+}
+
+/*
+ * The child's space is loaded from its creation on, so the caller's last
+ * error, which goes through the thread block at the same address in every
+ * space, must not be written in here; the caller's space is loaded again on
+ * the one way out.
+ */
+static process_spawn_error_t build_child(const ProcessChildRequest *request,
+                                         PhysAllocator *allocator, Win32Process **child_out,
+                                         pe_error_t *load_error_out)
+{
+    Win32Process *child;
+    process_spawn_error_t error =
+        spawn_empty(library_catalog, allocator, request->program, request->command_line, &child);
+
+    if (error != ProcessSpawnOk) {
+        return error;
+    }
+
+    *load_error_out = process_load_executable(child, request->program);
+    if (*load_error_out != PeOk) {
+        process_reap(child);
+        return ProcessSpawnLoadFailed;
+    }
+
+    if (!process_heap_create(child) || process_create_child_thread(child) != ThreadOk) {
+        process_reap(child);
+        return ProcessSpawnNoMemory;
+    }
+
+    process_set_program_made(child);
+    process_set_error_mode_of(child, request->error_mode);
+    process_queue(child);
+    *child_out = child;
+
+    return ProcessSpawnOk;
+}
+
+process_spawn_error_t process_spawn_child(const ProcessChildRequest *request,
+                                          Win32Process **child_out, pe_error_t *load_error_out)
+{
+    Win32Process *caller = process_current();
+
+    if (caller == NULL || library_catalog == NULL) {
+        return ProcessSpawnNotFound;
+    }
+
+    process_spawn_error_t error =
+        build_child(request, process_address_space()->allocator, child_out, load_error_out);
+
+    execution_context_load_space(caller);
+    if (execution_context_loaded() != caller) {
+        panic("a spawn left its caller's space unloaded");
+    }
+
+    return error;
 }
 
 process_spawn_error_t process_spawn_boot_object(const BootObjectCatalog *catalog,

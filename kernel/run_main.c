@@ -93,6 +93,11 @@ static void run_application(void)
         process_report_exit(process);
     }
 
+    /*
+     * What the program started and left behind, stopped for good since nothing
+     * can run any more, ends with it; whatever ended is collected (ADR-168).
+     */
+    process_end_others(process);
     process_reap(process);
 }
 
