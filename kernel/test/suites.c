@@ -168,6 +168,8 @@
 #define CONSOLE_KEYS_CTRL_SUITE "console.keys_ctrl"
 #define CONSOLE_TYPED_SUITE "console.typed"
 #define CONSOLE_TYPED_SCREENDUMP_SUITE "console.typed_screendump"
+#define CONSOLE_MENU_SUITE "console.menu"
+#define CONSOLE_MENU_SCREENDUMP_SUITE "console.menu_screendump"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -7605,6 +7607,33 @@ static void run_gui_input_checks(const SuiteContext *context, const char *scene,
 }
 
 /*
+ * Alt+Space typed into a console's window opens its system menu, the
+ * console window's own items in it (K03); the frame is held with the menu
+ * open, which Escape, twice, then closes before the run ends.
+ */
+static void run_console_menu_checks(const SuiteContext *context, bool held)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *program = start_shown_program(context);
+
+    if (program == NULL) {
+        return;
+    }
+    type_host_keys();
+    qemu_test_check("menu_view_waiting", process_running_count() == 2);
+    report_console_frame("console_menu", held);
+
+    for (uint32_t index = 0; index < KEYBOARD_MENU_ESCAPE_LEN; index++) {
+        press_key(keyboard_menu_escape[index]);
+    }
+    user32_route_input();
+    scheduler_run();
+    qemu_test_check("menu_closed",
+                    process_outcome(program) == ProcessStalled && process_running_count() == 2);
+    finish_shown_program(context, program, baseline);
+}
+
+/*
  * Two programs and the clipboard between them, as a person uses them: the
  * first (Notepad) and then the second (the Calculator) wait on the screen,
  * and the host's input copies in the second and pastes in the first. Then
@@ -8563,6 +8592,10 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, CONSOLE_KEYS_SUITE) == 0) {
         run_console_keys_checks(context, console_keys_checks,
                                 sizeof(console_keys_checks) / sizeof(console_keys_checks[0]));
+    } else if (strcmp(name, CONSOLE_MENU_SUITE) == 0) {
+        run_console_menu_checks(context, false);
+    } else if (strcmp(name, CONSOLE_MENU_SCREENDUMP_SUITE) == 0) {
+        run_console_menu_checks(context, true);
     } else if (strcmp(name, CONSOLE_TYPED_SUITE) == 0) {
         run_console_typed_checks(context, false);
     } else if (strcmp(name, CONSOLE_TYPED_SCREENDUMP_SUITE) == 0) {

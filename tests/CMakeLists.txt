@@ -27,6 +27,7 @@ set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b01
 set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
 set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "890414aa7983098e95a1c3edd9a6573b9d2183094a9e0ca72439e130a42d9384")
 set(FOREVER95_SCENE_CONSOLE_TYPED_SHA256 "d758c98484d57c8f825722fb095a295da2096989d7122109ad8dc5563213f00d")
+set(FOREVER95_SCENE_CONSOLE_MENU_SHA256 "50d7ddee76a199acf2778506c0f0cf1b5733d5cb67320b50d47fe85b8f2be504")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "edf10db8cdefd594578c3e3ae4f9ff4d8c1620366edaaf07ba4e04e03aed96c3")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf7782b2106e9176965c5220f2ee6")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
@@ -9754,6 +9755,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "GUI: desktop multiboot-fb"
             ${console_typed_expect}
+        REJECT ${console_keys_reject})
+
+    # T7: Alt+Space opens a console window's system menu, the window's own
+    # items in it as K03 shows them, Edit with its submenu's arrow.
+    set(console_menu_expect
+        "INPUT_READY:"
+        "CHECK: console_waiting PASS"
+        "CHECK: menu_view_waiting PASS"
+        "CHECK: menu_closed PASS"
+        "CHECK: view_ended PASS"
+        "CHECK: thread_frames PASS"
+        "CHECK: objects_released PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+
+    forever95_add_qemu_test(
+        NAME console.menu
+        DIRECT
+        APP "${console_glyphs_fixture}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_menu.script"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI_FRAME_HASH: scene=console_menu fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CONSOLE_MENU_SHA256}"
+            ${console_menu_expect}
+        REJECT ${console_keys_reject})
+
+    # The same on the screen GRUB set up, where QEMU's own screenshot has to agree.
+    forever95_add_qemu_test(
+        NAME console.menu_screendump
+        APP "${console_glyphs_fixture}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_menu.script"
+        SCREENDUMP "${FOREVER95_SCENE_CONSOLE_MENU_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${console_menu_expect}
         REJECT ${console_keys_reject})
 
     # T7: the runtime kernel shows a console program's console in a window

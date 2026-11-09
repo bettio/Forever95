@@ -40,6 +40,12 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
     case WM_KILLFOCUS:
         render_focus(window, FALSE);
         return 0;
+    case WM_SYSCOMMAND:
+        /* Properties opens nothing yet (PROVISIONAL). */
+        if (wparam == VIEW_COMMAND_PROPERTIES) {
+            return 0;
+        }
+        return DefWindowProcA(window, message, wparam, lparam);
     case WM_CLOSE:
         /* A console's window goes with its console, not at its user's word (PROVISIONAL: B2). */
         return 0;

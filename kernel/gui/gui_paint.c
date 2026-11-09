@@ -970,6 +970,15 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
 #define MENU_CHECK_LEFT 6
 #define MENU_CHECK_TOP 5
 
+/*
+ * An item that opens a submenu shows OBM_MNARROW's triangle, four columns
+ * from seven rows tall to one, ending 7 pixels in from the item's right
+ * and starting 4 rows down (K03: the console window's Edit).
+ */
+#define MENU_ARROW_RIGHT 10
+#define MENU_ARROW_TOP 4
+#define MENU_ARROW_COLUMNS 4
+
 void gui_paint_label_grayed(GfxSurface *surface, const GuiRegion *clip, int32_t x, int32_t y,
                             const GfxFace *face, const char *text)
 {
@@ -1061,6 +1070,19 @@ void gui_paint_menu_check(GfxSurface *surface, const GuiRegion *clip, int32_t x,
     menu_check(surface, clip, x, y, color);
 }
 
+static void menu_arrow(GfxSurface *surface, const GuiRegion *clip, RECT place, GfxColor color)
+{
+    int32_t left = place.right - MENU_ARROW_RIGHT;
+    int32_t top = place.top + MENU_ARROW_TOP;
+
+    for (int32_t column = 0; column < MENU_ARROW_COLUMNS; column++) {
+        RECT line = {left + column, top + column, left + column + 1,
+                     top + 2 * MENU_ARROW_COLUMNS - 1 - column};
+
+        gui_paint_fill(surface, clip, line, color);
+    }
+}
+
 /* A menu's default item is drawn bold (Q27KMENU, run 3's shots: the system menu's Close). */
 void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT popup,
                           const GuiMenu *menu, uint32_t selected)
@@ -1123,6 +1145,16 @@ void gui_paint_menu_popup(GfxSurface *surface, const GuiRegion *visible, RECT po
             if (tab != NULL) {
                 menu_text(surface, &clip, place.left + accelerator_left, text_y, drawn, tab, grayed,
                           highlighted, false);
+            }
+            /*
+             * The submenu does not open beside it: popups do not cascade yet.
+             * A grayed item's arrow is the gray text's colour (PROVISIONAL).
+             */
+            if (item->submenu != 0) {
+                menu_arrow(surface, &clip, place,
+                           gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT
+                                            : grayed    ? GUI_COLOR_GRAYTEXT
+                                                        : GUI_COLOR_MENUTEXT));
             }
         }
     }

@@ -199,6 +199,14 @@ typedef struct
 #define WM_CLOSE 0x0010
 #define WM_KEYDOWN 0x0100
 #define WM_KEYUP 0x0101
+#define WM_SYSCOMMAND 0x0112
+#define SC_CLOSE 0xF060
+#define MF_STRING 0x0000U
+#define MF_BYCOMMAND 0x0000U
+#define MF_GRAYED 0x0001U
+#define MF_CHECKED 0x0008U
+#define MF_POPUP 0x0010U
+#define MF_SEPARATOR 0x0800U
 #define IDC_ARROW MAKEINTRESOURCEA(32512)
 #define COLOR_3DFACE 15
 #define BLACK_BRUSH 4
@@ -224,6 +232,12 @@ __declspec(dllimport) LRESULT WINAPI DefWindowProcA(HWND hWnd, UINT Msg, WPARAM 
                                                     LPARAM lParam);
 __declspec(dllimport) void WINAPI PostQuitMessage(int nExitCode);
 __declspec(dllimport) HCURSOR WINAPI LoadCursorA(HINSTANCE hInstance, const char *lpCursorName);
+__declspec(dllimport) HMENU WINAPI GetSystemMenu(HWND hWnd, BOOL bRevert);
+__declspec(dllimport) HMENU WINAPI CreatePopupMenu(void);
+__declspec(dllimport) BOOL WINAPI AppendMenuA(HMENU hMenu, UINT uFlags, UINT uIDNewItem,
+                                              const char *lpNewItem);
+__declspec(dllimport) BOOL WINAPI ModifyMenuA(HMENU hMnu, UINT uPosition, UINT uFlags,
+                                              UINT uIDNewItem, const char *lpNewItem);
 __declspec(dllimport) HDC WINAPI BeginPaint(HWND hWnd, PAINTSTRUCT *lpPaint);
 __declspec(dllimport) BOOL WINAPI EndPaint(HWND hWnd, const PAINTSTRUCT *lpPaint);
 __declspec(dllimport) int WINAPI FillRect(HDC hDC, const RECT *lprc, HBRUSH hbr);

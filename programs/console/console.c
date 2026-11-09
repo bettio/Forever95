@@ -88,6 +88,7 @@ void WinMainCRTStartup(void)
     if (window == 0) {
         ExitProcess(EXIT_NO_WINDOW);
     }
+    menu_extend(window);
     ShowWindow(window, SW_SHOWNORMAL);
     UpdateWindow(window);
 

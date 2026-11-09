@@ -56,6 +56,18 @@ void render_cursor(HWND window);
  */
 void render_focus(HWND window, BOOL focused);
 
+/* The console window's own commands in its system menu, as Windows 95 numbers them. */
+#define VIEW_COMMAND_COPY 0xE000
+#define VIEW_COMMAND_PASTE 0xE001
+#define VIEW_COMMAND_MARK 0xE002
+#define VIEW_COMMAND_SCROLL 0xE004
+#define VIEW_COMMAND_PROPERTIES 0xE005
+
+/**
+ * @brief Give the window's system menu the console window's items
+ */
+void menu_extend(HWND window);
+
 /**
  * @brief Hand a key the window retrieved to the console whose input @p input names
  *

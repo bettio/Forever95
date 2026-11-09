@@ -20,3 +20,7 @@ DestroyCaret@0
 SetCaretPos@8
 ShowCaret@4
 HideCaret@4
+GetSystemMenu@8
+CreatePopupMenu@0
+AppendMenuA@16
+ModifyMenuA@20

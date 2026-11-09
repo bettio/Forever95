@@ -11,7 +11,9 @@
 
 #include "font.h"
 #include "gui_dc.h"
+#include "gui_font.h"
 #include "gui_frame.h"
+#include "gui_menu.h"
 #include "gui_paint.h"
 #include "gui_region.h"
 #include "icon.h"
@@ -276,6 +278,75 @@ static void test_check_mark_disabled(void)
     gui_paint_check_mark(&surface, &whole, 100, 120, true, 1, true);
     expect_pixel("a disabled radio button likewise", 106, 125, SHADOW);
     expect_pixel("round its dot", 104, 125, LIGHT);
+}
+
+/*
+ * The console window's system menu as K03 shows it: the standard items,
+ * Close without its accelerator, then Edit, which opens a submenu, a
+ * checked Toolbar, a separator and Properties, in a popup 95 by 177 at
+ * 44,62. Edit's arrow is K03's sixteen pixels, and nothing beside them.
+ */
+static void test_menu_submenu_arrow(void)
+{
+    static GuiMenus menus;
+    GuiRegion whole;
+    GfxFace face = gui_font_interface_face(GuiFontMenu);
+    int32_t width;
+    int32_t height;
+
+    gui_menus_init(&menus);
+    uint32_t outer = gui_menu_system_create(&menus, 1);
+    uint32_t system = gui_menu_submenu(&menus, outer, 0);
+    uint32_t edit = gui_menu_new(&menus, 1);
+
+    gui_menu_insert(&menus, edit, GUI_MENU_NO_POSITION, GUI_MF_GRAYED, 0xE002, 0, "Mar&k", 0);
+    gui_menu_insert(&menus, edit, GUI_MENU_NO_POSITION, GUI_MF_GRAYED, 0xE000, 0, "Cop&y\tEnter",
+                    0);
+    gui_menu_insert(&menus, edit, GUI_MENU_NO_POSITION, GUI_MF_GRAYED, 0xE001, 0, "&Paste", 0);
+    gui_menu_insert(&menus, edit, GUI_MENU_NO_POSITION, GUI_MF_GRAYED, 0xE004, 0, "Scro&ll", 0);
+    GuiMenuPlace close;
+
+    host_expect("the system menu has Close",
+                gui_menu_locate(&menus, system, 0xF060, false, &close));
+    gui_menu_modify(&menus, close, GUI_MF_DEFAULT, 0xF060, 0, "&Close", 0);
+    gui_menu_insert(&menus, system, GUI_MENU_NO_POSITION, GUI_MF_POPUP, 0, edit, "&Edit", 0);
+    gui_menu_insert(&menus, system, GUI_MENU_NO_POSITION, GUI_MF_CHECKED, 0xE00E, 0, "&Toolbar", 0);
+    gui_menu_insert(&menus, system, GUI_MENU_NO_POSITION, GUI_MF_SEPARATOR, 0, 0, NULL, 0);
+    gui_menu_insert(&menus, system, GUI_MENU_NO_POSITION, 0, 0xE005, 0, "&Properties", 0);
+
+    const GuiMenu *menu = gui_menu_find(&menus, system);
+
+    char size[80];
+
+    gui_menu_popup_size(menu, &face, &width, &height);
+    snprintf(size, sizeof(size), "the popup, %dx%d, is K03's 95x177", width, height);
+    host_expect(size, width == 95 && height == 177);
+
+    RECT popup = {44, 62, 44 + width, 62 + height};
+    RECT edit_item = gui_menu_popup_item(menu, popup, 7);
+
+    char row[96];
+
+    snprintf(row, sizeof(row), "Edit's row, %d,%d,%d,%d, is K03's 47,176,136,193",
+             (int) edit_item.left, (int) edit_item.top, (int) edit_item.right,
+             (int) edit_item.bottom);
+    host_expect(row, edit_item.left == 47 && edit_item.top == 176 && edit_item.right == 136 &&
+                         edit_item.bottom == 193);
+
+    reset();
+    gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
+    gui_paint_menu_popup(&surface, &whole, popup, menu, GUI_MENU_NO_POSITION);
+    for (int32_t column = 0; column < 4; column++) {
+        for (int32_t y = 178; y <= 188; y++) {
+            bool drawn = y >= 180 + column && y <= 186 - column;
+            char what[64];
+
+            snprintf(what, sizeof(what), "the arrow's column %d", column);
+            expect_pixel(what, 126 + column, y, drawn ? BLACK : LIGHT);
+        }
+    }
+    expect_pixel("nothing before the arrow", 125, 183, LIGHT);
+    expect_pixel("nothing after it", 130, 183, LIGHT);
 }
 
 /*
@@ -562,6 +633,7 @@ void test_gui_paint(void)
     test_caption_ellipsis();
     test_caption_disabled_button();
     test_check_mark_disabled();
+    test_menu_submenu_arrow();
     test_covered();
     test_desktop_and_brushes();
     test_rects();
