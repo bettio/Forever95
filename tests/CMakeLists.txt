@@ -24,6 +24,7 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "22fd0ca951f340a275eef59482c6f52e94cca
 # The typed scene (TG26): U10KEY with "Hi!" typed into its title, and no
 # cursor, since nothing moved the pointer.
 set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b0194d736679202b2ce2")
+set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "edf10db8cdefd594578c3e3ae4f9ff4d8c1620366edaaf07ba4e04e03aed96c3")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf7782b2106e9176965c5220f2ee6")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
@@ -9519,6 +9520,23 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE gui_foreign_fixture)
 
+    set(foreign_window_expect
+        "CHECK: foreign_mover_exited PASS"
+        "CHECK: foreign_mover_found PASS"
+        "CHECK: foreign_mover_placed PASS"
+        "CHECK: foreign_mover_foreground PASS"
+        "CHECK: foreign_owner_waited PASS"
+        "CHECK: foreign_owner_exited PASS"
+        "CHECK: foreign_owner_activated PASS"
+        "CHECK: foreign_owner_focused PASS"
+        "CHECK: foreign_owner_moved PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    set(foreign_window_reject
+        "APP: fault"
+        "PANIC:"
+        "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.foreign_window
         DIRECT
@@ -9527,21 +9545,25 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         ARGS "owner"
         NEXT_APP "${gui_foreign_fixture}"
         NEXT_ARGS "mover"
-        LABELS "gui;process"
+        LABELS "gui;gfx;process"
         EXPECT
-            "CHECK: foreign_mover_exited PASS"
-            "CHECK: foreign_mover_found PASS"
-            "CHECK: foreign_mover_foreground PASS"
-            "CHECK: foreign_owner_waited PASS"
-            "CHECK: foreign_owner_exited PASS"
-            "CHECK: foreign_owner_activated PASS"
-            "CHECK: foreign_owner_focused PASS"
-            "CHECK: gui_released PASS"
-            "TEST_RESULT: PASS"
-        REJECT
-            "APP: fault"
-            "PANIC:"
-            "USER_EXCEPTION:")
+            "GUI_FRAME_HASH: scene=foreign_window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_FOREIGN_WINDOW_SHA256}"
+            ${foreign_window_expect}
+        REJECT ${foreign_window_reject})
+
+    # The same on the screen GRUB set up, where QEMU's own screenshot has to agree.
+    forever95_add_qemu_test(
+        NAME gui.foreign_window_screendump
+        APP "${gui_foreign_fixture}"
+        ARGS "owner"
+        NEXT_APP "${gui_foreign_fixture}"
+        NEXT_ARGS "mover"
+        SCREENDUMP "${FOREVER95_SCENE_FOREIGN_WINDOW_SHA256}"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${foreign_window_expect}
+        REJECT ${foreign_window_reject})
 
     # The same on the screen GRUB set up, where QEMU's own screenshot of
     # scene D has to agree.

@@ -3427,6 +3427,26 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
     }
 
     /*
+     * Another thread's window is told what DefWindowProcA would have made of
+     * WM_WINDOWPOSCHANGED: where its client went and how big it is, as
+     * notices for its own thread (PROVISIONAL).
+     */
+    if (window->owner_tid != call->context.tid) {
+        RECT client = window->client;
+
+        if (placement->moved) {
+            user32_notify(window, WM_MOVE, 0,
+                          ((uint32_t) client.top << 16) | ((uint32_t) client.left & 0xFFFFU));
+        }
+        if (placement->sized) {
+            user32_notify(window, WM_SIZE, SIZE_RESTORED,
+                          ((uint32_t) (client.bottom - client.top) << 16) |
+                              ((uint32_t) (client.right - client.left) & 0xFFFFU));
+        }
+        return;
+    }
+
+    /*
      * Each is told where its own placement put it and what that changed,
      * though a later one may have moved it again; WM_MOVE and WM_SIZE then
      * say where it is (Q31DLGX, defer_merge).
@@ -3589,7 +3609,14 @@ BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfte
     const GuiWindow *window = user32_window(hWnd);
     Placement placement;
 
-    if (window == NULL || window->owner_tid != call->context.tid || window->destroy_told) {
+    /*
+     * Another process's window can be placed when it is a top-level one, as
+     * Q57CON moves its console's window: its thread is not called into, so
+     * it cannot change where it goes, and hears where it went by notices
+     * (PROVISIONAL: Windows 95 sends it what it would send its own thread).
+     */
+    if (window == NULL || window->destroy_told ||
+        (window->owner_tid != call->context.tid && window->parent != 0)) {
         return FALSE;
     }
 

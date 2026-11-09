@@ -973,10 +973,20 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
     }
 }
 
-/* The frame and background of an uncovered window of the caller's own, now. */
+/*
+ * The frame and background of an uncovered window of the caller's own, now.
+ * Another thread's window cannot be called into from here, as when another
+ * process placed it: what it owes stays owed for its own BeginPaint, and its
+ * thread is told to look (ADR-077).
+ */
 void user32_repair_now(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && window->owner_tid != call->context.tid) {
+        user32_queue_changed(window->owner_tid);
+        return;
+    }
 
     if (window != NULL && (window->frame_whole || window->frame_dirty)) {
         uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
