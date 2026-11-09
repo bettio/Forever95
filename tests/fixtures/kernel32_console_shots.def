@@ -1,0 +1,18 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+Sleep@4
+AllocConsole@0
+CreateFileA@28
+SetConsoleTitleA@4
+SetConsoleMode@8
+SetConsoleCursorPosition@8
+WriteConsoleA@20
+WriteFile@20
+FillConsoleOutputCharacterA@20
+FillConsoleOutputAttribute@20
+ScrollConsoleScreenBufferA@20
+WriteConsoleOutputA@20
+FlushConsoleInputBuffer@4
+ReadConsoleInputA@16
+ReadConsoleA@20

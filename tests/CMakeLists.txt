@@ -5818,6 +5818,25 @@ if(FOREVER95_GUI)
             REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
+    # The console window as Windows 95 drew it for Q57CON (K01 to K04): the
+    # console shots program brings a console to those states with Q57CON's
+    # calls, in the image the shots replay; nothing tests the image alone.
+    forever95_build_pe_fixture(
+        NAME app_console_shots
+        SOURCE app_console_shots.c
+        DEF kernel32_console_shots.def
+        LIBRARIES user32_console_shots.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE console_shots_fixture)
+    forever95_add_hand_image(
+        NAME hand.console_k
+        APP "${console_shots_fixture}"
+        CONSOLE_VIEW)
+    if(shots_runs)
+        forever95_add_shots_test(NAME console_k IMAGE hand.console_k ${shots_runs})
+    endif()
+
     # GALLERY, the common controls' gallery, for a person to try, with
     # Windows 95's own COMCTL32 (a local copy only, held to its bytes as
     # w95t.q48cca has it): its progress and sliders pages are the controls

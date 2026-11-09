@@ -1,0 +1,26 @@
+# Q57CON's console window (K01 to K04), its states made by the console shots
+# program with Q57CON's own calls, the window at 40,40 as Q57CON put it, 492
+# by 359. F12 typed into the window moves the program on. What differs is
+# what the budgets hold: the console's glyphs, which are not yet Windows 95's
+# (B2 brings their sheet), and in every shot the font list's Auto, which
+# Windows 95's list draws further right, and its arrow, which it draws a row
+# lower (K01's 118 pixels are those two alone).
+always 639 479 640 480   # this system's pointer, one pixel there
+wait 2
+settle
+shot K01 40 40 532 399
+key f12
+settle
+shot K02 40 40 532 399
+chord alt spc
+settle
+shot K03 40 40 532 399
+key esc
+key esc
+key f12
+type abc
+key backspace
+type d
+key ret
+settle
+shot K04 40 40 532 399

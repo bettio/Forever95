@@ -93,13 +93,14 @@ python3 -I "$root/tools/shell32_about.py" registry "$registry/SYSTEM.DAT" "$out/
 (cd "$out/shell32" && sha256sum SHELL32.DLL REGISTRY) >"$out/shell32/MANIFEST"
 
 # The console window's own pictures (programs/console): WINOLDAP's toolbar
-# strip, BITMAP 5's eight 16-pixel pictures, and its icon, GROUP_ICON 1 (K01).
+# strip, BITMAP 5's eight 16-pixel pictures, and the icon its caption shows,
+# GROUP_ICON 2, the MS-DOS logo (K01; group 1 is an MS-DOS window).
 mkdir -p "$out/console"
 MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/WINOA386.MOD \
     "$out/console/WINOA386.MOD"
 python3 -I "$root/tools/ne_resources.py" bitmap "$out/console/WINOA386.MOD" 5 \
     "$out/console/toolbar.bmp"
-python3 -I "$root/tools/ne_resources.py" icons "$out/console/WINOA386.MOD" 1 \
+python3 -I "$root/tools/ne_resources.py" icons "$out/console/WINOA386.MOD" 2 \
     "$out/console/console.ico"
 (cd "$out/console" && sha256sum WINOA386.MOD toolbar.bmp console.ico) >"$out/console/MANIFEST"
 
