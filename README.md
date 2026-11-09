@@ -94,12 +94,16 @@ cmake --preset dev-gui
 cmake --build build-dev-gui --target \
     tests/hand.calc.iso tests/hand.notepad.iso \
     tests/hand.winmine.iso tests/hand.freecell.iso tests/hand.solitaire.iso \
-    tests/hand.gallery.iso
+    tests/hand.gallery.iso tests/hand.console.iso
 ```
 
 Each ISO holds GRUB, the Forever95 kernel and one program, together with the
 DLLs it needs. `hand.gallery` is a gallery of the common controls, one of
-this project's own test programs, run with Windows 95's `COMCTL32.DLL`. Run `cmake --preset dev-gui` again after adding files to
+this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
+`hand.console` needs nothing from `local/`: it runs one of the project's
+console test programs, which echoes what is typed into its console's window
+until a line starts with Ctrl+Z, with `CONSOLE.EXE`, Forever95's own console
+window (`programs/`). Run `cmake --preset dev-gui` again after adding files to
 `local/`. A target that does not exist means its files were not found.
 
 ### 4. Run one
@@ -123,8 +127,9 @@ the QEMU in `opt/tools` with an empty `QEMU_MODULE_DIR`, `-audio none` and
 ### Windows 95's own pictures and fonts (optional)
 
 By default Forever95 draws with its own icons and cursors and with Wine's
-copies of the Windows 95 fonts. A local build can use Windows 95's own
-instead, taken from a Windows 95 disk image into `local/win95`:
+copies of the Windows 95 fonts, and the console window with its own toolbar
+pictures. A local build can use Windows 95's own instead, taken from a
+Windows 95 disk image into `local/win95`:
 
 ```sh
 tools/win95-assets.sh win95.img
