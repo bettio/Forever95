@@ -241,6 +241,7 @@
 #define GUI_ABOUT_BOX_SCREENDUMP_SUITE "gui.about_box_screendump"
 #define GUI_UNCOVER_SUITE "gui.uncover"
 #define GUI_MVP2_SUITE "gui.mvp2"
+#define GUI_FOREIGN_WINDOW_SUITE "gui.foreign_window"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
 #define GUI_MVP2_FAULT_SUITE "gui.mvp2_fault"
 #define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
@@ -7142,6 +7143,60 @@ static void report_mvp2_process(const Win32Process *process, const StatusCheck *
     }
 }
 
+static const StatusCheck foreign_owner_checks[] = {
+    {"foreign_owner_activated", APP_FOREIGN_OWNER_ACTIVATED},
+    {"foreign_owner_focused", APP_FOREIGN_OWNER_FOCUSED},
+};
+
+static const StatusCheck foreign_mover_checks[] = {
+    {"foreign_mover_found", APP_FOREIGN_MOVER_FOUND},
+    {"foreign_mover_foreground", APP_FOREIGN_MOVER_FOREGROUND},
+};
+
+/*
+ * A window's owner waits for its messages while a second process, which has
+ * a window of its own in front, brings the owner's to the front: the owner
+ * hears of it by notices, and the second process reads it back (ADR-172).
+ */
+static void run_gui_foreign_checks(const SuiteContext *context)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *owner = spawn_named(context, first_program);
+
+    if (owner == NULL) {
+        qemu_test_check("foreign_spawned", false);
+        return;
+    }
+    process_queue(owner);
+    scheduler_run();
+
+    bool owner_waited = process_outcome(owner) == ProcessStalled;
+    Win32Process *mover = spawn_named(context, second_program);
+
+    if (mover == NULL) {
+        qemu_test_check("foreign_spawned", false);
+        return;
+    }
+    process_queue(mover);
+    scheduler_run();
+    qemu_test_check("foreign_mover_exited", process_outcome(mover) == ProcessExited);
+    report_status_checks(foreign_mover_checks,
+                         sizeof(foreign_mover_checks) / sizeof(foreign_mover_checks[0]),
+                         process_exit_code_of(mover));
+    process_reap(mover);
+
+    owner_waited = owner_waited && process_outcome(owner) == ProcessStalled;
+    qemu_test_check("foreign_owner_waited", owner_waited);
+    qemu_test_check("foreign_close_requested", user32_request_close(process_id(owner)) == 1);
+    scheduler_run();
+    qemu_test_check("foreign_owner_exited", process_outcome(owner) == ProcessExited);
+    report_status_checks(foreign_owner_checks,
+                         sizeof(foreign_owner_checks) / sizeof(foreign_owner_checks[0]),
+                         process_exit_code_of(owner));
+    check_reaped(context, &owner, 1, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 static void run_gui_mvp2_checks(const SuiteContext *context, const Mvp2Variant *variant)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
@@ -8359,6 +8414,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_memo_mouse_checks, GUI_MEMO_MOUSE_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
+    } else if (strcmp(name, GUI_FOREIGN_WINDOW_SUITE) == 0) {
+        run_gui_foreign_checks(context);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {
         run_gui_mvp2_checks(context, &mvp2_fixtures);
     } else if (strcmp(name, GUI_MVP2_SCREENDUMP_SUITE) == 0) {

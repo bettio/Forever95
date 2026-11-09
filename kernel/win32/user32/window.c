@@ -754,8 +754,17 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
 
     gui_window_raise(&state->windows, window);
 
-    /* A window nothing lay over has its caption redrawn by WM_NCACTIVATE (Q15NCWIN, activate_a). */
-    if (!gui_rect_is_empty(covered)) {
+    /*
+     * A window nothing lay over has its caption redrawn by WM_NCACTIVATE (Q15NCWIN, activate_a).
+     * Another thread's window cannot be called into from here: its frame stays owed, for its
+     * own BeginPaint, and its thread is told to look (ADR-077).
+     */
+    if (!gui_rect_is_empty(covered) && window->owner_tid != call->context.tid) {
+        window->active = true;
+        user32_invalidate(window, covered, true, true);
+        window->frame_whole = true;
+        user32_queue_changed(window->owner_tid);
+    } else if (!gui_rect_is_empty(covered)) {
         window->active = true;
         user32_invalidate(window, covered, true, true);
         window->frame_dirty = false;
@@ -4404,7 +4413,12 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
 
     GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && window->owner_tid == call.context.tid) {
+    /*
+     * Any program's window, as Windows 95 put no lock on the foreground:
+     * Q57CON brings its console's window, which another process draws, to
+     * the front. That window's thread hears of it by notices (ADR-077).
+     */
+    if (window != NULL) {
         const GuiWindow *top = gui_window_root(&user32_desktop()->windows, window);
 
         if (top->hwnd != user32_desktop()->active) {

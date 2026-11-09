@@ -9509,6 +9509,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             ${mvp2_expect}
         REJECT ${mvp2_reject})
 
+    # T7: a window placed and brought to the front by another process, as
+    # Q57CON does to its console's window.
+    forever95_build_pe_fixture(
+        NAME app_gui_foreign
+        SOURCE app_gui_foreign.c
+        DEF kernel32_gui_foreign.def
+        LIBRARIES user32_foreign.def
+        PROFILE minimal
+        OUT_VARIABLE gui_foreign_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.foreign_window
+        DIRECT
+        ALSO_CPU 486
+        APP "${gui_foreign_fixture}"
+        ARGS "owner"
+        NEXT_APP "${gui_foreign_fixture}"
+        NEXT_ARGS "mover"
+        LABELS "gui;process"
+        EXPECT
+            "CHECK: foreign_mover_exited PASS"
+            "CHECK: foreign_mover_found PASS"
+            "CHECK: foreign_mover_foreground PASS"
+            "CHECK: foreign_owner_waited PASS"
+            "CHECK: foreign_owner_exited PASS"
+            "CHECK: foreign_owner_activated PASS"
+            "CHECK: foreign_owner_focused PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The same on the screen GRUB set up, where QEMU's own screenshot of
     # scene D has to agree.
     forever95_add_qemu_test(

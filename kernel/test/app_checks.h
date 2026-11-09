@@ -556,6 +556,14 @@
 #define APP_SHOWN_HALF 0x0010
 #define APP_SHOWN_STACK_BALANCE 0x0020
 
+/* gui.foreign_window: what the window's owner heard, and what the mover found (T7). */
+#define APP_FOREIGN_OWNER_ACTIVATED 0x0001
+#define APP_FOREIGN_OWNER_FOCUSED 0x0002
+#define APP_FOREIGN_OWNER_MOVED 0x0004
+#define APP_FOREIGN_MOVER_FOUND 0x0001
+#define APP_FOREIGN_MOVER_FOREGROUND 0x0002
+#define APP_FOREIGN_MOVER_PLACED 0x0004
+
 /* k32.privprofile, one bit per check the private profile program makes (G1). */
 #define APP_PRIVPROFILE_DEFAULTS 0x0001
 #define APP_PRIVPROFILE_STRINGS 0x0002
