@@ -155,6 +155,15 @@ extern "C" {
  */
 #define SYSCALL_DIALOG_MESSAGE 0xF00D
 
+/*
+ * A console's view hands the console a key its window retrieved: ECX is the
+ * view's handle to the console's input and EDX the program's MSG; EAX comes
+ * back 1 when the console took the key, 0 when it was not one to take
+ * (ADR-171). Only the console's viewer may make it. A kernel without the GUI
+ * refuses it.
+ */
+#define SYSCALL_CONSOLE_KEY 0xF00E
+
 #ifdef __cplusplus
 }
 #endif

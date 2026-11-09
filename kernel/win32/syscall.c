@@ -275,6 +275,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         return;
     }
 
+    case SYSCALL_CONSOLE_KEY:
+        frame->eax = user32_console_key(frame->ecx, frame->edx);
+        return;
+
     case SYSCALL_CLASS_PROCEDURE: {
         /* The procedure may send to the program's windows, which calls back into it. */
         Thread *thread = thread_current();

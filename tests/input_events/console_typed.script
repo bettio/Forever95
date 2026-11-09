@@ -1,0 +1,8 @@
+# Q57CON's cooked line, typed into the console's window: abc, Backspace, d,
+# Enter.
+tap a
+tap b
+tap c
+tap backspace
+tap d
+tap ret

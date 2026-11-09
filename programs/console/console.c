@@ -82,7 +82,6 @@ void WinMainCRTStartup(void)
     if (input == INVALID_HANDLE_VALUE) {
         ExitProcess(EXIT_NO_CONSOLE);
     }
-    CloseHandle(input);
 
     HWND window = make_window(GetModuleHandleA(0));
 
@@ -92,7 +91,11 @@ void WinMainCRTStartup(void)
     ShowWindow(window, SW_SHOWNORMAL);
     UpdateWindow(window);
 
+    /* The keys are the console's, given to it before they could become characters. */
     while (GetMessageA(&message, 0, 0, 0) > 0) {
+        if (keys_take(input, &message)) {
+            continue;
+        }
         TranslateMessage(&message);
         DispatchMessageA(&message);
     }

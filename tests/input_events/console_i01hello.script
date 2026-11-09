@@ -1,0 +1,6 @@
+# The name I01HELLO asks for, typed into its console's window: Ada, Enter.
+tap shift a
+tap d
+tap a
+# The program ends on the last Enter's press, and QEMU with it, so no release follows.
+down ret

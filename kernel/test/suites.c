@@ -164,6 +164,10 @@
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
+#define CONSOLE_KEYS_SUITE "console.keys"
+#define CONSOLE_KEYS_CTRL_SUITE "console.keys_ctrl"
+#define CONSOLE_TYPED_SUITE "console.typed"
+#define CONSOLE_TYPED_SCREENDUMP_SUITE "console.typed_screendump"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -7257,14 +7261,9 @@ static void run_gui_foreign_checks(const SuiteContext *context, bool held)
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
-/*
- * A console program shown with its window, left waiting to read once it has
- * written: the window holds what its console does, drawn by the view. The
- * controller then ends the program, and the view goes with it.
- */
-static void run_console_glyphs_checks(const SuiteContext *context, bool held)
+/* The boot's program on a console it shows, with its view, run until neither can go on. */
+static Win32Process *start_shown_program(const SuiteContext *context)
 {
-    PhysSnapshot baseline = phys_snapshot(context->allocator);
     const BootObject *application = boot_objects_application(context->catalog);
     Win32Process *program = NULL;
     pe_error_t error = PeOk;
@@ -7272,28 +7271,126 @@ static void run_console_glyphs_checks(const SuiteContext *context, bool held)
     if (application == NULL ||
         process_spawn_shown(context->catalog, context->allocator, application, NULL, &program,
                             &error) != ProcessSpawnOk) {
-        qemu_test_check("glyphs_spawned", false);
-        return;
+        qemu_test_check("console_spawned", false);
+        return NULL;
     }
     inspect(program);
     process_queue(program);
     scheduler_run();
-    qemu_test_check("glyphs_waiting",
+    qemu_test_check("console_waiting",
                     process_outcome(program) == ProcessStalled && process_running_count() == 2);
 
+    return program;
+}
+
+/* The host's keys, typed into the window that has the focus, and all they wake run. */
+static void type_host_keys(void)
+{
+    InputEvent stale;
+
+    /* Whatever the devices said before the test is not its input. */
+    while (input_ring_pop(input_system_ring(), &stale)) {
+    }
+    input_suites_await_host();
+    user32_route_input();
+    scheduler_run();
+}
+
+/* The window, as the view drew the console. */
+static void report_console_frame(const char *scene, bool held)
+{
     if (display_desktop() != NULL) {
-        gfx_suites_report_frame("console_glyphs", display_desktop());
+        gfx_suites_report_frame(scene, display_desktop());
         if (held) {
-            gfx_suites_wait_for_capture("console_glyphs");
+            gfx_suites_wait_for_capture(scene);
         }
     }
+}
 
-    process_terminate(program, 0);
+/*
+ * A program left waiting is ended by the controller; the view goes with its
+ * console and the program, and nothing of either is left.
+ */
+static void finish_shown_program(const SuiteContext *context, Win32Process *program,
+                                 PhysSnapshot baseline)
+{
+    if (process_outcome(program) == ProcessStalled) {
+        process_terminate(program, 0);
+    }
     check_view_ended();
     process_end_others(program);
     check_reaped(context, &program, 1, baseline);
     qemu_test_check("objects_released", consoles_live() == 0);
     qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
+/*
+ * A console program shown with its window, left waiting to read once it has
+ * written: the window holds what its console does, drawn by the view.
+ */
+static void run_console_glyphs_checks(const SuiteContext *context, bool held)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *program = start_shown_program(context);
+
+    if (program == NULL) {
+        return;
+    }
+    report_console_frame("console_glyphs", held);
+    finish_shown_program(context, program, baseline);
+}
+
+static const StatusCheck console_keys_checks[] = {
+    {"keys_refused", APP_KEYS_REFUSED},
+    {"keys_records", APP_KEYS_RECORDS},
+    {"keys_stack_balance", APP_KEYS_STACK_BALANCE},
+};
+
+static const StatusCheck console_keys_ctrl_checks[] = {
+    {"keys_refused", APP_KEYS_REFUSED},
+    {"keys_records", APP_KEYS_RECORDS},
+    {"keys_ctrl_event", APP_KEYS_CTRL_EVENT},
+    {"keys_view_kept", APP_KEYS_VIEW_KEPT},
+    {"keys_stack_balance", APP_KEYS_STACK_BALANCE},
+};
+
+/*
+ * A console program shown with its window reads the records the keys typed
+ * into the window make: the host's keys reach the view, which hands them to
+ * the console (ADR-171), and the program reads them and ends.
+ */
+static void run_console_keys_checks(const SuiteContext *context, const StatusCheck *checks,
+                                    size_t checks_len)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *program = start_shown_program(context);
+
+    if (program == NULL) {
+        return;
+    }
+    type_host_keys();
+    qemu_test_check("keys_program_exited", process_outcome(program) == ProcessExited);
+    report_status_checks(checks, checks_len, process_exit_code_of(program));
+    finish_shown_program(context, program, baseline);
+}
+
+/*
+ * A line typed into a console's window, edited and echoed as it is typed,
+ * read by the program, which then waits to read again: the window holds the
+ * echo.
+ */
+static void run_console_typed_checks(const SuiteContext *context, bool held)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *program = start_shown_program(context);
+
+    if (program == NULL) {
+        return;
+    }
+    type_host_keys();
+    qemu_test_check("typed_waiting_again", process_outcome(program) == ProcessStalled);
+    report_console_frame("console_typed", held);
+    finish_shown_program(context, program, baseline);
 }
 
 static void run_gui_mvp2_checks(const SuiteContext *context, const Mvp2Variant *variant)
@@ -8463,6 +8560,17 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_glyphs_checks(context, false);
     } else if (strcmp(name, CONSOLE_GLYPHS_SCREENDUMP_SUITE) == 0) {
         run_console_glyphs_checks(context, true);
+    } else if (strcmp(name, CONSOLE_KEYS_SUITE) == 0) {
+        run_console_keys_checks(context, console_keys_checks,
+                                sizeof(console_keys_checks) / sizeof(console_keys_checks[0]));
+    } else if (strcmp(name, CONSOLE_TYPED_SUITE) == 0) {
+        run_console_typed_checks(context, false);
+    } else if (strcmp(name, CONSOLE_TYPED_SCREENDUMP_SUITE) == 0) {
+        run_console_typed_checks(context, true);
+    } else if (strcmp(name, CONSOLE_KEYS_CTRL_SUITE) == 0) {
+        run_console_keys_checks(context, console_keys_ctrl_checks,
+                                sizeof(console_keys_ctrl_checks) /
+                                    sizeof(console_keys_ctrl_checks[0]));
     } else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
         run_gui_class_probe_checks(context);
     } else if (strcmp(name, GUI_CREATE_SUITE) == 0) {

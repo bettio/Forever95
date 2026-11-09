@@ -56,4 +56,11 @@ void render_cursor(HWND window);
  */
 void render_focus(HWND window, BOOL focused);
 
+/**
+ * @brief Hand a key the window retrieved to the console whose input @p input names
+ *
+ * @return Whether the console took it, and the message is done with
+ */
+BOOL keys_take(HANDLE input, const MSG *message);
+
 #endif /* _VIEW_H_ */

@@ -573,6 +573,13 @@
 #define APP_WINDOW_LINGERS 0x0040
 #define APP_WINDOW_STACK_BALANCE 0x0080
 
+/* console.keys and console.keys_ctrl, one bit per check the keys program makes (T7). */
+#define APP_KEYS_RECORDS 0x0001
+#define APP_KEYS_CTRL_EVENT 0x0002
+#define APP_KEYS_VIEW_KEPT 0x0004
+#define APP_KEYS_STACK_BALANCE 0x0008
+#define APP_KEYS_REFUSED 0x0010
+
 /* gui.foreign_window: what the window's owner heard, and what the mover found (T7). */
 #define APP_FOREIGN_OWNER_ACTIVATED 0x0001
 #define APP_FOREIGN_OWNER_FOCUSED 0x0002

@@ -177,6 +177,15 @@ void console_attach(Console *console);
 uint32_t console_detach(Console *console);
 
 /**
+ * @brief A key the console's window received: records made of it as
+ *        Windows 95 made them, and the console's readers woken for them
+ *
+ * @return What the key made; Ctrl+C and Ctrl+Break in processed mode are
+ *         for the caller to raise as control events
+ */
+console_key_result_t console_key(Console *console, const ConsoleKey *key);
+
+/**
  * @brief Wake every thread waiting on the console's input, to look again
  */
 void console_wake_readers(Console *console);

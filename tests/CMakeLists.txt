@@ -26,6 +26,7 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "22fd0ca951f340a275eef59482c6f52e94cca
 set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b0194d736679202b2ce2")
 set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
 set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "890414aa7983098e95a1c3edd9a6573b9d2183094a9e0ca72439e130a42d9384")
+set(FOREVER95_SCENE_CONSOLE_TYPED_SHA256 "d758c98484d57c8f825722fb095a295da2096989d7122109ad8dc5563213f00d")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "edf10db8cdefd594578c3e3ae4f9ff4d8c1620366edaaf07ba4e04e03aed96c3")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf7782b2106e9176965c5220f2ee6")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
@@ -9611,7 +9612,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE console_glyphs_fixture)
 
     set(console_glyphs_expect
-        "CHECK: glyphs_waiting PASS"
+        "CHECK: console_waiting PASS"
         "CHECK: view_ended PASS"
         "CHECK: thread_frames PASS"
         "CHECK: objects_released PASS"
@@ -9646,6 +9647,115 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             ${console_glyphs_expect}
         REJECT ${console_glyphs_reject})
 
+    # T7: keys typed into a console's window are its input: Q57CON's keys
+    # make Q57CON's records, and, processed, Ctrl+C reaches the program as a
+    # control event while the window, no client of the console, stays.
+    forever95_build_pe_fixture(
+        NAME app_console_keys
+        SOURCE app_console_keys.c
+        DEF kernel32_console_keys.def
+        LIBRARIES user32_console_keys.def
+        PROFILE minimal
+        OUT_VARIABLE console_keys_fixture)
+
+    set(console_keys_reject
+        "APP: fault"
+        "FAIL_REASON:"
+        "PANIC:"
+        "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME console.keys
+        DIRECT
+        ALSO_CPU 486
+        APP "${console_keys_fixture}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_keys.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "CHECK: console_waiting PASS"
+            "CHECK: keys_program_exited PASS"
+            "CHECK: keys_refused PASS"
+            "CHECK: keys_records PASS"
+            "CHECK: keys_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${console_keys_reject})
+
+    forever95_add_qemu_test(
+        NAME console.keys_ctrl
+        DIRECT
+        APP "${console_keys_fixture}"
+        ARGS "ctrl"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_keys.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "CHECK: console_waiting PASS"
+            "CHECK: keys_program_exited PASS"
+            "CHECK: keys_refused PASS"
+            "CHECK: keys_records PASS"
+            "CHECK: keys_ctrl_event PASS"
+            "CHECK: keys_view_kept PASS"
+            "CHECK: keys_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${console_keys_reject})
+
+    # T7: a line typed into a console's window, edited and echoed as it is
+    # typed (Q57CON's cooked phase); the window holds the echo while the
+    # program waits to read again.
+    forever95_build_pe_fixture(
+        NAME app_console_typed
+        SOURCE app_console_typed.c
+        DEF kernel32_console_typed.def
+        PROFILE minimal
+        OUT_VARIABLE console_typed_fixture)
+
+    set(console_typed_expect
+        "INPUT_READY:"
+        "APP_STDOUT: Type: Read: abd"
+        "CHECK: console_waiting PASS"
+        "CHECK: typed_waiting_again PASS"
+        "CHECK: view_ended PASS"
+        "CHECK: thread_frames PASS"
+        "CHECK: objects_released PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+
+    forever95_add_qemu_test(
+        NAME console.typed
+        DIRECT
+        APP "${console_typed_fixture}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_typed.script"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI_FRAME_HASH: scene=console_typed fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CONSOLE_TYPED_SHA256}"
+            ${console_typed_expect}
+        REJECT ${console_keys_reject})
+
+    # The same on the screen GRUB set up, where QEMU's own screenshot has to agree.
+    forever95_add_qemu_test(
+        NAME console.typed_screendump
+        APP "${console_typed_fixture}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_typed.script"
+        SCREENDUMP "${FOREVER95_SCENE_CONSOLE_TYPED_SHA256}"
+        LABELS "gui;gfx;input;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${console_typed_expect}
+        REJECT ${console_keys_reject})
+
     # T7: the runtime kernel shows a console program's console in a window
     # when the boot holds CONSOLE.EXE, and the run still ends with the
     # program, the window going with it.
@@ -9664,6 +9774,51 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # T7: console programs typed into through their console's window. Typed
+    # input is echoed only onto the console, so each prints what Windows 95's
+    # run of it printed from a file.
+    function(forever95_add_console_typed_test name id sha256)
+        forever95_historical_binary(program "w95tests/REF/OSR2/BIN/${id}.EXE" "${sha256}")
+        file(READ "${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/AUTO/${id}.TXT" output)
+        string(REGEX REPLACE "\n$" "" output "${output}")
+        string(REPLACE "\n" ";" lines "${output}")
+        set(exact "")
+        foreach(line IN LISTS lines)
+            string(APPEND exact "=${line}\n")
+        endforeach()
+        set(stdout_file "${CMAKE_BINARY_DIR}/tests/console/${name}.txt")
+        file(WRITE "${stdout_file}" "${exact}")
+        string(TOLOWER "${id}" script)
+        forever95_add_runtime_test(
+            NAME ${name}
+            APP "${program}"
+            CONSOLE_VIEW
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/console_${script}.script"
+            INPUT_READY "RUN: waiting for input"
+            STDOUT_EXACT "${stdout_file}"
+            LABELS "runtime;gui;historical;input"
+            EXPECT
+                "RUN: waiting for input"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done")
+    endfunction()
+
+    forever95_add_console_typed_test(runtime.console_i01hello I01HELLO
+        "70c2abb50b69b3bd7e6b3947b52cd16caa69926c49830a4db9d75e744fbf99c9")
+    forever95_add_console_typed_test(runtime.console_i02echo I02ECHO
+        "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a")
+    forever95_add_console_typed_test(runtime.console_i03upper I03UPPER
+        "20e0bb3c95d91bfb8c36841f66e24cf77c85cecf4fdf1f98ba10682ec19bb3b7")
+
+    # A console program for a person to type into, in its console's window.
+    forever95_historical_binary(FOREVER95_W95T_I02ECHO_HAND "w95tests/REF/OSR2/BIN/I02ECHO.EXE"
+        "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a")
+    forever95_add_hand_image(
+        NAME hand.console
+        APP "${FOREVER95_W95T_I02ECHO_HAND}"
+        CONSOLE_VIEW)
 
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.

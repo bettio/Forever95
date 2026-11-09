@@ -12,10 +12,15 @@
  * view reads the console again when it paints. A new title is stored at
  * once, so that FindWindowA finds it as soon as SetConsoleTitleA returns
  * (PROVISIONAL: Windows 95's window took it "on its own time", Q57CON).
+ * The other way, each key the view's window retrieves comes back here to
+ * become the console's input.
  */
 
 #include "console.h"
+#include "gui_keyboard.h"
+#include "handle_table.h"
 #include "libk.h"
+#include "process.h"
 #include "user32_internal.h"
 
 static void mark_views(uint32_t view_pid, const char *title)
@@ -65,4 +70,69 @@ static const ConsoleViewHooks hooks = {view_changed, view_titled};
 void user32_console_view_init(void)
 {
     consoles_set_view_hooks(&hooks);
+}
+
+/* dwControlKeyState's lock bits, from the key state the programs see. */
+static uint32_t lock_bits(const uint8_t *state)
+{
+    return ((state[VK_NUMLOCK] & GUI_KEY_TOGGLED) != 0 ? CONSOLE_KEY_NUM_LOCK : 0U) |
+           ((state[VK_SCROLL] & GUI_KEY_TOGGLED) != 0 ? CONSOLE_KEY_SCROLL_LOCK : 0U) |
+           ((state[VK_CAPITAL] & GUI_KEY_TOGGLED) != 0 ? CONSOLE_KEY_CAPS_LOCK : 0U);
+}
+
+/*
+ * The key is the one the view just retrieved, so the key state the programs
+ * see is as it was for that key, and gives its character as TranslateMessage
+ * would. A key is taken only from the console's own viewer, and only
+ * WM_KEYDOWN and WM_KEYUP: the view's system keys stay its own, so that
+ * Alt+Space opens its menu (K03). Ctrl+C and Ctrl+Break, in processed mode,
+ * reach the console's programs as control events.
+ */
+uint32_t user32_console_key(uint32_t input, uint32_t msg_address)
+{
+    GuiCall call;
+    MSG message;
+    ConsoleKey key;
+    uint32_t character = 0;
+
+    gui_gateway_enter(&call, GuiOpConsoleKey);
+
+    Console *console = handle_table_find_console_input(process_handles(), input);
+    bool taken =
+        console != NULL && !console->ended && console->view_pid == call.context.pid &&
+        process_copy_in(&message, (const void *) (uintptr_t) msg_address, sizeof(message)) &&
+        (message.message == WM_KEYDOWN || message.message == WM_KEYUP);
+
+    if (taken) {
+        const uint8_t *state = user32_desktop()->key_state;
+
+        memset(&key, 0, sizeof(key));
+        key.vk = (uint16_t) (message.wParam & 0xFFU);
+        key.scan = (uint16_t) ((message.lParam >> 16) & 0xFFU);
+        key.down = message.message == WM_KEYDOWN;
+        key.extended = (message.lParam & (1U << 24)) != 0;
+        if (gui_keyboard_char(state, key.vk, &character) && character <= 0xFFU) {
+            key.ch = (uint8_t) character;
+        }
+        key.locks = lock_bits(state);
+    }
+
+    gui_gateway_leave(&call);
+
+    if (!taken) {
+        return 0;
+    }
+    switch (console_key(console, &key)) {
+    case ConsoleKeyCtrlC:
+        (void) process_ctrl_event(console, PROCESS_CTRL_C_EVENT, 0);
+        break;
+    case ConsoleKeyBreak:
+        (void) process_ctrl_event(console, PROCESS_CTRL_BREAK_EVENT, 0);
+        break;
+    case ConsoleKeyQueued:
+    case ConsoleKeyNone:
+        break;
+    }
+
+    return 1;
 }

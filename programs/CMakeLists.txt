@@ -27,7 +27,7 @@ add_custom_command(
 forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
-    SOURCES console.c view.c render.c
+    SOURCES console.c view.c render.c keys.c
     IMPORTS kernel32.def user32.def gdi32.def
     HEADERS "${console_glyphs}"
     OUT_VARIABLE program)

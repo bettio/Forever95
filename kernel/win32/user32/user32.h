@@ -597,6 +597,15 @@ void user32_route_input(void);
 uint32_t user32_dispatch_target(uint32_t msg_address);
 
 /**
+ * @brief A key a console's view retrieved, handed to the console (SYSCALL_CONSOLE_KEY)
+ *
+ * @param input The view's handle to the console's input
+ * @param msg_address The program's MSG, a WM_KEYDOWN or WM_KEYUP
+ * @return 1 when the console took the key, 0 when it was not one to take
+ */
+uint32_t user32_console_key(uint32_t input, uint32_t msg_address);
+
+/**
  * @brief Take away everything a process had in the window system
  *
  * Its windows and classes go without a message: the process is gone, and

@@ -197,6 +197,8 @@ typedef struct
 #define WM_KILLFOCUS 0x0008
 #define WM_PAINT 0x000F
 #define WM_CLOSE 0x0010
+#define WM_KEYDOWN 0x0100
+#define WM_KEYUP 0x0101
 #define IDC_ARROW MAKEINTRESOURCEA(32512)
 #define COLOR_3DFACE 15
 #define BLACK_BRUSH 4

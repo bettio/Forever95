@@ -603,7 +603,8 @@ bool process_add_ctrl_handler(uint32_t handler)
 /*
  * A thread in each running process attached to the console, or only in the
  * one @p pid names, starts at the control dispatcher with the event; an
- * ignored Ctrl+C starts none. Each thread is made in its own process's
+ * ignored Ctrl+C starts none, and the console's viewer, which is no client
+ * of it, hears nothing (ADR-171). Each thread is made in its own process's
  * space, so the caller's is loaded again before anything else of its own
  * is touched.
  */
@@ -616,7 +617,7 @@ bool process_ctrl_event(const Console *console, uint32_t event, uint32_t pid)
         Win32Process *process = &processes[slot];
         Thread *thread;
 
-        if (!process->running || process->console != console ||
+        if (!process->running || process->console != console || process->console_viewer ||
             (pid != 0 && process_id(process) != pid)) {
             continue;
         }

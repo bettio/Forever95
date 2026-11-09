@@ -241,6 +241,17 @@ void console_owner_gone(uint32_t owner_pid, void (*end_view)(uint32_t view_pid))
     }
 }
 
+console_key_result_t console_key(Console *console, const ConsoleKey *key)
+{
+    console_key_result_t result = console_input_key(&console->input, key);
+
+    if (result == ConsoleKeyQueued) {
+        console_wake_readers(console);
+    }
+
+    return result;
+}
+
 void console_set_active(Console *console, ConsoleBuffer *buffer)
 {
     ConsoleBuffer *before = console->active;

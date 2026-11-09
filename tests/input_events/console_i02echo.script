@@ -1,0 +1,22 @@
+# Three lines typed into I02ECHO's console window, then a line that starts
+# with Ctrl+Z, which reads as the end of the input.
+tap a
+tap l
+tap p
+tap h
+tap a
+tap ret
+tap b
+tap e
+tap t
+tap a
+tap ret
+tap g
+tap a
+tap m
+tap m
+tap a
+tap ret
+tap ctrl z
+# The program ends on the last Enter's press, and QEMU with it, so no release follows.
+down ret

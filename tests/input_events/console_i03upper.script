@@ -1,0 +1,6 @@
+# The name I03UPPER turns to capitals, typed into its console window: Ada, Enter.
+tap shift a
+tap d
+tap a
+# The program ends on the last Enter's press, and QEMU with it, so no release follows.
+down ret
