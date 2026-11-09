@@ -10,9 +10,9 @@
  * The disk, console and process program: the calls a C runtime imports for
  * files, directories, consoles, pipes and child processes, on a machine whose
  * C: holds an empty root. The current directory and full paths, attributes of
- * the root and of names that are not there, refused creation, the console's
- * modes and its empty input, text written through WriteConsoleA, a program
- * that cannot be found, and the running process and thread asked about. The
+ * the root and of names that are not there, refused creation, console calls
+ * on standard handles that are not a console, a program that cannot be
+ * found, and the running process and thread asked about. The
  * wide calls Windows 95 only stubs, GetFileAttributesW, CreateProcessW and
  * the fifteen wide console calls, answer as its stubs do. It reports what it
  * found in its exit status (ADR-029).
@@ -210,37 +210,35 @@ static int disk_right(void)
     return right && failed_with(ok, ERROR_PATH_NOT_FOUND);
 }
 
-/* Q57CON mode, setmode and ctrlh, on the standard handles. */
+/*
+ * The standard handles go where TSTRUN's did, to a file and a device rather
+ * than to a console, so the console calls refuse them (Q57CON mode's
+ * file_r); the control handlers answer as Q57CON ctrlh.
+ */
 static int console_right(void)
 {
     void *in = GetStdHandle(STD_INPUT_HANDLE);
     void *out = GetStdHandle(STD_OUTPUT_HANDLE);
-    unsigned long mode = 0;
-    unsigned long written = 0;
+    unsigned long mode = 9;
+    unsigned long written = 9;
     unsigned long events = 9;
     int ok;
     int right;
 
     CALL(ok = GetConsoleMode(in, &mode));
-    right = ok && mode == 0x17;
+    right = failed_with(ok, ERROR_INVALID_HANDLE);
     CALL(ok = GetConsoleMode(out, &mode));
-    right = right && ok && mode == 0x3;
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE) && mode == 9;
     CALL(ok = GetConsoleMode((void *) 0x7777, &mode));
     right = right && failed_with(ok, ERROR_INVALID_HANDLE);
-    SetLastError(KEPT);
     CALL(ok = SetConsoleMode(in, 0x2));
-    right = right && ok && GetLastError() == ERROR_INVALID_HANDLE;
-    CALL(ok = GetConsoleMode(in, &mode));
-    right = right && ok && mode == 0x2;
-    CALL(ok = SetConsoleMode(in, 0x4));
-    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
-    SetLastError(KEPT);
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE);
     CALL(ok = SetConsoleMode(out, 0));
-    right = right && ok && GetLastError() == KEPT;
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE);
     CALL(ok = GetNumberOfConsoleInputEvents(in, &events));
-    right = right && ok && events == 0;
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE) && events == 9;
     CALL(ok = WriteConsoleA(out, "CONSOLE-TEXT\r\n", 14, &written, 0));
-    right = right && ok && written == 14;
+    right = right && failed_with(ok, ERROR_INVALID_HANDLE) && written == 9;
     CALL(ok = SetConsoleCtrlHandler((void *) mainCRTStartup, 1));
     right = right && ok;
     CALL(ok = SetConsoleCtrlHandler((void *) mainCRTStartup, 0));

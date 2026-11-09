@@ -122,6 +122,28 @@ void WINAPI k32_ExitProcess(UINT uExitCode);
  */
 bool k32_inherit_requested(const void *attributes);
 
+struct Console;
+struct ConsoleBuffer;
+
+/**
+ * @brief Write a program's bytes onto a screen buffer, as WriteFile and WriteConsoleA do
+ *
+ * @return false with the last error set when the buffer's console has
+ *         ended or the bytes cannot be read
+ */
+bool k32_console_write(struct ConsoleBuffer *buffer, const void *lpBuffer, DWORD count,
+                       DWORD *written_out);
+
+/**
+ * @brief Read from a console's input into a program's buffer, as ReadFile and ReadConsoleA do
+ *
+ * @param file Whether the read is ReadFile's, which reads a ^Z line as the end
+ * @return false with the last error set when the console has ended or the
+ *         buffer cannot be written
+ */
+bool k32_console_read(struct Console *console, void *lpBuffer, DWORD size, DWORD *read_out,
+                      bool file);
+
 /**
  * @brief The Win32 error for why a program or a DLL could not be loaded
  */

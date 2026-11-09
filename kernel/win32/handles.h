@@ -51,7 +51,10 @@ typedef enum
     Win32HandleProcess,
     /* Machine-wide objects (shared_objects.h): each such handle holds one of its references. */
     Win32HandleEvent,
-    Win32HandleMapping
+    Win32HandleMapping,
+    /* A console's input, and one of its screen buffers (console.h): each holds what it names. */
+    Win32HandleConsoleInput,
+    Win32HandleConsoleOutput
 } win32_handle_type_t;
 
 typedef struct

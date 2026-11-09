@@ -1,0 +1,16 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CreateFileA@28
+GetFileType@4
+CloseHandle@4
+ReadFile@20
+WriteFile@20
+GetConsoleMode@8
+SetConsoleMode@8
+WriteConsoleA@20
+GetNumberOfConsoleInputEvents@8
+PeekConsoleInputA@16
+GetStdHandle@4
+GetLastError@0
+SetLastError@4
+ExitProcess@4

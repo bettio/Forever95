@@ -15,6 +15,7 @@
 #include "user32_internal.h"
 #endif
 #include "atoms.h"
+#include "console.h"
 #include "fpu.h"
 #include "gdt.h"
 #include "idt.h"
@@ -328,7 +329,8 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     /* Taken before any program runs, so no run grows the kernel's memory. */
     shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, VM_SHARED_VIEWS_SIZE);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
-        !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator)) {
+        !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator) ||
+        !consoles_boot(&boot->allocator)) {
         panic("the machine's object table could not be made");
     }
     report("registry", registry_boot(&boot->allocator));

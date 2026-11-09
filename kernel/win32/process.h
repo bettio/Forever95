@@ -228,14 +228,24 @@ bool process_heap_create(Win32Process *process);
 uint32_t process_heap_handle(void);
 
 /**
- * @brief The running process's console mode, for its input or its outputs
+ * @brief The console the running process is attached to, or NULL
  */
-uint32_t process_console_mode(bool input);
+struct Console *process_console(void);
 
 /**
- * @brief Keep the running process's console mode, for its input or its outputs
+ * @brief The console a process is attached to, or NULL
  */
-void process_set_console_mode(bool input, uint32_t mode);
+struct Console *process_console_of(const Win32Process *process);
+
+/**
+ * @brief Attach a process to a console, which it then shares
+ */
+void process_join_console(Win32Process *process, struct Console *console);
+
+/**
+ * @brief Detach a process from its console, if it has one; its last process ends it
+ */
+void process_leave_console(Win32Process *process);
 
 /**
  * @brief Keep the running process's error mode and answer the one before

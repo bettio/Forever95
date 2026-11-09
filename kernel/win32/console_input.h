@@ -138,6 +138,16 @@ uint32_t console_input_peek(const ConsoleInput *input, ConsoleRecord *out, uint3
 uint32_t console_input_take(ConsoleInput *input, ConsoleRecord *out, uint32_t count);
 
 /**
+ * @brief The record @p index places after the oldest, which must be waiting
+ */
+const ConsoleRecord *console_input_at(const ConsoleInput *input, uint32_t index);
+
+/**
+ * @brief Drop the oldest records
+ */
+void console_input_drop(ConsoleInput *input, uint32_t count);
+
+/**
  * @brief Drop every record and the line being edited, as FlushConsoleInputBuffer does
  */
 void console_input_flush(ConsoleInput *input);

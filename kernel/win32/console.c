@@ -1,0 +1,216 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "console.h"
+
+#include <stddef.h>
+
+#include "libk.h"
+#include "panic.h"
+#include "physmap.h"
+
+_Static_assert(sizeof(Console) <= PHYS_FRAME_SIZE, "a console fits a page");
+_Static_assert(sizeof(ConsoleBuffer) <= 2U * PHYS_FRAME_SIZE, "a screen buffer fits two pages");
+
+/* The machine's consoles, in frames taken at boot; NULL before consoles_boot. */
+static Console *consoles;
+static ConsoleBuffer *buffers;
+
+static bool take(PhysAllocator *allocator, uint32_t size, void **out)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, size, PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+    *out = phys_to_virt(range.base);
+
+    return true;
+}
+
+bool consoles_boot(PhysAllocator *allocator)
+{
+    void *console_frames;
+    void *buffer_frames;
+
+    if (!take(allocator, CONSOLE_CAPACITY * sizeof(Console), &console_frames) ||
+        !take(allocator, CONSOLE_BUFFER_CAPACITY * sizeof(ConsoleBuffer), &buffer_frames)) {
+        return false;
+    }
+
+    /* Frames taken at boot hold whatever was there before. */
+    consoles = console_frames;
+    buffers = buffer_frames;
+    memset(consoles, 0, CONSOLE_CAPACITY * sizeof(Console));
+    memset(buffers, 0, CONSOLE_BUFFER_CAPACITY * sizeof(ConsoleBuffer));
+
+    return true;
+}
+
+uint32_t consoles_live(void)
+{
+    uint32_t live = 0;
+
+    if (consoles == NULL) {
+        return 0;
+    }
+    for (uint32_t i = 0; i < CONSOLE_CAPACITY; i++) {
+        live += consoles[i].in_use ? 1U : 0U;
+    }
+    for (uint32_t i = 0; i < CONSOLE_BUFFER_CAPACITY; i++) {
+        live += buffers[i].in_use ? 1U : 0U;
+    }
+
+    return live;
+}
+
+static ConsoleBuffer *buffer_create(Console *console)
+{
+    for (uint32_t i = 0; i < CONSOLE_BUFFER_CAPACITY; i++) {
+        ConsoleBuffer *buffer = &buffers[i];
+
+        if (!buffer->in_use) {
+            memset(buffer, 0, offsetof(ConsoleBuffer, cells));
+            buffer->in_use = true;
+            buffer->console = console;
+            console_screen_init(&buffer->screen, buffer->cells, CONSOLE_SCREEN_DEFAULT_WIDTH,
+                                CONSOLE_SCREEN_DEFAULT_HEIGHT);
+            return buffer;
+        }
+    }
+
+    return NULL;
+}
+
+Console *console_create(uint32_t owner_pid, const char *title)
+{
+    Console *console = NULL;
+
+    for (uint32_t i = 0; i < CONSOLE_CAPACITY && console == NULL; i++) {
+        console = consoles[i].in_use ? NULL : &consoles[i];
+    }
+    if (console == NULL) {
+        return NULL;
+    }
+
+    ConsoleBuffer *active = buffer_create(console);
+
+    if (active == NULL) {
+        return NULL;
+    }
+
+    memset(console, 0, sizeof(*console));
+    console->in_use = true;
+    console->owner_pid = owner_pid;
+    console->active = active;
+    active->references = 1;
+    console_input_init(&console->input);
+    wait_queue_init(&console->readers);
+
+    size_t length = strlen(title);
+
+    if (length >= CONSOLE_TITLE_SIZE) {
+        length = CONSOLE_TITLE_SIZE - 1U;
+    }
+    memcpy(console->title, title, length);
+    console->title[length] = '\0';
+
+    return console;
+}
+
+static void free_if_unnamed(Console *console)
+{
+    if (console->ended && console->references == 0) {
+        console->in_use = false;
+    }
+}
+
+static void free_buffer_if_unnamed(ConsoleBuffer *buffer)
+{
+    if (buffer->references == 0) {
+        buffer->in_use = false;
+        buffer->console = NULL;
+    }
+}
+
+/* Its buffers go stale, and the active one is no longer held by it. */
+static void end(Console *console)
+{
+    ConsoleBuffer *active = console->active;
+
+    console->ended = true;
+    console->active = NULL;
+    for (uint32_t i = 0; i < CONSOLE_BUFFER_CAPACITY; i++) {
+        if (buffers[i].in_use && buffers[i].console == console) {
+            buffers[i].console = NULL;
+        }
+    }
+    if (active != NULL) {
+        console_buffer_release(active);
+    }
+    free_if_unnamed(console);
+}
+
+void console_attach(Console *console)
+{
+    console->clients++;
+}
+
+void console_detach(Console *console)
+{
+    if (console->clients == 0) {
+        panic("a process left a console it was not attached to");
+    }
+    console->clients--;
+    if (console->clients == 0) {
+        end(console);
+    }
+}
+
+void console_hold(Console *console)
+{
+    console->references++;
+}
+
+void console_release(Console *console)
+{
+    if (console->references == 0) {
+        panic("a console input handle was closed that held no reference");
+    }
+    console->references--;
+    free_if_unnamed(console);
+}
+
+void console_buffer_hold(ConsoleBuffer *buffer)
+{
+    buffer->references++;
+}
+
+void console_buffer_release(ConsoleBuffer *buffer)
+{
+    if (buffer->references == 0) {
+        panic("a screen buffer handle was closed that held no reference");
+    }
+    buffer->references--;
+    free_buffer_if_unnamed(buffer);
+}
+
+void console_title_of_program(const char *path, char *out)
+{
+    const char *name = path;
+    size_t length = 0;
+
+    for (const char *at = path; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || *at == ':') {
+            name = at + 1;
+        }
+    }
+    while (name[length] != '\0' && name[length] != '.' && length + 1U < CONSOLE_TITLE_SIZE) {
+        length++;
+    }
+    memcpy(out, name, length);
+    out[length] = '\0';
+}

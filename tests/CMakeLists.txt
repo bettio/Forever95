@@ -3361,7 +3361,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "win32"
         EXPECT
             "TEST_BEGIN: k32.files2"
-            "APP_STDOUT: CONSOLE-TEXT"
             "CHECK: files2_paths PASS"
             "CHECK: files2_disk PASS"
             "CHECK: files2_console PASS"
@@ -3372,6 +3371,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # T7: a console program's console, reached through CONIN$ and CONOUT$.
+    forever95_build_pe_fixture(
+        NAME app_console
+        SOURCE app_console.c
+        DEF kernel32_console.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.console
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.console"
+            "CHECK: console_open PASS"
+            "CHECK: console_modes PASS"
+            "CHECK: console_write PASS"
+            "CHECK: console_close PASS"
+            "CHECK: console_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "APP_STDOUT:"
             "FAIL_REASON:"
             "PANIC:")
 

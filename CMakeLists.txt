@@ -231,6 +231,7 @@ add_library(forever95_core OBJECT
     kernel/pe/resource.c
     kernel/pe/validate.c
     kernel/win32/calendar.c
+    kernel/win32/console.c
     kernel/win32/console_input.c
     kernel/win32/console_screen.c
     kernel/win32/file_path.c

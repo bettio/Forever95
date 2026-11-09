@@ -60,10 +60,22 @@ uint32_t console_input_take(ConsoleInput *input, ConsoleRecord *out, uint32_t co
 {
     uint32_t taken = console_input_peek(input, out, count);
 
-    input->head = (input->head + taken) % CONSOLE_INPUT_RECORDS;
-    input->count -= taken;
+    console_input_drop(input, taken);
 
     return taken;
+}
+
+const ConsoleRecord *console_input_at(const ConsoleInput *input, uint32_t index)
+{
+    return &input->records[(input->head + index) % CONSOLE_INPUT_RECORDS];
+}
+
+void console_input_drop(ConsoleInput *input, uint32_t count)
+{
+    uint32_t dropped = count < input->count ? count : input->count;
+
+    input->head = (input->head + dropped) % CONSOLE_INPUT_RECORDS;
+    input->count -= dropped;
 }
 
 static void reset_line(ConsoleInput *input)

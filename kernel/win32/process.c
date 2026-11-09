@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "atoms.h"
 #include "char_device.h"
+#include "console.h"
 #include "handle_table.h"
 #include "idt.h"
 #include "k32_image.h"
@@ -39,10 +40,6 @@
  * IAT with no argument of their own to carry a context (AVMCCS-A005), so they
  * reach the current process.
  */
-/* Q57CON mode: a new console's input and output modes. */
-#define CONSOLE_INPUT_MODE_FIRST 0x00000017U
-#define CONSOLE_OUTPUT_MODE_FIRST 0x00000003U
-
 struct Win32Process
 {
     /* How many handles, in any process's table, name it. */
@@ -83,9 +80,8 @@ struct Win32Process
     uint32_t error_mode;
     uint32_t exception_filter;
 
-    /* What SetConsoleMode was last given, for the input and for the outputs. */
-    uint32_t console_input_mode;
-    uint32_t console_output_mode;
+    /* The console it is attached to, if any (ADR-170). */
+    Console *console;
 
     /* Global and Local memory, made on first use (ADR-100). */
     GlobalMemory global;
@@ -388,8 +384,6 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     Win32Process *process = &processes[slot];
 
     memset(process, 0, sizeof(*process));
-    process->console_input_mode = CONSOLE_INPUT_MODE_FIRST;
-    process->console_output_mode = CONSOLE_OUTPUT_MODE_FIRST;
 
     if (!process_env_set_image(&process->env, image_name, arguments) ||
         (command_line != NULL && !process_env_set_command_line(&process->env, command_line))) {
@@ -466,6 +460,7 @@ static size_t release(Win32Process *process)
         left_mapped = address_space_destroy(&process->space);
     }
 
+    process_leave_console(process);
     process->released = true;
     execution_context_forget(process);
 
@@ -546,21 +541,32 @@ Heap *process_heap(void)
     return process == NULL || process->heap.segments_len == 0 ? NULL : &process->heap;
 }
 
-uint32_t process_console_mode(bool input)
+Console *process_console(void)
 {
-    Win32Process *process = current();
-
-    return input ? process->console_input_mode : process->console_output_mode;
+    return current()->console;
 }
 
-void process_set_console_mode(bool input, uint32_t mode)
+Console *process_console_of(const Win32Process *process)
 {
-    Win32Process *process = current();
+    return process->console;
+}
 
-    if (input) {
-        process->console_input_mode = mode;
-    } else {
-        process->console_output_mode = mode;
+void process_join_console(Win32Process *process, Console *console)
+{
+    if (process->console != NULL) {
+        panic("a process joined a second console");
+    }
+    console_attach(console);
+    process->console = console;
+}
+
+void process_leave_console(Win32Process *process)
+{
+    Console *console = process->console;
+
+    if (console != NULL) {
+        process->console = NULL;
+        console_detach(console);
     }
 }
 
@@ -804,6 +810,7 @@ static void end(Win32Process *process)
 #endif
     process->running = false;
     set_state(process, ProcessSlotExited);
+    process_leave_console(process);
 
     Thread *waiter;
 

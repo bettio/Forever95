@@ -7,6 +7,7 @@
 #include "handle_table.h"
 
 #include "abi.h"
+#include "console.h"
 #include "process.h"
 #include "shared_objects.h"
 #include "thread.h"
@@ -14,6 +15,27 @@
 static bool names_object(win32_handle_type_t type)
 {
     return type == Win32HandleEvent || type == Win32HandleMapping;
+}
+
+static bool names_device(win32_handle_type_t type)
+{
+    return type == Win32HandleCharInput || type == Win32HandleCharOutput;
+}
+
+static bool names_console(win32_handle_type_t type)
+{
+    return type == Win32HandleConsoleInput || type == Win32HandleConsoleOutput;
+}
+
+/* What a handle to a console's input or screen buffer held, given back. */
+static void release_console(const Win32HandleEntry *entry)
+{
+    if (entry->type == Win32HandleConsoleInput) {
+        console_release(entry->object);
+    }
+    if (entry->type == Win32HandleConsoleOutput) {
+        console_buffer_release(entry->object);
+    }
 }
 
 bool handle_table_init(ProcessHandles *handles)
@@ -97,8 +119,10 @@ bool handle_table_close(ProcessHandles *handles, uint32_t handle)
     Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;
     Win32Process *process = entry->type == Win32HandleProcess ? entry->object : NULL;
     SharedObject *object = names_object(entry->type) ? entry->object : NULL;
+    Win32HandleEntry console = *entry;
 
     win32_handle_remove(&handles->table, handle);
+    release_console(&console);
 
     if (thread != NULL) {
         thread_drop_handle(thread);
@@ -124,12 +148,44 @@ const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, 
 {
     const Win32HandleEntry *entry = handle_table_find(handles, handle);
 
-    if (entry == NULL ||
-        (entry->type != Win32HandleCharInput && entry->type != Win32HandleCharOutput)) {
+    if (entry == NULL || !names_device(entry->type)) {
         return NULL;
     }
 
     return entry;
+}
+
+const Win32HandleEntry *handle_table_find_char(const ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL || (!names_device(entry->type) && !names_console(entry->type))) {
+        return NULL;
+    }
+
+    return entry;
+}
+
+Console *handle_table_find_console_input(const ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL || entry->type != Win32HandleConsoleInput) {
+        return NULL;
+    }
+
+    return (Console *) entry->object;
+}
+
+ConsoleBuffer *handle_table_find_console_output(const ProcessHandles *handles, uint32_t handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(handles, handle);
+
+    if (entry == NULL || entry->type != Win32HandleConsoleOutput) {
+        return NULL;
+    }
+
+    return (ConsoleBuffer *) entry->object;
 }
 
 Win32Process *handle_table_find_process(const ProcessHandles *handles, uint32_t handle)
@@ -181,6 +237,7 @@ static void release_object(void *entry, void *context)
     if (handle->type == Win32HandleThread) {
         thread_drop_handle(handle->object);
     }
+    release_console(handle);
 }
 
 void handle_table_release_objects(ProcessHandles *handles)
@@ -202,16 +259,25 @@ static void hold_entry(const Win32HandleEntry *entry)
     if (names_object(entry->type)) {
         shared_objects_hold(entry->object);
     }
+
+    if (entry->type == Win32HandleConsoleInput) {
+        console_hold(entry->object);
+    }
+
+    if (entry->type == Win32HandleConsoleOutput) {
+        console_buffer_hold(entry->object);
+    }
 }
 
 /*
  * Only what any process may hold is copied: a standard device is the
  * process's own, so a value naming one is refused rather than handed to a
- * table that would outlive it (PROVISIONAL).
+ * table that would outlive it (PROVISIONAL). A console's handles are copied
+ * as any object's (PROVISIONAL).
  */
 static bool shareable(const Win32HandleEntry *entry)
 {
-    return entry->type != Win32HandleCharInput && entry->type != Win32HandleCharOutput;
+    return !names_device(entry->type);
 }
 
 uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)

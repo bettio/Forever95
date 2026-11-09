@@ -105,6 +105,31 @@ const Win32HandleEntry *handle_table_find(const ProcessHandles *handles, uint32_
 const Win32HandleEntry *handle_table_find_device(const ProcessHandles *handles, uint32_t handle);
 
 /**
+ * @brief Look up an open handle that names a stream of characters
+ *
+ * A character device, a console's input or one of its screen buffers: what
+ * has no end, no position and no file information.
+ *
+ * @return The entry, or NULL for a closed handle or one of another type
+ */
+const Win32HandleEntry *handle_table_find_char(const ProcessHandles *handles, uint32_t handle);
+
+/**
+ * @brief Look up an open handle that names a console's input
+ *
+ * @return The console, or NULL for a closed handle or one of another type
+ */
+struct Console *handle_table_find_console_input(const ProcessHandles *handles, uint32_t handle);
+
+/**
+ * @brief Look up an open handle that names a console's screen buffer
+ *
+ * @return The buffer, or NULL for a closed handle or one of another type
+ */
+struct ConsoleBuffer *handle_table_find_console_output(const ProcessHandles *handles,
+                                                       uint32_t handle);
+
+/**
  * @brief Look up an open handle that names a thread
  *
  * @return The thread, or NULL for a closed handle or one of another type

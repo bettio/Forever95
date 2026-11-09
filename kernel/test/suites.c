@@ -14,6 +14,7 @@
 #include "app_load.h"
 #include "atoms.h"
 #include "boot_memory.h"
+#include "console.h"
 #include "cpu.h"
 #include "exports.h"
 #include "format.h"
@@ -153,6 +154,7 @@
 #define K32_SYSTIME_SUITE "k32.systime"
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
+#define K32_CONSOLE_SUITE "k32.console"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -3762,6 +3764,20 @@ static void run_files2_checks(const SuiteContext *context)
 
     run_self_checking_application(context, files2_checks,
                                   sizeof(files2_checks) / sizeof(files2_checks[0]));
+}
+
+static void run_console_checks(const SuiteContext *context)
+{
+    static const AppCheck console_checks[] = {
+        {"console_open", APP_CONSOLE_OPEN},
+        {"console_modes", APP_CONSOLE_MODES},
+        {"console_write", APP_CONSOLE_WRITE},
+        {"console_close", APP_CONSOLE_CLOSE},
+        {"console_stack_balance", APP_CONSOLE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_checks,
+                                  sizeof(console_checks) / sizeof(console_checks[0]));
 }
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -7971,10 +7987,14 @@ static void finish_program(const SuiteContext *context)
     qemu_test_check("space_destroyed",
                     left_mapped == 0 && phys_snapshot_equal(after, space_baseline));
 
-    /* Events and mappings are the machine's, and a program's handles and views went with it. */
+    /*
+     * Events, mappings and consoles are the machine's, and a program's handles and views went
+     * with it.
+     */
     qemu_test_check("objects_released", shared_objects_live(shared_objects_machine()) == 0 &&
                                             shared_views_live(shared_views_machine()) == 0 &&
-                                            atoms_local_live(atoms_machine()) == 0);
+                                            atoms_local_live(atoms_machine()) == 0 &&
+                                            consoles_live() == 0);
 
 #ifdef CONFIG_GUI
     /* Whatever the program left in the window system went with it (ADR-073). */
@@ -8150,6 +8170,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_nlsmore_checks(context);
     } else if (strcmp(name, K32_FILES2_SUITE) == 0) {
         run_files2_checks(context);
+    } else if (strcmp(name, K32_CONSOLE_SUITE) == 0) {
+        run_console_checks(context);
     } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {

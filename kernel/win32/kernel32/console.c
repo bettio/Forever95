@@ -7,38 +7,52 @@
  * the Windows names, casing and parameter names the image was compiled against
  * (AVMCCS-S001, ADR-016).
  *
- * The console calls a C runtime makes, on the standard handles, which are
- * the console here: their modes as Q57CON read Windows 95's, text read and
- * written as ReadFile and WriteFile do, and an input that never holds
- * keyboard records, since no key reaches a console here (ADR-156).
+ * The console calls on a console's handles, CONIN$ and CONOUT$ (ADR-170):
+ * its modes, text written onto its screen buffer, and the records and lines
+ * read from its input, each as Q57CON measured Windows 95's. A standard
+ * handle that went to a file or a device rather than a console fails them,
+ * as TSTRUN's redirected handles did (Q57CON `mode`).
  */
 
 #include "kernel32.h"
 
+#include "console.h"
 #include "handle_table.h"
 #include "process.h"
 #include "thread.h"
 
-#define ENABLE_LINE_INPUT 0x0002U
-#define ENABLE_ECHO_INPUT 0x0004U
-#define CONSOLE_INPUT_MODES 0x001FU
-#define CONSOLE_OUTPUT_MODES 0x0003U
+/* What one copy to or from a program moves at most, kept small for the kernel stack. */
+#define CONSOLE_CHUNK 256U
 
-static const Win32HandleEntry *console_of(DWORD handle)
+/* A console that has ended answers as a handle that names nothing (Q57CON `after`). */
+static Console *live_input(DWORD handle)
 {
-    return handle_table_find_device(process_handles(), handle);
+    Console *console = handle_table_find_console_input(process_handles(), handle);
+
+    return console != NULL && !console->ended ? console : NULL;
+}
+
+static ConsoleBuffer *live_output(DWORD handle)
+{
+    ConsoleBuffer *buffer = handle_table_find_console_output(process_handles(), handle);
+
+    return buffer != NULL && buffer->console != NULL ? buffer : NULL;
 }
 
 BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode)
 {
-    const Win32HandleEntry *entry = console_of(hConsoleHandle);
+    Console *console = live_input(hConsoleHandle);
+    ConsoleBuffer *buffer = live_output(hConsoleHandle);
     DWORD mode;
 
-    if (entry == NULL) {
+    if (console != NULL) {
+        mode = console->input.mode;
+    } else if (buffer != NULL) {
+        mode = buffer->screen.mode;
+    } else {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
-    mode = process_console_mode(entry->type == Win32HandleCharInput);
     if (!process_copy_out(lpMode, &mode, sizeof(mode))) {
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
@@ -54,60 +68,135 @@ BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode)
  */
 BOOL WINAPI k32_SetConsoleMode(DWORD hConsoleHandle, DWORD dwMode)
 {
-    const Win32HandleEntry *entry = console_of(hConsoleHandle);
+    Console *console = live_input(hConsoleHandle);
+    ConsoleBuffer *buffer = live_output(hConsoleHandle);
 
-    if (entry == NULL) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
-        return FALSE;
-    }
-    if (entry->type == Win32HandleCharInput) {
+    if (console != NULL) {
         if ((dwMode & ~CONSOLE_INPUT_MODES) != 0 ||
-            ((dwMode & ENABLE_ECHO_INPUT) != 0 && (dwMode & ENABLE_LINE_INPUT) == 0)) {
+            ((dwMode & CONSOLE_INPUT_ECHO) != 0 && (dwMode & CONSOLE_INPUT_LINE_MODE) == 0)) {
             thread_set_last_error(ERROR_INVALID_PARAMETER);
             return FALSE;
         }
-        process_set_console_mode(true, dwMode);
+        console->input.mode = dwMode;
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return TRUE;
     }
-    if ((dwMode & ~CONSOLE_OUTPUT_MODES) != 0) {
+    if (buffer == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if ((dwMode & ~CONSOLE_SCREEN_MODES) != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
-    process_set_console_mode(false, dwMode);
+    buffer->screen.mode = dwMode;
 
     return TRUE;
+}
+
+bool k32_console_write(ConsoleBuffer *buffer, const void *lpBuffer, DWORD count, DWORD *written_out)
+{
+    const uint8_t *from = lpBuffer;
+    uint8_t chunk[CONSOLE_CHUNK];
+    DWORD written = 0;
+
+    if (buffer->console == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return false;
+    }
+    while (written < count) {
+        DWORD part = count - written < CONSOLE_CHUNK ? count - written : CONSOLE_CHUNK;
+
+        if (!process_copy_in(chunk, from + written, part)) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return false;
+        }
+        console_screen_write(&buffer->screen, chunk, part);
+        written += part;
+    }
+    *written_out = written;
+
+    return true;
+}
+
+/*
+ * A line is cooked from the records as far as they go, and read once it is
+ * whole; without line input, what characters the records hold are read. A
+ * read that finds nothing yet answers with nothing (PROVISIONAL: Windows 95
+ * waits).
+ */
+bool k32_console_read(Console *console, void *lpBuffer, DWORD size, DWORD *read_out, bool file)
+{
+    ConsoleInput *input = &console->input;
+    uint8_t chunk[CONSOLE_CHUNK];
+    uint32_t wanted = size < CONSOLE_CHUNK ? size : CONSOLE_CHUNK;
+    uint32_t got = 0;
+
+    if (console->ended) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return false;
+    }
+    if ((input->mode & CONSOLE_INPUT_LINE_MODE) != 0) {
+        ConsoleScreen *echo = (input->mode & CONSOLE_INPUT_ECHO) != 0 && console->active != NULL
+                                  ? &console->active->screen
+                                  : NULL;
+
+        if (console_input_cook(input, echo)) {
+            got = console_input_take_line(input, chunk, wanted, file);
+        }
+    } else {
+        got = console_input_take_chars(input, chunk, wanted);
+    }
+    if (!process_copy_out(lpBuffer, chunk, got)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return false;
+    }
+    *read_out = got;
+
+    return true;
 }
 
 BOOL WINAPI k32_WriteConsoleA(DWORD hConsoleOutput, const void *lpBuffer,
                               DWORD nNumberOfCharsToWrite, DWORD *lpNumberOfCharsWritten,
                               void *lpReserved)
 {
+    ConsoleBuffer *buffer = live_output(hConsoleOutput);
+    DWORD written = 0;
+
     (void) lpReserved;
 
-    return k32_WriteFile(hConsoleOutput, lpBuffer, nNumberOfCharsToWrite, lpNumberOfCharsWritten,
-                         NULL);
+    if (buffer == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if (!k32_console_write(buffer, lpBuffer, nNumberOfCharsToWrite, &written)) {
+        return FALSE;
+    }
+    if (lpNumberOfCharsWritten != NULL &&
+        !process_copy_out(lpNumberOfCharsWritten, &written, sizeof(written))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
 BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,
                              DWORD *lpNumberOfCharsRead, void *lpReserved)
 {
+    Console *console = live_input(hConsoleInput);
+    DWORD read = 0;
+
     (void) lpReserved;
 
-    return k32_ReadFile(hConsoleInput, lpBuffer, nNumberOfCharsToRead, lpNumberOfCharsRead, NULL);
-}
-
-/* No key reaches a console here, so its input never holds a record. */
-static BOOL no_records(DWORD hConsoleInput, DWORD *lpCount)
-{
-    const Win32HandleEntry *entry = console_of(hConsoleInput);
-    DWORD none = 0;
-
-    if (entry == NULL || entry->type != Win32HandleCharInput) {
+    if (console == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
-    if (!process_copy_out(lpCount, &none, sizeof(none))) {
+    if (!k32_console_read(console, lpBuffer, nNumberOfCharsToRead, &read, false)) {
+        return FALSE;
+    }
+    if (!process_copy_out(lpNumberOfCharsRead, &read, sizeof(read))) {
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
@@ -117,29 +206,70 @@ static BOOL no_records(DWORD hConsoleInput, DWORD *lpCount)
 
 BOOL WINAPI k32_GetNumberOfConsoleInputEvents(DWORD hConsoleInput, DWORD *lpNumberOfEvents)
 {
-    return no_records(hConsoleInput, lpNumberOfEvents);
+    Console *console = live_input(hConsoleInput);
+    DWORD count;
+
+    if (console == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    count = console_input_count(&console->input);
+    if (!process_copy_out(lpNumberOfEvents, &count, sizeof(count))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * The oldest records, taken only once the program has them, so a buffer it
+ * cannot write loses none.
+ */
+static BOOL copy_records(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
+                         DWORD *lpNumberOfEventsRead, bool take)
+{
+    Console *console = live_input(hConsoleInput);
+    uint8_t *to = lpBuffer;
+    DWORD copied = 0;
+
+    if (console == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    DWORD count = console_input_count(&console->input);
+    DWORD wanted = nLength < count ? nLength : count;
+
+    for (; copied < wanted; copied++) {
+        if (!process_copy_out(to + copied * sizeof(ConsoleRecord),
+                              console_input_at(&console->input, copied), sizeof(ConsoleRecord))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return FALSE;
+        }
+    }
+    if (!process_copy_out(lpNumberOfEventsRead, &copied, sizeof(copied))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    if (take) {
+        console_input_drop(&console->input, copied);
+    }
+
+    return TRUE;
 }
 
 BOOL WINAPI k32_PeekConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
                                   DWORD *lpNumberOfEventsRead)
 {
-    (void) lpBuffer;
-    (void) nLength;
-
-    return no_records(hConsoleInput, lpNumberOfEventsRead);
+    return copy_records(hConsoleInput, lpBuffer, nLength, lpNumberOfEventsRead, false);
 }
 
-/*
- * Windows 95 would wait for a record; none can come here, so the call
- * answers at once with none read rather than never (PROVISIONAL).
- */
+/* Windows 95 waits for a record; none waiting is answered at once (PROVISIONAL). */
 BOOL WINAPI k32_ReadConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
                                   DWORD *lpNumberOfEventsRead)
 {
-    (void) lpBuffer;
-    (void) nLength;
-
-    return no_records(hConsoleInput, lpNumberOfEventsRead);
+    return copy_records(hConsoleInput, lpBuffer, nLength, lpNumberOfEventsRead, true);
 }
 
 /*

@@ -8,6 +8,7 @@
 
 #include "app_load.h"
 #include "boot_info.h"
+#include "console.h"
 #include "execution_context.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -164,6 +165,35 @@ pe_error_t process_load_executable(Win32Process *process, const BootObject *prog
     return error;
 }
 
+/*
+ * A console program gets a console as it starts: its parent's when the
+ * parent has one, which the two then share (Q54PROC's children wrote where
+ * TSTRUN's did), or else one of its own, titled after it (ADR-170). The
+ * console is hidden: what a program writes still goes where its standard
+ * handles point, as TSTRUN's redirections took it on Windows 95.
+ */
+static bool give_console(Win32Process *process, const Win32Process *parent)
+{
+    if (process_loaded_image_of(process)->headers.subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI) {
+        return true;
+    }
+
+    Console *console = parent != NULL ? process_console_of(parent) : NULL;
+
+    if (console == NULL) {
+        char title[CONSOLE_TITLE_SIZE];
+
+        console_title_of_program(process_env_module_path(process_env_of(process)), title);
+        console = console_create(process_id(process), title);
+    }
+    if (console == NULL) {
+        return false;
+    }
+    process_join_console(process, console);
+
+    return true;
+}
+
 process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAllocator *allocator,
                                     const BootObject *program, const BootObject *input,
                                     Win32Process **process_out, pe_error_t *load_error_out)
@@ -194,7 +224,8 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
      * Windows 95 places the heap after the image and its static DLLs and
      * before the stack (Q17HEAP): D13RELO's moved DLL keeps its address.
      */
-    if (!process_heap_create(process) || process_create_primary_thread(process) != ThreadOk) {
+    if (!give_console(process, NULL) || !process_heap_create(process) ||
+        process_create_primary_thread(process) != ThreadOk) {
         process_reap(process);
         return ProcessSpawnNoMemory;
     }
@@ -243,8 +274,8 @@ static void give_std_handles(ProcessHandles *handles, const STARTUPINFOA *startu
  * the one way out.
  */
 static process_spawn_error_t build_child(const ProcessChildRequest *request,
-                                         PhysAllocator *allocator, Win32Process **child_out,
-                                         pe_error_t *load_error_out)
+                                         const Win32Process *parent, PhysAllocator *allocator,
+                                         Win32Process **child_out, pe_error_t *load_error_out)
 {
     Win32Process *child;
     process_spawn_error_t error =
@@ -267,7 +298,8 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
         return ProcessSpawnLoadFailed;
     }
 
-    if (!process_heap_create(child) || process_create_child_thread(child) != ThreadOk) {
+    if (!give_console(child, parent) || !process_heap_create(child) ||
+        process_create_child_thread(child) != ThreadOk) {
         process_reap(child);
         return ProcessSpawnNoMemory;
     }
@@ -294,7 +326,7 @@ process_spawn_error_t process_spawn_child(const ProcessChildRequest *request,
     }
 
     process_spawn_error_t error =
-        build_child(request, process_address_space()->allocator, child_out, load_error_out);
+        build_child(request, caller, process_address_space()->allocator, child_out, load_error_out);
 
     execution_context_load_space(caller);
     if (execution_context_loaded() != caller) {

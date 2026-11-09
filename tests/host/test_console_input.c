@@ -94,6 +94,12 @@ static void replay_records(void)
         console_trace_expect("rec", prefix, made);
     }
     host_expect("the peek took nothing", peeked[0].vk == records[0].vk);
+    send('Z', 0x2C, true, false, 'z');
+    send('Y', 0x15, true, false, 'y');
+    host_expect("at: the oldest first", console_input_at(&input, 1)->vk == 'Y');
+    console_input_drop(&input, 1);
+    host_expect("drop: the oldest goes", console_input_at(&input, 0)->vk == 'Y');
+    console_input_drop(&input, 5);
     snprintf(made, sizeof(made), "Q57CON|left|n=%u|flush=1",
              (unsigned) console_input_count(&input));
     console_trace_expect("left", "Q57CON|left|", made);

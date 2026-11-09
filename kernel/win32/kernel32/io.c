@@ -13,8 +13,10 @@
 #include "kernel32.h"
 
 #include "char_device.h"
+#include "console.h"
 #include "handle_table.h"
 #include "handles.h"
+#include "libk.h"
 #include "process.h"
 #include "thread.h"
 
@@ -105,6 +107,8 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
     switch (entry->type) {
     case Win32HandleCharInput:
     case Win32HandleCharOutput:
+    case Win32HandleConsoleInput:
+    case Win32HandleConsoleOutput:
         return FILE_TYPE_CHAR;
 
     default:
@@ -193,12 +197,27 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
 static bool write_device(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                          uint32_t *written_out)
 {
-    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
+    const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return false;
+    }
+
+    /* A console's input is the wrong way, as stdin is (PROVISIONAL). */
+    if (entry->type == Win32HandleConsoleInput) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+
+        return false;
+    }
+    if (entry->type == Win32HandleConsoleOutput) {
+        DWORD written = 0;
+        bool ok = k32_console_write(entry->object, lpBuffer, nNumberOfBytesToWrite, &written);
+
+        *written_out = written;
+
+        return ok;
     }
 
     CharDevice *device = (CharDevice *) entry->object;
@@ -298,12 +317,27 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
 
 static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead, uint32_t *read_out)
 {
-    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
+    const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return false;
+    }
+
+    /* A screen buffer is the wrong way, as stdout is (PROVISIONAL). */
+    if (entry->type == Win32HandleConsoleOutput) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+
+        return false;
+    }
+    if (entry->type == Win32HandleConsoleInput) {
+        DWORD read = 0;
+        bool ok = k32_console_read(entry->object, lpBuffer, nNumberOfBytesToRead, &read, true);
+
+        *read_out = read;
+
+        return ok;
     }
 
     CharDevice *device = (CharDevice *) entry->object;
@@ -347,12 +381,17 @@ static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
 
 BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
 {
-    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
+    const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
         return FALSE;
+    }
+
+    /* A console holds nothing back (PROVISIONAL). */
+    if (entry->type == Win32HandleConsoleInput || entry->type == Win32HandleConsoleOutput) {
+        return TRUE;
     }
 
     /* stdin has nothing written to it to flush, and says so as it does to a
@@ -373,7 +412,7 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
     (void) lpDistanceToMoveHigh;
     (void) dwMoveMethod;
 
-    const Win32HandleEntry *entry = handle_table_find_device(process_handles(), hFile);
+    const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -409,16 +448,83 @@ static bool path_readable(const char *path)
     return path != NULL && process_copy_in(&first, path, 1);
 }
 
+/*
+ * CONIN$ and CONOUT$ open the caller's console: its input, and the screen
+ * buffer active as it is opened, with the last error kept (Q57CON `open`).
+ * A process with no console gets an invalid handle (PROVISIONAL), and the
+ * disposition plays no part (PROVISIONAL).
+ */
+static bool console_name(const char *lpFileName, bool *input_out)
+{
+    char name[sizeof("CONOUT$")];
+    size_t length = 0;
+
+    while (length < sizeof(name)) {
+        if (!process_copy_in(&name[length], lpFileName + length, 1)) {
+            return false;
+        }
+        if (name[length] == '\0') {
+            break;
+        }
+        length++;
+    }
+    if (length == sizeof(name)) {
+        return false;
+    }
+    if (libk_strcasecmp(name, "CONIN$") == 0) {
+        *input_out = true;
+        return true;
+    }
+    *input_out = false;
+
+    return libk_strcasecmp(name, "CONOUT$") == 0;
+}
+
+static DWORD open_console(bool input, void *lpSecurityAttributes)
+{
+    Console *console = process_console();
+    uint32_t handle;
+
+    if (console == NULL || console->ended) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return INVALID_HANDLE_VALUE;
+    }
+    if (input) {
+        handle = handle_table_add(process_handles(), Win32HandleConsoleInput, console);
+    } else {
+        handle = handle_table_add(process_handles(), Win32HandleConsoleOutput, console->active);
+    }
+    if (handle == WIN32_HANDLE_NONE) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+        return INVALID_HANDLE_VALUE;
+    }
+    if (input) {
+        console_hold(console);
+    } else {
+        console_buffer_hold(console->active);
+    }
+    handle_table_set_inheritable(process_handles(), handle,
+                                 k32_inherit_requested(lpSecurityAttributes));
+
+    return handle;
+}
+
 DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
                              void *lpSecurityAttributes, DWORD dwCreationDisposition,
                              DWORD dwFlagsAndAttributes, DWORD hTemplateFile)
 {
+    bool input = false;
+
     (void) dwDesiredAccess;
     (void) dwShareMode;
-    (void) lpSecurityAttributes;
     (void) dwFlagsAndAttributes;
     (void) hTemplateFile;
 
+    if (path_readable(lpFileName) && console_name(lpFileName, &input)) {
+        return open_console(input, lpSecurityAttributes);
+    }
     if (!path_readable(lpFileName)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
     } else if (dwCreationDisposition == CREATE_NEW || dwCreationDisposition == CREATE_ALWAYS ||
@@ -524,7 +630,7 @@ DWORD WINAPI k32__lclose(DWORD hFile)
  */
 static BOOL not_for_devices(DWORD hFile)
 {
-    thread_set_last_error(handle_table_find_device(process_handles(), hFile) != NULL
+    thread_set_last_error(handle_table_find_char(process_handles(), hFile) != NULL
                               ? ERROR_INVALID_FUNCTION
                               : ERROR_INVALID_HANDLE);
 
