@@ -3112,6 +3112,15 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
     if (window == NULL) {
         return;
     }
+    /*
+     * Another process's window, which another placed and sized, cannot be
+     * called into from here: what it owes stays owed for its own BeginPaint,
+     * and its thread is told to look (ADR-077, ADR-172).
+     */
+    if (window->owner_tid != call->context.tid) {
+        later = true;
+        user32_queue_changed(window->owner_tid);
+    }
     if (later) {
         /* A placement owes a frame by region, however much of the client it invalidated. */
         if (region == 1) {

@@ -11,7 +11,8 @@
  * window titled FOREIGN OWNER and keeps what it hears until it is closed:
  * whether it was activated again after losing the foreground, given the
  * focus again while the mover's window was there, and moved. Started with
- * "mover", it shows a window of its
+ * "mover" (and "front", to bring it forward before moving it, or "stay",
+ * to size it as well, leave it behind and wait), it shows a window of its
  * own, finds the owner's by its title, moves it and brings it to the
  * front, as Q57CON does to its console's window, and reads back where it
  * went and which window is in front. Each reports in its exit status
@@ -102,6 +103,9 @@ __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 #define MOVED_Y 40
 #define OWNER_WIDTH 200
 #define OWNER_HEIGHT 120
+/* What "stay" makes of it as well: a size of its own. */
+#define SIZED_WIDTH 240
+#define SIZED_HEIGHT 150
 
 static int lost_foreground;
 static int activated_again;
@@ -143,6 +147,17 @@ static long __stdcall owner_procedure(void *hwnd, unsigned int message, unsigned
     return DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
+static long __stdcall mover_procedure(void *hwnd, unsigned int message, unsigned int wParam,
+                                      long lParam)
+{
+    if (message == WM_DESTROY) {
+        PostQuitMessage(0);
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wParam, lParam);
+}
+
 static void *show(const char *class_name, const char *title, int x, int y, int width, int height)
 {
     WNDCLASSA window_class;
@@ -151,7 +166,7 @@ static void *show(const char *class_name, const char *title, int x, int y, int w
 
     window_class.style = 0;
     window_class.lpfnWndProc =
-        class_name[0] == 'O' ? (void *) owner_procedure : (void *) DefWindowProcA;
+        class_name[0] == 'O' ? (void *) owner_procedure : (void *) mover_procedure;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
     window_class.hInstance = instance;
@@ -196,8 +211,12 @@ static void owner(void)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
+static int has_word(const char *word);
+
 static void mover(void)
 {
+    int front_first = has_word("front");
+    int stay = has_word("stay");
     unsigned long checks = 0;
     unsigned long pid = 0;
     RECT rect = {0, 0, 0, 0};
@@ -208,12 +227,39 @@ static void mover(void)
         pid != GetCurrentProcessId() && GetForegroundWindow() == own) {
         checks |= APP_FOREIGN_MOVER_FOUND;
     }
-    if (target != 0 && SetWindowPos(target, 0, MOVED_X, MOVED_Y, 0, 0, SWP_NOZORDER | SWP_NOSIZE) &&
+    /*
+     * Started with "front" as well, it brings the owner forward before it
+     * moves it, so that only the move itself can leave the frame owed.
+     */
+    if (front_first && target != 0 && SetForegroundWindow(target) &&
+        GetForegroundWindow() == target) {
+        checks |= APP_FOREIGN_MOVER_FOREGROUND;
+    }
+    if (stay && target != 0 &&
+        SetWindowPos(target, 0, MOVED_X, MOVED_Y, SIZED_WIDTH, SIZED_HEIGHT, SWP_NOZORDER) &&
         GetWindowRect(target, &rect) && rect.left == MOVED_X && rect.top == MOVED_Y &&
-        rect.right == MOVED_X + OWNER_WIDTH && rect.bottom == MOVED_Y + OWNER_HEIGHT) {
+        rect.right == MOVED_X + SIZED_WIDTH && rect.bottom == MOVED_Y + SIZED_HEIGHT) {
+        checks |= APP_FOREIGN_MOVER_PLACED;
+    } else if (!stay && target != 0 &&
+               SetWindowPos(target, 0, MOVED_X, MOVED_Y, 0, 0, SWP_NOZORDER | SWP_NOSIZE) &&
+               GetWindowRect(target, &rect) && rect.left == MOVED_X && rect.top == MOVED_Y &&
+               rect.right == MOVED_X + OWNER_WIDTH && rect.bottom == MOVED_Y + OWNER_HEIGHT) {
         checks |= APP_FOREIGN_MOVER_PLACED;
     }
-    if (target != 0 && SetForegroundWindow(target) && GetForegroundWindow() == target) {
+    /*
+     * Started with "stay", it moves and sizes the owner, leaves it behind its
+     * own window, and waits until it is closed.
+     */
+    if (stay) {
+        MSG message;
+
+        while (GetMessageA(&message, 0, 0, 0)) {
+            DispatchMessageA(&message);
+        }
+        ExitProcess(APP_CHECKS_STATUS(checks));
+    }
+    if (!front_first && target != 0 && SetForegroundWindow(target) &&
+        GetForegroundWindow() == target) {
         checks |= APP_FOREIGN_MOVER_FOREGROUND;
     }
     /* The owner hears of it while this window is still there. */

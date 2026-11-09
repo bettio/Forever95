@@ -25,6 +25,7 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "22fd0ca951f340a275eef59482c6f52e94cca
 # cursor, since nothing moved the pointer.
 set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b0194d736679202b2ce2")
 set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
+set(FOREVER95_SCENE_FOREIGN_MOVED_SHA256 "c17456c36123d991404adbbc7f138322a3de75cae1d0ed7b6a01c3c32499c087")
 set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "f00413016bf808ec4db63563ca00973f7dee8bb9b41aae14cbb608a0940ec2fc")
 set(FOREVER95_SCENE_CONSOLE_TYPED_SHA256 "031631cdc9eb39d6ba41ccb0fa9ed345c341008318665206d50245e88a8e9f0f")
 set(FOREVER95_SCENE_CONSOLE_MENU_SHA256 "2b22bcdd1209515953ec877e8c76d0edd827321e901c5e0da0e2ae43c1d54f69")
@@ -9969,6 +9970,63 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "GUI_FRAME_HASH: scene=foreign_window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_FOREIGN_WINDOW_SHA256}"
             ${foreign_window_expect}
+        REJECT ${foreign_window_reject})
+
+    # The same with the owner brought forward first and moved after: only the
+    # move's own repair can draw its frame at its new place, which its own
+    # thread does from its BeginPaint.
+    forever95_add_qemu_test(
+        NAME gui.foreign_window_front
+        SUITE gui.foreign_window
+        DIRECT
+        APP "${gui_foreign_fixture}"
+        ARGS "owner"
+        NEXT_APP "${gui_foreign_fixture}"
+        NEXT_ARGS "mover front"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI_FRAME_HASH: scene=foreign_window fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_FOREIGN_WINDOW_SHA256}"
+            ${foreign_window_expect}
+        REJECT ${foreign_window_reject})
+
+    # The owner moved from under the mover's window and left there: the
+    # corner of its frame the mover's window covered is drawn at its new
+    # place by its own thread, from what the move left owed.
+    set(foreign_stay_expect
+        "CHECK: foreign_both_waiting PASS"
+        "CHECK: foreign_close_requested PASS"
+        "CHECK: foreign_mover_exited PASS"
+        "CHECK: foreign_mover_found PASS"
+        "CHECK: foreign_mover_placed PASS"
+        "CHECK: foreign_owner_exited PASS"
+        "CHECK: thread_frames PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+
+    forever95_add_qemu_test(
+        NAME gui.foreign_stay
+        DIRECT
+        APP "${gui_foreign_fixture}"
+        ARGS "owner"
+        NEXT_APP "${gui_foreign_fixture}"
+        NEXT_ARGS "mover stay"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI_FRAME_HASH: scene=foreign_moved fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_FOREIGN_MOVED_SHA256}"
+            ${foreign_stay_expect}
+        REJECT ${foreign_window_reject})
+
+    forever95_add_qemu_test(
+        NAME gui.foreign_stay_screendump
+        APP "${gui_foreign_fixture}"
+        ARGS "owner"
+        NEXT_APP "${gui_foreign_fixture}"
+        NEXT_ARGS "mover stay"
+        SCREENDUMP "${FOREVER95_SCENE_FOREIGN_MOVED_SHA256}"
+        LABELS "gui;gfx;process"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${foreign_stay_expect}
         REJECT ${foreign_window_reject})
 
     # The same on the screen GRUB set up, where QEMU's own screenshot has to agree.

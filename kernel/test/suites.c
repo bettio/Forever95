@@ -254,6 +254,8 @@
 #define GUI_MVP2_SUITE "gui.mvp2"
 #define GUI_FOREIGN_WINDOW_SUITE "gui.foreign_window"
 #define GUI_FOREIGN_WINDOW_SCREENDUMP_SUITE "gui.foreign_window_screendump"
+#define GUI_FOREIGN_STAY_SUITE "gui.foreign_stay"
+#define GUI_FOREIGN_STAY_SCREENDUMP_SUITE "gui.foreign_stay_screendump"
 #define GUI_MVP2_SCREENDUMP_SUITE "gui.mvp2_screendump"
 #define GUI_MVP2_FAULT_SUITE "gui.mvp2_fault"
 #define GUI_MVP2_U02PAINT_SUITE "gui.mvp2_u02paint"
@@ -7281,6 +7283,60 @@ static void run_gui_foreign_checks(const SuiteContext *context, bool held)
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+/*
+ * The owner's window moved by another process while that one's window covers
+ * a corner of its frame, and not brought forward: only the move's own repair,
+ * left owed for the owner's thread, draws that corner at the window's new
+ * place (ADR-172). The frame is held while both wait, before anything closes.
+ */
+static void run_gui_foreign_stay_checks(const SuiteContext *context, bool held)
+{
+    static const StatusCheck stay_mover_checks[] = {
+        {"foreign_mover_found", APP_FOREIGN_MOVER_FOUND},
+        {"foreign_mover_placed", APP_FOREIGN_MOVER_PLACED},
+    };
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    Win32Process *owner = spawn_named(context, first_program);
+
+    if (owner == NULL) {
+        qemu_test_check("foreign_spawned", false);
+        return;
+    }
+    process_queue(owner);
+    scheduler_run();
+
+    Win32Process *mover = spawn_named(context, second_program);
+
+    if (mover == NULL) {
+        qemu_test_check("foreign_spawned", false);
+        return;
+    }
+    process_queue(mover);
+    scheduler_run();
+    qemu_test_check("foreign_both_waiting", process_outcome(owner) == ProcessStalled &&
+                                                process_outcome(mover) == ProcessStalled);
+    if (display_desktop() != NULL) {
+        gfx_suites_report_frame("foreign_moved", display_desktop());
+        if (held) {
+            gfx_suites_wait_for_capture("foreign_moved");
+        }
+    }
+
+    qemu_test_check("foreign_close_requested", user32_request_close(process_id(mover)) == 1 &&
+                                                   user32_request_close(process_id(owner)) == 1);
+    scheduler_run();
+    qemu_test_check("foreign_mover_exited", process_outcome(mover) == ProcessExited);
+    report_status_checks(stay_mover_checks,
+                         sizeof(stay_mover_checks) / sizeof(stay_mover_checks[0]),
+                         process_exit_code_of(mover));
+    qemu_test_check("foreign_owner_exited", process_outcome(owner) == ProcessExited);
+
+    Win32Process *both[] = {mover, owner};
+
+    check_reaped(context, both, 2, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 /* The boot's program on a console it shows, with its view, run until neither can go on. */
 static Win32Process *start_shown_program(const SuiteContext *context)
 {
@@ -8684,6 +8740,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_FOREIGN_WINDOW_SUITE) == 0) {
         run_gui_foreign_checks(context, false);
+    } else if (strcmp(name, GUI_FOREIGN_STAY_SUITE) == 0) {
+        run_gui_foreign_stay_checks(context, false);
+    } else if (strcmp(name, GUI_FOREIGN_STAY_SCREENDUMP_SUITE) == 0) {
+        run_gui_foreign_stay_checks(context, true);
     } else if (strcmp(name, GUI_FOREIGN_WINDOW_SCREENDUMP_SUITE) == 0) {
         run_gui_foreign_checks(context, true);
     } else if (strcmp(name, GUI_MVP2_SUITE) == 0) {

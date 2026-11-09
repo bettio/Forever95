@@ -975,9 +975,10 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
 
 /*
  * The frame and background of an uncovered window of the caller's own, now.
- * Another thread's window cannot be called into from here, as when another
- * process placed it: what it owes stays owed for its own BeginPaint, and its
- * thread is told to look (ADR-077).
+ * Another thread's window cannot be called into from here, as a child that
+ * another thread of the process made, repaired along with the window it
+ * sits on: what it owes stays owed for its own BeginPaint, and its thread is
+ * told to look (ADR-077; no test makes such a child yet).
  */
 void user32_repair_now(const GuiCall *call, uint32_t hwnd)
 {
