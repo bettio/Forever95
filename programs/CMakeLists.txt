@@ -24,22 +24,29 @@ add_custom_command(
     COMMENT "Making the console window's glyphs"
     VERBATIM)
 
-# Its icon and its toolbar's pictures, drawn as character art.
+# Its icon and its toolbar's pictures: drawn as character art, or, in a
+# local build with Windows 95's assets, WINOLDAP's own (win95-assets.sh).
 set(console_made "${CMAKE_CURRENT_BINARY_DIR}/console")
 set(console_art "${CMAKE_CURRENT_SOURCE_DIR}/console/art")
-set(console_icon "${console_made}/console.ico")
-set(console_toolbar "${console_made}/toolbar.bmp")
-add_custom_command(
-    OUTPUT "${console_icon}" "${console_toolbar}"
-    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
-            "${console_art}/console.txt" "${console_art}/console16.txt" "${console_icon}"
-    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" bmp
-            "${console_art}/toolbar.txt" "${console_toolbar}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
-            "${console_art}/console.txt" "${console_art}/console16.txt"
-            "${console_art}/toolbar.txt"
-    COMMENT "Drawing the console window's pictures"
-    VERBATIM)
+if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/console/MANIFEST")
+    set(console_icon "${FOREVER95_WIN95_ASSETS}/console/console.ico")
+    set(console_toolbar "${FOREVER95_WIN95_ASSETS}/console/toolbar.bmp")
+    message(STATUS "drawing the console window in WINOLDAP's pictures")
+else()
+    set(console_icon "${console_made}/console.ico")
+    set(console_toolbar "${console_made}/toolbar.bmp")
+    add_custom_command(
+        OUTPUT "${console_icon}" "${console_toolbar}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+                "${console_art}/console.txt" "${console_art}/console16.txt" "${console_icon}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" bmp
+                "${console_art}/toolbar.txt" "${console_toolbar}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+                "${console_art}/console.txt" "${console_art}/console16.txt"
+                "${console_art}/toolbar.txt"
+        COMMENT "Drawing the console window's pictures"
+        VERBATIM)
+endif()
 set(console_resources "${console_made}/console.rc")
 file(WRITE "${console_resources}"
     "1 ICON \"${console_icon}\"\n"

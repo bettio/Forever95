@@ -14,8 +14,10 @@
 # directory git ignores: what it takes is Microsoft's and never leaves this
 # machine. It receives USER.EXE, one .ico per system icon, one .cur per
 # system cursor in cursors/, and MANIFEST, the SHA-256 of each; fonts/: the
-# raster font files Windows 95 loads and their own MANIFEST; and shell32/:
-# SHELL32.DLL and REGISTRY, what the about box says, and theirs.
+# raster font files Windows 95 loads and their own MANIFEST; shell32/:
+# SHELL32.DLL and REGISTRY, what the about box says, and theirs; and console/:
+# WINOA386.MOD, the console window's toolbar pictures and icon taken from it,
+# and theirs.
 set -eu
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
@@ -90,5 +92,16 @@ MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM.DAT "$regis
 python3 -I "$root/tools/shell32_about.py" registry "$registry/SYSTEM.DAT" "$out/shell32/REGISTRY"
 (cd "$out/shell32" && sha256sum SHELL32.DLL REGISTRY) >"$out/shell32/MANIFEST"
 
+# The console window's own pictures (programs/console): WINOLDAP's toolbar
+# strip, BITMAP 5's eight 16-pixel pictures, and its icon, GROUP_ICON 1 (K01).
+mkdir -p "$out/console"
+MTOOLS_SKIP_CHECK=1 mcopy -o -n -i "$image@@32256" ::/WINDOWS/SYSTEM/WINOA386.MOD \
+    "$out/console/WINOA386.MOD"
+python3 -I "$root/tools/ne_resources.py" bitmap "$out/console/WINOA386.MOD" 5 \
+    "$out/console/toolbar.bmp"
+python3 -I "$root/tools/ne_resources.py" icons "$out/console/WINOA386.MOD" 1 \
+    "$out/console/console.ico"
+(cd "$out/console" && sha256sum WINOA386.MOD toolbar.bmp console.ico) >"$out/console/MANIFEST"
+
 echo "win95-assets: wrote $out"
-cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST"
+cat "$out/MANIFEST" "$out/fonts/MANIFEST" "$out/shell32/MANIFEST" "$out/console/MANIFEST"

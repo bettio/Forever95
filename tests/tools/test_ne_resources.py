@@ -7,10 +7,11 @@
 Builds a small NE executable around the project's own pictures: an icon as
 a 16-colour DIB with its mask, in a group beside its 16x16 picture and in
 another group alone, and the arrow cursor in a group cursor with its hot
-spot. Then extracts the groups with ne_resources.py and reads the results
-back with icon_gen.py: every pixel, and the hot spot, must come back as the
-character art says. A file that is not NE, and a group that is not there,
-must be refused.
+spot, and a 4-bit bitmap kept run-length coded beside it. Then extracts the
+groups with ne_resources.py and reads the results back with icon_gen.py:
+every pixel, and the hot spot, must come back as the character art says,
+and the bitmap's rows uncompressed. A file that is not NE, and a group that
+is not there, must be refused.
 
   test_ne_resources.py TOOLS_DIR ART_DIR
 """
@@ -113,7 +114,13 @@ def main():
     small = gen.icon_from_art(os.path.join(art, "icons", "application16.txt"), 16)
     arrow = gen.cursor_from_art(os.path.join(art, "cursors", "arrow.txt"))
     large_dib, small_dib, arrow_dib = dib_of(gen, large), dib_of(gen, small), dib_of(gen, arrow)
+    # 8 by 2 at 4 bits: a run of three 1s, one of two 2s, then three as they are, 3 4 5,
+    # and the end of the line; then 6 7 6 7 6 7 6 7 as one run; then the end of the bitmap.
+    colours = b"".join(struct.pack("<I", value) for value in range(16))
+    runs = bytes([3, 0x11, 2, 0x22, 0, 3, 0x34, 0x50, 0, 0, 8, 0x67, 0, 1])
+    rle = struct.pack("<IiiHHIIiiII", 40, 8, 2, 1, 4, 2, len(runs), 0, 0, 16, 0) + colours + runs
     image = ne_of([
+        (ne.RT_BITMAP, [(5, rle)]),
         (ne.RT_ICON, [(1, small_dib), (2, large_dib)]),
         (ne.RT_GROUP_ICON, [(5, group_of([(32, 16, 4, len(large_dib), 2)])),
                             (7, group_of([(16, 16, 4, len(small_dib), 1),
@@ -136,6 +143,13 @@ def main():
             failures.append("the group's 32x32 picture does not come back pixel for pixel")
         if not same(gen.icon_from_file(path, 16), small):
             failures.append("the group's 16x16 picture does not come back pixel for pixel")
+        bmp = ne.bitmap_file(found, 5)
+        offset = struct.unpack_from("<I", bmp, 10)[0]
+        compression = struct.unpack_from("<I", bmp, 14 + 16)[0]
+        if bmp[:2] != b"BM" or compression != 0 or bmp[14 + 40:offset] != colours:
+            failures.append("the bitmap's headers or colours do not come back")
+        if bmp[offset:] != bytes([0x11, 0x12, 0x23, 0x45, 0x67, 0x67, 0x67, 0x67]):
+            failures.append("the bitmap's rows do not come back uncompressed")
         cursor = os.path.join(scratch, "x.cur")
         with open(cursor, "wb") as out:
             out.write(ne.cursor_file(found, 9))

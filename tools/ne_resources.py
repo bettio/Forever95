@@ -8,16 +8,20 @@
   ne_resources.py icon FILE GROUP_ID OUT.ico
   ne_resources.py icons FILE GROUP_ID OUT.ico
   ne_resources.py cursor FILE GROUP_ID OUT.cur
+  ne_resources.py bitmap FILE ID OUT.bmp
 
 "icon" writes a group icon's 32x32 picture, preferring 16 colours, as an
 .ico file holding that one picture; "icons" writes every picture of the
 group. "cursor" writes a group cursor's picture as a .cur file, its hot spot
-where a .cur keeps one.
+where a .cur keeps one. "bitmap" writes a bitmap as a .bmp file, its rows
+uncompressed: an RLE4 or RLE8 one is decoded, as a resource compiler wants
+a BITMAP's file.
 """
 import struct
 import sys
 
 RT_CURSOR = 0x8001
+RT_BITMAP = 0x8002
 RT_ICON = 0x8003
 RT_GROUP_CURSOR = 0x800C
 RT_GROUP_ICON = 0x800E
@@ -122,12 +126,71 @@ def cursor_file(found, group):
     return header + entry + dib
 
 
+def unrun(data, width, height, bits):
+    """BI_RLE4 or BI_RLE8 data as plain rows, bottom row first, each padded to 4 bytes."""
+    rows = [[0] * width for _ in range(height)]
+    x = y = at = 0
+    while at + 1 < len(data) and y < height:
+        count, value = data[at], data[at + 1]
+        at += 2
+        if count > 0:
+            for index in range(count):
+                if x < width:
+                    rows[y][x] = (value >> 4 if index % 2 == 0 else value & 0x0F) if bits == 4 else value
+                x += 1
+        elif value == 0:
+            x, y = 0, y + 1
+        elif value == 1:
+            break
+        elif value == 2:
+            x, y = x + data[at], y + data[at + 1]
+            at += 2
+        else:
+            used = (value + 1) // 2 if bits == 4 else value
+            for index in range(value):
+                byte = data[at + index // 2] if bits == 4 else data[at + index]
+                if x < width:
+                    rows[y][x] = (byte >> 4 if index % 2 == 0 else byte & 0x0F) if bits == 4 else byte
+                x += 1
+            at += used + (used & 1)
+    stride = (width * bits + 31) // 32 * 4
+    out = bytearray()
+    for row in rows:
+        line = bytearray(stride)
+        for x, index in enumerate(row):
+            if bits == 4:
+                line[x // 2] |= index << (4 if x % 2 == 0 else 0)
+            else:
+                line[x] = index
+        out += line
+    return bytes(out)
+
+
+def bitmap_file(found, ident):
+    """A bitmap as a .bmp file, its rows uncompressed."""
+    dib = find(found, RT_BITMAP, ident)
+    size, width, height, planes, bits = struct.unpack_from("<IiiHH", dib, 0)
+    compression, _, xres, yres, used, important = struct.unpack_from("<IIiiII", dib, 16)
+    colours = used or (1 << bits if bits <= 8 else 0)
+    table = dib[size:size + 4 * colours]
+    data = dib[size + 4 * colours:]
+    if compression in (1, 2):
+        data = unrun(data, width, height, 8 if compression == 1 else 4)
+    elif compression != 0:
+        raise NeError(f"bitmap {ident} is compressed as {compression}, which this does not read")
+    header = struct.pack("<IiiHHIIiiII", 40, width, height, planes, bits, 0, len(data), xres, yres,
+                         used, important)
+    start = 14 + len(header) + len(table)
+    return struct.pack("<2sIHHI", b"BM", start + len(data), 0, 0, start) + header + table + data
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "list":
         for kind, ident, body in resources(open(sys.argv[2], "rb").read()):
             print(NAMES.get(kind, kind), ident, len(body))
-    elif len(sys.argv) == 5 and sys.argv[1] in ("icon", "icons", "cursor"):
-        make = {"icon": icon_file, "icons": icons_file, "cursor": cursor_file}[sys.argv[1]]
+    elif len(sys.argv) == 5 and sys.argv[1] in ("icon", "icons", "cursor", "bitmap"):
+        make = {"icon": icon_file, "icons": icons_file, "cursor": cursor_file,
+                "bitmap": bitmap_file}[sys.argv[1]]
         picture = make(resources(open(sys.argv[2], "rb").read()), int(sys.argv[3]))
         with open(sys.argv[4], "wb") as out:
             out.write(picture)

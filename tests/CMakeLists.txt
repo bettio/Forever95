@@ -10213,6 +10213,16 @@ if(FOREVER95_WIN95_FONTS)
     set_tests_properties(tools.win95_fonts PROPERTIES
         LABELS "host;local"
         PASS_REGULAR_EXPRESSION "win95_fonts: PASS")
+
+    # And the console window's pictures, where they were taken too.
+    if(EXISTS "${FOREVER95_WIN95_ASSETS}/console/MANIFEST")
+        add_test(NAME tools.win95_console
+            COMMAND sh -c "cd \"$0/console\" && sha256sum --quiet -c MANIFEST && echo win95_console: PASS"
+                    "${FOREVER95_WIN95_ASSETS}")
+        set_tests_properties(tools.win95_console PROPERTIES
+            LABELS "host;local"
+            PASS_REGULAR_EXPRESSION "win95_console: PASS")
+    endif()
 endif()
 # And what Windows 95's about box says, where it was taken.
 if(FOREVER95_WIN95_ABOUT)
