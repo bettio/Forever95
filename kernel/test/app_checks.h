@@ -556,6 +556,23 @@
 #define APP_SHOWN_HALF 0x0010
 #define APP_SHOWN_STACK_BALANCE 0x0020
 
+/* console.view, one bit per check the program shown with a window makes (T7). */
+#define APP_VIEW_WINDOW 0x0001
+#define APP_VIEW_OWNER 0x0002
+#define APP_VIEW_TITLE 0x0004
+#define APP_VIEW_RETITLED 0x0008
+#define APP_VIEW_STACK_BALANCE 0x0010
+
+/* console.window, one bit per check the windowed program with a console makes (T7). */
+#define APP_WINDOW_ALLOC 0x0001
+#define APP_WINDOW_FOUND 0x0002
+#define APP_WINDOW_OWNER 0x0004
+#define APP_WINDOW_CLASS 0x0008
+#define APP_WINDOW_PLACED 0x0010
+#define APP_WINDOW_FOREGROUND 0x0020
+#define APP_WINDOW_LINGERS 0x0040
+#define APP_WINDOW_STACK_BALANCE 0x0080
+
 /* gui.foreign_window: what the window's owner heard, and what the mover found (T7). */
 #define APP_FOREIGN_OWNER_ACTIVATED 0x0001
 #define APP_FOREIGN_OWNER_FOCUSED 0x0002

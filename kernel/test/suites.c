@@ -160,6 +160,8 @@
 #define K32_CONSOLE_CTRL_SUITE "k32.console_ctrl"
 #define CONSOLE_SHOWN_SUITE "console.shown"
 #define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
+#define CONSOLE_VIEW_SUITE "console.view"
+#define CONSOLE_WINDOW_SUITE "console.window"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -3858,6 +3860,50 @@ static void run_console_shown_checks(const SuiteContext *context, bool input_fil
                                   sizeof(console_shown_checks) / sizeof(console_shown_checks[0]));
     spawn_shown = false;
 }
+
+#ifdef CONFIG_GUI
+/*
+ * A console's view ends with the console and the program it was made for,
+ * as soon as both have gone: nothing else of the run is left to end it.
+ */
+static void check_view_ended(void)
+{
+    qemu_test_check("view_ended", process_running_count() == 0);
+}
+
+/* A console program shown with CONSOLE.EXE in the boot: its console's window. */
+static void run_console_view_checks(const SuiteContext *context)
+{
+    static const AppCheck console_view_checks[] = {
+        {"view_window", APP_VIEW_WINDOW},
+        {"view_owner", APP_VIEW_OWNER},
+        {"view_title", APP_VIEW_TITLE},
+        {"view_retitled", APP_VIEW_RETITLED},
+        {"view_stack_balance", APP_VIEW_STACK_BALANCE},
+    };
+
+    spawn_shown = true;
+    run_self_checking_application(context, console_view_checks,
+                                  sizeof(console_view_checks) / sizeof(console_view_checks[0]));
+    spawn_shown = false;
+    check_view_ended();
+}
+
+/* A windowed program that makes itself a console, as Q57CON does. */
+static void run_console_window_checks(const SuiteContext *context)
+{
+    static const AppCheck console_window_checks[] = {
+        {"window_alloc", APP_WINDOW_ALLOC},     {"window_found", APP_WINDOW_FOUND},
+        {"window_owner", APP_WINDOW_OWNER},     {"window_class", APP_WINDOW_CLASS},
+        {"window_placed", APP_WINDOW_PLACED},   {"window_foreground", APP_WINDOW_FOREGROUND},
+        {"window_lingers", APP_WINDOW_LINGERS}, {"window_stack_balance", APP_WINDOW_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_window_checks,
+                                  sizeof(console_window_checks) / sizeof(console_window_checks[0]));
+    check_view_ended();
+}
+#endif
 
 static void run_privprofile_checks(const SuiteContext *context)
 {
@@ -8367,7 +8413,11 @@ void suites_run(const char *name, const SuiteContext *context)
         run_repeat_checks(context);
     }
 #ifdef CONFIG_GUI
-    else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
+    else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
+        run_console_view_checks(context);
+    } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
+        run_console_window_checks(context);
+    } else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
         run_gui_class_probe_checks(context);
     } else if (strcmp(name, GUI_CREATE_SUITE) == 0) {
         run_gui_status_checks(context, gui_create_checks, GUI_CREATE_CHECKS_LEN);

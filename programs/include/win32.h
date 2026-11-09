@@ -24,11 +24,23 @@ typedef unsigned char BYTE;
 typedef unsigned int UINT;
 typedef long LONG;
 typedef void *HANDLE;
+typedef HANDLE HWND;
+typedef HANDLE HDC;
+typedef HANDLE HINSTANCE;
+typedef HANDLE HICON;
+typedef HANDLE HCURSOR;
+typedef HANDLE HBRUSH;
+typedef HANDLE HGDIOBJ;
+typedef HANDLE HMENU;
+typedef unsigned int WPARAM;
+typedef long LPARAM;
+typedef long LRESULT;
 
 #define WINAPI __stdcall
 #define TRUE 1
 #define FALSE 0
 #define INVALID_HANDLE_VALUE ((HANDLE) -1)
+#define MAKEINTRESOURCEA(i) ((const char *) (unsigned long) (WORD) (i))
 
 #define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
@@ -42,5 +54,96 @@ __declspec(dllimport) HANDLE WINAPI CreateFileA(const char *lpFileName, DWORD dw
                                                 DWORD dwFlagsAndAttributes, HANDLE hTemplateFile);
 __declspec(dllimport) BOOL WINAPI CloseHandle(HANDLE hObject);
 __declspec(dllimport) void WINAPI ExitProcess(UINT uExitCode);
+__declspec(dllimport) HINSTANCE WINAPI GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) int WINAPI lstrcmpA(const char *lpString1, const char *lpString2);
+__declspec(dllimport) DWORD WINAPI GetConsoleTitleA(char *lpConsoleTitle, DWORD nSize);
+
+/* USER32 and GDI32. */
+typedef struct
+{
+    LONG x;
+    LONG y;
+} POINT;
+
+typedef struct
+{
+    LONG left;
+    LONG top;
+    LONG right;
+    LONG bottom;
+} RECT;
+
+typedef struct
+{
+    HWND hwnd;
+    UINT message;
+    WPARAM wParam;
+    LPARAM lParam;
+    DWORD time;
+    POINT pt;
+} MSG;
+
+typedef struct
+{
+    HDC hdc;
+    BOOL fErase;
+    RECT rcPaint;
+    BOOL fRestore;
+    BOOL fIncUpdate;
+    BYTE rgbReserved[32];
+} PAINTSTRUCT;
+
+typedef LRESULT(WINAPI *WNDPROC)(HWND, UINT, WPARAM, LPARAM);
+
+typedef struct
+{
+    UINT style;
+    WNDPROC lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    const char *lpszMenuName;
+    const char *lpszClassName;
+} WNDCLASSA;
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define CW_USEDEFAULT ((int) 0x80000000)
+#define SW_SHOWNORMAL 1
+#define WM_DESTROY 0x0002
+#define WM_PAINT 0x000F
+#define WM_CLOSE 0x0010
+#define IDC_ARROW MAKEINTRESOURCEA(32512)
+#define COLOR_3DFACE 15
+#define BLACK_BRUSH 4
+#define EDGE_SUNKEN 0x000A
+#define BF_RECT 0x000F
+
+__declspec(dllimport) WORD WINAPI RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) HWND WINAPI CreateWindowExA(DWORD dwExStyle, const char *lpClassName,
+                                                  const char *lpWindowName, DWORD dwStyle, int x,
+                                                  int y, int nWidth, int nHeight,
+                                                  HWND hWndParent, HMENU hMenu,
+                                                  HINSTANCE hInstance, void *lpParam);
+__declspec(dllimport) BOOL WINAPI AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu,
+                                                     DWORD dwExStyle);
+__declspec(dllimport) BOOL WINAPI ShowWindow(HWND hWnd, int nCmdShow);
+__declspec(dllimport) BOOL WINAPI UpdateWindow(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI SetWindowTextA(HWND hWnd, const char *lpString);
+__declspec(dllimport) BOOL WINAPI GetMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin,
+                                              UINT wMsgFilterMax);
+__declspec(dllimport) BOOL WINAPI TranslateMessage(const MSG *lpMsg);
+__declspec(dllimport) LRESULT WINAPI DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) LRESULT WINAPI DefWindowProcA(HWND hWnd, UINT Msg, WPARAM wParam,
+                                                    LPARAM lParam);
+__declspec(dllimport) void WINAPI PostQuitMessage(int nExitCode);
+__declspec(dllimport) HCURSOR WINAPI LoadCursorA(HINSTANCE hInstance, const char *lpCursorName);
+__declspec(dllimport) HDC WINAPI BeginPaint(HWND hWnd, PAINTSTRUCT *lpPaint);
+__declspec(dllimport) BOOL WINAPI EndPaint(HWND hWnd, const PAINTSTRUCT *lpPaint);
+__declspec(dllimport) int WINAPI FillRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
+__declspec(dllimport) BOOL WINAPI DrawEdge(HDC hdc, RECT *qrc, UINT edge, UINT grfFlags);
+__declspec(dllimport) HGDIOBJ WINAPI GetStockObject(int fnObject);
 
 #endif /* _WIN32_H_ */

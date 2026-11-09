@@ -9,7 +9,7 @@
 forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
-    SOURCES console.c
-    IMPORTS kernel32.def
+    SOURCES console.c view.c
+    IMPORTS kernel32.def user32.def gdi32.def
     OUT_VARIABLE program)
 set(FOREVER95_CONSOLE_PROGRAM "${program}" PARENT_SCOPE)

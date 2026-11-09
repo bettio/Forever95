@@ -80,8 +80,9 @@ struct Win32Process
     uint32_t error_mode;
     uint32_t exception_filter;
 
-    /* The console it is attached to, if any (ADR-170). */
+    /* The console it is attached to, if any (ADR-170), and whether as its viewer (ADR-171). */
     Console *console;
+    bool console_viewer;
 
     /* SetConsoleCtrlHandler's handlers, oldest first, and whether Ctrl+C is ignored. */
     uint32_t ctrl_handlers[PROCESS_CTRL_HANDLERS];
@@ -508,6 +509,19 @@ size_t process_count(void)
     return process_pool_count(&process_pool);
 }
 
+size_t process_running_count(void)
+{
+    size_t count = 0;
+
+    for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
+        if (process_pool.slots[i].state != ProcessSlotFree && processes[i].running) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
 VmSpace *process_space(void)
 {
     Win32Process *process = process_current();
@@ -646,13 +660,57 @@ void process_inherit_ctrl_c(Win32Process *child, const Win32Process *parent)
     child->ctrl_c_ignored = parent != NULL && parent->ctrl_c_ignored;
 }
 
+void process_view_console(Win32Process *view, Console *console)
+{
+    if (view->console != NULL) {
+        panic("a view was attached to a second console");
+    }
+    console_hold(console);
+    console->view_pid = process_id(view);
+    view->console = console;
+    view->console_viewer = true;
+}
+
+/*
+ * A view the kernel started ends once its console and the console's owner
+ * have both gone, as a console's window does; it is no program's to end.
+ * The view never ends a console's program itself, so it is never the
+ * process running here.
+ */
+static void end_view(uint32_t pid)
+{
+    Win32Process *view = process_find_running(pid);
+
+    if (view == NULL) {
+        return;
+    }
+    if (view == process_current()) {
+        panic("a console's view was ended from inside its own call");
+    }
+    process_terminate(view, 0);
+}
+
 void process_leave_console(Win32Process *process)
 {
     Console *console = process->console;
 
-    if (console != NULL) {
-        process->console = NULL;
-        console_detach(console);
+    if (console == NULL) {
+        return;
+    }
+    process->console = NULL;
+    if (process->console_viewer) {
+        process->console_viewer = false;
+        if (console->view_pid == process_id(process)) {
+            console->view_pid = 0;
+        }
+        console_release(console);
+        return;
+    }
+
+    uint32_t view = console_detach(console);
+
+    if (view != 0) {
+        end_view(view);
     }
 }
 
@@ -897,6 +955,7 @@ static void end(Win32Process *process)
     process->running = false;
     set_state(process, ProcessSlotExited);
     process_leave_console(process);
+    console_owner_gone(process_id(process), end_view);
 
     Thread *waiter;
 

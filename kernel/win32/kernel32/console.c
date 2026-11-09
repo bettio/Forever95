@@ -20,6 +20,7 @@
 #include "handle_table.h"
 #include "process.h"
 #include "process_env.h"
+#include "process_spawn.h"
 #include "thread.h"
 
 /* What one copy to or from a program moves at most, kept small for the kernel stack. */
@@ -117,6 +118,9 @@ bool k32_console_write(ConsoleBuffer *buffer, const void *lpBuffer, DWORD count,
         written += part;
     }
     *written_out = written;
+    if (buffer == buffer->console->active) {
+        console_changed(buffer->console);
+    }
 
     return true;
 }
@@ -163,7 +167,13 @@ bool k32_console_read(Console *console, void *lpBuffer, DWORD size, DWORD *read_
             thread_set_last_error(ERROR_INVALID_HANDLE);
             return false;
         }
-        if (wanted == 0 || take_input(console, chunk, wanted, file, &got)) {
+        bool taken = wanted == 0 || take_input(console, chunk, wanted, file, &got);
+
+        /* What was typed was echoed as it was taken. */
+        if ((console->input.mode & CONSOLE_INPUT_ECHO) != 0) {
+            console_changed(console);
+        }
+        if (taken) {
             break;
         }
         thread_wait_for_console(console, THREAD_NO_DEADLINE);
@@ -328,14 +338,14 @@ BOOL WINAPI k32_SetConsoleCtrlHandler(DWORD HandlerRoutine, BOOL Add)
  * started with handles of its own, which it keeps (Q57CON alloc: TSTRUN's
  * stayed; PROVISIONAL past that case, NT's rule).
  */
-static void give_std_handles(Console *console)
+static bool give_std_handles(Console *console)
 {
     STARTUPINFOA startup;
     ProcessHandles *handles = process_handles();
 
     process_env_startup_info(process_env(), handles, &startup);
     if ((startup.dwFlags & STARTF_USESTDHANDLES) != 0) {
-        return;
+        return false;
     }
 
     uint32_t input = handle_table_add(handles, Win32HandleConsoleInput, console);
@@ -354,6 +364,8 @@ static void give_std_handles(Console *console)
         console_buffer_hold(console->active);
         handle_table_set_std_handle(handles, STD_ERROR_HANDLE, error);
     }
+
+    return true;
 }
 
 /*
@@ -379,7 +391,12 @@ BOOL WINAPI k32_AllocConsole(void)
         return FALSE;
     }
     process_join_console(process, console);
-    give_std_handles(console);
+    /*
+     * The console has a window; it is mirrored only when it took the
+     * standard output, as Q57CON's, which kept TSTRUN's file, was not.
+     */
+    console_show(console, give_std_handles(console));
+    process_spawn_view(console);
 
     return TRUE;
 }

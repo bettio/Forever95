@@ -341,5 +341,6 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     (void) user32_saved_bits_init(&boot->allocator);
     (void) user32_menu_track_init(&boot->allocator);
     user32_region_init(&boot->allocator);
+    user32_console_view_init();
 #endif
 }

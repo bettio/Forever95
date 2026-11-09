@@ -9524,6 +9524,100 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "RUN: waiting for input")
 
+    # T7: a console program shown with CONSOLE.EXE in the boot. Its console
+    # gets a window, drawn by another process but reported as the program's,
+    # which takes a new title before SetConsoleTitleA returns, and which ends
+    # with the program.
+    forever95_build_pe_fixture(
+        NAME app_console_view
+        SOURCE app_console_view.c
+        DEF kernel32_console_view.def
+        LIBRARIES user32_console_view.def
+        PROFILE minimal
+        OUT_VARIABLE console_view_fixture)
+
+    forever95_add_qemu_test(
+        NAME console.view
+        ALSO_CPU 486
+        APP "${console_view_fixture}"
+        CONSOLE_VIEW
+        LABELS "win32;gui;process"
+        EXPECT
+            "TEST_BEGIN: console.view"
+            "CHECK: view_window PASS"
+            "CHECK: view_owner PASS"
+            "CHECK: view_title PASS"
+            "CHECK: view_retitled PASS"
+            "CHECK: view_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: processes_released PASS"
+            "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # T7: a windowed program that makes itself a console, as Q57CON does. The
+    # console's window can be moved and brought to the front from the
+    # program, and outlives FreeConsole while the program runs.
+    forever95_build_pe_fixture(
+        NAME app_console_window
+        SOURCE app_console_window.c
+        DEF kernel32_console_window.def
+        LIBRARIES user32_console_window.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE console_window_fixture)
+
+    forever95_add_qemu_test(
+        NAME console.window
+        ALSO_CPU 486
+        APP "${console_window_fixture}"
+        CONSOLE_VIEW
+        LABELS "win32;gui;process"
+        EXPECT
+            "TEST_BEGIN: console.window"
+            "CHECK: window_alloc PASS"
+            "CHECK: window_found PASS"
+            "CHECK: window_owner PASS"
+            "CHECK: window_class PASS"
+            "CHECK: window_placed PASS"
+            "CHECK: window_foreground PASS"
+            "CHECK: window_lingers PASS"
+            "CHECK: window_stack_balance PASS"
+            "CHECK: view_ended PASS"
+            "CHECK: processes_released PASS"
+            "CHECK: objects_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # T7: the runtime kernel shows a console program's console in a window
+    # when the boot holds CONSOLE.EXE, and the run still ends with the
+    # program, the window going with it.
+    forever95_add_runtime_test(
+        NAME runtime.console_hello
+        APP "${FOREVER95_PLAIN_APP}"
+        CONSOLE_VIEW
+        LABELS "runtime;gui;historical"
+        EXPECT
+            "APP: entered"
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.
     forever95_build_pe_fixture(

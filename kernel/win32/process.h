@@ -150,6 +150,11 @@ uint32_t process_id(const Win32Process *process);
  */
 size_t process_count(void);
 
+/**
+ * @brief How many processes have not ended yet
+ */
+size_t process_running_count(void);
+
 /*
  * The accessors without a process argument are for the current process
  * (process_current), and all but process_space panic without one. The _of
@@ -241,6 +246,14 @@ struct Console *process_console_of(const Win32Process *process);
  * @brief Attach a process to a console, which it then shares
  */
 void process_join_console(Win32Process *process, struct Console *console);
+
+/**
+ * @brief Attach the view the kernel started to the console it draws
+ *
+ * A viewer reaches the console as a client does, but is not one: it keeps
+ * the console from being used again, not from ending (ADR-171).
+ */
+void process_view_console(Win32Process *view, struct Console *console);
 
 /**
  * @brief Detach a process from its console, if it has one; its last process ends it

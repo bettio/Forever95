@@ -58,14 +58,37 @@ static const char *outcome_name(process_outcome_t outcome)
     return "unknown";
 }
 
+/*
+ * With a console window in the boot, a console program shows its console
+ * there, and its output goes to it as well as to the serial line
+ * (ADR-171); without one, or without a window system, it runs as its tests
+ * run it.
+ */
+static bool console_window_in_boot(void)
+{
+#ifdef CONFIG_GUI
+    return boot_objects_find(&boot.catalog, CONSOLE_VIEW_PROGRAM_NAME) != NULL;
+#else
+    return false;
+#endif
+}
+
 static void run_application(void)
 {
     const BootObject *input = boot_objects_find(&boot.catalog, BOOT_INPUT_MODULE_NAME);
     Win32Process *process = NULL;
     pe_error_t load_error = PeOk;
 
-    process_spawn_error_t spawned = process_spawn_boot_object(
-        &boot.catalog, &boot.allocator, BOOT_APPLICATION_MODULE_NAME, input, &process, &load_error);
+    const BootObject *application = boot_objects_application(&boot.catalog);
+    process_spawn_error_t spawned = ProcessSpawnNotFound;
+
+    if (application != NULL && console_window_in_boot()) {
+        spawned = process_spawn_shown(&boot.catalog, &boot.allocator, application, input, &process,
+                                      &load_error);
+    } else if (application != NULL) {
+        spawned = process_spawn(&boot.catalog, &boot.allocator, application, input, &process,
+                                &load_error);
+    }
 
     switch (spawned) {
     case ProcessSpawnOk:

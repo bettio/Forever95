@@ -63,13 +63,31 @@ struct Console
     WaitQueue readers;
     char title[CONSOLE_TITLE_SIZE];
     /*
-     * A shown console is the one a program's output goes to, and what is
-     * written onto it is mirrored to the serial line as the standard
-     * output's device writes it, so a run headless reads the same.
+     * A shown console has a window, when the boot holds CONSOLE.EXE, drawn
+     * by the view the kernel starts for it (ADR-171). A mirrored one is a
+     * program's standard output, and what is written onto it goes to the
+     * serial line too, as the standard output's device writes it, so a run
+     * headless reads the same.
      */
     bool shown;
+    bool mirrored;
     CharDevice mirror;
+    /* The view's process, attached as its viewer, or 0. */
+    uint32_t view_pid;
+    /* Whether the process it was made for still runs: the view stays while it does. */
+    bool owner_alive;
 };
+
+/*
+ * How the kernel tells a console's view, which another layer draws: that
+ * what it shows changed, and that its title did. Neither may block or call
+ * into a program. A build without a window system has none.
+ */
+typedef struct
+{
+    void (*changed)(uint32_t view_pid);
+    void (*titled)(uint32_t view_pid, const char *title);
+} ConsoleViewHooks;
 
 /**
  * @brief Take the consoles' memory at boot
@@ -104,9 +122,41 @@ ConsoleBuffer *console_buffer_new(Console *console);
 void console_set_active(Console *console, ConsoleBuffer *buffer);
 
 /**
- * @brief Make a console the one its program's output goes to, mirrored to the serial line
+ * @brief Give a console a window, and mirror it to the serial line when it is
+ *        a program's standard output
  */
-void console_show(Console *console);
+void console_show(Console *console, bool mirrored);
+
+/**
+ * @brief Set how views are told; NULL for none
+ */
+void consoles_set_view_hooks(const ConsoleViewHooks *hooks);
+
+/**
+ * @brief Tell a console's view that what it shows changed
+ */
+void console_changed(const Console *console);
+
+/**
+ * @brief Tell a console's view that its title changed
+ */
+void console_titled(const Console *console);
+
+/**
+ * @brief The process a window of @p pid is reported to belong to
+ *
+ * A console's window belongs to its view, but Windows 95 says it is the
+ * console's own program's (Q57CON `own`): the owner's pid for a view, any
+ * other pid as it is.
+ */
+uint32_t console_reported_pid(uint32_t pid);
+
+/**
+ * @brief The process made for consoles that ended: whose views can go now
+ *
+ * @param end_view Called with each view's pid that is to end
+ */
+void console_owner_gone(uint32_t owner_pid, void (*end_view)(uint32_t view_pid));
 
 /**
  * @brief Mirror text written onto a shown console's screen buffer
@@ -120,8 +170,11 @@ void console_attach(Console *console);
 
 /**
  * @brief Count one process less; the last one leaving ends the console
+ *
+ * @return The pid of the console's view, when the console ended with its
+ *         owner gone and the view is to end too, or 0
  */
-void console_detach(Console *console);
+uint32_t console_detach(Console *console);
 
 /**
  * @brief Wake every thread waiting on the console's input, to look again

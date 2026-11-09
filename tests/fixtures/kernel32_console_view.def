@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetCurrentProcessId@0
+GetCurrentThreadId@0
+Sleep@4
+SetConsoleTitleA@4

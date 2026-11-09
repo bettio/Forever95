@@ -19,6 +19,7 @@ _Static_assert(sizeof(ConsoleBuffer) <= 2U * PHYS_FRAME_SIZE, "a screen buffer f
 /* The machine's consoles, in frames taken at boot; NULL before consoles_boot. */
 static Console *consoles;
 static ConsoleBuffer *buffers;
+static const ConsoleViewHooks *view_hooks;
 
 static bool take(PhysAllocator *allocator, uint32_t size, void **out)
 {
@@ -106,6 +107,7 @@ Console *console_create(uint32_t owner_pid, const char *title)
     memset(console, 0, sizeof(*console));
     console->in_use = true;
     console->owner_pid = owner_pid;
+    console->owner_alive = true;
     console->active = active;
     active->references = 1;
     console_input_init(&console->input);
@@ -154,7 +156,7 @@ static void end(Console *console)
     console->ended = true;
     console_wake_readers(console);
     /* What is left of a line goes out as the standard output's device lets it go at an end. */
-    if (console->shown) {
+    if (console->mirrored) {
         char_device_flush(&console->mirror);
     }
     console->active = NULL;
@@ -169,9 +171,10 @@ static void end(Console *console)
     free_if_unnamed(console);
 }
 
-void console_show(Console *console)
+void console_show(Console *console, bool mirrored)
 {
     console->shown = true;
+    console->mirrored = mirrored;
     char_device_init(&console->mirror, true);
 }
 
@@ -179,8 +182,62 @@ void console_mirror(Console *console, const uint8_t *bytes, uint32_t count)
 {
     uint32_t accepted = 0;
 
-    if (console->shown) {
+    if (console->mirrored) {
         (void) char_device_write(&console->mirror, bytes, count, &accepted);
+    }
+}
+
+void consoles_set_view_hooks(const ConsoleViewHooks *hooks)
+{
+    view_hooks = hooks;
+}
+
+void console_changed(const Console *console)
+{
+    if (view_hooks != NULL && console->view_pid != 0) {
+        view_hooks->changed(console->view_pid);
+    }
+}
+
+void console_titled(const Console *console)
+{
+    if (view_hooks != NULL && console->view_pid != 0) {
+        view_hooks->titled(console->view_pid, console->title);
+    }
+}
+
+uint32_t console_reported_pid(uint32_t pid)
+{
+    for (uint32_t i = 0; consoles != NULL && pid != 0 && i < CONSOLE_CAPACITY; i++) {
+        if (consoles[i].in_use && consoles[i].view_pid == pid) {
+            return consoles[i].owner_pid;
+        }
+    }
+
+    return pid;
+}
+
+/* A console with a view is done with it once it has ended and its owner has gone too. */
+static uint32_t view_to_end(const Console *console)
+{
+    return console->ended && !console->owner_alive ? console->view_pid : 0;
+}
+
+void console_owner_gone(uint32_t owner_pid, void (*end_view)(uint32_t view_pid))
+{
+    for (uint32_t i = 0; consoles != NULL && i < CONSOLE_CAPACITY; i++) {
+        Console *console = &consoles[i];
+
+        if (!console->in_use || console->owner_pid != owner_pid || !console->owner_alive) {
+            continue;
+        }
+        console->owner_alive = false;
+
+        uint32_t view = view_to_end(console);
+
+        if (view != 0) {
+            end_view(view);
+        }
     }
 }
 
@@ -203,15 +260,21 @@ void console_attach(Console *console)
     console->clients++;
 }
 
-void console_detach(Console *console)
+uint32_t console_detach(Console *console)
 {
     if (console->clients == 0) {
         panic("a process left a console it was not attached to");
     }
     console->clients--;
-    if (console->clients == 0) {
-        end(console);
+    if (console->clients != 0) {
+        return 0;
     }
+
+    uint32_t view = console->owner_alive ? 0 : console->view_pid;
+
+    end(console);
+
+    return view;
 }
 
 void console_hold(Console *console)

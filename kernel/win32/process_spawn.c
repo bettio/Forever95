@@ -197,9 +197,15 @@ static bool give_console(Win32Process *process, const Win32Process *parent, uint
     return true;
 }
 
-process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAllocator *allocator,
-                                    const BootObject *program, const BootObject *input,
-                                    Win32Process **process_out, pe_error_t *load_error_out)
+/*
+ * A process the controller builds from the boot. Its thread is made the
+ * current one, as the controller's own program's is; a process built to run
+ * beside that one gets a thread that just waits for the scheduler.
+ */
+static process_spawn_error_t spawn_boot(const BootObjectCatalog *catalog, PhysAllocator *allocator,
+                                        const BootObject *program, const BootObject *input,
+                                        bool beside, Win32Process **process_out,
+                                        pe_error_t *load_error_out)
 {
     Win32Process *process;
 
@@ -223,12 +229,15 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
         return ProcessSpawnLoadFailed;
     }
 
+    thread_error_t (*create_thread)(Win32Process *) =
+        beside ? process_create_child_thread : process_create_primary_thread;
+
     /*
      * Windows 95 places the heap after the image and its static DLLs and
      * before the stack (Q17HEAP): D13RELO's moved DLL keeps its address.
      */
     if (!give_console(process, NULL, 0) || !process_heap_create(process) ||
-        process_create_primary_thread(process) != ThreadOk) {
+        create_thread(process) != ThreadOk) {
         process_reap(process);
         return ProcessSpawnNoMemory;
     }
@@ -236,6 +245,13 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
     *process_out = process;
 
     return ProcessSpawnOk;
+}
+
+process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAllocator *allocator,
+                                    const BootObject *program, const BootObject *input,
+                                    Win32Process **process_out, pe_error_t *load_error_out)
+{
+    return spawn_boot(catalog, allocator, program, input, false, process_out, load_error_out);
 }
 
 /* A new handle of one of the console's kinds in the slot @p selector names, if it fits. */
@@ -254,6 +270,64 @@ static void give_console_handle(ProcessHandles *handles, uint32_t selector, Cons
         console_buffer_hold(console->active);
     }
     handle_table_set_std_handle(handles, selector, handle);
+}
+
+/*
+ * The controller starts the view after the program, so that the program is
+ * the one the run is about: it keeps its pid, its thread stays the current
+ * one, and its space is loaded again. A view that cannot start leaves the
+ * console without a window, and nothing else changes.
+ */
+static void start_view_boot(const BootObjectCatalog *catalog, PhysAllocator *allocator,
+                            Win32Process *process, Console *console)
+{
+    const BootObject *program = boot_objects_find(catalog, CONSOLE_VIEW_PROGRAM_NAME);
+    Win32Process *view;
+    pe_error_t load_error = PeOk;
+
+    if (program == NULL) {
+        return;
+    }
+
+    process_spawn_error_t error =
+        spawn_boot(catalog, allocator, program, NULL, true, &view, &load_error);
+
+    if (error == ProcessSpawnLoadFailed) {
+        process_reap(view);
+    }
+    if (error == ProcessSpawnOk) {
+        process_view_console(view, console);
+        process_set_program_made(view);
+        process_queue(view);
+    }
+    execution_context_load_space(process);
+}
+
+void process_spawn_view(Console *console)
+{
+    const BootObject *program = process_spawn_find_program(CONSOLE_VIEW_PROGRAM_NAME);
+    static STARTUPINFOA startup;
+    char command_line[] = CONSOLE_VIEW_PROGRAM_NAME;
+    Win32Process *view;
+    pe_error_t load_error = PeOk;
+
+    if (program == NULL) {
+        return;
+    }
+    memset(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+
+    /* It takes nothing of the program's: no handles, environment or error mode. */
+    ProcessChildRequest request;
+
+    memset(&request, 0, sizeof(request));
+    request.program = program;
+    request.command_line = command_line;
+    request.startup = &startup;
+
+    if (process_spawn_child(&request, &view, &load_error) == ProcessSpawnOk) {
+        process_view_console(view, console);
+    }
 }
 
 process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
@@ -276,12 +350,13 @@ process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
 
     ProcessHandles *handles = process_handles_of(*process_out);
 
-    console_show(console);
+    console_show(console, true);
     if (input == NULL) {
         give_console_handle(handles, STD_INPUT_HANDLE, console, true);
     }
     give_console_handle(handles, STD_OUTPUT_HANDLE, console, false);
     give_console_handle(handles, STD_ERROR_HANDLE, console, false);
+    start_view_boot(catalog, allocator, *process_out, console);
 
     return ProcessSpawnOk;
 }

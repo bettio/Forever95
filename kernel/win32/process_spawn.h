@@ -95,6 +95,17 @@ process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
                                           const BootObject *input, Win32Process **process_out,
                                           pe_error_t *load_error_out);
 
+/* The console window the boot carries, which every shown console gets one of (ADR-171). */
+#define CONSOLE_VIEW_PROGRAM_NAME "CONSOLE.EXE"
+
+/**
+ * @brief Start the view of a console a program just made, from inside its call
+ *
+ * The boot's CONSOLE.EXE, attached to the console as its viewer; without
+ * one, the console has no window (ADR-171).
+ */
+void process_spawn_view(struct Console *console);
+
 /* What a program asks for when it starts another (CreateProcessA, WinExec). */
 typedef struct
 {

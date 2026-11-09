@@ -13,22 +13,89 @@
  * each console it shows, attached to that console as its viewer, and it
  * reads the console through the console calls any program makes. Started
  * any other way, it serves no console, and ends at once with exit code 1.
+ *
+ * The kernel ends it once the console and the program it was made for have
+ * both gone; until then the window stays, as Windows 95's did after
+ * FreeConsole (Q57CON `after`).
  */
 
-#include "win32.h"
+#include "view.h"
 
 #define EXIT_NO_CONSOLE 1U
+#define EXIT_NO_WINDOW 2U
+
+/* A console title's longest, with its terminator. */
+#define TITLE_SIZE 256
 
 void WinMainCRTStartup(void);
+
+/* GetConsoleTitleA leaves no room for a terminator, so one is kept back. */
+static void read_title(char *title)
+{
+    DWORD length = GetConsoleTitleA(title, TITLE_SIZE - 1);
+
+    title[length < TITLE_SIZE ? length : 0] = '\0';
+}
+
+static HWND make_window(HINSTANCE instance)
+{
+    static char title[TITLE_SIZE];
+    static char now[TITLE_SIZE];
+    WNDCLASSA class_info = {0};
+    RECT frame = {0, 0, VIEW_CLIENT_WIDTH, VIEW_CLIENT_HEIGHT};
+
+    class_info.lpfnWndProc = view_procedure;
+    class_info.hInstance = instance;
+    class_info.hCursor = LoadCursorA(0, IDC_ARROW);
+    class_info.hbrBackground = (HBRUSH) (COLOR_3DFACE + 1);
+    class_info.lpszClassName = VIEW_CLASS;
+    if (RegisterClassA(&class_info) == 0) {
+        return 0;
+    }
+
+    /* Placed where the window system puts a new window (PROVISIONAL: B2). */
+    AdjustWindowRectEx(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0);
+    read_title(title);
+
+    HWND window = CreateWindowExA(0, VIEW_CLASS, title, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
+                                  CW_USEDEFAULT, frame.right - frame.left,
+                                  frame.bottom - frame.top, 0, 0, instance, 0);
+
+    /*
+     * The kernel tells the window of every title set from now on; one set
+     * while it was being made was told to nobody.
+     */
+    read_title(now);
+    if (window != 0 && lstrcmpA(now, title) != 0) {
+        SetWindowTextA(window, now);
+    }
+
+    return window;
+}
 
 void WinMainCRTStartup(void)
 {
     HANDLE input = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    MSG message;
 
     if (input == INVALID_HANDLE_VALUE) {
         ExitProcess(EXIT_NO_CONSOLE);
     }
     CloseHandle(input);
-    ExitProcess(0);
+
+    HWND window = make_window(GetModuleHandleA(0));
+
+    if (window == 0) {
+        ExitProcess(EXIT_NO_WINDOW);
+    }
+    ShowWindow(window, SW_SHOWNORMAL);
+    UpdateWindow(window);
+
+    while (GetMessageA(&message, 0, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageA(&message);
+    }
+
+    ExitProcess((UINT) message.wParam);
 }

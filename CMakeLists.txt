@@ -391,6 +391,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/region.c
         kernel/win32/user32/update.c
         kernel/win32/user32/clipboard.c
+        kernel/win32/user32/console_view.c
         kernel/win32/user32/controls.c
         kernel/win32/user32/cursor.c
         kernel/win32/user32/draw.c

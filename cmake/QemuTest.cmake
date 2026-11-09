@@ -154,11 +154,16 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
+    endif()
+    # CONSOLE_VIEW puts our console window program in the boot, beside the
+    # program, for a console the kernel shows to get its window (ADR-171).
+    if(TEST_CONSOLE_VIEW)
+        list(APPEND TEST_LIBRARIES "${FOREVER95_CONSOLE_PROGRAM}")
     endif()
     if(NOT TEST_SUITE)
         set(TEST_SUITE "${TEST_NAME}")
@@ -358,7 +363,11 @@ endfunction()
 # and use: the runtime kernel and one program, which waits for them, with the
 # DLLs LIBRARIES names, each a module named after its file.
 function(forever95_add_hand_image)
-    cmake_parse_arguments(HAND "" "NAME;APP;ARGS" "LIBRARIES" ${ARGN})
+    cmake_parse_arguments(HAND "CONSOLE_VIEW" "NAME;APP;ARGS" "LIBRARIES" ${ARGN})
+
+    if(HAND_CONSOLE_VIEW)
+        list(APPEND HAND_LIBRARIES "${FOREVER95_CONSOLE_PROGRAM}")
+    endif()
 
     if(NOT FOREVER95_CAN_BUILD_ISO)
         return()

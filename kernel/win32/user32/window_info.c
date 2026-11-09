@@ -17,6 +17,7 @@
 #include "abi.h"
 #include "atoms.h"
 #include "codepage.h"
+#include "console.h"
 #include "gui_region.h"
 #include "libk.h"
 #include "process.h"
@@ -338,9 +339,13 @@ DWORD WINAPI u32_GetWindowThreadProcessId(DWORD hWnd, DWORD *lpdwProcessId)
 
     const GuiWindow *window = user32_window(hWnd);
 
+    /*
+     * A console's window says it is its program's, not its view's (Q57CON
+     * `own`); the thread stays the view's (PROVISIONAL).
+     */
     if (window != NULL) {
         thread = window->owner_tid;
-        process = window->owner_pid;
+        process = console_reported_pid(window->owner_pid);
     }
 
     gui_gateway_leave(&call);

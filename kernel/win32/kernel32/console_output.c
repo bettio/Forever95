@@ -59,6 +59,14 @@ static bool give(void *to, const void *from, uint32_t size)
     return true;
 }
 
+/* What the window shows is the active buffer, so only its changes are told. */
+static void changed(const ConsoleBuffer *buffer)
+{
+    if (buffer->console != NULL && buffer == buffer->console->active) {
+        console_changed(buffer->console);
+    }
+}
+
 static ConsoleBuffer *buffer_of(DWORD handle)
 {
     ConsoleBuffer *buffer = k32_console_output(handle);
@@ -113,6 +121,7 @@ BOOL WINAPI k32_SetConsoleCursorPosition(DWORD hConsoleOutput, DWORD dwCursorPos
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    changed(buffer);
 
     return TRUE;
 }
@@ -151,6 +160,7 @@ BOOL WINAPI k32_SetConsoleCursorInfo(DWORD hConsoleOutput,
     }
     buffer->screen.cursor_size = (uint8_t) info.dwSize;
     buffer->screen.cursor_visible = info.bVisible != FALSE;
+    changed(buffer);
 
     return TRUE;
 }
@@ -222,6 +232,7 @@ BOOL WINAPI k32_SetConsoleTitleA(const char *lpConsoleTitle)
     }
     title[length] = '\0';
     memcpy(console->title, title, length + 1U);
+    console_titled(console);
 
     return TRUE;
 }
@@ -316,6 +327,9 @@ static BOOL run(DWORD handle, run_kind_t kind, DWORD value, void *program, DWORD
             break;
         }
         advance(screen, &x, &y, moved);
+    }
+    if (kind != RunReadChars && kind != RunReadAttrs) {
+        changed(buffer);
     }
 
     return give(lpNumber, &done, sizeof(done)) ? TRUE : FALSE;
@@ -450,6 +464,10 @@ static BOOL block(DWORD handle, CHAR_INFO *program, DWORD size, DWORD at, SMALL_
         }
     }
 
+    if (write) {
+        changed(buffer);
+    }
+
     return give_rect(lpRegion, &region) ? TRUE : FALSE;
 }
 
@@ -497,6 +515,7 @@ BOOL WINAPI k32_ScrollConsoleScreenBufferA(DWORD hConsoleOutput,
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    changed(buffer);
 
     return TRUE;
 }
@@ -557,6 +576,7 @@ BOOL WINAPI k32_SetConsoleActiveScreenBuffer(DWORD hConsoleOutput)
         return FALSE;
     }
     console_set_active(buffer->console, buffer);
+    changed(buffer);
 
     return TRUE;
 }
@@ -580,6 +600,7 @@ BOOL WINAPI k32_SetConsoleScreenBufferSize(DWORD hConsoleOutput, DWORD dwSize)
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    changed(buffer);
 
     return TRUE;
 }
@@ -610,6 +631,7 @@ BOOL WINAPI k32_SetConsoleWindowInfo(DWORD hConsoleOutput, BOOL bAbsolute,
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    changed(buffer);
 
     return TRUE;
 }

@@ -518,6 +518,11 @@ void user32_gdi_freed(void *context, const GuiGdiObject *object, uint32_t slot);
  */
 void user32_region_init(PhysAllocator *allocator);
 
+/**
+ * @brief Tell consoles how to reach their views' windows (ADR-171)
+ */
+void user32_console_view_init(void);
+
 /* The rectangles a region object (HRGN) names, or 0 for a handle that names none. */
 uint32_t user32_region_object(uint32_t hrgn);
 uint32_t user32_region_new(void);
