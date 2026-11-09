@@ -83,6 +83,7 @@ void test_gui_hook(void);
 void test_gui_clipboard(void);
 void test_file_title(void);
 void test_file_path(void);
+void test_console_screen(void);
 void test_gui_text(void);
 void test_gui_listbox(void);
 void test_gui_combo(void);
