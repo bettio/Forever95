@@ -38,6 +38,17 @@ extern "C" {
     (USER_STARTUP_DETACH_LIST + USER_STARTUP_LIST_LEN * USER_STARTUP_LIST_ENTRY_SIZE)
 
 /*
+ * After the block, the process's control handlers, oldest first, and how
+ * many, which SetConsoleCtrlHandler keeps and the control thread reads.
+ */
+#define USER_STARTUP_CTRL_COUNT USER_STARTUP_BLOCK_SIZE
+#define USER_STARTUP_CTRL_LIST (USER_STARTUP_CTRL_COUNT + 4)
+#define USER_STARTUP_CTRL_LEN 16
+
+/* How a process ends when no handler takes an event: Windows NT's code (PROVISIONAL). */
+#define USER_STARTUP_CTRL_EXIT 0xC000013A
+
+/*
  * The code's entry points, as offsets into it. Fixed rather than taken from
  * symbols, so the image builder, which is also built for the host, needs only
  * the bytes.
@@ -57,7 +68,13 @@ extern "C" {
 #define USER_STARTUP_SUNMAPLS 0x150
 #define USER_STARTUP_SUNMAPLS_IP_EBP_12 0x160
 #define USER_STARTUP_UNMAPSLFIXARRAY 0x170
-#define USER_STARTUP_CODE_SIZE 0x180
+
+/*
+ * Where a control event's thread hands the event to the process's handlers
+ * (GenerateConsoleCtrlEvent, Ctrl+C on its console).
+ */
+#define USER_STARTUP_CTRL 0x180
+#define USER_STARTUP_CODE_SIZE 0x1C0
 
 /*
  * Calls into the kernel that no DLL exports: IDs in a namespace of their own

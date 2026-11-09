@@ -325,6 +325,7 @@ static void fill_startup_block(Win32Process *process, uint32_t entry)
     put_startup_word(process, USER_STARTUP_EXIT_PROCESS, exit_process_thunk());
     put_startup_word(process, USER_STARTUP_ATTACH_COUNT, process->attach_len);
     put_startup_word(process, USER_STARTUP_DETACH_COUNT, 0);
+    put_startup_word(process, USER_STARTUP_CTRL_COUNT, process->ctrl_handler_count);
 }
 
 pe_error_t process_load_library(const char *name, uint32_t *handle_out)
@@ -565,16 +566,61 @@ void process_join_console(Win32Process *process, Console *console)
     process->console = console;
 }
 
+_Static_assert(PROCESS_CTRL_HANDLERS == USER_STARTUP_CTRL_LEN,
+               "the startup block holds every handler a process keeps");
+
+/* The control thread reads them from the block, which the program cannot write. */
 bool process_add_ctrl_handler(uint32_t handler)
 {
     Win32Process *process = current();
+    uint32_t index = process->ctrl_handler_count;
 
-    if (process->ctrl_handler_count == PROCESS_CTRL_HANDLERS) {
+    if (index == PROCESS_CTRL_HANDLERS) {
         return false;
     }
-    process->ctrl_handlers[process->ctrl_handler_count++] = handler;
+    process->ctrl_handlers[index] = handler;
+    process->ctrl_handler_count = index + 1U;
+    put_startup_word(process, USER_STARTUP_CTRL_LIST + index * sizeof(uint32_t), handler);
+    put_startup_word(process, USER_STARTUP_CTRL_COUNT, process->ctrl_handler_count);
 
     return true;
+}
+
+/*
+ * A thread in each running process attached to the console, or only in the
+ * one @p pid names, starts at the control dispatcher with the event; an
+ * ignored Ctrl+C starts none. Each thread is made in its own process's
+ * space, so the caller's is loaded again before anything else of its own
+ * is touched.
+ */
+bool process_ctrl_event(const Console *console, uint32_t event, uint32_t pid)
+{
+    Win32Process *caller = process_current();
+    bool reached = false;
+
+    for (uint32_t slot = 0; slot < PROCESS_POOL_SIZE; slot++) {
+        Win32Process *process = &processes[slot];
+        Thread *thread;
+
+        if (!process->running || process->console != console ||
+            (pid != 0 && process_id(process) != pid)) {
+            continue;
+        }
+        reached = true;
+        if (event == PROCESS_CTRL_C_EVENT && process->ctrl_c_ignored) {
+            continue;
+        }
+        if (process_create_thread(process, THREAD_STACK_SIZE,
+                                  k32_image_user_code_address(USER_STARTUP_CTRL), event,
+                                  &thread) == ThreadOk) {
+            scheduler_add(thread);
+        }
+    }
+    if (caller != NULL) {
+        execution_context_load_space(caller);
+    }
+
+    return reached;
 }
 
 uint32_t process_ctrl_handlers_of(const Win32Process *process, uint32_t *handlers_out)

@@ -3472,6 +3472,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # T7: control events, heard by a console's processes.
+    forever95_build_pe_fixture(
+        NAME app_console_ctrl
+        SOURCE app_console_ctrl.c
+        DEF kernel32_console_ctrl.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_CTRL_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.console_ctrl
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_CTRL_FIXTURE}"
+        LABELS "win32;process"
+        EXPECT
+            "TEST_BEGIN: k32.console_ctrl"
+            "CHECK: console_ctrl_handler PASS"
+            "CHECK: console_ctrl_order PASS"
+            "CHECK: console_ctrl_default PASS"
+            "CHECK: console_ctrl_ignored PASS"
+            "CHECK: console_ctrl_bad PASS"
+            "CHECK: console_ctrl_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "APP_STDOUT:"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: private profiles, as Q53GAME saw Windows 95 keep one.
     forever95_build_pe_fixture(
         NAME app_privprofile

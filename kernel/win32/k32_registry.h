@@ -319,7 +319,8 @@ extern "C" {
     X(GetConsoleCP, 0, 295)                                                                        \
     X(GetConsoleOutputCP, 0, 298)                                                                  \
     X(AllocConsole, 0, 103)                                                                        \
-    X(FreeConsole, 0, 267)
+    X(FreeConsole, 0, 267)                                                                         \
+    X(GenerateConsoleCtrlEvent, 8, 275)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

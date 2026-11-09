@@ -402,6 +402,29 @@ BOOL WINAPI k32_FreeConsole(void)
     return TRUE;
 }
 
+/*
+ * Ctrl+C or Ctrl+Break for every process attached to the caller's console,
+ * or for the one a nonzero group names (PROVISIONAL: NT's process groups;
+ * Windows 95's were not measured). Any other event, or a group no process
+ * attached has, is refused with error 87 (PROVISIONAL).
+ */
+BOOL WINAPI k32_GenerateConsoleCtrlEvent(DWORD dwCtrlEvent, DWORD dwProcessGroupId)
+{
+    Console *console = process_console();
+
+    if (console == NULL || console->ended) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if (dwCtrlEvent > PROCESS_CTRL_BREAK_EVENT ||
+        !process_ctrl_event(console, dwCtrlEvent, dwProcessGroupId)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 BOOL WINAPI k32_FlushConsoleInputBuffer(DWORD hConsoleInput)
 {
     Console *console = k32_console_input(hConsoleInput);

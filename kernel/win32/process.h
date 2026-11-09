@@ -272,6 +272,21 @@ void process_set_ctrl_c_ignored(bool ignored);
 
 bool process_ctrl_c_ignored_of(const Win32Process *process);
 
+#define PROCESS_CTRL_C_EVENT 0U
+#define PROCESS_CTRL_BREAK_EVENT 1U
+
+/**
+ * @brief Hand a control event to the processes attached to a console
+ *
+ * Each gets a thread that calls its handlers, newest first, and ends the
+ * process when none takes the event; a process that ignores Ctrl+C gets
+ * none for it.
+ *
+ * @param pid 0 for every process attached, or the one to reach
+ * @return Whether any process attached was reached
+ */
+bool process_ctrl_event(const struct Console *console, uint32_t event, uint32_t pid);
+
 /**
  * @brief A child ignores Ctrl+C if its parent does (PROVISIONAL: NT's rule)
  */

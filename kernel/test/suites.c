@@ -157,6 +157,7 @@
 #define K32_CONSOLE_SUITE "k32.console"
 #define K32_CONSOLE_INPUT_SUITE "k32.console_input"
 #define K32_CONSOLE_LIFE_SUITE "k32.console_life"
+#define K32_CONSOLE_CTRL_SUITE "k32.console_ctrl"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -3813,6 +3814,21 @@ static void run_console_life_checks(const SuiteContext *context)
 
     run_self_checking_application(context, console_life_checks,
                                   sizeof(console_life_checks) / sizeof(console_life_checks[0]));
+}
+
+static void run_console_ctrl_checks(const SuiteContext *context)
+{
+    static const AppCheck console_ctrl_checks[] = {
+        {"console_ctrl_handler", APP_CONSOLE_CTRL_HANDLER},
+        {"console_ctrl_order", APP_CONSOLE_CTRL_ORDER},
+        {"console_ctrl_default", APP_CONSOLE_CTRL_DEFAULT},
+        {"console_ctrl_ignored", APP_CONSOLE_CTRL_IGNORED},
+        {"console_ctrl_bad", APP_CONSOLE_CTRL_BAD},
+        {"console_ctrl_stack_balance", APP_CONSOLE_CTRL_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_ctrl_checks,
+                                  sizeof(console_ctrl_checks) / sizeof(console_ctrl_checks[0]));
 }
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -8211,6 +8227,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_input_checks(context);
     } else if (strcmp(name, K32_CONSOLE_LIFE_SUITE) == 0) {
         run_console_life_checks(context);
+    } else if (strcmp(name, K32_CONSOLE_CTRL_SUITE) == 0) {
+        run_console_ctrl_checks(context);
     } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {

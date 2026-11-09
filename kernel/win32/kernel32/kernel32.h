@@ -373,6 +373,8 @@ BOOL WINAPI k32_AllocConsole(void);
 
 BOOL WINAPI k32_FreeConsole(void);
 
+BOOL WINAPI k32_GenerateConsoleCtrlEvent(DWORD dwCtrlEvent, DWORD dwProcessGroupId);
+
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 
 DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);

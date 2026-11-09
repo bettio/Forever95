@@ -154,6 +154,28 @@ user_startup_code:
 .org USER_STARTUP_UNMAPSLFIXARRAY, 0xCC
     ret $8
 
+/*
+ * A control event's thread starts here, called as __stdcall with the event
+ * by the thread start above. The handlers hear it newest first, until one
+ * answers TRUE, which ends the thread; when none does, the process ends.
+ */
+.org USER_STARTUP_CTRL, 0xCC
+    pushl %esi
+    movl USER_STARTUP_BLOCK + USER_STARTUP_CTRL_COUNT, %esi
+1:
+    testl %esi, %esi
+    jz 2f
+    decl %esi
+    pushl 8(%esp)
+    call *USER_STARTUP_BLOCK + USER_STARTUP_CTRL_LIST(, %esi, 4)
+    testl %eax, %eax
+    jz 1b
+    popl %esi
+    ret $4
+2:
+    pushl $USER_STARTUP_CTRL_EXIT
+    call *USER_STARTUP_BLOCK + USER_STARTUP_EXIT_PROCESS
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

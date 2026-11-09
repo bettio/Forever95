@@ -1,0 +1,16 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+SetConsoleCtrlHandler@8
+GenerateConsoleCtrlEvent@8
+CreateEventA@16
+SetEvent@4
+CloseHandle@4
+CreateProcessA@40
+WaitForSingleObject@8
+GetExitCodeProcess@8
+GetCurrentThreadId@0
+Sleep@4
+GetCommandLineA@0
+GetLastError@0
+SetLastError@4
+ExitProcess@4
