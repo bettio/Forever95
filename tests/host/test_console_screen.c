@@ -235,6 +235,33 @@ static void test_unmeasured(void)
     host_expect("scroll: rows moved up", cell(0, 0).ch == 'b' && cell(79, 22).ch == 'x');
     host_expect("scroll: the bottom row filled", cell(0, 23).ch == ' ');
 
+    fresh();
+    for (uint32_t y = 0; y < 24; y++) {
+        console_screen_fill_chars(&screen, (uint8_t) ('a' + y), 80, 0, (int32_t) y);
+    }
+    host_expect("resize: taller", console_screen_resize(&screen, 80, 50));
+    host_expect("resize: rows kept", cell(79, 23).ch == 'x' && cell(0, 0).ch == 'a');
+    host_expect("resize: new rows blank", cell(0, 24).ch == ' ' && cell(79, 49).ch == ' ');
+    host_expect("resize: past the storage", !console_screen_resize(&screen, 81, 50));
+    host_expect("resize: narrower than the window", !console_screen_resize(&screen, 40, 10));
+
+    ConsoleRect window = rect(0, 10, 79, 33);
+
+    host_expect("window: on the page", console_screen_set_window(&screen, &window));
+    host_expect("resize: the window must stay on it", !console_screen_resize(&screen, 80, 24));
+    window = rect(0, 40, 79, 63);
+    host_expect("window: off the page", !console_screen_set_window(&screen, &window));
+    window = rect(0, 0, 39, 9);
+    console_screen_set_window(&screen, &window);
+    console_screen_set_cursor(&screen, 70, 30);
+    host_expect("resize: narrower", console_screen_resize(&screen, 40, 10));
+    host_expect("resize: columns kept",
+                cell(39, 0).ch == 'a' && cell(0, 9).ch == 'j' && cell(39, 9).ch == 'j');
+    host_expect("resize: the cursor moves in", screen.cursor_x == 39 && screen.cursor_y == 9);
+    host_expect("resize: wider again", console_screen_resize(&screen, 80, 24));
+    host_expect("resize: columns gained blank",
+                cell(39, 0).ch == 'a' && cell(40, 0).ch == ' ' && cell(0, 10).ch == ' ');
+
     ConsoleRect off = rect(80, 0, 90, 3);
 
     host_expect("scroll: a source off the page",

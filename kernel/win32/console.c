@@ -67,7 +67,7 @@ uint32_t consoles_live(void)
     return live;
 }
 
-static ConsoleBuffer *buffer_create(Console *console)
+ConsoleBuffer *console_buffer_new(Console *console)
 {
     for (uint32_t i = 0; i < CONSOLE_BUFFER_CAPACITY; i++) {
         ConsoleBuffer *buffer = &buffers[i];
@@ -96,7 +96,7 @@ Console *console_create(uint32_t owner_pid, const char *title)
         return NULL;
     }
 
-    ConsoleBuffer *active = buffer_create(console);
+    ConsoleBuffer *active = console_buffer_new(console);
 
     if (active == NULL) {
         return NULL;
@@ -152,6 +152,20 @@ static void end(Console *console)
         console_buffer_release(active);
     }
     free_if_unnamed(console);
+}
+
+void console_set_active(Console *console, ConsoleBuffer *buffer)
+{
+    ConsoleBuffer *before = console->active;
+
+    if (before == buffer) {
+        return;
+    }
+    buffer->references++;
+    console->active = buffer;
+    if (before != NULL) {
+        console_buffer_release(before);
+    }
 }
 
 void console_attach(Console *console)

@@ -62,6 +62,70 @@ bool console_screen_contains(const ConsoleScreen *screen, int32_t x, int32_t y)
     return x >= 0 && y >= 0 && x < (int32_t) screen->width && y < (int32_t) screen->height;
 }
 
+static void blank_cells(ConsoleCell *cells, uint32_t count, uint8_t attr)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        cells[i].ch = BLANK;
+        cells[i].attr = attr;
+    }
+}
+
+/*
+ * Rows move to their new stride in the order that never overwrites a row
+ * still to be moved: from the bottom when rows widen, from the top when
+ * they narrow.
+ */
+bool console_screen_resize(ConsoleScreen *screen, uint16_t width, uint16_t height)
+{
+    uint32_t old_width = screen->width;
+    uint32_t old_height = screen->height;
+    uint32_t kept_rows = height < old_height ? height : old_height;
+    uint32_t kept_columns = width < old_width ? width : old_width;
+
+    if (width == 0 || height == 0 || (uint32_t) width * height > CONSOLE_SCREEN_MAX_CELLS ||
+        screen->window.right >= (int32_t) width || screen->window.bottom >= (int32_t) height) {
+        return false;
+    }
+    if (width > old_width) {
+        for (uint32_t y = kept_rows; y-- > 0;) {
+            memmove(&screen->cells[y * width], &screen->cells[y * old_width],
+                    kept_columns * sizeof(ConsoleCell));
+            blank_cells(&screen->cells[y * width + kept_columns], width - kept_columns,
+                        screen->attr);
+        }
+    } else {
+        for (uint32_t y = 0; y < kept_rows; y++) {
+            memmove(&screen->cells[y * width], &screen->cells[y * old_width],
+                    kept_columns * sizeof(ConsoleCell));
+        }
+    }
+    if (height > kept_rows) {
+        blank_cells(&screen->cells[kept_rows * width], (height - kept_rows) * width, screen->attr);
+    }
+    screen->width = width;
+    screen->height = height;
+    if (screen->cursor_x >= width) {
+        screen->cursor_x = (uint16_t) (width - 1U);
+    }
+    if (screen->cursor_y >= height) {
+        screen->cursor_y = (uint16_t) (height - 1U);
+    }
+
+    return true;
+}
+
+bool console_screen_set_window(ConsoleScreen *screen, const ConsoleRect *window)
+{
+    if (window->left < 0 || window->top < 0 || window->left > window->right ||
+        window->top > window->bottom || window->right >= (int32_t) screen->width ||
+        window->bottom >= (int32_t) screen->height) {
+        return false;
+    }
+    screen->window = *window;
+
+    return true;
+}
+
 /* The text moves up a row and the bottom row comes in blank, in the
  * attribute new text takes (PROVISIONAL: Q57CON never wrote past its last
  * row). */
@@ -71,10 +135,7 @@ static void scroll_up(ConsoleScreen *screen)
     uint32_t kept = (uint32_t) (screen->height - 1U) * row;
 
     memmove(screen->cells, screen->cells + row, kept * sizeof(ConsoleCell));
-    for (uint32_t i = 0; i < row; i++) {
-        screen->cells[kept + i].ch = BLANK;
-        screen->cells[kept + i].attr = screen->attr;
-    }
+    blank_cells(screen->cells + kept, row, screen->attr);
 }
 
 static void new_line(ConsoleScreen *screen)

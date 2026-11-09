@@ -519,6 +519,7 @@
 #define APP_CONSOLE_FILL 0x0080
 #define APP_CONSOLE_SCROLL 0x0100
 #define APP_CONSOLE_CELLS 0x0200
+#define APP_CONSOLE_BUFFERS 0x0400
 #define APP_CONSOLE_STACK_BALANCE 0x8000
 
 /* k32.privprofile, one bit per check the private profile program makes (G1). */

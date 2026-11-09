@@ -27,6 +27,10 @@ WriteConsoleOutputAttribute@20
 ReadConsoleOutputA@20
 WriteConsoleOutputA@20
 ScrollConsoleScreenBufferA@20
+CreateConsoleScreenBuffer@20
+SetConsoleActiveScreenBuffer@4
+SetConsoleScreenBufferSize@8
+SetConsoleWindowInfo@12
 GetStdHandle@4
 GetLastError@0
 SetLastError@4

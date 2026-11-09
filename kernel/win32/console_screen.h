@@ -94,6 +94,25 @@ void console_screen_init(ConsoleScreen *screen, ConsoleCell *cells, uint16_t wid
 bool console_screen_contains(const ConsoleScreen *screen, int32_t x, int32_t y);
 
 /**
+ * @brief Give the page a new size, keeping each cell that still fits where it was
+ *
+ * The cells must fit the caller's storage, and the window must fit the new
+ * page where it is; cells the page gains are blank in the screen's
+ * attribute, and the cursor moves in if it would fall off (PROVISIONAL:
+ * Windows 95's resize was not measured).
+ *
+ * @return false, leaving the page alone, when the size is refused
+ */
+bool console_screen_resize(ConsoleScreen *screen, uint16_t width, uint16_t height);
+
+/**
+ * @brief Move or size the window, which must lie on the page
+ *
+ * @return false, leaving the window alone, when it does not
+ */
+bool console_screen_set_window(ConsoleScreen *screen, const ConsoleRect *window);
+
+/**
  * @brief Write text at the cursor, as WriteFile and WriteConsoleA do
  *
  * With processed output, CR goes to column 0, LF to column 0 of the next

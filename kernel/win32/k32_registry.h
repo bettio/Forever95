@@ -308,7 +308,11 @@ extern "C" {
     X(WriteConsoleOutputAttribute, 20, 735)                                                        \
     X(ReadConsoleOutputA, 20, 573)                                                                 \
     X(WriteConsoleOutputA, 20, 734)                                                                \
-    X(ScrollConsoleScreenBufferA, 20, 614)
+    X(ScrollConsoleScreenBufferA, 20, 614)                                                         \
+    X(CreateConsoleScreenBuffer, 20, 151)                                                          \
+    X(SetConsoleActiveScreenBuffer, 4, 625)                                                        \
+    X(SetConsoleScreenBufferSize, 8, 632)                                                          \
+    X(SetConsoleWindowInfo, 12, 636)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

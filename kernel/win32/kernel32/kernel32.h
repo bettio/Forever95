@@ -347,6 +347,17 @@ BOOL WINAPI k32_ScrollConsoleScreenBufferA(DWORD hConsoleOutput,
                                            const SMALL_RECT *lpClipRectangle,
                                            DWORD dwDestinationOrigin, const CHAR_INFO *lpFill);
 
+DWORD WINAPI k32_CreateConsoleScreenBuffer(DWORD dwDesiredAccess, DWORD dwShareMode,
+                                           void *lpSecurityAttributes, DWORD dwFlags,
+                                           void *lpScreenBufferData);
+
+BOOL WINAPI k32_SetConsoleActiveScreenBuffer(DWORD hConsoleOutput);
+
+BOOL WINAPI k32_SetConsoleScreenBufferSize(DWORD hConsoleOutput, DWORD dwSize);
+
+BOOL WINAPI k32_SetConsoleWindowInfo(DWORD hConsoleOutput, BOOL bAbsolute,
+                                     const SMALL_RECT *lpConsoleWindow);
+
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 
 DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);

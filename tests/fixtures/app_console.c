@@ -12,7 +12,8 @@
  * took them on Windows 95), and which CONIN$ and CONOUT$ open. Their type,
  * then Q57CON's phases on its screen buffer, as Q57CON measured them: the
  * modes, the buffer and its cursor, the title, text written by WriteConsoleA
- * and WriteFile and read back, fills, scrolls and blocks of cells. Each
+ * and WriteFile and read back, fills, scrolls and blocks of cells; then a
+ * second buffer, and the first resized and its window moved. Each
  * handle is refused the other way, and a closed one refused. It reports
  * what it found in its exit status (ADR-029).
  */
@@ -133,6 +134,16 @@ __declspec(dllimport) int __stdcall ScrollConsoleScreenBufferA(void *hConsoleOut
                                                                const Rect *lpClipRectangle,
                                                                unsigned long dwDestinationOrigin,
                                                                const CharInfo *lpFill);
+__declspec(dllimport) void *__stdcall CreateConsoleScreenBuffer(unsigned long dwDesiredAccess,
+                                                                unsigned long dwShareMode,
+                                                                void *lpSecurityAttributes,
+                                                                unsigned long dwFlags,
+                                                                void *lpScreenBufferData);
+__declspec(dllimport) int __stdcall SetConsoleActiveScreenBuffer(void *hConsoleOutput);
+__declspec(dllimport) int __stdcall SetConsoleScreenBufferSize(void *hConsoleOutput,
+                                                               unsigned long dwSize);
+__declspec(dllimport) int __stdcall SetConsoleWindowInfo(void *hConsoleOutput, int bAbsolute,
+                                                         const Rect *lpConsoleWindow);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -495,6 +506,71 @@ static int cells_right(void)
     return right && ok && count == 2;
 }
 
+static int window_is(int left, int top, int right, int bottom)
+{
+    BufferInfo info;
+    int ok;
+
+    CALL(ok = GetConsoleScreenBufferInfo(console_out, &info));
+
+    return ok && info.srWindow.Left == left && info.srWindow.Top == top &&
+           info.srWindow.Right == right && info.srWindow.Bottom == bottom;
+}
+
+/*
+ * A second screen buffer, written apart from the first and opened by
+ * CONOUT$ once active; the first buffer resized and its window moved.
+ */
+static int buffers_right(void)
+{
+    BufferInfo info;
+    Rect window = {0, 10, 79, 33};
+    unsigned long count = 0;
+    void *second;
+    void *reopened;
+    char ch = 0;
+    int ok;
+    int right;
+
+    CALL(second = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, 0, 1, 0));
+    right = second != INVALID_HANDLE && second != console_out;
+    CALL(ok = WriteConsoleOutputCharacterA(second, "S", 1, coord(0, 0), &count));
+    right = right && ok && count == 1;
+    CALL(ok = ReadConsoleOutputCharacterA(console_out, &ch, 1, coord(0, 0), &count));
+    right = right && ok && ch == '.';
+    CALL(ok = SetConsoleActiveScreenBuffer(second));
+    reopened = open_console("CONOUT$");
+    CALL(right = right && ok && ReadConsoleOutputCharacterA(reopened, &ch, 1, coord(0, 0), &count));
+    right = right && ch == 'S';
+    CALL(right = right && CloseHandle(reopened));
+    CALL(right = right && SetConsoleActiveScreenBuffer(console_out));
+    CALL(right = right && CloseHandle(second));
+    CALL(second = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, 0, 2, 0));
+    right = right && second == INVALID_HANDLE && GetLastError() == ERROR_INVALID_PARAMETER;
+
+    CALL(ok = SetConsoleScreenBufferSize(console_out, coord(80, 50)));
+    CALL(right = right && ok && GetConsoleScreenBufferInfo(console_out, &info));
+    right = right && info.SizeX == 80 && info.SizeY == 50 && info.MaxX == 80 && info.MaxY == 33 &&
+            window_is(0, 0, 79, 23) && row_is(12, "......", 24);
+    CALL(ok = SetConsoleScreenBufferSize(console_out, coord(40, 10)));
+    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    CALL(ok = SetConsoleWindowInfo(console_out, 1, &window));
+    right = right && ok && window_is(0, 10, 79, 33);
+    window.Top = 40;
+    window.Bottom = 63;
+    CALL(ok = SetConsoleWindowInfo(console_out, 1, &window));
+    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    window.Left = 0;
+    window.Top = -10;
+    window.Right = 0;
+    window.Bottom = -10;
+    CALL(ok = SetConsoleWindowInfo(console_out, 0, &window));
+    right = right && ok && window_is(0, 0, 79, 23);
+    CALL(ok = SetConsoleScreenBufferSize(console_out, coord(80, 24)));
+
+    return right && ok && row_is(13, "....Hello reX", 24);
+}
+
 /* A closed handle names nothing, the last error kept by the close. */
 static int close_right(void)
 {
@@ -542,6 +618,9 @@ void mainCRTStartup(void)
     }
     if (cells_right()) {
         checks |= APP_CONSOLE_CELLS;
+    }
+    if (buffers_right()) {
+        checks |= APP_CONSOLE_BUFFERS;
     }
     if (close_right()) {
         checks |= APP_CONSOLE_CLOSE;

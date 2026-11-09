@@ -84,6 +84,18 @@ uint32_t consoles_live(void);
 Console *console_create(uint32_t owner_pid, const char *title);
 
 /**
+ * @brief A new blank screen buffer for a console, which no handle names yet
+ *
+ * @return The buffer, or NULL when every slot is taken
+ */
+ConsoleBuffer *console_buffer_new(Console *console);
+
+/**
+ * @brief Make a buffer its console's active one, the one CONOUT$ opens and the window shows
+ */
+void console_set_active(Console *console, ConsoleBuffer *buffer);
+
+/**
  * @brief Count one more process attached
  */
 void console_attach(Console *console);

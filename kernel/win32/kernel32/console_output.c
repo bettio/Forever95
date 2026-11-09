@@ -500,3 +500,116 @@ BOOL WINAPI k32_ScrollConsoleScreenBufferA(DWORD hConsoleOutput,
 
     return TRUE;
 }
+
+#define CONSOLE_TEXTMODE_BUFFER 1U
+
+/*
+ * A new screen buffer of the caller's console, blank in a new console's
+ * defaults and not yet active (PROVISIONAL: its size, attribute and cursor
+ * were not measured). A flag other than CONSOLE_TEXTMODE_BUFFER is refused
+ * with error 87.
+ */
+DWORD WINAPI k32_CreateConsoleScreenBuffer(DWORD dwDesiredAccess, DWORD dwShareMode,
+                                           void *lpSecurityAttributes, DWORD dwFlags,
+                                           void *lpScreenBufferData)
+{
+    Console *console = process_console();
+
+    (void) dwDesiredAccess;
+    (void) dwShareMode;
+    (void) lpScreenBufferData;
+
+    if (console == NULL || console->ended) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return INVALID_HANDLE_VALUE;
+    }
+    if (dwFlags != CONSOLE_TEXTMODE_BUFFER) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return INVALID_HANDLE_VALUE;
+    }
+
+    ConsoleBuffer *buffer = console_buffer_new(console);
+
+    if (buffer == NULL) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return INVALID_HANDLE_VALUE;
+    }
+
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleConsoleOutput, buffer);
+
+    console_buffer_hold(buffer);
+    if (handle == WIN32_HANDLE_NONE) {
+        console_buffer_release(buffer);
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return INVALID_HANDLE_VALUE;
+    }
+    handle_table_set_inheritable(process_handles(), handle,
+                                 k32_inherit_requested(lpSecurityAttributes));
+
+    return handle;
+}
+
+BOOL WINAPI k32_SetConsoleActiveScreenBuffer(DWORD hConsoleOutput)
+{
+    ConsoleBuffer *buffer = buffer_of(hConsoleOutput);
+
+    if (buffer == NULL) {
+        return FALSE;
+    }
+    console_set_active(buffer->console, buffer);
+
+    return TRUE;
+}
+
+/*
+ * A size that would not hold the window where it is, or more cells than a
+ * text page has, is refused with error 87 (PROVISIONAL).
+ */
+BOOL WINAPI k32_SetConsoleScreenBufferSize(DWORD hConsoleOutput, DWORD dwSize)
+{
+    ConsoleBuffer *buffer = buffer_of(hConsoleOutput);
+    int32_t width;
+    int32_t height;
+
+    if (buffer == NULL) {
+        return FALSE;
+    }
+    coord_of(dwSize, &width, &height);
+    if (width <= 0 || height <= 0 ||
+        !console_screen_resize(&buffer->screen, (uint16_t) width, (uint16_t) height)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * The window as given, or moved by the given edges when not absolute; one
+ * off the page or larger than the screen holds is refused with error 87
+ * (PROVISIONAL).
+ */
+BOOL WINAPI k32_SetConsoleWindowInfo(DWORD hConsoleOutput, BOOL bAbsolute,
+                                     const SMALL_RECT *lpConsoleWindow)
+{
+    ConsoleBuffer *buffer = buffer_of(hConsoleOutput);
+    ConsoleRect window;
+
+    if (buffer == NULL || !take_rect(lpConsoleWindow, &window)) {
+        return FALSE;
+    }
+    if (!bAbsolute) {
+        window.left = (int16_t) (window.left + buffer->screen.window.left);
+        window.top = (int16_t) (window.top + buffer->screen.window.top);
+        window.right = (int16_t) (window.right + buffer->screen.window.right);
+        window.bottom = (int16_t) (window.bottom + buffer->screen.window.bottom);
+    }
+    if (window.right - window.left + 1 > (int32_t) LARGEST_COLUMNS ||
+        window.bottom - window.top + 1 > (int32_t) LARGEST_ROWS ||
+        !console_screen_set_window(&buffer->screen, &window)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    return TRUE;
+}
