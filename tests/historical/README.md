@@ -295,8 +295,15 @@ or are captures rather than tests:
 - Q40MDI and Q41MDIB need MDI. The COMCTL32 probes Q49CCB to Q51CCD need
   the complex common controls, and so does the application NPAD2. GALLERY
   is held as far as its List page.
-- The file and console probes (Q55FILE, Q56DIR, Q57CON) wait for a file
-  system and a console. Q56DIR's trace already holds `host.file_path`.
+- The file probes (Q55FILE, Q56DIR) wait for a file system. Q56DIR's trace
+  already holds `host.file_path`.
+- Q57CON, the console probe, runs whole with the console's window in the
+  boot. Where its lines differ from Windows 95's the test names why:
+  Program Manager is not running and the screen has 32 bits; the program is
+  `C:\APP.EXE`, so its console's first title is APP; there is no file system
+  to save its screenshots in, and the `shots.*` tests hold their pixels
+  rather than their checksums; and IsWindow answers TRUE as 1, where
+  Windows 95 answered with a pointer.
 - Q54PROC runs whole, but one of its checks creates a file, so until there
   is a file system it is held failing that check and no other.
 - Some probes are measurements, read as data rather than run as tests.

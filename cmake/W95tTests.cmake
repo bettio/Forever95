@@ -94,6 +94,8 @@ set(FOREVER95_W95T_REJECT
 #   FAULTS texts, each allowing exactly one USER_EXCEPTION line that holds
 #          it, which must then appear: for a probe whose child faults on
 #          purpose, as Windows 95 ended it silently with the fault box off.
+#   CONSOLE_VIEW for a probe that makes itself a console: CONSOLE.EXE goes in
+#          the boot, so that the console has its window (ADR-171).
 
 # The value of @p field in @p line with its toggle bit, the lowest, flipped.
 function(forever95_w95t_flip_toggle line_variable field)
@@ -117,7 +119,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -461,6 +463,11 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(W95T_UNINDEX)
         list(APPEND test_arguments STDOUT_UNINDEX)
+    endif()
+    # CONSOLE_VIEW gives a probe that makes itself a console the console's
+    # window, CONSOLE.EXE, as forever95_add_qemu_test's keyword does.
+    if(W95T_CONSOLE_VIEW)
+        list(APPEND test_arguments CONSOLE_VIEW)
     endif()
     if(W95T_MASK)
         list(APPEND test_arguments STDOUT_MASK ${W95T_MASK})

@@ -9860,6 +9860,28 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         APP "${FOREVER95_W95T_I02ECHO_HAND}"
         CONSOLE_VIEW)
 
+    # T7: Q57CON makes itself a console, as a windowed program, and goes
+    # through the console's calls, its window, its keys typed into the window
+    # and a line typed to a reader thread. What differs from Windows 95 is
+    # named: Program Manager is not here and the screen has 32 bits; the
+    # module is C:\APP.EXE, so the first title is APP; there is no file
+    # system to save the shots in, whose pixels the shots tests hold; and
+    # IsWindow answers TRUE as 1, where Windows 95 gave a pointer.
+    forever95_add_w95t_test(Q57CON
+        "18be1c5539a11703140b5c46d71c7234096fa16b1157fca781e65fa8a5c45d79"
+        CONSOLE_VIEW
+        REPLACE
+            "|bpp=24|" "|bpp=32|"
+            "when=start|tray=0|pm=1|pmicon=0|fg=other" "when=start|tray=0|pm=0|pmicon=0|fg=none"
+            "when=end|tray=0|pm=1|pmicon=0|fg=own" "when=end|tray=0|pm=0|pmicon=0|fg=own"
+            "gettitle0|r=6|t=Q57CON" "gettitle0|r=3|t=APP"
+            "|file=1|" "|file=0|"
+            "|window=2178901372" "|window=1"
+        MASK
+            "(\\|shotw?\\|.*\\|crc=)0x[0-9A-F]+$" "\\1*"
+        LABELS "gui"
+        TIMEOUT 30)
+
     # T7: a key typed with keybd_event reaches another thread's window while
     # the typist waits for something else, as Q57CON's keys reach its
     # console's window while it waits for its reader.
