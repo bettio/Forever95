@@ -64,7 +64,7 @@ endif()
 # with exports, so such a program keeps one, and verify holds it only to being
 # movable, as it does a library.
 function(forever95_build_pe_fixture)
-    cmake_parse_arguments(FIXTURE "RELOCATABLE"
+    cmake_parse_arguments(FIXTURE "RELOCATABLE;GUI"
         "NAME;SOURCE;DEF;PROFILE;EXIT_CODE;OUTPUT;OUT_VARIABLE;IMAGE_BASE;EXPORTS;RESOURCES"
         "LIBRARIES;DEFINES" ${ARGN})
 
@@ -129,6 +129,14 @@ function(forever95_build_pe_fixture)
         list(APPEND verify_arguments --relocatable)
     endif()
 
+    # GUI links a program for the Windows subsystem, as a windowed program is
+    # linked, rather than for the console: it then starts with no console.
+    set(subsystem console:4.0)
+    if(FIXTURE_GUI)
+        set(subsystem windows:4.0)
+        list(APPEND verify_arguments --gui)
+    endif()
+
     foreach(definition IN LISTS definitions)
         list(APPEND verify_arguments
             --def "${definition}" --def-path "${source_dir}/${definition}")
@@ -170,7 +178,7 @@ function(forever95_build_pe_fixture)
 
     add_custom_command(
         OUTPUT "${fixture_file}"
-        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem console:4.0
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem ${subsystem}
                 -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
                 ${export_options} "${object_file}" ${resource_inputs} ${export_inputs}
                 ${import_libraries} -o "${fixture_file}"

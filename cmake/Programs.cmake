@@ -1,0 +1,101 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+# forever95_build_program links one of our own Win32 programs from programs/,
+# the way the boot image carries them beside the programs it runs: a
+# Windows-subsystem executable with no C runtime, entered at
+# WinMainCRTStartup, importing only from the system DLLs, each .def in
+# IMPORTS naming what it takes from one of them. It is built with the same
+# compiler and flags as the test fixtures, held to the same shape by
+# make_pe_fixture.py, and audited for post-386 instructions with them.
+#
+# NAME is the file name a boot module and a program find it by, such as
+# CONSOLE.EXE; DIRECTORY is its folder under programs/; RESOURCES a resource
+# script there.
+function(forever95_build_program)
+    cmake_parse_arguments(PROGRAM "" "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE"
+        "SOURCES;IMPORTS" ${ARGN})
+
+    set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
+    set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
+    set(program_file "${CMAKE_BINARY_DIR}/programs/${PROGRAM_NAME}")
+
+    file(MAKE_DIRECTORY "${build_dir}")
+
+    # The sources are compiled with no dependency file, so every header they
+    # could include is an input, or a changed declaration would leave a stale
+    # object linked.
+    file(GLOB program_headers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/programs/include/*.h"
+         "${source_dir}/*.h")
+
+    set(objects "")
+    foreach(source IN LISTS PROGRAM_SOURCES)
+        get_filename_component(stem "${source}" NAME_WE)
+        set(object "${build_dir}/${stem}.o")
+        add_custom_command(
+            OUTPUT "${object}"
+            COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
+                    -march=i386 -fno-stack-protector -O1
+                    -I "${CMAKE_SOURCE_DIR}/programs/include" -I "${source_dir}"
+                    -c "${source_dir}/${source}" -o "${object}"
+            DEPENDS "${source_dir}/${source}" ${program_headers}
+            COMMENT "Compiling ${PROGRAM_NAME}: ${source}"
+            VERBATIM)
+        list(APPEND objects "${object}")
+    endforeach()
+
+    set(import_libraries "")
+    set(verify_imports "")
+    foreach(definition IN LISTS PROGRAM_IMPORTS)
+        get_filename_component(def_stem "${definition}" NAME_WE)
+        set(import_library "${build_dir}/lib${def_stem}.a")
+        add_custom_command(
+            OUTPUT "${import_library}"
+            COMMAND "${FOREVER95_FIXTURE_DLLTOOL}" -m i386 -k
+                    -d "${source_dir}/${definition}" -l "${import_library}"
+            DEPENDS "${source_dir}/${definition}"
+            COMMENT "Building ${PROGRAM_NAME}'s ${def_stem} import library"
+            VERBATIM)
+        list(APPEND import_libraries "${import_library}")
+        list(APPEND verify_imports --def "${definition}" --def-path "${source_dir}/${definition}")
+    endforeach()
+
+    set(resource_inputs "")
+    if(DEFINED PROGRAM_RESOURCES)
+        set(resource_file "${build_dir}/${PROGRAM_DIRECTORY}.res")
+        set(resource_object "${build_dir}/${PROGRAM_DIRECTORY}.res.obj")
+        add_custom_command(
+            OUTPUT "${resource_object}"
+            COMMAND "${FOREVER95_FIXTURE_RC}" /fo "${resource_file}"
+                    "${source_dir}/${PROGRAM_RESOURCES}"
+            COMMAND "${FOREVER95_FIXTURE_CVTRES}" /machine:x86 "/out:${resource_object}"
+                    "${resource_file}"
+            DEPENDS "${source_dir}/${PROGRAM_RESOURCES}"
+            COMMENT "Compiling ${PROGRAM_NAME}'s resources"
+            VERBATIM)
+        set(resource_inputs "${resource_object}")
+    endif()
+
+    list(GET PROGRAM_SOURCES 0 first_source)
+    add_custom_command(
+        OUTPUT "${program_file}"
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem windows:4.0
+                -e WinMainCRTStartup --image-base 0x400000 --disable-reloc-section
+                ${objects} ${resource_inputs} ${import_libraries} -o "${program_file}"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+                verify "${program_file}" --profile minimal --gui
+                --report "${program_file}.txt" --source "${first_source}"
+                ${verify_imports}
+        DEPENDS ${objects} ${resource_inputs} ${import_libraries}
+                "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
+        COMMENT "Linking and checking ${PROGRAM_NAME}"
+        VERBATIM)
+
+    string(MAKE_C_IDENTIFIER "${PROGRAM_NAME}" target_stem)
+    add_custom_target(program_${target_stem} ALL DEPENDS "${program_file}")
+
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${program_file}")
+
+    set(${PROGRAM_OUT_VARIABLE} "${program_file}" PARENT_SCOPE)
+endfunction()

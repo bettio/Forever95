@@ -9510,6 +9510,20 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             ${mvp2_expect}
         REJECT ${mvp2_reject})
 
+    # T7: CONSOLE.EXE serves the console the kernel starts it for; run as the
+    # program, it serves none, and ends at once with no window.
+    forever95_add_runtime_test(
+        NAME runtime.console_alone
+        APP "${FOREVER95_CONSOLE_PROGRAM}"
+        LABELS "runtime;gui"
+        EXPECT
+            "APP: entered"
+            "RUN: exited"
+            "APP_EXIT: 1"
+            "RUN: done"
+        REJECT
+            "RUN: waiting for input")
+
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.
     forever95_build_pe_fixture(

@@ -13,6 +13,7 @@ set(CMAKE_C_EXTENSIONS ON)
 include(CTest)
 include(cmake/Forever95Tools.cmake)
 include(cmake/PeFixtures.cmake)
+include(cmake/Programs.cmake)
 include(cmake/QemuTest.cmake)
 include(cmake/HistoricalBinaries.cmake)
 include(cmake/W95tTests.cmake)
@@ -513,6 +514,10 @@ if(FOREVER95_CLANG_FORMAT)
         COMMAND "${FOREVER95_CLANG_FORMAT}" --dry-run --Werror ${FOREVER95_FORMAT_SOURCES}
         COMMENT "Checking formatting against .clang-format"
         VERBATIM)
+endif()
+
+if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
+    add_subdirectory(programs)
 endif()
 
 add_subdirectory(tests)

@@ -303,7 +303,9 @@ def verify(path, options):
         require(image.subsystem == SUBSYSTEM_GUI, "subsystem is %d, expected GUI" % image.subsystem)
     else:
         require(image.characteristics & FILE_DLL == 0, "the DLL flag is set on a program")
-        require(image.subsystem == SUBSYSTEM_CUI, "subsystem is %d, expected CUI" % image.subsystem)
+        wanted = SUBSYSTEM_GUI if options.gui else SUBSYSTEM_CUI
+        require(image.subsystem == wanted, "subsystem is %d, expected %s" %
+                (image.subsystem, "GUI" if options.gui else "CUI"))
         require(image.entry_point != 0, "entry point is zero")
 
     if image.entry_point != 0 or not options.library:
@@ -718,6 +720,8 @@ def main():
     check.add_argument("--def-path", action="append",
                        help="path to an import .def file; together they must equal the imports")
     check.add_argument("--library", action="store_true", help="the fixture is a DLL")
+    check.add_argument("--gui", action="store_true",
+                       help="the program is linked for the Windows subsystem, not the console")
     check.add_argument("--exports-path", help="the DLL's .def, checked against its export table")
     check.add_argument("--entry", help="the DLL's entry symbol, for the record")
     check.add_argument("--exit-code", type=int)
