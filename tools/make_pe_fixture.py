@@ -470,7 +470,7 @@ def def_file_imports(path):
 
 
 def write_report(report_path, path, data, image, options):
-    source = options.source or "?"
+    sources = options.source or ["?"]
     definitions = options.definition or []
     libraries = "".join(" lib%s.a" % name.rsplit(".", 1)[0] for name in definitions)
 
@@ -490,26 +490,35 @@ def write_report(report_path, path, data, image, options):
     else:
         relocation_options = "--disable-reloc-section"
 
+    subsystem = "windows:4.0" if options.gui else "console:4.0"
+    entry = options.entry or "mainCRTStartup"
+
     if options.library:
         link = "--dll --kill-at --subsystem windows:4.0 -e %s" % (options.entry or "0")
         exports = " " + options.exports_path.rsplit("/", 1)[-1]
     elif options.exports_path:
-        link = "--kill-at --subsystem console:4.0 -e mainCRTStartup"
+        link = "--kill-at --subsystem %s -e %s" % (subsystem, entry)
         exports = " " + options.exports_path.rsplit("/", 1)[-1]
     else:
-        link = "--subsystem console:4.0 -e mainCRTStartup"
+        link = "--subsystem %s -e %s" % (subsystem, entry)
         exports = ""
 
+    objects = "".join(" %s.o" % source.rsplit(".", 1)[0] for source in sources)
+
+    for source in sources:
+        lines.append("  clang --target=i386-pc-windows-gnu -ffreestanding -march=i386"
+                     " -fno-stack-protector -O1 -c %s -o %s.o"
+                     % (source, source.rsplit(".", 1)[0]))
+
     lines += [
-        "  clang --target=i386-pc-windows-gnu -ffreestanding -march=i386 -fno-stack-protector -O1"
-        " -c %s -o %s.o" % (source, source.rsplit(".", 1)[0]),
-        "  ld -m i386pe %s --image-base 0x%X %s %s.o%s%s -o %s"
-        % (link, options.image_base, relocation_options, source.rsplit(".", 1)[0], exports,
-           libraries, path.rsplit("/", 1)[-1]),
+        "  ld -m i386pe %s --image-base 0x%X %s%s%s%s -o %s"
+        % (link, options.image_base, relocation_options, objects, exports, libraries,
+           path.rsplit("/", 1)[-1]),
         "",
         "machine: 0x%04X (i386)" % image.machine,
         "magic: 0x%04X (PE32)" % image.magic,
-        "subsystem: %d (%s)" % (image.subsystem, "GUI" if options.library else "CUI"),
+        "subsystem: %d (%s)" % (image.subsystem,
+                                "GUI" if image.subsystem == SUBSYSTEM_GUI else "CUI"),
         "image base: 0x%08X" % image.image_base,
         "size of image: 0x%08X" % image.size_of_image,
         "entry point rva: 0x%08X" % image.entry_point,
@@ -714,7 +723,8 @@ def main():
     check.add_argument("file")
     check.add_argument("--profile", choices=("mapping", "minimal"), default="mapping")
     check.add_argument("--report")
-    check.add_argument("--source", help="fixture source file name, for the record")
+    check.add_argument("--source", action="append",
+                       help="a source file name, for the record; one for each source")
     check.add_argument("--def", dest="definition", action="append",
                        help="import .def file name, for the record; once per import library")
     check.add_argument("--def-path", action="append",
@@ -723,7 +733,7 @@ def main():
     check.add_argument("--gui", action="store_true",
                        help="the program is linked for the Windows subsystem, not the console")
     check.add_argument("--exports-path", help="the DLL's .def, checked against its export table")
-    check.add_argument("--entry", help="the DLL's entry symbol, for the record")
+    check.add_argument("--entry", help="the entry symbol, for the record")
     check.add_argument("--exit-code", type=int)
     check.add_argument("--output-text")
     check.add_argument("--image-base", type=lambda text: int(text, 0), default=0x400000)

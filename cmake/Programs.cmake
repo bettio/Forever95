@@ -77,7 +77,10 @@ function(forever95_build_program)
         set(resource_inputs "${resource_object}")
     endif()
 
-    list(GET PROGRAM_SOURCES 0 first_source)
+    set(report_sources "")
+    foreach(source IN LISTS PROGRAM_SOURCES)
+        list(APPEND report_sources --source "${source}")
+    endforeach()
     add_custom_command(
         OUTPUT "${program_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem windows:4.0
@@ -85,7 +88,7 @@ function(forever95_build_program)
                 ${objects} ${resource_inputs} ${import_libraries} -o "${program_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 verify "${program_file}" --profile minimal --gui
-                --report "${program_file}.txt" --source "${first_source}"
+                --report "${program_file}.txt" --entry WinMainCRTStartup ${report_sources}
                 ${verify_imports}
         DEPENDS ${objects} ${resource_inputs} ${import_libraries}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
