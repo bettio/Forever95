@@ -238,6 +238,54 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
     return ProcessSpawnOk;
 }
 
+/* A new handle of one of the console's kinds in the slot @p selector names, if it fits. */
+static void give_console_handle(ProcessHandles *handles, uint32_t selector, Console *console,
+                                bool input)
+{
+    uint32_t handle = input ? handle_table_add(handles, Win32HandleConsoleInput, console)
+                            : handle_table_add(handles, Win32HandleConsoleOutput, console->active);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        return;
+    }
+    if (input) {
+        console_hold(console);
+    } else {
+        console_buffer_hold(console->active);
+    }
+    handle_table_set_std_handle(handles, selector, handle);
+}
+
+process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
+                                          PhysAllocator *allocator, const BootObject *program,
+                                          const BootObject *input, Win32Process **process_out,
+                                          pe_error_t *load_error_out)
+{
+    process_spawn_error_t error =
+        process_spawn(catalog, allocator, program, input, process_out, load_error_out);
+
+    if (error != ProcessSpawnOk) {
+        return error;
+    }
+
+    Console *console = process_console_of(*process_out);
+
+    if (console == NULL) {
+        return ProcessSpawnOk;
+    }
+
+    ProcessHandles *handles = process_handles_of(*process_out);
+
+    console_show(console);
+    if (input == NULL) {
+        give_console_handle(handles, STD_INPUT_HANDLE, console, true);
+    }
+    give_console_handle(handles, STD_OUTPUT_HANDLE, console, false);
+    give_console_handle(handles, STD_ERROR_HANDLE, console, false);
+
+    return ProcessSpawnOk;
+}
+
 const BootObject *process_spawn_find_program(const char *name)
 {
     if (library_catalog == NULL) {

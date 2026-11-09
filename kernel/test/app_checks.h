@@ -548,6 +548,14 @@
 #define APP_CONSOLE_CTRL_BAD 0x0010
 #define APP_CONSOLE_CTRL_STACK_BALANCE 0x0020
 
+/* console.shown, one bit per check the shown console program makes (T7). */
+#define APP_SHOWN_OUTPUTS 0x0001
+#define APP_SHOWN_INPUT_CONSOLE 0x0002
+#define APP_SHOWN_INPUT_FILE 0x0004
+#define APP_SHOWN_TITLE 0x0008
+#define APP_SHOWN_HALF 0x0010
+#define APP_SHOWN_STACK_BALANCE 0x0020
+
 /* k32.privprofile, one bit per check the private profile program makes (G1). */
 #define APP_PRIVPROFILE_DEFAULTS 0x0001
 #define APP_PRIVPROFILE_STRINGS 0x0002

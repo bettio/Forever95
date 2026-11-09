@@ -3502,6 +3502,59 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # T7: a console program on a console it shows, what it writes mirrored to the serial line.
+    forever95_build_pe_fixture(
+        NAME app_console_shown
+        SOURCE app_console_shown.c
+        DEF kernel32_console_shown.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_SHOWN_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME console.shown
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_SHOWN_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: console.shown"
+            "APP_STDOUT: SHOWN LINE"
+            "APP_STDOUT: ERR"
+            "APP_STDOUT: HALF"
+            "CHECK: shown_outputs PASS"
+            "CHECK: shown_input_console PASS"
+            "CHECK: shown_title PASS"
+            "CHECK: shown_half PASS"
+            "CHECK: shown_stack_balance PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    set(FOREVER95_INPUT_PIPED "${CMAKE_BINARY_DIR}/tests/input/piped.txt")
+    file(WRITE "${FOREVER95_INPUT_PIPED}" "piped")
+
+    forever95_add_qemu_test(
+        NAME console.shown_input
+        APP "${FOREVER95_APP_CONSOLE_SHOWN_FIXTURE}"
+        INPUT "${FOREVER95_INPUT_PIPED}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: console.shown_input"
+            "APP_STDOUT: SHOWN LINE"
+            "APP_STDOUT: HALF"
+            "CHECK: shown_outputs PASS"
+            "CHECK: shown_input_file PASS"
+            "CHECK: shown_title PASS"
+            "CHECK: shown_half PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: private profiles, as Q53GAME saw Windows 95 keep one.
     forever95_build_pe_fixture(
         NAME app_privprofile

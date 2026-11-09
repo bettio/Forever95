@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "char_device.h"
 #include "console_input.h"
 #include "console_screen.h"
 #include "phys.h"
@@ -61,6 +62,13 @@ struct Console
     ConsoleInput input;
     WaitQueue readers;
     char title[CONSOLE_TITLE_SIZE];
+    /*
+     * A shown console is the one a program's output goes to, and what is
+     * written onto it is mirrored to the serial line as the standard
+     * output's device writes it, so a run headless reads the same.
+     */
+    bool shown;
+    CharDevice mirror;
 };
 
 /**
@@ -94,6 +102,16 @@ ConsoleBuffer *console_buffer_new(Console *console);
  * @brief Make a buffer its console's active one, the one CONOUT$ opens and the window shows
  */
 void console_set_active(Console *console, ConsoleBuffer *buffer);
+
+/**
+ * @brief Make a console the one its program's output goes to, mirrored to the serial line
+ */
+void console_show(Console *console);
+
+/**
+ * @brief Mirror text written onto a shown console's screen buffer
+ */
+void console_mirror(Console *console, const uint8_t *bytes, uint32_t count);
 
 /**
  * @brief Count one more process attached

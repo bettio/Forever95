@@ -153,6 +153,10 @@ static void end(Console *console)
 
     console->ended = true;
     console_wake_readers(console);
+    /* What is left of a line goes out as the standard output's device lets it go at an end. */
+    if (console->shown) {
+        char_device_flush(&console->mirror);
+    }
     console->active = NULL;
     for (uint32_t i = 0; i < CONSOLE_BUFFER_CAPACITY; i++) {
         if (buffers[i].in_use && buffers[i].console == console) {
@@ -163,6 +167,21 @@ static void end(Console *console)
         console_buffer_release(active);
     }
     free_if_unnamed(console);
+}
+
+void console_show(Console *console)
+{
+    console->shown = true;
+    char_device_init(&console->mirror, true);
+}
+
+void console_mirror(Console *console, const uint8_t *bytes, uint32_t count)
+{
+    uint32_t accepted = 0;
+
+    if (console->shown) {
+        (void) char_device_write(&console->mirror, bytes, count, &accepted);
+    }
 }
 
 void console_set_active(Console *console, ConsoleBuffer *buffer)

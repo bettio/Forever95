@@ -158,6 +158,8 @@
 #define K32_CONSOLE_INPUT_SUITE "k32.console_input"
 #define K32_CONSOLE_LIFE_SUITE "k32.console_life"
 #define K32_CONSOLE_CTRL_SUITE "k32.console_ctrl"
+#define CONSOLE_SHOWN_SUITE "console.shown"
+#define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -2087,6 +2089,9 @@ static bool prepare_application(const SuiteContext *context, const BootObject **
  * The whole process, ready to start: its image, its DLLs, and its primary
  * thread, current, whose stack and thread block bounds are reported.
  */
+/* Whether the program is started on a console it shows, as the runtime kernel will. */
+static bool spawn_shown;
+
 static pe_error_t load_application(const SuiteContext *context, const BootObject *application,
                                    PhysRange *stack_out)
 {
@@ -2096,8 +2101,11 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
 
     space_baseline = phys_snapshot(context->allocator);
 
-    process_spawn_error_t spawned =
-        process_spawn(context->catalog, context->allocator, application, input, &process, &error);
+    process_spawn_error_t spawned = spawn_shown
+                                        ? process_spawn_shown(context->catalog, context->allocator,
+                                                              application, input, &process, &error)
+                                        : process_spawn(context->catalog, context->allocator,
+                                                        application, input, &process, &error);
 
     if (spawned == ProcessSpawnOk || spawned == ProcessSpawnLoadFailed) {
         inspect(process);
@@ -3829,6 +3837,24 @@ static void run_console_ctrl_checks(const SuiteContext *context)
 
     run_self_checking_application(context, console_ctrl_checks,
                                   sizeof(console_ctrl_checks) / sizeof(console_ctrl_checks[0]));
+}
+
+/* The console's own input, or the boot's bytes when it gave some. */
+static void run_console_shown_checks(const SuiteContext *context, bool input_file)
+{
+    const AppCheck console_shown_checks[] = {
+        {"shown_outputs", APP_SHOWN_OUTPUTS},
+        input_file ? (AppCheck) {"shown_input_file", APP_SHOWN_INPUT_FILE}
+                   : (AppCheck) {"shown_input_console", APP_SHOWN_INPUT_CONSOLE},
+        {"shown_title", APP_SHOWN_TITLE},
+        {"shown_half", APP_SHOWN_HALF},
+        {"shown_stack_balance", APP_SHOWN_STACK_BALANCE},
+    };
+
+    spawn_shown = true;
+    run_self_checking_application(context, console_shown_checks,
+                                  sizeof(console_shown_checks) / sizeof(console_shown_checks[0]));
+    spawn_shown = false;
 }
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -8229,6 +8255,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_life_checks(context);
     } else if (strcmp(name, K32_CONSOLE_CTRL_SUITE) == 0) {
         run_console_ctrl_checks(context);
+    } else if (strcmp(name, CONSOLE_SHOWN_SUITE) == 0) {
+        run_console_shown_checks(context, false);
+    } else if (strcmp(name, CONSOLE_SHOWN_INPUT_SUITE) == 0) {
+        run_console_shown_checks(context, true);
     } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {

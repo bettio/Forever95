@@ -113,6 +113,7 @@ bool k32_console_write(ConsoleBuffer *buffer, const void *lpBuffer, DWORD count,
             return false;
         }
         console_screen_write(&buffer->screen, chunk, part);
+        console_mirror(buffer->console, chunk, part);
         written += part;
     }
     *written_out = written;
