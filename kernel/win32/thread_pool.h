@@ -60,7 +60,9 @@ typedef enum
     /* WaitForSingleObject on an event, until it is set or the time runs out. */
     ThreadWaitObject,
     /* WaitForSingleObject on a process, until it ends or the time runs out. */
-    ThreadWaitProcess
+    ThreadWaitProcess,
+    /* A read of a console's input, or a wait on it, until a record comes or the console ends. */
+    ThreadWaitConsole
 } thread_wait_kind_t;
 
 /*
@@ -85,6 +87,8 @@ typedef struct
      * go away under it (shared_objects.h).
      */
     void *object;
+    /* The console a ThreadWaitConsole wait holds a reference to, for the same reason. */
+    void *console;
 } ThreadWait;
 
 /*

@@ -3410,6 +3410,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # T7: a console's input, its records, waits and reads.
+    forever95_build_pe_fixture(
+        NAME app_console_input
+        SOURCE app_console_input.c
+        DEF kernel32_console_input.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_INPUT_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.console_input
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_INPUT_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.console_input"
+            "CHECK: console_input_records PASS"
+            "CHECK: console_input_wait PASS"
+            "CHECK: console_input_cooked PASS"
+            "CHECK: console_input_raw PASS"
+            "CHECK: console_input_end PASS"
+            "CHECK: console_input_constants PASS"
+            "CHECK: console_input_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "APP_STDOUT:"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: private profiles, as Q53GAME saw Windows 95 keep one.
     forever95_build_pe_fixture(
         NAME app_privprofile

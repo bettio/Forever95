@@ -11,6 +11,7 @@
 #include "libk.h"
 #include "panic.h"
 #include "physmap.h"
+#include "scheduler.h"
 
 _Static_assert(sizeof(Console) <= PHYS_FRAME_SIZE, "a console fits a page");
 _Static_assert(sizeof(ConsoleBuffer) <= 2U * PHYS_FRAME_SIZE, "a screen buffer fits two pages");
@@ -136,12 +137,22 @@ static void free_buffer_if_unnamed(ConsoleBuffer *buffer)
     }
 }
 
-/* Its buffers go stale, and the active one is no longer held by it. */
+void console_wake_readers(Console *console)
+{
+    Thread *waiter;
+
+    while ((waiter = wait_queue_pop(&console->readers)) != NULL) {
+        scheduler_wake(waiter, 0);
+    }
+}
+
+/* Its buffers go stale, the active one is no longer held by it, and its readers find it gone. */
 static void end(Console *console)
 {
     ConsoleBuffer *active = console->active;
 
     console->ended = true;
+    console_wake_readers(console);
     console->active = NULL;
     for (uint32_t i = 0; i < CONSOLE_BUFFER_CAPACITY; i++) {
         if (buffers[i].in_use && buffers[i].console == console) {

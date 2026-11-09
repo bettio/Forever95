@@ -155,6 +155,7 @@
 #define K32_NLSMORE_SUITE "k32.nlsmore"
 #define K32_FILES2_SUITE "k32.files2"
 #define K32_CONSOLE_SUITE "k32.console"
+#define K32_CONSOLE_INPUT_SUITE "k32.console_input"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -3779,6 +3780,22 @@ static void run_console_checks(const SuiteContext *context)
 
     run_self_checking_application(context, console_checks,
                                   sizeof(console_checks) / sizeof(console_checks[0]));
+}
+
+static void run_console_input_checks(const SuiteContext *context)
+{
+    static const AppCheck console_input_checks[] = {
+        {"console_input_records", APP_CONSOLE_INPUT_RECORDS},
+        {"console_input_wait", APP_CONSOLE_INPUT_WAIT},
+        {"console_input_cooked", APP_CONSOLE_INPUT_COOKED},
+        {"console_input_raw", APP_CONSOLE_INPUT_RAW},
+        {"console_input_end", APP_CONSOLE_INPUT_END},
+        {"console_input_constants", APP_CONSOLE_INPUT_CONSTANTS},
+        {"console_input_stack_balance", APP_CONSOLE_INPUT_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_input_checks,
+                                  sizeof(console_input_checks) / sizeof(console_input_checks[0]));
 }
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -8173,6 +8190,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_files2_checks(context);
     } else if (strcmp(name, K32_CONSOLE_SUITE) == 0) {
         run_console_checks(context);
+    } else if (strcmp(name, K32_CONSOLE_INPUT_SUITE) == 0) {
+        run_console_input_checks(context);
     } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {

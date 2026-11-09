@@ -6,6 +6,7 @@
 
 #include "kernel32.h"
 
+#include "console.h"
 #include "handle_table.h"
 #include "process.h"
 #include "scheduler.h"
@@ -194,6 +195,34 @@ static DWORD wait_for_process(Win32Process *process, DWORD milliseconds)
 }
 
 /*
+ * A console's input is signalled while records wait in it (PROVISIONAL: so
+ * NT's is; Windows 95's was not measured). A record read by another thread
+ * first sends the wait back to its queue for whatever time is left.
+ */
+static DWORD wait_for_console(Console *console, DWORD milliseconds)
+{
+    uint32_t ticks = ticks_for(milliseconds);
+    uint32_t deadline = scheduler_ticks() + ticks;
+
+    while (console_input_count(&console->input) == 0) {
+        uint32_t left = deadline - scheduler_ticks();
+
+        if (milliseconds == 0 || (ticks != THREAD_NO_DEADLINE && (int32_t) left <= 0)) {
+            return WAIT_TIMEOUT;
+        }
+        if (!thread_wait_for_console(console, ticks == THREAD_NO_DEADLINE ? ticks : left)) {
+            return WAIT_TIMEOUT;
+        }
+        if (console->ended) {
+            thread_set_last_error(ERROR_INVALID_HANDLE);
+            return WAIT_FAILED;
+        }
+    }
+
+    return WAIT_OBJECT_0;
+}
+
+/*
  * A thread, a process and an event are the waitable objects here (spec
  * section 12.4). A thread or a process is signalled once it has ended.
  * Waiting for the calling thread or process itself is allowed, as Win32
@@ -214,6 +243,12 @@ DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds)
 
     if (process != NULL) {
         return wait_for_process(process, dwMilliseconds);
+    }
+
+    Console *console = k32_console_input(hHandle);
+
+    if (console != NULL) {
+        return wait_for_console(console, dwMilliseconds);
     }
 
     Thread *target = handle_table_find_thread(process_handles(), hHandle);

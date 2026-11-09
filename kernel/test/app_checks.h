@@ -522,6 +522,15 @@
 #define APP_CONSOLE_BUFFERS 0x0400
 #define APP_CONSOLE_STACK_BALANCE 0x8000
 
+/* k32.console_input, one bit per check the console input program makes (T7). */
+#define APP_CONSOLE_INPUT_RECORDS 0x0001
+#define APP_CONSOLE_INPUT_WAIT 0x0002
+#define APP_CONSOLE_INPUT_COOKED 0x0004
+#define APP_CONSOLE_INPUT_RAW 0x0008
+#define APP_CONSOLE_INPUT_END 0x0010
+#define APP_CONSOLE_INPUT_CONSTANTS 0x0020
+#define APP_CONSOLE_INPUT_STACK_BALANCE 0x0040
+
 /* k32.privprofile, one bit per check the private profile program makes (G1). */
 #define APP_PRIVPROFILE_DEFAULTS 0x0001
 #define APP_PRIVPROFILE_STRINGS 0x0002

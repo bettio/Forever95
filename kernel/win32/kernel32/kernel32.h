@@ -358,6 +358,17 @@ BOOL WINAPI k32_SetConsoleScreenBufferSize(DWORD hConsoleOutput, DWORD dwSize);
 BOOL WINAPI k32_SetConsoleWindowInfo(DWORD hConsoleOutput, BOOL bAbsolute,
                                      const SMALL_RECT *lpConsoleWindow);
 
+BOOL WINAPI k32_FlushConsoleInputBuffer(DWORD hConsoleInput);
+
+BOOL WINAPI k32_WriteConsoleInputA(DWORD hConsoleInput, const void *lpBuffer, DWORD nLength,
+                                   DWORD *lpNumberOfEventsWritten);
+
+BOOL WINAPI k32_GetNumberOfConsoleMouseButtons(DWORD *lpNumberOfMouseButtons);
+
+UINT WINAPI k32_GetConsoleCP(void);
+
+UINT WINAPI k32_GetConsoleOutputCP(void);
+
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 
 DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);

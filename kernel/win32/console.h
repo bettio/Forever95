@@ -51,7 +51,7 @@ struct Console
 {
     bool in_use;
     bool ended;
-    /* Handles naming its input. */
+    /* Handles naming its input, and threads waiting on it. */
     uint32_t references;
     /* The processes attached to it. */
     uint32_t clients;
@@ -106,7 +106,12 @@ void console_attach(Console *console);
 void console_detach(Console *console);
 
 /**
- * @brief One more handle names the console's input
+ * @brief Wake every thread waiting on the console's input, to look again
+ */
+void console_wake_readers(Console *console);
+
+/**
+ * @brief One more handle, or waiting thread, names the console's input
  */
 void console_hold(Console *console);
 

@@ -276,6 +276,19 @@ bool thread_wait_for_process(WaitQueue *ended, uint32_t pid, uint32_t ticks);
  */
 bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks);
 
+struct Console;
+
+/**
+ * @brief Block the running thread until something reaches a console's input
+ *
+ * Holds a reference to the console until the thread runs again, so the
+ * console's slot cannot be used again under it.
+ *
+ * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
+ * @return false if the time ran out first
+ */
+bool thread_wait_for_console(struct Console *console, uint32_t ticks);
+
 /**
  * @brief Block the running thread, from inside the gate, for a number of ticks
  *

@@ -120,32 +120,51 @@ bool k32_console_write(ConsoleBuffer *buffer, const void *lpBuffer, DWORD count,
 }
 
 /*
- * A line is cooked from the records as far as they go, and read once it is
- * whole; without line input, what characters the records hold are read. A
- * read that finds nothing yet answers with nothing (PROVISIONAL: Windows 95
- * waits).
+ * What the input holds for a read now: a whole line in line mode, cooked
+ * from the records as far as they go, or else the characters the records
+ * hold. A line that reads as the end of the input counts as found.
  */
-bool k32_console_read(Console *console, void *lpBuffer, DWORD size, DWORD *read_out, bool file)
+static bool take_input(Console *console, uint8_t *chunk, uint32_t wanted, bool file,
+                       uint32_t *got_out)
 {
     ConsoleInput *input = &console->input;
-    uint8_t chunk[CONSOLE_CHUNK];
-    uint32_t wanted = size < CONSOLE_CHUNK ? size : CONSOLE_CHUNK;
-    uint32_t got = 0;
 
-    if (console->ended) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
-        return false;
-    }
     if ((input->mode & CONSOLE_INPUT_LINE_MODE) != 0) {
         ConsoleScreen *echo = (input->mode & CONSOLE_INPUT_ECHO) != 0 && console->active != NULL
                                   ? &console->active->screen
                                   : NULL;
 
-        if (console_input_cook(input, echo)) {
-            got = console_input_take_line(input, chunk, wanted, file);
+        if (!console_input_cook(input, echo)) {
+            return false;
         }
-    } else {
-        got = console_input_take_chars(input, chunk, wanted);
+        *got_out = console_input_take_line(input, chunk, wanted, file);
+        return true;
+    }
+    *got_out = console_input_take_chars(input, chunk, wanted);
+
+    return *got_out != 0;
+}
+
+/*
+ * A read waits until there is something to read, as Windows 95's did for
+ * Q57CON's reader thread, or until the console ends (PROVISIONAL: answered
+ * then as a handle that names nothing).
+ */
+bool k32_console_read(Console *console, void *lpBuffer, DWORD size, DWORD *read_out, bool file)
+{
+    uint8_t chunk[CONSOLE_CHUNK];
+    uint32_t wanted = size < CONSOLE_CHUNK ? size : CONSOLE_CHUNK;
+    uint32_t got = 0;
+
+    for (;;) {
+        if (console->ended) {
+            thread_set_last_error(ERROR_INVALID_HANDLE);
+            return false;
+        }
+        if (wanted == 0 || take_input(console, chunk, wanted, file, &got)) {
+            break;
+        }
+        thread_wait_for_console(console, THREAD_NO_DEADLINE);
     }
     if (!process_copy_out(lpBuffer, chunk, got)) {
         thread_set_last_error(ERROR_NOACCESS);
@@ -237,6 +256,14 @@ static BOOL copy_records(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return FALSE;
     }
+    /* Reading waits for a record (PROVISIONAL: so NT's does; Q57CON read with records waiting). */
+    while (take && nLength != 0 && console_input_count(&console->input) == 0) {
+        thread_wait_for_console(console, THREAD_NO_DEADLINE);
+        if (console->ended) {
+            thread_set_last_error(ERROR_INVALID_HANDLE);
+            return FALSE;
+        }
+    }
 
     DWORD count = console_input_count(&console->input);
     DWORD wanted = nLength < count ? nLength : count;
@@ -265,7 +292,6 @@ BOOL WINAPI k32_PeekConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLe
     return copy_records(hConsoleInput, lpBuffer, nLength, lpNumberOfEventsRead, false);
 }
 
-/* Windows 95 waits for a record; none waiting is answered at once (PROVISIONAL). */
 BOOL WINAPI k32_ReadConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
                                   DWORD *lpNumberOfEventsRead)
 {
@@ -280,4 +306,88 @@ BOOL WINAPI k32_ReadConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLe
 BOOL WINAPI k32_SetConsoleCtrlHandler(DWORD HandlerRoutine, BOOL Add)
 {
     return HandlerRoutine == 0 || Add ? TRUE : FALSE;
+}
+
+BOOL WINAPI k32_FlushConsoleInputBuffer(DWORD hConsoleInput)
+{
+    Console *console = k32_console_input(hConsoleInput);
+
+    if (console == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    console_input_flush(&console->input);
+
+    return TRUE;
+}
+
+/*
+ * Records join the input as they are given (PROVISIONAL: whether Windows 95
+ * reworks them, or acts on a Ctrl+C among them, was not measured); what the
+ * input has no room for is dropped, and the count says so.
+ */
+BOOL WINAPI k32_WriteConsoleInputA(DWORD hConsoleInput, const void *lpBuffer, DWORD nLength,
+                                   DWORD *lpNumberOfEventsWritten)
+{
+    Console *console = k32_console_input(hConsoleInput);
+    const uint8_t *from = lpBuffer;
+    DWORD written = 0;
+
+    if (console == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    for (; written < nLength; written++) {
+        ConsoleRecord record;
+
+        if (!process_copy_in(&record, from + written * sizeof(record), sizeof(record))) {
+            if (written != 0) {
+                console_wake_readers(console);
+            }
+            thread_set_last_error(ERROR_NOACCESS);
+            return FALSE;
+        }
+        if (console_input_push(&console->input, &record, 1) == 0) {
+            break;
+        }
+    }
+    if (written != 0) {
+        console_wake_readers(console);
+    }
+    if (!process_copy_out(lpNumberOfEventsWritten, &written, sizeof(written))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* A two-button mouse (PROVISIONAL: unmeasured). */
+BOOL WINAPI k32_GetNumberOfConsoleMouseButtons(DWORD *lpNumberOfMouseButtons)
+{
+    DWORD buttons = 2;
+
+    if (!process_copy_out(lpNumberOfMouseButtons, &buttons, sizeof(buttons))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * The console's code pages are the machine's OEM one, 437 (PROVISIONAL:
+ * unmeasured; SetConsoleCP and SetConsoleOutputCP are stubs on Windows 95,
+ * so nothing changes them).
+ */
+#define CONSOLE_CODE_PAGE 437U
+
+UINT WINAPI k32_GetConsoleCP(void)
+{
+    return CONSOLE_CODE_PAGE;
+}
+
+UINT WINAPI k32_GetConsoleOutputCP(void)
+{
+    return CONSOLE_CODE_PAGE;
 }

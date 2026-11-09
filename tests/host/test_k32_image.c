@@ -84,9 +84,9 @@ static void test_valid_image(void)
  * Windows 95's ordinals, which give the function table a slot for each, and
  * the flat thunks' calls, five of them code of KERNEL32's own and one with
  * no name, WinExec and OpenProcess, the wide console calls Windows 95 only
- * stubs, and the console's screen and buffer calls.
+ * stubs, and the console's screen, buffer and input calls.
  */
-#define K32_IMAGE_SHA256 "b4230ab8bb260c07043b4008e06ffb1515c4726805b94ec2a8577d50a6a80331"
+#define K32_IMAGE_SHA256 "5bb2bdebfd366d88b1939cc3729de8eb8a3259e86fb17d86cacf21f81030bf75"
 
 static void test_bytes_pinned(void)
 {

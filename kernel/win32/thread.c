@@ -7,6 +7,7 @@
 #include "thread.h"
 
 #include "abi.h"
+#include "console.h"
 #include "cpu.h"
 #include "gdt.h"
 #include "k32_image.h"
@@ -173,6 +174,10 @@ static void release_waited_object(Thread *thread)
     if (thread->wait.object != NULL) {
         shared_objects_release(shared_objects_machine(), thread->wait.object);
         thread->wait.object = NULL;
+    }
+    if (thread->wait.console != NULL) {
+        console_release(thread->wait.console);
+        thread->wait.console = NULL;
     }
 }
 
@@ -511,6 +516,25 @@ bool thread_wait_for_object(void *object, WaitQueue *queue, uint32_t ticks)
     wait->object = object;
     wait_queue_push(queue, current_thread);
     wait->kind = ThreadWaitObject;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
+    scheduler_block();
+
+    release_waited_object(current_thread);
+
+    return !wait->timed_out;
+}
+
+bool thread_wait_for_console(Console *console, uint32_t ticks)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    console_hold(console);
+    wait->console = console;
+    wait_queue_push(&console->readers, current_thread);
+    wait->kind = ThreadWaitConsole;
     wait->target = 0;
     wait->timed_out = false;
     wait->has_deadline = ticks != THREAD_NO_DEADLINE;
