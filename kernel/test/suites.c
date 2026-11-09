@@ -161,6 +161,7 @@
 #define CONSOLE_SHOWN_SUITE "console.shown"
 #define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
 #define CONSOLE_VIEW_SUITE "console.view"
+#define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
@@ -3877,6 +3878,18 @@ static void run_console_shown_checks(const SuiteContext *context, bool input_fil
 static void check_view_ended(void)
 {
     qemu_test_check("view_ended", process_running_count() == 0);
+}
+
+/* A key typed with keybd_event while the typist waits reaches another thread's window. */
+static void run_gui_keybd_wake_checks(const SuiteContext *context)
+{
+    static const AppCheck keybd_wake_checks[] = {
+        {"keybd_wake_reached", APP_KEYBD_WAKE_REACHED},
+        {"keybd_wake_ended", APP_KEYBD_WAKE_ENDED},
+    };
+
+    run_self_checking_application(context, keybd_wake_checks,
+                                  sizeof(keybd_wake_checks) / sizeof(keybd_wake_checks[0]));
 }
 
 /* A console program shown with CONSOLE.EXE in the boot: its console's window. */
@@ -8586,7 +8599,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_repeat_checks(context);
     }
 #ifdef CONFIG_GUI
-    else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
+    else if (strcmp(name, GUI_KEYBD_WAKE_SUITE) == 0) {
+        run_gui_keybd_wake_checks(context);
+    } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
         run_console_view_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);

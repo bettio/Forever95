@@ -9860,6 +9860,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         APP "${FOREVER95_W95T_I02ECHO_HAND}"
         CONSOLE_VIEW)
 
+    # T7: a key typed with keybd_event reaches another thread's window while
+    # the typist waits for something else, as Q57CON's keys reach its
+    # console's window while it waits for its reader.
+    forever95_build_pe_fixture(
+        NAME app_gui_keybd_wake
+        SOURCE app_gui_keybd_wake.c
+        DEF kernel32_gui_keybd_wake.def
+        LIBRARIES user32_gui_keybd_wake.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_keybd_wake_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.keybd_wake
+        ALSO_CPU 486
+        APP "${gui_keybd_wake_fixture}"
+        LABELS "gui;input;thread"
+        EXPECT
+            "TEST_BEGIN: gui.keybd_wake"
+            "CHECK: keybd_wake_reached PASS"
+            "CHECK: keybd_wake_ended PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.
     forever95_build_pe_fixture(

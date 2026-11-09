@@ -581,6 +581,10 @@
 #define APP_KEYS_STACK_BALANCE 0x0008
 #define APP_KEYS_REFUSED 0x0010
 
+/* gui.keybd_wake: a key typed while the typist waits reaches another thread's window. */
+#define APP_KEYBD_WAKE_REACHED 0x0001
+#define APP_KEYBD_WAKE_ENDED 0x0002
+
 /* gui.foreign_window: what the window's owner heard, and what the mover found (T7). */
 #define APP_FOREIGN_OWNER_ACTIVATED 0x0001
 #define APP_FOREIGN_OWNER_FOCUSED 0x0002

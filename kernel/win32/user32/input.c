@@ -648,11 +648,14 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
 
 /*
  * What a program says a key did goes into the machine's input ring, as the
- * keyboard's own reports do, and comes out at the next safe point the same
- * way. The key is the one its virtual key names; the scan code the program
- * gave, extended if it said so, is what the message's lParam carries, as
- * Windows 95's did (Q13KEYS). A virtual key no key on the keyboard gives is
- * dropped.
+ * keyboard's own reports do, and is routed at once, as mouse_event's
+ * records are: the thread whose window is to take it is woken then, though
+ * the caller goes on to wait for something else, as Q57CON waits for its
+ * reader thread while the keys it typed reach its console's window. Which
+ * window takes the key is still decided when a thread takes it (ADR-083).
+ * The key is the one its virtual key names; the scan code the program gave,
+ * extended if it said so, is what the message's lParam carries, as Windows
+ * 95's did (Q13KEYS). A virtual key no key on the keyboard gives is dropped.
  */
 void WINAPI u32_keybd_event(DWORD bVk, DWORD bScan, DWORD dwFlags, DWORD dwExtraInfo)
 {
@@ -674,6 +677,7 @@ void WINAPI u32_keybd_event(DWORD bVk, DWORD bScan, DWORD dwFlags, DWORD dwExtra
         }
         event.u.key.pressed = (dwFlags & KEYEVENTF_KEYUP) != 0 ? 0 : 1;
         produce(&event);
+        user32_route_input();
     }
 
     gui_gateway_leave(&call);
