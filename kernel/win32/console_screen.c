@@ -331,6 +331,20 @@ static bool block_meet(const ConsoleScreen *screen, uint16_t block_width, uint16
     return !span_empty(region);
 }
 
+bool console_screen_block_meet(const ConsoleScreen *screen, uint16_t block_width,
+                               uint16_t block_height, int32_t *at_x, int32_t *at_y,
+                               ConsoleRect *region)
+{
+    Span span = span_of(region);
+    bool met = block_meet(screen, block_width, block_height, at_x, at_y, &span);
+
+    if (met) {
+        rect_from(region, &span);
+    }
+
+    return met;
+}
+
 bool console_screen_write_rect(ConsoleScreen *screen, const ConsoleCharInfo *block,
                                uint16_t block_width, uint16_t block_height, int32_t from_x,
                                int32_t from_y, ConsoleRect *region)

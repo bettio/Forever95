@@ -10,10 +10,11 @@
  * The console program: a console program has a console of its own, which
  * its standard handles do not reach (they went where TSTRUN's redirections
  * took them on Windows 95), and which CONIN$ and CONOUT$ open. Their type,
- * the modes as Q57CON set and read them, text written onto the screen
- * buffer by WriteConsoleA and WriteFile, each handle refused the other
- * way, and a closed handle refused. It reports what it found in its exit
- * status (ADR-029).
+ * then Q57CON's phases on its screen buffer, as Q57CON measured them: the
+ * modes, the buffer and its cursor, the title, text written by WriteConsoleA
+ * and WriteFile and read back, fills, scrolls and blocks of cells. Each
+ * handle is refused the other way, and a closed one refused. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -43,6 +44,95 @@ __declspec(dllimport) int __stdcall GetNumberOfConsoleInputEvents(void *hConsole
 __declspec(dllimport) int __stdcall PeekConsoleInputA(void *hConsoleInput, void *lpBuffer,
                                                       unsigned long nLength,
                                                       unsigned long *lpNumberOfEventsRead);
+typedef struct
+{
+    short Left;
+    short Top;
+    short Right;
+    short Bottom;
+} Rect;
+
+typedef struct
+{
+    unsigned short Char;
+    unsigned short Attributes;
+} CharInfo;
+
+typedef struct
+{
+    short SizeX;
+    short SizeY;
+    short CursorX;
+    short CursorY;
+    unsigned short wAttributes;
+    Rect srWindow;
+    short MaxX;
+    short MaxY;
+} BufferInfo;
+
+typedef struct
+{
+    unsigned long dwSize;
+    int bVisible;
+} CursorInfo;
+
+__declspec(dllimport) int __stdcall GetConsoleScreenBufferInfo(void *hConsoleOutput,
+                                                               BufferInfo *lpInfo);
+__declspec(dllimport) int __stdcall SetConsoleCursorPosition(void *hConsoleOutput,
+                                                             unsigned long dwCursorPosition);
+__declspec(dllimport) int __stdcall GetConsoleCursorInfo(void *hConsoleOutput, CursorInfo *lpInfo);
+__declspec(dllimport) int __stdcall SetConsoleCursorInfo(void *hConsoleOutput,
+                                                         const CursorInfo *lpInfo);
+__declspec(dllimport) int __stdcall SetConsoleTextAttribute(void *hConsoleOutput,
+                                                            unsigned short wAttributes);
+__declspec(dllimport) unsigned long __stdcall GetLargestConsoleWindowSize(void *hConsoleOutput);
+__declspec(dllimport) unsigned long __stdcall GetConsoleTitleA(char *lpConsoleTitle,
+                                                               unsigned long nSize);
+__declspec(dllimport) int __stdcall SetConsoleTitleA(const char *lpConsoleTitle);
+__declspec(dllimport) int __stdcall FillConsoleOutputCharacterA(void *hConsoleOutput,
+                                                                char cCharacter,
+                                                                unsigned long nLength,
+                                                                unsigned long dwWriteCoord,
+                                                                unsigned long *lpWritten);
+__declspec(dllimport) int __stdcall FillConsoleOutputAttribute(void *hConsoleOutput,
+                                                               unsigned short wAttribute,
+                                                               unsigned long nLength,
+                                                               unsigned long dwWriteCoord,
+                                                               unsigned long *lpWritten);
+__declspec(dllimport) int __stdcall ReadConsoleOutputCharacterA(void *hConsoleOutput,
+                                                                char *lpCharacter,
+                                                                unsigned long nLength,
+                                                                unsigned long dwReadCoord,
+                                                                unsigned long *lpRead);
+__declspec(dllimport) int __stdcall ReadConsoleOutputAttribute(void *hConsoleOutput,
+                                                               unsigned short *lpAttribute,
+                                                               unsigned long nLength,
+                                                               unsigned long dwReadCoord,
+                                                               unsigned long *lpRead);
+__declspec(dllimport) int __stdcall WriteConsoleOutputCharacterA(void *hConsoleOutput,
+                                                                 const char *lpCharacter,
+                                                                 unsigned long nLength,
+                                                                 unsigned long dwWriteCoord,
+                                                                 unsigned long *lpWritten);
+__declspec(dllimport) int __stdcall WriteConsoleOutputAttribute(void *hConsoleOutput,
+                                                                const unsigned short *lpAttribute,
+                                                                unsigned long nLength,
+                                                                unsigned long dwWriteCoord,
+                                                                unsigned long *lpWritten);
+__declspec(dllimport) int __stdcall ReadConsoleOutputA(void *hConsoleOutput, CharInfo *lpBuffer,
+                                                       unsigned long dwBufferSize,
+                                                       unsigned long dwBufferCoord,
+                                                       Rect *lpReadRegion);
+__declspec(dllimport) int __stdcall WriteConsoleOutputA(void *hConsoleOutput,
+                                                        const CharInfo *lpBuffer,
+                                                        unsigned long dwBufferSize,
+                                                        unsigned long dwBufferCoord,
+                                                        Rect *lpWriteRegion);
+__declspec(dllimport) int __stdcall ScrollConsoleScreenBufferA(void *hConsoleOutput,
+                                                               const Rect *lpScrollRectangle,
+                                                               const Rect *lpClipRectangle,
+                                                               unsigned long dwDestinationOrigin,
+                                                               const CharInfo *lpFill);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -73,6 +163,59 @@ static void *console_out = INVALID_HANDLE;
 static int failed_with(int answer, unsigned long error)
 {
     return !answer && GetLastError() == error;
+}
+
+static unsigned long coord(int x, int y)
+{
+    return ((unsigned long) x & 0xFFFFUL) | ((unsigned long) y << 16);
+}
+
+static int same(const char *a, const char *b, unsigned long count)
+{
+    unsigned long i;
+
+    for (i = 0; i < count; i++) {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+/* Row @p y from column 0 is @p text, and blank after it up to @p width. */
+static int row_is(int y, const char *text, unsigned long width)
+{
+    char row[80];
+    unsigned long count = 0;
+    unsigned long length = 0;
+    unsigned long i;
+    int ok;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+    CALL(ok = ReadConsoleOutputCharacterA(console_out, row, width, coord(0, y), &count));
+    if (!ok || count != width || !same(row, text, length)) {
+        return 0;
+    }
+    for (i = length; i < width; i++) {
+        if (row[i] != ' ') {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+static int cursor_at(int x, int y)
+{
+    BufferInfo info;
+    int ok;
+
+    CALL(ok = GetConsoleScreenBufferInfo(console_out, &info));
+
+    return ok && info.CursorX == x && info.CursorY == y;
 }
 
 static void *open_console(const char *name)
@@ -154,6 +297,80 @@ static int modes_right(void)
     return right && ok && events == 0;
 }
 
+/* Q57CON sbinfo, sbwin, curinfo, setcur and largest, and the attribute and cursor set. */
+static int info_right(void)
+{
+    BufferInfo info;
+    CursorInfo cursor;
+    CursorInfo set;
+    unsigned long largest;
+    int ok;
+    int right;
+
+    CALL(ok = GetConsoleScreenBufferInfo(console_out, &info));
+    right = ok && info.SizeX == 80 && info.SizeY == 24 && info.CursorX == 0 &&
+            info.CursorY == 0 && info.wAttributes == 7 && info.srWindow.Left == 0 &&
+            info.srWindow.Top == 0 && info.srWindow.Right == 79 && info.srWindow.Bottom == 23 &&
+            info.MaxX == 80 && info.MaxY == 24;
+    CALL(ok = GetConsoleCursorInfo(console_out, &cursor));
+    right = right && ok && cursor.dwSize == 12 && cursor.bVisible == 1;
+    SetLastError(KEPT);
+    CALL(ok = SetConsoleCursorPosition(console_out, coord(10, 5)));
+    right = right && ok && GetLastError() == KEPT && cursor_at(10, 5);
+    CALL(ok = SetConsoleCursorPosition(console_out, coord(500, 500)));
+    right = right && failed_with(ok, ERROR_INVALID_PARAMETER) && cursor_at(10, 5);
+    CALL(largest = GetLargestConsoleWindowSize(console_out));
+    right = right && largest == (102UL | (33UL << 16));
+    CALL(ok = SetConsoleTextAttribute(console_out, 0x1E));
+    CALL(right = right && ok && GetConsoleScreenBufferInfo(console_out, &info));
+    right = right && info.wAttributes == 0x1E;
+    CALL(ok = SetConsoleTextAttribute(console_out, 7));
+    set.dwSize = 25;
+    set.bVisible = 0;
+    CALL(right = right && ok && SetConsoleCursorInfo(console_out, &set));
+    CALL(right = right && GetConsoleCursorInfo(console_out, &cursor));
+    right = right && cursor.dwSize == 25 && cursor.bVisible == 0;
+    set.dwSize = 0;
+    CALL(ok = SetConsoleCursorInfo(console_out, &set));
+    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    set.dwSize = 12;
+    set.bVisible = 1;
+    CALL(right = right && SetConsoleCursorInfo(console_out, &set));
+    CALL(ok = SetConsoleCursorPosition(console_out, coord(0, 0)));
+
+    return right && ok;
+}
+
+/* Q57CON gettitle0, settitle and gettitle: the program's name, then as much as fits. */
+static int title_right(void)
+{
+    static const unsigned long sizes[4] = {64, 12, 11, 1};
+    static const unsigned long answers[4] = {11, 11, 11, 1};
+    char title[64];
+    unsigned long answer;
+    int ok;
+    int right;
+    int i;
+
+    CALL(answer = GetConsoleTitleA(title, sizeof(title)));
+    right = answer == 3 && same(title, "APP", 4);
+    SetLastError(KEPT);
+    CALL(ok = SetConsoleTitleA("Q57 console"));
+    right = right && ok && GetLastError() == KEPT;
+    for (i = 0; i < 4; i++) {
+        unsigned long j;
+
+        for (j = 0; j < sizeof(title); j++) {
+            title[j] = 'x';
+        }
+        CALL(answer = GetConsoleTitleA(title, sizes[i]));
+        right = right && answer == answers[i] && same(title, "Q57 console", answers[i]) &&
+                title[answers[i]] == (sizes[i] > answers[i] ? '\0' : 'x');
+    }
+
+    return right;
+}
+
 /* Q57CON wcon and wfile: every byte taken, the last error kept; each handle refuses the other way. */
 static int write_right(void)
 {
@@ -177,6 +394,105 @@ static int write_right(void)
     CALL(ok = ReadFile(console_out, &byte, 1, &count, 0));
 
     return right && failed_with(ok, ERROR_ACCESS_DENIED);
+}
+
+/* Q57CON text rows: processed output, as the writes left it. */
+static int text_right(void)
+{
+    return cursor_at(0, 4) && row_is(0, "Hello", 24) && row_is(1, "Tab     hereX", 24) &&
+           row_is(2, "Written by WriteFile", 24) && row_is(3, "LF only", 24) && row_is(4, "", 24);
+}
+
+/* Q57CON fill: characters and attributes from (5,8), and a fill that runs into the next row. */
+static int fill_right(void)
+{
+    unsigned short attrs[40];
+    unsigned long count = 0;
+    int ok;
+    int right;
+    int i;
+
+    CALL(ok = FillConsoleOutputCharacterA(console_out, '#', 30, coord(5, 8), &count));
+    right = ok && count == 30;
+    CALL(ok = FillConsoleOutputAttribute(console_out, 0x1F, 30, coord(5, 8), &count));
+    right = right && ok && count == 30;
+    CALL(ok = FillConsoleOutputCharacterA(console_out, '=', 10, coord(75, 9), &count));
+    right = right && ok && count == 10 && row_is(10, "=====", 10);
+    CALL(ok = ReadConsoleOutputAttribute(console_out, attrs, 40, coord(0, 8), &count));
+    right = right && ok && count == 40;
+    for (i = 0; i < 40; i++) {
+        right = right && attrs[i] == (i >= 5 && i < 35 ? 0x1F : 7);
+    }
+    CALL(ok = ReadConsoleOutputAttribute(console_out, attrs, 5, coord(75, 9), &count));
+    right = right && ok && attrs[0] == 7 && attrs[4] == 7;
+    CALL(ok = FillConsoleOutputCharacterA(console_out, '#', 10, coord(80, 0), &count));
+
+    return right && failed_with(ok, ERROR_INVALID_PARAMETER);
+}
+
+/* Q57CON scroll and scrollclip. */
+static int scroll_right(void)
+{
+    Rect source = {0, 0, 19, 2};
+    Rect clip = {0, 12, 9, 20};
+    CharInfo fill = {'.', 7};
+    int ok;
+    int right;
+
+    SetLastError(KEPT);
+    CALL(ok = ScrollConsoleScreenBufferA(console_out, &source, 0, coord(0, 12), &fill));
+    right = ok && GetLastError() == KEPT && row_is(0, "....................", 24) &&
+            row_is(12, "Hello", 24) && row_is(13, "Tab     hereX", 24);
+    source.Top = 12;
+    source.Bottom = 14;
+    CALL(ok = ScrollConsoleScreenBufferA(console_out, &source, &clip, coord(4, 13), &fill));
+    right = right && ok && row_is(12, "......", 24) && row_is(13, "....Hello reX", 24);
+    source.Left = 80;
+    source.Right = 90;
+    CALL(ok = ScrollConsoleScreenBufferA(console_out, &source, 0, coord(0, 0), &fill));
+
+    return right && failed_with(ok, ERROR_INVALID_PARAMETER);
+}
+
+/* Q57CON cells, then the same block read back, and a region cut at the page's edge. */
+static int cells_right(void)
+{
+    static const unsigned short two[4] = {0x4E, 0x4E, 0x4E, 0x4E};
+    CharInfo cells[8];
+    CharInfo back[8];
+    Rect region = {50, 1, 53, 2};
+    unsigned long count = 0;
+    int ok;
+    int right;
+    int i;
+
+    for (i = 0; i < 8; i++) {
+        cells[i].Char = (unsigned short) ('a' + i);
+        cells[i].Attributes = (unsigned short) (0x20 + i);
+        back[i].Char = 0;
+        back[i].Attributes = 0;
+    }
+    SetLastError(KEPT);
+    CALL(ok = WriteConsoleOutputA(console_out, cells, coord(4, 2), coord(0, 0), &region));
+    right = ok && GetLastError() == KEPT && region.Left == 50 && region.Top == 1 &&
+            region.Right == 53 && region.Bottom == 2;
+    CALL(ok = ReadConsoleOutputA(console_out, back, coord(4, 2), coord(0, 0), &region));
+    right = right && ok;
+    for (i = 0; i < 8; i++) {
+        right = right && back[i].Char == cells[i].Char &&
+                back[i].Attributes == cells[i].Attributes;
+    }
+    region.Left = 78;
+    region.Top = 0;
+    region.Right = 81;
+    region.Bottom = 1;
+    CALL(ok = WriteConsoleOutputA(console_out, cells, coord(4, 2), coord(0, 0), &region));
+    right = right && ok && region.Left == 78 && region.Right == 79 && region.Bottom == 1;
+    CALL(ok = WriteConsoleOutputCharacterA(console_out, "zzzz", 4, coord(78, 23), &count));
+    right = right && ok && count == 2;
+    CALL(ok = WriteConsoleOutputAttribute(console_out, two, 4, coord(78, 23), &count));
+
+    return right && ok && count == 2;
 }
 
 /* A closed handle names nothing, the last error kept by the close. */
@@ -206,8 +522,26 @@ void mainCRTStartup(void)
     if (modes_right()) {
         checks |= APP_CONSOLE_MODES;
     }
+    if (info_right()) {
+        checks |= APP_CONSOLE_INFO;
+    }
+    if (title_right()) {
+        checks |= APP_CONSOLE_TITLE;
+    }
     if (write_right()) {
         checks |= APP_CONSOLE_WRITE;
+    }
+    if (text_right()) {
+        checks |= APP_CONSOLE_TEXT;
+    }
+    if (fill_right()) {
+        checks |= APP_CONSOLE_FILL;
+    }
+    if (scroll_right()) {
+        checks |= APP_CONSOLE_SCROLL;
+    }
+    if (cells_right()) {
+        checks |= APP_CONSOLE_CELLS;
     }
     if (close_right()) {
         checks |= APP_CONSOLE_CLOSE;

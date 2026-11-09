@@ -165,6 +165,20 @@ uint32_t console_screen_write_attrs(ConsoleScreen *screen, const uint16_t *attrs
                                     int32_t x, int32_t y);
 
 /**
+ * @brief Where a block of CHAR_INFOs and a region of the page meet
+ *
+ * The region is cut to what the block holds from (at_x, at_y), then to the
+ * page; whatever is cut off its left and top moves the block's start on.
+ *
+ * @param at_x In: the block's column for the region's left. Out: moved on
+ * @param region In: the region asked for. Out: the region that meets
+ * @return false when they do not meet
+ */
+bool console_screen_block_meet(const ConsoleScreen *screen, uint16_t block_width,
+                               uint16_t block_height, int32_t *at_x, int32_t *at_y,
+                               ConsoleRect *region);
+
+/**
  * @brief Copy a block of CHAR_INFOs into a region of the page
  *
  * The region is cut to the page and to what the block holds from

@@ -46,8 +46,11 @@ extern "C" {
 /* An export whose code is its thunk rather than a place in the user code. */
 #define SYSDLL_IMAGE_THUNKED 0xFFFFFFFFU
 
-/* Bounds the sort's scratch array. */
-#define SYSDLL_IMAGE_MAX_EXPORTS 256U
+/*
+ * Bounds the sort's scratch array, and so how many exports one DLL may have:
+ * KERNEL32's console calls passed 256, and its file calls are still to come.
+ */
+#define SYSDLL_IMAGE_MAX_EXPORTS 512U
 
 typedef enum
 {

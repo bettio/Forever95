@@ -513,6 +513,12 @@
 #define APP_CONSOLE_MODES 0x0002
 #define APP_CONSOLE_WRITE 0x0004
 #define APP_CONSOLE_CLOSE 0x0008
+#define APP_CONSOLE_INFO 0x0010
+#define APP_CONSOLE_TITLE 0x0020
+#define APP_CONSOLE_TEXT 0x0040
+#define APP_CONSOLE_FILL 0x0080
+#define APP_CONSOLE_SCROLL 0x0100
+#define APP_CONSOLE_CELLS 0x0200
 #define APP_CONSOLE_STACK_BALANCE 0x8000
 
 /* k32.privprofile, one bit per check the private profile program makes (G1). */

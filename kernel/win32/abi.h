@@ -184,6 +184,56 @@ _Static_assert(offsetof(STARTUPINFOA, hStdInput) == 56, "the three handles end t
 _Static_assert(offsetof(STARTUPINFOA, hStdOutput) == 60, "hStdOutput follows hStdInput");
 _Static_assert(offsetof(STARTUPINFOA, hStdError) == 64, "hStdError is last");
 
+/*
+ * The console's structures (wincon.h). A COORD travels by value as one DWORD,
+ * X in the low half and Y in the high half, each signed.
+ */
+typedef struct
+{
+    int16_t X;
+    int16_t Y;
+} COORD;
+
+typedef struct
+{
+    int16_t Left;
+    int16_t Top;
+    int16_t Right;
+    int16_t Bottom;
+} SMALL_RECT;
+
+/* The character sits in the low byte of a 16-bit union with the wide one. */
+typedef struct
+{
+    WORD Char;
+    WORD Attributes;
+} CHAR_INFO;
+
+typedef struct
+{
+    COORD dwSize;
+    COORD dwCursorPosition;
+    WORD wAttributes;
+    SMALL_RECT srWindow;
+    COORD dwMaximumWindowSize;
+} CONSOLE_SCREEN_BUFFER_INFO;
+
+typedef struct
+{
+    DWORD dwSize;
+    BOOL bVisible;
+} CONSOLE_CURSOR_INFO;
+
+_Static_assert(sizeof(COORD) == 4, "a COORD is two shorts");
+_Static_assert(sizeof(SMALL_RECT) == 8, "a SMALL_RECT is four shorts");
+_Static_assert(sizeof(CHAR_INFO) == 4, "a CHAR_INFO is two words");
+_Static_assert(sizeof(CONSOLE_SCREEN_BUFFER_INFO) == 22, "the structure is 22 bytes");
+_Static_assert(offsetof(CONSOLE_SCREEN_BUFFER_INFO, wAttributes) == 8, "after two COORDs");
+_Static_assert(offsetof(CONSOLE_SCREEN_BUFFER_INFO, srWindow) == 10, "the window follows unpadded");
+_Static_assert(offsetof(CONSOLE_SCREEN_BUFFER_INFO, dwMaximumWindowSize) == 18,
+               "the maximum window is last");
+_Static_assert(sizeof(CONSOLE_CURSOR_INFO) == 8, "a size and a flag");
+
 /* What makes the three handle members meaningful to a program. */
 #define STARTF_USESTDHANDLES 0x00000100
 

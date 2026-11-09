@@ -126,6 +126,22 @@ struct Console;
 struct ConsoleBuffer;
 
 /**
+ * @brief The console whose input a handle names, while that console lasts
+ *
+ * @return NULL for a handle that names no console input, or one whose
+ *         console has ended (Q57CON `after`)
+ */
+struct Console *k32_console_input(DWORD handle);
+
+/**
+ * @brief The screen buffer a handle names, while its console lasts
+ *
+ * @return NULL for a handle that names no screen buffer, or one whose
+ *         console has ended
+ */
+struct ConsoleBuffer *k32_console_output(DWORD handle);
+
+/**
  * @brief Write a program's bytes onto a screen buffer, as WriteFile and WriteConsoleA do
  *
  * @return false with the last error set when the buffer's console has
@@ -279,6 +295,57 @@ BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode);
 DWORD WINAPI k32_ResumeThread(DWORD hThread);
 
 BOOL WINAPI k32_SetConsoleCtrlHandler(DWORD HandlerRoutine, BOOL Add);
+
+BOOL WINAPI k32_GetConsoleScreenBufferInfo(DWORD hConsoleOutput,
+                                           CONSOLE_SCREEN_BUFFER_INFO *lpConsoleScreenBufferInfo);
+
+BOOL WINAPI k32_SetConsoleCursorPosition(DWORD hConsoleOutput, DWORD dwCursorPosition);
+
+BOOL WINAPI k32_GetConsoleCursorInfo(DWORD hConsoleOutput,
+                                     CONSOLE_CURSOR_INFO *lpConsoleCursorInfo);
+
+BOOL WINAPI k32_SetConsoleCursorInfo(DWORD hConsoleOutput,
+                                     const CONSOLE_CURSOR_INFO *lpConsoleCursorInfo);
+
+BOOL WINAPI k32_SetConsoleTextAttribute(DWORD hConsoleOutput, DWORD wAttributes);
+
+DWORD WINAPI k32_GetLargestConsoleWindowSize(DWORD hConsoleOutput);
+
+DWORD WINAPI k32_GetConsoleTitleA(char *lpConsoleTitle, DWORD nSize);
+
+BOOL WINAPI k32_SetConsoleTitleA(const char *lpConsoleTitle);
+
+BOOL WINAPI k32_FillConsoleOutputCharacterA(DWORD hConsoleOutput, DWORD cCharacter, DWORD nLength,
+                                            DWORD dwWriteCoord, DWORD *lpNumberOfCharsWritten);
+
+BOOL WINAPI k32_FillConsoleOutputAttribute(DWORD hConsoleOutput, DWORD wAttribute, DWORD nLength,
+                                           DWORD dwWriteCoord, DWORD *lpNumberOfAttrsWritten);
+
+BOOL WINAPI k32_ReadConsoleOutputCharacterA(DWORD hConsoleOutput, char *lpCharacter, DWORD nLength,
+                                            DWORD dwReadCoord, DWORD *lpNumberOfCharsRead);
+
+BOOL WINAPI k32_ReadConsoleOutputAttribute(DWORD hConsoleOutput, WORD *lpAttribute, DWORD nLength,
+                                           DWORD dwReadCoord, DWORD *lpNumberOfAttrsRead);
+
+BOOL WINAPI k32_WriteConsoleOutputCharacterA(DWORD hConsoleOutput, const char *lpCharacter,
+                                             DWORD nLength, DWORD dwWriteCoord,
+                                             DWORD *lpNumberOfCharsWritten);
+
+BOOL WINAPI k32_WriteConsoleOutputAttribute(DWORD hConsoleOutput, const WORD *lpAttribute,
+                                            DWORD nLength, DWORD dwWriteCoord,
+                                            DWORD *lpNumberOfAttrsWritten);
+
+BOOL WINAPI k32_ReadConsoleOutputA(DWORD hConsoleOutput, CHAR_INFO *lpBuffer, DWORD dwBufferSize,
+                                   DWORD dwBufferCoord, SMALL_RECT *lpReadRegion);
+
+BOOL WINAPI k32_WriteConsoleOutputA(DWORD hConsoleOutput, const CHAR_INFO *lpBuffer,
+                                    DWORD dwBufferSize, DWORD dwBufferCoord,
+                                    SMALL_RECT *lpWriteRegion);
+
+BOOL WINAPI k32_ScrollConsoleScreenBufferA(DWORD hConsoleOutput,
+                                           const SMALL_RECT *lpScrollRectangle,
+                                           const SMALL_RECT *lpClipRectangle,
+                                           DWORD dwDestinationOrigin, const CHAR_INFO *lpFill);
 
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 

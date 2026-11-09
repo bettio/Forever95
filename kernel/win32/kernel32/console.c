@@ -25,14 +25,14 @@
 #define CONSOLE_CHUNK 256U
 
 /* A console that has ended answers as a handle that names nothing (Q57CON `after`). */
-static Console *live_input(DWORD handle)
+Console *k32_console_input(DWORD handle)
 {
     Console *console = handle_table_find_console_input(process_handles(), handle);
 
     return console != NULL && !console->ended ? console : NULL;
 }
 
-static ConsoleBuffer *live_output(DWORD handle)
+ConsoleBuffer *k32_console_output(DWORD handle)
 {
     ConsoleBuffer *buffer = handle_table_find_console_output(process_handles(), handle);
 
@@ -41,8 +41,8 @@ static ConsoleBuffer *live_output(DWORD handle)
 
 BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode)
 {
-    Console *console = live_input(hConsoleHandle);
-    ConsoleBuffer *buffer = live_output(hConsoleHandle);
+    Console *console = k32_console_input(hConsoleHandle);
+    ConsoleBuffer *buffer = k32_console_output(hConsoleHandle);
     DWORD mode;
 
     if (console != NULL) {
@@ -68,8 +68,8 @@ BOOL WINAPI k32_GetConsoleMode(DWORD hConsoleHandle, DWORD *lpMode)
  */
 BOOL WINAPI k32_SetConsoleMode(DWORD hConsoleHandle, DWORD dwMode)
 {
-    Console *console = live_input(hConsoleHandle);
-    ConsoleBuffer *buffer = live_output(hConsoleHandle);
+    Console *console = k32_console_input(hConsoleHandle);
+    ConsoleBuffer *buffer = k32_console_output(hConsoleHandle);
 
     if (console != NULL) {
         if ((dwMode & ~CONSOLE_INPUT_MODES) != 0 ||
@@ -160,7 +160,7 @@ BOOL WINAPI k32_WriteConsoleA(DWORD hConsoleOutput, const void *lpBuffer,
                               DWORD nNumberOfCharsToWrite, DWORD *lpNumberOfCharsWritten,
                               void *lpReserved)
 {
-    ConsoleBuffer *buffer = live_output(hConsoleOutput);
+    ConsoleBuffer *buffer = k32_console_output(hConsoleOutput);
     DWORD written = 0;
 
     (void) lpReserved;
@@ -184,7 +184,7 @@ BOOL WINAPI k32_WriteConsoleA(DWORD hConsoleOutput, const void *lpBuffer,
 BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,
                              DWORD *lpNumberOfCharsRead, void *lpReserved)
 {
-    Console *console = live_input(hConsoleInput);
+    Console *console = k32_console_input(hConsoleInput);
     DWORD read = 0;
 
     (void) lpReserved;
@@ -206,7 +206,7 @@ BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberO
 
 BOOL WINAPI k32_GetNumberOfConsoleInputEvents(DWORD hConsoleInput, DWORD *lpNumberOfEvents)
 {
-    Console *console = live_input(hConsoleInput);
+    Console *console = k32_console_input(hConsoleInput);
     DWORD count;
 
     if (console == NULL) {
@@ -229,7 +229,7 @@ BOOL WINAPI k32_GetNumberOfConsoleInputEvents(DWORD hConsoleInput, DWORD *lpNumb
 static BOOL copy_records(DWORD hConsoleInput, void *lpBuffer, DWORD nLength,
                          DWORD *lpNumberOfEventsRead, bool take)
 {
-    Console *console = live_input(hConsoleInput);
+    Console *console = k32_console_input(hConsoleInput);
     uint8_t *to = lpBuffer;
     DWORD copied = 0;
 

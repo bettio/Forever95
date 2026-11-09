@@ -3772,6 +3772,12 @@ static void run_console_checks(const SuiteContext *context)
         {"console_open", APP_CONSOLE_OPEN},
         {"console_modes", APP_CONSOLE_MODES},
         {"console_write", APP_CONSOLE_WRITE},
+        {"console_info", APP_CONSOLE_INFO},
+        {"console_title", APP_CONSOLE_TITLE},
+        {"console_text", APP_CONSOLE_TEXT},
+        {"console_fill", APP_CONSOLE_FILL},
+        {"console_scroll", APP_CONSOLE_SCROLL},
+        {"console_cells", APP_CONSOLE_CELLS},
         {"console_close", APP_CONSOLE_CLOSE},
         {"console_stack_balance", APP_CONSOLE_STACK_BALANCE},
     };

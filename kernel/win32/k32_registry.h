@@ -291,7 +291,24 @@ extern "C" {
     X(WriteConsoleInputW, 16, 733)                                                                 \
     X(WriteConsoleOutputCharacterW, 20, 737)                                                       \
     X(WriteConsoleOutputW, 20, 738)                                                                \
-    X(WriteConsoleW, 20, 739)
+    X(WriteConsoleW, 20, 739)                                                                      \
+    X(GetConsoleScreenBufferInfo, 8, 299)                                                          \
+    X(SetConsoleCursorPosition, 8, 629)                                                            \
+    X(GetConsoleCursorInfo, 8, 296)                                                                \
+    X(SetConsoleCursorInfo, 8, 628)                                                                \
+    X(SetConsoleTextAttribute, 8, 633)                                                             \
+    X(GetLargestConsoleWindowSize, 4, 341)                                                         \
+    X(GetConsoleTitleA, 8, 300)                                                                    \
+    X(SetConsoleTitleA, 4, 634)                                                                    \
+    X(FillConsoleOutputCharacterA, 20, 242)                                                        \
+    X(FillConsoleOutputAttribute, 20, 241)                                                         \
+    X(ReadConsoleOutputCharacterA, 20, 575)                                                        \
+    X(ReadConsoleOutputAttribute, 20, 574)                                                         \
+    X(WriteConsoleOutputCharacterA, 20, 736)                                                       \
+    X(WriteConsoleOutputAttribute, 20, 735)                                                        \
+    X(ReadConsoleOutputA, 20, 573)                                                                 \
+    X(WriteConsoleOutputA, 20, 734)                                                                \
+    X(ScrollConsoleScreenBufferA, 20, 614)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since
