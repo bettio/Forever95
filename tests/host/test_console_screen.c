@@ -16,131 +16,19 @@
 #include <string.h>
 
 #include "console_screen.h"
-
-#define STRINGIFY_INNER(x) #x
-#define STRINGIFY(x) STRINGIFY_INNER(x)
-#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q57CON.TXT"
-
-#define LINE_SIZE 256
-/* PROBE.C's q57_chars: at most 22 characters of a row. */
-#define ROW_CHARS 22U
+#include "console_trace.h"
 
 static ConsoleCell cells[CONSOLE_SCREEN_MAX_CELLS];
 static ConsoleScreen screen;
-static char trace[16384];
 
-/* CRC-32 as PROBEPX's probe_crc32 and zlib compute it. */
-static uint32_t console_crc32(uint32_t crc, const uint8_t *bytes, uint32_t count)
-{
-    crc = ~crc;
-    for (uint32_t i = 0; i < count; i++) {
-        crc ^= bytes[i];
-        for (int bit = 0; bit < 8; bit++) {
-            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
-        }
-    }
-
-    return ~crc;
-}
-
-static bool load_trace(void)
-{
-    FILE *file = fopen(TRACE_PATH, "rb");
-
-    if (file == NULL) {
-        return false;
-    }
-
-    size_t length = fread(trace, 1, sizeof(trace) - 1, file);
-
-    fclose(file);
-    trace[length] = '\0';
-
-    return length != 0;
-}
-
-/* The trace's line that starts with @p prefix, without its line end. */
-static const char *trace_line(const char *prefix, char *out)
-{
-    size_t prefix_length = strlen(prefix);
-
-    for (const char *line = trace; *line != '\0';) {
-        const char *end = strchr(line, '\n');
-        size_t length = end != NULL ? (size_t) (end - line) : strlen(line);
-
-        if (length >= prefix_length && memcmp(line, prefix, prefix_length) == 0) {
-            while (length > 0 && line[length - 1] == '\r') {
-                length--;
-            }
-            if (length >= LINE_SIZE) {
-                return NULL;
-            }
-            memcpy(out, line, length);
-            out[length] = '\0';
-
-            return out;
-        }
-        if (end == NULL) {
-            break;
-        }
-        line = end + 1;
-    }
-
-    return NULL;
-}
-
-static void expect_line(const char *what, const char *prefix, const char *made)
-{
-    char line[LINE_SIZE];
-    const char *found = trace_line(prefix, line);
-
-    host_expect(what, found != NULL);
-    if (found != NULL) {
-        host_expect_string(what, made, found);
-    }
-}
-
-/* Q57CON's q57_row: characters and an attribute checksum of row @p y. */
 static void expect_row(const char *tag, int32_t y, uint32_t width)
 {
-    uint8_t text[128];
-    uint16_t attrs[80];
-    uint8_t attr_bytes[160];
-    char shown[ROW_CHARS + 1];
-    char prefix[64];
-    char made[LINE_SIZE];
-
-    memset(text, 0, sizeof(text));
-    memset(attrs, 0, sizeof(attrs));
-
-    uint32_t count = console_screen_read_chars(&screen, text, width, 0, y);
-    uint32_t attr_count = console_screen_read_attrs(&screen, attrs, width, 0, y);
-    uint32_t i;
-
-    for (i = 0; i < count && i < ROW_CHARS; i++) {
-        shown[i] = (char) (text[i] < 32 ? '~' : text[i]);
-    }
-    shown[i] = '\0';
-    for (uint32_t a = 0; a < attr_count; a++) {
-        attr_bytes[2 * a] = (uint8_t) attrs[a];
-        attr_bytes[2 * a + 1] = (uint8_t) (attrs[a] >> 8);
-    }
-    snprintf(prefix, sizeof(prefix), "Q57CON|row|t=%s|y=%d|", tag, (int) y);
-    snprintf(made, sizeof(made), "Q57CON|row|t=%s|y=%d|n=%u|c=%s|a0=0x%08X|acrc=0x%08X|err=kept",
-             tag, (int) y, (unsigned) count, i != 0 ? shown : "-", (unsigned) attrs[0],
-             (unsigned) console_crc32(0, attr_bytes, attr_count * 2U));
-    expect_line(tag, prefix, made);
+    console_trace_expect_row(&screen, tag, y, width);
 }
 
 static void expect_cursor(const char *tag)
 {
-    char prefix[64];
-    char made[LINE_SIZE];
-
-    snprintf(prefix, sizeof(prefix), "Q57CON|cursor|after=%s|", tag);
-    snprintf(made, sizeof(made), "Q57CON|cursor|after=%s|at=%u,%u", tag, (unsigned) screen.cursor_x,
-             (unsigned) screen.cursor_y);
-    expect_line(tag, prefix, made);
+    console_trace_expect_cursor(&screen, tag);
 }
 
 static void write_text(const char *text)
@@ -158,7 +46,7 @@ static ConsoleRect rect(int16_t left, int16_t top, int16_t right, int16_t bottom
 /* Q57CON.C's buffer, write and cells phases, in the probe's order. */
 static void replay_q57con(void)
 {
-    char made[LINE_SIZE];
+    char made[CONSOLE_TRACE_LINE];
 
     console_screen_init(&screen, cells, CONSOLE_SCREEN_DEFAULT_WIDTH,
                         CONSOLE_SCREEN_DEFAULT_HEIGHT);
@@ -182,7 +70,7 @@ static void replay_q57con(void)
 
     snprintf(made, sizeof(made), "Q57CON|fill|cr=1|cn=%u|ar=1|an=%u|wrap_n=1|wrap=%u",
              (unsigned) chars, (unsigned) attrs, (unsigned) wrapped);
-    expect_line("fill", "Q57CON|fill|", made);
+    console_trace_expect("fill", "Q57CON|fill|", made);
     expect_row("fill", 8, 40);
     expect_row("wrap9", 9, 80);
     expect_row("wrap10", 10, 10);
@@ -212,7 +100,7 @@ static void replay_q57con(void)
     host_expect("cells", console_screen_write_rect(&screen, block, 4, 2, 0, 0, &region));
     snprintf(made, sizeof(made), "Q57CON|cells|r=1|err=kept|lt=%d,%d|rb=%d,%d", region.left,
              region.top, region.right, region.bottom);
-    expect_line("cells", "Q57CON|cells|", made);
+    console_trace_expect("cells", "Q57CON|cells|", made);
     expect_row("cells1", 1, 56);
     expect_row("cells2", 2, 56);
 }
@@ -355,7 +243,7 @@ static void test_unmeasured(void)
 
 void test_console_screen(void)
 {
-    host_expect("Q57CON's trace", load_trace());
+    host_expect("Q57CON's trace", console_trace_load());
     replay_q57con();
     test_unmeasured();
 }
