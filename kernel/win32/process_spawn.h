@@ -100,6 +100,8 @@ typedef struct
     const ProcessHandles *inherit_from;
     /* CREATE_SUSPENDED: the child's thread waits for a ResumeThread. */
     bool suspended;
+    /* CREATE_NEW_CONSOLE or DETACHED_PROCESS, if either was asked for. */
+    uint32_t console_flags;
 } ProcessChildRequest;
 
 /**

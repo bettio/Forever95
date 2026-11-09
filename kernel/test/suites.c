@@ -156,6 +156,7 @@
 #define K32_FILES2_SUITE "k32.files2"
 #define K32_CONSOLE_SUITE "k32.console"
 #define K32_CONSOLE_INPUT_SUITE "k32.console_input"
+#define K32_CONSOLE_LIFE_SUITE "k32.console_life"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -3796,6 +3797,22 @@ static void run_console_input_checks(const SuiteContext *context)
 
     run_self_checking_application(context, console_input_checks,
                                   sizeof(console_input_checks) / sizeof(console_input_checks[0]));
+}
+
+static void run_console_life_checks(const SuiteContext *context)
+{
+    static const AppCheck console_life_checks[] = {
+        {"console_life_alloc_refused", APP_CONSOLE_LIFE_ALLOC_REFUSED},
+        {"console_life_free", APP_CONSOLE_LIFE_FREE},
+        {"console_life_alloc", APP_CONSOLE_LIFE_ALLOC},
+        {"console_life_children", APP_CONSOLE_LIFE_CHILDREN},
+        {"console_life_inherit", APP_CONSOLE_LIFE_INHERIT},
+        {"console_life_handlers", APP_CONSOLE_LIFE_HANDLERS},
+        {"console_life_stack_balance", APP_CONSOLE_LIFE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, console_life_checks,
+                                  sizeof(console_life_checks) / sizeof(console_life_checks[0]));
 }
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -8192,6 +8209,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_checks(context);
     } else if (strcmp(name, K32_CONSOLE_INPUT_SUITE) == 0) {
         run_console_input_checks(context);
+    } else if (strcmp(name, K32_CONSOLE_LIFE_SUITE) == 0) {
+        run_console_life_checks(context);
     } else if (strcmp(name, K32_PRIVPROFILE_SUITE) == 0) {
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {

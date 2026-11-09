@@ -19,6 +19,7 @@
 #include "console.h"
 #include "handle_table.h"
 #include "process.h"
+#include "process_env.h"
 #include "thread.h"
 
 /* What one copy to or from a program moves at most, kept small for the kernel stack. */
@@ -300,12 +301,105 @@ BOOL WINAPI k32_ReadConsoleInputA(DWORD hConsoleInput, void *lpBuffer, DWORD nLe
 
 /*
  * Q57CON ctrlh: adding a handler and turning Ctrl+C off or on are TRUE;
- * removing a handler answered FALSE, even one that was added. No Ctrl+C
- * reaches a program here, so none is ever called.
+ * removing a handler answered FALSE, even one that was added, so a handler
+ * stays once added (PROVISIONAL). A process keeps PROCESS_CTRL_HANDLERS at
+ * most, and one more is refused with error 8 (PROVISIONAL).
  */
 BOOL WINAPI k32_SetConsoleCtrlHandler(DWORD HandlerRoutine, BOOL Add)
 {
-    return HandlerRoutine == 0 || Add ? TRUE : FALSE;
+    if (HandlerRoutine == 0) {
+        process_set_ctrl_c_ignored(Add != FALSE);
+        return TRUE;
+    }
+    if (!Add) {
+        return FALSE;
+    }
+    if (!process_add_ctrl_handler(HandlerRoutine)) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * The standard handles a new console takes over, unless the process was
+ * started with handles of its own, which it keeps (Q57CON alloc: TSTRUN's
+ * stayed; PROVISIONAL past that case, NT's rule).
+ */
+static void give_std_handles(Console *console)
+{
+    STARTUPINFOA startup;
+    ProcessHandles *handles = process_handles();
+
+    process_env_startup_info(process_env(), handles, &startup);
+    if ((startup.dwFlags & STARTF_USESTDHANDLES) != 0) {
+        return;
+    }
+
+    uint32_t input = handle_table_add(handles, Win32HandleConsoleInput, console);
+    uint32_t output = handle_table_add(handles, Win32HandleConsoleOutput, console->active);
+    uint32_t error = handle_table_add(handles, Win32HandleConsoleOutput, console->active);
+
+    if (input != WIN32_HANDLE_NONE) {
+        console_hold(console);
+        handle_table_set_std_handle(handles, STD_INPUT_HANDLE, input);
+    }
+    if (output != WIN32_HANDLE_NONE) {
+        console_buffer_hold(console->active);
+        handle_table_set_std_handle(handles, STD_OUTPUT_HANDLE, output);
+    }
+    if (error != WIN32_HANDLE_NONE) {
+        console_buffer_hold(console->active);
+        handle_table_set_std_handle(handles, STD_ERROR_HANDLE, error);
+    }
+}
+
+/*
+ * Q57CON alloc: a process with no console gets one, titled after its
+ * program, keeping the last error; one that has a console is refused with
+ * error 1. Every console taken answers error 8 (PROVISIONAL).
+ */
+BOOL WINAPI k32_AllocConsole(void)
+{
+    Win32Process *process = process_current();
+    char title[CONSOLE_TITLE_SIZE];
+
+    if (process_console_of(process) != NULL) {
+        thread_set_last_error(ERROR_INVALID_FUNCTION);
+        return FALSE;
+    }
+    console_title_of_program(process_env_module_path(process_env()), title);
+
+    Console *console = console_create(process_id(process), title);
+
+    if (console == NULL) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return FALSE;
+    }
+    process_join_console(process, console);
+    give_std_handles(console);
+
+    return TRUE;
+}
+
+/*
+ * Q57CON freecon: the console is left, with the last error set to 0, and
+ * one not attached to any is refused with error 1. The last process to
+ * leave ends it, and its handles then name nothing (Q57CON `after`).
+ */
+BOOL WINAPI k32_FreeConsole(void)
+{
+    Win32Process *process = process_current();
+
+    if (process_console_of(process) == NULL) {
+        thread_set_last_error(ERROR_INVALID_FUNCTION);
+        return FALSE;
+    }
+    process_leave_console(process);
+    thread_set_last_error(ERROR_SUCCESS);
+
+    return TRUE;
 }
 
 BOOL WINAPI k32_FlushConsoleInputBuffer(DWORD hConsoleInput)

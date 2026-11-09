@@ -168,17 +168,20 @@ pe_error_t process_load_executable(Win32Process *process, const BootObject *prog
 /*
  * A console program gets a console as it starts: its parent's when the
  * parent has one, which the two then share (Q54PROC's children wrote where
- * TSTRUN's did), or else one of its own, titled after it (ADR-170). The
- * console is hidden: what a program writes still goes where its standard
- * handles point, as TSTRUN's redirections took it on Windows 95.
+ * TSTRUN's did), or else one of its own, titled after it (ADR-170). A child
+ * asked for with CREATE_NEW_CONSOLE gets one of its own too, and one asked
+ * for with DETACHED_PROCESS none (PROVISIONAL: both are NT's rules).
  */
-static bool give_console(Win32Process *process, const Win32Process *parent)
+static bool give_console(Win32Process *process, const Win32Process *parent, uint32_t console_flags)
 {
-    if (process_loaded_image_of(process)->headers.subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI) {
+    if (process_loaded_image_of(process)->headers.subsystem != IMAGE_SUBSYSTEM_WINDOWS_CUI ||
+        (console_flags & DETACHED_PROCESS) != 0) {
         return true;
     }
 
-    Console *console = parent != NULL ? process_console_of(parent) : NULL;
+    Console *console = parent != NULL && (console_flags & CREATE_NEW_CONSOLE) == 0
+                           ? process_console_of(parent)
+                           : NULL;
 
     if (console == NULL) {
         char title[CONSOLE_TITLE_SIZE];
@@ -224,7 +227,7 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
      * Windows 95 places the heap after the image and its static DLLs and
      * before the stack (Q17HEAP): D13RELO's moved DLL keeps its address.
      */
-    if (!give_console(process, NULL) || !process_heap_create(process) ||
+    if (!give_console(process, NULL, 0) || !process_heap_create(process) ||
         process_create_primary_thread(process) != ThreadOk) {
         process_reap(process);
         return ProcessSpawnNoMemory;
@@ -298,7 +301,7 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
         return ProcessSpawnLoadFailed;
     }
 
-    if (!give_console(child, parent) || !process_heap_create(child) ||
+    if (!give_console(child, parent, request->console_flags) || !process_heap_create(child) ||
         process_create_child_thread(child) != ThreadOk) {
         process_reap(child);
         return ProcessSpawnNoMemory;
@@ -306,6 +309,7 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
 
     process_set_program_made(child);
     process_set_error_mode_of(child, request->error_mode);
+    process_inherit_ctrl_c(child, parent);
     if (request->suspended) {
         process_queue_held(child);
     } else {

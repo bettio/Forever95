@@ -317,7 +317,9 @@ extern "C" {
     X(WriteConsoleInputA, 16, 732)                                                                 \
     X(GetNumberOfConsoleMouseButtons, 4, 360)                                                      \
     X(GetConsoleCP, 0, 295)                                                                        \
-    X(GetConsoleOutputCP, 0, 298)
+    X(GetConsoleOutputCP, 0, 298)                                                                  \
+    X(AllocConsole, 0, 103)                                                                        \
+    X(FreeConsole, 0, 267)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

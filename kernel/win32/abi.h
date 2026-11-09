@@ -234,6 +234,10 @@ _Static_assert(offsetof(CONSOLE_SCREEN_BUFFER_INFO, dwMaximumWindowSize) == 18,
                "the maximum window is last");
 _Static_assert(sizeof(CONSOLE_CURSOR_INFO) == 8, "a size and a flag");
 
+/* CreateProcessA's creation flags about a child's console. */
+#define DETACHED_PROCESS 0x00000008
+#define CREATE_NEW_CONSOLE 0x00000010
+
 /* What makes the three handle members meaningful to a program. */
 #define STARTF_USESTDHANDLES 0x00000100
 

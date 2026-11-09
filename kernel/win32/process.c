@@ -83,6 +83,11 @@ struct Win32Process
     /* The console it is attached to, if any (ADR-170). */
     Console *console;
 
+    /* SetConsoleCtrlHandler's handlers, oldest first, and whether Ctrl+C is ignored. */
+    uint32_t ctrl_handlers[PROCESS_CTRL_HANDLERS];
+    uint32_t ctrl_handler_count;
+    bool ctrl_c_ignored;
+
     /* Global and Local memory, made on first use (ADR-100). */
     GlobalMemory global;
 
@@ -558,6 +563,41 @@ void process_join_console(Win32Process *process, Console *console)
     }
     console_attach(console);
     process->console = console;
+}
+
+bool process_add_ctrl_handler(uint32_t handler)
+{
+    Win32Process *process = current();
+
+    if (process->ctrl_handler_count == PROCESS_CTRL_HANDLERS) {
+        return false;
+    }
+    process->ctrl_handlers[process->ctrl_handler_count++] = handler;
+
+    return true;
+}
+
+uint32_t process_ctrl_handlers_of(const Win32Process *process, uint32_t *handlers_out)
+{
+    memcpy(handlers_out, process->ctrl_handlers,
+           process->ctrl_handler_count * sizeof(process->ctrl_handlers[0]));
+
+    return process->ctrl_handler_count;
+}
+
+void process_set_ctrl_c_ignored(bool ignored)
+{
+    current()->ctrl_c_ignored = ignored;
+}
+
+bool process_ctrl_c_ignored_of(const Win32Process *process)
+{
+    return process->ctrl_c_ignored;
+}
+
+void process_inherit_ctrl_c(Win32Process *child, const Win32Process *parent)
+{
+    child->ctrl_c_ignored = parent != NULL && parent->ctrl_c_ignored;
 }
 
 void process_leave_console(Win32Process *process)

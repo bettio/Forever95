@@ -346,7 +346,7 @@ static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
  * a table too full for them ends it there.
  */
 static DWORD start_child(const SpawnArguments *arguments, const BootObject *program, bool inherit,
-                         bool suspended, PROCESS_INFORMATION *information)
+                         DWORD flags, PROCESS_INFORMATION *information)
 {
     ProcessChildRequest request = {program,
                                    arguments->command_line,
@@ -356,7 +356,8 @@ static DWORD start_child(const SpawnArguments *arguments, const BootObject *prog
                                    arguments->environment,
                                    arguments->environment_size,
                                    inherit ? process_handles() : NULL,
-                                   suspended};
+                                   (flags & CREATE_SUSPENDED) != 0,
+                                   flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)};
     Win32Process *child;
     pe_error_t load_error = PeOk;
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);
@@ -446,8 +447,14 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
         return refuse(error);
     }
 
-    error = start_child(&arguments, program, bInheritHandles != FALSE,
-                        (dwCreationFlags & CREATE_SUSPENDED) != 0, &information);
+    /* A child cannot both have a console of its own and none (PROVISIONAL: NT's 87). */
+    if ((dwCreationFlags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) ==
+        (CREATE_NEW_CONSOLE | DETACHED_PROCESS)) {
+        return refuse(ERROR_INVALID_PARAMETER);
+    }
+
+    error =
+        start_child(&arguments, program, bInheritHandles != FALSE, dwCreationFlags, &information);
     if (error != ERROR_SUCCESS) {
         return refuse(error);
     }
@@ -501,7 +508,7 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
         error = read_environment(NULL, &arguments);
     }
     if (error == ERROR_SUCCESS) {
-        error = start_child(&arguments, program, false, false, &information);
+        error = start_child(&arguments, program, false, 0, &information);
     }
     if (error != ERROR_SUCCESS) {
         thread_set_last_error(error);

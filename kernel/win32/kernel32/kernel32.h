@@ -369,6 +369,10 @@ UINT WINAPI k32_GetConsoleCP(void);
 
 UINT WINAPI k32_GetConsoleOutputCP(void);
 
+BOOL WINAPI k32_AllocConsole(void);
+
+BOOL WINAPI k32_FreeConsole(void);
+
 UINT WINAPI k32_SetErrorMode(UINT uMode);
 
 DWORD WINAPI k32_SetUnhandledExceptionFilter(DWORD lpTopLevelExceptionFilter);

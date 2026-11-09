@@ -247,6 +247,36 @@ void process_join_console(Win32Process *process, struct Console *console);
  */
 void process_leave_console(Win32Process *process);
 
+/* How many control handlers a process keeps (PROVISIONAL: Windows 95's limit is unmeasured). */
+#define PROCESS_CTRL_HANDLERS 16U
+
+/**
+ * @brief Keep a control handler for the running process, after those it has
+ *
+ * @return false when it already keeps PROCESS_CTRL_HANDLERS
+ */
+bool process_add_ctrl_handler(uint32_t handler);
+
+/**
+ * @brief A process's control handlers, oldest first
+ *
+ * @param handlers_out PROCESS_CTRL_HANDLERS entries
+ * @return How many there are
+ */
+uint32_t process_ctrl_handlers_of(const Win32Process *process, uint32_t *handlers_out);
+
+/**
+ * @brief Whether the running process ignores Ctrl+C, as SetConsoleCtrlHandler(NULL, ...) says
+ */
+void process_set_ctrl_c_ignored(bool ignored);
+
+bool process_ctrl_c_ignored_of(const Win32Process *process);
+
+/**
+ * @brief A child ignores Ctrl+C if its parent does (PROVISIONAL: NT's rule)
+ */
+void process_inherit_ctrl_c(Win32Process *child, const Win32Process *parent);
+
 /**
  * @brief Keep the running process's error mode and answer the one before
  */

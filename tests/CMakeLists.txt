@@ -3441,6 +3441,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # T7: consoles left and made, and the consoles children get.
+    forever95_build_pe_fixture(
+        NAME app_console_life
+        SOURCE app_console_life.c
+        DEF kernel32_console_life.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_CONSOLE_LIFE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.console_life
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_CONSOLE_LIFE_FIXTURE}"
+        LABELS "win32;process"
+        EXPECT
+            "TEST_BEGIN: k32.console_life"
+            "CHECK: console_life_alloc_refused PASS"
+            "CHECK: console_life_free PASS"
+            "CHECK: console_life_alloc PASS"
+            "CHECK: console_life_children PASS"
+            "CHECK: console_life_inherit PASS"
+            "CHECK: console_life_handlers PASS"
+            "CHECK: console_life_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "APP_STDOUT:"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # G1: private profiles, as Q53GAME saw Windows 95 keep one.
     forever95_build_pe_fixture(
         NAME app_privprofile
