@@ -276,7 +276,22 @@ extern "C" {
     X(QT_Thunk, 0, 561)                                                                            \
     X(FT_Prolog, 0, 233)                                                                           \
     X(WinExec, 8, 730)                                                                             \
-    X(OpenProcess, 12, 545)
+    X(OpenProcess, 12, 545)                                                                        \
+    X(FillConsoleOutputCharacterW, 20, 243)                                                        \
+    X(GetConsoleTitleW, 8, 301)                                                                    \
+    X(PeekConsoleInputW, 16, 553)                                                                  \
+    X(ReadConsoleInputW, 16, 572)                                                                  \
+    X(ReadConsoleOutputCharacterW, 20, 576)                                                        \
+    X(ReadConsoleOutputW, 20, 577)                                                                 \
+    X(ReadConsoleW, 20, 578)                                                                       \
+    X(ScrollConsoleScreenBufferW, 20, 615)                                                         \
+    X(SetConsoleCP, 4, 626)                                                                        \
+    X(SetConsoleOutputCP, 4, 631)                                                                  \
+    X(SetConsoleTitleW, 4, 635)                                                                    \
+    X(WriteConsoleInputW, 16, 733)                                                                 \
+    X(WriteConsoleOutputCharacterW, 20, 737)                                                       \
+    X(WriteConsoleOutputW, 20, 738)                                                                \
+    X(WriteConsoleW, 20, 739)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

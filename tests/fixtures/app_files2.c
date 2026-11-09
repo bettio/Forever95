@@ -13,9 +13,9 @@
  * the root and of names that are not there, refused creation, the console's
  * modes and its empty input, text written through WriteConsoleA, a program
  * that cannot be found, and the running process and thread asked about. The
- * two wide calls Windows 95 only stubs, GetFileAttributesW and CreateProcessW,
- * answer as its stubs do. It reports what it found in its exit status
- * (ADR-029).
+ * wide calls Windows 95 only stubs, GetFileAttributesW, CreateProcessW and
+ * the fifteen wide console calls, answer as its stubs do. It reports what it
+ * found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -63,6 +63,38 @@ __declspec(dllimport) int __stdcall CreateProcessW(const unsigned short *lpAppli
                                                    void *lpStartupInfo,
                                                    void *lpProcessInformation);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+/* The wide console calls, each a failing stub on Windows 95: only their argument counts matter. */
+__declspec(dllimport) int __stdcall FillConsoleOutputCharacterW(void *a, unsigned short b,
+                                                                unsigned long c, unsigned long d,
+                                                                unsigned long *e);
+__declspec(dllimport) unsigned long __stdcall GetConsoleTitleW(unsigned short *a, unsigned long b);
+__declspec(dllimport) int __stdcall PeekConsoleInputW(void *a, void *b, unsigned long c,
+                                                      unsigned long *d);
+__declspec(dllimport) int __stdcall ReadConsoleInputW(void *a, void *b, unsigned long c,
+                                                      unsigned long *d);
+__declspec(dllimport) int __stdcall ReadConsoleOutputCharacterW(void *a, unsigned short *b,
+                                                                unsigned long c, unsigned long d,
+                                                                unsigned long *e);
+__declspec(dllimport) int __stdcall ReadConsoleOutputW(void *a, void *b, unsigned long c,
+                                                       unsigned long d, void *e);
+__declspec(dllimport) int __stdcall ReadConsoleW(void *a, void *b, unsigned long c,
+                                                 unsigned long *d, void *e);
+__declspec(dllimport) int __stdcall ScrollConsoleScreenBufferW(void *a, const void *b,
+                                                               const void *c, unsigned long d,
+                                                               const void *e);
+__declspec(dllimport) int __stdcall SetConsoleCP(unsigned int a);
+__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int a);
+__declspec(dllimport) int __stdcall SetConsoleTitleW(const unsigned short *a);
+__declspec(dllimport) int __stdcall WriteConsoleInputW(void *a, const void *b, unsigned long c,
+                                                       unsigned long *d);
+__declspec(dllimport) int __stdcall WriteConsoleOutputCharacterW(void *a, const unsigned short *b,
+                                                                 unsigned long c,
+                                                                 unsigned long d,
+                                                                 unsigned long *e);
+__declspec(dllimport) int __stdcall WriteConsoleOutputW(void *a, const void *b, unsigned long c,
+                                                        unsigned long d, void *e);
+__declspec(dllimport) int __stdcall WriteConsoleW(void *a, const void *b, unsigned long c,
+                                                  unsigned long *d, void *e);
 __declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
 __declspec(dllimport) void *__stdcall GetCurrentProcess(void);
 __declspec(dllimport) void *__stdcall GetCurrentThread(void);
@@ -218,6 +250,50 @@ static int console_right(void)
     return right && failed_with(ok, ERROR_INVALID_FUNCTION);
 }
 
+/* Windows 95's stubs: 0 and error 120, whatever they are given. */
+static int console_wide_right(void)
+{
+    static const unsigned short wide[4] = {'a', 'b', 'c', 0};
+    void *out = GetStdHandle(STD_OUTPUT_HANDLE);
+    unsigned long count = 7;
+    unsigned long answer;
+    char block[64];
+    int right = 1;
+    int ok;
+
+    CALL(ok = FillConsoleOutputCharacterW(out, 'x', 3, 0, &count));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(answer = GetConsoleTitleW((unsigned short *) block, 8));
+    right = right && answer == 0 && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED;
+    CALL(ok = PeekConsoleInputW(out, block, 1, &count));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = ReadConsoleInputW(out, block, 1, &count));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = ReadConsoleOutputCharacterW(out, (unsigned short *) block, 3, 0, &count));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = ReadConsoleOutputW(out, block, 0x00010001UL, 0, block));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = ReadConsoleW(out, block, 3, &count, 0));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = ScrollConsoleScreenBufferW(out, block, 0, 0, block));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = SetConsoleCP(437));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = SetConsoleOutputCP(437));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = SetConsoleTitleW(wide));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = WriteConsoleInputW(out, block, 1, &count));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = WriteConsoleOutputCharacterW(out, wide, 3, 0, &count));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = WriteConsoleOutputW(out, block, 0x00010001UL, 0, block));
+    right = right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED);
+    CALL(ok = WriteConsoleW(out, wide, 3, &count, 0));
+
+    return right && failed_with(ok, ERROR_CALL_NOT_IMPLEMENTED) && count == 7;
+}
+
 static int processes_right(void)
 {
     static const unsigned short wide_game[9] = {'g', 'a', 'm', 'e', '.', 'e', 'x', 'e', 0};
@@ -260,6 +336,9 @@ void mainCRTStartup(void)
     }
     if (processes_right()) {
         checks |= APP_FILES2_PROCESSES;
+    }
+    if (console_wide_right()) {
+        checks |= APP_FILES2_CONSOLE_W;
     }
     if (stack_balanced) {
         checks |= APP_FILES2_STACK_BALANCE;

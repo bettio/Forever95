@@ -76,13 +76,29 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(CreateFileW, 7, 0)                                                                           \
     X(HeapValidate, 3, K32_W95_STUB_INVALID)                                                       \
     X(GetFileAttributesW, 1, K32_W95_STUB_INVALID)                                                 \
-    X(CreateProcessW, 10, 0)
+    X(CreateProcessW, 10, 0)                                                                       \
+    X(FillConsoleOutputCharacterW, 5, 0)                                                           \
+    X(GetConsoleTitleW, 2, 0)                                                                      \
+    X(PeekConsoleInputW, 4, 0)                                                                     \
+    X(ReadConsoleInputW, 4, 0)                                                                     \
+    X(ReadConsoleOutputCharacterW, 5, 0)                                                           \
+    X(ReadConsoleOutputW, 5, 0)                                                                    \
+    X(ReadConsoleW, 5, 0)                                                                          \
+    X(ScrollConsoleScreenBufferW, 5, 0)                                                            \
+    X(SetConsoleCP, 1, 0)                                                                          \
+    X(SetConsoleOutputCP, 1, 0)                                                                    \
+    X(SetConsoleTitleW, 1, 0)                                                                      \
+    X(WriteConsoleInputW, 4, 0)                                                                    \
+    X(WriteConsoleOutputCharacterW, 5, 0)                                                          \
+    X(WriteConsoleOutputW, 5, 0)                                                                   \
+    X(WriteConsoleW, 5, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD
 #define K32_W95_STUB_PARAMS_2 DWORD, DWORD
 #define K32_W95_STUB_PARAMS_3 DWORD, DWORD, DWORD
 #define K32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
+#define K32_W95_STUB_PARAMS_5 DWORD, DWORD, DWORD, DWORD, DWORD
 #define K32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
 #define K32_W95_STUB_PARAMS_7 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
 #define K32_W95_STUB_PARAMS_10 K32_W95_STUB_PARAMS_7, DWORD, DWORD, DWORD

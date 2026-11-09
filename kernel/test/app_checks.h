@@ -506,6 +506,7 @@
 #define APP_FILES2_CONSOLE 0x0004
 #define APP_FILES2_PROCESSES 0x0008
 #define APP_FILES2_STACK_BALANCE 0x0010
+#define APP_FILES2_CONSOLE_W 0x0020
 
 /* k32.privprofile, one bit per check the private profile program makes (G1). */
 #define APP_PRIVPROFILE_DEFAULTS 0x0001

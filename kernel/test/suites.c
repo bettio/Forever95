@@ -3756,6 +3756,7 @@ static void run_files2_checks(const SuiteContext *context)
         {"files2_disk", APP_FILES2_DISK},
         {"files2_console", APP_FILES2_CONSOLE},
         {"files2_processes", APP_FILES2_PROCESSES},
+        {"files2_console_w", APP_FILES2_CONSOLE_W},
         {"files2_stack_balance", APP_FILES2_STACK_BALANCE},
     };
 

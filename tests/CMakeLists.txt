@@ -3366,6 +3366,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: files2_disk PASS"
             "CHECK: files2_console PASS"
             "CHECK: files2_processes PASS"
+            "CHECK: files2_console_w PASS"
             "CHECK: files2_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
