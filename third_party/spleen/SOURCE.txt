@@ -14,4 +14,8 @@ and refuses a file whose hash differs from the one above, twice: as the
 window system's own face, keeping only the glyphs Windows code page 1252
 reaches, a byte whose character the font lacks, including every control
 code, drawn as '?'; and as the stand-in for Windows' OEM face Terminal
-(kernel/gfx/fonts.txt), through code page 437. No glyph is altered.
+(kernel/gfx/fonts.txt), through code page 437. A third table, the console
+window's glyphs, is made with tools/console_font.py, through code page 437
+with the pictures IBM's PC showed for the control bytes; the 92 bytes whose
+characters the font lacks are drawn in programs/console/glyphs.txt, which is
+not part of Spleen. No glyph is altered.

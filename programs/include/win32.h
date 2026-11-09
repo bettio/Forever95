@@ -58,6 +58,54 @@ __declspec(dllimport) HINSTANCE WINAPI GetModuleHandleA(const char *lpModuleName
 __declspec(dllimport) int WINAPI lstrcmpA(const char *lpString1, const char *lpString2);
 __declspec(dllimport) DWORD WINAPI GetConsoleTitleA(char *lpConsoleTitle, DWORD nSize);
 
+typedef short SHORT;
+
+typedef struct
+{
+    SHORT X;
+    SHORT Y;
+} COORD;
+
+typedef struct
+{
+    SHORT Left;
+    SHORT Top;
+    SHORT Right;
+    SHORT Bottom;
+} SMALL_RECT;
+
+typedef struct
+{
+    union {
+        WORD UnicodeChar;
+        char AsciiChar;
+    } Char;
+    WORD Attributes;
+} CHAR_INFO;
+
+typedef struct
+{
+    COORD dwSize;
+    COORD dwCursorPosition;
+    WORD wAttributes;
+    SMALL_RECT srWindow;
+    COORD dwMaximumWindowSize;
+} CONSOLE_SCREEN_BUFFER_INFO;
+
+typedef struct
+{
+    DWORD dwSize;
+    BOOL bVisible;
+} CONSOLE_CURSOR_INFO;
+
+__declspec(dllimport) BOOL WINAPI GetConsoleScreenBufferInfo(
+    HANDLE hConsoleOutput, CONSOLE_SCREEN_BUFFER_INFO *lpConsoleScreenBufferInfo);
+__declspec(dllimport) BOOL WINAPI GetConsoleCursorInfo(HANDLE hConsoleOutput,
+                                                       CONSOLE_CURSOR_INFO *lpConsoleCursorInfo);
+__declspec(dllimport) BOOL WINAPI ReadConsoleOutputA(HANDLE hConsoleOutput, CHAR_INFO *lpBuffer,
+                                                     COORD dwBufferSize, COORD dwBufferCoord,
+                                                     SMALL_RECT *lpReadRegion);
+
 /* USER32 and GDI32. */
 typedef struct
 {
@@ -97,6 +145,38 @@ typedef LRESULT(WINAPI *WNDPROC)(HWND, UINT, WPARAM, LPARAM);
 
 typedef struct
 {
+    DWORD biSize;
+    LONG biWidth;
+    LONG biHeight;
+    WORD biPlanes;
+    WORD biBitCount;
+    DWORD biCompression;
+    DWORD biSizeImage;
+    LONG biXPelsPerMeter;
+    LONG biYPelsPerMeter;
+    DWORD biClrUsed;
+    DWORD biClrImportant;
+} BITMAPINFOHEADER;
+
+typedef struct
+{
+    BYTE rgbBlue;
+    BYTE rgbGreen;
+    BYTE rgbRed;
+    BYTE rgbReserved;
+} RGBQUAD;
+
+typedef struct
+{
+    BITMAPINFOHEADER bmiHeader;
+    RGBQUAD bmiColors[1];
+} BITMAPINFO;
+
+#define BI_RGB 0UL
+#define DIB_RGB_COLORS 0U
+
+typedef struct
+{
     UINT style;
     WNDPROC lpfnWndProc;
     int cbClsExtra;
@@ -113,6 +193,8 @@ typedef struct
 #define CW_USEDEFAULT ((int) 0x80000000)
 #define SW_SHOWNORMAL 1
 #define WM_DESTROY 0x0002
+#define WM_SETFOCUS 0x0007
+#define WM_KILLFOCUS 0x0008
 #define WM_PAINT 0x000F
 #define WM_CLOSE 0x0010
 #define IDC_ARROW MAKEINTRESOURCEA(32512)
@@ -145,5 +227,15 @@ __declspec(dllimport) BOOL WINAPI EndPaint(HWND hWnd, const PAINTSTRUCT *lpPaint
 __declspec(dllimport) int WINAPI FillRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
 __declspec(dllimport) BOOL WINAPI DrawEdge(HDC hdc, RECT *qrc, UINT edge, UINT grfFlags);
 __declspec(dllimport) HGDIOBJ WINAPI GetStockObject(int fnObject);
+__declspec(dllimport) int WINAPI SetDIBitsToDevice(HDC hdc, int XDest, int YDest, DWORD dwWidth,
+                                                   DWORD dwHeight, int XSrc, int YSrc,
+                                                   UINT uStartScan, UINT cScanLines,
+                                                   const void *lpvBits, const BITMAPINFO *lpbmi,
+                                                   UINT fuColorUse);
+__declspec(dllimport) BOOL WINAPI CreateCaret(HWND hWnd, HANDLE hBitmap, int nWidth, int nHeight);
+__declspec(dllimport) BOOL WINAPI DestroyCaret(void);
+__declspec(dllimport) BOOL WINAPI SetCaretPos(int X, int Y);
+__declspec(dllimport) BOOL WINAPI ShowCaret(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI HideCaret(HWND hWnd);
 
 #endif /* _WIN32_H_ */

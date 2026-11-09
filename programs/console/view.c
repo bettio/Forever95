@@ -21,12 +21,11 @@ static void paint(HWND window)
     PAINTSTRUCT paint_info;
     HDC dc = BeginPaint(window, &paint_info);
     RECT edge = {0, 0, VIEW_CLIENT_WIDTH, VIEW_CLIENT_HEIGHT};
-    RECT text = {VIEW_EDGE, VIEW_EDGE, VIEW_CLIENT_WIDTH - VIEW_EDGE,
-                 VIEW_CLIENT_HEIGHT - VIEW_EDGE};
 
     DrawEdge(dc, &edge, EDGE_SUNKEN, BF_RECT);
-    FillRect(dc, &text, (HBRUSH) GetStockObject(BLACK_BRUSH));
+    render_text(dc, &paint_info.rcPaint);
     EndPaint(window, &paint_info);
+    render_cursor(window);
 }
 
 LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -34,6 +33,12 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
     switch (message) {
     case WM_PAINT:
         paint(window);
+        return 0;
+    case WM_SETFOCUS:
+        render_focus(window, TRUE);
+        return 0;
+    case WM_KILLFOCUS:
+        render_focus(window, FALSE);
         return 0;
     case WM_CLOSE:
         /* A console's window goes with its console, not at its user's word (PROVISIONAL: B2). */

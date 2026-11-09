@@ -27,13 +27,33 @@
 #define VIEW_CELL_HEIGHT 12
 #define VIEW_EDGE 2
 
-/* The client the text and its edge take. */
-#define VIEW_CLIENT_WIDTH (VIEW_COLUMNS * VIEW_CELL_WIDTH + 2 * VIEW_EDGE)
-#define VIEW_CLIENT_HEIGHT (VIEW_ROWS * VIEW_CELL_HEIGHT + 2 * VIEW_EDGE)
+#define VIEW_TEXT_WIDTH (VIEW_COLUMNS * VIEW_CELL_WIDTH)
+#define VIEW_TEXT_HEIGHT (VIEW_ROWS * VIEW_CELL_HEIGHT)
+
+/* The client the text and its edge take, and where the text starts in it. */
+#define VIEW_CLIENT_WIDTH (VIEW_TEXT_WIDTH + 2 * VIEW_EDGE)
+#define VIEW_CLIENT_HEIGHT (VIEW_TEXT_HEIGHT + 2 * VIEW_EDGE)
+#define VIEW_TEXT_LEFT VIEW_EDGE
+#define VIEW_TEXT_TOP VIEW_EDGE
 
 /**
  * @brief The window procedure of class tty
  */
 LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+
+/**
+ * @brief Draw the rows of cells @p area touches, as the console holds them now
+ */
+void render_text(HDC dc, const RECT *area);
+
+/**
+ * @brief Put the window's caret where the console's cursor was when last read
+ */
+void render_cursor(HWND window);
+
+/**
+ * @brief The window gained the focus, or lost it, and the caret with it
+ */
+void render_focus(HWND window, BOOL focused);
 
 #endif /* _VIEW_H_ */

@@ -14,5 +14,9 @@ PostQuitMessage@4
 LoadCursorA@8
 BeginPaint@8
 EndPaint@8
-FillRect@12
 DrawEdge@16
+CreateCaret@16
+DestroyCaret@0
+SetCaretPos@8
+ShowCaret@4
+HideCaret@4

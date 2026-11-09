@@ -12,10 +12,11 @@
 #
 # NAME is the file name a boot module and a program find it by, such as
 # CONSOLE.EXE; DIRECTORY is its folder under programs/; RESOURCES a resource
-# script there.
+# script there; HEADERS headers the build makes, which the sources include
+# by name.
 function(forever95_build_program)
     cmake_parse_arguments(PROGRAM "" "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE"
-        "SOURCES;IMPORTS" ${ARGN})
+        "SOURCES;IMPORTS;HEADERS" ${ARGN})
 
     set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
@@ -28,6 +29,12 @@ function(forever95_build_program)
     # object linked.
     file(GLOB program_headers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/programs/include/*.h"
          "${source_dir}/*.h")
+    list(APPEND program_headers ${PROGRAM_HEADERS})
+    set(made_includes "")
+    foreach(header IN LISTS PROGRAM_HEADERS)
+        get_filename_component(header_dir "${header}" DIRECTORY)
+        list(APPEND made_includes -I "${header_dir}")
+    endforeach()
 
     set(objects "")
     foreach(source IN LISTS PROGRAM_SOURCES)
@@ -38,7 +45,7 @@ function(forever95_build_program)
             COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
                     -march=i386 -fno-stack-protector -O1
                     -I "${CMAKE_SOURCE_DIR}/programs/include" -I "${source_dir}"
-                    -c "${source_dir}/${source}" -o "${object}"
+                    ${made_includes} -c "${source_dir}/${source}" -o "${object}"
             DEPENDS "${source_dir}/${source}" ${program_headers}
             COMMENT "Compiling ${PROGRAM_NAME}: ${source}"
             VERBATIM)

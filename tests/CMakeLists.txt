@@ -25,6 +25,7 @@ set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "22fd0ca951f340a275eef59482c6f52e94cca
 # cursor, since nothing moved the pointer.
 set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b0194d736679202b2ce2")
 set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
+set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "890414aa7983098e95a1c3edd9a6573b9d2183094a9e0ca72439e130a42d9384")
 set(FOREVER95_SCENE_UNCOVER_SHA256 "edf10db8cdefd594578c3e3ae4f9ff4d8c1620366edaaf07ba4e04e03aed96c3")
 set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf7782b2106e9176965c5220f2ee6")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
@@ -9599,6 +9600,52 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # T7: the console window drawn from its console: a line, every glyph,
+    # each colour on each background, a box and the cursor, held while the
+    # program waits to read.
+    forever95_build_pe_fixture(
+        NAME app_console_glyphs
+        SOURCE app_console_glyphs.c
+        DEF kernel32_console_glyphs.def
+        PROFILE minimal
+        OUT_VARIABLE console_glyphs_fixture)
+
+    set(console_glyphs_expect
+        "CHECK: glyphs_waiting PASS"
+        "CHECK: view_ended PASS"
+        "CHECK: thread_frames PASS"
+        "CHECK: objects_released PASS"
+        "CHECK: gui_released PASS"
+        "TEST_RESULT: PASS")
+    set(console_glyphs_reject
+        "APP: fault"
+        "FAIL_REASON:"
+        "PANIC:"
+        "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME console.glyphs
+        DIRECT
+        APP "${console_glyphs_fixture}"
+        CONSOLE_VIEW
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "GUI_FRAME_HASH: scene=console_glyphs fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256}"
+            ${console_glyphs_expect}
+        REJECT ${console_glyphs_reject})
+
+    # The same on the screen GRUB set up, where QEMU's own screenshot has to agree.
+    forever95_add_qemu_test(
+        NAME console.glyphs_screendump
+        APP "${console_glyphs_fixture}"
+        CONSOLE_VIEW
+        SCREENDUMP "${FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "GUI: desktop multiboot-fb"
+            ${console_glyphs_expect}
+        REJECT ${console_glyphs_reject})
+
     # T7: the runtime kernel shows a console program's console in a window
     # when the boot holds CONSOLE.EXE, and the run still ends with the
     # program, the window going with it.
@@ -9882,6 +9929,16 @@ add_test(NAME tools.font_table
 set_tests_properties(tools.font_table PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "font_table: PASS")
+
+# The console window's glyphs (ADR-171): Spleen's through code page 437, and
+# drawings of exactly the bytes Spleen lacks.
+add_test(NAME tools.console_font
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_console_font.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/programs"
+            "${CMAKE_SOURCE_DIR}/third_party")
+set_tests_properties(tools.console_font PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "console_font: PASS")
 
 # The about box's path (ADR-155), held without Windows 95: a template, a
 # string table and a registry of my own come back as the include's words.

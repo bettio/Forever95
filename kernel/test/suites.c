@@ -162,6 +162,8 @@
 #define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
 #define CONSOLE_VIEW_SUITE "console.view"
 #define CONSOLE_WINDOW_SUITE "console.window"
+#define CONSOLE_GLYPHS_SUITE "console.glyphs"
+#define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
 #define K32_LOCALTIME_SUITE "k32.localtime"
@@ -3903,6 +3905,7 @@ static void run_console_window_checks(const SuiteContext *context)
                                   sizeof(console_window_checks) / sizeof(console_window_checks[0]));
     check_view_ended();
 }
+
 #endif
 
 static void run_privprofile_checks(const SuiteContext *context)
@@ -7254,6 +7257,45 @@ static void run_gui_foreign_checks(const SuiteContext *context, bool held)
     qemu_test_check("gui_released", user32_live_objects() == 0);
 }
 
+/*
+ * A console program shown with its window, left waiting to read once it has
+ * written: the window holds what its console does, drawn by the view. The
+ * controller then ends the program, and the view goes with it.
+ */
+static void run_console_glyphs_checks(const SuiteContext *context, bool held)
+{
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    const BootObject *application = boot_objects_application(context->catalog);
+    Win32Process *program = NULL;
+    pe_error_t error = PeOk;
+
+    if (application == NULL ||
+        process_spawn_shown(context->catalog, context->allocator, application, NULL, &program,
+                            &error) != ProcessSpawnOk) {
+        qemu_test_check("glyphs_spawned", false);
+        return;
+    }
+    inspect(program);
+    process_queue(program);
+    scheduler_run();
+    qemu_test_check("glyphs_waiting",
+                    process_outcome(program) == ProcessStalled && process_running_count() == 2);
+
+    if (display_desktop() != NULL) {
+        gfx_suites_report_frame("console_glyphs", display_desktop());
+        if (held) {
+            gfx_suites_wait_for_capture("console_glyphs");
+        }
+    }
+
+    process_terminate(program, 0);
+    check_view_ended();
+    process_end_others(program);
+    check_reaped(context, &program, 1, baseline);
+    qemu_test_check("objects_released", consoles_live() == 0);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 static void run_gui_mvp2_checks(const SuiteContext *context, const Mvp2Variant *variant)
 {
     PhysSnapshot baseline = phys_snapshot(context->allocator);
@@ -8417,6 +8459,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_console_view_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
         run_console_window_checks(context);
+    } else if (strcmp(name, CONSOLE_GLYPHS_SUITE) == 0) {
+        run_console_glyphs_checks(context, false);
+    } else if (strcmp(name, CONSOLE_GLYPHS_SCREENDUMP_SUITE) == 0) {
+        run_console_glyphs_checks(context, true);
     } else if (strcmp(name, GUI_CLASS_PROBE_SUITE) == 0) {
         run_gui_class_probe_checks(context);
     } else if (strcmp(name, GUI_CREATE_SUITE) == 0) {
