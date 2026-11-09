@@ -24,11 +24,34 @@ add_custom_command(
     COMMENT "Making the console window's glyphs"
     VERBATIM)
 
+# Its icon and its toolbar's pictures, drawn as character art.
+set(console_made "${CMAKE_CURRENT_BINARY_DIR}/console")
+set(console_art "${CMAKE_CURRENT_SOURCE_DIR}/console/art")
+set(console_icon "${console_made}/console.ico")
+set(console_toolbar "${console_made}/toolbar.bmp")
+add_custom_command(
+    OUTPUT "${console_icon}" "${console_toolbar}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+            "${console_art}/console.txt" "${console_art}/console16.txt" "${console_icon}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" bmp
+            "${console_art}/toolbar.txt" "${console_toolbar}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+            "${console_art}/console.txt" "${console_art}/console16.txt"
+            "${console_art}/toolbar.txt"
+    COMMENT "Drawing the console window's pictures"
+    VERBATIM)
+set(console_resources "${console_made}/console.rc")
+file(WRITE "${console_resources}"
+    "1 ICON \"${console_icon}\"\n"
+    "1 BITMAP \"${console_toolbar}\"\n")
+
 forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
-    SOURCES console.c view.c render.c keys.c menu.c
+    SOURCES console.c view.c render.c keys.c menu.c toolbar.c
     IMPORTS kernel32.def user32.def gdi32.def
     HEADERS "${console_glyphs}"
+    RESOURCES "${console_resources}"
+    RESOURCE_INPUTS "${console_icon}" "${console_toolbar}"
     OUT_VARIABLE program)
 set(FOREVER95_CONSOLE_PROGRAM "${program}" PARENT_SCOPE)

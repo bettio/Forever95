@@ -12,11 +12,11 @@
 #
 # NAME is the file name a boot module and a program find it by, such as
 # CONSOLE.EXE; DIRECTORY is its folder under programs/; RESOURCES a resource
-# script there; HEADERS headers the build makes, which the sources include
-# by name.
+# script, there or made by the build, and RESOURCE_INPUTS the files it
+# names; HEADERS headers the build makes, which the sources include by name.
 function(forever95_build_program)
     cmake_parse_arguments(PROGRAM "" "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE"
-        "SOURCES;IMPORTS;HEADERS" ${ARGN})
+        "SOURCES;IMPORTS;HEADERS;RESOURCE_INPUTS" ${ARGN})
 
     set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
@@ -70,15 +70,18 @@ function(forever95_build_program)
 
     set(resource_inputs "")
     if(DEFINED PROGRAM_RESOURCES)
+        set(script "${PROGRAM_RESOURCES}")
+        if(NOT IS_ABSOLUTE "${script}")
+            set(script "${source_dir}/${script}")
+        endif()
         set(resource_file "${build_dir}/${PROGRAM_DIRECTORY}.res")
         set(resource_object "${build_dir}/${PROGRAM_DIRECTORY}.res.obj")
         add_custom_command(
             OUTPUT "${resource_object}"
-            COMMAND "${FOREVER95_FIXTURE_RC}" /fo "${resource_file}"
-                    "${source_dir}/${PROGRAM_RESOURCES}"
+            COMMAND "${FOREVER95_FIXTURE_RC}" /fo "${resource_file}" "${script}"
             COMMAND "${FOREVER95_FIXTURE_CVTRES}" /machine:x86 "/out:${resource_object}"
                     "${resource_file}"
-            DEPENDS "${source_dir}/${PROGRAM_RESOURCES}"
+            DEPENDS "${script}" ${PROGRAM_RESOURCE_INPUTS}
             COMMENT "Compiling ${PROGRAM_NAME}'s resources"
             VERBATIM)
         set(resource_inputs "${resource_object}")

@@ -46,6 +46,7 @@ static HWND make_window(HINSTANCE instance)
 
     class_info.lpfnWndProc = view_procedure;
     class_info.hInstance = instance;
+    class_info.hIcon = LoadIconA(instance, MAKEINTRESOURCEA(1));
     class_info.hCursor = LoadCursorA(0, IDC_ARROW);
     class_info.hbrBackground = (HBRUSH) (COLOR_3DFACE + 1);
     class_info.lpszClassName = VIEW_CLASS;
@@ -83,11 +84,13 @@ void WinMainCRTStartup(void)
         ExitProcess(EXIT_NO_CONSOLE);
     }
 
-    HWND window = make_window(GetModuleHandleA(0));
+    HINSTANCE instance = GetModuleHandleA(0);
+    HWND window = make_window(instance);
 
     if (window == 0) {
         ExitProcess(EXIT_NO_WINDOW);
     }
+    toolbar_create(window, instance);
     menu_extend(window);
     ShowWindow(window, SW_SHOWNORMAL);
     UpdateWindow(window);

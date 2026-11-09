@@ -30,11 +30,18 @@
 #define VIEW_TEXT_WIDTH (VIEW_COLUMNS * VIEW_CELL_WIDTH)
 #define VIEW_TEXT_HEIGHT (VIEW_ROWS * VIEW_CELL_HEIGHT)
 
-/* The client the text and its edge take, and where the text starts in it. */
+/* The toolbar's band, across the top of the client while it shows (K01). */
+#define VIEW_BAND_HEIGHT 28
+
+/* The client the text and its edge take, under the band, and where the text starts. */
 #define VIEW_CLIENT_WIDTH (VIEW_TEXT_WIDTH + 2 * VIEW_EDGE)
-#define VIEW_CLIENT_HEIGHT (VIEW_TEXT_HEIGHT + 2 * VIEW_EDGE)
+#define VIEW_CLIENT_HEIGHT (VIEW_BAND_HEIGHT + VIEW_TEXT_HEIGHT + 2 * VIEW_EDGE)
 #define VIEW_TEXT_LEFT VIEW_EDGE
-#define VIEW_TEXT_TOP VIEW_EDGE
+
+/**
+ * @brief How far down the client the text's edge starts: under the band while it shows
+ */
+int view_edge_top(void);
 
 /**
  * @brief The window procedure of class tty
@@ -62,6 +69,28 @@ void render_focus(HWND window, BOOL focused);
 #define VIEW_COMMAND_MARK 0xE002
 #define VIEW_COMMAND_SCROLL 0xE004
 #define VIEW_COMMAND_PROPERTIES 0xE005
+#define VIEW_COMMAND_TOOLBAR 0xE00E
+
+/**
+ * @brief Make the toolbar's band and its font list for the window
+ */
+void toolbar_create(HWND window, HINSTANCE instance);
+
+/**
+ * @brief Draw the band's part of @p area
+ */
+void toolbar_paint(HWND window, HDC dc, const RECT *area);
+
+/**
+ * @brief Whether the band shows
+ */
+BOOL toolbar_shown(void);
+
+/**
+ * @brief Show the band if it is hidden, hide it if it shows, the window
+ *        growing or shrinking by its height
+ */
+void toolbar_toggle(HWND window);
 
 /**
  * @brief Give the window's system menu the console window's items

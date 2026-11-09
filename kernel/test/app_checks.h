@@ -572,6 +572,7 @@
 #define APP_WINDOW_FOREGROUND 0x0020
 #define APP_WINDOW_LINGERS 0x0040
 #define APP_WINDOW_STACK_BALANCE 0x0080
+#define APP_WINDOW_TOOLBAR 0x0100
 
 /* console.keys and console.keys_ctrl, one bit per check the keys program makes (T7). */
 #define APP_KEYS_RECORDS 0x0001

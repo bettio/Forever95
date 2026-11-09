@@ -11,9 +11,9 @@
 /*
  * The console window's system menu, as Windows 95's (K03): Close shows no
  * accelerator, and after it come Edit, which opens Mark, Copy, Paste and
- * Scroll, a separator and Properties. Edit's items are grayed, since
- * nothing here marks, copies, pastes or scrolls yet, and Properties opens
- * nothing (PROVISIONAL).
+ * Scroll, Toolbar, checked while the toolbar shows, a separator and
+ * Properties. Edit's items are grayed, since nothing here marks, copies,
+ * pastes or scrolls yet, and Properties opens nothing (PROVISIONAL).
  */
 
 #include "view.h"
@@ -29,6 +29,7 @@ void menu_extend(HWND window)
     AppendMenuA(edit, MF_GRAYED, VIEW_COMMAND_PASTE, "&Paste");
     AppendMenuA(edit, MF_GRAYED, VIEW_COMMAND_SCROLL, "Scro&ll");
     AppendMenuA(system, MF_POPUP, (UINT) edit, "&Edit");
+    AppendMenuA(system, MF_CHECKED, VIEW_COMMAND_TOOLBAR, "&Toolbar");
     AppendMenuA(system, MF_SEPARATOR, 0, 0);
     AppendMenuA(system, MF_STRING, VIEW_COMMAND_PROPERTIES, "&Properties");
 }

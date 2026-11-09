@@ -9,3 +9,4 @@ GetWindowRect@8
 SetForegroundWindow@4
 GetForegroundWindow@0
 IsWindow@4
+PostMessageA@16

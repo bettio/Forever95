@@ -57,6 +57,10 @@ __declspec(dllimport) void WINAPI ExitProcess(UINT uExitCode);
 __declspec(dllimport) HINSTANCE WINAPI GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) int WINAPI lstrcmpA(const char *lpString1, const char *lpString2);
 __declspec(dllimport) DWORD WINAPI GetConsoleTitleA(char *lpConsoleTitle, DWORD nSize);
+__declspec(dllimport) HANDLE WINAPI FindResourceA(HINSTANCE hModule, const char *lpName,
+                                                  const char *lpType);
+__declspec(dllimport) HANDLE WINAPI LoadResource(HINSTANCE hModule, HANDLE hResInfo);
+__declspec(dllimport) void *WINAPI LockResource(HANDLE hResData);
 
 typedef short SHORT;
 
@@ -190,6 +194,28 @@ typedef struct
 } WNDCLASSA;
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_CHILD 0x40000000UL
+#define WS_VISIBLE 0x10000000UL
+#define WS_VSCROLL 0x00200000UL
+#define CBS_DROPDOWNLIST 0x0003UL
+#define CB_ADDSTRING 0x0143
+#define CB_SETCURSEL 0x014E
+#define CB_SETITEMHEIGHT 0x0153
+#define WM_SETFONT 0x0030
+#define SW_HIDE 0
+#define SW_SHOW 5
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
+#define DEFAULT_GUI_FONT 17
+#define COLOR_3DSHADOW 16
+#define COLOR_3DHILIGHT 20
+#define EDGE_RAISED 0x0005
+#define EDGE_ETCHED 0x0006
+#define BF_TOP 0x0002
+#define BF_SOFT 0x1000
+#define MF_UNCHECKED 0x0000U
+#define RT_BITMAP MAKEINTRESOURCEA(2)
 #define CW_USEDEFAULT ((int) 0x80000000)
 #define SW_SHOWNORMAL 1
 #define WM_DESTROY 0x0002
@@ -233,6 +259,16 @@ __declspec(dllimport) LRESULT WINAPI DefWindowProcA(HWND hWnd, UINT Msg, WPARAM 
 __declspec(dllimport) void WINAPI PostQuitMessage(int nExitCode);
 __declspec(dllimport) HCURSOR WINAPI LoadCursorA(HINSTANCE hInstance, const char *lpCursorName);
 __declspec(dllimport) HMENU WINAPI GetSystemMenu(HWND hWnd, BOOL bRevert);
+__declspec(dllimport) DWORD WINAPI CheckMenuItem(HMENU hMenu, UINT uIDCheckItem, UINT uCheck);
+__declspec(dllimport) HICON WINAPI LoadIconA(HINSTANCE hInstance, const char *lpIconName);
+__declspec(dllimport) LRESULT WINAPI SendMessageA(HWND hWnd, UINT Msg, WPARAM wParam,
+                                                  LPARAM lParam);
+__declspec(dllimport) BOOL WINAPI GetWindowRect(HWND hWnd, RECT *lpRect);
+__declspec(dllimport) BOOL WINAPI GetClientRect(HWND hWnd, RECT *lpRect);
+__declspec(dllimport) BOOL WINAPI SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y,
+                                               int cx, int cy, UINT uFlags);
+__declspec(dllimport) BOOL WINAPI InvalidateRect(HWND hWnd, const RECT *lpRect, BOOL bErase);
+__declspec(dllimport) DWORD WINAPI GetSysColor(int nIndex);
 __declspec(dllimport) HMENU WINAPI CreatePopupMenu(void);
 __declspec(dllimport) BOOL WINAPI AppendMenuA(HMENU hMenu, UINT uFlags, UINT uIDNewItem,
                                               const char *lpNewItem);

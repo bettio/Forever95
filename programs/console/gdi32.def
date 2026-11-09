@@ -1,3 +1,4 @@
 LIBRARY GDI32.dll
 EXPORTS
 SetDIBitsToDevice@48
+GetStockObject@4

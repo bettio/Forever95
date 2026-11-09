@@ -24,3 +24,11 @@ GetSystemMenu@8
 CreatePopupMenu@0
 AppendMenuA@16
 ModifyMenuA@20
+CheckMenuItem@12
+LoadIconA@8
+SendMessageA@16
+GetWindowRect@8
+GetClientRect@8
+SetWindowPos@28
+InvalidateRect@12
+GetSysColor@4

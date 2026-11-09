@@ -16,12 +16,19 @@
 
 #include "view.h"
 
+int view_edge_top(void)
+{
+    return toolbar_shown() ? VIEW_BAND_HEIGHT : 0;
+}
+
 static void paint(HWND window)
 {
     PAINTSTRUCT paint_info;
     HDC dc = BeginPaint(window, &paint_info);
-    RECT edge = {0, 0, VIEW_CLIENT_WIDTH, VIEW_CLIENT_HEIGHT};
+    int top = view_edge_top();
+    RECT edge = {0, top, VIEW_CLIENT_WIDTH, top + VIEW_TEXT_HEIGHT + 2 * VIEW_EDGE};
 
+    toolbar_paint(window, dc, &paint_info.rcPaint);
     DrawEdge(dc, &edge, EDGE_SUNKEN, BF_RECT);
     render_text(dc, &paint_info.rcPaint);
     EndPaint(window, &paint_info);
@@ -41,6 +48,10 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         render_focus(window, FALSE);
         return 0;
     case WM_SYSCOMMAND:
+        if (wparam == VIEW_COMMAND_TOOLBAR) {
+            toolbar_toggle(window);
+            return 0;
+        }
         /* Properties opens nothing yet (PROVISIONAL). */
         if (wparam == VIEW_COMMAND_PROPERTIES) {
             return 0;

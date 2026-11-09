@@ -9,3 +9,6 @@ GetConsoleScreenBufferInfo@8
 GetConsoleCursorInfo@8
 ReadConsoleOutputA@20
 lstrcmpA@8
+FindResourceA@12
+LoadResource@8
+LockResource@4

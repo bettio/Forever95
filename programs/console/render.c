@@ -104,7 +104,7 @@ static void read_console(void)
 }
 
 /* Rows past the console's window, such as the 25th under 80x24, are blank (K01). */
-static void draw_row(HDC dc, int row)
+static void draw_row(HDC dc, int row, int text_top)
 {
     int line;
 
@@ -134,15 +134,16 @@ static void draw_row(HDC dc, int row)
             }
         }
     }
-    SetDIBitsToDevice(dc, VIEW_TEXT_LEFT, VIEW_TEXT_TOP + row * VIEW_CELL_HEIGHT, VIEW_TEXT_WIDTH,
+    SetDIBitsToDevice(dc, VIEW_TEXT_LEFT, text_top + row * VIEW_CELL_HEIGHT, VIEW_TEXT_WIDTH,
                       VIEW_CELL_HEIGHT, 0, 0, 0, VIEW_CELL_HEIGHT, row_bits,
                       (const BITMAPINFO *) &row_info, DIB_RGB_COLORS);
 }
 
 void render_text(HDC dc, const RECT *area)
 {
-    int first = (area->top - VIEW_TEXT_TOP) / VIEW_CELL_HEIGHT;
-    int last = (area->bottom - 1 - VIEW_TEXT_TOP) / VIEW_CELL_HEIGHT;
+    int text_top = view_edge_top() + VIEW_EDGE;
+    int first = (area->top - text_top) / VIEW_CELL_HEIGHT;
+    int last = (area->bottom - 1 - text_top) / VIEW_CELL_HEIGHT;
     int row;
 
     read_console();
@@ -153,7 +154,7 @@ void render_text(HDC dc, const RECT *area)
         last = VIEW_ROWS - 1;
     }
     for (row = first; row <= last; row++) {
-        draw_row(dc, row);
+        draw_row(dc, row, text_top);
     }
 }
 
@@ -176,6 +177,7 @@ void render_cursor(HWND window)
     BOOL lit = cursor.bVisible && column >= 0 && column < shown_columns && row >= 0 &&
                row < shown_rows;
     int height = cursor_height();
+    int text_top = view_edge_top() + VIEW_EDGE;
 
     if (!focused) {
         return;
@@ -192,7 +194,7 @@ void render_cursor(HWND window)
     }
     if (lit) {
         SetCaretPos(VIEW_TEXT_LEFT + column * VIEW_CELL_WIDTH,
-                    VIEW_TEXT_TOP + row * VIEW_CELL_HEIGHT + VIEW_CELL_HEIGHT - height);
+                    text_top + row * VIEW_CELL_HEIGHT + VIEW_CELL_HEIGHT - height);
     }
     if (lit && !caret_lit) {
         ShowCaret(window);

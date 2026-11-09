@@ -9,9 +9,10 @@
  *
  * The console window program, a windowed program that makes itself a
  * console, as Q57CON does: the console's window, of class tty, is reported
- * as its own, can be moved and brought to the front from here, and stays
- * after FreeConsole while the program runs (Q57CON `after`). It reports
- * what it found in its exit status (ADR-029).
+ * as its own, can be moved and brought to the front from here, loses 28
+ * rows with its toolbar and gets them back, and stays after FreeConsole
+ * while the program runs (Q57CON `after`). It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -41,6 +42,13 @@ __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                long lParam);
+
+#define WM_SYSCOMMAND 0x0112U
+/* The console window's Toolbar item (WINOA386's string 0xE00E). */
+#define COMMAND_TOOLBAR 0xE00EU
+#define BAND_HEIGHT 28
 
 #define SWP_NOSIZE 0x0001
 #define SWP_NOZORDER 0x0004
@@ -49,11 +57,11 @@ __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 #define VIEW_TRIES 200
 #define VIEW_TRY_MS 10
 
-/* Where Q57CON put its console's window, and the size ours has (PROVISIONAL until its toolbar). */
+/* Where Q57CON put its console's window, which kept Windows 95's size (Q57CON `window`). */
 #define PLACED_LEFT 40
 #define PLACED_TOP 40
 #define PLACED_WIDTH 492
-#define PLACED_HEIGHT 331
+#define PLACED_HEIGHT 359
 
 void mainCRTStartup(void);
 
@@ -129,6 +137,37 @@ static int in_front(void *window)
     return ok && front == window;
 }
 
+/* The window, which another process sizes, comes to @p height within two seconds. */
+static int comes_to_height(void *window, long height)
+{
+    RECT rect = {0, 0, 0, 0};
+    int tries;
+    int ok = 0;
+
+    for (tries = 0; tries < VIEW_TRIES; tries++) {
+        CALL(ok = GetWindowRect(window, &rect));
+        if (ok && rect.bottom - rect.top == height) {
+            return 1;
+        }
+        CALL(Sleep(VIEW_TRY_MS));
+    }
+
+    return 0;
+}
+
+/* Toolbar, chosen from the window's menu, hides the band, and chosen again shows it. */
+static int toolbar_toggles(void *window)
+{
+    int ok;
+    int hidden;
+
+    CALL(ok = PostMessageA(window, WM_SYSCOMMAND, COMMAND_TOOLBAR, 0));
+    hidden = ok && comes_to_height(window, PLACED_HEIGHT - BAND_HEIGHT);
+    CALL(ok = PostMessageA(window, WM_SYSCOMMAND, COMMAND_TOOLBAR, 0));
+
+    return hidden && ok && comes_to_height(window, PLACED_HEIGHT);
+}
+
 /* The console goes with FreeConsole; its window stays while the program runs. */
 static int lingers(void *window)
 {
@@ -166,6 +205,9 @@ void mainCRTStartup(void)
         }
         if (in_front(window)) {
             checks |= APP_WINDOW_FOREGROUND;
+        }
+        if (toolbar_toggles(window)) {
+            checks |= APP_WINDOW_TOOLBAR;
         }
         if (lingers(window)) {
             checks |= APP_WINDOW_LINGERS;

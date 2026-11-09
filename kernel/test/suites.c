@@ -3901,10 +3901,15 @@ static void run_console_view_checks(const SuiteContext *context)
 static void run_console_window_checks(const SuiteContext *context)
 {
     static const AppCheck console_window_checks[] = {
-        {"window_alloc", APP_WINDOW_ALLOC},     {"window_found", APP_WINDOW_FOUND},
-        {"window_owner", APP_WINDOW_OWNER},     {"window_class", APP_WINDOW_CLASS},
-        {"window_placed", APP_WINDOW_PLACED},   {"window_foreground", APP_WINDOW_FOREGROUND},
-        {"window_lingers", APP_WINDOW_LINGERS}, {"window_stack_balance", APP_WINDOW_STACK_BALANCE},
+        {"window_alloc", APP_WINDOW_ALLOC},
+        {"window_found", APP_WINDOW_FOUND},
+        {"window_owner", APP_WINDOW_OWNER},
+        {"window_class", APP_WINDOW_CLASS},
+        {"window_placed", APP_WINDOW_PLACED},
+        {"window_foreground", APP_WINDOW_FOREGROUND},
+        {"window_toolbar", APP_WINDOW_TOOLBAR},
+        {"window_lingers", APP_WINDOW_LINGERS},
+        {"window_stack_balance", APP_WINDOW_STACK_BALANCE},
     };
 
     run_self_checking_application(context, console_window_checks,
