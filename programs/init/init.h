@@ -41,7 +41,8 @@ void init_log_write_text(const char *text);
 void init_end_others(void);
 
 /**
- * @brief Show the kernel log in init's console, when its output is one
+ * @brief Show the kernel log in init's console, when its output is one, and
+ *        wait for the console's window to be shown
  *
  * Without a console, as in a kernel with no window system, the log already
  * goes out on the serial line and there is nothing to show it on.

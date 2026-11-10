@@ -15,3 +15,6 @@ WriteConsoleA@20
 SetConsoleTitleA@4
 SetConsoleCtrlHandler@8
 ExitProcess@4
+LoadLibraryA@4
+GetProcAddress@8
+Sleep@4

@@ -129,6 +129,9 @@ __declspec(dllimport) BOOL WINAPI WriteConsoleA(HANDLE hConsoleOutput, const voi
 __declspec(dllimport) BOOL WINAPI SetConsoleTitleA(const char *lpConsoleTitle);
 __declspec(dllimport) BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE HandlerRoutine,
                                                         BOOL Add);
+__declspec(dllimport) HINSTANCE WINAPI LoadLibraryA(const char *lpLibFileName);
+__declspec(dllimport) void *WINAPI GetProcAddress(HINSTANCE hModule, const char *lpProcName);
+__declspec(dllimport) void WINAPI Sleep(DWORD dwMilliseconds);
 
 typedef short SHORT;
 

@@ -10,8 +10,10 @@
  * A shell INIT.EXE starts, which shares init's console and reads back what
  * init shows there (ADR-174): the kernel log from the boot's first line, and
  * the line init logged as it started this program, once its log thread has
- * caught up. It reports what it found in its exit status (ADR-029), which
- * init logs: 0 when all held.
+ * caught up. The console's window is already shown as it starts, since init
+ * waits for it, so that the shell's own window comes up in front. It reports
+ * what it found in its exit status (ADR-029), which init logs: 0 when all
+ * held.
  */
 
 #include "app_support.h"
@@ -31,6 +33,7 @@
 #define FAIL_NO_CONSOLE 0x01UL
 #define FAIL_BOOT_LINE 0x02UL
 #define FAIL_START_LINE 0x04UL
+#define FAIL_NO_WINDOW 0x08UL
 
 #define BOOT_LINE "BOOT: entered"
 #define START_LINE "INIT: starting INITSHOW.EXE"
@@ -47,6 +50,8 @@ __declspec(dllimport) int __stdcall ReadConsoleOutputCharacterA(void *, char *, 
                                                                 COORD, unsigned long *);
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *, const char *);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *);
 
 static int row_is(void *output, unsigned long row, const char *text)
 {
@@ -74,11 +79,15 @@ void mainCRTStartup(void)
 {
     void *output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    void *window = FindWindowA("tty", 0);
     unsigned long failures = 0;
     unsigned long tries = 0;
 
+    if (window == 0 || !IsWindowVisible(window)) {
+        failures |= FAIL_NO_WINDOW;
+    }
     if (output == INVALID_HANDLE) {
-        ExitProcess(FAIL_NO_CONSOLE);
+        ExitProcess(failures | FAIL_NO_CONSOLE);
     }
 
     /* Init's log thread writes when the scheduler lets it, perhaps after this starts. */
