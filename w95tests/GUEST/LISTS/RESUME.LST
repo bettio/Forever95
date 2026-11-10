@@ -1,0 +1,26 @@
+; W95T resume list, run alone by MAKEALL RESUME after a run that a hang
+; stopped. It holds AUTO.LST's own lines; CHECK.PY refuses any other.
+;
+; The sixth run: Q65CTRL hung the machine, so the run lost every verdict and
+; never reached the shots and the entries after them. Here are the entries
+; whose programs changed after the fifth run, all from one build, and Q72FLOP;
+; in AUTO.LST's order but for Q65CTRL, last, whose rounds after the one that
+; hung have never run on Windows 95.
+Q63PROC 0 LINE - OUT\BIN\Q63PROC.EXE
+Q63WIN 0 LINE - OUT\BIN\Q63PROC.EXE /windows
+Q64CON 0 LINE - OUT\BIN\Q64CON.EXE
+Q65CONI 0 LINE - OUT\BIN\Q65CONI.EXE
+SHOTSC 0 LINE - OUT\BIN\SHOTS.EXE /calc
+SHOTSN 0 LINE - OUT\BIN\SHOTS.EXE /notepad
+SHOTSX 0 LINE - OUT\BIN\SHOTS.EXE /extra
+SHOTSC2 0 LINE - OUT\BIN\SHOTS.EXE /calc2
+SHOTSN2 0 LINE - OUT\BIN\SHOTS.EXE /notepad2
+SHOTSF 0 LINE - OUT\BIN\SHOTS.EXE /freecell
+SHOTSM 0 LINE - OUT\BIN\SHOTS.EXE /winmine
+SHOTSL 0 LINE - OUT\BIN\SHOTS.EXE /sol
+; --- programs that may leave a box or a window behind, after every other ---
+Q72FLOP 0 LINE - OUT\BIN\Q72FLOP.EXE
+Q63RISK 0 LINE - OUT\BIN\Q63PROC.EXE /risky
+Q65RISK 0 LINE - OUT\BIN\Q65CONI.EXE /risky
+; --- last: control events sent to children ---
+Q65CTRL 0 LINE - OUT\BIN\Q65CONI.EXE /ctrl

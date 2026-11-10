@@ -4,7 +4,8 @@
 :: SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 ::
 :: One-click entry point at the root of C:.  Builds the whole W95T suite,
-:: then runs the automatic tests.  The real scripts live in C:\W95T.
+:: then runs the automatic tests.  The real scripts live in C:\W95T.  Given a
+:: list's name (MAKEALL RESUME), it runs only that list after the build.
 IF NOT EXIST C:\W95T\BUILDALL.BAT GOTO NODIR
 ECHO.
 ECHO ==========================================================
@@ -16,7 +17,7 @@ ECHO Afterwards you can run C:\W95T\RUNVIS.BAT for the window tests.
 ECHO.
 PAUSE
 CALL C:\W95T\BUILDALL.BAT
-CALL C:\W95T\RUNAUTO.BAT
+CALL C:\W95T\RUNAUTO.BAT %1
 ECHO.
 ECHO Finished.  Logs are in C:\W95T\OUT\LOG, results in C:\W95T\RESULTS.
 ECHO For the window tests, run C:\W95T\RUNVIS.BAT, then shut down.

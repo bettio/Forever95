@@ -218,6 +218,19 @@ def check_consistency():
         for i in ids:
             if i not in cat_ids:
                 fail("AUTO.LST id %s missing from CATALOG.TSV" % i)
+    # A list TSTRUN runs in AUTO.LST's place (MAKEALL RESUME) takes AUTO.LST's
+    # own lines, so an entry runs there as the whole run would have run it.
+    with open(auto) as handle:
+        auto_lines = set(line.strip() for line in handle)
+    lists = os.path.join(GUEST, "LISTS")
+    for name in sorted(os.listdir(lists)):
+        if name in ("AUTO.LST", "VISUAL.LST") or not name.endswith(".LST"):
+            continue
+        with open(os.path.join(lists, name)) as handle:
+            for line in handle:
+                line = line.strip()
+                if line and not line.startswith(";") and line not in auto_lines:
+                    fail("%s line not in AUTO.LST: %s" % (name, line))
 
 # ---- compile ----------------------------------------------------------------
 
