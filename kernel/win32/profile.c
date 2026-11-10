@@ -1,7 +1,12 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ * Copyright 1993 Miguel de Icaza (functions marked "From Wine")
+ * Copyright 1996 Alexandre Julliard (functions marked "From Wine")
  *
- * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
+ * Everything except the functions marked "From Wine" may also be used under
+ * Apache-2.0.
  */
 
 #include "profile.h"
@@ -260,4 +265,77 @@ uint32_t profile_unquote(char *text, uint32_t length)
     }
 
     return length;
+}
+
+static bool is_blank(uint8_t byte)
+{
+    return byte == ' ' || byte == '\t';
+}
+
+/* Copies bytes [first, end) without their outer blanks, if they fit. */
+/* From Wine's profile_trim_spaces (kernel32/profile.c), changed November 2026. */
+static bool copy_trimmed(const uint8_t *bytes, uint32_t first, uint32_t end, char *out,
+                         uint32_t size)
+{
+    while (first < end && is_blank(bytes[first])) {
+        first++;
+    }
+    while (end > first && is_blank(bytes[end - 1])) {
+        end--;
+    }
+    if (end - first >= size) {
+        return false;
+    }
+    memcpy(out, bytes + first, end - first);
+    out[end - first] = '\0';
+
+    return true;
+}
+
+/* From Wine's PROFILE_Load (kernel32/profile.c), changed November 2026. */
+uint32_t profile_parse(Profile *profile, const uint8_t *bytes, uint32_t length)
+{
+    char section[PROFILE_NAME_SIZE];
+    char key[PROFILE_NAME_SIZE];
+    char value[PROFILE_VALUE_SIZE];
+    bool in_section = false;
+    uint32_t added = 0;
+    uint32_t start = 0;
+
+    while (start < length) {
+        uint32_t end = start;
+
+        while (end < length && bytes[end] != '\r' && bytes[end] != '\n') {
+            end++;
+        }
+
+        uint32_t first = start;
+
+        while (first < end && is_blank(bytes[first])) {
+            first++;
+        }
+        if (first < end && bytes[first] == '[') {
+            uint32_t close = first + 1;
+
+            while (close < end && bytes[close] != ']') {
+                close++;
+            }
+            in_section = copy_trimmed(bytes, first + 1, close, section, sizeof(section));
+        } else if (first < end && bytes[first] != ';' && in_section) {
+            uint32_t equals = first;
+
+            while (equals < end && bytes[equals] != '=') {
+                equals++;
+            }
+            if (equals < end && copy_trimmed(bytes, first, equals, key, sizeof(key)) &&
+                key[0] != '\0' && copy_trimmed(bytes, equals + 1, end, value, sizeof(value)) &&
+                profile_get(profile, section, key) == NULL &&
+                profile_set(profile, section, key, value)) {
+                added++;
+            }
+        }
+        start = end + 1;
+    }
+
+    return added;
 }

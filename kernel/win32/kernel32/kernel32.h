@@ -726,6 +726,18 @@ struct SharedObject;
  */
 void kernel32_mapping_teardown(struct SharedObject *object);
 
+/* The module the boot carries SYSTEM.INI as, and the file it stands for. */
+#define K32_SYSTEM_INI_MODULE_NAME "SYSTEM.INI"
+#define K32_SYSTEM_INI_PATH "C:\\WINDOWS\\SYSTEM.INI"
+
+/**
+ * @brief Fill SYSTEM.INI's store from the file's bytes, which the boot carries
+ *
+ * GetPrivateProfileStringA then reads its keys as it would read the file in
+ * the Windows directory (ADR-174).
+ */
+void k32_profile_boot(const uint8_t *bytes, uint32_t size);
+
 #ifdef __cplusplus
 }
 #endif

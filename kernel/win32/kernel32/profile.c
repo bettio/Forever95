@@ -43,6 +43,8 @@ static char value_copy[PROFILE_VALUE_SIZE];
 static char file_name[FILE_PATH_MAX];
 static char file_path[FILE_PATH_MAX];
 
+static Profile *private_profile(const char *path, bool create);
+
 static Profile *win_ini(void)
 {
     if (!profile_ready) {
@@ -92,10 +94,16 @@ static Profile *profile_named(const char *name, bool create)
         return win_ini();
     }
 
+    return private_profile(file_path, create);
+}
+
+/* The store of a private file, by its full path in capitals. */
+static Profile *private_profile(const char *path, bool create)
+{
     PrivateProfile *free_slot = NULL;
 
     for (uint32_t i = 0; i < PRIVATE_PROFILES; i++) {
-        if (private_profiles[i].used && strcmp(private_profiles[i].path, file_path) == 0) {
+        if (private_profiles[i].used && strcmp(private_profiles[i].path, path) == 0) {
             return &private_profiles[i].profile;
         }
         if (!private_profiles[i].used && free_slot == NULL) {
@@ -106,7 +114,7 @@ static Profile *profile_named(const char *name, bool create)
         return NULL;
     }
     free_slot->used = true;
-    memcpy(free_slot->path, file_path, strlen(file_path) + 1);
+    memcpy(free_slot->path, path, strlen(path) + 1);
     profile_init(&free_slot->profile);
 
     return &free_slot->profile;
@@ -273,4 +281,18 @@ BOOL WINAPI k32_WritePrivateProfileStringA(const char *lpAppName, const char *lp
     }
 
     return write_string(store, lpAppName, lpKeyName, lpString);
+}
+
+/*
+ * Windows 95 read its SYSTEM.INI from C:\WINDOWS. Until there are files, the
+ * boot carries it as a module, and its keys fill that file's store before any
+ * program runs, so a program reads them as it would there (ADR-174).
+ */
+void k32_profile_boot(const uint8_t *bytes, uint32_t size)
+{
+    Profile *store = private_profile(K32_SYSTEM_INI_PATH, true);
+
+    if (store != NULL) {
+        (void) profile_parse(store, bytes, size);
+    }
 }

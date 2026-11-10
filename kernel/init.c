@@ -352,6 +352,12 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     }
     report("registry", registry_boot(&boot->allocator));
 
+    const BootObject *system_ini = boot_objects_find(&boot->catalog, K32_SYSTEM_INI_MODULE_NAME);
+
+    if (system_ini != NULL) {
+        k32_profile_boot(boot_object_data(system_ini), system_ini->bytes.size);
+    }
+
 #ifdef CONFIG_GUI
     display_init(&boot->boot_info, paging_device_map());
     display_init_desktop(&boot->allocator);

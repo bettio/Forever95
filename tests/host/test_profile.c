@@ -101,8 +101,53 @@ static void test_private(void)
     host_expect_string("single", single, "single");
 }
 
+/* A SYSTEM.INI as the boot carries it, with what a file may hold besides keys. */
+static void test_parse(void)
+{
+    static Profile file;
+    static const char text[] = "stray=before any section\r\n"
+                               "; a comment\r\n"
+                               "\r\n"
+                               "  [ boot ]  \r\n"
+                               "shell=CALC.EXE\r\n"
+                               "\tspaced\t =  a value  \n"
+                               "no equals sign\n"
+                               "shell=second\n"
+                               "empty=\r"
+                               "=no key\n"
+                               "[386Enh]\n"
+                               "device=*vpicd\n"
+                               "[unclosed\n"
+                               "kept=yes";
+
+    profile_init(&file);
+    host_expect_u32("keys added", profile_parse(&file, (const uint8_t *) text, sizeof(text) - 1),
+                    5);
+    host_expect("nothing before a section", profile_get(&file, "", "stray") == NULL);
+    host_expect_string("a section's name loses its blanks, and a key's first value stays",
+                       profile_get(&file, "boot", "shell"), "CALC.EXE");
+    host_expect_string("a key and value lose their outer blanks",
+                       profile_get(&file, "BOOT", "spaced"), "a value");
+    host_expect("a line with no '=' adds nothing",
+                profile_get(&file, "boot", "no equals sign") == NULL);
+    host_expect_string("an empty value is a key", profile_get(&file, "boot", "empty"), "");
+    host_expect_string("a later section", profile_get(&file, "386enh", "device"), "*vpicd");
+    host_expect_string("a section without its bracket, a last line without its end",
+                       profile_get(&file, "unclosed", "kept"), "yes");
+
+    static const char comment_key[] = "[boot]\n;shell=commented\n";
+
+    profile_init(&file);
+    host_expect_u32("a comment adds no key",
+                    profile_parse(&file, (const uint8_t *) comment_key, sizeof(comment_key) - 1),
+                    0);
+    host_expect_u32("an empty file adds nothing", profile_parse(&file, NULL, 0), 0);
+}
+
 void test_profile(void)
 {
+    test_parse();
+
     profile_init(&profile);
 
     host_expect_u32("missing, default 7", (uint32_t) read_int("none", 7), 7);

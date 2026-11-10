@@ -101,6 +101,21 @@ int32_t profile_int(const char *text);
  */
 uint32_t profile_unquote(char *text, uint32_t length);
 
+/**
+ * @brief Add an INI file's keys to a profile
+ *
+ * Lines end at CR or LF. A line is read without its outer spaces and tabs; an
+ * empty one, or one starting with ';', says nothing. "[name]" starts a section,
+ * and "key=value" adds a key to the section above it, the key without its
+ * outer blanks and the value without its leading ones. A key before any
+ * section, a line with no '=', a key already there (the first one stays), and
+ * a name or value that does not fit are passed over. All of it is Wine's
+ * reading, not measured on Windows 95 (PROVISIONAL: B2).
+ *
+ * @return How many keys were added
+ */
+uint32_t profile_parse(Profile *profile, const uint8_t *bytes, uint32_t length);
+
 #ifdef __cplusplus
 }
 #endif
