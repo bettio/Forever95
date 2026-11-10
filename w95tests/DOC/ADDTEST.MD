@@ -23,7 +23,11 @@
 
 3. **Register it** in `CATALOG.TSV`, and add a line to `LISTS/AUTO.LST` (and, if
    it draws on screen, `LISTS/VISUAL.LST`). Add its artifact to the missing-file
-   check in `BUILDALL.BAT`.
+   check in `BUILDALL.BAT`. AUTO.LST runs in three blocks: ordinary programs
+   first; then, after the `; --- programs that change system state, last ---`
+   line, those that change the registry, SPI, WIN.INI or the caret, with the
+   SHOTS modes at the block's end; and after every other, under its own line,
+   those that may leave a box or a window on the screen.
 
 4. **Check locally** before touching the image:
 

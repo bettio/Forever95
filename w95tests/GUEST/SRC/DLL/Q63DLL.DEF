@@ -1,0 +1,3 @@
+LIBRARY Q63DLL
+EXPORTS
+    Q63DllAnswer
