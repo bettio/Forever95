@@ -64,7 +64,9 @@ typedef enum
     /* A read of a console's input, or a wait on it, until a record comes or the console ends. */
     ThreadWaitConsole,
     /* Init's read of the kernel log, until more is logged (ADR-174). */
-    ThreadWaitLog
+    ThreadWaitLog,
+    /* A component's wait for its next event, until one comes (ADR-176). */
+    ThreadWaitComponent
 } thread_wait_kind_t;
 
 /*

@@ -10,6 +10,7 @@
 #include <stdbool.h>
 
 #include "advapi32.h"
+#include "component.h"
 #include "init_services.h"
 #include "k32_registry.h"
 #include "kernel32.h"
@@ -351,6 +352,12 @@ void syscall_dispatch(TrapFrame *frame)
     if (caller == NULL || caller->state != ThreadRunning ||
         execution_context_loaded() != caller->process) {
         panic("the syscall gate was entered outside its thread's own process");
+    }
+
+    /* A component is no Win32 program: the component calls are all it may make (ADR-176). */
+    if (component_of(caller->process) != NULL) {
+        component_calls_serve(frame);
+        return;
     }
 
     if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {

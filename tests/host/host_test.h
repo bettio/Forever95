@@ -138,6 +138,7 @@ void test_tls(void);
 
 void test_char_device(void);
 void test_kernel_log(void);
+void test_component_elf(void);
 
 void test_reloc(void);
 

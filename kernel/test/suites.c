@@ -14,6 +14,7 @@
 #include "app_load.h"
 #include "atoms.h"
 #include "boot_memory.h"
+#include "component_suites.h"
 #include "console.h"
 #include "cpu.h"
 #include "exports.h"
@@ -8435,6 +8436,10 @@ static void finish_program(const SuiteContext *context)
 
 void suites_run(const char *name, const SuiteContext *context)
 {
+    if (component_suites_run(name, context)) {
+        return;
+    }
+
     if (strcmp(name, EXCEPTION_SUITE) == 0) {
         run_idt_dispatch_check();
     } else if (strcmp(name, FAULT_SUITE) == 0) {

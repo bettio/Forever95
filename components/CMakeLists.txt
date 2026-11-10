@@ -23,3 +23,11 @@ forever95_build_component(
     SOURCES hello.c
     OUT_VARIABLE hello)
 set(FOREVER95_COMPONENT_HELLO "${hello}" PARENT_SCOPE)
+
+# Components the tests boot, each holding one rule of the component calls.
+forever95_build_component(
+    NAME win32_call.elf
+    DIRECTORY tests
+    SOURCES win32_call.c
+    OUT_VARIABLE win32_call)
+set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)

@@ -212,6 +212,9 @@ add_library(forever95_core OBJECT
     kernel/boot/boot_objects.c
     kernel/boot/boot_memory.c
     kernel/boot/multiboot1.c
+    kernel/component/component.c
+    kernel/component/component_calls.c
+    kernel/component/component_elf.c
     kernel/io/char_device.c
     kernel/io/kernel_log.c
     kernel/libk/memory.c
@@ -306,6 +309,8 @@ target_include_directories(forever95_core PUBLIC
     kernel
     kernel/arch/i386
     kernel/boot
+    kernel/component
+    components/include/forever95
     kernel/io
     kernel/libk
     kernel/mm
@@ -466,6 +471,7 @@ endfunction()
 
 # test-serial: every suite, selected by the last word of the command line.
 forever95_add_kernel(kernel.elf
+    kernel/test/component_suites.c
     kernel/test/qemu_test.c
     kernel/test/context_probe.S
     kernel/test/suites.c

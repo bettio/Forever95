@@ -1,0 +1,132 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "component_suites.h"
+
+#include "component.h"
+#include "libk.h"
+#include "phys.h"
+#include "process.h"
+#include "qemu_test.h"
+#include "scheduler.h"
+#include "thread.h"
+
+#define COMPONENT_HELLO_SUITE "component.hello"
+#define COMPONENT_WIN32_CALL_SUITE "component.win32_call"
+
+#define HELLO_COMPONENT "hello.elf"
+#define WIN32_CALL_COMPONENT "win32_call.elf"
+
+typedef struct
+{
+    uint64_t bytes;
+    size_t frames;
+    size_t ranges;
+} ComponentMemory;
+
+static ComponentMemory memory_now(const PhysAllocator *allocator)
+{
+    ComponentMemory memory = {phys_available_bytes(allocator), phys_free_frames(allocator),
+                              phys_available_count(allocator)};
+
+    return memory;
+}
+
+static bool memory_equal(ComponentMemory left, ComponentMemory right)
+{
+    return left.bytes == right.bytes && left.frames == right.frames && left.ranges == right.ranges;
+}
+
+static Win32Process *start_named(const SuiteContext *context, const char *name)
+{
+    const BootObject *object = boot_objects_find(context->catalog, name);
+    Win32Process *process = NULL;
+    component_elf_error_t image_error = ComponentElfOk;
+
+    qemu_test_check("component_module", object != NULL);
+    if (object == NULL) {
+        return NULL;
+    }
+
+    component_start_error_t started =
+        component_start(context->allocator, name, object->bytes, COMPONENT_STACK_SIZE_DEFAULT,
+                        &process, &image_error);
+
+    qemu_test_check("component_started", started == ComponentStartOk);
+
+    return started == ComponentStartOk ? process : NULL;
+}
+
+/*
+ * Whatever a run left, ended and collected, with every frame it took given
+ * back: a component is collected as a program's child is (ADR-168).
+ */
+static void end_components(const SuiteContext *context, ComponentMemory before)
+{
+    process_end_others(NULL);
+
+    qemu_test_check("components_released",
+                    components_live() == 0 && process_count() == 0 && thread_current() == NULL);
+    qemu_test_check("component_space_destroyed",
+                    memory_equal(memory_now(context->allocator), before));
+}
+
+/*
+ * One component that says hello: built beside whatever runs, so it is not the
+ * current thread until the scheduler runs it, and ready once it waits for its
+ * first event, which in a component with no channels never comes.
+ */
+static void run_hello(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    Win32Process *process = start_named(context, HELLO_COMPONENT);
+
+    if (process == NULL) {
+        return;
+    }
+
+    qemu_test_check("component_beside", thread_current() == NULL);
+
+    scheduler_run();
+
+    const Component *component = component_of(process);
+
+    qemu_test_check("component_ready", process_running(process) && component != NULL &&
+                                           component->ready && component_waiting(component));
+
+    end_components(context, before);
+}
+
+/* A component's Win32 call is refused and ends it, and nothing it would have said follows. */
+static void run_win32_call(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    Win32Process *process = start_named(context, WIN32_CALL_COMPONENT);
+
+    if (process == NULL) {
+        return;
+    }
+
+    scheduler_run();
+
+    qemu_test_check("component_refused",
+                    !process_running(process) && process_outcome(process) == ProcessFailed);
+
+    end_components(context, before);
+}
+
+bool component_suites_run(const char *name, const SuiteContext *context)
+{
+    if (strcmp(name, COMPONENT_HELLO_SUITE) == 0) {
+        run_hello(context);
+    } else if (strcmp(name, COMPONENT_WIN32_CALL_SUITE) == 0) {
+        run_win32_call(context);
+    } else {
+        return false;
+    }
+
+    return true;
+}

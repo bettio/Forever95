@@ -235,6 +235,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_draw_text.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/char_device.c"
         "${CMAKE_SOURCE_DIR}/kernel/io/kernel_log.c"
+        "${CMAKE_SOURCE_DIR}/kernel/component/component_elf.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_component_elf.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
@@ -285,7 +287,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -295,6 +297,7 @@ if(FOREVER95_HOST_CC)
 
     file(GLOB_RECURSE host_test_headers CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
+        "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
     # Which strikes the font table holds: the committed ones, or Windows 95's
@@ -329,6 +332,8 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/comdlg32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
+                -I "${CMAKE_SOURCE_DIR}/kernel/component"
+                -I "${CMAKE_SOURCE_DIR}/components/include/forever95"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -I "${FOREVER95_GENERATED_DIR}"
@@ -1259,6 +1264,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_syscall_component_call
+        SOURCE app_syscall_bad.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        DEFINES BAD_SYSCALL_ID=0xE000
+        OUT_VARIABLE FOREVER95_APP_SYSCALL_COMPONENT_CALL_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_syscall_stray_return
         SOURCE app_syscall_bad.c
         DEF kernel32_exit.def
@@ -2077,15 +2090,19 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # of KERNEL32's functions or in a namespace with none (0x6000: USER32,
     # GDI32, SHELL32, COMDLG32 and ADVAPI32 own the five before it). So does the startup
     # code's callback return when the kernel made no call into the program:
-    # there is nothing to go back to. Returning from the gate would let the
-    # program exit normally, so APP_EXIT: fails all three.
-    foreach(variant IN ITEMS bad_id bad_namespace stray_return)
+    # there is nothing to go back to. So does a native component's call
+    # (0xE000, ADR-176), which no Win32 program may make. Returning from the
+    # gate would let the program exit normally, so APP_EXIT: fails all four.
+    foreach(variant IN ITEMS bad_id bad_namespace stray_return component_call)
         if(variant STREQUAL "bad_id")
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_ID_FIXTURE}")
             set(reason "APP: fault syscall 00000FFF")
         elseif(variant STREQUAL "stray_return")
             set(fixture "${FOREVER95_APP_SYSCALL_STRAY_RETURN_FIXTURE}")
             set(reason "APP: fault syscall 0000F001")
+        elseif(variant STREQUAL "component_call")
+            set(fixture "${FOREVER95_APP_SYSCALL_COMPONENT_CALL_FIXTURE}")
+            set(reason "APP: fault syscall 0000E000")
         else()
             set(fixture "${FOREVER95_APP_SYSCALL_BAD_NAMESPACE_FIXTURE}")
             set(reason "APP: fault syscall 00006000")
@@ -10515,6 +10532,42 @@ add_test(NAME tools.reg_defaults
 set_tests_properties(tools.reg_defaults PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "reg_defaults: PASS")
+
+# Native components (ADR-176). The test kernel wants a program in every boot,
+# so each takes the plain one, which none of these runs.
+set(FOREVER95_COMPONENT_TEST_APP "${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/BIN/P12LERR.EXE")
+
+# One component, built beside the program and run until it waits for its
+# first event: it said hello, it is ready, and its end leaves nothing behind.
+forever95_add_qemu_test(
+    NAME component.hello
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    LIBRARIES "${FOREVER95_COMPONENT_HELLO}"
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: hello.elf: hello from"
+        "CHECK: component_ready PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "COMPONENT: hello.elf refused"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# A component is no Win32 program: a KERNEL32 call ends it, and nothing it
+# would have said after the call follows.
+forever95_add_qemu_test(
+    NAME component.win32_call
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    LIBRARIES "${FOREVER95_COMPONENT_WIN32_CALL}"
+    LABELS "component"
+    EXPECT
+        "COMPONENT: win32_call.elf refused syscall 00000000"
+        "CHECK: component_refused PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "the Win32 call came back"
+        "APP: fault"
+        "USER_EXCEPTION:")
 
 # A native component's image (ADR-176), held to the kernel loader's rules:
 # images of my own broken one way at a time, and the hello component as built.

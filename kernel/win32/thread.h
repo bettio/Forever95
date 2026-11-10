@@ -306,6 +306,14 @@ void thread_sleep(uint32_t ticks);
 void thread_wait_for_log(WaitQueue *readers);
 
 /**
+ * @brief Block a component's thread until something comes to it (ADR-176)
+ *
+ * Untimed: a component waits for its next event for as long as it takes, and
+ * only its own wake, or its process's end, takes it off the queue.
+ */
+void thread_wait_for_component(WaitQueue *waiting);
+
+/**
  * @brief Take the pool of critical-section objects from frames at boot
  *
  * @return false when the frames could not be had

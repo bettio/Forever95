@@ -75,6 +75,28 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
                                       Win32Process **process_out);
 
 /**
+ * @brief Make a new process for a native component, with an empty space
+ *
+ * As process_create, but for no Win32 program (ADR-176): the space has
+ * nothing placed in it, since the component's own page takes the address
+ * where a program's parameters go. The process is loaded.
+ *
+ * @param name What the component is called, which names the process too
+ */
+process_create_error_t process_create_component(PhysAllocator *allocator, const char *name,
+                                                Win32Process **process_out);
+
+/**
+ * @brief The component a process is (ADR-176), or NULL for a Win32 program
+ */
+struct Component *process_component(const Win32Process *process);
+
+/**
+ * @brief Say which component a process is, or NULL as its entry is given back
+ */
+void process_set_component(Win32Process *process, struct Component *component);
+
+/**
  * @brief Give back everything a process holds, and its slot
  *
  * What its handles named first, then its threads, with everything they own,
@@ -585,6 +607,14 @@ uint32_t process_image_base(void);
 __attribute__((noreturn)) void process_abort(const char *reason);
 
 /**
+ * @brief End the current process as one the system stopped, its reason said already
+ *
+ * What process_abort does once it has printed its line, for a caller that
+ * reports in words of its own, such as a component's refused call.
+ */
+__attribute__((noreturn)) void process_stop(void);
+
+/**
  * @brief Give a process the thread it starts on
  *
  * After its image and DLLs, so the stack takes the lowest free range left
@@ -607,6 +637,13 @@ thread_error_t process_create_primary_thread(Win32Process *process);
  * @return ThreadOk, or why nothing was created
  */
 thread_error_t process_create_child_thread(Win32Process *process);
+
+/**
+ * @brief Give a component's process its one thread, with a stack of stack_size
+ *
+ * As a child's, it is not made current; the process's directory is loaded.
+ */
+thread_error_t process_create_component_thread(Win32Process *process, uint32_t stack_size);
 
 /**
  * @brief Start a child whose thread is held until a ResumeThread
@@ -671,6 +708,14 @@ process_outcome_t process_start(Win32Process *process);
  * @param process A process with a primary thread that has not run
  */
 void process_queue(Win32Process *process);
+
+/**
+ * @brief Make a component's thread wait for the CPU, entered at entry
+ *
+ * As process_queue, but entered at the image's own entry point on the top of
+ * its stack, with no startup code and no startup block (ADR-176).
+ */
+void process_queue_component(Win32Process *process, uint32_t entry);
 
 /**
  * @brief Give a process another thread, which starts at start(argument)

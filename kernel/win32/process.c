@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "atoms.h"
 #include "char_device.h"
+#include "component.h"
 #include "console.h"
 #include "handle_table.h"
 #include "idt.h"
@@ -118,6 +119,9 @@ struct Win32Process
 
     /* "DllMain " and the module name, which ADR-031's fault line carries. */
     char refusal[sizeof("DllMain ") + MODULES_NAME_SIZE];
+
+    /* The native component it is, for one that is no Win32 program (ADR-176). */
+    struct Component *component;
 };
 
 /*
@@ -420,6 +424,51 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     return ProcessCreateOk;
 }
 
+process_create_error_t process_create_component(PhysAllocator *allocator, const char *name,
+                                                Win32Process **process_out)
+{
+    uint32_t slot;
+
+    if (!process_pool_alloc(&process_pool, &slot)) {
+        return ProcessCreatePoolFull;
+    }
+
+    Win32Process *process = &processes[slot];
+
+    memset(process, 0, sizeof(*process));
+
+    if (!process_env_set_image(&process->env, name, "")) {
+        process_pool_free(&process_pool, slot);
+        return ProcessCreateBadName;
+    }
+
+    /* Its standard handles are never reached, but a process always has a table. */
+    if (!handle_table_init(&process->handles)) {
+        panic("the standard handles do not fit in the handle table");
+    }
+
+    if (!address_space_create(&process->space, allocator, paging_kernel_space())) {
+        process_pool_free(&process_pool, slot);
+        return ProcessCreateNoMemory;
+    }
+
+    process->has_space = true;
+    execution_context_load_space(process);
+    *process_out = process;
+
+    return ProcessCreateOk;
+}
+
+struct Component *process_component(const Win32Process *process)
+{
+    return process->component;
+}
+
+void process_set_component(Win32Process *process, struct Component *component)
+{
+    process->component = component;
+}
+
 /* Whether any thread slot, a zombie's included, still belongs to the process. */
 static bool has_threads(const Win32Process *process)
 {
@@ -468,6 +517,7 @@ static size_t release(Win32Process *process)
     }
 
     process_leave_console(process);
+    component_process_released(process);
     process->released = true;
     execution_context_forget(process);
 
@@ -900,6 +950,17 @@ thread_error_t process_create_child_thread(Win32Process *process)
     return create_primary(process, false);
 }
 
+thread_error_t process_create_component_thread(Win32Process *process, uint32_t stack_size)
+{
+    thread_error_t error = thread_create(process, &process->space, stack_size, &process->primary);
+
+    if (error == ThreadOk) {
+        set_state(process, ProcessSlotReady);
+    }
+
+    return error;
+}
+
 Thread *process_primary_thread(const Win32Process *process)
 {
     return process->primary;
@@ -1040,6 +1101,23 @@ void process_queue(Win32Process *process)
 {
     Thread *thread = prepare_start(process);
 
+    set_state(process, ProcessSlotRunning);
+    scheduler_add(thread);
+}
+
+void process_queue_component(Win32Process *process, uint32_t entry)
+{
+    Thread *thread = process->primary;
+
+    if (thread == NULL || thread->state != ThreadNew) {
+        panic("a component was started without a new thread");
+    }
+
+    execution_context_load_space(process);
+
+    process->exit_code = 0;
+    process->running = true;
+    thread_set_entry(thread, entry, thread->stack_base + thread->stack_size);
     set_state(process, ProcessSlotRunning);
     scheduler_add(thread);
 }
@@ -1300,6 +1378,11 @@ __attribute__((noreturn)) void process_abort(const char *reason)
     serial_write("APP: fault ");
     serial_write_line(reason);
 
+    process_stop();
+}
+
+__attribute__((noreturn)) void process_stop(void)
+{
     if (!current()->running) {
         panic("an application fault was reported outside a process");
     }
