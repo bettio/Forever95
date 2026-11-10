@@ -103,9 +103,16 @@ static start_list_error_t check_component(const StartList *list, uint32_t index,
     return StartListOk;
 }
 
+static uint32_t priority_of(const StartList *list, uint32_t index)
+{
+    return read_u32(list->bytes + list->components_at + index * COMPONENT_SIZE, COMPONENT_PRIORITY);
+}
+
 /*
  * Two different components, each end's id a channel id, and no id used twice
  * by one component: ids_seen holds every component's used ids, one bit each.
+ * At most one end calls, and only a component of strictly higher priority,
+ * Microkit's rule, which keeps calls from ever going round in a circle.
  */
 static start_list_error_t check_channel(const StartList *list, uint32_t index, uint64_t *ids_seen)
 {
@@ -115,7 +122,18 @@ static start_list_error_t check_channel(const StartList *list, uint32_t index, u
     if (channel.first >= list->components || channel.second >= list->components ||
         channel.first == channel.second || channel.first_id >= COMPONENT_CHANNELS ||
         channel.second_id >= COMPONENT_CHANNELS ||
-        (channel.flags & ~(START_LIST_FIRST_NOTIFIES | START_LIST_SECOND_NOTIFIES)) != 0) {
+        (channel.flags & ~(START_LIST_FIRST_NOTIFIES | START_LIST_SECOND_NOTIFIES |
+                           START_LIST_FIRST_CALLS | START_LIST_SECOND_CALLS)) != 0) {
+        return StartListBadChannel;
+    }
+
+    uint32_t first_priority = priority_of(list, channel.first);
+    uint32_t second_priority = priority_of(list, channel.second);
+    bool first_calls = (channel.flags & START_LIST_FIRST_CALLS) != 0;
+    bool second_calls = (channel.flags & START_LIST_SECOND_CALLS) != 0;
+
+    if ((first_calls && second_calls) || (first_calls && first_priority >= second_priority) ||
+        (second_calls && second_priority >= first_priority)) {
         return StartListBadChannel;
     }
 

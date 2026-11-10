@@ -19,6 +19,7 @@
 #define COMPONENT_WIN32_CALL_SUITE "component.win32_call"
 #define COMPONENT_ORDER_SUITE "component.order"
 #define COMPONENT_NOTIFY_SUITE "component.notify"
+#define COMPONENT_PPC_SUITE "component.ppc"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -140,7 +141,9 @@ static bool started_in_order(const SuiteContext *context, component_boot_result_
         const Component *component = component_of(report.ready[i]);
 
         ordered = component != NULL && component->ready && component_waiting(component) &&
-                  component->pending == 0 && strcmp(component->name, expected[i]) == 0;
+                  component->pending == 0 && component->serving == NULL &&
+                  wait_queue_count(&component->callers) == 0 &&
+                  strcmp(component->name, expected[i]) == 0;
     }
 
     return ordered;
@@ -160,6 +163,24 @@ static void run_notify(const SuiteContext *context)
     qemu_test_check("components_notified",
                     started_in_order(context, ComponentBootStopped, expected,
                                      sizeof(expected) / sizeof(expected[0])));
+
+    end_components(context, before);
+}
+
+/*
+ * Protected calls (components/tests/ppc.system): two clients call a server of
+ * higher priority from init(), then again together, when kick wakes both;
+ * raw's call over a channel that only notifies is refused. The server is left
+ * waiting with no call unanswered, and every client with its answers.
+ */
+static void run_ppc(const SuiteContext *context)
+{
+    static const char *const expected[] = {"server", "client_a", "client_b", "kick"};
+    ComponentMemory before = memory_now(context->allocator);
+    bool started = started_in_order(context, ComponentBootStopped, expected,
+                                    sizeof(expected) / sizeof(expected[0]));
+
+    qemu_test_check("components_called", started);
 
     end_components(context, before);
 }
@@ -192,6 +213,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_order(context);
     } else if (strcmp(name, COMPONENT_NOTIFY_SUITE) == 0) {
         run_notify(context);
+    } else if (strcmp(name, COMPONENT_PPC_SUITE) == 0) {
+        run_ppc(context);
     } else {
         return false;
     }

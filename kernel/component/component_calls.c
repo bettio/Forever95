@@ -14,10 +14,13 @@
 #include "component.h"
 
 #include "libk.h"
+#include "panic.h"
+#include "physmap.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
 #include "user_access.h"
+#include "vm.h"
 
 /* The line a component writes, its framing and name included, as one serial line. */
 #define COMPONENT_OUTPUT_MARKER "COMPONENT_OUT: "
@@ -93,31 +96,128 @@ static void notify(Component *component, uint32_t channel)
     deliver(&component->links[channel]);
 }
 
+/* A component's message registers, through the direct map: its page is always committed. */
+static uint64_t *registers_of(const Component *component)
+{
+    uint32_t page;
+
+    if (!vm_lookup(process_space_of(component->process), COMPONENT_PAGE_ADDRESS, &page, NULL)) {
+        panic("a component's page is gone");
+    }
+
+    return phys_to_virt(page);
+}
+
+/* As many as the message info says, from one page to the other; seL4 carries 120 at most. */
+static void copy_registers(const Component *from, const Component *to, uint32_t msginfo)
+{
+    uint32_t count = msginfo & COMPONENT_MSGINFO_LENGTH;
+
+    if (count > COMPONENT_MESSAGE_REGISTERS) {
+        count = COMPONENT_MESSAGE_REGISTERS;
+    }
+    memcpy(registers_of(to), registers_of(from), count * sizeof(uint64_t));
+}
+
+/*
+ * A protected call: the caller waits on the callee's queue of callers, and
+ * the callee, if it waits, is woken to take it. A callee that has ended
+ * leaves its caller waiting for good, as an endpoint on seL4 outlives its
+ * server.
+ */
+static void serve_ppcall(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->ecx;
+
+    if (channel >= COMPONENT_CHANNELS || (component->calls & ((uint64_t) 1 << channel)) == 0) {
+        refuse(component, "channel ", channel);
+    }
+
+    const ComponentLink *link = &component->links[channel];
+    Component *callee = link->peer;
+    bool reachable =
+        callee->in_use && callee->generation == link->peer_generation && !callee->ended;
+
+    component->call_id = link->peer_id;
+    component->call_msginfo = frame->edx;
+    if (reachable) {
+        Thread *waiter = wait_queue_pop(&callee->waiting);
+
+        if (waiter != NULL) {
+            scheduler_wake(waiter, 0);
+        }
+    }
+
+    frame->eax = thread_wait_for_reply(reachable ? &callee->callers : NULL);
+}
+
+/*
+ * The answer to the call the component took last: its registers go to the
+ * caller's page, and the caller goes on with the reply's message info. A
+ * caller that has ended since hears nothing.
+ */
+static void reply(Component *component, uint32_t msginfo)
+{
+    Component *caller = component->serving;
+
+    if (caller == NULL) {
+        refuse(component, "a reply to no call: ", msginfo);
+    }
+    component->serving = NULL;
+
+    if (!caller->in_use || caller->generation != component->serving_generation || caller->ended) {
+        return;
+    }
+
+    copy_registers(component, caller, msginfo);
+    scheduler_wake(process_primary_thread(caller->process), msginfo);
+}
+
 /*
  * What libmicrokit's loop does in one system call: the deferred notification
- * goes out, then the component waits for whatever comes next, notifications
- * all at once. Its first wait is when its init() has returned: it is ready.
+ * goes out, then the reply to the call it served, then the component waits
+ * for whatever comes next. Notifications come first, all at once, as seL4's
+ * receive takes a bound notification before an endpoint's caller; then the
+ * callers, in the order they called. Its first wait is when its init() has
+ * returned: it is ready.
  */
 static void serve_wait(Component *component, TrapFrame *frame)
 {
-    if (frame->ebx != 0) {
-        refuse(component, "a reply to no call: ", frame->edx);
-    }
     if (frame->ecx != COMPONENT_NO_CHANNEL) {
         notify(component, frame->ecx);
     }
-
-    component->ready = true;
-    while (component->pending == 0) {
-        thread_wait_for_component(&component->waiting);
+    if (frame->ebx != 0) {
+        reply(component, frame->edx);
     }
 
-    uint64_t channels = component->pending;
+    component->ready = true;
+    for (;;) {
+        if (component->pending != 0) {
+            uint64_t channels = component->pending;
 
-    component->pending = 0;
-    frame->eax = COMPONENT_EVENT_NOTIFIED;
-    frame->ecx = (uint32_t) channels;
-    frame->edx = (uint32_t) (channels >> 32);
+            component->pending = 0;
+            frame->eax = COMPONENT_EVENT_NOTIFIED;
+            frame->ecx = (uint32_t) channels;
+            frame->edx = (uint32_t) (channels >> 32);
+            return;
+        }
+
+        Thread *calling = wait_queue_pop(&component->callers);
+
+        if (calling != NULL) {
+            Component *caller = component_of(calling->process);
+
+            copy_registers(caller, component, caller->call_msginfo);
+            component->serving = caller;
+            component->serving_generation = caller->generation;
+            frame->eax = COMPONENT_EVENT_PROTECTED;
+            frame->ecx = caller->call_id;
+            frame->edx = caller->call_msginfo;
+            return;
+        }
+
+        thread_wait_for_component(&component->waiting);
+    }
 }
 
 void component_calls_serve(TrapFrame *frame)
@@ -132,6 +232,10 @@ void component_calls_serve(TrapFrame *frame)
     case COMPONENT_CALL_NOTIFY:
         notify(component, frame->ecx);
         frame->eax = 0;
+        return;
+
+    case COMPONENT_CALL_PPCALL:
+        serve_ppcall(component, frame);
         return;
 
     case COMPONENT_CALL_DEBUG:

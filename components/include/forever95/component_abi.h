@@ -47,6 +47,9 @@
 #define COMPONENT_EVENT_NOTIFIED 1U
 #define COMPONENT_EVENT_PROTECTED 2U
 
+/* How many message registers a call carries: the length in its message info, a 32-bit seL4's. */
+#define COMPONENT_MSGINFO_LENGTH 0x7FU
+
 #define COMPONENT_NO_CHANNEL 0xFFFFFFFFU
 
 /*

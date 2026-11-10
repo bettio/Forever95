@@ -32,7 +32,7 @@ forever95_build_component(
     OUT_VARIABLE win32_call)
 set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)
 
-foreach(component IN ITEMS ping pong late raw_notify)
+foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -53,3 +53,7 @@ forever95_build_system(
     NAME notify
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/notify.system"
     COMPONENTS "${ping}" "${pong}" "${late}" "${raw_notify}")
+forever95_build_system(
+    NAME ppc
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ppc.system"
+    COMPONENTS "${server}" "${client}" "${kick}" "${raw_call}")

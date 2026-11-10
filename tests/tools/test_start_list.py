@@ -100,18 +100,19 @@ def main():
     header, components, links, written = read_list(data)
     if header != (b"F95S", 1, True):
         failures.append(f"the header reads {header}")
-    expected = [("beta", "hello.elf", 50, 0x4000, 0, 2), ("alpha", "hello.elf", 10, 0x2000, 2, 2),
-                ("gamma", "hello.elf", 10, 0x2000, 4, 3)]
+    expected = [("beta", "hello.elf", 50, 0x4000, 0, 3), ("alpha", "hello.elf", 10, 0x2000, 3, 3),
+                ("gamma", "hello.elf", 10, 0x2000, 6, 4)]
     if components != expected:
         failures.append(f"the components read {components}")
     if links != [(1, 3, 0, 61, 1), (2, 0, 1, 4, 3)]:
         failures.append(f"the channels read {links}")
+    nothing = (0).to_bytes(8, "little")
     expected_patches = [
-        (name_at, b"beta".ljust(64, b"\0")), (notifications_at, (0).to_bytes(8, "little")),
+        (name_at, b"beta".ljust(64, b"\0")), (notifications_at, nothing), (pps_at, nothing),
         (name_at, b"alpha".ljust(64, b"\0")),
-        (notifications_at, ((1 << 3) | (1 << 4)).to_bytes(8, "little")),
+        (notifications_at, ((1 << 3) | (1 << 4)).to_bytes(8, "little")), (pps_at, nothing),
         (name_at, b"gamma".ljust(64, b"\0")), (notifications_at, (1).to_bytes(8, "little")),
-        (pps_at, (0).to_bytes(8, "little"))]
+        (pps_at, nothing), (pps_at, nothing)]
     if written != expected_patches:
         failures.append(f"the patches read {written}")
     if "0: beta hello.elf priority 50" not in report or "channel alpha:3 notifies" not in report:
@@ -144,9 +145,26 @@ def main():
     refused("a channel to itself", system(domain("a"),
                                           channel('pd="a" id="0"', 'pd="a" id="1"')),
             "joins a to itself")
-    refused("a protected call, until they come", system(
-        domain("a"), domain("b", priority="5"), channel('pd="a" id="0" pp="true"', 'pd="b" id="0"')),
-        "protected calls are not supported")
+    data, _ = start_list.make(system(
+        domain("caller", priority="5"), domain("callee", priority="6"),
+        channel('pd="caller" id="2" pp="true"', 'pd="callee" id="9"')), [hello])
+    _, components, links, written = read_list(data)
+    if links != [(1, 2, 0, 9, 1 | 2 | 4)]:
+        failures.append(f"a protected call's channel reads {links}")
+    caller_pps = [data for address, data in written if address == pps_at][1]
+    if caller_pps != (1 << 2).to_bytes(8, "little"):
+        failures.append(f"the caller's channels to call on read {caller_pps!r}")
+    refused("both ends calling", system(
+        domain("a", priority="5"), domain("b", priority="6"),
+        channel('pd="a" id="0" pp="true"', 'pd="b" id="0" pp="true"')), "both ends")
+    refused("a call to a lower priority", system(
+        domain("a", priority="7"), domain("b", priority="6"),
+        channel('pd="a" id="0" pp="true"', 'pd="b" id="0"')), "a calls b, whose priority")
+    refused("a call to an equal priority", system(
+        domain("a", priority="6"), domain("b", priority="6"),
+        channel('pd="a" id="0"', 'pd="b" id="0" pp="true"')), "b calls a, whose priority")
+    refused("pp in other words", system(domain("a"), domain("b"), channel(
+        'pd="a" id="0" pp="yes"', 'pd="b" id="0"')), "not true or false")
     refused("notify in other words", system(domain("a"), domain("b"),
                                             channel('pd="a" id="0" notify="no"', 'pd="b" id="0"')),
             "not true or false")

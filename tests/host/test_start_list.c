@@ -242,9 +242,22 @@ static void test_start_list_reads_channels(void)
     bad.second_id = COMPONENT_CHANNELS;
     host_expect_u32("the other end's id past the last", read_channels(&bad, 1),
                     StartListBadChannel);
-    bad.second_id = 0;
-    bad.flags = 0x4;
-    host_expect_u32("a flag of nobody's", read_channels(&bad, 1), StartListBadChannel);
+
+    TestChannel call = {1, 0, 0, 0, START_LIST_FIRST_CALLS};
+
+    host_expect_u32("a call to a higher priority", read_channels(&call, 1), StartListOk);
+    call.flags = START_LIST_SECOND_CALLS;
+    host_expect_u32("a call to a lower priority", read_channels(&call, 1), StartListBadChannel);
+    call.first = 2;
+    call.second = 1;
+    call.flags = START_LIST_FIRST_CALLS;
+    host_expect_u32("a call to an equal priority", read_channels(&call, 1), StartListBadChannel);
+    call.first = 1;
+    call.second = 0;
+    call.flags = START_LIST_FIRST_CALLS | START_LIST_SECOND_CALLS;
+    host_expect_u32("both ends calling", read_channels(&call, 1), StartListBadChannel);
+    call.flags = 0x10;
+    host_expect_u32("a flag of nobody's", read_channels(&call, 1), StartListBadChannel);
 
     TestChannel twice[2] = {{0, 7, 1, 0, 0}, {2, 0, 0, 7, 0}};
 

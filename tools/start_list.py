@@ -48,9 +48,11 @@ COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 PATCH = struct.Struct("<III")
 
-# A channel's flags: which end may notify the other.
+# A channel's flags: which end may notify the other, and which may call it.
 FLAG_FIRST_NOTIFIES = 1
 FLAG_SECOND_NOTIFIES = 2
+FLAG_FIRST_CALLS = 4
+FLAG_SECOND_CALLS = 8
 
 ALLOWED_ATTRIBUTES = {
     "system": set(),
@@ -104,14 +106,16 @@ class Component:
         self.patches = []
         self.channel_ids = set()
         self.notifications = 0
+        self.calls = 0
         self.setvars = []
 
 
 class End:
-    def __init__(self, component, channel_id, notify, setvar):
+    def __init__(self, component, channel_id, notify, calls, setvar):
         self.component = component
         self.channel_id = channel_id
         self.notify = notify
+        self.calls = calls
         self.setvar = setvar
 
 
@@ -130,11 +134,10 @@ def read_end(element, components):
                                f"{CHANNEL_IDS - 1}")
     if channel_id in component.channel_ids:
         raise DescriptionError(f"{name} has two channels with id {channel_id}")
-    if boolean(element.get("pp", "false"), f"{name}'s pp"):
-        raise DescriptionError(f"{name}'s pp: protected calls are not supported")
+    calls = boolean(element.get("pp", "false"), f"{name}'s pp")
     notify = boolean(element.get("notify", "true"), f"{name}'s notify")
     component.channel_ids.add(channel_id)
-    return End(component, channel_id, notify, element.get("setvar_id"))
+    return End(component, channel_id, notify, calls, element.get("setvar_id"))
 
 
 def read_channel(element, components):
@@ -149,9 +152,19 @@ def read_channel(element, components):
     first, second = ends
     if first.component is second.component:
         raise DescriptionError(f"a channel joins {first.component.name} to itself")
+    if first.calls and second.calls:
+        raise DescriptionError(f"both ends of the channel between {first.component.name} and "
+                               f"{second.component.name} call")
+    # Microkit's rule, which keeps calls from ever going round in a circle.
+    for caller, callee in ((first, second), (second, first)):
+        if caller.calls and caller.component.priority >= callee.component.priority:
+            raise DescriptionError(f"{caller.component.name} calls {callee.component.name}, "
+                                   "whose priority is not higher")
     for end in ends:
         if end.notify:
             end.component.notifications |= 1 << end.channel_id
+        if end.calls:
+            end.component.calls |= 1 << end.channel_id
         if end.setvar is not None:
             end.component.setvars.append((end.setvar, end.channel_id))
     return (first, second)
@@ -248,7 +261,8 @@ def setvar_patch(image, name, value):
 
 def add_patches(component, image):
     for name, data in (("microkit_name", component.name.encode("ascii").ljust(NAME_SIZE, b"\0")),
-                       ("microkit_notifications", component.notifications.to_bytes(8, "little"))):
+                       ("microkit_notifications", component.notifications.to_bytes(8, "little")),
+                       ("microkit_pps", component.calls.to_bytes(8, "little"))):
         patch = symbol_patch(image, name, data)
         if patch is not None:
             component.patches.append(patch)
@@ -284,8 +298,9 @@ def encode(components, channels):
     order = {component.name: position for position, component in enumerate(components)}
     links = []
     for first, second in channels:
-        flags = (FLAG_FIRST_NOTIFIES if first.notify else 0) | (
-            FLAG_SECOND_NOTIFIES if second.notify else 0)
+        flags = ((FLAG_FIRST_NOTIFIES if first.notify else 0) |
+                 (FLAG_SECOND_NOTIFIES if second.notify else 0) |
+                 (FLAG_FIRST_CALLS if first.calls else 0) | (FLAG_SECOND_CALLS if second.calls else 0))
         links.append(CHANNEL.pack(order[first.component.name], first.channel_id,
                                   order[second.component.name], second.channel_id, flags))
     header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(patches), len(data))
@@ -314,9 +329,9 @@ def make(system_text, image_paths):
             report.append(f"   patch 0x{address:08X} {len(data)} bytes")
     for first, second in channels:
         report.append(f"channel {first.component.name}:{first.channel_id}"
-                      f"{' notifies' if first.notify else ''} - "
+                      f"{' notifies' if first.notify else ''}{' calls' if first.calls else ''} - "
                       f"{second.component.name}:{second.channel_id}"
-                      f"{' notifies' if second.notify else ''}")
+                      f"{' notifies' if second.notify else ''}{' calls' if second.calls else ''}")
     return encode(components, channels), "\n".join(report) + "\n"
 
 

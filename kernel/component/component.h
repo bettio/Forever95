@@ -70,10 +70,20 @@ typedef struct Component
     /* Its process has ended: nothing reaches it any more. */
     bool ended;
     ComponentLink links[COMPONENT_CHANNELS];
-    /* The channels it may notify on, one bit each. */
+    /* The channels it may notify on, and those it may call on, one bit each. */
     uint64_t notifies;
+    uint64_t calls;
     /* The channels notified while it did not wait, which its next wait takes. */
     uint64_t pending;
+    /* The threads of the components calling it, in the order they called. */
+    WaitQueue callers;
+    /* The call it took and has not answered yet, and that caller's reservation then. */
+    struct Component *serving;
+    uint32_t serving_generation;
+    /* Its own call, while it waits for the answer: the callee's id for the channel, and the message
+     * info. */
+    uint32_t call_id;
+    uint32_t call_msginfo;
 } Component;
 
 typedef enum
@@ -118,8 +128,9 @@ void component_unreserve(Component *component);
 /**
  * @brief Make a channel between two reserved components (ADR-177)
  *
- * @param flags START_LIST_FIRST_NOTIFIES and START_LIST_SECOND_NOTIFIES: which
- *        end may notify the other
+ * @param flags START_LIST_FIRST_NOTIFIES, START_LIST_SECOND_NOTIFIES,
+ *        START_LIST_FIRST_CALLS, START_LIST_SECOND_CALLS: which end may
+ *        notify the other, and which may call it
  */
 void component_connect(Component *first, uint32_t first_id, Component *second, uint32_t second_id,
                        uint32_t flags);

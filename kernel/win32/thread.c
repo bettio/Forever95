@@ -570,6 +570,22 @@ void thread_wait_for_component(WaitQueue *waiting)
     scheduler_block();
 }
 
+uint32_t thread_wait_for_reply(WaitQueue *callers)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    if (callers != NULL) {
+        wait_queue_push(callers, current_thread);
+    }
+    wait->kind = ThreadWaitComponent;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = false;
+    scheduler_block();
+
+    return wait->result;
+}
+
 void thread_sleep(uint32_t ticks)
 {
     ThreadWait *wait = &current_thread->wait;

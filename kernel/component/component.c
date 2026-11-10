@@ -78,6 +78,7 @@ Component *component_reserve(const char *name)
 
         memset(component, 0, sizeof(*component));
         wait_queue_init(&component->waiting);
+        wait_queue_init(&component->callers);
         component->in_use = true;
         component->generation = generation;
         name_entry(component, name);
@@ -107,6 +108,12 @@ void component_connect(Component *first, uint32_t first_id, Component *second, u
     }
     if ((flags & START_LIST_SECOND_NOTIFIES) != 0) {
         second->notifies |= (uint64_t) 1 << second_id;
+    }
+    if ((flags & START_LIST_FIRST_CALLS) != 0) {
+        first->calls |= (uint64_t) 1 << first_id;
+    }
+    if ((flags & START_LIST_SECOND_CALLS) != 0) {
+        second->calls |= (uint64_t) 1 << second_id;
     }
 }
 
@@ -287,6 +294,14 @@ void component_process_ended(Win32Process *process)
      */
     while (wait_queue_pop(&component->waiting) != NULL) {
     }
+
+    /*
+     * Its callers stay blocked, as on seL4, where an endpoint outlives its
+     * server, but on no queue of an entry about to be given back.
+     */
+    while (wait_queue_pop(&component->callers) != NULL) {
+    }
+    component->serving = NULL;
     component->ended = true;
     component->pending = 0;
 }

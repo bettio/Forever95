@@ -10623,6 +10623,36 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# Protected calls (ADR-176): two clients call a server of higher priority,
+# from init() and then together, with three registers each way: one 64 bits
+# wide through sDDF's layer, and one whose high half Microkit's 32-bit word
+# cuts on the way back. The server's deferred notification goes out with its
+# reply. A call over a channel that only notifies is said by the runtime and
+# refused by the kernel.
+forever95_add_qemu_test(
+    NAME component.ppc
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM ppc
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: client_a: call 1 right"
+        "COMPONENT_OUT: client_a: call 2 right"
+        "COMPONENT_OUT: client_b: call 1 right"
+        "COMPONENT_OUT: client_b: call 2 right"
+        "COMPONENT_OUT: client_a: notified by the server"
+        "COMPONENT_OUT: client_b: notified by the server"
+        "COMPONENT_OUT: raw: microkit_ppcall: channel 0 was not given"
+        "COMPONENT: raw refused channel 00000000"
+        "COMPONENT: raw failed ended before it was ready"
+        "CHECK: components_called PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "let the call through"
+        "a protected call came to a component that answers none"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
 # The runtime kernel starts its start list before its program, which then
 # runs as it always has, and the run's end ends the components with it.
 forever95_add_runtime_test(

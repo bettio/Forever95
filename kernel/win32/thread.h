@@ -314,6 +314,16 @@ void thread_wait_for_log(WaitQueue *readers);
 void thread_wait_for_component(WaitQueue *waiting);
 
 /**
+ * @brief Block a component's thread on a callee's queue until its call is answered
+ *
+ * Untimed, and woken only by the reply, which hands over its message info; with
+ * callers NULL, a call to a component that has ended, nothing ever answers.
+ *
+ * @return The reply's message info
+ */
+uint32_t thread_wait_for_reply(WaitQueue *callers);
+
+/**
  * @brief Take the pool of critical-section objects from frames at boot
  *
  * @return false when the frames could not be had

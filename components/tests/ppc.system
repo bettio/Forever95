@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Two clients calling one server of higher priority, once each from init()
+ and once more when kick wakes both; and raw, whose channel to the server
+ only notifies.
+-->
+<system>
+    <protection_domain name="server" priority="30">
+        <program_image path="server.elf" />
+    </protection_domain>
+    <protection_domain name="client_a" priority="20">
+        <program_image path="client.elf" />
+    </protection_domain>
+    <protection_domain name="client_b" priority="20">
+        <program_image path="client.elf" />
+    </protection_domain>
+    <protection_domain name="kick" priority="10">
+        <program_image path="kick.elf" />
+    </protection_domain>
+    <protection_domain name="raw" priority="5">
+        <program_image path="raw_call.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="client_a" id="0" pp="true" />
+        <end pd="server" id="0" />
+    </channel>
+    <channel>
+        <end pd="client_b" id="0" pp="true" />
+        <end pd="server" id="1" />
+    </channel>
+    <channel>
+        <end pd="kick" id="0" />
+        <end pd="client_a" id="1" />
+    </channel>
+    <channel>
+        <end pd="kick" id="1" />
+        <end pd="client_b" id="1" />
+    </channel>
+    <channel>
+        <end pd="raw" id="0" />
+        <end pd="server" id="2" />
+    </channel>
+</system>

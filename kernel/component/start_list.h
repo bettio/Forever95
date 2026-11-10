@@ -39,9 +39,11 @@ extern "C" {
 #define START_LIST_PATCH_MAX 0x1000U
 #define START_LIST_CHANNELS_MAX (START_LIST_COMPONENTS_MAX * COMPONENT_CHANNELS / 2U)
 
-/* Which end of a channel may notify the other. */
+/* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
 #define START_LIST_SECOND_NOTIFIES 0x2U
+#define START_LIST_FIRST_CALLS 0x4U
+#define START_LIST_SECOND_CALLS 0x8U
 
 typedef enum
 {
