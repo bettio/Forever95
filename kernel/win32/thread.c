@@ -546,6 +546,18 @@ bool thread_wait_for_console(Console *console, uint32_t ticks)
     return !wait->timed_out;
 }
 
+void thread_wait_for_log(WaitQueue *readers)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait_queue_push(readers, current_thread);
+    wait->kind = ThreadWaitLog;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = false;
+    scheduler_block();
+}
+
 void thread_sleep(uint32_t ticks)
 {
     ThreadWait *wait = &current_thread->wait;

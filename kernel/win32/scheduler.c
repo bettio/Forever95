@@ -11,6 +11,7 @@
 #include "cpu.h"
 #include "fpu.h"
 #include "gdt.h"
+#include "init_services.h"
 #include "irq.h"
 #include "libk.h"
 #include "panic.h"
@@ -174,6 +175,8 @@ void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void))
 static void run_until_none_can(void)
 {
     for (;;) {
+        init_services_wake_readers();
+
         Thread *next = run_queue_pop(&run_queue);
 
         if (next != NULL) {
@@ -183,6 +186,11 @@ static void run_until_none_can(void)
         }
 
         bool input = source_waiting != NULL && source_waiting();
+
+        /* What deciding that printed is for the log's reader to see first. */
+        if (init_services_wake_due()) {
+            continue;
+        }
 
         if (!input && !thread_any_deadline()) {
             return;
@@ -227,6 +235,8 @@ static void rotate(const TrapFrame *frame, uint32_t *counter)
         (uint32_t) (uintptr_t) frame + sizeof(TrapFrame) != thread_entry_stack()) {
         panic("a thread was switched away from outside its own entry from ring 3");
     }
+
+    init_services_wake_readers();
 
     Thread *next = run_queue_pop(&run_queue);
 
@@ -292,6 +302,9 @@ void scheduler_time_out(Thread *thread)
 void scheduler_leave(void)
 {
     Thread *current = thread_current();
+
+    init_services_wake_readers();
+
     Thread *next = run_queue_pop(&run_queue);
 
     if (next != NULL) {

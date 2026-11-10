@@ -62,7 +62,9 @@ typedef enum
     /* WaitForSingleObject on a process, until it ends or the time runs out. */
     ThreadWaitProcess,
     /* A read of a console's input, or a wait on it, until a record comes or the console ends. */
-    ThreadWaitConsole
+    ThreadWaitConsole,
+    /* Init's read of the kernel log, until more is logged (ADR-174). */
+    ThreadWaitLog
 } thread_wait_kind_t;
 
 /*

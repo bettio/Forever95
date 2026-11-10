@@ -1178,7 +1178,7 @@ void process_terminate(Win32Process *process, uint32_t code)
     end(process);
 }
 
-void process_end_others(const Win32Process *keep)
+void process_terminate_others(const Win32Process *keep)
 {
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
         Win32Process *process = &processes[i];
@@ -1187,7 +1187,11 @@ void process_end_others(const Win32Process *keep)
             process_terminate(process, PROCESS_ABNORMAL_EXIT_CODE);
         }
     }
+}
 
+void process_end_others(const Win32Process *keep)
+{
+    process_terminate_others(keep);
     process_collect();
 }
 

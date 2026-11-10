@@ -332,8 +332,8 @@ void process_spawn_view(Console *console)
 
 process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
                                           PhysAllocator *allocator, const BootObject *program,
-                                          const BootObject *input, Win32Process **process_out,
-                                          pe_error_t *load_error_out)
+                                          const BootObject *input, bool mirrored,
+                                          Win32Process **process_out, pe_error_t *load_error_out)
 {
     process_spawn_error_t error =
         process_spawn(catalog, allocator, program, input, process_out, load_error_out);
@@ -350,7 +350,7 @@ process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
 
     ProcessHandles *handles = process_handles_of(*process_out);
 
-    console_show(console, true);
+    console_show(console, mirrored);
     if (input == NULL) {
         give_console_handle(handles, STD_INPUT_HANDLE, console, true);
     }

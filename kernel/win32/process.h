@@ -128,6 +128,14 @@ void process_thread_gone(Win32Process *process);
 void process_terminate(Win32Process *process, uint32_t code);
 
 /**
+ * @brief End every process still running but one, as TerminateProcess does,
+ *        leaving their collection to the next return to ring 3
+ *
+ * @param keep The process that goes on, if any
+ */
+void process_terminate_others(const Win32Process *keep);
+
+/**
  * @brief End every process still running but one, and collect each a program
  *        started, as a run ends
  *

@@ -291,6 +291,7 @@ add_library(forever95_core OBJECT
     kernel/win32/registry_boot.c
     kernel/win32/advapi32/advapi32_registry.c
     kernel/win32/advapi32/registry_calls.c
+    kernel/win32/init_services.c
     kernel/win32/scheduler.c
     kernel/win32/syscall.c
     kernel/win32/syscall.S

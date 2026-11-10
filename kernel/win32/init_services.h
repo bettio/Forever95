@@ -1,0 +1,83 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _INIT_SERVICES_H_
+#define _INIT_SERVICES_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * What the kernel does for INIT.EXE alone, through private calls no other
+ * process may make (ADR-174): read the kernel log, add a line to it, and end
+ * every other process before init itself exits.
+ */
+
+/* The most a read of the log or a line written to it hands over at once. */
+#define INIT_SERVICES_CHUNK 128U
+
+/**
+ * @brief Name the process the runtime kernel booted as init
+ *
+ * @param pid Its process ID; 0, as in a kernel with no init, names none
+ */
+void init_services_set(uint32_t pid);
+
+/**
+ * @brief Whether the running process is init
+ */
+bool init_services_is_init(void);
+
+/**
+ * @brief Copy what the kernel logged since init's last read into init's
+ *        buffer, waiting until there is something
+ *
+ * A read the ring overtook skips what it lost (ADR-173).
+ *
+ * @param buffer Init's buffer
+ * @param size Its size; at most INIT_SERVICES_CHUNK bytes are copied
+ * @return Bytes copied, or 0 when the buffer could not be written
+ */
+uint32_t init_services_read_log(uint32_t buffer, uint32_t size);
+
+/**
+ * @brief Add one of init's lines to the kernel log, and so the serial line
+ *
+ * It goes out as "INIT: " and the text, which ends at its first NUL, CR or
+ * LF or after INIT_SERVICES_CHUNK bytes.
+ *
+ * @return false when the text could not be read
+ */
+bool init_services_write_log(uint32_t text, uint32_t length);
+
+/**
+ * @brief End every process but init, as TerminateProcess does
+ */
+void init_services_end_others(void);
+
+/**
+ * @brief Let any reader of the log run again once there is more to read
+ *
+ * The scheduler calls it before it picks a thread, rather than the serial
+ * line waking readers as it writes: the line writes from inside the
+ * scheduler too.
+ */
+void init_services_wake_readers(void);
+
+/**
+ * @brief Whether a reader of the log waits and there is more for it to read
+ */
+bool init_services_wake_due(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

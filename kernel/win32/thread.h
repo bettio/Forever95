@@ -300,6 +300,12 @@ bool thread_wait_for_console(struct Console *console, uint32_t ticks);
 void thread_sleep(uint32_t ticks);
 
 /**
+ * @brief Block the current thread on a queue of the kernel log's readers,
+ *        until the scheduler sees more logged (init_services_wake_readers)
+ */
+void thread_wait_for_log(WaitQueue *readers);
+
+/**
  * @brief Take the pool of critical-section objects from frames at boot
  *
  * @return false when the frames could not be had

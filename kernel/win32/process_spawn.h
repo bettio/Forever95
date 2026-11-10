@@ -86,14 +86,14 @@ process_spawn_error_t process_spawn(const BootObjectCatalog *catalog, PhysAlloca
  *
  * A console program's console is shown, and its standard handles are the
  * console's own: its screen buffer for the two outputs, mirrored to the
- * serial line, and its input, unless @p input gives the program bytes to
- * read, which then stay its standard input as a redirected file would.
- * Anything else starts as process_spawn starts it.
+ * serial line when @p mirrored, and its input, unless @p input gives the
+ * program bytes to read, which then stay its standard input as a redirected
+ * file would. Anything else starts as process_spawn starts it.
  */
 process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
                                           PhysAllocator *allocator, const BootObject *program,
-                                          const BootObject *input, Win32Process **process_out,
-                                          pe_error_t *load_error_out);
+                                          const BootObject *input, bool mirrored,
+                                          Win32Process **process_out, pe_error_t *load_error_out);
 
 /* The console window the boot carries, which every shown console gets one of (ADR-171). */
 #define CONSOLE_VIEW_PROGRAM_NAME "CONSOLE.EXE"

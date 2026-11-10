@@ -2116,11 +2116,11 @@ static pe_error_t load_application(const SuiteContext *context, const BootObject
 
     space_baseline = phys_snapshot(context->allocator);
 
-    process_spawn_error_t spawned = spawn_shown
-                                        ? process_spawn_shown(context->catalog, context->allocator,
-                                                              application, input, &process, &error)
-                                        : process_spawn(context->catalog, context->allocator,
-                                                        application, input, &process, &error);
+    process_spawn_error_t spawned =
+        spawn_shown ? process_spawn_shown(context->catalog, context->allocator, application, input,
+                                          true, &process, &error)
+                    : process_spawn(context->catalog, context->allocator, application, input,
+                                    &process, &error);
 
     if (spawned == ProcessSpawnOk || spawned == ProcessSpawnLoadFailed) {
         inspect(process);
@@ -7345,7 +7345,7 @@ static Win32Process *start_shown_program(const SuiteContext *context)
     pe_error_t error = PeOk;
 
     if (application == NULL ||
-        process_spawn_shown(context->catalog, context->allocator, application, NULL, &program,
+        process_spawn_shown(context->catalog, context->allocator, application, NULL, true, &program,
                             &error) != ProcessSpawnOk) {
         qemu_test_check("console_spawned", false);
         return NULL;

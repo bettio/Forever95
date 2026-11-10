@@ -10,6 +10,7 @@
 #include <stdbool.h>
 
 #include "advapi32.h"
+#include "init_services.h"
 #include "k32_registry.h"
 #include "kernel32.h"
 #include "libk.h"
@@ -250,6 +251,27 @@ static void serve_private(TrapFrame *frame, uint32_t id)
 
     case SYSCALL_WAIT_THREAD:
         frame->eax = thread_wait(frame->ecx);
+        return;
+
+    case SYSCALL_INIT_LOG_READ:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = init_services_read_log(frame->ecx, frame->edx);
+        return;
+
+    case SYSCALL_INIT_LOG_WRITE:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = init_services_write_log(frame->ecx, frame->edx) ? 1 : 0;
+        return;
+
+    case SYSCALL_INIT_END_OTHERS:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        init_services_end_others();
         return;
 
 #ifdef CONFIG_GUI

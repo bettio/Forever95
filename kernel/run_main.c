@@ -10,6 +10,7 @@
 #include "boot_info.h"
 #include "boot_objects.h"
 #include "init.h"
+#include "init_services.h"
 #include "process.h"
 #include "process_report.h"
 #include "process_spawn.h"
@@ -22,11 +23,14 @@
 #endif
 
 /*
- * A kernel without the test controller runs APP.EXE once and stops. The
- * word below on the command line lets the harness end QEMU once it has;
- * without it the machine halts, as it would on hardware with no such device.
+ * A kernel without the test controller runs one program and stops: INIT.EXE
+ * when the boot holds it, which starts everything else (ADR-174), and
+ * APP.EXE otherwise. The word below on the command line lets the harness end
+ * QEMU once it has; without it the machine halts, as it would on hardware
+ * with no such device.
  */
 #define EXIT_QEMU_WORD "exit=qemu"
+#define INIT_PROGRAM_NAME "INIT.EXE"
 
 /* Too large for the kernel stack, and there is exactly one bring-up. */
 static KernelBoot boot;
@@ -62,7 +66,8 @@ static const char *outcome_name(process_outcome_t outcome)
  * With a console window in the boot, a console program shows its console
  * there, and its output goes to it as well as to the serial line
  * (ADR-171); without one, or without a window system, it runs as its tests
- * run it.
+ * run it. Init's console shows the kernel log, which is on the serial line
+ * already, so its output is not sent there again.
  */
 static bool console_window_in_boot(void)
 {
@@ -79,12 +84,13 @@ static void run_application(void)
     Win32Process *process = NULL;
     pe_error_t load_error = PeOk;
 
-    const BootObject *application = boot_objects_application(&boot.catalog);
+    const BootObject *init = boot_objects_find(&boot.catalog, INIT_PROGRAM_NAME);
+    const BootObject *application = init != NULL ? init : boot_objects_application(&boot.catalog);
     process_spawn_error_t spawned = ProcessSpawnNotFound;
 
     if (application != NULL && console_window_in_boot()) {
-        spawned = process_spawn_shown(&boot.catalog, &boot.allocator, application, input, &process,
-                                      &load_error);
+        spawned = process_spawn_shown(&boot.catalog, &boot.allocator, application, input,
+                                      init == NULL, &process, &load_error);
     } else if (application != NULL) {
         spawned = process_spawn(&boot.catalog, &boot.allocator, application, input, &process,
                                 &load_error);
@@ -105,6 +111,10 @@ static void run_application(void)
     case ProcessSpawnBadName:
         serial_write_line("RUN: no room for the process");
         return;
+    }
+
+    if (init != NULL) {
+        init_services_set(process_id(process));
     }
 
     process_outcome_t outcome = process_start(process);

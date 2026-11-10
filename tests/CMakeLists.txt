@@ -2961,6 +2961,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # T8: init's private calls, from a program the runtime kernel boots as
+    # INIT.EXE: the log from its first line, a line of init's, a read woken by
+    # a later line, three children refused each call, and a child the end of
+    # every other process ends (ADR-174).
+    forever95_build_pe_fixture(
+        NAME app_init_calls
+        SOURCE app_init_calls.c
+        DEF kernel32_init_calls.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_INIT_CALLS_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME runtime.init_calls
+        APP "${FOREVER95_APP_INIT_CALLS_FIXTURE}"
+        INIT
+        LABELS "runtime;process;win32"
+        TIMEOUT 30
+        EXPECT
+            "APP: entered"
+            "INIT: calls: written"
+            "INIT: calls: woken"
+            "APP: fault syscall 0000F00F"
+            "APP: fault syscall 0000F010"
+            "APP: fault syscall 0000F011"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "not this"
+            "INIT: calls: a child's line"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME k32.procsetup
         ALSO_CPU 486

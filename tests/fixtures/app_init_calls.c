@@ -1,0 +1,257 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * Init's private calls (ADR-174), made by a program the runtime kernel boots
+ * as INIT.EXE. It reads the kernel log from the boot's first line, adds a line
+ * of its own, and has a second thread wait in a read until a line comes. It
+ * starts itself again three times, as a child that makes one of the three
+ * calls and is to be refused for it, since only init may make them, and once
+ * as a child that waits for good, which ending every other process ends. It
+ * reports what it found in its exit status (ADR-029): 0 when all held.
+ */
+
+#include "app_support.h"
+
+#define SYSCALL_INIT_LOG_READ 0xF00FUL
+#define SYSCALL_INIT_LOG_WRITE 0xF010UL
+#define SYSCALL_INIT_END_OTHERS 0xF011UL
+
+#define INFINITE 0xFFFFFFFFUL
+#define WAIT_OBJECT_0 0UL
+#define ABNORMAL_EXIT 0xFFFFFFFFUL
+#define REFUSED_CHILD_EXIT 5UL
+#define WAIT_MS 5000UL
+
+#define FAIL_BOOT_LINE 0x01UL
+#define FAIL_WRITE 0x02UL
+#define FAIL_WOKEN 0x04UL
+#define FAIL_REFUSED_READ 0x08UL
+#define FAIL_REFUSED_WRITE 0x10UL
+#define FAIL_REFUSED_END 0x20UL
+#define FAIL_ENDED 0x40UL
+#define FAIL_SHORT_READ 0x80UL
+
+#define BOOT_LINE "BOOT: entered"
+#define WOKEN_LINE "calls: woken"
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX;
+    unsigned long dwY;
+    unsigned long dwXSize;
+    unsigned long dwYSize;
+    unsigned long dwXCountChars;
+    unsigned long dwYCountChars;
+    unsigned long dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow;
+    unsigned short cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput;
+    void *hStdOutput;
+    void *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
+__declspec(dllimport) int __stdcall CreateProcessA(const char *, char *, void *, void *, int,
+                                                   unsigned long, void *, const char *,
+                                                   STARTUPINFOA *, PROCESS_INFORMATION *);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *, unsigned long);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *, unsigned long *);
+__declspec(dllimport) int __stdcall GetExitCodeThread(void *, unsigned long *);
+__declspec(dllimport) int __stdcall CloseHandle(void *);
+__declspec(dllimport) void *__stdcall CreateThread(void *, unsigned long,
+                                                   unsigned long(__stdcall *)(void *), void *,
+                                                   unsigned long, unsigned long *);
+__declspec(dllimport) void __stdcall Sleep(unsigned long);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int);
+
+static unsigned long call(unsigned long id, unsigned long first, unsigned long second)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+
+    return id;
+}
+
+static unsigned long log_read(char *buffer, unsigned long size)
+{
+    return call(SYSCALL_INIT_LOG_READ, (unsigned long) buffer, size);
+}
+
+static unsigned long log_write(const char *text)
+{
+    return call(SYSCALL_INIT_LOG_WRITE, (unsigned long) text, app_strlen(text));
+}
+
+/* The command line's last character, which names a child's part. */
+static char part(void)
+{
+    const char *line = GetCommandLineA();
+    unsigned long length = app_strlen(line);
+
+    return length > 0 ? line[length - 1] : '\0';
+}
+
+static int contains(const char *text, unsigned long length, const char *wanted)
+{
+    unsigned long size = app_strlen(wanted);
+
+    for (unsigned long at = 0; at + size <= length; at++) {
+        if (app_bytes_equal(text + at, wanted, size)) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/* Reads until the woken line comes, which needs the main thread's write. */
+static unsigned long __stdcall reader(void *unused)
+{
+    static char seen[512];
+    unsigned long length = 0;
+
+    (void) unused;
+    for (;;) {
+        char chunk[64];
+        unsigned long got = log_read(chunk, sizeof(chunk));
+
+        for (unsigned long i = 0; i < got; i++) {
+            seen[length % sizeof(seen)] = chunk[i];
+            length++;
+        }
+        if (contains(seen, length < sizeof(seen) ? length : sizeof(seen), WOKEN_LINE)) {
+            return 1;
+        }
+    }
+}
+
+static unsigned long start(const char *command_line, PROCESS_INFORMATION *started)
+{
+    static char line[64];
+    STARTUPINFOA startup;
+    unsigned long length = app_strlen(command_line);
+
+    app_fill(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+    app_fill(line, 0, sizeof(line));
+    for (unsigned long i = 0; i < length && i + 1 < sizeof(line); i++) {
+        line[i] = command_line[i];
+    }
+
+    return (unsigned long) CreateProcessA(0, line, 0, 0, 0, 0, 0, 0, &startup, started);
+}
+
+/* A child that makes one of init's calls ends there, refused, or exits 5. */
+static unsigned long refused(const char *command_line)
+{
+    PROCESS_INFORMATION started;
+    unsigned long code = 0;
+
+    if (!start(command_line, &started) ||
+        WaitForSingleObject(started.hProcess, WAIT_MS) != WAIT_OBJECT_0 ||
+        !GetExitCodeProcess(started.hProcess, &code)) {
+        return 0;
+    }
+    CloseHandle(started.hThread);
+    CloseHandle(started.hProcess);
+
+    return code == ABNORMAL_EXIT;
+}
+
+static unsigned long check_init(void)
+{
+    static char chunk[200];
+    unsigned long failures = 0;
+    unsigned long got = 0;
+    unsigned long code = 0;
+    unsigned long id;
+    PROCESS_INFORMATION waiting;
+
+    /* The log from the boot's first line on, a little at a time. */
+    while (got < sizeof(BOOT_LINE) - 1) {
+        got += log_read(chunk + got, sizeof(BOOT_LINE) - 1 - got);
+    }
+    if (!app_bytes_equal(chunk, BOOT_LINE, sizeof(BOOT_LINE) - 1)) {
+        failures |= FAIL_BOOT_LINE;
+    }
+    if (log_read(chunk, 4) > 4) {
+        failures |= FAIL_SHORT_READ;
+    }
+    if (log_write("calls: written\r\nnot this") != 1) {
+        failures |= FAIL_WRITE;
+    }
+
+    void *thread = CreateThread(0, 0, reader, 0, 0, &id);
+
+    Sleep(100);
+    log_write(WOKEN_LINE);
+    if (thread == 0 || WaitForSingleObject(thread, WAIT_MS) != WAIT_OBJECT_0 ||
+        !GetExitCodeThread(thread, &code) || code != 1) {
+        failures |= FAIL_WOKEN;
+    }
+    CloseHandle(thread);
+
+    if (!refused("INIT.EXE /r")) {
+        failures |= FAIL_REFUSED_READ;
+    }
+    if (!refused("INIT.EXE /w")) {
+        failures |= FAIL_REFUSED_WRITE;
+    }
+    if (!refused("INIT.EXE /e")) {
+        failures |= FAIL_REFUSED_END;
+    }
+
+    code = 0;
+    if (!start("INIT.EXE /s", &waiting)) {
+        return failures | FAIL_ENDED;
+    }
+    Sleep(100);
+    call(SYSCALL_INIT_END_OTHERS, 0, 0);
+    if (WaitForSingleObject(waiting.hProcess, WAIT_MS) != WAIT_OBJECT_0 ||
+        !GetExitCodeProcess(waiting.hProcess, &code) || code != ABNORMAL_EXIT) {
+        failures |= FAIL_ENDED;
+    }
+
+    return failures;
+}
+
+void mainCRTStartup(void)
+{
+    static char chunk[16];
+
+    switch (part()) {
+    case 'r':
+        log_read(chunk, sizeof(chunk));
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'w':
+        log_write("calls: a child's line");
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'e':
+        call(SYSCALL_INIT_END_OTHERS, 0, 0);
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 's':
+        Sleep(INFINITE);
+        ExitProcess(REFUSED_CHILD_EXIT);
+    default:
+        ExitProcess(check_init());
+    }
+}

@@ -67,14 +67,32 @@
 # kernel with no test controller. EVENTS_EXACT holds the guest's INPUT_EVENT
 # lines to a file of them, in order, as STDOUT_EXACT does for program output.
 
+# forever95_system_ini writes the SYSTEM.INI a boot carries for INIT.EXE,
+# whose [boot] shell= starts SHELL's file by its name, with ARGS (ADR-174).
+function(forever95_system_ini out_variable name shell shell_args)
+    get_filename_component(shell_name "${shell}" NAME)
+    set(command_line "${shell_name}")
+    if(NOT shell_args STREQUAL "")
+        string(APPEND command_line " ${shell_args}")
+    endif()
+    set(file "${CMAKE_BINARY_DIR}/tests/init/${name}/SYSTEM.INI")
+    file(WRITE "${file}" "[boot]\r\nshell=${command_line}\r\n")
+    set(${out_variable} "${file}" PARENT_SCOPE)
+endfunction()
+
 # forever95_build_boot_image makes the GRUB image a test boots, or one to
 # boot by hand: the kernel, its command line and its modules, each module
 # named as the kernel finds it. APP_ARGUMENTS and NEXT_ARGUMENTS are the
-# module line's tail, " -- ..." or nothing.
+# module line's tail, " -- ..." or nothing; APP_NAME is the name the program
+# goes by, APP.EXE unless it is INIT.EXE.
 function(forever95_build_boot_image)
     cmake_parse_arguments(IMAGE ""
-        "NAME;KERNEL;COMMAND_LINE;APP;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE"
+        "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE"
         "LIBRARIES" ${ARGN})
+
+    if(NOT IMAGE_APP_NAME)
+        set(IMAGE_APP_NAME APP.EXE)
+    endif()
 
     set(library_names "")
     foreach(library IN LISTS IMAGE_LIBRARIES)
@@ -90,7 +108,7 @@ function(forever95_build_boot_image)
     set(FOREVER95_MODULE_LINE "")
     if(IMAGE_APP)
         string(APPEND FOREVER95_MODULE_LINE
-            "    module /boot/APP.EXE APP.EXE${IMAGE_APP_ARGUMENTS}\n")
+            "    module /boot/${IMAGE_APP_NAME} ${IMAGE_APP_NAME}${IMAGE_APP_ARGUMENTS}\n")
     endif()
     if(IMAGE_NEXT_APP)
         string(APPEND FOREVER95_MODULE_LINE
@@ -110,7 +128,7 @@ function(forever95_build_boot_image)
     set(copy_app_command ${CMAKE_COMMAND} -E true)
     if(IMAGE_APP)
         set(copy_app_command
-            ${CMAKE_COMMAND} -E copy "${IMAGE_APP}" "${iso_root}/boot/APP.EXE")
+            ${CMAKE_COMMAND} -E copy "${IMAGE_APP}" "${iso_root}/boot/${IMAGE_APP_NAME}")
         list(APPEND iso_inputs "${IMAGE_APP}")
     endif()
     set(copy_next_command ${CMAKE_COMMAND} -E true)
@@ -154,7 +172,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW" "NAME;SUITE;APP;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -164,6 +182,20 @@ function(forever95_add_qemu_test)
     # program, for a console the kernel shows to get its window (ADR-171).
     if(TEST_CONSOLE_VIEW)
         list(APPEND TEST_LIBRARIES "${FOREVER95_CONSOLE_PROGRAM}")
+    endif()
+    # INIT boots APP, INIT.EXE unless named, as INIT.EXE (ADR-174); SHELL is
+    # the program its SYSTEM.INI names, with SHELL_ARGS, a module under its
+    # own file name.
+    set(app_name APP.EXE)
+    if(TEST_INIT)
+        set(app_name INIT.EXE)
+        if(NOT TEST_APP)
+            set(TEST_APP "${FOREVER95_INIT_PROGRAM}")
+        endif()
+    endif()
+    if(TEST_SHELL)
+        forever95_system_ini(system_ini "${TEST_NAME}" "${TEST_SHELL}" "${TEST_SHELL_ARGS}")
+        list(APPEND TEST_LIBRARIES "${TEST_SHELL}" "${system_ini}")
     endif()
     if(NOT TEST_SUITE)
         set(TEST_SUITE "${TEST_NAME}")
@@ -288,6 +320,7 @@ function(forever95_add_qemu_test)
             KERNEL "${TEST_KERNEL}"
             COMMAND_LINE "${TEST_COMMAND_LINE}"
             APP "${TEST_APP}"
+            APP_NAME "${app_name}"
             APP_ARGUMENTS "${app_arguments}"
             NEXT_APP "${TEST_NEXT_APP}"
             NEXT_ARGUMENTS "${next_arguments}"
@@ -307,8 +340,8 @@ function(forever95_add_qemu_test)
         # A lone application keeps its bare path, the way it always has been
         # passed, since the kernel takes a single module as the program.
         set(initrd "")
-        if(TEST_APP AND (TEST_ARGS OR TEST_NEXT_APP OR TEST_INPUT OR TEST_LIBRARIES))
-            set(initrd "${TEST_APP} APP.EXE${app_arguments}")
+        if(TEST_APP AND (TEST_ARGS OR TEST_NEXT_APP OR TEST_INPUT OR TEST_LIBRARIES OR TEST_INIT))
+            set(initrd "${TEST_APP} ${app_name}${app_arguments}")
         elseif(TEST_APP)
             set(initrd "${TEST_APP}")
         endif()

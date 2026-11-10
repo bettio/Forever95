@@ -164,6 +164,26 @@ extern "C" {
  */
 #define SYSCALL_CONSOLE_KEY 0xF00E
 
+/*
+ * INIT.EXE's reads of the kernel log: ECX is init's buffer and EDX its size,
+ * and EAX comes back as the bytes copied, at most 128, once there is anything
+ * logged since its last read (ADR-174). Only init may make it.
+ */
+#define SYSCALL_INIT_LOG_READ 0xF00F
+
+/*
+ * A line of INIT.EXE's, added to the kernel log as "INIT: " and the text: ECX
+ * is the text and EDX its length; it ends at a CR or LF or after 128 bytes.
+ * EAX is 1, or 0 when the text could not be read. Only init may make it.
+ */
+#define SYSCALL_INIT_LOG_WRITE 0xF010
+
+/*
+ * INIT.EXE's shut down: every other process ends as TerminateProcess ends it,
+ * and init then exits itself. Only init may make it.
+ */
+#define SYSCALL_INIT_END_OTHERS 0xF011
+
 #ifdef __cplusplus
 }
 #endif
