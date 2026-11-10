@@ -2962,9 +2962,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # T8: init's private calls, from a program the runtime kernel boots as
-    # INIT.EXE: the log from its first line, a line of init's, a read woken by
-    # a later line, three children refused each call, and a child the end of
-    # every other process ends (ADR-174).
+    # INIT.EXE: the log from its first line after more than the early ring
+    # holds, a line of init's, a read woken by a later line, three children
+    # refused each call, a child's output kept out of the log, and a child the
+    # end of every other process ends (ADR-174).
     forever95_build_pe_fixture(
         NAME app_init_calls
         SOURCE app_init_calls.c
@@ -2993,6 +2994,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault syscall 0000F00F"
             "APP: fault syscall 0000F010"
             "APP: fault syscall 0000F011"
+            "APP_STDOUT: calls: a child's output"
+            "INIT: calls: after the child"
             "RUN: exited"
             "APP_EXIT: 0"
             "RUN: done"
@@ -3036,12 +3039,31 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "INIT: no shell in SYSTEM.INI's [boot] section"
             "INIT: press S to shut down"
+            "INIT: there is no shell to start again"
             "INIT: shutting down"
             "RUN: exited"
             "APP_EXIT: 0"
             "RUN: done"
         REJECT
             "INIT: starting"
+            "APP: fault"
+            "PANIC:")
+
+    # Init says what the shell's exit code was: P01EXIT's is 37.
+    forever95_historical_binary(FOREVER95_W95T_P01EXIT_SHELL "w95tests/REF/OSR2/BIN/P01EXIT.EXE"
+        "6a69af49887d5266666445a61034c503eaba0b6d632f22934bff3f4e5c53d47c")
+    forever95_add_runtime_test(
+        NAME runtime.init_exit_code
+        INIT
+        SHELL "${FOREVER95_W95T_P01EXIT_SHELL}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;historical"
+        EXPECT
+            "INIT: P01EXIT.EXE ended, exit code 37"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
             "APP: fault"
             "PANIC:")
 

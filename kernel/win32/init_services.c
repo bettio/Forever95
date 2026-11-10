@@ -93,7 +93,7 @@ void init_services_end_others(void)
     process_terminate_others(process_current());
 }
 
-bool init_services_wake_due(void)
+static bool wake_due(void)
 {
     return readers_ready && wait_queue_count(&readers) != 0 &&
            kernel_log_has_news(kernel_log_machine(), seen);
@@ -103,7 +103,7 @@ void init_services_wake_readers(void)
 {
     Thread *waiter;
 
-    if (!init_services_wake_due()) {
+    if (!wake_due()) {
         return;
     }
     while ((waiter = wait_queue_pop(&readers)) != NULL) {

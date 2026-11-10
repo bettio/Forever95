@@ -71,11 +71,6 @@ void init_services_end_others(void);
  */
 void init_services_wake_readers(void);
 
-/**
- * @brief Whether a reader of the log waits and there is more for it to read
- */
-bool init_services_wake_due(void);
-
 #ifdef __cplusplus
 }
 #endif

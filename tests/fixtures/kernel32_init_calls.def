@@ -9,3 +9,5 @@ CreateThread@24
 Sleep@4
 GetCommandLineA@0
 ExitProcess@4
+GetStdHandle@4
+WriteFile@20

@@ -166,6 +166,18 @@ void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void))
 }
 
 /*
+ * The next thread to run. A reader of the kernel log with more to read is
+ * made ready first: the serial line, which feeds the log, also writes from
+ * inside the scheduler, so it never wakes anyone itself (ADR-174).
+ */
+static Thread *pick_next(void)
+{
+    init_services_wake_readers();
+
+    return run_queue_pop(&run_queue);
+}
+
+/*
  * The one place the kernel runs with interrupts on: between two switches, on
  * the controller's own stack, with no work half done. A tick here only moves
  * time on and may end a wait; it never switches, since it did not come from
@@ -175,9 +187,7 @@ void scheduler_set_input_source(bool (*waiting)(void), void (*route)(void))
 static void run_until_none_can(void)
 {
     for (;;) {
-        init_services_wake_readers();
-
-        Thread *next = run_queue_pop(&run_queue);
+        Thread *next = pick_next();
 
         if (next != NULL) {
             switch_to(NULL, &runner_context, next);
@@ -186,11 +196,6 @@ static void run_until_none_can(void)
         }
 
         bool input = source_waiting != NULL && source_waiting();
-
-        /* What deciding that printed is for the log's reader to see first. */
-        if (init_services_wake_due()) {
-            continue;
-        }
 
         if (!input && !thread_any_deadline()) {
             return;
@@ -236,9 +241,7 @@ static void rotate(const TrapFrame *frame, uint32_t *counter)
         panic("a thread was switched away from outside its own entry from ring 3");
     }
 
-    init_services_wake_readers();
-
-    Thread *next = run_queue_pop(&run_queue);
+    Thread *next = pick_next();
 
     if (next == NULL) {
         return;
@@ -302,10 +305,7 @@ void scheduler_time_out(Thread *thread)
 void scheduler_leave(void)
 {
     Thread *current = thread_current();
-
-    init_services_wake_readers();
-
-    Thread *next = run_queue_pop(&run_queue);
+    Thread *next = pick_next();
 
     if (next != NULL) {
         switch_to(current, &current->context, next);

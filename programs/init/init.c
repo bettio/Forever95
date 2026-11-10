@@ -112,7 +112,11 @@ static char ask(HANDLE input, BOOL restart)
         if (key >= 'a' && key <= 'z') {
             key = (char) (key - 'a' + 'A');
         }
-        if ((restart && key == ANSWER_RESTART) || key == ANSWER_SHUT_DOWN) {
+        if (key == ANSWER_RESTART && !restart) {
+            init_log_write_text("there is no shell to start again");
+            continue;
+        }
+        if (key == ANSWER_RESTART || key == ANSWER_SHUT_DOWN) {
             answer = key;
             break;
         }

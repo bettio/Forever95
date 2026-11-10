@@ -8,12 +8,15 @@
  * the API it calls.
  *
  * Init's private calls (ADR-174), made by a program the runtime kernel boots
- * as INIT.EXE. It reads the kernel log from the boot's first line, adds a line
- * of its own, and has a second thread wait in a read until a line comes. It
- * starts itself again three times, as a child that makes one of the three
- * calls and is to be refused for it, since only init may make them, and once
- * as a child that waits for good, which ending every other process ends. It
- * reports what it found in its exit status (ADR-029): 0 when all held.
+ * as INIT.EXE. It logs more lines than the boot's early ring holds, and still
+ * reads the kernel log from the boot's first line; it adds a line of its own,
+ * and has a second thread wait in a read until a line comes. It starts itself
+ * again three times, as a child that makes one of the three calls and is to be
+ * refused for it, since only init may make them; once as a child that prints a
+ * line, which is the program's output and not the kernel's, so never in the
+ * log; and once as a child that waits for good, which ending every other
+ * process ends. It reports what it found in its exit status (ADR-029): 0 when
+ * all held.
  */
 
 #include "app_support.h"
@@ -36,9 +39,16 @@
 #define FAIL_REFUSED_END 0x20UL
 #define FAIL_ENDED 0x40UL
 #define FAIL_SHORT_READ 0x80UL
+#define FAIL_OUTPUT_LOGGED 0x100UL
+
+/* Lines enough to fill the 1 KiB ring a boot starts with, several times over. */
+#define FILLER_LINES 48
 
 #define BOOT_LINE "BOOT: entered"
 #define WOKEN_LINE "calls: woken"
+#define CHILD_OUTPUT "calls: a child's output"
+#define AFTER_CHILD_LINE "calls: after the child"
+#define STD_OUTPUT ((unsigned long) -11)
 
 typedef struct
 {
@@ -83,6 +93,9 @@ __declspec(dllimport) void *__stdcall CreateThread(void *, unsigned long,
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int);
+__declspec(dllimport) void *__stdcall GetStdHandle(unsigned long);
+__declspec(dllimport) int __stdcall WriteFile(void *, const void *, unsigned long, unsigned long *,
+                                              void *);
 
 static unsigned long call(unsigned long id, unsigned long first, unsigned long second)
 {
@@ -123,11 +136,14 @@ static int contains(const char *text, unsigned long length, const char *wanted)
     return 0;
 }
 
-/* Reads until the woken line comes, which needs the main thread's write. */
+/*
+ * Reads until the woken line comes, which needs the main thread's write. The
+ * line is matched as the bytes come, so it is found wherever reads cut it.
+ */
 static unsigned long __stdcall reader(void *unused)
 {
-    static char seen[512];
-    unsigned long length = 0;
+    unsigned long wanted = app_strlen(WOKEN_LINE);
+    unsigned long matched = 0;
 
     (void) unused;
     for (;;) {
@@ -135,11 +151,14 @@ static unsigned long __stdcall reader(void *unused)
         unsigned long got = log_read(chunk, sizeof(chunk));
 
         for (unsigned long i = 0; i < got; i++) {
-            seen[length % sizeof(seen)] = chunk[i];
-            length++;
-        }
-        if (contains(seen, length < sizeof(seen) ? length : sizeof(seen), WOKEN_LINE)) {
-            return 1;
+            if (chunk[i] == WOKEN_LINE[matched]) {
+                matched++;
+            } else {
+                matched = chunk[i] == WOKEN_LINE[0] ? 1 : 0;
+            }
+            if (matched == wanted) {
+                return 1;
+            }
         }
     }
 }
@@ -177,6 +196,32 @@ static unsigned long refused(const char *command_line)
     return code == ABNORMAL_EXIT;
 }
 
+/*
+ * A child's line goes out on the serial line as the program's output; the
+ * log holds what init wrote after the child ended, and not the child's line.
+ */
+static unsigned long output_kept_out(void)
+{
+    static char seen[1024];
+    PROCESS_INFORMATION started;
+    unsigned long length = 0;
+    unsigned long logged = 0;
+
+    if (!start("INIT.EXE /p", &started) ||
+        WaitForSingleObject(started.hProcess, WAIT_MS) != WAIT_OBJECT_0) {
+        return 0;
+    }
+    CloseHandle(started.hThread);
+    CloseHandle(started.hProcess);
+    log_write(AFTER_CHILD_LINE);
+    while (!contains(seen, length, AFTER_CHILD_LINE) && length < sizeof(seen)) {
+        length += log_read(seen + length, sizeof(seen) - length);
+    }
+    logged = contains(seen, length, CHILD_OUTPUT);
+
+    return contains(seen, length, AFTER_CHILD_LINE) && !logged;
+}
+
 static unsigned long check_init(void)
 {
     static char chunk[200];
@@ -185,6 +230,11 @@ static unsigned long check_init(void)
     unsigned long code = 0;
     unsigned long id;
     PROCESS_INFORMATION waiting;
+
+    /* The early ring would have lost the boot's first line by now; the log has not. */
+    for (int line = 0; line < FILLER_LINES; line++) {
+        log_write("calls: a line more than the boot's early ring holds");
+    }
 
     /* The log from the boot's first line on, a little at a time. */
     while (got < sizeof(BOOT_LINE) - 1) {
@@ -219,6 +269,9 @@ static unsigned long check_init(void)
     if (!refused("INIT.EXE /e")) {
         failures |= FAIL_REFUSED_END;
     }
+    if (!output_kept_out()) {
+        failures |= FAIL_OUTPUT_LOGGED;
+    }
 
     code = 0;
     if (!start("INIT.EXE /s", &waiting)) {
@@ -251,6 +304,13 @@ void mainCRTStartup(void)
     case 's':
         Sleep(INFINITE);
         ExitProcess(REFUSED_CHILD_EXIT);
+    case 'p': {
+        unsigned long written;
+
+        WriteFile(GetStdHandle(STD_OUTPUT), CHILD_OUTPUT "\r\n", sizeof(CHILD_OUTPUT) + 1,
+                  &written, 0);
+        ExitProcess(0);
+    }
     default:
         ExitProcess(check_init());
     }
