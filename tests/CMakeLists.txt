@@ -10679,6 +10679,51 @@ forever95_add_qemu_test(
         "read something else"
         "APP: fault")
 
+# Two components exchange requests through a queue in sDDF's style (ADR-176):
+# fifty requests and their answers through two rings in a region both map,
+# each side notifying the other only when asked, after a protected call for
+# the rings' size; what the client found is read back from the region.
+forever95_add_qemu_test(
+    NAME component.queue
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM queue
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: queue_client: the server's rings hold 8 entries"
+        "COMPONENT_OUT: queue_client: 50 requests answered"
+        "COMPONENT: queue_client ready"
+        "CHECK: queue_answered PASS"
+        "CHECK: queue_notified_when_asked PASS"
+        "CHECK: queue_drained PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "another capacity"
+        "failed"
+        "refused"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# The same queue on the runtime kernel, before its program, which then runs
+# as it always has.
+forever95_add_runtime_test(
+    NAME runtime.component_queue
+    APP "${FOREVER95_PLAIN_APP}"
+    SYSTEM queue
+    LABELS "runtime;component"
+    EXPECT
+        "COMPONENT_OUT: queue_client: 50 requests answered"
+        "COMPONENT: queue_server ready"
+        "COMPONENT: queue_client ready"
+        "APP_STDOUT: W95T|P12LERR|PASS"
+        "APP_EXIT: 0"
+        "RUN: done"
+    REJECT
+        "another capacity"
+        "COMPONENT: queue_server failed"
+        "COMPONENT: queue_client failed"
+        "refused")
+
 # The runtime kernel starts its start list before its program, which then
 # runs as it always has, and the run's end ends the components with it.
 forever95_add_runtime_test(

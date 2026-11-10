@@ -479,6 +479,9 @@ forever95_add_kernel(kernel.elf
     kernel/test/suites.c
     kernel/test/test_main.c)
 target_include_directories(kernel.elf PRIVATE kernel/test)
+# The components' suites read what the queue's test components leave in their region.
+set_source_files_properties(kernel/test/component_suites.c PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/tests")
 if(FOREVER95_GUI)
     target_sources(kernel.elf PRIVATE
         kernel/test/gfx_scene.c

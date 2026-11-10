@@ -33,7 +33,7 @@ forever95_build_component(
 set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
-                          vandal)
+                          vandal queue_server queue_client)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -63,3 +63,7 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/regions.system"
     COMPONENTS "${writer}" "${reader}" "${vandal}"
     SECTIONS "reader:.test_config=${CMAKE_CURRENT_SOURCE_DIR}/tests/reader_config.txt")
+forever95_build_system(
+    NAME queue
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/queue.system"
+    COMPONENTS "${queue_server}" "${queue_client}")

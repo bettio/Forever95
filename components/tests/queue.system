@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A client and a server exchanging requests through two rings in one region,
+ each mapping it at an address of its own, with notifications both ways and
+ a protected call for the rings' size.
+-->
+<system>
+    <memory_region name="queues" size="0x1000" />
+    <protection_domain name="queue_server" priority="20">
+        <program_image path="queue_server.elf" />
+        <map mr="queues" vaddr="0x10000000" perms="rw" setvar_vaddr="queues_at" />
+    </protection_domain>
+    <protection_domain name="queue_client" priority="10">
+        <program_image path="queue_client.elf" />
+        <map mr="queues" vaddr="0x20000000" perms="rw" setvar_vaddr="queues_at" />
+    </protection_domain>
+    <channel>
+        <end pd="queue_client" id="0" />
+        <end pd="queue_server" id="0" />
+    </channel>
+    <channel>
+        <end pd="queue_client" id="1" pp="true" />
+        <end pd="queue_server" id="1" />
+    </channel>
+</system>

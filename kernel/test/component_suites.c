@@ -10,8 +10,10 @@
 #include "component_boot.h"
 #include "libk.h"
 #include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "qemu_test.h"
+#include "ring.h"
 #include "scheduler.h"
 #include "thread.h"
 
@@ -21,6 +23,7 @@
 #define COMPONENT_NOTIFY_SUITE "component.notify"
 #define COMPONENT_PPC_SUITE "component.ppc"
 #define COMPONENT_REGIONS_SUITE "component.regions"
+#define COMPONENT_QUEUE_SUITE "component.queue"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -132,15 +135,15 @@ static void run_win32_call(const SuiteContext *context)
 
 /* The list started, and whether the components ready are the ones named, in that order. */
 static bool started_in_order(const SuiteContext *context, component_boot_result_t expected_result,
-                             const char *const *expected, uint32_t expected_len)
+                             const char *const *expected, uint32_t expected_len,
+                             ComponentBootReport *report)
 {
-    ComponentBootReport report;
     component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
-    bool ordered = result == expected_result && report.ready_len == expected_len;
+        component_boot_start(context->catalog, context->allocator, report);
+    bool ordered = result == expected_result && report->ready_len == expected_len;
 
-    for (uint32_t i = 0; ordered && i < report.ready_len; i++) {
-        const Component *component = component_of(report.ready[i]);
+    for (uint32_t i = 0; ordered && i < report->ready_len; i++) {
+        const Component *component = component_of(report->ready[i]);
 
         ordered = component != NULL && component->ready && component_waiting(component) &&
                   component->pending == 0 && component->serving == NULL &&
@@ -161,10 +164,11 @@ static void run_notify(const SuiteContext *context)
 {
     static const char *const expected[] = {"pong", "ping", "late"};
     ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
 
     qemu_test_check("components_notified",
                     started_in_order(context, ComponentBootStopped, expected,
-                                     sizeof(expected) / sizeof(expected[0])));
+                                     sizeof(expected) / sizeof(expected[0]), &report));
 
     end_components(context, before);
 }
@@ -179,8 +183,9 @@ static void run_ppc(const SuiteContext *context)
 {
     static const char *const expected[] = {"server", "client_a", "client_b", "kick"};
     ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
     bool started = started_in_order(context, ComponentBootStopped, expected,
-                                    sizeof(expected) / sizeof(expected[0]));
+                                    sizeof(expected) / sizeof(expected[0]), &report);
 
     qemu_test_check("components_called", started);
 
@@ -198,10 +203,45 @@ static void run_regions(const SuiteContext *context)
 {
     static const char *const expected[] = {"writer", "reader"};
     ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
     bool started = started_in_order(context, ComponentBootStopped, expected,
-                                    sizeof(expected) / sizeof(expected[0]));
+                                    sizeof(expected) / sizeof(expected[0]), &report);
 
     qemu_test_check("components_shared", started && component_regions_live() == 1);
+
+    end_components(context, before);
+}
+
+/*
+ * Requests through a queue (components/tests/queue.system): fifty, from the
+ * client to the server and back, through two rings in a region both map,
+ * after a protected call for the rings' size. The client counts what came
+ * back in the region, and the suite reads it there: the client prints no
+ * verdicts. Each side notified the other, and never more often than entries
+ * passed; both rings are empty, and both components wait with nothing owed.
+ */
+static void run_queue(const SuiteContext *context)
+{
+    static const char *const expected[] = {"queue_server", "queue_client"};
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    bool started = started_in_order(context, ComponentBootStarted, expected,
+                                    sizeof(expected) / sizeof(expected[0]), &report);
+    const Component *client = started ? component_of(report.ready[1]) : NULL;
+    const Queues *queues = client != NULL && client->mapped_len == 1
+                               ? phys_to_virt(client->mapped[0]->frames.base)
+                               : NULL;
+
+    qemu_test_check("queue_started", queues != NULL);
+    qemu_test_check("queue_answered", queues != NULL && queues->answered == QUEUE_REQUESTS &&
+                                          queues->out_of_order == 0 && queues->wrong == 0);
+    qemu_test_check("queue_notified_when_asked",
+                    queues != NULL && queues->client_notifications != 0 &&
+                        queues->client_notifications <= QUEUE_REQUESTS &&
+                        queues->server_notifications != 0 &&
+                        queues->server_notifications <= QUEUE_REQUESTS);
+    qemu_test_check("queue_drained", queues != NULL && ring_empty(&queues->requests) &&
+                                         ring_empty(&queues->responses));
 
     end_components(context, before);
 }
@@ -216,10 +256,11 @@ static void run_order(const SuiteContext *context)
 {
     static const char *const expected[] = {"beta", "alpha", "gamma"};
     ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
 
     qemu_test_check("components_in_order",
                     started_in_order(context, ComponentBootStopped, expected,
-                                     sizeof(expected) / sizeof(expected[0])));
+                                     sizeof(expected) / sizeof(expected[0]), &report));
 
     end_components(context, before);
 }
@@ -238,6 +279,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_ppc(context);
     } else if (strcmp(name, COMPONENT_REGIONS_SUITE) == 0) {
         run_regions(context);
+    } else if (strcmp(name, COMPONENT_QUEUE_SUITE) == 0) {
+        run_queue(context);
     } else {
         return false;
     }
