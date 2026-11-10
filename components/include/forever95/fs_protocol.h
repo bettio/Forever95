@@ -42,8 +42,11 @@
  * results[]; a name is in name, a second one in name2.
  *
  * FS_OP_ATTRIBUTES: name. Out: results[0] the attributes.
+ * FS_OP_FREE_SPACE: nothing. Out: results[0] sectors a cluster, [1] bytes a
+ *   sector, [2] free clusters, [3] clusters: the volume's own numbers.
  */
 #define FS_OP_ATTRIBUTES 1U
+#define FS_OP_FREE_SPACE 2U
 
 typedef struct
 {

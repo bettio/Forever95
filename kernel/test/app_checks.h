@@ -1264,4 +1264,10 @@
 #define APP_VOLUME_FULL 0x0010
 #define APP_VOLUME_STACK_BALANCE 0x0020
 
+/* fs.mount, one bit per check the mount program makes (ADR-178). */
+#define APP_FS_MOUNT_PRESENT 0x0001
+#define APP_FS_MOUNT_MISSING 0x0002
+#define APP_FS_MOUNT_FREE_SPACE 0x0004
+#define APP_FS_MOUNT_STACK_BALANCE 0x0008
+
 #endif /* _APP_CHECKS_H_ */

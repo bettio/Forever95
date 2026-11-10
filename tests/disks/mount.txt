@@ -1,0 +1,3 @@
+# The disk fs.mount asks about: a directory, and a file in it.
+dir W95T
+file W95T\REV.TXT mount_rev.txt

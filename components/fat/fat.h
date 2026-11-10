@@ -1,0 +1,18 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _FAT_H_
+#define _FAT_H_
+
+/*
+ * The FAT server's channels: the RAM disk's, which its start list gives it
+ * (components/system/c_drive.system), and the one it offers the kernel C:
+ * on, which the list leaves unused.
+ */
+#define FAT_RAMDISK_CHANNEL 0
+#define FAT_KERNEL_CHANNEL 1
+
+#endif /* _FAT_H_ */

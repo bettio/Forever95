@@ -1,0 +1,147 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * STYLE EXCEPTION: FatFs's disk interface (diskio.h), with its names and
+ * types.
+ *
+ * FatFs's one drive is the RAM disk's (ADR-180): every read and write is one
+ * protected call a window of sectors, the sectors passing through the window
+ * both map. The RAM disk keeps every write at once, so there is nothing to
+ * flush.
+ */
+
+#include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "ff.h"
+
+#include "diskio.h"
+#include "fat.h"
+#include "forever95/block.h"
+#include "microkit.h"
+
+/* Where the start list maps the window. */
+uintptr_t block_window;
+
+static uint32_t disk_sectors;
+static bool disk_ready;
+
+static uint32_t block_call(uint32_t label, uint32_t first, uint32_t count)
+{
+    microkit_mr_set(0, first);
+    microkit_mr_set(1, count);
+
+    return (uint32_t) microkit_msginfo_get_label(
+        microkit_ppcall(FAT_RAMDISK_CHANNEL, microkit_msginfo_new(label, 2)));
+}
+
+static DRESULT result_of(uint32_t label)
+{
+    switch (label) {
+    case BLOCK_OK:
+        return RES_OK;
+    case BLOCK_ERROR_RANGE:
+    case BLOCK_ERROR_REQUEST:
+        return RES_PARERR;
+    case BLOCK_ERROR_NO_DISK:
+        return RES_NOTRDY;
+    default:
+        return RES_ERROR;
+    }
+}
+
+DSTATUS disk_initialize(BYTE pdrv)
+{
+    if (pdrv != 0) {
+        return STA_NOINIT;
+    }
+    if (!disk_ready) {
+        microkit_mr_set(0, 0);
+
+        microkit_msginfo info =
+            microkit_ppcall(FAT_RAMDISK_CHANNEL, microkit_msginfo_new(BLOCK_INFO, 0));
+
+        if (microkit_msginfo_get_label(info) == BLOCK_OK) {
+            disk_sectors = (uint32_t) microkit_mr_get(0);
+            disk_ready = true;
+        }
+    }
+
+    return disk_ready ? 0 : STA_NOINIT;
+}
+
+DSTATUS disk_status(BYTE pdrv)
+{
+    return pdrv == 0 && disk_ready ? 0 : STA_NOINIT;
+}
+
+DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
+{
+    if (pdrv != 0 || !disk_ready) {
+        return RES_NOTRDY;
+    }
+    while (count != 0) {
+        UINT part = count < BLOCK_WINDOW_SECTORS ? count : BLOCK_WINDOW_SECTORS;
+        uint32_t label = block_call(BLOCK_READ, sector, part);
+
+        if (label != BLOCK_OK) {
+            return result_of(label);
+        }
+        memcpy(buff, (const void *) block_window, part * BLOCK_SECTOR_SIZE);
+        buff += part * BLOCK_SECTOR_SIZE;
+        sector += part;
+        count -= part;
+    }
+
+    return RES_OK;
+}
+
+DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
+{
+    if (pdrv != 0 || !disk_ready) {
+        return RES_NOTRDY;
+    }
+    while (count != 0) {
+        UINT part = count < BLOCK_WINDOW_SECTORS ? count : BLOCK_WINDOW_SECTORS;
+
+        memcpy((void *) block_window, buff, part * BLOCK_SECTOR_SIZE);
+
+        uint32_t label = block_call(BLOCK_WRITE, sector, part);
+
+        if (label != BLOCK_OK) {
+            return result_of(label);
+        }
+        buff += part * BLOCK_SECTOR_SIZE;
+        sector += part;
+        count -= part;
+    }
+
+    return RES_OK;
+}
+
+DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
+{
+    if (pdrv != 0 || !disk_ready) {
+        return RES_NOTRDY;
+    }
+    switch (cmd) {
+    case CTRL_SYNC:
+        return RES_OK;
+    case GET_SECTOR_COUNT:
+        *(LBA_t *) buff = disk_sectors;
+        return RES_OK;
+    case GET_SECTOR_SIZE:
+        *(WORD *) buff = BLOCK_SECTOR_SIZE;
+        return RES_OK;
+    case GET_BLOCK_SIZE:
+        *(DWORD *) buff = 1;
+        return RES_OK;
+    default:
+        return RES_PARERR;
+    }
+}

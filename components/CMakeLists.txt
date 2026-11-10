@@ -71,6 +71,41 @@ forever95_build_disk(
     OUT_VARIABLE blocks_disk)
 set(FOREVER95_DISK_BLOCKS "${blocks_disk}" PARENT_SCOPE)
 
+# The FAT server (ADR-178, ADR-181), with FatFs inside: FatFs's files are
+# checked against their pins and copied into the build, and the copies are
+# what is compiled, so the tree's are never edited to build. Upstream's
+# ffconf.h stays behind: the server's own is beside its sources.
+set(fatfs_dir "${CMAKE_CURRENT_BINARY_DIR}/fatfs")
+set(fatfs_files ff.c ff.h diskio.h ffunicode.c)
+set(fatfs_outputs "")
+set(fatfs_inputs "")
+foreach(file IN LISTS fatfs_files)
+    list(APPEND fatfs_outputs "${fatfs_dir}/${file}")
+    list(APPEND fatfs_inputs "${CMAKE_SOURCE_DIR}/third_party/fatfs/${file}")
+endforeach()
+add_custom_command(
+    OUTPUT ${fatfs_outputs}
+    COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/third_party.py" copy
+            "${CMAKE_SOURCE_DIR}/third_party/fatfs/SOURCE.txt" "${fatfs_dir}" ${fatfs_files}
+    DEPENDS ${fatfs_inputs} "${CMAKE_SOURCE_DIR}/third_party/fatfs/SOURCE.txt"
+            "${CMAKE_SOURCE_DIR}/tools/third_party.py"
+    COMMENT "Copying FatFs, checked against its pins"
+    VERBATIM)
+forever95_build_component(
+    NAME fat.elf
+    DIRECTORY fat
+    SOURCES fat.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+            "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
+    INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
+    OUT_VARIABLE fat)
+set(FOREVER95_COMPONENT_FAT "${fat}" PARENT_SCOPE)
+forever95_build_disk(
+    NAME mount
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/mount.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/mount_rev.txt"
+    OUT_VARIABLE mount_disk)
+set(FOREVER95_DISK_MOUNT "${mount_disk}" PARENT_SCOPE)
+
 # Start lists the tests boot (ADR-177).
 forever95_build_system(
     NAME hello
@@ -109,3 +144,9 @@ forever95_build_system(
     NAME toyfs
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/toyfs.system"
     COMPONENTS "${toyfs}")
+
+# Drive C: (ADR-178), the RAM disk and the FAT server.
+forever95_build_system(
+    NAME c_drive
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+    COMPONENTS "${ramdisk}" "${fat}")

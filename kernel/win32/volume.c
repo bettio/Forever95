@@ -282,6 +282,13 @@ bool volume_ready(uint32_t letter)
     return volume != NULL && volume->in_use && volume->ready;
 }
 
+bool volume_exists(uint32_t letter)
+{
+    const Volume *volume = volume_of_letter(letter);
+
+    return volume != NULL && volume->in_use;
+}
+
 uint32_t volumes_live(void)
 {
     uint32_t live = 0;

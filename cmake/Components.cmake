@@ -10,7 +10,9 @@
 # with the kernels.
 #
 # NAME is the file name a boot module and a start list find it by, such as
-# hello.elf; DIRECTORY is its folder under components/.
+# hello.elf; DIRECTORY is its folder under components/, which SOURCES are
+# relative to unless absolute, and which its includes search first, before
+# the INCLUDES given.
 
 set(FOREVER95_COMPONENT_FLAGS
     -ffreestanding
@@ -98,18 +100,26 @@ function(forever95_build_disk)
 endfunction()
 
 function(forever95_build_component)
-    cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES" ${ARGN})
+    cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES;INCLUDES" ${ARGN})
 
     string(MAKE_C_IDENTIFIER "${COMPONENT_NAME}" stem)
     set(target component_${stem})
     set(file "${FOREVER95_COMPONENT_DIR}/${COMPONENT_NAME}")
 
+    # A source is the component directory's, unless its path is absolute: a
+    # file the build made, or one shared with the kernel.
     set(sources "")
     foreach(source IN LISTS COMPONENT_SOURCES)
-        list(APPEND sources "${CMAKE_SOURCE_DIR}/components/${COMPONENT_DIRECTORY}/${source}")
+        if(IS_ABSOLUTE "${source}")
+            list(APPEND sources "${source}")
+        else()
+            list(APPEND sources "${CMAKE_SOURCE_DIR}/components/${COMPONENT_DIRECTORY}/${source}")
+        endif()
     endforeach()
 
     add_executable(${target} ${sources})
+    target_include_directories(${target} PRIVATE
+        "${CMAKE_SOURCE_DIR}/components/${COMPONENT_DIRECTORY}" ${COMPONENT_INCLUDES})
     target_link_libraries(${target} PRIVATE forever95_component_runtime gcc)
     target_link_options(${target} PRIVATE
         -nostdlib

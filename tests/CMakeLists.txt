@@ -10731,6 +10731,43 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # C: from the disk the boot carries (ADR-178): the FAT server mounts it
+    # through the RAM disk and offers it; what is there answers its
+    # attributes under any case, what is not there the error its place
+    # gives, and the 4 GiB volume's free space comes capped as Windows 95
+    # OSR2 caps it, with the roots it refuses refused.
+    forever95_build_pe_fixture(
+        NAME app_fs_mount
+        SOURCE app_fs_mount.c
+        DEF kernel32_fs_mount.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_MOUNT_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.mount
+        APP "${FOREVER95_APP_FS_MOUNT_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: ramdisk: C.DSK: 8388608 sectors, "
+            "COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_mount_present PASS"
+            "CHECK: fs_mount_missing PASS"
+            "CHECK: fs_mount_free_space PASS"
+            "CHECK: fs_mount_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
 endif()
 
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it

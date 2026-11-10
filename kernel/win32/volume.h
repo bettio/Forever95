@@ -93,6 +93,11 @@ void volume_slot_abandon(FsSlot *slot);
 bool volume_ready(uint32_t letter);
 
 /**
+ * @brief Whether a drive has a volume, its server living or not
+ */
+bool volume_exists(uint32_t letter);
+
+/**
  * @brief How many volumes exist, ready or not
  */
 uint32_t volumes_live(void);

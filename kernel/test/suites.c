@@ -183,6 +183,7 @@
 #define COMPONENT_VOLUME_SUITE "component.volume"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
+#define FS_MOUNT_SUITE "fs.mount"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3541,24 +3542,24 @@ static void run_files_checks(const SuiteContext *context)
 }
 
 /*
- * A drive a toy file system's server offers (components/tests/toyfs.system,
- * ADR-178): the list is started, the server offers C:, and the program asks
- * GetFileAttributesA of it. Afterwards the volume is there while its server
- * lives, and gone once it ends, its region given back with it. The server
- * started before the program, so space_destroyed holds the run to the memory
- * there was before either.
+ * A drive a file system's server offers (ADR-178): the boot's list is
+ * started, its last component offers C:, and the program asks of it.
+ * Afterwards the volume is there while its server lives, and gone once it
+ * ends, its region given back with it. The servers started before the
+ * program, so space_destroyed holds the run to the memory there was before
+ * either.
  */
 static void run_volume_checks(const SuiteContext *context, const AppCheck *checks,
-                              size_t checks_len, bool server_ends)
+                              size_t checks_len, uint32_t components, bool server_ends)
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
     component_boot_result_t started =
         component_boot_start(context->catalog, context->allocator, &report);
 
-    qemu_test_check("volume_offered", started == ComponentBootStarted && report.ready_len == 1 &&
-                                          volume_ready('C') && !volume_ready('D') &&
-                                          volumes_live() == 1);
+    qemu_test_check("volume_offered", started == ComponentBootStarted &&
+                                          report.ready_len == components && volume_ready('C') &&
+                                          !volume_ready('D') && volumes_live() == 1);
 
     run_self_checking_application(context, checks, checks_len);
 
@@ -3581,7 +3582,7 @@ static void run_volume_suite(const SuiteContext *context)
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
     };
 
-    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]),
+    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
                       false);
 }
 
@@ -3592,7 +3593,7 @@ static void run_volume_dies_suite(const SuiteContext *context)
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
     };
 
-    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]),
+    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
                       true);
 }
 
@@ -3603,7 +3604,21 @@ static void run_volume_full_suite(const SuiteContext *context)
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
     };
 
-    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]),
+    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
+                      false);
+}
+
+/* C: from the FAT server over the RAM disk (components/system/c_drive.system). */
+static void run_fs_mount_suite(const SuiteContext *context)
+{
+    static const AppCheck mount_checks[] = {
+        {"fs_mount_present", APP_FS_MOUNT_PRESENT},
+        {"fs_mount_missing", APP_FS_MOUNT_MISSING},
+        {"fs_mount_free_space", APP_FS_MOUNT_FREE_SPACE},
+        {"fs_mount_stack_balance", APP_FS_MOUNT_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, mount_checks, sizeof(mount_checks) / sizeof(mount_checks[0]), 2,
                       false);
 }
 
@@ -8709,6 +8724,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_volume_dies_suite(context);
     } else if (strcmp(name, COMPONENT_VOLUME_FULL_SUITE) == 0) {
         run_volume_full_suite(context);
+    } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
+        run_fs_mount_suite(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

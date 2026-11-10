@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetFileAttributesA@4
+GetDiskFreeSpaceA@20
+GetLastError@0
+SetLastError@4
+ExitProcess@4
