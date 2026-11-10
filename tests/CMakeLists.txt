@@ -10768,6 +10768,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # Files on C: (ADR-179): made, written and read back through seeks; every
+    # disposition, and second opens beside a first, as Q55FILE answered;
+    # ends cut and grown; a duplicate sharing the position; the file the
+    # disk was made with; and a child that ends with a file open for itself
+    # alone, which the parent can then have alone.
+    forever95_build_pe_fixture(
+        NAME app_fs_files
+        SOURCE app_fs_files.c
+        DEF kernel32_fs_files.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_FILES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.files
+        APP "${FOREVER95_APP_FS_FILES_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_files_create PASS"
+            "CHECK: fs_files_read PASS"
+            "CHECK: fs_files_dispositions PASS"
+            "CHECK: fs_files_sharing PASS"
+            "CHECK: fs_files_end PASS"
+            "CHECK: fs_files_duplicate PASS"
+            "CHECK: fs_files_disk_file PASS"
+            "CHECK: fs_files_child_end PASS"
+            "CHECK: fs_files_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
 endif()
 
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it

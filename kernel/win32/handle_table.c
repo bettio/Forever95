@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "console.h"
+#include "file_object.h"
 #include "process.h"
 #include "shared_objects.h"
 #include "thread.h"
@@ -27,7 +28,7 @@ static bool names_console(win32_handle_type_t type)
     return type == Win32HandleConsoleInput || type == Win32HandleConsoleOutput;
 }
 
-/* What a handle to a console's input or screen buffer held, given back. */
+/* What a handle to a console's input or screen buffer, or to a file, held, given back. */
 static void release_console(const Win32HandleEntry *entry)
 {
     if (entry->type == Win32HandleConsoleInput) {
@@ -35,6 +36,9 @@ static void release_console(const Win32HandleEntry *entry)
     }
     if (entry->type == Win32HandleConsoleOutput) {
         console_buffer_release(entry->object);
+    }
+    if (entry->type == Win32HandleFile) {
+        file_object_release(entry->object);
     }
 }
 
@@ -266,6 +270,10 @@ static void hold_entry(const Win32HandleEntry *entry)
 
     if (entry->type == Win32HandleConsoleOutput) {
         console_buffer_hold(entry->object);
+    }
+
+    if (entry->type == Win32HandleFile) {
+        file_object_hold(entry->object);
     }
 }
 

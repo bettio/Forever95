@@ -28,6 +28,9 @@ extern "C" {
 
 #define VOLUME_DRIVES 26U
 
+/* The requests told and not yet in a slot, every volume's together: one for every file object. */
+#define VOLUME_TOLD_MAX 128U
+
 typedef enum
 {
     /* The server answered: the slot holds its answer. */
@@ -81,6 +84,20 @@ volume_result_t volume_ask(FsSlot *slot);
  * @brief Give a slot back, answered or not
  */
 void volume_end(FsSlot *slot);
+
+/**
+ * @brief Tell the drive's server something without waiting for its answer
+ *
+ * For what must reach the server wherever the kernel is, a file's last
+ * close above all, even where no thread can wait. The request goes into a
+ * free slot at once, or into the first slot given back, before any thread
+ * waiting for one, so it keeps its place among the requests asked after it.
+ * Its slot is given back when the server answers.
+ *
+ * @param argument The request's arguments[0], its only one
+ * @return false when the drive has no server, or VOLUME_TOLD_MAX requests wait already
+ */
+bool volume_tell(uint32_t letter, uint32_t op, uint32_t argument);
 
 /**
  * @brief A thread holding a slot was destroyed: give the slot back once it can be

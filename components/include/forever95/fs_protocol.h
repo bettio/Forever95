@@ -44,9 +44,39 @@
  * FS_OP_ATTRIBUTES: name. Out: results[0] the attributes.
  * FS_OP_FREE_SPACE: nothing. Out: results[0] sectors a cluster, [1] bytes a
  *   sector, [2] free clusters, [3] clusters: the volume's own numbers.
+ * FS_OP_OPEN: name; arguments[0] the access (FS_ACCESS_*), [1] the sharing
+ *   (FS_SHARE_*), [2] CreateFileA's disposition, [3] the attributes a file
+ *   it makes gets, [4] FS_OPEN_* flags. Out: results[0] the open, the
+ *   server's name for it until it is closed, [1] 1 when the file was there
+ *   before, [2] its size.
+ * FS_OP_CLOSE: arguments[0] an open. Its answer says nothing: the kernel
+ *   tells it without waiting (volume_tell).
+ * FS_OP_READ: arguments[0] an open, [1] where, [2] how many bytes, at most
+ *   FS_DATA_SIZE. Out: the bytes in data, data_length how many.
+ * FS_OP_WRITE: arguments[0] an open, [1] where; the bytes in data,
+ *   data_length how many. Out: results[0] how many were written.
+ * FS_OP_SIZE: arguments[0] an open. Out: results[0] its file's size.
+ * FS_OP_SET_END: arguments[0] an open, [1] the size its file gets.
+ * FS_OP_FLUSH: arguments[0] an open.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
+#define FS_OP_OPEN 3U
+#define FS_OP_CLOSE 4U
+#define FS_OP_READ 5U
+#define FS_OP_WRITE 6U
+#define FS_OP_SIZE 7U
+#define FS_OP_SET_END 8U
+#define FS_OP_FLUSH 9U
+
+/* An open's access and sharing, Win32's GENERIC_* and FILE_SHARE_* made bits. */
+#define FS_ACCESS_READ 1U
+#define FS_ACCESS_WRITE 2U
+#define FS_SHARE_READ 1U
+#define FS_SHARE_WRITE 2U
+
+/* The file goes when its last open is closed. */
+#define FS_OPEN_DELETE_ON_CLOSE 1U
 
 typedef struct
 {

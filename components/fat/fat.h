@@ -7,6 +7,10 @@
 #ifndef _FAT_H_
 #define _FAT_H_
 
+#include <stdint.h>
+
+#include "ff.h"
+
 /*
  * The FAT server's channels: the RAM disk's, which its start list gives it
  * (components/system/c_drive.system), and the one it offers the kernel C:
@@ -14,5 +18,10 @@
  */
 #define FAT_RAMDISK_CHANNEL 0
 #define FAT_KERNEL_CHANNEL 1
+
+/**
+ * @brief The Win32 error a request for a name meets when FatFs fails it
+ */
+uint32_t fat_name_error(FRESULT result);
 
 #endif /* _FAT_H_ */

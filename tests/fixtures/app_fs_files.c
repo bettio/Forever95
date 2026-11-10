@@ -1,0 +1,505 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * The files program (ADR-179): files on C:, served by the FAT server from the
+ * disk tests/disks/mount.txt makes. It makes a file and writes it, reads it
+ * back through seeks, opens it with every disposition as Q55FILE's disp
+ * lines answered, shares it as Q55FILE's share lines did, cuts and grows it,
+ * reads through a duplicate handle at the position the other left, reads the
+ * file the disk was made with, and has a child of its own open a file for
+ * itself alone and end without closing it, which must leave the file free.
+ * It reports what it found in its exit status (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow, cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput, *hStdOutput, *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                 unsigned long dwDesiredAccess,
+                                                 unsigned long dwShareMode,
+                                                 void *lpSecurityAttributes,
+                                                 unsigned long dwCreationDisposition,
+                                                 unsigned long dwFlagsAndAttributes,
+                                                 void *hTemplateFile);
+__declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
+                                             unsigned long nNumberOfBytesToRead,
+                                             unsigned long *lpNumberOfBytesRead,
+                                             void *lpOverlapped);
+__declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
+                                              unsigned long nNumberOfBytesToWrite,
+                                              unsigned long *lpNumberOfBytesWritten,
+                                              void *lpOverlapped);
+__declspec(dllimport) unsigned long __stdcall SetFilePointer(void *hFile, long lDistanceToMove,
+                                                             long *lpDistanceToMoveHigh,
+                                                             unsigned long dwMoveMethod);
+__declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile,
+                                                          unsigned long *lpFileSizeHigh);
+__declspec(dllimport) unsigned long __stdcall GetFileType(void *hFile);
+__declspec(dllimport) int __stdcall SetEndOfFile(void *hFile);
+__declspec(dllimport) int __stdcall FlushFileBuffers(void *hFile);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) unsigned int __stdcall _lwrite(void *hFile, const char *lpBuffer,
+                                                     unsigned int uBytes);
+__declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle,
+                                                    void *hSourceHandle,
+                                                    void *hTargetProcessHandle,
+                                                    void **lpTargetHandle,
+                                                    unsigned long dwDesiredAccess,
+                                                    int bInheritHandle, unsigned long dwOptions);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
+__declspec(dllimport) int __stdcall CreateProcessA(
+    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
+    void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
+    void *lpEnvironment, const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
+    PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+
+#define INVALID_HANDLE_VALUE ((void *) 0xFFFFFFFFUL)
+#define GENERIC_READ 0x80000000UL
+#define GENERIC_WRITE 0x40000000UL
+#define READ_WRITE (GENERIC_READ | GENERIC_WRITE)
+#define FILE_SHARE_READ 1UL
+#define FILE_SHARE_WRITE 2UL
+#define SHARE_ALL (FILE_SHARE_READ | FILE_SHARE_WRITE)
+#define CREATE_NEW 1UL
+#define CREATE_ALWAYS 2UL
+#define OPEN_EXISTING 3UL
+#define OPEN_ALWAYS 4UL
+#define TRUNCATE_EXISTING 5UL
+#define FILE_ATTRIBUTE_NORMAL 0x80UL
+#define FILE_BEGIN 0UL
+#define FILE_CURRENT 1UL
+#define FILE_END 2UL
+#define FILE_TYPE_DISK 1UL
+#define DUPLICATE_SAME_ACCESS 2UL
+#define INFINITE 0xFFFFFFFFUL
+
+#define ERROR_FILE_NOT_FOUND 2UL
+#define ERROR_PATH_NOT_FOUND 3UL
+#define ERROR_ACCESS_DENIED 5UL
+#define ERROR_SHARING_VIOLATION 32UL
+#define ERROR_NOT_SUPPORTED 50UL
+#define ERROR_FILE_EXISTS 80UL
+#define ERROR_INVALID_PARAMETER 87UL
+#define ERROR_NEGATIVE_SEEK 131UL
+#define ERROR_BAD_PATHNAME 161UL
+#define ERROR_ALREADY_EXISTS 183UL
+
+/* A last error no call here sets, to see it kept. */
+#define KEPT 0x1234UL
+
+#define NEW_FILE "C:\\W95T\\NEW.TXT"
+#define MADE_FILE "C:\\W95T\\MADE.TXT"
+#define HELD_FILE "C:\\W95T\\HELD.TXT"
+#define HELLO "Hello, disk"
+#define HELLO_LENGTH 11UL
+
+static unsigned long before_call;
+static int stack_balanced = 1;
+
+#define CALL(expression)                                                                           \
+    (before_call = app_stack_pointer(), (expression));                                             \
+    stack_balanced = stack_balanced && before_call == app_stack_pointer()
+
+static void *open_file(const char *name, unsigned long access, unsigned long share,
+                       unsigned long disposition)
+{
+    void *file;
+
+    CALL(file = CreateFileA(name, access, share, 0, disposition, FILE_ATTRIBUTE_NORMAL, 0));
+    return file;
+}
+
+/* An open refused with the error expected; the error put back to 0. */
+static int refused(const char *name, unsigned long access, unsigned long share,
+                   unsigned long disposition, unsigned long error)
+{
+    void *file;
+    unsigned long got;
+
+    SetLastError(0);
+    file = open_file(name, access, share, disposition);
+    got = GetLastError();
+    if (file != INVALID_HANDLE_VALUE) {
+        CloseHandle(file);
+    }
+    SetLastError(0);
+    return file == INVALID_HANDLE_VALUE && got == error;
+}
+
+/* An open that works, leaving the last error as expected (KEPT for kept), then closed. */
+static int opened(const char *name, unsigned long access, unsigned long share,
+                  unsigned long disposition, unsigned long error, unsigned long size)
+{
+    void *file;
+    unsigned long got;
+    unsigned long got_size;
+
+    SetLastError(KEPT);
+    file = open_file(name, access, share, disposition);
+    got = GetLastError();
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(got_size = GetFileSize(file, 0));
+    CloseHandle(file);
+    SetLastError(0);
+    return got == error && got_size == size;
+}
+
+static int read_is(void *file, unsigned long count, const char *expected, unsigned long length)
+{
+    char buffer[64];
+    unsigned long got = 0xFFFF;
+    int done;
+
+    CALL(done = ReadFile(file, buffer, count, &got, 0));
+    return done && got == length && app_bytes_equal(buffer, expected, length);
+}
+
+/* Made, typed as a disk file, written, sized, closed with the error set to 0. */
+static int check_create(void)
+{
+    void *file;
+    unsigned long written = 0;
+    unsigned long type;
+    unsigned long size;
+    int closed;
+
+    SetLastError(KEPT);
+    file = open_file(NEW_FILE, READ_WRITE, 0, CREATE_NEW);
+    if (file == INVALID_HANDLE_VALUE || GetLastError() != KEPT) {
+        return 0;
+    }
+    CALL(type = GetFileType(file));
+    CALL(WriteFile(file, HELLO, HELLO_LENGTH, &written, 0));
+    CALL(size = GetFileSize(file, 0));
+    CALL(closed = CloseHandle(file));
+    return type == FILE_TYPE_DISK && written == HELLO_LENGTH && size == HELLO_LENGTH && closed &&
+           GetLastError() == 0;
+}
+
+/*
+ * Q55FILE seek and seekhi: refused with the error expected, the position
+ * kept, and a high word given set to -1.
+ */
+static int seek_refused(void *file, long distance, int with_high, unsigned long method,
+                        unsigned long error, int high_given)
+{
+    long high = with_high;
+    unsigned long moved;
+    unsigned long got;
+
+    SetLastError(0);
+    CALL(moved = SetFilePointer(file, distance, high_given ? &high : 0, method));
+    got = GetLastError();
+    SetLastError(0);
+    return moved == 0xFFFFFFFFUL && got == error && (!high_given || high == -1);
+}
+
+/* Reads through seeks, the end, a seek before the start refused and the position kept. */
+static int check_read(void)
+{
+    void *file = open_file(NEW_FILE, GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING);
+    unsigned long moved[3];
+    unsigned long error;
+    unsigned long written = 0;
+    int wrote;
+    int flushed;
+    int right;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    right = read_is(file, 4, "Hell", 4);
+    CALL(moved[0] = SetFilePointer(file, 2, 0, FILE_CURRENT));
+    right = right && moved[0] == 6 && read_is(file, 40, " disk", 5) && read_is(file, 40, "", 0);
+    CALL(moved[1] = SetFilePointer(file, -3, 0, FILE_END));
+    right = right && moved[1] == 8 && read_is(file, 3, "isk", 3);
+    SetLastError(0);
+    CALL(moved[2] = SetFilePointer(file, -20, 0, FILE_CURRENT));
+    error = GetLastError();
+    right = right && moved[2] == 0xFFFFFFFFUL && error == ERROR_NEGATIVE_SEEK &&
+            read_is(file, 4, "", 0);
+    right = right && seek_refused(file, -5, 0, FILE_BEGIN, ERROR_INVALID_PARAMETER, 0) &&
+            seek_refused(file, 4, 1, FILE_BEGIN, ERROR_INVALID_PARAMETER, 1) &&
+            seek_refused(file, 0, 0, 3, ERROR_INVALID_PARAMETER, 0) && read_is(file, 4, "", 0);
+    SetLastError(0);
+    CALL(wrote = WriteFile(file, "x", 1, &written, 0));
+    right = right && !wrote && GetLastError() == ERROR_ACCESS_DENIED;
+    SetLastError(0);
+    CALL(flushed = FlushFileBuffers(file));
+    right = right && !flushed && GetLastError() == ERROR_ACCESS_DENIED;
+    SetLastError(0);
+    CloseHandle(file);
+    return right;
+}
+
+/* Q55FILE disp and open, on a file that is there and one that is not. */
+static int check_dispositions(void)
+{
+    return refused(NEW_FILE, READ_WRITE, 0, CREATE_NEW, ERROR_FILE_EXISTS) &&
+           opened(NEW_FILE, READ_WRITE, 0, OPEN_EXISTING, KEPT, HELLO_LENGTH) &&
+           opened(NEW_FILE, READ_WRITE, 0, OPEN_ALWAYS, ERROR_ALREADY_EXISTS, HELLO_LENGTH) &&
+           refused(NEW_FILE, GENERIC_READ, 0, TRUNCATE_EXISTING, ERROR_ACCESS_DENIED) &&
+           refused("C:\\W95T\\NONE.TXT", READ_WRITE, 0, OPEN_EXISTING, ERROR_FILE_NOT_FOUND) &&
+           refused("C:\\W95T\\NONE.TXT", READ_WRITE, 0, TRUNCATE_EXISTING,
+                   ERROR_FILE_NOT_FOUND) &&
+           opened(MADE_FILE, READ_WRITE, 0, OPEN_ALWAYS, 0, 0) &&
+           opened(MADE_FILE, READ_WRITE, 0, CREATE_ALWAYS, ERROR_ALREADY_EXISTS, 0) &&
+           refused(NEW_FILE, READ_WRITE, 0, 0, ERROR_INVALID_PARAMETER) &&
+           refused(NEW_FILE, READ_WRITE, 0, 6, ERROR_INVALID_PARAMETER) &&
+           refused("C:\\W95T", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, ERROR_ACCESS_DENIED) &&
+           refused("C:\\W95T\\", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, ERROR_PATH_NOT_FOUND) &&
+           refused("C:\\NODIR\\X.TXT", READ_WRITE, 0, CREATE_ALWAYS, ERROR_PATH_NOT_FOUND) &&
+           refused("C:\\W95T\\A*B", READ_WRITE, 0, CREATE_NEW, ERROR_FILE_NOT_FOUND) &&
+           refused("C:\\W95T\\A<B", READ_WRITE, 0, CREATE_NEW, ERROR_BAD_PATHNAME) &&
+           refused("", GENERIC_READ, 0, OPEN_EXISTING, ERROR_BAD_PATHNAME);
+}
+
+/* A template is refused before anything else is looked at (Q70FIO). */
+static int check_template(void)
+{
+    void *file;
+    unsigned long error;
+
+    SetLastError(0);
+    CALL(file = CreateFileA(NEW_FILE, GENERIC_READ, SHARE_ALL, 0, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL, (void *) 0x104));
+    error = GetLastError();
+    SetLastError(0);
+    return file == INVALID_HANDLE_VALUE && error == ERROR_NOT_SUPPORTED;
+}
+
+/* A second open beside a first, as Q55FILE's share lines answered. */
+static int second_open(unsigned long access1, unsigned long share1, unsigned long access2,
+                       unsigned long share2, int allowed)
+{
+    void *first = open_file(NEW_FILE, access1, share1, OPEN_EXISTING);
+    int right;
+
+    if (first == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    right = allowed ? opened(NEW_FILE, access2, share2, OPEN_EXISTING, KEPT, HELLO_LENGTH)
+                    : refused(NEW_FILE, access2, share2, OPEN_EXISTING, ERROR_SHARING_VIOLATION);
+    CloseHandle(first);
+    SetLastError(0);
+    return right;
+}
+
+static int check_sharing(void)
+{
+    return second_open(GENERIC_READ, FILE_SHARE_READ, GENERIC_READ, FILE_SHARE_READ, 1) &&
+           second_open(GENERIC_READ, FILE_SHARE_READ, GENERIC_READ, 0, 0) &&
+           second_open(GENERIC_READ, FILE_SHARE_READ, GENERIC_WRITE, SHARE_ALL, 0) &&
+           second_open(GENERIC_READ, FILE_SHARE_READ, 0, SHARE_ALL, 1) &&
+           second_open(GENERIC_READ, FILE_SHARE_WRITE, 0, SHARE_ALL, 0) &&
+           second_open(GENERIC_WRITE, FILE_SHARE_READ, GENERIC_READ, FILE_SHARE_WRITE, 1) &&
+           second_open(READ_WRITE, FILE_SHARE_READ, GENERIC_READ, SHARE_ALL, 1) &&
+           second_open(READ_WRITE, FILE_SHARE_READ, GENERIC_READ, FILE_SHARE_READ, 0) &&
+           second_open(0, 0, GENERIC_READ, SHARE_ALL, 0) &&
+           second_open(GENERIC_READ, 0, READ_WRITE, SHARE_ALL, 0);
+}
+
+static unsigned long size_of(void *file)
+{
+    unsigned long size;
+
+    CALL(size = GetFileSize(file, 0));
+    return size;
+}
+
+/*
+ * The end set where the position is, shorter and longer; writing nothing
+ * changes nothing, but _lwrite of nothing sets the end too (Q70FIO). What a
+ * file grown so holds is not looked at: Windows 95's answer is unmeasured.
+ */
+static int check_end(void)
+{
+    void *file = open_file(MADE_FILE, READ_WRITE, 0, OPEN_EXISTING);
+    unsigned long written = 0;
+    unsigned int lwritten;
+    int right;
+    int ended;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(WriteFile(file, "0123456789", 10, &written, 0));
+    SetFilePointer(file, 4, 0, FILE_BEGIN);
+    CALL(ended = SetEndOfFile(file));
+    right = written == 10 && ended && size_of(file) == 4;
+    SetFilePointer(file, 12, 0, FILE_BEGIN);
+    CALL(ended = SetEndOfFile(file));
+    right = right && ended && size_of(file) == 12;
+    SetFilePointer(file, 6, 0, FILE_BEGIN);
+    written = 1;
+    CALL(WriteFile(file, "", 0, &written, 0));
+    right = right && written == 0 && size_of(file) == 12;
+    CALL(lwritten = _lwrite(file, "", 0));
+    right = right && lwritten == 0 && size_of(file) == 6;
+    SetFilePointer(file, 0, 0, FILE_BEGIN);
+    right = right && read_is(file, 4, "0123", 4);
+    CloseHandle(file);
+    SetLastError(0);
+    return right;
+}
+
+/* A duplicate names the same open: a read through one moves the other. */
+static int check_duplicate(void)
+{
+    void *file = open_file(NEW_FILE, GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    void *copy = 0;
+    unsigned long position;
+    int right;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = DuplicateHandle(GetCurrentProcess(), file, GetCurrentProcess(), &copy, 0, 0,
+                                 DUPLICATE_SAME_ACCESS));
+    right = right && read_is(file, 3, "Hel", 3);
+    CALL(position = SetFilePointer(copy, 0, 0, FILE_CURRENT));
+    right = right && position == 3 && read_is(copy, 2, "lo", 2) && read_is(file, 1, ",", 1);
+    CloseHandle(copy);
+    CloseHandle(file);
+    SetLastError(0);
+    return right;
+}
+
+/* The file the disk was made with, read from the pages the boot carried. */
+static int check_disk_file(void)
+{
+    static const char text[] = "A file on the disk fs.mount reads.\r\n";
+    void *file = open_file("c:\\w95t\\rev.txt", GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    int right;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    right = size_of(file) == sizeof(text) - 1 && read_is(file, 63, text, sizeof(text) - 1);
+    CloseHandle(file);
+    SetLastError(0);
+    return right;
+}
+
+/* The child opens HELD.TXT for itself alone and ends without closing it. */
+static void child(void)
+{
+    void *file = open_file(HELD_FILE, READ_WRITE, 0, CREATE_ALWAYS);
+
+    ExitProcess(file != INVALID_HANDLE_VALUE ? 7 : 8);
+}
+
+/* What the child left open is closed with it: the file can be had for this process alone. */
+static int check_child_end(void)
+{
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION started;
+    char command[] = "APP.EXE /child";
+    void *file;
+    unsigned int i;
+    int right;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    CALL(right = CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &started));
+    if (!right) {
+        return 0;
+    }
+    CALL(WaitForSingleObject(started.hProcess, INFINITE));
+    CloseHandle(started.hThread);
+    CloseHandle(started.hProcess);
+    file = open_file(HELD_FILE, READ_WRITE, 0, OPEN_EXISTING);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CloseHandle(file);
+    SetLastError(0);
+    return 1;
+}
+
+static int is_child(void)
+{
+    const char *line = GetCommandLineA();
+
+    for (; *line != '\0'; line++) {
+        if (line[0] == '/' && line[1] == 'c') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+
+    if (is_child()) {
+        child();
+    }
+    SetLastError(0);
+    if (check_create()) {
+        checks |= APP_FS_FILES_CREATE;
+    }
+    if (check_read()) {
+        checks |= APP_FS_FILES_READ;
+    }
+    if (check_dispositions() && check_template()) {
+        checks |= APP_FS_FILES_DISPOSITIONS;
+    }
+    if (check_sharing()) {
+        checks |= APP_FS_FILES_SHARING;
+    }
+    if (check_end()) {
+        checks |= APP_FS_FILES_END;
+    }
+    if (check_duplicate()) {
+        checks |= APP_FS_FILES_DUPLICATE;
+    }
+    if (check_disk_file()) {
+        checks |= APP_FS_FILES_DISK_FILE;
+    }
+    if (check_child_end()) {
+        checks |= APP_FS_FILES_CHILD_END;
+    }
+    if (stack_balanced) {
+        checks |= APP_FS_FILES_STACK_BALANCE;
+    }
+
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

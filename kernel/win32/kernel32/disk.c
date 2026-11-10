@@ -16,7 +16,6 @@
 
 #include "kernel32.h"
 
-#include "calendar.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -32,9 +31,6 @@
 
 #define ERROR_BUFFER_OVERFLOW 111
 #define ERROR_BAD_PATHNAME 161
-
-/* DOS's first day, 1980-01-01, as FAT stamps it. */
-#define DOS_FIRST_DATE 0x0021U
 
 /*
  * Q56DIR free: past 2 GB, Windows 95 OSR2 answers 64 sectors of 512 bytes a
@@ -142,31 +138,6 @@ DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName)
     }
 
     return (root[0] | 0x20) == 'c' && root[1] == ':' ? DRIVE_FIXED : DRIVE_NO_ROOT_DIR;
-}
-
-/*
- * The moment a request is asked, as FAT stamps it (fs_protocol.h): the
- * clock's local time, or DOS's first day for a clock past FAT's years
- * (PROVISIONAL).
- */
-static void stamp_request(FsSlot *slot)
-{
-    SYSTEMTIME now;
-    CalendarDosStamp stamp = {DOS_FIRST_DATE, 0, 0};
-
-    kernel32_local_time(&now);
-
-    CalendarTime moment = {now.wYear, now.wMonth,  now.wDayOfWeek, now.wDay,
-                           now.wHour, now.wMinute, now.wSecond,    now.wMilliseconds};
-
-    if (!calendar_to_dos(&moment, &stamp)) {
-        stamp.date = DOS_FIRST_DATE;
-        stamp.time = 0;
-        stamp.hundredths = 0;
-    }
-    slot->dos_date = stamp.date;
-    slot->dos_time = stamp.time;
-    slot->hundredths = stamp.hundredths;
 }
 
 static BOOL put_free_space(DWORD *const outs[4], const DWORD answers[4])
@@ -292,7 +263,6 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
     DWORD error = ERROR_NOT_READY;
 
     slot->op = FS_OP_FREE_SPACE;
-    stamp_request(slot);
     if (volume_ask(slot) == VolumeAnswered) {
         error = slot->error;
         memcpy(answers, slot->results, sizeof(answers));
@@ -431,7 +401,6 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
     }
 
     slot->op = FS_OP_ATTRIBUTES;
-    stamp_request(slot);
     memcpy(slot->name, path + 2, strlen(path + 2) + 1);
 
     DWORD attributes = INVALID_FILE_ATTRIBUTES;

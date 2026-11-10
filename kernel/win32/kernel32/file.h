@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: the Win32 types the calls below take, as KERNEL32's bodies
+ * keep them.
+ */
+
+#ifndef _KERNEL32_FILE_H_
+#define _KERNEL32_FILE_H_
+
+#include "kernel32.h"
+
+#include "file_object.h"
+#include "fs_protocol.h"
+
+/*
+ * Files on a drive a server offers (ADR-178, ADR-179), for KERNEL32's bodies:
+ * CreateFileA's open there, and what a handle to such a file does.
+ */
+
+/**
+ * @brief CreateFileA, for a name on a drive a server offers
+ *
+ * @return false when the name is on no such drive, which leaves the call
+ *         to the rules for a drive nobody serves; else true, the handle or
+ *         INVALID_HANDLE_VALUE at handle_out and the last error set
+ */
+bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+                          void *lpSecurityAttributes, DWORD dwCreationDisposition,
+                          DWORD dwFlagsAndAttributes, DWORD hTemplateFile, DWORD *handle_out);
+
+/**
+ * @brief The open file a handle names, or NULL for any other handle
+ */
+FileObject *kernel32_file_of(DWORD handle);
+
+/* ReadFile's and WriteFile's work on a file, with the counts already checked writable. */
+bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read_out);
+bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWORD *written_out);
+
+DWORD kernel32_file_seek(FileObject *file, LONG distance, LONG *distance_high, DWORD method);
+DWORD kernel32_file_size(FileObject *file, DWORD *size_high);
+BOOL kernel32_file_set_end(FileObject *file);
+BOOL kernel32_file_flush(FileObject *file);
+
+#endif /* _KERNEL32_FILE_H_ */

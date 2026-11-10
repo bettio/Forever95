@@ -1,0 +1,489 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: these are the entry points a PE32 binary calls, so they keep
+ * the Windows names, casing and parameter names the image was compiled against
+ * (AVMCCS-S001, ADR-016).
+ *
+ * Files on a drive a server offers (ADR-178, ADR-179). Every request is one
+ * slot of the drive's ring, asked and waited for by the calling thread; the
+ * bytes pass through the slot's data, at most FS_DATA_SIZE a request, and
+ * the kernel copies them to and from the program (ADR-065). Whatever the
+ * server answers is checked before it is used: a count is never more than
+ * was asked.
+ */
+
+#include "file.h"
+
+#include "file_path.h"
+#include "handle_table.h"
+#include "libk.h"
+#include "process.h"
+#include "thread.h"
+#include "volume.h"
+
+#define GENERIC_READ 0x80000000U
+#define GENERIC_WRITE 0x40000000U
+#define FILE_SHARE_READ 0x00000001U
+#define FILE_SHARE_WRITE 0x00000002U
+#define FILE_FLAG_DELETE_ON_CLOSE 0x04000000U
+
+#define CREATE_NEW 1U
+#define CREATE_ALWAYS 2U
+#define OPEN_EXISTING 3U
+#define OPEN_ALWAYS 4U
+#define TRUNCATE_EXISTING 5U
+
+#define FILE_BEGIN 0U
+#define FILE_CURRENT 1U
+#define FILE_END 2U
+
+#define ERROR_FILE_EXISTS_ALREADY 183U
+#define ERROR_BAD_PATHNAME 161U
+#define ERROR_NEGATIVE_SEEK 131U
+
+/* A slot of the drive's ring for a request; NULL when its server has ended. */
+static FsSlot *begin(uint32_t letter, uint32_t op)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin(letter, &result);
+
+    if (slot == NULL) {
+        return NULL;
+    }
+    slot->op = op;
+
+    return slot;
+}
+
+/* The server's error for a request asked, or ERROR_NOT_READY when it ended first. */
+static DWORD ask(FsSlot *slot)
+{
+    return volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+}
+
+FileObject *kernel32_file_of(DWORD handle)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
+
+    return entry != NULL && entry->type == Win32HandleFile ? entry->object : NULL;
+}
+
+/*
+ * Q55FILE open: a name with a wildcard is not found, one with another
+ * character no name holds is a bad path name (PROVISIONAL past '<', '*' and
+ * '?').
+ */
+static DWORD name_error(const char *name)
+{
+    for (; *name != '\0'; name++) {
+        if (*name == '*' || *name == '?') {
+            return ERROR_FILE_NOT_FOUND;
+        }
+        if (*name == '<' || *name == '>' || *name == '|' || *name == '"') {
+            return ERROR_BAD_PATHNAME;
+        }
+    }
+
+    return ERROR_SUCCESS;
+}
+
+static uint32_t access_bits(DWORD access)
+{
+    return ((access & GENERIC_READ) != 0 ? FS_ACCESS_READ : 0U) |
+           ((access & GENERIC_WRITE) != 0 ? FS_ACCESS_WRITE : 0U);
+}
+
+static uint32_t share_bits(DWORD share)
+{
+    return ((share & FILE_SHARE_READ) != 0 ? FS_SHARE_READ : 0U) |
+           ((share & FILE_SHARE_WRITE) != 0 ? FS_SHARE_WRITE : 0U);
+}
+
+/*
+ * Q55FILE disp: an open that made the file, or found it where it may make
+ * one, sets the last error: 183 for a file that was there, 0 for one made;
+ * CREATE_NEW, OPEN_EXISTING and TRUNCATE_EXISTING leave it as it was.
+ */
+static void opened_error(DWORD disposition, bool existed)
+{
+    if (disposition == CREATE_ALWAYS || disposition == OPEN_ALWAYS) {
+        thread_set_last_error(existed ? ERROR_FILE_EXISTS_ALREADY : ERROR_SUCCESS);
+    }
+}
+
+static bool refused(DWORD error, DWORD *handle_out)
+{
+    thread_set_last_error(error);
+    *handle_out = INVALID_HANDLE_VALUE;
+
+    return true;
+}
+
+/*
+ * Windows 95's checks before the disk, in the order they show: a
+ * disposition it has not (Q55FILE bad0, bad6), a template (Q70FIO, which no
+ * FAT file takes), then the name (Q55FILE empty, path259/260/280, star, lt).
+ * The disk decides the rest.
+ */
+bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+                          void *lpSecurityAttributes, DWORD dwCreationDisposition,
+                          DWORD dwFlagsAndAttributes, DWORD hTemplateFile, DWORD *handle_out)
+{
+    char name[FILE_PATH_MAX];
+    char full[FILE_PATH_MAX];
+    int32_t part;
+    user_access_result_t copied = process_user_string(name, sizeof(name), lpFileName);
+    file_path_error_t resolved = FilePathTooLong;
+    uint32_t letter = (uint8_t) K32_CURRENT_DIRECTORY[0];
+
+    if (copied == UserAccessFault || lpFileName == NULL) {
+        return false;
+    }
+    if (copied == UserAccessOk) {
+        resolved = file_path_full(K32_CURRENT_DIRECTORY, name, full, &part);
+        if (resolved == FilePathOk) {
+            letter = (uint8_t) full[0];
+        } else if (name[0] != '\0' && name[1] == ':') {
+            letter = (uint8_t) name[0];
+        }
+    } else if (process_copy_in(&name[0], lpFileName, 2) && name[1] == ':') {
+        letter = (uint8_t) name[0];
+    }
+    if (!volume_exists(letter)) {
+        return false;
+    }
+
+    if (dwCreationDisposition < CREATE_NEW || dwCreationDisposition > TRUNCATE_EXISTING) {
+        return refused(ERROR_INVALID_PARAMETER, handle_out);
+    }
+    if (hTemplateFile != 0) {
+        return refused(ERROR_NOT_SUPPORTED, handle_out);
+    }
+    if (copied == UserAccessOk && name[0] == '\0') {
+        return refused(ERROR_BAD_PATHNAME, handle_out);
+    }
+    if (copied == UserAccessTooLong || resolved == FilePathTooLong) {
+        return refused(ERROR_FILENAME_EXCED_RANGE, handle_out);
+    }
+
+    DWORD error = name_error(name);
+
+    if (error != ERROR_SUCCESS) {
+        return refused(error, handle_out);
+    }
+
+    FsSlot *slot = begin(letter, FS_OP_OPEN);
+
+    if (slot == NULL) {
+        return refused(ERROR_NOT_READY, handle_out);
+    }
+
+    uint32_t access = access_bits(dwDesiredAccess);
+
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+    slot->arguments[0] = access;
+    slot->arguments[1] = share_bits(dwShareMode);
+    slot->arguments[2] = dwCreationDisposition;
+    slot->arguments[3] = dwFlagsAndAttributes & 0xFFFFU;
+    slot->arguments[4] =
+        (dwFlagsAndAttributes & FILE_FLAG_DELETE_ON_CLOSE) != 0 ? FS_OPEN_DELETE_ON_CLOSE : 0U;
+
+    error = ask(slot);
+
+    uint32_t open = slot->results[0];
+    bool existed = slot->results[1] != 0;
+
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        return refused(error, handle_out);
+    }
+
+    FileObject *file = file_object_create(letter, open, (access & FS_ACCESS_READ) != 0,
+                                          (access & FS_ACCESS_WRITE) != 0);
+
+    if (file == NULL) {
+        volume_tell(letter, FS_OP_CLOSE, open);
+        return refused(ERROR_TOO_MANY_OPEN_FILES, handle_out);
+    }
+
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleFile, file);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        file_object_release(file);
+        return refused(ERROR_TOO_MANY_OPEN_FILES, handle_out);
+    }
+    handle_table_set_inheritable(process_handles(), handle,
+                                 k32_inherit_requested(lpSecurityAttributes));
+    opened_error(dwCreationDisposition, existed);
+    *handle_out = handle;
+
+    return true;
+}
+
+/* Up to FS_DATA_SIZE bytes a request, until the file ends. */
+bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read_out)
+{
+    DWORD done = 0;
+
+    if (!file->readable) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+        return false;
+    }
+    while (done < count) {
+        uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
+        FsSlot *slot = begin(file->drive, FS_OP_READ);
+
+        if (slot == NULL) {
+            thread_set_last_error(ERROR_NOT_READY);
+            return false;
+        }
+        slot->arguments[0] = file->open;
+        slot->arguments[1] = file->position;
+        slot->arguments[2] = asked;
+
+        DWORD error = ask(slot);
+        uint32_t got = slot->data_length;
+        bool copied = error != ERROR_SUCCESS || got > asked ||
+                      process_copy_out((uint8_t *) buffer + done, slot->data, got);
+
+        volume_end(slot);
+        if (error != ERROR_SUCCESS || got > asked) {
+            thread_set_last_error(error != ERROR_SUCCESS ? error : ERROR_GEN_FAILURE);
+            return false;
+        }
+        if (!copied) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return false;
+        }
+        file->position += got;
+        done += got;
+        if (got < asked) {
+            break;
+        }
+    }
+    *read_out = done;
+
+    return true;
+}
+
+/* Up to FS_DATA_SIZE bytes a request; writing nothing changes nothing (Q70FIO). */
+bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWORD *written_out)
+{
+    DWORD done = 0;
+
+    if (!file->writable) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+        return false;
+    }
+    while (done < count) {
+        uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
+        FsSlot *slot = begin(file->drive, FS_OP_WRITE);
+
+        if (slot == NULL) {
+            thread_set_last_error(ERROR_NOT_READY);
+            return false;
+        }
+        if (!process_copy_in(slot->data, (const uint8_t *) buffer + done, asked)) {
+            volume_end(slot);
+            thread_set_last_error(ERROR_NOACCESS);
+            return false;
+        }
+        slot->arguments[0] = file->open;
+        slot->arguments[1] = file->position;
+        slot->data_length = asked;
+
+        DWORD error = ask(slot);
+        uint32_t put = slot->results[0];
+
+        volume_end(slot);
+        if (put > asked) {
+            thread_set_last_error(ERROR_GEN_FAILURE);
+            return false;
+        }
+        file->position += put;
+        done += put;
+        if (error != ERROR_SUCCESS) {
+            thread_set_last_error(error);
+            if (done == 0) {
+                return false;
+            }
+            break;
+        }
+    }
+    *written_out = done;
+
+    return true;
+}
+
+/* The file's size from its server; false with the last error set. */
+static bool size_of(FileObject *file, uint32_t *size_out)
+{
+    FsSlot *slot = begin(file->drive, FS_OP_SIZE);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return false;
+    }
+    slot->arguments[0] = file->open;
+
+    DWORD error = ask(slot);
+
+    *size_out = slot->results[0];
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return false;
+    }
+
+    return true;
+}
+
+/* A failed seek with a high word sets it to -1 (Q55FILE seekhi hi1, minus1). */
+static DWORD seek_failed(DWORD error, LONG *distance_high)
+{
+    LONG high = -1;
+
+    thread_set_last_error(error);
+    if (distance_high != NULL) {
+        process_copy_out(distance_high, &high, sizeof(high));
+    }
+
+    return INVALID_SET_FILE_POINTER;
+}
+
+/*
+ * Q55FILE seek and seekhi: a method Win32 has not is 87; a move from the
+ * start to before it is 87, and from anywhere else 131 (PROVISIONAL from
+ * the end); a position past 4 GiB, which FAT cannot hold, is 87. A failure
+ * keeps the position. An answer leaves the last error as it was.
+ */
+DWORD kernel32_file_seek(FileObject *file, LONG distance, LONG *distance_high, DWORD method)
+{
+    int64_t move = distance;
+    int64_t base;
+    uint32_t size;
+
+    if (distance_high != NULL) {
+        LONG high;
+
+        if (!process_copy_in(&high, distance_high, sizeof(high))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return INVALID_SET_FILE_POINTER;
+        }
+        move = (int64_t) (((uint64_t) (uint32_t) high << 32) | (uint32_t) distance);
+    }
+    switch (method) {
+    case FILE_BEGIN:
+        base = 0;
+        break;
+    case FILE_CURRENT:
+        base = file->position;
+        break;
+    case FILE_END:
+        if (!size_of(file, &size)) {
+            return seek_failed(thread_last_error(), distance_high);
+        }
+        base = size;
+        break;
+    default:
+        return seek_failed(ERROR_INVALID_PARAMETER, distance_high);
+    }
+
+    int64_t position = base + move;
+
+    if (position < 0) {
+        return seek_failed(method == FILE_BEGIN ? ERROR_INVALID_PARAMETER : ERROR_NEGATIVE_SEEK,
+                           distance_high);
+    }
+    if (position > (int64_t) UINT32_MAX) {
+        return seek_failed(ERROR_INVALID_PARAMETER, distance_high);
+    }
+    file->position = (uint32_t) position;
+    if (distance_high != NULL) {
+        LONG high = 0;
+
+        if (!process_copy_out(distance_high, &high, sizeof(high))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return INVALID_SET_FILE_POINTER;
+        }
+    }
+
+    return file->position;
+}
+
+DWORD kernel32_file_size(FileObject *file, DWORD *size_high)
+{
+    uint32_t size;
+
+    if (!size_of(file, &size)) {
+        return INVALID_FILE_SIZE;
+    }
+    if (size_high != NULL) {
+        DWORD high = 0;
+
+        if (!process_copy_out(size_high, &high, sizeof(high))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return INVALID_FILE_SIZE;
+        }
+    }
+
+    return size;
+}
+
+/* The file ends where the position is: cut there, or grown to it. */
+BOOL kernel32_file_set_end(FileObject *file)
+{
+    if (!file->writable) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+
+    FsSlot *slot = begin(file->drive, FS_OP_SET_END);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return FALSE;
+    }
+    slot->arguments[0] = file->open;
+    slot->arguments[1] = file->position;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* Q55FILE: a file open for reading only has nothing to flush, and says so with 5. */
+BOOL kernel32_file_flush(FileObject *file)
+{
+    if (!file->writable) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+
+    FsSlot *slot = begin(file->drive, FS_OP_FLUSH);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return FALSE;
+    }
+    slot->arguments[0] = file->open;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}

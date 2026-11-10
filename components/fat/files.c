@@ -1,0 +1,462 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * One FatFs FIL for each open file, however many opens name it, so every
+ * open sees the size and the bytes the last write left; a file is told from
+ * another by where its directory entry is. Each open keeps the access and
+ * sharing it asked for, which decide whether the next open of the same file
+ * may be had (Q55FILE share). Reads and writes come with their own offset:
+ * the position is the kernel's, shared by every handle to one open.
+ */
+
+#include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "ff.h"
+
+#include "fat.h"
+#include "files.h"
+#include "names.h"
+#include "win32_errors.h"
+
+/* CreateFileA's dispositions. */
+#define CREATE_NEW 1U
+#define CREATE_ALWAYS 2U
+#define OPEN_EXISTING 3U
+#define OPEN_ALWAYS 4U
+#define TRUNCATE_EXISTING 5U
+
+/* The attributes a program may give a file it makes; FatFs adds the archive bit itself. */
+#define CREATED_ATTRIBUTES (AM_RDO | AM_HID | AM_SYS)
+
+typedef struct
+{
+    bool in_use;
+    FIL file;
+    /* Where its directory entry is: what tells it from every other file. */
+    LBA_t entry_sector;
+    uint32_t entry_offset;
+    uint32_t opens;
+    /* An open asked for it to go with its last open (FILE_FLAG_DELETE_ON_CLOSE). */
+    bool delete_on_close;
+    char path[NAMES_UTF8_SIZE];
+} FatFile;
+
+typedef struct
+{
+    bool in_use;
+    uint32_t generation;
+    FatFile *file;
+    uint32_t access;
+    uint32_t share;
+} FatOpen;
+
+static FatFile files[FILES_MAX];
+static FatOpen opens[FILES_OPENS_MAX];
+
+/* The generations an open's name holds, above its slot's 8 bits. */
+#define OPEN_GENERATIONS 0x00FFFFFFU
+
+/* An open's name: its slot's index below its generation, so a closed one names nothing again. */
+static uint32_t open_id(const FatOpen *open)
+{
+    return (open->generation << 8) | (uint32_t) (open - opens);
+}
+
+static FatOpen *open_named(uint32_t id)
+{
+    uint32_t index = id & 0xFFU;
+
+    if (index >= FILES_OPENS_MAX || !opens[index].in_use || opens[index].generation != id >> 8) {
+        return NULL;
+    }
+
+    return &opens[index];
+}
+
+static FatOpen *open_of(FsSlot *slot)
+{
+    FatOpen *open = open_named(slot->arguments[0]);
+
+    if (open == NULL) {
+        slot->error = ERROR_INVALID_HANDLE;
+    }
+
+    return open;
+}
+
+/* Windows 95 counts an open asking for no access as a reader (Q55FILE share, noaccess). */
+static uint32_t counted_access(uint32_t access)
+{
+    return access == 0 ? FS_ACCESS_READ : access;
+}
+
+/* Whether an open of this access and sharing may stand beside another open of the same file. */
+static bool may_share(uint32_t access, uint32_t share, const FatOpen *other)
+{
+    uint32_t mine = counted_access(access);
+    uint32_t theirs = counted_access(other->access);
+
+    return ((mine & FS_ACCESS_READ) == 0 || (other->share & FS_SHARE_READ) != 0) &&
+           ((mine & FS_ACCESS_WRITE) == 0 || (other->share & FS_SHARE_WRITE) != 0) &&
+           ((theirs & FS_ACCESS_READ) == 0 || (share & FS_SHARE_READ) != 0) &&
+           ((theirs & FS_ACCESS_WRITE) == 0 || (share & FS_SHARE_WRITE) != 0);
+}
+
+static bool shared_with_all(const FatFile *file, uint32_t access, uint32_t share)
+{
+    for (uint32_t i = 0; i < FILES_OPENS_MAX; i++) {
+        if (opens[i].in_use && opens[i].file == file && !may_share(access, share, &opens[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static FatFile *free_file(void)
+{
+    for (uint32_t i = 0; i < FILES_MAX; i++) {
+        if (!files[i].in_use) {
+            return &files[i];
+        }
+    }
+
+    return NULL;
+}
+
+static FatOpen *free_open(void)
+{
+    for (uint32_t i = 0; i < FILES_OPENS_MAX; i++) {
+        if (!opens[i].in_use) {
+            return &opens[i];
+        }
+    }
+
+    return NULL;
+}
+
+static void place_of(FatFile *file)
+{
+    file->entry_sector = file->file.dir_sect;
+    file->entry_offset = (uint32_t) (file->file.dir_ptr - file->file.obj.fs->win);
+}
+
+/* The file already open where the entry just found lies, or NULL. */
+static FatFile *open_file_at(LBA_t sector, uint32_t offset)
+{
+    for (uint32_t i = 0; i < FILES_MAX; i++) {
+        if (files[i].in_use && files[i].entry_sector == sector && files[i].entry_offset == offset) {
+            return &files[i];
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * The file a name that exists names: one already open, or a slot opened for
+ * it now. A read-only file is opened for reading only, as no open may write
+ * it; any other, for both, whatever this open asked, as later opens may.
+ */
+static FatFile *file_named(const char *path, BYTE attributes, uint32_t *error_out)
+{
+    FatFile *file = free_file();
+
+    if (file == NULL) {
+        *error_out = ERROR_TOO_MANY_OPEN_FILES;
+        return NULL;
+    }
+
+    BYTE mode = FA_OPEN_EXISTING | FA_READ | ((attributes & AM_RDO) != 0 ? 0 : FA_WRITE);
+    FRESULT result = f_open(&file->file, path, mode);
+
+    if (result != FR_OK) {
+        *error_out = fat_name_error(result);
+        return NULL;
+    }
+
+    FatFile *open =
+        open_file_at(file->file.dir_sect, (uint32_t) (file->file.dir_ptr - file->file.obj.fs->win));
+
+    if (open != NULL) {
+        /* Nothing was written through it, so closing writes nothing either. */
+        f_close(&file->file);
+        return open;
+    }
+    place_of(file);
+    file->in_use = true;
+    file->opens = 0;
+    file->delete_on_close = false;
+    memcpy(file->path, path, strlen(path) + 1);
+
+    return file;
+}
+
+/* A file made for an open, with the attributes asked for and the archive bit. */
+static FatFile *file_made(const char *path, uint32_t attributes, uint32_t *error_out)
+{
+    FatFile *file = free_file();
+
+    if (file == NULL) {
+        *error_out = ERROR_TOO_MANY_OPEN_FILES;
+        return NULL;
+    }
+
+    FRESULT result = f_open(&file->file, path, FA_CREATE_NEW | FA_READ | FA_WRITE);
+
+    if (result != FR_OK) {
+        *error_out = result == FR_DENIED ? ERROR_ACCESS_DENIED : fat_name_error(result);
+        return NULL;
+    }
+    if ((attributes & CREATED_ATTRIBUTES) != 0) {
+        f_chmod(path, (BYTE) ((attributes & CREATED_ATTRIBUTES) | AM_ARC),
+                CREATED_ATTRIBUTES | AM_ARC);
+    }
+    place_of(file);
+    file->in_use = true;
+    file->opens = 0;
+    file->delete_on_close = false;
+    memcpy(file->path, path, strlen(path) + 1);
+
+    return file;
+}
+
+/* A file no open names any more is closed, and deleted if an open asked for that. */
+static void settle(FatFile *file)
+{
+    if (file->opens != 0) {
+        return;
+    }
+    f_close(&file->file);
+    if (file->delete_on_close) {
+        f_unlink(file->path);
+    }
+    file->in_use = false;
+}
+
+/*
+ * Q55FILE disp and open: what each disposition does with a file that is
+ * there and one that is not, a directory refused, a read-only file never
+ * opened for writing nor made anew, and a truncation only through an open
+ * that writes; then the sharing, before anything is changed.
+ */
+void files_open(FsSlot *slot, const char *path)
+{
+    uint32_t access = slot->arguments[0] & (FS_ACCESS_READ | FS_ACCESS_WRITE);
+    uint32_t share = slot->arguments[1] & (FS_SHARE_READ | FS_SHARE_WRITE);
+    uint32_t disposition = slot->arguments[2];
+    FILINFO info;
+    FRESULT found = f_stat(path, &info);
+    bool exists = found == FR_OK;
+    uint32_t error = 0;
+
+    if (!exists && found != FR_NO_FILE) {
+        slot->error = fat_name_error(found);
+        return;
+    }
+    if (exists && (info.fattrib & AM_DIR) != 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+    if (disposition < CREATE_NEW || disposition > TRUNCATE_EXISTING) {
+        slot->error = ERROR_INVALID_PARAMETER;
+        return;
+    }
+    if (exists && disposition == CREATE_NEW) {
+        slot->error = ERROR_FILE_EXISTS;
+        return;
+    }
+    if (!exists && (disposition == OPEN_EXISTING || disposition == TRUNCATE_EXISTING)) {
+        slot->error = ERROR_FILE_NOT_FOUND;
+        return;
+    }
+
+    bool truncating = exists && (disposition == CREATE_ALWAYS || disposition == TRUNCATE_EXISTING);
+
+    if (exists && (info.fattrib & AM_RDO) != 0 &&
+        ((access & FS_ACCESS_WRITE) != 0 || disposition == CREATE_ALWAYS)) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+    if (disposition == TRUNCATE_EXISTING && (access & FS_ACCESS_WRITE) == 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    FatOpen *open = free_open();
+
+    if (open == NULL) {
+        slot->error = ERROR_TOO_MANY_OPEN_FILES;
+        return;
+    }
+
+    FatFile *file = exists ? file_named(path, info.fattrib, &error)
+                           : file_made(path, slot->arguments[3], &error);
+
+    if (file == NULL) {
+        slot->error = error;
+        return;
+    }
+    if (!shared_with_all(file, access, share)) {
+        settle(file);
+        slot->error = ERROR_SHARING_VIOLATION;
+        return;
+    }
+    if (truncating) {
+        f_lseek(&file->file, 0);
+        f_truncate(&file->file);
+        f_sync(&file->file);
+    }
+
+    open->in_use = true;
+    open->generation = (open->generation + 1) & OPEN_GENERATIONS;
+    open->file = file;
+    open->access = access;
+    open->share = share;
+    file->opens++;
+    if ((slot->arguments[4] & FS_OPEN_DELETE_ON_CLOSE) != 0) {
+        file->delete_on_close = true;
+    }
+
+    slot->results[0] = open_id(open);
+    slot->results[1] = exists ? 1U : 0U;
+    slot->results[2] = (uint32_t) f_size(&file->file);
+}
+
+/*
+ * Q70FIO: a delete on close asked by an open is lost when the open closes
+ * while another is still open (PROVISIONAL past that case).
+ */
+void files_close(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+
+    if (open == NULL) {
+        return;
+    }
+
+    FatFile *file = open->file;
+
+    open->in_use = false;
+    file->opens--;
+    if (file->opens != 0) {
+        file->delete_on_close = false;
+    }
+    settle(file);
+}
+
+void files_read(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+    uint32_t offset = slot->arguments[1];
+    uint32_t count = slot->arguments[2] < FS_DATA_SIZE ? slot->arguments[2] : FS_DATA_SIZE;
+    UINT got = 0;
+
+    if (open == NULL) {
+        return;
+    }
+    if ((open->access & FS_ACCESS_READ) == 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    FIL *file = &open->file->file;
+
+    /* A seek past the end of a file open for writing would make it longer. */
+    if (offset < f_size(file) &&
+        (f_lseek(file, offset) != FR_OK || f_read(file, slot->data, count, &got) != FR_OK)) {
+        slot->error = ERROR_GEN_FAILURE;
+        return;
+    }
+    slot->data_length = got;
+}
+
+/* Past the end, the file grows to the offset first (PROVISIONAL: what the gap holds). */
+void files_write(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+    uint32_t offset = slot->arguments[1];
+    uint32_t count = slot->data_length < FS_DATA_SIZE ? slot->data_length : FS_DATA_SIZE;
+    UINT put = 0;
+
+    if (open == NULL) {
+        return;
+    }
+    if ((open->access & FS_ACCESS_WRITE) == 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    FIL *file = &open->file->file;
+
+    if (f_lseek(file, offset) != FR_OK || f_tell(file) != offset ||
+        f_write(file, slot->data, count, &put) != FR_OK) {
+        slot->error = ERROR_DISK_FULL;
+        return;
+    }
+    slot->results[0] = put;
+    if (put < count) {
+        slot->error = ERROR_DISK_FULL;
+    }
+}
+
+void files_size(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+
+    if (open != NULL) {
+        slot->results[0] = (uint32_t) f_size(&open->file->file);
+    }
+}
+
+void files_set_end(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+    uint32_t end = slot->arguments[1];
+
+    if (open == NULL) {
+        return;
+    }
+    if ((open->access & FS_ACCESS_WRITE) == 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    FIL *file = &open->file->file;
+    FRESULT result = f_lseek(file, end);
+
+    if (result == FR_OK && f_tell(file) != end) {
+        result = FR_DENIED;
+    }
+    if (result == FR_OK && end < f_size(file)) {
+        result = f_truncate(file);
+    }
+    if (result == FR_OK) {
+        result = f_sync(file);
+    }
+    if (result != FR_OK) {
+        slot->error = ERROR_DISK_FULL;
+    }
+}
+
+void files_flush(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+
+    if (open == NULL) {
+        return;
+    }
+    if ((open->access & FS_ACCESS_WRITE) == 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+    if (f_sync(&open->file->file) != FR_OK) {
+        slot->error = ERROR_GEN_FAILURE;
+    }
+}

@@ -22,16 +22,12 @@
 #include "ff.h"
 
 #include "fat.h"
+#include "files.h"
 #include "forever95/block.h"
 #include "forever95/fs_server.h"
 #include "microkit.h"
 #include "names.h"
-
-#define ERROR_INVALID_FUNCTION 1U
-#define ERROR_FILE_NOT_FOUND 2U
-#define ERROR_PATH_NOT_FOUND 3U
-#define ERROR_GEN_FAILURE 31U
-#define ERROR_INVALID_NAME 123U
+#include "win32_errors.h"
 
 /* Where the start list maps the region C: is offered with, and its size. */
 uintptr_t requests_at;
@@ -95,8 +91,8 @@ void init(void)
     say("C: mounted, ", volume.csize, " sectors a cluster\n");
 }
 
-/* The error a request for a name meets when FatFs fails it (PROVISIONAL past 2 and 3). */
-static uint32_t name_error(FRESULT result)
+/* PROVISIONAL past 2 and 3. */
+uint32_t fat_name_error(FRESULT result)
 {
     switch (result) {
     case FR_NO_FILE:
@@ -140,7 +136,7 @@ static void answer_attributes(FsSlot *slot)
     FRESULT result = f_stat(path, &info);
 
     if (result != FR_OK) {
-        slot->error = name_error(result);
+        slot->error = fat_name_error(result);
         return;
     }
     slot->results[0] = info.fattrib;
@@ -167,7 +163,9 @@ static void answer(FsSlot *slot)
 {
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
     slot->error = 0;
-    slot->data_length = 0;
+    if (slot->op != FS_OP_WRITE) {
+        slot->data_length = 0;
+    }
 
     switch (slot->op) {
     case FS_OP_ATTRIBUTES:
@@ -175,6 +173,34 @@ static void answer(FsSlot *slot)
         break;
     case FS_OP_FREE_SPACE:
         answer_free_space(slot);
+        break;
+    case FS_OP_OPEN:
+        if (!take_name(slot) || path[0] == '\0') {
+            slot->error = ERROR_INVALID_NAME;
+        } else if (path[strlen(path) - 1] == '\\') {
+            /* Q55FILE dir_slash: a name ending in '\\' names no file. */
+            slot->error = ERROR_PATH_NOT_FOUND;
+        } else {
+            files_open(slot, path);
+        }
+        break;
+    case FS_OP_CLOSE:
+        files_close(slot);
+        break;
+    case FS_OP_READ:
+        files_read(slot);
+        break;
+    case FS_OP_WRITE:
+        files_write(slot);
+        break;
+    case FS_OP_SIZE:
+        files_size(slot);
+        break;
+    case FS_OP_SET_END:
+        files_set_end(slot);
+        break;
+    case FS_OP_FLUSH:
+        files_flush(slot);
         break;
     default:
         slot->error = ERROR_INVALID_FUNCTION;

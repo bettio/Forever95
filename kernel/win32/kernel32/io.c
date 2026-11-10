@@ -12,6 +12,8 @@
 
 #include "kernel32.h"
 
+#include "file.h"
+
 #include "char_device.h"
 #include "console.h"
 #include "handle_table.h"
@@ -74,6 +76,7 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
 
     const Win32HandleEntry *entry = handle_table_find(process_handles(), hObject);
     bool mapping = entry != NULL && entry->type == Win32HandleMapping;
+    bool file = entry != NULL && entry->type == Win32HandleFile;
 
     if (!handle_table_close(process_handles(), hObject)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -81,7 +84,8 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
         return FALSE;
     }
 
-    if (mapping) {
+    /* Closing a file sets it to 0 too (Q55FILE 271). */
+    if (mapping || file) {
         thread_set_last_error(ERROR_SUCCESS);
     }
 
@@ -111,6 +115,9 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
     case Win32HandleConsoleOutput:
         return FILE_TYPE_CHAR;
 
+    case Win32HandleFile:
+        return FILE_TYPE_DISK;
+
     default:
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
@@ -127,8 +134,11 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
  */
 DWORD WINAPI k32_GetFileSize(DWORD hFile, DWORD *lpFileSizeHigh)
 {
-    (void) hFile;
-    (void) lpFileSizeHigh;
+    FileObject *file = kernel32_file_of(hFile);
+
+    if (file != NULL) {
+        return kernel32_file_size(file, lpFileSizeHigh);
+    }
 
     thread_set_last_error(ERROR_INVALID_HANDLE);
 
@@ -180,8 +190,10 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
     }
 
     uint32_t written;
+    FileObject *file = kernel32_file_of(hFile);
 
-    if (!write_device(hFile, lpBuffer, nNumberOfBytesToWrite, &written)) {
+    if (file != NULL ? !kernel32_file_write(file, lpBuffer, nNumberOfBytesToWrite, &written)
+                     : !write_device(hFile, lpBuffer, nNumberOfBytesToWrite, &written)) {
         return FALSE;
     }
 
@@ -298,7 +310,10 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
         return FALSE;
     }
 
-    if (!read_device(hFile, lpBuffer, nNumberOfBytesToRead, &read)) {
+    FileObject *file = kernel32_file_of(hFile);
+
+    if (file != NULL ? !kernel32_file_read(file, lpBuffer, nNumberOfBytesToRead, &read)
+                     : !read_device(hFile, lpBuffer, nNumberOfBytesToRead, &read)) {
         return FALSE;
     }
 
@@ -381,6 +396,12 @@ static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
 
 BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
 {
+    FileObject *file = kernel32_file_of(hFile);
+
+    if (file != NULL) {
+        return kernel32_file_flush(file);
+    }
+
     const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
@@ -408,9 +429,11 @@ BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
 DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDistanceToMoveHigh,
                                 DWORD dwMoveMethod)
 {
-    (void) lDistanceToMove;
-    (void) lpDistanceToMoveHigh;
-    (void) dwMoveMethod;
+    FileObject *file = kernel32_file_of(hFile);
+
+    if (file != NULL) {
+        return kernel32_file_seek(file, lDistanceToMove, lpDistanceToMoveHigh, dwMoveMethod);
+    }
 
     const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
@@ -516,14 +539,14 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
                              DWORD dwFlagsAndAttributes, DWORD hTemplateFile)
 {
     bool input = false;
-
-    (void) dwDesiredAccess;
-    (void) dwShareMode;
-    (void) dwFlagsAndAttributes;
-    (void) hTemplateFile;
+    DWORD handle;
 
     if (path_readable(lpFileName) && console_name(lpFileName, &input)) {
         return open_console(input, lpSecurityAttributes);
+    }
+    if (kernel32_file_create(lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,
+                             dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile, &handle)) {
+        return handle;
     }
     if (!path_readable(lpFileName)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
@@ -589,24 +612,36 @@ DWORD WINAPI k32__lcreat(const char *lpPathName, LONG iAttribute)
 DWORD WINAPI k32__lread(DWORD hFile, void *lpBuffer, DWORD uBytes)
 {
     uint32_t read;
+    FileObject *file = kernel32_file_of(hFile);
 
     if (lpBuffer == NULL && uBytes != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
 
         return HFILE_ERROR;
     }
+    if (file != NULL) {
+        return kernel32_file_read(file, lpBuffer, uBytes, &read) ? read : HFILE_ERROR;
+    }
 
     return read_device(hFile, lpBuffer, uBytes, &read) ? read : HFILE_ERROR;
 }
 
+/* Q70FIO: writing nothing to a file cuts it or grows it to the position, as DOS's write did. */
 DWORD WINAPI k32__lwrite(DWORD hFile, const char *lpBuffer, DWORD uBytes)
 {
     uint32_t written;
+    FileObject *file = kernel32_file_of(hFile);
 
     if (lpBuffer == NULL && uBytes != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
 
         return HFILE_ERROR;
+    }
+    if (file != NULL && uBytes == 0) {
+        return kernel32_file_set_end(file) ? 0 : HFILE_ERROR;
+    }
+    if (file != NULL) {
+        return kernel32_file_write(file, lpBuffer, uBytes, &written) ? written : HFILE_ERROR;
     }
 
     return write_device(hFile, lpBuffer, uBytes, &written) ? written : HFILE_ERROR;
@@ -639,7 +674,9 @@ static BOOL not_for_devices(DWORD hFile)
 
 BOOL WINAPI k32_SetEndOfFile(DWORD hFile)
 {
-    return not_for_devices(hFile);
+    FileObject *file = kernel32_file_of(hFile);
+
+    return file != NULL ? kernel32_file_set_end(file) : not_for_devices(hFile);
 }
 
 BOOL WINAPI k32_LockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,

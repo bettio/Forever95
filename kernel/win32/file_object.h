@@ -1,0 +1,66 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _FILE_OBJECT_H_
+#define _FILE_OBJECT_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * An open file (ADR-179): one CreateFileA's open on a drive a server offers,
+ * named by every handle that duplication and inheritance made from its
+ * first, which all share its position. Its last handle closed tells the
+ * server so (volume_tell), wherever that happens.
+ */
+
+/* The files open at once, machine-wide: as many as the FAT server keeps opens. */
+#define FILE_OBJECTS_MAX 128U
+
+typedef struct
+{
+    bool in_use;
+    uint32_t references;
+    /* The drive's letter, and the server's name for this open. */
+    uint32_t drive;
+    uint32_t open;
+    /* Where the next read or write starts. */
+    uint32_t position;
+    bool readable;
+    bool writable;
+} FileObject;
+
+/**
+ * @brief An open the server granted, with one reference: its first handle's
+ *
+ * @return NULL when FILE_OBJECTS_MAX are open
+ */
+FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, bool writable);
+
+/**
+ * @brief One more handle names the file
+ */
+void file_object_hold(FileObject *file);
+
+/**
+ * @brief A handle naming the file is gone; the last tells the server to close it
+ */
+void file_object_release(FileObject *file);
+
+/**
+ * @brief How many files are open
+ */
+uint32_t file_objects_live(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _FILE_OBJECT_H_ */

@@ -13,8 +13,10 @@
 
 #include "volume.h"
 
+#include "calendar.h"
 #include "libk.h"
 #include "physmap.h"
+#include "rtc.h"
 #include "scheduler.h"
 #include "thread.h"
 #include "wait_queue.h"
@@ -40,7 +42,21 @@ typedef struct
     WaitQueue free_slots;
 } Volume;
 
+/* A request told while its volume had no free slot. */
+typedef struct
+{
+    uint32_t drive;
+    uint32_t op;
+    uint32_t argument;
+} VolumeTold;
+
+/* DOS's first day, 1980-01-01, as FAT stamps it. */
+#define DOS_FIRST_DATE 0x0021U
+
 static Volume volumes[VOLUME_DRIVES];
+/* Every volume's told requests, in the order they were told. */
+static VolumeTold told[VOLUME_TOLD_MAX];
+static uint32_t told_count;
 
 static Volume *volume_of_letter(uint32_t letter)
 {
@@ -115,11 +131,84 @@ static void wake_one(WaitQueue *queue)
     }
 }
 
+/*
+ * The moment a request is asked, as FAT stamps it (fs_protocol.h): the CMOS
+ * clock, which keeps local time (kernel32_local_time), or DOS's first day for
+ * a clock that cannot be read or is past FAT's years (PROVISIONAL). Every
+ * request carries one, a told one too: closing a written file stamps it.
+ */
+static void stamp_slot(FsSlot *slot)
+{
+    RtcTime time;
+    CalendarDosStamp stamp = {DOS_FIRST_DATE, 0, 0};
+
+    if (rtc_read(&time)) {
+        CalendarTime moment = {time.year, time.month,  0,           time.day,
+                               time.hour, time.minute, time.second, 0};
+
+        if (!calendar_to_dos(&moment, &stamp)) {
+            stamp.date = DOS_FIRST_DATE;
+            stamp.time = 0;
+            stamp.hundredths = 0;
+        }
+    }
+    slot->dos_date = stamp.date;
+    slot->dos_time = stamp.time;
+    slot->hundredths = stamp.hundredths;
+}
+
+/* A told request into a slot: nobody waits for it, so its answer gives the slot back. */
+static void ask_told(Volume *volume, uint32_t index, uint32_t op, uint32_t argument)
+{
+    FsSlot *slot = &volume->view->slot[index];
+
+    volume->busy[index] = true;
+    volume->abandoned[index] = true;
+    memset(slot, 0, offsetof(FsSlot, data));
+    slot->op = op;
+    slot->arguments[0] = argument;
+    stamp_slot(slot);
+    slot->sequence = ++volume->sequence;
+    slot->state = FS_SLOT_ASKED;
+    component_notify_from_kernel(volume->server, volume->server_generation, volume->channel);
+}
+
+/* The first request told for the drive and still waiting, taken off the list; false for none. */
+static bool take_told(uint32_t drive, VolumeTold *out)
+{
+    for (uint32_t i = 0; i < told_count; i++) {
+        if (told[i].drive != drive) {
+            continue;
+        }
+        *out = told[i];
+        memmove(&told[i], &told[i + 1], (told_count - i - 1) * sizeof(told[0]));
+        told_count--;
+        return true;
+    }
+
+    return false;
+}
+
+static void drop_told(uint32_t drive)
+{
+    VolumeTold dropped;
+
+    while (take_told(drive, &dropped)) {
+    }
+}
+
+/* A slot given back goes first to a request told while none was free. */
 static void release_slot(Volume *volume, uint32_t index)
 {
+    VolumeTold next;
+
     volume->view->slot[index].state = FS_SLOT_FREE;
     volume->busy[index] = false;
     volume->abandoned[index] = false;
+    if (volume->ready && take_told((uint32_t) (volume - volumes), &next)) {
+        ask_told(volume, index, next.op, next.argument);
+        return;
+    }
     wake_one(&volume->free_slots);
     settle(volume);
 }
@@ -184,6 +273,7 @@ void volume_server_ended(const Component *server)
             continue;
         }
         volume->ready = false;
+        drop_told(drive);
         for (uint32_t i = 0; i < FS_SLOTS; i++) {
             if (volume->abandoned[i]) {
                 volume->busy[i] = false;
@@ -238,6 +328,7 @@ volume_result_t volume_ask(FsSlot *slot)
         return VolumeNotReady;
     }
 
+    stamp_slot(slot);
     slot->sequence = ++volume->sequence;
     slot->state = FS_SLOT_ASKED;
     component_notify_from_kernel(volume->server, volume->server_generation, volume->channel);
@@ -257,6 +348,30 @@ void volume_end(FsSlot *slot)
     if (volume != NULL) {
         release_slot(volume, index);
     }
+}
+
+bool volume_tell(uint32_t letter, uint32_t op, uint32_t argument)
+{
+    Volume *volume = volume_of_letter(letter);
+
+    if (volume == NULL || !volume->in_use || !volume->ready) {
+        return false;
+    }
+    for (uint32_t i = 0; i < FS_SLOTS; i++) {
+        if (!volume->busy[i]) {
+            ask_told(volume, i, op, argument);
+            return true;
+        }
+    }
+    if (told_count == VOLUME_TOLD_MAX) {
+        return false;
+    }
+    told[told_count].drive = (uint32_t) (volume - volumes);
+    told[told_count].op = op;
+    told[told_count].argument = argument;
+    told_count++;
+
+    return true;
 }
 
 void volume_slot_abandon(FsSlot *slot)

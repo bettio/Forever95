@@ -20,6 +20,7 @@
 #include "console.h"
 #include "cpu.h"
 #include "exports.h"
+#include "file_object.h"
 #include "format.h"
 #include "frames.h"
 #include "gdt.h"
@@ -184,6 +185,7 @@
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
+#define FS_FILES_SUITE "fs.files"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3565,6 +3567,7 @@ static void run_volume_checks(const SuiteContext *context, const AppCheck *check
 
     qemu_test_check("volume_after_run",
                     server_ends ? volumes_live() == 0 : volumes_live() == 1 && volume_ready('c'));
+    qemu_test_check("files_closed", file_objects_live() == 0);
 
     space_baseline = before;
     process_end_others(process_current());
@@ -3619,6 +3622,25 @@ static void run_fs_mount_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, mount_checks, sizeof(mount_checks) / sizeof(mount_checks[0]), 2,
+                      false);
+}
+
+/* Files on C: (ADR-179), over the same list and disk as fs.mount. */
+static void run_fs_files_suite(const SuiteContext *context)
+{
+    static const AppCheck files_checks[] = {
+        {"fs_files_create", APP_FS_FILES_CREATE},
+        {"fs_files_read", APP_FS_FILES_READ},
+        {"fs_files_dispositions", APP_FS_FILES_DISPOSITIONS},
+        {"fs_files_sharing", APP_FS_FILES_SHARING},
+        {"fs_files_end", APP_FS_FILES_END},
+        {"fs_files_duplicate", APP_FS_FILES_DUPLICATE},
+        {"fs_files_disk_file", APP_FS_FILES_DISK_FILE},
+        {"fs_files_child_end", APP_FS_FILES_CHILD_END},
+        {"fs_files_stack_balance", APP_FS_FILES_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
                       false);
 }
 
@@ -8726,6 +8748,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_volume_full_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context);
+    } else if (strcmp(name, FS_FILES_SUITE) == 0) {
+        run_fs_files_suite(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

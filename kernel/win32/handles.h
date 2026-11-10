@@ -54,7 +54,9 @@ typedef enum
     Win32HandleMapping,
     /* A console's input, and one of its screen buffers (console.h): each holds what it names. */
     Win32HandleConsoleInput,
-    Win32HandleConsoleOutput
+    Win32HandleConsoleOutput,
+    /* An open file (file_object.h): each holds one of its references. */
+    Win32HandleFile
 } win32_handle_type_t;
 
 typedef struct
