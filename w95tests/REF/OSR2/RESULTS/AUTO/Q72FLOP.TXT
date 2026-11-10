@@ -1,0 +1,5 @@
+Q72FLOP|dtype|r=1
+Q72FLOP|drivesm|mask=0x0000000C
+Q72FLOP|floppy|present=0|err=13
+Q72FLOP|mouse|n=0
+W95T|Q72FLOP|PASS

@@ -1,0 +1,35 @@
+Q65RISK|phase|p=no_console
+Q65RISK|spawn|case=gui_parent|flags=0x00000000|r=1|err=6
+Q65RISK|newcon|case=gui_parent|done=1|found=1|t=Q65CUI
+Q65RISK|newcon_r|l=44|t=44|r=536|b=403
+Q65RISK|ended|case=gui_parent|late=0|code=0x65000004
+Q65RISK|left|case=gui_parent|window=0
+Q65RISK|alloc|r=1|err=kept
+Q65RISK|console|out=1|in=1|w=set|front=1
+Q65RISK|phase|p=children
+Q65RISK|spawn|case=new_console|flags=0x00000010|r=1|err=6
+Q65RISK|newcon|case=new_console|done=1|found=1|t=Q65CUI
+Q65RISK|newcon_r|l=88|t=88|r=580|b=447
+Q65RISK|ended|case=new_console|late=0|code=0x65000004
+Q65RISK|left|case=new_console|window=0
+Q65RISK|spawn|case=close_live|flags=0x00000010|r=1|err=6
+Q65RISK|newcon|case=close_live|done=1|found=1|t=Q65CUI
+Q65RISK|newcon_r|l=110|t=110|r=602|b=469
+Q65RISK|close|post=1|err=kept
+Q65RISK|close_after|child=0x00000102|window=2178902972
+Q65RISK|ended|case=close_live|late=0|code=0x65000004
+Q65RISK|left|case=close_live|window=1|t=Q65 child|vis=1
+Q65RISK|left_closed|window=0
+Q65RISK|box|n=0|whose=3|closes=8|gone=1|t=Q65 child
+Q65RISK|spawn|case=both|flags=0x00000018|r=0|err=87
+Q65RISK|spawn|case=detach_alloc|flags=0x00000008|r=1|err=6
+Q65RISK|alloc_child|done=1|r=1|err=1
+Q65RISK|ended|case=detach_alloc|late=0|code=0x65000003
+Q65RISK|phase|p=free_shared
+Q65RISK|spawn|case=writer|flags=0x00000000|r=1|err=6
+Q65RISK|free|r=1|err=0|window=2178901812
+Q65RISK|writer|done=1|open=1|write=1|err=kept
+Q65RISK|ended|case=writer|late=0|code=0x65000006
+Q65RISK|after_last|window=0
+Q65RISK|mouse|n=0
+W95T|Q65RISK|PASS

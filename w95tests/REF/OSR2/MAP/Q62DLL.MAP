@@ -1,0 +1,38 @@
+ Q62DLL
+
+ Timestamp is 6af35187 (Tue Nov 10 17:16:55 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 000001fdH .text                   CODE
+ 0002:00000000 00000014H .bss                    DATA
+ 0003:00000000 00000036H .data                   DATA
+ 0004:00000000 00000014H .idata$2                DATA
+ 0004:00000014 00000014H .idata$3                DATA
+ 0004:00000028 00000014H .idata$4                DATA
+ 0004:0000003c 00000014H .idata$5                DATA
+ 0004:00000050 00000054H .idata$6                DATA
+ 0005:00000000 00000049H .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000131       _DllMain@12                10001131 f Q62DLL.OBJ
+ 0001:00000179       _Q62DllState@4             10001179 f Q62DLL.OBJ
+ 0004:00000000       KERNEL32_IMPORT_DESCRIPTOR 10004000   kernel32:KERNEL32.dll
+ 0004:00000014       NULL_IMPORT_DESCRIPTOR     10004014   kernel32:KERNEL32.dll
+ 0004:0000003c       __imp__SetLastError@4      1000403c   kernel32:KERNEL32.dll
+ 0004:00000040       __imp__GetProcAddress@8    10004040   kernel32:KERNEL32.dll
+ 0004:00000044       __imp__GetModuleHandleA@4  10004044   kernel32:KERNEL32.dll
+ 0004:00000048       __imp__GetLastError@0      10004048   kernel32:KERNEL32.dll
+ 0004:0000004c       \177KERNEL32_NULL_THUNK_DATA 1000404c   kernel32:KERNEL32.dll
+ 0005:00000000       Q62DLL_EXPORTS             10005000   Q62DLL.exp
+
+ entry point at        0001:00000131
+
+ Static symbols
+
+ 0001:00000000       _q62dll_proc@16            10001000 f Q62DLL.OBJ
+ 0001:0000003c       _q62dll_register           1000103c f Q62DLL.OBJ
+
+FIXUPS: 114c

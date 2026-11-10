@@ -304,6 +304,28 @@ the run and not kept here. Its SHOTS.EXE replaces the third run's: the same thre
 modes and four new ones. Three entries failed and are not here: Q53GAME
 overflowed a line, Q55FILE did not build, and SHOTSN2 ran SHOTSN's script.
 
+A fifth run on the same machine passed 145 of 148. It carried the fourth run's three
+failures again, fixed (Q53GAME, Q55FILE and SHOTSN2), and Q61OBM, which photographs
+the OBM_ pictures; and it added Q62SVC with its Q62DLL (the services DLLs lean on),
+Q63PROC with Q63GUI, Q63INIT and Q63DLL, run as Q63PROC, Q63WIN and Q63RISK (the
+rest of starting processes), Q65CONI with Q65CUI, run as Q65CONI and Q65RISK (a
+console's input and the consoles of children), Q66GDI (the pixels of drawing calls
+no probe had looked at), Q67HOOK (message filters across the modal loops), Q68HIT
+(where the pointer's messages go and what paints in which order), Q69NAME and Q70FIO
+(names, handles and I/O on the FAT disk), Q71INI (INI files under the private
+profile calls) and Q72FLOP, which looks for a floppy in A: and found none on this
+machine, saying so. Its SHOTS.EXE replaces the fourth run's: the Calculator's C key
+is now clicked by its place, since no Calculator key answered GetWindowTextA across
+processes, and the pointer is parked before Minesweeper's pressed square is
+photographed; SHOTSC and SHOTSM are retaken and SHOTSN2 is added. Three entries
+failed and are not here: Q64CON stopped inside a WriteConsoleA of 90 characters with
+the output mode 0, which had not returned when TSTRUN ended it at 60 seconds;
+Q65CTRL stopped after GenerateConsoleCtrlEvent in the round whose child ignores
+Ctrl+C; and Q01CREAT, whose trace here comes from the second run, failed to start
+once, right after G15OBJ, with no error code. Q63RISK left two of Windows 95's
+"Error Starting Program" boxes on the screen, since it closes boxes only around its
+fault, and they were closed by hand.
+
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as

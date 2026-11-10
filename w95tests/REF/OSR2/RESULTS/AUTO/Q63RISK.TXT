@@ -1,0 +1,10 @@
+Q63RISK|copies|call=set|init=1
+Q63RISK|ended|case=init|err=kept|late=0|code=0xFFFFFFFF
+Q63RISK|spawn|case=missing|r=0|err=1157
+Q63RISK|spawn|case=dll|r=0|err=193
+Q63RISK|ended|case=init|err=kept|late=0|code=0xFFFFFFFF
+Q63RISK|spawn|case=missing|r=0|err=1157
+Q63RISK|spawn|case=dll|r=0|err=193
+Q63RISK|ended|case=av_box|err=kept|late=0|code=0x63000018
+Q63RISK|mouse|n=0
+W95T|Q63RISK|PASS

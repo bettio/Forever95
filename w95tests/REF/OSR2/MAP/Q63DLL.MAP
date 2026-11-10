@@ -1,0 +1,21 @@
+ Q63DLL
+
+ Timestamp is 6af35183 (Tue Nov 10 17:16:51 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 0000003dH .text                   CODE
+ 0002:00000000 0000004aH .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _Q63DllAnswer@0            10001000 f Q63DLL.OBJ
+ 0001:00000015       _DllMain@12                10001015 f Q63DLL.OBJ
+ 0002:00000000       Q63DLL_EXPORTS             10002000   Q63DLL.exp
+
+ entry point at        0001:00000015
+
+ Static symbols
+
+

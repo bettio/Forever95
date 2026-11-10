@@ -1,14 +1,14 @@
  SHOTS
 
- Timestamp is 6aebc7f6 (Thu Nov 05 00:04:06 2026)
+ Timestamp is 6af3518b (Tue Nov 10 17:16:59 2026)
 
  Preferred load address is 00400000
 
  Start         Length     Name                   Class
- 0001:00000000 00003e58H .text                   CODE
+ 0001:00000000 00003ea8H .text                   CODE
  0002:00000000 00000fb6H .bss                    DATA
- 0003:00000000 00001c14H .rdata                  DATA
- 0004:00000000 00001734H .data                   DATA
+ 0003:00000000 00001c54H .rdata                  DATA
+ 0004:00000000 00001730H .data                   DATA
  0005:00000000 0000003cH .idata$2                DATA
  0005:0000003c 00000014H .idata$3                DATA
  0005:00000050 00000114H .idata$4                DATA
@@ -17,40 +17,40 @@
 
   Address         Publics by Value              Rva+Base   Lib:Object
 
- 0001:000010d8       _w95t_entry                004020d8 f SHOTS.OBJ
- 0001:00001717       _probe_begin               00402717 f PROBE.OBJ
- 0001:0000173e       _probe_start               0040273e f PROBE.OBJ
- 0001:00001777       _probe_str                 00402777 f PROBE.OBJ
- 0001:0000179a       _probe_u32                 0040279a f PROBE.OBJ
- 0001:000017bd       _probe_s32                 004027bd f PROBE.OBJ
- 0001:000017e0       _probe_hex                 004027e0 f PROBE.OBJ
- 0001:00001803       _probe_rect                00402803 f PROBE.OBJ
- 0001:00001873       _probe_point               00402873 f PROBE.OBJ
- 0001:000018ac       _probe_window              004028ac f PROBE.OBJ
- 0001:000018d8       _probe_set                 004028d8 f PROBE.OBJ
- 0001:00001912       _probe_end                 00402912 f PROBE.OBJ
- 0001:00001922       _probe_name_window         00402922 f PROBE.OBJ
- 0001:000019aa       _probe_no_fault_box        004029aa f PROBE.OBJ
- 0001:000019e1       _probe_forget_windows      004029e1 f PROBE.OBJ
- 0001:00001b3c       _probe_phase               00402b3c f PROBE.OBJ
- 0001:00001b72       _probe_trace_mouse         00402b72 f PROBE.OBJ
- 0001:00002015       _probe_trace               00403015 f PROBE.OBJ
- 0001:0000273e       _probe_result              0040373e f PROBE.OBJ
- 0001:000027c5       _probe_message_name        004037c5 f PROBE.OBJ
- 0001:0000281a       _probe_check               0040381a f PROBE.OBJ
- 0001:00002854       _probe_zero                00403854 f PROBE.OBJ
- 0001:00002947       _probe_has_argument        00403947 f PROBE.OBJ
- 0001:00002977       _probe_argument_hex        00403977 f PROBE.OBJ
- 0001:00002a3d       _probe_exit                00403a3d f PROBE.OBJ
- 0001:00002a84       _probe_finish              00403a84 f PROBE.OBJ
- 0001:00002dcb       _probe_px_dc               00403dcb f PROBEPX.OBJ
- 0001:00003007       _probe_px_screen           00404007 f PROBEPX.OBJ
- 0001:0000304c       _probe_px_window           0040404c f PROBEPX.OBJ
- 0001:000030a1       _probe_px_client           004040a1 f PROBEPX.OBJ
- 0001:000030f4       _probe_px_ink              004040f4 f PROBEPX.OBJ
- 0001:000032c2       _probe_crc32               004042c2 f PROBEPX.OBJ
- 0001:000033ba       _probe_env                 004043ba f PROBEPX.OBJ
- 0001:000039ce       _probe_shot                004049ce f PROBESH.OBJ
+ 0001:00001128       _w95t_entry                00402128 f SHOTS.OBJ
+ 0001:00001767       _probe_begin               00402767 f PROBE.OBJ
+ 0001:0000178e       _probe_start               0040278e f PROBE.OBJ
+ 0001:000017c7       _probe_str                 004027c7 f PROBE.OBJ
+ 0001:000017ea       _probe_u32                 004027ea f PROBE.OBJ
+ 0001:0000180d       _probe_s32                 0040280d f PROBE.OBJ
+ 0001:00001830       _probe_hex                 00402830 f PROBE.OBJ
+ 0001:00001853       _probe_rect                00402853 f PROBE.OBJ
+ 0001:000018c3       _probe_point               004028c3 f PROBE.OBJ
+ 0001:000018fc       _probe_window              004028fc f PROBE.OBJ
+ 0001:00001928       _probe_set                 00402928 f PROBE.OBJ
+ 0001:00001962       _probe_end                 00402962 f PROBE.OBJ
+ 0001:00001972       _probe_name_window         00402972 f PROBE.OBJ
+ 0001:000019fa       _probe_no_fault_box        004029fa f PROBE.OBJ
+ 0001:00001a31       _probe_forget_windows      00402a31 f PROBE.OBJ
+ 0001:00001b8c       _probe_phase               00402b8c f PROBE.OBJ
+ 0001:00001bc2       _probe_trace_mouse         00402bc2 f PROBE.OBJ
+ 0001:00002065       _probe_trace               00403065 f PROBE.OBJ
+ 0001:0000278e       _probe_result              0040378e f PROBE.OBJ
+ 0001:00002815       _probe_message_name        00403815 f PROBE.OBJ
+ 0001:0000286a       _probe_check               0040386a f PROBE.OBJ
+ 0001:000028a4       _probe_zero                004038a4 f PROBE.OBJ
+ 0001:00002997       _probe_has_argument        00403997 f PROBE.OBJ
+ 0001:000029c7       _probe_argument_hex        004039c7 f PROBE.OBJ
+ 0001:00002a8d       _probe_exit                00403a8d f PROBE.OBJ
+ 0001:00002ad4       _probe_finish              00403ad4 f PROBE.OBJ
+ 0001:00002e1b       _probe_px_dc               00403e1b f PROBEPX.OBJ
+ 0001:00003057       _probe_px_screen           00404057 f PROBEPX.OBJ
+ 0001:0000309c       _probe_px_window           0040409c f PROBEPX.OBJ
+ 0001:000030f1       _probe_px_client           004040f1 f PROBEPX.OBJ
+ 0001:00003144       _probe_px_ink              00404144 f PROBEPX.OBJ
+ 0001:00003312       _probe_crc32               00404312 f PROBEPX.OBJ
+ 0001:0000340a       _probe_env                 0040440a f PROBEPX.OBJ
+ 0001:00003a1e       _probe_shot                00404a1e f PROBESH.OBJ
  0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 0040a000   kernel32:KERNEL32.dll
  0005:00000014       USER32_IMPORT_DESCRIPTOR   0040a014   user32:USER32.dll
  0005:00000028       GDI32_IMPORT_DESCRIPTOR    0040a028   gdi32:GDI32.dll
@@ -125,39 +125,39 @@
  0005:00000270       __imp__SetForegroundWindow@4 0040a270   user32:USER32.dll
  0005:00000274       \177USER32_NULL_THUNK_DATA 0040a274   user32:USER32.dll
 
- entry point at        0001:000010d8
+ entry point at        0001:00001128
 
  Static symbols
 
- 0001:00003700       _sh_collect@8              00404700 f PROBESH.OBJ
- 0001:00003773       _sh_put                    00404773 f PROBESH.OBJ
- 0001:000037b5       _sh_crc                    004047b5 f PROBESH.OBJ
- 0001:00003834       _sh_write                  00404834 f PROBESH.OBJ
- 0001:00002b90       _px_code                   00403b90 f PROBEPX.OBJ
- 0001:00002c3a       _px_format_rgb             00403c3a f PROBEPX.OBJ
- 0001:00002cc7       _px_legend                 00403cc7 f PROBEPX.OBJ
- 0001:00001380       _probe_putc                00402380 f PROBE.OBJ
- 0001:000013bc       _probe_puts                004023bc f PROBE.OBJ
- 0001:00001402       _probe_put_u32             00402402 f PROBE.OBJ
- 0001:00001489       _probe_put_s32             00402489 f PROBE.OBJ
- 0001:000014c7       _probe_put_hex_digits      004024c7 f PROBE.OBJ
- 0001:00001514       _probe_put_hex             00402514 f PROBE.OBJ
- 0001:0000153a       _probe_put_text            0040253a f PROBE.OBJ
- 0001:000015bb       _probe_write               004025bb f PROBE.OBJ
- 0001:00001614       _probe_key                 00402614 f PROBE.OBJ
- 0001:0000163f       _probe_window_name         0040263f f PROBE.OBJ
- 0001:000016af       _probe_put_value           004026af f PROBE.OBJ
- 0001:00001a03       _probe_write_order         00402a03 f PROBE.OBJ
- 0001:00001b85       _probe_is_mouse            00402b85 f PROBE.OBJ
- 0001:00001c0a       _probe_trace_head          00402c0a f PROBE.OBJ
- 0001:00001c78       _probe_put_message         00402c78 f PROBE.OBJ
- 0001:00001cfd       _probe_is_ctlcolor         00402cfd f PROBE.OBJ
- 0001:00001d33       _probe_lparam_point        00402d33 f PROBE.OBJ
- 0001:00001d5f       _probe_is_key              00402d5f f PROBE.OBJ
- 0001:00001d95       _probe_key_message         00402d95 f PROBE.OBJ
- 0001:00001e88       _probe_generic             00402e88 f PROBE.OBJ
- 0001:00001ec5       _probe_create_struct       00402ec5 f PROBE.OBJ
- 0001:00002892       _probe_find_argument       00403892 f PROBE.OBJ
+ 0001:00003750       _sh_collect@8              00404750 f PROBESH.OBJ
+ 0001:000037c3       _sh_put                    004047c3 f PROBESH.OBJ
+ 0001:00003805       _sh_crc                    00404805 f PROBESH.OBJ
+ 0001:00003884       _sh_write                  00404884 f PROBESH.OBJ
+ 0001:00002be0       _px_code                   00403be0 f PROBEPX.OBJ
+ 0001:00002c8a       _px_format_rgb             00403c8a f PROBEPX.OBJ
+ 0001:00002d17       _px_legend                 00403d17 f PROBEPX.OBJ
+ 0001:000013d0       _probe_putc                004023d0 f PROBE.OBJ
+ 0001:0000140c       _probe_puts                0040240c f PROBE.OBJ
+ 0001:00001452       _probe_put_u32             00402452 f PROBE.OBJ
+ 0001:000014d9       _probe_put_s32             004024d9 f PROBE.OBJ
+ 0001:00001517       _probe_put_hex_digits      00402517 f PROBE.OBJ
+ 0001:00001564       _probe_put_hex             00402564 f PROBE.OBJ
+ 0001:0000158a       _probe_put_text            0040258a f PROBE.OBJ
+ 0001:0000160b       _probe_write               0040260b f PROBE.OBJ
+ 0001:00001664       _probe_key                 00402664 f PROBE.OBJ
+ 0001:0000168f       _probe_window_name         0040268f f PROBE.OBJ
+ 0001:000016ff       _probe_put_value           004026ff f PROBE.OBJ
+ 0001:00001a53       _probe_write_order         00402a53 f PROBE.OBJ
+ 0001:00001bd5       _probe_is_mouse            00402bd5 f PROBE.OBJ
+ 0001:00001c5a       _probe_trace_head          00402c5a f PROBE.OBJ
+ 0001:00001cc8       _probe_put_message         00402cc8 f PROBE.OBJ
+ 0001:00001d4d       _probe_is_ctlcolor         00402d4d f PROBE.OBJ
+ 0001:00001d83       _probe_lparam_point        00402d83 f PROBE.OBJ
+ 0001:00001daf       _probe_is_key              00402daf f PROBE.OBJ
+ 0001:00001de5       _probe_key_message         00402de5 f PROBE.OBJ
+ 0001:00001ed8       _probe_generic             00402ed8 f PROBE.OBJ
+ 0001:00001f15       _probe_create_struct       00402f15 f PROBE.OBJ
+ 0001:000028e2       _probe_find_argument       004038e2 f PROBE.OBJ
  0001:00000000       _shots_find_top@8          00401000 f SHOTS.OBJ
  0001:000000a2       _shots_top_of_subject      004010a2 f SHOTS.OBJ
  0001:000000d6       _shots_find_child@8        004010d6 f SHOTS.OBJ
@@ -166,36 +166,36 @@
  0001:000002d9       _shots_tap                 004012d9 f SHOTS.OBJ
  0001:00000300       _shots_type                00401300 f SHOTS.OBJ
  0001:000003d6       _shots_right_click         004013d6 f SHOTS.OBJ
- 0001:00000543       _shots_client_point        00401543 f SHOTS.OBJ
- 0001:0000062f       _shots_mouse               0040162f f SHOTS.OBJ
- 0001:00000703       _shots_park                00401703 f SHOTS.OBJ
- 0001:00000728       _shots_file_part           00401728 f SHOTS.OBJ
- 0001:00000775       _shots_launch              00401775 f SHOTS.OBJ
- 0001:0000088f       _shots_place               0040188f f SHOTS.OBJ
- 0001:00000943       _shots_standard            00401943 f SHOTS.OBJ
- 0001:00000a54       _shots_close_one@8         00401a54 f SHOTS.OBJ
- 0001:00000ac1       _shots_close               00401ac1 f SHOTS.OBJ
- 0001:00000ae3       _shots_wait_exit           00401ae3 f SHOTS.OBJ
- 0001:00000bfb       _shots_finish              00401bfb f SHOTS.OBJ
- 0001:00000c45       _shots_run                 00401c45 f SHOTS.OBJ
- 0001:00000f78       _shots_tick                00401f78 f SHOTS.OBJ
- 0001:00001066       _shots_proc@16             00402066 f SHOTS.OBJ
+ 0001:00000580       _shots_client_point        00401580 f SHOTS.OBJ
+ 0001:0000066c       _shots_mouse               0040166c f SHOTS.OBJ
+ 0001:00000740       _shots_park                00401740 f SHOTS.OBJ
+ 0001:00000765       _shots_file_part           00401765 f SHOTS.OBJ
+ 0001:000007b2       _shots_launch              004017b2 f SHOTS.OBJ
+ 0001:000008cc       _shots_place               004018cc f SHOTS.OBJ
+ 0001:00000980       _shots_standard            00401980 f SHOTS.OBJ
+ 0001:00000a91       _shots_close_one@8         00401a91 f SHOTS.OBJ
+ 0001:00000afe       _shots_close               00401afe f SHOTS.OBJ
+ 0001:00000b20       _shots_wait_exit           00401b20 f SHOTS.OBJ
+ 0001:00000c38       _shots_finish              00401c38 f SHOTS.OBJ
+ 0001:00000c82       _shots_run                 00401c82 f SHOTS.OBJ
+ 0001:00000fc8       _shots_tick                00401fc8 f SHOTS.OBJ
+ 0001:000010b6       _shots_proc@16             004020b6 f SHOTS.OBJ
 
-FIXUPS: 1ef9 a a3 35 13 8 5 2b 26 38 70 14 2b 2b 2b 2b 2b 2b 25 d 1e b
-FIXUPS: 2369 8 fffff809 1a 11 8 24 50 3f 27 f e 8 40 16 1c a 14 14 8 12
-FIXUPS: 1d83 12 14 3b 16 f 11 16 29 11 8 66 12 fffff68f 8 72 1a 8 9b d5
-FIXUPS: 179b 81 21 f e 11 13 8 9b 11 8 20 5e 13 8 16 a c a 11 a c 18 117
-FIXUPS: 1b72 1ee4 13 8 29 d 13 8 14 e 1a 26 e d e 19 8 ffffd656 13 8 107
-FIXUPS: 12f4 8f 20 c 16 74 35 8 74 15 8 5f 1e97 11 1b 19 11 1b 19 11 16
-FIXUPS: 34c4 1b 11 19 11 30 c 31 c 11 18 15 164 21 17 c c 19 16 8 196 33
-FIXUPS: 3a49 fffff697 17 29 1b 1b 14 16 1b 16 16 22 26 16 11 16 28 16 16
-FIXUPS: 32c1 16 16 11 20 16 11 16 12 d 14 12 11 19 fffffa04 d 16 17 17
-FIXUPS: 2e36 17 1b 14 18 c d c 26 1b 14 14 8 a 21 17 28 19 13 14 2d 2f
-FIXUPS: 3094 c a c 9 fffff85a 11d a e a c a 3e 13 15 13 1f a e d 8 10 d4
-FIXUPS: 2c21 17 e a c a 20 19 2c 13 13 62 57 e fffff871 a c2 16 4a a c
-FIXUPS: 2782 c 17 c 17 c 17 c 17 e a f a f a f 17 c a c 17 c 9 17 23 1c70
-FIXUPS: 4587 11 11 15 11 11 8 a 11 15 15 11 1c 32 11 11 11 11 11 8 ffffdd08
-FIXUPS: 241f 59 24 e 11 48 1d e 7c 73 1765 10 15 1b c6 d 11 11 11 5a 65
-FIXUPS: 3f94 14 11 11 11 11 8 40 61 53 c2 c3 11 11 11 11 8 226 60 15 11
-FIXUPS: 4818 225 b3 1a 15 15 15 17 17 15 15 15 17 14 10 11 11 3c e 17 8
-FIXUPS: 4d1d 11 14 11 76 e 17 8 ffffef12 35 11
+FIXUPS: 1f27 f f a a7 35 13 8 5 2b 26 38 70 14 2b 2b 2b 2b 2b 2b 25 d 1e
+FIXUPS: 22b5 104 8 fffff7ee 8 1a 11 8 24 50 3f 27 f e 8 40 16 1c a 14 14
+FIXUPS: 1d95 12 19 12 14 3b 16 f 11 16 29 11 8 66 fffff68e 13 8 72 1a 8
+FIXUPS: 16ed d5 16 81 21 f e 11 13 8 9b 11 8 20 5e 13 8 16 a c a 11 a c
+FIXUPS: 1a85 117 1f0a 13 8 29 d 13 8 14 e 1a 26 e d e 19 8 ffffd606 13
+FIXUPS: 11df 107 e 8f 20 c 16 44 6c 35 8 75 15 8 1f09 11 1b 19 11 1b 19
+FIXUPS: 34e8 16 16 1b 11 19 11 30 c 31 c 11 18 15 164 21 17 c c 19 16 8
+FIXUPS: 39a2 33 c4 fffff697 17 29 1b 1b 14 16 1b 16 16 22 26 16 11 16 28
+FIXUPS: 32da 16 21 16 16 11 20 16 11 16 12 d 14 12 11 19 fffffa04 d 16
+FIXUPS: 2e58 17 17 17 1b 14 18 c d c 26 1b 14 14 8 a 21 17 28 19 13 14
+FIXUPS: 3051 2f 64 c a c 9 fffff85a 11d a e a c a 3e 13 15 13 1f a e d
+FIXUPS: 2b83 10 d4 a 17 e a c a 20 19 2c 13 13 62 57 e fffff871 a c2 16
+FIXUPS: 27a5 a c 17 c 17 c 17 c 17 c 17 e a f a f a f 17 c a c 17 c 9 17
+FIXUPS: 2956 1c70 11 11 11 15 11 11 8 a 11 15 15 11 1c 32 11 11 11 11 11
+FIXUPS: 4739 ffffdd08 2e 59 24 e 11 48 1d e 7c 73 1765 10 15 1b c6 d 11
+FIXUPS: 3f07 11 5a 65 d 14 11 11 11 11 8 40 61 53 c2 c3 11 11 11 11 8 226
+FIXUPS: 458f 15 11 2b3 225 b3 1a 15 15 15 17 17 15 15 15 17 14 10 11 11
+FIXUPS: 4c9f e 17 8 a1 11 14 11 76 e 17 8 ffffef12 35 11

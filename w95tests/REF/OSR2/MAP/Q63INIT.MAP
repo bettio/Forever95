@@ -1,0 +1,30 @@
+ Q63INIT
+
+ Timestamp is 6af35183 (Tue Nov 10 17:16:51 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 00000018H .text                   CODE
+ 0002:00000000 00000028H .idata$2                DATA
+ 0002:00000028 00000014H .idata$3                DATA
+ 0002:0000003c 00000010H .idata$4                DATA
+ 0002:0000004c 00000010H .idata$5                DATA
+ 0002:0000005c 00000038H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _w95t_entry                00401000 f Q63INIT.OBJ
+ 0002:00000000       Q63DLL_IMPORT_DESCRIPTOR   00402000   Q63DLL:Q63DLL.DLL
+ 0002:00000014       KERNEL32_IMPORT_DESCRIPTOR 00402014   kernel32:KERNEL32.dll
+ 0002:00000028       NULL_IMPORT_DESCRIPTOR     00402028   Q63DLL:Q63DLL.DLL
+ 0002:0000004c       __imp__ExitProcess@4       0040204c   kernel32:KERNEL32.dll
+ 0002:00000050       \177KERNEL32_NULL_THUNK_DATA 00402050   kernel32:KERNEL32.dll
+ 0002:00000054       __imp__Q63DllAnswer@0      00402054   Q63DLL:Q63DLL.DLL
+ 0002:00000058       \177Q63DLL_NULL_THUNK_DATA 00402058   Q63DLL:Q63DLL.DLL
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+
