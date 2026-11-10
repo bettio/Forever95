@@ -10584,6 +10584,59 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# The RAM disk (ADR-180) serves blocks of the disk the boot carries: the
+# image's pages where it keeps them and zeros where it does not, a sector
+# written beside one it keeps, writes until its store of four pages is
+# full, a write that would overfill it refused whole, and the requests it
+# refuses. The disk is made at build time from tests/disks/blocks.txt.
+forever95_add_qemu_test(
+    NAME component.ramdisk
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM ramdisk
+    LIBRARIES "${FOREVER95_DISK_BLOCKS}"
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: ramdisk: C.DSK: 8388608 sectors, "
+        "COMPONENT_OUT: blkclient: info 0"
+        "COMPONENT_OUT: blkclient: sectors 8388608"
+        "COMPONENT_OUT: blkclient: mbr 0"
+        "COMPONENT_OUT: blkclient: mbr_signature 1"
+        "COMPONENT_OUT: blkclient: partition_type 12"
+        "COMPONENT_OUT: blkclient: boot 0"
+        "COMPONENT_OUT: blkclient: fat32 1"
+        "COMPONENT_OUT: blkclient: fsinfo_lead 1"
+        "COMPONENT_OUT: blkclient: far 0"
+        "COMPONENT_OUT: blkclient: far_zero 1"
+        "COMPONENT_OUT: blkclient: beside 0"
+        "COMPONENT_OUT: blkclient: beside_read 0"
+        "COMPONENT_OUT: blkclient: beside_fsinfo 1"
+        "COMPONENT_OUT: blkclient: beside_kept 1"
+        "COMPONENT_OUT: blkclient: far_write 0"
+        "COMPONENT_OUT: blkclient: whole 0"
+        "COMPONENT_OUT: blkclient: whole_read 0"
+        "COMPONENT_OUT: blkclient: whole_kept 1"
+        "COMPONENT_OUT: blkclient: refused 3"
+        "COMPONENT_OUT: blkclient: refused_read 0"
+        "COMPONENT_OUT: blkclient: refused_zero 1"
+        "COMPONENT_OUT: blkclient: into_held 0"
+        "COMPONENT_OUT: blkclient: far_read 0"
+        "COMPONENT_OUT: blkclient: far_kept 1"
+        "COMPONENT_OUT: blkclient: past_end 1"
+        "COMPONENT_OUT: blkclient: none 2"
+        "COMPONENT_OUT: blkclient: too_many 2"
+        "COMPONENT_OUT: blkclient: unknown 2"
+        "COMPONENT_OUT: blkclient: done"
+        "CHECK: components_blocks PASS"
+        "CHECK: boot_objects_intact PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "is no disk image"
+        "COMPONENT: ramdisk refused"
+        "COMPONENT: blkclient refused"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it
 # would have said after the call follows. Before it, a debug line with a line
 # break in it stays one line, the break shown as '?'.

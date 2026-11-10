@@ -27,6 +27,7 @@
 #define COMPONENT_STUCK_SUITE "component.stuck"
 #define COMPONENT_PROTECT_SUITE "component.protect"
 #define COMPONENT_MODULE_READ_SUITE "component.module_read"
+#define COMPONENT_RAMDISK_SUITE "component.ramdisk"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -220,6 +221,25 @@ static void run_ppc(const SuiteContext *context)
 }
 
 /*
+ * The RAM disk (components/tests/ramdisk.system, ADR-180) serves its client's
+ * blocks from the image the boot carries and from its store; the client
+ * says what it read. Both are left waiting, the disk with no call unanswered.
+ */
+static void run_ramdisk(const SuiteContext *context)
+{
+    static const char *const expected[] = {"ramdisk", "blkclient"};
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    bool started = started_in_order(context, ComponentBootStarted, expected,
+                                    sizeof(expected) / sizeof(expected[0]), &report);
+
+    qemu_test_check("components_blocks", started);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+
+    end_components(context, before);
+}
+
+/*
  * Shared memory (components/tests/regions.system): the writer's words reach the
  * reader through one region mapped at two addresses, which starts zeroed
  * however its frames were left; the reader's init()
@@ -361,6 +381,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_stuck(context);
     } else if (strcmp(name, COMPONENT_MODULE_READ_SUITE) == 0) {
         run_module_read(context);
+    } else if (strcmp(name, COMPONENT_RAMDISK_SUITE) == 0) {
+        run_ramdisk(context);
     } else if (strcmp(name, COMPONENT_PROTECT_SUITE) == 0) {
         run_protect(context);
     } else {

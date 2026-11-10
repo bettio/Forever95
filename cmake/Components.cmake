@@ -76,6 +76,27 @@ function(forever95_build_system)
         "${start_list}" ${SYSTEM_COMPONENTS})
 endfunction()
 
+# A disk the RAM disk serves (ADR-180), made at build time from a manifest by
+# tools/disk_image.py with the bundled mtools. Its file is always C.DSK, the
+# module the RAM disk reads, in a directory of its own named after NAME.
+function(forever95_build_disk)
+    cmake_parse_arguments(DISK "" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
+
+    set(directory "${CMAKE_BINARY_DIR}/disks/${DISK_NAME}")
+    set(file "${directory}/C.DSK")
+    add_custom_command(
+        OUTPUT "${file}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
+        COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE}
+                "${CMAKE_SOURCE_DIR}/tools/disk_image.py" "${DISK_MANIFEST}" "${file}"
+        DEPENDS "${DISK_MANIFEST}" ${DISK_FILES} "${CMAKE_SOURCE_DIR}/tools/disk_image.py"
+        COMMENT "Making the disk ${DISK_NAME}"
+        VERBATIM)
+    add_custom_target(disk_${DISK_NAME} ALL DEPENDS "${file}")
+
+    set(${DISK_OUT_VARIABLE} "${file}" PARENT_SCOPE)
+endfunction()
+
 function(forever95_build_component)
     cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES" ${ARGN})
 

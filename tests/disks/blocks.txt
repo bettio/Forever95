@@ -1,0 +1,3 @@
+# The disk component.ramdisk reads raw blocks of: an empty volume of the
+# guest's shape, and one directory.
+dir TEST

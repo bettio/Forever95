@@ -53,6 +53,24 @@ foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call
         OUT_VARIABLE ${component})
 endforeach()
 
+# The RAM disk (ADR-180), which serves the disk a boot carries.
+forever95_build_component(
+    NAME ramdisk.elf
+    DIRECTORY ramdisk
+    SOURCES ramdisk.c disk_image.c
+    OUT_VARIABLE ramdisk)
+set(FOREVER95_COMPONENT_RAMDISK "${ramdisk}" PARENT_SCOPE)
+forever95_build_component(
+    NAME blkclient.elf
+    DIRECTORY tests
+    SOURCES blkclient.c test_print.c
+    OUT_VARIABLE blkclient)
+forever95_build_disk(
+    NAME blocks
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/blocks.txt"
+    OUT_VARIABLE blocks_disk)
+set(FOREVER95_DISK_BLOCKS "${blocks_disk}" PARENT_SCOPE)
+
 # Start lists the tests boot (ADR-177).
 forever95_build_system(
     NAME hello
@@ -83,3 +101,7 @@ forever95_build_system(
     NAME queue
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/queue.system"
     COMPONENTS "${queue_server}" "${queue_client}")
+forever95_build_system(
+    NAME ramdisk
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ramdisk.system"
+    COMPONENTS "${ramdisk}" "${blkclient}")

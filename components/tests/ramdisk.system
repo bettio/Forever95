@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The RAM disk and a client calling it for blocks: the window both map,
+ and a store of four pages, which the client's writes fill.
+-->
+<system>
+    <memory_region name="block_window" size="0x10000" />
+    <memory_region name="store" size="0x4000" />
+    <protection_domain name="ramdisk" priority="200">
+        <program_image path="ramdisk.elf" />
+        <map mr="block_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
+             setvar_size="block_window_size" />
+        <map mr="store" vaddr="0x20000000" perms="rw" setvar_vaddr="store"
+             setvar_size="store_size" />
+    </protection_domain>
+    <protection_domain name="blkclient" priority="100">
+        <program_image path="blkclient.elf" />
+        <map mr="block_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+    </protection_domain>
+    <channel>
+        <end pd="blkclient" id="0" pp="true" />
+        <end pd="ramdisk" id="0" />
+    </channel>
+</system>

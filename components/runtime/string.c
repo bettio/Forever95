@@ -9,15 +9,11 @@
  * names. A freestanding compiler still calls them on its own, for a structure
  * copy or a cleared array, and a component links no C library to find them in.
  * They are compiled without loop pattern recognition, which would turn these
- * very loops into calls to themselves.
+ * very loops into calls to themselves. strlen and strchr are here for code
+ * taken from upstream.
  */
 
-#include <stddef.h>
-
-void *memcpy(void *destination, const void *source, size_t size);
-void *memmove(void *destination, const void *source, size_t size);
-void *memset(void *destination, int value, size_t size);
-int memcmp(const void *first, const void *second, size_t size);
+#include <string.h>
 
 void *memcpy(void *destination, const void *source, size_t size)
 {
@@ -69,4 +65,27 @@ int memcmp(const void *first, const void *second, size_t size)
     }
 
     return 0;
+}
+
+size_t strlen(const char *text)
+{
+    size_t length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return length;
+}
+
+char *strchr(const char *text, int character)
+{
+    for (;; text++) {
+        if (*text == (char) character) {
+            return (char *) text;
+        }
+        if (*text == '\0') {
+            return NULL;
+        }
+    }
 }
