@@ -10371,6 +10371,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 endif()
 
 # Read here, after the last fixture is defined, so that every one is audited.
+get_property(FOREVER95_AUDIT_ELF_FILES GLOBAL PROPERTY FOREVER95_AUDIT_ELF_FILES)
+if(FOREVER95_AUDIT_ELF_FILES)
+    list(APPEND FOREVER95_AUDIT_ARGUMENTS --elf ${FOREVER95_AUDIT_ELF_FILES})
+endif()
 get_property(FOREVER95_AUDIT_PE_FILES GLOBAL PROPERTY FOREVER95_AUDIT_PE_FILES)
 if(FOREVER95_AUDIT_PE_FILES AND FOREVER95_FIXTURE_OBJDUMP)
     list(APPEND FOREVER95_AUDIT_ARGUMENTS
@@ -10382,6 +10386,10 @@ add_custom_target(check-i386
     DEPENDS kernel.elf forever95.elf
     COMMENT "Auditing for instructions later than the 80386"
     VERBATIM)
+get_property(FOREVER95_COMPONENT_TARGETS GLOBAL PROPERTY FOREVER95_COMPONENT_TARGETS)
+if(FOREVER95_COMPONENT_TARGETS)
+    add_dependencies(check-i386 ${FOREVER95_COMPONENT_TARGETS})
+endif()
 
 add_test(NAME build.i386_audit COMMAND ${Python3_EXECUTABLE} ${FOREVER95_AUDIT_ARGUMENTS})
 set_tests_properties(build.i386_audit PROPERTIES
@@ -10507,6 +10515,15 @@ add_test(NAME tools.reg_defaults
 set_tests_properties(tools.reg_defaults PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "reg_defaults: PASS")
+
+# A native component's image (ADR-176), held to the kernel loader's rules:
+# images of my own broken one way at a time, and the hello component as built.
+add_test(NAME tools.component_image
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_component_image.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${FOREVER95_COMPONENT_HELLO}")
+set_tests_properties(tools.component_image PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "component_image: PASS")
 
 # The W95T tests' DROP_SPANS (cmake/W95tSpans.cmake), held by cmake -P: spans
 # dropped up to their stops, a child's lines that read like the parent's, and

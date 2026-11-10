@@ -138,7 +138,8 @@ def audit(objdump, path, patterns):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--objdump", required=True, help="objdump for ELF files")
-    parser.add_argument("--elf", nargs="*", default=[], help="ELF files to audit")
+    parser.add_argument("--elf", nargs="*", action="extend", default=[],
+                        help="ELF files to audit; given again, more of them")
     parser.add_argument("--pe-objdump", help="objdump that reads PE/COFF files")
     parser.add_argument("--pe", nargs="*", default=[], help="PE files to audit")
     args = parser.parse_args()

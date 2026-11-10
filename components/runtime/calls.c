@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The component calls (component_abi.h): INT 0x30 with the ID in EAX and the
+ * arguments in registers. The "memory" clobber is what makes the message
+ * registers in the page, which the kernel reads and writes during a call,
+ * go out before it and come back after it.
+ */
+
+#include "runtime.h"
+
+#include "forever95/component_abi.h"
+
+RuntimeEvent runtime_wait(uint32_t signal, uint32_t reply_due, uint32_t reply)
+{
+    uint32_t kind = COMPONENT_CALL_WAIT;
+    uint32_t first = signal;
+    uint32_t second = reply;
+    uint32_t due = reply_due;
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(kind), "+c"(first), "+d"(second), "+b"(due)
+                         :
+                         : "memory");
+
+    RuntimeEvent event = {kind, first, second};
+
+    return event;
+}
+
+void runtime_notify(uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_NOTIFY;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(channel) : : "edx", "memory");
+}
+
+uint32_t runtime_ppcall(uint32_t channel, uint32_t msginfo)
+{
+    uint32_t id = COMPONENT_CALL_PPCALL;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(channel), "+d"(msginfo) : : "memory");
+
+    return id;
+}
+
+void runtime_debug(const char *text, uint32_t length)
+{
+    uint32_t id = COMPONENT_CALL_DEBUG;
+    uint32_t address = (uint32_t) text;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(address), "+d"(length) : : "memory");
+}

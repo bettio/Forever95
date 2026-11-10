@@ -1,0 +1,25 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+# Native components (ADR-176), in every tree: each links the runtime, which
+# is Microkit's interface, sDDF's operating system layer and the event loop
+# over the kernel's component calls.
+
+add_library(forever95_component_runtime OBJECT
+    runtime/crt0.S
+    runtime/calls.c
+    runtime/microkit.c
+    runtime/sddf.c
+    runtime/string.c)
+target_include_directories(forever95_component_runtime PUBLIC include runtime)
+target_compile_options(forever95_component_runtime PUBLIC ${FOREVER95_COMPONENT_FLAGS})
+set_source_files_properties(runtime/string.c PROPERTIES
+    COMPILE_OPTIONS -fno-tree-loop-distribute-patterns)
+
+forever95_build_component(
+    NAME hello.elf
+    DIRECTORY hello
+    SOURCES hello.c
+    OUT_VARIABLE hello)
+set(FOREVER95_COMPONENT_HELLO "${hello}" PARENT_SCOPE)

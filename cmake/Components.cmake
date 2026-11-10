@@ -1,0 +1,76 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+# forever95_build_component links one native component from components/
+# (ADR-176): a static ELF32 executable, built with the kernel's own cross
+# compiler for the 80386, against our Microkit personality and its runtime,
+# laid out by components/component.ld. tools/component_image.py holds each
+# image to the shape the kernel's loader takes, and the i386 audit reads it
+# with the kernels.
+#
+# NAME is the file name a boot module and a start list find it by, such as
+# hello.elf; DIRECTORY is its folder under components/.
+
+set(FOREVER95_COMPONENT_FLAGS
+    -ffreestanding
+    -fno-stack-protector
+    -fno-pic
+    -fno-pie
+    -march=i386
+    -m32
+    -mpreferred-stack-boundary=2
+    -mincoming-stack-boundary=2
+    -O1
+    -Wall
+    -Wextra
+    -Werror=implicit-function-declaration
+    -g)
+
+set(FOREVER95_COMPONENT_LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/components/component.ld")
+set(FOREVER95_COMPONENT_DIR "${CMAKE_BINARY_DIR}/components")
+
+function(forever95_build_component)
+    cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES" ${ARGN})
+
+    string(MAKE_C_IDENTIFIER "${COMPONENT_NAME}" stem)
+    set(target component_${stem})
+    set(file "${FOREVER95_COMPONENT_DIR}/${COMPONENT_NAME}")
+
+    set(sources "")
+    foreach(source IN LISTS COMPONENT_SOURCES)
+        list(APPEND sources "${CMAKE_SOURCE_DIR}/components/${COMPONENT_DIRECTORY}/${source}")
+    endforeach()
+
+    add_executable(${target} ${sources})
+    target_link_libraries(${target} PRIVATE forever95_component_runtime gcc)
+    target_link_options(${target} PRIVATE
+        -nostdlib
+        -static
+        ${FOREVER95_COMPONENT_FLAGS}
+        -T "${FOREVER95_COMPONENT_LINKER_SCRIPT}"
+        -Wl,--build-id=none
+        -Wl,-z,max-page-size=0x1000)
+    set_target_properties(${target} PROPERTIES
+        OUTPUT_NAME "${COMPONENT_NAME}"
+        SUFFIX ""
+        RUNTIME_OUTPUT_DIRECTORY "${FOREVER95_COMPONENT_DIR}"
+        LINK_DEPENDS "${FOREVER95_COMPONENT_LINKER_SCRIPT}")
+
+    add_custom_command(
+        OUTPUT "${file}.txt"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/component_image.py"
+                verify "${file}" --report "${file}.txt"
+        DEPENDS ${target} "${CMAKE_SOURCE_DIR}/tools/component_image.py"
+                "${CMAKE_SOURCE_DIR}/tools/elf32.py"
+        COMMENT "Checking ${COMPONENT_NAME}"
+        VERBATIM)
+    add_custom_target(${target}_checked ALL DEPENDS "${file}.txt")
+
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_ELF_FILES "${file}")
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_COMPONENT_TARGETS ${target}_checked)
+
+    if(COMPONENT_OUT_VARIABLE)
+        set(${COMPONENT_OUT_VARIABLE} "${file}" PARENT_SCOPE)
+    endif()
+endfunction()

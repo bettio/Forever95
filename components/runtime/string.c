@@ -1,0 +1,72 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * STYLE EXCEPTION: memcpy, memmove, memset and memcmp keep their standard
+ * names. A freestanding compiler still calls them on its own, for a structure
+ * copy or a cleared array, and a component links no C library to find them in.
+ * They are compiled without loop pattern recognition, which would turn these
+ * very loops into calls to themselves.
+ */
+
+#include <stddef.h>
+
+void *memcpy(void *destination, const void *source, size_t size);
+void *memmove(void *destination, const void *source, size_t size);
+void *memset(void *destination, int value, size_t size);
+int memcmp(const void *first, const void *second, size_t size);
+
+void *memcpy(void *destination, const void *source, size_t size)
+{
+    unsigned char *to = destination;
+    const unsigned char *from = source;
+
+    while (size-- != 0) {
+        *to++ = *from++;
+    }
+
+    return destination;
+}
+
+void *memmove(void *destination, const void *source, size_t size)
+{
+    unsigned char *to = destination;
+    const unsigned char *from = source;
+
+    if (to <= from || to >= from + size) {
+        return memcpy(destination, source, size);
+    }
+    while (size-- != 0) {
+        to[size] = from[size];
+    }
+
+    return destination;
+}
+
+void *memset(void *destination, int value, size_t size)
+{
+    unsigned char *to = destination;
+
+    while (size-- != 0) {
+        *to++ = (unsigned char) value;
+    }
+
+    return destination;
+}
+
+int memcmp(const void *first, const void *second, size_t size)
+{
+    const unsigned char *left = first;
+    const unsigned char *right = second;
+
+    for (size_t index = 0; index < size; index++) {
+        if (left[index] != right[index]) {
+            return left[index] < right[index] ? -1 : 1;
+        }
+    }
+
+    return 0;
+}

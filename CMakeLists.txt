@@ -14,6 +14,7 @@ include(CTest)
 include(cmake/Forever95Tools.cmake)
 include(cmake/PeFixtures.cmake)
 include(cmake/Programs.cmake)
+include(cmake/Components.cmake)
 include(cmake/QemuTest.cmake)
 include(cmake/HistoricalBinaries.cmake)
 include(cmake/W95tTests.cmake)
@@ -511,6 +512,8 @@ if(FOREVER95_CLANG_FORMAT)
     file(GLOB_RECURSE FOREVER95_FORMAT_SOURCES
         "${CMAKE_SOURCE_DIR}/kernel/*.c"
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
+        "${CMAKE_SOURCE_DIR}/components/*.c"
+        "${CMAKE_SOURCE_DIR}/components/*.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.c"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
     add_custom_target(format-check
@@ -522,5 +525,8 @@ endif()
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     add_subdirectory(programs)
 endif()
+
+# Native components are built by the kernel's own compiler, so every tree has them.
+add_subdirectory(components)
 
 add_subdirectory(tests)

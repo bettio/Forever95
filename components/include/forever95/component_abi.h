@@ -1,0 +1,79 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _COMPONENT_ABI_H_
+#define _COMPONENT_ABI_H_
+
+/*
+ * What a native component and the kernel agree on (ADR-176). The kernel and
+ * the components' runtime both build from this one header, so neither can
+ * drift from the other.
+ *
+ * A component reaches the kernel through INT 0x30 like any program, with an ID
+ * from a namespace of its own that only components may use. The arguments
+ * travel in registers, as the private calls take theirs: nothing called the
+ * gate through a thunk, so nothing pushed any.
+ */
+
+#define COMPONENT_CALL_NAMESPACE 0xEU
+
+/*
+ * Wait for the next event. In: ECX a deferred notification's channel, or
+ * COMPONENT_NO_CHANNEL; EBX 1 when the protected call last delivered is
+ * answered, with EDX its reply's message info and the reply's message
+ * registers in the page. Out: EAX the event; for COMPONENT_EVENT_NOTIFIED,
+ * ECX and EDX the low and high halves of the channels that notified; for
+ * COMPONENT_EVENT_PROTECTED, ECX the channel and EDX the message info, with
+ * the message registers in the page.
+ */
+#define COMPONENT_CALL_WAIT 0xE000U
+
+/* Notify a channel. In: ECX the channel. */
+#define COMPONENT_CALL_NOTIFY 0xE001U
+
+/*
+ * Call over a channel and wait for the answer. In: ECX the channel, EDX the
+ * message info, the message registers in the page. Out: EAX the reply's
+ * message info, its message registers in the page.
+ */
+#define COMPONENT_CALL_PPCALL 0xE002U
+
+/* Write a debug line. In: ECX the text, EDX its length; a longer one is cut. */
+#define COMPONENT_CALL_DEBUG 0xE003U
+
+#define COMPONENT_EVENT_NOTIFIED 1U
+#define COMPONENT_EVENT_PROTECTED 2U
+
+#define COMPONENT_NO_CHANNEL 0xFFFFFFFFU
+
+/*
+ * Channels are numbered 0 to 61 at each end, as Microkit numbers them, and a
+ * component hears from all of its channels at once through 64 bits.
+ */
+#define COMPONENT_CHANNELS 62U
+
+#define COMPONENT_NAME_SIZE 64U
+
+#define COMPONENT_DEBUG_LINE_MAX 128U
+
+/*
+ * The component's own page, seL4's IPC buffer in all but name: the message
+ * registers a call carries. Each is 64 bits wide, since sDDF's OS layer
+ * passes uint64_t values through them; a 32-bit seL4 word reaches the low
+ * half. A Win32 process keeps its parameters at the same address, which a
+ * component has no use for.
+ */
+#define COMPONENT_PAGE_ADDRESS 0x7FFD0000U
+#define COMPONENT_MESSAGE_REGISTERS 120U
+
+/*
+ * Where a component's ELF segments and maps may lie: the private arena, below
+ * its page.
+ */
+#define COMPONENT_ARENA_BASE 0x00400000U
+#define COMPONENT_ARENA_END COMPONENT_PAGE_ADDRESS
+
+#endif /* _COMPONENT_ABI_H_ */
