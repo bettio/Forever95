@@ -213,8 +213,10 @@ add_library(forever95_core OBJECT
     kernel/boot/boot_memory.c
     kernel/boot/multiboot1.c
     kernel/component/component.c
+    kernel/component/component_boot.c
     kernel/component/component_calls.c
     kernel/component/component_elf.c
+    kernel/component/start_list.c
     kernel/io/char_device.c
     kernel/io/kernel_log.c
     kernel/libk/memory.c

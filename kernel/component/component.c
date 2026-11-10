@@ -125,6 +125,29 @@ static bool protect_image(AddressSpace *space, const ComponentElf *elf)
     return true;
 }
 
+/*
+ * Written while every segment is still writable, so that a patch may land in
+ * constants too; one that lands anywhere else finds nothing mapped and fails.
+ */
+static bool apply_patches(AddressSpace *space, const ComponentPatches *patches)
+{
+    if (patches == NULL || patches->list == NULL) {
+        return true;
+    }
+
+    for (uint32_t i = 0; i < patches->count; i++) {
+        StartListPatch patch;
+
+        start_list_patch(patches->list, patches->first + i, &patch);
+        if (!user_copy_to(&space->vm, patch.address, start_list_patch_data(patches->list, &patch),
+                          patch.length)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /* The page that holds its message registers, where a Win32 process keeps its parameters. */
 static bool place_page(AddressSpace *space)
 {
@@ -148,7 +171,8 @@ static void name_entry(Component *component, const char *name)
 }
 
 component_start_error_t component_start(PhysAllocator *allocator, const char *name, PhysRange image,
-                                        uint32_t stack_size, Win32Process **process_out,
+                                        uint32_t stack_size, const ComponentPatches *patches,
+                                        Win32Process **process_out,
                                         component_elf_error_t *image_error_out)
 {
     ComponentElf elf;
@@ -177,13 +201,19 @@ component_start_error_t component_start(PhysAllocator *allocator, const char *na
     }
 
     AddressSpace *space = process_address_space_of(process);
+    component_start_error_t error = ComponentStartNoMemory;
 
-    if (!load_image(space, image, &elf) || !place_page(space) || !protect_image(space, &elf) ||
+    if (!load_image(space, image, &elf)) {
+        goto cleanup;
+    }
+    if (!apply_patches(space, patches)) {
+        error = ComponentStartBadPatch;
+        goto cleanup;
+    }
+    if (!place_page(space) || !protect_image(space, &elf) ||
         process_create_component_thread(process, round_up(stack_size, REGIONS_GRANULARITY)) !=
             ThreadOk) {
-        process_reap(process);
-        execution_context_load_space(loaded);
-        return ComponentStartNoMemory;
+        goto cleanup;
     }
 
     memset(component, 0, sizeof(*component));
@@ -199,6 +229,12 @@ component_start_error_t component_start(PhysAllocator *allocator, const char *na
     *process_out = process;
 
     return ComponentStartOk;
+
+cleanup:
+    process_reap(process);
+    execution_context_load_space(loaded);
+
+    return error;
 }
 
 Component *component_of(const Win32Process *process)

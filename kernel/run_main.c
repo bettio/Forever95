@@ -9,6 +9,7 @@
 
 #include "boot_info.h"
 #include "boot_objects.h"
+#include "component_boot.h"
 #include "init.h"
 #include "init_services.h"
 #include "process.h"
@@ -23,7 +24,8 @@
 #endif
 
 /*
- * A kernel without the test controller runs one program and stops: INIT.EXE
+ * A kernel without the test controller starts the boot's components, if its
+ * start list names any (ADR-177), then runs one program and stops: INIT.EXE
  * when the boot holds it, which starts everything else (ADR-174), and
  * APP.EXE otherwise. The word below on the command line lets the harness end
  * QEMU once it has; without it the machine halts, as it would on hardware
@@ -166,6 +168,8 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     user32_set_caret_blink(true);
 #endif
 
+    /* The components first, each ready before the next, then the program (ADR-177). */
+    component_boot_start(&boot.catalog, &boot.allocator, NULL);
     run_application();
 
     serial_write_line("RUN: done");

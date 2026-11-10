@@ -20,6 +20,7 @@ extern "C" {
 #include "phys.h"
 #include "process.h"
 #include "process_pool.h"
+#include "start_list.h"
 #include "trap_frame.h"
 #include "wait_queue.h"
 
@@ -52,9 +53,18 @@ typedef enum
 {
     ComponentStartOk,
     ComponentStartBadImage,
+    ComponentStartBadPatch,
     ComponentStartNoRoom,
     ComponentStartNoMemory
 } component_start_error_t;
+
+/* The start list's patches for one component (ADR-177), or none with list NULL. */
+typedef struct
+{
+    const StartList *list;
+    uint32_t first;
+    uint32_t count;
+} ComponentPatches;
 
 /**
  * @brief Take the components' table from frames, once, at boot
@@ -76,11 +86,14 @@ uint32_t components_live(void);
  * @param name What it is called, cut to COMPONENT_NAME_SIZE - 1
  * @param image Its ELF file, a boot object
  * @param stack_size Its stack, rounded up to a whole reservation
+ * @param patches What to write into its image once it is loaded, as Microkit's
+ *        tool writes into its images; each must land in a segment
  * @param[out] process_out Receives its process
  * @param[out] image_error_out Receives why its image was refused
  */
 component_start_error_t component_start(PhysAllocator *allocator, const char *name, PhysRange image,
-                                        uint32_t stack_size, Win32Process **process_out,
+                                        uint32_t stack_size, const ComponentPatches *patches,
+                                        Win32Process **process_out,
                                         component_elf_error_t *image_error_out);
 
 /**

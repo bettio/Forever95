@@ -67,6 +67,10 @@
 # kernel with no test controller. EVENTS_EXACT holds the guest's INPUT_EVENT
 # lines to a file of them, in order, as STDOUT_EXACT does for program output.
 
+# SYSTEM names a start list forever95_build_system made (ADR-177): its
+# START.LST and the component images go in as further modules, each named
+# after its file.
+
 # forever95_system_ini writes the SYSTEM.INI a boot carries for INIT.EXE,
 # whose [boot] shell= starts SHELL's file by its name, with ARGS (ADR-174).
 function(forever95_system_ini out_variable name shell shell_args)
@@ -172,7 +176,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -196,6 +200,13 @@ function(forever95_add_qemu_test)
     if(TEST_SHELL)
         forever95_system_ini(system_ini "${TEST_NAME}" "${TEST_SHELL}" "${TEST_SHELL_ARGS}")
         list(APPEND TEST_LIBRARIES "${TEST_SHELL}" "${system_ini}")
+    endif()
+    if(TEST_SYSTEM)
+        get_property(system_modules GLOBAL PROPERTY FOREVER95_SYSTEM_${TEST_SYSTEM}_MODULES)
+        if(NOT system_modules)
+            message(FATAL_ERROR "${TEST_NAME}: no start list called ${TEST_SYSTEM}")
+        endif()
+        list(APPEND TEST_LIBRARIES ${system_modules})
     endif()
     if(NOT TEST_SUITE)
         set(TEST_SUITE "${TEST_NAME}")

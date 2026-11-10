@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!-- One component that says hello, ready before the program starts. -->
+<system>
+    <protection_domain name="hello" priority="100">
+        <program_image path="hello.elf" />
+    </protection_domain>
+</system>

@@ -1,0 +1,217 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "start_list.h"
+
+#include "libk.h"
+
+#define HEADER_SIZE 20U
+#define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
+#define PATCH_SIZE 12U
+#define PAGE_SIZE 0x1000U
+
+/* Offsets in the header, a component and a patch. */
+#define HEADER_VERSION 4U
+#define HEADER_COMPONENTS 8U
+#define HEADER_PATCHES 12U
+#define HEADER_DATA 16U
+
+#define COMPONENT_IMAGE COMPONENT_NAME_SIZE
+#define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
+#define COMPONENT_STACK (COMPONENT_PRIORITY + 4U)
+#define COMPONENT_FIRST_PATCH (COMPONENT_PRIORITY + 8U)
+#define COMPONENT_PATCHES (COMPONENT_PRIORITY + 12U)
+
+#define PATCH_ADDRESS 0U
+#define PATCH_DATA_OFFSET 4U
+#define PATCH_LENGTH 8U
+
+static uint32_t read_u32(const uint8_t *bytes, size_t offset)
+{
+    uint32_t value;
+
+    memcpy(&value, bytes + offset, sizeof(value));
+
+    return value;
+}
+
+/*
+ * A name the serial line can carry in one word: printable, no blank and no
+ * comma, ended by a NUL inside its field, and nothing but NULs after it.
+ */
+static bool name_valid(const uint8_t *field)
+{
+    size_t length = 0;
+
+    while (length < COMPONENT_NAME_SIZE && field[length] != '\0') {
+        uint8_t c = field[length];
+
+        if (c <= ' ' || c > '~' || c == ',') {
+            return false;
+        }
+        length++;
+    }
+    if (length == 0 || length == COMPONENT_NAME_SIZE) {
+        return false;
+    }
+    for (size_t i = length; i < COMPONENT_NAME_SIZE; i++) {
+        if (field[i] != '\0') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static start_list_error_t check_component(const StartList *list, uint32_t index,
+                                          uint32_t *last_priority)
+{
+    StartListComponent component;
+    const uint8_t *entry = list->bytes + list->components_at + index * COMPONENT_SIZE;
+
+    if (!name_valid(entry) || !name_valid(entry + COMPONENT_IMAGE)) {
+        return StartListBadName;
+    }
+
+    start_list_component(list, index, &component);
+    if (component.priority > START_LIST_PRIORITY_MAX ||
+        component.stack_size < START_LIST_STACK_MIN ||
+        component.stack_size > START_LIST_STACK_MAX || component.stack_size % PAGE_SIZE != 0) {
+        return StartListBadComponent;
+    }
+    if (component.priority > *last_priority) {
+        return StartListBadOrder;
+    }
+    if (component.first_patch > list->patches ||
+        component.patches > list->patches - component.first_patch) {
+        return StartListBadPatch;
+    }
+
+    *last_priority = component.priority;
+
+    return StartListOk;
+}
+
+static start_list_error_t check_patch(const StartList *list, uint32_t index)
+{
+    StartListPatch patch;
+
+    start_list_patch(list, index, &patch);
+    if (patch.length == 0 || patch.length > START_LIST_PATCH_MAX ||
+        patch.data_offset > list->data_size || patch.length > list->data_size - patch.data_offset ||
+        patch.address < COMPONENT_ARENA_BASE || patch.address >= COMPONENT_ARENA_END ||
+        patch.length > COMPONENT_ARENA_END - patch.address) {
+        return StartListBadPatch;
+    }
+
+    return StartListOk;
+}
+
+start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList *out)
+{
+    StartList list;
+
+    if (size < HEADER_SIZE) {
+        return StartListTruncated;
+    }
+    if (bytes[0] != 'F' || bytes[1] != '9' || bytes[2] != '5' || bytes[3] != 'S') {
+        return StartListBadMagic;
+    }
+    if (read_u32(bytes, HEADER_VERSION) != START_LIST_VERSION) {
+        return StartListBadVersion;
+    }
+
+    list.bytes = bytes;
+    list.components = read_u32(bytes, HEADER_COMPONENTS);
+    list.patches = read_u32(bytes, HEADER_PATCHES);
+    list.data_size = read_u32(bytes, HEADER_DATA);
+    if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
+        list.patches > START_LIST_PATCHES_MAX || list.data_size > size) {
+        return StartListBadCounts;
+    }
+
+    list.components_at = HEADER_SIZE;
+    list.patches_at = list.components_at + (size_t) list.components * COMPONENT_SIZE;
+    list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
+    if (list.data_at > size || list.data_size != size - list.data_at) {
+        return StartListTruncated;
+    }
+
+    uint32_t last_priority = START_LIST_PRIORITY_MAX;
+
+    for (uint32_t i = 0; i < list.components; i++) {
+        start_list_error_t error = check_component(&list, i, &last_priority);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.patches; i++) {
+        start_list_error_t error = check_patch(&list, i);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+
+    *out = list;
+
+    return StartListOk;
+}
+
+void start_list_component(const StartList *list, uint32_t index, StartListComponent *out)
+{
+    const uint8_t *entry = list->bytes + list->components_at + index * COMPONENT_SIZE;
+
+    memcpy(out->name, entry, COMPONENT_NAME_SIZE);
+    memcpy(out->image, entry + COMPONENT_IMAGE, COMPONENT_NAME_SIZE);
+    out->name[COMPONENT_NAME_SIZE - 1] = '\0';
+    out->image[COMPONENT_NAME_SIZE - 1] = '\0';
+    out->priority = read_u32(entry, COMPONENT_PRIORITY);
+    out->stack_size = read_u32(entry, COMPONENT_STACK);
+    out->first_patch = read_u32(entry, COMPONENT_FIRST_PATCH);
+    out->patches = read_u32(entry, COMPONENT_PATCHES);
+}
+
+void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out)
+{
+    const uint8_t *entry = list->bytes + list->patches_at + index * PATCH_SIZE;
+
+    out->address = read_u32(entry, PATCH_ADDRESS);
+    out->data_offset = read_u32(entry, PATCH_DATA_OFFSET);
+    out->length = read_u32(entry, PATCH_LENGTH);
+}
+
+const uint8_t *start_list_patch_data(const StartList *list, const StartListPatch *patch)
+{
+    return list->bytes + list->data_at + patch->data_offset;
+}
+
+const char *start_list_error_text(start_list_error_t error)
+{
+    switch (error) {
+    case StartListOk:
+        return "ok";
+    case StartListTruncated:
+        return "truncated";
+    case StartListBadMagic:
+        return "not a start list";
+    case StartListBadVersion:
+        return "another version";
+    case StartListBadCounts:
+        return "bad counts";
+    case StartListBadName:
+        return "a bad name";
+    case StartListBadComponent:
+        return "a bad component";
+    case StartListBadOrder:
+        return "out of priority order";
+    case StartListBadPatch:
+        return "a bad patch";
+    }
+
+    return "unknown";
+}

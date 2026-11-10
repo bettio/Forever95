@@ -237,6 +237,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/io/kernel_log.c"
         "${CMAKE_SOURCE_DIR}/kernel/component/component_elf.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_component_elf.c"
+        "${CMAKE_SOURCE_DIR}/kernel/component/start_list.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_start_list.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
@@ -287,7 +289,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -10535,7 +10537,7 @@ set_tests_properties(tools.reg_defaults PROPERTIES
 
 # Native components (ADR-176). The test kernel wants a program in every boot,
 # so each takes the plain one, which none of these runs.
-set(FOREVER95_COMPONENT_TEST_APP "${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/BIN/P12LERR.EXE")
+set(FOREVER95_COMPONENT_TEST_APP "${FOREVER95_PLAIN_APP}")
 
 # One component, built beside the program and run until it waits for its
 # first event: it said hello, it is ready, and its end leaves nothing behind.
@@ -10568,6 +10570,56 @@ forever95_add_qemu_test(
         "the Win32 call came back"
         "APP: fault"
         "USER_EXCEPTION:")
+
+# A start list (ADR-177) given out of order: the components become ready in
+# descending priority, equals in the file's order, each named by the list;
+# the one that ends before it is ready stops the list, and the one after it
+# never starts.
+forever95_add_qemu_test(
+    NAME component.order
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM order
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: beta: hello from beta"
+        "COMPONENT: beta ready"
+        "COMPONENT: alpha ready"
+        "COMPONENT: gamma ready"
+        "COMPONENT: delta refused syscall 00000000"
+        "COMPONENT: delta failed ended before it was ready"
+        "CHECK: components_in_order PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "epsilon"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# The runtime kernel starts its start list before its program, which then
+# runs as it always has, and the run's end ends the components with it.
+forever95_add_runtime_test(
+    NAME runtime.components
+    APP "${FOREVER95_PLAIN_APP}"
+    SYSTEM hello
+    LABELS "runtime;component"
+    EXPECT
+        "COMPONENT_OUT: hello: hello from hello"
+        "COMPONENT: hello ready"
+        "APP_STDOUT: W95T|P12LERR|PASS"
+        "RUN: exited"
+        "APP_EXIT: 0"
+        "RUN: done"
+    REJECT
+        "COMPONENT: hello failed"
+        "COMPONENT: hello refused")
+
+# The start list's maker (ADR-177): descriptions of my own, each supported
+# element and attribute and each refusal, and the list it writes read back.
+add_test(NAME tools.start_list
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_start_list.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${FOREVER95_COMPONENT_HELLO}")
+set_tests_properties(tools.start_list PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "start_list: PASS")
 
 # A native component's image (ADR-176), held to the kernel loader's rules:
 # images of my own broken one way at a time, and the hello component as built.

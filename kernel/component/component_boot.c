@@ -1,0 +1,120 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "component_boot.h"
+
+#include "component.h"
+#include "libk.h"
+#include "scheduler.h"
+#include "serial.h"
+
+static void say_failed(const char *name, const char *reason, const char *detail)
+{
+    serial_write("COMPONENT: ");
+    serial_write(name);
+    serial_write(" failed ");
+    serial_write(reason);
+    serial_write_line(detail);
+}
+
+static const char *start_error_text(component_start_error_t error)
+{
+    switch (error) {
+    case ComponentStartOk:
+        return "ok";
+    case ComponentStartBadImage:
+        return "image ";
+    case ComponentStartBadPatch:
+        return "a patch outside its image";
+    case ComponentStartNoRoom:
+        return "no room";
+    case ComponentStartNoMemory:
+        return "no memory";
+    }
+
+    return "unknown";
+}
+
+/*
+ * One component, started and run until nothing can run, which is when its
+ * init() has returned and it waits, or it has ended. No component can wait
+ * for a time yet, so the round always comes back.
+ */
+static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator,
+                      const StartList *list, const StartListComponent *entry,
+                      ComponentBootReport *report)
+{
+    const BootObject *image = boot_objects_find(catalog, entry->image);
+
+    if (image == NULL) {
+        say_failed(entry->name, "no module ", entry->image);
+        return false;
+    }
+
+    ComponentPatches patches = {list, entry->first_patch, entry->patches};
+    Win32Process *process;
+    component_elf_error_t image_error = ComponentElfOk;
+    component_start_error_t started = component_start(
+        allocator, entry->name, image->bytes, entry->stack_size, &patches, &process, &image_error);
+
+    if (started != ComponentStartOk) {
+        say_failed(entry->name, start_error_text(started),
+                   started == ComponentStartBadImage ? component_elf_error_text(image_error) : "");
+        return false;
+    }
+
+    scheduler_run();
+
+    const Component *component = process_running(process) ? component_of(process) : NULL;
+
+    if (component == NULL || !component->ready) {
+        say_failed(entry->name, "ended before it was ready", "");
+        return false;
+    }
+
+    serial_write("COMPONENT: ");
+    serial_write(entry->name);
+    serial_write_line(" ready");
+    report->ready[report->ready_len++] = process;
+
+    return true;
+}
+
+component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
+                                             PhysAllocator *allocator, ComponentBootReport *report)
+{
+    ComponentBootReport unused;
+    const BootObject *module = boot_objects_find(catalog, START_LIST_MODULE_NAME);
+    StartList list;
+
+    if (report == NULL) {
+        report = &unused;
+    }
+    memset(report, 0, sizeof(*report));
+
+    if (module == NULL) {
+        return ComponentBootNoList;
+    }
+
+    start_list_error_t error = start_list_read(boot_object_data(module), module->bytes.size, &list);
+
+    if (error != StartListOk) {
+        serial_write("COMPONENT: start list ");
+        serial_write_line(start_list_error_text(error));
+        return ComponentBootBadList;
+    }
+
+    for (uint32_t i = 0; i < list.components; i++) {
+        StartListComponent entry;
+
+        start_list_component(&list, i, &entry);
+        if (!start_one(catalog, allocator, &list, &entry, report)) {
+            return ComponentBootStopped;
+        }
+    }
+
+    return ComponentBootStarted;
+}

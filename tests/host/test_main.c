@@ -70,6 +70,7 @@ static const Suite suites[] = {
     {"char_device", test_char_device},
     {"kernel_log", test_kernel_log},
     {"component_elf", test_component_elf},
+    {"start_list", test_start_list},
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},

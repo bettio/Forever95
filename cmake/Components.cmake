@@ -30,6 +30,44 @@ set(FOREVER95_COMPONENT_FLAGS
 set(FOREVER95_COMPONENT_LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/components/component.ld")
 set(FOREVER95_COMPONENT_DIR "${CMAKE_BINARY_DIR}/components")
 
+# forever95_build_system makes a boot's start list (ADR-177) from a Microkit
+# system description: tools/start_list.py writes START.LST under
+# systems/NAME from SYSTEM and the images COMPONENTS names. The modules a boot
+# needs for it, START.LST and the images, become the global property
+# FOREVER95_SYSTEM_<NAME>_MODULES, which forever95_add_qemu_test's SYSTEM
+# reads.
+function(forever95_build_system)
+    cmake_parse_arguments(SYSTEM "" "NAME;SYSTEM" "COMPONENTS" ${ARGN})
+
+    set(dir "${CMAKE_BINARY_DIR}/systems/${SYSTEM_NAME}")
+    set(start_list "${dir}/START.LST")
+    set(images "")
+    set(targets "")
+    foreach(component IN LISTS SYSTEM_COMPONENTS)
+        get_filename_component(file_name "${component}" NAME)
+        string(MAKE_C_IDENTIFIER "${file_name}" stem)
+        list(APPEND images --image "${component}")
+        list(APPEND targets component_${stem})
+    endforeach()
+
+    add_custom_command(
+        OUTPUT "${start_list}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${dir}"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/start_list.py"
+                --system "${SYSTEM_SYSTEM}" ${images}
+                --output "${start_list}" --report "${dir}/START.txt"
+        DEPENDS "${SYSTEM_SYSTEM}" ${SYSTEM_COMPONENTS} ${targets}
+                "${CMAKE_SOURCE_DIR}/tools/start_list.py"
+                "${CMAKE_SOURCE_DIR}/tools/component_image.py"
+                "${CMAKE_SOURCE_DIR}/tools/elf32.py"
+        COMMENT "Making the start list of ${SYSTEM_NAME}"
+        VERBATIM)
+    add_custom_target(system_${SYSTEM_NAME} ALL DEPENDS "${start_list}")
+
+    set_property(GLOBAL PROPERTY FOREVER95_SYSTEM_${SYSTEM_NAME}_MODULES
+        "${start_list}" ${SYSTEM_COMPONENTS})
+endfunction()
+
 function(forever95_build_component)
     cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES" ${ARGN})
 

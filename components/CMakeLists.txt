@@ -31,3 +31,13 @@ forever95_build_component(
     SOURCES win32_call.c
     OUT_VARIABLE win32_call)
 set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)
+
+# Start lists the tests boot (ADR-177).
+forever95_build_system(
+    NAME hello
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/hello.system"
+    COMPONENTS "${hello}")
+forever95_build_system(
+    NAME order
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/order.system"
+    COMPONENTS "${hello}" "${win32_call}")

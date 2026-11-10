@@ -1,0 +1,115 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _START_LIST_H_
+#define _START_LIST_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stddef.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "component_abi.h"
+
+/*
+ * The boot image's start list (ADR-177): the components to start, in the
+ * order to start them, and the patches written into each once its image is
+ * loaded. tools/start_list.py makes it from a Microkit system description.
+ * Pure: it checks the module's structure and hands out its entries.
+ *
+ * The layout, little-endian: a header ("F95S", version, components, patches,
+ * data bytes), then the components, then the patches, then the patches'
+ * data.
+ */
+
+#define START_LIST_MODULE_NAME "START.LST"
+#define START_LIST_VERSION 1U
+#define START_LIST_COMPONENTS_MAX 16U
+#define START_LIST_PRIORITY_MAX 254U
+#define START_LIST_STACK_MIN 0x1000U
+#define START_LIST_STACK_MAX 0x1000000U
+#define START_LIST_PATCHES_MAX 1024U
+#define START_LIST_PATCH_MAX 0x1000U
+
+typedef enum
+{
+    StartListOk,
+    StartListTruncated,
+    StartListBadMagic,
+    StartListBadVersion,
+    StartListBadCounts,
+    StartListBadName,
+    StartListBadComponent,
+    StartListBadOrder,
+    StartListBadPatch
+} start_list_error_t;
+
+typedef struct
+{
+    char name[COMPONENT_NAME_SIZE];
+    char image[COMPONENT_NAME_SIZE];
+    uint32_t priority;
+    uint32_t stack_size;
+    uint32_t first_patch;
+    uint32_t patches;
+} StartListComponent;
+
+typedef struct
+{
+    uint32_t address;
+    uint32_t data_offset;
+    uint32_t length;
+} StartListPatch;
+
+typedef struct
+{
+    const uint8_t *bytes;
+    uint32_t components;
+    uint32_t patches;
+    uint32_t data_size;
+    size_t components_at;
+    size_t patches_at;
+    size_t data_at;
+} StartList;
+
+/**
+ * @brief Check a start list's structure and open it
+ *
+ * @param bytes The module, which the list keeps pointing into
+ * @param size Its size in bytes
+ * @param[out] out Receives the list when it is well formed
+ * @return StartListOk, or the first rule it breaks
+ */
+start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList *out);
+
+/**
+ * @brief The component to start index-th, as start_list_read checked it
+ */
+void start_list_component(const StartList *list, uint32_t index, StartListComponent *out);
+
+/**
+ * @brief The index-th patch, as start_list_read checked it
+ */
+void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out);
+
+/**
+ * @brief A patch's bytes
+ */
+const uint8_t *start_list_patch_data(const StartList *list, const StartListPatch *patch);
+
+/**
+ * @brief The words a refused list is reported with
+ */
+const char *start_list_error_text(start_list_error_t error);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _START_LIST_H_ */

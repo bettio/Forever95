@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Five components given out of their start order: beta first, being the
+ highest; alpha before gamma, their equal, as the file has them; then delta,
+ which makes a Win32 call and so ends before it is ready, stopping the list
+ before epsilon.
+-->
+<system>
+    <protection_domain name="alpha" priority="10">
+        <program_image path="hello.elf" />
+    </protection_domain>
+    <protection_domain name="beta" priority="50">
+        <program_image path="hello.elf" />
+    </protection_domain>
+    <protection_domain name="gamma" priority="10" stack_size="0x4000">
+        <program_image path="hello.elf" />
+    </protection_domain>
+    <protection_domain name="delta" priority="5">
+        <program_image path="win32_call.elf" />
+    </protection_domain>
+    <protection_domain name="epsilon" priority="1">
+        <program_image path="hello.elf" />
+    </protection_domain>
+</system>
