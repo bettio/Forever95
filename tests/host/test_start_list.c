@@ -11,8 +11,9 @@
 #include "start_list.h"
 
 #define LIST_SIZE 1024U
-#define HEADER_SIZE 20U
+#define HEADER_SIZE 24U
 #define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
+#define CHANNEL_SIZE 8U
 #define PATCH_SIZE 12U
 
 static uint8_t bytes[LIST_SIZE];
@@ -34,6 +35,19 @@ typedef struct
     uint32_t length;
 } TestPatch;
 
+typedef struct
+{
+    uint8_t first;
+    uint8_t first_id;
+    uint8_t second;
+    uint8_t second_id;
+    uint8_t flags;
+} TestChannel;
+
+/* The channels the next build writes, which the tests set before building. */
+static const TestChannel *build_channels;
+static uint32_t build_channel_count;
+
 static void put_u32(size_t offset, uint32_t value)
 {
     memcpy(bytes + offset, &value, sizeof(value));
@@ -47,8 +61,9 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     memcpy(bytes, "F95S", 4);
     put_u32(4, START_LIST_VERSION);
     put_u32(8, count);
-    put_u32(12, patch_count);
-    put_u32(16, data_size);
+    put_u32(12, build_channel_count);
+    put_u32(16, patch_count);
+    put_u32(20, data_size);
     for (uint32_t i = 0; i < count; i++) {
         size_t entry = HEADER_SIZE + i * ENTRY_SIZE;
 
@@ -60,7 +75,17 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         put_u32(entry + 2 * COMPONENT_NAME_SIZE + 8, components[i].first_patch);
         put_u32(entry + 2 * COMPONENT_NAME_SIZE + 12, components[i].patches);
     }
-    size_t patches_at = HEADER_SIZE + count * ENTRY_SIZE;
+    size_t channels_at = HEADER_SIZE + count * ENTRY_SIZE;
+    for (uint32_t i = 0; i < build_channel_count; i++) {
+        uint8_t *entry = bytes + channels_at + i * CHANNEL_SIZE;
+
+        entry[0] = build_channels[i].first;
+        entry[1] = build_channels[i].first_id;
+        entry[2] = build_channels[i].second;
+        entry[3] = build_channels[i].second_id;
+        entry[4] = build_channels[i].flags;
+    }
+    size_t patches_at = channels_at + build_channel_count * CHANNEL_SIZE;
     for (uint32_t i = 0; i < patch_count; i++) {
         put_u32(patches_at + i * PATCH_SIZE, patches[i].address);
         put_u32(patches_at + i * PATCH_SIZE + 4, patches[i].data_offset);
@@ -150,8 +175,82 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("too many components", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
-    put_u32(12, START_LIST_PATCHES_MAX + 1);
+    put_u32(16, START_LIST_PATCHES_MAX + 1);
     host_expect_u32("too many patches", start_list_read(bytes, size, &list), StartListBadCounts);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(12, START_LIST_CHANNELS_MAX + 1);
+    host_expect_u32("too many channels", start_list_read(bytes, size, &list), StartListBadCounts);
+}
+
+static start_list_error_t read_channels(const TestChannel *channels, uint32_t count)
+{
+    TestComponent components[3] = {server, client, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+
+    components[2].name = "third";
+    build_channels = channels;
+    build_channel_count = count;
+
+    size_t size = build(components, 3, patches, 2, 6);
+    start_list_error_t error = start_list_read(bytes, size, &list);
+
+    build_channels = NULL;
+    build_channel_count = 0;
+
+    return error;
+}
+
+static void test_start_list_reads_channels(void)
+{
+    static const TestChannel channels[2] = {{0, 3, 1, 61, START_LIST_FIRST_NOTIFIES},
+                                            {2, 0, 0, 4, 0x3}};
+    TestComponent components[3] = {server, client, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartListChannel channel;
+    StartList list;
+
+    components[2].name = "third";
+    build_channels = channels;
+    build_channel_count = 2;
+
+    size_t size = build(components, 3, patches, 2, 6);
+
+    host_expect_u32("a list with channels is read", start_list_read(bytes, size, &list),
+                    StartListOk);
+    host_expect_u32("its channels", list.channels, 2);
+    start_list_channel(&list, 1, &channel);
+    host_expect_u32("the first end's component", channel.first, 2);
+    host_expect_u32("its id", channel.first_id, 0);
+    host_expect_u32("the second end's component", channel.second, 0);
+    host_expect_u32("its id", channel.second_id, 4);
+    host_expect_u32("who notifies", channel.flags, 0x3);
+    build_channels = NULL;
+    build_channel_count = 0;
+
+    TestChannel bad = {0, 0, 1, 0, 0};
+
+    bad.second = 3;
+    host_expect_u32("an end past the components", read_channels(&bad, 1), StartListBadChannel);
+    bad.second = 0;
+    host_expect_u32("a component to itself", read_channels(&bad, 1), StartListBadChannel);
+    bad.second = 1;
+    bad.first_id = COMPONENT_CHANNELS;
+    host_expect_u32("an id past the last", read_channels(&bad, 1), StartListBadChannel);
+    bad.first_id = 0;
+    bad.second_id = COMPONENT_CHANNELS;
+    host_expect_u32("the other end's id past the last", read_channels(&bad, 1),
+                    StartListBadChannel);
+    bad.second_id = 0;
+    bad.flags = 0x4;
+    host_expect_u32("a flag of nobody's", read_channels(&bad, 1), StartListBadChannel);
+
+    TestChannel twice[2] = {{0, 7, 1, 0, 0}, {2, 0, 0, 7, 0}};
+
+    host_expect_u32("one component's id used twice", read_channels(twice, 2), StartListBadChannel);
+    twice[1].second_id = 8;
+    host_expect_u32("different ids are fine", read_channels(twice, 2), StartListOk);
 }
 
 static void test_start_list_refuses_components(void)
@@ -239,6 +338,7 @@ void test_start_list(void)
 {
     test_start_list_opens_a_list();
     test_start_list_refuses_structure();
+    test_start_list_reads_channels();
     test_start_list_refuses_components();
     test_start_list_refuses_patches();
     test_start_list_names_errors();

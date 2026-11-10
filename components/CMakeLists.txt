@@ -32,6 +32,14 @@ forever95_build_component(
     OUT_VARIABLE win32_call)
 set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)
 
+foreach(component IN ITEMS ping pong late raw_notify)
+    forever95_build_component(
+        NAME ${component}.elf
+        DIRECTORY tests
+        SOURCES ${component}.c test_print.c
+        OUT_VARIABLE ${component})
+endforeach()
+
 # Start lists the tests boot (ADR-177).
 forever95_build_system(
     NAME hello
@@ -41,3 +49,7 @@ forever95_build_system(
     NAME order
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/order.system"
     COMPONENTS "${hello}" "${win32_call}")
+forever95_build_system(
+    NAME notify
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/notify.system"
+    COMPONENTS "${ping}" "${pong}" "${late}" "${raw_notify}")

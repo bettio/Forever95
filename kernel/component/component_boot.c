@@ -44,7 +44,7 @@ static const char *start_error_text(component_start_error_t error)
  * for a time yet, so the round always comes back.
  */
 static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator,
-                      const StartList *list, const StartListComponent *entry,
+                      const StartList *list, const StartListComponent *entry, Component *reserved,
                       ComponentBootReport *report)
 {
     const BootObject *image = boot_objects_find(catalog, entry->image);
@@ -58,7 +58,7 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
     component_start_error_t started = component_start(
-        allocator, entry->name, image->bytes, entry->stack_size, &patches, &process, &image_error);
+        allocator, reserved, image->bytes, entry->stack_size, &patches, &process, &image_error);
 
     if (started != ComponentStartOk) {
         say_failed(entry->name, start_error_text(started),
@@ -81,6 +81,16 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
     report->ready[report->ready_len++] = process;
 
     return true;
+}
+
+/* A component that never started has no process to give its entry back with. */
+static void unreserve_unstarted(Component *const *reserved, uint32_t reserved_len)
+{
+    for (uint32_t i = 0; i < reserved_len; i++) {
+        if (reserved[i]->process == NULL) {
+            component_unreserve(reserved[i]);
+        }
+    }
 }
 
 component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
@@ -107,11 +117,35 @@ component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
         return ComponentBootBadList;
     }
 
-    for (uint32_t i = 0; i < list.components; i++) {
-        StartListComponent entry;
+    /*
+     * Every component has its entry, and every channel its two ends, before
+     * any starts: a component may notify one that has not started yet.
+     */
+    Component *reserved[START_LIST_COMPONENTS_MAX];
+    uint32_t reserved_len = 0;
+    StartListComponent entry;
 
+    for (; reserved_len < list.components; reserved_len++) {
+        start_list_component(&list, reserved_len, &entry);
+        reserved[reserved_len] = component_reserve(entry.name);
+        if (reserved[reserved_len] == NULL) {
+            say_failed(entry.name, "no room", "");
+            unreserve_unstarted(reserved, reserved_len);
+            return ComponentBootStopped;
+        }
+    }
+    for (uint32_t i = 0; i < list.channels; i++) {
+        StartListChannel channel;
+
+        start_list_channel(&list, i, &channel);
+        component_connect(reserved[channel.first], channel.first_id, reserved[channel.second],
+                          channel.second_id, channel.flags);
+    }
+
+    for (uint32_t i = 0; i < list.components; i++) {
         start_list_component(&list, i, &entry);
-        if (!start_one(catalog, allocator, &list, &entry, report)) {
+        if (!start_one(catalog, allocator, &list, &entry, reserved[i], report)) {
+            unreserve_unstarted(reserved, reserved_len);
             return ComponentBootStopped;
         }
     }

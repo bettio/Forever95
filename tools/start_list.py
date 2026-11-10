@@ -7,9 +7,10 @@
 The description is Microkit's .system XML, of which the kernel supports a
 subset; everything else in it is refused by name. What comes out is START.LST,
 the boot module the kernel starts the components by: each component's name,
-image, stack and start order, and the patches the kernel writes into it once
-its image is loaded, as Microkit's tool writes them into its images: its
-name, for one. The ELF files themselves are never changed.
+image, stack and start order, the channels between them, and the patches the
+kernel writes into each once its image is loaded, as Microkit's tool writes
+them into its images: its name, the channels it may notify on, the ids a
+setvar_id names. The ELF files themselves are never changed.
 
 Components start in descending priority, ties in the file's order: the order
 Microkit's priorities give init() on seL4.
@@ -40,14 +41,23 @@ STACK_MIN = 0x1000
 STACK_MAX = 0x1000000
 PAGE_SIZE = 0x1000
 
-HEADER = struct.Struct("<4sIIII")
+CHANNEL_IDS = 62
+
+HEADER = struct.Struct("<4sIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
+CHANNEL = struct.Struct("<BBBBB3x")
 PATCH = struct.Struct("<III")
+
+# A channel's flags: which end may notify the other.
+FLAG_FIRST_NOTIFIES = 1
+FLAG_SECOND_NOTIFIES = 2
 
 ALLOWED_ATTRIBUTES = {
     "system": set(),
     "protection_domain": {"name", "priority", "stack_size"},
     "program_image": {"path"},
+    "channel": set(),
+    "end": {"pd", "id", "pp", "notify", "setvar_id"},
 }
 
 
@@ -78,6 +88,12 @@ def check_name(text, what):
         raise DescriptionError(f"{what} {text!r} has a character a boot cannot carry")
 
 
+def boolean(text, what):
+    if text not in ("true", "false"):
+        raise DescriptionError(f"{what} is {text!r}, not true or false")
+    return text == "true"
+
+
 class Component:
     def __init__(self, index, name, priority, stack_size, image):
         self.index = index
@@ -86,6 +102,59 @@ class Component:
         self.stack_size = stack_size
         self.image = image
         self.patches = []
+        self.channel_ids = set()
+        self.notifications = 0
+        self.setvars = []
+
+
+class End:
+    def __init__(self, component, channel_id, notify, setvar):
+        self.component = component
+        self.channel_id = channel_id
+        self.notify = notify
+        self.setvar = setvar
+
+
+def read_end(element, components):
+    check_attributes(element)
+    name = element.get("pd")
+    if name is None:
+        raise DescriptionError("a channel's end names no protection domain")
+    found = [component for component in components if component.name == name]
+    if not found:
+        raise DescriptionError(f"a channel's end names {name}, which is not in the description")
+    component = found[0]
+    channel_id = number(element.get("id", ""), f"{name}'s channel id")
+    if not 0 <= channel_id < CHANNEL_IDS:
+        raise DescriptionError(f"{name}'s channel id {channel_id} is not between 0 and "
+                               f"{CHANNEL_IDS - 1}")
+    if channel_id in component.channel_ids:
+        raise DescriptionError(f"{name} has two channels with id {channel_id}")
+    if boolean(element.get("pp", "false"), f"{name}'s pp"):
+        raise DescriptionError(f"{name}'s pp: protected calls are not supported")
+    notify = boolean(element.get("notify", "true"), f"{name}'s notify")
+    component.channel_ids.add(channel_id)
+    return End(component, channel_id, notify, element.get("setvar_id"))
+
+
+def read_channel(element, components):
+    check_attributes(element)
+    ends = []
+    for child in element:
+        if child.tag != "end":
+            raise DescriptionError(f"element {child.tag} in a channel is not supported")
+        ends.append(read_end(child, components))
+    if len(ends) != 2:
+        raise DescriptionError(f"a channel has {len(ends)} ends, not two")
+    first, second = ends
+    if first.component is second.component:
+        raise DescriptionError(f"a channel joins {first.component.name} to itself")
+    for end in ends:
+        if end.notify:
+            end.component.notifications |= 1 << end.channel_id
+        if end.setvar is not None:
+            end.component.setvars.append((end.setvar, end.channel_id))
+    return (first, second)
 
 
 def read_component(index, element):
@@ -130,10 +199,14 @@ def read_system(text):
     check_attributes(root)
 
     components = []
+    channel_elements = []
     for element in root:
-        if element.tag != "protection_domain":
+        if element.tag == "protection_domain":
+            components.append(read_component(len(components), element))
+        elif element.tag == "channel":
+            channel_elements.append(element)
+        else:
             raise DescriptionError(f"element {element.tag} is not supported")
-        components.append(read_component(len(components), element))
 
     if not components:
         raise DescriptionError("no protection domains")
@@ -144,7 +217,9 @@ def read_system(text):
         if names.count(name) > 1:
             raise DescriptionError(f"two protection domains are called {name}")
 
-    return sorted(components, key=lambda component: (-component.priority, component.index))
+    channels = [read_channel(element, components) for element in channel_elements]
+    ordered = sorted(components, key=lambda component: (-component.priority, component.index))
+    return ordered, channels
 
 
 def symbol_patch(image, name, data):
@@ -161,11 +236,24 @@ def symbol_patch(image, name, data):
     return (symbol.value, data)
 
 
+def setvar_patch(image, name, value):
+    """A word-sized symbol set to value: four bytes or eight, as sources declare them."""
+    symbol = image.symbol(name)
+    if symbol is None:
+        raise DescriptionError(f"no symbol {name} for its setvar")
+    if symbol.size not in (4, 8):
+        raise DescriptionError(f"{name} is {symbol.size} bytes, not a word")
+    return symbol_patch(image, name, value.to_bytes(symbol.size, "little"))
+
+
 def add_patches(component, image):
-    name = component.name.encode("ascii").ljust(NAME_SIZE, b"\0")
-    patch = symbol_patch(image, "microkit_name", name)
-    if patch is not None:
-        component.patches.append(patch)
+    for name, data in (("microkit_name", component.name.encode("ascii").ljust(NAME_SIZE, b"\0")),
+                       ("microkit_notifications", component.notifications.to_bytes(8, "little"))):
+        patch = symbol_patch(image, name, data)
+        if patch is not None:
+            component.patches.append(patch)
+    for name, value in component.setvars:
+        component.patches.append(setvar_patch(image, name, value))
 
 
 def load_images(paths):
@@ -181,7 +269,7 @@ def load_images(paths):
     return images
 
 
-def encode(components):
+def encode(components, channels):
     patches = []
     data = bytearray()
     entries = []
@@ -193,13 +281,20 @@ def encode(components):
         entries.append(COMPONENT.pack(component.name.encode("ascii"),
                                       component.image.encode("ascii"), component.priority,
                                       component.stack_size, first, len(component.patches)))
-    header = HEADER.pack(MAGIC, VERSION, len(entries), len(patches), len(data))
-    return header + b"".join(entries) + b"".join(patches) + bytes(data)
+    order = {component.name: position for position, component in enumerate(components)}
+    links = []
+    for first, second in channels:
+        flags = (FLAG_FIRST_NOTIFIES if first.notify else 0) | (
+            FLAG_SECOND_NOTIFIES if second.notify else 0)
+        links.append(CHANNEL.pack(order[first.component.name], first.channel_id,
+                                  order[second.component.name], second.channel_id, flags))
+    header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(patches), len(data))
+    return (header + b"".join(entries) + b"".join(links) + b"".join(patches) + bytes(data))
 
 
 def make(system_text, image_paths):
     """START.LST's bytes and a report, from a description and the component images."""
-    components = read_system(system_text)
+    components, channels = read_system(system_text)
     images = load_images(image_paths)
     used = set()
     for component in components:
@@ -217,7 +312,12 @@ def make(system_text, image_paths):
                       f"stack 0x{component.stack_size:X}")
         for address, data in component.patches:
             report.append(f"   patch 0x{address:08X} {len(data)} bytes")
-    return encode(components), "\n".join(report) + "\n"
+    for first, second in channels:
+        report.append(f"channel {first.component.name}:{first.channel_id}"
+                      f"{' notifies' if first.notify else ''} - "
+                      f"{second.component.name}:{second.channel_id}"
+                      f"{' notifies' if second.notify else ''}")
+    return encode(components, channels), "\n".join(report) + "\n"
 
 
 def main():

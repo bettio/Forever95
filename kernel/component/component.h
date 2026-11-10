@@ -38,15 +38,42 @@ extern "C" {
 /* Microkit's default stack is 8 KiB; a stack here is a whole reservation. */
 #define COMPONENT_STACK_SIZE_DEFAULT 0x10000U
 
+struct Component;
+
+/*
+ * One end of a channel, as the component holding it sees it: the component at
+ * the other end, as it was when the channel was made, and the id the channel
+ * has there.
+ */
+typedef struct
+{
+    struct Component *peer;
+    uint32_t peer_generation;
+    uint32_t peer_id;
+} ComponentLink;
+
 typedef struct Component
 {
     bool in_use;
+    /*
+     * Counts the entry's reservations, so that a channel to a component that
+     * has gone, whose entry another has taken since, reaches nobody.
+     */
+    uint32_t generation;
     char name[COMPONENT_NAME_SIZE];
+    /* NULL until it starts; a start list reserves its components first. */
     Win32Process *process;
     /* Its thread waits here for its next event. */
     WaitQueue waiting;
     /* It has waited at least once: its init() is done, and it is ready. */
     bool ready;
+    /* Its process has ended: nothing reaches it any more. */
+    bool ended;
+    ComponentLink links[COMPONENT_CHANNELS];
+    /* The channels it may notify on, one bit each. */
+    uint64_t notifies;
+    /* The channels notified while it did not wait, which its next wait takes. */
+    uint64_t pending;
 } Component;
 
 typedef enum
@@ -77,13 +104,34 @@ bool components_boot(PhysAllocator *allocator);
 uint32_t components_live(void);
 
 /**
+ * @brief Take an entry for a component about to start, or NULL if none is free
+ *
+ * Its channels can be made, and notifications reach it, before it starts.
+ */
+Component *component_reserve(const char *name);
+
+/**
+ * @brief Give back an entry whose component never started
+ */
+void component_unreserve(Component *component);
+
+/**
+ * @brief Make a channel between two reserved components (ADR-177)
+ *
+ * @param flags START_LIST_FIRST_NOTIFIES and START_LIST_SECOND_NOTIFIES: which
+ *        end may notify the other
+ */
+void component_connect(Component *first, uint32_t first_id, Component *second, uint32_t second_id,
+                       uint32_t flags);
+
+/**
  * @brief Build a component from its image and queue its thread
  *
  * The process is built beside whatever runs: its thread is never made the
  * current one, and the space loaded before is loaded again. It is marked as
  * started by a program, so the run's end collects it once it has ended.
  *
- * @param name What it is called, cut to COMPONENT_NAME_SIZE - 1
+ * @param component Its entry, reserved, which keeps it on failure
  * @param image Its ELF file, a boot object
  * @param stack_size Its stack, rounded up to a whole reservation
  * @param patches What to write into its image once it is loaded, as Microkit's
@@ -91,9 +139,9 @@ uint32_t components_live(void);
  * @param[out] process_out Receives its process
  * @param[out] image_error_out Receives why its image was refused
  */
-component_start_error_t component_start(PhysAllocator *allocator, const char *name, PhysRange image,
-                                        uint32_t stack_size, const ComponentPatches *patches,
-                                        Win32Process **process_out,
+component_start_error_t component_start(PhysAllocator *allocator, Component *component,
+                                        PhysRange image, uint32_t stack_size,
+                                        const ComponentPatches *patches, Win32Process **process_out,
                                         component_elf_error_t *image_error_out);
 
 /**
@@ -112,6 +160,13 @@ bool component_waiting(const Component *component);
  * Anything but the component calls is refused, and the component ends.
  */
 void component_calls_serve(TrapFrame *frame);
+
+/**
+ * @brief Say that a component's process has ended; the process code calls it
+ *
+ * Its thread leaves its wait for good, and nothing reaches it any more.
+ */
+void component_process_ended(Win32Process *process);
 
 /**
  * @brief Give the entry back as its process is released; the process code calls it

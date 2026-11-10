@@ -18,6 +18,7 @@
 #define COMPONENT_HELLO_SUITE "component.hello"
 #define COMPONENT_WIN32_CALL_SUITE "component.win32_call"
 #define COMPONENT_ORDER_SUITE "component.order"
+#define COMPONENT_NOTIFY_SUITE "component.notify"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -53,11 +54,17 @@ static Win32Process *start_named(const SuiteContext *context, const char *name)
         return NULL;
     }
 
+    Component *component = component_reserve(name);
     component_start_error_t started =
-        component_start(context->allocator, name, object->bytes, COMPONENT_STACK_SIZE_DEFAULT, NULL,
-                        &process, &image_error);
+        component != NULL
+            ? component_start(context->allocator, component, object->bytes,
+                              COMPONENT_STACK_SIZE_DEFAULT, NULL, &process, &image_error)
+            : ComponentStartNoRoom;
 
     qemu_test_check("component_started", started == ComponentStartOk);
+    if (started != ComponentStartOk && component != NULL) {
+        component_unreserve(component);
+    }
 
     return started == ComponentStartOk ? process : NULL;
 }
@@ -120,6 +127,43 @@ static void run_win32_call(const SuiteContext *context)
     end_components(context, before);
 }
 
+/* The list started, and whether the components ready are the ones named, in that order. */
+static bool started_in_order(const SuiteContext *context, component_boot_result_t expected_result,
+                             const char *const *expected, uint32_t expected_len)
+{
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+    bool ordered = result == expected_result && report.ready_len == expected_len;
+
+    for (uint32_t i = 0; ordered && i < report.ready_len; i++) {
+        const Component *component = component_of(report.ready[i]);
+
+        ordered = component != NULL && component->ready && component_waiting(component) &&
+                  component->pending == 0 && strcmp(component->name, expected[i]) == 0;
+    }
+
+    return ordered;
+}
+
+/*
+ * Notifications (components/tests/notify.system): a hundred rounds of ping
+ * and pong, pong's answers every other one deferred; three to late before it
+ * starts, which it takes as two; raw's refused. Every component left waiting
+ * has taken all that came to it.
+ */
+static void run_notify(const SuiteContext *context)
+{
+    static const char *const expected[] = {"pong", "ping", "late"};
+    ComponentMemory before = memory_now(context->allocator);
+
+    qemu_test_check("components_notified",
+                    started_in_order(context, ComponentBootStopped, expected,
+                                     sizeof(expected) / sizeof(expected[0])));
+
+    end_components(context, before);
+}
+
 /*
  * A start list of five, given out of order (components/tests/order.system):
  * three become ready in descending priority, two of equal priority in the
@@ -130,20 +174,10 @@ static void run_order(const SuiteContext *context)
 {
     static const char *const expected[] = {"beta", "alpha", "gamma"};
     ComponentMemory before = memory_now(context->allocator);
-    ComponentBootReport report;
 
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
-    bool ordered = result == ComponentBootStopped &&
-                   report.ready_len == sizeof(expected) / sizeof(expected[0]);
-
-    for (uint32_t i = 0; ordered && i < report.ready_len; i++) {
-        const Component *component = component_of(report.ready[i]);
-
-        ordered = component != NULL && component->ready && component_waiting(component) &&
-                  strcmp(component->name, expected[i]) == 0;
-    }
-    qemu_test_check("components_in_order", ordered);
+    qemu_test_check("components_in_order",
+                    started_in_order(context, ComponentBootStopped, expected,
+                                     sizeof(expected) / sizeof(expected[0])));
 
     end_components(context, before);
 }
@@ -156,6 +190,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_win32_call(context);
     } else if (strcmp(name, COMPONENT_ORDER_SUITE) == 0) {
         run_order(context);
+    } else if (strcmp(name, COMPONENT_NOTIFY_SUITE) == 0) {
+        run_notify(context);
     } else {
         return false;
     }

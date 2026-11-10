@@ -19,13 +19,14 @@ extern "C" {
 
 /*
  * The boot image's start list (ADR-177): the components to start, in the
- * order to start them, and the patches written into each once its image is
- * loaded. tools/start_list.py makes it from a Microkit system description.
- * Pure: it checks the module's structure and hands out its entries.
+ * order to start them, the channels between them, and the patches written
+ * into each once its image is loaded. tools/start_list.py makes it from a
+ * Microkit system description. Pure: it checks the module's structure and
+ * hands out its entries.
  *
- * The layout, little-endian: a header ("F95S", version, components, patches,
- * data bytes), then the components, then the patches, then the patches'
- * data.
+ * The layout, little-endian: a header ("F95S", version, components, channels,
+ * patches, data bytes), then the components, the channels, the patches, and
+ * the patches' data.
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
@@ -36,6 +37,11 @@ extern "C" {
 #define START_LIST_STACK_MAX 0x1000000U
 #define START_LIST_PATCHES_MAX 1024U
 #define START_LIST_PATCH_MAX 0x1000U
+#define START_LIST_CHANNELS_MAX (START_LIST_COMPONENTS_MAX * COMPONENT_CHANNELS / 2U)
+
+/* Which end of a channel may notify the other. */
+#define START_LIST_FIRST_NOTIFIES 0x1U
+#define START_LIST_SECOND_NOTIFIES 0x2U
 
 typedef enum
 {
@@ -47,6 +53,7 @@ typedef enum
     StartListBadName,
     StartListBadComponent,
     StartListBadOrder,
+    StartListBadChannel,
     StartListBadPatch
 } start_list_error_t;
 
@@ -60,6 +67,16 @@ typedef struct
     uint32_t patches;
 } StartListComponent;
 
+/* A channel's two ends, each a component's place in the list and its id for the channel. */
+typedef struct
+{
+    uint32_t first;
+    uint32_t first_id;
+    uint32_t second;
+    uint32_t second_id;
+    uint32_t flags;
+} StartListChannel;
+
 typedef struct
 {
     uint32_t address;
@@ -71,9 +88,11 @@ typedef struct
 {
     const uint8_t *bytes;
     uint32_t components;
+    uint32_t channels;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
+    size_t channels_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -92,6 +111,11 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
  * @brief The component to start index-th, as start_list_read checked it
  */
 void start_list_component(const StartList *list, uint32_t index, StartListComponent *out);
+
+/**
+ * @brief The index-th channel, as start_list_read checked it
+ */
+void start_list_channel(const StartList *list, uint32_t index, StartListChannel *out);
 
 /**
  * @brief The index-th patch, as start_list_read checked it

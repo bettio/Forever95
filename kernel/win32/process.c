@@ -1016,6 +1016,7 @@ static void end(Win32Process *process)
 #endif
     process->running = false;
     set_state(process, ProcessSlotExited);
+    component_process_ended(process);
     process_leave_console(process);
     console_owner_gone(process_id(process), end_view);
 

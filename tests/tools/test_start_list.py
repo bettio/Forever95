@@ -5,9 +5,11 @@
 """tools/start_list.py, held on descriptions of my own and the hello component.
 
 A description in the supported subset comes out as the list the kernel
-reads, in descending priority with equals in the file's order, each component
-patched with its name; everything outside the subset, and every description
-the kernel could not start, is refused for its own reason.
+reads, in descending priority with equals in the file's order, its channels
+between components named by their place in that order, each component
+patched with its name, the channels it may notify on and its setvar_ids;
+everything outside the subset, and every description the kernel could not
+start, is refused for its own reason.
 
   test_start_list.py TOOLS_DIR HELLO_ELF
 """
@@ -39,6 +41,35 @@ def system(*parts):
     return "<system>" + "".join(parts) + "</system>"
 
 
+def channel(*ends):
+    return "<channel>" + "".join(f"<end {end} />" for end in ends) + "</channel>"
+
+
+HEADER = struct.Struct("<4sIIIII")
+ENTRY = struct.Struct("<64s64sIIII")
+
+
+def read_list(data):
+    """The list's parts: header fields, components, channels, patches with their bytes."""
+    magic, version, count, channels, patches, data_size = HEADER.unpack_from(data)
+    components = []
+    for index in range(count):
+        name, image, priority, stack, first, many = ENTRY.unpack_from(
+            data, HEADER.size + index * ENTRY.size)
+        components.append((name.rstrip(b"\0").decode(), image.rstrip(b"\0").decode(), priority,
+                           stack, first, many))
+    channels_at = HEADER.size + count * ENTRY.size
+    links = [struct.unpack_from("<BBBBB", data, channels_at + index * 8)
+             for index in range(channels)]
+    patches_at = channels_at + channels * 8
+    data_at = patches_at + patches * 12
+    written = []
+    for index in range(patches):
+        address, offset, length = struct.unpack_from("<III", data, patches_at + index * 12)
+        written.append((address, data[data_at + offset:data_at + offset + length]))
+    return (magic, version, data_size == len(data) - data_at), components, links, written
+
+
 def main():
     tools, hello = sys.argv[1], sys.argv[2]
     start_list = load(tools, "start_list")
@@ -54,42 +85,77 @@ def main():
             return
         failures.append(f"{what}: accepted")
 
+    image = elf32.read_file(hello)
+    name_at = image.symbol("microkit_name").value
+    notifications_at = image.symbol("microkit_notifications").value
+    pps_at = image.symbol("microkit_pps").value
+
     data, report = start_list.make(system(
         domain("alpha", priority="10"),
         domain("beta", priority="50", stack_size="0x4000"),
         domain("gamma", priority="10"),
+        channel('pd="alpha" id="3"', 'pd="beta" id="61" notify="false"'),
+        channel('pd="gamma" id="0" setvar_id="microkit_pps"', 'pd="alpha" id="4"'),
     ), [hello])
-    magic, version, count, patches, data_size = struct.unpack_from("<4sIIII", data)
-    if (magic, version, count, patches) != (b"F95S", 1, 3, 3):
-        failures.append(f"the header reads {magic} {version} {count} {patches}")
-    names = []
-    for index in range(count):
-        name, image, priority, stack, first, many = struct.unpack_from(
-            "<64s64sIIII", data, 20 + index * 144)
-        names.append((name.rstrip(b"\0").decode(), image.rstrip(b"\0").decode(), priority, stack,
-                      first, many))
-    expected = [("beta", "hello.elf", 50, 0x4000, 0, 1), ("alpha", "hello.elf", 10, 0x2000, 1, 1),
-                ("gamma", "hello.elf", 10, 0x2000, 2, 1)]
-    if names != expected:
-        failures.append(f"the components read {names}")
-
-    symbol = elf32.read_file(hello).symbol("microkit_name")
-    patches_at = 20 + count * 144
-    data_at = patches_at + patches * 12
-    address, offset, length = struct.unpack_from("<III", data, patches_at + 12)
-    written = data[data_at + offset:data_at + offset + length]
-    if (address, length) != (symbol.value, 64) or written != b"alpha".ljust(64, b"\0"):
-        failures.append(f"alpha's name patch is {address:08X} {length} {written[:8]!r}")
-    if data_size != len(data) - data_at:
-        failures.append("the data does not end the list")
-    if "0: beta hello.elf priority 50" not in report:
+    header, components, links, written = read_list(data)
+    if header != (b"F95S", 1, True):
+        failures.append(f"the header reads {header}")
+    expected = [("beta", "hello.elf", 50, 0x4000, 0, 2), ("alpha", "hello.elf", 10, 0x2000, 2, 2),
+                ("gamma", "hello.elf", 10, 0x2000, 4, 3)]
+    if components != expected:
+        failures.append(f"the components read {components}")
+    if links != [(1, 3, 0, 61, 1), (2, 0, 1, 4, 3)]:
+        failures.append(f"the channels read {links}")
+    expected_patches = [
+        (name_at, b"beta".ljust(64, b"\0")), (notifications_at, (0).to_bytes(8, "little")),
+        (name_at, b"alpha".ljust(64, b"\0")),
+        (notifications_at, ((1 << 3) | (1 << 4)).to_bytes(8, "little")),
+        (name_at, b"gamma".ljust(64, b"\0")), (notifications_at, (1).to_bytes(8, "little")),
+        (pps_at, (0).to_bytes(8, "little"))]
+    if written != expected_patches:
+        failures.append(f"the patches read {written}")
+    if "0: beta hello.elf priority 50" not in report or "channel alpha:3 notifies" not in report:
         failures.append(f"the report reads {report!r}")
 
     refused("not XML", "<system>", "not XML")
     refused("another root", "<systems></systems>", "root element")
     refused("nothing in it", system(), "no protection domains")
-    refused("a channel, until channels come", system(domain("a"), "<channel/>"),
-            "element channel")
+    refused("an unknown element", system(domain("a"), "<irq />"), "element irq")
+    refused("a channel of one end", system(domain("a"), domain("b"), channel('pd="a" id="0"')),
+            "has 1 ends")
+    refused("a channel of three ends", system(domain("a"), domain("b"), channel(
+        'pd="a" id="0"', 'pd="b" id="0"', 'pd="b" id="1"')), "has 3 ends")
+    refused("something else in a channel", system(domain("a"), domain("b"),
+                                                  '<channel><map /></channel>'), "element map")
+    refused("an end with no domain", system(domain("a"), domain("b"),
+                                            channel('id="0"', 'pd="b" id="0"')), "names no")
+    refused("an end naming nobody", system(domain("a"), domain("b"),
+                                           channel('pd="c" id="0"', 'pd="b" id="0"')),
+            "names c, which is not")
+    refused("an id too high", system(domain("a"), domain("b"),
+                                     channel('pd="a" id="62"', 'pd="b" id="0"')),
+            "not between 0 and 61")
+    refused("an id in words", system(domain("a"), domain("b"),
+                                     channel('pd="a" id="one"', 'pd="b" id="0"')), "not a number")
+    refused("an id used twice", system(domain("a"), domain("b"), domain("c"),
+                                       channel('pd="a" id="0"', 'pd="b" id="0"'),
+                                       channel('pd="a" id="0"', 'pd="c" id="0"')),
+            "two channels with id 0")
+    refused("a channel to itself", system(domain("a"),
+                                          channel('pd="a" id="0"', 'pd="a" id="1"')),
+            "joins a to itself")
+    refused("a protected call, until they come", system(
+        domain("a"), domain("b", priority="5"), channel('pd="a" id="0" pp="true"', 'pd="b" id="0"')),
+        "protected calls are not supported")
+    refused("notify in other words", system(domain("a"), domain("b"),
+                                            channel('pd="a" id="0" notify="no"', 'pd="b" id="0"')),
+            "not true or false")
+    refused("an attribute of an end's", system(domain("a"), domain("b"), channel(
+        'pd="a" id="0" setvar_size="4"', 'pd="b" id="0"')), "attribute setvar_size of end")
+    refused("a setvar_id with no symbol", system(domain("a"), domain("b"), channel(
+        'pd="a" id="0" setvar_id="nowhere"', 'pd="b" id="0"')), "no symbol nowhere")
+    refused("a setvar_id on more than a word", system(domain("a"), domain("b"), channel(
+        'pd="a" id="0" setvar_id="microkit_name"', 'pd="b" id="0"')), "not a word")
     refused("an attribute of seL4's", system(domain("a", budget="100")),
             "attribute budget of protection_domain")
     refused("a passive server", system(domain("a", passive="true")), "attribute passive")

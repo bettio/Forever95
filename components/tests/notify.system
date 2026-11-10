@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Notifications both ways between ping and pong, three to late before it
+ starts, and raw, last, whose end of its one channel may not notify.
+-->
+<system>
+    <protection_domain name="pong" priority="20">
+        <program_image path="pong.elf" />
+    </protection_domain>
+    <protection_domain name="ping" priority="10">
+        <program_image path="ping.elf" />
+    </protection_domain>
+    <protection_domain name="late" priority="5">
+        <program_image path="late.elf" />
+    </protection_domain>
+    <protection_domain name="raw" priority="1">
+        <program_image path="raw_notify.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="ping" id="0" />
+        <end pd="pong" id="3" />
+    </channel>
+    <channel>
+        <end pd="ping" id="1" />
+        <end pd="late" id="0" />
+    </channel>
+    <channel>
+        <end pd="ping" id="2" />
+        <end pd="late" id="1" />
+    </channel>
+    <channel>
+        <end pd="raw" id="0" notify="false" />
+        <end pd="late" id="2" />
+    </channel>
+</system>

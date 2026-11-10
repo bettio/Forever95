@@ -8,22 +8,30 @@
 
 #include "libk.h"
 
-#define HEADER_SIZE 20U
+#define HEADER_SIZE 24U
 #define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
+#define CHANNEL_SIZE 8U
 #define PATCH_SIZE 12U
 #define PAGE_SIZE 0x1000U
 
 /* Offsets in the header, a component and a patch. */
 #define HEADER_VERSION 4U
 #define HEADER_COMPONENTS 8U
-#define HEADER_PATCHES 12U
-#define HEADER_DATA 16U
+#define HEADER_CHANNELS 12U
+#define HEADER_PATCHES 16U
+#define HEADER_DATA 20U
 
 #define COMPONENT_IMAGE COMPONENT_NAME_SIZE
 #define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
 #define COMPONENT_STACK (COMPONENT_PRIORITY + 4U)
 #define COMPONENT_FIRST_PATCH (COMPONENT_PRIORITY + 8U)
 #define COMPONENT_PATCHES (COMPONENT_PRIORITY + 12U)
+
+#define CHANNEL_FIRST 0U
+#define CHANNEL_FIRST_ID 1U
+#define CHANNEL_SECOND 2U
+#define CHANNEL_SECOND_ID 3U
+#define CHANNEL_FLAGS 4U
 
 #define PATCH_ADDRESS 0U
 #define PATCH_DATA_OFFSET 4U
@@ -95,6 +103,35 @@ static start_list_error_t check_component(const StartList *list, uint32_t index,
     return StartListOk;
 }
 
+/*
+ * Two different components, each end's id a channel id, and no id used twice
+ * by one component: ids_seen holds every component's used ids, one bit each.
+ */
+static start_list_error_t check_channel(const StartList *list, uint32_t index, uint64_t *ids_seen)
+{
+    StartListChannel channel;
+
+    start_list_channel(list, index, &channel);
+    if (channel.first >= list->components || channel.second >= list->components ||
+        channel.first == channel.second || channel.first_id >= COMPONENT_CHANNELS ||
+        channel.second_id >= COMPONENT_CHANNELS ||
+        (channel.flags & ~(START_LIST_FIRST_NOTIFIES | START_LIST_SECOND_NOTIFIES)) != 0) {
+        return StartListBadChannel;
+    }
+
+    uint64_t first_bit = (uint64_t) 1 << channel.first_id;
+    uint64_t second_bit = (uint64_t) 1 << channel.second_id;
+
+    if ((ids_seen[channel.first] & first_bit) != 0 ||
+        (ids_seen[channel.second] & second_bit) != 0) {
+        return StartListBadChannel;
+    }
+    ids_seen[channel.first] |= first_bit;
+    ids_seen[channel.second] |= second_bit;
+
+    return StartListOk;
+}
+
 static start_list_error_t check_patch(const StartList *list, uint32_t index)
 {
     StartListPatch patch;
@@ -126,15 +163,18 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
 
     list.bytes = bytes;
     list.components = read_u32(bytes, HEADER_COMPONENTS);
+    list.channels = read_u32(bytes, HEADER_CHANNELS);
     list.patches = read_u32(bytes, HEADER_PATCHES);
     list.data_size = read_u32(bytes, HEADER_DATA);
     if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
-        list.patches > START_LIST_PATCHES_MAX || list.data_size > size) {
+        list.channels > START_LIST_CHANNELS_MAX || list.patches > START_LIST_PATCHES_MAX ||
+        list.data_size > size) {
         return StartListBadCounts;
     }
 
     list.components_at = HEADER_SIZE;
-    list.patches_at = list.components_at + (size_t) list.components * COMPONENT_SIZE;
+    list.channels_at = list.components_at + (size_t) list.components * COMPONENT_SIZE;
+    list.patches_at = list.channels_at + (size_t) list.channels * CHANNEL_SIZE;
     list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
     if (list.data_at > size || list.data_size != size - list.data_at) {
         return StartListTruncated;
@@ -144,6 +184,15 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
 
     for (uint32_t i = 0; i < list.components; i++) {
         start_list_error_t error = check_component(&list, i, &last_priority);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    uint64_t ids_seen[START_LIST_COMPONENTS_MAX] = {0};
+
+    for (uint32_t i = 0; i < list.channels; i++) {
+        start_list_error_t error = check_channel(&list, i, ids_seen);
 
         if (error != StartListOk) {
             return error;
@@ -174,6 +223,17 @@ void start_list_component(const StartList *list, uint32_t index, StartListCompon
     out->stack_size = read_u32(entry, COMPONENT_STACK);
     out->first_patch = read_u32(entry, COMPONENT_FIRST_PATCH);
     out->patches = read_u32(entry, COMPONENT_PATCHES);
+}
+
+void start_list_channel(const StartList *list, uint32_t index, StartListChannel *out)
+{
+    const uint8_t *entry = list->bytes + list->channels_at + index * CHANNEL_SIZE;
+
+    out->first = entry[CHANNEL_FIRST];
+    out->first_id = entry[CHANNEL_FIRST_ID];
+    out->second = entry[CHANNEL_SECOND];
+    out->second_id = entry[CHANNEL_SECOND_ID];
+    out->flags = entry[CHANNEL_FLAGS];
 }
 
 void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out)
@@ -209,6 +269,8 @@ const char *start_list_error_text(start_list_error_t error)
         return "a bad component";
     case StartListBadOrder:
         return "out of priority order";
+    case StartListBadChannel:
+        return "a bad channel";
     case StartListBadPatch:
         return "a bad patch";
     }

@@ -10,6 +10,7 @@
 #include "address_space.h"
 #include "execution_context.h"
 #include "libk.h"
+#include "panic.h"
 #include "physmap.h"
 #include "regions.h"
 #include "thread.h"
@@ -50,18 +51,63 @@ uint32_t components_live(void)
     return live;
 }
 
-static Component *free_entry(void)
+static void name_entry(Component *component, const char *name)
+{
+    size_t length = strlen(name);
+
+    if (length >= sizeof(component->name)) {
+        length = sizeof(component->name) - 1;
+    }
+    memcpy(component->name, name, length);
+    component->name[length] = '\0';
+}
+
+Component *component_reserve(const char *name)
 {
     if (components == NULL) {
         return NULL;
     }
     for (uint32_t i = 0; i < COMPONENT_CAPACITY; i++) {
-        if (!components[i].in_use) {
-            return &components[i];
+        Component *component = &components[i];
+
+        if (component->in_use) {
+            continue;
         }
+
+        uint32_t generation = component->generation + 1;
+
+        memset(component, 0, sizeof(*component));
+        wait_queue_init(&component->waiting);
+        component->in_use = true;
+        component->generation = generation;
+        name_entry(component, name);
+
+        return component;
     }
 
     return NULL;
+}
+
+void component_unreserve(Component *component)
+{
+    if (component->process != NULL) {
+        panic("a started component's entry was given back before its process");
+    }
+
+    component->in_use = false;
+}
+
+void component_connect(Component *first, uint32_t first_id, Component *second, uint32_t second_id,
+                       uint32_t flags)
+{
+    first->links[first_id] = (ComponentLink) {second, second->generation, second_id};
+    second->links[second_id] = (ComponentLink) {first, first->generation, first_id};
+    if ((flags & START_LIST_FIRST_NOTIFIES) != 0) {
+        first->notifies |= (uint64_t) 1 << first_id;
+    }
+    if ((flags & START_LIST_SECOND_NOTIFIES) != 0) {
+        second->notifies |= (uint64_t) 1 << second_id;
+    }
 }
 
 static uint32_t round_up(uint32_t value, uint32_t to)
@@ -159,20 +205,9 @@ static bool place_page(AddressSpace *space)
                                 VmPageWritable | VmPageUser) == RegionsOk;
 }
 
-static void name_entry(Component *component, const char *name)
-{
-    size_t length = strlen(name);
-
-    if (length >= sizeof(component->name)) {
-        length = sizeof(component->name) - 1;
-    }
-    memcpy(component->name, name, length);
-    component->name[length] = '\0';
-}
-
-component_start_error_t component_start(PhysAllocator *allocator, const char *name, PhysRange image,
-                                        uint32_t stack_size, const ComponentPatches *patches,
-                                        Win32Process **process_out,
+component_start_error_t component_start(PhysAllocator *allocator, Component *component,
+                                        PhysRange image, uint32_t stack_size,
+                                        const ComponentPatches *patches, Win32Process **process_out,
                                         component_elf_error_t *image_error_out)
 {
     ComponentElf elf;
@@ -183,14 +218,9 @@ component_start_error_t component_start(PhysAllocator *allocator, const char *na
         return ComponentStartBadImage;
     }
 
-    Component *component = free_entry();
-    if (component == NULL) {
-        return ComponentStartNoRoom;
-    }
-
     Win32Process *loaded = execution_context_loaded();
 
-    switch (process_create_component(allocator, name, &process)) {
+    switch (process_create_component(allocator, component->name, &process)) {
     case ProcessCreateOk:
         break;
     case ProcessCreatePoolFull:
@@ -216,11 +246,7 @@ component_start_error_t component_start(PhysAllocator *allocator, const char *na
         goto cleanup;
     }
 
-    memset(component, 0, sizeof(*component));
-    wait_queue_init(&component->waiting);
-    component->in_use = true;
     component->process = process;
-    name_entry(component, name);
     process_set_component(process, component);
     process_set_program_made(process);
     process_queue_component(process, elf.entry);
@@ -245,6 +271,24 @@ Component *component_of(const Win32Process *process)
 bool component_waiting(const Component *component)
 {
     return wait_queue_count(&component->waiting) != 0;
+}
+
+void component_process_ended(Win32Process *process)
+{
+    Component *component = component_of(process);
+
+    if (component == NULL) {
+        return;
+    }
+
+    /*
+     * Its thread may still be on the queue: one ended from outside it, by the
+     * controller, is taken off nothing else. Nothing may wake it now.
+     */
+    while (wait_queue_pop(&component->waiting) != NULL) {
+    }
+    component->ended = true;
+    component->pending = 0;
 }
 
 void component_process_released(Win32Process *process)

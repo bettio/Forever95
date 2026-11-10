@@ -10594,6 +10594,35 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# Notifications (ADR-176): a hundred rounds each way between two components,
+# every other answer deferred until its sender waits again; three sent to a
+# component before it starts, which its first wait takes as one per channel;
+# and those a component may not send: a channel it was not given and one its
+# end may not notify, said by the runtime, and refused by the kernel.
+forever95_add_qemu_test(
+    NAME component.notify
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM notify
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: ping: 100 rounds"
+        "COMPONENT_OUT: pong: 100 notifications"
+        "COMPONENT_OUT: late: notified on 0, call 1"
+        "COMPONENT_OUT: late: notified on 1, call 2"
+        "COMPONENT_OUT: raw: microkit_notify: channel 5 was not given"
+        "COMPONENT_OUT: raw: microkit_notify: channel 0 was not given"
+        "COMPONENT: raw refused channel 00000000"
+        "COMPONENT: raw failed ended before it was ready"
+        "CHECK: components_notified PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "call 3"
+        "notified on 2"
+        "nobody notifies"
+        "let the notification through"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
 # The runtime kernel starts its start list before its program, which then
 # runs as it always has, and the run's end ends the components with it.
 forever95_add_runtime_test(

@@ -14,6 +14,7 @@
 #include "component.h"
 
 #include "libk.h"
+#include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
 #include "user_access.h"
@@ -60,19 +61,63 @@ static void serve_debug(const Component *component, const TrapFrame *frame)
     serial_putc('\n');
 }
 
-static void serve_wait(Component *component, const TrapFrame *frame)
+/*
+ * A notification sets the other end's bit, which stays until that component
+ * waits, however many come before: Microkit's notifications are binary
+ * semaphores. One to a component not started yet waits for it; one to a
+ * component that has ended, or whose entry another has taken, reaches nobody.
+ */
+static void deliver(const ComponentLink *link)
+{
+    Component *peer = link->peer;
+
+    if (!peer->in_use || peer->generation != link->peer_generation || peer->ended) {
+        return;
+    }
+
+    peer->pending |= (uint64_t) 1 << link->peer_id;
+
+    Thread *waiter = wait_queue_pop(&peer->waiting);
+
+    if (waiter != NULL) {
+        scheduler_wake(waiter, 0);
+    }
+}
+
+static void notify(Component *component, uint32_t channel)
+{
+    if (channel >= COMPONENT_CHANNELS || (component->notifies & ((uint64_t) 1 << channel)) == 0) {
+        refuse(component, "channel ", channel);
+    }
+
+    deliver(&component->links[channel]);
+}
+
+/*
+ * What libmicrokit's loop does in one system call: the deferred notification
+ * goes out, then the component waits for whatever comes next, notifications
+ * all at once. Its first wait is when its init() has returned: it is ready.
+ */
+static void serve_wait(Component *component, TrapFrame *frame)
 {
     if (frame->ebx != 0) {
         refuse(component, "a reply to no call: ", frame->edx);
     }
     if (frame->ecx != COMPONENT_NO_CHANNEL) {
-        refuse(component, "channel ", frame->ecx);
+        notify(component, frame->ecx);
     }
 
     component->ready = true;
-    for (;;) {
+    while (component->pending == 0) {
         thread_wait_for_component(&component->waiting);
     }
+
+    uint64_t channels = component->pending;
+
+    component->pending = 0;
+    frame->eax = COMPONENT_EVENT_NOTIFIED;
+    frame->ecx = (uint32_t) channels;
+    frame->edx = (uint32_t) (channels >> 32);
 }
 
 void component_calls_serve(TrapFrame *frame)
@@ -82,6 +127,11 @@ void component_calls_serve(TrapFrame *frame)
     switch (frame->eax) {
     case COMPONENT_CALL_WAIT:
         serve_wait(component, frame);
+        return;
+
+    case COMPONENT_CALL_NOTIFY:
+        notify(component, frame->ecx);
+        frame->eax = 0;
         return;
 
     case COMPONENT_CALL_DEBUG:
