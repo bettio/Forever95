@@ -6,10 +6,11 @@
 
 A description in the supported subset comes out as the list the kernel
 reads, in descending priority with equals in the file's order, its channels
-between components named by their place in that order, each component
-patched with its name, the channels it may notify on and its setvar_ids;
-everything outside the subset, and every description the kernel could not
-start, is refused for its own reason.
+between components named by their place in that order, its regions and
+maps, each component patched with its name, the channels it may notify and
+call on, its setvars and its configuration sections; everything outside the
+subset, and every description the kernel could not start, is refused for its
+own reason.
 
   test_start_list.py TOOLS_DIR HELLO_ELF
 """
@@ -45,13 +46,13 @@ def channel(*ends):
     return "<channel>" + "".join(f"<end {end} />" for end in ends) + "</channel>"
 
 
-HEADER = struct.Struct("<4sIIIII")
+HEADER = struct.Struct("<4sIIIIIII")
 ENTRY = struct.Struct("<64s64sIIII")
 
 
-def read_list(data):
+def read_list(data, with_maps=False):
     """The list's parts: header fields, components, channels, patches with their bytes."""
-    magic, version, count, channels, patches, data_size = HEADER.unpack_from(data)
+    magic, version, count, channels, regions, maps, patches, data_size = HEADER.unpack_from(data)
     components = []
     for index in range(count):
         name, image, priority, stack, first, many = ENTRY.unpack_from(
@@ -61,12 +62,18 @@ def read_list(data):
     channels_at = HEADER.size + count * ENTRY.size
     links = [struct.unpack_from("<BBBBB", data, channels_at + index * 8)
              for index in range(channels)]
-    patches_at = channels_at + channels * 8
+    regions_at = channels_at + channels * 8
+    areas = [struct.unpack_from("<I", data, regions_at + index * 4)[0] for index in range(regions)]
+    maps_at = regions_at + regions * 4
+    placed = [struct.unpack_from("<BBHI", data, maps_at + index * 8) for index in range(maps)]
+    patches_at = maps_at + maps * 8
     data_at = patches_at + patches * 12
     written = []
     for index in range(patches):
         address, offset, length = struct.unpack_from("<III", data, patches_at + index * 12)
         written.append((address, data[data_at + offset:data_at + offset + length]))
+    if with_maps:
+        return areas, placed, written
     return (magic, version, data_size == len(data) - data_at), components, links, written
 
 
@@ -121,6 +128,76 @@ def main():
     refused("not XML", "<system>", "not XML")
     refused("another root", "<systems></systems>", "root element")
     refused("nothing in it", system(), "no protection domains")
+    shared_at = image.symbol("microkit_pps").value
+    mapped = ('<memory_region name="m" size="0x3000" /><memory_region name="n" size="0x1000" />'
+              '<protection_domain name="a" priority="5"><program_image path="hello.elf" />'
+              '<map mr="m" vaddr="0x10000000" perms="r" setvar_vaddr="microkit_pps" />'
+              '<map mr="n" vaddr="0x10010000" setvar_size="microkit_notifications" />'
+              '</protection_domain>')
+    data, report = start_list.make(system(mapped), [hello])
+    areas, placed, written = read_list(data, with_maps=True)
+    if areas != [3, 1] or placed != [(0, 0, 0, 0x10000000), (0, 1, 1, 0x10010000)]:
+        failures.append(f"the regions and maps read {areas} {placed}")
+    if (shared_at, (0x10000000).to_bytes(8, "little")) not in written or (
+            notifications_at, (0x1000).to_bytes(8, "little")) not in written:
+        failures.append(f"the maps' setvars read {written}")
+    if "map m at 0x10000000 r" not in report or "region n 0x1000 bytes" not in report:
+        failures.append(f"the report reads {report!r}")
+
+    # A section of the image's own, filled from outside as sDDF's are.
+    rodata = image.section(".rodata")
+    blob = bytes(index % 251 for index in range(rodata.size))
+    data, _ = start_list.make(system(domain("a")), [hello], [("a", ".rodata", blob)])
+    if (rodata.addr, blob) not in read_list(data, with_maps=True)[2]:
+        failures.append("a section's bytes are not patched in")
+    for what, sections, words in (
+            ("data for nobody", [("b", ".rodata", b"x")], "section data for b"),
+            ("a section it has not", [("a", ".nowhere", b"x")], "no section .nowhere"),
+            ("bytes of another size", [("a", ".rodata", b"x")], "its data 1"),
+            ("a section not loaded", [("a", ".symtab", b"x")], "is not loaded")):
+        try:
+            start_list.make(system(domain("a")), [hello], sections)
+        except start_list.DescriptionError as error:
+            if words not in str(error):
+                failures.append(f"{what}: refused as {error}")
+            continue
+        failures.append(f"{what}: accepted")
+
+    def region(name="m", size="0x2000", extra=""):
+        return f'<memory_region name="{name}" size="{size}"{extra} />'
+
+    def mapping(vaddr="0x10000000", mr="m", extra=""):
+        return (f'<protection_domain name="a"><program_image path="hello.elf" />'
+                f'<map mr="{mr}" vaddr="{vaddr}"{extra} /></protection_domain>')
+
+    refused("a region with no name", system('<memory_region size="0x1000" />', domain("a")),
+            "has no name")
+    refused("two regions of one name", system(region(), region(), domain("a")),
+            "two memory regions")
+    refused("a region off pages", system(region(size="0x1800"), domain("a")), "page multiple")
+    refused("a region too large", system(region(size="0x2000000"), domain("a")), "page multiple")
+    refused("large pages", system(region(extra=' page_size="0x200000"'), domain("a")),
+            "only 0x1000")
+    refused("a region at a physical address", system(region(extra=' phys_addr="0x1000"'),
+                                                     domain("a")), "attribute phys_addr")
+    refused("a map of no region", system(region(), mapping(mr="z")), "not a memory_region")
+    refused("a map off a boundary", system(region(), mapping(vaddr="0x10001000")),
+            "not on a 0x10000 boundary")
+    refused("a map over the image", system(region(), mapping(vaddr="0x00400000")),
+            "overlaps its image")
+    refused("a map past the arena", system(region(size="0x20000"), mapping(vaddr="0x7FFC0000")),
+            "outside the arena")
+    refused("an executable map", system(region(), mapping(extra=' perms="rx"')),
+            "only r and rw")
+    refused("a write-only map", system(region(), mapping(extra=' perms="w"')), "only r and rw")
+    refused("an uncached map", system(region(), mapping(extra=' cached="false"')),
+            "uncached maps are not supported")
+    refused("two maps overlapping", system(
+        region(), region(name="n"),
+        '<protection_domain name="a"><program_image path="hello.elf" />'
+        '<map mr="m" vaddr="0x10000000" /><map mr="n" vaddr="0x10000000" />'
+        '</protection_domain>'), "overlap")
+
     refused("an unknown element", system(domain("a"), "<irq />"), "element irq")
     refused("a channel of one end", system(domain("a"), domain("b"), channel('pd="a" id="0"')),
             "has 1 ends")
@@ -177,9 +254,6 @@ def main():
     refused("an attribute of seL4's", system(domain("a", budget="100")),
             "attribute budget of protection_domain")
     refused("a passive server", system(domain("a", passive="true")), "attribute passive")
-    refused("a map, until regions come",
-            system('<protection_domain name="a"><program_image path="hello.elf" />'
-                   '<map mr="m" vaddr="0x1000000" /></protection_domain>'), "element map")
     refused("a nameless domain",
             system('<protection_domain><program_image path="hello.elf" /></protection_domain>'),
             "has no name")

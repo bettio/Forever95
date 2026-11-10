@@ -236,6 +236,60 @@ static void test_destroy_frees_everything(void)
     physmap_set_offset(0);
 }
 
+/*
+ * Frames shared into a space stay their owner's: the space maps them where it
+ * was asked, and gives them up, released or destroyed, without freeing one.
+ */
+static void test_share_keeps_its_frames(void)
+{
+    AddressSpace space;
+    uint32_t frames[2];
+    uint32_t found = 0;
+    uint32_t flags = 0;
+    uint32_t other = 0;
+    PhysRange owned;
+
+    with_kernel();
+    uint32_t baseline = free_frames();
+
+    phys_allocate_aligned_range(&allocator, 2 * PAGE, PAGE, &owned);
+    frames[0] = owned.base;
+    frames[1] = owned.base + PAGE;
+    address_space_create(&space, &allocator, &kernel);
+    uint32_t taken = free_frames();
+
+    host_expect_u32(
+        "a share at a reservation's start",
+        address_space_share(&space, 0x01000000U, 2 * PAGE, owned.base, PROTECT_RW, USER_RW),
+        RegionsOk);
+    host_expect("its second page is the second frame",
+                vm_lookup(&space.vm, 0x01001000U, &found, &flags) && found == frames[1] &&
+                    (flags & USER_RW) == USER_RW);
+    host_expect("committed, as far as the map can tell",
+                regions_is_committed(&space.regions, (PhysRange) {0x01000000U, 2 * PAGE}));
+    host_expect("no frame of the space's own taken",
+                free_frames() + 1 >= taken && free_frames() <= taken);
+    host_expect_u32("not on a reservation's start",
+                    address_space_share(&space, 0x01020100U, PAGE, owned.base, PROTECT_RW, USER_RW),
+                    RegionsInvalidAddress);
+    address_space_reserve(&space, 0x02000000U, PAGE, RegionReservation, PROTECT_RW, &other);
+    host_expect_u32("over another region",
+                    address_space_share(&space, 0x02000000U, PAGE, owned.base, PROTECT_RW, USER_RW),
+                    RegionsInvalidAddress);
+
+    host_expect_u32("released", address_space_release(&space, 0x01000000U), RegionsOk);
+    host_expect("unmapped", !vm_lookup(&space.vm, 0x01000000U, NULL, NULL));
+
+    address_space_share(&space, 0x01000000U, 2 * PAGE, owned.base, PROTECT_RW, USER_RW);
+    host_expect_u32("destroyed with nothing left behind", (uint32_t) address_space_destroy(&space),
+                    0);
+    host_expect_u32("the shared frames are still taken", free_frames(), baseline - 2);
+    phys_release_range(&allocator, owned);
+    host_expect_u32("until their owner gives them back", free_frames(), baseline);
+
+    physmap_set_offset(0);
+}
+
 void test_address_space(void)
 {
     test_commit_backs_each_page();
@@ -243,4 +297,5 @@ void test_address_space(void)
     test_protect();
     test_refused_commit();
     test_destroy_frees_everything();
+    test_share_keeps_its_frames();
 }

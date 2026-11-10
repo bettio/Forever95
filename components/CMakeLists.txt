@@ -32,7 +32,8 @@ forever95_build_component(
     OUT_VARIABLE win32_call)
 set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)
 
-foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call)
+foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
+                          vandal)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -57,3 +58,8 @@ forever95_build_system(
     NAME ppc
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ppc.system"
     COMPONENTS "${server}" "${client}" "${kick}" "${raw_call}")
+forever95_build_system(
+    NAME regions
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/regions.system"
+    COMPONENTS "${writer}" "${reader}" "${vandal}"
+    SECTIONS "reader:.test_config=${CMAKE_CURRENT_SOURCE_DIR}/tests/reader_config.txt")

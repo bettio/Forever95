@@ -29,6 +29,8 @@ static const char *start_error_text(component_start_error_t error)
         return "image ";
     case ComponentStartBadPatch:
         return "a patch outside its image";
+    case ComponentStartBadMap:
+        return "a map it cannot have";
     case ComponentStartNoRoom:
         return "no room";
     case ComponentStartNoMemory:
@@ -44,7 +46,8 @@ static const char *start_error_text(component_start_error_t error)
  * for a time yet, so the round always comes back.
  */
 static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator,
-                      const StartList *list, const StartListComponent *entry, Component *reserved,
+                      const StartList *list, uint32_t index, ComponentRegion *const *regions,
+                      const StartListComponent *entry, Component *reserved,
                       ComponentBootReport *report)
 {
     const BootObject *image = boot_objects_find(catalog, entry->image);
@@ -54,11 +57,11 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
         return false;
     }
 
-    ComponentPatches patches = {list, entry->first_patch, entry->patches};
+    ComponentSetup setup = {list, index, entry->first_patch, entry->patches, regions};
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
     component_start_error_t started = component_start(
-        allocator, reserved, image->bytes, entry->stack_size, &patches, &process, &image_error);
+        allocator, reserved, image->bytes, entry->stack_size, &setup, &process, &image_error);
 
     if (started != ComponentStartOk) {
         say_failed(entry->name, start_error_text(started),
@@ -93,6 +96,65 @@ static void unreserve_unstarted(Component *const *reserved, uint32_t reserved_le
     }
 }
 
+/*
+ * Every component has its entry, and every channel its two ends, before any
+ * starts: a component may notify one that has not started yet.
+ */
+static component_boot_result_t start_components(const BootObjectCatalog *catalog,
+                                                PhysAllocator *allocator, const StartList *list,
+                                                ComponentRegion *const *regions,
+                                                ComponentBootReport *report)
+{
+    Component *reserved[START_LIST_COMPONENTS_MAX];
+    uint32_t reserved_len = 0;
+    StartListComponent entry;
+
+    for (; reserved_len < list->components; reserved_len++) {
+        start_list_component(list, reserved_len, &entry);
+        reserved[reserved_len] = component_reserve(entry.name);
+        if (reserved[reserved_len] == NULL) {
+            say_failed(entry.name, "no room", "");
+            unreserve_unstarted(reserved, reserved_len);
+            return ComponentBootStopped;
+        }
+    }
+    for (uint32_t i = 0; i < list->channels; i++) {
+        StartListChannel channel;
+
+        start_list_channel(list, i, &channel);
+        component_connect(reserved[channel.first], channel.first_id, reserved[channel.second],
+                          channel.second_id, channel.flags);
+    }
+
+    for (uint32_t i = 0; i < list->components; i++) {
+        start_list_component(list, i, &entry);
+        if (!start_one(catalog, allocator, list, i, regions, &entry, reserved[i], report)) {
+            unreserve_unstarted(reserved, reserved_len);
+            return ComponentBootStopped;
+        }
+    }
+
+    return ComponentBootStarted;
+}
+
+/* Each region's frames, taken before any component starts, zeroed. */
+static bool take_regions(PhysAllocator *allocator, const StartList *list, ComponentRegion **regions,
+                         uint32_t *regions_len)
+{
+    for (; *regions_len < list->regions; (*regions_len)++) {
+        StartListRegion region;
+
+        start_list_region(list, *regions_len, &region);
+        regions[*regions_len] = component_region_take(allocator, region.pages);
+        if (regions[*regions_len] == NULL) {
+            serial_write_line("COMPONENT: start list has no room for its regions");
+            return false;
+        }
+    }
+
+    return true;
+}
+
 component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
                                              PhysAllocator *allocator, ComponentBootReport *report)
 {
@@ -117,38 +179,18 @@ component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
         return ComponentBootBadList;
     }
 
-    /*
-     * Every component has its entry, and every channel its two ends, before
-     * any starts: a component may notify one that has not started yet.
-     */
-    Component *reserved[START_LIST_COMPONENTS_MAX];
-    uint32_t reserved_len = 0;
-    StartListComponent entry;
+    ComponentRegion *regions[START_LIST_REGIONS_MAX];
+    uint32_t regions_len = 0;
+    component_boot_result_t result = ComponentBootStopped;
 
-    for (; reserved_len < list.components; reserved_len++) {
-        start_list_component(&list, reserved_len, &entry);
-        reserved[reserved_len] = component_reserve(entry.name);
-        if (reserved[reserved_len] == NULL) {
-            say_failed(entry.name, "no room", "");
-            unreserve_unstarted(reserved, reserved_len);
-            return ComponentBootStopped;
-        }
-    }
-    for (uint32_t i = 0; i < list.channels; i++) {
-        StartListChannel channel;
-
-        start_list_channel(&list, i, &channel);
-        component_connect(reserved[channel.first], channel.first_id, reserved[channel.second],
-                          channel.second_id, channel.flags);
+    if (take_regions(allocator, &list, regions, &regions_len)) {
+        result = start_components(catalog, allocator, &list, regions, report);
     }
 
-    for (uint32_t i = 0; i < list.components; i++) {
-        start_list_component(&list, i, &entry);
-        if (!start_one(catalog, allocator, &list, &entry, reserved[i], report)) {
-            unreserve_unstarted(reserved, reserved_len);
-            return ComponentBootStopped;
-        }
+    /* A region no started component maps has nobody to give it back later. */
+    for (uint32_t i = 0; i < regions_len; i++) {
+        component_region_settle(regions[i]);
     }
 
-    return ComponentBootStarted;
+    return result;
 }

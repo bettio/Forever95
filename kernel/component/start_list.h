@@ -19,13 +19,14 @@ extern "C" {
 
 /*
  * The boot image's start list (ADR-177): the components to start, in the
- * order to start them, the channels between them, and the patches written
- * into each once its image is loaded. tools/start_list.py makes it from a
- * Microkit system description. Pure: it checks the module's structure and
- * hands out its entries.
+ * order to start them, the channels between them, the memory regions they
+ * share and where each maps them, and the patches written into each once its
+ * image is loaded. tools/start_list.py makes it from a Microkit system
+ * description. Pure: it checks the module's structure and hands out its
+ * entries.
  *
  * The layout, little-endian: a header ("F95S", version, components, channels,
- * patches, data bytes), then the components, the channels, the patches, and
+ * regions, maps, patches, data bytes), then each of those in that order, and
  * the patches' data.
  */
 
@@ -38,6 +39,12 @@ extern "C" {
 #define START_LIST_PATCHES_MAX 1024U
 #define START_LIST_PATCH_MAX 0x1000U
 #define START_LIST_CHANNELS_MAX (START_LIST_COMPONENTS_MAX * COMPONENT_CHANNELS / 2U)
+
+#define START_LIST_REGIONS_MAX 32U
+#define START_LIST_REGION_PAGES_MAX 0x1000U
+#define START_LIST_MAPS_MAX 64U
+/* Where a map may start: a reservation's boundary. */
+#define START_LIST_MAP_GRANULARITY 0x10000U
 
 /* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
@@ -56,6 +63,8 @@ typedef enum
     StartListBadComponent,
     StartListBadOrder,
     StartListBadChannel,
+    StartListBadRegion,
+    StartListBadMap,
     StartListBadPatch
 } start_list_error_t;
 
@@ -79,6 +88,21 @@ typedef struct
     uint32_t flags;
 } StartListChannel;
 
+/* A memory region, frames taken when the list starts. */
+typedef struct
+{
+    uint32_t pages;
+} StartListRegion;
+
+/* A region in a component, at an address, read-only or read-write. */
+typedef struct
+{
+    uint32_t component;
+    uint32_t region;
+    uint32_t address;
+    bool writable;
+} StartListMap;
+
 typedef struct
 {
     uint32_t address;
@@ -91,10 +115,14 @@ typedef struct
     const uint8_t *bytes;
     uint32_t components;
     uint32_t channels;
+    uint32_t regions;
+    uint32_t maps;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
     size_t channels_at;
+    size_t regions_at;
+    size_t maps_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -118,6 +146,16 @@ void start_list_component(const StartList *list, uint32_t index, StartListCompon
  * @brief The index-th channel, as start_list_read checked it
  */
 void start_list_channel(const StartList *list, uint32_t index, StartListChannel *out);
+
+/**
+ * @brief The index-th memory region, as start_list_read checked it
+ */
+void start_list_region(const StartList *list, uint32_t index, StartListRegion *out);
+
+/**
+ * @brief The index-th map, as start_list_read checked it
+ */
+void start_list_map(const StartList *list, uint32_t index, StartListMap *out);
 
 /**
  * @brief The index-th patch, as start_list_read checked it

@@ -8,9 +8,11 @@
 
 #include "libk.h"
 
-#define HEADER_SIZE 24U
+#define HEADER_SIZE 32U
 #define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
+#define REGION_SIZE 4U
+#define MAP_SIZE 8U
 #define PATCH_SIZE 12U
 #define PAGE_SIZE 0x1000U
 
@@ -18,8 +20,10 @@
 #define HEADER_VERSION 4U
 #define HEADER_COMPONENTS 8U
 #define HEADER_CHANNELS 12U
-#define HEADER_PATCHES 16U
-#define HEADER_DATA 20U
+#define HEADER_REGIONS 16U
+#define HEADER_MAPS 20U
+#define HEADER_PATCHES 24U
+#define HEADER_DATA 28U
 
 #define COMPONENT_IMAGE COMPONENT_NAME_SIZE
 #define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
@@ -33,6 +37,12 @@
 #define CHANNEL_SECOND_ID 3U
 #define CHANNEL_FLAGS 4U
 
+#define MAP_COMPONENT 0U
+#define MAP_FLAGS 1U
+#define MAP_REGION 2U
+#define MAP_ADDRESS 4U
+#define MAP_WRITABLE 0x1U
+
 #define PATCH_ADDRESS 0U
 #define PATCH_DATA_OFFSET 4U
 #define PATCH_LENGTH 8U
@@ -40,6 +50,15 @@
 static uint32_t read_u32(const uint8_t *bytes, size_t offset)
 {
     uint32_t value;
+
+    memcpy(&value, bytes + offset, sizeof(value));
+
+    return value;
+}
+
+static uint16_t read_u16(const uint8_t *bytes, size_t offset)
+{
+    uint16_t value;
 
     memcpy(&value, bytes + offset, sizeof(value));
 
@@ -150,6 +169,61 @@ static start_list_error_t check_channel(const StartList *list, uint32_t index, u
     return StartListOk;
 }
 
+static start_list_error_t check_region(const StartList *list, uint32_t index)
+{
+    StartListRegion region;
+
+    start_list_region(list, index, &region);
+
+    return region.pages == 0 || region.pages > START_LIST_REGION_PAGES_MAX ? StartListBadRegion
+                                                                           : StartListOk;
+}
+
+static uint32_t map_end(const StartList *list, const StartListMap *map)
+{
+    StartListRegion region;
+
+    start_list_region(list, map->region, &region);
+
+    return map->address + region.pages * PAGE_SIZE;
+}
+
+/*
+ * A known component and region, on a reservation's boundary inside the
+ * arena, and clear of the component's other maps; read-only or read-write.
+ */
+static start_list_error_t check_map(const StartList *list, uint32_t index)
+{
+    StartListMap map;
+    const uint8_t *entry = list->bytes + list->maps_at + index * MAP_SIZE;
+
+    start_list_map(list, index, &map);
+    if (map.component >= list->components || map.region >= list->regions ||
+        (entry[MAP_FLAGS] & ~MAP_WRITABLE) != 0 || map.address % START_LIST_MAP_GRANULARITY != 0 ||
+        map.address < COMPONENT_ARENA_BASE || map.address >= COMPONENT_ARENA_END) {
+        return StartListBadMap;
+    }
+
+    StartListRegion region;
+
+    start_list_region(list, map.region, &region);
+    if (region.pages * PAGE_SIZE > COMPONENT_ARENA_END - map.address) {
+        return StartListBadMap;
+    }
+
+    for (uint32_t other = 0; other < index; other++) {
+        StartListMap earlier;
+
+        start_list_map(list, other, &earlier);
+        if (earlier.component == map.component && earlier.address < map_end(list, &map) &&
+            map.address < map_end(list, &earlier)) {
+            return StartListBadMap;
+        }
+    }
+
+    return StartListOk;
+}
+
 static start_list_error_t check_patch(const StartList *list, uint32_t index)
 {
     StartListPatch patch;
@@ -182,17 +256,22 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.bytes = bytes;
     list.components = read_u32(bytes, HEADER_COMPONENTS);
     list.channels = read_u32(bytes, HEADER_CHANNELS);
+    list.regions = read_u32(bytes, HEADER_REGIONS);
+    list.maps = read_u32(bytes, HEADER_MAPS);
     list.patches = read_u32(bytes, HEADER_PATCHES);
     list.data_size = read_u32(bytes, HEADER_DATA);
     if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
-        list.channels > START_LIST_CHANNELS_MAX || list.patches > START_LIST_PATCHES_MAX ||
+        list.channels > START_LIST_CHANNELS_MAX || list.regions > START_LIST_REGIONS_MAX ||
+        list.maps > START_LIST_MAPS_MAX || list.patches > START_LIST_PATCHES_MAX ||
         list.data_size > size) {
         return StartListBadCounts;
     }
 
     list.components_at = HEADER_SIZE;
     list.channels_at = list.components_at + (size_t) list.components * COMPONENT_SIZE;
-    list.patches_at = list.channels_at + (size_t) list.channels * CHANNEL_SIZE;
+    list.regions_at = list.channels_at + (size_t) list.channels * CHANNEL_SIZE;
+    list.maps_at = list.regions_at + (size_t) list.regions * REGION_SIZE;
+    list.patches_at = list.maps_at + (size_t) list.maps * MAP_SIZE;
     list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
     if (list.data_at > size || list.data_size != size - list.data_at) {
         return StartListTruncated;
@@ -211,6 +290,20 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
 
     for (uint32_t i = 0; i < list.channels; i++) {
         start_list_error_t error = check_channel(&list, i, ids_seen);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.regions; i++) {
+        start_list_error_t error = check_region(&list, i);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.maps; i++) {
+        start_list_error_t error = check_map(&list, i);
 
         if (error != StartListOk) {
             return error;
@@ -254,6 +347,21 @@ void start_list_channel(const StartList *list, uint32_t index, StartListChannel 
     out->flags = entry[CHANNEL_FLAGS];
 }
 
+void start_list_region(const StartList *list, uint32_t index, StartListRegion *out)
+{
+    out->pages = read_u32(list->bytes + list->regions_at + index * REGION_SIZE, 0);
+}
+
+void start_list_map(const StartList *list, uint32_t index, StartListMap *out)
+{
+    const uint8_t *entry = list->bytes + list->maps_at + index * MAP_SIZE;
+
+    out->component = entry[MAP_COMPONENT];
+    out->region = read_u16(entry, MAP_REGION);
+    out->address = read_u32(entry, MAP_ADDRESS);
+    out->writable = (entry[MAP_FLAGS] & MAP_WRITABLE) != 0;
+}
+
 void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out)
 {
     const uint8_t *entry = list->bytes + list->patches_at + index * PATCH_SIZE;
@@ -289,6 +397,10 @@ const char *start_list_error_text(start_list_error_t error)
         return "out of priority order";
     case StartListBadChannel:
         return "a bad channel";
+    case StartListBadRegion:
+        return "a bad memory region";
+    case StartListBadMap:
+        return "a bad map";
     case StartListBadPatch:
         return "a bad patch";
     }

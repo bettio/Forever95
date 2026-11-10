@@ -32,12 +32,13 @@ set(FOREVER95_COMPONENT_DIR "${CMAKE_BINARY_DIR}/components")
 
 # forever95_build_system makes a boot's start list (ADR-177) from a Microkit
 # system description: tools/start_list.py writes START.LST under
-# systems/NAME from SYSTEM and the images COMPONENTS names. The modules a boot
-# needs for it, START.LST and the images, become the global property
-# FOREVER95_SYSTEM_<NAME>_MODULES, which forever95_add_qemu_test's SYSTEM
-# reads.
+# systems/NAME from SYSTEM and the images COMPONENTS names. SECTIONS gives
+# configuration sections' bytes as PD:SECTION=FILE, sDDF's way of filling
+# them. The modules a boot needs for it, START.LST and the images, become the
+# global property FOREVER95_SYSTEM_<NAME>_MODULES, which
+# forever95_add_qemu_test's SYSTEM reads.
 function(forever95_build_system)
-    cmake_parse_arguments(SYSTEM "" "NAME;SYSTEM" "COMPONENTS" ${ARGN})
+    cmake_parse_arguments(SYSTEM "" "NAME;SYSTEM" "COMPONENTS;SECTIONS" ${ARGN})
 
     set(dir "${CMAKE_BINARY_DIR}/systems/${SYSTEM_NAME}")
     set(start_list "${dir}/START.LST")
@@ -49,14 +50,21 @@ function(forever95_build_system)
         list(APPEND images --image "${component}")
         list(APPEND targets component_${stem})
     endforeach()
+    set(sections "")
+    set(section_files "")
+    foreach(section IN LISTS SYSTEM_SECTIONS)
+        string(REGEX REPLACE "^[^=]*=" "" section_file "${section}")
+        list(APPEND sections --section "${section}")
+        list(APPEND section_files "${section_file}")
+    endforeach()
 
     add_custom_command(
         OUTPUT "${start_list}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${dir}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/start_list.py"
-                --system "${SYSTEM_SYSTEM}" ${images}
+                --system "${SYSTEM_SYSTEM}" ${images} ${sections}
                 --output "${start_list}" --report "${dir}/START.txt"
-        DEPENDS "${SYSTEM_SYSTEM}" ${SYSTEM_COMPONENTS} ${targets}
+        DEPENDS "${SYSTEM_SYSTEM}" ${SYSTEM_COMPONENTS} ${targets} ${section_files}
                 "${CMAKE_SOURCE_DIR}/tools/start_list.py"
                 "${CMAKE_SOURCE_DIR}/tools/component_image.py"
                 "${CMAKE_SOURCE_DIR}/tools/elf32.py"

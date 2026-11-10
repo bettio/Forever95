@@ -11,9 +11,11 @@
 #include "start_list.h"
 
 #define LIST_SIZE 1024U
-#define HEADER_SIZE 24U
+#define HEADER_SIZE 32U
 #define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
+#define REGION_SIZE 4U
+#define MAP_SIZE 8U
 #define PATCH_SIZE 12U
 
 static uint8_t bytes[LIST_SIZE];
@@ -44,9 +46,21 @@ typedef struct
     uint8_t flags;
 } TestChannel;
 
-/* The channels the next build writes, which the tests set before building. */
+typedef struct
+{
+    uint8_t component;
+    uint8_t flags;
+    uint16_t region;
+    uint32_t address;
+} TestMap;
+
+/* The channels, regions and maps the next build writes, which the tests set before building. */
 static const TestChannel *build_channels;
 static uint32_t build_channel_count;
+static const uint32_t *build_regions;
+static uint32_t build_region_count;
+static const TestMap *build_maps;
+static uint32_t build_map_count;
 
 static void put_u32(size_t offset, uint32_t value)
 {
@@ -62,8 +76,10 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     put_u32(4, START_LIST_VERSION);
     put_u32(8, count);
     put_u32(12, build_channel_count);
-    put_u32(16, patch_count);
-    put_u32(20, data_size);
+    put_u32(16, build_region_count);
+    put_u32(20, build_map_count);
+    put_u32(24, patch_count);
+    put_u32(28, data_size);
     for (uint32_t i = 0; i < count; i++) {
         size_t entry = HEADER_SIZE + i * ENTRY_SIZE;
 
@@ -85,7 +101,20 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         entry[3] = build_channels[i].second_id;
         entry[4] = build_channels[i].flags;
     }
-    size_t patches_at = channels_at + build_channel_count * CHANNEL_SIZE;
+    size_t regions_at = channels_at + build_channel_count * CHANNEL_SIZE;
+    for (uint32_t i = 0; i < build_region_count; i++) {
+        put_u32(regions_at + i * REGION_SIZE, build_regions[i]);
+    }
+    size_t maps_at = regions_at + build_region_count * REGION_SIZE;
+    for (uint32_t i = 0; i < build_map_count; i++) {
+        uint8_t *entry = bytes + maps_at + i * MAP_SIZE;
+
+        entry[0] = build_maps[i].component;
+        entry[1] = build_maps[i].flags;
+        memcpy(entry + 2, &build_maps[i].region, sizeof(build_maps[i].region));
+        put_u32(maps_at + i * MAP_SIZE + 4, build_maps[i].address);
+    }
+    size_t patches_at = maps_at + build_map_count * MAP_SIZE;
     for (uint32_t i = 0; i < patch_count; i++) {
         put_u32(patches_at + i * PATCH_SIZE, patches[i].address);
         put_u32(patches_at + i * PATCH_SIZE + 4, patches[i].data_offset);
@@ -175,8 +204,16 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("too many components", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
-    put_u32(16, START_LIST_PATCHES_MAX + 1);
+    put_u32(24, START_LIST_PATCHES_MAX + 1);
     host_expect_u32("too many patches", start_list_read(bytes, size, &list), StartListBadCounts);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(16, START_LIST_REGIONS_MAX + 1);
+    host_expect_u32("too many regions", start_list_read(bytes, size, &list), StartListBadCounts);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(20, START_LIST_MAPS_MAX + 1);
+    host_expect_u32("too many maps", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
     put_u32(12, START_LIST_CHANNELS_MAX + 1);
@@ -312,6 +349,101 @@ static void test_start_list_refuses_components(void)
                     StartListBadOrder);
 }
 
+static start_list_error_t read_maps(const uint32_t *regions, uint32_t region_count,
+                                    const TestMap *maps, uint32_t map_count)
+{
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+
+    build_regions = regions;
+    build_region_count = region_count;
+    build_maps = maps;
+    build_map_count = map_count;
+
+    size_t size = build(components, 2, patches, 2, 6);
+    start_list_error_t error = start_list_read(bytes, size, &list);
+
+    build_regions = NULL;
+    build_region_count = 0;
+    build_maps = NULL;
+    build_map_count = 0;
+
+    return error;
+}
+
+static void test_start_list_reads_maps(void)
+{
+    static const uint32_t regions[2] = {2, 0x20};
+    static const TestMap maps[3] = {
+        {0, 1, 0, 0x10000000}, {1, 0, 0, 0x20000000}, {1, 1, 1, 0x20010000}};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartListRegion region;
+    StartListMap map;
+    StartList list;
+
+    build_regions = regions;
+    build_region_count = 2;
+    build_maps = maps;
+    build_map_count = 3;
+
+    size_t size = build(components, 2, patches, 2, 6);
+
+    host_expect_u32("a list with regions is read", start_list_read(bytes, size, &list),
+                    StartListOk);
+    host_expect_u32("its regions", list.regions, 2);
+    host_expect_u32("its maps", list.maps, 3);
+    start_list_region(&list, 1, &region);
+    host_expect_u32("the second region's pages", region.pages, 0x20);
+    start_list_map(&list, 2, &map);
+    host_expect_u32("the third map's component", map.component, 1);
+    host_expect_u32("its region", map.region, 1);
+    host_expect_u32("its address", map.address, 0x20010000);
+    host_expect("read-write", map.writable);
+    start_list_map(&list, 1, &map);
+    host_expect("the second is read-only", !map.writable);
+    build_regions = NULL;
+    build_region_count = 0;
+    build_maps = NULL;
+    build_map_count = 0;
+
+    uint32_t empty = 0;
+    uint32_t huge = START_LIST_REGION_PAGES_MAX + 1;
+    TestMap good = {0, 1, 0, 0x10000000};
+    TestMap bad = good;
+
+    host_expect_u32("an empty region", read_maps(&empty, 1, &good, 1), StartListBadRegion);
+    host_expect_u32("a region too large", read_maps(&huge, 1, &good, 1), StartListBadRegion);
+    bad.component = 2;
+    host_expect_u32("a map of no component", read_maps(regions, 1, &bad, 1), StartListBadMap);
+    bad = good;
+    bad.region = 1;
+    host_expect_u32("a map of no region", read_maps(regions, 1, &bad, 1), StartListBadMap);
+    bad = good;
+    bad.flags = 2;
+    host_expect_u32("a map's unknown flag", read_maps(regions, 1, &bad, 1), StartListBadMap);
+    bad = good;
+    bad.address = 0x10001000;
+    host_expect_u32("a map off a reservation's boundary", read_maps(regions, 1, &bad, 1),
+                    StartListBadMap);
+    bad.address = 0x00300000;
+    host_expect_u32("a map below the arena", read_maps(regions, 1, &bad, 1), StartListBadMap);
+    bad.address = COMPONENT_ARENA_END - 0x10000;
+    host_expect_u32("a map that fits below the component's page", read_maps(regions, 1, &bad, 1),
+                    StartListOk);
+    host_expect_u32("a map over the component's page", read_maps(&regions[1], 1, &bad, 1),
+                    StartListBadMap);
+
+    TestMap overlapping[2] = {{0, 1, 0, 0x10000000}, {0, 0, 1, 0x10000000}};
+
+    host_expect_u32("two maps of one component overlapping", read_maps(regions, 2, overlapping, 2),
+                    StartListBadMap);
+    overlapping[1].component = 1;
+    host_expect_u32("two components' maps at one address", read_maps(regions, 2, overlapping, 2),
+                    StartListOk);
+}
+
 static void test_start_list_refuses_patches(void)
 {
     TestComponent bad = client;
@@ -352,6 +484,7 @@ void test_start_list(void)
     test_start_list_opens_a_list();
     test_start_list_refuses_structure();
     test_start_list_reads_channels();
+    test_start_list_reads_maps();
     test_start_list_refuses_components();
     test_start_list_refuses_patches();
     test_start_list_names_errors();

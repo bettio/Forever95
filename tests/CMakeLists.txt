@@ -10653,6 +10653,32 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# Shared memory (ADR-176): one region of two pages, written through one
+# component's read-write map and read through another's read-only one at
+# another address, each address and the size set in the component by the
+# start list; a configuration section filled by the build; an init() that
+# spins until a component started before it acts, which preemption lets it
+# do; and a write through a read-only map, which ends that component alone.
+forever95_add_qemu_test(
+    NAME component.regions
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM regions
+    LABELS "component"
+    ALLOW_FAULTS "cr2=30000000"
+    EXPECT
+        "COMPONENT_OUT: reader: read what the writer wrote, 8192 bytes"
+        "COMPONENT_OUT: reader: config: set by the list"
+        "COMPONENT_OUT: reader: the writer set the flag"
+        "COMPONENT: reader ready"
+        "COMPONENT: vandal failed ended before it was ready"
+        "CHECK: components_shared PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrote through a read-only map"
+        "read something else"
+        "APP: fault")
+
 # The runtime kernel starts its start list before its program, which then
 # runs as it always has, and the run's end ends the components with it.
 forever95_add_runtime_test(

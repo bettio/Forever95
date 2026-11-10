@@ -7,15 +7,18 @@
 The description is Microkit's .system XML, of which the kernel supports a
 subset; everything else in it is refused by name. What comes out is START.LST,
 the boot module the kernel starts the components by: each component's name,
-image, stack and start order, the channels between them, and the patches the
-kernel writes into each once its image is loaded, as Microkit's tool writes
-them into its images: its name, the channels it may notify on, the ids a
-setvar_id names. The ELF files themselves are never changed.
+image, stack and start order, the channels between them, the memory regions
+and where each component maps them, and the patches the kernel writes into
+each once its image is loaded, as Microkit's tool writes them into its
+images: its name, the channels it may notify on and call on, the ids and
+addresses its setvars name, and the configuration sections the build fills
+from files, sDDF's way. The ELF files themselves are never changed.
 
 Components start in descending priority, ties in the file's order: the order
 Microkit's priorities give init() on seL4.
 
-  start_list.py --system FILE --image ELF... --output START.LST [--report TXT]
+  start_list.py --system FILE --image ELF... [--section PD:SECTION=FILE...]
+                --output START.LST [--report TXT]
 """
 
 import argparse
@@ -42,10 +45,18 @@ STACK_MAX = 0x1000000
 PAGE_SIZE = 0x1000
 
 CHANNEL_IDS = 62
+ARENA_BASE = 0x00400000
+ARENA_END = 0x7FFD0000
+GRANULARITY = 0x10000
+REGION_MAX = 0x1000000
+REGIONS_MAX = 32
+MAPS_MAX = 64
 
-HEADER = struct.Struct("<4sIIIII")
+HEADER = struct.Struct("<4sIIIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
+REGION = struct.Struct("<I")
+MAP = struct.Struct("<BBHI")
 PATCH = struct.Struct("<III")
 
 # A channel's flags: which end may notify the other, and which may call it.
@@ -60,6 +71,8 @@ ALLOWED_ATTRIBUTES = {
     "program_image": {"path"},
     "channel": set(),
     "end": {"pd", "id", "pp", "notify", "setvar_id"},
+    "memory_region": {"name", "size", "page_size"},
+    "map": {"mr", "vaddr", "perms", "cached", "setvar_vaddr", "setvar_size"},
 }
 
 
@@ -108,7 +121,62 @@ class Component:
         self.notifications = 0
         self.calls = 0
         self.setvars = []
+        self.maps = []
 
+
+class Region:
+    def __init__(self, index, name, size):
+        self.index = index
+        self.name = name
+        self.size = size
+
+
+class Map:
+    def __init__(self, region, vaddr, writable):
+        self.region = region
+        self.vaddr = vaddr
+        self.writable = writable
+
+
+def read_region(index, element):
+    check_attributes(element)
+    name = element.get("name")
+    if name is None:
+        raise DescriptionError("a memory_region has no name")
+    check_name(name, "the memory region name")
+    size = number(element.get("size", ""), f"{name}'s size")
+    if not 0 < size <= REGION_MAX or size % PAGE_SIZE != 0:
+        raise DescriptionError(f"{name}'s size 0x{size:X} is not a page multiple up to "
+                               f"0x{REGION_MAX:X}")
+    page_size = number(element.get("page_size", str(PAGE_SIZE)), f"{name}'s page_size")
+    if page_size != PAGE_SIZE:
+        raise DescriptionError(f"{name}'s page_size 0x{page_size:X}: only 0x1000 is supported")
+    return Region(index, name, size)
+
+
+def read_map(element, component, regions):
+    check_attributes(element)
+    name = element.get("mr")
+    if name not in regions:
+        raise DescriptionError(f"{component.name} maps {name}, which is not a memory_region")
+    region = regions[name]
+    vaddr = number(element.get("vaddr", ""), f"{component.name}'s map of {name}")
+    if vaddr % GRANULARITY != 0:
+        raise DescriptionError(f"{component.name} maps {name} at 0x{vaddr:X}, not on a "
+                               f"0x{GRANULARITY:X} boundary")
+    if vaddr < ARENA_BASE or vaddr + region.size > ARENA_END:
+        raise DescriptionError(f"{component.name} maps {name} at 0x{vaddr:X}, outside the arena")
+    perms = element.get("perms", "rw")
+    if perms not in ("r", "rw"):
+        raise DescriptionError(f"{component.name}'s map of {name} has perms {perms}: "
+                               "only r and rw are supported")
+    if not boolean(element.get("cached", "true"), f"{component.name}'s cached"):
+        raise DescriptionError(f"{component.name}'s map of {name} is not cached: "
+                               "uncached maps are not supported")
+    for setvar, value in (("setvar_vaddr", vaddr), ("setvar_size", region.size)):
+        if element.get(setvar) is not None:
+            component.setvars.append((element.get(setvar), value))
+    component.maps.append(Map(region, vaddr, perms == "rw"))
 
 class End:
     def __init__(self, component, channel_id, notify, calls, setvar):
@@ -170,7 +238,7 @@ def read_channel(element, components):
     return (first, second)
 
 
-def read_component(index, element):
+def read_component(index, element, regions):
     check_attributes(element)
     name = element.get("name")
     if name is None:
@@ -186,7 +254,11 @@ def read_component(index, element):
                           f"between 0x{STACK_MIN:X} and 0x{STACK_MAX:X}")
 
     images = []
+    maps = []
     for child in element:
+        if child.tag == "map":
+            maps.append(child)
+            continue
         if child.tag != "program_image":
             raise DescriptionError(f"element {child.tag} in {name} is not supported")
         check_attributes(child)
@@ -198,7 +270,15 @@ def read_component(index, element):
 
     image = os.path.basename(images[0])
     check_name(image, f"{name}'s image")
-    return Component(index, name, priority, stack_size, image)
+    component = Component(index, name, priority, stack_size, image)
+    for element_map in maps:
+        read_map(element_map, component, regions)
+    ordered = sorted(component.maps, key=lambda mapping: mapping.vaddr)
+    for before, after in zip(ordered, ordered[1:]):
+        if before.vaddr + before.region.size > after.vaddr:
+            raise DescriptionError(f"{name}'s maps of {before.region.name} and "
+                                   f"{after.region.name} overlap")
+    return component
 
 
 def read_system(text):
@@ -211,15 +291,27 @@ def read_system(text):
         raise DescriptionError(f"the root element is {root.tag}, not system")
     check_attributes(root)
 
+    regions = {}
+    for element in root:
+        if element.tag == "memory_region":
+            region = read_region(len(regions), element)
+            if region.name in regions:
+                raise DescriptionError(f"two memory regions are called {region.name}")
+            regions[region.name] = region
+    if len(regions) > REGIONS_MAX:
+        raise DescriptionError(f"{len(regions)} memory regions, more than {REGIONS_MAX}")
+
     components = []
     channel_elements = []
     for element in root:
         if element.tag == "protection_domain":
-            components.append(read_component(len(components), element))
+            components.append(read_component(len(components), element, regions))
         elif element.tag == "channel":
             channel_elements.append(element)
-        else:
+        elif element.tag != "memory_region":
             raise DescriptionError(f"element {element.tag} is not supported")
+    if sum(len(component.maps) for component in components) > MAPS_MAX:
+        raise DescriptionError(f"more than {MAPS_MAX} maps")
 
     if not components:
         raise DescriptionError("no protection domains")
@@ -232,7 +324,7 @@ def read_system(text):
 
     channels = [read_channel(element, components) for element in channel_elements]
     ordered = sorted(components, key=lambda component: (-component.priority, component.index))
-    return ordered, channels
+    return ordered, channels, list(regions.values())
 
 
 def symbol_patch(image, name, data):
@@ -259,7 +351,38 @@ def setvar_patch(image, name, value):
     return symbol_patch(image, name, value.to_bytes(symbol.size, "little"))
 
 
-def add_patches(component, image):
+SHF_ALLOC = 2
+
+
+def section_patch(component, image, name, data):
+    """A configuration section's bytes, made for this image's layout: they fill it exactly."""
+    section = image.section(name)
+    if section is None:
+        raise DescriptionError(f"{component.name}'s image has no section {name}")
+    if not section.flags & SHF_ALLOC:
+        raise DescriptionError(f"{component.name}'s section {name} is not loaded")
+    if section.size != len(data):
+        raise DescriptionError(f"{component.name}'s section {name} is {section.size} bytes, "
+                               f"its data {len(data)}")
+    if not any(segment.type == elf32.PT_LOAD and segment.vaddr <= section.addr and
+               section.addr + section.size <= segment.vaddr + segment.memsz
+               for segment in image.segments):
+        raise DescriptionError(f"{component.name}'s section {name} is in no loaded segment")
+    return (section.addr, data)
+
+
+def check_maps_clear_of_image(component, image):
+    """The kernel reserves the image from its first 64 KiB boundary to the end of its last page."""
+    loads = [segment for segment in image.segments if segment.type == elf32.PT_LOAD]
+    base = min(segment.vaddr for segment in loads) // GRANULARITY * GRANULARITY
+    end = max(-(-(segment.vaddr + segment.memsz) // PAGE_SIZE) * PAGE_SIZE for segment in loads)
+    for mapping in component.maps:
+        if mapping.vaddr < end and mapping.vaddr + mapping.region.size > base:
+            raise DescriptionError(f"{component.name}'s map of {mapping.region.name} at "
+                                   f"0x{mapping.vaddr:X} overlaps its image")
+
+
+def add_patches(component, image, sections):
     for name, data in (("microkit_name", component.name.encode("ascii").ljust(NAME_SIZE, b"\0")),
                        ("microkit_notifications", component.notifications.to_bytes(8, "little")),
                        ("microkit_pps", component.calls.to_bytes(8, "little"))):
@@ -268,6 +391,8 @@ def add_patches(component, image):
             component.patches.append(patch)
     for name, value in component.setvars:
         component.patches.append(setvar_patch(image, name, value))
+    for name, data in sections:
+        component.patches.append(section_patch(component, image, name, data))
 
 
 def load_images(paths):
@@ -283,7 +408,7 @@ def load_images(paths):
     return images
 
 
-def encode(components, channels):
+def encode(components, channels, regions):
     patches = []
     data = bytearray()
     entries = []
@@ -303,20 +428,39 @@ def encode(components, channels):
                  (FLAG_FIRST_CALLS if first.calls else 0) | (FLAG_SECOND_CALLS if second.calls else 0))
         links.append(CHANNEL.pack(order[first.component.name], first.channel_id,
                                   order[second.component.name], second.channel_id, flags))
-    header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(patches), len(data))
-    return (header + b"".join(entries) + b"".join(links) + b"".join(patches) + bytes(data))
+    maps = []
+    for position, component in enumerate(components):
+        for mapping in component.maps:
+            maps.append(MAP.pack(position, 1 if mapping.writable else 0, mapping.region.index,
+                                 mapping.vaddr))
+    areas = [REGION.pack(region.size // PAGE_SIZE) for region in regions]
+    header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(areas), len(maps),
+                         len(patches), len(data))
+    return (header + b"".join(entries) + b"".join(links) + b"".join(areas) + b"".join(maps) +
+            b"".join(patches) + bytes(data))
 
 
-def make(system_text, image_paths):
-    """START.LST's bytes and a report, from a description and the component images."""
-    components, channels = read_system(system_text)
+def make(system_text, image_paths, sections=()):
+    """START.LST's bytes and a report, from a description, the images and section data.
+
+    sections holds (component, section, bytes) triples.
+    """
+    components, channels, regions = read_system(system_text)
     images = load_images(image_paths)
+    names = {component.name for component in components}
+    for component_name, _, _ in sections:
+        if component_name not in names:
+            raise DescriptionError(f"section data for {component_name}, which is not in the "
+                                   "description")
     used = set()
     for component in components:
         if component.image not in images:
             raise DescriptionError(f"{component.name}'s image {component.image} was not given")
         used.add(component.image)
-        add_patches(component, images[component.image])
+        check_maps_clear_of_image(component, images[component.image])
+        add_patches(component, images[component.image],
+                    [(section, data) for name, section, data in sections
+                     if name == component.name])
     for name in images:
         if name not in used:
             raise DescriptionError(f"the image {name} is not in the description")
@@ -327,18 +471,25 @@ def make(system_text, image_paths):
                       f"stack 0x{component.stack_size:X}")
         for address, data in component.patches:
             report.append(f"   patch 0x{address:08X} {len(data)} bytes")
+        for mapping in component.maps:
+            report.append(f"   map {mapping.region.name} at 0x{mapping.vaddr:08X} "
+                          f"{'rw' if mapping.writable else 'r'}")
     for first, second in channels:
         report.append(f"channel {first.component.name}:{first.channel_id}"
                       f"{' notifies' if first.notify else ''}{' calls' if first.calls else ''} - "
                       f"{second.component.name}:{second.channel_id}"
                       f"{' notifies' if second.notify else ''}{' calls' if second.calls else ''}")
-    return encode(components, channels), "\n".join(report) + "\n"
+    for region in regions:
+        report.append(f"region {region.name} 0x{region.size:X} bytes")
+    return encode(components, channels, regions), "\n".join(report) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--system", required=True, help="the Microkit .system description")
     parser.add_argument("--image", action="append", default=[], help="a component's ELF image")
+    parser.add_argument("--section", action="append", default=[],
+                        help="PD:SECTION=FILE, a configuration section's bytes")
     parser.add_argument("--output", required=True, help="where START.LST goes")
     parser.add_argument("--report", help="where to write the order and patches")
     args = parser.parse_args()
@@ -346,7 +497,15 @@ def main():
     try:
         with open(args.system, encoding="utf-8") as stream:
             text = stream.read()
-        data, report = make(text, args.image)
+        sections = []
+        for given in args.section:
+            target, _, path = given.partition("=")
+            component, _, section = target.partition(":")
+            if not path or not component or not section:
+                raise DescriptionError(f"--section {given} is not PD:SECTION=FILE")
+            with open(path, "rb") as stream:
+                sections.append((component, section, stream.read()))
+        data, report = make(text, args.image, sections)
     except (OSError, DescriptionError) as error:
         print(f"START_LIST: {args.system}: {error}")
         return 1

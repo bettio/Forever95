@@ -20,6 +20,7 @@
 #define COMPONENT_ORDER_SUITE "component.order"
 #define COMPONENT_NOTIFY_SUITE "component.notify"
 #define COMPONENT_PPC_SUITE "component.ppc"
+#define COMPONENT_REGIONS_SUITE "component.regions"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -78,8 +79,9 @@ static void end_components(const SuiteContext *context, ComponentMemory before)
 {
     process_end_others(NULL);
 
-    qemu_test_check("components_released",
-                    components_live() == 0 && process_count() == 0 && thread_current() == NULL);
+    qemu_test_check("components_released", components_live() == 0 &&
+                                               component_regions_live() == 0 &&
+                                               process_count() == 0 && thread_current() == NULL);
     qemu_test_check("component_space_destroyed",
                     memory_equal(memory_now(context->allocator), before));
 }
@@ -186,6 +188,25 @@ static void run_ppc(const SuiteContext *context)
 }
 
 /*
+ * Shared memory (components/tests/regions.system): the writer's words reach the
+ * reader through one region mapped at two addresses; the reader's init()
+ * spins until the writer, started before it, sets a flag, which only
+ * preemption lets it do; the vandal's write through its read-only map ends
+ * it alone. The region stays while the writer and the reader map it.
+ */
+static void run_regions(const SuiteContext *context)
+{
+    static const char *const expected[] = {"writer", "reader"};
+    ComponentMemory before = memory_now(context->allocator);
+    bool started = started_in_order(context, ComponentBootStopped, expected,
+                                    sizeof(expected) / sizeof(expected[0]));
+
+    qemu_test_check("components_shared", started && component_regions_live() == 1);
+
+    end_components(context, before);
+}
+
+/*
  * A start list of five, given out of order (components/tests/order.system):
  * three become ready in descending priority, two of equal priority in the
  * file's order; the fourth makes a Win32 call and ends before it is ready,
@@ -215,6 +236,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_notify(context);
     } else if (strcmp(name, COMPONENT_PPC_SUITE) == 0) {
         run_ppc(context);
+    } else if (strcmp(name, COMPONENT_REGIONS_SUITE) == 0) {
+        run_regions(context);
     } else {
         return false;
     }

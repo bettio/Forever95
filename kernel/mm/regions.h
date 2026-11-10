@@ -39,7 +39,13 @@ extern "C" {
 typedef enum
 {
     RegionReservation,
-    RegionImage
+    RegionImage,
+    /*
+     * Frames the space maps but does not own, which another holds: memory
+     * shared between native components (ADR-176). Releasing it unmaps them
+     * and frees nothing.
+     */
+    RegionShared
 } region_kind_t;
 
 typedef enum

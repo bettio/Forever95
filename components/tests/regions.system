@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A region of two pages: the writer maps it read-write, the reader and the
+ vandal read-only, each where its own map says. The reader's configuration
+ section comes from the build, reader_config.txt.
+-->
+<system>
+    <memory_region name="shared" size="0x2000" />
+    <protection_domain name="writer" priority="20">
+        <program_image path="writer.elf" />
+        <map mr="shared" vaddr="0x10000000" perms="rw" setvar_vaddr="shared_at" />
+    </protection_domain>
+    <protection_domain name="reader" priority="10">
+        <program_image path="reader.elf" />
+        <map mr="shared" vaddr="0x20000000" perms="r" setvar_vaddr="shared_at"
+             setvar_size="shared_size" />
+    </protection_domain>
+    <protection_domain name="vandal" priority="5">
+        <program_image path="vandal.elf" />
+        <map mr="shared" vaddr="0x30000000" perms="r" setvar_vaddr="shared_at" />
+    </protection_domain>
+    <channel>
+        <end pd="reader" id="0" />
+        <end pd="writer" id="0" />
+    </channel>
+</system>

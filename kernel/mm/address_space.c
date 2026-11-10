@@ -59,6 +59,47 @@ static void decommit_pages(PhysRange range, void *context)
     }
 }
 
+/* A shared region's pages: their frames belong to whoever shared them. */
+static void unshare_pages(PhysRange range, void *context)
+{
+    AddressSpace *space = context;
+
+    vm_unmap_range(&space->vm, range.base, range.size);
+}
+
+typedef struct
+{
+    AddressSpace *space;
+    uint32_t address;
+    uint32_t frames;
+    uint32_t page_flags;
+} ShareContext;
+
+static bool share_pages(PhysRange range, uint32_t protection, void *context)
+{
+    ShareContext *share = context;
+
+    (void) protection;
+
+    return vm_map_range(&share->space->vm, range.base,
+                        share->frames + (range.base - share->address), range.size,
+                        share->page_flags) == VmOk;
+}
+
+/* The kind decides whether a region's frames go back with it. */
+static regions_decommit_fn decommit_for(const AddressSpace *space, uint32_t base)
+{
+    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+        const Region *region = &space->regions.regions[i];
+
+        if (region->used && region->range.base == base) {
+            return region->kind == RegionShared ? unshare_pages : decommit_pages;
+        }
+    }
+
+    return decommit_pages;
+}
+
 /*
  * A commit refused part way has mapped the gaps before the one that failed,
  * but committed none of them. Those are exactly the pages of the span the
@@ -92,7 +133,8 @@ size_t address_space_destroy(AddressSpace *space)
         const Region *region = &space->regions.regions[i];
 
         if (region->used) {
-            regions_release(&space->regions, region->range.base, decommit_pages, space);
+            regions_release(&space->regions, region->range.base,
+                            region->kind == RegionShared ? unshare_pages : decommit_pages, space);
         }
     }
 
@@ -160,5 +202,32 @@ regions_error_t address_space_decommit(AddressSpace *space, uint32_t address, ui
 
 regions_error_t address_space_release(AddressSpace *space, uint32_t base)
 {
-    return regions_release(&space->regions, base, decommit_pages, space);
+    return regions_release(&space->regions, base, decommit_for(space, base), space);
+}
+
+regions_error_t address_space_share(AddressSpace *space, uint32_t address, uint32_t size,
+                                    uint32_t frames, uint32_t protection, uint32_t page_flags)
+{
+    uint32_t base;
+    regions_error_t error =
+        regions_reserve(&space->regions, address, size, RegionShared, protection, &base);
+
+    if (error != RegionsOk) {
+        return error;
+    }
+    if (base != address) {
+        regions_release(&space->regions, base, unshare_pages, space);
+        return RegionsInvalidAddress;
+    }
+
+    ShareContext context = {space, address, frames, page_flags};
+
+    error = regions_commit(&space->regions, address, size, protection, share_pages, &context);
+    if (error != RegionsOk) {
+        /* Whatever was mapped before the refusal goes with the region. */
+        vm_unmap_range(&space->vm, address, size);
+        regions_release(&space->regions, base, unshare_pages, space);
+    }
+
+    return error;
 }

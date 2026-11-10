@@ -38,6 +38,23 @@ extern "C" {
 /* Microkit's default stack is 8 KiB; a stack here is a whole reservation. */
 #define COMPONENT_STACK_SIZE_DEFAULT 0x10000U
 
+#define COMPONENT_REGIONS_CAPACITY START_LIST_REGIONS_MAX
+#define COMPONENT_MAPS_MAX 16U
+
+/*
+ * A memory region components share (ADR-177): frames taken, zeroed, when the
+ * list starts, mapped into each component that names it, and given back with
+ * the last of those to go.
+ */
+typedef struct ComponentRegion
+{
+    bool in_use;
+    PhysAllocator *allocator;
+    PhysRange frames;
+    /* The started components that map it. */
+    uint32_t references;
+} ComponentRegion;
+
 struct Component;
 
 /*
@@ -84,6 +101,9 @@ typedef struct Component
      * info. */
     uint32_t call_id;
     uint32_t call_msginfo;
+    /* The regions it maps, each counting it until it goes. */
+    ComponentRegion *mapped[COMPONENT_MAPS_MAX];
+    uint32_t mapped_len;
 } Component;
 
 typedef enum
@@ -91,17 +111,25 @@ typedef enum
     ComponentStartOk,
     ComponentStartBadImage,
     ComponentStartBadPatch,
+    ComponentStartBadMap,
     ComponentStartNoRoom,
     ComponentStartNoMemory
 } component_start_error_t;
 
-/* The start list's patches for one component (ADR-177), or none with list NULL. */
+/*
+ * What the start list says of one component beyond its image (ADR-177): its
+ * patches, and the maps of its regions; with list NULL, nothing.
+ */
 typedef struct
 {
     const StartList *list;
-    uint32_t first;
-    uint32_t count;
-} ComponentPatches;
+    /* Its place in the list, which its maps name it by. */
+    uint32_t index;
+    uint32_t first_patch;
+    uint32_t patches;
+    /* The list's regions, by their place in it. */
+    ComponentRegion *const *regions;
+} ComponentSetup;
 
 /**
  * @brief Take the components' table from frames, once, at boot
@@ -112,6 +140,21 @@ bool components_boot(PhysAllocator *allocator);
  * @brief How many components exist, ended or not, until their processes are reaped
  */
 uint32_t components_live(void);
+
+/**
+ * @brief How many shared regions hold frames
+ */
+uint32_t component_regions_live(void);
+
+/**
+ * @brief Take a region of pages, zeroed, or NULL when there is no room
+ */
+ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages);
+
+/**
+ * @brief Give a region's frames back if no started component maps it
+ */
+void component_region_settle(ComponentRegion *region);
 
 /**
  * @brief Take an entry for a component about to start, or NULL if none is free
@@ -145,14 +188,15 @@ void component_connect(Component *first, uint32_t first_id, Component *second, u
  * @param component Its entry, reserved, which keeps it on failure
  * @param image Its ELF file, a boot object
  * @param stack_size Its stack, rounded up to a whole reservation
- * @param patches What to write into its image once it is loaded, as Microkit's
- *        tool writes into its images; each must land in a segment
+ * @param setup What to write into its image once it is loaded, as Microkit's
+ *        tool writes into its images, each patch landing in a segment; and
+ *        which regions it maps where; or NULL
  * @param[out] process_out Receives its process
  * @param[out] image_error_out Receives why its image was refused
  */
 component_start_error_t component_start(PhysAllocator *allocator, Component *component,
                                         PhysRange image, uint32_t stack_size,
-                                        const ComponentPatches *patches, Win32Process **process_out,
+                                        const ComponentSetup *setup, Win32Process **process_out,
                                         component_elf_error_t *image_error_out);
 
 /**

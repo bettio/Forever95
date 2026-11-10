@@ -88,8 +88,26 @@ regions_error_t address_space_decommit(AddressSpace *space, uint32_t address, ui
 
 /**
  * @brief Release a whole region, unmapping and freeing whatever of it was committed
+ *
+ * A shared region's pages are unmapped and their frames left to their owner.
  */
 regions_error_t address_space_release(AddressSpace *space, uint32_t base);
+
+/**
+ * @brief Map frames the space does not own at an address, as a region of their own
+ *
+ * The region is RegionShared: committed as far as the map can tell, so nothing
+ * counts its pages as mapped behind its back, and released, or destroyed with
+ * the space, without its frames. The address must start a reservation: it is
+ * on the REGIONS_GRANULARITY boundary, and nothing else is there.
+ *
+ * @param frames The physical address of the first frame; the rest follow it
+ * @param protection The Win32 protection, recorded for the pages
+ * @param page_flags The vm_page_flag_t bits that enforce it
+ * @return RegionsOk, or why nothing was mapped
+ */
+regions_error_t address_space_share(AddressSpace *space, uint32_t address, uint32_t size,
+                                    uint32_t frames, uint32_t protection, uint32_t page_flags);
 
 #ifdef __cplusplus
 }

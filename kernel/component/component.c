@@ -17,24 +17,88 @@
 #include "user_access.h"
 
 static Component *components;
+static ComponentRegion *regions;
+
+/* Frames taken at boot hold whatever was there before. */
+static void *take_zeroed(PhysAllocator *allocator, uint32_t size)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, size, PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return NULL;
+    }
+
+    void *frames = phys_to_virt(range.base);
+
+    memset(frames, 0, size);
+
+    return frames;
+}
 
 bool components_boot(PhysAllocator *allocator)
 {
-    PhysRange range;
-    uint32_t size = COMPONENT_CAPACITY * sizeof(Component);
-
-    if (phys_allocate_aligned_range(allocator, size, PHYS_FRAME_SIZE, &range) != PhysOk) {
+    components = take_zeroed(allocator, COMPONENT_CAPACITY * sizeof(Component));
+    regions = take_zeroed(allocator, COMPONENT_REGIONS_CAPACITY * sizeof(ComponentRegion));
+    if (components == NULL || regions == NULL) {
         return false;
     }
-
-    /* Frames taken at boot hold whatever was there before. */
-    components = phys_to_virt(range.base);
-    memset(components, 0, size);
     for (uint32_t i = 0; i < COMPONENT_CAPACITY; i++) {
         wait_queue_init(&components[i].waiting);
+        wait_queue_init(&components[i].callers);
     }
 
     return true;
+}
+
+uint32_t component_regions_live(void)
+{
+    uint32_t live = 0;
+
+    if (regions == NULL) {
+        return 0;
+    }
+    for (uint32_t i = 0; i < COMPONENT_REGIONS_CAPACITY; i++) {
+        live += regions[i].in_use ? 1U : 0U;
+    }
+
+    return live;
+}
+
+ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages)
+{
+    if (regions == NULL) {
+        return NULL;
+    }
+    for (uint32_t i = 0; i < COMPONENT_REGIONS_CAPACITY; i++) {
+        ComponentRegion *region = &regions[i];
+
+        if (region->in_use) {
+            continue;
+        }
+        if (phys_allocate_aligned_range(allocator, pages * PHYS_FRAME_SIZE, PHYS_FRAME_SIZE,
+                                        &region->frames) != PhysOk) {
+            return NULL;
+        }
+        /* What the components see first is zero, as a committed page is. */
+        memset(phys_to_virt(region->frames.base), 0, region->frames.size);
+        region->in_use = true;
+        region->allocator = allocator;
+        region->references = 0;
+
+        return region;
+    }
+
+    return NULL;
+}
+
+void component_region_settle(ComponentRegion *region)
+{
+    if (!region->in_use || region->references != 0) {
+        return;
+    }
+
+    phys_release_range(region->allocator, region->frames);
+    region->in_use = false;
 }
 
 uint32_t components_live(void)
@@ -182,23 +246,67 @@ static bool protect_image(AddressSpace *space, const ComponentElf *elf)
  * Written while every segment is still writable, so that a patch may land in
  * constants too; one that lands anywhere else finds nothing mapped and fails.
  */
-static bool apply_patches(AddressSpace *space, const ComponentPatches *patches)
+static bool apply_patches(AddressSpace *space, const ComponentSetup *setup)
 {
-    if (patches == NULL || patches->list == NULL) {
+    if (setup == NULL || setup->list == NULL) {
         return true;
     }
 
-    for (uint32_t i = 0; i < patches->count; i++) {
+    for (uint32_t i = 0; i < setup->patches; i++) {
         StartListPatch patch;
 
-        start_list_patch(patches->list, patches->first + i, &patch);
-        if (!user_copy_to(&space->vm, patch.address, start_list_patch_data(patches->list, &patch),
+        start_list_patch(setup->list, setup->first_patch + i, &patch);
+        if (!user_copy_to(&space->vm, patch.address, start_list_patch_data(setup->list, &patch),
                           patch.length)) {
             return false;
         }
     }
 
     return true;
+}
+
+/*
+ * Its regions, each where the list puts it, before its stack takes the
+ * lowest free range: every one counts it from here on.
+ */
+static bool map_regions(AddressSpace *space, Component *component, const ComponentSetup *setup)
+{
+    if (setup == NULL || setup->list == NULL) {
+        return true;
+    }
+
+    for (uint32_t i = 0; i < setup->list->maps; i++) {
+        StartListMap map;
+
+        start_list_map(setup->list, i, &map);
+        if (map.component != setup->index) {
+            continue;
+        }
+
+        ComponentRegion *region = setup->regions[map.region];
+
+        if (component->mapped_len == COMPONENT_MAPS_MAX ||
+            address_space_share(space, map.address, region->frames.size, region->frames.base,
+                                map.writable ? PAGE_READWRITE : PAGE_READONLY,
+                                map.writable ? VmPageWritable | VmPageUser : VmPageUser) !=
+                RegionsOk) {
+            return false;
+        }
+        component->mapped[component->mapped_len++] = region;
+        region->references++;
+    }
+
+    return true;
+}
+
+/* What a component that never started counted, and what a released one did. */
+static void drop_regions(Component *component)
+{
+    for (uint32_t i = 0; i < component->mapped_len; i++) {
+        component->mapped[i]->references--;
+        component_region_settle(component->mapped[i]);
+    }
+    component->mapped_len = 0;
 }
 
 /* The page that holds its message registers, where a Win32 process keeps its parameters. */
@@ -214,7 +322,7 @@ static bool place_page(AddressSpace *space)
 
 component_start_error_t component_start(PhysAllocator *allocator, Component *component,
                                         PhysRange image, uint32_t stack_size,
-                                        const ComponentPatches *patches, Win32Process **process_out,
+                                        const ComponentSetup *setup, Win32Process **process_out,
                                         component_elf_error_t *image_error_out)
 {
     ComponentElf elf;
@@ -243,8 +351,12 @@ component_start_error_t component_start(PhysAllocator *allocator, Component *com
     if (!load_image(space, image, &elf)) {
         goto cleanup;
     }
-    if (!apply_patches(space, patches)) {
+    if (!apply_patches(space, setup)) {
         error = ComponentStartBadPatch;
+        goto cleanup;
+    }
+    if (!map_regions(space, component, setup)) {
+        error = ComponentStartBadMap;
         goto cleanup;
     }
     if (!place_page(space) || !protect_image(space, &elf) ||
@@ -265,6 +377,7 @@ component_start_error_t component_start(PhysAllocator *allocator, Component *com
 
 cleanup:
     process_reap(process);
+    drop_regions(component);
     execution_context_load_space(loaded);
 
     return error;
@@ -314,6 +427,8 @@ void component_process_released(Win32Process *process)
         return;
     }
 
+    /* Its space is gone, so its regions are mapped nowhere of its any more. */
+    drop_regions(component);
     component->in_use = false;
     component->process = NULL;
     process_set_component(process, NULL);
