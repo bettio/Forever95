@@ -11,6 +11,7 @@
 #include "char_device.h"
 #include "component.h"
 #include "console.h"
+#include "file_path.h"
 #include "handle_table.h"
 #include "idt.h"
 #include "k32_image.h"
@@ -80,6 +81,9 @@ struct Win32Process
     /* What SetErrorMode and SetUnhandledExceptionFilter were last given. */
     uint32_t error_mode;
     uint32_t exception_filter;
+
+    /* Its current directory, a full path; empty for PROCESS_FIRST_DIRECTORY (ADR-179). */
+    char current_directory[FILE_PATH_MAX];
 
     /* The console it is attached to, if any (ADR-170), and whether as its viewer (ADR-171). */
     Console *console;
@@ -783,6 +787,40 @@ uint32_t process_error_mode(void)
 void process_set_error_mode_of(Win32Process *process, uint32_t mode)
 {
     process->error_mode = mode;
+}
+
+const char *process_current_directory_of(const Win32Process *process)
+{
+    return process->current_directory[0] != '\0' ? process->current_directory
+                                                 : PROCESS_FIRST_DIRECTORY;
+}
+
+const char *process_current_directory(void)
+{
+    return process_current_directory_of(current());
+}
+
+void process_set_current_directory_of(Win32Process *process, const char *path)
+{
+    size_t length = strlen(path);
+
+    if (length >= sizeof(process->current_directory)) {
+        panic("a current directory longer than a path");
+    }
+    memcpy(process->current_directory, path, length + 1);
+}
+
+bool process_any_current_directory(const char *path)
+{
+    for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
+        if (process_pool.slots[i].state != ProcessSlotFree && processes[i].running &&
+            processes[i].component == NULL &&
+            libk_strcasecmp(process_current_directory_of(&processes[i]), path) == 0) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 uint32_t process_swap_exception_filter(uint32_t filter)

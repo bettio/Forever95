@@ -359,6 +359,30 @@ uint32_t process_error_mode(void);
  */
 void process_set_error_mode_of(Win32Process *process, uint32_t mode);
 
+/* The directory a process starts in when nothing names another (ADR-179). */
+#define PROCESS_FIRST_DIRECTORY "C:\\"
+
+/**
+ * @brief The running process's current directory: a full path as
+ *        file_path_full makes one, with no trailing '\\' unless it is a root
+ */
+const char *process_current_directory(void);
+
+/**
+ * @brief Any process's current directory
+ */
+const char *process_current_directory_of(const Win32Process *process);
+
+/**
+ * @brief Make a full path a process's current directory
+ */
+void process_set_current_directory_of(Win32Process *process, const char *path);
+
+/**
+ * @brief Whether a running program's current directory is this full path, in any case
+ */
+bool process_any_current_directory(const char *path);
+
 /* How many heaps of HeapCreate's one process may hold at once. */
 #define PROCESS_PRIVATE_HEAPS 8U
 

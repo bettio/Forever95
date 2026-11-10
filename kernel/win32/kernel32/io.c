@@ -560,14 +560,6 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
     return INVALID_HANDLE_VALUE;
 }
 
-BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
-{
-    thread_set_last_error(path_readable(lpFileName) ? ERROR_FILE_NOT_FOUND
-                                                    : ERROR_INVALID_PARAMETER);
-
-    return FALSE;
-}
-
 DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
 {
     (void) lpFindFileData;

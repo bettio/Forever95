@@ -16,6 +16,7 @@
 
 #include "kernel32.h"
 
+#include "file.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -23,7 +24,6 @@
 #include "thread.h"
 #include "volume.h"
 
-#define CURRENT_DIRECTORY K32_CURRENT_DIRECTORY
 #define DRIVE_C_BIT 0x00000004U
 
 #define DRIVE_NO_ROOT_DIR 1U
@@ -72,7 +72,7 @@ static path_kind_t resolve(const char *name)
         return PathRefused;
     }
 
-    switch (file_path_full(CURRENT_DIRECTORY, name_copy, full_copy, &part)) {
+    switch (file_path_full(process_current_directory(), name_copy, full_copy, &part)) {
     case FilePathEmpty:
         return PathEmpty;
     case FilePathTooLong:
@@ -115,6 +115,114 @@ static DWORD missing(path_kind_t kind)
     case PathDeeper:
     default:
         return ERROR_PATH_NOT_FOUND;
+    }
+}
+
+typedef enum
+{
+    /* On no drive a server offers: ADR-110's rules answer. */
+    NameUnserved,
+    /* On a served drive, resolved. */
+    NameServed,
+    /* On a served drive, and refused before the disk, the error set. */
+    NameRefused
+} served_name_t;
+
+/*
+ * A name resolved against the current directory, and whether it is on a
+ * drive a server offers. An empty name is 161 and one too long 206 there,
+ * whatever the call (Q55FILE, Q56DIR, Q69NAME); a name the program cannot
+ * be read from is left to the old rules.
+ */
+static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWORD *error_out)
+{
+    char copy[FILE_PATH_MAX];
+    int32_t part;
+    user_access_result_t copied =
+        name != NULL ? process_user_string(copy, sizeof(copy), name) : UserAccessFault;
+    file_path_error_t resolved = FilePathTooLong;
+    uint32_t letter = (uint8_t) process_current_directory()[0];
+
+    if (copied == UserAccessFault) {
+        return NameUnserved;
+    }
+    if (copied == UserAccessOk) {
+        resolved = file_path_full(process_current_directory(), copy, full, &part);
+        if (resolved == FilePathOk) {
+            letter = (uint8_t) full[0];
+        } else if (copy[0] != '\0' && copy[1] == ':') {
+            letter = (uint8_t) copy[0];
+        }
+    } else if (process_copy_in(copy, name, 2) && copy[1] == ':') {
+        letter = (uint8_t) copy[0];
+    }
+    if (!volume_exists(letter)) {
+        return NameUnserved;
+    }
+    if (copied == UserAccessOk && copy[0] == '\0') {
+        *error_out = ERROR_BAD_PATHNAME;
+        return NameRefused;
+    }
+    if (copied == UserAccessTooLong || resolved == FilePathTooLong) {
+        *error_out = ERROR_FILENAME_EXCED_RANGE;
+        return NameRefused;
+    }
+
+    return NameServed;
+}
+
+/*
+ * One request naming entries of a served drive, and its error: the server's,
+ * or 21 when it is gone. The answer's first result goes to result_out.
+ */
+static DWORD ask_named(uint32_t op, const char *full, const char *full2, uint32_t argument,
+                       uint32_t *result_out)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin((uint8_t) full[0], &result);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->op = op;
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+    if (full2 != NULL) {
+        memcpy(slot->name2, full2 + 2, strlen(full2 + 2) + 1);
+    }
+    slot->arguments[0] = argument;
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    if (result_out != NULL) {
+        *result_out = slot->results[0];
+    }
+    volume_end(slot);
+
+    return error;
+}
+
+DWORD kernel32_served_attributes(const char *full, uint32_t *attributes_out)
+{
+    return ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, attributes_out);
+}
+
+static BOOL answered(DWORD error)
+{
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* A directory's full path without the '\\' a name may end in, unless it is a root. */
+static void drop_separator(char *full)
+{
+    size_t length = strlen(full);
+
+    if (length > 3 && full[length - 1] == '\\') {
+        full[length - 1] = '\0';
     }
 }
 
@@ -235,7 +343,7 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
 {
     DWORD *const outs[4] = {lpSectorsPerCluster, lpBytesPerSector, lpNumberOfFreeClusters,
                             lpTotalNumberOfClusters};
-    char root[4] = {CURRENT_DIRECTORY[0], ':', '\\', '\0'};
+    char root[4] = {process_current_directory()[0], ':', '\\', '\0'};
     volume_result_t result;
 
     if (lpRootPathName != NULL && !copy_root(lpRootPathName, root)) {
@@ -288,13 +396,14 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
  */
 DWORD WINAPI k32_GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer)
 {
-    DWORD length = sizeof(CURRENT_DIRECTORY) - 1;
+    const char *directory = process_current_directory();
+    DWORD length = (DWORD) strlen(directory);
 
     if (nBufferLength < length + 1) {
         thread_set_last_error(ERROR_BUFFER_OVERFLOW);
         return length + 1;
     }
-    if (!process_copy_out(lpBuffer, CURRENT_DIRECTORY, length + 1)) {
+    if (!process_copy_out(lpBuffer, directory, length + 1)) {
         thread_set_last_error(ERROR_NOACCESS);
         return 0;
     }
@@ -302,9 +411,38 @@ DWORD WINAPI k32_GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer)
     return length;
 }
 
-/* Only the root can be made current, under any spelling (Q56DIR cd_slash, cd_dot, cd_drive). */
+/*
+ * Q56DIR cd: on a served drive, any directory, kept as it was spelt, alias
+ * and all, its trailing '\\' dropped; one that is not there 2, a file 267.
+ * Elsewhere only the root, under any spelling (cd_slash, cd_dot, cd_drive).
+ */
 BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName)
 {
+    char full[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
+    uint32_t attributes = 0;
+
+    switch (served_name(lpPathName, full, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameServed:
+        error = ask_named(FS_OP_ATTRIBUTES, full, NULL, 0, &attributes);
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+            return answered(ERROR_FILE_NOT_FOUND);
+        }
+        if (error == ERROR_SUCCESS && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            return answered(ERROR_DIRECTORY);
+        }
+        if (error == ERROR_SUCCESS) {
+            drop_separator(full);
+            process_set_current_directory_of(process_current(), full);
+        }
+        return answered(error);
+    case NameUnserved:
+    default:
+        break;
+    }
+
     path_kind_t kind = resolve(lpPathName);
 
     if (kind == PathRoot) {
@@ -330,7 +468,7 @@ DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, c
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
-    switch (file_path_full(CURRENT_DIRECTORY, name_copy, full_copy, &part)) {
+    switch (file_path_full(process_current_directory(), name_copy, full_copy, &part)) {
     case FilePathEmpty:
         thread_set_last_error(ERROR_BAD_PATHNAME);
         return 0;
@@ -373,6 +511,17 @@ static DWORD attributes_of(path_kind_t kind)
     return INVALID_FILE_ATTRIBUTES;
 }
 
+static bool has_wildcard(const char *name)
+{
+    for (; *name != '\0'; name++) {
+        if (*name == '*' || *name == '?') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /*
  * A drive whose server ended before it answered is not ready (PROVISIONAL:
  * Windows 95's answer for a drive with no medium in it, not measured).
@@ -389,6 +538,10 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
 
     /* Another thread's call may resolve a name of its own while this one waits. */
     memcpy(path, full_copy, strlen(full_copy) + 1);
+    if (volume_exists((uint8_t) path[0]) && has_wildcard(path)) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return INVALID_FILE_ATTRIBUTES;
+    }
 
     FsSlot *slot = volume_begin((uint8_t) path[0], &result);
 
@@ -421,25 +574,55 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
     return attributes;
 }
 
-/* The root's attributes are not a program's to change (PROVISIONAL). */
+/*
+ * A served drive's server keeps Q55FILE's rules (setattr). Elsewhere the
+ * root's attributes are not a program's to change (PROVISIONAL).
+ */
 BOOL WINAPI k32_SetFileAttributesA(const char *lpFileName, DWORD dwFileAttributes)
 {
-    path_kind_t kind = resolve(lpFileName);
+    char full[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
 
-    (void) dwFileAttributes;
+    switch (served_name(lpFileName, full, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameServed:
+        return answered(ask_named(FS_OP_SET_ATTRIBUTES, full, NULL, dwFileAttributes, NULL));
+    case NameUnserved:
+    default:
+        break;
+    }
+
+    path_kind_t kind = resolve(lpFileName);
 
     thread_set_last_error(kind == PathRoot ? ERROR_ACCESS_DENIED : missing(kind));
 
     return FALSE;
 }
 
-/* Creating is refused (ADR-110); a parent that is not there is a path not found (Q56DIR
- * mk_noparent). */
+/*
+ * A served drive's server makes it, by Q56DIR's rules (mk). Elsewhere creating
+ * is refused (ADR-110), and a parent that is not there is a path not found
+ * (Q56DIR mk_noparent).
+ */
 BOOL WINAPI k32_CreateDirectoryA(const char *lpPathName, void *lpSecurityAttributes)
 {
-    path_kind_t kind = resolve(lpPathName);
+    char full[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
 
     (void) lpSecurityAttributes;
+
+    switch (served_name(lpPathName, full, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameServed:
+        return answered(ask_named(FS_OP_MAKE_DIRECTORY, full, NULL, 0, NULL));
+    case NameUnserved:
+    default:
+        break;
+    }
+
+    path_kind_t kind = resolve(lpPathName);
 
     if (kind == PathRoot) {
         thread_set_last_error(ERROR_ALREADY_EXISTS);
@@ -452,9 +635,31 @@ BOOL WINAPI k32_CreateDirectoryA(const char *lpPathName, void *lpSecurityAttribu
     return FALSE;
 }
 
-/* Q56DIR rm_missing: a directory that is not there is a path not found; the root is in use. */
+/*
+ * Q56DIR rm: on a served drive, a directory that is some program's current
+ * one is 16 (PROVISIONAL: told apart by its spelling, so an alias of it is
+ * not); the server keeps the rest. Elsewhere a directory that is not there
+ * is a path not found, and the root is in use.
+ */
 BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName)
 {
+    char full[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
+
+    switch (served_name(lpPathName, full, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameServed:
+        drop_separator(full);
+        if (process_any_current_directory(full)) {
+            return answered(ERROR_CURRENT_DIRECTORY);
+        }
+        return answered(ask_named(FS_OP_REMOVE_DIRECTORY, full, NULL, 0, NULL));
+    case NameUnserved:
+    default:
+        break;
+    }
+
     path_kind_t kind = resolve(lpPathName);
 
     thread_set_last_error(kind == PathRoot     ? ERROR_ACCESS_DENIED
@@ -464,13 +669,70 @@ BOOL WINAPI k32_RemoveDirectoryA(const char *lpPathName)
     return FALSE;
 }
 
+/*
+ * A served drive's server moves it, by Q56DIR's rules (mv), to a name on the
+ * same drive; another drive is ERROR_NOT_SAME_DEVICE (PROVISIONAL: Windows 95
+ * copies a file across drives, which nothing here has asked for).
+ */
 BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileName)
 {
+    char full[FILE_PATH_MAX];
+    char full2[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
+
+    switch (served_name(lpExistingFileName, full, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameServed:
+        if (served_name(lpNewFileName, full2, &error) == NameUnserved) {
+            return answered(lpNewFileName == NULL ? ERROR_INVALID_PARAMETER
+                                                  : ERROR_NOT_SAME_DEVICE);
+        }
+        if (error != ERROR_SUCCESS) {
+            return answered(error);
+        }
+        if ((full[0] | 0x20) != (full2[0] | 0x20)) {
+            return answered(ERROR_NOT_SAME_DEVICE);
+        }
+        return answered(ask_named(FS_OP_MOVE, full, full2, 0, NULL));
+    case NameUnserved:
+    default:
+        break;
+    }
+
     path_kind_t kind = resolve(lpExistingFileName);
 
     (void) lpNewFileName;
 
     thread_set_last_error(kind == PathRoot ? ERROR_ACCESS_DENIED : missing(kind));
+
+    return FALSE;
+}
+
+/*
+ * A served drive's server deletes it, by Q55FILE's rules (del). Elsewhere
+ * there is nothing to delete: a name is not found, and one the program cannot
+ * be read from is a bad parameter.
+ */
+BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
+{
+    char full[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
+    char first;
+
+    switch (served_name(lpFileName, full, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameServed:
+        return answered(ask_named(FS_OP_DELETE, full, NULL, 0, NULL));
+    case NameUnserved:
+    default:
+        break;
+    }
+
+    thread_set_last_error(lpFileName != NULL && process_copy_in(&first, lpFileName, 1)
+                              ? ERROR_FILE_NOT_FOUND
+                              : ERROR_INVALID_PARAMETER);
 
     return FALSE;
 }

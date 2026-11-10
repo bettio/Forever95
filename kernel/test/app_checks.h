@@ -1281,4 +1281,14 @@
 #define APP_FS_FILES_CHILD_END 0x0080
 #define APP_FS_FILES_STACK_BALANCE 0x0100
 
+/* fs.dirs, one bit per check the directories program makes (ADR-179). */
+#define APP_FS_DIRS_MAKE 0x0001
+#define APP_FS_DIRS_CURRENT 0x0002
+#define APP_FS_DIRS_REMOVE 0x0004
+#define APP_FS_DIRS_DELETE 0x0008
+#define APP_FS_DIRS_MOVE 0x0010
+#define APP_FS_DIRS_ATTRIBUTES 0x0020
+#define APP_FS_DIRS_CHILDREN 0x0040
+#define APP_FS_DIRS_STACK_BALANCE 0x0080
+
 #endif /* _APP_CHECKS_H_ */

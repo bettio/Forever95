@@ -21,6 +21,7 @@
 
 #include "ff.h"
 
+#include "entries.h"
 #include "fat.h"
 #include "files.h"
 #include "forever95/block.h"
@@ -28,6 +29,9 @@
 #include "microkit.h"
 #include "names.h"
 #include "win32_errors.h"
+
+/* What a file with no attribute set reads as. */
+#define ATTRIBUTE_NORMAL 0x80U
 
 /* Where the start list maps the region C: is offered with, and its size. */
 uintptr_t requests_at;
@@ -37,6 +41,7 @@ static FATFS volume;
 /* The moment of the request being answered, which FatFs stamps every change with. */
 static DWORD request_stamp;
 static char path[NAMES_UTF8_SIZE];
+static char path2[NAMES_UTF8_SIZE];
 
 static FsRegion *requests(void)
 {
@@ -119,7 +124,26 @@ static bool is_root(const char *name)
     return name[0] == '\\' && name[1] == '\0';
 }
 
-/* FatFs keeps no entry for the root, so its attributes are a directory's and nothing else. */
+static bool ends_in_separator(const char *name)
+{
+    size_t length = strlen(name);
+
+    return length != 0 && name[length - 1] == '\\';
+}
+
+/* The second name a request carries, as FatFs takes it, into path2. */
+static bool take_name2(FsSlot *slot)
+{
+    slot->name2[FS_NAME_SIZE - 1] = '\0';
+
+    return names_to_utf8(slot->name2, path2, sizeof(path2));
+}
+
+/*
+ * FatFs keeps no entry for the root, so its attributes are a directory's and
+ * nothing else. A file with no attribute reads as FILE_ATTRIBUTE_NORMAL, and
+ * a file's name ending in '\\' is a bad parameter (Q55FILE getattr).
+ */
 static void answer_attributes(FsSlot *slot)
 {
     FILINFO info;
@@ -133,13 +157,40 @@ static void answer_attributes(FsSlot *slot)
         return;
     }
 
+    bool separator = ends_in_separator(path);
+
+    if (separator) {
+        path[strlen(path) - 1] = '\0';
+    }
+
     FRESULT result = f_stat(path, &info);
 
     if (result != FR_OK) {
         slot->error = fat_name_error(result);
         return;
     }
-    slot->results[0] = info.fattrib;
+    if (separator && (info.fattrib & AM_DIR) == 0) {
+        slot->error = ERROR_INVALID_PARAMETER;
+        return;
+    }
+    slot->results[0] = info.fattrib != 0 ? info.fattrib : ATTRIBUTE_NORMAL;
+}
+
+/*
+ * A request naming an entry: its name taken, a trailing '\\' dropped, as the
+ * calls that make, remove and move names drop it (Q56DIR mk_slash, rm_slash).
+ */
+static bool take_entry(FsSlot *slot)
+{
+    if (!take_name(slot) || path[0] == '\0' || is_root(slot->name)) {
+        slot->error = is_root(slot->name) ? ERROR_ACCESS_DENIED : ERROR_INVALID_NAME;
+        return false;
+    }
+    if (ends_in_separator(path)) {
+        path[strlen(path) - 1] = '\0';
+    }
+
+    return true;
 }
 
 /* The volume's own numbers; KERNEL32 decides what a program is told of them. */
@@ -201,6 +252,39 @@ static void answer(FsSlot *slot)
         break;
     case FS_OP_FLUSH:
         files_flush(slot);
+        break;
+    case FS_OP_MAKE_DIRECTORY:
+        if (take_entry(slot)) {
+            entries_make_directory(slot, path);
+        }
+        break;
+    case FS_OP_REMOVE_DIRECTORY:
+        if (take_entry(slot)) {
+            entries_remove_directory(slot, path);
+        }
+        break;
+    case FS_OP_DELETE:
+        if (take_entry(slot)) {
+            entries_delete(slot, path);
+        }
+        break;
+    case FS_OP_MOVE:
+        if (!take_entry(slot)) {
+            break;
+        }
+        if (!take_name2(slot) || path2[0] == '\0') {
+            slot->error = ERROR_INVALID_NAME;
+            break;
+        }
+        if (ends_in_separator(path2)) {
+            path2[strlen(path2) - 1] = '\0';
+        }
+        entries_move(slot, path, path2);
+        break;
+    case FS_OP_SET_ATTRIBUTES:
+        if (take_entry(slot)) {
+            entries_set_attributes(slot, path);
+        }
         break;
     default:
         slot->error = ERROR_INVALID_FUNCTION;

@@ -165,9 +165,6 @@ bool k32_console_read(struct Console *console, void *lpBuffer, DWORD size, DWORD
  */
 DWORD k32_load_error(pe_error_t error);
 
-/* The current directory, the root of the empty C: until there is a file system (ADR-156). */
-#define K32_CURRENT_DIRECTORY "C:\\"
-
 /* What GetCurrentProcess and GetCurrentThread answer on Windows 95. */
 #define K32_PSEUDO_PROCESS 0x7FFFFFFFU
 #define K32_PSEUDO_THREAD 0xFFFFFFFEU

@@ -44,6 +44,8 @@ typedef struct
     uint32_t opens;
     /* An open asked for it to go with its last open (FILE_FLAG_DELETE_ON_CLOSE). */
     bool delete_on_close;
+    /* Its entry has the archive bit since it was last opened. */
+    bool archived;
     char path[NAMES_UTF8_SIZE];
 } FatFile;
 
@@ -193,9 +195,26 @@ static FatFile *file_named(const char *path, BYTE attributes, uint32_t *error_ou
     file->in_use = true;
     file->opens = 0;
     file->delete_on_close = false;
+    file->archived = false;
     memcpy(file->path, path, strlen(path) + 1);
 
     return file;
+}
+
+bool files_is_open(const char *path)
+{
+    static FIL probe;
+
+    if (f_open(&probe, path, FA_OPEN_EXISTING | FA_READ) != FR_OK) {
+        return false;
+    }
+
+    bool open =
+        open_file_at(probe.dir_sect, (uint32_t) (probe.dir_ptr - probe.obj.fs->win)) != NULL;
+
+    f_close(&probe);
+
+    return open;
 }
 
 /* A file made for an open, with the attributes asked for and the archive bit. */
@@ -222,9 +241,22 @@ static FatFile *file_made(const char *path, uint32_t attributes, uint32_t *error
     file->in_use = true;
     file->opens = 0;
     file->delete_on_close = false;
+    file->archived = false;
     memcpy(file->path, path, strlen(path) + 1);
 
     return file;
+}
+
+/*
+ * Q55FILE written: a write sets the archive bit in the file's entry at once,
+ * though its size and time wait for the file's close.
+ */
+static void mark_archived(FatFile *file)
+{
+    if (!file->archived) {
+        f_chmod(file->path, AM_ARC, AM_ARC);
+        file->archived = true;
+    }
 }
 
 /* A file no open names any more is closed, and deleted if an open asked for that. */
@@ -401,6 +433,9 @@ void files_write(FsSlot *slot)
         return;
     }
     slot->results[0] = put;
+    if (put != 0) {
+        mark_archived(open->file);
+    }
     if (put < count) {
         slot->error = ERROR_DISK_FULL;
     }

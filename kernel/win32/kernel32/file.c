@@ -137,13 +137,13 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     int32_t part;
     user_access_result_t copied = process_user_string(name, sizeof(name), lpFileName);
     file_path_error_t resolved = FilePathTooLong;
-    uint32_t letter = (uint8_t) K32_CURRENT_DIRECTORY[0];
+    uint32_t letter = (uint8_t) process_current_directory()[0];
 
     if (copied == UserAccessFault || lpFileName == NULL) {
         return false;
     }
     if (copied == UserAccessOk) {
-        resolved = file_path_full(K32_CURRENT_DIRECTORY, name, full, &part);
+        resolved = file_path_full(process_current_directory(), name, full, &part);
         if (resolved == FilePathOk) {
             letter = (uint8_t) full[0];
         } else if (name[0] != '\0' && name[1] == ':') {

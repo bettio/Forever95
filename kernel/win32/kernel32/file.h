@@ -21,6 +21,13 @@
  */
 
 /**
+ * @brief The attributes of a full path on a drive a server offers
+ *
+ * @return The server's error, or ERROR_NOT_READY when it has ended
+ */
+DWORD kernel32_served_attributes(const char *full, uint32_t *attributes_out);
+
+/**
  * @brief CreateFileA, for a name on a drive a server offers
  *
  * @return false when the name is on no such drive, which leaves the call

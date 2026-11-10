@@ -186,6 +186,7 @@
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
 #define FS_FILES_SUITE "fs.files"
+#define FS_DIRS_SUITE "fs.dirs"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3642,6 +3643,23 @@ static void run_fs_files_suite(const SuiteContext *context)
 
     run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
                       false);
+}
+
+/* Directories and names on C: (ADR-179), over the same list and disk as fs.mount. */
+static void run_fs_dirs_suite(const SuiteContext *context)
+{
+    static const AppCheck dirs_checks[] = {
+        {"fs_dirs_make", APP_FS_DIRS_MAKE},
+        {"fs_dirs_current", APP_FS_DIRS_CURRENT},
+        {"fs_dirs_remove", APP_FS_DIRS_REMOVE},
+        {"fs_dirs_delete", APP_FS_DIRS_DELETE},
+        {"fs_dirs_move", APP_FS_DIRS_MOVE},
+        {"fs_dirs_attributes", APP_FS_DIRS_ATTRIBUTES},
+        {"fs_dirs_children", APP_FS_DIRS_CHILDREN},
+        {"fs_dirs_stack_balance", APP_FS_DIRS_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, dirs_checks, sizeof(dirs_checks) / sizeof(dirs_checks[0]), 2, false);
 }
 
 static void run_w95stubs_checks(const SuiteContext *context)
@@ -8750,6 +8768,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_mount_suite(context);
     } else if (strcmp(name, FS_FILES_SUITE) == 0) {
         run_fs_files_suite(context);
+    } else if (strcmp(name, FS_DIRS_SUITE) == 0) {
+        run_fs_dirs_suite(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

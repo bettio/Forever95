@@ -10809,6 +10809,45 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # Directories and names on C: (ADR-179): made, made current under several
+    # spellings, removed, and files deleted, moved and given attributes, as
+    # Q56DIR's and Q55FILE's lines answered; children started in a directory
+    # they are given, in their parent's, and refused one that is not there.
+    forever95_build_pe_fixture(
+        NAME app_fs_dirs
+        SOURCE app_fs_dirs.c
+        DEF kernel32_fs_dirs.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_DIRS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.dirs
+        APP "${FOREVER95_APP_FS_DIRS_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_dirs_make PASS"
+            "CHECK: fs_dirs_current PASS"
+            "CHECK: fs_dirs_remove PASS"
+            "CHECK: fs_dirs_delete PASS"
+            "CHECK: fs_dirs_move PASS"
+            "CHECK: fs_dirs_attributes PASS"
+            "CHECK: fs_dirs_children PASS"
+            "CHECK: fs_dirs_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
 endif()
 
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it

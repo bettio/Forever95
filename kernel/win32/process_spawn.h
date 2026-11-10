@@ -127,6 +127,8 @@ typedef struct
     bool suspended;
     /* CREATE_NEW_CONSOLE or DETACHED_PROCESS, if either was asked for. */
     uint32_t console_flags;
+    /* The child's current directory, a full path, or NULL for its parent's. */
+    const char *directory;
 } ProcessChildRequest;
 
 /**

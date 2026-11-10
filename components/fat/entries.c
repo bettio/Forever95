@@ -1,0 +1,167 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * Each request answers with the errors its own call met on Windows 95,
+ * which differ from call to call for the same FatFs result: a name that is
+ * not there is 2 to DeleteFileA and 3 to RemoveDirectoryA, a wildcard 2 to
+ * one and 3 to CreateDirectoryA (Q55FILE del, Q56DIR mk and rm).
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "ff.h"
+
+#include "entries.h"
+#include "fat.h"
+#include "files.h"
+#include "win32_errors.h"
+
+#define ERROR_ALREADY_EXISTS 183U
+
+/* What SetFileAttributesA may set; FILE_ATTRIBUTE_NORMAL alone means none of them. */
+#define SETTABLE_ATTRIBUTES (AM_RDO | AM_HID | AM_SYS | AM_ARC)
+
+/* Q56DIR mk: one that is there, file or directory, 183; a wildcard, or no parent, 3. */
+void entries_make_directory(FsSlot *slot, const char *path)
+{
+    switch (f_mkdir(path)) {
+    case FR_OK:
+        return;
+    case FR_EXIST:
+        slot->error = ERROR_ALREADY_EXISTS;
+        return;
+    case FR_NO_PATH:
+    case FR_INVALID_NAME:
+        slot->error = ERROR_PATH_NOT_FOUND;
+        return;
+    default:
+        slot->error = ERROR_GEN_FAILURE;
+        return;
+    }
+}
+
+/*
+ * Q56DIR rm: one that is not there 3, a file 5, one that holds anything 5;
+ * a read-only or hidden directory goes as any other (rm_ro, rm_hidden).
+ */
+void entries_remove_directory(FsSlot *slot, const char *path)
+{
+    FILINFO info;
+    FRESULT found = f_stat(path, &info);
+
+    if (found != FR_OK) {
+        slot->error = found == FR_NO_FILE || found == FR_NO_PATH || found == FR_INVALID_NAME
+                          ? ERROR_PATH_NOT_FOUND
+                          : ERROR_GEN_FAILURE;
+        return;
+    }
+    if ((info.fattrib & AM_DIR) == 0) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+    if ((info.fattrib & AM_RDO) != 0) {
+        f_chmod(path, 0, AM_RDO);
+    }
+
+    FRESULT removed = f_unlink(path);
+
+    if (removed == FR_OK) {
+        return;
+    }
+    if ((info.fattrib & AM_RDO) != 0) {
+        f_chmod(path, AM_RDO, AM_RDO);
+    }
+    slot->error = removed == FR_DENIED ? ERROR_ACCESS_DENIED : ERROR_GEN_FAILURE;
+}
+
+/*
+ * Q55FILE del: a file open, by any open at all, or read-only, 5; a hidden
+ * one goes; a directory 2, as is a wildcard; no parent 3.
+ */
+void entries_delete(FsSlot *slot, const char *path)
+{
+    FILINFO info;
+    FRESULT found = f_stat(path, &info);
+
+    if (found != FR_OK) {
+        slot->error = found == FR_NO_PATH                               ? ERROR_PATH_NOT_FOUND
+                      : found == FR_NO_FILE || found == FR_INVALID_NAME ? ERROR_FILE_NOT_FOUND
+                                                                        : ERROR_GEN_FAILURE;
+        return;
+    }
+    if ((info.fattrib & AM_DIR) != 0) {
+        slot->error = ERROR_FILE_NOT_FOUND;
+        return;
+    }
+    if ((info.fattrib & AM_RDO) != 0 || files_is_open(path)) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+    if (f_unlink(path) != FR_OK) {
+        slot->error = ERROR_ACCESS_DENIED;
+    }
+}
+
+/*
+ * Q56DIR mv: onto a name that is there 183, unless it is the same file, whose
+ * name may change case; a file open 5; a directory moves with what it holds;
+ * a missing directory on either side 3.
+ */
+void entries_move(FsSlot *slot, const char *path, const char *to)
+{
+    FILINFO info;
+    FRESULT found = f_stat(path, &info);
+
+    if (found != FR_OK) {
+        slot->error = found == FR_NO_PATH                               ? ERROR_PATH_NOT_FOUND
+                      : found == FR_NO_FILE || found == FR_INVALID_NAME ? ERROR_FILE_NOT_FOUND
+                                                                        : ERROR_GEN_FAILURE;
+        return;
+    }
+    if ((info.fattrib & AM_DIR) == 0 && files_is_open(path)) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+    switch (f_rename(path, to)) {
+    case FR_OK:
+        return;
+    case FR_EXIST:
+        slot->error = ERROR_ALREADY_EXISTS;
+        return;
+    case FR_NO_PATH:
+    case FR_INVALID_NAME:
+        slot->error = ERROR_PATH_NOT_FOUND;
+        return;
+    case FR_DENIED:
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    default:
+        slot->error = ERROR_GEN_FAILURE;
+        return;
+    }
+}
+
+/*
+ * Q55FILE setattr: read-only, hidden, system and archive as given, anything
+ * else dropped; FILE_ATTRIBUTE_NORMAL, alone or with nothing, clears them
+ * all. A directory stays a directory.
+ */
+void entries_set_attributes(FsSlot *slot, const char *path)
+{
+    FILINFO info;
+    FRESULT found = f_stat(path, &info);
+
+    if (found != FR_OK) {
+        slot->error = fat_name_error(found);
+        return;
+    }
+    if (f_chmod(path, (BYTE) (slot->arguments[0] & SETTABLE_ATTRIBUTES), SETTABLE_ATTRIBUTES) !=
+        FR_OK) {
+        slot->error = ERROR_ACCESS_DENIED;
+    }
+}

@@ -6,6 +6,7 @@
 
 #include "kernel32.h"
 
+#include "file.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -14,6 +15,7 @@
 #include "process_spawn.h"
 #include "scheduler.h"
 #include "thread.h"
+#include "volume.h"
 
 /*
  * Removes its own 4 bytes of argument like every other Win32 entry point. It
@@ -249,26 +251,41 @@ static DWORD read_environment(const void *environment, SpawnArguments *arguments
 }
 
 /*
- * The child's current directory has to be one there is: only the root of C:
- * until there is a file system (ADR-156). Any other is refused with the
- * error NT gives (PROVISIONAL: Windows 95's was not measured).
+ * The child's current directory has to be one there is: a directory of a
+ * drive a server offers (ADR-179), or the root of C: (ADR-156). Any other is
+ * refused with the error NT gives (PROVISIONAL: Windows 95's was not
+ * measured). It is kept resolved, without a trailing '\\'.
  */
 static DWORD read_directory(const char *directory, SpawnArguments *arguments)
 {
-    char full[FILE_PATH_MAX];
+    char name[FILE_PATH_MAX];
     int32_t part;
+    uint32_t attributes = 0;
 
+    arguments->directory[0] = '\0';
     if (directory == NULL) {
         return ERROR_SUCCESS;
     }
-    if (process_user_string(arguments->directory, sizeof(arguments->directory), directory) !=
-            UserAccessOk ||
-        file_path_full(K32_CURRENT_DIRECTORY, arguments->directory, full, &part) != FilePathOk ||
-        libk_strcasecmp(full, K32_CURRENT_DIRECTORY) != 0) {
+    if (process_user_string(name, sizeof(name), directory) != UserAccessOk ||
+        file_path_full(process_current_directory(), name, arguments->directory, &part) !=
+            FilePathOk) {
         return ERROR_DIRECTORY;
     }
 
-    return ERROR_SUCCESS;
+    size_t length = strlen(arguments->directory);
+
+    if (length > 3 && arguments->directory[length - 1] == '\\') {
+        arguments->directory[length - 1] = '\0';
+    }
+    if (volume_exists((uint8_t) arguments->directory[0])) {
+        return kernel32_served_attributes(arguments->directory, &attributes) == ERROR_SUCCESS &&
+                       (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0
+                   ? ERROR_SUCCESS
+                   : ERROR_DIRECTORY;
+    }
+
+    return libk_strcasecmp(arguments->directory, PROCESS_FIRST_DIRECTORY) == 0 ? ERROR_SUCCESS
+                                                                               : ERROR_DIRECTORY;
 }
 
 /*
@@ -304,24 +321,43 @@ static DWORD read_names(const char *application, const char *command_line,
                : ERROR_FILE_NOT_FOUND;
 }
 
+/* A name with no directory and no drive in it. */
+static bool is_bare_name(const char *name)
+{
+    for (; *name != '\0'; name++) {
+        if (*name == '\\' || *name == '/' || *name == ':') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /*
- * Until there is a file system (T10), a program is one of the boot's modules,
- * found by a path in the root of C:, whose current directory is all there is
- * (ADR-156). Anything else is not there: 2, below a directory that is not
- * there too, as WinExec's nodir case measured (Q54PROC).
+ * A program is one of the boot's modules, found by a path in the root of C:
+ * (ADR-156): the name resolved against the current directory, or a bare
+ * name, which Windows 95 looks for in the directory its caller's program
+ * came from too, the root of C: for every module (PROVISIONAL: the rest of
+ * its search is not modelled). Anything else is not there: 2, below a
+ * directory that is not there too, as WinExec's nodir case measured
+ * (Q54PROC).
  */
 static const BootObject *find_program(const char *name)
 {
     char full[FILE_PATH_MAX];
     int32_t part;
 
-    if (file_path_full(K32_CURRENT_DIRECTORY, name, full, &part) != FilePathOk) {
+    if (file_path_full(process_current_directory(), name, full, &part) != FilePathOk) {
         return NULL;
     }
 
     const char *root_name = file_path_root_name(full);
 
-    return root_name != NULL ? process_spawn_find_program(root_name) : NULL;
+    if (root_name != NULL) {
+        return process_spawn_find_program(root_name);
+    }
+
+    return is_bare_name(name) ? process_spawn_find_program(name) : NULL;
 }
 
 static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
@@ -357,7 +393,8 @@ static DWORD start_child(const SpawnArguments *arguments, const BootObject *prog
                                    arguments->environment_size,
                                    inherit ? process_handles() : NULL,
                                    (flags & CREATE_SUSPENDED) != 0,
-                                   flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS)};
+                                   flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS),
+                                   arguments->directory[0] != '\0' ? arguments->directory : NULL};
     Win32Process *child;
     pe_error_t load_error = PeOk;
     process_spawn_error_t spawned = process_spawn_child(&request, &child, &load_error);

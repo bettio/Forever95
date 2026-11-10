@@ -7,6 +7,8 @@
 #ifndef _FILES_H_
 #define _FILES_H_
 
+#include <stdbool.h>
+
 #include "forever95/fs_protocol.h"
 
 /*
@@ -24,6 +26,11 @@
  * @brief FS_OP_OPEN, the name already FatFs's
  */
 void files_open(FsSlot *slot, const char *path);
+
+/**
+ * @brief Whether the file a name names, FatFs's spelling, is open
+ */
+bool files_is_open(const char *path);
 
 void files_close(FsSlot *slot);
 void files_read(FsSlot *slot);

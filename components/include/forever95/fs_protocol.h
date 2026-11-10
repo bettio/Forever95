@@ -58,6 +58,10 @@
  * FS_OP_SIZE: arguments[0] an open. Out: results[0] its file's size.
  * FS_OP_SET_END: arguments[0] an open, [1] the size its file gets.
  * FS_OP_FLUSH: arguments[0] an open.
+ * FS_OP_MAKE_DIRECTORY, FS_OP_REMOVE_DIRECTORY, FS_OP_DELETE: name.
+ * FS_OP_MOVE: name, and the name it gets in name2.
+ * FS_OP_SET_ATTRIBUTES: name; arguments[0] the attributes, as
+ *   SetFileAttributesA was given them.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -68,6 +72,11 @@
 #define FS_OP_SIZE 7U
 #define FS_OP_SET_END 8U
 #define FS_OP_FLUSH 9U
+#define FS_OP_MAKE_DIRECTORY 10U
+#define FS_OP_REMOVE_DIRECTORY 11U
+#define FS_OP_DELETE 12U
+#define FS_OP_MOVE 13U
+#define FS_OP_SET_ATTRIBUTES 14U
 
 /* An open's access and sharing, Win32's GENERIC_* and FILE_SHARE_* made bits. */
 #define FS_ACCESS_READ 1U
