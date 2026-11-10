@@ -48,6 +48,10 @@
 #define Q64_SENTINEL 0x6464
 #define Q64_TITLE "Q64 console"
 #define Q64_DEADLINE_MS 40000
+/* The child that makes the wide write, and how long it is given. */
+#define Q64_WIDE "/wide"
+#define Q64_WIDE_MS 5000
+#define Q64_CODE 0x64000000UL
 
 static HANDLE q64_out = INVALID_HANDLE_VALUE;
 static HANDLE q64_in = INVALID_HANDLE_VALUE;
@@ -59,6 +63,8 @@ static char q64_text[600];
 static char q64_field[32];
 static CHAR_INFO q64_cells[16 * 16];
 static HWND q64_combo;
+static char q64_cui[MAX_PATH];
+static char q64_command[MAX_PATH + 16];
 
 /* ---- helpers --------------------------------------------------------------- */
 
@@ -557,13 +563,93 @@ static void q64_write(const char *tag, const char *text, DWORD length)
     q64_cursor(tag);
 }
 
+/* The 90 characters the wide write puts at column 0, wider than the buffer. */
+static void q64_wide_text(char *wide)
+{
+    DWORD i;
+
+    for (i = 0; i < 90; i++) {
+        wide[i] = (char) ('0' + i % 10);
+    }
+}
+
+/*
+ * Run 5: a write of 90 characters at column 0 with output mode 0 never
+ * returned, and TSTRUN ended the probe in it. A child sharing this console,
+ * the probe's console twin, makes it now, and is ended if it has not come
+ * back in Q64_WIDE_MS; its exit code says how many it wrote.
+ */
+static void q64_wide(void)
+{
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION process;
+    DWORD waited = WAIT_FAILED;
+    DWORD code = 0;
+    BOOL started;
+
+    probe_zero(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    probe_zero(&process, sizeof(process));
+    q64_arm();
+    started = CreateProcessA(q64_cui, q64_command, NULL, NULL, FALSE, 0, NULL, NULL, &startup,
+                             &process);
+    if (started) {
+        waited = WaitForSingleObject(process.hProcess, Q64_WIDE_MS);
+        if (waited == WAIT_TIMEOUT) {
+            TerminateProcess(process.hProcess, 0xDEAD);
+            WaitForSingleObject(process.hProcess, Q64_WIDE_MS);
+        }
+        GetExitCodeProcess(process.hProcess, &code);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    probe_start("wide");
+    probe_u32("started", (DWORD) started);
+    if (started) {
+        probe_u32("hung", (DWORD) (waited == WAIT_TIMEOUT));
+        probe_hex("code", code);
+    } else {
+        q64_error();
+    }
+    probe_end();
+    q64_cursor("raw_wide");
+}
+
+/* The child: the wide write on the screen buffer of the console it shares. */
+static void q64_wide_child(void)
+{
+    static char wide[96];
+    HANDLE output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    DWORD written = 0;
+
+    q64_wide_text(wide);
+    if (output != INVALID_HANDLE_VALUE) {
+        SetConsoleMode(output, 0);
+        SetConsoleCursorPosition(output, q64_coord(0, 10));
+        WriteConsoleA(output, wide, 90, &written, NULL);
+    }
+    ExitProcess(Q64_CODE | written);
+}
+
+/* The console twin beside this program, and the command line that makes it the child. */
+static void q64_find_twin(void)
+{
+    DWORD used = GetModuleFileNameA(NULL, q64_cui, MAX_PATH);
+
+    while (used > 0 && q64_cui[used - 1] != '\\') {
+        used--;
+    }
+    q64_cui[used] = '\0';
+    lstrcatA(q64_cui, "Q64CUI.EXE");
+    lstrcpyA(q64_command, "Q64CUI.EXE " Q64_WIDE);
+}
+
 static void q64_output(void)
 {
     static const char dots[] = "................";
-    static char wide[96];
     DWORD written = 0;
     DWORD mode = 0;
-    DWORD i;
 
     q64_phase("output");
     q64_clear();
@@ -603,11 +689,7 @@ static void q64_output(void)
     q64_write("raw_ctl", "a\tb\r\nc\bd\a", 9);
     q64_row("raw8", 0, 8, 12);
     q64_row("raw9", 0, 9, 12);
-    for (i = 0; i < 90; i++) {
-        wide[i] = (char) ('0' + i % 10);
-    }
-    SetConsoleCursorPosition(q64_out, q64_coord(0, 10));
-    q64_write("raw_wide", wide, 90);
+    q64_wide();
     q64_row("raw10", 70, 10, 10);
     q64_row("raw11", 0, 11, 12);
     SetConsoleMode(q64_out, mode);
@@ -964,6 +1046,10 @@ static void q64_free(void)
 void w95t_entry(void)
 {
     probe_no_fault_box();
+    if (probe_has_argument(Q64_WIDE)) {
+        q64_wide_child();
+    }
+    q64_find_twin();
     probe_begin(Q64_ID);
     probe_env("start");
     q64_started = GetTickCount();
