@@ -7,6 +7,7 @@
 #include "serial.h"
 
 #include "ioport.h"
+#include "kernel_log.h"
 #include "libk.h"
 
 #define COM1_BASE 0x3F8
@@ -46,13 +47,26 @@ void serial_init(void)
     ioport_outb(COM1_MODEM_CONTROL, MODEM_CONTROL_DTR_RTS);
 }
 
-void serial_putc(char ch)
+void serial_putc_unlogged(char ch)
 {
     while ((ioport_inb(COM1_LINE_STATUS) & LINE_STATUS_TRANSMIT_EMPTY) == 0) {
         /* The UART has not drained the holding register yet. */
     }
 
     ioport_outb(COM1_DATA, (uint8_t) ch);
+}
+
+void serial_putc(char ch)
+{
+    kernel_log_put(kernel_log_machine(), (uint8_t) ch);
+    serial_putc_unlogged(ch);
+}
+
+void serial_write_unlogged(const char *text)
+{
+    for (size_t i = 0; text[i] != '\0'; i++) {
+        serial_putc_unlogged(text[i]);
+    }
 }
 
 void serial_write(const char *text)

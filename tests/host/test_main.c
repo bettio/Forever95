@@ -68,6 +68,7 @@ static const Suite suites[] = {
     {"gui_draw_text", test_gui_draw_text},
     {"gui_scrollbar", test_gui_scrollbar},
     {"char_device", test_char_device},
+    {"kernel_log", test_kernel_log},
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},

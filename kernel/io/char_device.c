@@ -19,6 +19,7 @@
  * Held bytes go out one at a time rather than through serial_write, which stops
  * at a NUL. An application is entitled to write one, and a line that vanished
  * from the log at its first zero byte would be a translation of the output.
+ * They stay out of the kernel log, which is the kernel's own (ADR-173).
  *
  * A line the application finished itself already ends in the newline it wrote,
  * so framing adds nothing. The only newline this device ever adds is the one
@@ -27,14 +28,14 @@
  */
 static void emit_line(CharDevice *device, bool terminated)
 {
-    serial_write(CHAR_DEVICE_OUTPUT_MARKER);
+    serial_write_unlogged(CHAR_DEVICE_OUTPUT_MARKER);
 
     for (uint32_t index = 0; index < device->pending; index++) {
-        serial_putc(device->line[index]);
+        serial_putc_unlogged(device->line[index]);
     }
 
     if (!terminated) {
-        serial_putc('\n');
+        serial_putc_unlogged('\n');
     }
 
     device->pending = 0;

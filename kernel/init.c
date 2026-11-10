@@ -21,6 +21,7 @@
 #include "idt.h"
 #include "irq.h"
 #include "kernel32.h"
+#include "kernel_log.h"
 #include "libk.h"
 #include "multiboot1.h"
 #include "paging.h"
@@ -243,6 +244,21 @@ static bool is_descriptor_table_prabi(void)
            task_register == GDT_SELECTOR_TASK_STATE;
 }
 
+/*
+ * Until here the log lives in the image's small early ring; without frames it
+ * simply stays there, since a shorter log is no reason to stop a boot.
+ */
+static void move_kernel_log(PhysAllocator *allocator)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, KERNEL_LOG_CAPACITY, PHYS_FRAME_SIZE, &range) !=
+        PhysOk) {
+        return;
+    }
+    kernel_log_move(kernel_log_machine(), phys_to_virt(range.base), KERNEL_LOG_CAPACITY);
+}
+
 void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                  kernel_init_report_t report, KernelBoot *boot)
 {
@@ -327,6 +343,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
                          cpu_read_cr3() == paging_kernel_space()->directory);
 
     /* Taken before any program runs, so no run grows the kernel's memory. */
+    move_kernel_log(&boot->allocator);
     shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, VM_SHARED_VIEWS_SIZE);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
         !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator) ||

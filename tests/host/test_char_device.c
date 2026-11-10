@@ -22,7 +22,7 @@
 static char capture[CAPTURE_CAPACITY];
 static size_t capture_length;
 
-void serial_putc(char ch)
+void serial_putc_unlogged(char ch)
 {
     if (capture_length < CAPTURE_CAPACITY) {
         capture[capture_length] = ch;
@@ -30,10 +30,10 @@ void serial_putc(char ch)
     }
 }
 
-void serial_write(const char *text)
+void serial_write_unlogged(const char *text)
 {
     for (size_t index = 0; text[index] != '\0'; index++) {
-        serial_putc(text[index]);
+        serial_putc_unlogged(text[index]);
     }
 }
 
