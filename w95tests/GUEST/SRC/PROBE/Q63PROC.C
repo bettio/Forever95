@@ -52,6 +52,10 @@
 #define Q63_HANDLE "/h"
 #define Q63_WINDOWS "/windows"
 #define Q63_RISKY "/risky"
+#define Q63_LINGER_MS 4000
+#define Q63_WATCH_MS 10000
+/* The watchdog's own end, 20 s of 250 ms rounds: past any case's call and its lingering. */
+#define Q63_WATCH_ROUNDS 80
 #define Q63_SENTINEL 0x6363
 #define Q63_WAIT_MS 10000
 #define Q63_DEADLINE_MS 40000
@@ -1519,14 +1523,31 @@ static void q63_snapshot(void)
     EnumWindows(q63_snapshot_one, 0);
 }
 
+/* A box's buttons: the first, and the one that says OK, which a loader's box has alone. */
+typedef struct Q63Buttons
+{
+    HWND first;
+    HWND ok;
+} Q63Buttons;
+
 static BOOL CALLBACK q63_find_button(HWND window, LPARAM parameter)
 {
+    Q63Buttons *buttons = (Q63Buttons *) parameter;
     char name[16];
+    char text[16];
 
     probe_zero(name, sizeof(name));
     GetClassNameA(window, name, sizeof(name));
-    if (lstrcmpiA(name, "Button") == 0) {
-        *(HWND *) parameter = window;
+    if (lstrcmpiA(name, "Button") != 0) {
+        return TRUE;
+    }
+    if (buttons->first == NULL) {
+        buttons->first = window;
+    }
+    probe_zero(text, sizeof(text));
+    GetWindowTextA(window, text, sizeof(text));
+    if (lstrcmpiA(text, "OK") == 0 || lstrcmpiA(text, "&OK") == 0) {
+        buttons->ok = window;
         return FALSE;
     }
     return TRUE;
@@ -1566,16 +1587,16 @@ static BOOL CALLBACK q63_watch_one(HWND window, LPARAM parameter)
 }
 
 /* Closes each new box: WM_CLOSE first, then IDCANCEL, IDOK and a click on
- * its first button, a round of 250 ms each. */
+ * its OK button, or its first, a round of 250 ms each. */
 static DWORD WINAPI q63_watchdog(LPVOID parameter)
 {
     DWORD round = 0;
     DWORD index;
     HWND window;
-    HWND button;
+    Q63Buttons buttons;
 
     (void) parameter;
-    while (!q63_watch_stop && round < 40) {
+    while (!q63_watch_stop && round < Q63_WATCH_ROUNDS) {
         EnumWindows(q63_watch_one, 0);
         for (index = 0; index < q63_box_count; index++) {
             window = q63_box_windows[index];
@@ -1598,10 +1619,11 @@ static DWORD WINAPI q63_watchdog(LPVOID parameter)
                 PostMessageA(window, WM_COMMAND, IDOK, 0);
                 break;
             default:
-                button = NULL;
-                EnumChildWindows(window, q63_find_button, (LPARAM) &button);
-                if (button != NULL) {
-                    PostMessageA(button, BM_CLICK, 0, 0);
+                buttons.first = NULL;
+                buttons.ok = NULL;
+                EnumChildWindows(window, q63_find_button, (LPARAM) &buttons);
+                if (buttons.ok != NULL || buttons.first != NULL) {
+                    PostMessageA(buttons.ok != NULL ? buttons.ok : buttons.first, BM_CLICK, 0, 0);
                 }
                 break;
             }
@@ -1622,10 +1644,36 @@ static HANDLE q63_watch_start(void)
     return CreateThread(NULL, 0, q63_watchdog, NULL, 0, &id);
 }
 
-static void q63_watch_end(HANDLE thread)
+/* Every box the watch saw is gone. */
+static int q63_boxes_gone(void)
 {
     DWORD index;
 
+    for (index = 0; index < q63_box_count; index++) {
+        if (q63_box_windows[index] != NULL) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/*
+ * A loader's box comes after CreateProcessA has failed, on its own (run 5:
+ * "missing" and "dll" returned, then their boxes came up with no watch left).
+ * The watch goes on until every box it saw has gone, or, when none came,
+ * until Q63_LINGER_MS have passed; for Q63_WATCH_MS at most.
+ */
+static void q63_watch_end(HANDLE thread)
+{
+    DWORD index;
+    DWORD waited;
+
+    for (waited = 0; thread != NULL && waited < Q63_WATCH_MS; waited += 250) {
+        if (q63_box_count != 0 ? q63_boxes_gone() : waited >= Q63_LINGER_MS) {
+            break;
+        }
+        Sleep(250);
+    }
     q63_watch_stop = 1;
     if (thread != NULL) {
         WaitForSingleObject(thread, 3000);
