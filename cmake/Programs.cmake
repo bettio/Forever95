@@ -3,10 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 
 # forever95_build_program links one of our own Win32 programs from programs/,
-# the way the boot image carries them beside the programs it runs: a
-# Windows-subsystem executable with no C runtime, entered at
-# WinMainCRTStartup, importing only from the system DLLs, each .def in
-# IMPORTS naming what it takes from one of them. It is built with the same
+# the way the boot image carries them beside the programs it runs: an
+# executable with no C runtime, importing only from the system DLLs, each
+# .def in IMPORTS naming what it takes from one of them. CONSOLE makes it a
+# console program entered at mainCRTStartup; without it, it is a windowed
+# one entered at WinMainCRTStartup. It is built with the same
 # compiler and flags as the test fixtures, held to the same shape by
 # make_pe_fixture.py, and audited for post-386 instructions with them.
 #
@@ -15,12 +16,22 @@
 # script, there or made by the build, and RESOURCE_INPUTS the files it
 # names; HEADERS headers the build makes, which the sources include by name.
 function(forever95_build_program)
-    cmake_parse_arguments(PROGRAM "" "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE"
+    cmake_parse_arguments(PROGRAM "CONSOLE" "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE"
         "SOURCES;IMPORTS;HEADERS;RESOURCE_INPUTS" ${ARGN})
 
     set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(program_file "${CMAKE_BINARY_DIR}/programs/${PROGRAM_NAME}")
+
+    if(PROGRAM_CONSOLE)
+        set(subsystem console:4.0)
+        set(entry mainCRTStartup)
+        set(verify_kind "")
+    else()
+        set(subsystem windows:4.0)
+        set(entry WinMainCRTStartup)
+        set(verify_kind --gui)
+    endif()
 
     file(MAKE_DIRECTORY "${build_dir}")
 
@@ -93,12 +104,12 @@ function(forever95_build_program)
     endforeach()
     add_custom_command(
         OUTPUT "${program_file}"
-        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem windows:4.0
-                -e WinMainCRTStartup --image-base 0x400000 --disable-reloc-section
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem ${subsystem}
+                -e ${entry} --image-base 0x400000 --disable-reloc-section
                 ${objects} ${resource_inputs} ${import_libraries} -o "${program_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
-                verify "${program_file}" --profile minimal --gui
-                --report "${program_file}.txt" --entry WinMainCRTStartup ${report_sources}
+                verify "${program_file}" --profile minimal ${verify_kind}
+                --report "${program_file}.txt" --entry ${entry} ${report_sources}
                 ${verify_imports}
         DEPENDS ${objects} ${resource_inputs} ${import_libraries}
                 "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"

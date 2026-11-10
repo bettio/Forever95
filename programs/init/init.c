@@ -1,0 +1,159 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * INIT.EXE, the first program the runtime kernel starts when the boot holds
+ * it (ADR-174). It starts the shell SYSTEM.INI names, as Windows 95 started
+ * the one in its [boot] section, says when the shell ends and how, and asks
+ * whether to start it again or shut down.
+ *
+ * Everything it says goes into the kernel log, which is also what its console
+ * shows: one record, in one order, on the screen and on the serial line.
+ */
+
+#include "init.h"
+
+/* What SYSTEM.INI's shell= may hold, a command line. */
+#define SHELL_SIZE 128
+
+/* An answer to the question, from the keyboard or from STDIN.TXT. */
+#define ANSWER_RESTART 'R'
+#define ANSWER_SHUT_DOWN 'S'
+
+void mainCRTStartup(void);
+
+/* The program's name, the command line's first word, for what init says of it. */
+static void program_name(const char *command_line, char *name, DWORD size)
+{
+    DWORD length = 0;
+
+    while (command_line[length] != '\0' && command_line[length] != ' ' && length + 1 < size) {
+        name[length] = command_line[length];
+        length++;
+    }
+    name[length] = '\0';
+}
+
+static void say_number(const char *before, const char *name, const char *middle, DWORD number)
+{
+    char line[INIT_LINE_SIZE];
+    DWORD length = 0;
+
+    length = text_append(line, length, before);
+    length = text_append(line, length, name);
+    length = text_append(line, length, middle);
+    length = text_append_decimal(line, length, number);
+    init_log_write(line, length);
+}
+
+static void say(const char *before, const char *name, const char *after)
+{
+    char line[INIT_LINE_SIZE];
+    DWORD length = 0;
+
+    length = text_append(line, length, before);
+    length = text_append(line, length, name);
+    length = text_append(line, length, after);
+    init_log_write(line, length);
+}
+
+/* Starts the shell and waits for it to end. */
+static void run_shell(char *command_line)
+{
+    /* Static, so it starts zeroed without a C runtime to zero it. */
+    static STARTUPINFOA startup;
+    PROCESS_INFORMATION started;
+    char name[SHELL_SIZE];
+    DWORD code = 0;
+
+    program_name(command_line, name, sizeof(name));
+    startup.cb = sizeof(startup);
+    say("starting ", name, "");
+    if (!CreateProcessA(0, command_line, 0, 0, FALSE, 0, 0, 0, &startup, &started)) {
+        say_number("", name, " could not start, error ", GetLastError());
+        return;
+    }
+    CloseHandle(started.hThread);
+    WaitForSingleObject(started.hProcess, INFINITE);
+    GetExitCodeProcess(started.hProcess, &code);
+    CloseHandle(started.hProcess);
+    say_number("", name, " ended, exit code ", code);
+}
+
+/*
+ * One key, S or, when there is a shell to start, R, read with the console's
+ * line editing and echo off; any other key is not an answer. With nothing
+ * more to read, as when STDIN.TXT runs out, there is nobody left to ask, and
+ * that is a shut down.
+ */
+static char ask(HANDLE input, BOOL restart)
+{
+    DWORD mode = 0;
+    BOOL console = GetConsoleMode(input, &mode);
+    char answer = ANSWER_SHUT_DOWN;
+
+    if (console) {
+        SetConsoleMode(input, 0);
+    }
+    for (;;) {
+        char key;
+        DWORD got = 0;
+
+        if (!ReadFile(input, &key, 1, &got, 0) || got == 0) {
+            break;
+        }
+        if (key >= 'a' && key <= 'z') {
+            key = (char) (key - 'a' + 'A');
+        }
+        if ((restart && key == ANSWER_RESTART) || key == ANSWER_SHUT_DOWN) {
+            answer = key;
+            break;
+        }
+    }
+    if (console) {
+        SetConsoleMode(input, mode);
+    }
+
+    return answer;
+}
+
+void mainCRTStartup(void)
+{
+    static char shell[SHELL_SIZE];
+    static char command_line[SHELL_SIZE];
+    char name[SHELL_SIZE];
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+
+    /* Init is not to be ended from its own console. */
+    SetConsoleCtrlHandler(0, TRUE);
+    log_view_start();
+
+    GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
+    program_name(shell, name, sizeof(name));
+
+    for (;;) {
+        if (shell[0] == '\0') {
+            init_log_write_text("no shell in SYSTEM.INI's [boot] section");
+            init_log_write_text("press S to shut down");
+        } else {
+            /* CreateProcessA may write into the command line it is given. */
+            text_copy(command_line, shell, sizeof(command_line));
+            run_shell(command_line);
+            say("press R to start ", name, " again, S to shut down");
+        }
+        if (ask(input, shell[0] != '\0') != ANSWER_RESTART) {
+            break;
+        }
+    }
+
+    init_log_write_text("shutting down");
+    init_end_others();
+    ExitProcess(0);
+}

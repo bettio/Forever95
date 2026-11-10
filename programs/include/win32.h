@@ -62,6 +62,74 @@ __declspec(dllimport) HANDLE WINAPI FindResourceA(HINSTANCE hModule, const char 
 __declspec(dllimport) HANDLE WINAPI LoadResource(HINSTANCE hModule, HANDLE hResInfo);
 __declspec(dllimport) void *WINAPI LockResource(HANDLE hResData);
 
+#define STD_INPUT_HANDLE ((DWORD) -10)
+#define STD_OUTPUT_HANDLE ((DWORD) -11)
+#define INFINITE 0xFFFFFFFFUL
+
+typedef struct
+{
+    DWORD cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    DWORD dwX;
+    DWORD dwY;
+    DWORD dwXSize;
+    DWORD dwYSize;
+    DWORD dwXCountChars;
+    DWORD dwYCountChars;
+    DWORD dwFillAttribute;
+    DWORD dwFlags;
+    WORD wShowWindow;
+    WORD cbReserved2;
+    BYTE *lpReserved2;
+    HANDLE hStdInput;
+    HANDLE hStdOutput;
+    HANDLE hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    HANDLE hProcess;
+    HANDLE hThread;
+    DWORD dwProcessId;
+    DWORD dwThreadId;
+} PROCESS_INFORMATION;
+
+typedef DWORD(WINAPI *LPTHREAD_START_ROUTINE)(void *lpParameter);
+typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
+
+__declspec(dllimport) HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
+__declspec(dllimport) DWORD WINAPI GetLastError(void);
+__declspec(dllimport) BOOL WINAPI CreateProcessA(
+    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
+    void *lpThreadAttributes, BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+    const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
+    PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);
+__declspec(dllimport) BOOL WINAPI GetExitCodeProcess(HANDLE hProcess, DWORD *lpExitCode);
+__declspec(dllimport) HANDLE WINAPI CreateThread(void *lpThreadAttributes, DWORD dwStackSize,
+                                                 LPTHREAD_START_ROUTINE lpStartAddress,
+                                                 void *lpParameter, DWORD dwCreationFlags,
+                                                 DWORD *lpThreadId);
+__declspec(dllimport) DWORD WINAPI GetPrivateProfileStringA(const char *lpAppName,
+                                                            const char *lpKeyName,
+                                                            const char *lpDefault,
+                                                            char *lpReturnedString, DWORD nSize,
+                                                            const char *lpFileName);
+__declspec(dllimport) BOOL WINAPI ReadFile(HANDLE hFile, void *lpBuffer,
+                                           DWORD nNumberOfBytesToRead,
+                                           DWORD *lpNumberOfBytesRead, void *lpOverlapped);
+__declspec(dllimport) BOOL WINAPI GetConsoleMode(HANDLE hConsoleHandle, DWORD *lpMode);
+__declspec(dllimport) BOOL WINAPI SetConsoleMode(HANDLE hConsoleHandle, DWORD dwMode);
+__declspec(dllimport) BOOL WINAPI WriteConsoleA(HANDLE hConsoleOutput, const void *lpBuffer,
+                                                DWORD nNumberOfCharsToWrite,
+                                                DWORD *lpNumberOfCharsWritten,
+                                                void *lpReserved);
+__declspec(dllimport) BOOL WINAPI SetConsoleTitleA(const char *lpConsoleTitle);
+__declspec(dllimport) BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE HandlerRoutine,
+                                                        BOOL Add);
+
 typedef short SHORT;
 
 typedef struct

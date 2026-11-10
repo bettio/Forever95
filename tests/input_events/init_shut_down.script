@@ -1,0 +1,3 @@
+# S typed into init's console window. Init shuts down on its press, and QEMU
+# ends with it, so no release follows.
+down s

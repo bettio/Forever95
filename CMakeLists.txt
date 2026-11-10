@@ -519,7 +519,7 @@ if(FOREVER95_CLANG_FORMAT)
         VERBATIM)
 endif()
 
-if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
+if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     add_subdirectory(programs)
 endif()
 

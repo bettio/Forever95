@@ -2972,6 +2972,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_INIT_CALLS_FIXTURE)
 
+    forever95_build_pe_fixture(
+        NAME app_init_shown
+        SOURCE app_init_shown.c
+        DEF kernel32_init_shown.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_INIT_SHOWN_FIXTURE)
+
     forever95_add_runtime_test(
         NAME runtime.init_calls
         APP "${FOREVER95_APP_INIT_CALLS_FIXTURE}"
@@ -2994,6 +3001,67 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
+
+    # T8: INIT.EXE starts the shell SYSTEM.INI names, says how it ended, and
+    # asks for R or S from its standard input, here STDIN.TXT. It holds one
+    # R; then the input runs out, and with nobody left to ask, init shuts
+    # down. The shell prints its line once for each start (ADR-174).
+    forever95_add_runtime_test(
+        NAME runtime.init_hello
+        INIT
+        SHELL "${FOREVER95_PLAIN_APP}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/restart.txt"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/init/hello_twice.txt"
+        LABELS "runtime;process;historical"
+        EXPECT
+            "INIT: starting P12LERR.EXE"
+            "INIT: P12LERR.EXE ended, exit code 0"
+            "INIT: press R to start P12LERR.EXE again, S to shut down"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Without a SYSTEM.INI there is no shell, and an R is no answer: only S is.
+    forever95_add_runtime_test(
+        NAME runtime.init_no_shell
+        INIT
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/restart_then_shut_down.txt"
+        LABELS "runtime;process"
+        EXPECT
+            "INIT: no shell in SYSTEM.INI's [boot] section"
+            "INIT: press S to shut down"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: starting"
+            "APP: fault"
+            "PANIC:")
+
+    # A shell the boot lacks cannot start; init says why, and still asks.
+    # Its SYSTEM.INI has a comment and blanks around the key and value.
+    forever95_add_runtime_test(
+        NAME runtime.init_bad_shell
+        INIT
+        LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/init/missing/SYSTEM.INI"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process"
+        EXPECT
+            "INIT: starting MISSING.EXE"
+            "INIT: MISSING.EXE could not start, error 2"
+            "INIT: press R to start MISSING.EXE again, S to shut down"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:")
 
     forever95_add_qemu_test(
         NAME k32.procsetup
@@ -9870,6 +9938,61 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # T8: init's console, in its window, shows the kernel log, and a console
+    # program init starts shares it. INITSHOW reads back the boot's first line
+    # and the line init logged as it started it (ADR-174).
+    set(init_show_program "${CMAKE_BINARY_DIR}/tests/init/INITSHOW.EXE")
+    add_custom_command(
+        OUTPUT "${init_show_program}"
+        COMMAND ${CMAKE_COMMAND} -E copy "${FOREVER95_APP_INIT_SHOWN_FIXTURE}"
+                "${init_show_program}"
+        DEPENDS "${FOREVER95_APP_INIT_SHOWN_FIXTURE}"
+        COMMENT "Naming the shown-console shell INITSHOW.EXE"
+        VERBATIM)
+    add_custom_target(init_show_program ALL DEPENDS "${init_show_program}")
+    forever95_add_runtime_test(
+        NAME runtime.init_shown
+        INIT
+        SHELL "${init_show_program}"
+        CONSOLE_VIEW
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;process"
+        TIMEOUT 30
+        EXPECT
+            "INIT: starting INITSHOW.EXE"
+            "INIT: INITSHOW.EXE ended, exit code 0"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP_STDOUT: BOOT: entered"
+            "APP: fault"
+            "PANIC:")
+
+    # A windowed shell that ends by itself, and the answer typed into init's
+    # console window.
+    forever95_add_runtime_test(
+        NAME runtime.init_gui
+        INIT
+        SHELL "${FOREVER95_W95T_U02PAINT}"
+        SHELL_ARGS "/auto"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/init_shut_down.script"
+        INPUT_READY "INIT: press R to start U02PAINT.EXE again, S to shut down"
+        LABELS "runtime;gui;historical;input"
+        TIMEOUT 30
+        EXPECT
+            "INIT: starting U02PAINT.EXE"
+            "INIT: U02PAINT.EXE ended, exit code 0"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:")
 
     # T7: console programs typed into through their console's window. Typed
     # input is echoed only onto the console, so each prints what Windows 95's

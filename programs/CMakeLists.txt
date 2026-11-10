@@ -3,8 +3,21 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 
 # Our own Win32 programs, which the boot image carries beside the programs it
-# runs. Each is a windowed program, so only a build with a window system has
-# them.
+# runs. A windowed one is built only where there is a window system to run it.
+
+# INIT.EXE, the runtime kernel's first program when a boot holds it (ADR-174).
+forever95_build_program(
+    NAME INIT.EXE
+    DIRECTORY init
+    CONSOLE
+    SOURCES init.c calls.c log.c text.c
+    IMPORTS kernel32.def
+    OUT_VARIABLE init_program)
+set(FOREVER95_INIT_PROGRAM "${init_program}" PARENT_SCOPE)
+
+if(NOT FOREVER95_GUI)
+    return()
+endif()
 
 # The console window draws its own glyphs: Spleen's through code page 437,
 # and drawings of the bytes whose characters Spleen lacks.
