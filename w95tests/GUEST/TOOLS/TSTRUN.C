@@ -87,6 +87,20 @@ static int output_has_pass(const char *path, const char *id)
     return found;
 }
 
+/* Each line goes into the summary as its test ends, the file closed again, so
+ * a test that hangs the machine loses only its own line: the sixth run lost
+ * them all when a probe hung Windows 95 before the summary was written. */
+static void summary_add(const char *path, const char *text)
+{
+    FILE *summary = fopen(path, "a");
+
+    if (summary != NULL) {
+        fputs(text, summary);
+        fclose(summary);
+    }
+    fputs(text, stdout);
+}
+
 int main(int argc, char **argv)
 {
     char list_path[MAX_PATH];
@@ -98,6 +112,7 @@ int main(int argc, char **argv)
     FILE *list;
     FILE *summary;
     char line[1024];
+    char verdict[160];
     int total = 0;
     int passed = 0;
 
@@ -124,6 +139,7 @@ int main(int argc, char **argv)
         fclose(list);
         return 3;
     }
+    fclose(summary);
 
     while (fgets(line, sizeof(line), list) != NULL) {
         char id[64];
@@ -205,8 +221,8 @@ int main(int argc, char **argv)
         if (!launched) {
             DWORD error = GetLastError();
 
-            fprintf(summary, "%s FAIL createprocess=0 error=%lu\n", id, (unsigned long) error);
-            printf("%s FAIL createprocess=0 error=%lu\n", id, (unsigned long) error);
+            sprintf(verdict, "%s FAIL createprocess=0 error=%lu\n", id, (unsigned long) error);
+            summary_add(summary_path, verdict);
             if (out_handle != INVALID_HANDLE_VALUE) {
                 CloseHandle(out_handle);
             }
@@ -243,20 +259,17 @@ int main(int argc, char **argv)
         }
 
         if (!timed_out && (long) exit_code == expected && line_ok) {
-            fprintf(summary, "%s PASS exit=%ld\n", id, (long) exit_code);
-            printf("%s PASS exit=%ld\n", id, (long) exit_code);
+            sprintf(verdict, "%s PASS exit=%ld\n", id, (long) exit_code);
             passed++;
         } else {
-            fprintf(summary, "%s FAIL exit=%ld expect=%ld line=%d timeout=%d\n", id,
+            sprintf(verdict, "%s FAIL exit=%ld expect=%ld line=%d timeout=%d\n", id,
                     (long) exit_code, expected, line_ok, timed_out);
-            printf("%s FAIL exit=%ld expect=%ld line=%d timeout=%d\n", id, (long) exit_code,
-                   expected, line_ok, timed_out);
         }
+        summary_add(summary_path, verdict);
     }
 
-    fprintf(summary, "TSTRUN TOTAL passed=%d of=%d\n", passed, total);
-    printf("TSTRUN TOTAL passed=%d of=%d\n", passed, total);
-    fclose(summary);
+    sprintf(verdict, "TSTRUN TOTAL passed=%d of=%d\n", passed, total);
+    summary_add(summary_path, verdict);
     fclose(list);
     return passed == total ? 0 : 1;
 }
