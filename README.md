@@ -97,13 +97,15 @@ cmake --build build-dev-gui --target \
     tests/hand.gallery.iso tests/hand.console.iso
 ```
 
-Each ISO holds GRUB, the Forever95 kernel and one program, together with the
-DLLs it needs. `hand.gallery` is a gallery of the common controls, one of
+Each ISO holds GRUB, the Forever95 kernel, `INIT.EXE`, and one program
+together with the DLLs it needs. Init is the first program to run: it shows
+the kernel's log in a console window titled Forever95, and starts the program
+that `SYSTEM.INI`'s `[boot] shell=` names. `hand.gallery` is a gallery of the common controls, one of
 this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
-`hand.console` needs nothing from `local/`: it runs one of the project's
-console test programs, which echoes what is typed into its console's window
-until a line starts with Ctrl+Z, with `CONSOLE.EXE`, Forever95's own console
-window (`programs/`). Run `cmake --preset dev-gui` again after adding files to
+`hand.console` needs nothing from `local/` and has no init: it runs one of
+the project's console test programs, which echoes what is typed into its
+console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,
+Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again after adding files to
 `local/`. A target that does not exist means its files were not found.
 
 ### 4. Run one
@@ -114,8 +116,9 @@ qemu-system-i386 -cdrom build-dev-gui/tests/hand.winmine.iso \
 ```
 
 Click in the window to give the mouse to the guest, and press Ctrl+Alt+G to
-take it back. Closing the program halts the machine. Close QEMU's window to
-end. The serial log in the terminal shows the kernel's progress. Once the
+take it back. When the program is closed, init says so in its window and
+asks: press R there to start the program again, or S to shut down, which
+halts the machine. Close QEMU's window to end. The serial log in the terminal shows the kernel's progress. Once the
 program is up, it says `RUN: waiting for input`.
 
 If QEMU stops before booting with "Only modules from the same build can be

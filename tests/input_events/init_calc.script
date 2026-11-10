@@ -1,0 +1,12 @@
+# The Calculator, init's shell, puts up its window after the console's window
+# first waits for input, which is the line the input waits for, and nothing
+# tells when its window is up or gone again, so the keys wait for each. Alt+F4
+# closes it. Init then asks, and S, typed into its console window, shuts down
+# on its press, QEMU with it.
+wait 5000
+down alt
+down f4
+up f4
+up alt
+wait 3000
+down s

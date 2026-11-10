@@ -16,7 +16,8 @@ printed it fails. With no done marker, the guest's verdict is not looked for.
 A parent's line and its child's, in either order around each other, compare
 equal when they are in different streams; a stream's own order, and a line's
 place against the lines no stream holds, still count. Each allowed fault lets
-exactly one USER_EXCEPTION line through, and has to be used.
+exactly one USER_EXCEPTION line through, and has to be used. An input script's
+wait is a pause between its steps, in milliseconds.
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -139,6 +140,20 @@ def main():
     expect("an allowance nothing used fails",
            harness.evaluate(harness.PASS_MARKER + "\n", False, [], [], False,
                             harness.PASS_MARKER, allowed) != [])
+
+    script = os.path.join(work, "wait.script")
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("tap a\nwait 1500 # for a window\ndown b\n")
+    batches = harness.read_input_script(script)
+    expect("a wait is a pause of its own between the steps",
+           len(batches) == 4 and batches[2] == {"wait": 1.5})
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("wait soon\n")
+    try:
+        harness.read_input_script(script)
+        expect("a wait needs milliseconds", False)
+    except ValueError:
+        pass
 
     for failure in failures:
         print(f"FAIL {failure}")

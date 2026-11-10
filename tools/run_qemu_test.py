@@ -151,6 +151,9 @@ def read_input_script(path):
                                             in reverse, as a chord
       move DX DY                            relative motion, y down
       press BUTTON / release BUTTON / click BUTTON
+      wait MS                               a pause before the next step, for
+                                            a window to come up that nothing
+                                            on the serial line announces
     """
     batches = []
     for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
@@ -170,6 +173,8 @@ def read_input_script(path):
             batches.append([button_event(rest[0], verb == "press")])
         elif verb == "click" and len(rest) == 1:
             batches += [[button_event(rest[0], True)], [button_event(rest[0], False)]]
+        elif verb == "wait" and len(rest) == 1 and rest[0].isdigit():
+            batches.append({"wait": int(rest[0]) / 1000})
         else:
             raise ValueError(f"{path}:{number}: cannot read: {raw}")
     return batches
@@ -186,6 +191,9 @@ def inject_input(process, qmp_socket, batches, deadline):
     qmp = Qmp(qmp_socket, deadline)
     try:
         for events in batches:
+            if isinstance(events, dict):
+                time.sleep(events["wait"])
+                continue
             qmp.execute("input-send-event", {"events": events})
             time.sleep(INPUT_PACING_SECONDS)
     finally:

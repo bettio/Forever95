@@ -5484,7 +5484,8 @@ if(FOREVER95_GUI)
     # U11FORM, which waits for them.
     forever95_add_hand_image(
         NAME hand.u11form
-        APP "${FOREVER95_W95T_U11FORM_HAND}")
+        APP "${FOREVER95_W95T_U11FORM_HAND}"
+        INIT)
 
     # Space clicks the button that has the focus, as a click on it does.
     forever95_add_qemu_test(
@@ -5521,7 +5522,8 @@ if(FOREVER95_GUI)
     # clicks.
     forever95_add_hand_image(
         NAME hand.u07bcmd
-        APP "${FOREVER95_W95T_U07BCMD}")
+        APP "${FOREVER95_W95T_U07BCMD}"
+        INIT)
     forever95_add_qemu_test(
         NAME gui.click_none
         SUITE gui.click
@@ -5724,7 +5726,8 @@ if(FOREVER95_GUI)
     # unchanged U10KEY, whose title shows what is typed until Enter ends it.
     forever95_add_hand_image(
         NAME hand.u10key
-        APP "${FOREVER95_W95T_U10KEY}")
+        APP "${FOREVER95_W95T_U10KEY}"
+        INIT)
 
     # Windows 95's own Calculator, copied by hand from an installation into
     # local/ and never committed. Nothing holds it to a verdict yet: the
@@ -5767,6 +5770,12 @@ if(FOREVER95_GUI)
             forever95_add_hand_image(
                 NAME hand.${game_name}
                 APP "${FOREVER95_NT4_DIR}/${game}.EXE"
+                LIBRARIES ${games_libraries}
+                INIT)
+            # The screenshots are of the program alone, as Windows 95's were.
+            forever95_add_hand_image(
+                NAME shots_image.${game_name}
+                APP "${FOREVER95_NT4_DIR}/${game}.EXE"
                 LIBRARIES ${games_libraries})
 
             # Each game played by keys through the runtime kernel, as a person
@@ -5793,7 +5802,7 @@ if(FOREVER95_GUI)
                     "RUN: done")
             if(shots_runs)
                 string(TOLOWER "${game}" steps_name)
-                forever95_add_shots_test(NAME ${steps_name} IMAGE hand.${game_name} ${shots_runs})
+                forever95_add_shots_test(NAME ${steps_name} IMAGE shots_image.${game_name} ${shots_runs})
             endif()
         endforeach()
     endif()
@@ -5803,11 +5812,40 @@ if(FOREVER95_GUI)
     if(EXISTS "${FOREVER95_CALC_EXE}")
         forever95_add_hand_image(
             NAME hand.calc
+            APP "${FOREVER95_CALC_EXE}"
+            INIT)
+        forever95_add_hand_image(
+            NAME shots_image.calc
             APP "${FOREVER95_CALC_EXE}")
         if(shots_runs)
-            forever95_add_shots_test(NAME calc IMAGE hand.calc ${shots_runs})
-            forever95_add_shots_test(NAME calc2 IMAGE hand.calc ${shots_runs})
+            forever95_add_shots_test(NAME calc IMAGE shots_image.calc ${shots_runs})
+            forever95_add_shots_test(NAME calc2 IMAGE shots_image.calc ${shots_runs})
         endif()
+
+        # T8: INIT.EXE starts the Calculator as its shell, it is closed with
+        # Alt+F4, and S typed into init's console window shuts down
+        # (ADR-174).
+        forever95_add_runtime_test(
+            NAME runtime.init_calc
+            INIT
+            SHELL "${FOREVER95_CALC_EXE}"
+            CONSOLE_VIEW
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/init_calc.script"
+            INPUT_READY "RUN: waiting for input"
+            LABELS "runtime;gui;input;calc"
+            TIMEOUT 30
+            EXPECT
+                "INIT: starting CALC.EXE"
+                "RUN: waiting for input"
+                "INIT: CALC.EXE ended, exit code 0"
+                "INIT: press R to start CALC.EXE again, S to shut down"
+                "INIT: shutting down"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "APP: fault"
+                "PANIC:")
 
         # The same Calculator used as a person would: sums clicked on its
         # painted keys and typed through its accelerators, its View menu, and
@@ -5957,7 +5995,8 @@ if(FOREVER95_GUI)
         forever95_add_hand_image(
             NAME hand.gallery
             APP "${gallery_exe}"
-            LIBRARIES "${gallery_comctl32}")
+            LIBRARIES "${gallery_comctl32}"
+            INIT)
         if(shots_runs)
             foreach(checkpoint IN ITEMS 1 2)
                 forever95_add_hand_image(
@@ -5981,9 +6020,13 @@ if(FOREVER95_GUI)
     if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
         forever95_add_hand_image(
             NAME hand.notepad
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            INIT)
+        forever95_add_hand_image(
+            NAME shots_image.notepad
             APP "${FOREVER95_NOTEPAD_EXE}")
         if(shots_runs)
-            forever95_add_shots_test(NAME notepad IMAGE hand.notepad ${shots_runs})
+            forever95_add_shots_test(NAME notepad IMAGE shots_image.notepad ${shots_runs})
         endif()
 
         # "Hi" in the text box, both its scroll bars disabled with nothing to

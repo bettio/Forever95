@@ -394,10 +394,21 @@ endfunction()
 
 # forever95_add_hand_image makes an image nobody tests, for a person to boot
 # and use: the runtime kernel and one program, which waits for them, with the
-# DLLs LIBRARIES names, each a module named after its file.
+# DLLs LIBRARIES names, each a module named after its file. With INIT the
+# image boots INIT.EXE in its console window, and the program is the shell
+# its SYSTEM.INI starts, with ARGS (ADR-174).
 function(forever95_add_hand_image)
-    cmake_parse_arguments(HAND "CONSOLE_VIEW" "NAME;APP;ARGS" "LIBRARIES" ${ARGN})
+    cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS" "LIBRARIES" ${ARGN})
 
+    set(app_name APP.EXE)
+    if(HAND_INIT)
+        forever95_system_ini(system_ini "${HAND_NAME}" "${HAND_APP}" "${HAND_ARGS}")
+        list(APPEND HAND_LIBRARIES "${HAND_APP}" "${system_ini}")
+        set(HAND_APP "${FOREVER95_INIT_PROGRAM}")
+        set(HAND_ARGS "")
+        set(app_name INIT.EXE)
+        set(HAND_CONSOLE_VIEW ON)
+    endif()
     if(HAND_CONSOLE_VIEW)
         list(APPEND HAND_LIBRARIES "${FOREVER95_CONSOLE_PROGRAM}")
     endif()
@@ -416,6 +427,7 @@ function(forever95_add_hand_image)
         KERNEL forever95.elf
         COMMAND_LINE ""
         APP "${HAND_APP}"
+        APP_NAME "${app_name}"
         APP_ARGUMENTS "${app_arguments}"
         LIBRARIES ${HAND_LIBRARIES}
         OUT_VARIABLE iso_file)
