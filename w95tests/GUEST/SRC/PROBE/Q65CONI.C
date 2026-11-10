@@ -68,6 +68,10 @@
 #define Q65_DETACH_ALLOC 0x03
 #define Q65_NEWCON 0x04
 #define Q65_WRITER 0x06
+#define Q65_IGNORE_ROUND 0x07
+
+/* How long the ignoring round's runner is given before it is ended. */
+#define Q65_ROUND_MS 15000
 
 /* What a child leaves for its parent. */
 typedef struct Q65Share
@@ -923,6 +927,8 @@ static void q65_child_newcon(void)
     WaitForSingleObject(q65_stop, Q65_WAIT_MS);
 }
 
+static void q65_child_ignore_round(void);
+
 static void q65_child(DWORD child)
 {
     DWORD code = Q65_CODE | child;
@@ -948,6 +954,9 @@ static void q65_child(DWORD child)
         break;
     case Q65_NEWCON:
         q65_child_newcon();
+        break;
+    case Q65_IGNORE_ROUND:
+        q65_child_ignore_round();
         break;
     case Q65_WRITER:
         /* Writes once its parent has let go of the console. */
@@ -1005,6 +1014,133 @@ static void q65_order_line(const char *tag)
     probe_end();
     q65_order_count = 0;
     q65_order[0] = '\0';
+}
+
+/*
+ * The ignoring round, run by a child on a console of its own (run 5: the
+ * probe hung right after GenerateConsoleCtrlEvent in it, and TSTRUN ended it).
+ * The child does what the probe did: handlers in place, Ctrl+C ignored while
+ * the sleeper starts, then heeded again, then a Ctrl+C to its console. It
+ * leaves each step's answer in Q65SHARE, `done` counting the steps, so a
+ * round that hangs still says how far it got.
+ */
+static void q65_child_ignore_round(void)
+{
+    PROCESS_INFORMATION process;
+    STARTUPINFOA startup;
+    DWORD code = 0;
+    BOOL started;
+
+    if (q65_share == NULL) {
+        return;
+    }
+    SetConsoleCtrlHandler(q65_first_handler, TRUE);
+    SetConsoleCtrlHandler(NULL, TRUE);
+    probe_zero(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    q65_command_for(Q65_SLEEPER);
+    probe_zero(&process, sizeof(process));
+    q65_arm();
+    started = CreateProcessA(q65_cui, q65_command, NULL, NULL, FALSE, 0, NULL, NULL, &startup,
+                             &process);
+    q65_share->value[1] = GetLastError();
+    SetConsoleCtrlHandler(NULL, FALSE);
+    q65_share->value[0] = (DWORD) started;
+    q65_share->value[2] = process.dwProcessId;
+    q65_share->done = 1;
+    if (!started) {
+        return;
+    }
+    Sleep(500);
+    q65_share->value[3] = (DWORD) GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0);
+    q65_share->done = 2;
+    q65_share->value[4] = WaitForSingleObject(process.hProcess, 2000);
+    q65_share->done = 3;
+    SetEvent(q65_stop);
+    q65_share->value[5] = (DWORD) (WaitForSingleObject(process.hProcess, Q65_WAIT_MS) ==
+                                   WAIT_TIMEOUT);
+    GetExitCodeProcess(process.hProcess, &code);
+    q65_share->value[6] = code;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    q65_copy_text(q65_share->text, 0, sizeof(q65_share->text),
+                  q65_order_count != 0 ? q65_order : "-");
+    q65_share->value[7] = q65_handler_event;
+    q65_share->value[8] = (DWORD) (q65_handler_thread == GetCurrentThreadId());
+    q65_share->done = 4;
+}
+
+/*
+ * The parent's side of the ignoring round: the runner started on a new
+ * console and given Q65_ROUND_MS, then ended with its sleeper if it has not
+ * come back; its steps' lines as the round's own were, and the runner's end.
+ */
+static void q65_ignoring_round(void)
+{
+    PROCESS_INFORMATION process;
+    HANDLE sleeper;
+    DWORD waited;
+    DWORD code = 0;
+
+    q65_share_clear();
+    ResetEvent(q65_stop);
+    if (!q65_spawn("ignoring", Q65_IGNORE_ROUND, CREATE_NEW_CONSOLE, NULL, &process)) {
+        return;
+    }
+    waited = WaitForSingleObject(process.hProcess, Q65_ROUND_MS);
+    if (waited == WAIT_TIMEOUT) {
+        if (q65_share != NULL && q65_share->done >= 1 && q65_share->value[2] != 0) {
+            sleeper = OpenProcess(PROCESS_TERMINATE, FALSE, q65_share->value[2]);
+            if (sleeper != NULL) {
+                TerminateProcess(sleeper, 0xDEAD);
+                CloseHandle(sleeper);
+            }
+        }
+        TerminateProcess(process.hProcess, 0xDEAD);
+        WaitForSingleObject(process.hProcess, Q65_WAIT_MS);
+    }
+    GetExitCodeProcess(process.hProcess, &code);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    probe_start("runner");
+    probe_u32("hung", (DWORD) (waited == WAIT_TIMEOUT));
+    probe_hex("code", code);
+    probe_u32("done", q65_share != NULL ? q65_share->done : 0);
+    probe_end();
+    if (q65_share == NULL || q65_share->done < 1) {
+        return;
+    }
+    probe_start("spawn2");
+    probe_str("case", "sleeper");
+    probe_u32("r", q65_share->value[0]);
+    q65_error_value(q65_share->value[1]);
+    probe_end();
+    if (q65_share->done >= 2) {
+        probe_start("generate");
+        probe_u32("r", q65_share->value[3]);
+        probe_end();
+    }
+    if (q65_share->done >= 3) {
+        probe_start("child_after");
+        probe_hex("wait", q65_share->value[4]);
+        probe_end();
+    }
+    if (q65_share->done >= 4) {
+        probe_start("ended");
+        probe_str("case", "ignoring");
+        probe_u32("late", q65_share->value[5]);
+        probe_hex("code", q65_share->value[6]);
+        probe_end();
+        probe_start("handled");
+        probe_str("case", "ignoring");
+        probe_str("order", q65_share->text);
+        if (q65_share->text[0] != '-') {
+            probe_u32("event", q65_share->value[7]);
+            probe_u32("main", q65_share->value[8]);
+        }
+        probe_end();
+    }
+    ResetEvent(q65_stop);
 }
 
 static void q65_ctrl_handlers(void)
@@ -1069,23 +1205,12 @@ static void q65_ctrl_handlers(void)
 static void q65_ctrl_children(void)
 {
     PROCESS_INFORMATION process;
-    DWORD round;
 
     q65_phase("ctrl_children");
     SetConsoleCtrlHandler(q65_first_handler, TRUE);
-    for (round = 0; round < 2; round++) {
-        if (q65_late("ctrl_children")) {
-            break;
-        }
+    if (!q65_late("ctrl_children")) {
         ResetEvent(q65_stop);
-        /* The second round's child is started while this one ignores Ctrl+C. */
-        if (round == 1) {
-            SetConsoleCtrlHandler(NULL, TRUE);
-        }
-        if (q65_spawn(round == 0 ? "no_handler" : "ignoring", Q65_SLEEPER, 0, NULL, &process)) {
-            if (round == 1) {
-                SetConsoleCtrlHandler(NULL, FALSE);
-            }
+        if (q65_spawn("no_handler", Q65_SLEEPER, 0, NULL, &process)) {
             Sleep(500);
             probe_start("generate");
             probe_u32("r", (DWORD) GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0));
@@ -1094,11 +1219,13 @@ static void q65_ctrl_children(void)
             probe_hex("wait", WaitForSingleObject(process.hProcess, 2000));
             probe_end();
             SetEvent(q65_stop);
-            q65_reap(round == 0 ? "no_handler" : "ignoring", &process);
-        } else if (round == 1) {
-            SetConsoleCtrlHandler(NULL, FALSE);
+            q65_reap("no_handler", &process);
         }
-        q65_order_line(round == 0 ? "no_handler" : "ignoring");
+        q65_order_line("no_handler");
+    }
+    /* The second round's child is started while its parent ignores Ctrl+C: a runner's. */
+    if (!q65_late("ignoring")) {
+        q65_ignoring_round();
     }
     ResetEvent(q65_stop);
     if (!q65_late("group") &&
