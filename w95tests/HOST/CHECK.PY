@@ -262,13 +262,20 @@ def compile_check(view):
                           "-mno-sse", "-fno-builtin", "-Wframe-larger-than=2048",
                           "-o", objpath] + defs + [full]
             result = subprocess.run(cmd, capture_output=True, text=True)
-            if result.returncode == 0:
+            if result.returncode != 0:
+                # The object's flags refuse what the syntax pass allows: a
+                # stack frame over 2 KiB, a margin under the page at which VC2
+                # calls __chkstk, which a raw program does not link.
+                fail("object failed: %s\n%s" % (rel, result.stderr[:800]))
+            else:
                 nm = subprocess.run(["llvm-nm-21", "-u", objpath], capture_output=True, text=True)
                 for undef in nm.stdout.split("\n"):
                     parts = undef.split()
                     if len(parts) >= 2 and not RAW_ALLOW.match(parts[-1]):
                         fail("raw fixture %s pulls %s" % (rel, parts[-1]))
-            os.unlink(objpath)
+            # clang removes its output when it fails.
+            if os.path.exists(objpath):
+                os.unlink(objpath)
             with open(full, "rb") as handle:
                 text = handle.read().decode("latin-1")
             # The words are banned from the code; prose in a comment ("a
