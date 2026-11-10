@@ -37,6 +37,12 @@ forever95_build_component(
     SOURCES scribble.c
     OUT_VARIABLE scribble)
 set(FOREVER95_COMPONENT_SCRIBBLE "${scribble}" PARENT_SCOPE)
+forever95_build_component(
+    NAME modread.elf
+    DIRECTORY tests
+    SOURCES modread.c test_print.c
+    OUT_VARIABLE modread)
+set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck)

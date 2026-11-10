@@ -65,6 +65,53 @@ static void serve_debug(const Component *component, const TrapFrame *frame)
 }
 
 /*
+ * A boot module's bytes, copied into the component's memory (ADR-178): from
+ * an offset, as many as there are before the module's end. The catalog itself
+ * is never written (ADR-048), so whatever a component changes it keeps in its
+ * own memory. Asking for no bytes answers the module's size.
+ */
+static void serve_module_read(const Component *component, TrapFrame *frame)
+{
+    char name[COMPONENT_MODULE_NAME_SIZE];
+    const VmSpace *space = process_space_of(component->process);
+    uint32_t length = frame->edx;
+
+    if (length == 0 || length >= sizeof(name)) {
+        refuse(component, "a module name of length ", length);
+    }
+    if (!user_copy_from(space, name, frame->ecx, length)) {
+        refuse(component, "a module name at ", frame->ecx);
+    }
+    name[length] = '\0';
+
+    const BootObject *object =
+        component->catalog != NULL ? boot_objects_find(component->catalog, name) : NULL;
+
+    if (object == NULL) {
+        frame->eax = COMPONENT_NO_MODULE;
+        return;
+    }
+
+    uint32_t size = object->bytes.size;
+
+    if (frame->edi == 0) {
+        frame->eax = size;
+        return;
+    }
+
+    uint32_t offset = frame->ebx;
+    uint32_t count = offset < size ? size - offset : 0;
+
+    if (count > frame->edi) {
+        count = frame->edi;
+    }
+    if (count != 0 && !user_copy_to(space, frame->esi, boot_object_data(object) + offset, count)) {
+        refuse(component, "module bytes to ", frame->esi);
+    }
+    frame->eax = count;
+}
+
+/*
  * A notification sets the other end's bit, which stays until that component
  * waits, however many come before: Microkit's notifications are binary
  * semaphores. One to a component not started yet waits for it; one to a
@@ -241,6 +288,10 @@ void component_calls_serve(TrapFrame *frame)
     case COMPONENT_CALL_DEBUG:
         serve_debug(component, frame);
         frame->eax = 0;
+        return;
+
+    case COMPONENT_CALL_MODULE_READ:
+        serve_module_read(component, frame);
         return;
 
     default:

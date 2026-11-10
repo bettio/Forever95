@@ -14,6 +14,7 @@
 #include "runtime.h"
 
 #include "forever95/component_abi.h"
+#include "forever95/module.h"
 
 RuntimeEvent runtime_wait(uint32_t signal, uint32_t reply_due, uint32_t reply)
 {
@@ -54,4 +55,33 @@ void runtime_debug(const char *text, uint32_t length)
     uint32_t address = (uint32_t) text;
 
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(address), "+d"(length) : : "memory");
+}
+
+static uint32_t module_call(const char *name, uint32_t offset, void *into, uint32_t size)
+{
+    uint32_t id = COMPONENT_CALL_MODULE_READ;
+    uint32_t address = (uint32_t) name;
+    uint32_t length = 0;
+    uint32_t destination = (uint32_t) into;
+
+    while (name[length] != '\0') {
+        length++;
+    }
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+c"(address), "+d"(length), "+b"(offset), "+S"(destination),
+                           "+D"(size)
+                         :
+                         : "memory");
+
+    return id;
+}
+
+uint32_t forever95_module_size(const char *name)
+{
+    return module_call(name, 0, (void *) 0, 0);
+}
+
+uint32_t forever95_module_read(const char *name, uint32_t offset, void *into, uint32_t size)
+{
+    return size != 0 ? module_call(name, offset, into, size) : 0;
 }

@@ -10559,6 +10559,28 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# A component reads a boot module by name (ADR-178): its size, its bytes up to
+# its end and no further, nothing for a module the boot lacks, and the catalog
+# unchanged; and bytes asked for into memory it does not have end it.
+forever95_add_qemu_test(
+    NAME component.module_read
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    LIBRARIES "${FOREVER95_COMPONENT_MODREAD}" "${CMAKE_SOURCE_DIR}/components/tests/MODREAD.TXT"
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: modread.elf: size 32"
+        "COMPONENT_OUT: modread.elf: first 7 [Read fr]"
+        "COMPONENT_OUT: modread.elf: last 5 [ end.]"
+        "COMPONENT_OUT: modread.elf: at_end 0 past_end 0 missing none"
+        "COMPONENT: modread.elf refused module bytes to 10000000"
+        "CHECK: component_refused PASS"
+        "CHECK: boot_objects_intact PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "still here"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it
 # would have said after the call follows. Before it, a debug line with a line
 # break in it stays one line, the break shown as '?'.

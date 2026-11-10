@@ -320,8 +320,8 @@ static bool place_page(AddressSpace *space)
                                 VmPageWritable | VmPageUser) == RegionsOk;
 }
 
-component_start_error_t component_start(PhysAllocator *allocator, Component *component,
-                                        PhysRange image, uint32_t stack_size,
+component_start_error_t component_start(PhysAllocator *allocator, const BootObjectCatalog *catalog,
+                                        Component *component, PhysRange image, uint32_t stack_size,
                                         const ComponentSetup *setup, Win32Process **process_out,
                                         component_elf_error_t *image_error_out)
 {
@@ -366,6 +366,7 @@ component_start_error_t component_start(PhysAllocator *allocator, Component *com
     }
 
     component->process = process;
+    component->catalog = catalog;
     process_set_component(process, component);
     process_set_program_made(process);
     process_queue_component(process, elf.entry);

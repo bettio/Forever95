@@ -26,10 +26,12 @@
 #define COMPONENT_QUEUE_SUITE "component.queue"
 #define COMPONENT_STUCK_SUITE "component.stuck"
 #define COMPONENT_PROTECT_SUITE "component.protect"
+#define COMPONENT_MODULE_READ_SUITE "component.module_read"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
 #define SCRIBBLE_COMPONENT "scribble.elf"
+#define MODREAD_COMPONENT "modread.elf"
 
 typedef struct
 {
@@ -65,7 +67,7 @@ static Win32Process *start_named(const SuiteContext *context, const char *name)
     Component *component = component_reserve(name);
     component_start_error_t started =
         component != NULL
-            ? component_start(context->allocator, component, object->bytes,
+            ? component_start(context->allocator, context->catalog, component, object->bytes,
                               COMPONENT_STACK_SIZE_DEFAULT, NULL, &process, &image_error)
             : ComponentStartNoRoom;
 
@@ -132,6 +134,28 @@ static void run_win32_call(const SuiteContext *context)
 
     qemu_test_check("component_refused",
                     !process_running(process) && process_outcome(process) == ProcessFailed);
+
+    end_components(context, before);
+}
+
+/*
+ * A component reads the module booted beside it (ADR-178), and the bytes it
+ * asks for into memory it does not have end it.
+ */
+static void run_module_read(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    Win32Process *process = start_named(context, MODREAD_COMPONENT);
+
+    if (process == NULL) {
+        return;
+    }
+
+    scheduler_run();
+
+    qemu_test_check("component_refused",
+                    !process_running(process) && process_outcome(process) == ProcessFailed);
+    qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 
     end_components(context, before);
 }
@@ -335,6 +359,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_queue(context);
     } else if (strcmp(name, COMPONENT_STUCK_SUITE) == 0) {
         run_stuck(context);
+    } else if (strcmp(name, COMPONENT_MODULE_READ_SUITE) == 0) {
+        run_module_read(context);
     } else if (strcmp(name, COMPONENT_PROTECT_SUITE) == 0) {
         run_protect(context);
     } else {

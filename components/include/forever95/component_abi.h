@@ -44,6 +44,21 @@
 /* Write a debug line. In: ECX the text, EDX its length; a longer one is cut. */
 #define COMPONENT_CALL_DEBUG 0xE003U
 
+/*
+ * Read a boot module (ADR-178). In: ECX its name, EDX the name's length,
+ * EBX an offset into it, ESI where to put its bytes, EDI how many. Out: EAX
+ * how many were copied, fewer only at the module's end; with EDI 0, the
+ * module's size instead; COMPONENT_NO_MODULE when the boot has none of that
+ * name. The name is found as any module's is, by its file name, ignoring
+ * case.
+ */
+#define COMPONENT_CALL_MODULE_READ 0xE004U
+
+#define COMPONENT_NO_MODULE 0xFFFFFFFFU
+
+/* A module's name, as a component may ask for one, with room for a terminator. */
+#define COMPONENT_MODULE_NAME_SIZE 64U
+
 #define COMPONENT_EVENT_NOTIFIED 1U
 #define COMPONENT_EVENT_PROTECTED 2U
 

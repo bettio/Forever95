@@ -15,6 +15,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "boot_objects.h"
 #include "component_abi.h"
 #include "component_elf.h"
 #include "phys.h"
@@ -104,6 +105,8 @@ typedef struct Component
     /* The regions it maps, each counting it until it goes. */
     ComponentRegion *mapped[COMPONENT_MAPS_MAX];
     uint32_t mapped_len;
+    /* The catalog it was started from, which the modules it reads come from. */
+    const BootObjectCatalog *catalog;
 } Component;
 
 typedef enum
@@ -185,6 +188,7 @@ void component_connect(Component *first, uint32_t first_id, Component *second, u
  * current one, and the space loaded before is loaded again. It is marked as
  * started by a program, so the run's end collects it once it has ended.
  *
+ * @param catalog The boot's objects: the modules it may read (0xE004)
  * @param component Its entry, reserved, which keeps it on failure
  * @param image Its ELF file, a boot object
  * @param stack_size Its stack, rounded up to a whole reservation
@@ -194,8 +198,8 @@ void component_connect(Component *first, uint32_t first_id, Component *second, u
  * @param[out] process_out Receives its process
  * @param[out] image_error_out Receives why its image was refused
  */
-component_start_error_t component_start(PhysAllocator *allocator, Component *component,
-                                        PhysRange image, uint32_t stack_size,
+component_start_error_t component_start(PhysAllocator *allocator, const BootObjectCatalog *catalog,
+                                        Component *component, PhysRange image, uint32_t stack_size,
                                         const ComponentSetup *setup, Win32Process **process_out,
                                         component_elf_error_t *image_error_out);
 

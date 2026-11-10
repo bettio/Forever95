@@ -61,8 +61,9 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
     ComponentSetup setup = {list, index, entry->first_patch, entry->patches, regions};
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
-    component_start_error_t started = component_start(
-        allocator, reserved, image->bytes, entry->stack_size, &setup, &process, &image_error);
+    component_start_error_t started =
+        component_start(allocator, catalog, reserved, image->bytes, entry->stack_size, &setup,
+                        &process, &image_error);
 
     if (started != ComponentStartOk) {
         say_failed(entry->name, start_error_text(started),
