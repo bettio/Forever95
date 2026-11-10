@@ -61,6 +61,7 @@ typedef uint16_t WCHAR;
 #define ERROR_NOT_SUPPORTED 50
 #define ERROR_INVALID_PARAMETER 87
 #define ERROR_CALL_NOT_IMPLEMENTED 120
+#define ERROR_NO_MORE_SEARCH_HANDLES 113
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_INVALID_NAME 123
 #define ERROR_MOD_NOT_FOUND 126
@@ -461,6 +462,23 @@ typedef struct
 } FILETIME;
 
 _Static_assert(sizeof(FILETIME) == 8, "the Win32 structure is two DWORDs");
+
+/* What FindFirstFileA and FindNextFileA fill in. */
+typedef struct
+{
+    DWORD dwFileAttributes;
+    FILETIME ftCreationTime;
+    FILETIME ftLastAccessTime;
+    FILETIME ftLastWriteTime;
+    DWORD nFileSizeHigh;
+    DWORD nFileSizeLow;
+    DWORD dwReserved0;
+    DWORD dwReserved1;
+    char cFileName[260];
+    char cAlternateFileName[14];
+} WIN32_FIND_DATAA;
+
+_Static_assert(sizeof(WIN32_FIND_DATAA) == 320, "the Win32 structure is 320 bytes");
 
 typedef struct
 {

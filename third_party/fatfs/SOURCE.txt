@@ -26,5 +26,6 @@ tools/third_party.py makes in the build directory, refusing any file whose
 hash differs from the one above. It builds them with a configuration of its
 own, components/fat/ffconf.h, which comes first on the include path, so the
 ffconf.h kept here stays as upstream wrote it. Where Windows 95's measured
-behaviour differs from FatFs's, the change will be a patch file of its own
-here, applied to those copies, never to these files.
+behaviour differs from FatFs's, the change is a patch file of its own in
+patches/, named for what it changes and opening with the trace that asks for
+it, applied to those copies in its number's order, never to these files.

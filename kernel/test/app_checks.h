@@ -1291,4 +1291,10 @@
 #define APP_FS_DIRS_CHILDREN 0x0040
 #define APP_FS_DIRS_STACK_BALANCE 0x0080
 
+/* fs.find, one bit per check the find program makes (ADR-179). */
+#define APP_FS_FIND_MADE 0x0001
+#define APP_FS_FIND_LISTING 0x0002
+#define APP_FS_FIND_PATTERNS 0x0004
+#define APP_FS_FIND_STACK_BALANCE 0x0008
+
 #endif /* _APP_CHECKS_H_ */

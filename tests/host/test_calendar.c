@@ -117,6 +117,23 @@ static void test_dos(void)
     bad = moment;
     bad.second = 60;
     host_expect("second 60 refused", !calendar_to_dos(&bad, &stamp));
+
+    CalendarTime back;
+    CalendarDosStamp odd = {(46U << 9) | (11U << 5) | 10U, (21U << 11) | (13U << 5) | 23U, 125};
+    CalendarDosStamp no_month = {(46U << 9) | 10U, 0, 0};
+    CalendarDosStamp past = {0x0021, 0, 200};
+
+    host_expect("a stamp back", calendar_from_dos(&odd, &back));
+    host_expect_u32("its year", back.year, 2026);
+    host_expect_u32("its month", back.month, 11);
+    host_expect_u32("its day", back.day, 10);
+    host_expect_u32("a Tuesday", back.day_of_week, 2);
+    host_expect_u32("its hour", back.hour, 21);
+    host_expect_u32("its minute", back.minute, 13);
+    host_expect_u32("its odd second", back.second, 47);
+    host_expect_u32("its milliseconds", back.milliseconds, 250);
+    host_expect("month 0 refused", !calendar_from_dos(&no_month, &back));
+    host_expect("200 hundredths refused", !calendar_from_dos(&past, &back));
 }
 
 void test_calendar(void)

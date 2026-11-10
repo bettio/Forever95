@@ -187,6 +187,7 @@
 #define FS_MOUNT_SUITE "fs.mount"
 #define FS_FILES_SUITE "fs.files"
 #define FS_DIRS_SUITE "fs.dirs"
+#define FS_FIND_SUITE "fs.find"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3660,6 +3661,19 @@ static void run_fs_dirs_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, dirs_checks, sizeof(dirs_checks) / sizeof(dirs_checks[0]), 2, false);
+}
+
+/* Searches on C: (ADR-179), over the same list and disk as fs.mount. */
+static void run_fs_find_suite(const SuiteContext *context)
+{
+    static const AppCheck find_checks[] = {
+        {"fs_find_made", APP_FS_FIND_MADE},
+        {"fs_find_listing", APP_FS_FIND_LISTING},
+        {"fs_find_patterns", APP_FS_FIND_PATTERNS},
+        {"fs_find_stack_balance", APP_FS_FIND_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, find_checks, sizeof(find_checks) / sizeof(find_checks[0]), 2, false);
 }
 
 static void run_w95stubs_checks(const SuiteContext *context)
@@ -8770,6 +8784,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_files_suite(context);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {
         run_fs_dirs_suite(context);
+    } else if (strcmp(name, FS_FIND_SUITE) == 0) {
+        run_fs_find_suite(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

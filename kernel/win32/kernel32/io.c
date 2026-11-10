@@ -78,6 +78,12 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
     bool mapping = entry != NULL && entry->type == Win32HandleMapping;
     bool file = entry != NULL && entry->type == Win32HandleFile;
 
+    /* A search is FindClose's to end (PROVISIONAL: Windows 95 unmeasured). */
+    if (entry != NULL && entry->type == Win32HandleFind) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+
+        return FALSE;
+    }
     if (!handle_table_close(process_handles(), hObject)) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
 
@@ -558,26 +564,6 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
     }
 
     return INVALID_HANDLE_VALUE;
-}
-
-DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
-{
-    (void) lpFindFileData;
-
-    thread_set_last_error(path_readable(lpFileName) ? ERROR_FILE_NOT_FOUND
-                                                    : ERROR_INVALID_PARAMETER);
-
-    return INVALID_HANDLE_VALUE;
-}
-
-/* No search was ever started, so there is none to end. */
-BOOL WINAPI k32_FindClose(DWORD hFindFile)
-{
-    (void) hFindFile;
-
-    thread_set_last_error(ERROR_INVALID_HANDLE);
-
-    return FALSE;
 }
 
 DWORD WINAPI k32__lopen(const char *lpPathName, LONG iReadWrite)

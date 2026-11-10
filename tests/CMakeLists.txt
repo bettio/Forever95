@@ -241,6 +241,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_start_list.c"
         "${CMAKE_SOURCE_DIR}/components/ramdisk/disk_image.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_disk_image.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/match.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_fat_match.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
@@ -291,7 +293,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -302,6 +304,7 @@ if(FOREVER95_HOST_CC)
     file(GLOB_RECURSE host_test_headers CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
+        "${CMAKE_SOURCE_DIR}/components/fat/match.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
     # Which strikes the font table holds: the committed ones, or Windows 95's
@@ -346,6 +349,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/display"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gui"
                 -I "${CMAKE_SOURCE_DIR}/kernel/input"
+                -I "${CMAKE_SOURCE_DIR}/components/fat"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}"
@@ -10838,6 +10842,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_dirs_attributes PASS"
             "CHECK: fs_dirs_children PASS"
             "CHECK: fs_dirs_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # Searches on C: (ADR-179): Q56DIR's names made again, in its order and
+    # with its sizes, then listed as Q56DIR's trace listed them on Windows 95,
+    # each with its alias, attributes and size, "." and ".." first; its other
+    # patterns find as many as they found, and refuse what they refused.
+    forever95_build_pe_fixture(
+        NAME app_fs_find
+        SOURCE app_fs_find.c
+        DEF kernel32_fs_find.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_FIND_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.find
+        APP "${FOREVER95_APP_FS_FIND_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_find_made PASS"
+            "CHECK: fs_find_listing PASS"
+            "CHECK: fs_find_patterns PASS"
+            "CHECK: fs_find_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

@@ -94,6 +94,14 @@ typedef struct
  */
 bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out);
 
+/**
+ * @brief The moment a FAT stamp holds, with its weekday
+ *
+ * @return false for a stamp that names no moment: a month, day, hour, minute
+ *         or second that does not exist, or hundredths past 199
+ */
+bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out);
+
 #ifdef __cplusplus
 }
 #endif

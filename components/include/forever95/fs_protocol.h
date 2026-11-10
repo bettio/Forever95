@@ -62,6 +62,12 @@
  * FS_OP_MOVE: name, and the name it gets in name2.
  * FS_OP_SET_ATTRIBUTES: name; arguments[0] the attributes, as
  *   SetFileAttributesA was given them.
+ * FS_OP_FIND_FIRST: name, a directory's path and, after its last '\', a
+ *   pattern. Out: results[0] the search, the server's name for it until it
+ *   is closed; the first entry that matches in data, as FsFindEntry.
+ * FS_OP_FIND_NEXT: arguments[0] a search. Out: the next entry in data;
+ *   ERROR_NO_MORE_FILES past the last.
+ * FS_OP_FIND_CLOSE: arguments[0] a search. Told without waiting, as a close.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -77,6 +83,9 @@
 #define FS_OP_DELETE 12U
 #define FS_OP_MOVE 13U
 #define FS_OP_SET_ATTRIBUTES 14U
+#define FS_OP_FIND_FIRST 15U
+#define FS_OP_FIND_NEXT 16U
+#define FS_OP_FIND_CLOSE 17U
 
 /* An open's access and sharing, Win32's GENERIC_* and FILE_SHARE_* made bits. */
 #define FS_ACCESS_READ 1U
@@ -114,5 +123,30 @@ typedef struct
     uint32_t reserved;
     FsSlot slot[FS_SLOTS];
 } FsRegion;
+
+/*
+ * An entry a search found: its attributes, its times as FAT keeps them (the
+ * creation time to the hundredth, the access time a date alone), its size,
+ * and its names in ANSI: the long name, and the alias, empty when the long
+ * name is the entry's only one.
+ */
+#define FS_ALIAS_SIZE 14U
+
+typedef struct
+{
+    uint32_t attributes;
+    uint16_t created_date;
+    uint16_t created_time;
+    uint32_t created_hundredths;
+    uint16_t accessed_date;
+    uint16_t written_date;
+    uint16_t written_time;
+    uint16_t reserved;
+    uint32_t size;
+    char name[FS_NAME_SIZE];
+    char alias[FS_ALIAS_SIZE];
+} FsFindEntry;
+
+_Static_assert(sizeof(FsFindEntry) <= FS_DATA_SIZE, "an entry fits a slot's data");
 
 #endif /* _FOREVER95_FS_PROTOCOL_H_ */

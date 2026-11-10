@@ -33,6 +33,17 @@ FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, boo
     return NULL;
 }
 
+FileObject *file_object_create_search(uint32_t drive, uint32_t search)
+{
+    FileObject *file = file_object_create(drive, search, false, false);
+
+    if (file != NULL) {
+        file->search = true;
+    }
+
+    return file;
+}
+
 void file_object_hold(FileObject *file)
 {
     file->references++;
@@ -48,7 +59,7 @@ void file_object_release(FileObject *file)
     if (--file->references != 0) {
         return;
     }
-    volume_tell(file->drive, FS_OP_CLOSE, file->open);
+    volume_tell(file->drive, file->search ? FS_OP_FIND_CLOSE : FS_OP_CLOSE, file->open);
     file->in_use = false;
 }
 

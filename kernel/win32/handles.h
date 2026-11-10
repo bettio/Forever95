@@ -56,7 +56,9 @@ typedef enum
     Win32HandleConsoleInput,
     Win32HandleConsoleOutput,
     /* An open file (file_object.h): each holds one of its references. */
-    Win32HandleFile
+    Win32HandleFile,
+    /* A search FindFirstFileA started (file_object.h), which no other handle names. */
+    Win32HandleFind
 } win32_handle_type_t;
 
 typedef struct

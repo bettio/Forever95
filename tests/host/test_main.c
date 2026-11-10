@@ -72,6 +72,7 @@ static const Suite suites[] = {
     {"component_elf", test_component_elf},
     {"start_list", test_start_list},
     {"disk_image", test_disk_image},
+    {"fat_match", test_fat_match},
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},

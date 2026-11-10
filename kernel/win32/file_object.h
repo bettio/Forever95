@@ -35,6 +35,8 @@ typedef struct
     uint32_t position;
     bool readable;
     bool writable;
+    /* A search FindFirstFileA started: open is the server's search, closed as one. */
+    bool search;
 } FileObject;
 
 /**
@@ -43,6 +45,13 @@ typedef struct
  * @return NULL when FILE_OBJECTS_MAX are open
  */
 FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, bool writable);
+
+/**
+ * @brief A search the server started, with one reference: its handle's
+ *
+ * @return NULL when FILE_OBJECTS_MAX are open
+ */
+FileObject *file_object_create_search(uint32_t drive, uint32_t search);
 
 /**
  * @brief One more handle names the file

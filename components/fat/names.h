@@ -29,4 +29,12 @@
  */
 bool names_to_utf8(const char *ansi, char *out, uint32_t size);
 
+/**
+ * @brief A UTF-8 name as ANSI, a character 1252 has no byte for as '?'
+ *        (PROVISIONAL: what Windows 95 showed for one is unmeasured)
+ *
+ * @param size The room at out, its terminator included; a name too long is cut
+ */
+void names_from_utf8(const char *utf8, char *out, uint32_t size);
+
 #endif /* _NAMES_H_ */

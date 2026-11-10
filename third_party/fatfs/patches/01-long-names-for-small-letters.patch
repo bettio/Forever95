@@ -1,0 +1,21 @@
+Windows 95 keeps no NT case flags in an entry: a name with any small letter
+gets a long name entry, and its alias is in capitals (Q56DIR find star:
+"short.txt" lists with the alias SHORT.TXT; Q69NAME: short.txt, ab.txt,
+abc). FatFs keeps a name of small letters alone as an alias with NT's flags,
+which Windows 95 would read as capitals.
+
+--- a/ff.c
++++ b/ff.c
+@@ -3010,11 +3010,7 @@
+ 	if (dp->fn[0] == DDEM) dp->fn[0] = RDDEM;	/* If the first character collides with DDEM, replace it with RDDEM */
+ 
+ 	if (ni == 8) b <<= 2;				/* Shift capital flags if no extension */
+-	if ((b & 0x0C) == 0x0C || (b & 0x03) == 0x03) cf |= NS_LFN;	/* LFN entry needs to be created if composite capitals */
+-	if (!(cf & NS_LFN)) {				/* When LFN is in 8.3 format without extended character, NT flags are created */
+-		if (b & 0x01) cf |= NS_EXT;		/* NT flag (Extension has small capital letters only) */
+-		if (b & 0x04) cf |= NS_BODY;	/* NT flag (Body has small capital letters only) */
+-	}
++	if (b & 0x05) cf |= NS_LFN;		/* Any small letter needs an LFN entry: Windows 95 reads no NT flags */
+ 
+ 	dp->fn[NSFLAG] = cf;	/* SFN is created into dp->fn[] */
+ 

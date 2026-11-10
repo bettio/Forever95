@@ -155,3 +155,29 @@ bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out)
 
     return true;
 }
+
+bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out)
+{
+    uint32_t year = CALENDAR_DOS_FIRST_YEAR + (stamp->date >> 9);
+    uint32_t month = (stamp->date >> 5) & 0x0FU;
+    uint32_t day = stamp->date & 0x1FU;
+    uint32_t hour = stamp->time >> 11;
+    uint32_t minute = (stamp->time >> 5) & 0x3FU;
+    uint32_t second = (stamp->time & 0x1FU) * 2U;
+
+    if (!calendar_valid(year, month, day) || hour > 23 || minute > 59 || second > 58 ||
+        stamp->hundredths > 199) {
+        return false;
+    }
+
+    time_out->year = year;
+    time_out->month = month;
+    time_out->day = day;
+    time_out->day_of_week = calendar_weekday(year, month, day);
+    time_out->hour = hour;
+    time_out->minute = minute;
+    time_out->second = second + stamp->hundredths / 100U;
+    time_out->milliseconds = (stamp->hundredths % 100U) * 10U;
+
+    return true;
+}

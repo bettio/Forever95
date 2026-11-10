@@ -1,0 +1,37 @@
+Windows 95 numbers aliases in decimal, ~1 to ~9 and then ~10 on with the
+body one letter shorter, taking the lowest number free however many names
+collide (Q69NAME al: COMMON~9.TXT, COMMO~10.TXT; COMMON~2.TXT again once
+freed). FatFs switches to a hash of the long name past ~5, in hexadecimal.
+
+--- a/ff.c
++++ b/ff.c
+@@ -2023,26 +2023,12 @@
+ 
+ 	memcpy(dst, src, 11);	/* Prepare the SFN to be modified */
+ 
+-	if (seq > 5) {	/* In case of many collisions, generate a hash number instead of sequential number */
+-		WCHAR wc;
+-		DWORD crc_sreg = seq;
++	(void)lfn;	/* No hash of the LFN however many collide: Windows 95 numbers on */
+ 
+-		while (*lfn) {	/* Create a CRC value as a hash of LFN */
+-			wc = *lfn++;
+-			for (i = 0; i < 16; i++) {
+-				crc_sreg = (crc_sreg << 1) + (wc & 1);
+-				wc >>= 1;
+-				if (crc_sreg & 0x10000) crc_sreg ^= 0x11021;
+-			}
+-		}
+-		seq = (WORD)crc_sreg;
+-	}
+-
+-	/* Make suffix (~ + 4-digit hexadecimal) */
++	/* Make suffix (~ + decimal number, as Windows 95 makes it) */
+ 	i = 7;
+ 	do {
+-		c = (BYTE)((seq % 16) + '0'); seq /= 16;
+-		if (c > '9') c += 7;
++		c = (BYTE)((seq % 10) + '0'); seq /= 10;
+ 		ns[i--] = c;
+ 	} while (i && seq);
+ 	ns[i] = '~';

@@ -1,0 +1,15 @@
+Windows 95 makes an alias from a name without its leading dots: ".start"
+has the alias START~1 and ".txt" TXT~1 (Q56DIR find star, Q69NAME). FatFs
+takes a leading dot for the extension's, which makes ~1.STA and ~1.TXT.
+
+--- a/ff.c
++++ b/ff.c
+@@ -2930,7 +2930,7 @@
+ 	if (di == 0) return FR_INVALID_NAME;	/* Reject null name */
+ 
+ 	/* Create SFN in directory form */
+-	for (si = 0; lfn[si] == ' '; si++) ;	/* Remove leading spaces */
++	for (si = 0; lfn[si] == ' ' || lfn[si] == '.'; si++) ;	/* Remove leading spaces and dots, as Windows 95 does */
+ 	if (si > 0 || lfn[si] == '.') cf |= NS_LOSS | NS_LFN;	/* Is there any leading space or dot? */
+ 	while (di > 0 && lfn[di - 1] != '.') di--;	/* Find last dot (di<=si: no extension) */
+ 

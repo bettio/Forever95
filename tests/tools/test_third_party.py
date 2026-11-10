@@ -79,6 +79,27 @@ def main():
 
         refused(tool, ["verify", record, "c.txt"], "does not pin c.txt", "an unpinned name")
 
+        # A patch applies to the copy alone, CR LF and all; one that does not
+        # apply leaves the copy as it was, and nothing aside.
+        patch = os.path.join(work, "01-alpha.patch")
+        write(patch, b"Why: a test.\n\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,2 @@\n-alpha\r\n"
+                     b"+ALPHA\r\n line ends kept\r\n")
+        expect(tool.main(["copy", record, out, "a.txt", "b.txt", "--patch", patch]) == 0,
+               "a patched copy")
+        with open(os.path.join(out, "a.txt"), "rb") as handle:
+            expect(handle.read() == b"ALPHA\r\nline ends kept\r\n", "the copy is patched")
+        with open(os.path.join(work, "a.txt"), "rb") as handle:
+            expect(handle.read() == alpha, "the tree's file is not")
+        expect(sorted(os.listdir(out)) == ["a.txt", "b.txt"], "a patched copy leaves nothing else")
+        stale = os.path.join(work, "02-stale.patch")
+        write(stale, b"--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-gamma\n+delta\n")
+        refused(tool, ["copy", record, out, "a.txt", "b.txt", "--patch", stale], "does not apply",
+                "a patch that does not apply")
+        with open(os.path.join(out, "a.txt"), "rb") as handle:
+            expect(handle.read() == b"ALPHA\r\nline ends kept\r\n",
+                   "a refused patch leaves the copy as it was")
+        expect(sorted(os.listdir(out)) == ["a.txt", "b.txt"], "and nothing aside")
+
         write(os.path.join(work, "b.txt"), b"betA\n")
         refused(tool, ["verify", record], "has SHA-256", "a file changed by one byte")
         fresh = os.path.join(work, "fresh")
@@ -106,6 +127,13 @@ def main():
 
     expect(tool.main(["verify", os.path.join(fatfs, "SOURCE.txt")]) == 0,
            "FatFs's files are the ones its record pins")
+    with tempfile.TemporaryDirectory() as work:
+        patches = sorted(os.path.join(fatfs, "patches", name)
+                         for name in os.listdir(os.path.join(fatfs, "patches")))
+        arguments = ["copy", os.path.join(fatfs, "SOURCE.txt"), work, "ff.c"]
+        for patch in patches:
+            arguments += ["--patch", patch]
+        expect(tool.main(arguments) == 0, "FatFs's patches apply, in order")
     if failures:
         print("third_party: FAIL (%d)" % len(failures))
         return 1

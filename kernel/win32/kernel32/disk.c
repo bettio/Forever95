@@ -16,6 +16,7 @@
 
 #include "kernel32.h"
 
+#include "calendar.h"
 #include "file.h"
 #include "file_path.h"
 #include "handle_table.h"
@@ -737,13 +738,162 @@ BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
     return FALSE;
 }
 
-/* No search is ever started (ADR-110), so there is none to go on with. */
+/* A FAT stamp as Win32 counts time; one that names no moment is 0 (PROVISIONAL). */
+static FILETIME filetime_of(uint16_t date, uint16_t time, uint32_t hundredths)
+{
+    CalendarDosStamp stamp = {date, time, hundredths};
+    CalendarTime moment;
+    uint64_t ticks = 0;
+    FILETIME filetime = {0, 0};
+
+    /* The zone has no bias, so local time is the system's (time.c, PROVISIONAL). */
+    if (calendar_from_dos(&stamp, &moment) && calendar_to_filetime(&moment, &ticks)) {
+        filetime.dwLowDateTime = (DWORD) ticks;
+        filetime.dwHighDateTime = (DWORD) (ticks >> 32);
+    }
+
+    return filetime;
+}
+
+/* The entry a search found, as WIN32_FIND_DATAA holds it; false for a block not the program's. */
+static bool put_find_data(const FsSlot *slot, void *lpFindFileData)
+{
+    const FsFindEntry *entry = (const FsFindEntry *) slot->data;
+    WIN32_FIND_DATAA data;
+
+    memset(&data, 0, sizeof(data));
+    data.dwFileAttributes = entry->attributes;
+    data.ftCreationTime =
+        filetime_of(entry->created_date, entry->created_time, entry->created_hundredths);
+    data.ftLastAccessTime = filetime_of(entry->accessed_date, 0, 0);
+    data.ftLastWriteTime = filetime_of(entry->written_date, entry->written_time, 0);
+    data.nFileSizeLow = entry->size;
+    for (uint32_t i = 0; i + 1 < sizeof(data.cFileName) && entry->name[i] != '\0'; i++) {
+        data.cFileName[i] = entry->name[i];
+    }
+    for (uint32_t i = 0; i + 1 < sizeof(data.cAlternateFileName) && entry->alias[i] != '\0'; i++) {
+        data.cAlternateFileName[i] = entry->alias[i];
+    }
+
+    return process_copy_out(lpFindFileData, &data, sizeof(data));
+}
+
+/* What a served drive's search answered is an entry. */
+static bool found_entry(const FsSlot *slot)
+{
+    return slot->data_length == sizeof(FsFindEntry);
+}
+
+/*
+ * A served drive's server searches (Q56DIR find, Q69NAME wild); an answer
+ * leaves the last error as it was. Elsewhere nothing is ever found: a name is
+ * not found, and one the program cannot be read from is a bad parameter.
+ */
+DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
+{
+    char full[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
+    char first;
+    volume_result_t result;
+
+    switch (served_name(lpFileName, full, &error)) {
+    case NameRefused:
+        answered(error);
+        return INVALID_HANDLE_VALUE;
+    case NameServed:
+        break;
+    case NameUnserved:
+    default:
+        thread_set_last_error(lpFileName != NULL && process_copy_in(&first, lpFileName, 1)
+                                  ? ERROR_FILE_NOT_FOUND
+                                  : ERROR_INVALID_PARAMETER);
+        return INVALID_HANDLE_VALUE;
+    }
+
+    FsSlot *slot = volume_begin((uint8_t) full[0], &result);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return INVALID_HANDLE_VALUE;
+    }
+    slot->op = FS_OP_FIND_FIRST;
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+    error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+    if (error == ERROR_SUCCESS && !found_entry(slot)) {
+        error = ERROR_GEN_FAILURE;
+    }
+
+    uint32_t search = slot->results[0];
+    FileObject *find = error == ERROR_SUCCESS ? file_object_create_search(full[0], search) : NULL;
+    uint32_t handle = WIN32_HANDLE_NONE;
+
+    if (error == ERROR_SUCCESS && find == NULL) {
+        volume_tell(full[0], FS_OP_FIND_CLOSE, search);
+        error = ERROR_NO_MORE_SEARCH_HANDLES;
+    }
+    if (find != NULL) {
+        handle = handle_table_add(process_handles(), Win32HandleFind, find);
+        if (handle == WIN32_HANDLE_NONE) {
+            file_object_release(find);
+            error = ERROR_NO_MORE_SEARCH_HANDLES;
+        } else if (!put_find_data(slot, lpFindFileData)) {
+            handle_table_close(process_handles(), handle);
+            handle = WIN32_HANDLE_NONE;
+            error = ERROR_NOACCESS;
+        }
+    }
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return INVALID_HANDLE_VALUE;
+    }
+
+    return handle;
+}
+
+/* A handle that names no search is invalid (Q56DIR close2), and past the last entry 18. */
 BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
 {
-    (void) hFindFile;
-    (void) lpFindFileData;
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFindFile);
+    volume_result_t result;
 
-    thread_set_last_error(ERROR_INVALID_HANDLE);
+    if (entry == NULL || entry->type != Win32HandleFind) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
 
-    return FALSE;
+    const FileObject *find = entry->object;
+    FsSlot *slot = volume_begin(find->drive, &result);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return FALSE;
+    }
+    slot->op = FS_OP_FIND_NEXT;
+    slot->arguments[0] = find->open;
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    if (error == ERROR_SUCCESS && !found_entry(slot)) {
+        error = ERROR_GEN_FAILURE;
+    }
+    if (error == ERROR_SUCCESS && !put_find_data(slot, lpFindFileData)) {
+        error = ERROR_NOACCESS;
+    }
+    volume_end(slot);
+
+    return answered(error);
+}
+
+BOOL WINAPI k32_FindClose(DWORD hFindFile)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFindFile);
+
+    if (entry == NULL || entry->type != Win32HandleFind) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    handle_table_close(process_handles(), hFindFile);
+
+    return TRUE;
 }

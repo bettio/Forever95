@@ -28,6 +28,7 @@
 #include "forever95/fs_server.h"
 #include "microkit.h"
 #include "names.h"
+#include "search.h"
 #include "win32_errors.h"
 
 /* What a file with no attribute set reads as. */
@@ -285,6 +286,15 @@ static void answer(FsSlot *slot)
         if (take_entry(slot)) {
             entries_set_attributes(slot, path);
         }
+        break;
+    case FS_OP_FIND_FIRST:
+        search_first(slot);
+        break;
+    case FS_OP_FIND_NEXT:
+        search_next(slot);
+        break;
+    case FS_OP_FIND_CLOSE:
+        search_close(slot);
         break;
     default:
         slot->error = ERROR_INVALID_FUNCTION;

@@ -72,9 +72,10 @@ forever95_build_disk(
 set(FOREVER95_DISK_BLOCKS "${blocks_disk}" PARENT_SCOPE)
 
 # The FAT server (ADR-178, ADR-181), with FatFs inside: FatFs's files are
-# checked against their pins and copied into the build, and the copies are
-# what is compiled, so the tree's are never edited to build. Upstream's
-# ffconf.h stays behind: the server's own is beside its sources.
+# checked against their pins and copied into the build, with our patches
+# applied to the copies in their numbered order, and the copies are what is
+# compiled, so the tree's are never edited to build. Upstream's ffconf.h
+# stays behind: the server's own is beside its sources.
 set(fatfs_dir "${CMAKE_CURRENT_BINARY_DIR}/fatfs")
 set(fatfs_files ff.c ff.h diskio.h ffunicode.c)
 set(fatfs_outputs "")
@@ -83,18 +84,25 @@ foreach(file IN LISTS fatfs_files)
     list(APPEND fatfs_outputs "${fatfs_dir}/${file}")
     list(APPEND fatfs_inputs "${CMAKE_SOURCE_DIR}/third_party/fatfs/${file}")
 endforeach()
+file(GLOB fatfs_patches CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/third_party/fatfs/patches/*.patch")
+list(SORT fatfs_patches)
+set(fatfs_patch_arguments "")
+foreach(patch IN LISTS fatfs_patches)
+    list(APPEND fatfs_patch_arguments --patch "${patch}")
+endforeach()
 add_custom_command(
     OUTPUT ${fatfs_outputs}
     COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/third_party.py" copy
             "${CMAKE_SOURCE_DIR}/third_party/fatfs/SOURCE.txt" "${fatfs_dir}" ${fatfs_files}
-    DEPENDS ${fatfs_inputs} "${CMAKE_SOURCE_DIR}/third_party/fatfs/SOURCE.txt"
+            ${fatfs_patch_arguments}
+    DEPENDS ${fatfs_inputs} ${fatfs_patches} "${CMAKE_SOURCE_DIR}/third_party/fatfs/SOURCE.txt"
             "${CMAKE_SOURCE_DIR}/tools/third_party.py"
-    COMMENT "Copying FatFs, checked against its pins"
+    COMMENT "Copying FatFs, checked against its pins, with our patches"
     VERBATIM)
 forever95_build_component(
     NAME fat.elf
     DIRECTORY fat
-    SOURCES fat.c files.c entries.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
     INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
     OUT_VARIABLE fat)
