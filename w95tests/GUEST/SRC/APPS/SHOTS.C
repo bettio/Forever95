@@ -71,6 +71,7 @@ typedef enum ShotsAct
     ShotsPress,
     ShotsMove,
     ShotsRelease,
+    ShotsPark,
     ShotsClose,
     ShotsWaitExit,
     ShotsEnd
@@ -120,7 +121,8 @@ static const ShotsEntry shots_calc[] = {
     {ShotsShot, "C09", "about", 0, 0},
     {ShotsKey, NULL, NULL, VK_RETURN, 1},
     {ShotsWait, NULL, NULL, 0, 0},
-    {ShotsRightClick, "C", NULL, 0, 0},
+    {ShotsRightClick, NULL, NULL, 459, 101},
+    {ShotsWait, NULL, NULL, 0, 0},
     {ShotsShot, "C10", "whats_this", 0, 0},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
     {ShotsOwnFront, NULL, NULL, 0, 0},
@@ -367,6 +369,7 @@ static const ShotsEntry shots_winmine[] = {
     {ShotsShot, "M05", "best_times", 0, 0},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
     {ShotsPress, NULL, NULL, 84, 127},
+    {ShotsPark, NULL, NULL, 0, 0},
     {ShotsShot, "M06", "pressed", 0, 0},
     {ShotsRelease, NULL, NULL, 0, 0},
     {ShotsWait, NULL, NULL, 0, 0},
@@ -544,6 +547,14 @@ static void shots_type(const char *text)
     }
 }
 
+static int shots_client_point(const ShotsEntry *entry, POINT *point);
+
+/*
+ * A right click on the child of the subject that has the entry's text or
+ * class, or, when the entry names neither, at its point of the subject's
+ * client area. On Windows 95 no Calculator key answered GetWindowTextA with
+ * its label (runs 3 and 4 said "inmiss" for C), so its keys go by place.
+ */
 static void shots_right_click(const ShotsEntry *entry)
 {
     RECT rect;
@@ -551,30 +562,36 @@ static void shots_right_click(const ShotsEntry *entry)
     DWORD pid = 0;
     HWND under;
 
-    shots_found = NULL;
-    shots_find_text = entry->text;
-    shots_find_class = entry->extra;
-    if (shots_subject != NULL) {
-        EnumChildWindows(shots_subject, shots_find_child, 0);
-    }
-    if (shots_found == NULL) {
-        probe_start("inmiss");
-        probe_str("what", entry->text != NULL ? entry->text : entry->extra);
-        probe_end();
-        return;
-    }
-    GetWindowRect(shots_found, &rect);
-    point.x = (rect.left + rect.right) / 2;
-    point.y = (rect.top + rect.bottom) / 2;
-    under = WindowFromPoint(point);
-    if (under != NULL) {
-        GetWindowThreadProcessId(under, &pid);
-    }
-    if (pid != shots_pid) {
-        probe_start("inmiss");
-        probe_point("pt", point.x, point.y);
-        probe_end();
-        return;
+    if (entry->text == NULL && entry->extra == NULL) {
+        if (!shots_client_point(entry, &point)) {
+            return;
+        }
+    } else {
+        shots_found = NULL;
+        shots_find_text = entry->text;
+        shots_find_class = entry->extra;
+        if (shots_subject != NULL) {
+            EnumChildWindows(shots_subject, shots_find_child, 0);
+        }
+        if (shots_found == NULL) {
+            probe_start("inmiss");
+            probe_str("what", entry->text != NULL ? entry->text : entry->extra);
+            probe_end();
+            return;
+        }
+        GetWindowRect(shots_found, &rect);
+        point.x = (rect.left + rect.right) / 2;
+        point.y = (rect.top + rect.bottom) / 2;
+        under = WindowFromPoint(point);
+        if (under != NULL) {
+            GetWindowThreadProcessId(under, &pid);
+        }
+        if (pid != shots_pid) {
+            probe_start("inmiss");
+            probe_point("pt", point.x, point.y);
+            probe_end();
+            return;
+        }
     }
     SetCursorPos(point.x, point.y);
     mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
@@ -870,6 +887,9 @@ static int shots_run(const ShotsEntry *entry)
         case ShotsMove:
         case ShotsRelease:
             shots_mouse(entry);
+            return 1;
+        case ShotsPark:
+            shots_park();
             return 1;
         case ShotsClose:
             shots_close();
