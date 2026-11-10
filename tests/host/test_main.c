@@ -71,6 +71,7 @@ static const Suite suites[] = {
     {"kernel_log", test_kernel_log},
     {"component_elf", test_component_elf},
     {"start_list", test_start_list},
+    {"disk_image", test_disk_image},
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},

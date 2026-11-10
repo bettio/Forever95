@@ -141,6 +141,8 @@ void test_kernel_log(void);
 void test_component_elf(void);
 void test_start_list(void);
 
+void test_disk_image(void);
+
 void test_reloc(void);
 
 void test_gfx_surface(void);

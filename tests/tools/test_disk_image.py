@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+"""tools/disk_image.py, held on manifests of my own (ADR-180).
+
+A manifest makes a disk of the guest's shape whose pages are the ones
+holding anything, whose entries mtools reads back, and whose bytes are the
+same each time; each malformed manifest is refused for its own reason.
+
+  test_disk_image.py TOOLS_DIR
+"""
+import contextlib
+import importlib.util
+import io
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+
+def load(directory, name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(directory, name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+failures = []
+
+
+def expect(condition, what):
+    if not condition:
+        failures.append(what)
+        print("FAIL: %s" % what)
+
+
+def refused(tool, manifest, out, reason, what):
+    stream = io.StringIO()
+    with contextlib.redirect_stderr(stream):
+        status = tool.main([manifest, out])
+    expect(status == 1 and reason in stream.getvalue(),
+           "%s: status %d, said %r" % (what, status, stream.getvalue().strip()))
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+
+
+def mtools(arguments):
+    environment = dict(os.environ, MTOOLS_SKIP_CHECK="1", MTOOLSRC=os.devnull)
+    return subprocess.run(arguments, env=environment, capture_output=True, text=True)
+
+
+def main():
+    tool = load(sys.argv[1], "disk_image")
+    with tempfile.TemporaryDirectory() as work:
+        write(os.path.join(work, "rev.txt"), "fc1a4cc\r\n")
+        manifest = os.path.join(work, "c.txt")
+        write(manifest, "# a C: of my own\ndir W95T\ndir W95T\\TMP\nfile W95T\\REV.TXT rev.txt\n")
+        out = os.path.join(work, "C.DSK")
+        raw = os.path.join(work, "raw.img")
+        expect(tool.main([manifest, out, "--raw", raw]) == 0, "a manifest that holds makes a disk")
+
+        with open(out, "rb") as handle:
+            image = handle.read()
+        fields = struct.unpack("<4s7I", image[:32])
+        expect(fields[:5] == (b"F95D", 1, 512, 4096, 8388608), "the header: %r" % (fields,))
+        pages = fields[5]
+        expect(fields[6:] == (0, 0), "the header's last two words are zeros")
+        expect(len(image) == 32 + pages * (4 + 4096), "%d pages, %d bytes" % (pages, len(image)))
+        index = struct.unpack("<%dI" % pages, image[32:32 + 4 * pages])
+        expect(list(index) == sorted(set(index)), "the page numbers ascend")
+        expect(0 in index, "the master boot record's page is kept")
+        with open(raw, "rb") as handle:
+            disk = handle.read(0x900 * 4096)
+        for position, number in enumerate(index):
+            data = image[32 + 4 * pages + 4096 * position:][:4096]
+            expect(any(data), "page %#x holds something" % number)
+            if number < 0x900:
+                expect(data == disk[number * 4096:(number + 1) * 4096], "page %#x as written" % number)
+        kept = set(index)
+        for number in range(0x900):
+            if number not in kept:
+                expect(not any(disk[number * 4096:(number + 1) * 4096]),
+                       "page %#x left out holds nothing" % number)
+
+        expect(disk[446:462] == bytes.fromhex("800101000cfebf083f0000004bf57f00"),
+               "the partition entry is the guest's")
+        boot = disk[63 * 512:64 * 512]
+        expect(struct.unpack("<HBHB", boot[11:17]) == (512, 8, 32, 2), "sector, cluster, FATs")
+        expect(struct.unpack("<I", boot[36:40])[0] == 8182, "each FAT is 8182 sectors")
+        expect(struct.unpack("<I", boot[32:36])[0] == 8385867, "the partition's sectors")
+
+        listing = mtools(["mdir", "-/", "-i", raw + "@@32256", "::"])
+        expect(listing.returncode == 0 and "REV      TXT         9 1996-01-01  12:00" in listing.stdout
+               and "TMP          <DIR>     1996-01-01  12:00" in listing.stdout,
+               "mtools reads the entries back: %r" % listing.stdout)
+
+        again = os.path.join(work, "AGAIN.DSK")
+        expect(tool.main([manifest, again]) == 0, "the same manifest again")
+        with open(again, "rb") as handle:
+            expect(handle.read() == image, "the same manifest makes the same bytes")
+
+        bad = os.path.join(work, "bad.txt")
+        write(bad, "dir W95T\nfile W95T\\A.TXT missing.txt\n")
+        refused(tool, bad, out, "no file", "a missing source")
+        write(bad, "dir W95T extra\n")
+        refused(tool, bad, out, "an entry is", "a malformed entry")
+        write(bad, "file W95T\\REV.TXT rev.txt\n")
+        refused(tool, bad, out, "comes before its directory", "a file before its directory")
+        write(bad, "dir W95T\ndir W95T\\..\\X\n")
+        refused(tool, bad, out, "is not a path below the root", "a path climbing out")
+        write(bad, "dir \\W95T\n")
+        refused(tool, bad, out, "is not a path below the root", "a rooted path")
+
+    if failures:
+        print("disk_image: FAIL (%d)" % len(failures))
+        return 1
+    print("disk_image: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
