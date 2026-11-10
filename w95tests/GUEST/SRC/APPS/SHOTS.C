@@ -333,7 +333,10 @@ static const ShotsEntry shots_freecell[] = {
     {ShotsWait, NULL, NULL, 0, 0},
     {ShotsShot, "F07", "statistics", 0, 0},
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    /* The statistics box gone, then the menu up, before its item: run 5 caught the menu. */
+    {ShotsWait, NULL, NULL, 0, 0},
     {ShotsChord, NULL, NULL, VK_MENU, 'G'},
+    {ShotsWait, NULL, NULL, 0, 0},
     {ShotsKey, NULL, NULL, 'O', 1},
     {ShotsWait, NULL, NULL, 0, 0},
     {ShotsShot, "F08", "options", 0, 0},
