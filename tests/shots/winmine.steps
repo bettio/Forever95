@@ -30,10 +30,8 @@ shot M05 43 127 304 271  40 40 194 275
 key esc
 at 127 207               # the middle cell (client 84,127), held down
 press
-# SHOTS parked the pointer and took M06 in the same step as the press, so
-# Minesweeper had not yet seen the pointer leave the cell: Windows 95's shot
-# shows the cell held, which this replay, letting the move land first, never
-# does. The cell's 110 pixels are that, not a difference in drawing.
+# SHOTS parks the pointer in a step of its own between the press and M06
+# (run 5), so Minesweeper has seen the pointer leave the cell, as here.
 at 639 479
 shot M06 40 40 194 275
 release

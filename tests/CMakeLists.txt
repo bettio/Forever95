@@ -5774,13 +5774,15 @@ if(FOREVER95_GUI)
     # local/ and never committed. Nothing holds it to a verdict yet: the
     # image shows how far it gets for a person watching.
     # Windows 95's screenshots of its programs in fixed states (SHOTS.EXE,
-    # B0 run 3 and B1 run 4), never committed: the shots.* tests replay each
-    # state here and hold it to them, only in the Windows 95 assets build,
-    # whose fonts, icons and cursors are the ones in the pictures.
+    # B0 run 3, B1 run 4 and B2 run 5, the newest first), never committed:
+    # the shots.* tests replay each state here and hold it to them, only in
+    # the Windows 95 assets build, whose fonts, icons and cursors are the
+    # ones in the pictures.
     set(FOREVER95_SHOTS_DIR "${PROJECT_SOURCE_DIR}/local/shots"
         CACHE PATH "Windows 95's screenshots, one directory per guest run")
     if(FOREVER95_WIN95_FONTS)
-        set(shots_runs SHOTS "${FOREVER95_SHOTS_DIR}/run4" "${FOREVER95_SHOTS_DIR}/run3")
+        set(shots_runs SHOTS "${FOREVER95_SHOTS_DIR}/run5" "${FOREVER95_SHOTS_DIR}/run4"
+                       "${FOREVER95_SHOTS_DIR}/run3")
     else()
         set(shots_runs)
     endif()

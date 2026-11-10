@@ -41,7 +41,7 @@ key a
 mask 350 303 408 340      # the memory and resources figures
 shot C09 73 114 421 397  40 40 541 380
 key ret
-at 502 181               # the C button, right-clicked
+at 502 182               # the C button, right-clicked where SHOTS clicks it (client 459,101)
 click right
 at 639 479
 shot C10 40 40 541 380
