@@ -10803,6 +10803,16 @@ set_tests_properties(tools.component_image PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "component_image: PASS")
 
+# Code taken from upstream is built only from copies the pins in its
+# SOURCE.txt let through (Found 12): records of my own refused one way at a
+# time, then FatFs's own record over every file it pins.
+add_test(NAME tools.third_party
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_third_party.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/third_party/fatfs")
+set_tests_properties(tools.third_party PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "third_party: PASS")
+
 # The W95T tests' DROP_SPANS (cmake/W95tSpans.cmake), held by cmake -P: spans
 # dropped up to their stops, a child's lines that read like the parent's, and
 # every mistake refused.
