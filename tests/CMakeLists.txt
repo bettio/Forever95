@@ -10556,13 +10556,15 @@ forever95_add_qemu_test(
         "USER_EXCEPTION:")
 
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it
-# would have said after the call follows.
+# would have said after the call follows. Before it, a debug line with a line
+# break in it stays one line, the break shown as '?'.
 forever95_add_qemu_test(
     NAME component.win32_call
     APP "${FOREVER95_COMPONENT_TEST_APP}"
     LIBRARIES "${FOREVER95_COMPONENT_WIN32_CALL}"
     LABELS "component"
     EXPECT
+        "COMPONENT_OUT: win32_call.elf: forged?CHECK: forged PASS"
         "COMPONENT: win32_call.elf refused syscall 00000000"
         "CHECK: component_refused PASS"
         "CHECK: component_space_destroyed PASS"
@@ -10639,6 +10641,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: client_a: call 2 right"
         "COMPONENT_OUT: client_b: call 1 right"
         "COMPONENT_OUT: client_b: call 2 right"
+        "COMPONENT_OUT: server: kick's notification came before its call"
         "COMPONENT_OUT: client_a: notified by the server"
         "COMPONENT_OUT: client_b: notified by the server"
         "COMPONENT_OUT: raw: microkit_ppcall: channel 0 was not given"
@@ -10648,6 +10651,7 @@ forever95_add_qemu_test(
         "CHECK: component_space_destroyed PASS"
     REJECT
         "wrong"
+        "came before its notification"
         "let the call through"
         "a protected call came to a component that answers none"
         "APP: fault"
@@ -10667,6 +10671,7 @@ forever95_add_qemu_test(
     ALLOW_FAULTS "cr2=30000000"
     EXPECT
         "COMPONENT_OUT: reader: read what the writer wrote, 8192 bytes"
+        "COMPONENT_OUT: reader: a word nobody wrote is zero"
         "COMPONENT_OUT: reader: config: set by the list"
         "COMPONENT_OUT: reader: the writer set the flag"
         "COMPONENT: reader ready"
@@ -10677,6 +10682,40 @@ forever95_add_qemu_test(
     REJECT
         "wrote through a read-only map"
         "read something else"
+        "APP: fault")
+
+# A component whose init() calls a server that faults without answering waits
+# for good: running, never ready, so the list stops there (ADR-177).
+forever95_add_qemu_test(
+    NAME component.stuck
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM stuck
+    LABELS "component"
+    ALLOW_FAULTS "cr2=00000000"
+    EXPECT
+        "COMPONENT: doomed ready"
+        "COMPONENT: stuck failed stuck before it was ready"
+        "CHECK: component_stuck PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "the call came back"
+        "APP: fault")
+
+# A component's image keeps its protections: a write to its own constants
+# faults, and ends it.
+forever95_add_qemu_test(
+    NAME component.protect
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    LIBRARIES "${FOREVER95_COMPONENT_SCRIBBLE}"
+    LABELS "component"
+    ALLOW_FAULTS "cr2=00401"
+    EXPECT
+        "CHECK: component_protected PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrote its own constant"
         "APP: fault")
 
 # Two components exchange requests through a queue in sDDF's style (ADR-176):

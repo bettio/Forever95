@@ -21,18 +21,29 @@
 #define LABEL_CALL 7
 #define LABEL_REPLY 8
 #define REGISTERS 3
+#define KICK 3
+
+static int kick_called;
 
 void init(void)
 {
 }
 
+/* Kick's notification and call wait together; which came first is said here. */
 void notified(microkit_channel ch)
 {
-    (void) ch;
+    if (ch == KICK) {
+        microkit_dbg_puts(kick_called ? "kick's call came before its notification\n"
+                                      : "kick's notification came before its call\n");
+    }
 }
 
 microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
 {
+    if (ch == KICK) {
+        kick_called = 1;
+        return microkit_msginfo_new(0, 0);
+    }
     if (microkit_msginfo_get_label(msginfo) != LABEL_CALL ||
         microkit_msginfo_get_count(msginfo) != REGISTERS) {
         return microkit_msginfo_new(0, 0);

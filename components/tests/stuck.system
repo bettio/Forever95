@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Doomed faults on the first call it takes; stuck's init() makes that call,
+ and is left waiting for good: running, and never ready.
+-->
+<system>
+    <protection_domain name="doomed" priority="20">
+        <program_image path="doomed.elf" />
+    </protection_domain>
+    <protection_domain name="stuck" priority="10">
+        <program_image path="stuck.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="stuck" id="0" pp="true" />
+        <end pd="doomed" id="0" />
+    </channel>
+</system>

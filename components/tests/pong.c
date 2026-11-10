@@ -7,12 +7,13 @@
 /*
  * Pong answers each of ping's notifications with one of its own, every other
  * one deferred: it goes out with pong's next wait, once notified() has
- * returned. Ping only finishes if every answer arrives.
+ * returned. Ping only finishes if every answer arrives. Pong's id for the
+ * channel is above 31, so its bit comes in a wait's high half.
  */
 
 #include "microkit.h"
 
-#define PING 3
+#define PING 35
 
 static unsigned int count;
 

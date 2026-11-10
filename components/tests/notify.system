@@ -23,7 +23,7 @@
     </protection_domain>
     <channel>
         <end pd="ping" id="0" />
-        <end pd="pong" id="3" />
+        <end pd="pong" id="35" />
     </channel>
     <channel>
         <end pd="ping" id="1" />

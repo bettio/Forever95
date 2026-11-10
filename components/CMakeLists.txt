@@ -31,9 +31,15 @@ forever95_build_component(
     SOURCES win32_call.c
     OUT_VARIABLE win32_call)
 set(FOREVER95_COMPONENT_WIN32_CALL "${win32_call}" PARENT_SCOPE)
+forever95_build_component(
+    NAME scribble.elf
+    DIRECTORY tests
+    SOURCES scribble.c
+    OUT_VARIABLE scribble)
+set(FOREVER95_COMPONENT_SCRIBBLE "${scribble}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
-                          vandal queue_server queue_client)
+                          vandal queue_server queue_client doomed stuck)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -63,6 +69,10 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/regions.system"
     COMPONENTS "${writer}" "${reader}" "${vandal}"
     SECTIONS "reader:.test_config=${CMAKE_CURRENT_SOURCE_DIR}/tests/reader_config.txt")
+forever95_build_system(
+    NAME stuck
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/stuck.system"
+    COMPONENTS "${doomed}" "${stuck}")
 forever95_build_system(
     NAME queue
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/queue.system"

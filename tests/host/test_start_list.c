@@ -301,6 +301,11 @@ static void test_start_list_reads_channels(void)
     host_expect_u32("one component's id used twice", read_channels(twice, 2), StartListBadChannel);
     twice[1].second_id = 8;
     host_expect_u32("different ids are fine", read_channels(twice, 2), StartListOk);
+
+    TestChannel first_twice[2] = {{1, 0, 0, 7, 0}, {0, 7, 2, 0, 0}};
+
+    host_expect_u32("an id used again at a channel's first end", read_channels(first_twice, 2),
+                    StartListBadChannel);
 }
 
 static void test_start_list_refuses_components(void)

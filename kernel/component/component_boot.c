@@ -42,8 +42,9 @@ static const char *start_error_text(component_start_error_t error)
 
 /*
  * One component, started and run until nothing can run, which is when its
- * init() has returned and it waits, or it has ended. No component can wait
- * for a time yet, so the round always comes back.
+ * init() has returned and it waits, or it has ended, or its init() waits for
+ * something that never comes. No component can wait for a time yet, so the
+ * round always comes back.
  */
 static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator,
                       const StartList *list, uint32_t index, ComponentRegion *const *regions,
@@ -73,8 +74,14 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
 
     const Component *component = process_running(process) ? component_of(process) : NULL;
 
-    if (component == NULL || !component->ready) {
+    if (component == NULL) {
         say_failed(entry->name, "ended before it was ready", "");
+        return false;
+    }
+
+    /* Running, and waiting for something other than its next event, which never comes. */
+    if (!component->ready) {
+        say_failed(entry->name, "stuck before it was ready", "");
         return false;
     }
 

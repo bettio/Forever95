@@ -8,9 +8,10 @@
  Five components given out of their start order: beta first, being the
  highest; alpha before gamma, their equal, as the file has them; then delta,
  which makes a Win32 call and so ends before it is ready, stopping the list
- before epsilon.
+ before epsilon, which alone maps a region: nobody started maps it.
 -->
 <system>
+    <memory_region name="unused" size="0x1000" />
     <protection_domain name="alpha" priority="10">
         <program_image path="hello.elf" />
     </protection_domain>
@@ -25,5 +26,6 @@
     </protection_domain>
     <protection_domain name="epsilon" priority="1">
         <program_image path="hello.elf" />
+        <map mr="unused" vaddr="0x10000000" perms="rw" />
     </protection_domain>
 </system>

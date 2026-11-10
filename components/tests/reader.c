@@ -32,6 +32,8 @@ void init(void)
     microkit_dbg_puts(right ? "read what the writer wrote, " : "read something else, ");
     test_print_number((unsigned int) shared_size);
     microkit_dbg_puts(" bytes\n");
+    microkit_dbg_puts(words[3] == 0 ? "a word nobody wrote is zero\n"
+                                    : "a word nobody wrote is not zero\n");
 
     microkit_dbg_puts("config: ");
     for (int i = 0; i < CONFIG_SIZE && config[i] != '\n' && config[i] != '\0'; i++) {

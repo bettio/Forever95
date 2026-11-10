@@ -24,9 +24,12 @@
 #define COMPONENT_PPC_SUITE "component.ppc"
 #define COMPONENT_REGIONS_SUITE "component.regions"
 #define COMPONENT_QUEUE_SUITE "component.queue"
+#define COMPONENT_STUCK_SUITE "component.stuck"
+#define COMPONENT_PROTECT_SUITE "component.protect"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
+#define SCRIBBLE_COMPONENT "scribble.elf"
 
 typedef struct
 {
@@ -194,7 +197,8 @@ static void run_ppc(const SuiteContext *context)
 
 /*
  * Shared memory (components/tests/regions.system): the writer's words reach the
- * reader through one region mapped at two addresses; the reader's init()
+ * reader through one region mapped at two addresses, which starts zeroed
+ * however its frames were left; the reader's init()
  * spins until the writer, started before it, sets a flag, which only
  * preemption lets it do; the vandal's write through its read-only map ends
  * it alone. The region stays while the writer and the reader map it.
@@ -204,6 +208,18 @@ static void run_regions(const SuiteContext *context)
     static const char *const expected[] = {"writer", "reader"};
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
+    PhysRange dirty;
+
+    /*
+     * The frames the region will take, highest first, written over and given
+     * back: what the reader finds where nobody wrote is the kernel's zero.
+     */
+    if (phys_allocate_aligned_range(context->allocator, 2 * PHYS_FRAME_SIZE, PHYS_FRAME_SIZE,
+                                    &dirty) == PhysOk) {
+        memset(phys_to_virt(dirty.base), 0xA5, dirty.size);
+        phys_release_range(context->allocator, dirty);
+    }
+
     bool started = started_in_order(context, ComponentBootStopped, expected,
                                     sizeof(expected) / sizeof(expected[0]), &report);
 
@@ -265,6 +281,42 @@ static void run_order(const SuiteContext *context)
     end_components(context, before);
 }
 
+/*
+ * Stuck (components/tests/stuck.system): its init() calls a server that faults
+ * without answering, so it waits for good, its process running, never ready,
+ * and the list stops there. The server was ready; it has ended.
+ */
+static void run_stuck(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_stuck", result == ComponentBootStopped && report.ready_len == 1 &&
+                                           !process_running(report.ready[0]));
+
+    end_components(context, before);
+}
+
+/* A component that writes to its own constants faults: its image keeps its protections. */
+static void run_protect(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    Win32Process *process = start_named(context, SCRIBBLE_COMPONENT);
+
+    if (process == NULL) {
+        return;
+    }
+
+    scheduler_run();
+
+    qemu_test_check("component_protected",
+                    !process_running(process) && process_outcome(process) == ProcessFaulted);
+
+    end_components(context, before);
+}
+
 bool component_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, COMPONENT_HELLO_SUITE) == 0) {
@@ -281,6 +333,10 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_regions(context);
     } else if (strcmp(name, COMPONENT_QUEUE_SUITE) == 0) {
         run_queue(context);
+    } else if (strcmp(name, COMPONENT_STUCK_SUITE) == 0) {
+        run_stuck(context);
+    } else if (strcmp(name, COMPONENT_PROTECT_SUITE) == 0) {
+        run_protect(context);
     } else {
         return false;
     }
