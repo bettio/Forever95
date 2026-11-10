@@ -1,0 +1,250 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q62SVC's resources. No header is included, so styles are numbers; CONTROL
+ * adds WS_CHILD | WS_VISIBLE, and FONT adds DS_SETFONT.
+ *
+ * Q62F1 and Q62F2 are the two dialog fonts, each with a control of
+ * Q62SVC's own class (which records WM_SETFONT) and a static.
+ *
+ * Then one resource in two languages, each copy saying which it is: RCDATA
+ * 201-206 hold four hex digits, strings 16, 32 and 48 "S" and the digits,
+ * menus 301-304 an item "M" and the digits, dialogs 401-404 a caption "D"
+ * and the digits. A LANGUAGE statement holds for every resource after it.
+ *   201, 301, 401, string 16: 0x401 and 0x409
+ *   202, 302, 402:            0x409 and 0x800
+ *   203, 303, 403, string 32: 0x40C and 0x809
+ *   204, 304, 404, string 48: 0x000 and 0x409
+ *   205:                      0x009 and 0x400
+ *   206:                      0x407 and 0x40C
+ */
+
+LANGUAGE 0x09, 0x01
+
+Q62F1 DIALOG 10, 10, 100, 40
+STYLE 0x80C00000
+CAPTION "F1"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "", 101, "W95T_Q62F", 0x50000000, 4, 4, 40, 10
+    CONTROL "x", 102, "Static", 0x50000000, 4, 20, 40, 10
+END
+
+Q62F2 DIALOG 10, 10, 100, 40
+STYLE 0x80C00000
+CAPTION "F2"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", 101, "W95T_Q62F", 0x50000000, 4, 4, 40, 10
+    CONTROL "x", 102, "Static", 0x50000000, 4, 20, 40, 10
+END
+
+/* ---- 0x401 ---- */
+LANGUAGE 0x01, 0x01
+
+201 RCDATA
+BEGIN
+    "0401"
+END
+
+STRINGTABLE
+BEGIN
+    16, "S0401"
+END
+
+301 MENU
+BEGIN
+    MENUITEM "M0401", 1
+END
+
+401 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0401"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+/* ---- 0x409 ---- */
+LANGUAGE 0x09, 0x01
+
+201 RCDATA
+BEGIN
+    "0409"
+END
+
+202 RCDATA
+BEGIN
+    "0409"
+END
+
+204 RCDATA
+BEGIN
+    "0409"
+END
+
+STRINGTABLE
+BEGIN
+    16, "S0409"
+    48, "S0409"
+END
+
+301 MENU
+BEGIN
+    MENUITEM "M0409", 1
+END
+
+302 MENU
+BEGIN
+    MENUITEM "M0409", 1
+END
+
+304 MENU
+BEGIN
+    MENUITEM "M0409", 1
+END
+
+401 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0409"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+402 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0409"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+404 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0409"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+/* ---- 0x800 ---- */
+LANGUAGE 0x00, 0x02
+
+202 RCDATA
+BEGIN
+    "0800"
+END
+
+302 MENU
+BEGIN
+    MENUITEM "M0800", 1
+END
+
+402 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0800"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+/* ---- 0x40C ---- */
+LANGUAGE 0x0C, 0x01
+
+203 RCDATA
+BEGIN
+    "040C"
+END
+
+206 RCDATA
+BEGIN
+    "040C"
+END
+
+STRINGTABLE
+BEGIN
+    32, "S040C"
+END
+
+303 MENU
+BEGIN
+    MENUITEM "M040C", 1
+END
+
+403 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D040C"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+/* ---- 0x809 ---- */
+LANGUAGE 0x09, 0x02
+
+203 RCDATA
+BEGIN
+    "0809"
+END
+
+STRINGTABLE
+BEGIN
+    32, "S0809"
+END
+
+303 MENU
+BEGIN
+    MENUITEM "M0809", 1
+END
+
+403 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0809"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+/* ---- 0x000 ---- */
+LANGUAGE 0x00, 0x00
+
+204 RCDATA
+BEGIN
+    "0000"
+END
+
+STRINGTABLE
+BEGIN
+    48, "S0000"
+END
+
+304 MENU
+BEGIN
+    MENUITEM "M0000", 1
+END
+
+404 DIALOG 10, 10, 80, 30
+STYLE 0x80C00000
+CAPTION "D0000"
+BEGIN
+    CONTROL "x", 1, "Static", 0x50000000, 2, 2, 20, 8
+END
+
+/* ---- 0x009 and 0x400 ---- */
+LANGUAGE 0x09, 0x00
+
+205 RCDATA
+BEGIN
+    "0009"
+END
+
+LANGUAGE 0x00, 0x01
+
+205 RCDATA
+BEGIN
+    "0400"
+END
+
+/* ---- 0x407 ---- */
+LANGUAGE 0x07, 0x01
+
+206 RCDATA
+BEGIN
+    "0407"
+END
