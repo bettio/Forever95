@@ -159,3 +159,5 @@ SHOTSL 0 LINE - OUT\BIN\SHOTS.EXE /sol
 ; --- programs that may leave a box or a window behind, after every other ---
 Q63RISK 0 LINE - OUT\BIN\Q63PROC.EXE /risky
 Q65RISK 0 LINE - OUT\BIN\Q65CONI.EXE /risky
+; --- last of all: Windows 95's profile calls are handed files past 64 KB ---
+Q71INI 0 LINE - OUT\BIN\Q71INI.EXE
