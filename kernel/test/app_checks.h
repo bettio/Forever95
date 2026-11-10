@@ -1256,4 +1256,12 @@
 #define APP_REGISTRY_DELETED 0x0040
 #define APP_REGISTRY_STACK_BALANCE 0x0080
 
+/* component.volume and its twins, one bit per check the volume program makes (ADR-178). */
+#define APP_VOLUME_KNOWN 0x0001
+#define APP_VOLUME_SPELLINGS 0x0002
+#define APP_VOLUME_OTHER_DRIVE 0x0004
+#define APP_VOLUME_DIES 0x0008
+#define APP_VOLUME_FULL 0x0010
+#define APP_VOLUME_STACK_BALANCE 0x0020
+
 #endif /* _APP_CHECKS_H_ */

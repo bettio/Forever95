@@ -10,16 +10,19 @@
  * The disk a C runtime asks about, before there is one (ADR-110, ADR-156):
  * drive C: with an empty root, which is the current directory and stays so.
  * What exists answers as Windows 95 did on Q56DIR's disk; anything else is
- * missing, the way a name Q56DIR made up was, and nothing is created.
+ * missing, the way a name Q56DIR made up was, and nothing is created. A
+ * drive a file system's server offers answers for itself (ADR-178).
  */
 
 #include "kernel32.h"
 
+#include "calendar.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
 #include "process.h"
 #include "thread.h"
+#include "volume.h"
 
 #define CURRENT_DIRECTORY K32_CURRENT_DIRECTORY
 #define DRIVE_C_BIT 0x00000004U
@@ -29,6 +32,12 @@
 
 #define ERROR_BUFFER_OVERFLOW 111
 #define ERROR_BAD_PATHNAME 161
+
+/* DOS's first day, 1980-01-01, as FAT stamps it. */
+#define DOS_FIRST_DATE 0x0021U
+
+/* A full path's name without its drive fits a request's. */
+_Static_assert(FS_NAME_SIZE >= FILE_PATH_MAX - 2, "a request holds any resolved name");
 
 static char name_copy[FILE_PATH_MAX];
 static char full_copy[FILE_PATH_MAX];
@@ -238,9 +247,78 @@ static DWORD attributes_of(path_kind_t kind)
     return INVALID_FILE_ATTRIBUTES;
 }
 
+/*
+ * The moment a request is asked, as FAT stamps it (fs_protocol.h): the
+ * clock's local time, or DOS's first day for a clock past FAT's years
+ * (PROVISIONAL).
+ */
+static void stamp_request(FsSlot *slot)
+{
+    SYSTEMTIME now;
+    CalendarDosStamp stamp = {DOS_FIRST_DATE, 0, 0};
+
+    kernel32_local_time(&now);
+
+    CalendarTime moment = {now.wYear, now.wMonth,  now.wDayOfWeek, now.wDay,
+                           now.wHour, now.wMinute, now.wSecond,    now.wMilliseconds};
+
+    if (!calendar_to_dos(&moment, &stamp)) {
+        stamp.date = DOS_FIRST_DATE;
+        stamp.time = 0;
+        stamp.hundredths = 0;
+    }
+    slot->dos_date = stamp.date;
+    slot->dos_time = stamp.time;
+    slot->hundredths = stamp.hundredths;
+}
+
+/*
+ * A drive whose server ended before it answered is not ready (PROVISIONAL:
+ * Windows 95's answer for a drive with no medium in it, not measured).
+ */
 DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
 {
-    return attributes_of(resolve(lpFileName));
+    path_kind_t kind = resolve(lpFileName);
+    char path[FILE_PATH_MAX];
+    volume_result_t result;
+
+    if (kind == PathRefused || kind == PathEmpty) {
+        return attributes_of(kind);
+    }
+
+    /* Another thread's call may resolve a name of its own while this one waits. */
+    memcpy(path, full_copy, strlen(full_copy) + 1);
+
+    FsSlot *slot = volume_begin((uint8_t) path[0], &result);
+
+    if (slot == NULL) {
+        if (result == VolumeNone) {
+            return attributes_of(kind);
+        }
+        thread_set_last_error(ERROR_NOT_READY);
+        return INVALID_FILE_ATTRIBUTES;
+    }
+
+    slot->op = FS_OP_ATTRIBUTES;
+    stamp_request(slot);
+    memcpy(slot->name, path + 2, strlen(path + 2) + 1);
+
+    DWORD attributes = INVALID_FILE_ATTRIBUTES;
+    DWORD error = ERROR_NOT_READY;
+
+    if (volume_ask(slot) == VolumeAnswered) {
+        error = slot->error;
+        if (error == ERROR_SUCCESS) {
+            attributes = slot->results[0];
+        }
+    }
+    volume_end(slot);
+
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        thread_set_last_error(error);
+    }
+
+    return attributes;
 }
 
 /* The root's attributes are not a program's to change (PROVISIONAL). */

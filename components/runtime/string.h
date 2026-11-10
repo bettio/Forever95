@@ -22,5 +22,7 @@ void *memset(void *destination, int value, size_t size);
 int memcmp(const void *first, const void *second, size_t size);
 size_t strlen(const char *text);
 char *strchr(const char *text, int character);
+int strcmp(const char *first, const char *second);
+int strncmp(const char *first, const char *second, size_t size);
 
 #endif /* _STRING_H_ */

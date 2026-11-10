@@ -79,6 +79,46 @@ static void test_filetime(void)
     host_expect("the top bit refused", !calendar_from_filetime(0x8000000000000000ULL, &back));
 }
 
+/*
+ * FAT's stamps: DOS's first moment, a moment with an odd second and
+ * milliseconds, FAT's last, and the years either side of what FAT holds.
+ */
+static void test_dos(void)
+{
+    static const CalendarTime first = {1980, 1, 0, 1, 0, 0, 0, 0};
+    static const CalendarTime moment = {2026, 11, 0, 10, 21, 13, 47, 259};
+    static const CalendarTime last = {2107, 12, 0, 31, 23, 59, 59, 999};
+    CalendarTime before = first;
+    CalendarTime after = last;
+    CalendarTime bad = moment;
+    CalendarDosStamp stamp = {0, 0, 0};
+
+    host_expect("DOS's first day", calendar_to_dos(&first, &stamp));
+    host_expect_u32("its date", stamp.date, 0x0021);
+    host_expect_u32("its time", stamp.time, 0);
+    host_expect_u32("no hundredths", stamp.hundredths, 0);
+
+    host_expect("a moment", calendar_to_dos(&moment, &stamp));
+    host_expect_u32("its date", stamp.date, (46U << 9) | (11U << 5) | 10U);
+    host_expect_u32("its time to the even second", stamp.time, (21U << 11) | (13U << 5) | 23U);
+    host_expect_u32("the odd second and 25 hundredths", stamp.hundredths, 125);
+
+    host_expect("FAT's last moment", calendar_to_dos(&last, &stamp));
+    host_expect_u32("its date", stamp.date, 0xFF9F);
+    host_expect_u32("its time", stamp.time, 0xBF7D);
+    host_expect_u32("its hundredths", stamp.hundredths, 199);
+
+    before.year = 1979;
+    after.year = 2108;
+    host_expect("1979 refused", !calendar_to_dos(&before, &stamp));
+    host_expect("2108 refused", !calendar_to_dos(&after, &stamp));
+    bad.day = 31;
+    host_expect("November 31 refused", !calendar_to_dos(&bad, &stamp));
+    bad = moment;
+    bad.second = 60;
+    host_expect("second 60 refused", !calendar_to_dos(&bad, &stamp));
+}
+
 void test_calendar(void)
 {
     static const KnownDay known[] = {
@@ -117,4 +157,5 @@ void test_calendar(void)
     }
 
     test_filetime();
+    test_dos();
 }

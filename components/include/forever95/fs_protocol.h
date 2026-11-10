@@ -1,0 +1,76 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _FOREVER95_FS_PROTOCOL_H_
+#define _FOREVER95_FS_PROTOCOL_H_
+
+/*
+ * What the kernel and a file system's server say to each other (ADR-178).
+ * The server offers a drive with 0xE005: a region of its own, laid out as
+ * FsRegion, and a channel to the kernel. The kernel writes a request into a
+ * free slot, marks it asked and notifies the server; the server answers in
+ * the same slot, marks it answered and notifies the kernel. Requests from
+ * different threads are in flight at once, one a slot; the server takes them
+ * in the order of their sequence numbers. Both sides build from this header,
+ * so neither can drift from the other.
+ *
+ * The protocol speaks Windows: names are ANSI, as a Win32 program gave them,
+ * resolved by the kernel to full paths without the drive; times are FAT's
+ * local DOS stamps; errors are Win32 error codes, produced by the server
+ * where it knows what went wrong.
+ */
+
+#include <stdint.h>
+
+#define FS_REGION_MAGIC 0x53463539U
+#define FS_REGION_VERSION 1U
+#define FS_SLOTS 8U
+#define FS_NAME_SIZE 260U
+#define FS_DATA_SIZE 0x8000U
+#define FS_ARGUMENTS 8U
+
+/* A slot's state. */
+#define FS_SLOT_FREE 0U
+#define FS_SLOT_ASKED 1U
+#define FS_SLOT_ANSWERED 2U
+
+/*
+ * The requests. Each names what it reads from arguments[] and answers in
+ * results[]; a name is in name, a second one in name2.
+ *
+ * FS_OP_ATTRIBUTES: name. Out: results[0] the attributes.
+ */
+#define FS_OP_ATTRIBUTES 1U
+
+typedef struct
+{
+    uint32_t state;
+    uint32_t sequence;
+    uint32_t op;
+    /* When it was asked: FAT's local date and time, and the hundredths of a second past it. */
+    uint16_t dos_date;
+    uint16_t dos_time;
+    uint32_t hundredths;
+    uint32_t arguments[FS_ARGUMENTS];
+    char name[FS_NAME_SIZE];
+    char name2[FS_NAME_SIZE];
+    /* The Win32 error, 0 for success. */
+    uint32_t error;
+    uint32_t results[FS_ARGUMENTS];
+    uint32_t data_length;
+    uint8_t data[FS_DATA_SIZE];
+} FsSlot;
+
+typedef struct
+{
+    uint32_t magic;
+    uint32_t version;
+    uint32_t slots;
+    uint32_t reserved;
+    FsSlot slot[FS_SLOTS];
+} FsRegion;
+
+#endif /* _FOREVER95_FS_PROTOCOL_H_ */

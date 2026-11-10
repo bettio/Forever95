@@ -21,6 +21,7 @@
 #include "thread.h"
 #include "user_access.h"
 #include "vm.h"
+#include "volume.h"
 
 /* The line a component writes, its framing and name included, as one serial line. */
 #define COMPONENT_OUTPUT_MARKER "COMPONENT_OUT: "
@@ -112,6 +113,73 @@ static void serve_module_read(const Component *component, TrapFrame *frame)
 }
 
 /*
+ * The kernel's end of the channels file systems' servers offer it (ADR-178):
+ * no component, but a link to it says which drive notified.
+ */
+static Component kernel_end;
+
+/* The region of the component's own that is mapped at address, or NULL. */
+static ComponentRegion *region_at(const Component *component, uint32_t address)
+{
+    uint32_t frame;
+
+    if ((address & (PHYS_FRAME_SIZE - 1U)) != 0 ||
+        !vm_lookup(process_space_of(component->process), address, &frame, NULL)) {
+        return NULL;
+    }
+    for (uint32_t i = 0; i < component->mapped_len; i++) {
+        if (component->mapped[i]->frames.base == frame) {
+            return component->mapped[i];
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * A file system's server offers a drive (ADR-178): its request region must be
+ * one of its maps, which nobody else maps, large enough and laid out as the
+ * protocol says, and its channel one the start list left unused. The channel
+ * then reaches the kernel's end, and the kernel writes requests into the
+ * region through the direct map, which a contiguous region makes one range.
+ */
+static void serve_offer_drive(Component *component, TrapFrame *frame)
+{
+    uint32_t letter = frame->ecx & ~0x20U;
+    uint32_t channel = frame->ebx;
+
+    if (letter < 'A' || letter > 'Z') {
+        refuse(component, "a drive letter ", frame->ecx);
+    }
+    if (channel >= COMPONENT_CHANNELS || component->links[channel].peer != NULL) {
+        refuse(component, "a channel taken: ", channel);
+    }
+
+    ComponentRegion *region = region_at(component, frame->edx);
+
+    if (region == NULL || region->references != 1 || region->frames.size < sizeof(FsRegion)) {
+        refuse(component, "a request region at ", frame->edx);
+    }
+
+    const FsRegion *view = phys_to_virt(region->frames.base);
+
+    if (view->magic != FS_REGION_MAGIC || view->version != FS_REGION_VERSION ||
+        view->slots != FS_SLOTS) {
+        refuse(component, "a request region of another protocol at ", frame->edx);
+    }
+    if (!volume_offer(component, letter, region, channel)) {
+        frame->eax = 0;
+        return;
+    }
+
+    ComponentLink link = {&kernel_end, 0, letter - 'A'};
+
+    component->links[channel] = link;
+    component->notifies |= (uint64_t) 1 << channel;
+    frame->eax = 1;
+}
+
+/*
  * A notification sets the other end's bit, which stays until that component
  * waits, however many come before: Microkit's notifications are binary
  * semaphores. One to a component not started yet waits for it; one to a
@@ -121,6 +189,10 @@ static void deliver(const ComponentLink *link)
 {
     Component *peer = link->peer;
 
+    if (peer == &kernel_end) {
+        volume_notified(link->peer_id);
+        return;
+    }
     if (!peer->in_use || peer->generation != link->peer_generation || peer->ended) {
         return;
     }
@@ -132,6 +204,13 @@ static void deliver(const ComponentLink *link)
     if (waiter != NULL) {
         scheduler_wake(waiter, 0);
     }
+}
+
+void component_notify_from_kernel(Component *component, uint32_t generation, uint32_t channel)
+{
+    ComponentLink link = {component, generation, channel};
+
+    deliver(&link);
 }
 
 static void notify(Component *component, uint32_t channel)
@@ -292,6 +371,10 @@ void component_calls_serve(TrapFrame *frame)
 
     case COMPONENT_CALL_MODULE_READ:
         serve_module_read(component, frame);
+        return;
+
+    case COMPONENT_CALL_OFFER_DRIVE:
+        serve_offer_drive(component, frame);
         return;
 
     default:

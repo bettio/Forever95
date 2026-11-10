@@ -59,6 +59,15 @@
 /* A module's name, as a component may ask for one, with room for a terminator. */
 #define COMPONENT_MODULE_NAME_SIZE 64U
 
+/*
+ * Offer a drive to the kernel, as a file system's server (ADR-178). In: ECX
+ * the drive's letter, EDX where a region of the component's own, laid out as
+ * fs_protocol.h's FsRegion and mapped by it alone, starts, EBX a channel the
+ * start list left unused, which becomes the component's channel to the
+ * kernel. Out: EAX 1 when the drive is taken, 0 when it has a volume already.
+ */
+#define COMPONENT_CALL_OFFER_DRIVE 0xE005U
+
 #define COMPONENT_EVENT_NOTIFIED 1U
 #define COMPONENT_EVENT_PROTECTED 2U
 

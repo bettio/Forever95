@@ -9,6 +9,10 @@
 #define CALENDAR_FIRST_YEAR 1601U
 #define CALENDAR_LAST_YEAR 30827U
 
+/* The years a DOS date can hold: seven bits counted from 1980. */
+#define CALENDAR_DOS_FIRST_YEAR 1980U
+#define CALENDAR_DOS_LAST_YEAR 2107U
+
 bool calendar_is_leap(uint32_t year)
 {
     return (year % 4U == 0 && year % 100U != 0) || year % 400U == 0;
@@ -132,6 +136,22 @@ bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out)
     time_out->minute = milliseconds / 60000U % 60U;
     time_out->second = milliseconds / 1000U % 60U;
     time_out->milliseconds = milliseconds % 1000U;
+
+    return true;
+}
+
+bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out)
+{
+    if (!calendar_valid(time->year, time->month, time->day) ||
+        time->year < CALENDAR_DOS_FIRST_YEAR || time->year > CALENDAR_DOS_LAST_YEAR ||
+        time->hour > 23 || time->minute > 59 || time->second > 59 || time->milliseconds > 999) {
+        return false;
+    }
+
+    stamp_out->date =
+        (uint16_t) (((time->year - CALENDAR_DOS_FIRST_YEAR) << 9) | (time->month << 5) | time->day);
+    stamp_out->time = (uint16_t) ((time->hour << 11) | (time->minute << 5) | (time->second / 2U));
+    stamp_out->hundredths = (time->second % 2U) * 100U + time->milliseconds / 10U;
 
     return true;
 }

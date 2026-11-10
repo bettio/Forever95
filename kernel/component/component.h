@@ -160,6 +160,24 @@ ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages)
 void component_region_settle(ComponentRegion *region);
 
 /**
+ * @brief Count the kernel as one more holder of a region, for as long as it reads it
+ */
+void component_region_hold(ComponentRegion *region);
+
+/**
+ * @brief Drop the kernel's hold on a region, giving its frames back if nothing else holds it
+ */
+void component_region_unhold(ComponentRegion *region);
+
+/**
+ * @brief Notify a component from the kernel's end of one of its channels (ADR-178)
+ *
+ * @param generation The component's reservation when the channel was made: a
+ *        component ended since, or whose entry another has taken, hears nothing
+ */
+void component_notify_from_kernel(Component *component, uint32_t generation, uint32_t channel);
+
+/**
  * @brief Take an entry for a component about to start, or NULL if none is free
  *
  * Its channels can be made, and notifications reach it, before it starts.

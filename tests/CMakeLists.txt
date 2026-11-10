@@ -10637,6 +10637,102 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# The kernel's end of a file system's request ring (ADR-178): a toy server
+# offers C: and turns down a second offer of it; GetFileAttributesA asks it
+# for names only it knows, however they are spelt, each request stamped with
+# the date QEMU's clock gives; a drive nobody offered answers as before.
+if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+    forever95_build_pe_fixture(
+        NAME app_volume
+        SOURCE app_volume.c
+        DEF kernel32_volume.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VOLUME_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME component.volume
+        APP "${FOREVER95_APP_VOLUME_FIXTURE}"
+        SYSTEM toyfs
+        LABELS "component;win32"
+        RTC 2026-10-31T13:05:09
+        EXPECT
+            "COMPONENT_OUT: toyfs: room 1"
+            "COMPONENT_OUT: toyfs: offered 1"
+            "COMPONENT_OUT: toyfs: again 0"
+            "COMPONENT_OUT: toyfs: date 23903"
+            "COMPONENT_OUT: toyfs: hour_minute 837"
+            "COMPONENT_OUT: toyfs: hundredths_even 1"
+            "COMPONENT_OUT: toyfs: answered 7"
+            "CHECK: volume_offered PASS"
+            "CHECK: volume_known PASS"
+            "CHECK: volume_spellings PASS"
+            "CHECK: volume_other_drive PASS"
+            "CHECK: volume_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "out of order"
+            "answered 8"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # A server that ends holding a request: the request fails, not ready,
+    # the next one comes back too, and the volume and its region go once the
+    # request is given back.
+    forever95_add_qemu_test(
+        NAME component.volume_dies
+        APP "${FOREVER95_APP_VOLUME_FIXTURE}"
+        ARGS "/dies"
+        SYSTEM toyfs
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: toyfs: offered 1"
+            "COMPONENT_OUT: toyfs: dying with a request unanswered"
+            "COMPONENT: toyfs refused syscall 00000000"
+            "CHECK: volume_offered PASS"
+            "CHECK: volume_dies PASS"
+            "CHECK: volume_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "still here"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # Ten threads ask at once, two more than the ring has slots, for names
+    # the server holds until all eight slots are asked: the eight are answered
+    # together, then the two that waited for a slot, each request in the
+    # order it was asked.
+    forever95_add_qemu_test(
+        NAME component.volume_full
+        APP "${FOREVER95_APP_VOLUME_FIXTURE}"
+        ARGS "/full"
+        SYSTEM toyfs
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: toyfs: full 8"
+            "COMPONENT_OUT: toyfs: held answered 8"
+            "COMPONENT_OUT: toyfs: answered 11"
+            "CHECK: volume_offered PASS"
+            "CHECK: volume_full PASS"
+            "CHECK: volume_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "out of order"
+            "answered 12"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+endif()
+
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it
 # would have said after the call follows. Before it, a debug line with a line
 # break in it stays one line, the break shown as '?'.

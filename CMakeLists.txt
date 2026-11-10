@@ -243,6 +243,7 @@ add_library(forever95_core OBJECT
     kernel/win32/console_input.c
     kernel/win32/console_screen.c
     kernel/win32/file_path.c
+    kernel/win32/volume.c
     kernel/win32/module_resources.c
     kernel/win32/muldiv.c
     kernel/win32/locale.c

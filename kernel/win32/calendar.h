@@ -72,6 +72,28 @@ bool calendar_to_filetime(const CalendarTime *time, uint64_t *filetime_out);
  */
 bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out);
 
+/*
+ * A moment as FAT stamps it: the date and the time to the even second, as DOS
+ * packs them, and the hundredths of a second past that time, as a creation
+ * time's tenth byte holds them (0 to 199).
+ */
+typedef struct
+{
+    uint16_t date;
+    uint16_t time;
+    uint32_t hundredths;
+} CalendarDosStamp;
+
+/**
+ * @brief A moment as FAT stamps it
+ *
+ * The weekday is not read.
+ *
+ * @return false for a moment that does not exist, or one FAT cannot hold:
+ *         before 1980 or after 2107
+ */
+bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out);
+
 #ifdef __cplusplus
 }
 #endif

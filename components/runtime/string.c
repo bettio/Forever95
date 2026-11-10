@@ -10,7 +10,7 @@
  * copy or a cleared array, and a component links no C library to find them in.
  * They are compiled without loop pattern recognition, which would turn these
  * very loops into calls to themselves. strlen and strchr are here for code
- * taken from upstream.
+ * taken from upstream, strcmp and strncmp for the components' own.
  */
 
 #include <string.h>
@@ -88,4 +88,27 @@ char *strchr(const char *text, int character)
             return NULL;
         }
     }
+}
+
+int strcmp(const char *first, const char *second)
+{
+    return strncmp(first, second, (size_t) -1);
+}
+
+/* Bytes compare as unsigned char, as the C library's do. */
+int strncmp(const char *first, const char *second, size_t size)
+{
+    for (; size != 0; size--, first++, second++) {
+        unsigned char left = (unsigned char) *first;
+        unsigned char right = (unsigned char) *second;
+
+        if (left != right) {
+            return left < right ? -1 : 1;
+        }
+        if (left == '\0') {
+            return 0;
+        }
+    }
+
+    return 0;
 }

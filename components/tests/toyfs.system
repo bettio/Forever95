@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A toy file system's server alone: the region it offers C: with, and a spare
+ one it offers again, each its own. Its channel to the kernel is one this
+ list leaves unused.
+-->
+<system>
+    <memory_region name="requests" size="0x42000" />
+    <memory_region name="spare" size="0x42000" />
+    <protection_domain name="toyfs" priority="150">
+        <program_image path="toyfs.elf" />
+        <map mr="requests" vaddr="0x10000000" perms="rw" setvar_vaddr="requests_at"
+             setvar_size="requests_size" />
+        <map mr="spare" vaddr="0x20000000" perms="rw" setvar_vaddr="spare_at" />
+    </protection_domain>
+</system>

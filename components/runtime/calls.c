@@ -14,7 +14,9 @@
 #include "runtime.h"
 
 #include "forever95/component_abi.h"
+#include "forever95/fs_server.h"
 #include "forever95/module.h"
+#include "microkit.h"
 
 RuntimeEvent runtime_wait(uint32_t signal, uint32_t reply_due, uint32_t reply)
 {
@@ -84,4 +86,23 @@ uint32_t forever95_module_size(const char *name)
 uint32_t forever95_module_read(const char *name, uint32_t offset, void *into, uint32_t size)
 {
     return size != 0 ? module_call(name, offset, into, size) : 0;
+}
+
+uint32_t forever95_offer_drive(char letter, FsRegion *region, uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_OFFER_DRIVE;
+    uint32_t drive = (uint32_t) (uint8_t) letter;
+    uint32_t address = (uint32_t) region;
+    uint32_t link = channel;
+
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+c"(drive), "+d"(address), "+b"(link)
+                         :
+                         : "memory");
+    /* The kernel's end is the server's to notify from now on. */
+    if (id == 1) {
+        microkit_notifications |= (uint64_t) 1 << channel;
+    }
+
+    return id;
 }

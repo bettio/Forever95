@@ -1,0 +1,104 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _VOLUME_H_
+#define _VOLUME_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "component.h"
+#include "fs_protocol.h"
+
+/*
+ * The drives file systems' servers offer the kernel (ADR-178): one volume a
+ * letter, each a server's region of request slots (fs_protocol.h) and its
+ * channel to the kernel. A Win32 thread takes a slot, writes its request,
+ * asks, and waits until the server answers or ends; a server that ends fails
+ * every request it had not answered, and its drive stays, not ready, until
+ * the last slot in use is given back.
+ */
+
+#define VOLUME_DRIVES 26U
+
+typedef enum
+{
+    /* The server answered: the slot holds its answer. */
+    VolumeAnswered,
+    /* No server offered the drive. */
+    VolumeNone,
+    /* The drive's server has ended. */
+    VolumeNotReady
+} volume_result_t;
+
+/**
+ * @brief Take a drive's offer from its server, through 0xE005
+ *
+ * @param server The component offering it
+ * @param letter The drive, 'A' to 'Z'
+ * @param region Its request region, which the volume holds a reference to
+ * @param channel The server's channel to the kernel
+ * @return false when the drive has a volume already, ready or not
+ */
+bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, uint32_t channel);
+
+/**
+ * @brief A server notified the kernel: wake the threads whose requests it answered
+ *
+ * @param drive The volume's index, 0 for A:
+ */
+void volume_notified(uint32_t drive);
+
+/**
+ * @brief A server ended: fail what it had not answered, and wake whoever waits
+ */
+void volume_server_ended(const Component *server);
+
+/**
+ * @brief Take a free slot of the drive's volume for the current thread, waiting for one
+ *
+ * @param letter The drive, either case
+ * @param[out] result Why there is no slot, when there is none
+ * @return The slot, its request fields zeroed, or NULL
+ */
+FsSlot *volume_begin(uint32_t letter, volume_result_t *result);
+
+/**
+ * @brief Ask the request written into a slot, and wait for the answer
+ *
+ * @return VolumeAnswered, or VolumeNotReady when the server ended first
+ */
+volume_result_t volume_ask(FsSlot *slot);
+
+/**
+ * @brief Give a slot back, answered or not
+ */
+void volume_end(FsSlot *slot);
+
+/**
+ * @brief A thread holding a slot was destroyed: give the slot back once it can be
+ */
+void volume_slot_abandon(FsSlot *slot);
+
+/**
+ * @brief Whether a drive has a volume whose server lives
+ */
+bool volume_ready(uint32_t letter);
+
+/**
+ * @brief How many volumes exist, ready or not
+ */
+uint32_t volumes_live(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VOLUME_H_ */

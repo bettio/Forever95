@@ -45,7 +45,7 @@ forever95_build_component(
 set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
-                          vandal queue_server queue_client doomed stuck)
+                          vandal queue_server queue_client doomed stuck toyfs)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -105,3 +105,7 @@ forever95_build_system(
     NAME ramdisk
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ramdisk.system"
     COMPONENTS "${ramdisk}" "${blkclient}")
+forever95_build_system(
+    NAME toyfs
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/toyfs.system"
+    COMPONENTS "${toyfs}")

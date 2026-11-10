@@ -93,6 +93,12 @@ typedef struct
     void *object;
     /* The console a ThreadWaitConsole wait holds a reference to, for the same reason. */
     void *console;
+    /*
+     * The request slot of a drive's volume the thread holds from taking it to
+     * giving it back, waiting or not (volume.h): a thread destroyed holding
+     * one gives it up then.
+     */
+    void *volume_slot;
 } ThreadWait;
 
 /*

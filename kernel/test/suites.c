@@ -14,6 +14,8 @@
 #include "app_load.h"
 #include "atoms.h"
 #include "boot_memory.h"
+#include "component.h"
+#include "component_boot.h"
 #include "component_suites.h"
 #include "console.h"
 #include "cpu.h"
@@ -50,6 +52,7 @@
 #include "system_dlls.h"
 #include "thread.h"
 #include "user_startup.h"
+#include "volume.h"
 
 #ifdef CONFIG_GUI
 #include "gfx_suites.h"
@@ -177,6 +180,9 @@
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
+#define COMPONENT_VOLUME_SUITE "component.volume"
+#define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
+#define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3532,6 +3538,73 @@ static void run_files_checks(const SuiteContext *context)
 
     run_self_checking_application(context, files_checks,
                                   sizeof(files_checks) / sizeof(files_checks[0]));
+}
+
+/*
+ * A drive a toy file system's server offers (components/tests/toyfs.system,
+ * ADR-178): the list is started, the server offers C:, and the program asks
+ * GetFileAttributesA of it. Afterwards the volume is there while its server
+ * lives, and gone once it ends, its region given back with it. The server
+ * started before the program, so space_destroyed holds the run to the memory
+ * there was before either.
+ */
+static void run_volume_checks(const SuiteContext *context, const AppCheck *checks,
+                              size_t checks_len, bool server_ends)
+{
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t started =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("volume_offered", started == ComponentBootStarted && report.ready_len == 1 &&
+                                          volume_ready('C') && !volume_ready('D') &&
+                                          volumes_live() == 1);
+
+    run_self_checking_application(context, checks, checks_len);
+
+    qemu_test_check("volume_after_run",
+                    server_ends ? volumes_live() == 0 : volumes_live() == 1 && volume_ready('c'));
+
+    space_baseline = before;
+    process_end_others(process_current());
+
+    qemu_test_check("volumes_released",
+                    volumes_live() == 0 && components_live() == 0 && component_regions_live() == 0);
+}
+
+static void run_volume_suite(const SuiteContext *context)
+{
+    static const AppCheck volume_checks[] = {
+        {"volume_known", APP_VOLUME_KNOWN},
+        {"volume_spellings", APP_VOLUME_SPELLINGS},
+        {"volume_other_drive", APP_VOLUME_OTHER_DRIVE},
+        {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]),
+                      false);
+}
+
+static void run_volume_dies_suite(const SuiteContext *context)
+{
+    static const AppCheck volume_checks[] = {
+        {"volume_dies", APP_VOLUME_DIES},
+        {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]),
+                      true);
+}
+
+static void run_volume_full_suite(const SuiteContext *context)
+{
+    static const AppCheck volume_checks[] = {
+        {"volume_full", APP_VOLUME_FULL},
+        {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]),
+                      false);
 }
 
 static void run_w95stubs_checks(const SuiteContext *context)
@@ -8630,6 +8703,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_locale_checks(context);
     } else if (strcmp(name, K32_FILES_SUITE) == 0) {
         run_files_checks(context);
+    } else if (strcmp(name, COMPONENT_VOLUME_SUITE) == 0) {
+        run_volume_suite(context);
+    } else if (strcmp(name, COMPONENT_VOLUME_DIES_SUITE) == 0) {
+        run_volume_dies_suite(context);
+    } else if (strcmp(name, COMPONENT_VOLUME_FULL_SUITE) == 0) {
+        run_volume_full_suite(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

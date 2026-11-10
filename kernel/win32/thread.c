@@ -22,6 +22,7 @@
 #include "trap_return.h"
 #include "tss.h"
 #include "user_startup.h"
+#include "volume.h"
 #include "wait_queue.h"
 
 /*
@@ -190,6 +191,10 @@ static void release_resources(AddressSpace *space, Thread *thread)
 {
     wait_queue_leave(thread);
     release_waited_object(thread);
+    if (thread->wait.volume_slot != NULL) {
+        volume_slot_abandon(thread->wait.volume_slot);
+        thread->wait.volume_slot = NULL;
+    }
 
     if (thread == current_thread) {
         current_thread = NULL;

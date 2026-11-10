@@ -15,6 +15,7 @@
 #include "regions.h"
 #include "thread.h"
 #include "user_access.h"
+#include "volume.h"
 
 static Component *components;
 static ComponentRegion *regions;
@@ -89,6 +90,17 @@ ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages)
     }
 
     return NULL;
+}
+
+void component_region_hold(ComponentRegion *region)
+{
+    region->references++;
+}
+
+void component_region_unhold(ComponentRegion *region)
+{
+    region->references--;
+    component_region_settle(region);
 }
 
 void component_region_settle(ComponentRegion *region)
@@ -418,6 +430,9 @@ void component_process_ended(Win32Process *process)
     component->serving = NULL;
     component->ended = true;
     component->pending = 0;
+
+    /* The drives it served fail what it had not answered (ADR-178). */
+    volume_server_ended(component);
 }
 
 void component_process_released(Win32Process *process)
