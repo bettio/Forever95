@@ -47,7 +47,11 @@ binaries and results come back here.
    - Caps Lock off before MAKEALL starts;
    - Program Manager minimized;
    - the host's pointer kept out of the guest's window until `TSTRUN TOTAL`,
-     because the probes move the mouse themselves.
+     because the probes move the mouse themselves;
+   - a freshly formatted 1.44 MB floppy in A: (`-fda`, with `-boot order=c` so
+     that the machine still starts from C:), for Q72FLOP, which measures a
+     small FAT volume and leaves `A:\KEEP` to be read on the host afterwards.
+     Without one, Q72FLOP says so and passes.
 
 3. **Read the results back out** into a directory of their own:
 
