@@ -1,0 +1,2 @@
+# The disk Notepad's exit test runs on: one file for it to open and save.
+file NOTE.TXT notepad_note.txt

@@ -120,6 +120,12 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
     OUT_VARIABLE w95t_disk)
+# The disk gui.notepad_file opens and saves a file on.
+forever95_build_disk(
+    NAME notepad
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/notepad.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/notepad_note.txt"
+    OUT_VARIABLE notepad_disk)
 # The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK).
 forever95_build_disk(
     NAME hand

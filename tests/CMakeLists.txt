@@ -10924,6 +10924,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # Notepad's exit (T10): Windows 95's Notepad opens the file its command
+    # line names on C:, shows it, takes two letters typed at its start and
+    # saves them with File, Save; the program run after it reads them back.
+    # Notepad is local only; Q55FILE and Q56DIR hold the files' rules in every
+    # tree.
+    if(FOREVER95_GUI AND EXISTS "${FOREVER95_NOTEPAD_EXE}")
+        forever95_build_pe_fixture(
+            NAME app_note_check
+            SOURCE app_note_check.c
+            DEF kernel32_note_check.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_NOTE_CHECK_FIXTURE)
+
+        get_property(notepad_disk GLOBAL PROPERTY FOREVER95_DISK_notepad)
+        forever95_add_qemu_test(
+            NAME gui.notepad_file
+            SUITE gui.notepad_file
+            DIRECT
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            ARGS "C:\\NOTE.TXT"
+            NEXT_APP "${FOREVER95_APP_NOTE_CHECK_FIXTURE}"
+            SYSTEM c_drive
+            LIBRARIES "${notepad_disk}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/notepad_file_save.script"
+            TIMEOUT 30
+            LABELS "gui;input;notepad;component"
+            EXPECT
+                "COMPONENT: fat ready"
+                "CHECK: volume_offered PASS"
+                "INPUT_READY:"
+                "GUI_CHILD_TEXT: id=0000000F text=Line one.~^"
+                "GUI_CHILD_TEXT: id=0000000F text=okLine one.~^"
+                "CHECK: notepad_close_requested PASS"
+                "CHECK: notepad_exited PASS"
+                "CHECK: note_saved PASS"
+                "CHECK: note_stack_balance PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: thread_frames PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+    endif()
+
     # File times on C: (ADR-179): the three times set and read back as FAT
     # keeps them (Q55FILE times), the access date a close sets and the write
     # time that lands at the close (Q70FIO stamp), a write time set kept

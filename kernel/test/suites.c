@@ -330,6 +330,7 @@
 #define MEMO_SCROLL_EDIT_ID 15U
 #define GUI_NOTEPAD_SCROLL_SUITE "gui.notepad_scroll"
 #define GUI_NOTEPAD_CALC_SUITE "gui.notepad_calc"
+#define GUI_NOTEPAD_FILE_SUITE "gui.notepad_file"
 #define GUI_NOTEPAD_FINAL_SUITE "gui.notepad_final"
 #define GUI_NOTEPAD_FINAL_SCREENDUMP_SUITE "gui.notepad_final_screendump"
 #define GUI_NOTEPAD_FINAL_SCENE "notepad_final"
@@ -7906,6 +7907,82 @@ static void run_console_menu_checks(const SuiteContext *context, bool held)
     finish_shown_program(context, program, baseline);
 }
 
+/* Notepad's window title and its box's text, as the controller sees them. */
+static void report_notepad(void)
+{
+    char text[GUI_CLICK_TITLE_SIZE];
+
+    if (user32_top_window_title(text, sizeof(text))) {
+        serial_write("GUI_TOP_WINDOW: title=");
+        serial_write_line(text);
+    }
+    if (user32_top_window_child_text(NOTEPAD_EDIT_ID, text, sizeof(text))) {
+        serial_write("GUI_CHILD_TEXT: id=");
+        serial_write_hex8(NOTEPAD_EDIT_ID);
+        serial_write(" text=");
+        serial_write_visible_line(text);
+    }
+}
+
+/*
+ * Notepad's exit (T10): the boot's drive is started first, as the runtime
+ * kernel starts it; Notepad opens the file its command line names and
+ * shows it; the host types at its start and saves it with File, Save;
+ * closed, Notepad has nothing to ask, and the program run after it reads the
+ * file back and reports through its exit status (ADR-029). The servers end
+ * before the reap, which holds the run to the memory there was before them.
+ */
+static void run_gui_notepad_file_checks(const SuiteContext *context)
+{
+    static const AppCheck note_checks[] = {
+        {"note_saved", APP_NOTE_CHECK_SAVED},
+        {"note_stack_balance", APP_NOTE_CHECK_STACK_BALANCE},
+    };
+    PhysSnapshot baseline = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t list =
+        component_boot_start(context->catalog, context->allocator, &report);
+    Win32Process *processes[2] = {NULL, NULL};
+    InputEvent stale;
+
+    qemu_test_check("volume_offered", list == ComponentBootStarted && volume_ready('C'));
+    processes[0] = spawn_named(context, first_program);
+    if (processes[0] == NULL) {
+        qemu_test_check("notepad_exited", false);
+        return;
+    }
+    process_queue(processes[0]);
+    scheduler_run();
+    report_notepad();
+
+    while (input_ring_pop(input_system_ring(), &stale)) {
+    }
+    input_suites_await_host();
+    user32_route_input();
+    scheduler_run();
+    report_notepad();
+
+    qemu_test_check("notepad_close_requested", user32_request_close(process_id(processes[0])) == 1);
+    scheduler_run();
+    qemu_test_check("notepad_exited", process_outcome(processes[0]) == ProcessExited);
+    process_report_exit(processes[0]);
+
+    processes[1] = spawn_named(context, second_program);
+    if (processes[1] != NULL) {
+        process_queue(processes[1]);
+        scheduler_run();
+    }
+    report_app_checks(note_checks, sizeof(note_checks) / sizeof(note_checks[0]),
+                      processes[1] != NULL && process_outcome(processes[1]) == ProcessExited
+                          ? process_exit_code_of(processes[1])
+                          : 0);
+
+    process_end_others(NULL);
+    qemu_test_check("volumes_released", volumes_live() == 0 && components_live() == 0);
+    check_reaped(context, processes, processes[1] != NULL ? 2 : 1, baseline);
+    qemu_test_check("gui_released", user32_live_objects() == 0);
+}
+
 /*
  * Two programs and the clipboard between them, as a person uses them: the
  * first (Notepad) and then the second (the Calculator) wait on the screen,
@@ -9046,6 +9123,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_CALC_SCIENTIFIC_SCENE, false, CALC_SCIENTIFIC_DISPLAY_ID);
     } else if (strcmp(name, GUI_NOTEPAD_CALC_SUITE) == 0) {
         run_gui_notepad_calc_checks(context);
+    } else if (strcmp(name, GUI_NOTEPAD_FILE_SUITE) == 0) {
+        run_gui_notepad_file_checks(context);
     } else if (strcmp(name, GUI_NOTEPAD_SUITE) == 0) {
         run_gui_input_answered(context, GUI_NOTEPAD_SCENE, false, NOTEPAD_EDIT_ID,
                                notepad_dont_save, NOTEPAD_DONT_SAVE_LEN);

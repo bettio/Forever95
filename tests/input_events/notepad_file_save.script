@@ -1,0 +1,9 @@
+# Windows 95's Notepad with C:\NOTE.TXT open: "ok" typed at the start of its
+# text, then File, Save from the keyboard (Alt+F, then S: this Notepad has no
+# Ctrl+S).
+tap o
+tap k
+down alt
+tap f
+up alt
+tap s

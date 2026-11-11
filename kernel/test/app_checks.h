@@ -1313,4 +1313,8 @@
 #define APP_FS_TIMES_REFUSALS 0x0020
 #define APP_FS_TIMES_STACK_BALANCE 0x0040
 
+/* gui.notepad_file, one bit per check the note program makes after Notepad (T10). */
+#define APP_NOTE_CHECK_SAVED 0x0001
+#define APP_NOTE_CHECK_STACK_BALANCE 0x0002
+
 #endif /* _APP_CHECKS_H_ */
