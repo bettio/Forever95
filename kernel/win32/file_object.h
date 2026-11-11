@@ -37,7 +37,14 @@ typedef struct
     bool writable;
     /* A search FindFirstFileA started: open is the server's search, closed as one. */
     bool search;
+    /* A device a name opens on any drive, with no server (FILE_DEVICE_*), or a file's 0. */
+    uint32_t device;
 } FileObject;
+
+/* A file on a served drive. */
+#define FILE_DEVICE_NONE 0U
+/* NUL: reads nothing, takes every byte written, and is always empty. */
+#define FILE_DEVICE_NUL 1U
 
 /**
  * @brief An open the server granted, with one reference: its first handle's
@@ -52,6 +59,13 @@ FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, boo
  * @return NULL when FILE_OBJECTS_MAX are open
  */
 FileObject *file_object_create_search(uint32_t drive, uint32_t search);
+
+/**
+ * @brief A device opened, with one reference: its first handle's
+ *
+ * @return NULL when FILE_OBJECTS_MAX are open
+ */
+FileObject *file_object_create_device(uint32_t device, bool readable, bool writable);
 
 /**
  * @brief One more handle names the file

@@ -44,6 +44,17 @@ FileObject *file_object_create_search(uint32_t drive, uint32_t search)
     return file;
 }
 
+FileObject *file_object_create_device(uint32_t device, bool readable, bool writable)
+{
+    FileObject *file = file_object_create(0, 0, readable, writable);
+
+    if (file != NULL) {
+        file->device = device;
+    }
+
+    return file;
+}
+
 void file_object_hold(FileObject *file)
 {
     file->references++;
@@ -59,7 +70,9 @@ void file_object_release(FileObject *file)
     if (--file->references != 0) {
         return;
     }
-    volume_tell(file->drive, file->search ? FS_OP_FIND_CLOSE : FS_OP_CLOSE, file->open);
+    if (file->device == FILE_DEVICE_NONE) {
+        volume_tell(file->drive, file->search ? FS_OP_FIND_CLOSE : FS_OP_CLOSE, file->open);
+    }
     file->in_use = false;
 }
 

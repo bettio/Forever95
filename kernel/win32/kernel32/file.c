@@ -124,6 +124,54 @@ static bool refused(DWORD error, DWORD *handle_out)
 }
 
 /*
+ * Whether a name names NUL: its last name, its extension or a ':' after it
+ * dropped, is NUL in any case, whatever directory comes before it (Q55FILE
+ * nul; Q69NAME dv: "NUL", "NUL.txt", "NUL:", "dir\NUL", "NUL.").
+ */
+static bool names_nul(const char *name)
+{
+    const char *last = name;
+
+    for (const char *at = name; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || (*at == ':' && at == name + 1)) {
+            last = at + 1;
+        }
+    }
+
+    return (last[0] | 0x20) == 'n' && (last[1] | 0x20) == 'u' && (last[2] | 0x20) == 'l' &&
+           (last[3] == '\0' || last[3] == '.' || last[3] == ':');
+}
+
+/*
+ * A device opened: CREATE_ALWAYS and OPEN_ALWAYS find it there, as Q69NAME
+ * nulmk did (183); the others keep the error (PROVISIONAL for CREATE_NEW).
+ */
+static bool open_device(uint32_t device, DWORD dwDesiredAccess, void *lpSecurityAttributes,
+                        DWORD dwCreationDisposition, DWORD *handle_out)
+{
+    uint32_t access = access_bits(dwDesiredAccess);
+    FileObject *file = file_object_create_device(device, (access & FS_ACCESS_READ) != 0,
+                                                 (access & FS_ACCESS_WRITE) != 0);
+
+    if (file == NULL) {
+        return refused(ERROR_TOO_MANY_OPEN_FILES, handle_out);
+    }
+
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleFile, file);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        file_object_release(file);
+        return refused(ERROR_TOO_MANY_OPEN_FILES, handle_out);
+    }
+    handle_table_set_inheritable(process_handles(), handle,
+                                 k32_inherit_requested(lpSecurityAttributes));
+    opened_error(dwCreationDisposition, true);
+    *handle_out = handle;
+
+    return true;
+}
+
+/*
  * Windows 95's checks before the disk, in the order they show: a
  * disposition it has not (Q55FILE bad0, bad6), a template (Q70FIO, which no
  * FAT file takes), then the name (Q55FILE empty, path259/260/280, star, lt).
@@ -153,7 +201,10 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     } else if (process_copy_in(&name[0], lpFileName, 2) && name[1] == ':') {
         letter = (uint8_t) name[0];
     }
-    if (!volume_exists(letter)) {
+    /* NUL is there on every drive, served or not. */
+    bool nul = copied == UserAccessOk && names_nul(name);
+
+    if (!nul && !volume_exists(letter)) {
         return false;
     }
 
@@ -162,6 +213,10 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     }
     if (hTemplateFile != 0) {
         return refused(ERROR_NOT_SUPPORTED, handle_out);
+    }
+    if (nul) {
+        return open_device(FILE_DEVICE_NUL, dwDesiredAccess, lpSecurityAttributes,
+                           dwCreationDisposition, handle_out);
     }
     if (copied == UserAccessOk && name[0] == '\0') {
         return refused(ERROR_BAD_PATHNAME, handle_out);
@@ -233,6 +288,11 @@ bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return false;
     }
+    /* Q70FIO nul10, nul0: NUL has nothing to read. */
+    if (file->device != FILE_DEVICE_NONE) {
+        *read_out = 0;
+        return true;
+    }
     while (done < count) {
         uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
         FsSlot *slot = begin(file->drive, FS_OP_READ);
@@ -279,6 +339,12 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return false;
     }
+    /* Q55FILE nul: NUL takes every byte, and keeps none (PROVISIONAL: the position stays). */
+    if (file->device != FILE_DEVICE_NONE) {
+        (void) buffer;
+        *written_out = count;
+        return true;
+    }
     while (done < count) {
         uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
         FsSlot *slot = begin(file->drive, FS_OP_WRITE);
@@ -322,6 +388,12 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
 /* The file's size from its server; false with the last error set. */
 static bool size_of(FileObject *file, uint32_t *size_out)
 {
+    /* Q55FILE nul, Q70FIO nultype: a device is always empty. */
+    if (file->device != FILE_DEVICE_NONE) {
+        *size_out = 0;
+        return true;
+    }
+
     FsSlot *slot = begin(file->drive, FS_OP_SIZE);
 
     if (slot == NULL) {
@@ -434,9 +506,26 @@ DWORD kernel32_file_size(FileObject *file, DWORD *size_high)
     return size;
 }
 
+/*
+ * A device has no end, flush, times, information or locks: answered as on
+ * any other device, an invalid function (io.c, PROVISIONAL).
+ */
+static bool device_refuses(const FileObject *file)
+{
+    if (file->device == FILE_DEVICE_NONE) {
+        return false;
+    }
+    thread_set_last_error(ERROR_INVALID_FUNCTION);
+
+    return true;
+}
+
 /* The file ends where the position is: cut there, or grown to it. */
 BOOL kernel32_file_set_end(FileObject *file)
 {
+    if (device_refuses(file)) {
+        return FALSE;
+    }
     if (!file->writable) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return FALSE;
@@ -465,6 +554,9 @@ BOOL kernel32_file_set_end(FileObject *file)
 /* Q55FILE: a file open for reading only has nothing to flush, and says so with 5. */
 BOOL kernel32_file_flush(FileObject *file)
 {
+    if (device_refuses(file)) {
+        return FALSE;
+    }
     if (!file->writable) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return FALSE;
@@ -559,6 +651,10 @@ BOOL kernel32_file_times(FileObject *file, FILETIME *lpCreationTime, FILETIME *l
     FILETIME accessed;
     FILETIME written;
 
+    if (device_refuses(file)) {
+        return FALSE;
+    }
+
     if (!information_of(file, results)) {
         return FALSE;
     }
@@ -599,6 +695,10 @@ BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
     CalendarDosStamp written = {0, 0, 0};
     bool bad_block = false;
     uint32_t which = 0;
+
+    if (device_refuses(file)) {
+        return FALSE;
+    }
 
     if (!file->writable) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
@@ -651,6 +751,10 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
     uint32_t results[FS_ARGUMENTS];
     BY_HANDLE_FILE_INFORMATION information;
 
+    if (device_refuses(file)) {
+        return FALSE;
+    }
+
     if (!information_of(file, results)) {
         return FALSE;
     }
@@ -679,6 +783,9 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
 BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, DWORD length_low,
                         DWORD length_high, bool lock)
 {
+    if (device_refuses(file)) {
+        return FALSE;
+    }
     if (offset_high != 0 || length_high != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;

@@ -680,6 +680,45 @@ static int check_copy(void)
     return right;
 }
 
+#define FILE_TYPE_CHAR 2UL
+
+/*
+ * Q55FILE nul, Q70FIO nul and Q69NAME dv: NUL opens under any name that ends
+ * in it, on any drive, as a character device that is always empty, reads
+ * nothing and takes every byte; it is found there by CREATE_ALWAYS (183).
+ */
+static int check_nul(void)
+{
+    char buffer[8];
+    unsigned long count = 0xFFFF;
+    unsigned long type;
+    unsigned long position;
+    void *writer = open_file("NUL", GENERIC_WRITE, SHARE_ALL, OPEN_EXISTING);
+    void *reader = open_file("C:\\W95T\\NUL.TXT", GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    int right = writer != INVALID_HANDLE_VALUE && reader != INVALID_HANDLE_VALUE;
+
+    CALL(right = right && WriteFile(writer, "abcde", 5, &count, 0) && count == 5);
+    CALL(type = GetFileType(writer));
+    right = right && type == FILE_TYPE_CHAR && size_of(writer) == 0;
+    count = 0xFFFF;
+    CALL(right = right && ReadFile(reader, buffer, sizeof(buffer), &count, 0) && count == 0);
+    CALL(position = SetFilePointer(reader, 5, 0, FILE_BEGIN));
+    right = right && position == 5;
+    CALL(right = right && !WriteFile(reader, "x", 1, &count, 0) && count == 0 &&
+                 GetLastError() == ERROR_ACCESS_DENIED);
+    if (writer != INVALID_HANDLE_VALUE) {
+        CloseHandle(writer);
+    }
+    if (reader != INVALID_HANDLE_VALUE) {
+        CloseHandle(reader);
+    }
+    right = right && opened("NUL:", READ_WRITE, SHARE_ALL, CREATE_ALWAYS, ERROR_ALREADY_EXISTS, 0) &&
+            opened("c:\\nope\\nul", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, KEPT, 0) &&
+            opened("Z:\\NUL.", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, KEPT, 0);
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -717,6 +756,9 @@ void mainCRTStartup(void)
     }
     if (check_copy()) {
         checks |= APP_FS_FILES_COPY;
+    }
+    if (check_nul()) {
+        checks |= APP_FS_FILES_NUL;
     }
     if (stack_balanced) {
         checks |= APP_FS_FILES_STACK_BALANCE;

@@ -122,7 +122,8 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
         return FILE_TYPE_CHAR;
 
     case Win32HandleFile:
-        return FILE_TYPE_DISK;
+        return ((const FileObject *) entry->object)->device != FILE_DEVICE_NONE ? FILE_TYPE_CHAR
+                                                                                : FILE_TYPE_DISK;
 
     default:
         thread_set_last_error(ERROR_INVALID_HANDLE);
