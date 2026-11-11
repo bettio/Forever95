@@ -2662,6 +2662,26 @@ forever95_add_w95t_test(Q54PROC
     TIMEOUT 40
     ALSO_CPU 486)
 
+# Files and directories on C: (Q56DIR, T10), held line for line on the W95T
+# disk, started in C:\W95T as TSTRUN starts it. Only this machine differs:
+# - the reference machine had a CD-ROM as D:, so its drives were C: and D:
+#   (mask 0xC) and D:'s type 5; here only C: is there;
+# - its C: had another serial than the disks tools/disk_image.py makes;
+# - after a rename of short.txt to itself, its rename to SHORT.TXT kept the
+#   long name short.txt there, read as Windows 95's long-name tunnelling
+#   (the name the first rename cached, given back to the SFN-only name made at
+#   once), which is not modelled: here the name takes the case asked for, as
+#   every rename of Q69NAME's cased lines did.
+forever95_add_w95t_test(Q56DIR
+    "ec16f81ee24cca6397b857a151a48295ac72fedd278cea7ab0fe1dba36a629bb"
+    DISK w95t
+    REPLACE "|drivesm|mask=0x0000000C|" "|drivesm|mask=0x00000004|"
+            "|dtype|f=d|r=5|" "|dtype|f=d|r=1|"
+            "|label=-|serial=0x3D551322" "|label=-|serial=0x19951108"
+            "|ent|p=self_case|i=0|n=short.txt|" "|ent|p=self_case|i=0|n=SHORT.TXT|"
+            "|ent|p=after|i=2|n=short.txt|" "|ent|p=after|i=2|n=SHORT.TXT|"
+    LABELS win32)
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
