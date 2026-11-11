@@ -68,9 +68,22 @@ bool calendar_to_filetime(const CalendarTime *time, uint64_t *filetime_out);
 /**
  * @brief The moment a FILETIME names, with its weekday
  *
- * @return false for a count with its top bit set, as Windows refuses it
+ * @return false for a count with its top bit set, which names no moment
  */
 bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out);
+
+/**
+ * @brief The moment Windows 95's FileTimeToSystemTime reads in a count
+ *
+ * A count with its top bit clear names calendar_from_filetime's moment. One
+ * with it set is read as a negative count (Q55FILE huge: 2^63 reads
+ * 0650-05-10 1190:14:41.819, a Tuesday): its milliseconds and its days are
+ * divided toward zero, and the days and the milliseconds left over are then
+ * taken as unsigned 32-bit counts, so the hour passes 23 and the year 65535,
+ * of which a SYSTEMTIME keeps the low 16 bits. PROVISIONAL past that one
+ * count.
+ */
+void calendar_from_signed_filetime(uint64_t filetime, CalendarTime *time_out);
 
 /*
  * A moment as FAT stamps it: the date and the time to the even second, as DOS
@@ -101,6 +114,18 @@ bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out);
  *         or second that does not exist, or hundredths past 199
  */
 bool calendar_from_dos(const CalendarDosStamp *stamp, CalendarTime *time_out);
+
+/**
+ * @brief The stamp Windows 95's FileTimeToDosDateTime gives a FILETIME
+ *
+ * The time is the even second at or before the moment's, with hundredths
+ * past it. A moment in 2107 stamps a date and a time of 0 (Q55FILE dos
+ * y2107, 2107-12-31 23:59:58; PROVISIONAL for the rest of 2107).
+ *
+ * @return false for a moment before 1980 (Q55FILE dos y1970, y1979), or a
+ *         count with its top bit set (PROVISIONAL)
+ */
+bool calendar_filetime_to_dos(uint64_t filetime, CalendarDosStamp *stamp_out);
 
 #ifdef __cplusplus
 }

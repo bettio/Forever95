@@ -7,12 +7,34 @@
 /*
  * The calendar the time calls use: leap years, month lengths, which dates
  * exist, and weekdays, against dates whose weekday is known. 1995-08-24 is
- * the Thursday Q25NLS formats.
+ * the Thursday Q25NLS formats. Then Q55FILE's conversions, read from its
+ * trace at run time: every count Windows 95's FileTimeToSystemTime turned into
+ * a date, and every stamp its FileTimeToDosDateTime made of a fixed moment.
  */
 
 #include "host_test.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "calendar.h"
+
+#define CALENDAR_STRINGIFY_INNER(x) #x
+#define CALENDAR_STRINGIFY(x) CALENDAR_STRINGIFY_INNER(x)
+#define CALENDAR_RESULTS CALENDAR_STRINGIFY(FOREVER95_W95T_RESULTS)
+
+/* The probe's fixed moments its "dos" lines convert, by label (Q55FILE.C, q55_fixed). */
+typedef struct
+{
+    const char *label;
+    uint64_t filetime;
+} CalendarFixedMoment;
+
+static const CalendarFixedMoment calendar_q55_fixed[] = {
+    {"t0", 0x01BB7253E156CC07ULL},    {"t1", 0x01BA72042F9835D0ULL},
+    {"y1970", 0x019DB1DED53E8000ULL}, {"y1979", 0x01A8E79FE13CE980ULL},
+    {"y2107", 0x023868B866D29300ULL},
+};
 
 typedef struct
 {
@@ -136,6 +158,86 @@ static void test_dos(void)
     host_expect("200 hundredths refused", !calendar_from_dos(&past, &back));
 }
 
+/* An "ftime" line: a count, and the SYSTEMTIME Windows 95 made of it. */
+static void test_q55_system_time(const char *line)
+{
+    unsigned int high, low, year, month, day, hour, minute, second, milliseconds, weekday;
+    const char *at = strstr(line, "|hi=");
+    CalendarTime moment;
+
+    host_expect("an ftime line reads",
+                at != NULL && sscanf(at, "|hi=0x%x|lo=0x%x|d=%u-%u-%u|t=%u:%u:%u.%u|dow=%u", &high,
+                                     &low, &year, &month, &day, &hour, &minute, &second,
+                                     &milliseconds, &weekday) == 10);
+    if (at == NULL) {
+        return;
+    }
+    calendar_from_signed_filetime(((uint64_t) high << 32) | low, &moment);
+    host_expect(line, (moment.year & 0xFFFFU) == year && moment.month == month &&
+                          moment.day == day && (moment.hour & 0xFFFFU) == hour &&
+                          moment.minute == minute && moment.second == second &&
+                          moment.milliseconds == milliseconds && moment.day_of_week == weekday);
+}
+
+/* A "dos" line: one of the fixed moments, refused (r=0) or stamped with a date and a time. */
+static void test_q55_dos(const char *line)
+{
+    char label[16];
+    unsigned int done, date, time;
+    const char *at = strstr(line, "|f=");
+    const char *stamp = strstr(line, "|date=");
+    const CalendarFixedMoment *fixed = NULL;
+    CalendarDosStamp got;
+
+    host_expect("a dos line reads", at != NULL && stamp != NULL &&
+                                        sscanf(at, "|f=%15[^|]|r=%u", label, &done) == 2 &&
+                                        sscanf(stamp, "|date=0x%x|time=0x%x", &date, &time) == 2);
+    if (at == NULL || stamp == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < sizeof(calendar_q55_fixed) / sizeof(calendar_q55_fixed[0]); i++) {
+        if (strcmp(calendar_q55_fixed[i].label, label) == 0) {
+            fixed = &calendar_q55_fixed[i];
+        }
+    }
+    host_expect("a dos line's moment is known", fixed != NULL);
+    if (fixed == NULL) {
+        return;
+    }
+    if (done == 0) {
+        host_expect(line, !calendar_filetime_to_dos(fixed->filetime, &got));
+    } else {
+        host_expect(line, calendar_filetime_to_dos(fixed->filetime, &got) && got.date == date &&
+                              got.time == time);
+    }
+}
+
+static void test_q55(void)
+{
+    FILE *file = fopen(CALENDAR_RESULTS "/Q55FILE.TXT", "rb");
+    char line[256];
+    uint32_t times = 0;
+    uint32_t stamps = 0;
+
+    host_expect("the Q55FILE trace can be read", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, "Q55FILE|ftime|", 14) == 0) {
+            test_q55_system_time(line);
+            times++;
+        } else if (strncmp(line, "Q55FILE|dos|", 12) == 0) {
+            test_q55_dos(line);
+            stamps++;
+        }
+    }
+    fclose(file);
+    host_expect_u32("Q55FILE's ftime lines", times, 27);
+    host_expect_u32("Q55FILE's dos lines", stamps, 5);
+}
+
 void test_calendar(void)
 {
     static const KnownDay known[] = {
@@ -175,4 +277,5 @@ void test_calendar(void)
 
     test_filetime();
     test_dos();
+    test_q55();
 }

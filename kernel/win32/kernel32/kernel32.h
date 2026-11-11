@@ -604,6 +604,12 @@ BOOL WINAPI k32_LocalFileTimeToFileTime(const FILETIME *lpLocalFileTime, FILETIM
 
 BOOL WINAPI k32_SetLocalTime(const SYSTEMTIME *lpSystemTime);
 
+BOOL WINAPI k32_FileTimeToDosDateTime(const FILETIME *lpFileTime, WORD *lpFatDate, WORD *lpFatTime);
+
+BOOL WINAPI k32_DosDateTimeToFileTime(DWORD wFatDate, DWORD wFatTime, FILETIME *lpFileTime);
+
+LONG WINAPI k32_CompareFileTime(const FILETIME *lpFileTime1, const FILETIME *lpFileTime2);
+
 int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData);
 
 int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,

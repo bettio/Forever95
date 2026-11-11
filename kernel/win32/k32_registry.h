@@ -320,7 +320,10 @@ extern "C" {
     X(GetConsoleOutputCP, 0, 298)                                                                  \
     X(AllocConsole, 0, 103)                                                                        \
     X(FreeConsole, 0, 267)                                                                         \
-    X(GenerateConsoleCtrlEvent, 8, 275)
+    X(GenerateConsoleCtrlEvent, 8, 275)                                                            \
+    X(FileTimeToDosDateTime, 12, 238)                                                              \
+    X(DosDateTimeToFileTime, 12, 191)                                                              \
+    X(CompareFileTime, 8, 142)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

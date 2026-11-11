@@ -10,9 +10,10 @@
  * The system time program, against a clock the harness starts at 2026-10-31
  * 13:05:09: GetTimeZoneInformation as Q53GAME saw the reference machine's
  * zone, GetSystemTime equal to the local time there, FILETIME counts there
- * and back, a date that does not exist and a count with its top bit set
- * refused, and SetLocalTime refused. It reports what it found in its exit
- * status (ADR-029).
+ * and back, a count with its top bit set read as Windows 95 read it (Q55FILE
+ * huge), a date that does not exist refused with the last error kept (Q55FILE
+ * s2f), and SetLocalTime refused. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -63,7 +64,8 @@ __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define ERROR_ACCESS_DENIED 5
-#define ERROR_INVALID_PARAMETER 87
+/* A last error no call here sets, to see it kept. */
+#define KEPT_ERROR 0x1234UL
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -141,27 +143,26 @@ static int file_time_right(void)
     ticks.dwLowDateTime = 0;
     ticks.dwHighDateTime = 0;
     CALL(answer = FileTimeToSystemTime(&ticks, &back));
+    right = right && answer && back.wYear == 1601 && back.wMonth == 1 && back.wDay == 1 &&
+            back.wDayOfWeek == 1;
+    ticks.dwHighDateTime = 0x80000000UL;
+    CALL(answer = FileTimeToSystemTime(&ticks, &back));
 
-    return right && answer && back.wYear == 1601 && back.wMonth == 1 && back.wDay == 1 &&
-           back.wDayOfWeek == 1;
+    return right && answer && back.wYear == 650 && back.wMonth == 5 && back.wDay == 10 &&
+           back.wDayOfWeek == 2 && back.wHour == 1190 && back.wMinute == 14 &&
+           back.wSecond == 41 && back.wMilliseconds == 819;
 }
 
 static int refusals_right(void)
 {
     static const SYSTEMTIME nonsense = {2026, 2, 0, 29, 0, 0, 0, 0};
-    SYSTEMTIME back;
-    FILETIME ticks = {0, 0x80000000UL};
+    FILETIME ticks = {0, 0};
     int answer;
     int right;
 
-    SetLastError(0);
+    SetLastError(KEPT_ERROR);
     CALL(answer = SystemTimeToFileTime(&nonsense, &ticks));
-    right = !answer && GetLastError() == ERROR_INVALID_PARAMETER;
-    ticks.dwLowDateTime = 0;
-    ticks.dwHighDateTime = 0x80000000UL;
-    SetLastError(0);
-    CALL(answer = FileTimeToSystemTime(&ticks, &back));
-    right = right && !answer && GetLastError() == ERROR_INVALID_PARAMETER;
+    right = !answer && GetLastError() == KEPT_ERROR;
     SetLastError(0);
     CALL(answer = SetLocalTime(&nonsense));
 

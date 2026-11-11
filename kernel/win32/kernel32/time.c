@@ -128,8 +128,8 @@ BOOL WINAPI k32_SystemTimeToFileTime(const SYSTEMTIME *lpSystemTime, FILETIME *l
         return FALSE;
     }
     to_calendar(&time, &moment);
+    /* A date or time that does not exist fails with the last error kept (Q55FILE s2f). */
     if (!calendar_to_filetime(&moment, &ticks)) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
     file_time.dwLowDateTime = (DWORD) ticks;
@@ -152,11 +152,9 @@ BOOL WINAPI k32_FileTimeToSystemTime(const FILETIME *lpFileTime, SYSTEMTIME *lpS
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
-    if (!calendar_from_filetime(
-            ((uint64_t) file_time.dwHighDateTime << 32) | file_time.dwLowDateTime, &moment)) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
-        return FALSE;
-    }
+    /* Every count reads as some moment, its top bit set too (Q55FILE huge). */
+    calendar_from_signed_filetime(
+        ((uint64_t) file_time.dwHighDateTime << 32) | file_time.dwLowDateTime, &moment);
     time.wYear = (WORD) moment.year;
     time.wMonth = (WORD) moment.month;
     time.wDayOfWeek = (WORD) moment.day_of_week;
@@ -208,4 +206,79 @@ BOOL WINAPI k32_SetLocalTime(const SYSTEMTIME *lpSystemTime)
     thread_set_last_error(ERROR_ACCESS_DENIED);
 
     return FALSE;
+}
+
+/* A FILETIME's 64-bit count, from the program's copy; false for a block it does not have. */
+static bool read_filetime(const FILETIME *pointer, uint64_t *ticks_out)
+{
+    FILETIME file_time;
+
+    if (!process_copy_in(&file_time, pointer, sizeof(file_time))) {
+        return false;
+    }
+    *ticks_out = ((uint64_t) file_time.dwHighDateTime << 32) | file_time.dwLowDateTime;
+
+    return true;
+}
+
+/* Q55FILE dos: a moment before 1980 is ERROR_INVALID_DATA, the outputs left as they were. */
+BOOL WINAPI k32_FileTimeToDosDateTime(const FILETIME *lpFileTime, WORD *lpFatDate, WORD *lpFatTime)
+{
+    uint64_t ticks;
+    CalendarDosStamp stamp;
+
+    if (!read_filetime(lpFileTime, &ticks)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    if (!calendar_filetime_to_dos(ticks, &stamp)) {
+        thread_set_last_error(ERROR_INVALID_DATA);
+        return FALSE;
+    }
+
+    WORD date = stamp.date;
+    WORD time = stamp.time;
+
+    if (!process_copy_out(lpFatDate, &date, sizeof(date)) ||
+        !process_copy_out(lpFatTime, &time, sizeof(time))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* A stamp that names no moment is a bad parameter (PROVISIONAL: unmeasured). */
+BOOL WINAPI k32_DosDateTimeToFileTime(DWORD wFatDate, DWORD wFatTime, FILETIME *lpFileTime)
+{
+    CalendarDosStamp stamp = {(uint16_t) wFatDate, (uint16_t) wFatTime, 0};
+    CalendarTime moment;
+    uint64_t ticks;
+
+    if (!calendar_from_dos(&stamp, &moment) || !calendar_to_filetime(&moment, &ticks)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    FILETIME file_time = {(DWORD) ticks, (DWORD) (ticks >> 32)};
+
+    if (!process_copy_out(lpFileTime, &file_time, sizeof(file_time))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* The call cannot report failure, so a block the program cannot have is a fault (ADR-057). */
+LONG WINAPI k32_CompareFileTime(const FILETIME *lpFileTime1, const FILETIME *lpFileTime2)
+{
+    uint64_t first;
+    uint64_t second;
+
+    if (!read_filetime(lpFileTime1, &first) || !read_filetime(lpFileTime2, &second)) {
+        process_abort("CompareFileTime");
+    }
+
+    return first < second ? -1 : first > second ? 1 : 0;
 }

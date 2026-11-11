@@ -101,20 +101,16 @@ bool calendar_to_filetime(const CalendarTime *time, uint64_t *filetime_out)
     return true;
 }
 
-bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out)
+/*
+ * The moment a count of days from 1601-01-01 and the milliseconds into that day name. The weekday
+ * comes from the count, 1601-01-01 being a Monday, so that a count past the calendar's years
+ * still has one.
+ */
+static void moment_from_days(uint32_t days, uint32_t milliseconds, CalendarTime *time_out)
 {
-    uint32_t ticks;
-    uint32_t milliseconds;
-
-    if ((filetime >> 63) != 0) {
-        return false;
-    }
-
-    uint64_t whole = divide(filetime, TICKS_PER_MILLISECOND, &ticks);
-    uint32_t days = (uint32_t) divide(whole, MILLISECONDS_PER_DAY, &milliseconds);
+    uint32_t weekday = (days % 7U + 1U) % 7U;
     uint32_t year = CALENDAR_FIRST_YEAR + (days / DAYS_PER_400_YEARS) * 400U;
 
-    (void) ticks;
     days %= DAYS_PER_400_YEARS;
     while (days >= days_in_year(year)) {
         days -= days_in_year(year);
@@ -131,13 +127,64 @@ bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out)
     time_out->year = year;
     time_out->month = month;
     time_out->day = days + 1;
-    time_out->day_of_week = calendar_weekday(year, month, days + 1);
+    time_out->day_of_week = weekday;
     time_out->hour = milliseconds / 3600000U;
     time_out->minute = milliseconds / 60000U % 60U;
     time_out->second = milliseconds / 1000U % 60U;
     time_out->milliseconds = milliseconds % 1000U;
+}
+
+bool calendar_from_filetime(uint64_t filetime, CalendarTime *time_out)
+{
+    uint32_t ticks;
+    uint32_t milliseconds;
+
+    if ((filetime >> 63) != 0) {
+        return false;
+    }
+
+    uint64_t whole = divide(filetime, TICKS_PER_MILLISECOND, &ticks);
+    uint32_t days = (uint32_t) divide(whole, MILLISECONDS_PER_DAY, &milliseconds);
+
+    (void) ticks;
+    moment_from_days(days, milliseconds, time_out);
 
     return true;
+}
+
+void calendar_from_signed_filetime(uint64_t filetime, CalendarTime *time_out)
+{
+    uint32_t ticks;
+    uint32_t milliseconds;
+
+    if ((filetime >> 63) == 0) {
+        (void) calendar_from_filetime(filetime, time_out);
+        return;
+    }
+
+    /* Divided as magnitudes, so toward zero; then negated in 32 bits. */
+    uint64_t whole = divide((uint64_t) 0 - filetime, TICKS_PER_MILLISECOND, &ticks);
+    uint32_t days = (uint32_t) divide(whole, MILLISECONDS_PER_DAY, &milliseconds);
+
+    (void) ticks;
+    moment_from_days(0U - days, 0U - milliseconds, time_out);
+}
+
+bool calendar_filetime_to_dos(uint64_t filetime, CalendarDosStamp *stamp_out)
+{
+    CalendarTime moment;
+
+    if (!calendar_from_filetime(filetime, &moment) || moment.year < CALENDAR_DOS_FIRST_YEAR) {
+        return false;
+    }
+    if (moment.year >= CALENDAR_DOS_LAST_YEAR) {
+        stamp_out->date = 0;
+        stamp_out->time = 0;
+        stamp_out->hundredths = 0;
+        return true;
+    }
+
+    return calendar_to_dos(&moment, stamp_out);
 }
 
 bool calendar_to_dos(const CalendarTime *time, CalendarDosStamp *stamp_out)
