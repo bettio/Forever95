@@ -118,7 +118,11 @@ static FatOpen *open_of(FsSlot *slot)
     return open;
 }
 
-/* Whether two ranges share a byte; a range of nothing shares none (Q55FILE lock_zero). */
+/*
+ * Whether two ranges share a byte. A range of nothing shares none: Q55FILE
+ * lock_zero locked one where no lock stood, so one inside a locked range, or a
+ * read of no bytes there, is PROVISIONAL.
+ */
 static bool ranges_meet(uint32_t first, uint32_t first_length, uint32_t second,
                         uint32_t second_length)
 {

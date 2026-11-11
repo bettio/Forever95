@@ -653,8 +653,10 @@ BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName)
 /*
  * Q56DIR full: the path is joined and resolved without asking the disk. A
  * buffer too small gets nothing and the size it needs, with error 111.
- * Q69NAME gfl: a name of 260 characters or more is 206, but the path it makes
- * may pass 259 (a relative name of 255 in a directory of 15 makes 271).
+ * Q69NAME gfl: a name too long is 206, but the path it makes may pass 259 (a
+ * relative name of 255 in a directory of 15 makes 271). PROVISIONAL: a name
+ * is too long at 260 characters, where the other calls stop; Windows 95 took
+ * one of 255 and refused one of 284.
  */
 DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, char *lpBuffer,
                                   char **lpFilePart)

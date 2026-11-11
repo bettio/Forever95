@@ -691,6 +691,7 @@ static int check_copy(void)
 #define OF_WRITE 1
 #define OF_READWRITE 2
 #define OF_SHARE_EXCLUSIVE 0x10
+#define OF_SHARE_DENY_WRITE 0x20
 #define LFILE "C:\\W95T\\LFILE.TXT"
 
 /*
@@ -775,8 +776,9 @@ static int check_devices(void)
 /*
  * Q70FIO lcr and lop: _lcreat makes a file, or empties one that is there (183),
  * with the attributes given to one it makes; _lopen opens one for reading or
- * writing, a read-only one not for writing (5), sharing as its mode says, and
- * not one that is not there (2).
+ * writing, a read-only one not for writing (5), sharing as its mode says (a
+ * reader that denies writing lets readers open beside it and no writer, r
+ * denyw), and not one that is not there (2).
  */
 static int check_lfile(void)
 {
@@ -812,6 +814,13 @@ static int check_lfile(void)
     CALL(held = _lopen(LFILE, OF_READWRITE | OF_SHARE_EXCLUSIVE));
     right = right && held != HFILE_ERROR &&
             refused(LFILE, GENERIC_READ, SHARE_ALL, OPEN_EXISTING, ERROR_SHARING_VIOLATION);
+    if (held != HFILE_ERROR) {
+        CALL(_lclose(held));
+    }
+    CALL(held = _lopen(LFILE, OF_READ | OF_SHARE_DENY_WRITE));
+    right = right && held != HFILE_ERROR &&
+            refused(LFILE, READ_WRITE, SHARE_ALL, OPEN_EXISTING, ERROR_SHARING_VIOLATION) &&
+            opened(LFILE, GENERIC_READ, SHARE_ALL, OPEN_EXISTING, KEPT, 0);
     if (held != HFILE_ERROR) {
         CALL(_lclose(held));
     }
