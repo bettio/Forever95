@@ -10798,6 +10798,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_files_duplicate PASS"
             "CHECK: fs_files_disk_file PASS"
             "CHECK: fs_files_child_end PASS"
+            "CHECK: fs_files_locks PASS"
+            "CHECK: fs_files_copy PASS"
             "CHECK: fs_files_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

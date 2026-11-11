@@ -1005,6 +1005,50 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
 }
 
 /*
+ * Q56DIR copy: both names on one served drive, the copy made by its server,
+ * and a success leaves the last error at 0 (copy_new, copy_over, copy_ro).
+ * A file on no served drive is not found, nor a copy's directory there
+ * (PROVISIONAL); names on two drives are not the same device (PROVISIONAL:
+ * each server copies on its own drive, and only C: is served).
+ */
+BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileName,
+                          BOOL bFailIfExists)
+{
+    char from[FILE_PATH_MAX];
+    char to[FILE_PATH_MAX];
+    DWORD error = ERROR_SUCCESS;
+
+    switch (served_name(lpExistingFileName, from, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameUnserved:
+        return answered(ERROR_FILE_NOT_FOUND);
+    case NameServed:
+    default:
+        break;
+    }
+    switch (served_name(lpNewFileName, to, &error)) {
+    case NameRefused:
+        return answered(error);
+    case NameUnserved:
+        return answered(ERROR_PATH_NOT_FOUND);
+    case NameServed:
+    default:
+        break;
+    }
+    if ((from[0] | 0x20) != (to[0] | 0x20)) {
+        return answered(ERROR_NOT_SAME_DEVICE);
+    }
+    error = ask_named(FS_OP_COPY, from, to, bFailIfExists ? 1U : 0U, NULL);
+    if (error != ERROR_SUCCESS) {
+        return answered(error);
+    }
+    thread_set_last_error(ERROR_SUCCESS);
+
+    return TRUE;
+}
+
+/*
  * The short name of the entry a full path names, from one search for that
  * name alone: its alias, or its name when that is its only one.
  */

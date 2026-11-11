@@ -82,6 +82,22 @@ __declspec(dllimport) int __stdcall CreateProcessA(
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) int __stdcall LockFile(void *hFile, unsigned long dwFileOffsetLow,
+                                             unsigned long dwFileOffsetHigh,
+                                             unsigned long nNumberOfBytesToLockLow,
+                                             unsigned long nNumberOfBytesToLockHigh);
+__declspec(dllimport) int __stdcall UnlockFile(void *hFile, unsigned long dwFileOffsetLow,
+                                               unsigned long dwFileOffsetHigh,
+                                               unsigned long nNumberOfBytesToUnlockLow,
+                                               unsigned long nNumberOfBytesToUnlockHigh);
+__declspec(dllimport) int __stdcall CopyFileA(const char *lpExistingFileName,
+                                              const char *lpNewFileName, int bFailIfExists);
+__declspec(dllimport) int __stdcall DeleteFileA(const char *lpFileName);
+__declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) int __stdcall SetFileAttributesA(const char *lpFileName,
+                                                       unsigned long dwFileAttributes);
+__declspec(dllimport) int __stdcall GetFileTime(void *hFile, void *lpCreationTime,
+                                                void *lpLastAccessTime, void *lpLastWriteTime);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -109,6 +125,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_PATH_NOT_FOUND 3UL
 #define ERROR_ACCESS_DENIED 5UL
 #define ERROR_SHARING_VIOLATION 32UL
+#define ERROR_LOCK_VIOLATION 33UL
 #define ERROR_NOT_SUPPORTED 50UL
 #define ERROR_FILE_EXISTS 80UL
 #define ERROR_INVALID_PARAMETER 87UL
@@ -465,6 +482,204 @@ static int is_child(void)
     return 0;
 }
 
+#define LOCK_FILE "C:\\W95T\\LOCK.DAT"
+#define SOURCE_FILE "C:\\W95T\\SRC.TXT"
+#define COPY_FILE "C:\\W95T\\DST1.TXT"
+#define REFUSED_COPY "C:\\W95T\\DST3.TXT"
+
+/* A file made with the bytes given and closed; false if it could not be. */
+static int made_with(const char *name, const char *bytes, unsigned long count)
+{
+    void *file = open_file(name, READ_WRITE, SHARE_ALL, CREATE_ALWAYS);
+    unsigned long written = 0;
+    int right;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = WriteFile(file, bytes, count, &written, 0) && written == count);
+    CloseHandle(file);
+    SetLastError(0);
+    return right;
+}
+
+/* A lock or unlock answered as expected: TRUE with the error kept, or FALSE with it. */
+static int locked(void *file, unsigned long offset, unsigned long high, unsigned long length,
+                  int lock, unsigned long error)
+{
+    int done;
+    unsigned long got;
+
+    SetLastError(KEPT);
+    if (lock) {
+        CALL(done = LockFile(file, offset, high, length, 0));
+    } else {
+        CALL(done = UnlockFile(file, offset, high, length, 0));
+    }
+    got = GetLastError();
+    SetLastError(0);
+    return error == KEPT ? done && got == KEPT : !done && got == error;
+}
+
+/* A read at a place refused as a locked range, nothing read. */
+static int read_locked(void *file, unsigned long offset, unsigned long count)
+{
+    char buffer[16];
+    unsigned long got = 0xFFFF;
+    int done;
+
+    CALL(SetFilePointer(file, (long) offset, 0, FILE_BEGIN));
+    CALL(done = ReadFile(file, buffer, count, &got, 0));
+    return !done && got == 0 && GetLastError() == ERROR_LOCK_VIOLATION;
+}
+
+static int read_at(void *file, unsigned long offset, const char *expected)
+{
+    CALL(SetFilePointer(file, (long) offset, 0, FILE_BEGIN));
+    return read_is(file, 4, expected, 4);
+}
+
+/*
+ * Q55FILE lock: ranges an open locks, refused to every other open of the file
+ * and shared by its own duplicates (Q70FIO), unlocked only as they were
+ * locked, and undone when the open is closed.
+ */
+static int check_locks(void)
+{
+    void *first;
+    void *second;
+    void *copy = 0;
+    unsigned long written = 0xFFFF;
+    int right = made_with(LOCK_FILE, "0123456789012345678901234567890123456789", 40);
+
+    first = open_file(LOCK_FILE, READ_WRITE, SHARE_ALL, OPEN_EXISTING);
+    second = open_file(LOCK_FILE, READ_WRITE, SHARE_ALL, OPEN_EXISTING);
+    if (!right || first == INVALID_HANDLE_VALUE || second == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = DuplicateHandle(GetCurrentProcess(), first, GetCurrentProcess(), &copy, 0, 0,
+                                 DUPLICATE_SAME_ACCESS));
+    right = right && locked(first, 10, 0, 10, 1, KEPT) &&
+            locked(first, 10, 0, 10, 1, ERROR_LOCK_VIOLATION) &&
+            locked(first, 15, 0, 10, 1, ERROR_LOCK_VIOLATION) &&
+            locked(second, 12, 0, 2, 1, ERROR_LOCK_VIOLATION) &&
+            locked(second, 20, 0, 5, 1, KEPT) && read_locked(second, 12, 4) &&
+            read_at(second, 0, "0123") && read_locked(second, 8, 4) &&
+            read_at(first, 12, "2345") && read_at(copy, 14, "4567") && read_locked(first, 20, 4);
+    CALL(SetFilePointer(second, 12, 0, FILE_BEGIN));
+    CALL(right = right && !WriteFile(second, "zz", 2, &written, 0) && written == 0 &&
+                 GetLastError() == ERROR_LOCK_VIOLATION);
+    right = right && locked(first, 40, 0, 5, 0, ERROR_LOCK_VIOLATION) &&
+            locked(first, 10, 0, 5, 0, ERROR_LOCK_VIOLATION) &&
+            locked(second, 10, 0, 10, 0, ERROR_LOCK_VIOLATION) &&
+            locked(copy, 10, 0, 10, 0, KEPT) && locked(first, 10, 0, 10, 0, ERROR_LOCK_VIOLATION) &&
+            locked(second, 20, 0, 5, 0, KEPT) && locked(first, 1000, 0, 10, 1, KEPT) &&
+            locked(first, 1000, 0, 10, 0, KEPT) && locked(first, 5, 0, 0, 1, KEPT) &&
+            locked(first, 5, 0, 0, 0, KEPT) && locked(first, 0, 1, 10, 1, ERROR_INVALID_PARAMETER) &&
+            locked(first, 30, 0, 5, 1, KEPT) && read_locked(second, 30, 4);
+    CloseHandle(copy);
+    CloseHandle(first);
+    right = right && read_at(second, 30, "0123");
+    CloseHandle(second);
+    CALL(right = right && DeleteFileA(LOCK_FILE));
+    SetLastError(0);
+    return right;
+}
+
+/* A copy answered as expected: TRUE with the last error 0, or FALSE with the error. */
+static int copied(const char *from, const char *to, int fail_if_there, unsigned long error)
+{
+    int done;
+    unsigned long got;
+
+    SetLastError(KEPT);
+    CALL(done = CopyFileA(from, to, fail_if_there));
+    got = GetLastError();
+    SetLastError(0);
+    return error == 0 ? done && got == 0 : !done && got == error;
+}
+
+static unsigned long attributes_of(const char *name)
+{
+    unsigned long attributes;
+
+    CALL(attributes = GetFileAttributesA(name));
+    return attributes;
+}
+
+/* Whether two files' write times are the same. */
+static int same_write_time(const char *first_name, const char *second_name)
+{
+    unsigned long first_time[2] = {1, 1};
+    unsigned long second_time[2] = {2, 2};
+    void *first = open_file(first_name, GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    void *second = open_file(second_name, GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    int right = first != INVALID_HANDLE_VALUE && second != INVALID_HANDLE_VALUE;
+
+    CALL(right = right && GetFileTime(first, 0, 0, first_time) &&
+                 GetFileTime(second, 0, 0, second_time));
+    if (first != INVALID_HANDLE_VALUE) {
+        CloseHandle(first);
+    }
+    if (second != INVALID_HANDLE_VALUE) {
+        CloseHandle(second);
+    }
+    SetLastError(0);
+    return right && first_time[0] == second_time[0] && first_time[1] == second_time[1];
+}
+
+/*
+ * Q56DIR copy: the bytes, attributes and write time copied, the last error
+ * 0; a name that is there refused when asked, a file onto itself always; a
+ * read-only, open or directory copy refused, as a directory to copy; a file
+ * held for itself alone refused 32, one written by another open copied.
+ */
+static int check_copy(void)
+{
+    void *held;
+    int right = made_with(SOURCE_FILE, "12345", 5);
+
+    CALL(right = right && SetFileAttributesA(SOURCE_FILE, 0x22));
+    right = right && copied(SOURCE_FILE, COPY_FILE, 0, 0) && attributes_of(COPY_FILE) == 0x22 &&
+            same_write_time(SOURCE_FILE, COPY_FILE) && opened(COPY_FILE, GENERIC_READ, SHARE_ALL,
+                                                              OPEN_EXISTING, KEPT, 5) &&
+            copied(SOURCE_FILE, COPY_FILE, 1, ERROR_FILE_EXISTS) &&
+            copied(SOURCE_FILE, COPY_FILE, 0, 0) &&
+            copied(SOURCE_FILE, SOURCE_FILE, 0, ERROR_FILE_EXISTS) &&
+            opened(SOURCE_FILE, GENERIC_READ, SHARE_ALL, OPEN_EXISTING, KEPT, 5) &&
+            copied("C:\\W95T\\NOPE.TXT", REFUSED_COPY, 0, ERROR_FILE_NOT_FOUND) &&
+            copied(SOURCE_FILE, "C:\\W95T\\NOPE\\X.TXT", 0, ERROR_PATH_NOT_FOUND) &&
+            copied("C:\\W95T", REFUSED_COPY, 0, ERROR_ACCESS_DENIED) &&
+            copied(SOURCE_FILE, "C:\\W95T", 0, ERROR_ACCESS_DENIED);
+    CALL(right = right && SetFileAttributesA(COPY_FILE, 0x01));
+    right = right && copied(SOURCE_FILE, COPY_FILE, 0, ERROR_ACCESS_DENIED);
+    CALL(right = right && SetFileAttributesA(COPY_FILE, FILE_ATTRIBUTE_NORMAL));
+
+    held = open_file(SOURCE_FILE, GENERIC_READ, 0, OPEN_EXISTING);
+    right = right && held != INVALID_HANDLE_VALUE &&
+            copied(SOURCE_FILE, REFUSED_COPY, 0, ERROR_SHARING_VIOLATION) &&
+            attributes_of(REFUSED_COPY) == 0xFFFFFFFFUL;
+    if (held != INVALID_HANDLE_VALUE) {
+        CloseHandle(held);
+    }
+    held = open_file(SOURCE_FILE, GENERIC_WRITE, FILE_SHARE_READ, OPEN_EXISTING);
+    right = right && held != INVALID_HANDLE_VALUE && copied(SOURCE_FILE, REFUSED_COPY, 0, 0);
+    if (held != INVALID_HANDLE_VALUE) {
+        CloseHandle(held);
+    }
+    held = open_file(COPY_FILE, GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    right = right && held != INVALID_HANDLE_VALUE &&
+            copied(SOURCE_FILE, COPY_FILE, 0, ERROR_ACCESS_DENIED);
+    if (held != INVALID_HANDLE_VALUE) {
+        CloseHandle(held);
+    }
+    SetLastError(0);
+    CALL(right = right && SetFileAttributesA(SOURCE_FILE, FILE_ATTRIBUTE_NORMAL) &&
+                 DeleteFileA(SOURCE_FILE) && DeleteFileA(COPY_FILE) && DeleteFileA(REFUSED_COPY));
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -496,6 +711,12 @@ void mainCRTStartup(void)
     }
     if (check_child_end()) {
         checks |= APP_FS_FILES_CHILD_END;
+    }
+    if (check_locks()) {
+        checks |= APP_FS_FILES_LOCKS;
+    }
+    if (check_copy()) {
+        checks |= APP_FS_FILES_COPY;
     }
     if (stack_balanced) {
         checks |= APP_FS_FILES_STACK_BALANCE;

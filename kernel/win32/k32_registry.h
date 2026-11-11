@@ -326,7 +326,8 @@ extern "C" {
     X(CompareFileTime, 8, 142)                                                                     \
     X(GetFileTime, 16, 333)                                                                        \
     X(GetVolumeInformationA, 32, 432)                                                              \
-    X(GetShortPathNameA, 12, 393)
+    X(GetShortPathNameA, 12, 393)                                                                  \
+    X(CopyFileA, 12, 149)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

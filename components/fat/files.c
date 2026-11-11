@@ -71,8 +71,21 @@ typedef struct
     uint32_t share;
 } FatOpen;
 
+/*
+ * A range of a file one open has locked (Q55FILE lock): it alone may read and
+ * write those bytes until it unlocks them or closes.
+ */
+typedef struct
+{
+    bool in_use;
+    const FatOpen *owner;
+    uint32_t offset;
+    uint32_t length;
+} FatLock;
+
 static FatFile files[FILES_MAX];
 static FatOpen opens[FILES_OPENS_MAX];
+static FatLock locks[FILES_LOCKS_MAX];
 
 /* The generations an open's name holds, above its slot's 8 bits. */
 #define OPEN_GENERATIONS 0x00FFFFFFU
@@ -103,6 +116,40 @@ static FatOpen *open_of(FsSlot *slot)
     }
 
     return open;
+}
+
+/* Whether two ranges share a byte; a range of nothing shares none (Q55FILE lock_zero). */
+static bool ranges_meet(uint32_t first, uint32_t first_length, uint32_t second,
+                        uint32_t second_length)
+{
+    if (first_length == 0 || second_length == 0) {
+        return false;
+    }
+
+    return first >= second ? first - second < second_length : second - first < first_length;
+}
+
+/* Whether bytes of an open's file are locked by any other open of it (h2_locked, h2_span). */
+static bool locked_by_other(const FatOpen *open, uint32_t offset, uint32_t length)
+{
+    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
+        if (locks[i].in_use && locks[i].owner != open && locks[i].owner->file == open->file &&
+            ranges_meet(offset, length, locks[i].offset, locks[i].length)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Q55FILE lock_kept: a close undoes every lock its open had. */
+static void unlock_all(const FatOpen *open)
+{
+    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
+        if (locks[i].in_use && locks[i].owner == open) {
+            locks[i].in_use = false;
+        }
+    }
 }
 
 /* Windows 95 counts an open asking for no access as a reader (Q55FILE share, noaccess). */
@@ -438,6 +485,7 @@ void files_close(FsSlot *slot)
 
     FatFile *file = open->file;
 
+    unlock_all(open);
     open->in_use = false;
     file->opens--;
     if (file->opens != 0) {
@@ -470,6 +518,11 @@ void files_read(FsSlot *slot)
         return;
     }
 
+    if (locked_by_other(open, offset, count)) {
+        slot->error = ERROR_LOCK_VIOLATION;
+        return;
+    }
+
     FIL *file = &open->file->file;
 
     /* A seek past the end of a file open for writing would make it longer. */
@@ -494,6 +547,11 @@ void files_write(FsSlot *slot)
     }
     if ((open->access & FS_ACCESS_WRITE) == 0) {
         slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    if (locked_by_other(open, offset, count)) {
+        slot->error = ERROR_LOCK_VIOLATION;
         return;
     }
 
@@ -636,4 +694,190 @@ void files_set_times(FsSlot *slot)
                                 (BYTE) slot->arguments[3], (WORD) slot->arguments[4]) != FR_OK) {
         slot->error = ERROR_GEN_FAILURE;
     }
+}
+
+/*
+ * Q55FILE lock: a range that meets any range of the file already locked, by
+ * this open or another, is refused (lock_same, lock_overlap, lock2_inside);
+ * one beside it, past the end, or of no bytes is had (lock2_next, lock_past,
+ * lock_zero).
+ */
+void files_lock(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+    uint32_t offset = slot->arguments[1];
+    uint32_t length = slot->arguments[2];
+    FatLock *free_lock = NULL;
+
+    if (open == NULL) {
+        return;
+    }
+    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
+        if (!locks[i].in_use) {
+            free_lock = free_lock != NULL ? free_lock : &locks[i];
+        } else if (locks[i].owner->file == open->file &&
+                   ranges_meet(offset, length, locks[i].offset, locks[i].length)) {
+            slot->error = ERROR_LOCK_VIOLATION;
+            return;
+        }
+    }
+    /* PROVISIONAL: what Windows 95 answers with every lock taken. */
+    if (free_lock == NULL) {
+        slot->error = ERROR_LOCK_VIOLATION;
+        return;
+    }
+    free_lock->in_use = true;
+    free_lock->owner = open;
+    free_lock->offset = offset;
+    free_lock->length = length;
+}
+
+/*
+ * Q55FILE unlock: only the very range an open locked, by that open; anything
+ * else is refused (unlock_none, unlock_part, unlock_by_h2, unlock_again).
+ */
+void files_unlock(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+
+    if (open == NULL) {
+        return;
+    }
+    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
+        if (locks[i].in_use && locks[i].owner == open && locks[i].offset == slot->arguments[1] &&
+            locks[i].length == slot->arguments[2]) {
+            locks[i].in_use = false;
+            return;
+        }
+    }
+    slot->error = ERROR_LOCK_VIOLATION;
+}
+
+/* Where a file's entry lies, from a FIL opened on it for that; false when it is no file. */
+static bool entry_of(const char *path, LBA_t *sector, uint32_t *offset)
+{
+    static FIL probe;
+
+    if (f_open(&probe, path, FA_OPEN_EXISTING | FA_READ) != FR_OK) {
+        return false;
+    }
+    *sector = probe.dir_sect;
+    *offset = (uint32_t) (probe.dir_ptr - probe.obj.fs->win);
+    f_close(&probe);
+
+    return true;
+}
+
+/* The bytes of a file, through the FIL a copy reads, into a file made for it. */
+static uint32_t copy_bytes(FIL *from, FIL *to, FSIZE_t size)
+{
+    static BYTE buffer[4096];
+
+    if (f_lseek(from, 0) != FR_OK) {
+        return ERROR_GEN_FAILURE;
+    }
+    for (FSIZE_t done = 0; done < size;) {
+        UINT want = size - done < sizeof(buffer) ? (UINT) (size - done) : (UINT) sizeof(buffer);
+        UINT got = 0;
+        UINT put = 0;
+
+        if (f_read(from, buffer, want, &got) != FR_OK || got != want) {
+            return ERROR_GEN_FAILURE;
+        }
+        if (f_write(to, buffer, got, &put) != FR_OK || put != got) {
+            return ERROR_DISK_FULL;
+        }
+        done += got;
+    }
+
+    return 0;
+}
+
+/*
+ * Q56DIR copy: a copy has the file's bytes, attributes and write stamp, and a
+ * creation time of its own (copy_new, copy_ro, cmp). A directory on either
+ * side, a read-only or open copy's name are refused (copy_dir,
+ * copy_onto_dir, copy_onto_ro, dst_excl, dst_shared); a file onto itself is
+ * 80 whatever was asked (copy_self), and so is a name that is there when
+ * asked to refuse it (copy_exists). The file is read as an open sharing
+ * reads and writes would read it (src_excl 32, src_shr, src_w); a copy's name
+ * that is there keeps its entry's place.
+ */
+void files_copy(FsSlot *slot, const char *from, const char *to)
+{
+    static FIL reader;
+    static FIL writer;
+    FILINFO source;
+    FILINFO target;
+    FRESULT found = f_stat(from, &source);
+    LBA_t from_sector = 0;
+    LBA_t to_sector = 0;
+    uint32_t from_offset = 0;
+    uint32_t to_offset = 0;
+
+    if (found != FR_OK) {
+        slot->error = fat_name_error(found);
+        return;
+    }
+    if ((source.fattrib & AM_DIR) != 0 || !entry_of(from, &from_sector, &from_offset)) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    FRESULT there = f_stat(to, &target);
+
+    if (there == FR_OK) {
+        if ((target.fattrib & AM_DIR) != 0) {
+            slot->error = ERROR_ACCESS_DENIED;
+            return;
+        }
+        if ((entry_of(to, &to_sector, &to_offset) && to_sector == from_sector &&
+             to_offset == from_offset) ||
+            slot->arguments[0] != 0) {
+            slot->error = ERROR_FILE_EXISTS;
+            return;
+        }
+        if ((target.fattrib & AM_RDO) != 0 || files_is_open(to)) {
+            slot->error = ERROR_ACCESS_DENIED;
+            return;
+        }
+    }
+
+    FatFile *open = open_file_at(from_sector, from_offset);
+    FIL *input = &reader;
+
+    if (open != NULL) {
+        if (!shared_with_all(open, FS_ACCESS_READ, FS_SHARE_READ | FS_SHARE_WRITE)) {
+            slot->error = ERROR_SHARING_VIOLATION;
+            return;
+        }
+        input = &open->file;
+    } else if (f_open(&reader, from, FA_OPEN_EXISTING | FA_READ) != FR_OK) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
+    }
+
+    FRESULT made = f_open(&writer, to, FA_CREATE_ALWAYS | FA_WRITE);
+    uint32_t error = made == FR_OK       ? 0U
+                     : made == FR_DENIED ? ERROR_ACCESS_DENIED
+                                         : fat_name_error(made);
+
+    if (made == FR_OK) {
+        error = copy_bytes(input, &writer, f_size(input));
+        if (f_close(&writer) != FR_OK && error == 0) {
+            error = ERROR_GEN_FAILURE;
+        }
+    }
+    if (input == &reader) {
+        f_close(&reader);
+    }
+    if (error == 0) {
+        f_chmod(to, source.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
+        put_times(to, FU_WRITE, ((DWORD) source.fdate << 16) | source.ftime, 0, 0, 0);
+        /* The copy's own read of the file is closed, which dates its access (Q56DIR cmp dst1). */
+        if (open == NULL || !open->access_set) {
+            put_times(from, FU_ACCESS, 0, 0, 0, (WORD) (get_fattime() >> 16));
+        }
+    }
+    slot->error = error;
 }

@@ -13,14 +13,17 @@
 
 /*
  * The files the FAT server has open, and the opens of each (fs_protocol.h's
- * FS_OP_OPEN to FS_OP_FLUSH, FS_OP_INFORMATION and FS_OP_SET_TIMES). Each
- * answers in the slot it is given: its error, results and data.
+ * FS_OP_OPEN to FS_OP_FLUSH, FS_OP_INFORMATION, FS_OP_SET_TIMES, the locks
+ * and FS_OP_COPY). Each answers in the slot it is given: its error, results
+ * and data.
  */
 
 /* The most opens at once: one for each of the kernel's file objects. */
 #define FILES_OPENS_MAX 128U
 /* The most files open at once. */
 #define FILES_MAX 64U
+/* The most ranges locked at once, over every file. */
+#define FILES_LOCKS_MAX 128U
 
 /**
  * @brief FS_OP_OPEN, the name already FatFs's
@@ -40,5 +43,12 @@ void files_set_end(FsSlot *slot);
 void files_flush(FsSlot *slot);
 void files_information(FsSlot *slot);
 void files_set_times(FsSlot *slot);
+void files_lock(FsSlot *slot);
+void files_unlock(FsSlot *slot);
+
+/**
+ * @brief FS_OP_COPY, both names already FatFs's
+ */
+void files_copy(FsSlot *slot, const char *from, const char *to);
 
 #endif /* _FILES_H_ */

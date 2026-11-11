@@ -195,7 +195,14 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
         return FALSE;
     }
 
-    uint32_t written;
+    /* Q55FILE on_r, h2_locked: a write that fails has written nothing, and says so. */
+    uint32_t written = 0;
+
+    if (!process_copy_out(lpNumberOfBytesWritten, &written, sizeof(written))) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return FALSE;
+    }
     FileObject *file = kernel32_file_of(hFile);
 
     if (file != NULL ? !kernel32_file_write(file, lpBuffer, nNumberOfBytesToWrite, &written)
@@ -660,23 +667,23 @@ BOOL WINAPI k32_SetEndOfFile(DWORD hFile)
 BOOL WINAPI k32_LockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,
                          DWORD nNumberOfBytesToLockLow, DWORD nNumberOfBytesToLockHigh)
 {
-    (void) dwFileOffsetLow;
-    (void) dwFileOffsetHigh;
-    (void) nNumberOfBytesToLockLow;
-    (void) nNumberOfBytesToLockHigh;
+    FileObject *file = kernel32_file_of(hFile);
 
-    return not_for_devices(hFile);
+    return file != NULL
+               ? kernel32_file_lock(file, dwFileOffsetLow, dwFileOffsetHigh,
+                                    nNumberOfBytesToLockLow, nNumberOfBytesToLockHigh, true)
+               : not_for_devices(hFile);
 }
 
 BOOL WINAPI k32_UnlockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffsetHigh,
                            DWORD nNumberOfBytesToUnlockLow, DWORD nNumberOfBytesToUnlockHigh)
 {
-    (void) dwFileOffsetLow;
-    (void) dwFileOffsetHigh;
-    (void) nNumberOfBytesToUnlockLow;
-    (void) nNumberOfBytesToUnlockHigh;
+    FileObject *file = kernel32_file_of(hFile);
 
-    return not_for_devices(hFile);
+    return file != NULL
+               ? kernel32_file_lock(file, dwFileOffsetLow, dwFileOffsetHigh,
+                                    nNumberOfBytesToUnlockLow, nNumberOfBytesToUnlockHigh, false)
+               : not_for_devices(hFile);
 }
 
 BOOL WINAPI k32_GetFileInformationByHandle(DWORD hFile, void *lpFileInformation)

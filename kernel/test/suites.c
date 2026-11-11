@@ -3642,6 +3642,8 @@ static void run_fs_files_suite(const SuiteContext *context)
         {"fs_files_duplicate", APP_FS_FILES_DUPLICATE},
         {"fs_files_disk_file", APP_FS_FILES_DISK_FILE},
         {"fs_files_child_end", APP_FS_FILES_CHILD_END},
+        {"fs_files_locks", APP_FS_FILES_LOCKS},
+        {"fs_files_copy", APP_FS_FILES_COPY},
         {"fs_files_stack_balance", APP_FS_FILES_STACK_BALANCE},
     };
 

@@ -70,6 +70,12 @@ BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
                              const FILETIME *lpLastAccessTime, const FILETIME *lpLastWriteTime);
 
 /**
+ * @brief LockFile (lock true) or UnlockFile on a file a server offers
+ */
+BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, DWORD length_low,
+                        DWORD length_high, bool lock);
+
+/**
  * @brief GetFileInformationByHandle on a file a server offers
  */
 BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpFileInformation);

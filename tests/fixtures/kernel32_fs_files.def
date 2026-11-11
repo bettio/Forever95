@@ -10,6 +10,13 @@ SetEndOfFile@4
 FlushFileBuffers@4
 CloseHandle@4
 _lwrite@12
+LockFile@20
+UnlockFile@20
+CopyFileA@12
+DeleteFileA@4
+GetFileAttributesA@4
+SetFileAttributesA@8
+GetFileTime@16
 DuplicateHandle@28
 GetCurrentProcess@0
 CreateProcessA@40

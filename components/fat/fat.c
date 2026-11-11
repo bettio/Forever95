@@ -290,6 +290,22 @@ static void answer(FsSlot *slot)
     case FS_OP_VOLUME:
         answer_volume(slot);
         break;
+    case FS_OP_LOCK:
+        files_lock(slot);
+        break;
+    case FS_OP_UNLOCK:
+        files_unlock(slot);
+        break;
+    case FS_OP_COPY:
+        if (!take_entry(slot)) {
+            break;
+        }
+        if (!take_name2(slot) || path2[0] == '\0' || ends_in_separator(path2)) {
+            slot->error = ERROR_PATH_NOT_FOUND;
+            break;
+        }
+        files_copy(slot, path, path2);
+        break;
     case FS_OP_MAKE_DIRECTORY:
         if (take_entry(slot)) {
             entries_make_directory(slot, path);

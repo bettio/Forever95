@@ -670,3 +670,37 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
 
     return TRUE;
 }
+
+/*
+ * Q55FILE lock and unlock: a range of the file for this handle's open alone,
+ * which its duplicates share (Q70FIO); a range starting at 4 GiB or more is
+ * 87 (lock_4g), as is one 4 GiB long or more (PROVISIONAL).
+ */
+BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, DWORD length_low,
+                        DWORD length_high, bool lock)
+{
+    if (offset_high != 0 || length_high != 0) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+
+    FsSlot *slot = begin(file->drive, lock ? FS_OP_LOCK : FS_OP_UNLOCK);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return FALSE;
+    }
+    slot->arguments[0] = file->open;
+    slot->arguments[1] = offset_low;
+    slot->arguments[2] = length_low;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}

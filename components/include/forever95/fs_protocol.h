@@ -80,6 +80,11 @@
  * FS_OP_VOLUME: nothing. Out: results[0] the volume's serial, [1] its FAT
  *   (12, 16 or 32); its label in data, ANSI and ended by a NUL, empty when it
  *   has none.
+ * FS_OP_LOCK, FS_OP_UNLOCK: arguments[0] an open, [1] where a range of its
+ *   file starts, [2] its length. A lock belongs to the open, which reads and
+ *   writes it alone, and goes with the open's close.
+ * FS_OP_COPY: name, the file copied, and the copy's name in name2;
+ *   arguments[0] 1 to refuse a copy's name that is there.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -101,6 +106,9 @@
 #define FS_OP_INFORMATION 18U
 #define FS_OP_SET_TIMES 19U
 #define FS_OP_VOLUME 20U
+#define FS_OP_LOCK 21U
+#define FS_OP_UNLOCK 22U
+#define FS_OP_COPY 23U
 
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U
