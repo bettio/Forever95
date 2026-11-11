@@ -11,8 +11,10 @@
  * tests/disks/mount.txt makes, a directory W95T with REV.TXT in it. The
  * attributes of what is there, under any case; what is not there, a name or
  * a directory, and a file taken for a directory; the free space as Windows
- * 95 OSR2 answers it for a 4 GiB volume, and the roots it refuses. It
- * reports what it found in its exit status (ADR-029).
+ * 95 OSR2 answers it for a 4 GiB volume, and the roots it refuses; the
+ * drives there and their types, and the volume's information, as Q56DIR's
+ * dtype and vol lines answered them. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -24,6 +26,13 @@ __declspec(dllimport) int __stdcall GetDiskFreeSpaceA(const char *lpRootPathName
                                                       unsigned long *lpBytesPerSector,
                                                       unsigned long *lpNumberOfFreeClusters,
                                                       unsigned long *lpTotalNumberOfClusters);
+__declspec(dllimport) unsigned long __stdcall GetLogicalDrives(void);
+__declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *lpRootPathName);
+__declspec(dllimport) int __stdcall GetVolumeInformationA(
+    const char *lpRootPathName, char *lpVolumeNameBuffer, unsigned long nVolumeNameSize,
+    unsigned long *lpVolumeSerialNumber, unsigned long *lpMaximumComponentLength,
+    unsigned long *lpFileSystemFlags, char *lpFileSystemNameBuffer,
+    unsigned long nFileSystemNameSize);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -33,6 +42,15 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_FILE_NOT_FOUND 2UL
 #define ERROR_PATH_NOT_FOUND 3UL
 #define ERROR_INVALID_NAME 123UL
+#define ERROR_INVALID_DATA 13UL
+#define ERROR_INVALID_DRIVE 15UL
+#define ERROR_BUFFER_OVERFLOW 111UL
+#define ERROR_BAD_PATHNAME 161UL
+#define DRIVE_NO_ROOT_DIR 1U
+#define DRIVE_FIXED 3U
+
+/* The serial tools/disk_image.py gives every disk it makes. */
+#define DISK_SERIAL 0x19951108UL
 
 /* What a call left in a block it should not have touched. */
 #define UNTOUCHED 0xEEEEUL
@@ -110,11 +128,106 @@ static int free_space_refused(const char *root)
            answers[2] == UNTOUCHED && answers[3] == UNTOUCHED;
 }
 
+/* Q56DIR free z: a drive nobody serves is no drive, nothing written. */
+static int free_space_no_drive(const char *root)
+{
+    unsigned long answers[4] = {UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED};
+    int done;
+
+    SetLastError(0);
+    CALL(done = GetDiskFreeSpaceA(root, &answers[0], &answers[1], &answers[2], &answers[3]));
+
+    int refused = !done && GetLastError() == ERROR_INVALID_DRIVE;
+
+    SetLastError(0);
+
+    return refused && answers[0] == UNTOUCHED && answers[3] == UNTOUCHED;
+}
+
 static int check_free_space(void)
 {
     return free_space_is_capped("C:\\") && free_space_is_capped("c:\\") &&
            free_space_is_capped(0) && free_space_refused("C:") &&
-           free_space_refused("C:\\W95T\\");
+           free_space_refused("C:\\W95T\\") && free_space_no_drive("Z:\\");
+}
+
+/* A drive type and the last error after it, the error put back to 0 for the next call. */
+static int drive_type_is(const char *root, unsigned int type, unsigned long error)
+{
+    unsigned int got;
+
+    SetLastError(KEPT);
+    CALL(got = GetDriveTypeA(root));
+
+    int right = got == type && GetLastError() == error;
+
+    SetLastError(0);
+
+    return right;
+}
+
+/* Q56DIR drivesm and dtype: only C:; a root of it fixed with error 2, any other name no root. */
+static int check_drive_types(void)
+{
+    unsigned long drives;
+
+    CALL(drives = GetLogicalDrives());
+
+    return drives == 0x4UL && drive_type_is("A:\\", DRIVE_NO_ROOT_DIR, KEPT) &&
+           drive_type_is("C:\\", DRIVE_FIXED, ERROR_FILE_NOT_FOUND) &&
+           drive_type_is("c:\\", DRIVE_FIXED, ERROR_FILE_NOT_FOUND) &&
+           drive_type_is("Z:\\", DRIVE_NO_ROOT_DIR, KEPT) &&
+           drive_type_is("C:", DRIVE_NO_ROOT_DIR, KEPT) &&
+           drive_type_is(0, DRIVE_FIXED, ERROR_FILE_NOT_FOUND) &&
+           drive_type_is("C:\\W95T\\", DRIVE_NO_ROOT_DIR, KEPT) &&
+           drive_type_is("C:\\W95T", DRIVE_NO_ROOT_DIR, KEPT) &&
+           drive_type_is("\\", DRIVE_FIXED, ERROR_FILE_NOT_FOUND) &&
+           drive_type_is("", DRIVE_NO_ROOT_DIR, ERROR_BAD_PATHNAME);
+}
+
+/*
+ * One GetVolumeInformationA, as Q56DIR's q56_volume asked it: what it
+ * answered, the error it left, and what it wrote where.
+ */
+static int volume_is(const char *root, unsigned long name_size, unsigned long fs_size,
+                     int done_expected, unsigned long error, int rest_written, const char *fs)
+{
+    char name[32];
+    char system[16];
+    unsigned long serial = UNTOUCHED;
+    unsigned long longest = UNTOUCHED;
+    unsigned long flags = UNTOUCHED;
+    int done;
+
+    app_fill(name, 0, sizeof(name));
+    app_fill(system, 0, sizeof(system));
+    SetLastError(KEPT);
+    CALL(done = GetVolumeInformationA(root, name_size != 0 ? name : 0, name_size, &serial,
+                                      &longest, &flags, fs_size != 0 ? system : 0, fs_size));
+
+    int right = done == done_expected && GetLastError() == error && name[0] == '\0' &&
+                app_text_equal(system, fs);
+
+    SetLastError(0);
+    if (rest_written) {
+        return right && serial == DISK_SERIAL && longest == 255 && flags == 0x4006UL;
+    }
+
+    return right && serial == UNTOUCHED && longest == UNTOUCHED && flags == UNTOUCHED;
+}
+
+/* Q56DIR vol and volm: C:'s information, and the buffers and roots refused. */
+static int check_volume(void)
+{
+    return volume_is("C:\\", 32, 16, 1, ERROR_FILE_NOT_FOUND, 1, "FAT32") &&
+           volume_is(0, 32, 16, 1, ERROR_FILE_NOT_FOUND, 1, "FAT32") &&
+           volume_is("C:\\", 0, 0, 1, KEPT, 1, "") &&
+           volume_is("C:\\", 1, 16, 1, ERROR_FILE_NOT_FOUND, 1, "FAT32") &&
+           volume_is("C:\\", 32, 2, 0, ERROR_BUFFER_OVERFLOW, 1, "") &&
+           volume_is("C:\\", 32, 4, 0, ERROR_BUFFER_OVERFLOW, 1, "") &&
+           volume_is("C:\\W95T\\", 32, 16, 0, ERROR_BAD_PATHNAME, 0, "") &&
+           volume_is("C:", 32, 16, 0, ERROR_BAD_PATHNAME, 0, "") &&
+           volume_is("Z:\\", 32, 16, 0, ERROR_INVALID_DATA, 0, "");
 }
 
 void mainCRTStartup(void)
@@ -129,6 +242,12 @@ void mainCRTStartup(void)
     }
     if (check_free_space()) {
         checks |= APP_FS_MOUNT_FREE_SPACE;
+    }
+    if (check_drive_types()) {
+        checks |= APP_FS_MOUNT_DRIVE_TYPES;
+    }
+    if (check_volume()) {
+        checks |= APP_FS_MOUNT_VOLUME;
     }
     if (stack_balanced) {
         checks |= APP_FS_MOUNT_STACK_BALANCE;

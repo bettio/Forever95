@@ -324,7 +324,8 @@ extern "C" {
     X(FileTimeToDosDateTime, 12, 238)                                                              \
     X(DosDateTimeToFileTime, 12, 191)                                                              \
     X(CompareFileTime, 8, 142)                                                                     \
-    X(GetFileTime, 16, 333)
+    X(GetFileTime, 16, 333)                                                                        \
+    X(GetVolumeInformationA, 32, 432)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

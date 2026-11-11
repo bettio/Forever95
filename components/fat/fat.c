@@ -220,6 +220,23 @@ static void answer_free_space(FsSlot *slot)
     slot->results[3] = mounted->n_fatent - 2;
 }
 
+/* FS_OP_VOLUME: the label FatFs reads from the root's label entry, and the serial. */
+static void answer_volume(FsSlot *slot)
+{
+    /* Eleven characters, each at most three bytes of UTF-8. */
+    static char label[34];
+    DWORD serial = 0;
+
+    if (f_getlabel("", label, &serial) != FR_OK) {
+        slot->error = ERROR_GEN_FAILURE;
+        return;
+    }
+    names_from_utf8(label, (char *) slot->data, FS_DATA_SIZE);
+    slot->data_length = (uint32_t) strlen((const char *) slot->data) + 1U;
+    slot->results[0] = serial;
+    slot->results[1] = volume.fs_type == FS_FAT12 ? 12U : volume.fs_type == FS_FAT16 ? 16U : 32U;
+}
+
 static void answer(FsSlot *slot)
 {
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
@@ -269,6 +286,9 @@ static void answer(FsSlot *slot)
         break;
     case FS_OP_SET_TIMES:
         files_set_times(slot);
+        break;
+    case FS_OP_VOLUME:
+        answer_volume(slot);
         break;
     case FS_OP_MAKE_DIRECTORY:
         if (take_entry(slot)) {

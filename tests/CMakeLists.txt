@@ -10756,6 +10756,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_mount_present PASS"
             "CHECK: fs_mount_missing PASS"
             "CHECK: fs_mount_free_space PASS"
+            "CHECK: fs_mount_drive_types PASS"
+            "CHECK: fs_mount_volume PASS"
             "CHECK: fs_mount_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: volumes_released PASS"

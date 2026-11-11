@@ -227,26 +227,105 @@ static void drop_separator(char *full)
     }
 }
 
-/* The drive letters there are; only C: (PROVISIONAL: the reference machine had more). */
-DWORD WINAPI k32_GetLogicalDrives(void)
+/* A root's first bytes, to its terminator; false for memory the program cannot read. */
+static bool copy_root(const char *name, char root[4])
 {
-    return DRIVE_C_BIT;
+    for (uint32_t i = 0; i < 4; i++) {
+        if (!process_copy_in(&root[i], name + i, 1)) {
+            return false;
+        }
+        if (root[i] == '\0') {
+            return true;
+        }
+    }
+
+    return true;
 }
 
+typedef enum
+{
+    RootOfDrive,
+    RootNotRoot,
+    RootEmpty,
+    RootUnreadable
+} root_kind_t;
+
+/*
+ * What a root names to the drive calls (Q56DIR dtype, free, vol): NULL and
+ * "\" the current directory's drive, "X:\" with nothing after it drive X; ""
+ * names nothing, and any other name, "C:" or a directory below a root, is no
+ * root. '/' is not a separator here (PROVISIONAL).
+ */
+static root_kind_t root_of(const char *name, char *letter_out)
+{
+    char root[4] = {'\0', '\0', '\0', '\0'};
+
+    *letter_out = process_current_directory()[0];
+    if (name == NULL) {
+        return RootOfDrive;
+    }
+    if (!copy_root(name, root)) {
+        return RootUnreadable;
+    }
+    if (root[0] == '\0') {
+        return RootEmpty;
+    }
+    if (root[0] == '\\' && root[1] == '\0') {
+        return RootOfDrive;
+    }
+    if (((root[0] | 0x20) >= 'a' && (root[0] | 0x20) <= 'z') && root[1] == ':' && root[2] == '\\' &&
+        root[3] == '\0') {
+        *letter_out = (char) (root[0] & ~0x20);
+        return RootOfDrive;
+    }
+
+    return RootNotRoot;
+}
+
+/* C: is always there, served or not (ADR-168); another letter while a server offers it. */
+static bool drive_there(char letter)
+{
+    return letter == 'C' || volume_exists((uint8_t) letter);
+}
+
+/* C:, and every other letter a server offers (PROVISIONAL: the reference machine had a CD-ROM). */
+DWORD WINAPI k32_GetLogicalDrives(void)
+{
+    DWORD drives = DRIVE_C_BIT;
+
+    for (char letter = 'A'; letter <= 'Z'; letter++) {
+        if (volume_exists((uint8_t) letter)) {
+            drives |= 1U << (letter - 'A');
+        }
+    }
+
+    return drives;
+}
+
+/*
+ * Q56DIR dtype: a root of a drive there is fixed, and the answer sets the
+ * last error to 2 (c, c_lower, null, backslash; PROVISIONAL: why); any other
+ * name has no root and keeps the error (a, z, c_noslash, c_dir), "" with 161.
+ */
 DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName)
 {
-    char root[2];
+    char letter;
 
-    /* NULL is the current directory's drive. */
-    if (lpRootPathName == NULL) {
-        return DRIVE_FIXED;
-    }
-    if (!process_copy_in(&root[0], lpRootPathName, 1) || root[0] == '\0' ||
-        !process_copy_in(&root[1], lpRootPathName + 1, 1)) {
+    switch (root_of(lpRootPathName, &letter)) {
+    case RootOfDrive:
+        if (drive_there(letter)) {
+            thread_set_last_error(ERROR_FILE_NOT_FOUND);
+            return DRIVE_FIXED;
+        }
+        return DRIVE_NO_ROOT_DIR;
+    case RootEmpty:
+        thread_set_last_error(ERROR_BAD_PATHNAME);
+        return DRIVE_NO_ROOT_DIR;
+    case RootNotRoot:
+    case RootUnreadable:
+    default:
         return DRIVE_NO_ROOT_DIR;
     }
-
-    return (root[0] | 0x20) == 'c' && root[1] == ':' ? DRIVE_FIXED : DRIVE_NO_ROOT_DIR;
 }
 
 static BOOL put_free_space(DWORD *const outs[4], const DWORD answers[4])
@@ -262,16 +341,16 @@ static BOOL put_free_space(DWORD *const outs[4], const DWORD answers[4])
 }
 
 /*
- * A drive nobody serves holds nothing and has no room (PROVISIONAL: what a
+ * C: with no server holds nothing and has no room (PROVISIONAL: what a
  * program makes of a 0-byte disk is its own business; the geometry is a
- * common one).
+ * common one). Any other letter nobody serves is no drive (Q56DIR free z).
  */
-static BOOL free_space_unserved(const char *root_name, DWORD *const outs[4])
+static BOOL free_space_unserved(char letter, DWORD *const outs[4])
 {
     const DWORD answers[4] = {8, 512, 0, 0};
 
-    if (k32_GetDriveTypeA(root_name) != DRIVE_FIXED) {
-        thread_set_last_error(ERROR_PATH_NOT_FOUND);
+    if (letter != 'C') {
+        thread_set_last_error(ERROR_INVALID_DRIVE);
         return FALSE;
     }
 
@@ -318,21 +397,6 @@ static bool free_space_sane(const DWORD answers[4])
            answers[1] <= FREE_MAX_BYTES_PER_SECTOR && answers[2] <= answers[3];
 }
 
-/* A root's first bytes, to its terminator; false for memory the program cannot read. */
-static bool copy_root(const char *name, char root[4])
-{
-    for (uint32_t i = 0; i < 4; i++) {
-        if (!process_copy_in(&root[i], name + i, 1)) {
-            return false;
-        }
-        if (root[i] == '\0') {
-            return true;
-        }
-    }
-
-    return true;
-}
-
 /*
  * A drive a server offers answers by Q56DIR's rules: the root is NULL, the
  * current directory's drive, or "X:\" and nothing after it, else error 123;
@@ -344,25 +408,28 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
 {
     DWORD *const outs[4] = {lpSectorsPerCluster, lpBytesPerSector, lpNumberOfFreeClusters,
                             lpTotalNumberOfClusters};
-    char root[4] = {process_current_directory()[0], ':', '\\', '\0'};
+    char letter;
     volume_result_t result;
 
-    if (lpRootPathName != NULL && !copy_root(lpRootPathName, root)) {
-        return free_space_unserved(lpRootPathName, outs);
-    }
-    if (!volume_exists((uint8_t) root[0])) {
-        return free_space_unserved(lpRootPathName, outs);
-    }
-    if (root[1] != ':' || root[2] != '\\' || root[3] != '\0') {
+    switch (root_of(lpRootPathName, &letter)) {
+    case RootOfDrive:
+        break;
+    case RootUnreadable:
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    default:
         thread_set_last_error(ERROR_INVALID_NAME);
         return FALSE;
     }
+    if (!volume_exists((uint8_t) letter)) {
+        return free_space_unserved(letter, outs);
+    }
 
-    FsSlot *slot = volume_begin((uint8_t) root[0], &result);
+    FsSlot *slot = volume_begin((uint8_t) letter, &result);
 
     if (slot == NULL) {
         if (result == VolumeNone) {
-            return free_space_unserved(lpRootPathName, outs);
+            return free_space_unserved(letter, outs);
         }
         thread_set_last_error(ERROR_NOT_READY);
         return FALSE;
@@ -388,6 +455,109 @@ BOOL WINAPI k32_GetDiskFreeSpaceA(const char *lpRootPathName, DWORD *lpSectorsPe
     cap_free_space(answers);
 
     return put_free_space(outs, answers);
+}
+
+/* GetVolumeInformationA's answers for every FAT volume: long names, case kept, Unicode names. */
+#define VOLUME_LONGEST_NAME 255U
+#define VOLUME_FLAGS 0x00004006U
+
+/* A name into a program's buffer of size bytes, its NUL included; false with the error set. */
+static bool put_volume_name(char *buffer, DWORD size, const char *name)
+{
+    size_t length = strlen(name) + 1;
+
+    if (length > size) {
+        thread_set_last_error(ERROR_BUFFER_OVERFLOW);
+        return false;
+    }
+    if (!process_copy_out(buffer, name, length)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return false;
+    }
+
+    return true;
+}
+
+/*
+ * Q56DIR vol and volm: a root as GetDriveTypeA takes it, else 161 with
+ * nothing written (c_dir, c_noslash); 13 for a letter nobody serves (z). The
+ * serial, the longest name and the flags are written first, so a file system
+ * buffer too small fails with 111 after them (c_fs2, c_fs4). Asked for the
+ * label of a volume that has none, the answer leaves error 2 (c, null,
+ * c_name1; kept with no buffers, c_nobufs; PROVISIONAL: the label's lookup
+ * missing, read from those four).
+ */
+BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolumeNameBuffer,
+                                      DWORD nVolumeNameSize, DWORD *lpVolumeSerialNumber,
+                                      DWORD *lpMaximumComponentLength, DWORD *lpFileSystemFlags,
+                                      char *lpFileSystemNameBuffer, DWORD nFileSystemNameSize)
+{
+    /* A FAT label is eleven characters at most. */
+    char label[32];
+    const DWORD longest = VOLUME_LONGEST_NAME;
+    const DWORD flags = VOLUME_FLAGS;
+    char letter;
+    volume_result_t result;
+    DWORD serial = 0;
+    uint32_t fat = 0;
+
+    switch (root_of(lpRootPathName, &letter)) {
+    case RootOfDrive:
+        break;
+    case RootUnreadable:
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    default:
+        thread_set_last_error(ERROR_BAD_PATHNAME);
+        return FALSE;
+    }
+
+    FsSlot *slot = volume_begin((uint8_t) letter, &result);
+
+    if (slot == NULL) {
+        thread_set_last_error(result == VolumeNone ? ERROR_INVALID_DATA : ERROR_NOT_READY);
+        return FALSE;
+    }
+    slot->op = FS_OP_VOLUME;
+
+    DWORD error = ERROR_NOT_READY;
+
+    if (volume_ask(slot) == VolumeAnswered) {
+        error = slot->error;
+        serial = slot->results[0];
+        fat = slot->results[1];
+        memcpy(label, slot->data, sizeof(label));
+        label[sizeof(label) - 1] = '\0';
+    }
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    if ((lpVolumeSerialNumber != NULL &&
+         !process_copy_out(lpVolumeSerialNumber, &serial, sizeof(serial))) ||
+        (lpMaximumComponentLength != NULL &&
+         !process_copy_out(lpMaximumComponentLength, &longest, sizeof(longest))) ||
+        (lpFileSystemFlags != NULL &&
+         !process_copy_out(lpFileSystemFlags, &flags, sizeof(flags)))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+    if (lpVolumeNameBuffer != NULL &&
+        !put_volume_name(lpVolumeNameBuffer, nVolumeNameSize, label)) {
+        return FALSE;
+    }
+    if (lpFileSystemNameBuffer != NULL &&
+        !put_volume_name(lpFileSystemNameBuffer, nFileSystemNameSize,
+                         fat == 32 ? "FAT32" : "FAT")) {
+        return FALSE;
+    }
+    if (lpVolumeNameBuffer != NULL && label[0] == '\0') {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+    }
+
+    return TRUE;
 }
 
 /*

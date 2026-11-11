@@ -3621,6 +3621,8 @@ static void run_fs_mount_suite(const SuiteContext *context)
         {"fs_mount_present", APP_FS_MOUNT_PRESENT},
         {"fs_mount_missing", APP_FS_MOUNT_MISSING},
         {"fs_mount_free_space", APP_FS_MOUNT_FREE_SPACE},
+        {"fs_mount_drive_types", APP_FS_MOUNT_DRIVE_TYPES},
+        {"fs_mount_volume", APP_FS_MOUNT_VOLUME},
         {"fs_mount_stack_balance", APP_FS_MOUNT_STACK_BALANCE},
     };
 

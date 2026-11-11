@@ -613,6 +613,11 @@ LONG WINAPI k32_CompareFileTime(const FILETIME *lpFileTime1, const FILETIME *lpF
 BOOL WINAPI k32_GetFileTime(DWORD hFile, FILETIME *lpCreationTime, FILETIME *lpLastAccessTime,
                             FILETIME *lpLastWriteTime);
 
+BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolumeNameBuffer,
+                                      DWORD nVolumeNameSize, DWORD *lpVolumeSerialNumber,
+                                      DWORD *lpMaximumComponentLength, DWORD *lpFileSystemFlags,
+                                      char *lpFileSystemNameBuffer, DWORD nFileSystemNameSize);
+
 int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData);
 
 int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,

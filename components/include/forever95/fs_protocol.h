@@ -77,6 +77,9 @@
  *   (FS_TIMES_*), [2] the creation stamp, [3] its hundredths, [4] the access
  *   date, [5] the write stamp. A write stamp set stays through later writes
  *   and the file's close.
+ * FS_OP_VOLUME: nothing. Out: results[0] the volume's serial, [1] its FAT
+ *   (12, 16 or 32); its label in data, ANSI and ended by a NUL, empty when it
+ *   has none.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -97,6 +100,7 @@
 #define FS_OP_FIND_CLOSE 17U
 #define FS_OP_INFORMATION 18U
 #define FS_OP_SET_TIMES 19U
+#define FS_OP_VOLUME 20U
 
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U
