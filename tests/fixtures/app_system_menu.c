@@ -29,6 +29,10 @@
  *     told twice; in the open popup such a letter asks too, naming the
  *     system menu's popup, and leaves the popup open, so that N then
  *     minimizes;
+ *   - a popup of its own through TrackPopupMenu: Z, which no item names,
+ *     asks with MF_POPUP alone and leaves it open, so that O then chooses
+ *     One; K, which the window answers with MNC_CLOSE, ends it with nothing
+ *     chosen;
  *   - Move from the keyboard: each arrow moves the window 9 pixels, telling
  *     WM_MOVING twice, Enter puts it there and Esc leaves it; Size: the
  *     first arrow on an axis picks the edge, the next one moves it.
@@ -101,6 +105,10 @@ typedef struct
 #define SC_CLOSE 0xF060U
 #define SC_RESTORE 0xF120U
 #define SC_MINIMIZE 0xF020U
+#define MF_STRING 0x0000U
+#define TPM_RETURNCMD 0x0100U
+#define MNC_CLOSE 1UL
+#define ID_ONE 301
 #define LOW_FLAGS 0xFFFFU
 #define MF_BYCOMMAND 0x0000U
 #define VK_ESCAPE 0x1B
@@ -143,6 +151,12 @@ __declspec(dllimport) int __stdcall IsZoomed(void *hWnd);
 __declspec(dllimport) int __stdcall TranslateMessage(const MSG *lpMsg);
 __declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
                                                           unsigned int uFlags);
+__declspec(dllimport) void *__stdcall CreatePopupMenu(void);
+__declspec(dllimport) int __stdcall AppendMenuA(void *hMenu, unsigned int uFlags,
+                                               unsigned int uIDNewItem, const char *lpNewItem);
+__declspec(dllimport) int __stdcall DestroyMenu(void *hMenu);
+__declspec(dllimport) int __stdcall TrackPopupMenu(void *hMenu, unsigned int uFlags, int x, int y,
+                                                  int nReserved, void *hWnd, const RECT *prcRect);
 
 /* A message the procedure was given, or (posted) one the loop retrieved. */
 typedef struct
@@ -193,8 +207,14 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
             states_right = 0;
         }
         break;
-    case WM_MENUSELECT:
     case WM_MENUCHAR:
+        log_message(0, message, wparam, lparam);
+        /* K closes the menu: MNC_CLOSE in the high word. */
+        if ((wparam & LOW_FLAGS) == 'k') {
+            return (long) (MNC_CLOSE << 16);
+        }
+        break;
+    case WM_MENUSELECT:
     case WM_MOVING:
     case WM_SIZING:
     case WM_EXITSIZEMOVE:
@@ -395,13 +415,16 @@ static int menu_chars_of(unsigned int letter, unsigned int flags)
 
 /*
  * WM_MENUCHAR for q, naming the system menu, as the window has no bar, when
- * the only other one is z's from the open popup.
+ * the only others are z's from the open system popup and z's and k's from
+ * the popup of its own.
  */
 static int menu_chars(void)
 {
     int count = menu_chars_of('q', 0x2000U);
+    int others = menu_chars_of('z', 0x2010U) + menu_chars_of('z', 0x0010U) +
+                 menu_chars_of('k', 0x0010U);
 
-    return count + menu_chars_of('z', 0x2010U) == count_any(WM_MENUCHAR) ? count : 0;
+    return count + others == count_any(WM_MENUCHAR) ? count : 0;
 }
 
 /* Non-client releases that reached the window: the menus take every one. */
@@ -428,6 +451,9 @@ void mainCRTStartup(void)
     unsigned long bits = 0;
     long icon_x;
     long icon_y;
+    void *popup;
+    int ignored;
+    int closed;
 
     window_class.style = 0;
     window_class.lpfnWndProc = (void *) window_proc;
@@ -503,6 +529,18 @@ void mainCRTStartup(void)
         DispatchMessageA(&message);
     }
 
+    /* A popup of its own: Z, answered 0, leaves it open for O; K's MNC_CLOSE ends it. */
+    popup = CreatePopupMenu();
+    AppendMenuA(popup, MF_STRING, ID_ONE, "&One");
+    tap('Z', 0x2C);
+    tap('O', 0x18);
+    ignored = TrackPopupMenu(popup, TPM_RETURNCMD, 100, 100, 0, window, 0);
+    /* O again: it chooses One only if K left the popup open. */
+    tap('K', 0x25);
+    tap('O', 0x18);
+    closed = TrackPopupMenu(popup, TPM_RETURNCMD, 100, 100, 0, window, 0);
+    DestroyMenu(popup);
+
     if (popup_at_point() == 1) {
         bits |= APP_SYSTEM_MENU_CAPTION;
     }
@@ -516,7 +554,8 @@ void mainCRTStartup(void)
     if (count_of(1, WM_SYSCOMMAND, SC_MAXIMIZE, 0) == 1) {
         bits |= APP_SYSTEM_MENU_CHOICE;
     }
-    if (states_right && popups == 6 + 3 + 1) {
+    /* Six from the mouse and Down, three for Move and Size, Z's, and its own popup twice. */
+    if (states_right && popups == 6 + 3 + 1 + 2) {
         bits |= APP_SYSTEM_MENU_STATES;
     }
     /*
@@ -533,9 +572,10 @@ void mainCRTStartup(void)
     }
     /*
      * Eight loops before the moves: four from the mouse, Alt, F10, Alt+Space, Alt+Q, ended
-     * twice; three for Move and Size, and the one for Z.
+     * twice; three for Move and Size, the one for Z, and its own popup's two.
      */
-    if (count_any(WM_ENTERMENULOOP) == 8 + 3 + 1 && count_any(WM_EXITMENULOOP) == 9 + 3 + 1 &&
+    if (count_any(WM_ENTERMENULOOP) == 8 + 3 + 1 + 2 &&
+        count_any(WM_EXITMENULOOP) == 9 + 3 + 1 + 2 &&
         menu_chars() == 1) {
         bits |= APP_SYSTEM_MENU_KEY_ENDS;
     }
@@ -553,6 +593,11 @@ void mainCRTStartup(void)
     /* Z, which no item names, left the popup open: N then chose Minimize. */
     if (menu_chars_of('z', 0x2010U) == 1 && count_of(1, WM_SYSCOMMAND, SC_MINIMIZE, 0) == 1) {
         bits |= APP_SYSTEM_MENU_POPUP_CHAR;
+    }
+    /* Its own popup: Z asked as a plain popup's and O chose One; K closed it with nothing. */
+    if (ignored == ID_ONE && closed == 0 && menu_chars_of('z', 0x0010U) == 1 &&
+        menu_chars_of('k', 0x0010U) == 1) {
+        bits |= APP_SYSTEM_MENU_OWN_POPUP;
     }
 
     DestroyWindow(window);

@@ -8605,6 +8605,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: system_menu_key_move PASS"
             "CHECK: system_menu_key_size PASS"
             "CHECK: system_menu_popup_char PASS"
+            "CHECK: system_menu_own_popup PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

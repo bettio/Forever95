@@ -14,3 +14,7 @@ keybd_event@16
 IsZoomed@4
 GetMenuState@12
 TranslateMessage@4
+CreatePopupMenu@0
+AppendMenuA@16
+DestroyMenu@4
+TrackPopupMenu@28
