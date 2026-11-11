@@ -26,7 +26,9 @@
  *     alone does the same, and F10 again ends it without opening it again
  *     as it is let go; Alt+Space opens it and R restores the window; Alt
  *     and a letter nothing names asks with WM_MENUCHAR and ends the loop,
- *     told twice;
+ *     told twice; in the open popup such a letter asks too, naming the
+ *     system menu's popup, and leaves the popup open, so that N then
+ *     minimizes;
  *   - Move from the keyboard: each arrow moves the window 9 pixels, telling
  *     WM_MOVING twice, Enter puts it there and Esc leaves it; Size: the
  *     first arrow on an axis picks the edge, the next one moves it.
@@ -98,6 +100,7 @@ typedef struct
 #define SC_MAXIMIZE 0xF030U
 #define SC_CLOSE 0xF060U
 #define SC_RESTORE 0xF120U
+#define SC_MINIMIZE 0xF020U
 #define LOW_FLAGS 0xFFFFU
 #define MF_BYCOMMAND 0x0000U
 #define VK_ESCAPE 0x1B
@@ -110,7 +113,7 @@ typedef struct
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define END_TIMER 1
 #define END_MS 300
-#define LOG_CAP 160
+#define LOG_CAP 200
 
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
@@ -373,21 +376,32 @@ static int system_popups(void)
     return count;
 }
 
-/* WM_MENUCHAR for q, naming the system menu, as the window has no bar. */
-static int menu_chars(void)
+/* WM_MENUCHARs for @p letter naming @p flags. */
+static int menu_chars_of(unsigned int letter, unsigned int flags)
 {
     int count = 0;
     int index;
 
     for (index = 0; index < log_len; index++) {
         if (log_entries[index].message == WM_MENUCHAR &&
-            (log_entries[index].wparam & LOW_FLAGS) == 'q' &&
-            (log_entries[index].wparam >> 16) == 0x2000U) {
+            (log_entries[index].wparam & LOW_FLAGS) == letter &&
+            (log_entries[index].wparam >> 16) == flags) {
             count++;
         }
     }
 
-    return count == count_any(WM_MENUCHAR) ? count : 0;
+    return count;
+}
+
+/*
+ * WM_MENUCHAR for q, naming the system menu, as the window has no bar, when
+ * the only other one is z's from the open popup.
+ */
+static int menu_chars(void)
+{
+    int count = menu_chars_of('q', 0x2000U);
+
+    return count + menu_chars_of('z', 0x2010U) == count_any(WM_MENUCHAR) ? count : 0;
 }
 
 /* Non-client releases that reached the window: the menus take every one. */
@@ -476,6 +490,9 @@ void mainCRTStartup(void)
     arrow(VK_RIGHT, 0x4D);
     arrow(VK_DOWN, 0x50);
     tap(VK_RETURN, 0x1C);
+    alt_with(VK_SPACE, 0x39);
+    tap('Z', 0x2C);
+    tap('N', 0x31);
     SetTimer(window, END_TIMER, END_MS, 0);
 
     while (!finished && GetMessageA(&message, 0, 0, 0) > 0) {
@@ -499,23 +516,26 @@ void mainCRTStartup(void)
     if (count_of(1, WM_SYSCOMMAND, SC_MAXIMIZE, 0) == 1) {
         bits |= APP_SYSTEM_MENU_CHOICE;
     }
-    if (states_right && popups == 6 + 3) {
+    if (states_right && popups == 6 + 3 + 1) {
         bits |= APP_SYSTEM_MENU_STATES;
     }
     /*
      * The place selected from the keyboard: by Esc in the icon's menu and in
      * Down's, by Alt, F10 and Alt+Space, then by the three Alt+Spaces for
-     * Move and Size; opened as the system menu by the icon three times, by
-     * Down and by the four Alt+Spaces.
+     * Move and Size and the one for Z; opened as the system menu by the icon
+     * three times, by Down and by the five Alt+Spaces.
      */
-    if (armed_selects() == 5 + 3 && system_popups() == 5 + 3) {
+    if (armed_selects() == 5 + 3 + 1 && system_popups() == 5 + 3 + 1) {
         bits |= APP_SYSTEM_MENU_KEYS;
     }
     if (count_of(1, WM_SYSCOMMAND, SC_RESTORE, 0) == 1 && !IsZoomed(window)) {
         bits |= APP_SYSTEM_MENU_KEY_CHOICE;
     }
-    /* Eight loops before the moves: four from the mouse, Alt, F10, Alt+Space, Alt+Q, ended twice. */
-    if (count_any(WM_ENTERMENULOOP) == 8 + 3 && count_any(WM_EXITMENULOOP) == 9 + 3 &&
+    /*
+     * Eight loops before the moves: four from the mouse, Alt, F10, Alt+Space, Alt+Q, ended
+     * twice; three for Move and Size, and the one for Z.
+     */
+    if (count_any(WM_ENTERMENULOOP) == 8 + 3 + 1 && count_any(WM_EXITMENULOOP) == 9 + 3 + 1 &&
         menu_chars() == 1) {
         bits |= APP_SYSTEM_MENU_KEY_ENDS;
     }
@@ -529,6 +549,10 @@ void mainCRTStartup(void)
     if (sizings_by(2) == 4 && sizings_by(8) == 2 && last_sizing_edge() == 8 &&
         rect.right == 436 && rect.bottom == 300) {
         bits |= APP_SYSTEM_MENU_KEY_SIZE;
+    }
+    /* Z, which no item names, left the popup open: N then chose Minimize. */
+    if (menu_chars_of('z', 0x2010U) == 1 && count_of(1, WM_SYSCOMMAND, SC_MINIMIZE, 0) == 1) {
+        bits |= APP_SYSTEM_MENU_POPUP_CHAR;
     }
 
     DestroyWindow(window);

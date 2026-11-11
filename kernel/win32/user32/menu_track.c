@@ -44,7 +44,8 @@
 #define WM_NEXTMENU 0x0213U
 #define WM_MENUCHAR 0x0120U
 
-/* What WM_MENUCHAR's answer asks for in its high word; anything else ends the loop. */
+/* What WM_MENUCHAR's answer asks for in its high word. */
+#define MNC_CLOSE 1U
 #define MNC_EXECUTE 2U
 #define MNC_SELECT 3U
 
@@ -1003,29 +1004,37 @@ static menu_outcome_t ask_menu_char(MenuLoop *loop, uint32_t character)
 
 /*
  * A letter no item of the open popup names asks the owner with WM_MENUCHAR,
- * naming the popup with MF_POPUP, and an answer that does not execute or
- * select one of its items ends the loop, as one about the bar does: FreeCell
- * left its Game menu at an O (run 4's shot F08). A text box's quiet menu
- * asks nobody and goes on (PROVISIONAL: neither the message nor the quiet
- * case was measured).
+ * naming the popup with MF_POPUP, and the system menu's with MF_SYSMENU too
+ * (Q67HOOK, menuchar: 0x2010 in the high word). MNC_EXECUTE or MNC_SELECT
+ * with one of its items works that item, and MNC_CLOSE ends the loop; any
+ * other answer, 0 above all, leaves the popup open as it was. Q67HOOK's 0
+ * answer was followed by two more WM_ENTERIDLE, and FreeCell's Game menu
+ * stayed open at an O no item names (shots F08 of runs 5, 6b and 6c; run 4's
+ * shot had lost the Alt+G to the statistics box closing). Unlike a bar's,
+ * which ends the loop (ask_menu_char). A text box's quiet menu asks nobody
+ * and goes on (PROVISIONAL: neither the message nor the quiet case was
+ * measured).
  */
 static menu_outcome_t ask_popup_char(MenuLoop *loop, uint32_t character)
 {
     const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+    uint32_t flags = GUI_MF_POPUP | (loop->system_open ? GUI_MF_SYSMENU : 0);
     uint32_t answer = 0;
 
     if (loop->quiet || menu == NULL) {
         return MenuGoOn;
     }
-    user32_send(loop->call, loop->owner, WM_MENUCHAR, pack(character, GUI_MF_POPUP), loop->popup,
-                &answer);
+    user32_send(loop->call, loop->owner, WM_MENUCHAR, pack(character, flags), loop->popup, &answer);
 
     uint32_t how = answer >> 16;
     uint32_t position = answer & 0xFFFFU;
 
     menu = gui_menu_find(menus(), loop->popup);
-    if ((how != MNC_EXECUTE && how != MNC_SELECT) || menu == NULL || position >= menu->count) {
+    if (menu == NULL || how == MNC_CLOSE) {
         return MenuCancelled;
+    }
+    if ((how != MNC_EXECUTE && how != MNC_SELECT) || position >= menu->count) {
+        return MenuGoOn;
     }
     select_item(loop, position, false);
 

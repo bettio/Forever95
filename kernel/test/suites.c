@@ -6684,6 +6684,7 @@ static const StatusCheck gui_system_menu_checks[] = {
     {"system_menu_key_ends", APP_SYSTEM_MENU_KEY_ENDS},
     {"system_menu_key_move", APP_SYSTEM_MENU_KEY_MOVE},
     {"system_menu_key_size", APP_SYSTEM_MENU_KEY_SIZE},
+    {"system_menu_popup_char", APP_SYSTEM_MENU_POPUP_CHAR},
 };
 
 #define GUI_SYSTEM_MENU_CHECKS_LEN                                                                 \
