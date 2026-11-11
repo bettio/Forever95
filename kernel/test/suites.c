@@ -5065,20 +5065,49 @@ static void run_object_reuse_checks(const SuiteContext *context)
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
+/* Where TSTRUN starts every probe on the guest, and where a probe on a drive starts. */
+#define W95T_START_DIRECTORY "C:\\W95T"
+
 /*
  * The only verdicts here are the ones the program cannot give: that it ended by
  * exiting rather than being stopped, and that running it left every boot
  * object as it was. Free memory is reported either side of the run; a C
  * runtime keeps its heap until the process is torn down, so the verdict on it
  * comes once the address space is gone (finish_program).
+ *
+ * A boot that carries a start list carries drive C: (forever95_add_w95t_test's
+ * DISK): its servers start first, as the runtime kernel starts them, and the
+ * probe starts in C:\W95T. finish_program ends the servers with the program,
+ * so space_destroyed holds the whole run to the memory there was before
+ * either, as run_volume_checks does.
  */
 static void run_w95t_checks(const SuiteContext *context)
 {
     PhysRange stack;
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    bool drive = boot_objects_find(context->catalog, START_LIST_MODULE_NAME) != NULL;
 
-    if (!start_program(context, &stack)) {
+    if (drive) {
+        ComponentBootReport report;
+        component_boot_result_t list =
+            component_boot_start(context->catalog, context->allocator, &report);
+
+        qemu_test_check("volume_offered", list == ComponentBootStarted && volume_ready('C'));
+    }
+
+    bool started = start_program(context, &stack);
+
+    if (drive) {
+        space_baseline = before;
+    }
+
+    if (!started) {
         qemu_test_check("process_exited", false);
         return;
+    }
+
+    if (drive) {
+        process_set_current_directory_of(process_current(), W95T_START_DIRECTORY);
     }
 
     report_phys("before_entry", program_ready_memory);

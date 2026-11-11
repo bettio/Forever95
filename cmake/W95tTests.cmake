@@ -119,7 +119,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;DISK"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS"
         ${ARGN})
 
@@ -453,6 +453,18 @@ function(forever95_add_w95t_test id expected_sha256)
     foreach(library IN LISTS local_libraries)
         list(APPEND test_arguments LIBRARIES "${library}")
     endforeach()
+
+    # DISK runs the probe on a drive C:, the disk forever95_build_disk made
+    # under that name served by the RAM disk and the FAT server (ADR-178), with
+    # the probe started in C:\W95T as TSTRUN starts it on the guest.
+    if(DEFINED W95T_DISK)
+        get_property(disk GLOBAL PROPERTY FOREVER95_DISK_${W95T_DISK})
+        if(disk STREQUAL "")
+            message(FATAL_ERROR "W95T ${id}: no disk called ${W95T_DISK}")
+        endif()
+        list(APPEND test_arguments SYSTEM c_drive LIBRARIES "${disk}")
+        list(APPEND expect "CHECK: volume_offered PASS")
+    endif()
 
     list(APPEND test_arguments STDOUT_EXACT "${stdout_file}")
     if(DEFINED W95T_UNTIL_LINE)

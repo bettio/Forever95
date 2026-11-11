@@ -113,6 +113,13 @@ forever95_build_disk(
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/mount_rev.txt"
     OUT_VARIABLE mount_disk)
 set(FOREVER95_DISK_MOUNT "${mount_disk}" PARENT_SCOPE)
+# The disk the W95T probes run on: C:\W95T as the guest holds what they touch
+# of it (forever95_add_w95t_test's DISK).
+forever95_build_disk(
+    NAME w95t
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+    OUT_VARIABLE w95t_disk)
 
 # Start lists the tests boot (ADR-177).
 forever95_build_system(

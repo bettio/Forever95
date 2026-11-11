@@ -80,7 +80,9 @@ endfunction()
 
 # A disk the RAM disk serves (ADR-180), made at build time from a manifest by
 # tools/disk_image.py with the bundled mtools. Its file is always C.DSK, the
-# module the RAM disk reads, in a directory of its own named after NAME.
+# module the RAM disk reads, in a directory of its own named after NAME; the
+# global property FOREVER95_DISK_<NAME> names it for tests made elsewhere
+# (forever95_add_w95t_test's DISK).
 function(forever95_build_disk)
     cmake_parse_arguments(DISK "" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
 
@@ -96,6 +98,7 @@ function(forever95_build_disk)
         VERBATIM)
     add_custom_target(disk_${DISK_NAME} ALL DEPENDS "${file}")
 
+    set_property(GLOBAL PROPERTY FOREVER95_DISK_${DISK_NAME} "${file}")
     set(${DISK_OUT_VARIABLE} "${file}" PARENT_SCOPE)
 endfunction()
 

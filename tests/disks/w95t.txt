@@ -1,0 +1,7 @@
+# The disk the W95T probes run on. On the guest, C:\W95T holds the suite;
+# here only what the probes touch: the directory TSTRUN starts them in, its
+# OUT directory (Q54PROC writes a file there) and REV.TXT, a text file that
+# is no program (Q54PROC starts it).
+dir W95T
+dir W95T\OUT
+file W95T\REV.TXT w95t_rev.txt

@@ -2633,36 +2633,30 @@ forever95_add_w95t_test(Q17BAD
 
 # Starting programs (Q54PROC, T1): WinExec and CreateProcessA, the handles and
 # ids, waits, OpenProcess, TerminateProcess, CREATE_SUSPENDED and
-# ResumeThread, and what a child is started with, held line for line. Until
-# there is a file system, only the root of C: exists (ADR-168), so:
-# - the inherit phase cannot create its file, and the probe fails exactly that
-#   check, its twelve lines left out;
-# - C:\W95T\REV.TXT is not there, so the two text cases answer 2 where Windows
-#   95 found a file that is no program (193);
-# - the relative start finds no OUT\BIN under C:, so it is refused and its
-#   child never prints;
-# - env_block's directory, C:\W95T\OUT, does not exist, so that start is
-#   refused with 267 and its child's lines are left out.
-# The command line names C:\APP.EXE, so it is 28 long, not 45; the current
-# directory is C:\, not C:\W95T; the environment has 3 variables, not the
-# guest session's 9. A child's lines and its parent's meet in one output in
-# the order the scheduler ran them, on Windows 95 too: the suspended child's
-# start stays where it is, so a child that ran before ResumeThread shows.
+# ResumeThread, and what a child is started with, held line for line, on the
+# W95T disk (T10): it starts in C:\W95T as TSTRUN starts it, writes its
+# inherited file into OUT, and finds REV.TXT there. A program is still a boot
+# module, not a file on C: (ADR-168), so:
+# - REV.TXT, a file that is no program, is not found (2) where Windows 95
+#   read it and refused it (193);
+# - the relative start finds no OUT\BIN\Q54PROC.EXE, so it is refused and its
+#   child never prints.
+# The command line names C:\APP.EXE, so it is 28 long, not 45; the
+# environment has 3 variables, not the guest session's 9. A child's lines and
+# its parent's meet in one output in the order the scheduler ran them, on
+# Windows 95 too: the suspended child's start stays where it is, so a child
+# that ran before ResumeThread shows.
 forever95_add_w95t_test(Q54PROC
     "08137b6d26d992d3ad920689eccde1add14597604233022c7fb2210a495202c4"
-    FAILED_CHECK 2 inherit_file
+    DISK w95t
     DROP_AFTER "\\|refused\\|case=relative\\|" 1
-               "\\|reaped\\|case=resume_running\\|" 12
-               "\\|reaped\\|case=env_inherited\\|" 8
     REPLACE "|winexec|case=text|r=0|err=193" "|winexec|case=text|r=2|err=2"
             "|refused|case=text|r=0|err=193|" "|refused|case=text|r=0|err=2|"
             "|refused|case=relative|r=1|err=6|hp_null=0" "|refused|case=relative|r=0|err=2|hp_null=1"
             "|c_cmd|len=45|" "|c_cmd|len=28|"
             "|c_env|count=9|" "|c_env|count=3|"
             "|c_env|count=10|" "|c_env|count=4|"
-    MASK "\\|c_dir\\|r=(7\\|dir=C:\\\\W95T|3\\|dir=C:\\\\)$" "|c_dir|cwd"
-    SKIP "\\|spawn\\|child=1\\|r=0\\|err=267$"
-    INTERLEAVED "\\|(child|c_start|c_pos|c_cmd|c_dir|c_env)\\|"
+    INTERLEAVED "\\|(child|c_start|c_pos|c_cmd|c_dir|c_env|c_write|c_type)\\|"
                 "\\|(winexec\\|case=self|cmdonly|spawn\\|child=[12356]|running|resume_running)\\|"
     LABELS process
     TIMEOUT 40
