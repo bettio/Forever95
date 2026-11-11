@@ -3647,6 +3647,7 @@ static void run_fs_files_suite(const SuiteContext *context)
         {"fs_files_copy", APP_FS_FILES_COPY},
         {"fs_files_nul", APP_FS_FILES_NUL},
         {"fs_files_lfile", APP_FS_FILES_LFILE},
+        {"fs_files_devices", APP_FS_FILES_DEVICES},
         {"fs_files_stack_balance", APP_FS_FILES_STACK_BALANCE},
     };
 

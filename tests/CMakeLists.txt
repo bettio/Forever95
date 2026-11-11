@@ -243,6 +243,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_disk_image.c"
         "${CMAKE_SOURCE_DIR}/components/fat/match.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_fat_match.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/device_names.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_device_names.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
@@ -293,7 +295,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -2692,6 +2694,22 @@ forever95_add_w95t_test(Q55FILE
     DISK w95t
     MASK "\\|ftime\\|f=(write_only|y1970|y1979|y2107)\\|k=a\\|.*$" "|ftime|f=\\1|k=a|today"
          "\\|bmachine\\|.*$" "|bmachine|machine"
+    LABELS win32)
+
+# Names on C: (Q69NAME, T10): wildcards over long names and aliases, how
+# aliases are numbered and made of high-ANSI letters, the characters a name
+# may not hold, slots and renames, a search while its directory changes or
+# goes, the lengths each call takes, and the devices' names, held line for
+# line on the W95T disk. Only this machine differs: the guest's root held its
+# own files and directories, and a device a search found had garbage in its
+# size field there.
+forever95_add_w95t_test(Q69NAME
+    "ffe321b2e86872945a04fc70e6ef7bd6cdb313eea281b5fdb5eb658e3652265a"
+    DISK w95t
+    REPLACE "|root|ok=1|err=keep|dots=0|vol=0|hid=1|sys=1" "|root|ok=1|err=keep|dots=0|vol=0|hid=0|sys=0"
+            "|rootm|n=24|dirs=6|hid=12|sys=6" "|rootm|n=1|dirs=1|hid=0|sys=0"
+            "|rootn|n1=SUHDLOG.DAT|n2=CONFIG.WIN|n3=BOOTLOG.TXT" "|rootn|n1=W95T|n2=-|n3=-"
+    MASK "(\\|dvn\\|.*\\|a=0x00000040)\\|sz=[0-9]+$" "\\1|sz=*"
     LABELS win32)
 
 forever95_add_w95t_test(C06STR
@@ -10837,6 +10855,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_files_copy PASS"
             "CHECK: fs_files_nul PASS"
             "CHECK: fs_files_lfile PASS"
+            "CHECK: fs_files_devices PASS"
             "CHECK: fs_files_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

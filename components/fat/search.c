@@ -36,6 +36,8 @@ typedef struct
     FILINFO itself;
     /* How many of "." and ".." are still to come. */
     uint32_t dots;
+    /* Its directory was removed under it: it finds nothing more (Q69NAME it 21, 22). */
+    bool gone;
 } FatSearch;
 
 static FatSearch searches[SEARCHES_MAX];
@@ -86,6 +88,9 @@ static void put_entry(FsSlot *slot, const FILINFO *info, const char *name, const
 /* The next entry that matches, into the slot; false past the last. */
 static bool next_match(FatSearch *search, FsSlot *slot)
 {
+    if (search->gone) {
+        return false;
+    }
     while (search->dots != 0) {
         const char *dot = search->dots == 2 ? "." : "..";
 
@@ -167,6 +172,7 @@ void search_first(FsSlot *slot)
         return;
     }
     search->dots = 0;
+    search->gone = false;
     if (name[0] != '\0') {
         if (f_stat(directory_path, &search->itself) != FR_OK ||
             (search->itself.fattrib & AM_DIR) == 0) {
@@ -205,5 +211,14 @@ void search_close(FsSlot *slot)
     if (search != NULL) {
         f_closedir(&search->directory);
         search->in_use = false;
+    }
+}
+
+void search_directory_gone(DWORD cluster)
+{
+    for (uint32_t i = 0; i < SEARCHES_MAX; i++) {
+        if (searches[i].in_use && searches[i].directory.obj.sclust == cluster) {
+            searches[i].gone = true;
+        }
     }
 }

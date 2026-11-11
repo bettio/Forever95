@@ -37,14 +37,16 @@ typedef struct
     bool writable;
     /* A search FindFirstFileA started: open is the server's search, closed as one. */
     bool search;
-    /* A device a name opens on any drive, with no server (FILE_DEVICE_*), or a file's 0. */
+    /*
+     * A device a name opens on any drive, with no server (device_names.h's
+     * device_name_t), or FILE_DEVICE_NONE for a file. NUL and the others read
+     * nothing and take every byte written (PROVISIONAL past NUL's).
+     */
     uint32_t device;
 } FileObject;
 
-/* A file on a served drive. */
+/* A file on a served drive: DeviceNameNone. */
 #define FILE_DEVICE_NONE 0U
-/* NUL: reads nothing, takes every byte written, and is always empty. */
-#define FILE_DEVICE_NUL 1U
 
 /**
  * @brief An open the server granted, with one reference: its first handle's

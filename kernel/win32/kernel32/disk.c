@@ -17,6 +17,7 @@
 #include "kernel32.h"
 
 #include "calendar.h"
+#include "device_names.h"
 #include "file.h"
 #include "file_path.h"
 #include "handle_table.h"
@@ -215,6 +216,31 @@ static BOOL answered(DWORD error)
     }
 
     return TRUE;
+}
+
+/* The device a program's name names, and how it was written; DeviceNameNone for a file's. */
+static device_name_t device_of(const char *name, device_form_t *form_out,
+                               char found_out[DEVICE_NAME_SIZE])
+{
+    char given[FILE_PATH_MAX];
+
+    if (name == NULL || process_user_string(given, sizeof(given), name) != UserAccessOk) {
+        return DeviceNameNone;
+    }
+
+    return device_name_of(given, form_out, found_out);
+}
+
+/* The error a program's name's characters give before the disk (kernel32_name_error), or 0. */
+static DWORD given_name_error(const char *name)
+{
+    char given[FILE_PATH_MAX];
+
+    if (name == NULL || process_user_string(given, sizeof(given), name) != UserAccessOk) {
+        return ERROR_SUCCESS;
+    }
+
+    return kernel32_name_error(given);
 }
 
 /* A directory's full path without the '\\' a name may end in, unless it is a root. */
@@ -627,19 +653,29 @@ BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName)
 /*
  * Q56DIR full: the path is joined and resolved without asking the disk. A
  * buffer too small gets nothing and the size it needs, with error 111.
+ * Q69NAME gfl: a name of 260 characters or more is 206, but the path it makes
+ * may pass 259 (a relative name of 255 in a directory of 15 makes 271).
  */
 DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, char *lpBuffer,
                                   char **lpFilePart)
 {
+    char full[2 * FILE_PATH_MAX];
     int32_t part;
     DWORD length;
+    user_access_result_t copied =
+        lpFileName != NULL ? process_user_string(name_copy, sizeof(name_copy), lpFileName)
+                           : UserAccessFault;
 
-    if (lpFileName == NULL ||
-        process_user_string(name_copy, sizeof(name_copy), lpFileName) != UserAccessOk) {
+    if (copied == UserAccessTooLong) {
+        thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
+        return 0;
+    }
+    if (copied != UserAccessOk) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
-    switch (file_path_full(process_current_directory(), name_copy, full_copy, &part)) {
+    switch (
+        file_path_full_sized(process_current_directory(), name_copy, full, sizeof(full), &part)) {
     case FilePathEmpty:
         thread_set_last_error(ERROR_BAD_PATHNAME);
         return 0;
@@ -651,12 +687,12 @@ DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, c
         break;
     }
 
-    length = (DWORD) strlen(full_copy);
+    length = (DWORD) strlen(full);
     if (nBufferLength < length + 1) {
         thread_set_last_error(ERROR_BUFFER_OVERFLOW);
         return length + 1;
     }
-    if (!process_copy_out(lpBuffer, full_copy, length + 1)) {
+    if (!process_copy_out(lpBuffer, full, length + 1)) {
         thread_set_last_error(ERROR_NOACCESS);
         return 0;
     }
@@ -699,12 +735,27 @@ static bool has_wildcard(const char *name)
  */
 DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
 {
+    device_form_t form;
+    char device_text[DEVICE_NAME_SIZE];
+    device_name_t device = device_of(lpFileName, &form, device_text);
+
+    /* Q69NAME dv: a device has no attributes, on any drive. */
+    if (device != DeviceNameNone) {
+        thread_set_last_error(device_name_answers(device, form).attributes_error);
+        return INVALID_FILE_ATTRIBUTES;
+    }
+
     path_kind_t kind = resolve(lpFileName);
     char path[FILE_PATH_MAX];
     volume_result_t result;
 
     if (kind == PathRefused || kind == PathEmpty) {
         return attributes_of(kind);
+    }
+    /* Q69NAME dv COM5 colon: a name with ':' past its drive's is not found. */
+    if (given_name_error(lpFileName) == ERROR_FILE_NOT_FOUND) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return INVALID_FILE_ATTRIBUTES;
     }
 
     /* Another thread's call may resolve a name of its own while this one waits. */
@@ -771,6 +822,21 @@ BOOL WINAPI k32_SetFileAttributesA(const char *lpFileName, DWORD dwFileAttribute
     return FALSE;
 }
 
+/* The length of a name served_name took, as the program gave it. */
+static size_t given_length(const char *name)
+{
+    char given[FILE_PATH_MAX];
+
+    return process_user_string(given, sizeof(given), name) == UserAccessOk ? strlen(given) : 0;
+}
+
+/*
+ * Q69NAME md: a directory's name of 247 characters or more is too long, as a
+ * directory must leave room for an 8.3 name in a path; a relative name is
+ * held to its own length (rel_mk). PROVISIONAL: why 247.
+ */
+#define DIRECTORY_NAME_MAX 246U
+
 /*
  * A served drive's server makes it, by Q56DIR's rules (mk). Elsewhere creating
  * is refused (ADR-110), and a parent that is not there is a path not found
@@ -787,6 +853,9 @@ BOOL WINAPI k32_CreateDirectoryA(const char *lpPathName, void *lpSecurityAttribu
     case NameRefused:
         return answered(error);
     case NameServed:
+        if (given_length(lpPathName) > DIRECTORY_NAME_MAX) {
+            return answered(ERROR_FILENAME_EXCED_RANGE);
+        }
         return answered(ask_named(FS_OP_MAKE_DIRECTORY, full, NULL, 0, NULL));
     case NameUnserved:
     default:
@@ -859,6 +928,11 @@ BOOL WINAPI k32_MoveFileA(const char *lpExistingFileName, const char *lpNewFileN
             return answered(lpNewFileName == NULL ? ERROR_INVALID_PARAMETER
                                                   : ERROR_NOT_SAME_DEVICE);
         }
+        if (error != ERROR_SUCCESS) {
+            return answered(error);
+        }
+        /* Q69NAME forbidden: a new name is held to a made file's characters. */
+        error = given_name_error(lpNewFileName);
         if (error != ERROR_SUCCESS) {
             return answered(error);
         }
@@ -938,6 +1012,50 @@ static bool found_entry(const FsSlot *slot)
 }
 
 /*
+ * Q69NAME dv and dvn: a search for a device's name finds the device alone, by
+ * its name in capitals, with the attribute 0x40 and no size (its size field
+ * read as garbage on Windows 95), on any drive; a form no search finds fails
+ * with the device's error.
+ */
+static DWORD find_device(device_name_t device, device_form_t form, const char *text,
+                         void *lpFindFileData)
+{
+    DeviceAnswers answers = device_name_answers(device, form);
+    WIN32_FIND_DATAA data;
+
+    if (!answers.found) {
+        thread_set_last_error(answers.find_error);
+        return INVALID_HANDLE_VALUE;
+    }
+    memset(&data, 0, sizeof(data));
+    data.dwFileAttributes = FILE_ATTRIBUTE_DEVICE;
+    memcpy(data.cFileName, text, strlen(text) + 1);
+
+    FileObject *find = file_object_create_device(device, false, false);
+
+    if (find == NULL) {
+        thread_set_last_error(ERROR_NO_MORE_SEARCH_HANDLES);
+        return INVALID_HANDLE_VALUE;
+    }
+    find->search = true;
+
+    uint32_t handle = handle_table_add(process_handles(), Win32HandleFind, find);
+
+    if (handle == WIN32_HANDLE_NONE) {
+        file_object_release(find);
+        thread_set_last_error(ERROR_NO_MORE_SEARCH_HANDLES);
+        return INVALID_HANDLE_VALUE;
+    }
+    if (!process_copy_out(lpFindFileData, &data, sizeof(data))) {
+        handle_table_close(process_handles(), handle);
+        thread_set_last_error(ERROR_NOACCESS);
+        return INVALID_HANDLE_VALUE;
+    }
+
+    return handle;
+}
+
+/*
  * A served drive's server searches (Q56DIR find, Q69NAME wild); an answer
  * leaves the last error as it was. Elsewhere nothing is ever found: a name is
  * not found, and one the program cannot be read from is a bad parameter.
@@ -948,6 +1066,13 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
     DWORD error = ERROR_SUCCESS;
     char first;
     volume_result_t result;
+    device_form_t form;
+    char device_text[DEVICE_NAME_SIZE];
+    device_name_t device = device_of(lpFileName, &form, device_text);
+
+    if (device != DeviceNameNone) {
+        return find_device(device, form, device_text, lpFindFileData);
+    }
 
     switch (served_name(lpFileName, full, &error)) {
     case NameRefused:
@@ -1222,6 +1347,13 @@ BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
     }
 
     const FileObject *find = entry->object;
+
+    /* A device's search found it alone, and ends as a search does (PROVISIONAL). */
+    if (find->device != FILE_DEVICE_NONE) {
+        thread_set_last_error(ERROR_NO_MORE_FILES);
+        return FALSE;
+    }
+
     FsSlot *slot = volume_begin(find->drive, &result);
 
     if (slot == NULL) {

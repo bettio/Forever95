@@ -45,6 +45,14 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
                                  int32_t *part_out);
 
 /**
+ * @brief The full path of a name, into a buffer of size bytes: as
+ *        file_path_full, for a result that may pass FILE_PATH_MAX
+ *        (GetFullPathNameA's, Q69NAME gfl)
+ */
+file_path_error_t file_path_full_sized(const char *current, const char *name, char *out,
+                                       uint32_t size, int32_t *part_out);
+
+/**
  * @brief The program a command line names, as CreateProcessA and WinExec read it
  *
  * Blanks before the name are skipped. A name in quotes runs to the closing

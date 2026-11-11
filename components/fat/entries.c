@@ -20,6 +20,7 @@
 #include "entries.h"
 #include "fat.h"
 #include "files.h"
+#include "search.h"
 #include "win32_errors.h"
 
 #define ERROR_ALREADY_EXISTS 183U
@@ -69,9 +70,20 @@ void entries_remove_directory(FsSlot *slot, const char *path)
         f_chmod(path, 0, AM_RDO);
     }
 
+    static DIR doomed;
+    DWORD cluster = 0;
+
+    if (f_opendir(&doomed, path) == FR_OK) {
+        cluster = doomed.obj.sclust;
+        f_closedir(&doomed);
+    }
+
     FRESULT removed = f_unlink(path);
 
     if (removed == FR_OK) {
+        if (cluster != 0) {
+            search_directory_gone(cluster);
+        }
         return;
     }
     if ((info.fattrib & AM_RDO) != 0) {

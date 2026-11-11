@@ -18,6 +18,7 @@
 #include "file.h"
 
 #include "calendar.h"
+#include "device_names.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -72,20 +73,37 @@ FileObject *kernel32_file_of(DWORD handle)
     return entry != NULL && entry->type == Win32HandleFile ? entry->object : NULL;
 }
 
-/*
- * Q55FILE open: a name with a wildcard is not found, one with another
- * character no name holds is a bad path name (PROVISIONAL past '<', '*' and
- * '?').
- */
-static DWORD name_error(const char *name)
+/* Whether a name holds nothing but dots and blanks (Q69NAME edge "....", "   "). */
+static bool dots_and_blanks(const char *name)
 {
     for (; *name != '\0'; name++) {
-        if (*name == '*' || *name == '?') {
-            return ERROR_FILE_NOT_FOUND;
+        if (*name != '.' && *name != ' ') {
+            return false;
         }
-        if (*name == '<' || *name == '>' || *name == '|' || *name == '"') {
+    }
+
+    return true;
+}
+
+DWORD kernel32_name_error(const char *name)
+{
+    const char *last = name;
+
+    for (const char *at = name; *at != '\0'; at++) {
+        unsigned char c = (unsigned char) *at;
+
+        if (c == '\\' || c == '/') {
+            last = at + 1;
+        } else if (c == ':' && at == name + 1) {
+            continue;
+        } else if (c == '*' || c == '?' || c == '"' || c == ':' || c == 0x80) {
+            return ERROR_FILE_NOT_FOUND;
+        } else if (c == '<' || c == '>' || c == '|' || c < 0x20) {
             return ERROR_BAD_PATHNAME;
         }
+    }
+    if (*last != '\0' && dots_and_blanks(last)) {
+        return ERROR_ACCESS_DENIED;
     }
 
     return ERROR_SUCCESS;
@@ -121,25 +139,6 @@ static bool refused(DWORD error, DWORD *handle_out)
     *handle_out = INVALID_HANDLE_VALUE;
 
     return true;
-}
-
-/*
- * Whether a name names NUL: its last name, its extension or a ':' after it
- * dropped, is NUL in any case, whatever directory comes before it (Q55FILE
- * nul; Q69NAME dv: "NUL", "NUL.txt", "NUL:", "dir\NUL", "NUL.").
- */
-static bool names_nul(const char *name)
-{
-    const char *last = name;
-
-    for (const char *at = name; *at != '\0'; at++) {
-        if (*at == '\\' || *at == '/' || (*at == ':' && at == name + 1)) {
-            last = at + 1;
-        }
-    }
-
-    return (last[0] | 0x20) == 'n' && (last[1] | 0x20) == 'u' && (last[2] | 0x20) == 'l' &&
-           (last[3] == '\0' || last[3] == '.' || last[3] == ':');
 }
 
 /*
@@ -201,10 +200,13 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     } else if (process_copy_in(&name[0], lpFileName, 2) && name[1] == ':') {
         letter = (uint8_t) name[0];
     }
-    /* NUL is there on every drive, served or not. */
-    bool nul = copied == UserAccessOk && names_nul(name);
+    /* A device is there on every drive, served or not (Q55FILE nul, Q69NAME dv). */
+    device_form_t form = DeviceFormBare;
+    char device_text[DEVICE_NAME_SIZE];
+    device_name_t device =
+        copied == UserAccessOk ? device_name_of(name, &form, device_text) : DeviceNameNone;
 
-    if (!nul && !volume_exists(letter)) {
+    if (device == DeviceNameNone && !volume_exists(letter)) {
         return false;
     }
 
@@ -214,9 +216,18 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     if (hTemplateFile != 0) {
         return refused(ERROR_NOT_SUPPORTED, handle_out);
     }
-    if (nul) {
-        return open_device(FILE_DEVICE_NUL, dwDesiredAccess, lpSecurityAttributes,
-                           dwCreationDisposition, handle_out);
+    if (device != DeviceNameNone) {
+        /*
+         * Q69NAME dv asked for no access; the answers stand for any access
+         * (PROVISIONAL), but NUL opens whatever it is asked (Q55FILE nul).
+         */
+        DeviceAnswers answers = device_name_answers(device, form);
+
+        if (device != DeviceNameNul && !answers.opens) {
+            return refused(answers.open_error, handle_out);
+        }
+        return open_device(device, dwDesiredAccess, lpSecurityAttributes, dwCreationDisposition,
+                           handle_out);
     }
     if (copied == UserAccessOk && name[0] == '\0') {
         return refused(ERROR_BAD_PATHNAME, handle_out);
@@ -225,7 +236,7 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
         return refused(ERROR_FILENAME_EXCED_RANGE, handle_out);
     }
 
-    DWORD error = name_error(name);
+    DWORD error = kernel32_name_error(name);
 
     if (error != ERROR_SUCCESS) {
         return refused(error, handle_out);

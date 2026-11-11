@@ -122,6 +122,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define FILE_CURRENT 1UL
 #define FILE_END 2UL
 #define FILE_TYPE_DISK 1UL
+#define FILE_TYPE_UNKNOWN 0UL
 #define DUPLICATE_SAME_ACCESS 2UL
 #define INFINITE 0xFFFFFFFFUL
 
@@ -730,6 +731,48 @@ static int check_nul(void)
 }
 
 /*
+ * Q64CON open and Q69NAME dv: CON opened to read or to write is the console's
+ * input or its output, which takes what is written; asked for no access, the
+ * bare name opens nothing (2) and "CON.txt" a character device. CLOCK$ opens
+ * in a directory as a device of no known type.
+ */
+static int check_devices(void)
+{
+    unsigned long count = 0;
+    unsigned long input_type;
+    unsigned long named_type;
+    unsigned long clock_type;
+    void *output = open_file("CON", GENERIC_WRITE, SHARE_ALL, OPEN_EXISTING);
+    void *input = open_file("con", GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
+    void *named = open_file("CON.txt", 0, SHARE_ALL, OPEN_EXISTING);
+    void *clock = open_file("C:\\W95T\\CLOCK$", 0, SHARE_ALL, OPEN_EXISTING);
+    int right = output != INVALID_HANDLE_VALUE && input != INVALID_HANDLE_VALUE &&
+                named != INVALID_HANDLE_VALUE && clock != INVALID_HANDLE_VALUE;
+
+    CALL(right = right && WriteFile(output, "con", 3, &count, 0) && count == 3);
+    CALL(input_type = GetFileType(input));
+    CALL(named_type = GetFileType(named));
+    CALL(clock_type = GetFileType(clock));
+    right = right && input_type == FILE_TYPE_CHAR && named_type == FILE_TYPE_CHAR &&
+            clock_type == FILE_TYPE_UNKNOWN;
+    if (output != INVALID_HANDLE_VALUE) {
+        CloseHandle(output);
+    }
+    if (input != INVALID_HANDLE_VALUE) {
+        CloseHandle(input);
+    }
+    if (named != INVALID_HANDLE_VALUE) {
+        CloseHandle(named);
+    }
+    if (clock != INVALID_HANDLE_VALUE) {
+        CloseHandle(clock);
+    }
+    right = right && refused("CON", 0, SHARE_ALL, OPEN_EXISTING, ERROR_FILE_NOT_FOUND);
+    SetLastError(0);
+    return right;
+}
+
+/*
  * Q70FIO lcr and lop: _lcreat makes a file, or empties one that is there (183),
  * with the attributes given to one it makes; _lopen opens one for reading or
  * writing, a read-only one not for writing (5), sharing as its mode says, and
@@ -823,6 +866,9 @@ void mainCRTStartup(void)
     }
     if (check_lfile()) {
         checks |= APP_FS_FILES_LFILE;
+    }
+    if (check_devices()) {
+        checks |= APP_FS_FILES_DEVICES;
     }
     if (stack_balanced) {
         checks |= APP_FS_FILES_STACK_BALANCE;

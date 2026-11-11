@@ -16,6 +16,7 @@
 
 #include "char_device.h"
 #include "console.h"
+#include "device_names.h"
 #include "handle_table.h"
 #include "handles.h"
 #include "libk.h"
@@ -121,9 +122,16 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
     case Win32HandleConsoleOutput:
         return FILE_TYPE_CHAR;
 
-    case Win32HandleFile:
-        return ((const FileObject *) entry->object)->device != FILE_DEVICE_NONE ? FILE_TYPE_CHAR
-                                                                                : FILE_TYPE_DISK;
+    case Win32HandleFile: {
+        /* Q69NAME dv ty: every device a character device but CLOCK$, whose type is unknown. */
+        uint32_t device = ((const FileObject *) entry->object)->device;
+
+        if (device == FILE_DEVICE_NONE) {
+            return FILE_TYPE_DISK;
+        }
+        return device_name_is_character((device_name_t) device) ? FILE_TYPE_CHAR
+                                                                : FILE_TYPE_UNKNOWN;
+    }
 
     default:
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -505,10 +513,14 @@ static bool path_readable(const char *path)
 /*
  * CONIN$ and CONOUT$ open the caller's console: its input, and the screen
  * buffer active as it is opened, with the last error kept (Q57CON `open`).
- * A process with no console gets an invalid handle (PROVISIONAL), and the
- * disposition plays no part (PROVISIONAL).
+ * CON is the input when opened to read and the screen buffer when opened to
+ * write (Q64CON open; Windows 95 then refused GetConsoleMode on the second,
+ * 6, which is not modelled); asked for neither it is the device Q69NAME's dv
+ * lines answer, and asked for both too (PROVISIONAL). A process with no
+ * console gets an invalid handle (PROVISIONAL), and the disposition plays no
+ * part (PROVISIONAL).
  */
-static bool console_name(const char *lpFileName, bool *input_out)
+static bool console_name(const char *lpFileName, DWORD access, bool *input_out)
 {
     char name[sizeof("CONOUT$")];
     size_t length = 0;
@@ -527,6 +539,11 @@ static bool console_name(const char *lpFileName, bool *input_out)
     }
     if (libk_strcasecmp(name, "CONIN$") == 0) {
         *input_out = true;
+        return true;
+    }
+    if (libk_strcasecmp(name, "CON") == 0 && (access & (GENERIC_READ | GENERIC_WRITE)) != 0 &&
+        (access & (GENERIC_READ | GENERIC_WRITE)) != (GENERIC_READ | GENERIC_WRITE)) {
+        *input_out = (access & GENERIC_READ) != 0;
         return true;
     }
     *input_out = false;
@@ -572,7 +589,7 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
     bool input = false;
     DWORD handle;
 
-    if (path_readable(lpFileName) && console_name(lpFileName, &input)) {
+    if (path_readable(lpFileName) && console_name(lpFileName, dwDesiredAccess, &input)) {
         return open_console(input, lpSecurityAttributes);
     }
     if (kernel32_file_create(lpFileName, dwDesiredAccess, dwShareMode, lpSecurityAttributes,

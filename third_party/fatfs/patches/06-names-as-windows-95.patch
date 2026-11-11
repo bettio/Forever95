@@ -1,0 +1,43 @@
+Windows 95 makes an alias's characters the way it makes a name's capitals:
+in Unicode first, then in the OEM code page, so a letter whose capital the
+code page has keeps it, and one whose capital it has not becomes '_' and
+makes the alias lossy (Q69NAME high: Cafe with e acute is CAFE with E
+acute, a with grave, i with diaeresis and y with diaeresis are '_', with a
+numbered tail). FatFs's code page 437 table took the accent off instead (E,
+A, I, Y). That table is then used only where FatFs searches or has no long
+names, so it is defined only there.
+
+Windows 95 takes 0x7F in a name (Q69NAME forbidden: "a\x7Fb.txt" is made,
+its alias keeping it); FatFs refused it.
+
+--- a/ff.c
++++ b/ff.c
+@@ -594,7 +594,9 @@
+ 
+ #elif FF_CODE_PAGE < 900	/* Static code page configuration (SBCS) */
+ #define CODEPAGE FF_CODE_PAGE
++#if FF_USE_FIND || !FF_USE_LFN	/* Names made capital through Unicode otherwise */
+ static const BYTE ExCvt[] = MKCVTBL(TBL_CT, FF_CODE_PAGE);
++#endif
+ 
+ #else					/* Static code page configuration (DBCS) */
+ #define CODEPAGE FF_CODE_PAGE
+@@ -2899,7 +2901,7 @@
+ 		if (uc >= 0x10000) lfn[di++] = (WCHAR)(uc >> 16);	/* Store high surrogate if needed */
+ 		wc = (WCHAR)uc;
+ 		if (wc < ' ' || IsSeparator(wc)) break;	/* Break if end of the path or a separator is found */
+-		if (wc < 0x80 && strchr("*:<>|\"\?\x7F", (int)wc)) return FR_INVALID_NAME;	/* Reject illegal characters for LFN */
++		if (wc < 0x80 && strchr("*:<>|\"\?", (int)wc)) return FR_INVALID_NAME;	/* Reject illegal characters for LFN (0x7F is taken, as Windows 95 takes it) */
+ 		if (di >= FF_MAX_LFN) return FR_INVALID_NAME;	/* Reject too long name */
+ 		lfn[di++] = wc;				/* Store the Unicode character */
+ 	}
+@@ -2967,8 +2969,7 @@
+ 				wc = ff_uni2oem(ff_wtoupper(wc), CODEPAGE);	/* Unicode ==> Up-convert ==> ANSI/OEM code */
+ 			}
+ #elif FF_CODE_PAGE < 900	/* In SBCS cfg */
+-			wc = ff_uni2oem(wc, CODEPAGE);			/* Unicode ==> ANSI/OEM code */
+-			if (wc & 0x80) wc = ExCvt[wc & 0x7F];	/* Convert extended character to upper (SBCS) */
++			wc = ff_uni2oem(ff_wtoupper(wc), CODEPAGE);	/* Up-convert in Unicode ==> ANSI/OEM code, as Windows 95 does */
+ #else						/* In DBCS cfg */
+ 			wc = ff_uni2oem(ff_wtoupper(wc), CODEPAGE);	/* Unicode ==> Up-convert ==> ANSI/OEM code */
+ #endif

@@ -43,6 +43,17 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
  */
 FileObject *kernel32_file_of(DWORD handle);
 
+/**
+ * @brief The error a name's characters give before the disk, or 0
+ *
+ * Q55FILE open and Q69NAME forbidden, edge: a wildcard, '"', ':' past a
+ * drive's, or 0x80, which Windows 95's code page did not have, is not found
+ * (2; PROVISIONAL for the code page's other gaps); '<', '>', '|' or a control
+ * character is a bad path name (161); a last name of dots and blanks alone is
+ * refused (5). CreateFileA's name and MoveFileA's new one are held to them.
+ */
+DWORD kernel32_name_error(const char *name);
+
 /* ReadFile's and WriteFile's work on a file, with the counts already checked writable. */
 bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read_out);
 bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWORD *written_out);

@@ -21,7 +21,7 @@ static bool is_separator(char c)
  * name, between two separators, is kept as nothing, so the separator after
  * it doubles as Windows 95's does.
  */
-static bool append(char *out, uint32_t *length, uint32_t root, const char *name,
+static bool append(char *out, uint32_t size, uint32_t *length, uint32_t root, const char *name,
                    uint32_t name_length)
 {
     if (name_length == 1 && name[0] == '.') {
@@ -39,8 +39,8 @@ static bool append(char *out, uint32_t *length, uint32_t root, const char *name,
     while (name_length > 0 && name[name_length - 1] == '.') {
         name_length--;
     }
-    /* The path may reach FILE_PATH_MAX with the '\' it leaves, which the last name drops. */
-    if (*length + name_length + 1 > FILE_PATH_MAX) {
+    /* The path may reach the buffer's size with the '\' it leaves, which the last name drops. */
+    if (*length + name_length + 1 > size) {
         return false;
     }
     memcpy(out + *length, name, name_length);
@@ -50,7 +50,7 @@ static bool append(char *out, uint32_t *length, uint32_t root, const char *name,
     return true;
 }
 
-static bool append_all(char *out, uint32_t *length, uint32_t root, const char *path)
+static bool append_all(char *out, uint32_t size, uint32_t *length, uint32_t root, const char *path)
 {
     uint32_t start = 0;
     uint32_t index = 0;
@@ -59,7 +59,7 @@ static bool append_all(char *out, uint32_t *length, uint32_t root, const char *p
         if (path[index] == '\0' || is_separator(path[index])) {
             bool last_and_empty = path[index] == '\0' && index == start;
 
-            if (!last_and_empty && !append(out, length, root, path + start, index - start)) {
+            if (!last_and_empty && !append(out, size, length, root, path + start, index - start)) {
                 return false;
             }
             if (path[index] == '\0') {
@@ -72,6 +72,12 @@ static bool append_all(char *out, uint32_t *length, uint32_t root, const char *p
 
 file_path_error_t file_path_full(const char *current, const char *name, char *out,
                                  int32_t *part_out)
+{
+    return file_path_full_sized(current, name, out, FILE_PATH_MAX, part_out);
+}
+
+file_path_error_t file_path_full_sized(const char *current, const char *name, char *out,
+                                       uint32_t size, int32_t *part_out)
 {
     uint32_t length = 0;
     const uint32_t root = 3;
@@ -92,7 +98,7 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
         } else {
             /* Relative to the drive: the current directory if it is this drive's. */
             if ((current[0] | 0x20) == (name[0] | 0x20) &&
-                !append_all(out, &length, root, current + root)) {
+                !append_all(out, size, &length, root, current + root)) {
                 return FilePathTooLong;
             }
             name += 2;
@@ -104,12 +110,12 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
         length = root;
         if (is_separator(name[0])) {
             name++;
-        } else if (current[root] != '\0' && !append_all(out, &length, root, current + root)) {
+        } else if (current[root] != '\0' && !append_all(out, size, &length, root, current + root)) {
             return FilePathTooLong;
         }
     }
 
-    if (!append_all(out, &length, root, name)) {
+    if (!append_all(out, size, &length, root, name)) {
         return FilePathTooLong;
     }
 
@@ -118,7 +124,7 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
         length--;
     }
     /* Q55FILE path259 and path260: 259 characters and the NUL fit, 260 do not. */
-    if (length >= FILE_PATH_MAX) {
+    if (length >= size) {
         return FilePathTooLong;
     }
     out[length] = '\0';

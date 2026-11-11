@@ -7,6 +7,7 @@
 #ifndef _SEARCH_H_
 #define _SEARCH_H_
 
+#include "ff.h"
 #include "forever95/fs_protocol.h"
 
 /*
@@ -25,5 +26,13 @@ void search_first(FsSlot *slot);
 
 void search_next(FsSlot *slot);
 void search_close(FsSlot *slot);
+
+/**
+ * @brief A directory was removed: every search of it is over, whatever it had
+ *        still to find (Q69NAME: "." found before RemoveDirectoryA, nothing after)
+ *
+ * @param cluster The directory's first cluster
+ */
+void search_directory_gone(DWORD cluster);
 
 #endif /* _SEARCH_H_ */
