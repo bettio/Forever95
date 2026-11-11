@@ -48,10 +48,15 @@ binaries and results come back here.
    - Program Manager minimized;
    - the host's pointer kept out of the guest's window until `TSTRUN TOTAL`,
      because the probes move the mouse themselves;
-   - a freshly formatted 1.44 MB floppy in A: (`-fda`, with `-boot order=c` so
-     that the machine still starts from C:), for Q72FLOP, which measures a
-     small FAT volume and leaves `A:\KEEP` to be read on the host afterwards.
-     Without one, Q72FLOP says so and passes.
+   - for Q72FLOP, which measures a small FAT12 volume labelled W95TFLOP and
+     leaves `KEEP` in its root to be read on the host afterwards, a second IDE
+     disk made by `HOST/DISK2.SH` and attached as the primary slave
+     (`-drive file=<image>,format=raw,if=ide,index=1`). It holds one
+     partition formatted as a 1.44 MB floppy is; Windows 95 gives it D: and
+     moves the CD-ROM to E:. The reference machine's floppy controller gives
+     Windows 95 no A:, so a floppy (`-fda`) is not enough there; Q72FLOP still
+     takes A: first where a floppy labelled W95TFLOP works. Without the
+     volume, Q72FLOP says so and passes.
 
 3. **Read the results back out** into a directory of their own:
 

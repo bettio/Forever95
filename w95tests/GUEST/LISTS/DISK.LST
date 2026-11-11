@@ -1,0 +1,6 @@
+; W95T list for the seventh run: Q72FLOP alone, on the small second IDE disk
+; labelled W95TFLOP that stands in for the floppy (the reference machine's
+; floppy controller gives Windows 95 no A:). MAKEALL DISK runs it after the
+; build, into RESULTS\DISK.TXT. It holds AUTO.LST's own lines; CHECK.PY
+; refuses any other.
+Q72FLOP 0 LINE - OUT\BIN\Q72FLOP.EXE

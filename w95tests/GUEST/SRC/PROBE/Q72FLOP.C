@@ -9,25 +9,31 @@
  */
 
 /*
- * A 1.44 MB FAT12 floppy in A:, freshly formatted (label W95TFLOP): what
- * Windows 95 reports of it and writes on it.
+ * A freshly formatted 1.44 MB FAT12 volume labelled W95TFLOP: what Windows 95
+ * reports of it and writes on it. It is a floppy in A: where Windows 95 has
+ * one, and otherwise the one partition of a small second IDE disk, formatted
+ * as the floppy is (224 root entries, 512-byte clusters): the reference
+ * machine's floppy controller gives Windows 95 no A:. The probe looks for the
+ * label on every drive but CD-ROMs and network drives, A: first.
  *
- * A console program with no window, run last. It touches A: only, and only
- * when GetVolumeInformationA finds a disk there; with critical errors failing
- * instead of asking, a drive without a disk ends the probe at once with
- * "present=0". It never formats and never writes the boot sector or the
- * label. Every call is made with the last error set to a sentinel, and a
+ * A console program with no window, run last. It touches that volume only,
+ * and only when GetVolumeInformationA finds it; with critical errors failing
+ * instead of asking, a machine without it ends the probe at once with
+ * "present=0" (for A:). It never formats and never writes the boot sector or
+ * the label. Every call is made with the last error set to a sentinel, and a
  * line says "err=keep" when the call left it alone.
  *
- *   - volume: GetVolumeInformationA and GetDiskFreeSpaceA on A:, and the
- *     root's listing (is the label an entry?);
- *   - cwd: A:'s own current directory, kept or not while the process works
- *     on C:, through GetFullPathNameA, CreateFileA and "=A:";
- *   - keep: A:\KEEP, made and left there for the raw directory entries to be
- *     read on the host: aliases ~1 to ~12 of one long prefix (~5 deleted and
- *     a new name made after it), case-only renames, a lowercase 8.3 name,
- *     blanks, a name of three long-name entries, a high-ANSI name, the
- *     characters only long names hold, a directory, fixed file times;
+ *   - volume: the drive it is on, GetVolumeInformationA and
+ *     GetDiskFreeSpaceA there, and the root's listing (is the label an
+ *     entry?);
+ *   - cwd: the drive's own current directory, kept or not while the process
+ *     works on C:, through GetFullPathNameA, CreateFileA and "=X:";
+ *   - keep: KEEP in the root, made and left there for the raw directory
+ *     entries to be read on the host: aliases ~1 to ~12 of one long prefix
+ *     (~5 deleted and a new name made after it), case-only renames, a
+ *     lowercase 8.3 name, blanks, a name of three long-name entries, a
+ *     high-ANSI name, the characters only long names hold, a directory, fixed
+ *     file times;
  *   - long: a 255- and a 256-character name in the root, and directories
  *     whose paths are 248 and 249 characters long;
  *   - full: the disk filled to 40 KB from the end by SetEndOfFile (by
@@ -38,7 +44,7 @@
  *     until a creation fails, then names of two and one entries, then
  *     emptied.
  *
- * The floppy is slow: phases stop making new things after 30 s, and stop
+ * A floppy is slow: phases stop making new things after 30 s, and stop
  * cleaning up after 40 s, each saying so. GetVolumeInformationA is taken by
  * name, so the probe runs where it does not exist and says so. Names that
  * are not plain printable ASCII are printed as hex in fields ending in "x".
@@ -49,6 +55,7 @@
 #include "PROBE.H"
 
 #define Q72_ID "Q72FLOP"
+#define Q72_LABEL "W95TFLOP"
 #define Q72_SENTINEL 0xDEADUL
 #define Q72_RW (GENERIC_READ | GENERIC_WRITE)
 #define Q72_SHARE_ALL (FILE_SHARE_READ | FILE_SHARE_WRITE)
@@ -62,6 +69,9 @@ typedef BOOL(WINAPI *Q72Volume)(LPCSTR root, LPSTR name, DWORD name_size, LPDWOR
                                 LPDWORD longest, LPDWORD flags, LPSTR fs, DWORD fs_size);
 
 static Q72Volume q72_volume;
+static char q72_letter = 'A';
+static char q72_built[4][MAX_PATH];
+static DWORD q72_turn;
 static DWORD q72_start;
 static char q72_original[MAX_PATH];
 static char q72_paths[2][MAX_PATH];
@@ -82,6 +92,23 @@ static const FILETIME q72_fixed[4] = {
 };
 
 /* ---- helpers --------------------------------------------------------------- */
+
+/*
+ * @p rest on the volume's drive: q72_on("\\KEEP") is D:\KEEP on a second disk.
+ * Four buffers are used in turn, so that one call can take two paths.
+ */
+static const char *q72_on(const char *rest)
+{
+    char *path = q72_built[q72_turn++ % 4];
+
+    path[0] = q72_letter;
+    path[1] = ':';
+    path[2] = '\0';
+    if (lstrlenA(rest) + 3 < MAX_PATH) {
+        lstrcatA(path, rest);
+    }
+    return path;
+}
 
 static void q72_arm(void)
 {
@@ -126,7 +153,7 @@ static void q72_budget(const char *where, DWORD done)
 
 static const char *q72_in_keep(DWORD slot, const char *name)
 {
-    lstrcpyA(q72_paths[slot], "A:\\KEEP\\");
+    lstrcpyA(q72_paths[slot], q72_on("\\KEEP\\"));
     lstrcatA(q72_paths[slot], name);
     return q72_paths[slot];
 }
@@ -299,7 +326,7 @@ static void q72_free(const char *label)
     DWORD error;
 
     q72_arm();
-    done = GetDiskFreeSpaceA("A:\\", &per_cluster, &per_sector, &free_clusters, &clusters);
+    done = GetDiskFreeSpaceA(q72_on("\\"), &per_cluster, &per_sector, &free_clusters, &clusters);
     error = GetLastError();
     probe_start("free");
     probe_str("c", label);
@@ -319,7 +346,7 @@ static DWORD q72_free_bytes(void)
     DWORD free_clusters = 0;
     DWORD clusters = 0;
 
-    if (!GetDiskFreeSpaceA("A:\\", &per_cluster, &per_sector, &free_clusters, &clusters)) {
+    if (!GetDiskFreeSpaceA(q72_on("\\"), &per_cluster, &per_sector, &free_clusters, &clusters)) {
         return 0;
     }
     return free_clusters * per_cluster * per_sector;
@@ -365,6 +392,50 @@ static void q72_wipe(const char *directory, DWORD depth)
 
 /* ---- volume ---------------------------------------------------------------- */
 
+/*
+ * The drive whose volume is labelled W95TFLOP: A: first, then C: to Z:, with
+ * CD-ROMs and network drives left alone. B: is skipped, since on a machine
+ * with one floppy drive it is A: again and would ask for a disk. A: when no
+ * drive holds the volume.
+ */
+static void q72_seek(void)
+{
+    char root[4];
+    char label[32];
+    char system[16];
+    DWORD serial;
+    DWORD longest;
+    DWORD flags;
+    DWORD length;
+    UINT type;
+    char letter;
+
+    lstrcpyA(root, "A:\\");
+    for (letter = 'A'; letter <= 'Z'; letter++) {
+        root[0] = letter;
+        type = GetDriveTypeA(root);
+        if (letter == 'B' ||
+            (type != DRIVE_REMOVABLE && type != DRIVE_FIXED && type != DRIVE_RAMDISK)) {
+            continue;
+        }
+        probe_zero(label, sizeof(label));
+        probe_zero(system, sizeof(system));
+        if (!q72_volume(root, label, sizeof(label), &serial, &longest, &flags, system,
+                        sizeof(system))) {
+            continue;
+        }
+        label[sizeof(label) - 1] = '\0';
+        length = (DWORD) lstrlenA(label);
+        while (length > 0 && label[length - 1] == ' ') {
+            label[--length] = '\0';
+        }
+        if (lstrcmpiA(label, Q72_LABEL) == 0) {
+            q72_letter = letter;
+            return;
+        }
+    }
+}
+
 static BOOL q72_presence(void)
 {
     char label[32];
@@ -376,15 +447,21 @@ static BOOL q72_presence(void)
     BOOL done;
 
     probe_phase("volume");
+    q72_volume = (Q72Volume) GetProcAddress(GetModuleHandleA("KERNEL32.DLL"),
+                                            "GetVolumeInformationA");
+    if (q72_volume != NULL) {
+        q72_seek();
+    }
+    probe_start("drive");
+    probe_str("at", q72_on(""));
+    probe_end();
     q72_arm();
     probe_start("dtype");
-    probe_u32("r", GetDriveTypeA("A:\\"));
+    probe_u32("r", GetDriveTypeA(q72_on("\\")));
     probe_end();
     probe_start("drivesm");
     probe_hex("mask", GetLogicalDrives());
     probe_end();
-    q72_volume = (Q72Volume) GetProcAddress(GetModuleHandleA("KERNEL32.DLL"),
-                                            "GetVolumeInformationA");
     if (q72_volume == NULL) {
         probe_start("floppy");
         probe_u32("present", 0);
@@ -395,7 +472,7 @@ static BOOL q72_presence(void)
     probe_zero(label, sizeof(label));
     probe_zero(system, sizeof(system));
     q72_arm();
-    done = q72_volume("A:\\", label, sizeof(label), &serial, &longest, &flags, system,
+    done = q72_volume(q72_on("\\"), label, sizeof(label), &serial, &longest, &flags, system,
                       sizeof(system));
     error = GetLastError();
     label[sizeof(label) - 1] = '\0';
@@ -413,12 +490,12 @@ static BOOL q72_presence(void)
     probe_hex("flags", flags);
     probe_str("fs", system[0] != '\0' ? system : "-");
     probe_end();
-    /* The serial is the floppy's own. */
+    /* The serial is the volume's own. */
     probe_start("floppym");
     probe_hex("serial", serial);
     probe_end();
     q72_free("start");
-    q72_listing("root", "A:\\*.*");
+    q72_listing("root", q72_on("\\*.*"));
     return TRUE;
 }
 
@@ -426,6 +503,7 @@ static BOOL q72_presence(void)
 
 static void q72_where(const char *step)
 {
+    char variable[4] = "=A:";
     char *part;
     DWORD answer;
     DWORD error;
@@ -442,29 +520,30 @@ static void q72_where(const char *step)
     probe_end();
     q72_text[0] = '\0';
     q72_arm();
-    answer = GetFullPathNameA("A:X", MAX_PATH, q72_text, &part);
+    answer = GetFullPathNameA(q72_on("X"), MAX_PATH, q72_text, &part);
     error = GetLastError();
     probe_start("full");
     probe_str("s", step);
-    probe_str("f", "A:X");
+    probe_str("f", q72_on("X"));
     probe_u32("r", answer);
     q72_err_as("err", error);
     probe_str("p", q72_text);
     probe_end();
     q72_text[0] = '\0';
     q72_arm();
-    answer = GetFullPathNameA("A:", MAX_PATH, q72_text, &part);
+    answer = GetFullPathNameA(q72_on(""), MAX_PATH, q72_text, &part);
     error = GetLastError();
     probe_start("full");
     probe_str("s", step);
-    probe_str("f", "A:");
+    probe_str("f", q72_on(""));
     probe_u32("r", answer);
     q72_err_as("err", error);
     probe_str("p", q72_text);
     probe_end();
     q72_text[0] = '\0';
     q72_arm();
-    answer = GetEnvironmentVariableA("=A:", q72_text, MAX_PATH);
+    variable[1] = q72_letter;
+    answer = GetEnvironmentVariableA(variable, q72_text, MAX_PATH);
     error = GetLastError();
     probe_start("env");
     probe_str("s", step);
@@ -480,7 +559,7 @@ static void q72_open_x(const char *label, DWORD disposition)
     DWORD error;
 
     q72_arm();
-    file = CreateFileA("A:X", Q72_RW, 0, NULL, disposition, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = CreateFileA(q72_on("X"), Q72_RW, 0, NULL, disposition, FILE_ATTRIBUTE_NORMAL, NULL);
     error = GetLastError();
     probe_start("openx");
     probe_str("c", label);
@@ -491,8 +570,8 @@ static void q72_open_x(const char *label, DWORD disposition)
         CloseHandle(file);
     }
     probe_start("exists");
-    probe_u32("root_x", GetFileAttributesA("A:\\X") != 0xFFFFFFFF);
-    probe_u32("sub_x", GetFileAttributesA("A:\\SUB\\X") != 0xFFFFFFFF);
+    probe_u32("root_x", GetFileAttributesA(q72_on("\\X")) != 0xFFFFFFFF);
+    probe_u32("sub_x", GetFileAttributesA(q72_on("\\SUB\\X")) != 0xFFFFFFFF);
     probe_end();
 }
 
@@ -503,9 +582,9 @@ static void q72_cwd(void)
     probe_phase("cwd");
     q72_where("start");
     q72_arm();
-    q72_answer("md_sub", (long) CreateDirectoryA("A:\\SUB", NULL));
+    q72_answer("md_sub", (long) CreateDirectoryA(q72_on("\\SUB"), NULL));
     q72_arm();
-    q72_answer("cd_sub", (long) SetCurrentDirectoryA("A:\\SUB"));
+    q72_answer("cd_sub", (long) SetCurrentDirectoryA(q72_on("\\SUB")));
     q72_where("on_a");
     q72_text[0] = '\0';
     q72_arm();
@@ -520,22 +599,22 @@ static void q72_cwd(void)
     q72_where("back_on_c");
     q72_open_x("reopen", OPEN_EXISTING);
     q72_arm();
-    q72_answer("cd_a_bare", (long) SetCurrentDirectoryA("A:"));
+    q72_answer("cd_a_bare", (long) SetCurrentDirectoryA(q72_on("")));
     q72_where("cd_a_bare");
-    /* A:'s directory back to its root, so that SUB is nobody's current one. */
+    /* The drive's directory back to its root, so that SUB is nobody's current one. */
     q72_arm();
-    q72_answer("cd_a_root", (long) SetCurrentDirectoryA("A:\\"));
+    q72_answer("cd_a_root", (long) SetCurrentDirectoryA(q72_on("\\")));
     q72_arm();
     q72_answer("cd_back", (long) SetCurrentDirectoryA(
                               q72_original[0] != '\0' ? q72_original : "C:\\W95T"));
     q72_where("a_root");
     q72_arm();
-    q72_answer("rd_sub_full", (long) RemoveDirectoryA("A:\\SUB"));
+    q72_answer("rd_sub_full", (long) RemoveDirectoryA(q72_on("\\SUB")));
     q72_arm();
-    q72_answer("del_x", (long) DeleteFileA("A:\\SUB\\X"));
-    DeleteFileA("A:\\X");
+    q72_answer("del_x", (long) DeleteFileA(q72_on("\\SUB\\X")));
+    DeleteFileA(q72_on("\\X"));
     q72_arm();
-    q72_answer("rd_sub", (long) RemoveDirectoryA("A:\\SUB"));
+    q72_answer("rd_sub", (long) RemoveDirectoryA(q72_on("\\SUB")));
     q72_where("end");
 }
 
@@ -545,7 +624,7 @@ static void q72_alias_name(char *out, DWORD number)
 {
     DWORD used;
 
-    lstrcpyA(out, "A:\\KEEP\\Keep Alias Name ");
+    lstrcpyA(out, q72_on("\\KEEP\\Keep Alias Name "));
     used = (DWORD) lstrlenA(out);
     out[used++] = (char) ('0' + number / 10 % 10);
     out[used++] = (char) ('0' + number % 10);
@@ -621,15 +700,15 @@ static void q72_keep(void)
     BOOL exists;
 
     probe_phase("keep");
-    exists = GetFileAttributesA("A:\\KEEP") != 0xFFFFFFFF;
+    exists = GetFileAttributesA(q72_on("\\KEEP")) != 0xFFFFFFFF;
     probe_start("pre");
     probe_u32("keep", exists != 0);
     probe_end();
     if (exists) {
-        q72_wipe("A:\\KEEP", 0);
+        q72_wipe(q72_on("\\KEEP"), 0);
     }
     q72_arm();
-    q72_answer("md_keep", (long) CreateDirectoryA("A:\\KEEP", NULL));
+    q72_answer("md_keep", (long) CreateDirectoryA(q72_on("\\KEEP"), NULL));
     for (number = 1; number <= 11; number++) {
         q72_keep_alias(number);
     }
@@ -660,18 +739,18 @@ static void q72_keep(void)
     q72_keep_times("lower", 22, "lower.txt", &q72_fixed[1], &q72_fixed[2], &q72_fixed[0]);
     q72_keep_times("spaces", 24, "with space.txt", &q72_fixed[3], &q72_fixed[3], &q72_fixed[3]);
     q72_keep_times("upper", 23, "UPPER.TXT", &q72_fixed[0], &q72_fixed[0], &q72_fixed[1]);
-    q72_listing("keep", "A:\\KEEP\\*.*");
+    q72_listing("keep", q72_on("\\KEEP\\*.*"));
 }
 
 /* ---- long ------------------------------------------------------------------ */
 
-/* "A:\" and @p count copies of @p letter. */
+/* The drive's root and @p count copies of @p letter. */
 static void q72_long_name(char *out, char letter, DWORD count)
 {
     DWORD used = 3;
     DWORD index;
 
-    out[0] = 'A';
+    out[0] = q72_letter;
     out[1] = ':';
     out[2] = '\\';
     for (index = 0; index < count && used + 1 < MAX_PATH; index++) {
@@ -701,7 +780,7 @@ static void q72_long(void)
         probe_end();
         if (made) {
             probe_zero(&found, sizeof(found));
-            find = FindFirstFileA("A:\\nnn*", &found);
+            find = FindFirstFileA(q72_on("\\nnn*"), &found);
             probe_start("lfound");
             probe_u32("len", count);
             probe_u32("ok", find != INVALID_HANDLE_VALUE);
@@ -715,7 +794,7 @@ static void q72_long(void)
             q72_answer("del_long", (long) DeleteFileA(q72_text));
         }
     }
-    /* Paths of 248 and 249 characters, as one name after "A:\". */
+    /* Paths of 248 and 249 characters, as one name after the drive's root. */
     for (count = 245; count <= 246; count++) {
         q72_long_name(q72_text, 'd', count);
         q72_arm();
@@ -766,7 +845,7 @@ static void q72_full(void)
     }
     target = (free_bytes - 40960) & ~511UL;
     q72_arm();
-    file = CreateFileA("A:\\FILL1.DAT", Q72_RW, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+    file = CreateFileA(q72_on("\\FILL1.DAT"), Q72_RW, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
                        NULL);
     q72_answer("mk_fill1", (long) (file != INVALID_HANDLE_VALUE));
     if (file == INVALID_HANDLE_VALUE) {
@@ -817,7 +896,7 @@ static void q72_full(void)
 
     /* WriteFile in 32 KB chunks into what is left. */
     q72_arm();
-    file = CreateFileA("A:\\FILL2.DAT", Q72_RW, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+    file = CreateFileA(q72_on("\\FILL2.DAT"), Q72_RW, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
                        NULL);
     q72_answer("mk_fill2", (long) (file != INVALID_HANDLE_VALUE));
     if (file != INVALID_HANDLE_VALUE) {
@@ -854,11 +933,11 @@ static void q72_full(void)
     }
     q72_free("full");
     q72_arm();
-    q72_answer("del_fill2", (long) DeleteFileA("A:\\FILL2.DAT"));
+    q72_answer("del_fill2", (long) DeleteFileA(q72_on("\\FILL2.DAT")));
 
     /* The same with _lwrite. */
     q72_arm();
-    old = _lcreat("A:\\FILL3.DAT", 0);
+    old = _lcreat(q72_on("\\FILL3.DAT"), 0);
     q72_answer("mk_fill3", (long) (old != HFILE_ERROR));
     if (old != HFILE_ERROR) {
         for (index = 0; index < 6; index++) {
@@ -889,9 +968,9 @@ static void q72_full(void)
         _lclose(old);
     }
     q72_arm();
-    q72_answer("del_fill3", (long) DeleteFileA("A:\\FILL3.DAT"));
+    q72_answer("del_fill3", (long) DeleteFileA(q72_on("\\FILL3.DAT")));
     q72_arm();
-    q72_answer("del_fill1", (long) DeleteFileA("A:\\FILL1.DAT"));
+    q72_answer("del_fill1", (long) DeleteFileA(q72_on("\\FILL1.DAT")));
     q72_free("emptied");
 }
 
@@ -901,7 +980,7 @@ static void q72_fill_name(char *out, DWORD number)
 {
     DWORD used;
 
-    lstrcpyA(out, "A:\\Root Fill Name ");
+    lstrcpyA(out, q72_on("\\Root Fill Name "));
     used = (DWORD) lstrlenA(out);
     out[used++] = (char) ('0' + number / 100 % 10);
     out[used++] = (char) ('0' + number / 10 % 10);
@@ -924,7 +1003,7 @@ static void q72_root(void)
         return;
     }
     q72_arm();
-    q72_answer("mk_fill0", (long) q72_create("A:\\FILL0.X", 0));
+    q72_answer("mk_fill0", (long) q72_create(q72_on("\\FILL0.X"), 0));
     /* 20-character names: two long-name entries and the short one each. */
     for (number = 1; number <= Q72_FILL_MAX; number++) {
         if (q72_late(Q72_MAKE_MS)) {
@@ -946,11 +1025,11 @@ static void q72_root(void)
     q72_err_as("err", error);
     probe_end();
     q72_arm();
-    q72_answer("mk_two", (long) q72_create("A:\\Fill Two.x", 0));
+    q72_answer("mk_two", (long) q72_create(q72_on("\\Fill Two.x"), 0));
     q72_arm();
-    q72_answer("mk_one", (long) q72_create("A:\\FILL1.X", 0));
+    q72_answer("mk_one", (long) q72_create(q72_on("\\FILL1.X"), 0));
     q72_arm();
-    q72_answer("mk_dir", (long) CreateDirectoryA("A:\\FILLDIR", NULL));
+    q72_answer("mk_dir", (long) CreateDirectoryA(q72_on("\\FILLDIR"), NULL));
     q72_free("root_full");
     /* Emptied again, as far as the time allows. */
     for (number = 1; number <= made; number++) {
@@ -967,12 +1046,12 @@ static void q72_root(void)
     probe_u32("gone", gone);
     probe_end();
     q72_arm();
-    q72_answer("del_fill0", (long) DeleteFileA("A:\\FILL0.X"));
+    q72_answer("del_fill0", (long) DeleteFileA(q72_on("\\FILL0.X")));
     q72_arm();
-    q72_answer("del_two", (long) DeleteFileA("A:\\Fill Two.x"));
+    q72_answer("del_two", (long) DeleteFileA(q72_on("\\Fill Two.x")));
     q72_arm();
-    q72_answer("del_one", (long) DeleteFileA("A:\\FILL1.X"));
-    RemoveDirectoryA("A:\\FILLDIR");
+    q72_answer("del_one", (long) DeleteFileA(q72_on("\\FILL1.X")));
+    RemoveDirectoryA(q72_on("\\FILLDIR"));
 }
 
 void w95t_entry(void)
@@ -989,12 +1068,12 @@ void w95t_entry(void)
         q72_full();
         q72_root();
         probe_phase("end");
-        q72_listing("root_end", "A:\\*.*");
+        q72_listing("root_end", q72_on("\\*.*"));
         q72_free("end");
         if (q72_original[0] != '\0') {
             SetCurrentDirectoryA(q72_original);
         }
-        /* How long the floppy took belongs to this machine. */
+        /* How long the volume took belongs to this machine. */
         probe_start("timem");
         probe_u32("ms", GetTickCount() - q72_start);
         probe_end();
