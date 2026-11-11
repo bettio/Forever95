@@ -2682,6 +2682,18 @@ forever95_add_w95t_test(Q56DIR
             "|ent|p=after|i=2|n=short.txt|" "|ent|p=after|i=2|n=SHORT.TXT|"
     LABELS win32)
 
+# Files on C: (Q55FILE, T10): dispositions, sharing, I/O and seeks, locks,
+# attributes, times and their conversions, information, NUL, held line for
+# line on the W95T disk. Only this machine differs: the access date four
+# lines read is the day the probe ran, and the volume's serial and the file's
+# index are the disk's.
+forever95_add_w95t_test(Q55FILE
+    "2030014cca2c09a905d500c67f1875f83ef2bfac92663bc156be114c3977bb97"
+    DISK w95t
+    MASK "\\|ftime\\|f=(write_only|y1970|y1979|y2107)\\|k=a\\|.*$" "|ftime|f=\\1|k=a|today"
+         "\\|bmachine\\|.*$" "|bmachine|machine"
+    LABELS win32)
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
