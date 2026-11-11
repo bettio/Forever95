@@ -116,9 +116,38 @@ static void test_program_names(void)
     host_expect("not on another drive", file_path_root_name("D:\\APP.EXE") == NULL);
 }
 
+/*
+ * Q55FILE path259 and path260: a full path of 259 characters resolves, one of
+ * 260 does not, nor 259 with a '\' after them; a long name fills a path to
+ * its last character.
+ */
+static void test_lengths(void)
+{
+    char name[FILE_PATH_MAX + 8];
+    char out[FILE_PATH_MAX];
+    int32_t part;
+
+    memset(name, 'n', sizeof(name));
+    memcpy(name, "C:\\W95T\\", 8);
+    name[259] = '\0';
+    host_expect_u32("259 characters", file_path_full("C:\\", name, out, &part), FilePathOk);
+    host_expect_u32("all of them kept", (uint32_t) strlen(out), 259);
+    host_expect_u32("the last name's start", (uint32_t) part, 8);
+    name[259] = '\\';
+    name[260] = '\0';
+    host_expect_u32("259 and a separator", file_path_full("C:\\", name, out, &part),
+                    FilePathTooLong);
+    name[259] = 'n';
+    host_expect_u32("260 characters", file_path_full("C:\\", name, out, &part), FilePathTooLong);
+    name[259] = '\0';
+    host_expect_u32("relative, 259 in all", file_path_full("C:\\W95T", name + 8, out, &part),
+                    FilePathOk);
+}
+
 void test_file_path(void)
 {
     test_program_names();
+    test_lengths();
 
     FILE *file = fopen(TRACE_PATH, "rb");
     char line[512];

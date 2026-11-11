@@ -10837,6 +10837,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_dirs_move PASS"
             "CHECK: fs_dirs_attributes PASS"
             "CHECK: fs_dirs_children PASS"
+            "CHECK: fs_dirs_names PASS"
             "CHECK: fs_dirs_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

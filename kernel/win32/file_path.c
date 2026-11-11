@@ -39,7 +39,8 @@ static bool append(char *out, uint32_t *length, uint32_t root, const char *name,
     while (name_length > 0 && name[name_length - 1] == '.') {
         name_length--;
     }
-    if (*length + name_length + 1 >= FILE_PATH_MAX) {
+    /* The path may reach FILE_PATH_MAX with the '\' it leaves, which the last name drops. */
+    if (*length + name_length + 1 > FILE_PATH_MAX) {
         return false;
     }
     memcpy(out + *length, name, name_length);
@@ -115,6 +116,10 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
     /* Each name leaves a '\' after it; the last one goes unless the name ended in one. */
     if (length > root && !ends_in_separator) {
         length--;
+    }
+    /* Q55FILE path259 and path260: 259 characters and the NUL fit, 260 do not. */
+    if (length >= FILE_PATH_MAX) {
+        return FilePathTooLong;
     }
     out[length] = '\0';
 

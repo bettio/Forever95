@@ -37,6 +37,9 @@
 /* What Win32 reads for a file with no attribute set. */
 #define FILE_ATTRIBUTE_NORMAL 0x80U
 
+/* The attributes a file's entry keeps through a truncation. */
+#define KEPT_ATTRIBUTES (AM_RDO | AM_HID | AM_SYS | AM_ARC)
+
 typedef struct
 {
     bool in_use;
@@ -395,9 +398,15 @@ void files_open(FsSlot *slot, const char *path)
         return;
     }
     if (truncating) {
+        /*
+         * Q55FILE hidden and always_attr: the file keeps the attributes it had,
+         * those asked for ignored, and gains no archive bit, which FatFs's sync
+         * sets.
+         */
         f_lseek(&file->file, 0);
         f_truncate(&file->file);
         f_sync(&file->file);
+        f_chmod(path, info.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
     }
 
     open->in_use = true;

@@ -1,0 +1,100 @@
+Windows 95 renames a file to its own name in another case where its entry
+is (Q69NAME cased and mv_case, Q56DIR mv_case and its after listing): the
+long name takes the new case, the alias stays, and the entry keeps its
+slots, a long name being written in place over the old one's. An entry
+that had no long name and needs one (UPPER.TXT to upper.txt) is made again
+under the same alias. FatFs registered the new name first-fit and then
+removed the old, which renumbered the alias, dropped a long name the new
+case does not need, and moved the entry.
+
+No rename sets the archive bit (Q56DIR mv_ro: a read-only file moved keeps
+0x01 alone); FatFs set it on every file renamed.
+
+--- a/ff.c
++++ b/ff.c
+@@ -5250,6 +5250,38 @@
+ /* API: Rename a File/Directory                                          */
+ /*-----------------------------------------------------------------------*/
+ 
++#if FF_USE_LFN
++/* Rewrite an object's LFN entries in place with the name in lfnbuf, its SFN kept
++   (a rename to the same name in another case, as Windows 95 does it). FR_DENIED when
++   the object has no LFN or the new name needs another number of LFN entries. */
++static FRESULT rename_in_place (
++	DIR* dp			/* The object's directory entry, as follow_path found it */
++)
++{
++	FRESULT res;
++	FATFS *fs = dp->obj.fs;
++	UINT len, n_lfn;
++	BYTE sum;
++
++	for (len = 0; fs->lfnbuf[len]; len++) ;
++	n_lfn = (len + 12) / 13;
++	if (dp->blk_ofs == 0xFFFFFFFF || (dp->dptr - dp->blk_ofs) / SZDIRE != n_lfn) return FR_DENIED;
++	res = move_window(fs, dp->sect);	/* The SFN entry, for its checksum */
++	if (res != FR_OK) return res;
++	sum = sum_sfn(dp->dir);
++	res = dir_sdi(dp, dp->blk_ofs);	/* Top of the entry block */
++	while (res == FR_OK && n_lfn) {	/* Store LFN entries in bottom first */
++		res = move_window(fs, dp->sect);
++		if (res != FR_OK) break;
++		put_lfn(fs->lfnbuf, dp->dir, (BYTE)n_lfn, sum);
++		fs->wflag = 1;
++		res = dir_next(dp, 0);
++		n_lfn--;
++	}
++	return res;
++}
++#endif
++
+ FRESULT f_rename (
+ 	const TCHAR* path_old,	/* Pointer to the object name to be renamed */
+ 	const TCHAR* path_new	/* Pointer to the new name */
+@@ -5259,6 +5291,7 @@
+ 	FATFS *fs;
+ 	DIR djo, djn;
+ 	BYTE buf[FF_FS_EXFAT ? SZDIRE * 2 : SZDIRE], *dir;
++	BYTE inplace = 0;
+ 	DEF_NAMEBUFF
+ 
+ 
+@@ -5321,14 +5354,27 @@
+ 				res = follow_path(&djn, path_new);		/* Make sure if new object name is not in use */
+ 				if (res == FR_OK) {						/* Is new name already in use by another object? */
+ 					res = (djn.obj.sclust == djo.obj.sclust && djn.dptr == djo.dptr) ? FR_NO_FILE : FR_EXIST;
++#if FF_USE_LFN
++					if (res == FR_NO_FILE) {			/* The same object: its name in place, as Windows 95 renames it */
++						res = rename_in_place(&djo);
++						if (res == FR_OK) {
++							inplace = 1;
++						} else if (res == FR_DENIED) {	/* No LFN to rewrite: made again under the same alias */
++							res = dir_remove(&djo);
++							if (res == FR_OK) {
++								inplace = 2;
++								res = FR_NO_FILE;
++							}
++						}
++					}
++#endif
+ 				}
+ 				if (res == FR_NO_FILE) { 				/* It is a valid path and no name collision */
+ 					res = dir_register(&djn);			/* Register the new entry */
+ 					if (res == FR_OK) {
+ 						dir = djn.dir;					/* Copy directory entry of the object except name */
+ 						memcpy(dir + 13, buf + 13, SZDIRE - 13);
+-						dir[DIR_Attr] = buf[DIR_Attr];
+-						if (!(dir[DIR_Attr] & AM_DIR)) dir[DIR_Attr] |= AM_ARC;	/* Set archive attribute if it is a file */
++						dir[DIR_Attr] = buf[DIR_Attr];		/* Attributes kept, as Windows 95 keeps them */
+ 						fs->wflag = 1;
+ 						if ((dir[DIR_Attr] & AM_DIR) && djo.obj.sclust != djn.obj.sclust) {	/* Update .. entry in the sub-directory being moved if needed */
+ 							LBA_t sect = clst2sect(fs, ld_clust(fs, dir));
+@@ -5349,7 +5395,7 @@
+ 				}
+ 			}
+ 			if (res == FR_OK) {		/* New entry has been created */
+-				res = dir_remove(&djo);	/* Remove old entry */
++				if (!inplace) res = dir_remove(&djo);	/* Remove old entry, unless it was renamed in place or removed first */
+ 				if (res == FR_OK) {
+ 					res = sync_fs(fs);
+ 				}

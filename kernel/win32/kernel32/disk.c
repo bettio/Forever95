@@ -1004,6 +1004,168 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
     return handle;
 }
 
+/*
+ * The short name of the entry a full path names, from one search for that
+ * name alone: its alias, or its name when that is its only one.
+ */
+static DWORD short_name_of(const char *full, char *out, uint32_t size)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin((uint8_t) full[0], &result);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_FIND_FIRST;
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    if (error == ERROR_SUCCESS && !found_entry(slot)) {
+        error = ERROR_GEN_FAILURE;
+    }
+    if (error == ERROR_SUCCESS) {
+        const FsFindEntry *entry = (const FsFindEntry *) slot->data;
+        const char *name = entry->alias[0] != '\0' ? entry->alias : entry->name;
+        size_t length = 0;
+
+        while (length + 1 < size && name[length] != '\0') {
+            length++;
+        }
+
+        memcpy(out, name, length);
+        out[length] = '\0';
+        volume_tell((uint8_t) full[0], FS_OP_FIND_CLOSE, slot->results[0]);
+    }
+    volume_end(slot);
+
+    return error;
+}
+
+/* A name appended to a path being built, false when it would not fit. */
+static bool put_name(char *out, uint32_t *length, const char *name, size_t name_length)
+{
+    if (*length + name_length >= FILE_PATH_MAX) {
+        return false;
+    }
+    memcpy(out + *length, name, name_length);
+    *length += (uint32_t) name_length;
+    out[*length] = '\0';
+
+    return true;
+}
+
+/*
+ * Q56DIR short: each name of the path as it was given becomes its entry's
+ * short name, and the rest stays as given: a drive, a leading '\', a relative
+ * path, a trailing '\' (long_rel, dir_slash, root). A name that is not there
+ * is 3 (missing; PROVISIONAL for a missing directory); a buffer too small gets
+ * nothing, and the answer is the size it needs, its NUL counted (small). "."
+ * and ".." are kept as they are (PROVISIONAL).
+ */
+DWORD WINAPI k32_GetShortPathNameA(const char *lpszLongPath, char *lpszShortPath, DWORD cchBuffer)
+{
+    char given[FILE_PATH_MAX];
+    char look[FILE_PATH_MAX];
+    char next[FILE_PATH_MAX];
+    char out[FILE_PATH_MAX];
+    char short_name[FS_ALIAS_SIZE];
+    DWORD error = ERROR_SUCCESS;
+    uint32_t length = 0;
+    uint32_t at = 0;
+    int32_t part;
+
+    switch (served_name(lpszLongPath, look, &error)) {
+    case NameRefused:
+        thread_set_last_error(error);
+        return 0;
+    case NameUnserved:
+        thread_set_last_error(ERROR_PATH_NOT_FOUND);
+        return 0;
+    case NameServed:
+    default:
+        break;
+    }
+    if (process_user_string(given, sizeof(given), lpszLongPath) != UserAccessOk) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
+    }
+
+    /* Where the names are looked up from, and what of the given path stays as it is. */
+    const char *current = process_current_directory();
+
+    if (given[1] == ':') {
+        at = given[2] == '\\' || given[2] == '/' ? 3U : 2U;
+        if (file_path_full(current, at == 3 ? "\\" : ".", look, &part) != FilePathOk) {
+            thread_set_last_error(ERROR_PATH_NOT_FOUND);
+            return 0;
+        }
+        look[0] = (char) (given[0] & ~0x20);
+        if (at == 2 && (current[0] | 0x20) != (given[0] | 0x20)) {
+            look[3] = '\0';
+        }
+    } else if (given[0] == '\\' || given[0] == '/') {
+        at = 1;
+        look[0] = current[0];
+        look[1] = ':';
+        look[2] = '\\';
+        look[3] = '\0';
+    } else {
+        memcpy(look, current, strlen(current) + 1);
+    }
+    put_name(out, &length, given, at);
+
+    while (given[at] != '\0') {
+        uint32_t start = at;
+
+        while (given[at] != '\0' && given[at] != '\\' && given[at] != '/') {
+            at++;
+        }
+
+        uint32_t name_length = at - start;
+        bool dots = (name_length == 1 && given[start] == '.') ||
+                    (name_length == 2 && given[start] == '.' && given[start + 1] == '.');
+        char name[FILE_PATH_MAX];
+
+        memcpy(name, given + start, name_length);
+        name[name_length] = '\0';
+        if (name_length != 0) {
+            if (file_path_full(look, name, next, &part) != FilePathOk) {
+                thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
+                return 0;
+            }
+            memcpy(look, next, strlen(next) + 1);
+            if (!dots) {
+                error = short_name_of(look, short_name, sizeof(short_name));
+                if (error != ERROR_SUCCESS) {
+                    thread_set_last_error(error == ERROR_NOT_READY ? ERROR_NOT_READY
+                                                                   : ERROR_PATH_NOT_FOUND);
+                    return 0;
+                }
+            }
+            if (!put_name(out, &length, dots ? name : short_name,
+                          dots ? name_length : strlen(short_name))) {
+                thread_set_last_error(ERROR_FILENAME_EXCED_RANGE);
+                return 0;
+            }
+        }
+        if (given[at] != '\0') {
+            put_name(out, &length, "\\", 1);
+            at++;
+        }
+    }
+
+    if (cchBuffer <= length) {
+        return length + 1;
+    }
+    if (!process_copy_out(lpszShortPath, out, length + 1)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
+    }
+
+    return length;
+}
+
 /* A handle that names no search is invalid (Q56DIR close2), and past the last entry 18. */
 BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
 {

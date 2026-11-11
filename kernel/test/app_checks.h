@@ -1292,6 +1292,7 @@
 #define APP_FS_DIRS_ATTRIBUTES 0x0020
 #define APP_FS_DIRS_CHILDREN 0x0040
 #define APP_FS_DIRS_STACK_BALANCE 0x0080
+#define APP_FS_DIRS_NAMES 0x0100
 
 /* fs.find, one bit per check the find program makes (ADR-179). */
 #define APP_FS_FIND_MADE 0x0001

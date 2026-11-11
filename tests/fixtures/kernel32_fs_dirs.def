@@ -9,6 +9,10 @@ SetFileAttributesA@8
 SetCurrentDirectoryA@4
 GetCurrentDirectoryA@8
 GetFullPathNameA@16
+GetShortPathNameA@12
+FindFirstFileA@8
+FindNextFileA@8
+FindClose@4
 CreateFileA@28
 WriteFile@20
 CloseHandle@4

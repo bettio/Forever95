@@ -3660,6 +3660,7 @@ static void run_fs_dirs_suite(const SuiteContext *context)
         {"fs_dirs_move", APP_FS_DIRS_MOVE},
         {"fs_dirs_attributes", APP_FS_DIRS_ATTRIBUTES},
         {"fs_dirs_children", APP_FS_DIRS_CHILDREN},
+        {"fs_dirs_names", APP_FS_DIRS_NAMES},
         {"fs_dirs_stack_balance", APP_FS_DIRS_STACK_BALANCE},
     };
 

@@ -618,6 +618,8 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
                                       DWORD *lpMaximumComponentLength, DWORD *lpFileSystemFlags,
                                       char *lpFileSystemNameBuffer, DWORD nFileSystemNameSize);
 
+DWORD WINAPI k32_GetShortPathNameA(const char *lpszLongPath, char *lpszShortPath, DWORD cchBuffer);
+
 int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData);
 
 int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,

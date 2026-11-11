@@ -75,6 +75,12 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) unsigned long __stdcall GetShortPathNameA(const char *lpszLongPath,
+                                                                char *lpszShortPath,
+                                                                unsigned long cchBuffer);
+__declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName, void *lpFindFileData);
+__declspec(dllimport) int __stdcall FindNextFileA(void *hFindFile, void *lpFindFileData);
+__declspec(dllimport) int __stdcall FindClose(void *hFindFile);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -82,6 +88,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFUL
 #define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
+#define CREATE_NEW 1UL
 #define CREATE_ALWAYS 2UL
 #define OPEN_EXISTING 3UL
 #define FILE_ATTRIBUTE_READONLY 0x01UL
@@ -99,6 +106,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_INVALID_PARAMETER 87UL
 #define ERROR_BUFFER_OVERFLOW 111UL
 #define ERROR_BAD_PATHNAME 161UL
+#define ERROR_FILENAME_EXCED_RANGE 206UL
 #define ERROR_ALREADY_EXISTS 183UL
 #define ERROR_DIRECTORY 267UL
 
@@ -414,6 +422,156 @@ static char role(void)
     return 0;
 }
 
+/* What FindFirstFileA and FindNextFileA fill in. */
+typedef struct
+{
+    unsigned long dwFileAttributes;
+    unsigned long times[6];
+    unsigned long nFileSizeHigh;
+    unsigned long nFileSizeLow;
+    unsigned long dwReserved0;
+    unsigned long dwReserved1;
+    char cFileName[260];
+    char cAlternateFileName[14];
+} FIND_DATA;
+
+#define NAMES WORK "\\NAMES"
+
+/* A search's first entry: its long name and its alias as found. */
+static int found_as(const char *name, const char *long_name, const char *alias)
+{
+    FIND_DATA data;
+    void *search;
+    int right;
+
+    CALL(search = FindFirstFileA(name, &data));
+    if (search == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    right = text_is(data.cFileName, long_name) && text_is(data.cAlternateFileName, alias);
+    CALL(FindClose(search));
+    SetLastError(KEPT);
+    return right;
+}
+
+/* A directory's entries in the order a search lists them, "." and ".." first, as one string. */
+static int listed_in_order(const char *pattern, const char *const *names, unsigned long count)
+{
+    FIND_DATA data;
+    void *search;
+    unsigned long index = 0;
+    int right = 1;
+
+    CALL(search = FindFirstFileA(pattern, &data));
+    if (search == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    do {
+        right = right && index < count && text_is(data.cFileName, names[index]);
+        index++;
+    } while (FindNextFileA(search, &data));
+    CALL(FindClose(search));
+    SetLastError(KEPT);
+    return right && index == count;
+}
+
+/* A short path, and the answer GetShortPathNameA gives, or 0 with the error expected. */
+static int short_is(const char *name, unsigned long size, const char *wanted, unsigned long answer,
+                    unsigned long error)
+{
+    char buffer[300];
+    unsigned long got;
+
+    app_fill(buffer, 0xEE, sizeof(buffer));
+    SetLastError(KEPT);
+    CALL(got = GetShortPathNameA(name, buffer, size));
+    if (got != answer || GetLastError() != error) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    if (wanted == 0) {
+        return app_all_bytes_are(buffer, 0xEE, sizeof(buffer));
+    }
+    return text_is(buffer, wanted);
+}
+
+/*
+ * A name of the length asked for in WORK: WORK, '\\', and enough of 'n' with
+ * ".txt" after it, so the whole path is length characters.
+ */
+static char long_path[300];
+
+static const char *path_of_length(unsigned long length)
+{
+    unsigned long prefix = app_strlen(WORK "\\");
+    unsigned long index;
+
+    for (index = 0; index < length; index++) {
+        long_path[index] = index < prefix ? (WORK "\\")[index] : 'n';
+    }
+    long_path[length - 4] = '.';
+    long_path[length - 3] = 't';
+    long_path[length - 2] = 'x';
+    long_path[length - 1] = 't';
+    long_path[length] = '\0';
+    return long_path;
+}
+
+/*
+ * Q69NAME cased and mv_case: a rename to the same name in another case keeps
+ * the entry where it is and its alias, the long name taking the new case; a
+ * file with no long name gets one. Q56DIR mv_ro and mv_star_to: a rename sets
+ * no archive bit, and a wildcard in the new name is 2. Q56DIR short: short
+ * paths. Q55FILE hidden and path259: CREATE_ALWAYS keeps a file's attributes;
+ * 259 characters make a path, 260 do not.
+ */
+static int check_names(void)
+{
+    static const char *const ordered[] = {".", "..", "a1.txt", "MID NAME.TXT", "z9.txt"};
+    void *file;
+    int right = make(NAMES, KEPT) && make_file(NAMES "\\a1.txt") &&
+                make_file(NAMES "\\Mid Name.txt") && make_file(NAMES "\\z9.txt") &&
+                moved(NAMES "\\Mid Name.txt", NAMES "\\MID NAME.TXT", KEPT) &&
+                listed_in_order(NAMES "\\*", ordered, 5) &&
+                found_as(NAMES "\\mid name.txt", "MID NAME.TXT", "MIDNAM~1.TXT") &&
+                make_file(NAMES "\\UPPER.TXT") &&
+                moved(NAMES "\\UPPER.TXT", NAMES "\\upper.txt", KEPT) &&
+                found_as(NAMES "\\UPPER.TXT", "upper.txt", "UPPER.TXT") &&
+                set_reads(NAMES "\\z9.txt", FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_READONLY) &&
+                moved(NAMES "\\z9.txt", NAMES "\\RO.TXT", KEPT) &&
+                attributes_are(NAMES "\\RO.TXT", FILE_ATTRIBUTE_READONLY, KEPT) &&
+                moved(NAMES "\\a1.txt", NAMES "\\b*.txt", ERROR_FILE_NOT_FOUND);
+
+    right = right && short_is(NAMES "\\Mid Name.txt", 260, NAMES "\\MIDNAM~1.TXT", 26, KEPT) &&
+            changed(NAMES, KEPT) && short_is("Mid Name.txt", 260, "MIDNAM~1.TXT", 12, KEPT) &&
+            changed(WORK, KEPT) && short_is("C:\\", 260, "C:\\", 3, KEPT) &&
+            short_is(NAMES "\\", 260, NAMES "\\", 14, KEPT) &&
+            short_is(NAMES "\\Mid Name.txt", 5, 0, 27, KEPT) &&
+            short_is(NAMES "\\Missing.txt", 260, 0, 0, ERROR_PATH_NOT_FOUND) &&
+            short_is("", 260, 0, 0, ERROR_BAD_PATHNAME);
+
+    file = open_file(NAMES "\\hid.dat", GENERIC_WRITE, CREATE_ALWAYS);
+    right = right && file != INVALID_HANDLE_VALUE && CloseHandle(file) &&
+            set_reads(NAMES "\\hid.dat", FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_HIDDEN);
+    file = open_file(NAMES "\\hid.dat", GENERIC_WRITE, CREATE_ALWAYS);
+    right = right && file != INVALID_HANDLE_VALUE && CloseHandle(file) &&
+            attributes_are(NAMES "\\hid.dat", FILE_ATTRIBUTE_HIDDEN, KEPT);
+    SetLastError(KEPT);
+
+    file = open_file(path_of_length(259), GENERIC_WRITE, CREATE_NEW);
+    right = right && file != INVALID_HANDLE_VALUE && CloseHandle(file) &&
+            deleted(path_of_length(259), KEPT);
+    file = open_file(path_of_length(260), GENERIC_WRITE, CREATE_NEW);
+    right = right && file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILENAME_EXCED_RANGE;
+    SetLastError(KEPT);
+
+    return right && deleted(NAMES "\\MID NAME.TXT", KEPT) && deleted(NAMES "\\upper.txt", KEPT) &&
+           set_reads(NAMES "\\RO.TXT", FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_NORMAL) &&
+           deleted(NAMES "\\RO.TXT", KEPT) && deleted(NAMES "\\a1.txt", KEPT) &&
+           set_reads(NAMES "\\hid.dat", FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_NORMAL) &&
+           deleted(NAMES "\\hid.dat", KEPT) && removed(NAMES, KEPT);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -443,6 +601,9 @@ void mainCRTStartup(void)
     }
     if (check_children()) {
         checks |= APP_FS_DIRS_CHILDREN;
+    }
+    if (check_names()) {
+        checks |= APP_FS_DIRS_NAMES;
     }
     if (stack_balanced) {
         checks |= APP_FS_DIRS_STACK_BALANCE;

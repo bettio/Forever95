@@ -11,6 +11,7 @@
  * one and 3 to CreateDirectoryA (Q55FILE del, Q56DIR mk and rm).
  */
 
+#include <string.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -107,15 +108,35 @@ void entries_delete(FsSlot *slot, const char *path)
     }
 }
 
+/* Whether the last name of a path holds a wildcard. */
+static bool last_name_is_wild(const char *path)
+{
+    const char *last = path;
+
+    for (const char *at = path; *at != '\0'; at++) {
+        if (*at == '\\') {
+            last = at + 1;
+        }
+    }
+
+    return strchr(last, '*') != NULL || strchr(last, '?') != NULL;
+}
+
 /*
  * Q56DIR mv: onto a name that is there 183, unless it is the same file, whose
  * name may change case; a file open 5; a directory moves with what it holds;
- * a missing directory on either side 3.
+ * a missing directory on either side 3; a wildcard in the new name 2
+ * (mv_star_to).
  */
 void entries_move(FsSlot *slot, const char *path, const char *to)
 {
     FILINFO info;
     FRESULT found = f_stat(path, &info);
+
+    if (last_name_is_wild(to)) {
+        slot->error = ERROR_FILE_NOT_FOUND;
+        return;
+    }
 
     if (found != FR_OK) {
         slot->error = found == FR_NO_PATH                               ? ERROR_PATH_NOT_FOUND

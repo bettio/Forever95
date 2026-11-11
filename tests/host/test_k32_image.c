@@ -85,10 +85,10 @@ static void test_valid_image(void)
  * the flat thunks' calls, five of them code of KERNEL32's own and one with
  * no name, WinExec and OpenProcess, the wide console calls Windows 95 only
  * stubs, the console's screen, buffer and input calls and its life, the
- * control events' thread, the FAT time conversions, GetFileTime, and
- * GetVolumeInformationA.
+ * control events' thread, the FAT time conversions, GetFileTime,
+ * GetVolumeInformationA and GetShortPathNameA.
  */
-#define K32_IMAGE_SHA256 "acb9958ec39b9b2e5cef05b8f733b66beb3be408c413ff449c4d60147aaa53f4"
+#define K32_IMAGE_SHA256 "48f40930976d913b8033f80ab8d3d77d23ef3e9aac9fd2835d00e67afd60c88f"
 
 static void test_bytes_pinned(void)
 {
