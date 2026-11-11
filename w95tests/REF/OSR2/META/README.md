@@ -326,6 +326,29 @@ once, right after G15OBJ, with no error code. Q63RISK left two of Windows 95's
 "Error Starting Program" boxes on the screen, since it closes boxes only around its
 fault, and they were closed by hand.
 
+A sixth run on the same machine stopped the whole machine in Q65CTRL's round whose
+child ignores Ctrl+C, a round the probe no longer plays, and its summary was lost
+with it. Two shorter runs finished it, each running only the entries whose programs
+had changed since the fifth run, and Q72FLOP. The first had Caps Lock on throughout,
+so none of its traces are here. The second passed 16 of 16, and its Q63PROC with
+Q63GUI, Q63INIT and Q63DLL (run as Q63PROC, Q63WIN and Q63RISK), Q64CON with Q64CUI,
+and Q65CONI with Q65CUI (run as Q65CONI, Q65RISK and Q65CTRL) replace or join the
+fifth run's. Q63RISK now closes the loader's boxes itself, and Q64CON's wide write
+is made by Q64CUI, which the probe ends after five seconds. In that run Program
+Manager was an icon, so Q63WIN's minimized window took the second icon place; and
+the machine's Plug and Play BIOS device had been given the PCI bus driver just
+before, which changed the pixels where the edges of drawn frames meet. So no
+photograph of that run is used, and SHOTS.EXE stays the fifth run's. Both short runs
+confirm the fifth run's F08: FreeCell's Game menu stays open after an O that no item
+in it names.
+
+A seventh run, on the machine as it was before the PCI bus driver, ran Q72FLOP
+alone. This machine's floppy controller gives Windows 95 no A:, so the volume
+Q72FLOP measures was the one partition of a small second IDE disk made by
+`HOST/DISK2.SH`, which Windows 95 named D:. It passed, and its Q72FLOP replaces the
+fifth run's, which found no volume. The raw directory entries it left in KEEP were
+read from that disk on the host after the run.
+
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as

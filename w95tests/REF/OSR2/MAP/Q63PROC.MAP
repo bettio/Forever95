@@ -1,14 +1,14 @@
  Q63PROC
 
- Timestamp is 6af35182 (Tue Nov 10 17:16:50 2026)
+ Timestamp is 6af43fcc (Wed Nov 11 10:13:32 2026)
 
  Preferred load address is 00400000
 
  Start         Length     Name                   Class
- 0001:00000000 00005791H .text                   CODE
+ 0001:00000000 00005901H .text                   CODE
  0002:00000000 0000170cH .bss                    DATA
  0003:00000000 00000440H .rdata                  DATA
- 0004:00000000 00001562H .data                   DATA
+ 0004:00000000 0000156aH .data                   DATA
  0005:00000000 00000028H .idata$2                DATA
  0005:00000028 00000014H .idata$3                DATA
  0005:0000003c 0000013cH .idata$4                DATA
@@ -17,32 +17,32 @@
 
   Address         Publics by Value              Rva+Base   Lib:Object
 
- 0001:00003c9e       _w95t_entry                00404c9e f Q63PROC.OBJ
- 0001:00004327       _probe_begin               00405327 f PROBE.OBJ
- 0001:0000434e       _probe_start               0040534e f PROBE.OBJ
- 0001:00004387       _probe_str                 00405387 f PROBE.OBJ
- 0001:000043aa       _probe_u32                 004053aa f PROBE.OBJ
- 0001:000043cd       _probe_s32                 004053cd f PROBE.OBJ
- 0001:000043f0       _probe_hex                 004053f0 f PROBE.OBJ
- 0001:00004413       _probe_rect                00405413 f PROBE.OBJ
- 0001:00004483       _probe_point               00405483 f PROBE.OBJ
- 0001:000044bc       _probe_window              004054bc f PROBE.OBJ
- 0001:000044e8       _probe_set                 004054e8 f PROBE.OBJ
- 0001:00004522       _probe_end                 00405522 f PROBE.OBJ
- 0001:00004532       _probe_name_window         00405532 f PROBE.OBJ
- 0001:000045ba       _probe_no_fault_box        004055ba f PROBE.OBJ
- 0001:000045f1       _probe_forget_windows      004055f1 f PROBE.OBJ
- 0001:0000474c       _probe_phase               0040574c f PROBE.OBJ
- 0001:00004782       _probe_trace_mouse         00405782 f PROBE.OBJ
- 0001:00004c25       _probe_trace               00405c25 f PROBE.OBJ
- 0001:0000534e       _probe_result              0040634e f PROBE.OBJ
- 0001:000053d5       _probe_message_name        004063d5 f PROBE.OBJ
- 0001:0000542a       _probe_check               0040642a f PROBE.OBJ
- 0001:00005464       _probe_zero                00406464 f PROBE.OBJ
- 0001:00005557       _probe_has_argument        00406557 f PROBE.OBJ
- 0001:00005587       _probe_argument_hex        00406587 f PROBE.OBJ
- 0001:0000564d       _probe_exit                0040664d f PROBE.OBJ
- 0001:00005694       _probe_finish              00406694 f PROBE.OBJ
+ 0001:00003e13       _w95t_entry                00404e13 f Q63PROC.OBJ
+ 0001:00004497       _probe_begin               00405497 f PROBE.OBJ
+ 0001:000044be       _probe_start               004054be f PROBE.OBJ
+ 0001:000044f7       _probe_str                 004054f7 f PROBE.OBJ
+ 0001:0000451a       _probe_u32                 0040551a f PROBE.OBJ
+ 0001:0000453d       _probe_s32                 0040553d f PROBE.OBJ
+ 0001:00004560       _probe_hex                 00405560 f PROBE.OBJ
+ 0001:00004583       _probe_rect                00405583 f PROBE.OBJ
+ 0001:000045f3       _probe_point               004055f3 f PROBE.OBJ
+ 0001:0000462c       _probe_window              0040562c f PROBE.OBJ
+ 0001:00004658       _probe_set                 00405658 f PROBE.OBJ
+ 0001:00004692       _probe_end                 00405692 f PROBE.OBJ
+ 0001:000046a2       _probe_name_window         004056a2 f PROBE.OBJ
+ 0001:0000472a       _probe_no_fault_box        0040572a f PROBE.OBJ
+ 0001:00004761       _probe_forget_windows      00405761 f PROBE.OBJ
+ 0001:000048bc       _probe_phase               004058bc f PROBE.OBJ
+ 0001:000048f2       _probe_trace_mouse         004058f2 f PROBE.OBJ
+ 0001:00004d95       _probe_trace               00405d95 f PROBE.OBJ
+ 0001:000054be       _probe_result              004064be f PROBE.OBJ
+ 0001:00005545       _probe_message_name        00406545 f PROBE.OBJ
+ 0001:0000559a       _probe_check               0040659a f PROBE.OBJ
+ 0001:000055d4       _probe_zero                004065d4 f PROBE.OBJ
+ 0001:000056c7       _probe_has_argument        004066c7 f PROBE.OBJ
+ 0001:000056f7       _probe_argument_hex        004066f7 f PROBE.OBJ
+ 0001:000057bd       _probe_exit                004067bd f PROBE.OBJ
+ 0001:00005804       _probe_finish              00406804 f PROBE.OBJ
  0005:00000000       KERNEL32_IMPORT_DESCRIPTOR 0040c000   kernel32:KERNEL32.dll
  0005:00000014       USER32_IMPORT_DESCRIPTOR   0040c014   user32:USER32.dll
  0005:00000028       NULL_IMPORT_DESCRIPTOR     0040c028   kernel32:KERNEL32.dll
@@ -126,32 +126,32 @@
  0005:000002ac       __imp__IsWindow@4          0040c2ac   user32:USER32.dll
  0005:000002b0       \177USER32_NULL_THUNK_DATA 0040c2b0   user32:USER32.dll
 
- entry point at        0001:00003c9e
+ entry point at        0001:00003e13
 
  Static symbols
 
- 0001:00003f90       _probe_putc                00404f90 f PROBE.OBJ
- 0001:00003fcc       _probe_puts                00404fcc f PROBE.OBJ
- 0001:00004012       _probe_put_u32             00405012 f PROBE.OBJ
- 0001:00004099       _probe_put_s32             00405099 f PROBE.OBJ
- 0001:000040d7       _probe_put_hex_digits      004050d7 f PROBE.OBJ
- 0001:00004124       _probe_put_hex             00405124 f PROBE.OBJ
- 0001:0000414a       _probe_put_text            0040514a f PROBE.OBJ
- 0001:000041cb       _probe_write               004051cb f PROBE.OBJ
- 0001:00004224       _probe_key                 00405224 f PROBE.OBJ
- 0001:0000424f       _probe_window_name         0040524f f PROBE.OBJ
- 0001:000042bf       _probe_put_value           004052bf f PROBE.OBJ
- 0001:00004613       _probe_write_order         00405613 f PROBE.OBJ
- 0001:00004795       _probe_is_mouse            00405795 f PROBE.OBJ
- 0001:0000481a       _probe_trace_head          0040581a f PROBE.OBJ
- 0001:00004888       _probe_put_message         00405888 f PROBE.OBJ
- 0001:0000490d       _probe_is_ctlcolor         0040590d f PROBE.OBJ
- 0001:00004943       _probe_lparam_point        00405943 f PROBE.OBJ
- 0001:0000496f       _probe_is_key              0040596f f PROBE.OBJ
- 0001:000049a5       _probe_key_message         004059a5 f PROBE.OBJ
- 0001:00004a98       _probe_generic             00405a98 f PROBE.OBJ
- 0001:00004ad5       _probe_create_struct       00405ad5 f PROBE.OBJ
- 0001:000054a2       _probe_find_argument       004064a2 f PROBE.OBJ
+ 0001:00004100       _probe_putc                00405100 f PROBE.OBJ
+ 0001:0000413c       _probe_puts                0040513c f PROBE.OBJ
+ 0001:00004182       _probe_put_u32             00405182 f PROBE.OBJ
+ 0001:00004209       _probe_put_s32             00405209 f PROBE.OBJ
+ 0001:00004247       _probe_put_hex_digits      00405247 f PROBE.OBJ
+ 0001:00004294       _probe_put_hex             00405294 f PROBE.OBJ
+ 0001:000042ba       _probe_put_text            004052ba f PROBE.OBJ
+ 0001:0000433b       _probe_write               0040533b f PROBE.OBJ
+ 0001:00004394       _probe_key                 00405394 f PROBE.OBJ
+ 0001:000043bf       _probe_window_name         004053bf f PROBE.OBJ
+ 0001:0000442f       _probe_put_value           0040542f f PROBE.OBJ
+ 0001:00004783       _probe_write_order         00405783 f PROBE.OBJ
+ 0001:00004905       _probe_is_mouse            00405905 f PROBE.OBJ
+ 0001:0000498a       _probe_trace_head          0040598a f PROBE.OBJ
+ 0001:000049f8       _probe_put_message         004059f8 f PROBE.OBJ
+ 0001:00004a7d       _probe_is_ctlcolor         00405a7d f PROBE.OBJ
+ 0001:00004ab3       _probe_lparam_point        00405ab3 f PROBE.OBJ
+ 0001:00004adf       _probe_is_key              00405adf f PROBE.OBJ
+ 0001:00004b15       _probe_key_message         00405b15 f PROBE.OBJ
+ 0001:00004c08       _probe_generic             00405c08 f PROBE.OBJ
+ 0001:00004c45       _probe_create_struct       00405c45 f PROBE.OBJ
+ 0001:00005612       _probe_find_argument       00406612 f PROBE.OBJ
  0001:00000000       _q63_arm                   00401000 f Q63PROC.OBJ
  0001:00000016       _q63_error_value           00401016 f Q63PROC.OBJ
  0001:00000056       _q63_error                 00401056 f Q63PROC.OBJ
@@ -210,43 +210,45 @@
  0001:00003484       _q63_snapshot_one@8        00404484 f Q63PROC.OBJ
  0001:000034d2       _q63_snapshot              004044d2 f Q63PROC.OBJ
  0001:000034fe       _q63_find_button@8         004044fe f Q63PROC.OBJ
- 0001:0000355c       _q63_watch_one@8           0040455c f Q63PROC.OBJ
- 0001:000036c8       _q63_watchdog@4            004046c8 f Q63PROC.OBJ
- 0001:00003849       _q63_watch_start           00404849 f Q63PROC.OBJ
- 0001:0000388c       _q63_watch_end             0040488c f Q63PROC.OBJ
- 0001:00003977       _q63_cannot_load           00404977 f Q63PROC.OBJ
- 0001:00003a39       _q63_risky                 00404a39 f Q63PROC.OBJ
- 0001:00003c15       _q63_role                  00404c15 f Q63PROC.OBJ
+ 0001:000035cd       _q63_watch_one@8           004045cd f Q63PROC.OBJ
+ 0001:0000373b       _q63_watchdog@4            0040473b f Q63PROC.OBJ
+ 0001:000038e9       _q63_watch_start           004048e9 f Q63PROC.OBJ
+ 0001:0000392c       _q63_boxes_gone            0040492c f Q63PROC.OBJ
+ 0001:0000397e       _q63_watch_end             0040497e f Q63PROC.OBJ
+ 0001:00003aec       _q63_cannot_load           00404aec f Q63PROC.OBJ
+ 0001:00003bae       _q63_risky                 00404bae f Q63PROC.OBJ
+ 0001:00003d8a       _q63_role                  00404d8a f Q63PROC.OBJ
 
-FIXUPS: 4ef4 a 10 5 a 10 a 10 a 10 a 10 5 fffffc1e d 15 1c 21 c 1b 15 13
-FIXUPS: 4cba 38 34 34 12 12 12 8 5 16 e 6f 4b 20 a 10 5 17 a 5 5 5 5 fffff53f
-FIXUPS: 448f 7f 63 db 207 93 11 1a 1a 1d 19 8 1c 1c 13 14 c 8 25 20 c 1b
-FIXUPS: 4a6b 43 11 11 8 39 27 17 14 fffff56b 1a 1f 8 30 11 11 8 2a 11 8
-FIXUPS: 41ba 1a 1a 1a 1a 1b 25 1e 11 12 8 1e 1b e a2 1e 11 11 e 1c 8 fffff912
-FIXUPS: 3d29 f 7b 1f 20 1c 19 1c 19 1b 25 7e 2b 1f 22 8 1e 11 11 12 18
-FIXUPS: 4000 5 c 23 11 11 12 1e 8 18 fffff99f 9 23 18 d 11 34 31 16 8 18
-FIXUPS: 3b52 12 12 11 c 25 19 f 14 11 c 22 19 34 11 27 1d 8 c 11 f fffff9a3
-FIXUPS: 36b9 34 23 16 11 1f 1d 8 c 50 11 8 33 8 2e d 34 23 11 8 b 3f 19
-FIXUPS: 3946 1a 8 26 1f 46 24 18 fffff95c 1d 4d 4c 4f 19 26 2e 11 11 8
-FIXUPS: 353f 11 8 33 d 34 23 11 8 5 a 1a 8 5 5 a 18 8 5 a 1e fffffa76 3c
-FIXUPS: 3154 12 15 18 18 18 8 5 18 17 1c 10 a 1d 8 1a 1f 8 5 a 18 8 f 12
-FIXUPS: 32f3 5 1e 11 8 34 fffffb02 16 16 16 8 2f 1c 25 1e 11 8 21 1f 18
-FIXUPS: 2fb6 19 1e 11 8 5 19 1c 11 8 5 19 21 11 1e 8 21 18 fffffa98 8 c
-FIXUPS: 2bcf 18 11 11 8 5 14 20 44 1f 3f 18 11 8 19 19 28 21 e 8 23 18
-FIXUPS: 2dfa 8 5 7 10 11 20 fffff9ba 1f 20 1c 19 1c 19 1c 22 19 2f c 18
-FIXUPS: 2981 19 12 c 1a 25 19 c 1e 25 19 c 18 25 19 1b 44 3e 18 fffff5c1
-FIXUPS: 2158 13 1d 1d 80 11 11 11 8 bb 1d8 a 5e 1f 24 d a a 24 33 e d a
-FIXUPS: 26e0 25 29 32 1f 20 25 11 fffff409 7a 16 a7 5b b 17 11 8 5 1d 6b
-FIXUPS: 1edf 28 11 11 8 3a 31 11 8 5 19 1a 11 1e 1e 1e 8 18 11 b5 fffff5bc
-FIXUPS: 170b 11 16 15 14 40 8 28 11 8 a 21 14 8 f 20 11 12 8 18 30 125
-FIXUPS: 1a03 e 8 63 28 11 8 5 5b fffff6a3 14 13 1e 13 15 29 43 26 4c 36
-FIXUPS: 1352 8 20 59 8 4a 11 f e 8 1f 14 25 7a 11 e 1d 11 8 d5 8c 4c62
-FIXUPS: 6366 17 c c 19 16 8 196 33 c4 d 13 8 29 d 13 8 14 e 1a 26 e d e
-FIXUPS: 6776 8 ffffa8b6 16 1a b3 96 4d61 20 16 11 16 12 d 14 12 11 19 33
-FIXUPS: 601e 1b 19 11 1b 19 11 16 16 1b 11 19 11 30 c 31 c 11 18 15 fffff9c3
-FIXUPS: 5bbd 13 14 2d 2f 64 c a c 9 21 17 29 1b 1b 14 16 1b 16 16 22 26
-FIXUPS: 5e35 11 16 28 16 16 21 16 16 fffff963 c a 20 19 2c 13 13 62 57
-FIXUPS: 59c8 16 d 16 17 17 17 17 1b 14 18 c d c 26 1b 14 14 8 a 21 17 fffff8ec
-FIXUPS: 5477 17 c a c 17 c 9 17 23 13 11d a e a c a 3e 13 15 13 1f a e
-FIXUPS: 573b 8 10 d4 a 17 e fffff7ab 2e 59 24 e 11 48 1d e 7c 73 c a c2
-FIXUPS: 531b 4a a c 17 c 17 c 17 c 17 c 17 e a f a f
+FIXUPS: 505f 5 5 a 10 5 a 10 a 10 a 10 a 10 5 fffffbcf 14 3b d 15 1c 21
+FIXUPS: 4d7e 1b 15 13 6e 38 34 34 12 12 12 8 5 16 e 6f 4b 20 a 10 5 17
+FIXUPS: 5050 5 5 fffff3d4 61 85 53 7b dd 234 cc 9c 11 1a 1a 1d 19 8 1c
+FIXUPS: 4b16 13 14 c 8 25 20 c 1b 23 43 11 11 8 39 27 fffff421 1a 1f 8
+FIXUPS: 413f 11 11 8 2a 11 8 e 1a 1a 1a 1a 1b 25 1e 11 12 8 1e 1b e a2
+FIXUPS: 43b2 11 11 e 1c 8 fffff912 11 f 7b 1f 20 1c 19 1c 19 1b 25 7e 2b
+FIXUPS: 3f64 22 8 1e 11 11 12 18 8 5 c 23 11 11 12 1e 8 18 fffff99f 9 23
+FIXUPS: 3a89 d 11 34 31 16 8 18 10 12 12 11 c 25 19 f 14 11 c 22 19 34
+FIXUPS: 3c91 27 1d 8 c 11 f fffff9a3 d 34 23 16 11 1f 1d 8 c 50 11 8 33
+FIXUPS: 382b 2e d 34 23 11 8 b 3f 19 d 1a 8 26 1f 46 24 18 fffff95c 1d
+FIXUPS: 33f5 4c 4f 19 26 2e 11 11 8 18 11 8 33 d 34 23 11 8 5 a 1a 8 5
+FIXUPS: 3643 a 18 8 5 a 1e fffffa76 3c 8 12 15 18 18 18 8 5 18 17 1c 10
+FIXUPS: 3235 1d 8 1a 1f 8 5 a 18 8 f 12 8 5 1e 11 8 34 fffffb02 16 16 16
+FIXUPS: 2eaf 2f 1c 25 1e 11 8 21 1f 18 8 19 1e 11 8 5 19 1c 11 8 5 19 21
+FIXUPS: 30a9 1e 8 21 18 fffffa98 8 c 1b 18 11 11 8 5 14 20 44 1f 3f 18
+FIXUPS: 2d15 8 19 19 28 21 e 8 23 18 11 8 5 7 10 11 20 fffff9ba 1f 20 1c
+FIXUPS: 287d 1c 19 1c 22 19 2f c 18 25 19 12 c 1a 25 19 c 1e 25 19 c 18
+FIXUPS: 2ac1 19 1b 44 3e 18 fffff5c1 8 13 1d 1d 80 11 11 11 8 bb 1d8 a
+FIXUPS: 255b 1f 24 d a a 24 33 e d a a5 25 29 32 1f 20 25 11 fffff409 7a
+FIXUPS: 1c6e a7 5b b 17 11 8 5 1d 6b a7 28 11 11 8 3a 31 11 8 5 19 1a 11
+FIXUPS: 201c 1e 1e 8 18 11 b5 fffff5bc 11 11 16 15 14 40 8 28 11 8 a 21
+FIXUPS: 1823 8 f 20 11 12 8 18 30 125 11 e 8 63 28 11 8 5 5b fffff6a3 14
+FIXUPS: 11e7 1e 13 15 29 43 26 4c 36 11 8 20 59 8 4a 11 f e 8 1f 14 25
+FIXUPS: 152d 11 e 1d 11 8 d5 8c 4dd2 21 17 c c 19 16 8 196 33 c4 d 13 8
+FIXUPS: 681a d 13 8 14 e 1a 26 e d e 19 8 ffffa746 16 1a b3 96 4ed1 20
+FIXUPS: 60b4 11 16 12 d 14 12 11 19 33 11 1b 19 11 1b 19 11 16 16 1b 11
+FIXUPS: 6289 11 30 c 31 c 11 18 15 fffff9c3 19 13 14 2d 2f 64 c a c 9 21
+FIXUPS: 5e77 29 1b 1b 14 16 1b 16 16 22 26 16 11 16 28 16 16 21 16 16 fffff963
+FIXUPS: 59dc a 20 19 2c 13 13 62 57 e 16 d 16 17 17 17 17 1b 14 18 c d
+FIXUPS: 5c39 26 1b 14 14 8 a 21 17 fffff8ec f 17 c a c 17 c 9 17 23 13
+FIXUPS: 57b6 a e a c a 3e 13 15 13 1f a e d 8 10 d4 a 17 e fffff7ab 2e
+FIXUPS: 51f8 24 e 11 48 1d e 7c 73 c a c2 16 4a a c 17 c 17 c 17 c 17 c
+FIXUPS: 558e e a f a f

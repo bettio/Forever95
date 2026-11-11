@@ -1,5 +1,173 @@
-Q72FLOP|dtype|r=1
-Q72FLOP|drivesm|mask=0x0000000C
-Q72FLOP|floppy|present=0|err=13
+Q72FLOP|drive|at=D:
+Q72FLOP|dtype|r=3
+Q72FLOP|drivesm|mask=0x0000001C
+Q72FLOP|floppy|present=1|err=keep
+Q72FLOP|vol|label=W95TFLOP|max=255|flags=0x00004006|fs=FAT
+Q72FLOP|floppym|serial=0x19950824
+Q72FLOP|free|c=start|r=1|err=keep|spc=1|bps=512|free=2928|total=2928
+Q72FLOP|lst|c=root|n=0|err=2
+Q72FLOP|cwd|s=start|r=7|err=keep|p=C:\W95T
+Q72FLOP|full|s=start|f=D:X|r=4|err=keep|p=D:\X
+Q72FLOP|full|s=start|f=D:|r=3|err=keep|p=D:\
+Q72FLOP|env|s=start|r=0|err=203|v=-
+Q72FLOP|ans|f=md_sub|r=1|err=keep
+Q72FLOP|ans|f=cd_sub|r=1|err=keep
+Q72FLOP|cwd|s=on_a|r=6|err=keep|p=D:\SUB
+Q72FLOP|full|s=on_a|f=D:X|r=8|err=keep|p=D:\SUB\X
+Q72FLOP|full|s=on_a|f=D:|r=7|err=keep|p=D:\SUB\
+Q72FLOP|env|s=on_a|r=0|err=203|v=-
+Q72FLOP|ans|f=full_cx|r=9|err=keep
+Q72FLOP|fullp|p=C:\W95T\X
+Q72FLOP|openx|c=make|ok=1|err=0
+Q72FLOP|exists|root_x=0|sub_x=1
+Q72FLOP|ans|f=cd_back|r=1|err=keep
+Q72FLOP|cwd|s=back_on_c|r=7|err=keep|p=C:\W95T
+Q72FLOP|full|s=back_on_c|f=D:X|r=4|err=keep|p=D:\X
+Q72FLOP|full|s=back_on_c|f=D:|r=3|err=keep|p=D:\
+Q72FLOP|env|s=back_on_c|r=0|err=203|v=-
+Q72FLOP|openx|c=reopen|ok=0|err=2
+Q72FLOP|exists|root_x=0|sub_x=1
+Q72FLOP|ans|f=cd_a_bare|r=1|err=keep
+Q72FLOP|cwd|s=cd_a_bare|r=3|err=keep|p=D:\
+Q72FLOP|full|s=cd_a_bare|f=D:X|r=4|err=keep|p=D:\X
+Q72FLOP|full|s=cd_a_bare|f=D:|r=3|err=keep|p=D:\
+Q72FLOP|env|s=cd_a_bare|r=0|err=203|v=-
+Q72FLOP|ans|f=cd_a_root|r=1|err=keep
+Q72FLOP|ans|f=cd_back|r=1|err=keep
+Q72FLOP|cwd|s=a_root|r=7|err=keep|p=C:\W95T
+Q72FLOP|full|s=a_root|f=D:X|r=4|err=keep|p=D:\X
+Q72FLOP|full|s=a_root|f=D:|r=3|err=keep|p=D:\
+Q72FLOP|env|s=a_root|r=0|err=203|v=-
+Q72FLOP|ans|f=rd_sub_full|r=0|err=5
+Q72FLOP|ans|f=del_x|r=1|err=keep
+Q72FLOP|ans|f=rd_sub|r=1|err=keep
+Q72FLOP|cwd|s=end|r=7|err=keep|p=C:\W95T
+Q72FLOP|full|s=end|f=D:X|r=4|err=keep|p=D:\X
+Q72FLOP|full|s=end|f=D:|r=3|err=keep|p=D:\
+Q72FLOP|env|s=end|r=0|err=203|v=-
+Q72FLOP|pre|keep=0
+Q72FLOP|ans|f=md_keep|r=1|err=keep
+Q72FLOP|mk|i=1|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 01.txt|alt=KEEPAL~1.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=2|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 02.txt|alt=KEEPAL~2.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=3|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 03.txt|alt=KEEPAL~3.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=4|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 04.txt|alt=KEEPAL~4.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=5|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 05.txt|alt=KEEPAL~5.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=6|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 06.txt|alt=KEEPAL~6.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=7|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 07.txt|alt=KEEPAL~7.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=8|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 08.txt|alt=KEEPAL~8.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=9|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 09.txt|alt=KEEPAL~9.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=10|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 10.txt|alt=KEEPA~10.TXT|a=0x00000020|sz=1
+Q72FLOP|mk|i=11|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 11.txt|alt=KEEPA~11.TXT|a=0x00000020|sz=1
+Q72FLOP|ans|f=del_05|r=1|err=keep
+Q72FLOP|mk|i=12|ok=1|err=keep
+Q72FLOP|ent|c=alias|n=Keep Alias Name 12.txt|alt=KEEPAL~5.TXT|a=0x00000020|sz=1
+Q72FLOP|ans|f=short|r=1|err=keep
+Q72FLOP|ent|c=short|n=short.txt|alt=SHORT.TXT|a=0x00000020|sz=2
+Q72FLOP|ans|f=mv_short|r=1|err=keep
+Q72FLOP|ent|c=short2|n=SHORT.TXT|alt=SHORT.TXT|a=0x00000020|sz=2
+Q72FLOP|ans|f=mixed|r=1|err=keep
+Q72FLOP|ent|c=mixed|n=MiXeD.Txt|alt=MIXED.TXT|a=0x00000020|sz=3
+Q72FLOP|ans|f=mv_mixed|r=1|err=keep
+Q72FLOP|ent|c=mixed2|n=MIXED.TXT|alt=MIXED.TXT|a=0x00000020|sz=3
+Q72FLOP|ans|f=lower|r=1|err=keep
+Q72FLOP|ent|c=lower|n=lower.txt|alt=LOWER.TXT|a=0x00000020|sz=4
+Q72FLOP|ans|f=upper|r=1|err=keep
+Q72FLOP|ent|c=upper|n=UPPER.TXT|alt=-|a=0x00000020|sz=5
+Q72FLOP|ans|f=spaces|r=1|err=keep
+Q72FLOP|ent|c=spaces|n=with space.txt|alt=WITHSP~1.TXT|a=0x00000020|sz=6
+Q72FLOP|ans|f=three|r=1|err=keep
+Q72FLOP|ent|c=three|n=A Name That Needs Three |alt=ANAMET~1.TXT|a=0x00000020|sz=7
+Q72FLOP|ans|f=high|r=1|err=keep
+Q72FLOP|ent|c=high|nx=436166E92E747874|altx=434146C92E545854|a=0x00000020|sz=8
+Q72FLOP|ans|f=lonly|r=1|err=keep
+Q72FLOP|ent|c=lonly|nx=612B622C633B643D655B665D|alt=A_B_C_~1.TXT|a=0x00000020|sz=9
+Q72FLOP|ans|f=md_dir|r=1|err=keep
+Q72FLOP|ent|c=dir|n=Sub Dir Long|alt=SUBDIR~1|a=0x00000010|sz=0
+Q72FLOP|settime|c=lower|i=22|r=1|err=keep|chi=0x01BA7204|clo=0x2F9835D0
+Q72FLOP|settime2|i=22|ahi=0x01BF829D|alo=0x4EE881C0|whi=0x01BB7253|wlo=0xE156CC07
+Q72FLOP|ent|c=lower|n=lower.txt|alt=LOWER.TXT|a=0x00000020|sz=4
+Q72FLOP|time|i=22|chi=0x01BA7204|clo=0x2F977280|ahi=0x01BF8247|alo=0xEBCC8000
+Q72FLOP|time2|i=22|whi=0x01BB7253|wlo=0xE0AB5F00
+Q72FLOP|settime|c=spaces|i=24|r=1|err=keep|chi=0x01BF53EB|clo=0x243C1300
+Q72FLOP|settime2|i=24|ahi=0x01BF53EB|alo=0x243C1300|whi=0x01BF53EB|wlo=0x243C1300
+Q72FLOP|ent|c=spaces|n=with space.txt|alt=WITHSP~1.TXT|a=0x00000020|sz=6
+Q72FLOP|time|i=24|chi=0x01BF53EB|clo=0x243C1300|ahi=0x01BF5321|alo=0xFB038000
+Q72FLOP|time2|i=24|whi=0x01BF53EB|wlo=0x243C1300
+Q72FLOP|settime|c=upper|i=23|r=1|err=keep|chi=0x01BB7253|clo=0xE156CC07
+Q72FLOP|settime2|i=23|ahi=0x01BB7253|alo=0xE156CC07|whi=0x01BA7204|wlo=0x2F9835D0
+Q72FLOP|ent|c=upper|n=UPPER.TXT|alt=-|a=0x00000020|sz=5
+Q72FLOP|time|i=23|chi=0x01BB7253|clo=0xE1564500|ahi=0x01BB71E0|alo=0x90DF8000
+Q72FLOP|time2|i=23|whi=0x01BA7204|wlo=0x2EFEDC00
+Q72FLOP|ent|c=keep|n=.|alt=-|a=0x00000010|sz=0
+Q72FLOP|ent|c=keep|n=..|alt=-|a=0x00000010|sz=0
+Q72FLOP|ent|c=keep|n=Keep Alias Name 01.txt|alt=KEEPAL~1.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 02.txt|alt=KEEPAL~2.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 03.txt|alt=KEEPAL~3.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 04.txt|alt=KEEPAL~4.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 12.txt|alt=KEEPAL~5.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 06.txt|alt=KEEPAL~6.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 07.txt|alt=KEEPAL~7.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 08.txt|alt=KEEPAL~8.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 09.txt|alt=KEEPAL~9.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 10.txt|alt=KEEPA~10.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=Keep Alias Name 11.txt|alt=KEEPA~11.TXT|a=0x00000020|sz=1
+Q72FLOP|ent|c=keep|n=SHORT.TXT|alt=SHORT.TXT|a=0x00000020|sz=2
+Q72FLOP|ent|c=keep|n=MIXED.TXT|alt=MIXED.TXT|a=0x00000020|sz=3
+Q72FLOP|ent|c=keep|n=lower.txt|alt=LOWER.TXT|a=0x00000020|sz=4
+Q72FLOP|ent|c=keep|n=UPPER.TXT|alt=-|a=0x00000020|sz=5
+Q72FLOP|ent|c=keep|n=with space.txt|alt=WITHSP~1.TXT|a=0x00000020|sz=6
+Q72FLOP|ent|c=keep|n=A Name That Needs Three |alt=ANAMET~1.TXT|a=0x00000020|sz=7
+Q72FLOP|ent|c=keep|nx=436166E92E747874|altx=434146C92E545854|a=0x00000020|sz=8
+Q72FLOP|ent|c=keep|nx=612B622C633B643D655B665D|alt=A_B_C_~1.TXT|a=0x00000020|sz=9
+Q72FLOP|ent|c=keep|n=Sub Dir Long|alt=SUBDIR~1|a=0x00000010|sz=0
+Q72FLOP|lst|c=keep|n=22|err=18
+Q72FLOP|lname|len=255|ok=1|err=keep
+Q72FLOP|lfound|len=255|ok=1|n=255|alt=NNNNNN~1
+Q72FLOP|ans|f=del_long|r=1|err=keep
+Q72FLOP|lname|len=256|ok=0|err=5
+Q72FLOP|ldir|len=248|ok=0|err=206
+Q72FLOP|ldir|len=249|ok=0|err=206
+Q72FLOP|fullm|free=1486848
+Q72FLOP|ans|f=mk_fill1|r=1|err=0
+Q72FLOP|extend|ok=1|err=keep|reached=1|steps=6
+Q72FLOP|free|c=extended|r=1|err=keep|spc=1|bps=512|free=80|total=2928
+Q72FLOP|ans|f=mk_fill2|r=1|err=0
+Q72FLOP|wf|i=0|ok=1|n=32768|err=keep
+Q72FLOP|wf|i=1|ok=0|n=0|err=112
+Q72FLOP|wfafter|ok=1|n=512|err=keep|size=33280
+Q72FLOP|free|c=full|r=1|err=keep|spc=1|bps=512|free=15|total=2928
+Q72FLOP|ans|f=del_fill2|r=1|err=keep
+Q72FLOP|ans|f=mk_fill3|r=1|err=0
+Q72FLOP|lw|i=0|r=32768|err=keep
+Q72FLOP|lw|i=1|r=-1|err=112
+Q72FLOP|lwafter|r=512|err=keep|end=33280
+Q72FLOP|ans|f=del_fill3|r=1|err=keep
+Q72FLOP|ans|f=del_fill1|r=1|err=keep
+Q72FLOP|free|c=emptied|r=1|err=keep|spc=1|bps=512|free=2904|total=2928
+Q72FLOP|ans|f=mk_fill0|r=1|err=keep
+Q72FLOP|fill|made=73|ok=0|err=82
+Q72FLOP|ans|f=mk_two|r=1|err=keep
+Q72FLOP|ans|f=mk_one|r=0|err=82
+Q72FLOP|ans|f=mk_dir|r=0|err=5
+Q72FLOP|free|c=root_full|r=1|err=keep|spc=1|bps=512|free=2904|total=2928
+Q72FLOP|unfill|gone=73
+Q72FLOP|ans|f=del_fill0|r=1|err=keep
+Q72FLOP|ans|f=del_two|r=1|err=keep
+Q72FLOP|ans|f=del_one|r=0|err=2
+Q72FLOP|ent|c=root_end|n=KEEP|alt=-|a=0x00000010|sz=0
+Q72FLOP|lst|c=root_end|n=1|err=18
+Q72FLOP|free|c=end|r=1|err=keep|spc=1|bps=512|free=2904|total=2928
+Q72FLOP|timem|ms=527
 Q72FLOP|mouse|n=0
 W95T|Q72FLOP|PASS

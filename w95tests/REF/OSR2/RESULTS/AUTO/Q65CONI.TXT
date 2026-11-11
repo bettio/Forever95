@@ -80,7 +80,7 @@ Q65CONI|rec|g=num|i=8|type=1|down=0|rep=1|vk=0x00000090|scan=0x00000045|ch=0x000
 Q65CONI|rec|g=num|i=9|type=1|down=1|rep=1|vk=0x00000090|scan=0x00000045|ch=0x00000000|ctl=0x00000000
 Q65CONI|locks_after|caps=0x00000000|num=0x00000000|scroll=0x00000000
 Q65CONI|phase|p=paste
-Q65CONI|clip|had=1
+Q65CONI|clip|had=0
 Q65CONI|events|g=paste|n=2
 Q65CONI|rec|g=paste|i=0|type=1|down=0|rep=1|vk=0x00000090|scan=0x00000045|ch=0x00000000|ctl=0x00000000
 Q65CONI|rec|g=paste|i=1|type=1|down=1|rep=1|vk=0x00000090|scan=0x00000045|ch=0x00000000|ctl=0x00000000
@@ -107,7 +107,7 @@ Q65CONI|line|case=echo_off|wait=0x00000000|r=1|n=2|c=~~|err=kept
 Q65CONI|row|t=echo_off|y=12|c=                      
 Q65CONI|line|case=unprocessed|wait=0x00000000|r=1|n=1|c=~|err=kept
 Q65CONI|row|t=unprocessed|y=13|c=                      
-Q65CONI|line|case=raw|wait=0x00000000|r=1|n=1|c=~|err=kept
+Q65CONI|line|case=raw|wait=0x00000102
 Q65CONI|row|t=raw|y=14|c=                      
 Q65CONI|phase|p=waits
 Q65CONI|wait_empty|in=0x00000102|out=0xFFFFFFFF

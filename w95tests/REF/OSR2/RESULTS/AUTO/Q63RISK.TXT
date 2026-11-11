@@ -3,7 +3,9 @@ Q63RISK|ended|case=init|err=kept|late=0|code=0xFFFFFFFF
 Q63RISK|spawn|case=missing|r=0|err=1157
 Q63RISK|spawn|case=dll|r=0|err=193
 Q63RISK|ended|case=init|err=kept|late=0|code=0xFFFFFFFF
+Q63RISK|box|n=0|whose=3|closes=1|gone=1|t=Error Starting Program
 Q63RISK|spawn|case=missing|r=0|err=1157
+Q63RISK|box|n=0|whose=3|closes=1|gone=1|t=Error Starting Program
 Q63RISK|spawn|case=dll|r=0|err=193
 Q63RISK|ended|case=av_box|err=kept|late=0|code=0x63000018
 Q63RISK|mouse|n=0

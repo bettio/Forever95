@@ -54,9 +54,9 @@ Q63PROC|errmode|set=0x00000003|prev=0x00000002
 Q63PROC|ended|case=errmode|err=kept|late=0|code=0x63000003
 Q63PROC|errmode|set=0x00008002|prev=0x00000003
 Q63PROC|ended|case=errmode|err=kept|late=0|code=0x63008002
-Q63PROC|winexec|show=7|r=3838|err=0
+Q63PROC|winexec|show=7|r=10375|err=0
 Q63PROC|wx_child|seen=1|cb=68|flags=0x00000001|show=7|cmdlen=45|out=0
-Q63PROC|winexec|show=1|r=10223|err=0
+Q63PROC|winexec|show=1|r=10375|err=0
 Q63PROC|wx_child|seen=1|cb=68|flags=0x00000001|show=1|cmdlen=45|out=0
 Q63PROC|open_ended|h=set|err=kept|wait=0x00000000|code=0x63000001|close=1
 Q63PROC|open_gone|h=null|err=87
