@@ -10881,6 +10881,46 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # File times on C: (ADR-179): the three times set and read back as FAT
+    # keeps them (Q55FILE times), the access date a close sets and the write
+    # time that lands at the close (Q70FIO stamp), a write time set kept
+    # through later writes (Q55FILE wset), a search finding what GetFileTime
+    # reads, the refusals, and one index for every handle to a file.
+    forever95_build_pe_fixture(
+        NAME app_fs_times
+        SOURCE app_fs_times.c
+        DEF kernel32_fs_times.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_TIMES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.times
+        APP "${FOREVER95_APP_FS_TIMES_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_times_set PASS"
+            "CHECK: fs_times_close PASS"
+            "CHECK: fs_times_kept PASS"
+            "CHECK: fs_times_find PASS"
+            "CHECK: fs_times_information PASS"
+            "CHECK: fs_times_refusals PASS"
+            "CHECK: fs_times_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
 endif()
 
 # A component is no Win32 program: a KERNEL32 call ends it, and nothing it

@@ -738,23 +738,6 @@ BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
     return FALSE;
 }
 
-/* A FAT stamp as Win32 counts time; one that names no moment is 0 (PROVISIONAL). */
-static FILETIME filetime_of(uint16_t date, uint16_t time, uint32_t hundredths)
-{
-    CalendarDosStamp stamp = {date, time, hundredths};
-    CalendarTime moment;
-    uint64_t ticks = 0;
-    FILETIME filetime = {0, 0};
-
-    /* The zone has no bias, so local time is the system's (time.c, PROVISIONAL). */
-    if (calendar_from_dos(&stamp, &moment) && calendar_to_filetime(&moment, &ticks)) {
-        filetime.dwLowDateTime = (DWORD) ticks;
-        filetime.dwHighDateTime = (DWORD) (ticks >> 32);
-    }
-
-    return filetime;
-}
-
 /* The entry a search found, as WIN32_FIND_DATAA holds it; false for a block not the program's. */
 static bool put_find_data(const FsSlot *slot, void *lpFindFileData)
 {
@@ -764,9 +747,9 @@ static bool put_find_data(const FsSlot *slot, void *lpFindFileData)
     memset(&data, 0, sizeof(data));
     data.dwFileAttributes = entry->attributes;
     data.ftCreationTime =
-        filetime_of(entry->created_date, entry->created_time, entry->created_hundredths);
-    data.ftLastAccessTime = filetime_of(entry->accessed_date, 0, 0);
-    data.ftLastWriteTime = filetime_of(entry->written_date, entry->written_time, 0);
+        kernel32_filetime_of(entry->created_date, entry->created_time, entry->created_hundredths);
+    data.ftLastAccessTime = kernel32_filetime_of(entry->accessed_date, 0, 0);
+    data.ftLastWriteTime = kernel32_filetime_of(entry->written_date, entry->written_time, 0);
     data.nFileSizeLow = entry->size;
     for (uint32_t i = 0; i + 1 < sizeof(data.cFileName) && entry->name[i] != '\0'; i++) {
         data.cFileName[i] = entry->name[i];

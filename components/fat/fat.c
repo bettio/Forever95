@@ -39,8 +39,12 @@ uintptr_t requests_at;
 uintptr_t requests_size;
 
 static FATFS volume;
-/* The moment of the request being answered, which FatFs stamps every change with. */
+/*
+ * The moment of the request being answered, which FatFs stamps every change
+ * with, and the hundredths past its even second, which a creation keeps.
+ */
 static DWORD request_stamp;
+static BYTE request_hundredths;
 static char path[NAMES_UTF8_SIZE];
 static char path2[NAMES_UTF8_SIZE];
 
@@ -52,6 +56,11 @@ static FsRegion *requests(void)
 DWORD get_fattime(void)
 {
     return request_stamp;
+}
+
+BYTE get_fattime10(void)
+{
+    return request_hundredths;
 }
 
 /* A line of the debug output with a number in it. */
@@ -214,6 +223,7 @@ static void answer_free_space(FsSlot *slot)
 static void answer(FsSlot *slot)
 {
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
+    request_hundredths = (BYTE) (slot->hundredths < 200U ? slot->hundredths : 0U);
     slot->error = 0;
     if (slot->op != FS_OP_WRITE) {
         slot->data_length = 0;
@@ -253,6 +263,12 @@ static void answer(FsSlot *slot)
         break;
     case FS_OP_FLUSH:
         files_flush(slot);
+        break;
+    case FS_OP_INFORMATION:
+        files_information(slot);
+        break;
+    case FS_OP_SET_TIMES:
+        files_set_times(slot);
         break;
     case FS_OP_MAKE_DIRECTORY:
         if (take_entry(slot)) {

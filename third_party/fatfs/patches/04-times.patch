@@ -1,0 +1,108 @@
+Windows 95 keeps a file's creation time to the hundredth of a second, and
+the date it was last used (Q55FILE times and info; Q70FIO time, stamp): a
+file or a directory made gets the hundredths past its creation time's even
+second and today as its access date; a close after a write sets the access
+date to today, where FatFs cleared it; FILINFO carries both; and f_utime
+sets the hundredths and the access date it is given. f_utime sets a time
+whose date is 0 when FILINFO's new utime asks for it (FU_WRITE, FU_CREATION,
+FU_ACCESS), as SetFileTime of 2107 stores a stamp of 0 (Q55FILE y2107).
+get_fattime10 gives the hundredths past the moment get_fattime gives.
+
+--- a/ff.h
++++ b/ff.h
+@@ -264,8 +264,11 @@
+ #if FF_FS_CRTIME
+ 	WORD	crdate;			/* Date of object createion */
+ 	WORD	crtime;			/* Time of object createion */
++	BYTE	crtime10;		/* Hundredths past the creation time's even second, 0..199 */
++	WORD	acdate;			/* Date of last access */
+ #endif
+ 	BYTE	fattrib;		/* Object attribute */
++	BYTE	utime;			/* Times f_utime sets even with a date of 0 (FU_*) */
+ #if FF_USE_LFN
+ 	TCHAR	altname[FF_SFN_BUF + 1];/* Alternative object name */
+ 	TCHAR	fname[FF_LFN_BUF + 1];	/* Primary object name */
+@@ -377,6 +380,9 @@
+ #if !FF_FS_READONLY && !FF_FS_NORTC
+ DWORD get_fattime (void);	/* Get current time */
+ #endif
++#if !FF_FS_READONLY && FF_FS_CRTIME
++BYTE get_fattime10 (void);	/* Get the hundredths past get_fattime's even second */
++#endif
+ 
+ 
+ /* LFN support functions (defined in ffunicode.c) */
+@@ -433,6 +439,11 @@
+ #define FS_FAT32	3
+ #define FS_EXFAT	4
+ 
++/* Times f_utime sets whatever their date (FILINFO.utime) */
++#define	FU_WRITE	0x01	/* Last modified */
++#define	FU_CREATION	0x02	/* Created */
++#define	FU_ACCESS	0x04	/* Last accessed */
++
+ /* File attribute bits for directory entry (FILINFO.fattrib) */
+ #define	AM_RDO	0x01	/* Read only */
+ #define	AM_HID	0x02	/* Hidden */
+--- a/ff.c
++++ b/ff.c
+@@ -2775,6 +2775,8 @@
+ #if FF_FS_CRTIME
+ 	fno->crtime = ld_16(dp->dir + DIR_CrtTime + 0);	/* Created time */
+ 	fno->crdate = ld_16(dp->dir + DIR_CrtTime + 2);	/* Created date */
++	fno->crtime10 = dp->dir[DIR_CrtTime10];			/* Created time's hundredths */
++	fno->acdate = ld_16(dp->dir + DIR_LstAccDate);	/* Last accessed date */
+ #endif
+ }
+ 
+@@ -3855,6 +3857,10 @@
+ 					DWORD cl;
+ 					/* Set FAT directory entry initial state */
+ 					st_32(dj.dir + DIR_CrtTime, tm);	/* Set created time */
++#if FF_FS_CRTIME
++					dj.dir[DIR_CrtTime10] = get_fattime10();	/* Set its hundredths */
++#endif
++					st_16(dj.dir + DIR_LstAccDate, (WORD)(tm >> 16));	/* Set accessed date */
+ 					st_32(dj.dir + DIR_ModTime, tm);	/* Set modified time (tmp setting) */
+ 					cl = ld_clust(fs, dj.dir);			/* Get current cluster chain */
+ 					dj.dir[DIR_Attr] = AM_ARC;			/* Reset attribute */
+@@ -4257,7 +4263,7 @@
+ 					st_clust(fp->obj.fs, dir, fp->obj.sclust);	/* Update file allocation information  */
+ 					st_32(dir + DIR_FileSize, (DWORD)fp->obj.objsize);	/* Update file size */
+ 					st_32(dir + DIR_ModTime, GET_FATTIME());	/* Update modified time */
+-					st_16(dir + DIR_LstAccDate, 0);				/* Invalidate last access date */
++					st_16(dir + DIR_LstAccDate, (WORD)(GET_FATTIME() >> 16));	/* Accessed today */
+ 					fs->wflag = 1;
+ 					res = sync_fs(fs);							/* Restore it to the directory */
+ 					fp->flag &= (BYTE)~FA_MODIFIED;
+@@ -5215,6 +5221,10 @@
+ #endif
+ 				{
+ 					st_32(dj.dir + DIR_CrtTime, tm);	/* Created time */
++#if FF_FS_CRTIME
++					dj.dir[DIR_CrtTime10] = get_fattime10();	/* Its hundredths */
++#endif
++					st_16(dj.dir + DIR_LstAccDate, (WORD)(tm >> 16));	/* Accessed date */
+ 					st_32(dj.dir + DIR_ModTime, tm);
+ 					st_clust(fs, dj.dir, dcl);			/* Table start cluster */
+ 					dj.dir[DIR_Attr] = AM_DIR;			/* Attribute */
+@@ -5451,13 +5461,16 @@
+ 			} else
+ #endif
+ 			{	/* On the FAT volume */
+-				if (fno->fdate) {	/* Change last modified time if needed */
++				if (fno->fdate || (fno->utime & FU_WRITE)) {	/* Change last modified time if needed */
+ 					st_32(dj.dir + DIR_ModTime, (DWORD)fno->fdate << 16 | fno->ftime);
+ 				}
+ #if FF_FS_CRTIME
+-				if (fno->crdate) {	/* Change created time if needed */
++				if (fno->crdate || (fno->utime & FU_CREATION)) {	/* Change created time if needed */
+ 					st_32(dj.dir + DIR_CrtTime, (DWORD)fno->crdate << 16 | fno->crtime);
+-					dj.dir[DIR_CrtTime10] = 0;
++					dj.dir[DIR_CrtTime10] = fno->crtime10;
++				}
++				if (fno->acdate || (fno->utime & FU_ACCESS)) {	/* Change accessed date if needed */
++					st_16(dj.dir + DIR_LstAccDate, fno->acdate);
+ 				}
+ #endif
+ 				fs->wflag = 1;

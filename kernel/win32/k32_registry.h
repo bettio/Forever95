@@ -323,7 +323,8 @@ extern "C" {
     X(GenerateConsoleCtrlEvent, 8, 275)                                                            \
     X(FileTimeToDosDateTime, 12, 238)                                                              \
     X(DosDateTimeToFileTime, 12, 191)                                                              \
-    X(CompareFileTime, 8, 142)
+    X(CompareFileTime, 8, 142)                                                                     \
+    X(GetFileTime, 16, 333)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

@@ -73,7 +73,8 @@ static void put_entry(FsSlot *slot, const FILINFO *info, const char *name, const
     entry->attributes = info->fattrib != 0 ? info->fattrib : 0x80U;
     entry->created_date = info->crdate;
     entry->created_time = info->crtime;
-    entry->accessed_date = info->fdate;
+    entry->created_hundredths = info->crtime10;
+    entry->accessed_date = info->acdate;
     entry->written_date = info->fdate;
     entry->written_time = info->ftime;
     entry->size = (uint32_t) info->fsize;

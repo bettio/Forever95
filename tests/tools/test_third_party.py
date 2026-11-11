@@ -130,7 +130,8 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         patches = sorted(os.path.join(fatfs, "patches", name)
                          for name in os.listdir(os.path.join(fatfs, "patches")))
-        arguments = ["copy", os.path.join(fatfs, "SOURCE.txt"), work, "ff.c"]
+        arguments = ["copy", os.path.join(fatfs, "SOURCE.txt"), work, "ff.c", "ff.h", "diskio.h",
+                     "ffunicode.c"]
         for patch in patches:
             arguments += ["--patch", patch]
         expect(tool.main(arguments) == 0, "FatFs's patches apply, in order")

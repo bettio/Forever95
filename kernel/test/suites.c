@@ -188,6 +188,7 @@
 #define FS_FILES_SUITE "fs.files"
 #define FS_DIRS_SUITE "fs.dirs"
 #define FS_FIND_SUITE "fs.find"
+#define FS_TIMES_SUITE "fs.times"
 
 #define PE_RELOC_SUITE "pe.reloc"
 
@@ -3674,6 +3675,23 @@ static void run_fs_find_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, find_checks, sizeof(find_checks) / sizeof(find_checks[0]), 2, false);
+}
+
+/* File times on C: (ADR-179), over the same list and disk as fs.mount. */
+static void run_fs_times_suite(const SuiteContext *context)
+{
+    static const AppCheck times_checks[] = {
+        {"fs_times_set", APP_FS_TIMES_SET},
+        {"fs_times_close", APP_FS_TIMES_CLOSE},
+        {"fs_times_kept", APP_FS_TIMES_KEPT},
+        {"fs_times_find", APP_FS_TIMES_FIND},
+        {"fs_times_information", APP_FS_TIMES_INFORMATION},
+        {"fs_times_refusals", APP_FS_TIMES_REFUSALS},
+        {"fs_times_stack_balance", APP_FS_TIMES_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, times_checks, sizeof(times_checks) / sizeof(times_checks[0]), 2,
+                      false);
 }
 
 static void run_w95stubs_checks(const SuiteContext *context)
@@ -8815,6 +8833,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_dirs_suite(context);
     } else if (strcmp(name, FS_FIND_SUITE) == 0) {
         run_fs_find_suite(context);
+    } else if (strcmp(name, FS_TIMES_SUITE) == 0) {
+        run_fs_times_suite(context);
     } else if (strcmp(name, K32_SYSCALL_SUITE) == 0) {
         run_syscall_checks(context);
     } else if (strcmp(name, PE_RELOC_SUITE) == 0) {

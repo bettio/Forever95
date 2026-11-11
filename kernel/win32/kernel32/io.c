@@ -636,10 +636,10 @@ DWORD WINAPI k32__lclose(DWORD hFile)
 }
 
 /*
- * The handles there are name character devices, which have no end, no
- * locks, no times and no file information: Windows 95 answers those calls
- * on a device as an invalid function (PROVISIONAL), and on a value that
- * names nothing as an invalid handle.
+ * A handle that names no file names a character device or nothing. A device
+ * has no end, no locks, no times and no file information: Windows 95 answers
+ * those calls on a device as an invalid function (PROVISIONAL), and on a
+ * value that names nothing as an invalid handle.
  */
 static BOOL not_for_devices(DWORD hFile)
 {
@@ -681,19 +681,30 @@ BOOL WINAPI k32_UnlockFile(DWORD hFile, DWORD dwFileOffsetLow, DWORD dwFileOffse
 
 BOOL WINAPI k32_GetFileInformationByHandle(DWORD hFile, void *lpFileInformation)
 {
-    (void) lpFileInformation;
+    FileObject *file = kernel32_file_of(hFile);
 
-    return not_for_devices(hFile);
+    return file != NULL ? kernel32_file_information(file, lpFileInformation)
+                        : not_for_devices(hFile);
 }
 
 BOOL WINAPI k32_SetFileTime(DWORD hFile, const void *lpCreationTime, const void *lpLastAccessTime,
                             const void *lpLastWriteTime)
 {
-    (void) lpCreationTime;
-    (void) lpLastAccessTime;
-    (void) lpLastWriteTime;
+    FileObject *file = kernel32_file_of(hFile);
 
-    return not_for_devices(hFile);
+    return file != NULL
+               ? kernel32_file_set_times(file, lpCreationTime, lpLastAccessTime, lpLastWriteTime)
+               : not_for_devices(hFile);
+}
+
+BOOL WINAPI k32_GetFileTime(DWORD hFile, FILETIME *lpCreationTime, FILETIME *lpLastAccessTime,
+                            FILETIME *lpLastWriteTime)
+{
+    FileObject *file = kernel32_file_of(hFile);
+
+    return file != NULL
+               ? kernel32_file_times(file, lpCreationTime, lpLastAccessTime, lpLastWriteTime)
+               : not_for_devices(hFile);
 }
 
 /* No handle here is a pipe. */

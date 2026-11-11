@@ -52,4 +52,26 @@ DWORD kernel32_file_size(FileObject *file, DWORD *size_high);
 BOOL kernel32_file_set_end(FileObject *file);
 BOOL kernel32_file_flush(FileObject *file);
 
+/**
+ * @brief A FAT stamp as Win32 counts time: 0 for one that names no moment
+ */
+FILETIME kernel32_filetime_of(uint16_t date, uint16_t time, uint32_t hundredths);
+
+/**
+ * @brief GetFileTime on a file a server offers; each place may be NULL
+ */
+BOOL kernel32_file_times(FileObject *file, FILETIME *lpCreationTime, FILETIME *lpLastAccessTime,
+                         FILETIME *lpLastWriteTime);
+
+/**
+ * @brief SetFileTime on a file a server offers; each time may be NULL
+ */
+BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
+                             const FILETIME *lpLastAccessTime, const FILETIME *lpLastWriteTime);
+
+/**
+ * @brief GetFileInformationByHandle on a file a server offers
+ */
+BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpFileInformation);
+
 #endif /* _KERNEL32_FILE_H_ */

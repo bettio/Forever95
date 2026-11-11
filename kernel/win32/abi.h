@@ -481,6 +481,23 @@ typedef struct
 
 _Static_assert(sizeof(WIN32_FIND_DATAA) == 320, "the Win32 structure is 320 bytes");
 
+/* What GetFileInformationByHandle fills in. */
+typedef struct
+{
+    DWORD dwFileAttributes;
+    FILETIME ftCreationTime;
+    FILETIME ftLastAccessTime;
+    FILETIME ftLastWriteTime;
+    DWORD dwVolumeSerialNumber;
+    DWORD nFileSizeHigh;
+    DWORD nFileSizeLow;
+    DWORD nNumberOfLinks;
+    DWORD nFileIndexHigh;
+    DWORD nFileIndexLow;
+} BY_HANDLE_FILE_INFORMATION;
+
+_Static_assert(sizeof(BY_HANDLE_FILE_INFORMATION) == 52, "the Win32 structure is 52 bytes");
+
 typedef struct
 {
     LONG Bias;

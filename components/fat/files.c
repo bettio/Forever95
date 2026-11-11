@@ -34,6 +34,9 @@
 /* The attributes a program may give a file it makes; FatFs adds the archive bit itself. */
 #define CREATED_ATTRIBUTES (AM_RDO | AM_HID | AM_SYS)
 
+/* What Win32 reads for a file with no attribute set. */
+#define FILE_ATTRIBUTE_NORMAL 0x80U
+
 typedef struct
 {
     bool in_use;
@@ -46,6 +49,13 @@ typedef struct
     bool delete_on_close;
     /* Its entry has the archive bit since it was last opened. */
     bool archived;
+    /*
+     * Times SetFileTime set through one of its opens: an access date its closes
+     * keep, and a write stamp later writes and its close keep (Q55FILE wset).
+     */
+    bool access_set;
+    bool write_set;
+    DWORD write_stamp;
     char path[NAMES_UTF8_SIZE];
 } FatFile;
 
@@ -149,6 +159,20 @@ static void place_of(FatFile *file)
     file->entry_offset = (uint32_t) (file->file.dir_ptr - file->file.obj.fs->win);
 }
 
+/* A slot taken for a file just opened: its place, and nothing asked of it yet. */
+static void begin_file(FatFile *file, const char *path)
+{
+    place_of(file);
+    file->in_use = true;
+    file->opens = 0;
+    file->delete_on_close = false;
+    file->archived = false;
+    file->access_set = false;
+    file->write_set = false;
+    file->write_stamp = 0;
+    memcpy(file->path, path, strlen(path) + 1);
+}
+
 /* The file already open where the entry just found lies, or NULL. */
 static FatFile *open_file_at(LBA_t sector, uint32_t offset)
 {
@@ -191,12 +215,7 @@ static FatFile *file_named(const char *path, BYTE attributes, uint32_t *error_ou
         f_close(&file->file);
         return open;
     }
-    place_of(file);
-    file->in_use = true;
-    file->opens = 0;
-    file->delete_on_close = false;
-    file->archived = false;
-    memcpy(file->path, path, strlen(path) + 1);
+    begin_file(file, path);
 
     return file;
 }
@@ -237,12 +256,7 @@ static FatFile *file_made(const char *path, uint32_t attributes, uint32_t *error
         f_chmod(path, (BYTE) ((attributes & CREATED_ATTRIBUTES) | AM_ARC),
                 CREATED_ATTRIBUTES | AM_ARC);
     }
-    place_of(file);
-    file->in_use = true;
-    file->opens = 0;
-    file->delete_on_close = false;
-    file->archived = false;
-    memcpy(file->path, path, strlen(path) + 1);
+    begin_file(file, path);
 
     return file;
 }
@@ -259,15 +273,55 @@ static void mark_archived(FatFile *file)
     }
 }
 
+/*
+ * Times into a file's entry, those FU_* names, whatever their date: FatFs's
+ * f_utime as patch 04 makes it, which takes a date of 0 when asked.
+ */
+static FRESULT put_times(const char *path, BYTE which, DWORD write, DWORD creation, BYTE hundredths,
+                         WORD accessed)
+{
+    FILINFO times;
+
+    memset(&times, 0, sizeof(times));
+    times.utime = which;
+    times.fdate = (WORD) (write >> 16);
+    times.ftime = (WORD) write;
+    times.crdate = (WORD) (creation >> 16);
+    times.crtime = (WORD) creation;
+    times.crtime10 = hundredths;
+    times.acdate = accessed;
+
+    return f_utime(path, &times);
+}
+
+/*
+ * A sync stamps what was written with the moment it lands; a write stamp
+ * SetFileTime gave stays, as it did through later writes and the close on
+ * Windows 95 (Q55FILE wset).
+ */
+static FRESULT sync_kept(FatFile *file)
+{
+    FRESULT result = f_sync(&file->file);
+
+    if (result == FR_OK && file->write_set) {
+        result = put_times(file->path, FU_WRITE, file->write_stamp, 0, 0, 0);
+    }
+
+    return result;
+}
+
 /* A file no open names any more is closed, and deleted if an open asked for that. */
 static void settle(FatFile *file)
 {
     if (file->opens != 0) {
         return;
     }
-    f_close(&file->file);
     if (file->delete_on_close) {
+        f_close(&file->file);
         f_unlink(file->path);
+    } else {
+        sync_kept(file);
+        f_close(&file->file);
     }
     file->in_use = false;
 }
@@ -380,6 +434,15 @@ void files_close(FsSlot *slot)
     if (file->opens != 0) {
         file->delete_on_close = false;
     }
+    /*
+     * Q70FIO stamp: a close dates the file's last access today, a write or not
+     * (open_only, write_closed; the date stays while it is open, write_open),
+     * unless SetFileTime set the access date through one of its opens, which
+     * the close keeps (Q55FILE all, access_only; Q70FIO's set times).
+     */
+    if (!file->access_set && !file->delete_on_close) {
+        put_times(file->path, FU_ACCESS, 0, 0, 0, (WORD) (get_fattime() >> 16));
+    }
     settle(file);
 }
 
@@ -491,7 +554,77 @@ void files_flush(FsSlot *slot)
         slot->error = ERROR_ACCESS_DENIED;
         return;
     }
-    if (f_sync(&open->file->file) != FR_OK) {
+    if (sync_kept(open->file) != FR_OK) {
+        slot->error = ERROR_GEN_FAILURE;
+    }
+}
+
+/*
+ * Q55FILE info: the file's entry as GetFileInformationByHandle reads it, the
+ * size what its writes have made it. A file is told from another by where
+ * its entry lies (PROVISIONAL: Windows 95's own index differs, and only its
+ * sameness was measured, bsame).
+ */
+void files_information(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+    FILINFO info;
+    DWORD serial = 0;
+
+    if (open == NULL) {
+        return;
+    }
+
+    FatFile *file = open->file;
+
+    if (f_stat(file->path, &info) != FR_OK || f_getlabel("", NULL, &serial) != FR_OK) {
+        slot->error = ERROR_GEN_FAILURE;
+        return;
+    }
+    slot->results[0] = info.fattrib != 0 ? info.fattrib : FILE_ATTRIBUTE_NORMAL;
+    slot->results[1] = (uint32_t) f_size(&file->file);
+    slot->results[2] = ((uint32_t) info.crdate << 16) | info.crtime;
+    slot->results[3] = ((uint32_t) info.acdate << 16) | info.crtime10;
+    slot->results[4] = ((uint32_t) info.fdate << 16) | info.ftime;
+    slot->results[5] = serial;
+    slot->results[6] = (uint32_t) file->entry_sector;
+    slot->results[7] = file->entry_offset;
+}
+
+/*
+ * SetFileTime's times, already FAT's stamps: what was written lands first,
+ * with its own stamp, which the one given then replaces.
+ */
+void files_set_times(FsSlot *slot)
+{
+    FatOpen *open = open_of(slot);
+    uint32_t which = slot->arguments[1];
+    BYTE times = 0;
+
+    if (open == NULL) {
+        return;
+    }
+
+    FatFile *file = open->file;
+
+    if ((which & FS_TIMES_CREATION) != 0) {
+        times |= FU_CREATION;
+    }
+    if ((which & FS_TIMES_ACCESS) != 0) {
+        times |= FU_ACCESS;
+        file->access_set = true;
+    }
+    if ((which & FS_TIMES_WRITE) != 0) {
+        times |= FU_WRITE;
+        file->write_set = true;
+        file->write_stamp = slot->arguments[5];
+        if (f_sync(&file->file) != FR_OK) {
+            slot->error = ERROR_GEN_FAILURE;
+            return;
+        }
+    }
+    if (times != 0 && put_times(file->path, times, slot->arguments[5], slot->arguments[2],
+                                (BYTE) slot->arguments[3], (WORD) slot->arguments[4]) != FR_OK) {
         slot->error = ERROR_GEN_FAILURE;
     }
 }

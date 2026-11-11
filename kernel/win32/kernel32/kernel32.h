@@ -610,6 +610,9 @@ BOOL WINAPI k32_DosDateTimeToFileTime(DWORD wFatDate, DWORD wFatTime, FILETIME *
 
 LONG WINAPI k32_CompareFileTime(const FILETIME *lpFileTime1, const FILETIME *lpFileTime2);
 
+BOOL WINAPI k32_GetFileTime(DWORD hFile, FILETIME *lpCreationTime, FILETIME *lpLastAccessTime,
+                            FILETIME *lpLastWriteTime);
+
 int WINAPI k32_GetLocaleInfoA(DWORD Locale, DWORD LCType, char *lpLCData, int cchData);
 
 int WINAPI k32_GetDateFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpDate,

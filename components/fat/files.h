@@ -13,8 +13,8 @@
 
 /*
  * The files the FAT server has open, and the opens of each (fs_protocol.h's
- * FS_OP_OPEN to FS_OP_FLUSH). Each answers in the slot it is given: its
- * error, results and data.
+ * FS_OP_OPEN to FS_OP_FLUSH, FS_OP_INFORMATION and FS_OP_SET_TIMES). Each
+ * answers in the slot it is given: its error, results and data.
  */
 
 /* The most opens at once: one for each of the kernel's file objects. */
@@ -38,5 +38,7 @@ void files_write(FsSlot *slot);
 void files_size(FsSlot *slot);
 void files_set_end(FsSlot *slot);
 void files_flush(FsSlot *slot);
+void files_information(FsSlot *slot);
+void files_set_times(FsSlot *slot);
 
 #endif /* _FILES_H_ */

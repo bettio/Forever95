@@ -17,6 +17,7 @@
 
 #include "file.h"
 
+#include "calendar.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
@@ -482,6 +483,188 @@ BOOL kernel32_file_flush(FileObject *file)
     volume_end(slot);
     if (error != ERROR_SUCCESS) {
         thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+FILETIME kernel32_filetime_of(uint16_t date, uint16_t time, uint32_t hundredths)
+{
+    CalendarDosStamp stamp = {date, time, hundredths};
+    CalendarTime moment;
+    uint64_t ticks = 0;
+    FILETIME filetime = {0, 0};
+
+    /* The zone has no bias, so local time is the system's (time.c, PROVISIONAL). */
+    if (calendar_from_dos(&stamp, &moment) && calendar_to_filetime(&moment, &ticks)) {
+        filetime.dwLowDateTime = (DWORD) ticks;
+        filetime.dwHighDateTime = (DWORD) (ticks >> 32);
+    }
+
+    return filetime;
+}
+
+/* The server's FS_OP_INFORMATION results for a file, false with the last error set. */
+static bool information_of(FileObject *file, uint32_t results_out[FS_ARGUMENTS])
+{
+    FsSlot *slot = begin(file->drive, FS_OP_INFORMATION);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return false;
+    }
+    slot->arguments[0] = file->open;
+
+    DWORD error = ask(slot);
+
+    if (error == ERROR_SUCCESS) {
+        memcpy(results_out, slot->results, sizeof(slot->results));
+    }
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return false;
+    }
+
+    return true;
+}
+
+/* The three times FS_OP_INFORMATION answers, as Win32 counts them. */
+static void times_of(const uint32_t results[FS_ARGUMENTS], FILETIME *created, FILETIME *accessed,
+                     FILETIME *written)
+{
+    *created = kernel32_filetime_of((uint16_t) (results[2] >> 16), (uint16_t) results[2],
+                                    results[3] & 0xFFU);
+    *accessed = kernel32_filetime_of((uint16_t) (results[3] >> 16), 0, 0);
+    *written = kernel32_filetime_of((uint16_t) (results[4] >> 16), (uint16_t) results[4], 0);
+}
+
+/* A time copied out to the program where it gave a place for it. */
+static bool put_time(FILETIME *destination, const FILETIME *time)
+{
+    return destination == NULL || process_copy_out(destination, time, sizeof(*time));
+}
+
+/*
+ * Q55FILE times: a file's times as FAT keeps them, the creation time to the
+ * hundredth, the access time a date alone and the write time to the even
+ * second; a stamp that names no moment reads as 0 (y2107).
+ */
+BOOL kernel32_file_times(FileObject *file, FILETIME *lpCreationTime, FILETIME *lpLastAccessTime,
+                         FILETIME *lpLastWriteTime)
+{
+    uint32_t results[FS_ARGUMENTS];
+    FILETIME created;
+    FILETIME accessed;
+    FILETIME written;
+
+    if (!information_of(file, results)) {
+        return FALSE;
+    }
+    times_of(results, &created, &accessed, &written);
+    if (!put_time(lpCreationTime, &created) || !put_time(lpLastAccessTime, &accessed) ||
+        !put_time(lpLastWriteTime, &written)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* A time the program gave as a FAT stamp; false for one FAT cannot hold, before 1980. */
+static bool stamp_of(const FILETIME *pointer, CalendarDosStamp *stamp_out, bool *bad_block)
+{
+    FILETIME time;
+
+    if (!process_copy_in(&time, pointer, sizeof(time))) {
+        *bad_block = true;
+        return false;
+    }
+
+    return calendar_filetime_to_dos(((uint64_t) time.dwHighDateTime << 32) | time.dwLowDateTime,
+                                    stamp_out);
+}
+
+/*
+ * Q55FILE times: only the times given are set, each as FAT holds it, through
+ * a handle that may write (set_on_r 5); a time before 1980 sets nothing and
+ * is ERROR_INVALID_DATA (y1970, y1979), one in 2107 is a stamp of 0 (y2107).
+ */
+BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
+                             const FILETIME *lpLastAccessTime, const FILETIME *lpLastWriteTime)
+{
+    CalendarDosStamp created = {0, 0, 0};
+    CalendarDosStamp accessed = {0, 0, 0};
+    CalendarDosStamp written = {0, 0, 0};
+    bool bad_block = false;
+    uint32_t which = 0;
+
+    if (!file->writable) {
+        thread_set_last_error(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    if ((lpCreationTime != NULL && !stamp_of(lpCreationTime, &created, &bad_block)) ||
+        (lpLastAccessTime != NULL && !stamp_of(lpLastAccessTime, &accessed, &bad_block)) ||
+        (lpLastWriteTime != NULL && !stamp_of(lpLastWriteTime, &written, &bad_block))) {
+        thread_set_last_error(bad_block ? ERROR_NOACCESS : ERROR_INVALID_DATA);
+        return FALSE;
+    }
+    which |= lpCreationTime != NULL ? FS_TIMES_CREATION : 0U;
+    which |= lpLastAccessTime != NULL ? FS_TIMES_ACCESS : 0U;
+    which |= lpLastWriteTime != NULL ? FS_TIMES_WRITE : 0U;
+    if (which == 0) {
+        return TRUE;
+    }
+
+    FsSlot *slot = begin(file->drive, FS_OP_SET_TIMES);
+
+    if (slot == NULL) {
+        thread_set_last_error(ERROR_NOT_READY);
+        return FALSE;
+    }
+    slot->arguments[0] = file->open;
+    slot->arguments[1] = which;
+    slot->arguments[2] = ((uint32_t) created.date << 16) | created.time;
+    slot->arguments[3] = created.hundredths;
+    slot->arguments[4] = accessed.date;
+    slot->arguments[5] = ((uint32_t) written.date << 16) | written.time;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * Q55FILE info: the file's attributes, times and size, the volume's serial,
+ * one link, and an index the same for every handle to the file and another
+ * for any other file (bsame).
+ */
+BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpFileInformation)
+{
+    uint32_t results[FS_ARGUMENTS];
+    BY_HANDLE_FILE_INFORMATION information;
+
+    if (!information_of(file, results)) {
+        return FALSE;
+    }
+    memset(&information, 0, sizeof(information));
+    information.dwFileAttributes = results[0];
+    times_of(results, &information.ftCreationTime, &information.ftLastAccessTime,
+             &information.ftLastWriteTime);
+    information.dwVolumeSerialNumber = results[5];
+    information.nFileSizeLow = results[1];
+    information.nNumberOfLinks = 1;
+    information.nFileIndexHigh = results[6];
+    information.nFileIndexLow = results[7];
+    if (!process_copy_out(lpFileInformation, &information, sizeof(information))) {
+        thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
 

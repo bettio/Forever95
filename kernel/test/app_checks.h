@@ -1297,4 +1297,13 @@
 #define APP_FS_FIND_PATTERNS 0x0004
 #define APP_FS_FIND_STACK_BALANCE 0x0008
 
+/* fs.times, one bit per check the file times program makes (ADR-179). */
+#define APP_FS_TIMES_SET 0x0001
+#define APP_FS_TIMES_CLOSE 0x0002
+#define APP_FS_TIMES_KEPT 0x0004
+#define APP_FS_TIMES_FIND 0x0008
+#define APP_FS_TIMES_INFORMATION 0x0010
+#define APP_FS_TIMES_REFUSALS 0x0020
+#define APP_FS_TIMES_STACK_BALANCE 0x0040
+
 #endif /* _APP_CHECKS_H_ */

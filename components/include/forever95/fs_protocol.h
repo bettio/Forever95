@@ -68,6 +68,15 @@
  * FS_OP_FIND_NEXT: arguments[0] a search. Out: the next entry in data;
  *   ERROR_NO_MORE_FILES past the last.
  * FS_OP_FIND_CLOSE: arguments[0] a search. Told without waiting, as a close.
+ * FS_OP_INFORMATION: arguments[0] an open. Out: results[0] its file's
+ *   attributes, [1] its size, [2] its creation stamp (FAT's date above its
+ *   time), [3] the hundredths past that stamp's even second, with the access
+ *   date above them, [4] its write stamp, [5] the volume's serial, [6] and [7]
+ *   what tells the file from every other on the volume.
+ * FS_OP_SET_TIMES: arguments[0] an open, [1] which times it sets
+ *   (FS_TIMES_*), [2] the creation stamp, [3] its hundredths, [4] the access
+ *   date, [5] the write stamp. A write stamp set stays through later writes
+ *   and the file's close.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -86,6 +95,13 @@
 #define FS_OP_FIND_FIRST 15U
 #define FS_OP_FIND_NEXT 16U
 #define FS_OP_FIND_CLOSE 17U
+#define FS_OP_INFORMATION 18U
+#define FS_OP_SET_TIMES 19U
+
+/* The times FS_OP_SET_TIMES sets. */
+#define FS_TIMES_CREATION 1U
+#define FS_TIMES_ACCESS 2U
+#define FS_TIMES_WRITE 4U
 
 /* An open's access and sharing, Win32's GENERIC_* and FILE_SHARE_* made bits. */
 #define FS_ACCESS_READ 1U
