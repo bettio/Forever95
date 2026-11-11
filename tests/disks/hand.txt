@@ -1,0 +1,3 @@
+# The disk the hand images that carry C: boot with: a file to open, change
+# and save.
+file README.TXT hand_readme.txt

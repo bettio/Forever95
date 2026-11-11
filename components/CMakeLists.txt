@@ -120,6 +120,12 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
     OUT_VARIABLE w95t_disk)
+# The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK).
+forever95_build_disk(
+    NAME hand
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/hand.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/hand_readme.txt"
+    OUT_VARIABLE hand_disk)
 
 # Start lists the tests boot (ADR-177).
 forever95_build_system(

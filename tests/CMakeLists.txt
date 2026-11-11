@@ -6087,16 +6087,19 @@ if(FOREVER95_GUI)
     endif()
 
     # Windows 95's own Notepad, copied by hand into local/ and never
-    # committed, as CALC.EXE is. Its dialogs are COMDLG32's cancelled ones and
-    # there is no file system (ADR-110, ADR-111), so what it can do is its
-    # window, its menus and its text box. The test types into it, reads the
-    # box's text back and closes it.
+    # committed, as CALC.EXE is. Its dialogs are COMDLG32's cancelled ones
+    # (ADR-111), so it opens the file its command line names and saves it
+    # under that name. The image boots with C: and opens C:\README.TXT; the
+    # tests type into it, read the box's text back and close it.
     set(FOREVER95_NOTEPAD_EXE "${PROJECT_SOURCE_DIR}/local/NOTEPAD.EXE"
         CACHE FILEPATH "Windows 95 NOTEPAD.EXE, for the hand.notepad image")
     if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
         forever95_add_hand_image(
             NAME hand.notepad
             APP "${FOREVER95_NOTEPAD_EXE}"
+            ARGS "C:\\README.TXT"
+            SYSTEM c_drive
+            DISK hand
             INIT)
         forever95_add_hand_image(
             NAME shots_image.notepad
