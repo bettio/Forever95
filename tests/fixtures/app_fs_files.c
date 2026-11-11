@@ -98,6 +98,10 @@ __declspec(dllimport) int __stdcall SetFileAttributesA(const char *lpFileName,
                                                        unsigned long dwFileAttributes);
 __declspec(dllimport) int __stdcall GetFileTime(void *hFile, void *lpCreationTime,
                                                 void *lpLastAccessTime, void *lpLastWriteTime);
+__declspec(dllimport) long __stdcall _lopen(const char *lpPathName, int iReadWrite);
+__declspec(dllimport) long __stdcall _lcreat(const char *lpPathName, int iAttribute);
+__declspec(dllimport) unsigned int __stdcall _lread(long hFile, void *lpBuffer, unsigned int uBytes);
+__declspec(dllimport) long __stdcall _lclose(long hFile);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -681,6 +685,12 @@ static int check_copy(void)
 }
 
 #define FILE_TYPE_CHAR 2UL
+#define HFILE_ERROR (-1L)
+#define OF_READ 0
+#define OF_WRITE 1
+#define OF_READWRITE 2
+#define OF_SHARE_EXCLUSIVE 0x10
+#define LFILE "C:\\W95T\\LFILE.TXT"
 
 /*
  * Q55FILE nul, Q70FIO nul and Q69NAME dv: NUL opens under any name that ends
@@ -715,6 +725,57 @@ static int check_nul(void)
     right = right && opened("NUL:", READ_WRITE, SHARE_ALL, CREATE_ALWAYS, ERROR_ALREADY_EXISTS, 0) &&
             opened("c:\\nope\\nul", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, KEPT, 0) &&
             opened("Z:\\NUL.", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, KEPT, 0);
+    SetLastError(0);
+    return right;
+}
+
+/*
+ * Q70FIO lcr and lop: _lcreat makes a file, or empties one that is there (183),
+ * with the attributes given to one it makes; _lopen opens one for reading or
+ * writing, a read-only one not for writing (5), sharing as its mode says, and
+ * not one that is not there (2).
+ */
+static int check_lfile(void)
+{
+    char buffer[8];
+    long file;
+    long held;
+    unsigned int got;
+    unsigned long error;
+    int right = 1;
+
+    SetLastError(KEPT);
+    CALL(file = _lcreat(LFILE, 1));
+    error = GetLastError();
+    right = file != HFILE_ERROR && error == 0;
+    CALL(got = _lwrite((void *) file, "abc", 3));
+    right = right && got == 3;
+    CALL(right = _lclose(file) == 0 && right);
+    right = right && attributes_of(LFILE) == 0x21;
+    SetLastError(KEPT);
+    CALL(file = _lopen(LFILE, OF_WRITE));
+    right = right && file == HFILE_ERROR && GetLastError() == ERROR_ACCESS_DENIED;
+    CALL(file = _lopen(LFILE, OF_READ));
+    right = right && file != HFILE_ERROR;
+    CALL(got = _lread(file, buffer, sizeof(buffer)));
+    right = right && got == 3 && app_bytes_equal(buffer, "abc", 3);
+    CALL(right = _lclose(file) == 0 && right);
+    CALL(right = right && SetFileAttributesA(LFILE, FILE_ATTRIBUTE_NORMAL));
+    SetLastError(KEPT);
+    CALL(file = _lcreat(LFILE, 0));
+    right = right && file != HFILE_ERROR && GetLastError() == ERROR_ALREADY_EXISTS &&
+            size_of((void *) file) == 0;
+    CALL(right = _lclose(file) == 0 && right);
+    CALL(held = _lopen(LFILE, OF_READWRITE | OF_SHARE_EXCLUSIVE));
+    right = right && held != HFILE_ERROR &&
+            refused(LFILE, GENERIC_READ, SHARE_ALL, OPEN_EXISTING, ERROR_SHARING_VIOLATION);
+    if (held != HFILE_ERROR) {
+        CALL(_lclose(held));
+    }
+    SetLastError(KEPT);
+    CALL(file = _lopen("C:\\W95T\\NOPE.TXT", OF_READ));
+    right = right && file == HFILE_ERROR && GetLastError() == ERROR_FILE_NOT_FOUND;
+    CALL(right = right && DeleteFileA(LFILE));
     SetLastError(0);
     return right;
 }
@@ -759,6 +820,9 @@ void mainCRTStartup(void)
     }
     if (check_nul()) {
         checks |= APP_FS_FILES_NUL;
+    }
+    if (check_lfile()) {
+        checks |= APP_FS_FILES_LFILE;
     }
     if (stack_balanced) {
         checks |= APP_FS_FILES_STACK_BALANCE;

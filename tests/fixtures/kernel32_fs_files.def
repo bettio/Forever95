@@ -10,6 +10,10 @@ SetEndOfFile@4
 FlushFileBuffers@4
 CloseHandle@4
 _lwrite@12
+_lopen@8
+_lcreat@8
+_lread@12
+_lclose@4
 LockFile@20
 UnlockFile@20
 CopyFileA@12

@@ -468,15 +468,32 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
 }
 
 /*
- * There is no file system yet (ADR-110, PROVISIONAL): nothing can be found,
- * so opening anything is ERROR_FILE_NOT_FOUND, and nothing can be made, so
- * creating anything is ERROR_ACCESS_DENIED. The handles that do exist, the
- * standard ones, are still what the calls on a handle reach.
+ * A name on a drive no server offers answers as ADR-110 had every name
+ * answer (PROVISIONAL): nothing there can be found, so opening anything is
+ * ERROR_FILE_NOT_FOUND, and nothing made, so creating anything is
+ * ERROR_ACCESS_DENIED. The standard handles are still what the calls on a
+ * handle reach.
  */
 #define CREATE_NEW 1U
 #define CREATE_ALWAYS 2U
+#define OPEN_EXISTING 3U
 #define OPEN_ALWAYS 4U
 #define HFILE_ERROR ((DWORD) 0xFFFFFFFF)
+
+#define GENERIC_READ 0x80000000U
+#define GENERIC_WRITE 0x40000000U
+#define FILE_SHARE_READ 0x00000001U
+#define FILE_SHARE_WRITE 0x00000002U
+#define FILE_ATTRIBUTE_NORMAL 0x00000080U
+
+/* _lopen's share bits (OF_SHARE_*). */
+#define OF_SHARE_MASK 0x70U
+#define OF_SHARE_EXCLUSIVE 0x10U
+#define OF_SHARE_DENY_WRITE 0x20U
+#define OF_SHARE_DENY_READ 0x30U
+
+/* The DOS attributes _lcreat gives a file it makes: read-only, hidden, system. */
+#define LCREAT_ATTRIBUTES 0x07U
 
 static bool path_readable(const char *path)
 {
@@ -574,24 +591,57 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
     return INVALID_HANDLE_VALUE;
 }
 
+/*
+ * Q70FIO lop: a file that is there opened for reading, writing or both, as
+ * the mode's low bits say, and shared as its share bits say. The
+ * compatibility mode shares as deny-none does: their "got" lines are the
+ * same (PROVISIONAL past them); so does a share value _lopen has no name for
+ * (share50), and a mode of 3 opens for both (mode3; PROVISIONAL). A
+ * read-only file is not opened to write (ro_write 5), a name not there is 2
+ * or 3 (missing, nodir); a success keeps the last error.
+ */
 DWORD WINAPI k32__lopen(const char *lpPathName, LONG iReadWrite)
 {
-    (void) iReadWrite;
+    static const DWORD accesses[4] = {GENERIC_READ, GENERIC_WRITE, GENERIC_READ | GENERIC_WRITE,
+                                      GENERIC_READ | GENERIC_WRITE};
+    DWORD share;
 
-    thread_set_last_error(path_readable(lpPathName) ? ERROR_FILE_NOT_FOUND
-                                                    : ERROR_INVALID_PARAMETER);
+    switch ((DWORD) iReadWrite & OF_SHARE_MASK) {
+    case OF_SHARE_EXCLUSIVE:
+        share = 0;
+        break;
+    case OF_SHARE_DENY_WRITE:
+        share = FILE_SHARE_READ;
+        break;
+    case OF_SHARE_DENY_READ:
+        share = FILE_SHARE_WRITE;
+        break;
+    default:
+        share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+        break;
+    }
 
-    return HFILE_ERROR;
+    DWORD handle = k32_CreateFileA(lpPathName, accesses[(DWORD) iReadWrite & 3U], share, NULL,
+                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+
+    return handle == INVALID_HANDLE_VALUE ? HFILE_ERROR : handle;
 }
 
+/*
+ * Q70FIO lcr: a file made anew (the last error 0), or one that is there
+ * emptied (183), keeping its own attributes (on_hidden), open for reading and
+ * writing and shared as the compatibility mode shares; one it makes gets the
+ * read-only, hidden and system bits given (new, attr 1 to 4). A file another
+ * open holds for itself alone is refused (on_open_excl 32).
+ */
 DWORD WINAPI k32__lcreat(const char *lpPathName, LONG iAttribute)
 {
-    (void) iAttribute;
+    DWORD attributes = (DWORD) iAttribute & LCREAT_ATTRIBUTES;
+    DWORD handle = k32_CreateFileA(lpPathName, GENERIC_READ | GENERIC_WRITE,
+                                   FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS,
+                                   attributes != 0 ? attributes : FILE_ATTRIBUTE_NORMAL, 0);
 
-    thread_set_last_error(path_readable(lpPathName) ? ERROR_ACCESS_DENIED
-                                                    : ERROR_INVALID_PARAMETER);
-
-    return HFILE_ERROR;
+    return handle == INVALID_HANDLE_VALUE ? HFILE_ERROR : handle;
 }
 
 /* The 16-bit names for ReadFile and WriteFile, as Win32 keeps them: a count, or HFILE_ERROR. */

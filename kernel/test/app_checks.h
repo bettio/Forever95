@@ -1285,6 +1285,7 @@
 #define APP_FS_FILES_LOCKS 0x0200
 #define APP_FS_FILES_COPY 0x0400
 #define APP_FS_FILES_NUL 0x0800
+#define APP_FS_FILES_LFILE 0x1000
 
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */
 #define APP_FS_DIRS_MAKE 0x0001
