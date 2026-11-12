@@ -3196,6 +3196,69 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # T8b (ADR-184): init starts again a server of the boot's list that ends,
+    # here a FAT server that a request naming C:\DIE ends, and mounts C: again:
+    # the shell finds what it wrote and flushed there, its old handle not
+    # ready, and a new open untouched by that handle's close. A server that
+    # ends a fourth time is left as it is, and C: with it.
+    forever95_build_pe_fixture(
+        NAME app_init_remount
+        SOURCE app_init_remount.c
+        DEF kernel32_init_remount.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_INIT_REMOUNT_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME runtime.init_remount
+        INIT
+        SHELL "${FOREVER95_APP_INIT_REMOUNT_FIXTURE}"
+        SYSTEM c_drive_dies
+        LIBRARIES "${FOREVER95_DISK_HAND}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: C: mounted"
+            "INIT: fat ended"
+            "INIT: restarting fat"
+            "COMPONENT: fat ready"
+            "INIT: C: mounted again"
+            "app_init_remount.exe ended, exit code 0"
+            "INIT: shutting down"
+            "INIT: C: unmounted"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "not restarted"
+            "could not start again"
+            "could not be"
+            "APP: fault"
+            "PANIC:")
+
+    forever95_add_runtime_test(
+        NAME runtime.init_remount_limit
+        INIT
+        SHELL "${FOREVER95_APP_INIT_REMOUNT_FIXTURE}"
+        SHELL_ARGS "/limit"
+        SYSTEM c_drive_dies
+        LIBRARIES "${FOREVER95_DISK_HAND}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 40
+        EXPECT
+            "INIT: C: mounted again"
+            "INIT: fat ended again, not restarted"
+            "app_init_remount.exe ended, exit code 0"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "could not start again"
+            "could not be"
+            "INIT: C: unmounted"
+            "APP: fault"
+            "PANIC:")
+
     # A boot whose list serves C: from no disk: the mount fails, not ready,
     # and init asks, in its console where there is no window system to show
     # a dialog. R tries again, C goes on without it, and the shell finds C:

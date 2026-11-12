@@ -9,8 +9,9 @@
  */
 
 /*
- * Init's private calls (ADR-174, ADR-183). Each takes its arguments in ECX and
- * EDX and answers in EAX; the kernel refuses them from any other process.
+ * Init's private calls (ADR-174, ADR-183, ADR-184). Each takes its arguments
+ * in ECX and EDX and answers in EAX; the kernel refuses them from any other
+ * process.
  */
 
 #include "init.h"
@@ -20,6 +21,8 @@
 #define SYSCALL_INIT_END_OTHERS 0xF011UL
 #define SYSCALL_INIT_MOUNT 0xF012UL
 #define SYSCALL_INIT_UNMOUNT 0xF013UL
+#define SYSCALL_INIT_WAIT_END 0xF014UL
+#define SYSCALL_INIT_RESTART 0xF015UL
 
 static unsigned long call(unsigned long id, unsigned long first, unsigned long second)
 {
@@ -61,4 +64,20 @@ DWORD init_mount(char letter)
 DWORD init_unmount(char letter)
 {
     return call(SYSCALL_INIT_UNMOUNT, (unsigned char) letter, 0);
+}
+
+DWORD init_wait_end(char *name, DWORD size)
+{
+    return call(SYSCALL_INIT_WAIT_END, (unsigned long) name, size);
+}
+
+DWORD init_restart(const char *name)
+{
+    DWORD length = 0;
+
+    while (name[length] != '\0') {
+        length++;
+    }
+
+    return call(SYSCALL_INIT_RESTART, (unsigned long) name, length);
 }

@@ -108,6 +108,16 @@ forever95_build_component(
     INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
     OUT_VARIABLE fat)
 set(FOREVER95_COMPONENT_FAT "${fat}" PARENT_SCOPE)
+# The FAT server as a test boots it to see it end (ADR-184): a request that
+# names \DIE ends it unanswered, as a crash would.
+forever95_build_component(
+    NAME fat_dies.elf
+    DIRECTORY fat
+    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+            "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
+    INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
+    DEFINES FAT_ENDS_ON_DIE
+    OUT_VARIABLE fat_dies)
 forever95_build_disk(
     NAME mount
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/mount.txt"
@@ -183,3 +193,8 @@ forever95_build_system(
     NAME c_drive
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
     COMPONENTS "${ramdisk}" "${fat}")
+# Drive C: with a FAT server a request for \DIE ends, for init's restarts.
+forever95_build_system(
+    NAME c_drive_dies
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/c_drive_dies.system"
+    COMPONENTS "${ramdisk}" "${fat_dies}")

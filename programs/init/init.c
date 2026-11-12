@@ -11,9 +11,10 @@
 /*
  * INIT.EXE, the first program the runtime kernel starts when the boot holds
  * it (ADR-174). It mounts the drives the boot's servers offer (ADR-183),
- * starts the shell SYSTEM.INI names, as Windows 95 started the one in its
- * [boot] section, says when the shell ends and how, and asks whether to start
- * it again or shut down.
+ * starts again any of the boot's components that ends (ADR-184), starts the
+ * shell SYSTEM.INI names, as Windows 95 started the one in its [boot]
+ * section, says when the shell ends and how, and asks whether to start it
+ * again or shut down.
  *
  * Everything it says goes into the kernel log, which is also what its console
  * shows: one record, in one order, on the screen and on the serial line.
@@ -138,6 +139,7 @@ void mainCRTStartup(void)
     if (!mount_drives(input)) {
         shut_down();
     }
+    supervise_start();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
     program_name(shell, name, sizeof(name));

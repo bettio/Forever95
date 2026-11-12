@@ -120,6 +120,24 @@ BOOL mount_drives(HANDLE input)
     return TRUE;
 }
 
+/* No question now: the shell may be running, and its user is not init's. */
+void remount_drives(void)
+{
+    for (char letter = 'A'; letter <= 'Z'; letter++) {
+        if (!mounted[letter - 'A']) {
+            continue;
+        }
+
+        DWORD error = init_mount(letter);
+
+        if (error == 0) {
+            say_drive(letter, "", " mounted again");
+        } else {
+            say_drive_error(letter, " could not be mounted again, error ", error);
+        }
+    }
+}
+
 void unmount_drives(void)
 {
     for (char letter = 'A'; letter <= 'Z'; letter++) {
@@ -130,9 +148,10 @@ void unmount_drives(void)
 
         DWORD error = init_unmount(letter);
 
+        /* A drive whose server ended and was not started again has gone already. */
         if (error == 0) {
             say_drive(letter, "", " unmounted");
-        } else {
+        } else if (error != ERROR_INVALID_DRIVE) {
             say_drive_error(letter, " could not be unmounted, error ", error);
         }
     }

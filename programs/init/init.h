@@ -55,6 +55,21 @@ DWORD init_mount(char letter);
  */
 DWORD init_unmount(char letter);
 
+/**
+ * @brief Wait until a component of the boot's list ends after it was ready (ADR-184)
+ *
+ * @return Its name's length, copied into @p name, or 0 once the machine shuts down
+ */
+DWORD init_wait_end(char *name, DWORD size);
+
+/**
+ * @brief Start a component of the boot's list again, with every one that calls it (ADR-184)
+ *
+ * @return 0 once each is ready; 1 for a name the list lacks, 2 for one that
+ * could not start or ended first, 3 for one not ready in time
+ */
+DWORD init_restart(const char *name);
+
 /* What init's questions read keys under: the console's modes before. */
 typedef struct
 {
@@ -88,6 +103,16 @@ BOOL mount_drives(HANDLE input);
  * @brief Unmount every drive mount_drives mounted
  */
 void unmount_drives(void);
+
+/**
+ * @brief Mount again every drive mount_drives mounted, once its server has started again
+ */
+void remount_drives(void);
+
+/**
+ * @brief Start the thread that hears of the boot's components ending and starts them again
+ */
+void supervise_start(void);
 
 /**
  * @brief Show the kernel log in init's console, when its output is one, and

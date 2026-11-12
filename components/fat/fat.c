@@ -277,6 +277,16 @@ static void answer_volume(FsSlot *slot)
     slot->results[1] = volume.fs_type == FS_FAT12 ? 12U : volume.fs_type == FS_FAT16 ? 16U : 32U;
 }
 
+#ifdef FAT_ENDS_ON_DIE
+/* A refused call ends a component without a word from it. */
+static void end_now(void)
+{
+    unsigned int id = 0;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : : "ecx", "edx", "memory");
+}
+#endif
+
 static void answer(FsSlot *slot)
 {
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
@@ -285,6 +295,12 @@ static void answer(FsSlot *slot)
     if (slot->op != FS_OP_WRITE) {
         slot->data_length = 0;
     }
+#ifdef FAT_ENDS_ON_DIE
+    /* The test's server: a request naming \DIE ends it unanswered, as a crash would (ADR-184). */
+    if (strcmp(slot->name, "\\DIE") == 0) {
+        end_now();
+    }
+#endif
     /* A drive with nothing mounted is one with no medium in it (PROVISIONAL). */
     if (!mounted && slot->op != FS_OP_MOUNT && slot->op != FS_OP_UNMOUNT) {
         slot->error = ERROR_NOT_READY;

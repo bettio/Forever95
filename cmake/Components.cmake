@@ -12,7 +12,8 @@
 # NAME is the file name a boot module and a start list find it by, such as
 # hello.elf; DIRECTORY is its folder under components/, which SOURCES are
 # relative to unless absolute, and which its includes search first, before
-# the INCLUDES given.
+# the INCLUDES given. DEFINES are its compile definitions, for a variant of a
+# component built from the same sources.
 
 set(FOREVER95_COMPONENT_FLAGS
     -ffreestanding
@@ -103,7 +104,8 @@ function(forever95_build_disk)
 endfunction()
 
 function(forever95_build_component)
-    cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES;INCLUDES" ${ARGN})
+    cmake_parse_arguments(COMPONENT "" "NAME;DIRECTORY;OUT_VARIABLE" "SOURCES;INCLUDES;DEFINES"
+                          ${ARGN})
 
     string(MAKE_C_IDENTIFIER "${COMPONENT_NAME}" stem)
     set(target component_${stem})
@@ -123,6 +125,7 @@ function(forever95_build_component)
     add_executable(${target} ${sources})
     target_include_directories(${target} PRIVATE
         "${CMAKE_SOURCE_DIR}/components/${COMPONENT_DIRECTORY}" ${COMPONENT_INCLUDES})
+    target_compile_definitions(${target} PRIVATE ${COMPONENT_DEFINES})
     target_link_libraries(${target} PRIVATE forever95_component_runtime gcc)
     target_link_options(${target} PRIVATE
         -nostdlib

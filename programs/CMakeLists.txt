@@ -10,7 +10,7 @@ forever95_build_program(
     NAME INIT.EXE
     DIRECTORY init
     CONSOLE
-    SOURCES init.c calls.c dialog.c keys.c log.c mount.c text.c
+    SOURCES init.c calls.c dialog.c keys.c log.c mount.c supervise.c text.c
     IMPORTS kernel32.def
     OUT_VARIABLE init_program)
 set(FOREVER95_INIT_PROGRAM "${init_program}" PARENT_SCOPE)
