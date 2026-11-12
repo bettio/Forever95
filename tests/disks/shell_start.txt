@@ -1,2 +1,3 @@
-; The Start menu of the shell test: the test program, started again as a child.
+; Title=COMMAND LINE
+; The shell test's Start menu: the test program, started again as a child.
 Child=APP.EXE /child

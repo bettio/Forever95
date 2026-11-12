@@ -7,11 +7,14 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The shell's user (ADR-186): it starts SHELL.EXE, finds its taskbar along
- * the screen's bottom and the work area it leaves, shows a window of its
- * own, starts a second copy of itself from the Start menu with the mouse and
- * the keys, brings each window to the front with its taskbar button, and
- * shuts the shell down from the Start menu. Started with /child, it is that
+ * The shell's user (ADR-186): it shows three windows of its own, starts
+ * SHELL.EXE, finds its taskbar along the screen's bottom and the work area
+ * it leaves, starts a second copy of itself from the Start menu with the
+ * mouse and the keys, brings the first window and the copy's to the front
+ * with their taskbar buttons, and shuts the shell down from the Start menu.
+ * Four buttons share the bar, each in the order its window came; a hidden
+ * window, an untitled one and an owned one, made first, get none. The
+ * menu's list starts with a comment line the shell must leave out. Started with /child, it is that
  * second copy: a window that waits to be closed. It reports in its exit
  * status (ADR-029).
  */
@@ -143,12 +146,16 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define TASK_TITLE "SHELL TASK"
 #define CHILD_TITLE "SHELL CHILD"
 
-/* Where the taskbar's parts are: the Start button, then the buttons in the order the windows came. */
+/*
+ * Where the taskbar's parts are: the Start button, then four buttons in the
+ * order the windows came, sharing the 514 pixels before the clock: 125 wide,
+ * 3 apart, from x 60.
+ */
 #define BAR_TOP 452
 #define BAR_MIDDLE (BAR_TOP + 15)
 #define START_X 29
-#define FIRST_BUTTON_X 140
-#define SECOND_BUTTON_X 300
+#define FIRST_BUTTON_X 122
+#define FOURTH_BUTTON_X 506
 
 /* Long enough for the shell to have listed the windows again (it looks every 500 ms). */
 #define POLL_WAIT_MS 1200UL
@@ -159,10 +166,12 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 void mainCRTStartup(void);
 
 static void *own_window;
+/* The copy started from the menu ends when its window goes. */
+static int quits_on_destroy;
 
 static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
-    if (message == WM_DESTROY && hwnd != own_window) {
+    if (message == WM_DESTROY && quits_on_destroy) {
         PostQuitMessage(0);
         return 0;
     }
@@ -277,6 +286,7 @@ static void run_child(void)
 {
     MSG message;
 
+    quits_on_destroy = 1;
     make_window(CHILD_TITLE, 260);
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         DispatchMessageA(&message);
@@ -298,7 +308,6 @@ static unsigned long use_shell(void *shell_process)
         checks |= APP_SHELL_BAR;
     }
 
-    own_window = make_window(TASK_TITLE, 40);
     wait_pumping(POLL_WAIT_MS);
 
     choose_from_start(1);
@@ -311,7 +320,7 @@ static unsigned long use_shell(void *shell_process)
     click(FIRST_BUTTON_X, BAR_MIDDLE);
     wait_pumping(POLL_WAIT_MS);
     if (GetForegroundWindow() == own_window) {
-        click(SECOND_BUTTON_X, BAR_MIDDLE);
+        click(FOURTH_BUTTON_X, BAR_MIDDLE);
         wait_pumping(POLL_WAIT_MS);
         if (child != 0 && GetForegroundWindow() == child) {
             checks |= APP_SHELL_BUTTONS;
@@ -331,7 +340,6 @@ static unsigned long use_shell(void *shell_process)
         SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, 480)) {
         checks |= APP_SHELL_SHUT_DOWN;
     }
-    DestroyWindow(own_window);
 
     return checks;
 }
@@ -342,6 +350,8 @@ void mainCRTStartup(void)
     static char command[] = "SHELL.EXE";
     WNDCLASSA class_info = {0, (void *) procedure, 0, 0, 0, 0, 0, 0, 0, "ShellUser"};
     PROCESS_INFORMATION shell;
+    void *extra[2];
+    void *unlisted[3];
     unsigned long checks = 0;
 
     class_info.hInstance = GetModuleHandleA(0);
@@ -350,12 +360,33 @@ void mainCRTStartup(void)
         run_child();
     }
 
+    /*
+     * Made before the shell starts, so that its first listing finds them all
+     * at once; those that get no button first, where a button for one would
+     * take the first place.
+     */
+    unlisted[0] = CreateWindowExA(0, "ShellUser", "SHELL HIDDEN", WS_OVERLAPPEDWINDOW, 300, 250,
+                                  120, 60, 0, 0, GetModuleHandleA(0), 0);
+    unlisted[1] = CreateWindowExA(0, "ShellUser", "", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 300, 250,
+                                  120, 60, 0, 0, GetModuleHandleA(0), 0);
+    unlisted[2] = CreateWindowExA(0, "ShellUser", "SHELL OWNED", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                  440, 250, 120, 60, unlisted[0], 0, GetModuleHandleA(0), 0);
+    own_window = make_window(TASK_TITLE, 40);
+    extra[0] = make_window("SHELL EXTRA 1", 100);
+    extra[1] = make_window("SHELL EXTRA 2", 160);
+
     startup.cb = sizeof(startup);
     if (CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {
         checks |= use_shell(shell.hProcess);
         CloseHandle(shell.hThread);
         CloseHandle(shell.hProcess);
     }
+    DestroyWindow(extra[1]);
+    DestroyWindow(extra[0]);
+    DestroyWindow(own_window);
+    DestroyWindow(unlisted[2]);
+    DestroyWindow(unlisted[1]);
+    DestroyWindow(unlisted[0]);
 
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
