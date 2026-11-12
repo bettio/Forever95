@@ -54,6 +54,8 @@ typedef struct
 #define DOS_FIRST_DATE 0x0021U
 
 static Volume volumes[VOLUME_DRIVES];
+/* Whether a drive is mounted as its server offers it: in every boot but one with init (ADR-183). */
+static bool automount = true;
 /* Every volume's told requests, in the order they were told. */
 static VolumeTold told[VOLUME_TOLD_MAX];
 static uint32_t told_count;
@@ -240,8 +242,20 @@ bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, u
     for (uint32_t i = 0; i < FS_SLOTS; i++) {
         volume->view->slot[i].state = FS_SLOT_FREE;
     }
+    /*
+     * Told before anything can be asked, so the server, which takes requests
+     * in the order they were asked, mounts before it answers any other.
+     */
+    if (automount) {
+        ask_told(volume, 0, FS_OP_MOUNT, 0);
+    }
 
     return true;
+}
+
+void volume_set_automount(bool mount)
+{
+    automount = mount;
 }
 
 void volume_notified(uint32_t drive)

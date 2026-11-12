@@ -85,6 +85,11 @@
  *   writes it alone, and goes with the open's close.
  * FS_OP_COPY: name, the file copied, and the copy's name in name2;
  *   arguments[0] 1 to refuse a copy's name that is there.
+ * FS_OP_MOUNT: nothing. The volume is mounted, or was already: until a mount
+ *   answers 0, every other request answers ERROR_NOT_READY. One that fails
+ *   says why: ERROR_NOT_READY for a disk with no medium, ERROR_NOT_DOS_DISK
+ *   for one with no FAT on it, ERROR_GEN_FAILURE for anything else
+ *   (ADR-183).
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -109,6 +114,7 @@
 #define FS_OP_LOCK 21U
 #define FS_OP_UNLOCK 22U
 #define FS_OP_COPY 23U
+#define FS_OP_MOUNT 24U
 
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U

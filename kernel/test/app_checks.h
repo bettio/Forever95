@@ -1272,6 +1272,12 @@
 #define APP_FS_MOUNT_DRIVE_TYPES 0x0010
 #define APP_FS_MOUNT_VOLUME 0x0020
 
+/* fs.unmounted, one bit per check the unmounted program makes (ADR-183). */
+#define APP_FS_UNMOUNTED_NAMES 0x0001
+#define APP_FS_UNMOUNTED_FILES 0x0002
+#define APP_FS_UNMOUNTED_VOLUME 0x0004
+#define APP_FS_UNMOUNTED_STACK_BALANCE 0x0008
+
 /* fs.files, one bit per check the files program makes (ADR-179). */
 #define APP_FS_FILES_CREATE 0x0001
 #define APP_FS_FILES_READ 0x0002

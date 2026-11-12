@@ -53,6 +53,14 @@ typedef enum
 bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, uint32_t channel);
 
 /**
+ * @brief Whether the kernel mounts each drive as its server offers it (ADR-183)
+ *
+ * A boot with init leaves the mounting to init; any other has the kernel tell
+ * the server to mount as it takes the offer. On until turned off.
+ */
+void volume_set_automount(bool mount);
+
+/**
  * @brief A server notified the kernel: wake the threads whose requests it answered
  *
  * @param drive The volume's index, 0 for A:

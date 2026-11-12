@@ -10822,6 +10822,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # C: offered and never mounted (ADR-183): the kernel leaves the mount to
+    # someone else, as it does for init, and nobody mounts it; the drive is
+    # there, and everything that would read or change it is not ready.
+    forever95_build_pe_fixture(
+        NAME app_fs_unmounted
+        SOURCE app_fs_unmounted.c
+        DEF kernel32_fs_unmounted.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_UNMOUNTED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.unmounted
+        APP "${FOREVER95_APP_FS_UNMOUNTED_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_unmounted_names PASS"
+            "CHECK: fs_unmounted_files PASS"
+            "CHECK: fs_unmounted_volume PASS"
+            "CHECK: fs_unmounted_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "C: mounted"
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Files on C: (ADR-179): made, written and read back through seeks; every
     # disposition, and second opens beside a first, as Q55FILE answered;
     # ends cut and grown; a duplicate sharing the position; the file the

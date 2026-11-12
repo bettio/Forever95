@@ -185,6 +185,7 @@
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
+#define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_FILES_SUITE "fs.files"
 #define FS_DIRS_SUITE "fs.dirs"
 #define FS_FIND_SUITE "fs.find"
@@ -3580,6 +3581,10 @@ static void run_volume_checks(const SuiteContext *context, const AppCheck *check
                     volumes_live() == 0 && components_live() == 0 && component_regions_live() == 0);
 }
 
+/*
+ * The toy server answers attributes and nothing else, mounting nothing: the
+ * kernel is told not to ask it to mount what it offers (ADR-183).
+ */
 static void run_volume_suite(const SuiteContext *context)
 {
     static const AppCheck volume_checks[] = {
@@ -3589,6 +3594,7 @@ static void run_volume_suite(const SuiteContext *context)
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
     };
 
+    volume_set_automount(false);
     run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
                       false);
 }
@@ -3600,6 +3606,7 @@ static void run_volume_dies_suite(const SuiteContext *context)
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
     };
 
+    volume_set_automount(false);
     run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
                       true);
 }
@@ -3611,6 +3618,7 @@ static void run_volume_full_suite(const SuiteContext *context)
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
     };
 
+    volume_set_automount(false);
     run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
                       false);
 }
@@ -3629,6 +3637,25 @@ static void run_fs_mount_suite(const SuiteContext *context)
 
     run_volume_checks(context, mount_checks, sizeof(mount_checks) / sizeof(mount_checks[0]), 2,
                       false);
+}
+
+/*
+ * C: offered and never mounted (ADR-183), over the same list and disk as
+ * fs.mount: the kernel is told not to mount what is offered, as in a boot
+ * whose init mounts it, and the program asks before anyone has.
+ */
+static void run_fs_unmounted_suite(const SuiteContext *context)
+{
+    static const AppCheck unmounted_checks[] = {
+        {"fs_unmounted_names", APP_FS_UNMOUNTED_NAMES},
+        {"fs_unmounted_files", APP_FS_UNMOUNTED_FILES},
+        {"fs_unmounted_volume", APP_FS_UNMOUNTED_VOLUME},
+        {"fs_unmounted_stack_balance", APP_FS_UNMOUNTED_STACK_BALANCE},
+    };
+
+    volume_set_automount(false);
+    run_volume_checks(context, unmounted_checks,
+                      sizeof(unmounted_checks) / sizeof(unmounted_checks[0]), 2, false);
 }
 
 /* Files on C: (ADR-179), over the same list and disk as fs.mount. */
@@ -8912,6 +8939,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_volume_full_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context);
+    } else if (strcmp(name, FS_UNMOUNTED_SUITE) == 0) {
+        run_fs_unmounted_suite(context);
     } else if (strcmp(name, FS_FILES_SUITE) == 0) {
         run_fs_files_suite(context);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {

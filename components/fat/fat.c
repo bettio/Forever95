@@ -6,9 +6,10 @@
 
 /*
  * The FAT server (ADR-178, ADR-181): FatFs over the RAM disk's blocks,
- * answering the kernel's requests for C:. It mounts the volume in init()
- * and offers C: only once the volume is mounted; a disk it cannot mount it
- * says so on its debug line, and C: stays without a server.
+ * answering the kernel's requests for C:. It offers C: in init() and mounts
+ * the volume when it is asked to (ADR-183): by init, or by the kernel itself
+ * in a boot without one. Until a mount works, C: is a drive that is not
+ * ready, and a disk it cannot mount it says so on its debug line.
  *
  * Every Win32 error is produced here, by the request that meets it, from
  * what FatFs said and what the request was: FatFs's results are not Win32's,
@@ -39,6 +40,7 @@ uintptr_t requests_at;
 uintptr_t requests_size;
 
 static FATFS volume;
+static bool mounted;
 /*
  * The moment of the request being answered, which FatFs stamps every change
  * with, and the hundredths past its even second, which a creation keeps.
@@ -93,16 +95,41 @@ void init(void)
     region->version = FS_REGION_VERSION;
     region->slots = FS_SLOTS;
 
-    FRESULT mounted = f_mount(&volume, "", 1);
-
-    if (mounted != FR_OK) {
-        say("C: cannot be mounted: FatFs says ", mounted, "\n");
-        return;
-    }
     if (forever95_offer_drive('C', region, FAT_KERNEL_CHANNEL) != 1) {
         microkit_dbg_puts("C: has a server already\n");
+    }
+}
+
+/*
+ * Why a mount failed, for init to say (PROVISIONAL: what Windows 95 tells a
+ * program of a drive it cannot mount is unmeasured).
+ */
+static uint32_t mount_error(FRESULT result)
+{
+    switch (result) {
+    case FR_NOT_READY:
+        return ERROR_NOT_READY;
+    case FR_NO_FILESYSTEM:
+        return ERROR_NOT_DOS_DISK;
+    default:
+        return ERROR_GEN_FAILURE;
+    }
+}
+
+static void answer_mount(FsSlot *slot)
+{
+    if (mounted) {
         return;
     }
+
+    FRESULT result = f_mount(&volume, "", 1);
+
+    if (result != FR_OK) {
+        say("C: cannot be mounted: FatFs says ", result, "\n");
+        slot->error = mount_error(result);
+        return;
+    }
+    mounted = true;
     say("C: mounted, ", volume.csize, " sectors a cluster\n");
 }
 
@@ -207,17 +234,17 @@ static bool take_entry(FsSlot *slot)
 static void answer_free_space(FsSlot *slot)
 {
     DWORD free_clusters;
-    FATFS *mounted;
-    FRESULT result = f_getfree("", &free_clusters, &mounted);
+    FATFS *fs;
+    FRESULT result = f_getfree("", &free_clusters, &fs);
 
     if (result != FR_OK) {
         slot->error = ERROR_GEN_FAILURE;
         return;
     }
-    slot->results[0] = mounted->csize;
+    slot->results[0] = fs->csize;
     slot->results[1] = BLOCK_SECTOR_SIZE;
     slot->results[2] = free_clusters;
-    slot->results[3] = mounted->n_fatent - 2;
+    slot->results[3] = fs->n_fatent - 2;
 }
 
 /* FS_OP_VOLUME: the label FatFs reads from the root's label entry, and the serial. */
@@ -245,8 +272,17 @@ static void answer(FsSlot *slot)
     if (slot->op != FS_OP_WRITE) {
         slot->data_length = 0;
     }
+    /* A drive with nothing mounted is one with no medium in it (PROVISIONAL). */
+    if (!mounted && slot->op != FS_OP_MOUNT) {
+        slot->error = ERROR_NOT_READY;
+        slot->state = FS_SLOT_ANSWERED;
+        return;
+    }
 
     switch (slot->op) {
+    case FS_OP_MOUNT:
+        answer_mount(slot);
+        break;
     case FS_OP_ATTRIBUTES:
         answer_attributes(slot);
         break;
