@@ -137,6 +137,12 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/notepad.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/notepad_note.txt"
     OUT_VARIABLE notepad_disk)
+# The disk gui.shell runs on: its Start menu's list (ADR-186).
+forever95_build_disk(
+    NAME shell
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/shell.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
+    OUT_VARIABLE shell_disk)
 # The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK).
 forever95_build_disk(
     NAME hand

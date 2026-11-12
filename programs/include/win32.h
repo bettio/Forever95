@@ -355,6 +355,93 @@ __declspec(dllimport) int WINAPI SetDIBitsToDevice(HDC hdc, int XDest, int YDest
                                                    UINT uStartScan, UINT cScanLines,
                                                    const void *lpvBits, const BITMAPINFO *lpbmi,
                                                    UINT fuColorUse);
+/* What SHELL.EXE adds. */
+typedef BOOL(WINAPI *WNDENUMPROC)(HWND, LPARAM);
+
+typedef struct
+{
+    WORD wYear;
+    WORD wMonth;
+    WORD wDayOfWeek;
+    WORD wDay;
+    WORD wHour;
+    WORD wMinute;
+    WORD wSecond;
+    WORD wMilliseconds;
+} SYSTEMTIME;
+
+#define HWND_TOP ((HWND) 0)
+#define SWP_NOACTIVATE 0x0010U
+#define SW_SHOWNOACTIVATE 4
+#define WS_POPUP 0x80000000UL
+#define WS_EX_TOOLWINDOW 0x00000080UL
+#define GWL_EXSTYLE (-20)
+#define GW_OWNER 4
+#define WM_TIMER 0x0113
+#define WM_LBUTTONDOWN 0x0201
+#define TPM_LEFTALIGN 0x0000U
+#define TPM_BOTTOMALIGN 0x0020U
+#define TPM_RETURNCMD 0x0100U
+#define DFC_BUTTON 4
+#define DFCS_BUTTONPUSH 0x0010U
+#define DFCS_PUSHED 0x0200U
+#define BDR_SUNKENOUTER 0x0002
+#define DI_NORMAL 0x0003U
+#define DT_LEFT 0x0000U
+#define DT_CENTER 0x0001U
+#define DT_VCENTER 0x0004U
+#define DT_SINGLELINE 0x0020U
+#define DT_END_ELLIPSIS 0x8000U
+#define TRANSPARENT 1
+#define COLOR_BTNTEXT 18
+#define FW_BOLD 700
+#define ANSI_CHARSET 0
+#define MB_OK 0x0000U
+#define MB_ICONSTOP 0x0010U
+#define SPI_SETWORKAREA 47U
+#define TIME_NOSECONDS 0x00000002UL
+
+__declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int WINAPI GetTimeFormatA(DWORD Locale, DWORD dwFlags,
+                                                const SYSTEMTIME *lpTime, const char *lpFormat,
+                                                char *lpTimeStr, int cchTime);
+__declspec(dllimport) BOOL WINAPI DestroyWindow(HWND hWnd);
+__declspec(dllimport) UINT WINAPI SetTimer(HWND hWnd, UINT nIDEvent, UINT uElapse,
+                                           void *lpTimerFunc);
+__declspec(dllimport) BOOL WINAPI EnumWindows(WNDENUMPROC lpEnumFunc, LPARAM lParam);
+__declspec(dllimport) HWND WINAPI GetWindow(HWND hWnd, UINT uCmd);
+__declspec(dllimport) BOOL WINAPI IsWindowVisible(HWND hWnd);
+__declspec(dllimport) LONG WINAPI GetWindowLongA(HWND hWnd, int nIndex);
+__declspec(dllimport) int WINAPI GetWindowTextA(HWND hWnd, char *lpString, int nMaxCount);
+__declspec(dllimport) int WINAPI GetWindowTextLengthA(HWND hWnd);
+__declspec(dllimport) HWND WINAPI GetForegroundWindow(void);
+__declspec(dllimport) BOOL WINAPI SetForegroundWindow(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x, int y,
+                                                 int nReserved, HWND hWnd, const RECT *prcRect);
+__declspec(dllimport) BOOL WINAPI DestroyMenu(HMENU hMenu);
+__declspec(dllimport) BOOL WINAPI DrawFrameControl(HDC hdc, RECT *lprc, UINT uType, UINT uState);
+__declspec(dllimport) BOOL WINAPI DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon,
+                                             int cxWidth, int cyWidth, UINT istepIfAniCur,
+                                             HBRUSH hbrFlickerFreeDraw, UINT diFlags);
+__declspec(dllimport) int WINAPI DrawTextA(HDC hDC, const char *lpString, int nCount,
+                                           RECT *lpRect, UINT uFormat);
+__declspec(dllimport) BOOL WINAPI OffsetRect(RECT *lprc, int dx, int dy);
+__declspec(dllimport) HBRUSH WINAPI GetSysColorBrush(int nIndex);
+__declspec(dllimport) int WINAPI MessageBoxA(HWND hWnd, const char *lpText,
+                                             const char *lpCaption, UINT uType);
+__declspec(dllimport) int __cdecl wsprintfA(char *lpOut, const char *lpFmt, ...);
+__declspec(dllimport) BOOL WINAPI SystemParametersInfoA(UINT uiAction, UINT uiParam,
+                                                        void *pvParam, UINT fWinIni);
+__declspec(dllimport) HGDIOBJ WINAPI SelectObject(HDC hdc, HGDIOBJ h);
+__declspec(dllimport) int WINAPI SetBkMode(HDC hdc, int mode);
+__declspec(dllimport) DWORD WINAPI SetTextColor(HDC hdc, DWORD color);
+__declspec(dllimport) HGDIOBJ WINAPI CreateFontA(int cHeight, int cWidth, int cEscapement,
+                                                 int cOrientation, int cWeight, DWORD bItalic,
+                                                 DWORD bUnderline, DWORD bStrikeOut,
+                                                 DWORD iCharSet, DWORD iOutPrecision,
+                                                 DWORD iClipPrecision, DWORD iQuality,
+                                                 DWORD iPitchAndFamily, const char *pszFaceName);
+
 __declspec(dllimport) BOOL WINAPI CreateCaret(HWND hWnd, HANDLE hBitmap, int nWidth, int nHeight);
 __declspec(dllimport) BOOL WINAPI DestroyCaret(void);
 __declspec(dllimport) BOOL WINAPI SetCaretPos(int X, int Y);

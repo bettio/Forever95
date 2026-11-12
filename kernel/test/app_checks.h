@@ -1348,4 +1348,10 @@
 #define APP_WORK_AREA_CUT 0x0008
 #define APP_WORK_AREA_WHOLE 0x0010
 
+/* gui.shell: what the shell's user found of it (ADR-186). */
+#define APP_SHELL_BAR 0x0001
+#define APP_SHELL_STARTED 0x0002
+#define APP_SHELL_BUTTONS 0x0004
+#define APP_SHELL_SHUT_DOWN 0x0008
+
 #endif /* _APP_CHECKS_H_ */

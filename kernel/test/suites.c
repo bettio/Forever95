@@ -169,6 +169,7 @@
 #define CONSOLE_VIEW_SUITE "console.view"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
 #define GUI_WORK_AREA_SUITE "gui.work_area"
+#define GUI_TASKBAR_SUITE "gui.taskbar"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
@@ -4176,6 +4177,25 @@ static void run_gui_work_area_checks(const SuiteContext *context)
 
     run_self_checking_application(context, work_area_checks,
                                   sizeof(work_area_checks) / sizeof(work_area_checks[0]));
+}
+
+/*
+ * SHELL.EXE used by a program that starts it (ADR-186), on C: with the
+ * Start menu's list. The shell never waits untimed, its clock and its
+ * listing of the windows being on a timer, so no scene of it can settle:
+ * the program that uses it reports what it found.
+ */
+static void run_gui_taskbar_checks(const SuiteContext *context)
+{
+    static const AppCheck shell_checks[] = {
+        {"shell_bar", APP_SHELL_BAR},
+        {"shell_started", APP_SHELL_STARTED},
+        {"shell_buttons", APP_SHELL_BUTTONS},
+        {"shell_shut_down", APP_SHELL_SHUT_DOWN},
+    };
+
+    run_volume_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 2,
+                      false);
 }
 
 /* A console program shown with CONSOLE.EXE in the boot: its console's window. */
@@ -9076,6 +9096,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_keybd_wake_checks(context);
     } else if (strcmp(name, GUI_WORK_AREA_SUITE) == 0) {
         run_gui_work_area_checks(context);
+    } else if (strcmp(name, GUI_TASKBAR_SUITE) == 0) {
+        run_gui_taskbar_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
         run_console_view_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {

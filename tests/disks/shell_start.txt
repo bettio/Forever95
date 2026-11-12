@@ -1,0 +1,2 @@
+; The Start menu of the shell test: the test program, started again as a child.
+Child=APP.EXE /child

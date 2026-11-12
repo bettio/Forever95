@@ -1,0 +1,361 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * The shell's user (ADR-186): it starts SHELL.EXE, finds its taskbar along
+ * the screen's bottom and the work area it leaves, shows a window of its
+ * own, starts a second copy of itself from the Start menu with the mouse and
+ * the keys, brings each window to the front with its taskbar button, and
+ * shuts the shell down from the Start menu. Started with /child, it is that
+ * second copy: a window that waits to be closed. It reports in its exit
+ * status (ADR-029).
+ */
+
+#include "app_checks.h"
+#include "app_support.h"
+
+typedef struct
+{
+    unsigned long style;
+    void *lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    void *hInstance;
+    void *hIcon;
+    void *hCursor;
+    void *hbrBackground;
+    const char *lpszMenuName;
+    const char *lpszClassName;
+} WNDCLASSA;
+
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX;
+    unsigned long dwY;
+    unsigned long dwXSize;
+    unsigned long dwYSize;
+    unsigned long dwXCountChars;
+    unsigned long dwYCountChars;
+    unsigned long dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow;
+    unsigned short cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput;
+    void *hStdOutput;
+    void *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) int __stdcall CreateProcessA(
+    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
+    void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
+    void *lpEnvironment, const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
+    PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
+__declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
+                                                     const char *lpClassName,
+                                                     const char *lpWindowName,
+                                                     unsigned long dwStyle, int X, int Y,
+                                                     int nWidth, int nHeight, void *hWndParent,
+                                                     void *hMenu, void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
+                                                   unsigned int wParam, long lParam);
+__declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                unsigned int wMsgFilterMax);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) void __stdcall PostQuitMessage(int nExitCode);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                long lParam);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                 const char *lpWindowName);
+__declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) void *__stdcall GetForegroundWindow(void);
+__declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction, unsigned int uiParam,
+                                                         void *pvParam, unsigned int fWinIni);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long dwData,
+                                                 unsigned long dwExtraInfo);
+__declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
+                                                 unsigned long dwFlags, unsigned long dwExtraInfo);
+
+#define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_VISIBLE 0x10000000UL
+#define WM_DESTROY 0x0002U
+#define WM_CLOSE 0x0010U
+#define PM_REMOVE 0x0001U
+#define SPI_GETWORKAREA 48U
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define KEYEVENTF_KEYUP 0x0002UL
+#define VK_RETURN 0x0D
+#define VK_DOWN 0x28
+#define WAIT_OBJECT_0 0UL
+
+#define TASK_TITLE "SHELL TASK"
+#define CHILD_TITLE "SHELL CHILD"
+
+/* Where the taskbar's parts are: the Start button, then the buttons in the order the windows came. */
+#define BAR_TOP 452
+#define BAR_MIDDLE (BAR_TOP + 15)
+#define START_X 29
+#define FIRST_BUTTON_X 140
+#define SECOND_BUTTON_X 300
+
+/* Long enough for the shell to have listed the windows again (it looks every 500 ms). */
+#define POLL_WAIT_MS 1200UL
+#define STEP_MS 20UL
+#define FOUND_MS 5000UL
+#define MENU_WAIT_MS 300UL
+
+void mainCRTStartup(void);
+
+static void *own_window;
+
+static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (message == WM_DESTROY && hwnd != own_window) {
+        PostQuitMessage(0);
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static void pump(void)
+{
+    MSG message;
+
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+/* Time passed with this program's own messages answered. */
+static void wait_pumping(unsigned long ms)
+{
+    for (unsigned long waited = 0; waited < ms; waited += STEP_MS) {
+        pump();
+        Sleep(STEP_MS);
+    }
+    pump();
+}
+
+static void *find_shown(const char *class_name, const char *title)
+{
+    for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
+        void *window = FindWindowA(class_name, title);
+
+        if (window != 0 && IsWindowVisible(window)) {
+            return window;
+        }
+        pump();
+        Sleep(STEP_MS);
+    }
+
+    return 0;
+}
+
+static int gone(const char *class_name, const char *title)
+{
+    for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
+        if (FindWindowA(class_name, title) == 0) {
+            return 1;
+        }
+        pump();
+        Sleep(STEP_MS);
+    }
+
+    return 0;
+}
+
+/* A left click at a point of the screen, the pointer placed there absolutely. */
+static void click(long x, long y)
+{
+    unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
+    unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, dx, dy, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+}
+
+static void tap(unsigned char key)
+{
+    keybd_event(key, 0, 0, 0);
+    keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
+}
+
+/*
+ * The Start menu opened, and the item @p downs presses of Down reach chosen
+ * with Enter. A menu's window has no class a program can find it by, so the
+ * keys follow after a pause: until the menu loop takes them they wait in the
+ * system's queue.
+ */
+static void choose_from_start(int downs)
+{
+    click(START_X, BAR_MIDDLE);
+    wait_pumping(MENU_WAIT_MS);
+    for (int index = 0; index < downs; index++) {
+        tap(VK_DOWN);
+    }
+    tap(VK_RETURN);
+}
+
+static int rect_is(const RECT *rect, long left, long top, long right, long bottom)
+{
+    return rect->left == left && rect->top == top && rect->right == right &&
+           rect->bottom == bottom;
+}
+
+static int is_child(const char *line)
+{
+    for (; *line != '\0'; line++) {
+        if (line[0] == '/' && line[1] == 'c' && line[2] == 'h') {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static void *make_window(const char *title, int x)
+{
+    return CreateWindowExA(0, "ShellUser", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, x, 60, 200,
+                           120, 0, 0, GetModuleHandleA(0), 0);
+}
+
+static void run_child(void)
+{
+    MSG message;
+
+    make_window(CHILD_TITLE, 260);
+    while (GetMessageA(&message, 0, 0, 0) > 0) {
+        DispatchMessageA(&message);
+    }
+    ExitProcess(0);
+}
+
+static unsigned long use_shell(void *shell_process)
+{
+    unsigned long checks = 0;
+    unsigned long exit_code = 1;
+    void *bar = find_shown("Shell_TrayWnd", 0);
+    void *child;
+    RECT placed = {0, 0, 0, 0};
+    RECT work = {0, 0, 0, 0};
+
+    if (bar != 0 && GetWindowRect(bar, &placed) && rect_is(&placed, 0, BAR_TOP, 640, 480) &&
+        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, BAR_TOP)) {
+        checks |= APP_SHELL_BAR;
+    }
+
+    own_window = make_window(TASK_TITLE, 40);
+    wait_pumping(POLL_WAIT_MS);
+
+    choose_from_start(1);
+    child = find_shown(0, CHILD_TITLE);
+    if (child != 0) {
+        checks |= APP_SHELL_STARTED;
+    }
+    wait_pumping(POLL_WAIT_MS);
+
+    click(FIRST_BUTTON_X, BAR_MIDDLE);
+    wait_pumping(POLL_WAIT_MS);
+    if (GetForegroundWindow() == own_window) {
+        click(SECOND_BUTTON_X, BAR_MIDDLE);
+        wait_pumping(POLL_WAIT_MS);
+        if (child != 0 && GetForegroundWindow() == child) {
+            checks |= APP_SHELL_BUTTONS;
+        }
+    }
+
+    if (child != 0) {
+        PostMessageA(child, WM_CLOSE, 0, 0);
+    }
+    gone(0, CHILD_TITLE);
+    wait_pumping(POLL_WAIT_MS);
+
+    /* Down to the program, past the line, to Shut Down. */
+    choose_from_start(2);
+    if (WaitForSingleObject(shell_process, FOUND_MS) == WAIT_OBJECT_0 &&
+        GetExitCodeProcess(shell_process, &exit_code) && exit_code == 0 &&
+        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, 480)) {
+        checks |= APP_SHELL_SHUT_DOWN;
+    }
+    DestroyWindow(own_window);
+
+    return checks;
+}
+
+void mainCRTStartup(void)
+{
+    static STARTUPINFOA startup;
+    static char command[] = "SHELL.EXE";
+    WNDCLASSA class_info = {0, (void *) procedure, 0, 0, 0, 0, 0, 0, 0, "ShellUser"};
+    PROCESS_INFORMATION shell;
+    unsigned long checks = 0;
+
+    class_info.hInstance = GetModuleHandleA(0);
+    RegisterClassA(&class_info);
+    if (is_child(GetCommandLineA())) {
+        run_child();
+    }
+
+    startup.cb = sizeof(startup);
+    if (CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, &shell)) {
+        checks |= use_shell(shell.hProcess);
+        CloseHandle(shell.hThread);
+        CloseHandle(shell.hProcess);
+    }
+
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}

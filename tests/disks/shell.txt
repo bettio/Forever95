@@ -1,0 +1,3 @@
+# The disk gui.shell runs on: a Start menu that starts the test program again.
+dir SHELL
+file SHELL\START.TXT shell_start.txt

@@ -1,0 +1,172 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * SHELL.EXE's taskbar window and its loop (ADR-186). Init starts it as the
+ * boot's shell when SYSTEM.INI names it; it ends when Shut Down is chosen,
+ * and init then asks what to do, as for any shell that ends.
+ *
+ * Shortcuts this version takes, each to go when what it stands in for is
+ * built: the windows are listed again on a timer (there are no shell
+ * notifications), and the bar raises itself again whenever the window in
+ * front changes (there are no topmost windows).
+ */
+
+#include "shell.h"
+
+#define EXIT_NO_WINDOW 2U
+
+/* Windows 95's name for the taskbar's class, which programs look for. */
+#define BAR_CLASS "Shell_TrayWnd"
+
+/* How often the windows and the clock are looked at. */
+#define POLL_TIMER 1
+#define POLL_MS 500U
+
+void WinMainCRTStartup(void);
+
+static Shell shell;
+
+/* The bar kept above the windows of the program in front, without taking it from them. */
+static void stay_on_top(void)
+{
+    SetWindowPos(shell.bar, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+static void poll(void)
+{
+    HWND front = shell.tasks.front;
+
+    if (shell_tasks_refresh(&shell.tasks, shell.bar)) {
+        InvalidateRect(shell.bar, 0, FALSE);
+    }
+    if (shell.tasks.front != front) {
+        stay_on_top();
+    }
+    if (shell_clock_update(&shell)) {
+        RECT clock = shell_clock_rect();
+
+        InvalidateRect(shell.bar, &clock, FALSE);
+    }
+}
+
+static void pressed(LPARAM lparam)
+{
+    POINT point = {(short) (lparam & 0xFFFF), (short) ((lparam >> 16) & 0xFFFF)};
+    RECT start = shell_start_rect();
+    int task;
+
+    if (point.x >= start.left && point.x < start.right && point.y >= start.top &&
+        point.y < start.bottom) {
+        shell.start_down = TRUE;
+        InvalidateRect(shell.bar, &start, FALSE);
+        UpdateWindow(shell.bar);
+        if (!shell_start_menu(&shell)) {
+            DestroyWindow(shell.bar);
+            return;
+        }
+        shell.start_down = FALSE;
+        InvalidateRect(shell.bar, &start, FALSE);
+        return;
+    }
+
+    task = shell_task_at(&shell.tasks, point);
+    if (task >= 0) {
+        /* No minimizing yet: a click on the window in front leaves it there. */
+        SetForegroundWindow(shell.tasks.tasks[task].window);
+        poll();
+    }
+}
+
+static LRESULT WINAPI bar_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    switch (message) {
+    case WM_PAINT: {
+        PAINTSTRUCT paint;
+        HDC dc = BeginPaint(hwnd, &paint);
+
+        shell_paint(&shell, dc);
+        EndPaint(hwnd, &paint);
+        return 0;
+    }
+    case WM_TIMER:
+        poll();
+        return 0;
+    case WM_LBUTTONDOWN:
+        pressed(lparam);
+        return 0;
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    default:
+        return DefWindowProcA(hwnd, message, wparam, lparam);
+    }
+}
+
+static HWND make_bar(HINSTANCE instance)
+{
+    static WNDCLASSA class_info;
+
+    class_info.lpfnWndProc = bar_procedure;
+    class_info.hInstance = instance;
+    class_info.hIcon = shell.logo;
+    class_info.hCursor = LoadCursorA(0, IDC_ARROW);
+    class_info.hbrBackground = (HBRUSH) (COLOR_3DFACE + 1);
+    class_info.lpszClassName = BAR_CLASS;
+    if (RegisterClassA(&class_info) == 0) {
+        return 0;
+    }
+
+    /* A tool window, so no taskbar button stands for the taskbar itself. */
+    return CreateWindowExA(WS_EX_TOOLWINDOW, BAR_CLASS, "", WS_POPUP, 0, SHELL_BAR_TOP,
+                           SHELL_SCREEN_WIDTH, SHELL_BAR_HEIGHT, 0, 0, instance, 0);
+}
+
+/* The faces the bar writes in: its buttons' and the Start button's bold. */
+static void make_fonts(void)
+{
+    shell.normal = GetStockObject(DEFAULT_GUI_FONT);
+    shell.bold = CreateFontA(-11, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, 0, 0, 0,
+                             0, "MS Sans Serif");
+    if (shell.bold == 0) {
+        shell.bold = shell.normal;
+    }
+}
+
+void WinMainCRTStartup(void)
+{
+    RECT work = {0, 0, SHELL_SCREEN_WIDTH, SHELL_BAR_TOP};
+    MSG message;
+
+    shell.instance = GetModuleHandleA(0);
+    shell.logo = LoadIconA(shell.instance, MAKEINTRESOURCEA(1));
+    make_fonts();
+    shell.bar = make_bar(shell.instance);
+    if (shell.bar == 0) {
+        ExitProcess(EXIT_NO_WINDOW);
+    }
+
+    /* What a maximized window fills stops above the bar (ADR-185). */
+    SystemParametersInfoA(SPI_SETWORKAREA, 0, &work, 0);
+    shell_tasks_refresh(&shell.tasks, shell.bar);
+    shell_clock_update(&shell);
+    ShowWindow(shell.bar, SW_SHOWNOACTIVATE);
+    UpdateWindow(shell.bar);
+    SetTimer(shell.bar, POLL_TIMER, POLL_MS, 0);
+
+    while (GetMessageA(&message, 0, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageA(&message);
+    }
+
+    /* The whole screen given back to whatever runs after the shell. */
+    SystemParametersInfoA(SPI_SETWORKAREA, 0, 0, 0);
+    ExitProcess(0);
+}

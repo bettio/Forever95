@@ -10489,6 +10489,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
+    # a program started from its Start menu, each window brought to the
+    # front by its button, and Shut Down.
+    forever95_build_pe_fixture(
+        NAME app_gui_shell
+        SOURCE app_gui_shell.c
+        DEF kernel32_gui_shell.def
+        LIBRARIES user32_gui_shell.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_shell_fixture)
+
+    get_property(shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
+    forever95_add_qemu_test(
+        NAME gui.taskbar
+        APP "${gui_shell_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${shell_disk}"
+        TIMEOUT 60
+        LABELS "gui;input;component"
+        EXPECT
+            "TEST_BEGIN: gui.taskbar"
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: shell_bar PASS"
+            "CHECK: shell_started PASS"
+            "CHECK: shell_buttons PASS"
+            "CHECK: shell_shut_down PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.
     forever95_build_pe_fixture(

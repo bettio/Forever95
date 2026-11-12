@@ -75,3 +75,31 @@ forever95_build_program(
     RESOURCE_INPUTS "${console_icon}" "${console_toolbar}"
     OUT_VARIABLE program)
 set(FOREVER95_CONSOLE_PROGRAM "${program}" PARENT_SCOPE)
+
+# SHELL.EXE, the optional shell: a taskbar with a Start menu, a button for
+# each program's window and a clock (ADR-186). Only the images that name it
+# as their shell carry it. Its icon is drawn here, as character art.
+set(shell_made "${CMAKE_CURRENT_BINARY_DIR}/shell")
+set(shell_art "${CMAKE_CURRENT_SOURCE_DIR}/shell/art")
+set(shell_icon "${shell_made}/shell.ico")
+add_custom_command(
+    OUTPUT "${shell_icon}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${shell_made}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+            "${shell_art}/shell.txt" "${shell_art}/shell16.txt" "${shell_icon}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+            "${shell_art}/shell.txt" "${shell_art}/shell16.txt"
+    COMMENT "Drawing the shell's icon"
+    VERBATIM)
+set(shell_resources "${shell_made}/shell.rc")
+file(WRITE "${shell_resources}" "1 ICON \"${shell_icon}\"\n")
+
+forever95_build_program(
+    NAME SHELL.EXE
+    DIRECTORY shell
+    SOURCES shell.c start.c taskbar.c
+    IMPORTS kernel32.def user32.def gdi32.def
+    RESOURCES "${shell_resources}"
+    RESOURCE_INPUTS "${shell_icon}"
+    OUT_VARIABLE program)
+set(FOREVER95_SHELL_PROGRAM "${program}" PARENT_SCOPE)
