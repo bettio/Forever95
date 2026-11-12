@@ -6665,6 +6665,89 @@ if(FOREVER95_GUI)
             REJECT ${FOREVER95_W95T_REJECT})
     endif()
 
+    # SHELL.EXE as the shell of an image that carries every program the
+    # others carry one at a time (ADR-186), so that they can be tried
+    # together: its Start menu lists those this tree has, from a list the
+    # build writes onto its C: beside the hand images' README.TXT. The other
+    # images keep their one program and no shell.
+    set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
+    file(MAKE_DIRECTORY "${shell_dir}")
+    set(shell_menu "")
+    set(shell_libraries "")
+    if(EXISTS "${FOREVER95_CALC_EXE}")
+        string(APPEND shell_menu "Calculator=CALC.EXE\r\n")
+        list(APPEND shell_libraries "${FOREVER95_CALC_EXE}")
+    endif()
+    if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
+        string(APPEND shell_menu "Notepad=NOTEPAD.EXE C:\\README.TXT\r\n")
+        list(APPEND shell_libraries "${FOREVER95_NOTEPAD_EXE}")
+    endif()
+    if(games_libraries)
+        foreach(game_entry IN ITEMS "FreeCell=FREECELL" "Minesweeper=WINMINE" "Solitaire=SOL")
+            string(REPLACE "=" ";" game_parts "${game_entry}")
+            list(GET game_parts 0 game_title)
+            list(GET game_parts 1 game)
+            if(EXISTS "${FOREVER95_NT4_DIR}/${game}.EXE")
+                string(APPEND shell_menu "${game_title}=${game}.EXE\r\n")
+                list(APPEND shell_libraries "${FOREVER95_NT4_DIR}/${game}.EXE")
+            endif()
+        endforeach()
+        list(APPEND shell_libraries ${games_libraries})
+    endif()
+    if(gallery_comctl32)
+        string(APPEND shell_menu "Common Controls=GALLERY.EXE\r\n")
+        list(APPEND shell_libraries "${gallery_exe}" "${gallery_comctl32}")
+    endif()
+    file(WRITE "${shell_dir}/START.TXT"
+        "; The Start menu: Title=COMMAND LINE, written by the build.\r\n${shell_menu}")
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
+        "${shell_dir}/hand_readme.txt" COPYONLY)
+    file(WRITE "${shell_dir}/disk.txt"
+        "# hand.shell's C:: the hand images' README.TXT and the Start menu's list.\n"
+        "file README.TXT hand_readme.txt\n"
+        "dir SHELL\n"
+        "file SHELL\\START.TXT START.TXT\n")
+    forever95_build_disk(
+        NAME hand_shell
+        MANIFEST "${shell_dir}/disk.txt"
+        FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt"
+        OUT_VARIABLE hand_shell_disk)
+    forever95_add_hand_image(
+        NAME hand.shell
+        APP "${FOREVER95_SHELL_PROGRAM}"
+        LIBRARIES ${shell_libraries}
+        DISK hand_shell
+        INIT)
+
+    # Init starts SHELL.EXE as its shell; Shut Down, chosen from its Start
+    # menu with the mouse and the keys, ends it, and S, typed into init's
+    # console window, shuts down (ADR-186).
+    get_property(shell_test_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
+    forever95_add_runtime_test(
+        NAME runtime.shell
+        INIT
+        SHELL "${FOREVER95_SHELL_PROGRAM}"
+        SYSTEM c_drive
+        CONSOLE_VIEW
+        LIBRARIES "${shell_test_disk}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/runtime_shell.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;input;component"
+        TIMEOUT 40
+        EXPECT
+            "INIT: C: mounted"
+            "INIT: starting SHELL.EXE"
+            "RUN: waiting for input"
+            "INIT: SHELL.EXE ended, exit code 0"
+            "INIT: press R to start SHELL.EXE again, S to shut down"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:")
+
     # The kernel without the test controller runs the same window program,
     # with its arguments, from the module line, and stops when it quits.
     forever95_add_runtime_test(

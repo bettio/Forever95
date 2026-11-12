@@ -94,7 +94,7 @@ cmake --preset dev-gui
 cmake --build build-dev-gui --target \
     tests/hand.calc.iso tests/hand.notepad.iso \
     tests/hand.winmine.iso tests/hand.freecell.iso tests/hand.solitaire.iso \
-    tests/hand.gallery.iso tests/hand.console.iso
+    tests/hand.gallery.iso tests/hand.console.iso tests/hand.shell.iso
 ```
 
 Each ISO holds GRUB, the Forever95 kernel, `INIT.EXE`, and one program
@@ -106,6 +106,10 @@ it cannot mount it, it asks in a dialog box whether to try again, to go on witho
 down. `hand.notepad` opens `C:\README.TXT` on it: change it and save it with File, Save, and the
 change lasts until the machine is switched off. `hand.gallery` is a gallery of the
 common controls, one of this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
+`hand.shell` carries all of those programs that were found at once, with `SHELL.EXE`, Forever95's
+own shell (`programs/`), in place of a program: a taskbar with a Start menu that starts them, a
+button for each window, which brings it to the front, and a clock. Shut Down, at the bottom of the
+Start menu, ends the shell, and init then asks as it does when a program ends.
 `hand.console` needs nothing from `local/` and has no init: it runs one of
 the project's console test programs, which echoes what is typed into its
 console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,

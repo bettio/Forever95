@@ -1,0 +1,18 @@
+# SHELL.EXE, init's shell, puts up its taskbar after init's console window
+# first waits for input, which is the line the input waits for, and nothing
+# tells when the bar is up, so the click waits. Start is clicked, Down twice
+# passes the disk's one program to Shut Down, and Enter ends the shell. Init
+# then asks, and S, typed into its console window, shuts down on its press,
+# QEMU with it.
+wait 5000
+move -291 227
+click left
+wait 1000
+down down
+up down
+down down
+up down
+down ret
+up ret
+wait 3000
+down s
