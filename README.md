@@ -100,9 +100,11 @@ cmake --build build-dev-gui --target \
 Each ISO holds GRUB, the Forever95 kernel, `INIT.EXE`, and one program
 together with the DLLs it needs. Init is the first program to run: it shows
 the kernel's log in a console window titled Forever95, and starts the program
-that `SYSTEM.INI`'s `[boot] shell=` names. `hand.notepad` also carries a C: drive, a FAT32 disk
-served from memory, and Notepad opens `C:\README.TXT` on it: change it and save it with File,
-Save, and the change lasts until the machine is switched off. `hand.gallery` is a gallery of the
+that `SYSTEM.INI`'s `[boot] shell=` names. Every image carries a C: drive, a FAT32 disk served
+from memory, which init mounts before it starts the program and unmounts when you shut down; if
+it cannot mount it, it asks in a dialog box whether to try again, to go on without it, or to shut
+down. `hand.notepad` opens `C:\README.TXT` on it: change it and save it with File, Save, and the
+change lasts until the machine is switched off. `hand.gallery` is a gallery of the
 common controls, one of this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
 `hand.console` needs nothing from `local/` and has no init: it runs one of
 the project's console test programs, which echoes what is typed into its

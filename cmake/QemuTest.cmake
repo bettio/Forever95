@@ -407,11 +407,19 @@ endfunction()
 # and use: the runtime kernel and one program, which waits for them, with the
 # DLLs LIBRARIES names, each a module named after its file. With INIT the
 # image boots INIT.EXE in its console window, and the program is the shell
-# its SYSTEM.INI starts, with ARGS (ADR-174). SYSTEM names a start list the
-# runtime kernel starts first, and DISK a disk forever95_build_disk made,
-# which the list's RAM disk serves as C: (ADR-180).
+# its SYSTEM.INI starts, with ARGS (ADR-174). Every image carries C:: SYSTEM
+# names the start list the runtime kernel starts first, c_drive unless named,
+# and DISK the disk forever95_build_disk made that the list's RAM disk serves
+# as C:, hand unless named (ADR-180, ADR-183).
 function(forever95_add_hand_image)
     cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK" "LIBRARIES" ${ARGN})
+
+    if(NOT HAND_SYSTEM)
+        set(HAND_SYSTEM c_drive)
+    endif()
+    if(NOT HAND_DISK)
+        set(HAND_DISK hand)
+    endif()
 
     if(HAND_SYSTEM)
         get_property(system_modules GLOBAL PROPERTY FOREVER95_SYSTEM_${HAND_SYSTEM}_MODULES)
