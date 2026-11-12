@@ -67,6 +67,7 @@ User32Desktop *user32_desktop(void)
 
         RECT bounds = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
 
+        desktop.work_area = bounds;
         gui_pointer_init(&desktop.pointer, bounds);
         gfx_cursor_init(&desktop.cursor, gfx_cursor_system(GfxCursorArrow));
         gui_input_queue_init(&desktop.input);
@@ -1946,7 +1947,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     payload.create.dwExStyle = window->ex_style;
 
     uint32_t payload_size = lay_out_names(&payload, request);
-    MINMAXINFO limits = gui_frame_minmax(window->style);
+    MINMAXINFO limits = gui_frame_minmax(window->style, user32_desktop()->work_area);
     RECT proposed = placed;
 
     /* Not to a pop-up that cannot be sized (Q28DLG, Q28B: none before WM_NCCREATE). */

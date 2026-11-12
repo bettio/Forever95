@@ -115,6 +115,7 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define SPI_GETNONCLIENTMETRICS 41U
 #define SPI_GETMINIMIZEDMETRICS 43U
 #define SPI_GETICONMETRICS 45U
+#define SPI_SETWORKAREA 47U
 #define SPI_GETWORKAREA 48U
 
 #define LOGFONT_SIZE 60U
@@ -150,7 +151,7 @@ static void put_int(uint8_t *at, int32_t value)
 /*
  * The answer to an action, built in @p out: how many bytes, or 0 for an
  * action that is not answered. Windows 95's settings as Q31DLGX read them,
- * with no taskbar, so the work area is the screen.
+ * with no taskbar; the work area is the screen until a shell sets one.
  */
 static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
 {
@@ -178,12 +179,15 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         put_int(out + 4, 0);
         put_int(out + 8, 1);
         return 12;
-    case SPI_GETWORKAREA:
-        put_int(out, 0);
-        put_int(out + 4, 0);
-        put_int(out + 8, GUI_SCREEN_WIDTH);
-        put_int(out + 12, GUI_SCREEN_HEIGHT);
+    case SPI_GETWORKAREA: {
+        RECT work = user32_desktop()->work_area;
+
+        put_int(out, work.left);
+        put_int(out + 4, work.top);
+        put_int(out + 8, work.right);
+        put_int(out + 12, work.bottom);
         return 16;
+    }
     case SPI_GETICONTITLELOGFONT:
         put_font(out, GuiFontIconTitle);
         return LOGFONT_SIZE;
@@ -236,8 +240,42 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
 }
 
 /*
- * Only actions that read are answered; one that would change a setting is
- * refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95 without
+ * SPI_SETWORKAREA keeps the rectangle a shell leaves to the other windows,
+ * the whole screen for NULL (ADR-185). What Windows 95 makes of one that is
+ * empty or reaches past the screen is unmeasured: it is cut to the screen,
+ * and refused if nothing is left (PROVISIONAL). The windows already
+ * maximized stay where they are, and the area outlives the process that set
+ * it (PROVISIONAL).
+ */
+static BOOL set_work_area(const void *asked)
+{
+    RECT screen = {0, 0, GUI_SCREEN_WIDTH, GUI_SCREEN_HEIGHT};
+    RECT work = screen;
+    GuiCall call;
+
+    if (asked != NULL) {
+        if (!process_copy_in(&work, asked, sizeof(work))) {
+            return FALSE;
+        }
+        work.left = work.left > 0 ? work.left : 0;
+        work.top = work.top > 0 ? work.top : 0;
+        work.right = work.right < screen.right ? work.right : screen.right;
+        work.bottom = work.bottom < screen.bottom ? work.bottom : screen.bottom;
+        if (work.right <= work.left || work.bottom <= work.top) {
+            return FALSE;
+        }
+    }
+
+    gui_gateway_enter(&call, GuiOpSettings);
+    user32_desktop()->work_area = work;
+    gui_gateway_leave(&call);
+
+    return TRUE;
+}
+
+/*
+ * Only actions that read are answered, and SPI_SETWORKAREA; any other that
+ * would change a setting is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95 without
  * its Plus! pack lacks, writes 0 and is refused all the same (Q31DLGX, spi).
  */
 BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvParam, DWORD fWinIni)
@@ -247,6 +285,10 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
     BOOL answered = FALSE;
 
     (void) fWinIni;
+
+    if (uiAction == SPI_SETWORKAREA) {
+        return set_work_area(pvParam);
+    }
 
     gui_gateway_enter(&call, GuiOpQuery);
 

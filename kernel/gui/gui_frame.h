@@ -146,9 +146,11 @@ RECT gui_frame_default_window(uint32_t nth);
  * Maximized, the frame lies just off the screen, so the maximized size and
  * position follow the frame's width (Q15NCWIN: 648x488 at -4,-4 for a
  * sizing frame, 646x486 at -3,-3 for a dialog frame). The track limits do
- * not.
+ * not. It is the work area that is filled, not the screen: with a 28-pixel
+ * taskbar Windows 95 maximized to 648x460 (the reference machine's first
+ * runs), its 640x452 work area and the frame.
  */
-MINMAXINFO gui_frame_minmax(uint32_t style);
+MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area);
 
 /** @brief Where a caption's buttons are drawn; an absent one is empty. */
 typedef struct GuiCaptionButtons

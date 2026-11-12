@@ -1341,4 +1341,11 @@
 #define APP_NOTE_CHECK_SAVED 0x0001
 #define APP_NOTE_CHECK_STACK_BALANCE 0x0002
 
+/* gui.work_area: the work area a shell sets, and maximizing into it (ADR-185). */
+#define APP_WORK_AREA_SCREEN 0x0001
+#define APP_WORK_AREA_SET 0x0002
+#define APP_WORK_AREA_MAXIMIZED 0x0004
+#define APP_WORK_AREA_CUT 0x0008
+#define APP_WORK_AREA_WHOLE 0x0010
+
 #endif /* _APP_CHECKS_H_ */

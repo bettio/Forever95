@@ -292,8 +292,8 @@ static void on_keymenu(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint
 /*
  * A window is maximized where WM_GETMINMAXINFO says, its frame just off the
  * screen, and remembers where it was; its caption shows the restore button
- * before it moves (Q15NCWIN, maximize). There is no taskbar, so it takes the
- * whole screen.
+ * before it moves (Q15NCWIN, maximize). It fills the work area, which is the
+ * whole screen unless a shell set one aside for its taskbar (ADR-185).
  */
 void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 {
@@ -453,7 +453,7 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
         return;
     }
 
-    MINMAXINFO limits = gui_frame_minmax(window->style);
+    MINMAXINFO limits = gui_frame_minmax(window->style, user32_desktop()->work_area);
 
     user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
 }

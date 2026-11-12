@@ -87,6 +87,12 @@ typedef struct User32Desktop
     bool alt_leading_zero;
     /* Drawn once the pointer has first been heard from (ADR-084). */
     GfxCursor cursor;
+    /*
+     * What a maximized window fills and SPI_GETWORKAREA answers: the screen
+     * until a shell keeps its taskbar out of it with SPI_SETWORKAREA
+     * (ADR-185).
+     */
+    RECT work_area;
 } User32Desktop;
 
 /*

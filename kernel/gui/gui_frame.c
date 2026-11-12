@@ -129,12 +129,13 @@ RECT gui_frame_default_window(uint32_t nth)
     return window;
 }
 
-MINMAXINFO gui_frame_minmax(uint32_t style)
+MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area)
 {
     int32_t frame = gui_frame_width(style);
     MINMAXINFO limits = {
-        .ptMaxSize = {GUI_SCREEN_WIDTH + 2 * frame, GUI_SCREEN_HEIGHT + 2 * frame},
-        .ptMaxPosition = {-frame, -frame},
+        .ptMaxSize = {work_area.right - work_area.left + 2 * frame,
+                      work_area.bottom - work_area.top + 2 * frame},
+        .ptMaxPosition = {work_area.left - frame, work_area.top - frame},
         .ptMinTrackSize = {GUI_MINMAX_MIN_TRACK_WIDTH, GUI_MINMAX_MIN_TRACK_HEIGHT},
         .ptMaxTrackSize = {GUI_MINMAX_MAX_TRACK_WIDTH, GUI_MINMAX_MAX_TRACK_HEIGHT},
     };

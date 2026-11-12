@@ -10459,6 +10459,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A shell's work area: SPI_SETWORKAREA kept, and a window maximized into
+    # what it leaves (ADR-185).
+    forever95_build_pe_fixture(
+        NAME app_gui_work_area
+        SOURCE app_gui_work_area.c
+        DEF kernel32_gui_work_area.def
+        LIBRARIES user32_gui_work_area.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_work_area_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.work_area
+        APP "${gui_work_area_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.work_area"
+            "CHECK: work_area_screen PASS"
+            "CHECK: work_area_set PASS"
+            "CHECK: work_area_maximized PASS"
+            "CHECK: work_area_cut PASS"
+            "CHECK: work_area_whole PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T7: a window placed and brought to the front by another process, as
     # Q57CON does to its console's window.
     forever95_build_pe_fixture(

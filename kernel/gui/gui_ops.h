@@ -108,7 +108,8 @@ typedef enum
     X(GuiOpMsgFilter, GuiClassSyncQuery | GuiClassClientCallback)                                  \
     X(GuiOpGrayString, GuiClassSyncMutation | GuiClassClientCallback)                              \
     X(GuiOpSetParent, GuiClassSyncMutation | GuiClassClientCallback)                               \
-    X(GuiOpConsoleKey, GuiClassSyncQuery)
+    X(GuiOpConsoleKey, GuiClassSyncQuery)                                                          \
+    X(GuiOpSettings, GuiClassSyncMutation)
 
 #define GUI_OP_ENUM(op, classes) op,
 

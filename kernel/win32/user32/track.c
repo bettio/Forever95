@@ -104,7 +104,8 @@ static RECT ask_rect(const GuiCall *call, uint32_t hwnd, uint32_t message, uint3
 static MINMAXINFO ask_limits(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
-    MINMAXINFO limits = gui_frame_minmax(window != NULL ? window->style : 0);
+    MINMAXINFO limits =
+        gui_frame_minmax(window != NULL ? window->style : 0, user32_desktop()->work_area);
     MINMAXINFO answered;
     uint32_t address = 0;
 

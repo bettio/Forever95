@@ -404,6 +404,35 @@ static void test_static_edge(void)
                                                 bordered.right == 58 && bordered.bottom == 48);
 }
 
+/*
+ * Maximized, a window fills the work area with its frame just outside it:
+ * the screen (Q15NCWIN's 648x488 at -4,-4), or what a 28-pixel taskbar
+ * leaves (648x460, ADR-185). The track limits stay the screen's.
+ */
+static void test_minmax_work_area(void)
+{
+    RECT screen = {0, 0, WIDTH, HEIGHT};
+    RECT above_bar = {0, 0, WIDTH, 452};
+    RECT inset = {100, 50, 600, 400};
+    MINMAXINFO whole = gui_frame_minmax(WS_OVERLAPPEDWINDOW, screen);
+    MINMAXINFO bar = gui_frame_minmax(WS_OVERLAPPEDWINDOW, above_bar);
+    MINMAXINFO dialog = gui_frame_minmax(WS_DIALOG_CAPTION, inset);
+
+    host_expect("the screen: 648x488 at -4,-4",
+                whole.ptMaxSize.x == 648 && whole.ptMaxSize.y == 488 &&
+                    whole.ptMaxPosition.x == -4 && whole.ptMaxPosition.y == -4);
+    host_expect("above a taskbar: 648x460 at -4,-4",
+                bar.ptMaxSize.x == 648 && bar.ptMaxSize.y == 460 && bar.ptMaxPosition.x == -4 &&
+                    bar.ptMaxPosition.y == -4);
+    host_expect("a dialog frame in an inset area: 506x356 at 97,47",
+                dialog.ptMaxSize.x == 506 && dialog.ptMaxSize.y == 356 &&
+                    dialog.ptMaxPosition.x == 97 && dialog.ptMaxPosition.y == 47);
+    host_expect("the track limits are the screen's",
+                bar.ptMaxTrackSize.x == whole.ptMaxTrackSize.x &&
+                    bar.ptMaxTrackSize.y == whole.ptMaxTrackSize.y &&
+                    bar.ptMinTrackSize.x == whole.ptMinTrackSize.x);
+}
+
 void test_gui_frame(void)
 {
     char *trace = load_trace();
@@ -416,4 +445,5 @@ void test_gui_frame(void)
     test_no_system_menu();
     test_modal_frame();
     test_static_edge();
+    test_minmax_work_area();
 }

@@ -168,6 +168,7 @@
 #define CONSOLE_SHOWN_INPUT_SUITE "console.shown_input"
 #define CONSOLE_VIEW_SUITE "console.view"
 #define GUI_KEYBD_WAKE_SUITE "gui.keybd_wake"
+#define GUI_WORK_AREA_SUITE "gui.work_area"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
@@ -4162,6 +4163,19 @@ static void run_gui_keybd_wake_checks(const SuiteContext *context)
 
     run_self_checking_application(context, keybd_wake_checks,
                                   sizeof(keybd_wake_checks) / sizeof(keybd_wake_checks[0]));
+}
+
+/* A shell's work area, and a window maximized into it (ADR-185). */
+static void run_gui_work_area_checks(const SuiteContext *context)
+{
+    static const AppCheck work_area_checks[] = {
+        {"work_area_screen", APP_WORK_AREA_SCREEN},       {"work_area_set", APP_WORK_AREA_SET},
+        {"work_area_maximized", APP_WORK_AREA_MAXIMIZED}, {"work_area_cut", APP_WORK_AREA_CUT},
+        {"work_area_whole", APP_WORK_AREA_WHOLE},
+    };
+
+    run_self_checking_application(context, work_area_checks,
+                                  sizeof(work_area_checks) / sizeof(work_area_checks[0]));
 }
 
 /* A console program shown with CONSOLE.EXE in the boot: its console's window. */
@@ -9060,6 +9074,8 @@ void suites_run(const char *name, const SuiteContext *context)
 #ifdef CONFIG_GUI
     else if (strcmp(name, GUI_KEYBD_WAKE_SUITE) == 0) {
         run_gui_keybd_wake_checks(context);
+    } else if (strcmp(name, GUI_WORK_AREA_SUITE) == 0) {
+        run_gui_work_area_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
         run_console_view_checks(context);
     } else if (strcmp(name, CONSOLE_WINDOW_SUITE) == 0) {
