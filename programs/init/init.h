@@ -98,6 +98,19 @@ void unmount_drives(void);
  */
 void log_view_start(void);
 
+/**
+ * @brief The console's window once it is shown, or 0 when there is none
+ */
+HWND log_view_window(void);
+
+/**
+ * @brief Ask, in a dialog box over the console's window, about a drive init could not mount
+ *
+ * @return 'R' to try it again, 'C' to go on without it, 'S' to shut down, or 0
+ * where no dialog can be shown, as without a window system
+ */
+char dialog_ask_mount(char letter, DWORD error);
+
 /* Text without a C runtime. */
 DWORD text_append(char *line, DWORD length, const char *text);
 DWORD text_append_decimal(char *line, DWORD length, DWORD value);

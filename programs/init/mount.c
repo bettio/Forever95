@@ -11,9 +11,9 @@
 /*
  * The drives the boot's servers offer, mounted by init before the shell
  * starts (ADR-183): each letter in turn, and a drive that cannot be mounted
- * asked about, to try again, to go on without it, or to shut down. Whatever
- * was mounted is unmounted again at shut down, so nothing a server holds is
- * lost with the machine.
+ * asked about, in a dialog box or in the console, to try again, to go on
+ * without it, or to shut down. Whatever was mounted is unmounted again at
+ * shut down, so nothing a server holds is lost with the machine.
  */
 
 #include "init.h"
@@ -61,15 +61,20 @@ static void say_drive_error(char letter, const char *after, DWORD error)
 }
 
 /*
- * One key: R, C or S, any other not an answer. With nothing more to read
- * there is nobody to ask, and the boot goes on without the drive.
+ * In a dialog box where there is a window system; otherwise one key, R, C or
+ * S, any other not an answer. With nothing more to read there is nobody to
+ * ask, and the boot goes on without the drive.
  */
-static char ask(HANDLE input, char letter)
+static char ask(HANDLE input, char letter, DWORD error)
 {
     InitKeys keys;
     char key;
-    char answer = ANSWER_CONTINUE;
+    char answer = dialog_ask_mount(letter, error);
 
+    if (answer != 0) {
+        return answer;
+    }
+    answer = ANSWER_CONTINUE;
     say_drive(letter, "press R to try ", " again, C to go on without it, S to shut down");
     keys_begin(input, &keys);
     while (keys_next(input, &key)) {
@@ -99,7 +104,7 @@ BOOL mount_drives(HANDLE input)
             }
             say_drive_error(letter, " could not be mounted, error ", error);
 
-            char answer = ask(input, letter);
+            char answer = ask(input, letter, error);
 
             if (answer == ANSWER_SHUT_DOWN) {
                 return FALSE;

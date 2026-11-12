@@ -18,3 +18,4 @@ ExitProcess@4
 LoadLibraryA@4
 GetProcAddress@8
 Sleep@4
+GetModuleHandleA@4

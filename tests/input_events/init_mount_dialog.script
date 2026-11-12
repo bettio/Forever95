@@ -1,0 +1,13 @@
+# Init could not mount C: and asks in a dialog over its console window, which
+# comes up after the line the input waits for, so each key waits for its
+# dialog. R tries C: again, which fails again and asks again; C goes on
+# without it. The shell then runs and ends, and S, typed into init's console
+# window once the dialogs are gone, shuts down on its press, QEMU with it.
+wait 3000
+down r
+up r
+wait 3000
+down c
+up c
+wait 3000
+down s

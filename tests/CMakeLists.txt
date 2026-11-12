@@ -10202,6 +10202,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # T8b (ADR-183): with a window system, init asks about a drive it could
+    # not mount in a dialog box over its console window, Retry, Continue or
+    # Shut down, here answered by their keys: R fails again, C goes on, and
+    # the shell finds C: not ready. The console's question never comes.
+    forever95_add_runtime_test(
+        NAME runtime.init_mount_dialog
+        INIT
+        SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+        SYSTEM c_drive
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/init_mount_dialog.script"
+        INPUT_READY "INIT: C: could not be mounted, error 21"
+        LABELS "runtime;gui;input;component"
+        TIMEOUT 40
+        EXPECT
+            "INIT: C: could not be mounted, error 21"
+            "INIT: trying C: again"
+            "INIT: going on without C:"
+            "INIT: app_init_drive.exe ended, exit code 21"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: press R to try"
+            "INIT: C: mounted"
+            "APP: fault"
+            "PANIC:")
+
     # A windowed shell that ends by itself, and the answer typed into init's
     # console window.
     forever95_add_runtime_test(

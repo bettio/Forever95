@@ -45,6 +45,8 @@ static DWORD WINAPI show_log(void *output)
  * keyboard to it, so init waits until it is. USER32 is loaded only here: a
  * kernel without a window system has none, and no window to wait for.
  */
+static HWND console_window;
+
 static void wait_for_window(void)
 {
     HINSTANCE user32 = LoadLibraryA("USER32.DLL");
@@ -64,10 +66,16 @@ static void wait_for_window(void)
         HWND window = find(CONSOLE_WINDOW_CLASS, 0);
 
         if (window != 0 && visible(window)) {
+            console_window = window;
             return;
         }
         Sleep(WINDOW_TRY_MS);
     }
+}
+
+HWND log_view_window(void)
+{
+    return console_window;
 }
 
 void log_view_start(void)
