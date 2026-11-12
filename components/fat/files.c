@@ -476,6 +476,28 @@ void files_open(FsSlot *slot, const char *path)
 }
 
 /*
+ * Every open given up and every file written and closed, for an unmount
+ * (ADR-183). A delete on close asked for is not done, and no access date is
+ * stamped: nobody closed the files (PROVISIONAL).
+ */
+void files_close_all(void)
+{
+    for (uint32_t i = 0; i < FILES_OPENS_MAX; i++) {
+        if (opens[i].in_use) {
+            unlock_all(&opens[i]);
+            opens[i].in_use = false;
+        }
+    }
+    for (uint32_t i = 0; i < FILES_MAX; i++) {
+        if (files[i].in_use) {
+            sync_kept(&files[i]);
+            f_close(&files[i].file);
+            files[i].in_use = false;
+        }
+    }
+}
+
+/*
  * Q70FIO: a delete on close asked by an open is lost when the open closes
  * while another is still open (PROVISIONAL past that case).
  */

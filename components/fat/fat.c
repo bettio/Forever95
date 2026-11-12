@@ -133,6 +133,19 @@ static void answer_mount(FsSlot *slot)
     say("C: mounted, ", volume.csize, " sectors a cluster\n");
 }
 
+/* Init's unmount at shut down: nothing FatFs holds is lost with the machine. */
+static void answer_unmount(void)
+{
+    if (!mounted) {
+        return;
+    }
+    search_close_all();
+    files_close_all();
+    f_mount(NULL, "", 0);
+    mounted = false;
+    microkit_dbg_puts("C: unmounted\n");
+}
+
 /* PROVISIONAL past 2 and 3. */
 uint32_t fat_name_error(FRESULT result)
 {
@@ -273,7 +286,7 @@ static void answer(FsSlot *slot)
         slot->data_length = 0;
     }
     /* A drive with nothing mounted is one with no medium in it (PROVISIONAL). */
-    if (!mounted && slot->op != FS_OP_MOUNT) {
+    if (!mounted && slot->op != FS_OP_MOUNT && slot->op != FS_OP_UNMOUNT) {
         slot->error = ERROR_NOT_READY;
         slot->state = FS_SLOT_ANSWERED;
         return;
@@ -282,6 +295,9 @@ static void answer(FsSlot *slot)
     switch (slot->op) {
     case FS_OP_MOUNT:
         answer_mount(slot);
+        break;
+    case FS_OP_UNMOUNT:
+        answer_unmount();
         break;
     case FS_OP_ATTRIBUTES:
         answer_attributes(slot);

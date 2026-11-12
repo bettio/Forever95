@@ -275,6 +275,20 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         init_services_end_others();
         return;
 
+    case SYSCALL_INIT_MOUNT:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = init_services_mount(frame->ecx);
+        return;
+
+    case SYSCALL_INIT_UNMOUNT:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = init_services_unmount(frame->ecx);
+        return;
+
 #ifdef CONFIG_GUI
     case SYSCALL_DISPATCH_TARGET:
         frame->eax = user32_dispatch_target(frame->ecx);

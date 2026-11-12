@@ -1278,6 +1278,13 @@
 #define APP_FS_UNMOUNTED_VOLUME 0x0004
 #define APP_FS_UNMOUNTED_STACK_BALANCE 0x0008
 
+/* fs.remount, one bit per check the remount program makes (ADR-183). */
+#define APP_FS_REMOUNT_BEFORE 0x0001
+#define APP_FS_REMOUNT_UNMOUNTED 0x0002
+#define APP_FS_REMOUNT_MOUNTED 0x0004
+#define APP_FS_REMOUNT_STALE 0x0008
+#define APP_FS_REMOUNT_STACK_BALANCE 0x0010
+
 /* fs.files, one bit per check the files program makes (ADR-179). */
 #define APP_FS_FILES_CREATE 0x0001
 #define APP_FS_FILES_READ 0x0002

@@ -28,6 +28,11 @@ void search_next(FsSlot *slot);
 void search_close(FsSlot *slot);
 
 /**
+ * @brief Close every search, for an unmount
+ */
+void search_close_all(void);
+
+/**
  * @brief A directory was removed: every search of it is over, whatever it had
  *        still to find (Q69NAME: "." found before RemoveDirectoryA, nothing after)
  *

@@ -11,7 +11,8 @@
 
 static FileObject file_objects[FILE_OBJECTS_MAX];
 
-FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, bool writable)
+FileObject *file_object_create(uint32_t drive, uint32_t open, uint32_t epoch, bool readable,
+                               bool writable)
 {
     for (uint32_t i = 0; i < FILE_OBJECTS_MAX; i++) {
         FileObject *file = &file_objects[i];
@@ -24,6 +25,7 @@ FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, boo
         file->references = 1;
         file->drive = drive;
         file->open = open;
+        file->epoch = epoch;
         file->readable = readable;
         file->writable = writable;
 
@@ -33,9 +35,9 @@ FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, boo
     return NULL;
 }
 
-FileObject *file_object_create_search(uint32_t drive, uint32_t search)
+FileObject *file_object_create_search(uint32_t drive, uint32_t search, uint32_t epoch)
 {
-    FileObject *file = file_object_create(drive, search, false, false);
+    FileObject *file = file_object_create(drive, search, epoch, false, false);
 
     if (file != NULL) {
         file->search = true;
@@ -46,13 +48,18 @@ FileObject *file_object_create_search(uint32_t drive, uint32_t search)
 
 FileObject *file_object_create_device(uint32_t device, bool readable, bool writable)
 {
-    FileObject *file = file_object_create(0, 0, readable, writable);
+    FileObject *file = file_object_create(0, 0, 0, readable, writable);
 
     if (file != NULL) {
         file->device = device;
     }
 
     return file;
+}
+
+bool file_object_current(const FileObject *file)
+{
+    return file->device != FILE_DEVICE_NONE || file->epoch == volume_epoch(file->drive);
 }
 
 void file_object_hold(FileObject *file)
@@ -63,14 +70,16 @@ void file_object_hold(FileObject *file)
 /*
  * A server that has ended has nothing open to close, and a told request
  * that finds no room is lost with it (PROVISIONAL: the queue holds one for
- * every file object, so only a server that has ended refuses one).
+ * every file object, so only a server that has ended refuses one). An open
+ * an unmount closed, or a server that has ended since, is not told at all:
+ * its name may be another open's now (ADR-183).
  */
 void file_object_release(FileObject *file)
 {
     if (--file->references != 0) {
         return;
     }
-    if (file->device == FILE_DEVICE_NONE) {
+    if (file->device == FILE_DEVICE_NONE && file_object_current(file)) {
         volume_tell(file->drive, file->search ? FS_OP_FIND_CLOSE : FS_OP_CLOSE, file->open);
     }
     file->in_use = false;

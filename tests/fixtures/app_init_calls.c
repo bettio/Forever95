@@ -11,12 +11,13 @@
  * as INIT.EXE. It logs more lines than the boot's early ring holds, and still
  * reads the kernel log from the boot's first line; it adds a line of its own,
  * and has a second thread wait in a read until a line comes. It starts itself
- * again three times, as a child that makes one of the three calls and is to be
- * refused for it, since only init may make them; once as a child that prints a
- * line, which is the program's output and not the kernel's, so never in the
- * log; and once as a child that waits for good, which ending every other
- * process ends. It reports what it found in its exit status (ADR-029): 0 when
- * all held.
+ * again five times, as a child that makes one of the five calls (the log's
+ * read and write, ending the others, a mount and an unmount, ADR-183) and is
+ * to be refused for it, since only init may make them; once as a child that
+ * prints a line, which is the program's output and not the kernel's, so never
+ * in the log; and once as a child that waits for good, which ending every
+ * other process ends. It reports what it found in its exit status (ADR-029):
+ * 0 when all held.
  */
 
 #include "app_support.h"
@@ -24,6 +25,8 @@
 #define SYSCALL_INIT_LOG_READ 0xF00FUL
 #define SYSCALL_INIT_LOG_WRITE 0xF010UL
 #define SYSCALL_INIT_END_OTHERS 0xF011UL
+#define SYSCALL_INIT_MOUNT 0xF012UL
+#define SYSCALL_INIT_UNMOUNT 0xF013UL
 
 #define INFINITE 0xFFFFFFFFUL
 #define WAIT_OBJECT_0 0UL
@@ -40,6 +43,8 @@
 #define FAIL_ENDED 0x40UL
 #define FAIL_SHORT_READ 0x80UL
 #define FAIL_OUTPUT_LOGGED 0x100UL
+#define FAIL_REFUSED_MOUNT 0x200UL
+#define FAIL_REFUSED_UNMOUNT 0x400UL
 
 /* Lines enough to fill the 1 KiB ring a boot starts with, several times over. */
 #define FILLER_LINES 48
@@ -269,6 +274,12 @@ static unsigned long check_init(void)
     if (!refused("INIT.EXE /e")) {
         failures |= FAIL_REFUSED_END;
     }
+    if (!refused("INIT.EXE /m")) {
+        failures |= FAIL_REFUSED_MOUNT;
+    }
+    if (!refused("INIT.EXE /u")) {
+        failures |= FAIL_REFUSED_UNMOUNT;
+    }
     if (!output_kept_out()) {
         failures |= FAIL_OUTPUT_LOGGED;
     }
@@ -300,6 +311,12 @@ void mainCRTStartup(void)
         ExitProcess(REFUSED_CHILD_EXIT);
     case 'e':
         call(SYSCALL_INIT_END_OTHERS, 0, 0);
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'm':
+        call(SYSCALL_INIT_MOUNT, 'C', 0);
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'u':
+        call(SYSCALL_INIT_UNMOUNT, 'C', 0);
         ExitProcess(REFUSED_CHILD_EXIT);
     case 's':
         Sleep(INFINITE);

@@ -31,6 +31,8 @@ typedef struct
     /* The drive's letter, and the server's name for this open. */
     uint32_t drive;
     uint32_t open;
+    /* The drive's epoch when the open was asked for: a later one closed it (ADR-183). */
+    uint32_t epoch;
     /* Where the next read or write starts. */
     uint32_t position;
     bool readable;
@@ -51,16 +53,19 @@ typedef struct
 /**
  * @brief An open the server granted, with one reference: its first handle's
  *
+ * @param epoch The drive's epoch read before the open was asked for
  * @return NULL when FILE_OBJECTS_MAX are open
  */
-FileObject *file_object_create(uint32_t drive, uint32_t open, bool readable, bool writable);
+FileObject *file_object_create(uint32_t drive, uint32_t open, uint32_t epoch, bool readable,
+                               bool writable);
 
 /**
  * @brief A search the server started, with one reference: its handle's
  *
+ * @param epoch The drive's epoch read before the search was asked for
  * @return NULL when FILE_OBJECTS_MAX are open
  */
-FileObject *file_object_create_search(uint32_t drive, uint32_t search);
+FileObject *file_object_create_search(uint32_t drive, uint32_t search, uint32_t epoch);
 
 /**
  * @brief A device opened, with one reference: its first handle's
@@ -68,6 +73,11 @@ FileObject *file_object_create_search(uint32_t drive, uint32_t search);
  * @return NULL when FILE_OBJECTS_MAX are open
  */
 FileObject *file_object_create_device(uint32_t device, bool readable, bool writable);
+
+/**
+ * @brief Whether the server still has the open: a device, or one from the drive's epoch
+ */
+bool file_object_current(const FileObject *file);
 
 /**
  * @brief One more handle names the file

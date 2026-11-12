@@ -25,6 +25,7 @@
 #include "frames.h"
 #include "gdt.h"
 #include "idt.h"
+#include "init_services.h"
 #include "ioport.h"
 #include "irq.h"
 #include "k32_image.h"
@@ -186,6 +187,7 @@
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
+#define FS_REMOUNT_SUITE "fs.remount"
 #define FS_FILES_SUITE "fs.files"
 #define FS_DIRS_SUITE "fs.dirs"
 #define FS_FIND_SUITE "fs.find"
@@ -2664,6 +2666,24 @@ static void run_self_checking_application(const SuiteContext *context, const App
     run_loaded_application(stack, checks, checks_len);
 }
 
+/*
+ * The same, with the program named init, as the runtime kernel names the
+ * one it boots (ADR-174), so that it may make init's calls.
+ */
+static void run_init_checking_application(const SuiteContext *context, const AppCheck *checks,
+                                          size_t checks_len)
+{
+    PhysRange stack;
+
+    if (!start_program(context, &stack)) {
+        report_app_checks(checks, checks_len, 0);
+        return;
+    }
+
+    init_services_set(process_id(process_current()));
+    run_loaded_application(stack, checks, checks_len);
+}
+
 static void run_modules_checks(const SuiteContext *context)
 {
     static const AppCheck modules_checks[] = {
@@ -3556,8 +3576,9 @@ static void run_files_checks(const SuiteContext *context)
  * program, so space_destroyed holds the run to the memory there was before
  * either.
  */
-static void run_volume_checks(const SuiteContext *context, const AppCheck *checks,
-                              size_t checks_len, uint32_t components, bool server_ends)
+static void run_volume_checks_as(const SuiteContext *context, const AppCheck *checks,
+                                 size_t checks_len, uint32_t components, bool server_ends,
+                                 bool program_is_init)
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
@@ -3568,7 +3589,11 @@ static void run_volume_checks(const SuiteContext *context, const AppCheck *check
                                           report.ready_len == components && volume_ready('C') &&
                                           !volume_ready('D') && volumes_live() == 1);
 
-    run_self_checking_application(context, checks, checks_len);
+    if (program_is_init) {
+        run_init_checking_application(context, checks, checks_len);
+    } else {
+        run_self_checking_application(context, checks, checks_len);
+    }
 
     qemu_test_check("volume_after_run",
                     server_ends ? volumes_live() == 0 : volumes_live() == 1 && volume_ready('c'));
@@ -3579,6 +3604,12 @@ static void run_volume_checks(const SuiteContext *context, const AppCheck *check
 
     qemu_test_check("volumes_released",
                     volumes_live() == 0 && components_live() == 0 && component_regions_live() == 0);
+}
+
+static void run_volume_checks(const SuiteContext *context, const AppCheck *checks,
+                              size_t checks_len, uint32_t components, bool server_ends)
+{
+    run_volume_checks_as(context, checks, checks_len, components, server_ends, false);
 }
 
 /*
@@ -3656,6 +3687,24 @@ static void run_fs_unmounted_suite(const SuiteContext *context)
     volume_set_automount(false);
     run_volume_checks(context, unmounted_checks,
                       sizeof(unmounted_checks) / sizeof(unmounted_checks[0]), 2, false);
+}
+
+/*
+ * C: unmounted and mounted again by the program, named init to be let
+ * (ADR-183), over the same list and disk as fs.mount.
+ */
+static void run_fs_remount_suite(const SuiteContext *context)
+{
+    static const AppCheck remount_checks[] = {
+        {"fs_remount_before", APP_FS_REMOUNT_BEFORE},
+        {"fs_remount_unmounted", APP_FS_REMOUNT_UNMOUNTED},
+        {"fs_remount_mounted", APP_FS_REMOUNT_MOUNTED},
+        {"fs_remount_stale", APP_FS_REMOUNT_STALE},
+        {"fs_remount_stack_balance", APP_FS_REMOUNT_STACK_BALANCE},
+    };
+
+    run_volume_checks_as(context, remount_checks,
+                         sizeof(remount_checks) / sizeof(remount_checks[0]), 2, false, true);
 }
 
 /* Files on C: (ADR-179), over the same list and disk as fs.mount. */
@@ -8941,6 +8990,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_mount_suite(context);
     } else if (strcmp(name, FS_UNMOUNTED_SUITE) == 0) {
         run_fs_unmounted_suite(context);
+    } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
+        run_fs_remount_suite(context);
     } else if (strcmp(name, FS_FILES_SUITE) == 0) {
         run_fs_files_suite(context);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {

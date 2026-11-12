@@ -60,6 +60,32 @@ static FsSlot *begin(uint32_t letter, uint32_t op)
     return slot;
 }
 
+/*
+ * A slot for a request on an open file, the server's name for the open in
+ * it; NULL when the server has ended, or when an unmount, or a server that
+ * ended since, closed the open, whose name may be another's now (ADR-183).
+ */
+static FsSlot *begin_file(const FileObject *file, uint32_t op)
+{
+    if (!file_object_current(file)) {
+        return NULL;
+    }
+
+    FsSlot *slot = begin(file->drive, op);
+
+    if (slot == NULL) {
+        return NULL;
+    }
+    /* An unmount may have come while the slot was waited for. */
+    if (!file_object_current(file)) {
+        volume_end(slot);
+        return NULL;
+    }
+    slot->arguments[0] = file->open;
+
+    return slot;
+}
+
 /* The server's error for a request asked, or ERROR_NOT_READY when it ended first. */
 static DWORD ask(FsSlot *slot)
 {
@@ -242,6 +268,7 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
         return refused(error, handle_out);
     }
 
+    uint32_t epoch = volume_epoch(letter);
     FsSlot *slot = begin(letter, FS_OP_OPEN);
 
     if (slot == NULL) {
@@ -268,7 +295,7 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
         return refused(error, handle_out);
     }
 
-    FileObject *file = file_object_create(letter, open, (access & FS_ACCESS_READ) != 0,
+    FileObject *file = file_object_create(letter, open, epoch, (access & FS_ACCESS_READ) != 0,
                                           (access & FS_ACCESS_WRITE) != 0);
 
     if (file == NULL) {
@@ -306,13 +333,12 @@ bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read
     }
     while (done < count) {
         uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
-        FsSlot *slot = begin(file->drive, FS_OP_READ);
+        FsSlot *slot = begin_file(file, FS_OP_READ);
 
         if (slot == NULL) {
             thread_set_last_error(ERROR_NOT_READY);
             return false;
         }
-        slot->arguments[0] = file->open;
         slot->arguments[1] = file->position;
         slot->arguments[2] = asked;
 
@@ -358,7 +384,7 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
     }
     while (done < count) {
         uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
-        FsSlot *slot = begin(file->drive, FS_OP_WRITE);
+        FsSlot *slot = begin_file(file, FS_OP_WRITE);
 
         if (slot == NULL) {
             thread_set_last_error(ERROR_NOT_READY);
@@ -369,7 +395,6 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
             thread_set_last_error(ERROR_NOACCESS);
             return false;
         }
-        slot->arguments[0] = file->open;
         slot->arguments[1] = file->position;
         slot->data_length = asked;
 
@@ -405,13 +430,12 @@ static bool size_of(FileObject *file, uint32_t *size_out)
         return true;
     }
 
-    FsSlot *slot = begin(file->drive, FS_OP_SIZE);
+    FsSlot *slot = begin_file(file, FS_OP_SIZE);
 
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return false;
     }
-    slot->arguments[0] = file->open;
 
     DWORD error = ask(slot);
 
@@ -542,13 +566,12 @@ BOOL kernel32_file_set_end(FileObject *file)
         return FALSE;
     }
 
-    FsSlot *slot = begin(file->drive, FS_OP_SET_END);
+    FsSlot *slot = begin_file(file, FS_OP_SET_END);
 
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return FALSE;
     }
-    slot->arguments[0] = file->open;
     slot->arguments[1] = file->position;
 
     DWORD error = ask(slot);
@@ -573,13 +596,12 @@ BOOL kernel32_file_flush(FileObject *file)
         return FALSE;
     }
 
-    FsSlot *slot = begin(file->drive, FS_OP_FLUSH);
+    FsSlot *slot = begin_file(file, FS_OP_FLUSH);
 
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return FALSE;
     }
-    slot->arguments[0] = file->open;
 
     DWORD error = ask(slot);
 
@@ -611,13 +633,12 @@ FILETIME kernel32_filetime_of(uint16_t date, uint16_t time, uint32_t hundredths)
 /* The server's FS_OP_INFORMATION results for a file, false with the last error set. */
 static bool information_of(FileObject *file, uint32_t results_out[FS_ARGUMENTS])
 {
-    FsSlot *slot = begin(file->drive, FS_OP_INFORMATION);
+    FsSlot *slot = begin_file(file, FS_OP_INFORMATION);
 
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return false;
     }
-    slot->arguments[0] = file->open;
 
     DWORD error = ask(slot);
 
@@ -728,13 +749,12 @@ BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
         return TRUE;
     }
 
-    FsSlot *slot = begin(file->drive, FS_OP_SET_TIMES);
+    FsSlot *slot = begin_file(file, FS_OP_SET_TIMES);
 
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return FALSE;
     }
-    slot->arguments[0] = file->open;
     slot->arguments[1] = which;
     slot->arguments[2] = ((uint32_t) created.date << 16) | created.time;
     slot->arguments[3] = created.hundredths;
@@ -802,13 +822,12 @@ BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, D
         return FALSE;
     }
 
-    FsSlot *slot = begin(file->drive, lock ? FS_OP_LOCK : FS_OP_UNLOCK);
+    FsSlot *slot = begin_file(file, lock ? FS_OP_LOCK : FS_OP_UNLOCK);
 
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return FALSE;
     }
-    slot->arguments[0] = file->open;
     slot->arguments[1] = offset_low;
     slot->arguments[2] = length_low;
 

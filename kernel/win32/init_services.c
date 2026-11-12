@@ -11,6 +11,7 @@
 #include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
+#include "volume.h"
 #include "wait_queue.h"
 
 /*
@@ -91,6 +92,16 @@ bool init_services_write_log(uint32_t text, uint32_t length)
 void init_services_end_others(void)
 {
     process_terminate_others(process_current());
+}
+
+uint32_t init_services_mount(uint32_t letter)
+{
+    return volume_mount(letter);
+}
+
+uint32_t init_services_unmount(uint32_t letter)
+{
+    return volume_unmount(letter);
 }
 
 static bool wake_due(void)

@@ -90,6 +90,11 @@
  *   says why: ERROR_NOT_READY for a disk with no medium, ERROR_NOT_DOS_DISK
  *   for one with no FAT on it, ERROR_GEN_FAILURE for anything else
  *   (ADR-183).
+ * FS_OP_UNMOUNT: nothing. Every open and every search is closed, what FatFs
+ *   held of a file written to the disk first, and the volume unmounted, or
+ *   it was already: until the next mount, every request but a mount answers
+ *   ERROR_NOT_READY. The kernel's names for those opens and searches name
+ *   nothing from then on (ADR-183).
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -115,6 +120,7 @@
 #define FS_OP_UNLOCK 22U
 #define FS_OP_COPY 23U
 #define FS_OP_MOUNT 24U
+#define FS_OP_UNMOUNT 25U
 
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U

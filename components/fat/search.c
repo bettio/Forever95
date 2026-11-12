@@ -214,6 +214,16 @@ void search_close(FsSlot *slot)
     }
 }
 
+void search_close_all(void)
+{
+    for (uint32_t i = 0; i < SEARCHES_MAX; i++) {
+        if (searches[i].in_use) {
+            f_closedir(&searches[i].directory);
+            searches[i].in_use = false;
+        }
+    }
+}
+
 void search_directory_gone(DWORD cluster)
 {
     for (uint32_t i = 0; i < SEARCHES_MAX; i++) {

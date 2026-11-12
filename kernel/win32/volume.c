@@ -13,6 +13,7 @@
 
 #include "volume.h"
 
+#include "abi.h"
 #include "calendar.h"
 #include "libk.h"
 #include "physmap.h"
@@ -56,6 +57,12 @@ typedef struct
 static Volume volumes[VOLUME_DRIVES];
 /* Whether a drive is mounted as its server offers it: in every boot but one with init (ADR-183). */
 static bool automount = true;
+/*
+ * Each drive's offers and unmounts, counted for good: an open made before the
+ * last of them was closed by it, and the server's name for it may name
+ * another open since (ADR-183).
+ */
+static uint32_t epochs[VOLUME_DRIVES];
 /* Every volume's told requests, in the order they were told. */
 static VolumeTold told[VOLUME_TOLD_MAX];
 static uint32_t told_count;
@@ -225,6 +232,7 @@ bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, u
 
     uint32_t generation = volume->generation + 1;
 
+    epochs[volume - volumes]++;
     memset(volume, 0, sizeof(*volume));
     for (uint32_t i = 0; i < FS_SLOTS; i++) {
         wait_queue_init(&volume->answered[i]);
@@ -402,6 +410,52 @@ void volume_slot_abandon(FsSlot *slot)
         return;
     }
     release_slot(volume, index);
+}
+
+uint32_t volume_epoch(uint32_t letter)
+{
+    const Volume *volume = volume_of_letter(letter);
+
+    return volume != NULL ? epochs[volume - volumes] : 0;
+}
+
+/* One request with nothing in it but its op, asked on the current thread. */
+static uint32_t ask_drive(uint32_t letter, uint32_t op)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin(letter, &result);
+
+    if (slot == NULL) {
+        return result == VolumeNone ? ERROR_INVALID_DRIVE : ERROR_NOT_READY;
+    }
+    slot->op = op;
+
+    uint32_t error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    volume_end(slot);
+
+    return error;
+}
+
+uint32_t volume_mount(uint32_t letter)
+{
+    return ask_drive(letter, FS_OP_MOUNT);
+}
+
+/*
+ * The epoch moves once the answer is in, whatever it was: every open made
+ * before, asked before the unmount or answered before it, is closed now.
+ */
+uint32_t volume_unmount(uint32_t letter)
+{
+    uint32_t error = ask_drive(letter, FS_OP_UNMOUNT);
+    const Volume *volume = volume_of_letter(letter);
+
+    if (volume != NULL) {
+        epochs[volume - volumes]++;
+    }
+
+    return error;
 }
 
 bool volume_ready(uint32_t letter)

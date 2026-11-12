@@ -36,6 +36,11 @@ void files_open(FsSlot *slot, const char *path);
 bool files_is_open(const char *path);
 
 void files_close(FsSlot *slot);
+
+/**
+ * @brief Close every open and every file, writing what FatFs holds of each, for an unmount
+ */
+void files_close_all(void);
 void files_read(FsSlot *slot);
 void files_write(FsSlot *slot);
 void files_size(FsSlot *slot);

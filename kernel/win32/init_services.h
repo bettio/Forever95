@@ -63,6 +63,20 @@ bool init_services_write_log(uint32_t text, uint32_t length);
 void init_services_end_others(void);
 
 /**
+ * @brief 0xF012: mount a drive a server offers, waiting for its answer (ADR-183)
+ *
+ * @return As volume_mount's
+ */
+uint32_t init_services_mount(uint32_t letter);
+
+/**
+ * @brief 0xF013: unmount a drive, waiting for its answer (ADR-183)
+ *
+ * @return As volume_unmount's
+ */
+uint32_t init_services_unmount(uint32_t letter);
+
+/**
  * @brief Let any reader of the log run again once there is more to read
  *
  * The scheduler calls it before it picks a thread, rather than the serial

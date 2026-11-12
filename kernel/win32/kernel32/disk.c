@@ -1090,6 +1090,7 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
         return INVALID_HANDLE_VALUE;
     }
 
+    uint32_t epoch = volume_epoch((uint8_t) full[0]);
     FsSlot *slot = volume_begin((uint8_t) full[0], &result);
 
     if (slot == NULL) {
@@ -1104,7 +1105,8 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
     }
 
     uint32_t search = slot->results[0];
-    FileObject *find = error == ERROR_SUCCESS ? file_object_create_search(full[0], search) : NULL;
+    FileObject *find =
+        error == ERROR_SUCCESS ? file_object_create_search(full[0], search, epoch) : NULL;
     uint32_t handle = WIN32_HANDLE_NONE;
 
     if (error == ERROR_SUCCESS && find == NULL) {
@@ -1356,8 +1358,13 @@ BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
         return FALSE;
     }
 
-    FsSlot *slot = volume_begin(find->drive, &result);
+    /* A search an unmount closed, or a server that ended since, finds nothing more (ADR-183). */
+    FsSlot *slot = file_object_current(find) ? volume_begin(find->drive, &result) : NULL;
 
+    if (slot != NULL && !file_object_current(find)) {
+        volume_end(slot);
+        slot = NULL;
+    }
     if (slot == NULL) {
         thread_set_last_error(ERROR_NOT_READY);
         return FALSE;

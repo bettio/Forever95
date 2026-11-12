@@ -184,6 +184,20 @@ extern "C" {
  */
 #define SYSCALL_INIT_END_OTHERS 0xF011
 
+/*
+ * INIT.EXE mounts a drive a server offers (ADR-183): ECX is the letter, and
+ * EAX comes back 0 once it is mounted, ERROR_INVALID_DRIVE when no server
+ * offers it, or the error the mount met. It waits for the server's answer.
+ * Only init may make it.
+ */
+#define SYSCALL_INIT_MOUNT 0xF012
+
+/*
+ * INIT.EXE unmounts a drive, everything open on it closed and written first
+ * (ADR-183): ECX is the letter, EAX as for a mount. Only init may make it.
+ */
+#define SYSCALL_INIT_UNMOUNT 0xF013
+
 #ifdef __cplusplus
 }
 #endif

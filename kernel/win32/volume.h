@@ -118,6 +118,31 @@ void volume_slot_abandon(FsSlot *slot);
 bool volume_ready(uint32_t letter);
 
 /**
+ * @brief The drive's epoch, which every offer and every unmount moves (ADR-183)
+ *
+ * An open or a search made under one epoch is closed under the next, and the
+ * server's name for it may name another one since; so nothing more is asked
+ * of it, and its close tells the server nothing.
+ */
+uint32_t volume_epoch(uint32_t letter);
+
+/**
+ * @brief Ask the drive's server to mount its volume, and wait for the answer
+ *
+ * @return 0 when it is mounted, ERROR_INVALID_DRIVE when no server offers the
+ * drive, ERROR_NOT_READY when its server has ended, or the server's own
+ * error for a mount that failed
+ */
+uint32_t volume_mount(uint32_t letter);
+
+/**
+ * @brief Ask the drive's server to close everything and unmount, and wait for the answer
+ *
+ * @return As volume_mount's
+ */
+uint32_t volume_unmount(uint32_t letter);
+
+/**
  * @brief Whether a drive has a volume, its server living or not
  */
 bool volume_exists(uint32_t letter);

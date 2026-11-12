@@ -3064,6 +3064,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault syscall 0000F00F"
             "APP: fault syscall 0000F010"
             "APP: fault syscall 0000F011"
+            "APP: fault syscall 0000F012"
+            "APP: fault syscall 0000F013"
             "APP_STDOUT: calls: a child's output"
             "INIT: calls: after the child"
             "RUN: exited"
@@ -10850,6 +10852,43 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "C: mounted"
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # C: unmounted and mounted again by init's calls (ADR-183), the program
+    # named init by its suite: what it wrote before is on the disk after, and
+    # the handle and search it kept across the unmount answer not ready
+    # without asking the server, which would not know them, and still close.
+    forever95_build_pe_fixture(
+        NAME app_fs_remount
+        SOURCE app_fs_remount.c
+        DEF kernel32_fs_remount.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_REMOUNT_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.remount
+        APP "${FOREVER95_APP_FS_REMOUNT_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
+            "COMPONENT_OUT: fat: C: unmounted"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_remount_before PASS"
+            "CHECK: fs_remount_unmounted PASS"
+            "CHECK: fs_remount_mounted PASS"
+            "CHECK: fs_remount_stale PASS"
+            "CHECK: fs_remount_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "cannot be mounted"
             "refused"
             "APP: fault"
