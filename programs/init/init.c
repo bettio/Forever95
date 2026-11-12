@@ -10,9 +10,10 @@
 
 /*
  * INIT.EXE, the first program the runtime kernel starts when the boot holds
- * it (ADR-174). It starts the shell SYSTEM.INI names, as Windows 95 started
- * the one in its [boot] section, says when the shell ends and how, and asks
- * whether to start it again or shut down.
+ * it (ADR-174). It mounts the drives the boot's servers offer (ADR-183),
+ * starts the shell SYSTEM.INI names, as Windows 95 started the one in its
+ * [boot] section, says when the shell ends and how, and asks whether to start
+ * it again or shut down.
  *
  * Everything it says goes into the kernel log, which is also what its console
  * shows: one record, in one order, on the screen and on the serial line.
@@ -95,23 +96,12 @@ static void run_shell(char *command_line)
  */
 static char ask(HANDLE input, BOOL restart)
 {
-    DWORD mode = 0;
-    BOOL console = GetConsoleMode(input, &mode);
+    InitKeys keys;
+    char key;
     char answer = ANSWER_SHUT_DOWN;
 
-    if (console) {
-        SetConsoleMode(input, 0);
-    }
-    for (;;) {
-        char key;
-        DWORD got = 0;
-
-        if (!ReadFile(input, &key, 1, &got, 0) || got == 0) {
-            break;
-        }
-        if (key >= 'a' && key <= 'z') {
-            key = (char) (key - 'a' + 'A');
-        }
+    keys_begin(input, &keys);
+    while (keys_next(input, &key)) {
         if (key == ANSWER_RESTART && !restart) {
             init_log_write_text("there is no shell to start again");
             continue;
@@ -121,11 +111,18 @@ static char ask(HANDLE input, BOOL restart)
             break;
         }
     }
-    if (console) {
-        SetConsoleMode(input, mode);
-    }
+    keys_end(input, &keys);
 
     return answer;
+}
+
+/* Whatever is mounted is unmounted, every other process ended, and init ends. */
+static void shut_down(void)
+{
+    init_log_write_text("shutting down");
+    unmount_drives();
+    init_end_others();
+    ExitProcess(0);
 }
 
 void mainCRTStartup(void)
@@ -138,6 +135,9 @@ void mainCRTStartup(void)
     /* Init is not to be ended from its own console. */
     SetConsoleCtrlHandler(0, TRUE);
     log_view_start();
+    if (!mount_drives(input)) {
+        shut_down();
+    }
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
     program_name(shell, name, sizeof(name));
@@ -157,7 +157,5 @@ void mainCRTStartup(void)
         }
     }
 
-    init_log_write_text("shutting down");
-    init_end_others();
-    ExitProcess(0);
+    shut_down();
 }

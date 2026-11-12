@@ -3158,6 +3158,91 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # T8b (ADR-183): init mounts the drive the boot's FAT server offers before
+    # it starts the shell, which reads a file from it, and unmounts it as it
+    # shuts down; nothing tells the server to mount but init.
+    forever95_build_pe_fixture(
+        NAME app_init_drive
+        SOURCE app_init_drive.c
+        DEF kernel32_init_drive.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_INIT_DRIVE_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME runtime.init_mount
+        INIT
+        SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_HAND}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        EXPECT
+            "COMPONENT: fat ready"
+            "COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
+            "INIT: C: mounted"
+            "ended, exit code 0"
+            "INIT: shutting down"
+            "COMPONENT_OUT: fat: C: unmounted"
+            "INIT: C: unmounted"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "could not be mounted"
+            "cannot be mounted"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A boot whose list serves C: from no disk: the mount fails, not ready,
+    # and init asks, in its console where there is no window system to show
+    # a dialog. R tries again, C goes on without it, and the shell finds C:
+    # not ready; then S at the shell's question. S at the first question shuts
+    # down before any shell starts.
+    if(NOT FOREVER95_GUI)
+        forever95_add_runtime_test(
+            NAME runtime.init_mount_fail
+            INIT
+            SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+            SYSTEM c_drive
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/retry_go_on.txt"
+            LABELS "runtime;process;component"
+            EXPECT
+                "COMPONENT_OUT: fat: C: cannot be mounted: FatFs says 3"
+                "INIT: C: could not be mounted, error 21"
+                "INIT: press R to try C: again, C to go on without it, S to shut down"
+                "INIT: trying C: again"
+                "INIT: going on without C:"
+                "ended, exit code 21"
+                "INIT: shutting down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "INIT: C: mounted"
+                "INIT: C: unmounted"
+                "APP: fault"
+                "PANIC:")
+
+        forever95_add_runtime_test(
+            NAME runtime.init_mount_stop
+            INIT
+            SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+            SYSTEM c_drive
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;process;component"
+            EXPECT
+                "INIT: C: could not be mounted, error 21"
+                "INIT: shutting down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "INIT: starting"
+                "INIT: going on without"
+                "INIT: C: mounted"
+                "APP: fault"
+                "PANIC:")
+    endif()
+
     forever95_add_qemu_test(
         NAME k32.procsetup
         ALSO_CPU 486

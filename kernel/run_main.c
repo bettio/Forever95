@@ -17,6 +17,7 @@
 #include "process_spawn.h"
 #include "serial.h"
 #include "shutdown.h"
+#include "volume.h"
 
 #ifdef CONFIG_GUI
 #include "scheduler.h"
@@ -168,7 +169,12 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     user32_set_caret_blink(true);
 #endif
 
-    /* The components first, each ready before the next, then the program (ADR-177). */
+    /*
+     * The components first, each ready before the next, then the program
+     * (ADR-177). Init mounts the drives they offer; without init, the kernel
+     * has each mounted as it is offered (ADR-183).
+     */
+    volume_set_automount(boot_objects_find(&boot.catalog, INIT_PROGRAM_NAME) == NULL);
     component_boot_start(&boot.catalog, &boot.allocator, NULL);
     run_application();
 

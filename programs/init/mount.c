@@ -1,0 +1,134 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * The drives the boot's servers offer, mounted by init before the shell
+ * starts (ADR-183): each letter in turn, and a drive that cannot be mounted
+ * asked about, to try again, to go on without it, or to shut down. Whatever
+ * was mounted is unmounted again at shut down, so nothing a server holds is
+ * lost with the machine.
+ */
+
+#include "init.h"
+
+#define ANSWER_RETRY 'R'
+#define ANSWER_CONTINUE 'C'
+#define ANSWER_SHUT_DOWN 'S'
+
+/* A letter no server offers. */
+#define ERROR_INVALID_DRIVE 15UL
+
+#define DRIVE_LETTERS 26
+
+static BOOL mounted[DRIVE_LETTERS];
+
+/* "C:" and the text after it. */
+static void say_drive(char letter, const char *before, const char *after)
+{
+    char line[INIT_LINE_SIZE];
+    char drive[3];
+    DWORD length = 0;
+
+    drive[0] = letter;
+    drive[1] = ':';
+    drive[2] = '\0';
+    length = text_append(line, length, before);
+    length = text_append(line, length, drive);
+    length = text_append(line, length, after);
+    init_log_write(line, length);
+}
+
+static void say_drive_error(char letter, const char *after, DWORD error)
+{
+    char line[INIT_LINE_SIZE];
+    char drive[3];
+    DWORD length = 0;
+
+    drive[0] = letter;
+    drive[1] = ':';
+    drive[2] = '\0';
+    length = text_append(line, length, drive);
+    length = text_append(line, length, after);
+    length = text_append_decimal(line, length, error);
+    init_log_write(line, length);
+}
+
+/*
+ * One key: R, C or S, any other not an answer. With nothing more to read
+ * there is nobody to ask, and the boot goes on without the drive.
+ */
+static char ask(HANDLE input, char letter)
+{
+    InitKeys keys;
+    char key;
+    char answer = ANSWER_CONTINUE;
+
+    say_drive(letter, "press R to try ", " again, C to go on without it, S to shut down");
+    keys_begin(input, &keys);
+    while (keys_next(input, &key)) {
+        if (key == ANSWER_RETRY || key == ANSWER_CONTINUE || key == ANSWER_SHUT_DOWN) {
+            answer = key;
+            break;
+        }
+    }
+    keys_end(input, &keys);
+
+    return answer;
+}
+
+BOOL mount_drives(HANDLE input)
+{
+    for (char letter = 'A'; letter <= 'Z'; letter++) {
+        for (;;) {
+            DWORD error = init_mount(letter);
+
+            if (error == ERROR_INVALID_DRIVE) {
+                break;
+            }
+            if (error == 0) {
+                mounted[letter - 'A'] = TRUE;
+                say_drive(letter, "", " mounted");
+                break;
+            }
+            say_drive_error(letter, " could not be mounted, error ", error);
+
+            char answer = ask(input, letter);
+
+            if (answer == ANSWER_SHUT_DOWN) {
+                return FALSE;
+            }
+            if (answer == ANSWER_CONTINUE) {
+                say_drive(letter, "going on without ", "");
+                break;
+            }
+            say_drive(letter, "trying ", " again");
+        }
+    }
+
+    return TRUE;
+}
+
+void unmount_drives(void)
+{
+    for (char letter = 'A'; letter <= 'Z'; letter++) {
+        if (!mounted[letter - 'A']) {
+            continue;
+        }
+        mounted[letter - 'A'] = FALSE;
+
+        DWORD error = init_unmount(letter);
+
+        if (error == 0) {
+            say_drive(letter, "", " unmounted");
+        } else {
+            say_drive_error(letter, " could not be unmounted, error ", error);
+        }
+    }
+}

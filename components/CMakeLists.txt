@@ -132,6 +132,7 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/hand.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/hand_readme.txt"
     OUT_VARIABLE hand_disk)
+set(FOREVER95_DISK_HAND "${hand_disk}" PARENT_SCOPE)
 
 # Start lists the tests boot (ADR-177).
 forever95_build_system(

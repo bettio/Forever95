@@ -41,6 +41,55 @@ void init_log_write_text(const char *text);
 void init_end_others(void);
 
 /**
+ * @brief Mount the drive a server offers as @p letter, and wait for the answer (ADR-183)
+ *
+ * @return 0 once it is mounted, ERROR_INVALID_DRIVE when no server offers
+ * it, or the error the mount met
+ */
+DWORD init_mount(char letter);
+
+/**
+ * @brief Unmount a drive, everything open on it closed and written first (ADR-183)
+ *
+ * @return As init_mount's
+ */
+DWORD init_unmount(char letter);
+
+/* What init's questions read keys under: the console's modes before. */
+typedef struct
+{
+    BOOL console;
+    DWORD mode;
+} InitKeys;
+
+/**
+ * @brief Read keys one at a time from now on, with the console's line editing and echo off
+ */
+void keys_begin(HANDLE input, InitKeys *keys);
+
+/**
+ * @brief The next key, upper case; FALSE when there is nothing more to read
+ */
+BOOL keys_next(HANDLE input, char *key);
+
+/**
+ * @brief The console's modes as they were before keys_begin
+ */
+void keys_end(HANDLE input, const InitKeys *keys);
+
+/**
+ * @brief Mount every drive a server offers, asking what to do about one that fails
+ *
+ * @return FALSE when the answer was to shut down
+ */
+BOOL mount_drives(HANDLE input);
+
+/**
+ * @brief Unmount every drive mount_drives mounted
+ */
+void unmount_drives(void);
+
+/**
  * @brief Show the kernel log in init's console, when its output is one, and
  *        wait for the console's window to be shown
  *
