@@ -1271,6 +1271,7 @@
 #define APP_RESTART_SERVER 0x0008
 #define APP_RESTART_UNKNOWN 0x0010
 #define APP_RESTART_STACK_BALANCE 0x0020
+#define APP_RESTART_TOLD 0x0040
 
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001

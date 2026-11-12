@@ -289,6 +289,13 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = init_services_unmount(frame->ecx);
         return;
 
+    case SYSCALL_INIT_WAIT_END:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = init_services_wait_end(frame->ecx, frame->edx);
+        return;
+
     case SYSCALL_INIT_RESTART:
         if (!init_services_is_init()) {
             refuse(id);

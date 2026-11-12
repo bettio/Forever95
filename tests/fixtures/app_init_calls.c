@@ -11,13 +11,15 @@
  * as INIT.EXE. It logs more lines than the boot's early ring holds, and still
  * reads the kernel log from the boot's first line; it adds a line of its own,
  * and has a second thread wait in a read until a line comes. It starts itself
- * again five times, as a child that makes one of the five calls (the log's
- * read and write, ending the others, a mount and an unmount, ADR-183) and is
- * to be refused for it, since only init may make them; once as a child that
- * prints a line, which is the program's output and not the kernel's, so never
- * in the log; and once as a child that waits for good, which ending every
- * other process ends. It reports what it found in its exit status (ADR-029):
- * 0 when all held.
+ * again seven times, as a child that makes one of the seven calls (the log's
+ * read and write, ending the others, a mount and an unmount, ADR-183, the
+ * wait for a component's end and a restart, ADR-184) and is to be refused for
+ * it, since only init may make them; once as a child that prints a line,
+ * which is the program's output and not the kernel's, so never in the log;
+ * and once as a child that waits for good, which ending every other process
+ * ends, as it lets go a thread of its own that waits to hear of a component's
+ * end (ADR-184). It reports what it found in its exit status (ADR-029): 0
+ * when all held.
  */
 
 #include "app_support.h"
@@ -27,6 +29,8 @@
 #define SYSCALL_INIT_END_OTHERS 0xF011UL
 #define SYSCALL_INIT_MOUNT 0xF012UL
 #define SYSCALL_INIT_UNMOUNT 0xF013UL
+#define SYSCALL_INIT_WAIT_END 0xF014UL
+#define SYSCALL_INIT_RESTART 0xF015UL
 
 #define INFINITE 0xFFFFFFFFUL
 #define WAIT_OBJECT_0 0UL
@@ -45,6 +49,9 @@
 #define FAIL_OUTPUT_LOGGED 0x100UL
 #define FAIL_REFUSED_MOUNT 0x200UL
 #define FAIL_REFUSED_UNMOUNT 0x400UL
+#define FAIL_REFUSED_WAIT_END 0x800UL
+#define FAIL_REFUSED_RESTART 0x1000UL
+#define FAIL_END_WAIT_KEPT 0x2000UL
 
 /* Lines enough to fill the 1 KiB ring a boot starts with, several times over. */
 #define FILLER_LINES 48
@@ -145,6 +152,20 @@ static int contains(const char *text, unsigned long length, const char *wanted)
  * Reads until the woken line comes, which needs the main thread's write. The
  * line is matched as the bytes come, so it is found wherever reads cut it.
  */
+/*
+ * A thread waiting to hear of a component's end, of which a boot with no
+ * list has none: ending every other process lets it go, with 0, the answer
+ * plus one being its exit code.
+ */
+static unsigned long __stdcall end_waiter(void *unused)
+{
+    static char name[64];
+
+    (void) unused;
+
+    return call(SYSCALL_INIT_WAIT_END, (unsigned long) name, sizeof(name)) + 1;
+}
+
 static unsigned long __stdcall reader(void *unused)
 {
     unsigned long wanted = app_strlen(WOKEN_LINE);
@@ -280,6 +301,12 @@ static unsigned long check_init(void)
     if (!refused("INIT.EXE /u")) {
         failures |= FAIL_REFUSED_UNMOUNT;
     }
+    if (!refused("INIT.EXE /n")) {
+        failures |= FAIL_REFUSED_WAIT_END;
+    }
+    if (!refused("INIT.EXE /a")) {
+        failures |= FAIL_REFUSED_RESTART;
+    }
     if (!output_kept_out()) {
         failures |= FAIL_OUTPUT_LOGGED;
     }
@@ -288,11 +315,20 @@ static unsigned long check_init(void)
     if (!start("INIT.EXE /s", &waiting)) {
         return failures | FAIL_ENDED;
     }
+
+    void *ends = CreateThread(0, 0, end_waiter, 0, 0, &id);
+    unsigned long told = 0;
+
     Sleep(100);
     call(SYSCALL_INIT_END_OTHERS, 0, 0);
     if (WaitForSingleObject(waiting.hProcess, WAIT_MS) != WAIT_OBJECT_0 ||
         !GetExitCodeProcess(waiting.hProcess, &code) || code != ABNORMAL_EXIT) {
         failures |= FAIL_ENDED;
+    }
+    if (ends == 0 || WaitForSingleObject(ends, WAIT_MS) != WAIT_OBJECT_0 ||
+        !GetExitCodeThread(ends, &told) || told != 1 ||
+        call(SYSCALL_INIT_WAIT_END, (unsigned long) &told, sizeof(told)) != 0) {
+        failures |= FAIL_END_WAIT_KEPT;
     }
 
     return failures;
@@ -317,6 +353,12 @@ void mainCRTStartup(void)
         ExitProcess(REFUSED_CHILD_EXIT);
     case 'u':
         call(SYSCALL_INIT_UNMOUNT, 'C', 0);
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'n':
+        call(SYSCALL_INIT_WAIT_END, (unsigned long) chunk, sizeof(chunk));
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'a':
+        call(SYSCALL_INIT_RESTART, (unsigned long) "fat", 3);
         ExitProcess(REFUSED_CHILD_EXIT);
     case 's':
         Sleep(INFINITE);

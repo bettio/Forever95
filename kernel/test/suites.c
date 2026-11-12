@@ -3669,6 +3669,7 @@ static void run_component_restart_suite(const SuiteContext *context)
         {"restart_server", APP_RESTART_SERVER},
         {"restart_unknown", APP_RESTART_UNKNOWN},
         {"restart_stack_balance", APP_RESTART_STACK_BALANCE},
+        {"restart_told", APP_RESTART_TOLD},
     };
 
     volume_set_automount(false);

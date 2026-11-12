@@ -13,12 +13,24 @@
 #include "panic.h"
 #include "physmap.h"
 #include "regions.h"
+#include "scheduler.h"
 #include "thread.h"
 #include "user_access.h"
 #include "volume.h"
 
 static Component *components;
 static ComponentRegion *regions;
+
+/*
+ * The components that ended after they were ready, by name, in the order
+ * they ended, until init takes them (ADR-184): neither those a restart ended
+ * nor any once the machine shuts down.
+ */
+static char ended_names[COMPONENT_CAPACITY][COMPONENT_NAME_SIZE];
+static uint32_t ended_count;
+static WaitQueue end_waiters;
+static bool end_waiters_ready;
+static bool ends_silenced;
 
 /* Frames taken at boot hold whatever was there before. */
 static void *take_zeroed(PhysAllocator *allocator, uint32_t size)
@@ -406,6 +418,61 @@ bool component_waiting(const Component *component)
     return wait_queue_count(&component->waiting) != 0;
 }
 
+WaitQueue *component_end_waiters(void)
+{
+    if (!end_waiters_ready) {
+        wait_queue_init(&end_waiters);
+        end_waiters_ready = true;
+    }
+
+    return &end_waiters;
+}
+
+static void wake_end_waiters(void)
+{
+    Thread *waiter;
+
+    while ((waiter = wait_queue_pop(component_end_waiters())) != NULL) {
+        scheduler_wake(waiter, 0);
+    }
+}
+
+bool component_end_take(char name[COMPONENT_NAME_SIZE])
+{
+    if (ended_count == 0) {
+        return false;
+    }
+    memcpy(name, ended_names[0], COMPONENT_NAME_SIZE);
+    memmove(ended_names[0], ended_names[1], (ended_count - 1) * sizeof(ended_names[0]));
+    ended_count--;
+
+    return true;
+}
+
+bool component_ends_silenced(void)
+{
+    return ends_silenced;
+}
+
+void component_ends_silence(void)
+{
+    ends_silenced = true;
+    ended_count = 0;
+    wake_end_waiters();
+}
+
+/* An end init is to hear of: one after the component was ready, which no restart caused. */
+static void tell_end(const Component *component)
+{
+    if (!component->ready || component->ending || ends_silenced ||
+        ended_count == COMPONENT_CAPACITY) {
+        return;
+    }
+    memcpy(ended_names[ended_count], component->name, COMPONENT_NAME_SIZE);
+    ended_count++;
+    wake_end_waiters();
+}
+
 void component_process_ended(Win32Process *process)
 {
     Component *component = component_of(process);
@@ -433,6 +500,7 @@ void component_process_ended(Win32Process *process)
 
     /* The drives it served fail what it had not answered (ADR-178). */
     volume_server_ended(component);
+    tell_end(component);
 }
 
 void component_process_released(Win32Process *process)

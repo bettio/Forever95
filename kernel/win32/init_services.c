@@ -6,8 +6,10 @@
 
 #include "init_services.h"
 
+#include "component.h"
 #include "component_boot.h"
 #include "kernel_log.h"
+#include "libk.h"
 #include "process.h"
 #include "scheduler.h"
 #include "serial.h"
@@ -90,9 +92,34 @@ bool init_services_write_log(uint32_t text, uint32_t length)
     return true;
 }
 
+/* No end is told once the machine shuts down: nothing is to be started again. */
 void init_services_end_others(void)
 {
+    component_ends_silence();
     process_terminate_others(process_current());
+}
+
+uint32_t init_services_wait_end(uint32_t buffer, uint32_t size)
+{
+    char name[COMPONENT_NAME_SIZE];
+
+    for (;;) {
+        if (component_ends_silenced()) {
+            return 0;
+        }
+        if (component_end_take(name)) {
+            break;
+        }
+        thread_wait_for_ends(component_end_waiters());
+    }
+
+    uint32_t length = (uint32_t) strlen(name);
+
+    if (length > size) {
+        length = size;
+    }
+
+    return process_copy_out((void *) (uintptr_t) buffer, name, length) ? length : 0;
 }
 
 uint32_t init_services_mount(uint32_t letter)

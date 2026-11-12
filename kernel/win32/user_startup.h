@@ -199,6 +199,15 @@ extern "C" {
 #define SYSCALL_INIT_UNMOUNT 0xF013
 
 /*
+ * INIT.EXE waits for a component of the boot's list to end after it was
+ * ready (ADR-184): ECX is init's buffer and EDX its size, and EAX comes back
+ * as the length of the component's name, copied there, or 0 once the machine
+ * shuts down (0xF011), which also lets a waiter go. An end a restart caused
+ * is not told. Only init may make it.
+ */
+#define SYSCALL_INIT_WAIT_END 0xF014
+
+/*
  * INIT.EXE starts one of the boot's list's components again, with every one
  * that calls it (ADR-184): ECX is the component's name and EDX its length.
  * EAX comes back 0 once each is ready, 1 for a name the list lacks, 2 for one

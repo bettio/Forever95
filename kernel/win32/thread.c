@@ -563,6 +563,18 @@ void thread_wait_for_log(WaitQueue *readers)
     scheduler_block();
 }
 
+void thread_wait_for_ends(WaitQueue *waiters)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait_queue_push(waiters, current_thread);
+    wait->kind = ThreadWaitEnds;
+    wait->target = 0;
+    wait->timed_out = false;
+    wait->has_deadline = false;
+    scheduler_block();
+}
+
 void thread_wait_for_component(WaitQueue *waiting)
 {
     ThreadWait *wait = &current_thread->wait;

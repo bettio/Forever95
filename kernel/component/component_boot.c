@@ -260,6 +260,7 @@ static void end_members(const bool *members)
         Component *entry = members[i] ? entry_now(i) : NULL;
 
         if (entry != NULL && entry->process != NULL && !entry->ended) {
+            entry->ending = true;
             process_terminate(entry->process, 0);
         }
     }

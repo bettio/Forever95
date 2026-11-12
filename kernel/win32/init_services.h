@@ -77,6 +77,15 @@ uint32_t init_services_mount(uint32_t letter);
 uint32_t init_services_unmount(uint32_t letter);
 
 /**
+ * @brief 0xF014: wait for a component of the boot's list to end after it was ready (ADR-184)
+ *
+ * @param buffer Where its name goes, in init's memory
+ * @param size Its size
+ * @return The name's length, or 0 once the machine shuts down
+ */
+uint32_t init_services_wait_end(uint32_t buffer, uint32_t size);
+
+/**
  * @brief 0xF015: start a list's component again, with its callers, and wait for them (ADR-184)
  *
  * @param name The name, in init's memory

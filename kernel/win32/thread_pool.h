@@ -66,7 +66,9 @@ typedef enum
     /* Init's read of the kernel log, until more is logged (ADR-174). */
     ThreadWaitLog,
     /* A component's wait for its next event, until one comes (ADR-176). */
-    ThreadWaitComponent
+    ThreadWaitComponent,
+    /* Init's wait for a component of the boot's list to end (ADR-184). */
+    ThreadWaitEnds
 } thread_wait_kind_t;
 
 /*

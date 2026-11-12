@@ -87,6 +87,8 @@ typedef struct Component
     bool ready;
     /* Its process has ended: nothing reaches it any more. */
     bool ended;
+    /* A restart is ending it, which init asked for and is not told of (ADR-184). */
+    bool ending;
     ComponentLink links[COMPONENT_CHANNELS];
     /* The channels it may notify on, and those it may call on, one bit each. */
     uint64_t notifies;
@@ -183,6 +185,29 @@ void component_notify_from_kernel(Component *component, uint32_t generation, uin
  * Its channels can be made, and notifications reach it, before it starts.
  */
 Component *component_reserve(const char *name);
+
+/**
+ * @brief Take the name of the first component that ended after it was ready
+ *        and that init has not been told of yet (ADR-184)
+ *
+ * @return false when there is none
+ */
+bool component_end_take(char name[COMPONENT_NAME_SIZE]);
+
+/**
+ * @brief The queue init waits on until a component ends
+ */
+WaitQueue *component_end_waiters(void);
+
+/**
+ * @brief Whether the machine shuts down: no end is told any more
+ */
+bool component_ends_silenced(void);
+
+/**
+ * @brief Tell no end any more, and let every waiter go: the machine shuts down
+ */
+void component_ends_silence(void);
 
 /**
  * @brief Give back an entry whose component never started

@@ -306,6 +306,12 @@ void thread_sleep(uint32_t ticks);
 void thread_wait_for_log(WaitQueue *readers);
 
 /**
+ * @brief Block the current thread on a queue of the waiters for a component's
+ *        end, until one ends or the machine shuts down (ADR-184)
+ */
+void thread_wait_for_ends(WaitQueue *waiters);
+
+/**
  * @brief Block a component's thread until something comes to it (ADR-176)
  *
  * Untimed: a component waits for its next event for as long as it takes, and
