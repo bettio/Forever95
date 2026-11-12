@@ -484,11 +484,67 @@ static void test_start_list_names_errors(void)
     }
 }
 
+/* Which places a restart's set holds, as one bit each. */
+static uint32_t callers_of(const StartList *list, uint32_t index)
+{
+    bool members[START_LIST_COMPONENTS_MAX];
+    uint32_t bits = 0;
+
+    start_list_callers(list, index, members);
+    for (uint32_t i = 0; i < START_LIST_COMPONENTS_MAX; i++) {
+        bits |= members[i] ? 1U << i : 0U;
+    }
+
+    return bits;
+}
+
+/*
+ * A block driver (0), a file server calling it (1), a client calling the
+ * file server (2), a component that only notifies the file server (3), and
+ * one at a channel's second end calling the driver (4).
+ */
+static void test_start_list_callers(void)
+{
+    static const TestChannel channels[4] = {{1, 0, 0, 0, START_LIST_FIRST_CALLS},
+                                            {2, 0, 1, 1, START_LIST_FIRST_CALLS},
+                                            {3, 0, 1, 2, START_LIST_FIRST_NOTIFIES},
+                                            {0, 1, 4, 0, START_LIST_SECOND_CALLS}};
+    TestComponent components[5] = {server, server, client, client, client};
+    TestPatch patches[1] = {name_patch};
+    StartList list;
+
+    components[0].name = "driver";
+    components[1].name = "files";
+    components[1].priority = 150;
+    components[1].patches = 0;
+    components[2].patches = 0;
+    components[3].name = "notifier";
+    components[3].patches = 0;
+    components[4].name = "other";
+    components[4].priority = 90;
+    components[4].patches = 0;
+    build_channels = channels;
+    build_channel_count = 4;
+
+    size_t size = build(components, 5, patches, 1, 4);
+
+    host_expect_u32("a list of callers is read", start_list_read(bytes, size, &list), StartListOk);
+    host_expect_u32("the driver's restart takes every caller, however far", callers_of(&list, 0),
+                    0x17);
+    host_expect_u32("the file server's, its client", callers_of(&list, 1), 0x06);
+    host_expect_u32("a component nobody calls goes alone", callers_of(&list, 2), 0x04);
+    host_expect_u32("a notification is no call", callers_of(&list, 3), 0x08);
+    host_expect_u32("a caller at the second end", callers_of(&list, 4), 0x10);
+    build_channels = NULL;
+    build_channel_count = 0;
+}
+
 void test_start_list(void)
 {
     test_start_list_opens_a_list();
     test_start_list_refuses_structure();
     test_start_list_reads_channels();
+    test_start_list_callers();
     test_start_list_reads_maps();
     test_start_list_refuses_components();
     test_start_list_refuses_patches();

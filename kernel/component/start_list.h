@@ -170,6 +170,16 @@ const uint8_t *start_list_patch_data(const StartList *list, const StartListPatch
 /**
  * @brief The words a refused list is reported with
  */
+/**
+ * @brief The components a restart of one starts again: it, and every component
+ *        that calls it, or calls one that does (ADR-184)
+ *
+ * @param index The component's place in the list
+ * @param[out] members One flag for each place, set for those in
+ */
+void start_list_callers(const StartList *list, uint32_t index,
+                        bool members[START_LIST_COMPONENTS_MAX]);
+
 const char *start_list_error_text(start_list_error_t error);
 
 #ifdef __cplusplus

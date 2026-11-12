@@ -472,6 +472,19 @@ bool volume_exists(uint32_t letter)
     return volume != NULL && volume->in_use;
 }
 
+bool volume_served_by(const Component *server, uint32_t generation)
+{
+    for (uint32_t drive = 0; drive < VOLUME_DRIVES; drive++) {
+        const Volume *volume = &volumes[drive];
+
+        if (volume->in_use && volume->server == server && volume->server_generation == generation) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 uint32_t volumes_live(void)
 {
     uint32_t live = 0;

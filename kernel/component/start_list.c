@@ -376,6 +376,39 @@ const uint8_t *start_list_patch_data(const StartList *list, const StartListPatch
     return list->bytes + list->data_at + patch->data_offset;
 }
 
+/*
+ * A component that calls another waits in that call for good once the other
+ * ends (ADR-176), so whatever starts a component again starts its callers
+ * again too, and theirs, after it.
+ */
+void start_list_callers(const StartList *list, uint32_t index,
+                        bool members[START_LIST_COMPONENTS_MAX])
+{
+    bool grew = true;
+
+    for (uint32_t i = 0; i < START_LIST_COMPONENTS_MAX; i++) {
+        members[i] = i == index;
+    }
+    while (grew) {
+        grew = false;
+        for (uint32_t i = 0; i < list->channels; i++) {
+            StartListChannel channel;
+
+            start_list_channel(list, i, &channel);
+            if ((channel.flags & START_LIST_FIRST_CALLS) != 0 && members[channel.second] &&
+                !members[channel.first]) {
+                members[channel.first] = true;
+                grew = true;
+            }
+            if ((channel.flags & START_LIST_SECOND_CALLS) != 0 && members[channel.first] &&
+                !members[channel.second]) {
+                members[channel.second] = true;
+                grew = true;
+            }
+        }
+    }
+}
+
 const char *start_list_error_text(start_list_error_t error)
 {
     switch (error) {

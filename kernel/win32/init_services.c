@@ -6,6 +6,7 @@
 
 #include "init_services.h"
 
+#include "component_boot.h"
 #include "kernel_log.h"
 #include "process.h"
 #include "scheduler.h"
@@ -102,6 +103,19 @@ uint32_t init_services_mount(uint32_t letter)
 uint32_t init_services_unmount(uint32_t letter)
 {
     return volume_unmount(letter);
+}
+
+uint32_t init_services_restart(uint32_t name, uint32_t length)
+{
+    char text[COMPONENT_NAME_SIZE];
+
+    if (length == 0 || length >= sizeof(text) ||
+        !process_copy_in(text, (const void *) (uintptr_t) name, length)) {
+        return ComponentRestartUnknown;
+    }
+    text[length] = '\0';
+
+    return component_boot_restart(text);
 }
 
 static bool wake_due(void)

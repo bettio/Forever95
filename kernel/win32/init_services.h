@@ -77,6 +77,15 @@ uint32_t init_services_mount(uint32_t letter);
 uint32_t init_services_unmount(uint32_t letter);
 
 /**
+ * @brief 0xF015: start a list's component again, with its callers, and wait for them (ADR-184)
+ *
+ * @param name The name, in init's memory
+ * @param length Its length, shorter than a component's name may be
+ * @return component_restart_t's value: 0 once each is ready
+ */
+uint32_t init_services_restart(uint32_t name, uint32_t length);
+
+/**
  * @brief Let any reader of the log run again once there is more to read
  *
  * The scheduler calls it before it picks a thread, rather than the serial

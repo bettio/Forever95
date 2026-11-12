@@ -198,6 +198,15 @@ extern "C" {
  */
 #define SYSCALL_INIT_UNMOUNT 0xF013
 
+/*
+ * INIT.EXE starts one of the boot's list's components again, with every one
+ * that calls it (ADR-184): ECX is the component's name and EDX its length.
+ * EAX comes back 0 once each is ready, 1 for a name the list lacks, 2 for one
+ * that could not start or ended first, 3 for one that was not ready in time.
+ * Only init may make it.
+ */
+#define SYSCALL_INIT_RESTART 0xF015
+
 #ifdef __cplusplus
 }
 #endif

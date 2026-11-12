@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The restart test's system (ADR-184): a toy file server offering C:, and a
+ client calling it, sharing a region; the server's request region is its
+ own. Its channel to the kernel is one this list leaves unused.
+-->
+<system>
+    <memory_region name="requests" size="0x42000" />
+    <memory_region name="shared" size="0x1000" />
+    <protection_domain name="server" priority="200">
+        <program_image path="restart_server.elf" />
+        <map mr="requests" vaddr="0x10000000" perms="rw" setvar_vaddr="requests_at"
+             setvar_size="requests_size" />
+        <map mr="shared" vaddr="0x20000000" perms="rw" setvar_vaddr="shared_at" />
+    </protection_domain>
+    <protection_domain name="client" priority="100">
+        <program_image path="restart_client.elf" />
+        <map mr="shared" vaddr="0x20000000" perms="rw" setvar_vaddr="shared_at" />
+    </protection_domain>
+    <channel>
+        <end pd="client" id="0" pp="true" />
+        <end pd="server" id="0" />
+    </channel>
+</system>

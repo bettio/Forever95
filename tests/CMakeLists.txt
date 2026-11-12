@@ -10899,6 +10899,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # A list's component started again, with every component that calls it
+    # (ADR-184): the program, named init, restarts a client alone, then the
+    # server that client waits in a call to for good, since it ended; each
+    # comes back ready, the region they share kept while one of them maps it
+    # and taken anew when neither does.
+    forever95_build_pe_fixture(
+        NAME app_restart
+        SOURCE app_restart.c
+        DEF kernel32_restart.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_RESTART_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME component.restart
+        APP "${FOREVER95_APP_RESTART_FIXTURE}"
+        SYSTEM restart
+        LABELS "component;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: server: offered 1"
+            "COMPONENT_OUT: client: found 0"
+            "COMPONENT_OUT: client: answered 1"
+            "COMPONENT_OUT: client: found 1"
+            "COMPONENT_OUT: client: answered 2"
+            "COMPONENT: server refused syscall"
+            "CHECK: volume_offered PASS"
+            "CHECK: restart_alive PASS"
+            "CHECK: restart_client PASS"
+            "CHECK: restart_ended PASS"
+            "CHECK: restart_server PASS"
+            "CHECK: restart_unknown PASS"
+            "CHECK: restart_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "answered by a server that ended"
+            "COMPONENT: server failed"
+            "COMPONENT: client failed"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it
     # through the RAM disk and offers it; what is there answers its
     # attributes under any case, what is not there the error its place

@@ -118,6 +118,14 @@ void volume_slot_abandon(FsSlot *slot);
 bool volume_ready(uint32_t letter);
 
 /**
+ * @brief Whether a drive a server offered under one reservation has still not gone
+ *
+ * A server that ended keeps its drive until the last slot in use is given
+ * back; a restart waits for that (ADR-184).
+ */
+bool volume_served_by(const Component *server, uint32_t generation);
+
+/**
  * @brief The drive's epoch, which every offer and every unmount moves (ADR-183)
  *
  * An open or a search made under one epoch is closed under the next, and the

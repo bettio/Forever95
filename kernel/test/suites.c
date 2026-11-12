@@ -183,6 +183,7 @@
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
 #define COMPONENT_VOLUME_SUITE "component.volume"
+#define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
@@ -3652,6 +3653,27 @@ static void run_volume_full_suite(const SuiteContext *context)
     volume_set_automount(false);
     run_volume_checks(context, volume_checks, sizeof(volume_checks) / sizeof(volume_checks[0]), 1,
                       false);
+}
+
+/*
+ * The restart test's list (components/tests/restart.system), its toy server
+ * mounting nothing: the program, named init, starts its components again
+ * (ADR-184), and afterwards the server it started last offers C:.
+ */
+static void run_component_restart_suite(const SuiteContext *context)
+{
+    static const AppCheck restart_checks[] = {
+        {"restart_alive", APP_RESTART_ALIVE},
+        {"restart_client", APP_RESTART_CLIENT},
+        {"restart_ended", APP_RESTART_ENDED},
+        {"restart_server", APP_RESTART_SERVER},
+        {"restart_unknown", APP_RESTART_UNKNOWN},
+        {"restart_stack_balance", APP_RESTART_STACK_BALANCE},
+    };
+
+    volume_set_automount(false);
+    run_volume_checks_as(context, restart_checks,
+                         sizeof(restart_checks) / sizeof(restart_checks[0]), 2, false, true);
 }
 
 /* C: from the FAT server over the RAM disk (components/system/c_drive.system). */
@@ -8986,6 +9008,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_volume_dies_suite(context);
     } else if (strcmp(name, COMPONENT_VOLUME_FULL_SUITE) == 0) {
         run_volume_full_suite(context);
+    } else if (strcmp(name, COMPONENT_RESTART_SUITE) == 0) {
+        run_component_restart_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context);
     } else if (strcmp(name, FS_UNMOUNTED_SUITE) == 0) {

@@ -58,6 +58,30 @@ typedef struct
 component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
                                              PhysAllocator *allocator, ComponentBootReport *report);
 
+typedef enum
+{
+    /* Every component restarted is ready. */
+    ComponentRestartOk,
+    /* The list the boot started names no component so. */
+    ComponentRestartUnknown,
+    /* One could not start, or ended before it was ready. */
+    ComponentRestartFailed,
+    /* What was ended did not go, or one started was not ready, in time. */
+    ComponentRestartStuck
+} component_restart_t;
+
+/**
+ * @brief Start one of the boot's list's components again, with every component that calls it
+ *        (ADR-184)
+ *
+ * From inside a program's call, on its thread: each still running is ended,
+ * and once each has been collected and the drives it served have gone, each
+ * starts again in the list's order, with the regions it maps, taken again
+ * where nobody holds them any more, and its channels connected again; each
+ * is ready before the next starts.
+ */
+component_restart_t component_boot_restart(const char *name);
+
 #ifdef __cplusplus
 }
 #endif
