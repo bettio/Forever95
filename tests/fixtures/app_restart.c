@@ -16,8 +16,9 @@
  * nothing and the client waiting in that call for good, then starts the server
  * again, which starts the client again with it: C: answers again, and the
  * region they share is a new one, with the new client's call alone counted.
- * Init is told of the server's end, and of nothing a restart ended. A name
- * the list lacks is no restart. It reports what it found in its exit status
+ * Init is told of the server's end, and of nothing a restart ended. The
+ * client started again while the server has ended never becomes ready, and
+ * the restart says so. A name the list lacks is no restart. It reports what it found in its exit status
  * (ADR-029).
  */
 
@@ -35,6 +36,7 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define SYSCALL_INIT_RESTART 0xF015UL
 #define RESTART_OK 0UL
 #define RESTART_UNKNOWN 1UL
+#define RESTART_FAILED 2UL
 
 /* How long the server may take to end once told to: 3 s. */
 #define END_TRIES 150
@@ -115,6 +117,14 @@ void mainCRTStartup(void)
      */
     if (wait_end(ended, sizeof(ended)) == 6 && app_bytes_equal(ended, "server", 6)) {
         checks |= APP_RESTART_TOLD;
+    }
+    /*
+     * The client alone, while the server it calls has ended: with no server at
+     * the channel's other end its call is refused, and it ends before it is
+     * ready, which the restart says.
+     */
+    if (restart("client") == RESTART_FAILED) {
+        checks |= APP_RESTART_UNREADY;
     }
     /* The server, and the client waiting in a call to it: a new region, one call counted. */
     if (restart("server") == RESTART_OK && serves(1)) {

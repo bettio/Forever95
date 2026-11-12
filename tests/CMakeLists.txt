@@ -3190,6 +3190,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_EXIT: 0"
             "RUN: done"
         REJECT
+            "VOLUME: mounting"
             "could not be mounted"
             "cannot be mounted"
             "APP: fault"
@@ -3259,6 +3260,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # A component of the boot's list that ends before it is ready stops the
+    # list (ADR-177), and init is not told of it: it never started (ADR-184).
+    forever95_add_runtime_test(
+        NAME runtime.init_component_unready
+        INIT
+        SHELL "${FOREVER95_PLAIN_APP}"
+        SYSTEM ppc
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component;historical"
+        EXPECT
+            "COMPONENT: raw failed ended before it was ready"
+            "INIT: P12LERR.EXE ended, exit code 0"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: raw ended"
+            "INIT: restarting"
+            "APP: fault"
+            "PANIC:")
+
     # A boot whose list serves C: from no disk: the mount fails, not ready,
     # and init asks, in its console where there is no window system to show
     # a dialog. R tries again, C goes on without it, and the shell finds C:
@@ -3285,6 +3307,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             REJECT
                 "INIT: C: mounted"
                 "INIT: C: unmounted"
+                "APP: fault"
+                "PANIC:")
+
+        # With nothing to read there is nobody to answer: the boot goes on
+        # without C:, and the shell's question ends it.
+        forever95_add_runtime_test(
+            NAME runtime.init_mount_unasked
+            INIT
+            SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+            SYSTEM c_drive
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/no_answer.txt"
+            LABELS "runtime;process;component"
+            EXPECT
+                "INIT: C: could not be mounted, error 21"
+                "INIT: going on without C:"
+                "ended, exit code 21"
+                "INIT: shutting down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "INIT: trying"
+                "INIT: C: mounted"
                 "APP: fault"
                 "PANIC:")
 
@@ -10989,6 +11033,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "COMPONENT_OUT: client: found 1"
             "COMPONENT_OUT: client: answered 2"
             "COMPONENT: server refused syscall"
+            "COMPONENT: client failed ended before it was ready"
             "CHECK: volume_offered PASS"
             "CHECK: restart_alive PASS"
             "CHECK: restart_client PASS"
@@ -10997,13 +11042,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: restart_unknown PASS"
             "CHECK: restart_stack_balance PASS"
             "CHECK: restart_told PASS"
+            "CHECK: restart_unready PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"
         REJECT
             "answered by a server that ended"
             "COMPONENT: server failed"
-            "COMPONENT: client failed"
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
@@ -11027,6 +11072,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         LIBRARIES "${FOREVER95_DISK_MOUNT}"
         LABELS "component;win32"
         EXPECT
+            "VOLUME: mounting C:"
             "COMPONENT_OUT: ramdisk: C.DSK: 8388608 sectors, "
             "COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
             "COMPONENT: fat ready"
@@ -11074,6 +11120,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "VOLUME: mounting"
             "C: mounted"
             "cannot be mounted"
             "refused"

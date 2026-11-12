@@ -9,9 +9,10 @@
  *
  * The remount program (ADR-183): named init by its suite, it unmounts C: and
  * mounts it again with init's calls, over the disk tests/disks/mount.txt
- * makes. The file it wrote and kept open, and the search it kept going, are
- * closed by the unmount. What it wrote is on the disk when C: is mounted
- * again, and a new open reads it. The old handle and the old search are asked
+ * makes. The file it wrote and kept open, and the searches it kept going, as
+ * many as the server keeps, are closed by the unmount. What it wrote is on
+ * the disk when C: is mounted again, a new open reads it, and the server has
+ * every search to give again. The old handle and the old searches are asked
  * of nobody: each answers ERROR_NOT_READY, where the server would answer
  * ERROR_INVALID_HANDLE for a name it no longer knows, and each still closes.
  * A mount of a drive mounted already changes nothing, and a drive nobody
@@ -91,6 +92,9 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define SYSCALL_INIT_MOUNT 0xF012UL
 #define SYSCALL_INIT_UNMOUNT 0xF013UL
 
+/* The searches the FAT server keeps at once (components/fat/search.h). */
+#define SEARCHES 32
+
 #define KEPT_NAME "C:\\KEEP.TXT"
 #define KEPT_TEXT "kept"
 #define KEPT_LENGTH 4UL
@@ -102,9 +106,12 @@ static int stack_balanced = 1;
     (before_call = app_stack_pointer(), (expression));                                             \
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
 
-/* The file written before the unmount, kept open across it, and the search kept going. */
+/*
+ * The file written before the unmount, kept open across it, and the searches
+ * kept going, as many as the server has; the first is asked again after.
+ */
 static void *kept = INVALID_HANDLE_VALUE;
-static void *search = INVALID_HANDLE_VALUE;
+static void *searches[SEARCHES];
 /* The file opened again after the mount. */
 static void *fresh = INVALID_HANDLE_VALUE;
 static WIN32_FIND_DATAA found;
@@ -141,6 +148,32 @@ static int reads_kept(void *file)
     return read && done == KEPT_LENGTH && app_bytes_equal(back, KEPT_TEXT, KEPT_LENGTH);
 }
 
+/* As many searches as the server keeps at once, each started. */
+static int searches_open(void **out)
+{
+    int right = 1;
+
+    for (int i = 0; i < SEARCHES; i++) {
+        CALL(out[i] = FindFirstFileA("C:\\W95T\\*.*", &found));
+        right = right && out[i] != INVALID_HANDLE_VALUE;
+    }
+
+    return right;
+}
+
+static int searches_closed(void **handles)
+{
+    int right = 1;
+    int closed;
+
+    for (int i = 0; i < SEARCHES; i++) {
+        CALL(closed = FindClose(handles[i]));
+        right = right && closed;
+    }
+
+    return right;
+}
+
 /* C: as the kernel mounted it when the list offered it; a mount of it changes nothing. */
 static int check_before(void)
 {
@@ -153,9 +186,11 @@ static int check_before(void)
         return 0;
     }
     CALL(written = WriteFile(kept, KEPT_TEXT, KEPT_LENGTH, &done, 0));
-    CALL(search = FindFirstFileA("C:\\W95T\\*.*", &found));
+    if (!searches_open(searches)) {
+        return 0;
+    }
 
-    return written && done == KEPT_LENGTH && search != INVALID_HANDLE_VALUE &&
+    return written && done == KEPT_LENGTH &&
            init_call(SYSCALL_INIT_MOUNT, 'C') == 0 &&
            init_call(SYSCALL_INIT_MOUNT, 'Z') == ERROR_INVALID_DRIVE &&
            init_call(SYSCALL_INIT_UNMOUNT, 'Z') == ERROR_INVALID_DRIVE && reads_kept(kept);
@@ -176,9 +211,13 @@ static int check_unmounted(void)
            init_call(SYSCALL_INIT_UNMOUNT, 'C') == 0;
 }
 
-/* Mounted again, the file is there with what was written into it before the unmount. */
+/*
+ * Mounted again, the file is there with what was written into it before the
+ * unmount, and the server has every search to give again.
+ */
 static int check_mounted(void)
 {
+    static void *again[SEARCHES];
     unsigned long attributes;
 
     if (init_call(SYSCALL_INIT_MOUNT, 'C') != 0) {
@@ -188,12 +227,14 @@ static int check_mounted(void)
     CALL(fresh = CreateFileA(KEPT_NAME, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0));
 
-    return attributes == FILE_ATTRIBUTE_ARCHIVE && fresh != INVALID_HANDLE_VALUE &&
-           reads_kept(fresh);
+    int opened = searches_open(again);
+
+    return searches_closed(again) && opened && attributes == FILE_ATTRIBUTE_ARCHIVE &&
+           fresh != INVALID_HANDLE_VALUE && reads_kept(fresh);
 }
 
 /*
- * The handle and the search from before the unmount reach no server, and
+ * The handle and the searches from before the unmount reach no server, and
  * close; the open made since is untouched by their closes.
  */
 static int check_stale(void)
@@ -216,12 +257,12 @@ static int check_stale(void)
     if (size != INVALID_FILE_SIZE || !not_ready()) {
         return 0;
     }
-    CALL(done_call = FindNextFileA(search, &found));
+    CALL(done_call = FindNextFileA(searches[0], &found));
     if (done_call || !not_ready()) {
         return 0;
     }
-    CALL(done_call = CloseHandle(kept) && FindClose(search));
-    if (!done_call) {
+    CALL(done_call = CloseHandle(kept));
+    if (!done_call || !searches_closed(searches)) {
         return 0;
     }
 

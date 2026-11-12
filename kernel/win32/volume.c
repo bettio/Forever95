@@ -19,6 +19,7 @@
 #include "physmap.h"
 #include "rtc.h"
 #include "scheduler.h"
+#include "serial.h"
 #include "thread.h"
 #include "wait_queue.h"
 
@@ -255,6 +256,9 @@ bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, u
      * in the order they were asked, mounts before it answers any other.
      */
     if (automount) {
+        serial_write("VOLUME: mounting ");
+        serial_putc((char) (letter & ~0x20U));
+        serial_write_line(":");
         ask_told(volume, 0, FS_OP_MOUNT, 0);
     }
 
