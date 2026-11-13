@@ -10572,6 +10572,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The topmost band: made, raised past, entered and left (ADR-187).
+    forever95_build_pe_fixture(
+        NAME app_gui_topmost
+        SOURCE app_gui_topmost.c
+        DEF kernel32_gui_topmost.def
+        LIBRARIES user32_gui_topmost.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_topmost_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.topmost
+        APP "${gui_topmost_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.topmost"
+            "CHECK: topmost_create PASS"
+            "CHECK: topmost_raise PASS"
+            "CHECK: topmost_set PASS"
+            "CHECK: topmost_owned PASS"
+            "CHECK: topmost_long PASS"
+            "CHECK: topmost_bottom PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
     # a program started from its Start menu, each window brought to the
     # front by its button, and Shut Down.

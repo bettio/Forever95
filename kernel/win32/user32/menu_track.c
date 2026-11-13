@@ -421,6 +421,11 @@ static GuiWindow *popup_window(const GuiCall *call)
     if (window == NULL || window->owner_pid != call->context.pid) {
         window = gui_window_create(windows, call->context.pid, 0);
         popup_window_hwnd = window != NULL ? window->hwnd : 0;
+        /* Over every window, a topmost one too (PROVISIONAL: as Windows 95's menus are). */
+        if (window != NULL) {
+            window->ex_style |= WS_EX_TOPMOST;
+            gui_window_settle(windows, window);
+        }
     } else {
         gui_window_raise(windows, window);
     }

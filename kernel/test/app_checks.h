@@ -1354,4 +1354,12 @@
 #define APP_SHELL_BUTTONS 0x0004
 #define APP_SHELL_SHUT_DOWN 0x0008
 
+/* gui.topmost: the topmost band (ADR-187). */
+#define APP_TOPMOST_CREATE 0x0001
+#define APP_TOPMOST_RAISE 0x0002
+#define APP_TOPMOST_SET 0x0004
+#define APP_TOPMOST_OWNED 0x0008
+#define APP_TOPMOST_LONG 0x0010
+#define APP_TOPMOST_BOTTOM 0x0020
+
 #endif /* _APP_CHECKS_H_ */

@@ -1929,6 +1929,19 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
      */
     window->style = (style & WS_CHILD) != 0 ? style : style | WS_CLIPSIBLINGS;
     window->ex_style = gui_frame_ex_style(style, request->ex_style);
+    if (parent == NULL) {
+        /*
+         * A window owned by a topmost window is topmost too, as Windows 95
+         * documents (PROVISIONAL: never measured).
+         */
+        const GuiWindow *owner_window = owner != 0 ? user32_window(owner) : NULL;
+
+        if ((window->ex_style & WS_EX_TOPMOST) != 0 ||
+            (owner_window != NULL && gui_window_topmost(owner_window))) {
+            gui_window_set_topmost(&state->windows, window, true);
+            gui_window_settle(&state->windows, window);
+        }
+    }
     window->window = placed;
     window->client = user32_client_of(window, placed);
 
@@ -3616,7 +3629,7 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
 BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfter, LONG X, LONG Y,
                            LONG cx, LONG cy, DWORD uFlags)
 {
-    const GuiWindow *window = user32_window(hWnd);
+    GuiWindow *window = user32_window(hWnd);
     Placement placement;
 
     /*
@@ -3628,6 +3641,25 @@ BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfte
     if (window == NULL || window->destroy_told ||
         (window->owner_tid != call->context.tid && window->parent != 0)) {
         return FALSE;
+    }
+
+    /*
+     * HWND_TOPMOST puts a window in the topmost band and on its top;
+     * HWND_NOTOPMOST takes a topmost one out, to the top of the others, and
+     * leaves any other where it is, as Windows 95 documents (PROVISIONAL:
+     * Q44PLACE measured only a topmost window shown over others).
+     */
+    if (window->parent == 0 && (uFlags & SWP_NOZORDER) == 0 &&
+        (hWndInsertAfter == HWND_TOPMOST ||
+         (hWndInsertAfter == HWND_NOTOPMOST && gui_window_topmost(window)))) {
+        bool topmost = hWndInsertAfter == HWND_TOPMOST;
+
+        gui_window_set_topmost(&user32_desktop()->windows, window, topmost);
+        /* Out of the band, the window is first put under it: no raise takes it down. */
+        if (!topmost) {
+            gui_window_settle(&user32_desktop()->windows, window);
+        }
+        hWndInsertAfter = HWND_TOP;
     }
 
     bool activates = placement_of(window, hWndInsertAfter, X, Y, cx, cy, uFlags, &placement);
@@ -4299,7 +4331,12 @@ static uint32_t set_style(uint32_t hwnd, LONG index, uint32_t value)
         if (index == GWL_STYLE) {
             window->style = change.styleNew & ~WS_VISIBLE;
         } else {
-            window->ex_style = change.styleNew;
+            /*
+             * Only SetWindowPos moves a window in or out of the topmost band,
+             * as Windows 95 documents (PROVISIONAL: never measured).
+             */
+            window->ex_style =
+                (change.styleNew & ~WS_EX_TOPMOST) | (window->ex_style & WS_EX_TOPMOST);
         }
         user32_send_with(&call, hwnd, WM_STYLECHANGED, (uint32_t) index, &change, sizeof(change),
                          NULL, NULL);

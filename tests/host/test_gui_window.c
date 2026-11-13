@@ -307,6 +307,65 @@ static void test_owned_stacking(void)
                     !gui_window_owns(&windows, other->hwnd, box));
 }
 
+/*
+ * Topmost windows stay above the others: a new or raised window that is not
+ * topmost goes under them, a window made topmost takes its own windows into
+ * the band, and one made not topmost, or put at the bottom, leaves it.
+ */
+static void test_topmost_band(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *bar = shown(PID_A, (RECT) {0, 452, 640, 480});
+    GuiWindow *a = shown(PID_B, (RECT) {40, 40, 360, 280});
+
+    host_expect("a window not topmost goes over a window not topmost",
+                gui_window_at_depth(&windows, 0) == a);
+
+    gui_window_set_topmost(&windows, bar, true);
+    gui_window_raise(&windows, bar);
+    host_expect("a window made topmost goes to the top", gui_window_at_depth(&windows, 0) == bar &&
+                                                             gui_window_topmost(bar) &&
+                                                             !gui_window_topmost(a));
+
+    GuiWindow *b = shown(PID_B, (RECT) {80, 80, 400, 320});
+
+    host_expect("a new window goes under the band", gui_window_at_depth(&windows, 0) == bar &&
+                                                        gui_window_at_depth(&windows, 1) == b &&
+                                                        gui_window_at_depth(&windows, 2) == a);
+
+    gui_window_raise(&windows, a);
+    host_expect("a raised window stops under the band",
+                gui_window_at_depth(&windows, 0) == bar && gui_window_at_depth(&windows, 1) == a);
+    host_expect("raising the top of its band changes nothing",
+                !gui_window_raise_changes(&windows, a));
+
+    GuiWindow *box = shown(PID_A, (RECT) {100, 100, 200, 200});
+
+    box->owner_hwnd = a->hwnd;
+    gui_window_raise(&windows, a);
+    gui_window_set_topmost(&windows, a, true);
+    gui_window_raise(&windows, a);
+    host_expect("an owner made topmost takes its own windows with it",
+                gui_window_topmost(box) && gui_window_at_depth(&windows, 0) == box &&
+                    gui_window_at_depth(&windows, 1) == a &&
+                    gui_window_at_depth(&windows, 2) == bar &&
+                    gui_window_at_depth(&windows, 3) == b);
+
+    gui_window_set_topmost(&windows, a, false);
+    gui_window_raise(&windows, a);
+    host_expect("and out of it", !gui_window_topmost(a) && !gui_window_topmost(box) &&
+                                     gui_window_at_depth(&windows, 0) == bar &&
+                                     gui_window_at_depth(&windows, 1) == box &&
+                                     gui_window_at_depth(&windows, 2) == a);
+
+    gui_window_lower(&windows, bar);
+    host_expect("a topmost window put at the bottom leaves the band",
+                !gui_window_topmost(bar) && gui_window_at_depth(&windows, 3) == bar);
+    gui_window_raise(&windows, bar);
+    host_expect("  and is raised as any other", gui_window_at_depth(&windows, 0) == bar);
+}
+
 /* CW_USEDEFAULT cascades, and starts again once the desktop has emptied. */
 static void test_default_places(void)
 {
@@ -699,6 +758,7 @@ void test_gui_window(void)
     test_window_owners();
     test_stacking();
     test_owned_stacking();
+    test_topmost_band();
     test_default_places();
     test_visible_region();
     test_children();

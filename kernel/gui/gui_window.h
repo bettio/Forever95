@@ -394,9 +394,10 @@ uint32_t gui_window_live(const GuiWindows *windows);
 uint32_t gui_window_default_place(GuiWindows *windows);
 
 /**
- * @brief Put a window on top of every other, or a child on top of its siblings
+ * @brief Put a window on top of every other in its band, or a child on top of its siblings
  *
- * A top-level window goes up with the windows it owns above it, and with
+ * A window that is not topmost stays under every topmost one. A top-level
+ * window goes up with the windows it owns above it, and with
  * whatever owns it below it: the whole group comes to the top, as Windows 95
  * activates an owned window and its owner together (Q24FIND).
  */
@@ -405,9 +406,29 @@ void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
 /**
  * @brief Put a window under every other, among its siblings when it is a child
  *
- * Its own windows stay where they are, above it.
+ * Its own windows stay where they are, above it. A topmost window stops being
+ * topmost.
  */
-void gui_window_lower(GuiWindows *windows, const GuiWindow *window);
+void gui_window_lower(GuiWindows *windows, GuiWindow *window);
+
+/**
+ * @brief Put a top-level window alone on top of its band, its owners and its
+ * own windows left where they are
+ */
+void gui_window_settle(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Whether a top-level window is in the topmost band (WS_EX_TOPMOST)
+ */
+bool gui_window_topmost(const GuiWindow *window);
+
+/**
+ * @brief Marks a top-level window, and the windows it owns, topmost or not
+ *
+ * The order is left as it is: gui_window_raise() then puts the window at the
+ * top of its band.
+ */
+void gui_window_set_topmost(GuiWindows *windows, GuiWindow *window, bool topmost);
 
 /**
  * @brief Whether gui_window_raise() would change the stacking order

@@ -74,10 +74,30 @@ static void unlink(GuiWindows *windows, uint32_t slot)
     windows->children_len = drop(windows->children, windows->children_len, slot);
 }
 
+bool gui_window_topmost(const GuiWindow *window)
+{
+    return window->parent == 0 && (window->ex_style & WS_EX_TOPMOST) != 0;
+}
+
+/*
+ * The top of a window's band: topmost windows stay above every other
+ * top-level window, and a window that is not topmost goes on top of those
+ * that are not.
+ */
 static void link_on_top(GuiWindows *windows, uint32_t slot)
 {
-    memmove(&windows->order[1], &windows->order[0], windows->order_len);
-    windows->order[0] = (uint8_t) slot;
+    uint32_t at = 0;
+
+    if (!gui_window_topmost(&windows->storage[slot])) {
+        for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+            if (gui_window_topmost(&windows->storage[windows->order[depth]])) {
+                at = depth + 1;
+            }
+        }
+    }
+
+    memmove(&windows->order[at + 1], &windows->order[at], windows->order_len - at);
+    windows->order[at] = (uint8_t) slot;
     windows->order_len++;
 }
 
@@ -460,7 +480,8 @@ void gui_window_raise(GuiWindows *windows, const GuiWindow *window)
     }
 }
 
-void gui_window_lower(GuiWindows *windows, const GuiWindow *window)
+/* A topmost window put at the bottom stops being topmost, as Windows 95 documents (PROVISIONAL). */
+void gui_window_lower(GuiWindows *windows, GuiWindow *window)
 {
     uint32_t slot = slot_of(windows, window);
 
@@ -468,7 +489,51 @@ void gui_window_lower(GuiWindows *windows, const GuiWindow *window)
     if (window->parent != 0) {
         windows->children[windows->children_len++] = (uint8_t) slot;
     } else {
+        window->ex_style &= ~WS_EX_TOPMOST;
         windows->order[windows->order_len++] = (uint8_t) slot;
+    }
+}
+
+/* The mark on a window and on every window it owns, to OWNED_LEVELS deep. */
+static void mark_topmost(GuiWindows *windows, GuiWindow *window, bool topmost, uint32_t levels)
+{
+    if (topmost) {
+        window->ex_style |= WS_EX_TOPMOST;
+    } else {
+        window->ex_style &= ~WS_EX_TOPMOST;
+    }
+    if (levels == 0) {
+        return;
+    }
+
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        GuiWindow *owned = &windows->storage[windows->order[depth]];
+
+        if (owned != window && owned->owner_hwnd == window->hwnd) {
+            mark_topmost(windows, owned, topmost, levels - 1);
+        }
+    }
+}
+
+/*
+ * A window made topmost, or no longer, takes its own windows with it, as
+ * Windows 95 documents (PROVISIONAL: never measured). Where it goes is its
+ * placement's to say.
+ */
+void gui_window_set_topmost(GuiWindows *windows, GuiWindow *window, bool topmost)
+{
+    if (window->parent == 0) {
+        mark_topmost(windows, window, topmost, OWNED_LEVELS);
+    }
+}
+
+void gui_window_settle(GuiWindows *windows, const GuiWindow *window)
+{
+    uint32_t slot = slot_of(windows, window);
+
+    if (window->parent == 0) {
+        unlink(windows, slot);
+        link_on_top(windows, slot);
     }
 }
 
