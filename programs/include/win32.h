@@ -399,6 +399,21 @@ typedef struct
 #define MB_OK 0x0000U
 #define MB_ICONSTOP 0x0010U
 #define SPI_SETWORKAREA 47U
+#define SPI_SETMINIMIZEDMETRICS 44U
+#define ARW_BOTTOMLEFT 0
+#define ARW_HIDE 8
+#define WS_EX_TOPMOST 0x00000008UL
+#define SC_MINIMIZE 0xF020
+#define SC_RESTORE 0xF120
+
+typedef struct
+{
+    UINT cbSize;
+    int iWidth;
+    int iHorzGap;
+    int iVertGap;
+    int iArrange;
+} MINIMIZEDMETRICS;
 #define TIME_NOSECONDS 0x00000002UL
 
 __declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *lpSystemTime);
@@ -416,6 +431,8 @@ __declspec(dllimport) int WINAPI GetWindowTextA(HWND hWnd, char *lpString, int n
 __declspec(dllimport) int WINAPI GetWindowTextLengthA(HWND hWnd);
 __declspec(dllimport) HWND WINAPI GetForegroundWindow(void);
 __declspec(dllimport) BOOL WINAPI SetForegroundWindow(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI IsIconic(HWND hWnd);
+__declspec(dllimport) BOOL WINAPI PostMessageA(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x, int y,
                                                  int nReserved, HWND hWnd, const RECT *prcRect);
 __declspec(dllimport) BOOL WINAPI DestroyMenu(HMENU hMenu);

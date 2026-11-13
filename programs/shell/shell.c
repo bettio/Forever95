@@ -13,10 +13,11 @@
  * boot's shell when SYSTEM.INI names it; it ends when Shut Down is chosen,
  * and init then asks what to do, as for any shell that ends.
  *
- * Shortcuts this version takes, each to go when what it stands in for is
- * built: the windows are listed again on a timer (there are no shell
- * notifications), and the bar raises itself again whenever the window in
- * front changes (there are no topmost windows).
+ * The bar is topmost, and asks for minimized windows to be hidden
+ * (ARW_HIDE), so that their buttons are where they are found again
+ * (ADR-187, ADR-188). A shortcut this version takes, to go when what it
+ * stands in for is built: the windows are listed again on a timer (there
+ * are no shell notifications).
  */
 
 #include "shell.h"
@@ -34,21 +35,10 @@ void WinMainCRTStartup(void);
 
 static Shell shell;
 
-/* The bar kept above the windows of the program in front, without taking it from them. */
-static void stay_on_top(void)
-{
-    SetWindowPos(shell.bar, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-}
-
 static void poll(void)
 {
-    HWND front = shell.tasks.front;
-
     if (shell_tasks_refresh(&shell.tasks, shell.bar)) {
         InvalidateRect(shell.bar, 0, FALSE);
-    }
-    if (shell.tasks.front != front) {
-        stay_on_top();
     }
     if (shell_clock_update(&shell)) {
         RECT clock = shell_clock_rect();
@@ -77,10 +67,24 @@ static void pressed(LPARAM lparam)
         return;
     }
 
+    /*
+     * A button minimizes the window in front, restores a minimized one, and
+     * brings any other to the front, as Windows 95's taskbar does. The
+     * commands are posted: the window is another program's, and its own
+     * thread minimizes or restores it.
+     */
     task = shell_task_at(&shell.tasks, point);
     if (task >= 0) {
-        /* No minimizing yet: a click on the window in front leaves it there. */
-        SetForegroundWindow(shell.tasks.tasks[task].window);
+        HWND window = shell.tasks.tasks[task].window;
+
+        if (IsIconic(window)) {
+            PostMessageA(window, WM_SYSCOMMAND, SC_RESTORE, 0);
+            SetForegroundWindow(window);
+        } else if (window == shell.tasks.front) {
+            PostMessageA(window, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+        } else {
+            SetForegroundWindow(window);
+        }
         poll();
     }
 }
@@ -124,8 +128,8 @@ static HWND make_bar(HINSTANCE instance)
         return 0;
     }
 
-    /* A tool window, so no taskbar button stands for the taskbar itself. */
-    return CreateWindowExA(WS_EX_TOOLWINDOW, BAR_CLASS, "", WS_POPUP, 0, SHELL_BAR_TOP,
+    /* A tool window, so no taskbar button stands for the taskbar itself, and above every other. */
+    return CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, BAR_CLASS, "", WS_POPUP, 0, SHELL_BAR_TOP,
                            SHELL_SCREEN_WIDTH, SHELL_BAR_HEIGHT, 0, 0, instance, 0);
 }
 
@@ -138,6 +142,14 @@ static void make_fonts(void)
     if (shell.bold == 0) {
         shell.bold = shell.normal;
     }
+}
+
+/* Where minimized windows go: hidden while the bar shows them, on the desktop otherwise. */
+static void arrange_minimized(int how)
+{
+    MINIMIZEDMETRICS metrics = {sizeof(metrics), 154, 0, 0, how};
+
+    SystemParametersInfoA(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
 }
 
 void WinMainCRTStartup(void)
@@ -155,6 +167,7 @@ void WinMainCRTStartup(void)
 
     /* What a maximized window fills stops above the bar (ADR-185). */
     SystemParametersInfoA(SPI_SETWORKAREA, 0, &work, 0);
+    arrange_minimized(ARW_HIDE);
     shell_tasks_refresh(&shell.tasks, shell.bar);
     shell_clock_update(&shell);
     ShowWindow(shell.bar, SW_SHOWNOACTIVATE);
@@ -168,5 +181,6 @@ void WinMainCRTStartup(void)
 
     /* The whole screen given back to whatever runs after the shell. */
     SystemParametersInfoA(SPI_SETWORKAREA, 0, 0, 0);
+    arrange_minimized(ARW_BOTTOMLEFT);
     ExitProcess(0);
 }

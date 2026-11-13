@@ -1353,6 +1353,8 @@
 #define APP_SHELL_STARTED 0x0002
 #define APP_SHELL_BUTTONS 0x0004
 #define APP_SHELL_SHUT_DOWN 0x0008
+#define APP_SHELL_MINIMIZE 0x0010
+#define APP_SHELL_TOPMOST 0x0020
 
 /* gui.topmost: the topmost band (ADR-187). */
 #define APP_TOPMOST_CREATE 0x0001

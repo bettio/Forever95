@@ -10663,6 +10663,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_started PASS"
             "CHECK: shell_buttons PASS"
             "CHECK: shell_shut_down PASS"
+            "CHECK: shell_minimize PASS"
+            "CHECK: shell_topmost PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

@@ -15,7 +15,6 @@ LoadIconA@8
 BeginPaint@8
 EndPaint@8
 InvalidateRect@12
-SetWindowPos@28
 SetTimer@16
 EnumWindows@8
 GetWindow@8
@@ -25,6 +24,8 @@ GetWindowTextA@12
 GetWindowTextLengthA@4
 GetForegroundWindow@0
 SetForegroundWindow@4
+IsIconic@4
+PostMessageA@16
 CreatePopupMenu@0
 AppendMenuA@16
 TrackPopupMenu@28

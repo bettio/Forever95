@@ -16,3 +16,9 @@ GetForegroundWindow@0
 SystemParametersInfoA@16
 mouse_event@20
 keybd_event@16
+IsIconic@4
+GetSystemMetrics@4
+GetWindowLongA@8
+MoveWindow@24
+SetForegroundWindow@4
+WindowFromPoint@8

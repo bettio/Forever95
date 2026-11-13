@@ -4215,10 +4215,9 @@ static void run_gui_work_area_checks(const SuiteContext *context)
 static void run_gui_taskbar_checks(const SuiteContext *context)
 {
     static const AppCheck shell_checks[] = {
-        {"shell_bar", APP_SHELL_BAR},
-        {"shell_started", APP_SHELL_STARTED},
-        {"shell_buttons", APP_SHELL_BUTTONS},
-        {"shell_shut_down", APP_SHELL_SHUT_DOWN},
+        {"shell_bar", APP_SHELL_BAR},           {"shell_started", APP_SHELL_STARTED},
+        {"shell_buttons", APP_SHELL_BUTTONS},   {"shell_shut_down", APP_SHELL_SHUT_DOWN},
+        {"shell_minimize", APP_SHELL_MINIMIZE}, {"shell_topmost", APP_SHELL_TOPMOST},
     };
 
     run_volume_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 2,

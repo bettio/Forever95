@@ -11,7 +11,10 @@
  * SHELL.EXE, finds its taskbar along the screen's bottom and the work area
  * it leaves, starts a second copy of itself from the Start menu with the
  * mouse and the keys, brings the first window and the copy's to the front
- * with their taskbar buttons, and shuts the shell down from the Start menu.
+ * with their taskbar buttons, minimizes the copy's window with its button
+ * (hidden off the screen, ARW_HIDE) and restores it with it again, finds
+ * the topmost bar over a window moved onto it, and shuts the shell down
+ * from the Start menu, which gives minimized windows their desktop place back.
  * Four buttons share the bar, each in the order its window came; a hidden
  * window, an untitled one and an owned one, made first, get none. The
  * menu's list starts with a comment line the shell must leave out. Started with /child, it is that
@@ -118,7 +121,20 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
+
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
+__declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWidth, int nHeight,
+                                              int bRepaint);
+__declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction, unsigned int uiParam,
                                                          void *pvParam, unsigned int fWinIni);
@@ -142,6 +158,12 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define VK_RETURN 0x0D
 #define VK_DOWN 0x28
 #define WAIT_OBJECT_0 0UL
+#define GWL_EXSTYLE (-20)
+#define WS_EX_TOPMOST 0x00000008UL
+#define SM_ARRANGE 56
+#define ARW_HIDE 8
+#define HIDDEN_PLACE 3000
+#define CHILD_X 260
 
 #define TASK_TITLE "SHELL TASK"
 #define CHILD_TITLE "SHELL CHILD"
@@ -287,7 +309,7 @@ static void run_child(void)
     MSG message;
 
     quits_on_destroy = 1;
-    make_window(CHILD_TITLE, 260);
+    make_window(CHILD_TITLE, CHILD_X);
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         DispatchMessageA(&message);
     }
@@ -327,6 +349,35 @@ static unsigned long use_shell(void *shell_process)
         }
     }
 
+    /* The button of the window in front minimizes it, hidden; once more, it comes back in front. */
+    click(FOURTH_BUTTON_X, BAR_MIDDLE);
+    wait_pumping(POLL_WAIT_MS);
+    if (child != 0 && IsIconic(child) && IsWindowVisible(child) &&
+        GetWindowRect(child, &placed) && placed.left == HIDDEN_PLACE &&
+        GetSystemMetrics(SM_ARRANGE) == ARW_HIDE) {
+        click(FOURTH_BUTTON_X, BAR_MIDDLE);
+        wait_pumping(POLL_WAIT_MS);
+        if (!IsIconic(child) && GetForegroundWindow() == child && GetWindowRect(child, &placed) &&
+            placed.left == CHILD_X) {
+            checks |= APP_SHELL_MINIMIZE;
+        }
+    }
+
+    /* A window put over the bar and brought to the front stays under it. */
+    {
+        POINT on_bar = {300, BAR_MIDDLE};
+
+        MoveWindow(own_window, 40, 400, 400, 120, 1);
+        SetForegroundWindow(own_window);
+        wait_pumping(POLL_WAIT_MS);
+        if ((GetWindowLongA(bar, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 &&
+            WindowFromPoint(on_bar) == bar) {
+            checks |= APP_SHELL_TOPMOST;
+        }
+        MoveWindow(own_window, 40, 60, 200, 120, 1);
+        wait_pumping(POLL_WAIT_MS);
+    }
+
     if (child != 0) {
         PostMessageA(child, WM_CLOSE, 0, 0);
     }
@@ -337,7 +388,8 @@ static unsigned long use_shell(void *shell_process)
     choose_from_start(2);
     if (WaitForSingleObject(shell_process, FOUND_MS) == WAIT_OBJECT_0 &&
         GetExitCodeProcess(shell_process, &exit_code) && exit_code == 0 &&
-        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, 480)) {
+        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) && rect_is(&work, 0, 0, 640, 480) &&
+        GetSystemMetrics(SM_ARRANGE) == 0) {
         checks |= APP_SHELL_SHUT_DOWN;
     }
 
