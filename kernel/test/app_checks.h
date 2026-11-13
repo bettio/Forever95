@@ -1381,4 +1381,16 @@
 #define APP_EXTRACT_BOTH 0x0008
 #define APP_EXTRACT_NONE 0x0010
 
+/* gui.shell_execute: ShellExecuteA starting programs and opening documents (ADR-190). */
+#define APP_SHELLEXEC_PROGRAM 0x0001
+#define APP_SHELLEXEC_DOCUMENT 0x0002
+#define APP_SHELLEXEC_REFUSED 0x0004
+
+/* gui.files: FILES.EXE worked with the keys (ADR-190). */
+#define APP_FILES_BROWSE 0x0001
+#define APP_FILES_MAKE 0x0002
+#define APP_FILES_DELETE 0x0004
+#define APP_FILES_OPEN 0x0008
+#define APP_FILES_CLOSED 0x0010
+
 #endif /* _APP_CHECKS_H_ */

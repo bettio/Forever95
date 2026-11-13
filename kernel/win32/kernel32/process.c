@@ -256,19 +256,14 @@ static DWORD read_environment(const void *environment, SpawnArguments *arguments
  * refused with the error NT gives (PROVISIONAL: Windows 95's was not
  * measured). It is kept resolved, without a trailing '\\'.
  */
-static DWORD read_directory(const char *directory, SpawnArguments *arguments)
+/* A directory named by the kernel's own copy of its name, resolved and checked. */
+static DWORD take_directory(const char *name, SpawnArguments *arguments)
 {
-    char name[FILE_PATH_MAX];
     int32_t part;
     uint32_t attributes = 0;
 
-    arguments->directory[0] = '\0';
-    if (directory == NULL) {
-        return ERROR_SUCCESS;
-    }
-    if (process_user_string(name, sizeof(name), directory) != UserAccessOk ||
-        file_path_full(process_current_directory(), name, arguments->directory, &part) !=
-            FilePathOk) {
+    if (file_path_full(process_current_directory(), name, arguments->directory, &part) !=
+        FilePathOk) {
         return ERROR_DIRECTORY;
     }
 
@@ -286,6 +281,21 @@ static DWORD read_directory(const char *directory, SpawnArguments *arguments)
 
     return libk_strcasecmp(arguments->directory, PROCESS_FIRST_DIRECTORY) == 0 ? ERROR_SUCCESS
                                                                                : ERROR_DIRECTORY;
+}
+
+static DWORD read_directory(const char *directory, SpawnArguments *arguments)
+{
+    char name[FILE_PATH_MAX];
+
+    arguments->directory[0] = '\0';
+    if (directory == NULL) {
+        return ERROR_SUCCESS;
+    }
+    if (process_user_string(name, sizeof(name), directory) != UserAccessOk) {
+        return ERROR_DIRECTORY;
+    }
+
+    return take_directory(name, arguments);
 }
 
 /*
@@ -562,6 +572,56 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
     thread_set_last_error(ERROR_SUCCESS);
 
     return WINEXEC_STARTED;
+}
+
+/*
+ * A command line the kernel holds, started as WinExec starts one, in
+ * @p directory when it names one, for SHELL32's ShellExecuteA (ADR-190).
+ * The answer is the error, ERROR_SUCCESS for a start.
+ */
+DWORD k32_start_command(const char *command_line, const char *directory, UINT show)
+{
+    static SpawnArguments arguments;
+    PROCESS_INFORMATION information;
+    size_t length = strlen(command_line);
+
+    if (length >= sizeof(arguments.command_line)) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    memcpy(arguments.command_line, command_line, length + 1);
+    if (file_path_program(arguments.command_line, arguments.name) != FilePathOk) {
+        return ERROR_FILE_NOT_FOUND;
+    }
+
+    const BootObject *program = find_program(arguments.name);
+
+    if (program == NULL) {
+        return ERROR_FILE_NOT_FOUND;
+    }
+
+    memset(&arguments.startup, 0, sizeof(arguments.startup));
+    arguments.startup.cb = sizeof(arguments.startup);
+    arguments.startup.dwFlags = STARTF_USESHOWWINDOW;
+    arguments.startup.wShowWindow = (WORD) show;
+    arguments.directory[0] = '\0';
+
+    DWORD error = directory != NULL && directory[0] != '\0' ? take_directory(directory, &arguments)
+                                                            : ERROR_SUCCESS;
+
+    if (error == ERROR_SUCCESS) {
+        error = read_environment(NULL, &arguments);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = start_child(&arguments, program, false, 0, &information);
+    }
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+
+    handle_table_close(process_handles(), information.hThread);
+    handle_table_close(process_handles(), information.hProcess);
+
+    return ERROR_SUCCESS;
 }
 
 /*

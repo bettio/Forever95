@@ -761,6 +761,9 @@ void k32_profile_boot(const uint8_t *bytes, uint32_t size);
  */
 const BootObject *k32_program_named(const char *name);
 
+/* A command line the kernel holds, started as WinExec starts one; the error, or ERROR_SUCCESS. */
+DWORD k32_start_command(const char *command_line, const char *directory, UINT show);
+
 #ifdef __cplusplus
 }
 #endif

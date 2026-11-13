@@ -103,3 +103,52 @@ forever95_build_program(
     RESOURCE_INPUTS "${shell_icon}"
     OUT_VARIABLE program)
 set(FOREVER95_SHELL_PROGRAM "${program}" PARENT_SCOPE)
+
+# FILES.EXE, our file browser (ADR-190): the drives, then a folder at a
+# time, opened with ShellExecuteA. Its icons, its own and those it shows
+# for a folder, a document and a drive, are drawn here as character art;
+# its dialog asks a folder's or a file's new name.
+set(files_made "${CMAKE_CURRENT_BINARY_DIR}/files")
+set(files_art "${CMAKE_CURRENT_SOURCE_DIR}/files/art")
+set(files_icons)
+foreach(picture IN ITEMS files folder document drive)
+    set(icon "${files_made}/${picture}.ico")
+    add_custom_command(
+        OUTPUT "${icon}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${files_made}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+                "${files_art}/${picture}.txt" "${files_art}/${picture}16.txt" "${icon}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+                "${files_art}/${picture}.txt" "${files_art}/${picture}16.txt"
+        COMMENT "Drawing the file browser's ${picture} icon"
+        VERBATIM)
+    list(APPEND files_icons "${icon}")
+endforeach()
+set(files_resources "${files_made}/files.rc")
+# The dialog's styles are numbers: WS_POPUP | WS_CAPTION | WS_SYSMENU |
+# DS_MODALFRAME, and ES_AUTOHSCROLL for its edit.
+file(WRITE "${files_resources}"
+    "1 ICON \"${files_made}/files.ico\"\n"
+    "2 ICON \"${files_made}/folder.ico\"\n"
+    "3 ICON \"${files_made}/document.ico\"\n"
+    "4 ICON \"${files_made}/drive.ico\"\n"
+    "200 DIALOG 0, 0, 186, 50\n"
+    "STYLE 0x80C80080\n"
+    "CAPTION \"Name\"\n"
+    "FONT 8, \"MS Sans Serif\"\n"
+    "BEGIN\n"
+    "    LTEXT \"&Name:\", -1, 7, 9, 26, 8\n"
+    "    EDITTEXT 201, 36, 7, 143, 12, 0x0080\n"
+    "    DEFPUSHBUTTON \"OK\", 1, 74, 29, 50, 14\n"
+    "    PUSHBUTTON \"Cancel\", 2, 129, 29, 50, 14\n"
+    "END\n")
+
+forever95_build_program(
+    NAME FILES.EXE
+    DIRECTORY files
+    SOURCES files.c view.c
+    IMPORTS kernel32.def user32.def gdi32.def shell32.def
+    RESOURCES "${files_resources}"
+    RESOURCE_INPUTS ${files_icons}
+    OUT_VARIABLE program)
+set(FOREVER95_FILES_PROGRAM "${program}" PARENT_SCOPE)

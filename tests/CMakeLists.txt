@@ -6668,12 +6668,15 @@ if(FOREVER95_GUI)
     # SHELL.EXE as the shell of an image that carries every program the
     # others carry one at a time (ADR-186), so that they can be tried
     # together: its Start menu lists those this tree has, from a list the
-    # build writes onto its C: beside the hand images' README.TXT. The other
-    # images keep their one program and no shell.
+    # build writes onto its C: beside the hand images' README.TXT. FILES.EXE
+    # comes first (ADR-190), and every program and DLL the image carries is
+    # copied into C:'s root as well, so the browser shows them there: opening
+    # one starts the boot's module of that name, until programs are run from
+    # the disk (T10c). The other images keep their one program and no shell.
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
     file(MAKE_DIRECTORY "${shell_dir}")
-    set(shell_menu "")
-    set(shell_libraries "")
+    set(shell_menu "Files=FILES.EXE\r\n")
+    set(shell_libraries "${FOREVER95_FILES_PROGRAM}")
     if(EXISTS "${FOREVER95_CALC_EXE}")
         string(APPEND shell_menu "Calculator=CALC.EXE\r\n")
         list(APPEND shell_libraries "${FOREVER95_CALC_EXE}")
@@ -6702,15 +6705,24 @@ if(FOREVER95_GUI)
         "; The Start menu: Title=COMMAND LINE, written by the build.\r\n${shell_menu}")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
+    set(shell_disk_programs "")
+    foreach(library IN LISTS shell_libraries ITEMS "${FOREVER95_SHELL_PROGRAM}")
+        get_filename_component(library_name "${library}" NAME)
+        string(TOUPPER "${library_name}" library_name)
+        string(APPEND shell_disk_programs "file ${library_name} ${library}\n")
+    endforeach()
     file(WRITE "${shell_dir}/disk.txt"
-        "# hand.shell's C:: the hand images' README.TXT and the Start menu's list.\n"
+        "# hand.shell's C:: the hand images' README.TXT, the Start menu's list,\n"
+        "# and the image's programs.\n"
         "file README.TXT hand_readme.txt\n"
         "dir SHELL\n"
-        "file SHELL\\START.TXT START.TXT\n")
+        "file SHELL\\START.TXT START.TXT\n"
+        "${shell_disk_programs}")
     forever95_build_disk(
         NAME hand_shell
         MANIFEST "${shell_dir}/disk.txt"
-        FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt"
+        FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt" ${shell_libraries}
+              "${FOREVER95_SHELL_PROGRAM}"
         OUT_VARIABLE hand_shell_disk)
     forever95_add_hand_image(
         NAME hand.shell
@@ -10667,6 +10679,30 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ShellExecuteA: a program started with parameters in a directory, a
+    # document opened with the command the registry names, and the refusals
+    # (ADR-190). On the shell's disk, whose list is a text document.
+    forever95_build_pe_fixture(
+        NAME app_gui_shell_execute
+        SOURCE app_gui_shell_execute.c
+        DEF kernel32_gui_shell_execute.def
+        LIBRARIES user32_gui_shell_execute.def advapi32_gui_shell_execute.def
+                  shell32_gui_shell_execute.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_shell_execute_fixture)
+
+    # FILES.EXE worked with the keys: browsing, a folder made, renamed and
+    # deleted, a document opened, and closing (ADR-190).
+    forever95_build_pe_fixture(
+        NAME app_gui_files
+        SOURCE app_gui_files.c
+        DEF kernel32_gui_files.def
+        LIBRARIES user32_gui_files.def advapi32_gui_files.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_files_fixture)
+
     # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
     # a program started from its Start menu, each window brought to the
     # front by its button, and Shut Down.
@@ -10680,6 +10716,58 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE gui_shell_fixture)
 
     get_property(shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
+    forever95_add_qemu_test(
+        NAME gui.files
+        APP "${gui_files_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_FILES_PROGRAM}" "${shell_disk}"
+        TIMEOUT 60
+        LABELS "gui;input;component"
+        EXPECT
+            "TEST_BEGIN: gui.files"
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: files_browse PASS"
+            "CHECK: files_make PASS"
+            "CHECK: files_delete PASS"
+            "CHECK: files_open PASS"
+            "CHECK: files_ended PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.shell_execute
+        APP "${gui_shell_execute_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_disk}"
+        TIMEOUT 30
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.shell_execute"
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: shellexec_program PASS"
+            "CHECK: shellexec_document PASS"
+            "CHECK: shellexec_refused PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.taskbar
         APP "${gui_shell_fixture}"

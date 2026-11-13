@@ -505,4 +505,106 @@ __declspec(dllimport) BOOL WINAPI SetCaretPos(int X, int Y);
 __declspec(dllimport) BOOL WINAPI ShowCaret(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI HideCaret(HWND hWnd);
 
+/* FILES.EXE's: files and folders, its list box, its menu and its name dialog (ADR-190). */
+#define MAX_PATH 260
+#define FILE_ATTRIBUTE_DIRECTORY 0x00000010UL
+
+typedef struct
+{
+    DWORD dwLowDateTime;
+    DWORD dwHighDateTime;
+} FILETIME;
+
+typedef struct
+{
+    DWORD dwFileAttributes;
+    FILETIME ftCreationTime;
+    FILETIME ftLastAccessTime;
+    FILETIME ftLastWriteTime;
+    DWORD nFileSizeHigh;
+    DWORD nFileSizeLow;
+    DWORD dwReserved0;
+    DWORD dwReserved1;
+    char cFileName[MAX_PATH];
+    char cAlternateFileName[14];
+} WIN32_FIND_DATAA;
+
+__declspec(dllimport) char *WINAPI GetCommandLineA(void);
+__declspec(dllimport) HANDLE WINAPI FindFirstFileA(const char *lpFileName,
+                                                   WIN32_FIND_DATAA *lpFindFileData);
+__declspec(dllimport) BOOL WINAPI FindNextFileA(HANDLE hFindFile, WIN32_FIND_DATAA *lpFindFileData);
+__declspec(dllimport) BOOL WINAPI FindClose(HANDLE hFindFile);
+__declspec(dllimport) DWORD WINAPI GetLogicalDrives(void);
+__declspec(dllimport) BOOL WINAPI GetDiskFreeSpaceA(const char *lpRootPathName,
+                                                    DWORD *lpSectorsPerCluster,
+                                                    DWORD *lpBytesPerSector,
+                                                    DWORD *lpNumberOfFreeClusters,
+                                                    DWORD *lpTotalNumberOfClusters);
+__declspec(dllimport) BOOL WINAPI CreateDirectoryA(const char *lpPathName, void *lpSecurity);
+__declspec(dllimport) BOOL WINAPI RemoveDirectoryA(const char *lpPathName);
+__declspec(dllimport) BOOL WINAPI MoveFileA(const char *lpExistingFileName,
+                                            const char *lpNewFileName);
+__declspec(dllimport) BOOL WINAPI DeleteFileA(const char *lpFileName);
+__declspec(dllimport) BOOL WINAPI FileTimeToLocalFileTime(const FILETIME *lpFileTime,
+                                                          FILETIME *lpLocalFileTime);
+__declspec(dllimport) BOOL WINAPI FileTimeToSystemTime(const FILETIME *lpFileTime,
+                                                       SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) int WINAPI lstrcmpiA(const char *lpString1, const char *lpString2);
+__declspec(dllimport) char *WINAPI lstrcpyA(char *lpString1, const char *lpString2);
+__declspec(dllimport) char *WINAPI lstrcatA(char *lpString1, const char *lpString2);
+__declspec(dllimport) int WINAPI lstrlenA(const char *lpString);
+
+#define WM_SIZE 0x0005
+#define WM_SETREDRAW 0x000B
+#define WM_VKEYTOITEM 0x002E
+#define WM_INITDIALOG 0x0110
+#define WM_COMMAND 0x0111
+#define WS_EX_CLIENTEDGE 0x00000200UL
+#define LBS_NOTIFY 0x0001UL
+#define LBS_OWNERDRAWFIXED 0x0010UL
+#define LBS_WANTKEYBOARDINPUT 0x0400UL
+#define LBS_NOINTEGRALHEIGHT 0x0100UL
+#define LB_ADDSTRING 0x0180
+#define LB_RESETCONTENT 0x0184
+#define LB_SETCURSEL 0x0186
+#define LB_GETCURSEL 0x0188
+#define LB_GETITEMDATA 0x0199
+#define LBN_DBLCLK 2
+#define EM_SETSEL 0x00B1
+#define IDOK 1
+#define IDCANCEL 2
+#define IDYES 6
+#define MB_YESNO 0x0004U
+#define MB_ICONQUESTION 0x0020U
+#define VK_BACK 0x08
+#define VK_RETURN 0x0D
+#define VK_DELETE 0x2E
+#define DT_RIGHT 0x0002U
+#define DT_CALCRECT 0x0400U
+#define COLOR_WINDOW 5
+#define COLOR_WINDOWTEXT 8
+#define IMAGE_ICON 1
+
+typedef BOOL(WINAPI *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
+
+__declspec(dllimport) BOOL WINAPI MoveWindow(HWND hWnd, int X, int Y, int nWidth, int nHeight,
+                                             BOOL bRepaint);
+__declspec(dllimport) HWND WINAPI SetFocus(HWND hWnd);
+__declspec(dllimport) HMENU WINAPI CreateMenu(void);
+__declspec(dllimport) HANDLE WINAPI LoadImageA(HINSTANCE hInst, const char *name, UINT type,
+                                               int cx, int cy, UINT fuLoad);
+__declspec(dllimport) BOOL WINAPI InflateRect(RECT *lprc, int dx, int dy);
+__declspec(dllimport) int WINAPI DialogBoxParamA(HINSTANCE hInstance, const char *lpTemplateName,
+                                                 HWND hWndParent, DLGPROC lpDialogFunc,
+                                                 LPARAM dwInitParam);
+__declspec(dllimport) BOOL WINAPI EndDialog(HWND hDlg, int nResult);
+__declspec(dllimport) UINT WINAPI GetDlgItemTextA(HWND hDlg, int nIDDlgItem, char *lpString,
+                                                  int cchMax);
+__declspec(dllimport) BOOL WINAPI SetDlgItemTextA(HWND hDlg, int nIDDlgItem, const char *lpString);
+__declspec(dllimport) LRESULT WINAPI SendDlgItemMessageA(HWND hDlg, int nIDDlgItem, UINT Msg,
+                                                         WPARAM wParam, LPARAM lParam);
+__declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOperation,
+                                                     const char *lpFile, const char *lpParameters,
+                                                     const char *lpDirectory, int nShowCmd);
+
 #endif /* _WIN32_H_ */

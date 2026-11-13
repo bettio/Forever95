@@ -10,28 +10,217 @@
 
 #include "shell32.h"
 
+#include "file.h"
+#include "file_path.h"
 #include "gui_gateway.h"
+#include "kernel32.h"
+#include "libk.h"
+#include "process.h"
+#include "registry.h"
 #include "user32_internal.h"
+#include "user_access.h"
+#include "volume.h"
 
 #define SE_ERR_FNF 2U
+#define SE_ERR_PNF 3U
+#define SE_ERR_OOM 8U
+#define SE_ERR_NOASSOC 31U
 #define WS_EX_ACCEPTFILES 0x00000010U
 
+/* What a start answers, as WinExec's does: above 32 (PROVISIONAL, B4). */
+#define SHELL_STARTED 33U
+
+#define VERB_MAX 32U
+#define CLASS_MAX 64U
+#define KEY_PATH_MAX 160U
+/* The command line a start is given: this kernel keeps 128 bytes of one (ADR-071). */
+#define COMMAND_MAX 128U
+
+/* Where Windows 95 keeps HKEY_CLASSES_ROOT: under HKEY_LOCAL_MACHINE. */
+#define CLASSES "SOFTWARE\\Classes\\"
+
+static bool copy_in(char *out, size_t size, const char *pointer)
+{
+    return pointer != NULL && process_user_string(out, size, pointer) == UserAccessOk;
+}
+
+/* A REG_SZ default value of a key under HKEY_CLASSES_ROOT, or false. */
+static bool class_value(const char *path, char *out, size_t size)
+{
+    Registry *registry = registry_machine();
+    uint32_t key;
+    RegistryValueView value;
+    bool found = false;
+
+    if (registry_open(registry, REGISTRY_LOCAL_MACHINE, path, false, &key, NULL) != RegistryOk) {
+        return false;
+    }
+    if (registry_query(registry, key, NULL, &value) == RegistryOk &&
+        value.type == REGISTRY_TYPE_SZ && value.data_length > 1 && value.data_length <= size) {
+        memcpy(out, value.data, value.data_length);
+        out[value.data_length - 1] = '\0';
+        found = true;
+    }
+    registry_close(registry, key);
+
+    return found;
+}
+
+static bool append(char *out, size_t size, const char *text)
+{
+    size_t length = strlen(out);
+    size_t adding = strlen(text);
+
+    if (length + adding >= size) {
+        return false;
+    }
+    memcpy(out + length, text, adding + 1);
+
+    return true;
+}
+
 /*
- * Nothing can be started: there is no file system to find a program or a
- * document in, and no CreateProcessA (ADR-110, PROVISIONAL). The answer is
- * SE_ERR_FNF, a file not found, which a program reports its own way.
+ * The command a document opens with: its extension's class, then the
+ * class's shell\<verb>\command, with %1 standing for the document, or the
+ * document after it when the command does not say where (PROVISIONAL).
+ */
+static uint32_t document_command(const char *verb, const char *extension, const char *document,
+                                 char *command)
+{
+    static char path[KEY_PATH_MAX];
+    static char template_text[COMMAND_MAX];
+    char class_name[CLASS_MAX];
+
+    path[0] = '\0';
+    if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), extension) ||
+        !class_value(path, class_name, sizeof(class_name))) {
+        return SE_ERR_NOASSOC;
+    }
+    path[0] = '\0';
+    if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), class_name) ||
+        !append(path, sizeof(path), "\\shell\\") || !append(path, sizeof(path), verb) ||
+        !append(path, sizeof(path), "\\command") ||
+        !class_value(path, template_text, sizeof(template_text))) {
+        return SE_ERR_NOASSOC;
+    }
+
+    command[0] = '\0';
+    bool placed = false;
+
+    for (const char *at = template_text; *at != '\0'; at++) {
+        char one[2] = {*at, '\0'};
+
+        if (at[0] == '%' && at[1] == '1') {
+            if (!append(command, COMMAND_MAX, document)) {
+                return SE_ERR_OOM;
+            }
+            placed = true;
+            at++;
+        } else if (!append(command, COMMAND_MAX, one)) {
+            return SE_ERR_OOM;
+        }
+    }
+    if (!placed &&
+        (!append(command, COMMAND_MAX, " ") || !append(command, COMMAND_MAX, document))) {
+        return SE_ERR_OOM;
+    }
+
+    return 0;
+}
+
+static uint32_t answer_of(DWORD error)
+{
+    switch (error) {
+    case ERROR_SUCCESS:
+        return SHELL_STARTED;
+    case ERROR_FILE_NOT_FOUND:
+        return SE_ERR_FNF;
+    case ERROR_PATH_NOT_FOUND:
+    case ERROR_DIRECTORY:
+        return SE_ERR_PNF;
+    default:
+        return SE_ERR_OOM;
+    }
+}
+
+/*
+ * A program is started with its parameters; any other file is opened with
+ * the command the registry names for its extension's class and the verb,
+ * "open" when none is given (ADR-190). A program is a boot module, found as
+ * CreateProcessA finds one (ADR-168); a document must be there when its
+ * drive is served. The answers are Windows 95's documented ones: above 32
+ * for a start, SE_ERR_FNF, SE_ERR_PNF, or SE_ERR_NOASSOC for a file no
+ * class takes (PROVISIONAL: never measured, B4).
  */
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd)
 {
-    (void) hwnd;
-    (void) lpOperation;
-    (void) lpFile;
-    (void) lpParameters;
-    (void) lpDirectory;
-    (void) nShowCmd;
+    static char file[FILE_PATH_MAX];
+    static char full[FILE_PATH_MAX];
+    static char parameters[COMMAND_MAX];
+    static char directory[FILE_PATH_MAX];
+    static char command[COMMAND_MAX];
+    char verb[VERB_MAX];
+    const char *extension = NULL;
+    int32_t part;
 
-    return SE_ERR_FNF;
+    (void) hwnd;
+
+    if (!copy_in(file, sizeof(file), lpFile) || file[0] == '\0') {
+        return SE_ERR_FNF;
+    }
+    if (lpOperation == NULL) {
+        memcpy(verb, "open", sizeof("open"));
+    } else if (!copy_in(verb, sizeof(verb), lpOperation)) {
+        return SE_ERR_NOASSOC;
+    }
+    parameters[0] = '\0';
+    directory[0] = '\0';
+    if ((lpParameters != NULL && !copy_in(parameters, sizeof(parameters), lpParameters)) ||
+        (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
+        return SE_ERR_FNF;
+    }
+
+    for (const char *at = file; *at != '\0'; at++) {
+        if (*at == '.') {
+            extension = at;
+        } else if (*at == '\\' || *at == '/' || *at == ':') {
+            extension = NULL;
+        }
+    }
+
+    if (extension != NULL && libk_strcasecmp(extension, ".EXE") == 0) {
+        if (libk_strcasecmp(verb, "open") != 0) {
+            return SE_ERR_NOASSOC;
+        }
+        command[0] = '\0';
+        if (!append(command, sizeof(command), file) ||
+            (parameters[0] != '\0' && (!append(command, sizeof(command), " ") ||
+                                       !append(command, sizeof(command), parameters)))) {
+            return SE_ERR_OOM;
+        }
+        return answer_of(k32_start_command(command, directory, (UINT) nShowCmd));
+    }
+
+    if (extension == NULL ||
+        file_path_full(process_current_directory(), file, full, &part) != FilePathOk) {
+        return SE_ERR_NOASSOC;
+    }
+
+    uint32_t attributes = 0;
+
+    if (volume_exists((uint8_t) full[0]) &&
+        kernel32_served_attributes(full, &attributes) != ERROR_SUCCESS) {
+        return SE_ERR_FNF;
+    }
+
+    uint32_t refused = document_command(verb, extension, full, command);
+
+    if (refused != 0) {
+        return refused;
+    }
+
+    return answer_of(k32_start_command(command, directory, (UINT) nShowCmd));
 }
 
 /*

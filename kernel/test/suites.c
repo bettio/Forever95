@@ -173,6 +173,8 @@
 #define GUI_TOPMOST_SUITE "gui.topmost"
 #define GUI_MINIMIZE_SUITE "gui.minimize"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
+#define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
+#define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
@@ -4170,6 +4172,32 @@ static void run_gui_keybd_wake_checks(const SuiteContext *context)
 }
 
 /* A shell's work area, and a window maximized into it (ADR-185). */
+/* FILES.EXE on the shell's disk, worked by a program that reads what it did (ADR-190). */
+static void run_gui_files_checks(const SuiteContext *context)
+{
+    static const AppCheck files_checks[] = {
+        {"files_browse", APP_FILES_BROWSE}, {"files_make", APP_FILES_MAKE},
+        {"files_delete", APP_FILES_DELETE}, {"files_open", APP_FILES_OPEN},
+        {"files_ended", APP_FILES_CLOSED},
+    };
+
+    run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
+                      false);
+}
+
+/* On the shell's disk, whose list is a text document to open (ADR-190). */
+static void run_gui_shell_execute_checks(const SuiteContext *context)
+{
+    static const AppCheck shell_execute_checks[] = {
+        {"shellexec_program", APP_SHELLEXEC_PROGRAM},
+        {"shellexec_document", APP_SHELLEXEC_DOCUMENT},
+        {"shellexec_refused", APP_SHELLEXEC_REFUSED},
+    };
+
+    run_volume_checks(context, shell_execute_checks,
+                      sizeof(shell_execute_checks) / sizeof(shell_execute_checks[0]), 2, false);
+}
+
 static void run_gui_extract_icon_checks(const SuiteContext *context)
 {
     static const AppCheck extract_checks[] = {
@@ -9141,6 +9169,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_minimize_checks(context);
     } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {
         run_gui_extract_icon_checks(context);
+    } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
+        run_gui_shell_execute_checks(context);
+    } else if (strcmp(name, GUI_FILES_SUITE) == 0) {
+        run_gui_files_checks(context);
     } else if (strcmp(name, GUI_TASKBAR_SUITE) == 0) {
         run_gui_taskbar_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {

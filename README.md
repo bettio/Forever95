@@ -107,9 +107,14 @@ down. `hand.notepad` opens `C:\README.TXT` on it: change it and save it with Fil
 change lasts until the machine is switched off. `hand.gallery` is a gallery of the
 common controls, one of this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
 `hand.shell` carries all of those programs that were found at once, with `SHELL.EXE`, Forever95's
-own shell (`programs/`), in place of a program: a taskbar with a Start menu that starts them, a
-button for each window, which brings it to the front, and a clock. Shut Down, at the bottom of the
-Start menu, ends the shell, and init then asks as it does when a program ends.
+own shell (`programs/`), in place of a program: a taskbar that stays above every window, with a
+Start menu that starts them, each shown with its own icon, a button for each window, which brings
+it to the front, minimizes it when it is in front and restores it when it is minimized, and a
+clock. The first item, Files, is `FILES.EXE`, Forever95's own file browser: it lists the drives,
+then a folder at a time, opens a folder in its window and anything else as Windows does, a text
+file with Notepad, and makes, renames and deletes folders and files. The image's programs are on
+C: too, where Files shows them. Shut Down, at the bottom of the Start menu, ends the shell, and
+init then asks as it does when a program ends.
 `hand.console` needs nothing from `local/` and has no init: it runs one of
 the project's console test programs, which echoes what is typed into its
 console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,

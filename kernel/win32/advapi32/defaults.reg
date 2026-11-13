@@ -6,6 +6,9 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\txtfile]
 @="Text Document"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\txtfile\shell\open\command]
+@="notepad.exe %1"
+
 [HKEY_LOCAL_MACHINE\Config\0001\Display]
 
 [HKEY_LOCAL_MACHINE\Config\0001\Enum]
