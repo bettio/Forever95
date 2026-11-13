@@ -91,6 +91,12 @@ __declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                 unsigned long dwDesiredAccess,
+                                                 unsigned long dwShareMode, void *lpSecurity,
+                                                 unsigned long dwCreationDisposition,
+                                                 unsigned long dwFlagsAndAttributes,
+                                                 void *hTemplateFile);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -130,6 +136,9 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 #define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFUL
 #define FILE_ATTRIBUTE_DIRECTORY 0x00000010UL
 #define WAIT_OBJECT_0 0UL
+#define GENERIC_WRITE 0x40000000UL
+#define CREATE_ALWAYS 2UL
+#define INVALID_HANDLE_VALUE ((void *) -1)
 
 #define FILES_CLASS "F95Files"
 #define TEXT_COMMAND "txtfile\\shell\\open\\command"
@@ -273,7 +282,7 @@ static unsigned long use_files(void *files)
         }
     }
 
-    /* Into SHELL, the folder after "..", and its list, its first file. */
+    /* Into SHELL, the folder after "..", before AAA.TXT, and its list, its first file. */
     Sleep(SETTLE_MS);
     tap(VK_DOWN);
     tap(VK_RETURN);
@@ -314,6 +323,13 @@ void mainCRTStartup(void)
     RegisterClassA(&class_info);
     if (arguments()[0] == '/') {
         run_child();
+    }
+
+    /* A file in C:'s root, named to come before its folders but for folders coming first. */
+    void *early = CreateFileA("C:\\AAA.TXT", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+
+    if (early != INVALID_HANDLE_VALUE) {
+        CloseHandle(early);
     }
 
     startup.cb = sizeof(startup);

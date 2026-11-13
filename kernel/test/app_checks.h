@@ -1373,6 +1373,7 @@
 #define APP_MINIMIZE_BESIDE 0x0020
 #define APP_MINIMIZE_HIDDEN 0x0040
 #define APP_MINIMIZE_UNCOVERED 0x0080
+#define APP_MINIMIZE_NEXT 0x0100
 
 /* gui.extract_icon: another program's icon taken from its file (ADR-189). */
 #define APP_EXTRACT_COUNT 0x0001

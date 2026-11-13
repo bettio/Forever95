@@ -47,6 +47,7 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) void *__stdcall GetTopWindow(void *hWnd);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
@@ -111,7 +112,14 @@ void mainCRTStartup(void)
 
     if (band != 0 && plain != 0 && topmost(band) && !topmost(plain) &&
         GetTopWindow(0) == band && WindowFromPoint(overlap) == band) {
-        checks |= APP_TOPMOST_CREATE;
+        /* A topmost window made hidden is on top of the band before it ever shows. */
+        void *unseen = CreateWindowExA(WS_EX_TOPMOST, "Topmost", "UNSEEN", WS_POPUP, 0, 0, 10, 10, 0,
+                                       0, GetModuleHandleA(0), 0);
+
+        if (unseen != 0 && GetTopWindow(0) == unseen && DestroyWindow(unseen) &&
+            GetTopWindow(0) == band) {
+            checks |= APP_TOPMOST_CREATE;
+        }
     }
 
     SetActiveWindow(plain);

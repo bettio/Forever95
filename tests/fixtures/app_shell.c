@@ -7,9 +7,9 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The shell program: Notepad's SHELL32 calls. Nothing can be started, so
- * ShellExecuteA answers a file not found; a window can say it takes dropped
- * files, though none can come. It reports what it found in its exit status
+ * The shell program: Notepad's SHELL32 calls. ShellExecuteA answers a file
+ * not found for a program the boot does not carry; a window can say it takes
+ * dropped files, though none can come. It reports what it found in its exit status
  * (ADR-029).
  */
 

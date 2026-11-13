@@ -96,6 +96,10 @@ __declspec(dllimport) int __stdcall GetWindowPlacement(void *hWnd, WINDOWPLACEME
 __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) void *__stdcall SetActiveWindow(void *hWnd);
 __declspec(dllimport) int __stdcall GetUpdateRect(void *hWnd, RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall ValidateRect(void *hWnd, const RECT *lpRect);
 __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction, unsigned int uiParam,
@@ -123,6 +127,10 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define SPI_GETMINIMIZEDMETRICS 43U
 #define SPI_SETMINIMIZEDMETRICS 44U
 #define ARW_HIDE 8
+#define GW_HWNDNEXT 2U
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOACTIVATE 0x0010U
 
 void mainCRTStartup(void);
 
@@ -349,8 +357,28 @@ void mainCRTStartup(void)
 
         ValidateRect(under, 0);
         ShowWindow(over, SW_MINIMIZE);
-        if (GetUpdateRect(under, &owed, 0) && owed.right > owed.left && owed.bottom > owed.top) {
+        /* It went under every other window: none comes after it. */
+        if (GetUpdateRect(under, &owed, 0) && owed.right > owed.left && owed.bottom > owed.top &&
+            GetWindow(over, GW_HWNDNEXT) == 0) {
             checks |= APP_MINIMIZE_UNCOVERED;
+        }
+
+        /*
+         * A minimized window raised above another passes the foreground on to
+         * the window below it that is not minimized, not to itself.
+         */
+        SetWindowPos(over, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        SetActiveWindow(under);
+        {
+            void *next = CreateWindowExA(0, "Minimize", "next", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                         20, 20, 200, 150, 0, 0, GetModuleHandleA(0), 0);
+
+            SetWindowPos(over, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            ShowWindow(next, SW_MINIMIZE);
+            if (GetForegroundWindow() == under) {
+                checks |= APP_MINIMIZE_NEXT;
+            }
+            DestroyWindow(next);
         }
         DestroyWindow(over);
         DestroyWindow(under);

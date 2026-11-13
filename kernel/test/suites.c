@@ -4217,6 +4217,7 @@ static void run_gui_minimize_checks(const SuiteContext *context)
         {"minimize_state", APP_MINIMIZE_STATE},     {"minimize_restore", APP_MINIMIZE_RESTORE},
         {"minimize_refused", APP_MINIMIZE_REFUSED}, {"minimize_beside", APP_MINIMIZE_BESIDE},
         {"minimize_hidden", APP_MINIMIZE_HIDDEN},   {"minimize_uncovered", APP_MINIMIZE_UNCOVERED},
+        {"minimize_next", APP_MINIMIZE_NEXT},
     };
 
     run_self_checking_application(context, minimize_checks,

@@ -478,6 +478,15 @@ static void test_file_source(void)
                         memcmp(file_bytes, image_bytes, in_file.size) == 0);
     }
 
+    PeResourceName first;
+    PeResourceName second;
+
+    host_expect("the groups are named apart",
+                pe_resource_nth(&from_file, &groups, 0, &first) == PeResourceFound &&
+                    pe_resource_nth(&from_file, &groups, 1, &second) == PeResourceFound &&
+                    (first.by_id != second.by_id || first.id != second.id ||
+                     strcmp(first.name, second.name) != 0));
+
     PeResourceName past;
 
     host_expect("past the last there is none",

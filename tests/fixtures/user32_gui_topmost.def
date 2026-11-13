@@ -4,6 +4,7 @@ RegisterClassA@4
 CreateWindowExA@48
 DefWindowProcA@16
 GetTopWindow@4
+DestroyWindow@4
 GetWindow@8
 GetWindowLongA@8
 SetWindowLongA@12

@@ -8,3 +8,4 @@ GetFileAttributesA@4
 CreateProcessA@40
 WaitForSingleObject@8
 CloseHandle@4
+CreateFileA@28

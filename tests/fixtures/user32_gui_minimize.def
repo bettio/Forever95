@@ -16,3 +16,6 @@ GetSystemMetrics@4
 SystemParametersInfoA@16
 GetUpdateRect@12
 ValidateRect@8
+GetWindow@8
+SetWindowPos@28
+SetActiveWindow@4
