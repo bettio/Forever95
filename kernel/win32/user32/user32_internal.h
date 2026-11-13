@@ -93,7 +93,19 @@ typedef struct User32Desktop
      * (ADR-185).
      */
     RECT work_area;
+    /*
+     * Where minimized windows go, as SPI_SETMINIMIZEDMETRICS's iArrange says:
+     * ARW_BOTTOMLEFT (0) from the start, as Program Manager leaves it
+     * (Q31DLGX); a taskbar shell asks for ARW_HIDE (ADR-188).
+     */
+    uint32_t minimized_arrange;
 } User32Desktop;
+
+/* A window minimized in the foreground hands it on (ADR-188). */
+void user32_minimized_gives_way(const GuiCall *call, uint32_t hwnd);
+
+/* SPI_SETMINIMIZEDMETRICS's iArrange: minimized windows taken off the screen. */
+#define USER32_ARW_HIDE 0x0008U
 
 /*
  * WM_NCPAINT's wParam when only part of the frame needs drawing is a region
@@ -222,6 +234,10 @@ typedef struct User32Repairs
  * @brief As user32_uncover, the caller's windows to repair added to @p repairs and not repaired
  */
 void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs);
+
+/* As user32_uncover_into(), for a window that went under every other as it moved. */
+void user32_uncover_lowered_into(const GuiCall *call, RECT area, uint32_t gone,
+                                 User32Repairs *repairs);
 
 void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd);
 
@@ -421,6 +437,12 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how);
 
 /* Move, size or raise one of the caller's windows as SetWindowPos does, with SWP_* @p flags. */
 void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
+
+/* Placed as user32_place_window() places it, and put under every other window. */
+void user32_place_window_low(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
+
+/* Placed as user32_place_window() places it, then activated before it is told where it went. */
+void user32_place_window_active(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags);
 
 /**
  * @brief The window's frame changed where it is, as showing or hiding a
@@ -704,8 +726,11 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
 /** @brief A double click on the caption: held until let go, then maximize or restore */
 void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t lparam);
 
-/** @brief A maximized window back where it was, as SC_RESTORE and SW_RESTORE put it */
+/** @brief A maximized or minimized window back where it was, as SC_RESTORE and SW_RESTORE put it */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd);
+
+/** @brief Minimize a top-level window, as SC_MINIMIZE and SW_MINIMIZE do (ADR-188) */
+void user32_minimize_window(const GuiCall *call, uint32_t hwnd);
 
 /**
  * @brief Maximize a top-level window as its caption's button would

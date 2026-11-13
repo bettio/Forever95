@@ -452,12 +452,19 @@ BOOL WINAPI u32_DestroyMenu(DWORD hMenu)
     return destroyed;
 }
 
-/* Nothing here is ever minimized yet (PROVISIONAL, as minimizing is). */
+/* A window not minimized, a dialog say, or none, is not (Q18RES: d=0, null=0; ADR-188). */
 BOOL WINAPI u32_IsIconic(DWORD hWnd)
 {
-    (void) hWnd;
+    GuiCall call;
 
-    return FALSE;
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+    BOOL iconic = window != NULL && (window->style & WS_MINIMIZE) != 0 ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return iconic;
 }
 
 /* Windows 95 answers -1, not TRUE, and puts the four values in as given (Q18RES). */

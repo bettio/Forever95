@@ -160,7 +160,14 @@ static void track_move(const GuiCall *call, uint32_t hwnd, POINT start)
     if (!wait_for_drag(call, hwnd, start)) {
         const GuiWindow *window = user32_window(hwnd);
 
-        if (window != NULL) {
+        /*
+         * A minimized window clicked and let go opens its system menu (Q41MDIB,
+         * icon_click: SC_KEYMENU after SC_MOVE; ' ' for a top-level window as
+         * Alt+Space, PROVISIONAL where an MDI child's was '-').
+         */
+        if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
+            user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, ' ', NULL);
+        } else if (window != NULL) {
             user32_place_window(call, hwnd, window->window, SWP_TO_TOP);
         }
         return;
@@ -616,7 +623,7 @@ static uint32_t button_command(const GuiWindow *window, uint32_t hit)
     case HTCLOSE:
         return SC_CLOSE;
     case HTMINBUTTON:
-        return SC_MINIMIZE;
+        return (window->style & WS_MINIMIZE) != 0 ? SC_RESTORE : SC_MINIMIZE;
     default:
         return (window->style & WS_MAXIMIZE) != 0 ? SC_RESTORE : SC_MAXIMIZE;
     }
@@ -669,7 +676,8 @@ void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t 
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || (window->style & WS_MAXIMIZEBOX) == 0) {
+    /* A minimized window is restored, whatever its boxes (Q41MDIB, icon_dbl: SC_RESTORE). */
+    if (window == NULL || (window->style & (WS_MAXIMIZEBOX | WS_MINIMIZE)) == 0) {
         return;
     }
     if (gui_op_may_block(call->op)) {
@@ -685,7 +693,8 @@ void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t 
 
     window = user32_window(hwnd);
     if (window != NULL) {
-        uint32_t command = (window->style & WS_MAXIMIZE) != 0 ? SC_RESTORE : SC_MAXIMIZE;
+        uint32_t command =
+            (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0 ? SC_RESTORE : SC_MAXIMIZE;
 
         user32_send(call, hwnd, WM_SYSCOMMAND, command | HTCAPTION, lparam, NULL);
     }

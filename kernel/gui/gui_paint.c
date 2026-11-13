@@ -277,12 +277,15 @@ static void caption_buttons_in(GfxSurface *surface, const GuiWindow *window, con
     int32_t y = window->window.top;
     const GuiGlyph *maximize =
         (window->style & WS_MAXIMIZE) != 0 ? &restore_glyph : &maximize_glyph;
+    /* A minimized window's minimize button restores it. */
+    const GuiGlyph *minimize =
+        (window->style & WS_MINIMIZE) != 0 ? &restore_glyph : &minimize_glyph;
     const GuiGlyph *close = gui_frame_is_small_caption(window->style, window->ex_style)
                                 ? &small_close_glyph
                                 : &close_glyph;
 
     if (!gui_rect_is_empty(buttons.minimize)) {
-        caption_button_in(surface, limit, gui_rect_offset(buttons.minimize, x, y), &minimize_glyph,
+        caption_button_in(surface, limit, gui_rect_offset(buttons.minimize, x, y), minimize,
                           window->caption_pushed == HTMINBUTTON,
                           (window->style & WS_MINIMIZEBOX) != 0);
         caption_button_in(surface, limit, gui_rect_offset(buttons.maximize, x, y), maximize,

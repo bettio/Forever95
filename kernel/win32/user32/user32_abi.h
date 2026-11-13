@@ -389,7 +389,11 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 /* ShowWindow's commands and WM_ACTIVATE's states. */
 #define SW_HIDE 0U
 #define SW_SHOWNORMAL 1U
+#define SW_SHOWMINIMIZED 2U
+#define SW_SHOWMAXIMIZED 3U
 #define SW_SHOW 5U
+#define SW_MINIMIZE 6U
+#define SW_SHOWMINNOACTIVE 7U
 #define SW_RESTORE 9U
 #define WA_INACTIVE 0U
 #define WA_ACTIVE 1U
@@ -519,6 +523,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 
 /* WM_SIZE's wParam. */
 #define SIZE_RESTORED 0U
+#define SIZE_MINIMIZED 1U
 #define SIZE_MAXIMIZED 2U
 
 /* What WM_NCHITTEST answers. */
@@ -670,6 +675,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_SYSMENU 0x00080000U
 #define WS_THICKFRAME 0x00040000U
 #define WS_MINIMIZEBOX 0x00020000U
+#define WS_MINIMIZE 0x20000000U
 #define WS_MAXIMIZEBOX 0x00010000U
 #define WS_MAXIMIZE 0x01000000U
 #define WS_EX_DLGMODALFRAME 0x00000001U

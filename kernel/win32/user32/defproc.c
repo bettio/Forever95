@@ -314,16 +314,122 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
                    limits.ptMaxPosition.x + limits.ptMaxSize.x,
                    limits.ptMaxPosition.y + limits.ptMaxSize.y};
 
-    window->restored = window->window;
+    /* A minimized window keeps the place it had before (PROVISIONAL: never measured). */
+    bool minimized = (window->style & WS_MINIMIZE) != 0;
+
+    if (!minimized) {
+        window->restored = window->window;
+    }
     window->maximized_at = (POINT) {placed.left, placed.top};
-    window->style |= WS_MAXIMIZE;
+    window->style = (window->style & ~WS_MINIMIZE) | WS_MAXIMIZE;
     user32_paint_nonclient(call, hwnd, true);
-    user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    if (minimized) {
+        user32_place_window_active(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    } else {
+        user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    }
 }
 
+/* What a minimize and a restore from it add to their placements (Q41MDIB, mintop, restoretop). */
+#define SWP_NOCOPYBITS 0x0100U
+#define SWP_MINIMIZING                                                                             \
+    (SWP_STATECHANGED | SWP_NOCOPYBITS | SWP_SHOWWINDOW | SWP_FRAMECHANGED | SWP_NOACTIVATE)
+#define SWP_OPENING (SWP_STATECHANGED | SWP_NOCOPYBITS | SWP_FRAMECHANGED)
+
+/*
+ * Where minimized windows are put off the screen once a shell asks for them
+ * hidden (ARW_HIDE): never measured, the place Windows 95 is said to use
+ * (PROVISIONAL, B4).
+ */
+#define HIDDEN_ICON_PLACE 3000
+
+/*
+ * A window is minimized as Q41MDIB's top-level window was (mintop): it loses
+ * the focus, its caption is drawn, and it is placed 160x24 in the first free
+ * place from the bottom left of the work area and under every other window
+ * (WINDOWPOSCHANGING 0x8170, after HWND_BOTTOM), told SIZE_MINIMIZED and 0,0;
+ * then the foreground, if it had it, goes to the next window. A shell that
+ * asked for ARW_HIDE has it put off the screen instead, still shown, so its
+ * taskbar keeps listing it (ADR-188).
+ */
+void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
+{
+    User32Desktop *state = user32_desktop();
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->parent != 0 || (window->style & WS_MINIMIZE) != 0) {
+        return;
+    }
+
+    const GuiWindow *focus = user32_window(state->focus);
+
+    if (focus != NULL && gui_window_root(&state->windows, focus) == window) {
+        user32_set_focus(call, 0);
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL || (window->style & WS_MINIMIZE) != 0) {
+        return;
+    }
+
+    bool maximized = (window->style & WS_MAXIMIZE) != 0;
+
+    if (!maximized) {
+        window->restored = window->window;
+    }
+    window->restore_maximized = maximized;
+    window->style = (window->style & ~WS_MAXIMIZE) | WS_MINIMIZE;
+    window->size_told = true;
+
+    POINT place = {HIDDEN_ICON_PLACE, HIDDEN_ICON_PLACE};
+
+    if ((state->minimized_arrange & USER32_ARW_HIDE) == 0) {
+        place = gui_window_icon_place(&state->windows, state->work_area, window);
+    }
+    window->minimized_at = place;
+    user32_place_window_low(
+        call, hwnd,
+        (RECT) {place.x, place.y, place.x + GUI_MINIMIZED_WIDTH, place.y + GUI_MINIMIZED_HEIGHT},
+        SWP_MINIMIZING);
+    user32_minimized_gives_way(call, hwnd);
+}
+
+/*
+ * A minimized window asks its program first (WM_QUERYOPEN), and stays as it
+ * is when told no; then goes back where it was, maximized if it was, and is
+ * activated before it is told where it went (Q41MDIB, restoretop:
+ * WINDOWPOSCHANGING 0x8120, the activation, then WINDOWPOSCHANGED). A
+ * maximized one goes back where it was.
+ */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
+        uint32_t open = TRUE;
+
+        if (!user32_send(call, hwnd, WM_QUERYOPEN, 0, 0, &open) || open == 0) {
+            return;
+        }
+
+        window = user32_window(hwnd);
+        if (window == NULL || (window->style & WS_MINIMIZE) == 0) {
+            return;
+        }
+        if (window->restore_maximized) {
+            user32_maximize_window(call, hwnd);
+            return;
+        }
+
+        window->style &= ~WS_MINIMIZE;
+        user32_paint_nonclient(call, hwnd, true);
+
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            user32_place_window_active(call, hwnd, window->restored, SWP_OPENING);
+        }
+        return;
+    }
 
     if (window == NULL || (window->style & WS_MAXIMIZE) == 0) {
         return;
@@ -342,8 +448,8 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
  * What the system menu's commands do, from the caption's buttons, the
  * keyboard or the program itself: SC_CLOSE sends WM_CLOSE, maximize and
  * restore change the window's place, and SC_MOVE and SC_SIZE from the mouse
- * run their loops (Q15NCWIN). Minimizing is not built: with no taskbar there
- * is nowhere for the window to go (PROVISIONAL).
+ * run their loops (Q15NCWIN). Minimizing puts the window in a place at the
+ * bottom of the screen, or off it under a taskbar shell (ADR-188).
  */
 static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
 {
@@ -353,6 +459,9 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
         break;
     case SC_MAXIMIZE:
         user32_maximize_window(call, hwnd);
+        break;
+    case SC_MINIMIZE:
+        user32_minimize_window(call, hwnd);
         break;
     case SC_RESTORE:
         user32_restore_window(call, hwnd);
@@ -479,7 +588,9 @@ static void on_windowposchanged(const GuiCall *call, const GuiWindow *window, ui
     int32_t origin_x = parent != NULL ? parent->client.left : 0;
     int32_t origin_y = parent != NULL ? parent->client.top : 0;
     RECT client = window->client;
-    uint32_t size_type = (window->style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED : SIZE_RESTORED;
+    uint32_t size_type = (window->style & WS_MINIMIZE) != 0   ? SIZE_MINIMIZED
+                         : (window->style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED
+                                                              : SIZE_RESTORED;
 
     if ((position.flags & SWP_NOCLIENTMOVE) == 0) {
         user32_send(call, hwnd, WM_MOVE, 0, pack(client.left - origin_x, client.top - origin_y),

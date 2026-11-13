@@ -169,6 +169,13 @@ typedef struct GuiWindow
      * telling once it has been (Q29BASE place); -1,-1 before.
      */
     POINT maximized_at;
+    /*
+     * Where the window was last put minimized, which GetWindowPlacement
+     * tells (Q41MDIB, mintop: min=0,456); -1,-1 before.
+     */
+    POINT minimized_at;
+    /* Whether a minimized window was maximized, and goes back maximized. */
+    bool restore_maximized;
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
     uint32_t edit_anchor;
     uint32_t edit_caret;
@@ -416,6 +423,17 @@ void gui_window_lower(GuiWindows *windows, GuiWindow *window);
  * own windows left where they are
  */
 void gui_window_settle(GuiWindows *windows, const GuiWindow *window);
+
+/* A minimized window's size: SM_CXMINIMIZED, SM_CYMINIMIZED (Q06METR; Q41MDIB, minmet). */
+#define GUI_MINIMIZED_WIDTH 160
+#define GUI_MINIMIZED_HEIGHT 24
+
+/**
+ * @brief Where a window being minimized goes: the first place no other
+ * minimized top-level window holds, from the bottom left of @p work_area,
+ * left to right, then a row up
+ */
+POINT gui_window_icon_place(GuiWindows *windows, RECT work_area, const GuiWindow *window);
 
 /**
  * @brief Whether a top-level window is in the topmost band (WS_EX_TOPMOST)

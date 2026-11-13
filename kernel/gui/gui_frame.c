@@ -31,8 +31,23 @@ uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style)
     return ex_style;
 }
 
+/*
+ * A minimized window is a caption alone, 160x24 (SM_CXMINIMIZED,
+ * SM_CYMINIMIZED): a dialog's frame round it, no sizing border and no bars
+ * (PROVISIONAL: Q41MDIB measured its size, no pixels of it).
+ */
+uint32_t gui_frame_shown_style(uint32_t style)
+{
+    if ((style & WS_MINIMIZE) != 0) {
+        style &= ~(WS_THICKFRAME | WS_VSCROLL | WS_HSCROLL);
+    }
+
+    return style;
+}
+
 int32_t gui_frame_width(uint32_t style)
 {
+    style = gui_frame_shown_style(style);
     if ((style & WS_THICKFRAME) != 0) {
         return GUI_FRAME_THICK;
     }
@@ -73,6 +88,14 @@ int32_t gui_frame_caption_bar(uint32_t style, uint32_t ex_style)
 
 RECT gui_frame_client(uint32_t style, uint32_t ex_style, RECT window)
 {
+    /* A minimized window has no client: WM_SIZE tells 0,0 and WM_MOVE its corner (Q41MDIB, mintop).
+     */
+    if ((style & WS_MINIMIZE) != 0) {
+        RECT none = {window.left, window.top, window.left, window.top};
+
+        return none;
+    }
+
     int32_t frame = gui_frame_width(style);
     RECT client = {
         window.left + frame,
@@ -168,6 +191,9 @@ static RECT button_left_of(int32_t right, int32_t top)
 GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, RECT window)
 {
     GuiCaptionButtons buttons;
+
+    style = gui_frame_shown_style(style);
+
     int32_t frame = gui_frame_width(style);
     int32_t width = window.right - window.left;
     int32_t top = frame + GUI_CAPTION_BUTTON_INSET;
@@ -283,6 +309,10 @@ static uint32_t scroll_hit(uint32_t style, RECT client, int32_t x, int32_t y)
 uint32_t gui_frame_hit_test(uint32_t style, uint32_t ex_style, RECT window, RECT client, int32_t x,
                             int32_t y)
 {
+    bool minimized = (style & WS_MINIMIZE) != 0;
+
+    style = gui_frame_shown_style(style);
+
     int32_t frame = gui_frame_width(style);
 
     if (!holds(window, x, y)) {
@@ -301,7 +331,8 @@ uint32_t gui_frame_hit_test(uint32_t style, uint32_t ex_style, RECT window, RECT
 
         return (style & WS_THICKFRAME) != 0 ? sizing_hit(window, frame, bar, x, y) : HTBORDER;
     }
-    if (has_caption(style) && y < client.top) {
+    /* All of a minimized window inside its frame is its caption (Q41MDIB, icon_click: hit=2). */
+    if (has_caption(style) && (minimized || y < client.top)) {
         return caption_hit(style, ex_style, window, frame, x);
     }
 

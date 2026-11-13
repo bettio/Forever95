@@ -186,6 +186,10 @@ bool gui_window_scroll_rect(const GuiWindow *window, uint32_t bar, RECT *rect_ou
 {
     RECT client = window->client;
 
+    if ((window->style & WS_MINIMIZE) != 0) {
+        return false;
+    }
+
     if (bar == GUI_SB_VERT && (window->style & WS_VSCROLL) != 0) {
         *rect_out =
             (RECT) {client.right, client.top, client.right + GUI_SCROLL_SIZE, client.bottom};
@@ -202,7 +206,8 @@ bool gui_window_scroll_rect(const GuiWindow *window, uint32_t bar, RECT *rect_ou
 
 bool gui_window_size_box(const GuiWindow *window, RECT *rect_out)
 {
-    if ((window->style & (WS_VSCROLL | WS_HSCROLL)) != (WS_VSCROLL | WS_HSCROLL)) {
+    if ((window->style & (WS_VSCROLL | WS_HSCROLL)) != (WS_VSCROLL | WS_HSCROLL) ||
+        (window->style & WS_MINIMIZE) != 0) {
         return false;
     }
 
@@ -525,6 +530,47 @@ void gui_window_set_topmost(GuiWindows *windows, GuiWindow *window, bool topmost
     if (window->parent == 0) {
         mark_topmost(windows, window, topmost, OWNED_LEVELS);
     }
+}
+
+static bool icon_place_taken(GuiWindows *windows, const GuiWindow *window, POINT place)
+{
+    for (uint32_t depth = 0; depth < windows->order_len; depth++) {
+        const GuiWindow *other = &windows->storage[windows->order[depth]];
+
+        if (other != window && (other->style & WS_MINIMIZE) != 0 &&
+            other->minimized_at.x == place.x && other->minimized_at.y == place.y) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * The places are SM_CXMINSPACING by SM_CYMINSPACING, 160 by 24 with no gap
+ * (Q41MDIB, minmet), filled from the bottom left as ARW_BOTTOMLEFT says:
+ * the first went to 0,456 on the bare screen, the second beside it
+ * (Q41MDIB, mintop; Q63WIN, runs 5 and 6), PROVISIONAL past those. When
+ * every place is taken the first is shared.
+ */
+POINT gui_window_icon_place(GuiWindows *windows, RECT work_area, const GuiWindow *window)
+{
+    int32_t columns = (work_area.right - work_area.left) / GUI_MINIMIZED_WIDTH;
+    int32_t rows = (work_area.bottom - work_area.top) / GUI_MINIMIZED_HEIGHT;
+    POINT first = {work_area.left, work_area.bottom - GUI_MINIMIZED_HEIGHT};
+
+    for (int32_t row = 0; row < rows; row++) {
+        for (int32_t column = 0; column < columns; column++) {
+            POINT place = {work_area.left + column * GUI_MINIMIZED_WIDTH,
+                           work_area.bottom - (row + 1) * GUI_MINIMIZED_HEIGHT};
+
+            if (!icon_place_taken(windows, window, place)) {
+                return place;
+            }
+        }
+    }
+
+    return first;
 }
 
 void gui_window_settle(GuiWindows *windows, const GuiWindow *window)

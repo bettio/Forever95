@@ -36,9 +36,6 @@
 #define GCW_ATOM (-32)
 #define GCL_HICONSM (-34)
 
-#define SW_SHOWMINIMIZED 2U
-#define SW_SHOWMAXIMIZED 3U
-
 /* The text a window search compares: WM_GETTEXT is asked for 256 bytes (Q29BASE find). */
 #define FIND_TEXT_SIZE 256U
 
@@ -772,9 +769,9 @@ static RECT parent_relative(GuiWindows *windows, const GuiWindow *window, RECT r
 
 /*
  * A structure whose length is not its own is refused and left alone
- * (Q29BASE len0). No window is ever minimized here, so the minimized
- * position is unset; the maximized one is where the window last was
- * maximized, once it has been (Q29BASE place).
+ * (Q29BASE len0). The minimized and maximized positions are where the
+ * window last was put so, once it has been (Q29BASE place; Q41MDIB, mintop:
+ * show=2, min=0,456).
  */
 BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl)
 {
@@ -793,15 +790,17 @@ BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl)
 
     if (window != NULL) {
         bool maximized = (window->style & WS_MAXIMIZE) != 0;
+        bool minimized = (window->style & WS_MINIMIZE) != 0;
 
         memset(&place, 0, sizeof(place));
         place.length = sizeof(place);
-        place.flags = maximized ? WPF_RESTORETOMAXIMIZED : 0;
-        place.showCmd = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
-        place.ptMinPosition = (POINT) {-1, -1};
+        place.flags =
+            maximized || (minimized && window->restore_maximized) ? WPF_RESTORETOMAXIMIZED : 0;
+        place.showCmd = minimized ? SW_SHOWMINIMIZED : maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        place.ptMinPosition = window->minimized_at;
         place.ptMaxPosition = window->maximized_at;
-        place.rcNormalPosition =
-            parent_relative(windows, window, maximized ? window->restored : window->window);
+        place.rcNormalPosition = parent_relative(
+            windows, window, maximized || minimized ? window->restored : window->window);
         answer = TRUE;
     }
 
@@ -815,9 +814,9 @@ BOOL WINAPI u32_GetWindowPlacement(DWORD hWnd, WINDOWPLACEMENT *lpwndpl)
 }
 
 /*
- * The normal rectangle is where the window goes, or where a maximized one
- * goes back to; SW_SHOWMAXIMIZED maximizes it. Minimizing is not built, so
- * it is refused (PROVISIONAL).
+ * The normal rectangle is where the window goes, or where a maximized or
+ * minimized one goes back to; SW_SHOWMAXIMIZED maximizes it and
+ * SW_SHOWMINIMIZED minimizes it (PROVISIONAL: never measured).
  */
 BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
 {
@@ -834,15 +833,19 @@ BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && window->owner_tid == call.context.tid &&
-        place.showCmd != SW_SHOWMINIMIZED) {
+    if (window != NULL && window->owner_tid == call.context.tid) {
         const GuiWindow *parent = gui_window_parent(windows, window);
         RECT normal = place.rcNormalPosition;
 
         if (parent != NULL) {
             normal = gui_rect_offset(normal, parent->client.left, parent->client.top);
         }
-        if ((window->style & WS_MAXIMIZE) != 0) {
+        if ((window->style & WS_MINIMIZE) != 0) {
+            window->restored = normal;
+            if (place.showCmd != SW_SHOWMINIMIZED) {
+                user32_restore_window(&call, hWnd);
+            }
+        } else if ((window->style & WS_MAXIMIZE) != 0) {
             window->restored = normal;
             if (place.showCmd != SW_SHOWMAXIMIZED) {
                 user32_restore_window(&call, hWnd);
@@ -857,6 +860,8 @@ BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
             user32_place_window(&call, hWnd, normal, flags);
             if (place.showCmd == SW_SHOWMAXIMIZED) {
                 user32_maximize_window(&call, hWnd);
+            } else if (place.showCmd == SW_SHOWMINIMIZED) {
+                user32_minimize_window(&call, hWnd);
             }
         }
         answer = TRUE;

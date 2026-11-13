@@ -366,6 +366,46 @@ static void test_topmost_band(void)
     host_expect("  and is raised as any other", gui_window_at_depth(&windows, 0) == bar);
 }
 
+/*
+ * Minimized windows fill places of 160x24 from the bottom left of the work
+ * area, left to right, then a row up; a place comes free again when its
+ * window is no longer minimized.
+ */
+static void test_icon_places(void)
+{
+    RECT screen = {0, 0, 640, 480};
+    RECT short_area = {0, 0, 640, 452};
+
+    gui_windows_init(&windows);
+
+    GuiWindow *windows_made[6];
+
+    for (uint32_t index = 0; index < 6; index++) {
+        windows_made[index] = shown(PID_A, (RECT) {10, 10, 300, 200});
+    }
+
+    POINT place = gui_window_icon_place(&windows, screen, windows_made[0]);
+
+    host_expect("the first place is the bottom left", place.x == 0 && place.y == 456);
+    for (uint32_t index = 0; index < 5; index++) {
+        place = gui_window_icon_place(&windows, screen, windows_made[index]);
+        windows_made[index]->style |= WS_MINIMIZE;
+        windows_made[index]->minimized_at = place;
+    }
+    host_expect("then left to right", windows_made[1]->minimized_at.x == 160 &&
+                                          windows_made[1]->minimized_at.y == 456 &&
+                                          windows_made[3]->minimized_at.x == 480);
+    host_expect("then a row up",
+                windows_made[4]->minimized_at.x == 0 && windows_made[4]->minimized_at.y == 432);
+
+    windows_made[1]->style &= ~WS_MINIMIZE;
+    place = gui_window_icon_place(&windows, screen, windows_made[5]);
+    host_expect("a place restored from is free again", place.x == 160 && place.y == 456);
+
+    place = gui_window_icon_place(&windows, short_area, windows_made[1]);
+    host_expect("above a taskbar's strip", place.x == 0 && place.y == 428);
+}
+
 /* CW_USEDEFAULT cascades, and starts again once the desktop has emptied. */
 static void test_default_places(void)
 {
@@ -759,6 +799,7 @@ void test_gui_window(void)
     test_stacking();
     test_owned_stacking();
     test_topmost_band();
+    test_icon_places();
     test_default_places();
     test_visible_region();
     test_children();

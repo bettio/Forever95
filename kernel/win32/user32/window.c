@@ -375,6 +375,17 @@ static void tell_application(const GuiCall *call, uint32_t tid, bool active, uin
 }
 
 /*
+ * WM_ACTIVATE's high word for a minimized window: its style's WS_MINIMIZE bit
+ * moved down a byte, 0x0020 (Q41MDIB, mintop: w=0x00200000).
+ */
+static uint32_t minimized_word(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    return window != NULL ? (window->style & WS_MINIMIZE) >> 8 : 0;
+}
+
+/*
  * The foreground window gives way to another, or to none. Within one
  * application each is told the other's HWND (Q09EXPOS, setup 27-29); an
  * application that loses the foreground altogether is told which thread
@@ -390,7 +401,7 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
 
     state->active = 0;
     tell(call, hwnd, WM_NCACTIVATE, FALSE, named);
-    tell(call, hwnd, WM_ACTIVATE, WA_INACTIVE, named);
+    tell(call, hwnd, WM_ACTIVATE, WA_INACTIVE | minimized_word(hwnd), named);
 
     if (same_application) {
         return;
@@ -432,7 +443,7 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
     }
 
     tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
-    tell(call, hwnd, WM_ACTIVATE, how, named);
+    tell(call, hwnd, WM_ACTIVATE, how | minimized_word(hwnd), named);
 
     /* A child on the desktop takes the focus only now (Q43USER, end_m; PROVISIONAL for others). */
     window = user32_window(hwnd);
@@ -464,7 +475,8 @@ static uint32_t next_foreground(uint32_t leaving)
         if (window == NULL) {
             return 0;
         }
-        if (window->visible && window->hwnd != leaving && !is_dropped_list(window)) {
+        if (window->visible && window->hwnd != leaving && !is_dropped_list(window) &&
+            (window->style & WS_MINIMIZE) == 0) {
             return window->hwnd;
         }
     }
@@ -788,6 +800,30 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
     hand_over(call, hwnd, later, previous, previous_tid, how);
     if (moves) {
         user32_pointer_moved_under();
+    }
+}
+
+/*
+ * A window minimized in the foreground gives it to the next window down that
+ * is shown and not minimized, or to none, once it has been placed (Q41MDIB,
+ * mintop: deactivated after WM_WINDOWPOSCHANGED; with none of its own left,
+ * WM_ACTIVATEAPP tells it another thread took it). How the next one is told
+ * was not measured: it takes the foreground where it is (PROVISIONAL).
+ */
+void user32_minimized_gives_way(const GuiCall *call, uint32_t hwnd)
+{
+    User32Desktop *state = user32_desktop();
+
+    if (state->active != hwnd) {
+        return;
+    }
+
+    uint32_t tid = owner_tid_of(hwnd);
+    uint32_t next = next_foreground(hwnd);
+
+    lose_foreground(call, hwnd, next);
+    if (next != 0) {
+        gain_foreground(call, next, hwnd, tid, WA_ACTIVE);
     }
 }
 
@@ -1156,6 +1192,45 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
 static void show(const GuiCall *call, uint32_t hwnd)
 {
     show_made(call, hwnd, false);
+}
+
+/*
+ * SW_MINIMIZE and SW_SHOWMINNOACTIVE minimize a window, shown or not; a
+ * hidden one is minimized where it is not seen, then shown without taking
+ * the foreground; SW_SHOWMINIMIZED shows it as ShowWindow shows any window,
+ * active (PROVISIONAL: Q63WIN measured only where SW_SHOWMINNOACTIVE put it;
+ * the documented rule for the rest).
+ */
+static void show_minimized(const GuiCall *call, uint32_t hwnd, bool activates)
+{
+    user32_minimize_window(call, hwnd);
+
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->visible) {
+        return;
+    }
+    if (activates) {
+        show(call, hwnd);
+        return;
+    }
+
+    user32_send(call, hwnd, WM_SHOWWINDOW, TRUE, 0, NULL);
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false,
+                    SWP_SHOWING_FIRST | SWP_NOACTIVATE | SWP_NOZORDER);
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return;
+    }
+    window->visible = true;
+    user32_invalidate(window, window->window, true, true);
+    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->frame_whole = false;
+    }
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_SHOWN | SWP_NOACTIVATE);
 }
 
 static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t changing,
@@ -1923,6 +1998,7 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
     }
     window->instance = request->instance;
     window->maximized_at = (POINT) {-1, -1};
+    window->minimized_at = (POINT) {-1, -1};
     /*
      * A top-level window always clips its siblings, which GetWindowLongA
      * shows though CREATESTRUCT keeps the style asked for (Q29BASE place).
@@ -2117,13 +2193,23 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
     if (window != NULL && window->owner_tid == call.context.tid) {
         was_visible = window->visible ? TRUE : FALSE;
 
-        if (nCmdShow != SW_HIDE && !window->visible) {
+        bool minimizing = nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINNOACTIVE ||
+                          nCmdShow == SW_SHOWMINIMIZED;
+
+        if (minimizing && window->parent == 0) {
+            show_minimized(&call, hWnd, nCmdShow == SW_SHOWMINIMIZED);
+        } else if (nCmdShow != SW_HIDE && !window->visible) {
             show(&call, hWnd);
         } else if (nCmdShow == SW_HIDE && window->visible) {
             hide(&call, hWnd);
-        } else if ((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
-                   (window->style & WS_MAXIMIZE) != 0) {
-            /* A shown maximized window goes back where it was (Q23SCROL, restore_window). */
+        }
+
+        /* A shown maximized or minimized window goes back where it was (Q23SCROL, restore_window).
+         */
+        window = user32_window(hWnd);
+        if (window != NULL && window->visible &&
+            (nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
+            (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) {
             user32_restore_window(&call, hWnd);
         }
     }
@@ -2986,6 +3072,8 @@ typedef struct Placement
     /* The arguments themselves, as WM_WINDOWPOSCHANGING is told them, when there are any. */
     RECT told;
     bool has_told;
+    /* Put under every other window as it moves: a window minimized (Q41MDIB, mintop). */
+    bool to_bottom;
     /* Worked out when the placement is asked: whether it goes on, and what it changes. */
     bool live;
     uint32_t after;
@@ -3008,6 +3096,9 @@ static void ask_move(const GuiCall *call, Placement *placement)
     uint32_t flags = placement->flags;
 
     placement->after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
+    if (placement->to_bottom) {
+        placement->after = HWND_BOTTOM;
+    }
     placement->placed =
         ask_placement(call, hwnd, placement->placed, flags,
                       placement->has_told ? &placement->told : NULL, placement->after);
@@ -3027,7 +3118,7 @@ static void ask_move(const GuiCall *call, Placement *placement)
                        old.bottom - old.top != placed.bottom - placed.top;
     /* A child comes up among its siblings, unless it is the first of them (Q29BASE bring). */
     placement->raised =
-        (flags & SWP_NOZORDER) == 0 &&
+        (flags & SWP_NOZORDER) == 0 && !placement->to_bottom &&
         (is_child(window)
              ? gui_window_child_at(windows, gui_window_parent(windows, window), 0) != window
              : below_shown(window));
@@ -3205,6 +3296,8 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
     clip_update(window);
     if (placement->raised) {
         gui_window_raise(windows, window);
+    } else if (placement->to_bottom) {
+        gui_window_lower(windows, window);
     }
 
     if (!gui_window_shown(windows, window)) {
@@ -3295,7 +3388,11 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             gui_region_subtract(&left_behind, window->window);
         }
         for (uint32_t index = 0; index < left_behind.count; index++) {
-            user32_uncover_into(call, left_behind.rects[index], hwnd, repairs);
+            if (placement->to_bottom) {
+                user32_uncover_lowered_into(call, left_behind.rects[index], hwnd, repairs);
+            } else {
+                user32_uncover_into(call, left_behind.rects[index], hwnd, repairs);
+            }
         }
     }
 }
@@ -3475,8 +3572,14 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
      * say where it is (Q31DLGX, defer_merge).
      */
     RECT where = as_placed(window, placement->placed);
-    uint32_t told = changed_flags(placement->flags & ~USER32_SWP_SIZE_KEPT, placement->moved,
-                                  placement->sized, placement->raised, placement->old_client,
+    /*
+     * A window minimized is told it went under the others, and not that it
+     * was shown, as it was asked (Q41MDIB, mintop: 0x8170, then 0x8130).
+     */
+    uint32_t asked =
+        placement->to_bottom ? placement->flags & ~(uint32_t) SWP_SHOWWINDOW : placement->flags;
+    uint32_t told = changed_flags(asked & ~USER32_SWP_SIZE_KEPT, placement->moved, placement->sized,
+                                  placement->raised || placement->to_bottom, placement->old_client,
                                   user32_client_of(window, placement->placed));
 
     /*
@@ -3899,6 +4002,31 @@ BOOL WINAPI u32_FlashWindow(DWORD hWnd, BOOL bInvert)
 void user32_place_window(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
 {
     place_window_told(call, hwnd, placed, flags, NULL);
+}
+
+void user32_place_window_low(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
+{
+    Placement placement = {
+        .hwnd = hwnd,
+        .kind = PlaceMove,
+        .flags = flags,
+        .placed = placed,
+        .to_bottom = true,
+    };
+
+    place_all(call, &placement, 1, 0);
+}
+
+void user32_place_window_active(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags)
+{
+    Placement placement = {
+        .hwnd = hwnd,
+        .kind = PlaceMove,
+        .flags = flags,
+        .placed = placed,
+    };
+
+    place_all(call, &placement, 1, hwnd);
 }
 
 void user32_reframe(const GuiCall *call, uint32_t hwnd)

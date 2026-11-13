@@ -18,6 +18,8 @@
 #include "user32_internal.h"
 
 /* Windows 95's metrics, as its desktop with no taskbar answers them (Q06METR). */
+#define SM_ARRANGE 56
+
 LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
 {
     GuiCall call;
@@ -25,6 +27,11 @@ LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
     gui_gateway_enter(&call, GuiOpQuery);
 
     LONG metric = nIndex >= 0 ? gui_metric((uint32_t) nIndex) : 0;
+
+    /* SM_ARRANGE is what SPI_SETMINIMIZEDMETRICS last set (ADR-188). */
+    if (nIndex == SM_ARRANGE) {
+        metric = (LONG) user32_desktop()->minimized_arrange;
+    }
 
     gui_gateway_leave(&call);
 
@@ -114,6 +121,7 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define SPI_GETDRAGFULLWINDOWS 38U
 #define SPI_GETNONCLIENTMETRICS 41U
 #define SPI_GETMINIMIZEDMETRICS 43U
+#define SPI_SETMINIMIZEDMETRICS 44U
 #define SPI_GETICONMETRICS 45U
 #define SPI_SETWORKAREA 47U
 #define SPI_GETWORKAREA 48U
@@ -219,10 +227,10 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         put_int(out + 12, 0);
         /*
          * Minimized windows stay on the desktop as icons, arranged from the
-         * bottom left, as under Program Manager (Q31DLGX); Explorer's
-         * taskbar hides them instead (ARW_HIDE).
+         * bottom left, as under Program Manager (Q31DLGX), until a shell asks
+         * for them hidden, as Explorer's taskbar does (ARW_HIDE, ADR-188).
          */
-        put_int(out + 16, 0);
+        put_int(out + 16, (int32_t) user32_desktop()->minimized_arrange);
         return MINIMIZEDMETRICS_SIZE;
     case SPI_GETICONMETRICS:
         if (size_asked != ICONMETRICS_SIZE) {
@@ -274,9 +282,31 @@ static BOOL set_work_area(const void *asked)
 }
 
 /*
- * Only actions that read are answered, and SPI_SETWORKAREA; any other that
- * would change a setting is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95 without
- * its Plus! pack lacks, writes 0 and is refused all the same (Q31DLGX, spi).
+ * SPI_SETMINIMIZEDMETRICS keeps only where minimized windows go, iArrange;
+ * their width and gaps stay Windows 95's (PROVISIONAL: what it makes of
+ * other widths is unmeasured). A structure of another size is refused.
+ */
+static BOOL set_minimized_metrics(DWORD size, const void *asked)
+{
+    uint32_t metrics[MINIMIZEDMETRICS_SIZE / 4];
+    GuiCall call;
+
+    if (size != MINIMIZEDMETRICS_SIZE || asked == NULL ||
+        !process_copy_in(metrics, asked, sizeof(metrics)) || metrics[0] != MINIMIZEDMETRICS_SIZE) {
+        return FALSE;
+    }
+
+    gui_gateway_enter(&call, GuiOpSettings);
+    user32_desktop()->minimized_arrange = metrics[4];
+    gui_gateway_leave(&call);
+
+    return TRUE;
+}
+
+/*
+ * Only actions that read are answered, and SPI_SETWORKAREA and SPI_SETMINIMIZEDMETRICS; any other
+ * that would change a setting is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95
+ * without its Plus! pack lacks, writes 0 and is refused all the same (Q31DLGX, spi).
  */
 BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvParam, DWORD fWinIni)
 {
@@ -288,6 +318,9 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
 
     if (uiAction == SPI_SETWORKAREA) {
         return set_work_area(pvParam);
+    }
+    if (uiAction == SPI_SETMINIMIZEDMETRICS) {
+        return set_minimized_metrics(uiParam, pvParam);
     }
 
     gui_gateway_enter(&call, GuiOpQuery);

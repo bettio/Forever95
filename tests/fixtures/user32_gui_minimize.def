@@ -1,0 +1,18 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+DefWindowProcA@16
+SendMessageA@16
+ShowWindow@8
+IsIconic@4
+IsWindowVisible@4
+GetWindowRect@8
+GetWindowPlacement@8
+SetFocus@4
+GetForegroundWindow@0
+GetSystemMetrics@4
+SystemParametersInfoA@16
+GetUpdateRect@12
+ValidateRect@8

@@ -488,7 +488,7 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     if (window == NULL || !window->visible) {
         return;
     }
-    if (!caption_only && window->menu != 0) {
+    if (!caption_only && window->menu != 0 && (window->style & WS_MINIMIZE) == 0) {
         paint_bar(call, hwnd);
         window = user32_window(hwnd);
         if (window == NULL || !window->visible) {
@@ -711,7 +711,7 @@ RECT user32_menu_bar_rect(const GuiWindow *window)
     RECT bar = {frame_client.left, frame_client.top, frame_client.right,
                 frame_client.top + GUI_MENU_BAR_HEIGHT};
 
-    return window->menu != 0 ? bar : (RECT) {0, 0, 0, 0};
+    return window->menu != 0 && (window->style & WS_MINIMIZE) == 0 ? bar : (RECT) {0, 0, 0, 0};
 }
 
 void user32_paint_scroll_bar(uint32_t hwnd, uint32_t bar)
@@ -1099,14 +1099,34 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
     user32_repairs_run(call, &repairs);
 }
 
+static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool lowered,
+                         User32Repairs *repairs);
+
 void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs)
+{
+    uncover_into(call, area, gone, false, repairs);
+}
+
+/*
+ * A window that went under the others as it moved uncovered every window
+ * that was over there, those now above it too (PROVISIONAL: never measured).
+ */
+void user32_uncover_lowered_into(const GuiCall *call, RECT area, uint32_t gone,
+                                 User32Repairs *repairs)
+{
+    uncover_into(call, area, gone, true, repairs);
+}
+
+static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool lowered,
+                         User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t uncovered[GUI_WINDOW_CAPACITY];
     uint32_t uncovered_count = 0;
     const GuiWindow *gone_window = gone != 0 ? user32_window(gone) : NULL;
-    uint32_t gone_depth =
-        gone_window != NULL ? gui_window_depth(windows, gui_window_root(windows, gone_window)) : 0;
+    uint32_t gone_depth = gone_window != NULL && !lowered
+                              ? gui_window_depth(windows, gui_window_root(windows, gone_window))
+                              : 0;
     bool top_went = gone_window != NULL && gone_window->parent == 0;
 
     /*

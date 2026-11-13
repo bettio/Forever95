@@ -80,6 +80,7 @@ typedef struct
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
+#define SW_RESTORE 9
 #define COLOR_WINDOW 5
 #define WM_CLOSE 0x0010U
 #define WM_TIMER 0x0113U
@@ -528,6 +529,8 @@ void mainCRTStartup(void)
         TranslateMessage(&message);
         DispatchMessageA(&message);
     }
+    /* N minimized it: back where the moves and sizes left it. */
+    ShowWindow(window, SW_RESTORE);
 
     /* A popup of its own: Z, answered 0, leaves it open for O; K's MNC_CLOSE ends it. */
     popup = CreatePopupMenu();

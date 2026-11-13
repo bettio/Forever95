@@ -96,6 +96,12 @@ uint32_t gui_frame_top_level_style(uint32_t style);
 uint32_t gui_frame_ex_style(uint32_t style, uint32_t ex_style);
 
 /** @brief The frame's width for a style: 4, 3, 1 or 0 */
+/**
+ * @brief The style a window's frame is drawn and hit-tested by: a minimized
+ * window's, without its sizing border and bars
+ */
+uint32_t gui_frame_shown_style(uint32_t style);
+
 int32_t gui_frame_width(uint32_t style);
 
 /** @brief Whether a window has a tool window's small caption: a caption and WS_EX_TOOLWINDOW */
