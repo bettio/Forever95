@@ -1374,4 +1374,11 @@
 #define APP_MINIMIZE_HIDDEN 0x0040
 #define APP_MINIMIZE_UNCOVERED 0x0080
 
+/* gui.extract_icon: another program's icon taken from its file (ADR-189). */
+#define APP_EXTRACT_COUNT 0x0001
+#define APP_EXTRACT_FIRST 0x0002
+#define APP_EXTRACT_NUMBERED 0x0004
+#define APP_EXTRACT_BOTH 0x0008
+#define APP_EXTRACT_NONE 0x0010
+
 #endif /* _APP_CHECKS_H_ */

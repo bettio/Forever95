@@ -43,6 +43,8 @@ typedef struct
 {
     HWND window;
     char title[SHELL_TITLE_SIZE];
+    /* The window's small icon, its class's; another program's, so never destroyed here. */
+    HICON icon;
 } ShellTask;
 
 typedef struct
@@ -59,6 +61,8 @@ typedef struct
     HWND bar;
     HINSTANCE instance;
     HICON logo;
+    /* What a window with no icon of its own shows. */
+    HICON application;
     HGDIOBJ bold;
     HGDIOBJ normal;
     /* Pushed while the Start menu is open. */
@@ -90,5 +94,9 @@ BOOL shell_clock_update(Shell *shell);
 
 /* The Start menu shown above its button; FALSE when Shut Down was chosen. */
 BOOL shell_start_menu(Shell *shell);
+
+/* The Start menu's owner-drawn items, measured and drawn for the bar's procedure. */
+void shell_start_measure(MEASUREITEMSTRUCT *item);
+void shell_start_draw(const Shell *shell, const DRAWITEMSTRUCT *item);
 
 #endif /* SHELL_H */

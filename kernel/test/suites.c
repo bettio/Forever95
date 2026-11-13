@@ -172,6 +172,7 @@
 #define GUI_TASKBAR_SUITE "gui.taskbar"
 #define GUI_TOPMOST_SUITE "gui.topmost"
 #define GUI_MINIMIZE_SUITE "gui.minimize"
+#define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define CONSOLE_WINDOW_SUITE "console.window"
 #define CONSOLE_GLYPHS_SUITE "console.glyphs"
 #define CONSOLE_GLYPHS_SCREENDUMP_SUITE "console.glyphs_screendump"
@@ -4169,6 +4170,18 @@ static void run_gui_keybd_wake_checks(const SuiteContext *context)
 }
 
 /* A shell's work area, and a window maximized into it (ADR-185). */
+static void run_gui_extract_icon_checks(const SuiteContext *context)
+{
+    static const AppCheck extract_checks[] = {
+        {"extract_count", APP_EXTRACT_COUNT},       {"extract_first", APP_EXTRACT_FIRST},
+        {"extract_numbered", APP_EXTRACT_NUMBERED}, {"extract_both", APP_EXTRACT_BOTH},
+        {"extract_none", APP_EXTRACT_NONE},
+    };
+
+    run_self_checking_application(context, extract_checks,
+                                  sizeof(extract_checks) / sizeof(extract_checks[0]));
+}
+
 static void run_gui_minimize_checks(const SuiteContext *context)
 {
     static const AppCheck minimize_checks[] = {
@@ -9126,6 +9139,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_topmost_checks(context);
     } else if (strcmp(name, GUI_MINIMIZE_SUITE) == 0) {
         run_gui_minimize_checks(context);
+    } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {
+        run_gui_extract_icon_checks(context);
     } else if (strcmp(name, GUI_TASKBAR_SUITE) == 0) {
         run_gui_taskbar_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {

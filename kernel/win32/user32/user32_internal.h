@@ -1487,6 +1487,10 @@ void user32_register_system_classes(GuiClassTable *classes);
 /* The resource directory of the program's image or DLL at @p instance. */
 bool user32_resources(uint32_t instance, PeResourceSource *source_out);
 
+/* An icon group of an image read as a file, at @p size, the caller's; 0 when it has none. */
+uint32_t user32_icon_from_file(const GuiCall *call, const PeResourceSource *source,
+                               const PeResourceName *group, uint32_t size);
+
 /* A resource name a program passed: a number, or a string copied in. */
 bool user32_resource_name(const char *pointer, PeResourceName *name_out);
 

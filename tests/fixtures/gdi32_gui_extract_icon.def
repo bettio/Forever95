@@ -1,0 +1,4 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetObjectA@12
+DeleteObject@4

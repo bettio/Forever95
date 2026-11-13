@@ -398,6 +398,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/shell32_registry.c
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c
+        kernel/win32/shell32/extract.c
         kernel/win32/comdlg32/comdlg32_registry.c
         kernel/win32/comdlg32/dialogs.c
         kernel/win32/comdlg32/file_title.c

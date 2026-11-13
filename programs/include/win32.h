@@ -403,6 +403,41 @@ typedef struct
 #define ARW_BOTTOMLEFT 0
 #define ARW_HIDE 8
 #define WS_EX_TOPMOST 0x00000008UL
+#define IDI_APPLICATION MAKEINTRESOURCEA(32512)
+#define GCL_HICON (-14)
+#define GCL_HICONSM (-34)
+#define MF_OWNERDRAW 0x0100U
+#define WM_DRAWITEM 0x002B
+#define WM_MEASUREITEM 0x002C
+#define ODT_MENU 1
+#define ODS_SELECTED 0x0001U
+#define COLOR_MENU 4
+#define COLOR_MENUTEXT 7
+#define COLOR_HIGHLIGHT 13
+#define COLOR_HIGHLIGHTTEXT 14
+
+typedef struct
+{
+    UINT CtlType;
+    UINT CtlID;
+    UINT itemID;
+    UINT itemWidth;
+    UINT itemHeight;
+    DWORD itemData;
+} MEASUREITEMSTRUCT;
+
+typedef struct
+{
+    UINT CtlType;
+    UINT CtlID;
+    UINT itemID;
+    UINT itemAction;
+    UINT itemState;
+    HWND hwndItem;
+    HDC hDC;
+    RECT rcItem;
+    DWORD itemData;
+} DRAWITEMSTRUCT;
 #define SC_MINIMIZE 0xF020
 #define SC_RESTORE 0xF120
 
@@ -432,6 +467,11 @@ __declspec(dllimport) int WINAPI GetWindowTextLengthA(HWND hWnd);
 __declspec(dllimport) HWND WINAPI GetForegroundWindow(void);
 __declspec(dllimport) BOOL WINAPI SetForegroundWindow(HWND hWnd);
 __declspec(dllimport) BOOL WINAPI IsIconic(HWND hWnd);
+__declspec(dllimport) DWORD WINAPI GetClassLongA(HWND hWnd, int nIndex);
+__declspec(dllimport) BOOL WINAPI DestroyIcon(HICON hIcon);
+__declspec(dllimport) UINT WINAPI ExtractIconExA(const char *lpszFile, int nIconIndex,
+                                                 HICON *phiconLarge, HICON *phiconSmall,
+                                                 UINT nIcons);
 __declspec(dllimport) BOOL WINAPI PostMessageA(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x, int y,
                                                  int nReserved, HWND hWnd, const RECT *prcRect);

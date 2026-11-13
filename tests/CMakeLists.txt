@@ -10635,6 +10635,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Another program's icon taken from its file, SHELL.EXE's, as a shell
+    # takes one (ADR-189).
+    forever95_build_pe_fixture(
+        NAME app_gui_extract_icon
+        SOURCE app_gui_extract_icon.c
+        DEF kernel32_gui_extract_icon.def
+        LIBRARIES user32_gui_extract_icon.def gdi32_gui_extract_icon.def
+                  shell32_extract_icon.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_extract_icon_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.extract_icon
+        APP "${gui_extract_icon_fixture}"
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${CMAKE_SOURCE_DIR}/tests/disks/shell.txt"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.extract_icon"
+            "CHECK: extract_count PASS"
+            "CHECK: extract_first PASS"
+            "CHECK: extract_numbered PASS"
+            "CHECK: extract_both PASS"
+            "CHECK: extract_none PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
     # a program started from its Start menu, each window brought to the
     # front by its button, and Shut Down.

@@ -352,3 +352,135 @@ pe_resource_lookup_t pe_resource_string(const PeResourceSource *source, uint16_t
 
     return PeResourceMissing;
 }
+
+/* The type's directory, by its offset in the resource directory. */
+static pe_resource_lookup_t type_directory(const PeResourceSource *source,
+                                           const PeResourceName *type, uint32_t *offset_out)
+{
+    uint32_t target;
+    pe_resource_lookup_t found;
+
+    if (source->directory_size == 0) {
+        return PeResourceMissing;
+    }
+
+    found = find_entry(source, 0, type, &target);
+    if (found != PeResourceFound) {
+        return found;
+    }
+    if ((target & SUBDIRECTORY_FLAG) == 0) {
+        return PeResourceBroken;
+    }
+
+    *offset_out = target & ~SUBDIRECTORY_FLAG;
+
+    return PeResourceFound;
+}
+
+uint32_t pe_resource_count(const PeResourceSource *source, const PeResourceName *type)
+{
+    uint32_t offset;
+    uint16_t named;
+    uint16_t numbered;
+
+    if (type_directory(source, type, &offset) != PeResourceFound ||
+        !read_u16(source, offset + DIRECTORY_NAMED_OFFSET, &named) ||
+        !read_u16(source, offset + DIRECTORY_ID_OFFSET, &numbered)) {
+        return 0;
+    }
+
+    return (uint32_t) named + numbered;
+}
+
+/* A name in the directory, a length and that many UTF-16 characters, kept as ASCII. */
+static pe_resource_lookup_t read_name(const PeResourceSource *source, uint32_t offset,
+                                      PeResourceName *name_out)
+{
+    uint16_t length;
+
+    if (!read_u16(source, offset, &length)) {
+        return PeResourceBroken;
+    }
+    if (length > PE_RESOURCE_NAME_MAX) {
+        return PeResourceMissing;
+    }
+
+    name_out->by_id = false;
+    name_out->id = 0;
+    for (uint32_t index = 0; index < length; index++) {
+        uint16_t character;
+
+        if (!read_u16(source, offset + 2 + 2 * index, &character)) {
+            return PeResourceBroken;
+        }
+        name_out->name[index] = character < 0x80 ? (char) character : '?';
+    }
+    name_out->name[length] = '\0';
+
+    return PeResourceFound;
+}
+
+pe_resource_lookup_t pe_resource_nth(const PeResourceSource *source, const PeResourceName *type,
+                                     uint32_t index, PeResourceName *name_out)
+{
+    uint32_t offset;
+    uint32_t name;
+    pe_resource_lookup_t found = type_directory(source, type, &offset);
+
+    if (found != PeResourceFound) {
+        return found;
+    }
+    if (index >= pe_resource_count(source, type)) {
+        return PeResourceMissing;
+    }
+    if (!read_u32(source, offset + DIRECTORY_SIZE + index * ENTRY_SIZE, &name)) {
+        return PeResourceBroken;
+    }
+    if ((name & NAME_STRING_FLAG) != 0) {
+        return read_name(source, name & ~NAME_STRING_FLAG, name_out);
+    }
+
+    *name_out = pe_resource_id((uint16_t) name);
+
+    return PeResourceFound;
+}
+
+static bool read_file(void *context, uint32_t rva, void *out, uint32_t size)
+{
+    const PeResourceFile *file = context;
+    const PeHeaders *headers = file->headers;
+    uint64_t end = (uint64_t) rva + size;
+
+    if (end <= headers->size_of_headers && end <= file->size) {
+        memcpy(out, file->bytes + rva, size);
+        return true;
+    }
+
+    for (size_t index = 0; index < headers->sections_len; index++) {
+        const PeSection *section = &headers->sections[index];
+        uint64_t start = section->virtual_address;
+
+        if (rva < start || end > start + pe_section_copy_size(section)) {
+            continue;
+        }
+
+        uint64_t at = (uint64_t) section->pointer_to_raw_data + (rva - start);
+
+        if (at + size > file->size) {
+            return false;
+        }
+        memcpy(out, file->bytes + at, size);
+        return true;
+    }
+
+    return false;
+}
+
+PeResourceSource pe_resource_file_source(PeResourceFile *file)
+{
+    const IMAGE_DATA_DIRECTORY *directory =
+        &file->headers->data_directory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
+    PeResourceSource source = {read_file, file, directory->VirtualAddress, directory->Size};
+
+    return source;
+}

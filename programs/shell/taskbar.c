@@ -19,6 +19,7 @@
 #define LOCALE_USER_DEFAULT 0x0400UL
 #define TEXT_PAD 6
 #define LOGO_SIZE 16
+#define ICON_PAD 3
 
 RECT shell_start_rect(void)
 {
@@ -114,6 +115,11 @@ static BOOL WINAPI list_one(HWND window, LPARAM parameter)
     task = &listing->found.tasks[listing->found.count];
     task->window = window;
     GetWindowTextA(window, task->title, SHELL_TITLE_SIZE);
+    /* Its class's small icon, which a class with only a large one is given too. */
+    task->icon = (HICON) GetClassLongA(window, GCL_HICONSM);
+    if (task->icon == 0) {
+        task->icon = (HICON) GetClassLongA(window, GCL_HICON);
+    }
     listing->found.count++;
 
     return TRUE;
@@ -221,8 +227,14 @@ static void paint_tasks(const Shell *shell, HDC dc)
         BOOL front = task->window == shell->tasks.front;
         RECT words = button;
 
+        int shift = front ? 1 : 0;
+
         DrawFrameControl(dc, &button, DFC_BUTTON, DFCS_BUTTONPUSH | (front ? DFCS_PUSHED : 0));
-        words.left += TEXT_PAD;
+        DrawIconEx(dc, button.left + ICON_PAD + shift,
+                   button.top + (SHELL_BUTTON_HEIGHT - LOGO_SIZE) / 2 + shift,
+                   task->icon != 0 ? task->icon : shell->application, LOGO_SIZE, LOGO_SIZE, 0, 0,
+                   DI_NORMAL);
+        words.left += ICON_PAD + LOGO_SIZE + ICON_PAD;
         words.right -= TEXT_PAD;
         if (front) {
             OffsetRect(&words, 1, 1);

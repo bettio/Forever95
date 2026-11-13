@@ -160,22 +160,26 @@ static bool is_cursor(uint32_t handle)
     return icon != NULL && icon->cursor;
 }
 
-/* Bytes of a program's memory, read through its own addresses (ADR-065). */
-typedef struct ProgramBytes
+/*
+ * Bytes of an image's resources, read through its resource source: a
+ * program's memory through its own addresses (ADR-065), or a file's bytes.
+ */
+typedef struct SourceBytes
 {
-    uint32_t address;
+    const PeResourceSource *source;
+    uint32_t rva;
     uint32_t size;
-} ProgramBytes;
+} SourceBytes;
 
-static bool program_read(void *context, uint32_t offset, void *out, uint32_t size)
+static bool source_read(void *context, uint32_t offset, void *out, uint32_t size)
 {
-    const ProgramBytes *bytes = context;
+    const SourceBytes *bytes = context;
 
     if (offset > bytes->size || size > bytes->size - offset) {
         return false;
     }
 
-    return process_copy_in(out, (const void *) (uintptr_t) (bytes->address + offset), size);
+    return bytes->source->read(bytes->source->context, bytes->rva + offset, out, size);
 }
 
 /* A copy of @p from at another size or depth, made the caller's, or NULL. */
@@ -207,15 +211,15 @@ typedef struct IconRequest
  * (gfx_icon_choose's choice, decoded, resized when the size asked for is
  * not the picture's), or NULL.
  */
-static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_rva,
-                                const IconRequest *request)
+static GuiIcon *icon_from_source(uint32_t pid, const PeResourceSource *source, uint32_t group_rva,
+                                 const IconRequest *request)
 {
-    ProgramBytes directory = {instance + group_rva, GROUP_HEADER_BYTES};
+    SourceBytes directory = {source, group_rva, GROUP_HEADER_BYTES};
     uint8_t header[GROUP_HEADER_BYTES];
     GfxIconEntry entries[GROUP_ENTRIES_MAX];
     uint16_t ids[GROUP_ENTRIES_MAX];
 
-    if (!program_read(&directory, 0, header, sizeof(header))) {
+    if (!source_read(&directory, 0, header, sizeof(header))) {
         return NULL;
     }
 
@@ -228,8 +232,8 @@ static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_
     for (uint32_t index = 0; index < count; index++) {
         uint8_t entry[GROUP_ENTRY_BYTES];
 
-        if (!program_read(&directory, GROUP_HEADER_BYTES + GROUP_ENTRY_BYTES * index, entry,
-                          sizeof(entry))) {
+        if (!source_read(&directory, GROUP_HEADER_BYTES + GROUP_ENTRY_BYTES * index, entry,
+                         sizeof(entry))) {
             return NULL;
         }
         if (request->cursor) {
@@ -248,21 +252,23 @@ static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_
     uint32_t chosen = gfx_icon_choose(entries, count, request->width, request->height,
                                       request->mono ? 1U : SCREEN_BITS_PER_PIXEL);
     PeResourceData picture;
+    PeResourceName picture_type =
+        pe_resource_id(request->cursor ? PE_RESOURCE_CURSOR : PE_RESOURCE_ICON);
+    PeResourceName picture_name = pe_resource_id(ids[chosen]);
 
     if (chosen >= count ||
-        !user32_resource_find(instance, request->cursor ? PE_RESOURCE_CURSOR : PE_RESOURCE_ICON,
-                              (const char *) (uintptr_t) ids[chosen], &picture)) {
+        pe_resource_find(source, &picture_type, &picture_name, &picture) != PeResourceFound) {
         return NULL;
     }
 
-    ProgramBytes dib = {instance + picture.rva, picture.size};
+    SourceBytes dib = {source, picture.rva, picture.size};
     uint8_t hot[CURSOR_HOT_BYTES] = {0, 0, 0, 0};
 
     if (request->cursor) {
-        if (!program_read(&dib, 0, hot, sizeof(hot))) {
+        if (!source_read(&dib, 0, hot, sizeof(hot))) {
             return NULL;
         }
-        dib.address += CURSOR_HOT_BYTES;
+        dib.rva += CURSOR_HOT_BYTES;
         dib.size -= CURSOR_HOT_BYTES;
     }
 
@@ -270,7 +276,7 @@ static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_
     uint32_t height;
     uint32_t bits;
 
-    if (gfx_icon_dib_shape(program_read, &dib, dib.size, &width, &height, &bits) != GfxIconOk) {
+    if (gfx_icon_dib_shape(source_read, &dib, dib.size, &width, &height, &bits) != GfxIconOk) {
         return NULL;
     }
 
@@ -284,7 +290,7 @@ static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_
         return NULL;
     }
     icon->cursor = request->cursor;
-    if (gfx_icon_dib_decode(program_read, &dib, dib.size, natural) != GfxIconOk) {
+    if (gfx_icon_dib_decode(source_read, &dib, dib.size, natural) != GfxIconOk) {
         icon_destroy(icon->handle);
         return NULL;
     }
@@ -302,6 +308,19 @@ static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_
     icon_destroy(icon->handle);
 
     return resized;
+}
+
+/* The picture a group of a loaded module holds for a request, or NULL. */
+static GuiIcon *icon_from_group(uint32_t pid, uint32_t instance, uint32_t group_rva,
+                                const IconRequest *request)
+{
+    PeResourceSource source;
+
+    if (!user32_resources(instance, &source)) {
+        return NULL;
+    }
+
+    return icon_from_source(pid, &source, group_rva, request);
 }
 
 /* A system picture at a size: its own when it has one that size, else resized. */
@@ -412,6 +431,33 @@ static uint32_t load_icon_named(const GuiCall *call, uint32_t instance, const Pe
     icon->height = key.height;
     icon->mono = key.mono;
     *created_out = true;
+
+    return icon->handle;
+}
+
+/*
+ * An icon group of an image read as a file, not loaded, as ExtractIconA
+ * takes one (ADR-189): its picture at @p size, square, the caller's. It is
+ * no module's, so a copy is never made again from its resource.
+ */
+uint32_t user32_icon_from_file(const GuiCall *call, const PeResourceSource *source,
+                               const PeResourceName *group, uint32_t size)
+{
+    PeResourceName type = pe_resource_id(PE_RESOURCE_GROUP_ICON);
+    PeResourceData data;
+    IconRequest request = {false, size, size, false};
+
+    if (pe_resource_find(source, &type, group, &data) != PeResourceFound) {
+        return 0;
+    }
+
+    GuiIcon *icon = icon_from_source(call->context.pid, source, data.rva, &request);
+
+    if (icon == NULL) {
+        return 0;
+    }
+    icon->width = size;
+    icon->height = size;
 
     return icon->handle;
 }

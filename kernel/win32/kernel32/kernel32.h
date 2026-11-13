@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 #include "abi.h"
+#include "boot_objects.h"
 #include "format.h"
 #include "k32_registry.h"
 
@@ -753,6 +754,12 @@ void kernel32_mapping_teardown(struct SharedObject *object);
  * the Windows directory (ADR-174).
  */
 void k32_profile_boot(const uint8_t *bytes, uint32_t size);
+
+/*
+ * The program a name stands for, found as CreateProcessA finds one: in the
+ * root of C: or bare, among the boot's modules (ADR-168); NULL for none.
+ */
+const BootObject *k32_program_named(const char *name);
 
 #ifdef __cplusplus
 }

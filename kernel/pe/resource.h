@@ -15,6 +15,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "format.h"
+
 #define IMAGE_DIRECTORY_ENTRY_RESOURCE 2
 
 /* The resource types a program asks for by number (MAKEINTRESOURCE). */
@@ -132,6 +134,40 @@ pe_resource_lookup_t pe_resource_entry(const PeResourceSource *source, uint32_t 
  */
 pe_resource_lookup_t pe_resource_string(const PeResourceSource *source, uint16_t id,
                                         uint32_t *text_rva, uint16_t *length);
+
+/**
+ * @brief How many resources of a type there are, named and numbered
+ */
+uint32_t pe_resource_count(const PeResourceSource *source, const PeResourceName *type);
+
+/**
+ * @brief The name of the resource of a type at @p index, in the directory's
+ * order: named ones first, then numbered ones from the lowest
+ *
+ * @return PeResourceMissing past the last one
+ */
+pe_resource_lookup_t pe_resource_nth(const PeResourceSource *source, const PeResourceName *type,
+                                     uint32_t index, PeResourceName *name_out);
+
+/*
+ * An image as a file, not loaded: its bytes and its parsed headers, read by
+ * RVA through its sections, as a resource source reads.
+ */
+typedef struct
+{
+    const uint8_t *bytes;
+    uint32_t size;
+    const PeHeaders *headers;
+} PeResourceFile;
+
+/**
+ * @brief A resource source over an image's file bytes
+ *
+ * An RVA inside the headers is the same offset in the file; one inside a
+ * section is found among the section's file bytes, and the rest of the
+ * section, which a loader zeroes, cannot be read.
+ */
+PeResourceSource pe_resource_file_source(PeResourceFile *file);
 
 #ifdef __cplusplus
 }

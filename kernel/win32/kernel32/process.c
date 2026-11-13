@@ -360,6 +360,11 @@ static const BootObject *find_program(const char *name)
     return is_bare_name(name) ? process_spawn_find_program(name) : NULL;
 }
 
+const BootObject *k32_program_named(const char *name)
+{
+    return find_program(name);
+}
+
 static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
 {
     switch (error) {

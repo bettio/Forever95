@@ -106,6 +106,12 @@ static LRESULT WINAPI bar_procedure(HWND hwnd, UINT message, WPARAM wparam, LPAR
     case WM_LBUTTONDOWN:
         pressed(lparam);
         return 0;
+    case WM_MEASUREITEM:
+        shell_start_measure((MEASUREITEMSTRUCT *) lparam);
+        return TRUE;
+    case WM_DRAWITEM:
+        shell_start_draw(&shell, (const DRAWITEMSTRUCT *) lparam);
+        return TRUE;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -159,6 +165,7 @@ void WinMainCRTStartup(void)
 
     shell.instance = GetModuleHandleA(0);
     shell.logo = LoadIconA(shell.instance, MAKEINTRESOURCEA(1));
+    shell.application = LoadIconA(0, IDI_APPLICATION);
     make_fonts();
     shell.bar = make_bar(shell.instance);
     if (shell.bar == 0) {

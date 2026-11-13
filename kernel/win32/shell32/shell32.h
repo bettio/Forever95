@@ -20,7 +20,9 @@ extern "C" {
     X(ShellExecuteA)                                                                               \
     X(DragAcceptFiles)                                                                             \
     X(DragQueryFileA)                                                                              \
-    X(DragFinish)
+    X(DragFinish)                                                                                  \
+    X(ExtractIconA)                                                                                \
+    X(ExtractIconExA)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
@@ -32,6 +34,11 @@ void WINAPI sh32_DragAcceptFiles(DWORD hWnd, BOOL fAccept);
 UINT WINAPI sh32_DragQueryFileA(DWORD hDrop, UINT iFile, char *lpszFile, UINT cch);
 
 void WINAPI sh32_DragFinish(DWORD hDrop);
+
+DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nIconIndex);
+
+UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *phiconLarge,
+                                DWORD *phiconSmall, UINT nIcons);
 
 #ifdef __cplusplus
 }

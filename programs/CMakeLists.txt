@@ -98,7 +98,7 @@ forever95_build_program(
     NAME SHELL.EXE
     DIRECTORY shell
     SOURCES shell.c start.c taskbar.c
-    IMPORTS kernel32.def user32.def gdi32.def
+    IMPORTS kernel32.def user32.def gdi32.def shell32.def
     RESOURCES "${shell_resources}"
     RESOURCE_INPUTS "${shell_icon}"
     OUT_VARIABLE program)

@@ -1,0 +1,4 @@
+LIBRARY SHELL32.dll
+EXPORTS
+ExtractIconA@12
+ExtractIconExA@20

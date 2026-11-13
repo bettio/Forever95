@@ -1,0 +1,194 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: these are the entry points a PE32 binary calls, so they keep
+ * the Windows names, casing and parameter names the image was compiled against
+ * (AVMCCS-S001, ADR-016).
+ */
+
+/*
+ * The icons of another program's file, as a shell shows them (ADR-189). A
+ * program is still a boot module, not a file on C: (ADR-168), so the name is
+ * found as CreateProcessA finds a program: bare, or in the root of C:. Its
+ * icon groups are read from its bytes as they are, without loading it.
+ */
+
+#include "shell32.h"
+
+#include "gui_gateway.h"
+#include "kernel32.h"
+#include "libk.h"
+#include "process.h"
+#include "resource.h"
+#include "user32_internal.h"
+#include "user_access.h"
+
+/* SM_CXICON and SM_CXSMICON: the sizes ExtractIconExA makes its two kinds at. */
+#define LARGE_ICON 32U
+#define SMALL_ICON 16U
+#define PATH_MAX_BYTES 260U
+/* What ExtractIconA answers for a file that is there but not an image (PROVISIONAL, B4). */
+#define NOT_AN_IMAGE 1U
+
+typedef struct
+{
+    PeHeaders headers;
+    PeResourceFile file;
+    PeResourceSource source;
+} ExtractImage;
+
+/* The headers are too large for the kernel's stack, and every call runs under the gateway. */
+static ExtractImage image;
+
+typedef enum
+{
+    ExtractFound,
+    ExtractNoFile,
+    ExtractNotImage
+} extract_open_t;
+
+static extract_open_t open_image(const char *name_pointer)
+{
+    char name[PATH_MAX_BYTES];
+
+    if (name_pointer == NULL ||
+        process_user_string(name, sizeof(name), name_pointer) != UserAccessOk) {
+        return ExtractNoFile;
+    }
+
+    const BootObject *program = k32_program_named(name);
+
+    if (program == NULL) {
+        return ExtractNoFile;
+    }
+
+    const uint8_t *bytes = boot_object_data(program);
+
+    if (pe_validate(bytes, program->bytes.size, PeImageWindowsExecutable, &image.headers) != PeOk &&
+        pe_validate(bytes, program->bytes.size, PeImageExecutable, &image.headers) != PeOk &&
+        pe_validate(bytes, program->bytes.size, PeImageLibrary, &image.headers) != PeOk) {
+        return ExtractNotImage;
+    }
+
+    image.file = (PeResourceFile) {bytes, program->bytes.size, &image.headers};
+    image.source = pe_resource_file_source(&image.file);
+
+    return ExtractFound;
+}
+
+/*
+ * Which group an index names: from 0, the groups in the directory's order;
+ * below -1, the group whose number is minus the index.
+ */
+static bool group_named(int32_t index, PeResourceName *name_out)
+{
+    PeResourceName groups = pe_resource_id(PE_RESOURCE_GROUP_ICON);
+
+    if (index < -1) {
+        *name_out = pe_resource_id((uint16_t) -index);
+        return true;
+    }
+
+    return index >= 0 &&
+           pe_resource_nth(&image.source, &groups, (uint32_t) index, name_out) == PeResourceFound;
+}
+
+static uint32_t group_count(void)
+{
+    PeResourceName groups = pe_resource_id(PE_RESOURCE_GROUP_ICON);
+
+    return pe_resource_count(&image.source, &groups);
+}
+
+/*
+ * The icon at an index, at SM_CXICON's size; an index of -1 asks how many
+ * there are. A file that is not there, or has no such icon, gives NULL
+ * (PROVISIONAL: never measured, B4).
+ */
+DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nIconIndex)
+{
+    GuiCall call;
+    DWORD answer = 0;
+    PeResourceName group;
+
+    (void) hInst;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    extract_open_t opened = open_image(lpszExeFileName);
+
+    if (opened == ExtractNotImage) {
+        answer = NOT_AN_IMAGE;
+    } else if (opened == ExtractFound && (int32_t) nIconIndex == -1) {
+        answer = group_count();
+    } else if (opened == ExtractFound && group_named((int32_t) nIconIndex, &group)) {
+        answer = user32_icon_from_file(&call, &image.source, &group, LARGE_ICON);
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/* One icon of each size asked for, written out where its array asks. */
+static bool extract_one(const GuiCall *call, const PeResourceName *group, DWORD *large,
+                        DWORD *small, uint32_t index)
+{
+    bool made = false;
+
+    if (large != NULL) {
+        DWORD icon = user32_icon_from_file(call, &image.source, group, LARGE_ICON);
+
+        made = made || icon != 0;
+        (void) process_copy_out(large + index, &icon, sizeof(icon));
+    }
+    if (small != NULL) {
+        DWORD icon = user32_icon_from_file(call, &image.source, group, SMALL_ICON);
+
+        made = made || icon != 0;
+        (void) process_copy_out(small + index, &icon, sizeof(icon));
+    }
+
+    return made;
+}
+
+/*
+ * Up to @p nIcons icons from an index on, large ones at SM_CXICON's size and
+ * small ones at SM_CXSMICON's, into whichever arrays are given; the answer
+ * is how many were made, or with -1 and no arrays how many the file has
+ * (PROVISIONAL: never measured, B4).
+ */
+UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *phiconLarge,
+                                DWORD *phiconSmall, UINT nIcons)
+{
+    GuiCall call;
+    UINT made = 0;
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (open_image(lpszFile) == ExtractFound) {
+        if (nIconIndex == -1 && phiconLarge == NULL && phiconSmall == NULL) {
+            made = group_count();
+        } else {
+            for (UINT index = 0; index < nIcons; index++) {
+                PeResourceName group;
+                int32_t at = nIconIndex < -1 ? nIconIndex : nIconIndex + (int32_t) index;
+
+                if (!group_named(at, &group) ||
+                    !extract_one(&call, &group, phiconLarge, phiconSmall, index)) {
+                    break;
+                }
+                made++;
+                if (nIconIndex < -1) {
+                    break;
+                }
+            }
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return made;
+}

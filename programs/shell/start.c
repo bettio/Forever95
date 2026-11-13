@@ -14,7 +14,9 @@
  * carries: a shortcut standing in for Windows 95's Start Menu folders and
  * the registry (ADR-186). The menu is flat, since submenus do not cascade
  * yet, and ends with Shut Down, which ends the shell and leaves the rest to
- * init.
+ * init. Each program's item is drawn by the bar, with the program's own
+ * small icon from its file (ExtractIconExA, ADR-189), or the application
+ * icon for one that has none.
  */
 
 #include "shell.h"
@@ -23,6 +25,14 @@
 #define LIST_SIZE 2048
 #define ITEMS_MAX 24
 #define COMMAND_SIZE 128
+#define PROGRAM_SIZE 64
+
+/* An item: a 16-pixel icon in a 22-pixel row, its title after it. */
+#define ITEM_HEIGHT 22
+#define ITEM_WIDTH 160
+#define ITEM_ICON 16
+#define ITEM_ICON_LEFT 4
+#define ITEM_TEXT_LEFT (ITEM_ICON_LEFT + ITEM_ICON + 6)
 
 /* Menu item ids: the programs from 1, Shut Down apart from them. */
 #define FIRST_ITEM 1U
@@ -32,6 +42,7 @@ typedef struct
 {
     const char *title;
     const char *command;
+    HICON icon;
 } StartItem;
 
 static char list[LIST_SIZE + 1];
@@ -110,6 +121,56 @@ static void start_program(const Shell *shell, const char *command)
     MessageBoxA(shell->bar, why, "Start", MB_OK | MB_ICONSTOP);
 }
 
+/* The program a command line starts: its first word, which ExtractIconExA takes. */
+static HICON program_icon(const char *command)
+{
+    char program[PROGRAM_SIZE];
+    int length = 0;
+    HICON small = 0;
+
+    while (command[length] != '\0' && command[length] != ' ' && length < PROGRAM_SIZE - 1) {
+        program[length] = command[length];
+        length++;
+    }
+    program[length] = '\0';
+
+    if (ExtractIconExA(program, 0, 0, &small, 1) != 1) {
+        return 0;
+    }
+
+    return small;
+}
+
+void shell_start_measure(MEASUREITEMSTRUCT *item)
+{
+    if (item->CtlType == ODT_MENU) {
+        item->itemWidth = ITEM_WIDTH;
+        item->itemHeight = ITEM_HEIGHT;
+    }
+}
+
+void shell_start_draw(const Shell *shell, const DRAWITEMSTRUCT *item)
+{
+    const StartItem *drawn = (const StartItem *) item->itemData;
+    BOOL selected = (item->itemState & ODS_SELECTED) != 0;
+    RECT words = item->rcItem;
+
+    if (item->CtlType != ODT_MENU || drawn == 0) {
+        return;
+    }
+
+    FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_MENU));
+    DrawIconEx(item->hDC, item->rcItem.left + ITEM_ICON_LEFT,
+               item->rcItem.top + (ITEM_HEIGHT - ITEM_ICON) / 2,
+               drawn->icon != 0 ? drawn->icon : shell->application, ITEM_ICON, ITEM_ICON, 0, 0,
+               DI_NORMAL);
+    words.left += ITEM_TEXT_LEFT;
+    SetBkMode(item->hDC, TRANSPARENT);
+    SetTextColor(item->hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_MENUTEXT));
+    SelectObject(item->hDC, shell->normal);
+    DrawTextA(item->hDC, drawn->title, -1, &words, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+}
+
 BOOL shell_start_menu(Shell *shell)
 {
     HMENU menu = CreatePopupMenu();
@@ -118,7 +179,9 @@ BOOL shell_start_menu(Shell *shell)
     UINT chosen;
 
     for (int index = 0; index < count; index++) {
-        AppendMenuA(menu, MF_STRING, FIRST_ITEM + (UINT) index, items[index].title);
+        items[index].icon = program_icon(items[index].command);
+        AppendMenuA(menu, MF_OWNERDRAW, FIRST_ITEM + (UINT) index,
+                    (const char *) &items[index]);
     }
     if (count > 0) {
         AppendMenuA(menu, MF_SEPARATOR, 0, 0);
@@ -129,6 +192,11 @@ BOOL shell_start_menu(Shell *shell)
     chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_BOTTOMALIGN | TPM_RETURNCMD,
                                    start.left, SHELL_BAR_TOP + start.top, 0, shell->bar, 0);
     DestroyMenu(menu);
+    for (int index = 0; index < count; index++) {
+        if (items[index].icon != 0) {
+            DestroyIcon(items[index].icon);
+        }
+    }
 
     if (chosen == SHUT_DOWN_ITEM) {
         return FALSE;

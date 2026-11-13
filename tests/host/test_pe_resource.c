@@ -22,6 +22,7 @@
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
 #define Q18RES_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/../../BIN/Q18RES.EXE"
+#define Q37ICON_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/../../BIN/Q37ICON.EXE"
 #define CALC_PATH STRINGIFY(FOREVER95_LOCAL_DIR) "/CALC.EXE"
 #define COMCTL32_PATH STRINGIFY(FOREVER95_LOCAL_DIR) "/sys/COMCTL32.DLL"
 
@@ -425,6 +426,66 @@ static void test_languages(void)
                     0xFFFFFFFFU);
 }
 
+/*
+ * Q37ICON's icon groups read from its file, not loaded: the same groups, in
+ * the directory's order, with the same bytes as its loaded image holds.
+ */
+static void test_file_source(void)
+{
+    static uint8_t raw[1 << 20];
+    static Image image;
+    PeResourceSource mapped;
+    PeHeaders headers;
+    FILE *file = fopen(Q37ICON_PATH, "rb");
+
+    host_expect("Q37ICON.EXE opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+
+    size_t size = fread(raw, 1, sizeof(raw), file);
+
+    fclose(file);
+    host_expect("Q37ICON.EXE loads",
+                pe_validate(raw, (uint32_t) size, PeImageWindowsExecutable, &headers) == PeOk &&
+                    load_image(Q37ICON_PATH, PeImageWindowsExecutable, &image, &mapped));
+
+    PeResourceFile bytes = {raw, (uint32_t) size, &headers};
+    PeResourceSource from_file = pe_resource_file_source(&bytes);
+    PeResourceName groups = pe_resource_id(PE_RESOURCE_GROUP_ICON);
+    uint32_t count = pe_resource_count(&from_file, &groups);
+
+    host_expect("its icon groups are counted from the file",
+                count >= 2 && count == pe_resource_count(&mapped, &groups));
+
+    for (uint32_t index = 0; index < count; index++) {
+        PeResourceName name;
+        PeResourceData in_file;
+        PeResourceData in_image;
+        uint8_t file_bytes[64];
+        uint8_t image_bytes[64];
+
+        host_expect("each group is named in turn",
+                    pe_resource_nth(&from_file, &groups, index, &name) == PeResourceFound);
+        host_expect("  and found in both",
+                    pe_resource_find(&from_file, &groups, &name, &in_file) == PeResourceFound &&
+                        pe_resource_find(&mapped, &groups, &name, &in_image) == PeResourceFound &&
+                        in_file.rva == in_image.rva && in_file.size == in_image.size &&
+                        in_file.size <= sizeof(file_bytes));
+        host_expect("  with the same bytes",
+                    from_file.read(from_file.context, in_file.rva, file_bytes, in_file.size) &&
+                        mapped.read(mapped.context, in_image.rva, image_bytes, in_image.size) &&
+                        memcmp(file_bytes, image_bytes, in_file.size) == 0);
+    }
+
+    PeResourceName past;
+
+    host_expect("past the last there is none",
+                pe_resource_nth(&from_file, &groups, count, &past) == PeResourceMissing);
+    host_expect("an RVA past a section's file bytes is not read",
+                !from_file.read(from_file.context, headers.size_of_image, raw, 4));
+}
+
 void test_pe_resource(void)
 {
     test_q18res();
@@ -432,4 +493,5 @@ void test_pe_resource(void)
     test_comctl32();
     test_broken();
     test_languages();
+    test_file_source();
 }
