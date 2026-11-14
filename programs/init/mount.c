@@ -156,3 +156,8 @@ void unmount_drives(void)
         }
     }
 }
+
+BOOL drive_mounted(char letter)
+{
+    return letter >= 'A' && letter <= 'Z' && mounted[letter - 'A'];
+}

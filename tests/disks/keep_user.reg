@@ -1,0 +1,5 @@
+REGEDIT4
+
+; written by hand
+[HKEY_USERS\.Default\Loaded]
+"n"=dword:0000002a

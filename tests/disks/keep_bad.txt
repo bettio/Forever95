@@ -1,0 +1,3 @@
+# A disk whose SYSTEM.REG is not REGEDIT4: an unknown root on its second line.
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_bad.reg

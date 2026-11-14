@@ -1,0 +1,7 @@
+REGEDIT4
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\txtfile]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Loaded]
+"v"="from the disk"
+

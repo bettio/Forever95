@@ -117,10 +117,14 @@ static char ask(HANDLE input, BOOL restart)
     return answer;
 }
 
-/* Whatever is mounted is unmounted, every other process ended, and init ends. */
+/*
+ * The registry written a last time, whatever is mounted unmounted, every
+ * other process ended, and init ends.
+ */
 static void shut_down(void)
 {
     init_log_write_text("shutting down");
+    keep_shut_down();
     unmount_drives();
     init_end_others();
     ExitProcess(0);
@@ -139,6 +143,7 @@ void mainCRTStartup(void)
     if (!mount_drives(input)) {
         shut_down();
     }
+    keep_start();
     supervise_start();
 
     GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");

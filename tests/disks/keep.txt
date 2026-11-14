@@ -1,0 +1,2 @@
+# The disk the registry is kept on in one boot: a C:\WINDOWS and nothing else.
+dir WINDOWS

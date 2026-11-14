@@ -23,12 +23,34 @@
 #define SYSCALL_INIT_UNMOUNT 0xF013UL
 #define SYSCALL_INIT_WAIT_END 0xF014UL
 #define SYSCALL_INIT_RESTART 0xF015UL
+#define SYSCALL_INIT_REGISTRY_SNAPSHOT 0xF016UL
+#define SYSCALL_INIT_REGISTRY_WAIT 0xF017UL
 
 static unsigned long call(unsigned long id, unsigned long first, unsigned long second)
 {
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
 
     return id;
+}
+
+/* A call whose answer comes in EDX too. */
+static unsigned long call_both(unsigned long id, unsigned long first, unsigned long second,
+                               unsigned long *second_out)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+    *second_out = second;
+
+    return id;
+}
+
+DWORD init_registry_snapshot(void *buffer, DWORD size, DWORD *generation_out)
+{
+    return call_both(SYSCALL_INIT_REGISTRY_SNAPSHOT, (unsigned long) buffer, size, generation_out);
+}
+
+DWORD init_registry_wait(DWORD saved)
+{
+    return call(SYSCALL_INIT_REGISTRY_WAIT, saved, 0);
 }
 
 DWORD init_log_read(char *buffer, DWORD size)

@@ -19,3 +19,14 @@ LoadLibraryA@4
 GetProcAddress@8
 Sleep@4
 GetModuleHandleA@4
+CreateFileA@28
+WriteFile@20
+GetFileSize@8
+GetFileAttributesA@4
+DeleteFileA@4
+MoveFileA@8
+VirtualAlloc@16
+VirtualFree@12
+InitializeCriticalSection@4
+EnterCriticalSection@4
+LeaveCriticalSection@4

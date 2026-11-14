@@ -39,7 +39,7 @@ typedef long LRESULT;
 #define WINAPI __stdcall
 #define TRUE 1
 #define FALSE 0
-#define INVALID_HANDLE_VALUE ((HANDLE) -1)
+#define INVALID_HANDLE_VALUE ((HANDLE) - 1)
 #define MAKEINTRESOURCEA(i) ((const char *) (unsigned long) (WORD) (i))
 
 #define GENERIC_READ 0x80000000UL
@@ -62,8 +62,8 @@ __declspec(dllimport) HANDLE WINAPI FindResourceA(HINSTANCE hModule, const char 
 __declspec(dllimport) HANDLE WINAPI LoadResource(HINSTANCE hModule, HANDLE hResInfo);
 __declspec(dllimport) void *WINAPI LockResource(HANDLE hResData);
 
-#define STD_INPUT_HANDLE ((DWORD) -10)
-#define STD_OUTPUT_HANDLE ((DWORD) -11)
+#define STD_INPUT_HANDLE ((DWORD) - 10)
+#define STD_OUTPUT_HANDLE ((DWORD) - 11)
 #define INFINITE 0xFFFFFFFFUL
 
 typedef struct
@@ -101,11 +101,13 @@ typedef BOOL(WINAPI *PHANDLER_ROUTINE)(DWORD dwCtrlType);
 
 __declspec(dllimport) HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
 __declspec(dllimport) DWORD WINAPI GetLastError(void);
-__declspec(dllimport) BOOL WINAPI CreateProcessA(
-    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
-    void *lpThreadAttributes, BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
-    const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
-    PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) BOOL WINAPI CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
+                                                 void *lpProcessAttributes,
+                                                 void *lpThreadAttributes, BOOL bInheritHandles,
+                                                 DWORD dwCreationFlags, void *lpEnvironment,
+                                                 const char *lpCurrentDirectory,
+                                                 STARTUPINFOA *lpStartupInfo,
+                                                 PROCESS_INFORMATION *lpProcessInformation);
 __declspec(dllimport) DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);
 __declspec(dllimport) BOOL WINAPI GetExitCodeProcess(HANDLE hProcess, DWORD *lpExitCode);
 __declspec(dllimport) HANDLE WINAPI CreateThread(void *lpThreadAttributes, DWORD dwStackSize,
@@ -117,18 +119,15 @@ __declspec(dllimport) DWORD WINAPI GetPrivateProfileStringA(const char *lpAppNam
                                                             const char *lpDefault,
                                                             char *lpReturnedString, DWORD nSize,
                                                             const char *lpFileName);
-__declspec(dllimport) BOOL WINAPI ReadFile(HANDLE hFile, void *lpBuffer,
-                                           DWORD nNumberOfBytesToRead,
+__declspec(dllimport) BOOL WINAPI ReadFile(HANDLE hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
                                            DWORD *lpNumberOfBytesRead, void *lpOverlapped);
 __declspec(dllimport) BOOL WINAPI GetConsoleMode(HANDLE hConsoleHandle, DWORD *lpMode);
 __declspec(dllimport) BOOL WINAPI SetConsoleMode(HANDLE hConsoleHandle, DWORD dwMode);
 __declspec(dllimport) BOOL WINAPI WriteConsoleA(HANDLE hConsoleOutput, const void *lpBuffer,
                                                 DWORD nNumberOfCharsToWrite,
-                                                DWORD *lpNumberOfCharsWritten,
-                                                void *lpReserved);
+                                                DWORD *lpNumberOfCharsWritten, void *lpReserved);
 __declspec(dllimport) BOOL WINAPI SetConsoleTitleA(const char *lpConsoleTitle);
-__declspec(dllimport) BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE HandlerRoutine,
-                                                        BOOL Add);
+__declspec(dllimport) BOOL WINAPI SetConsoleCtrlHandler(PHANDLER_ROUTINE HandlerRoutine, BOOL Add);
 __declspec(dllimport) HINSTANCE WINAPI LoadLibraryA(const char *lpLibFileName);
 __declspec(dllimport) void *WINAPI GetProcAddress(HINSTANCE hModule, const char *lpProcName);
 __declspec(dllimport) void WINAPI Sleep(DWORD dwMilliseconds);
@@ -151,7 +150,8 @@ typedef struct
 
 typedef struct
 {
-    union {
+    union
+    {
         WORD UnicodeChar;
         char AsciiChar;
     } Char;
@@ -313,9 +313,8 @@ typedef struct
 __declspec(dllimport) WORD WINAPI RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) HWND WINAPI CreateWindowExA(DWORD dwExStyle, const char *lpClassName,
                                                   const char *lpWindowName, DWORD dwStyle, int x,
-                                                  int y, int nWidth, int nHeight,
-                                                  HWND hWndParent, HMENU hMenu,
-                                                  HINSTANCE hInstance, void *lpParam);
+                                                  int y, int nWidth, int nHeight, HWND hWndParent,
+                                                  HMENU hMenu, HINSTANCE hInstance, void *lpParam);
 __declspec(dllimport) BOOL WINAPI AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu,
                                                      DWORD dwExStyle);
 __declspec(dllimport) BOOL WINAPI ShowWindow(HWND hWnd, int nCmdShow);
@@ -477,27 +476,27 @@ __declspec(dllimport) BOOL WINAPI TrackPopupMenu(HMENU hMenu, UINT uFlags, int x
                                                  int nReserved, HWND hWnd, const RECT *prcRect);
 __declspec(dllimport) BOOL WINAPI DestroyMenu(HMENU hMenu);
 __declspec(dllimport) BOOL WINAPI DrawFrameControl(HDC hdc, RECT *lprc, UINT uType, UINT uState);
-__declspec(dllimport) BOOL WINAPI DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon,
-                                             int cxWidth, int cyWidth, UINT istepIfAniCur,
+__declspec(dllimport) BOOL WINAPI DrawIconEx(HDC hdc, int xLeft, int yTop, HICON hIcon, int cxWidth,
+                                             int cyWidth, UINT istepIfAniCur,
                                              HBRUSH hbrFlickerFreeDraw, UINT diFlags);
-__declspec(dllimport) int WINAPI DrawTextA(HDC hDC, const char *lpString, int nCount,
-                                           RECT *lpRect, UINT uFormat);
+__declspec(dllimport) int WINAPI DrawTextA(HDC hDC, const char *lpString, int nCount, RECT *lpRect,
+                                           UINT uFormat);
 __declspec(dllimport) BOOL WINAPI OffsetRect(RECT *lprc, int dx, int dy);
 __declspec(dllimport) HBRUSH WINAPI GetSysColorBrush(int nIndex);
-__declspec(dllimport) int WINAPI MessageBoxA(HWND hWnd, const char *lpText,
-                                             const char *lpCaption, UINT uType);
+__declspec(dllimport) int WINAPI MessageBoxA(HWND hWnd, const char *lpText, const char *lpCaption,
+                                             UINT uType);
 __declspec(dllimport) int __cdecl wsprintfA(char *lpOut, const char *lpFmt, ...);
-__declspec(dllimport) BOOL WINAPI SystemParametersInfoA(UINT uiAction, UINT uiParam,
-                                                        void *pvParam, UINT fWinIni);
+__declspec(dllimport) BOOL WINAPI SystemParametersInfoA(UINT uiAction, UINT uiParam, void *pvParam,
+                                                        UINT fWinIni);
 __declspec(dllimport) HGDIOBJ WINAPI SelectObject(HDC hdc, HGDIOBJ h);
 __declspec(dllimport) int WINAPI SetBkMode(HDC hdc, int mode);
 __declspec(dllimport) DWORD WINAPI SetTextColor(HDC hdc, DWORD color);
 __declspec(dllimport) HGDIOBJ WINAPI CreateFontA(int cHeight, int cWidth, int cEscapement,
                                                  int cOrientation, int cWeight, DWORD bItalic,
-                                                 DWORD bUnderline, DWORD bStrikeOut,
-                                                 DWORD iCharSet, DWORD iOutPrecision,
-                                                 DWORD iClipPrecision, DWORD iQuality,
-                                                 DWORD iPitchAndFamily, const char *pszFaceName);
+                                                 DWORD bUnderline, DWORD bStrikeOut, DWORD iCharSet,
+                                                 DWORD iOutPrecision, DWORD iClipPrecision,
+                                                 DWORD iQuality, DWORD iPitchAndFamily,
+                                                 const char *pszFaceName);
 
 __declspec(dllimport) BOOL WINAPI CreateCaret(HWND hWnd, HANDLE hBitmap, int nWidth, int nHeight);
 __declspec(dllimport) BOOL WINAPI DestroyCaret(void);
@@ -591,8 +590,8 @@ __declspec(dllimport) BOOL WINAPI MoveWindow(HWND hWnd, int X, int Y, int nWidth
                                              BOOL bRepaint);
 __declspec(dllimport) HWND WINAPI SetFocus(HWND hWnd);
 __declspec(dllimport) HMENU WINAPI CreateMenu(void);
-__declspec(dllimport) HANDLE WINAPI LoadImageA(HINSTANCE hInst, const char *name, UINT type,
-                                               int cx, int cy, UINT fuLoad);
+__declspec(dllimport) HANDLE WINAPI LoadImageA(HINSTANCE hInst, const char *name, UINT type, int cx,
+                                               int cy, UINT fuLoad);
 __declspec(dllimport) BOOL WINAPI InflateRect(RECT *lprc, int dx, int dy);
 __declspec(dllimport) int WINAPI DialogBoxParamA(HINSTANCE hInstance, const char *lpTemplateName,
                                                  HWND hWndParent, DLGPROC lpDialogFunc,
@@ -606,5 +605,47 @@ __declspec(dllimport) LRESULT WINAPI SendDlgItemMessageA(HWND hDlg, int nIDDlgIt
 __declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOperation,
                                                      const char *lpFile, const char *lpParameters,
                                                      const char *lpDirectory, int nShowCmd);
+
+/* INIT.EXE's: the registry kept on C: as REGEDIT4 files (ADR-192). */
+#define CREATE_ALWAYS 2UL
+#define FILE_ATTRIBUTE_NORMAL 0x00000080UL
+#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFUL
+#define ERROR_FILE_NOT_FOUND 2UL
+#define ERROR_PATH_NOT_FOUND 3UL
+#define MEM_COMMIT 0x00001000UL
+#define MEM_RESERVE 0x00002000UL
+#define MEM_RELEASE 0x00008000UL
+#define PAGE_READWRITE 0x04UL
+
+/* As big as Windows 95's: what is in it is KERNEL32's. */
+typedef struct
+{
+    DWORD reserved[6];
+} CRITICAL_SECTION;
+
+__declspec(dllimport) BOOL WINAPI WriteFile(HANDLE hFile, const void *lpBuffer,
+                                            DWORD nNumberOfBytesToWrite,
+                                            DWORD *lpNumberOfBytesWritten, void *lpOverlapped);
+__declspec(dllimport) DWORD WINAPI GetFileSize(HANDLE hFile, DWORD *lpFileSizeHigh);
+__declspec(dllimport) DWORD WINAPI GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) void *WINAPI VirtualAlloc(void *lpAddress, DWORD dwSize,
+                                                DWORD flAllocationType, DWORD flProtect);
+__declspec(dllimport) BOOL WINAPI VirtualFree(void *lpAddress, DWORD dwSize, DWORD dwFreeType);
+__declspec(dllimport) void WINAPI InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) void WINAPI EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) void WINAPI LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+
+typedef HANDLE HKEY;
+
+#define HKEY_LOCAL_MACHINE ((HKEY) 0x80000002UL)
+#define HKEY_USERS ((HKEY) 0x80000003UL)
+
+__declspec(dllimport) LONG WINAPI RegCreateKeyA(HKEY hKey, const char *lpSubKey, HKEY *phkResult);
+__declspec(dllimport) LONG WINAPI RegOpenKeyA(HKEY hKey, const char *lpSubKey, HKEY *phkResult);
+__declspec(dllimport) LONG WINAPI RegSetValueExA(HKEY hKey, const char *lpValueName, DWORD Reserved,
+                                                 DWORD dwType, const BYTE *lpData, DWORD cbData);
+__declspec(dllimport) LONG WINAPI RegDeleteKeyA(HKEY hKey, const char *lpSubKey);
+__declspec(dllimport) LONG WINAPI RegDeleteValueA(HKEY hKey, const char *lpValueName);
+__declspec(dllimport) LONG WINAPI RegCloseKey(HKEY hKey);
 
 #endif /* _WIN32_H_ */

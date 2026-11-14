@@ -201,6 +201,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/profile.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_profile.c"
+        "${CMAKE_SOURCE_DIR}/programs/init/hive.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_hive.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_calendar.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/muldiv.c"
@@ -295,7 +297,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -307,6 +309,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
+        "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
     # Which strikes the font table holds: the committed ones, or Windows 95's
@@ -344,6 +347,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/component"
                 -I "${CMAKE_SOURCE_DIR}/components/include/forever95"
                 -I "${CMAKE_SOURCE_DIR}/components/include"
+                -I "${CMAKE_SOURCE_DIR}/programs/init"
                 -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
                 -I "${CMAKE_SOURCE_DIR}/kernel/gfx"
                 -I "${FOREVER95_GENERATED_DIR}"
@@ -3177,6 +3181,102 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # ADR-192: the registry kept on C:, one boot each. Init writes SYSTEM.REG
+    # and USER.REG, what differs from the defaults, when a RegFlushKey asks;
+    # it makes the registry from them at boot; and it keeps aside a file that
+    # is not REGEDIT4, the defaults standing.
+    forever95_build_disk(
+        NAME keep
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep.txt"
+        OUT_VARIABLE keep_disk)
+    forever95_build_disk(
+        NAME keep_loaded
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_loaded.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_system.reg"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_user.reg"
+        OUT_VARIABLE keep_loaded_disk)
+    forever95_build_disk(
+        NAME keep_bad
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_bad.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_bad.reg"
+        OUT_VARIABLE keep_bad_disk)
+
+    forever95_build_pe_fixture(
+        NAME app_registry_kept
+        SOURCE app_registry_kept.c
+        DEF kernel32_registry_kept.def
+        LIBRARIES advapi32_registry_kept.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_REGISTRY_KEPT_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME runtime.registry_saved
+        INIT
+        SHELL "${FOREVER95_APP_REGISTRY_KEPT_FIXTURE}"
+        SHELL_ARGS "/s"
+        SYSTEM c_drive
+        LIBRARIES "${keep_disk}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: C: mounted"
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "ended, exit code 0"
+            "INIT: shutting down"
+            "INIT: C: unmounted"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
+    forever95_add_runtime_test(
+        NAME runtime.registry_loaded
+        INIT
+        SHELL "${FOREVER95_APP_REGISTRY_KEPT_FIXTURE}"
+        SHELL_ARGS "/l"
+        SYSTEM c_drive
+        LIBRARIES "${keep_loaded_disk}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "ended, exit code 0"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "not REGEDIT4"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
+    forever95_add_runtime_test(
+        NAME runtime.registry_bad
+        INIT
+        SHELL "${FOREVER95_APP_REGISTRY_KEPT_FIXTURE}"
+        SHELL_ARGS "/b"
+        SYSTEM c_drive
+        LIBRARIES "${keep_bad_disk}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: C:\\WINDOWS\\SYSTEM.REG is not REGEDIT4 at line 2, kept aside as .BAD"
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "ended, exit code 0"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
     # T8b (ADR-183): init mounts the drive the boot's FAT server offers before
     # it starts the shell, which reads a file from it, and unmounts it as it
     # shuts down; nothing tells the server to mount but init.
@@ -3317,6 +3417,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "INIT: press R to try C: again, C to go on without it, S to shut down"
                 "INIT: trying C: again"
                 "INIT: going on without C:"
+                "INIT: the registry is kept for this boot only"
                 "ended, exit code 21"
                 "INIT: shutting down"
                 "APP_EXIT: 0"

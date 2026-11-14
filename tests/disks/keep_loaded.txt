@@ -1,0 +1,4 @@
+# A disk whose registry files say what differs from the defaults.
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_system.reg
+file WINDOWS\USER.REG keep_user.reg

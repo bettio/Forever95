@@ -70,6 +70,26 @@ DWORD init_wait_end(char *name, DWORD size);
  */
 DWORD init_restart(const char *name);
 
+/**
+ * @brief Copy the registry into @p buffer as records when they fit (ADR-192)
+ *
+ * @return The bytes they take, or 0 when the buffer could not be written;
+ *         the registry's generation then at @p generation_out
+ */
+DWORD init_registry_snapshot(void *buffer, DWORD size, DWORD *generation_out);
+
+/* The bit an answer of init_registry_wait sets when RegFlushKey asked for a write. */
+#define INIT_REGISTRY_FLUSH_ASKED 0x80000000UL
+
+/**
+ * @brief Wait until the registry's generation is not @p saved, or a flush is
+ *        asked (ADR-192)
+ *
+ * @return The generation, INIT_REGISTRY_FLUSH_ASKED set for a flush; 0 once
+ *         the machine shuts down
+ */
+DWORD init_registry_wait(DWORD saved);
+
 /* What init's questions read keys under: the console's modes before. */
 typedef struct
 {
@@ -100,6 +120,11 @@ void keys_end(HANDLE input, const InitKeys *keys);
 BOOL mount_drives(HANDLE input);
 
 /**
+ * @brief Whether init has a drive mounted
+ */
+BOOL drive_mounted(char letter);
+
+/**
  * @brief Unmount every drive mount_drives mounted
  */
 void unmount_drives(void);
@@ -113,6 +138,18 @@ void remount_drives(void);
  * @brief Start the thread that hears of the boot's components ending and starts them again
  */
 void supervise_start(void);
+
+/**
+ * @brief Load the registry kept on C:, when C: is mounted and has a
+ *        C:\WINDOWS, and keep it there from now on (ADR-192)
+ */
+void keep_start(void);
+
+/**
+ * @brief Write the registry kept on C: a last time before the shut down;
+ *        nothing is written after it
+ */
+void keep_shut_down(void);
 
 /**
  * @brief Show the kernel log in init's console, when its output is one, and

@@ -1,0 +1,7 @@
+LIBRARY ADVAPI32.dll
+EXPORTS
+RegCreateKeyA@12
+RegSetValueExA@24
+RegDeleteKeyA@8
+RegDeleteValueA@8
+RegCloseKey@4
