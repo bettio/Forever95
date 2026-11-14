@@ -292,6 +292,16 @@ static void test_writes(void)
     host_expect("after a last line without its end", profile_text_set(&text, "a", "k2", "v2"));
     EXPECT_TEXT("which the new line lacks too (71:278-281)", "[a]\r\nk1=v1\r\nk2=v2");
 
+    LOAD("[a]\rk1=v1\r");
+    host_expect("a CR-only file", profile_text_set(&text, "a", "k2", "v2"));
+    EXPECT_TEXT("at its end between two CRs (71:287-291)", "[a]\rk1=v1\r\rk2=v2\r");
+    LOAD("[a]\nk1=v1\n");
+    host_expect("an LF-only file", profile_text_set(&text, "a", "k2", "v2"));
+    EXPECT_TEXT("the same (71:297-301)", "[a]\nk1=v1\n\rk2=v2\r");
+    LOAD("[a]\nk1=v1\n[b]\nx=1\n");
+    host_expect("not after the text's last line", profile_text_set(&text, "a", "k2", "v2"));
+    EXPECT_TEXT("the rule for a CR LF file", "[a]\nk1=v1\r\nk2=v2\n[b]\nx=1\n");
+
     LOAD("");
     host_expect("a new file", profile_text_set(&text, "a", "k", "v"));
     EXPECT_TEXT("no blank line first (71:305-307)", "[a]\r\nk=v\r\n");

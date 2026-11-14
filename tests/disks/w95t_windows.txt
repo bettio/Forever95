@@ -1,0 +1,6 @@
+# The disk Q71INI runs on: the W95T disk and a C:\WINDOWS, where the profile
+# calls put an INI file named without a path, as the guest's has one.
+dir W95T
+dir W95T\OUT
+file W95T\REV.TXT w95t_rev.txt
+dir WINDOWS

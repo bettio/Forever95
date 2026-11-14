@@ -589,6 +589,21 @@ DWORD WINAPI k32_GetProfileStringA(const char *lpAppName, const char *lpKeyName,
 BOOL WINAPI k32_WriteProfileStringA(const char *lpAppName, const char *lpKeyName,
                                     const char *lpString);
 
+DWORD WINAPI k32_GetPrivateProfileSectionA(const char *lpAppName, char *lpReturnedString,
+                                           DWORD nSize, const char *lpFileName);
+
+DWORD WINAPI k32_GetPrivateProfileSectionNamesA(char *lpszReturnBuffer, DWORD nSize,
+                                                const char *lpFileName);
+
+BOOL WINAPI k32_WritePrivateProfileSectionA(const char *lpAppName, const char *lpString,
+                                            const char *lpFileName);
+
+DWORD WINAPI k32_GetProfileSectionA(const char *lpAppName, char *lpReturnedString, DWORD nSize);
+
+BOOL WINAPI k32_WriteProfileSectionA(const char *lpAppName, const char *lpString);
+
+UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize);
+
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
 DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);

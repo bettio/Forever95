@@ -86,9 +86,10 @@ static void test_valid_image(void)
  * no name, WinExec and OpenProcess, the wide console calls Windows 95 only
  * stubs, the console's screen, buffer and input calls and its life, the
  * control events' thread, the FAT time conversions, GetFileTime,
- * GetVolumeInformationA, GetShortPathNameA and CopyFileA.
+ * GetVolumeInformationA, GetShortPathNameA and CopyFileA, the profile
+ * calls' sections and GetWindowsDirectoryA.
  */
-#define K32_IMAGE_SHA256 "a63e0542ad07f8df77bdbcf0ee799ab29a24ad99e0eaf72deb6294ce8f4c0337"
+#define K32_IMAGE_SHA256 "515aec6a73efd2c0a3719d102db14ad2f00c96bfe7547f6a4ea33434c23dec47"
 
 static void test_bytes_pinned(void)
 {

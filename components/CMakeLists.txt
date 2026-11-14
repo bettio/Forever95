@@ -131,6 +131,12 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
     OUT_VARIABLE w95t_disk)
+# Q71INI's: the W95T disk and a C:\WINDOWS for INI files named without a path.
+forever95_build_disk(
+    NAME w95t_windows
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_windows.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+    OUT_VARIABLE w95t_windows_disk)
 # The disk gui.notepad_file opens and saves a file on.
 forever95_build_disk(
     NAME notepad

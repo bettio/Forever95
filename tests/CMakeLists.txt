@@ -2712,6 +2712,20 @@ forever95_add_w95t_test(Q69NAME
     MASK "(\\|dvn\\|.*\\|a=0x00000040)\\|sz=[0-9]+$" "\\1|sz=*"
     LABELS win32)
 
+# INI files (Q71INI, ADR-191): Windows 95's reading and writing of them byte
+# for byte, its one-file cache, names against the Windows and the current
+# directory, and files past 64 KB, on the W95T disk with a C:\WINDOWS. One
+# line differs, and not for the profile calls: Windows 95 left the write time
+# of a file written again, its size kept, 2.1 s after its time was set back,
+# where our FAT server stamps the close (ADR-179).
+forever95_add_w95t_test(Q71INI
+    "537e7da5784b30cad67b60a181f23b269616d323a2b13a33cdc7bff9c487210e"
+    DISK w95t_windows
+    TIMEOUT 60
+    REPLACE "|behind|f=same_size_new_time|n=10|timed=0|w=same"
+            "|behind|f=same_size_new_time|n=10|timed=0|w=moved"
+    LABELS win32)
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP

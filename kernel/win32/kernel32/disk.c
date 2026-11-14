@@ -587,6 +587,21 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
 }
 
 /*
+ * Q70FIO dir: C:\WINDOWS, 10 characters; a buffer of 10 or fewer gets nothing
+ * and the answer is 11, the last error left alone either way.
+ */
+UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize)
+{
+    static const char windows[] = "C:\\WINDOWS";
+
+    if (uSize < sizeof(windows)) {
+        return sizeof(windows);
+    }
+
+    return process_copy_out(lpBuffer, windows, sizeof(windows)) ? sizeof(windows) - 1 : 0;
+}
+
+/*
  * Q56DIR cwd_null and cwd_small: a buffer too small for the directory gets
  * nothing, and the answer is the size it needs, its NUL counted, with error
  * 111.

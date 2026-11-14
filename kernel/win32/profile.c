@@ -516,19 +516,30 @@ uint32_t profile_text_section(const ProfileText *text, const char *section, uint
     return list.limit;
 }
 
-/* Where a new key goes in a section: past the words of its last line that is not blank. */
-static uint32_t section_end(const ProfileText *text, const ProfileLine *header)
+/* A section's last line that is not blank, its header when nothing else is. */
+static ProfileLine section_last(const ProfileText *text, const ProfileLine *header)
 {
     ProfileLine line = *header;
-    uint32_t end = header->content_end;
+    ProfileLine last = *header;
 
     while (next_in_section(text, &line, &line)) {
         if (parts_of(text, &line).kind != ProfileLineBlank) {
-            end = line.content_end;
+            last = line;
         }
     }
 
-    return end;
+    return last;
+}
+
+static bool has_crlf(const ProfileText *text)
+{
+    for (uint32_t index = 1; index < text->length; index++) {
+        if (text->bytes[index - 1] == '\r' && text->bytes[index] == '\n') {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* Fill a gap splice left with @p count bytes of @p bytes. */
@@ -557,7 +568,29 @@ bool profile_text_set(ProfileText *text, const char *section, const char *key, c
             return true;
         }
 
-        uint32_t at = section_end(text, &header);
+        ProfileLine last = section_last(text, &header);
+
+        /*
+         * In a text with no CR LF, a key added after the text's last line
+         * goes at its very end between two CRs (Q71INI W3, W4: a CR-only and
+         * an LF-only file; PROVISIONAL: B4).
+         */
+        if (last.end == text->length && !has_crlf(text)) {
+            uint32_t end = text->length;
+
+            if (!splice(text, end, 0, NULL, 1 + key_length + 1 + value_length + 1)) {
+                return false;
+            }
+            fill(text,
+                 fill(text,
+                      fill(text, fill(text, fill(text, end, "\r", 1), key, key_length), "=", 1),
+                      value, value_length),
+                 "\r", 1);
+            mark(text, end + 1);
+            return true;
+        }
+
+        uint32_t at = last.content_end;
         uint32_t count = 2 + key_length + 1 + value_length;
 
         if (!splice(text, at, 0, NULL, count)) {

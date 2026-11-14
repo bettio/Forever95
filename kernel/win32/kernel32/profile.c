@@ -635,6 +635,131 @@ BOOL WINAPI k32_WritePrivateProfileStringA(const char *lpAppName, const char *lp
 }
 
 /*
+ * GetPrivateProfileSectionA: the section's keys with their values. Q71INI
+ * offered 65,000 bytes and always had 0, the error kept, where Q53GAME's 64
+ * and 16 were answered: a size of 0x8000 or more (PROVISIONAL: B4).
+ */
+static DWORD get_section(const char *lpAppName, char *lpReturnedString, DWORD nSize,
+                         const char *lpFileName)
+{
+    char path[FILE_PATH_MAX];
+    uint8_t *answer = profiles.scratch->rest;
+    uint32_t extent;
+    uint32_t length;
+
+    if (nSize == 0 || nSize >= 0x8000U || !copy_name(profiles.scratch->section, lpAppName) ||
+        !path_of(lpFileName, path)) {
+        return 0;
+    }
+    say(load(path));
+    length =
+        profile_text_section(&profiles.text, profiles.scratch->section, answer, nSize, &extent);
+
+    return copy_out(lpReturnedString, answer, extent, length);
+}
+
+/*
+ * WritePrivateProfileSectionA: the section's lines replaced by the
+ * "key=value" strings given, NUL after each and one more at the end; NULL
+ * deletes the section (unmeasured, PROVISIONAL: B4).
+ */
+static BOOL write_section(const char *lpAppName, const char *lpString, const char *lpFileName)
+{
+    char path[FILE_PATH_MAX];
+    uint8_t *lines = profiles.scratch->rest;
+    uint32_t length = 0;
+
+    if (lpString == NULL) {
+        return write_string(lpAppName, NULL, NULL, lpFileName);
+    }
+    if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, path)) {
+        return FALSE;
+    }
+    for (;;) {
+        uint32_t room = sizeof(profiles.scratch->rest) - length;
+
+        if (room < 2 ||
+            process_user_string((char *) lines + length, room, lpString + length) != UserAccessOk) {
+            return FALSE;
+        }
+
+        uint32_t entry = (uint32_t) strlen((const char *) lines + length);
+
+        length += entry + 1;
+        if (entry == 0) {
+            break;
+        }
+    }
+    say(load(path));
+    if (!writable()) {
+        return FALSE;
+    }
+
+    return keep(profile_text_set_section(&profiles.text, profiles.scratch->section, lines, length))
+               ? TRUE
+               : FALSE;
+}
+
+DWORD WINAPI k32_GetPrivateProfileSectionA(const char *lpAppName, char *lpReturnedString,
+                                           DWORD nSize, const char *lpFileName)
+{
+    lock();
+
+    DWORD answer = get_section(lpAppName, lpReturnedString, nSize, lpFileName);
+
+    unlock();
+
+    return answer;
+}
+
+/* The sections' names, as GetPrivateProfileStringA lists them (Q71INI names lines). */
+DWORD WINAPI k32_GetPrivateProfileSectionNamesA(char *lpszReturnBuffer, DWORD nSize,
+                                                const char *lpFileName)
+{
+    lock();
+
+    DWORD answer = get_string(NULL, NULL, NULL, lpszReturnBuffer, nSize, lpFileName);
+
+    unlock();
+
+    return answer;
+}
+
+BOOL WINAPI k32_WritePrivateProfileSectionA(const char *lpAppName, const char *lpString,
+                                            const char *lpFileName)
+{
+    lock();
+
+    BOOL answer = write_section(lpAppName, lpString, lpFileName);
+
+    unlock();
+
+    return answer;
+}
+
+DWORD WINAPI k32_GetProfileSectionA(const char *lpAppName, char *lpReturnedString, DWORD nSize)
+{
+    lock();
+
+    DWORD answer = get_section(lpAppName, lpReturnedString, nSize, NULL);
+
+    unlock();
+
+    return answer;
+}
+
+BOOL WINAPI k32_WriteProfileSectionA(const char *lpAppName, const char *lpString)
+{
+    lock();
+
+    BOOL answer = write_section(lpAppName, lpString, NULL);
+
+    unlock();
+
+    return answer;
+}
+
+/*
  * Before a drive is unmounted, the cache's text written back if its file is
  * there, and let go: on init's thread, which the unmount waits on anyway.
  */

@@ -327,7 +327,13 @@ extern "C" {
     X(GetFileTime, 16, 333)                                                                        \
     X(GetVolumeInformationA, 32, 432)                                                              \
     X(GetShortPathNameA, 12, 393)                                                                  \
-    X(CopyFileA, 12, 149)
+    X(CopyFileA, 12, 149)                                                                          \
+    X(GetPrivateProfileSectionA, 16, 366)                                                          \
+    X(GetPrivateProfileSectionNamesA, 12, 367)                                                     \
+    X(WritePrivateProfileSectionA, 12, 742)                                                        \
+    X(GetProfileSectionA, 12, 386)                                                                 \
+    X(WriteProfileSectionA, 8, 749)                                                                \
+    X(GetWindowsDirectoryA, 8, 434)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since
