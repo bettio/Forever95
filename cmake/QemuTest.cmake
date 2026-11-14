@@ -176,8 +176,8 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE"
-        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS" ${ARGN})
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;BOOTS"
+        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -241,6 +241,10 @@ function(forever95_add_qemu_test)
         set(timeout ${TEST_TIMEOUT})
         math(EXPR ctest_timeout "${TEST_TIMEOUT} + ${FOREVER95_CTEST_TIMEOUT_SECONDS} - ${FOREVER95_TEST_TIMEOUT_SECONDS}")
     endif()
+    # The timeout is each boot's own.
+    if(TEST_BOOTS)
+        math(EXPR ctest_timeout "${timeout} * ${TEST_BOOTS} + ${FOREVER95_CTEST_TIMEOUT_SECONDS} - ${FOREVER95_TEST_TIMEOUT_SECONDS}")
+    endif()
 
     set(harness_args
         --timeout ${timeout}
@@ -264,6 +268,21 @@ function(forever95_add_qemu_test)
         endif()
         list(APPEND harness_args --drive "${drive}")
     endif()
+    # BOOTS boots the guest that many times on that disk, one after the
+    # other; each BOOT_EXPECT entry is "N:TEXT", TEXT looked for in boot N.
+    if(TEST_BOOTS)
+        list(APPEND harness_args --boots ${TEST_BOOTS})
+    endif()
+    foreach(entry IN LISTS TEST_BOOT_EXPECT)
+        string(FIND "${entry}" ":" colon)
+        if(colon LESS 1 OR NOT TEST_BOOTS)
+            message(FATAL_ERROR "${TEST_NAME}: BOOT_EXPECT takes \"N:TEXT\", with BOOTS")
+        endif()
+        string(SUBSTRING "${entry}" 0 ${colon} boot)
+        math(EXPR after "${colon} + 1")
+        string(SUBSTRING "${entry}" ${after} -1 text)
+        list(APPEND harness_args --expect-boot ${boot} "${text}")
+    endforeach()
     if(TEST_DONE_MARKER)
         list(APPEND harness_args --done-marker "${TEST_DONE_MARKER}")
     endif()

@@ -501,6 +501,33 @@ def evaluate(output, timed_out, expect, reject, expect_failure, done_marker,
     return failures
 
 
+def run_boots(args, command):
+    """Return (output, timed_out, failures) for the guest booted args.boots times.
+
+    The boots share the --drive copy, so each finds what the one before it
+    wrote. Each is held as a run of its own: it has to finish well, with no
+    fault and nothing rejected, and to hold the --expect-boot markers given
+    its number. The log has each boot's output after a "HOST: boot N" line.
+    A boot that runs out of time ends the series.
+    """
+    output = ""
+    failures = []
+    timed_out = False
+    for boot in range(1, args.boots + 1):
+        text, timed_out, errors = run_guest(command, args.timeout)
+        output += f"HOST: boot {boot}\n" + text
+        wanted = [marker for number, marker in args.expect_boot if number == boot]
+        failures += [f"boot {boot}: {failure}" for failure in
+                     errors + evaluate(text, timed_out, wanted, args.reject, args.expect_failure,
+                                       args.done_marker, args.allow_fault)]
+        if timed_out:
+            break
+    failures += [f"--expect-boot names boot {number}, of {args.boots}"
+                 for number, _ in args.expect_boot if not 1 <= number <= args.boots]
+
+    return output, timed_out, failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu", default="qemu-system-i386")
@@ -513,6 +540,13 @@ def main():
     parser.add_argument("--drive", metavar="RAW",
                         help="an IDE disk the guest's primary master serves: a raw image, "
                              "copied beside the log first")
+    parser.add_argument("--boots", type=int, default=1,
+                        help="boot the guest this many times on the same --drive, one after "
+                             "the other (ADR-194); each boot has to finish well")
+    parser.add_argument("--expect-boot", action="append", default=[], nargs=2,
+                        metavar=("BOOT", "TEXT"),
+                        help="substring that must appear in that boot's output, counted from 1 "
+                             "(repeatable)")
     parser.add_argument("--rtc", metavar="DATETIME",
                         help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)
@@ -571,6 +605,16 @@ def main():
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
 
+    if args.boots < 1 or (args.boots > 1 and (not args.drive or args.screendump or
+                                              args.input_script or args.stdout_exact)):
+        parser.error("--boots past 1 needs --drive, and takes no screendump, input or stdout file")
+    try:
+        args.expect_boot = [(int(number), marker) for number, marker in args.expect_boot]
+    except ValueError:
+        parser.error("--expect-boot takes a boot's number, then its text")
+    if args.expect_boot and args.boots == 1:
+        parser.error("--expect-boot needs --boots")
+
     args.drive_copy = None
     if args.drive:
         args.drive_copy = str(Path(args.log).with_suffix(".img"))
@@ -597,9 +641,12 @@ def main():
 
     command = build_command(args)
     try:
-        output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
-                                                args.qmp_socket, input_batches, args.input_ready,
-                                                args.stdout_until)
+        if args.boots == 1:
+            output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
+                                                    args.qmp_socket, input_batches,
+                                                    args.input_ready, args.stdout_until)
+        else:
+            output, timed_out, failures = run_boots(args, command)
     finally:
         if socket_dir:
             for name in os.listdir(socket_dir):
@@ -622,8 +669,13 @@ def main():
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(output, encoding="utf-8")
 
-    failures += evaluate(output, timed_out, args.expect, args.reject, args.expect_failure,
-                         None if args.stdout_until else args.done_marker, args.allow_fault)
+    if args.boots == 1:
+        failures += evaluate(output, timed_out, args.expect, args.reject, args.expect_failure,
+                             None if args.stdout_until else args.done_marker, args.allow_fault)
+    else:
+        # Each boot was held as it ended; what is expected may be in any of them.
+        failures += [f"missing expected marker: {wanted}" for wanted in args.expect
+                     if wanted not in output]
 
     if args.stdout_exact:
         failures += check_stdout(output, args.stdout_exact, args.stdout_skip,

@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetFileAttributesA@4
+GetProfileStringA@20
+WriteProfileStringA@12
+GetPrivateProfileStringA@24
+WritePrivateProfileStringA@16
+ExitProcess@4

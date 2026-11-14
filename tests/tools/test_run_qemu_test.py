@@ -3,8 +3,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """tools/run_qemu_test.py's prefix mode (--stdout-until), its interleaved
-streams (--stdout-interleaved) and its allowed faults (--allow-fault), held
-without QEMU.
+streams (--stdout-interleaved), its allowed faults (--allow-fault) and its
+boots (--boots, --expect-boot), held without QEMU.
 
 A guest of my own, a Python process, prints program lines and then hangs: the
 run ends at the first whole line that holds the text, long before its
@@ -19,8 +19,14 @@ place against the lines no stream holds, still count. Each allowed fault lets
 exactly one USER_EXCEPTION line through, and has to be used. An input script's
 wait is a pause between its steps, in milliseconds.
 
+Booted several times, a guest that counts its boots in a file finds each time
+what the boot before it wrote. Each boot is held as a run of its own, with the
+markers given its number and the markers rejected, and one that runs out of
+time ends the series.
+
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
+import argparse
 import importlib.util
 import os
 import sys
@@ -50,6 +56,24 @@ out.write("IFY\\r\\n")
 out.write("APP_STDOUT: P|after|the cut\\r\\n")
 out.flush()
 time.sleep(60)
+"""
+
+# A guest that counts its boots in the file it is given, and hangs at the third.
+BOOTED = """
+import sys, time
+try:
+    with open(sys.argv[1]) as file:
+        boots = int(file.read())
+except OSError:
+    boots = 0
+boots += 1
+with open(sys.argv[1], "w") as file:
+    file.write(str(boots))
+print(f"booted {boots} times")
+sys.stdout.flush()
+if boots == 3:
+    time.sleep(60)
+print("TEST_RESULT: PASS")
 """
 
 
@@ -154,6 +178,35 @@ def main():
         expect("a wait needs milliseconds", False)
     except ValueError:
         pass
+
+    count = os.path.join(work, "boots.txt")
+
+    def boot(times, markers, reject=(), timeout=30):
+        if os.path.exists(count):
+            os.unlink(count)
+        args = argparse.Namespace(boots=times, timeout=timeout, expect_boot=markers,
+                                  reject=list(reject), expect_failure=False,
+                                  done_marker=harness.PASS_MARKER, allow_fault=[])
+        return harness.run_boots(args, [sys.executable, "-c", BOOTED, count])
+
+    output, timed_out, found = boot(2, [(1, "booted 1 times"), (2, "booted 2 times")])
+    expect("two boots, each finding what the one before wrote", found == [] and not timed_out)
+    expect("each boot's output after its own line",
+           0 <= output.find("HOST: boot 1\n") < output.find("booted 1 times") <
+           output.find("HOST: boot 2\n") < output.find("booted 2 times"))
+    _, _, found = boot(2, [(2, "booted 1 times")])
+    expect("a marker another boot printed is not this boot's",
+           found == ["boot 2: missing expected marker: booted 1 times"])
+    _, _, found = boot(2, [], reject=["booted 2 times"])
+    expect("a rejected marker is looked for in each boot",
+           found == ["boot 2: found rejected marker: booted 2 times"])
+    _, _, found = boot(2, [(3, "booted 3 times")])
+    expect("a marker for a boot past the last fails",
+           found == ["--expect-boot names boot 3, of 2"])
+    output, timed_out, found = boot(4, [], timeout=2)
+    expect("a boot out of time ends the series",
+           timed_out and "HOST: boot 3\n" in output and "HOST: boot 4" not in output and
+           "boot 3: HOST_RESULT: TIMEOUT" in found)
 
     for failure in failures:
         print(f"FAIL {failure}")

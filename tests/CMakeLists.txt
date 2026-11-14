@@ -3187,6 +3187,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # is not REGEDIT4, the defaults standing.
     forever95_build_disk(
         NAME keep
+        IDE
         MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep.txt"
         OUT_VARIABLE keep_disk)
     forever95_build_disk(
@@ -3273,6 +3274,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done"
         REJECT
             "kept for this boot only"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
+    # ADR-192, ADR-194: what a program changes outlives the boot. Booted twice
+    # on one IDE disk, the shell's first boot sets values of every kind and
+    # deletes defaults, writes WIN.INI with a flush and C:\PERSIST.INI without
+    # one, and leaves the registry and that file to init's shut down; its
+    # second boot finds all of it.
+    forever95_build_pe_fixture(
+        NAME app_persist
+        SOURCE app_persist.c
+        DEF kernel32_persist.def
+        LIBRARIES advapi32_persist.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_PERSIST_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME runtime.persist
+        INIT
+        SHELL "${FOREVER95_APP_PERSIST_FIXTURE}"
+        SYSTEM c_ide
+        DRIVE keep
+        BOOTS 2
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        BOOT_EXPECT
+            "1:INIT: C: mounted"
+            "1:INIT: the registry is kept in C:\\WINDOWS"
+            "1:ended, exit code 10"
+            "1:INIT: C: unmounted"
+            "2:INIT: C: mounted"
+            "2:INIT: the registry is kept in C:\\WINDOWS"
+            "2:ended, exit code 0"
+            "2:INIT: C: unmounted"
+        EXPECT
+            "COMPONENT_OUT: ata: the IDE disk: 131072 sectors"
+        REJECT
+            "kept for this boot only"
+            "not REGEDIT4"
             "could not"
             "APP: fault"
             "PANIC:")
