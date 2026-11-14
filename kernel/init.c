@@ -355,8 +355,10 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
 
     const BootObject *system_ini = boot_objects_find(&boot->catalog, K32_SYSTEM_INI_MODULE_NAME);
 
-    if (system_ini != NULL) {
-        k32_profile_boot(boot_object_data(system_ini), system_ini->bytes.size);
+    if (!k32_profiles_boot(&boot->allocator,
+                           system_ini != NULL ? boot_object_data(system_ini) : NULL,
+                           system_ini != NULL ? system_ini->bytes.size : 0)) {
+        panic("the profile files' memory could not be taken");
     }
 
 #ifdef CONFIG_GUI

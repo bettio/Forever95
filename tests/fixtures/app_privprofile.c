@@ -132,7 +132,7 @@ void mainCRTStartup(void)
     right = read_is("game", 0, "dflt", 128, 53,
                     "name\0spaced\0quoted\0single\0num\0neg\0hex\0tail\0big\0blank\0", 54) &&
             read_is("game", 0, "dflt", 12, 10, "name\0spac\0\0", 11) &&
-            read_is(0, 0, "dflt", 128, 11, "game\0other\0", 12) &&
+            read_is(0, 0, "dflt", 128, 12, "game\0other\0\0", 13) &&
             read_is(0, 0, "dflt", 8, 6, "game\0\0", 7);
     if (right) {
         checks |= APP_PRIVPROFILE_LISTS;
@@ -147,7 +147,7 @@ void mainCRTStartup(void)
 
     /* Q53GAME del_key, del_sect, del_none; another file and WIN.INI kept apart. */
     right = write_ok("game", "name", 0) && read_is("game", "name", "gone", 64, 4, "gone", 5) &&
-            write_ok("other", 0, 0) && read_is(0, 0, "dflt", 128, 5, "game\0", 6) &&
+            write_ok("other", 0, 0) && read_is(0, 0, "dflt", 128, 6, "game\0\0", 7) &&
             write_ok("nosuch", 0, 0);
     {
         unsigned long got;

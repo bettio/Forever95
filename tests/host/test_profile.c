@@ -5,8 +5,10 @@
  */
 
 /*
- * The profile store, walked through Q18RES's profile phase in its order and
- * held to what Windows 95 answered there.
+ * The profile engine held to Windows 95's answers: Q71INI's raw and write
+ * phases (its trace's lines, "71:"), Q53GAME's profile phase and Q18RES's
+ * profile strings. A flush drops the cache, so a text read again after one
+ * starts with nothing written: profile_text_init again.
  */
 
 #include "host_test.h"
@@ -15,185 +17,423 @@
 
 #include "profile.h"
 
-#define SECTION "W95TQ18"
+#define TEXT_CAPACITY 0x20000U
 
-static Profile profile;
+static uint8_t text_bytes[TEXT_CAPACITY];
+static ProfileText text;
 
-/* GetProfileStringA's answer for a key, or its default, into a sized buffer. */
-static uint32_t read_value(const char *key, const char *fallback, uint32_t size, char *out)
+/* A text given as a literal, NULs and all. */
+#define LOAD(literal) load((literal), sizeof(literal) - 1)
+#define EXPECT_TEXT(what, literal) expect_text((what), (literal), sizeof(literal) - 1)
+
+static void load(const char *bytes, uint32_t length)
 {
-    const char *value = profile_get(&profile, SECTION, key);
-
-    return profile_copy(value != NULL ? value : fallback, out, size);
+    memcpy(text_bytes, bytes, length);
+    profile_text_init(&text, text_bytes, TEXT_CAPACITY, length);
 }
 
-static int32_t read_int(const char *key, int32_t fallback)
+/* The text read again after a flush: the same bytes, nothing written since. */
+static void reload(void)
 {
-    const char *value = profile_get(&profile, SECTION, key);
-
-    return value != NULL ? profile_int(value) : fallback;
+    profile_text_init(&text, text_bytes, TEXT_CAPACITY, text.length);
 }
 
-static void expect_value(const char *key, const char *fallback, uint32_t size, uint32_t length,
-                         const char *text)
+/* GetPrivateProfileStringA's value: NULL when it gives the default. */
+static void expect_get(const char *what, const char *section, const char *key, const char *expected,
+                       uint32_t expected_length)
 {
-    char out[40];
+    ProfileSpan value;
+    bool found = profile_text_value(&text, section, key, &value);
+
+    if (expected == NULL) {
+        host_expect(what, !found);
+        return;
+    }
+    host_expect(what, found);
+    if (!found) {
+        return;
+    }
+    value = profile_unquote(&text, value);
+    host_expect_u32(what, value.length, expected_length);
+    host_expect(what, value.length == expected_length &&
+                          memcmp(text.bytes + value.start, expected, expected_length) == 0);
+}
+
+static void expect_text(const char *what, const char *expected, uint32_t length)
+{
+    host_expect_u32(what, text.length, length);
+    host_expect(what, text.length == length && memcmp(text.bytes, expected, length) == 0);
+}
+
+static void expect_keys(const char *what, const char *section, uint32_t size, uint32_t answer,
+                        const char *bytes, uint32_t bytes_length)
+{
+    uint8_t out[4096];
+    uint32_t extent;
 
     memset(out, 'x', sizeof(out));
-    host_expect_u32("profile string length", read_value(key, fallback, size, out), length);
-    host_expect_string("profile string", out, text);
+    host_expect_u32(what, profile_text_keys(&text, section, out, size, &extent), answer);
+    host_expect_u32(what, extent, bytes_length);
+    host_expect(what, memcmp(out, bytes, bytes_length) == 0);
+    host_expect(what, out[bytes_length] == 'x');
 }
 
-static void expect_keys(uint32_t size, uint32_t length, const char *bytes, uint32_t bytes_len)
+static void expect_sections(const char *what, uint32_t size, uint32_t answer, const char *bytes,
+                            uint32_t bytes_length)
 {
-    char out[40];
+    uint8_t out[4096];
+    uint32_t extent;
 
     memset(out, 'x', sizeof(out));
-    host_expect_u32("key list length", profile_keys(&profile, SECTION, out, size), length);
-    host_expect("key list bytes", memcmp(out, bytes, bytes_len) == 0);
-    host_expect("nothing past the last NUL", out[bytes_len] == 'x');
+    host_expect_u32(what, profile_text_sections(&text, out, size, &extent), answer);
+    host_expect_u32(what, extent, bytes_length);
+    host_expect(what, memcmp(out, bytes, bytes_length) == 0);
+    host_expect(what, out[bytes_length] == 'x');
 }
 
-/*
- * Q53GAME's private profile, the part the store decides: a key list cut
- * mid-key, the sections listed, numbers read in hexadecimal and wrapping, and
- * quotes taken off.
- */
-static void test_private(void)
+/* Q71INI's R1: everything a file may hold besides keys (71:2-87). */
+static void test_r1(void)
+{
+    static const char r1[] = "pre=0\r\n"
+                             "; comment=1\r\n"
+                             "[s1]\r\n"
+                             "a=1\r\n"
+                             "  b  =  2  \r\n"
+                             "\tc\t=\t3\t\r\n"
+                             "d=4 ; note\r\n"
+                             "\r\n"
+                             "    \r\n"
+                             "noequal\r\n"
+                             "=v\r\n"
+                             "dup=first\r\n"
+                             "dup=second\r\n"
+                             "k=a=b\r\n"
+                             "my key=5\r\n"
+                             "q1=\"x\"\r\n"
+                             "q2='x'\r\n"
+                             "q3=\"x\" y\r\n"
+                             "q4=\" x \"\r\n"
+                             "q5=\"x\r\n"
+                             "e=\r\n"
+                             ";f=6\r\n"
+                             "g = 7 ;c\r\n"
+                             "  ;h=8\r\n"
+                             "i=a;b\r\n"
+                             "[s2]\r\n"
+                             "x=1\r\n"
+                             "[ spaced ]\r\n"
+                             "y=2\r\n"
+                             "[s1]\r\n"
+                             "h=9\r\n"
+                             "dup=third\r\n"
+                             "[s3] junk\r\n"
+                             "z=3\r\n"
+                             "[open\r\n"
+                             "w=4\r\n"
+                             "  [s4]  \r\n"
+                             "v=5\r\n"
+                             "[S1]\r\n"
+                             "j=10\r\n"
+                             "[]\r\n"
+                             "t=11\r\n"
+                             "[s6]x=12\r\n"
+                             "u=13\r\n";
+
+    load(r1, sizeof(r1) - 1);
+    expect_get("nothing before a section", "", "pre", NULL, 0);
+    expect_get("a comment before a section", "", "; comment", NULL, 0);
+    expect_get("[] is the section \"\"", "", "t", "11", 2);
+    expect_get("a", "s1", "a", "1", 1);
+    expect_get("blanks around a key and its value", "s1", "b", "2", 1);
+    expect_get("the caller's key loses its blanks", "s1", "  b", "2", 1);
+    expect_get("and its trailing ones", "s1", "b  ", "2", 1);
+    expect_get("a key in capitals", "s1", "B", "2", 1);
+    expect_get("tabs are blanks", "s1", "c", "3", 1);
+    expect_get("so are the caller's", "s1", "\tc\t", "3", 1);
+    expect_get("a value keeps its comment", "s1", "d", "4 ; note", 8);
+    expect_get("a line without '=' is no key", "s1", "noequal", NULL, 0);
+    expect_get("the key \"\"", "s1", "", "v", 1);
+    expect_get("the first of two keys", "s1", "dup", "first", 5);
+    expect_get("the first '=' splits", "s1", "k", "a=b", 3);
+    expect_get("a key with a blank inside", "s1", "my key", "5", 1);
+    expect_get("no part of it", "s1", "my", NULL, 0);
+    expect_get("double quotes go", "s1", "q1", "x", 1);
+    expect_get("single quotes go", "s1", "q2", "x", 1);
+    expect_get("quotes that do not end it stay", "s1", "q3", "\"x\" y", 5);
+    expect_get("blanks inside quotes stay", "s1", "q4", " x ", 3);
+    expect_get("a lone quote stays", "s1", "q5", "\"x", 2);
+    expect_get("an empty value", "s1", "e", "", 0);
+    expect_get("a comment's key is not f", "s1", "f", NULL, 0);
+    expect_get("but ;f", "s1", ";f", "6", 1);
+    expect_get("blanks before '='", "s1", "g", "7 ;c", 4);
+    expect_get("a blank-led comment", "s1", "h", NULL, 0);
+    expect_get("';' inside a value", "s1", "i", "a;b", 3);
+    expect_get("only the first [s1] counts", "s1", "j", NULL, 0);
+    expect_get("a section in capitals", "S1", "a", "1", 1);
+    expect_get("the caller's section loses its blanks", " s1 ", "a", "1", 1);
+    expect_get("s2", "s2", "x", "1", 1);
+    expect_get("[ spaced ] is not spaced", "spaced", "y", NULL, 0);
+    expect_get("nor  spaced ", " spaced ", "y", NULL, 0);
+    expect_get("junk after ]", "s3", "z", "3", 1);
+    expect_get("nor s3] junk", "s3] junk", "z", NULL, 0);
+    expect_get("[open names nothing", "open", "w", NULL, 0);
+    expect_get("nor [open", "[open", "w", NULL, 0);
+    expect_get("a blank-led header", "s4", "v", "5", 1);
+    expect_get("nor  [s4] ", "  [s4]  ", "v", NULL, 0);
+    expect_get("[s6]x=12 holds no key x", "s6", "x", NULL, 0);
+    expect_get("but s6 has u", "s6", "u", "13", 2);
+    expect_get("nor s6]x=12", "s6]x=12", "u", NULL, 0);
+    expect_get("a section not there", "none", "a", NULL, 0);
+
+    expect_keys("s1's keys (71:63-64)", "s1", 65000, 47,
+                "a\0b\0c\0d\0\0dup\0dup\0k\0my key\0q1\0q2\0q3\0q4\0q5\0e\0g\0i\0\0", 48);
+    expect_keys("s2's", "s2", 65000, 2, "x\0\0", 3);
+    expect_keys("the section \"\"'s", "", 65000, 2, "t\0\0", 3);
+    expect_keys("s3's", "s3", 65000, 2, "z\0\0", 3);
+    expect_keys("s4's", "s4", 65000, 2, "v\0\0", 3);
+    expect_keys("s6's", "s6", 65000, 2, "u\0\0", 3);
+    host_expect("spaced is not there", !profile_text_has_section(&text, "spaced"));
+    host_expect("nor open", !profile_text_has_section(&text, "open"));
+    expect_sections("a file holding [] lists none (71:78)", 65000, 0, "", 0);
+}
+
+/* Q71INI R2-RA: odd bytes, and one kind of line end alone (71:88-175). */
+static void test_ends(void)
+{
+    LOAD("[s]\r\na=1\r\nb=x\x1Ay\r\nc=3\r\n");
+    expect_get("^Z inside a value stays (71:91)", "s", "b", "x\x1Ay", 3);
+    LOAD("[s]\r\na=1\r\nb=x\0y\r\nc=3\r\n");
+    expect_get("a NUL ends a value (71:100)", "s", "b", "x", 1);
+    expect_get("but not its line", "s", "c", "3", 1);
+
+    LOAD("[s]\ra=1\rb=2\r[t]\rc=3\r");
+    expect_get("CR alone ends no line (71:128)", "s", "a", NULL, 0);
+    expect_get("so t is not there", "t", "c", NULL, 0);
+    expect_keys("s holds no keys, and lists none (71:131)", "s", 65000, 0, "\0", 1);
+    expect_sections("s alone, a byte longer (71:132)", 65000, 3, "s\0\0\0", 4);
+
+    LOAD("[s]\na=1\nb=2\n[t]\nc=3\n");
+    expect_get("LF alone ends a line (71:138)", "s", "a", "1", 1);
+    expect_get("t", "t", "c", "3", 1);
+    expect_keys("s's keys", "s", 65000, 4, "a\0b\0\0", 5);
+    expect_sections("s and t (71:143)", 65000, 5, "s\0t\0\0\0", 6);
+
+    LOAD("[s]\r\na=1\r\nb=2\r\n[t]\r\nc=3");
+    expect_get("a last line without its end (71:152)", "t", "c", "3", 1);
+
+    LOAD("[s]\n\ra=1\n\rb=2\n\r[t]\n\rc=3\n\r");
+    expect_get("a CR starts each line (71:160)", "s", "a", NULL, 0);
+    expect_keys("whose keys start with it (71:163)", "s", 65000, 6, "\ra\0\rb\0\0", 7);
+    expect_sections("and \\r[t] is no header (71:165)", 65000, 3, "s\0\0\0", 4);
+
+    LOAD("[s]\r\na=1\r\n\x1A");
+    expect_get("a last ^Z (71:171)", "s", "a", "1", 1);
+    expect_sections("lists s (71:172)", 65000, 3, "s\0\0\0", 4);
+}
+
+/* Q71INI W1: a file changed, key by key, flushed after each (71:176-274). */
+static void test_w1(void)
+{
+    static const char start[] = "[a]\r\nk1=v1\r\n; comment in a\r\nk2=v2\r\n\r\n[b]\r\n"
+                                "k3=v3\r\n;tail comment\r\n";
+    static const char change[] = "[a]\r\nk1=new1\r\n; comment in a\r\nk2=v2\r\n\r\n[b]\r\n"
+                                 "k3=v3\r\n;tail comment\r\n";
+    static const char add_key[] = "[a]\r\nk1=new1\r\n; comment in a\r\nk2=v2\r\nk9=v9\r\n\r\n"
+                                  "[b]\r\nk3=v3\r\n;tail comment\r\n";
+    static const char add_section[] = "[a]\r\nk1=new1\r\n; comment in a\r\nk2=v2\r\nk9=v9\r\n"
+                                      "\r\n[b]\r\nk3=v3\r\n;tail comment\r\n\r\n[c]\r\nk5=v5\r\n";
+    static const char del_key[] = "[a]\r\nk1=new1\r\n; comment in a\r\nk2=v2\r\nk9=v9\r\n\r\n"
+                                  "[b]\r\n;tail comment\r\n\r\n[c]\r\nk5=v5\r\n";
+    static const char del_section[] = "; comment in a\r\n[b]\r\n;tail comment\r\n\r\n[c]\r\n"
+                                      "k5=v5\r\n";
+    static const char odd[] = "; comment in a\r\n[b]\r\n;tail comment\r\nsp=up\r\n key=x\r\n"
+                              "tab=\r\nempty=\r\nk4=v4\r\nq=\"in\"\r\n\r\n[c]\r\nk5=v5\r\n";
+
+    load(start, sizeof(start) - 1);
+    host_expect("change", profile_text_set(&text, "a", "k1", "new1"));
+    expect_text("a value written in its line (71:191)", change, sizeof(change) - 1);
+    reload();
+    host_expect("add a key", profile_text_set(&text, "a", "k9", "v9"));
+    expect_text("after the section's last line, before its blank (71:205)", add_key,
+                sizeof(add_key) - 1);
+    reload();
+    host_expect("add a section", profile_text_set(&text, "c", "k5", "v5"));
+    expect_text("a blank line, then the section (71:222-224)", add_section,
+                sizeof(add_section) - 1);
+    reload();
+    profile_text_delete_key(&text, "b", "k3");
+    expect_text("a key's line gone (71:227-238)", del_key, sizeof(del_key) - 1);
+    reload();
+    profile_text_delete_section(&text, "a");
+    expect_text("a section gone but its comment (71:241-247)", del_section,
+                sizeof(del_section) - 1);
+    reload();
+    host_expect("spaced value", profile_text_set(&text, "b", "sp", "  sp  "));
+    expect_get("written leading blanks read back (Q53GAME spaced)", "b", "sp", "  sp", 4);
+    host_expect("spaced key", profile_text_set(&text, "b", " key ", "x"));
+    host_expect("tab value", profile_text_set(&text, "b", "tab", "\tv\t"));
+    host_expect("empty value", profile_text_set(&text, "b", "empty", ""));
+    host_expect("section in capitals", profile_text_set(&text, "B", "k4", "v4"));
+    host_expect("key in capitals", profile_text_set(&text, "b", "SP", "up"));
+    host_expect("quoted", profile_text_set(&text, "b", "q", "\"in\""));
+    expect_text("the odd writes (71:249-268)", odd, sizeof(odd) - 1);
+    reload();
+    expect_get("sp", "b", "sp", "up", 2);
+    expect_get("key", "b", "key", "x", 1);
+    expect_get(" key ", "b", " key ", "x", 1);
+    expect_get("tab", "b", "tab", "", 0);
+    expect_get("q", "b", "q", "in", 2);
+}
+
+/* Q71INI W2 and W5-WA (71:275-371): line ends, new files, keys out of place. */
+static void test_writes(void)
+{
+    LOAD("[a]\r\nk1=v1");
+    host_expect("after a last line without its end", profile_text_set(&text, "a", "k2", "v2"));
+    EXPECT_TEXT("which the new line lacks too (71:278-281)", "[a]\r\nk1=v1\r\nk2=v2");
+
+    LOAD("");
+    host_expect("a new file", profile_text_set(&text, "a", "k", "v"));
+    EXPECT_TEXT("no blank line first (71:305-307)", "[a]\r\nk=v\r\n");
+    reload();
+    host_expect("a second section", profile_text_set(&text, "b", "k", "v"));
+    EXPECT_TEXT("71:310-315", "[a]\r\nk=v\r\n\r\n[b]\r\nk=v\r\n");
+
+    LOAD("k0=v0\r\n[a]\r\nk1=v1\r\n");
+    host_expect("a key before the section", profile_text_set(&text, "a", "k2", "v2"));
+    host_expect("the section \"\"", profile_text_set(&text, "", "k0", "new"));
+    EXPECT_TEXT("71:325-332", "k0=v0\r\n[a]\r\nk1=v1\r\nk2=v2\r\n\r\n[]\r\nk0=new\r\n");
+
+    LOAD("[a]\r\nk1=v1\r\n[b]\r\nx=1\r\n[a]\r\nk2=v2\r\n");
+    host_expect("a key only the second [a] has", profile_text_set(&text, "a", "k2", "new"));
+    host_expect("and another", profile_text_set(&text, "a", "k3", "v3"));
+    EXPECT_TEXT("both in the first (71:341-349)",
+                "[a]\r\nk1=v1\r\nk2=new\r\nk3=v3\r\n[b]\r\nx=1\r\n[a]\r\nk2=v2\r\n");
+
+    LOAD("[a]\r\nk1=v1 ; note\r\n");
+    host_expect("a value with a comment", profile_text_set(&text, "a", "k1", "new"));
+    EXPECT_TEXT("loses it (71:356)", "[a]\r\nk1=new\r\n");
+
+    LOAD("[a]\r\nk1=v1\r\n[b]\r\nk2=v2\r\n");
+    profile_text_delete_key(&text, "a", "k1");
+    EXPECT_TEXT("the last key gone leaves its header (71:362)", "[a]\r\n[b]\r\nk2=v2\r\n");
+    profile_text_delete_key(&text, "b", "zz");
+    profile_text_delete_section(&text, "zz");
+    EXPECT_TEXT("what is not there changes nothing (71:365-371)", "[a]\r\n[b]\r\nk2=v2\r\n");
+
+    LOAD("[v]\r\nnext=1\r\n");
+    host_expect("a long value", profile_text_set(&text, "v", "w", "WWWWWWWWWWWWWWWWWWWWWWWWWWW"));
+    EXPECT_TEXT("written whole", "[v]\r\nnext=1\r\nw=WWWWWWWWWWWWWWWWWWWWWWWWWWW\r\n");
+
+    /* WritePrivateProfileSectionA: unmeasured, PROVISIONAL. */
+    LOAD("[a]\r\nk1=v1\r\n;c\r\n[b]\r\nx=1\r\n");
+    host_expect("a section's lines replaced",
+                profile_text_set_section(&text, "a", (const uint8_t *) "n=1\0m=2\0", 9));
+    EXPECT_TEXT("the comment stays after them", "[a]\r\nn=1\r\nm=2\r\n;c\r\n[b]\r\nx=1\r\n");
+    host_expect("a new section's",
+                profile_text_set_section(&text, "c", (const uint8_t *) "z=9\0", 5));
+    EXPECT_TEXT("at the end", "[a]\r\nn=1\r\nm=2\r\n;c\r\n[b]\r\nx=1\r\n\r\n[c]\r\nz=9\r\n");
+
+    LOAD("[a]\r\nk=v\r\n");
+    text.capacity = 12;
+    host_expect("a write the text has no room for is refused",
+                !profile_text_set(&text, "a", "key", "value"));
+    EXPECT_TEXT("and changes nothing", "[a]\r\nk=v\r\n");
+}
+
+/* Q53GAME's profile phase: the lists, cut, and GetPrivateProfileSectionA. */
+static void test_q53game(void)
 {
     static const char *const keys[] = {"name", "spaced", "quoted", "single", "num",
                                        "neg",  "hex",    "tail",   "big",    "blank"};
-    char out[140];
-    char quoted[16] = "\"in quotes\"";
-    char single[16] = "'single'";
+    uint8_t out[64];
+    uint32_t extent;
 
-    profile_init(&profile);
+    LOAD("");
     for (uint32_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-        host_expect("a key", profile_set(&profile, "game", keys[i], "1"));
+        host_expect("a key", profile_text_set(&text, "game", keys[i], i == 0 ? "Cards" : "1"));
     }
-    host_expect("another section", profile_set(&profile, "other", "k", "v"));
+    host_expect("another section", profile_text_set(&text, "other", "k", "v"));
+
+    expect_keys("keys (53:30)", "game", 128, 53,
+                "name\0spaced\0quoted\0single\0num\0neg\0hex\0tail\0big\0blank\0\0", 54);
+    expect_keys("cut mid-key, two NULs (53:31)", "GAME", 12, 10, "name\0spac\0\0", 11);
+    expect_sections("game then other, one byte longer (53:32)", 128, 12, "game\0other\0\0\0", 13);
+    expect_sections("cut (53:33)", 8, 6, "game\0\0\0", 7);
 
     memset(out, 'x', sizeof(out));
-    host_expect_u32("keys", profile_keys(&profile, "game", out, 128), 53);
+    host_expect_u32("a section's entries (53:45)",
+                    profile_text_section(&text, "other", out, 64, &extent), 4);
+    host_expect("k=v", memcmp(out, "k=v\0", 5) == 0 && extent == 5);
     memset(out, 'x', sizeof(out));
-    host_expect_u32("keys cut", profile_keys(&profile, "GAME", out, 12), 10);
-    host_expect("cut mid-key, two NULs", memcmp(out, "name\0spac\0\0", 11) == 0);
-    host_expect("nothing past them", out[11] == 'x');
+    host_expect_u32("cut two short (53:46)", profile_text_section(&text, "game", out, 16, &extent),
+                    14);
+    host_expect("name=Cards, then spa", memcmp(out, "name=Cards\0spa\0\0", 16) == 0);
+    host_expect_u32("all sixteen", extent, 16);
 
-    memset(out, 'x', sizeof(out));
-    host_expect_u32("sections", profile_sections(&profile, out, 128), 11);
-    host_expect("game then other", memcmp(out, "game\0other\0\0", 12) == 0);
-    memset(out, 'x', sizeof(out));
-    host_expect_u32("sections cut", profile_sections(&profile, out, 8), 6);
-    host_expect("game alone", memcmp(out, "game\0\0\0", 7) == 0);
-    host_expect("game has keys", profile_has_section(&profile, "Game"));
-    host_expect("nosuch has none", !profile_has_section(&profile, "nosuch"));
+    profile_text_delete_section(&text, "other");
+    expect_sections("other gone (53:50)", 128, 6, "game\0\0\0", 7);
+    profile_text_delete_section(&text, "game");
+    expect_sections("none left, still a byte (53:52)", 128, 1, "\0\0", 2);
+    expect_keys("a list too short for anything", "x", 1, 0, "\0", 1);
 
-    host_expect_u32("0x10", (uint32_t) profile_int("0x10"), 16);
-    host_expect_u32("4294967295", (uint32_t) profile_int("4294967295"), 0xFFFFFFFFU);
-    host_expect_u32("42abc", (uint32_t) profile_int("42abc"), 42);
-    host_expect_u32("-7", (uint32_t) profile_int("-7"), (uint32_t) -7);
-    host_expect_u32("Cards", (uint32_t) profile_int("Cards"), 0);
-
-    host_expect_u32("double quotes", profile_unquote(quoted, 11), 9);
-    host_expect_string("in quotes", quoted, "in quotes");
-    host_expect_u32("single quotes", profile_unquote(single, 8), 6);
-    host_expect_string("single", single, "single");
+    host_expect_u32("0x10", (uint32_t) profile_int((const uint8_t *) "0x10", 4), 16);
+    host_expect_u32("4294967295", (uint32_t) profile_int((const uint8_t *) "4294967295", 10),
+                    0xFFFFFFFFU);
+    host_expect_u32("42abc", (uint32_t) profile_int((const uint8_t *) "42abc", 5), 42);
+    host_expect_u32("-7", (uint32_t) profile_int((const uint8_t *) "-7", 2), (uint32_t) -7);
+    host_expect_u32("Cards", (uint32_t) profile_int((const uint8_t *) "Cards", 5), 0);
+    host_expect_u32("4 ; note (71:53)", (uint32_t) profile_int((const uint8_t *) "4 ; note", 8), 4);
 }
 
-/* A SYSTEM.INI as the boot carries it, with what a file may hold besides keys. */
-static void test_parse(void)
+/* Q18RES's profile strings, in WIN.INI's section of its own (18:67-89). */
+static void test_q18res(void)
 {
-    static Profile file;
-    static const char text[] = "stray=before any section\r\n"
-                               "; a comment\r\n"
-                               "\r\n"
-                               "  [ boot ]  \r\n"
-                               "shell=CALC.EXE\r\n"
-                               "\tspaced\t =  a value  \n"
-                               "no equals sign\n"
-                               "shell=second\n"
-                               "empty=\r"
-                               "=no key\n"
-                               "[386Enh]\n"
-                               "device=*vpicd\n"
-                               "[unclosed\n"
-                               "kept=yes";
+    uint8_t out[8];
 
-    profile_init(&file);
-    host_expect_u32("keys added", profile_parse(&file, (const uint8_t *) text, sizeof(text) - 1),
-                    5);
-    host_expect("nothing before a section", profile_get(&file, "", "stray") == NULL);
-    host_expect_string("a section's name loses its blanks, and a key's first value stays",
-                       profile_get(&file, "boot", "shell"), "CALC.EXE");
-    host_expect_string("a key and value lose their outer blanks",
-                       profile_get(&file, "BOOT", "spaced"), "a value");
-    host_expect("a line with no '=' adds nothing",
-                profile_get(&file, "boot", "no equals sign") == NULL);
-    host_expect_string("an empty value is a key", profile_get(&file, "boot", "empty"), "");
-    host_expect_string("a later section", profile_get(&file, "386enh", "device"), "*vpicd");
-    host_expect_string("a section without its bracket, a last line without its end",
-                       profile_get(&file, "unclosed", "kept"), "yes");
+    LOAD("");
+    host_expect("k", profile_text_set(&text, "W95TQ18", "k", "v42"));
+    host_expect("n", profile_text_set(&text, "W95TQ18", "n", "12abc"));
+    host_expect("m", profile_text_set(&text, "W95TQ18", "m", " 34 "));
+    expect_get("k", "W95TQ18", "k", "v42", 3);
+    expect_get("K", "W95TQ18", "K", "v42", 3);
+    expect_get("m keeps the blank it was written with", "W95TQ18", "m", " 34", 3);
+    expect_keys("the keys", "w95tq18", 32, 6, "k\0n\0m\0\0", 7);
+    expect_keys("cut", "W95TQ18", 4, 2, "k\0\0", 3);
+    expect_keys("one byte", "W95TQ18", 1, 0, "\0", 1);
+    profile_text_delete_key(&text, "W95TQ18", "k");
+    expect_get("k gone", "W95TQ18", "k", NULL, 0);
+    profile_text_delete_section(&text, "W95TQ18");
+    host_expect("the section gone", !profile_text_has_section(&text, "W95TQ18"));
+    EXPECT_TEXT("and the text with it", "");
 
-    static const char comment_key[] = "[boot]\n;shell=commented\n";
+    host_expect_u32("a value cut to the buffer (71:48)",
+                    profile_copy((const uint8_t *) "5", 1, out, 1), 0);
+    host_expect("just its NUL", out[0] == 0);
+    host_expect_u32("71:49", profile_copy((const uint8_t *) " x ", 3, out, 3), 2);
+    host_expect("\" x\"", memcmp(out, " x\0", 3) == 0);
+}
 
-    profile_init(&file);
-    host_expect_u32("a comment adds no key",
-                    profile_parse(&file, (const uint8_t *) comment_key, sizeof(comment_key) - 1),
-                    0);
-    host_expect_u32("an empty file adds nothing", profile_parse(&file, NULL, 0), 0);
+/* A written line keeps its mark as others come and go before it. */
+static void test_marks(void)
+{
+    LOAD("[a]\r\nz=1\r\n");
+    host_expect("written", profile_text_set(&text, "a", "k", "  v"));
+    host_expect("a line added before it", profile_text_set(&text, "a", "z", "longer"));
+    expect_get("still read with its blanks", "a", "k", "  v", 3);
+    profile_text_delete_key(&text, "a", "z");
+    expect_get("and after a line before it went", "a", "k", "  v", 3);
+    reload();
+    expect_get("but not once read again", "a", "k", "v", 1);
 }
 
 void test_profile(void)
 {
-    test_parse();
-
-    profile_init(&profile);
-
-    host_expect_u32("missing, default 7", (uint32_t) read_int("none", 7), 7);
-    host_expect_u32("missing, default -3", (uint32_t) read_int("none", -3), (uint32_t) -3);
-    expect_value("none", "def", 16, 3, "def");
-    expect_value("none", "default", 4, 3, "def");
-    expect_value("none", "default", 1, 0, "");
-    expect_keys(16, 0, "\0", 1);
-
-    host_expect("write k", profile_set(&profile, SECTION, "k", "v42"));
-    host_expect("write n", profile_set(&profile, SECTION, "n", "12abc"));
-    host_expect("write m", profile_set(&profile, SECTION, "m", " 34 "));
-    expect_value("k", "def", 16, 3, "v42");
-    expect_value("K", "def", 16, 3, "v42");
-    expect_value("m", "def", 16, 3, " 34");
-    host_expect_u32("k as a number", (uint32_t) read_int("k", 7), 0);
-    host_expect_u32("n as a number", (uint32_t) read_int("n", 7), 12);
-    host_expect_u32("m as a number", (uint32_t) read_int("m", 7), 34);
-    expect_keys(32, 6, "k\0n\0m\0\0", 7);
-    expect_keys(4, 2, "k\0\0", 3);
-    expect_keys(1, 0, "\0", 1);
-
-    host_expect("section names ignore case", profile_get(&profile, "w95tq18", "N") != NULL);
-
-    profile_delete_key(&profile, SECTION, "k");
-    expect_value("k", "gone", 16, 4, "gone");
-    profile_delete_section(&profile, SECTION);
-    expect_keys(32, 0, "\0", 1);
-    host_expect_u32("n gone with its section", (uint32_t) read_int("n", 7), 7);
-
-    host_expect("a value that does not fit is refused",
-                !profile_set(&profile, SECTION, "long",
-                             "0123456789012345678901234567890123456789012345678901234567890123"
-                             "0123456789012345678901234567890123456789012345678901234567890123"
-                             "0123456789012345678901234567890123456789012345678901234567890123"
-                             "0123456789012345678901234567890123456789012345678901234567890123"));
-
-    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
-        char key[8] = {'k', (char) ('A' + index / 26), (char) ('a' + index % 26), '\0'};
-
-        host_expect("the profile fills", profile_set(&profile, SECTION, key, "1"));
-    }
-    host_expect("a full profile refuses a new key", !profile_set(&profile, SECTION, "new", "1"));
-    host_expect("but takes a new value for a key it has",
-                profile_set(&profile, SECTION, "kAa", "2"));
-    host_expect_u32("the one it took", (uint32_t) read_int("kAa", 7), 2);
-
-    test_private();
+    test_r1();
+    test_ends();
+    test_w1();
+    test_writes();
+    test_q53game();
+    test_q18res();
+    test_marks();
 }

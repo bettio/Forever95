@@ -748,12 +748,14 @@ void kernel32_mapping_teardown(struct SharedObject *object);
 #define K32_SYSTEM_INI_PATH "C:\\WINDOWS\\SYSTEM.INI"
 
 /**
- * @brief Fill SYSTEM.INI's store from the file's bytes, which the boot carries
+ * @brief Take the profile calls' memory from boot frames, and make WIN.INI's
+ *        text and SYSTEM.INI's, from the file's bytes the boot carries (NULL
+ *        for none)
  *
  * GetPrivateProfileStringA then reads its keys as it would read the file in
- * the Windows directory (ADR-174).
+ * the Windows directory (ADR-174, ADR-191).
  */
-void k32_profile_boot(const uint8_t *bytes, uint32_t size);
+bool k32_profiles_boot(PhysAllocator *allocator, const uint8_t *system_ini, uint32_t size);
 
 /*
  * The program a name stands for, found as CreateProcessA finds one: in the

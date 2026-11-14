@@ -1,178 +1,174 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
- * Copyright 1993 Miguel de Icaza (functions marked "From Wine")
- * Copyright 1996 Alexandre Julliard (functions marked "From Wine")
  *
- * SPDX-License-Identifier: LGPL-2.1-or-later
- *
- * Everything except the functions marked "From Wine" may also be used under
- * Apache-2.0.
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
 #include "profile.h"
 
 #include "libk.h"
 
-static char fold(char character)
+/* A line of the text: where it starts, where its words end, where the next one starts. */
+typedef struct ProfileLine
 {
-    return character >= 'a' && character <= 'z' ? (char) (character - 'a' + 'A') : character;
+    uint32_t start;
+    uint32_t content_end;
+    uint32_t end;
+} ProfileLine;
+
+typedef enum
+{
+    ProfileLineBlank,
+    ProfileLineHeader,
+    ProfileLineKey,
+    ProfileLineOther
+} profile_line_kind_t;
+
+/* What a line holds, past its leading blanks. */
+typedef struct ProfileLineParts
+{
+    profile_line_kind_t kind;
+    uint32_t first;
+    /* A header's name, when it has its ']'; a key's name and its '='. */
+    bool named;
+    ProfileSpan name;
+    uint32_t equals;
+    bool comment;
+} ProfileLineParts;
+
+static bool is_blank(uint8_t byte)
+{
+    return byte == ' ' || byte == '\t';
 }
 
-static bool same_name(const char *left, const char *right)
+static uint8_t fold(uint8_t byte)
 {
-    for (size_t index = 0;; index++) {
-        if (fold(left[index]) != fold(right[index])) {
-            return false;
-        }
-        if (left[index] == '\0') {
-            return true;
-        }
-    }
+    return byte >= 'a' && byte <= 'z' ? (uint8_t) (byte - 'a' + 'A') : byte;
 }
 
-static ProfileEntry *find(Profile *profile, const char *section, const char *key)
+static bool line_at(const ProfileText *text, uint32_t at, ProfileLine *line)
 {
-    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
-        ProfileEntry *entry = &profile->entries[index];
+    uint32_t index = at;
 
-        if (entry->used && same_name(entry->section, section) && same_name(entry->key, key)) {
-            return entry;
-        }
-    }
-
-    return NULL;
-}
-
-void profile_init(Profile *profile)
-{
-    memset(profile, 0, sizeof(*profile));
-}
-
-const char *profile_get(const Profile *profile, const char *section, const char *key)
-{
-    const ProfileEntry *entry = find((Profile *) profile, section, key);
-
-    return entry != NULL ? entry->value : NULL;
-}
-
-bool profile_set(Profile *profile, const char *section, const char *key, const char *value)
-{
-    size_t length = strlen(value);
-
-    while (length > 0 && value[length - 1] == ' ') {
-        length--;
-    }
-
-    if (strlen(section) >= PROFILE_NAME_SIZE || strlen(key) >= PROFILE_NAME_SIZE ||
-        length >= PROFILE_VALUE_SIZE) {
+    if (at >= text->length) {
         return false;
     }
-
-    ProfileEntry *entry = find(profile, section, key);
-
-    for (uint32_t index = 0; entry == NULL && index < PROFILE_ENTRIES; index++) {
-        if (!profile->entries[index].used) {
-            entry = &profile->entries[index];
-            entry->used = true;
-            memcpy(entry->section, section, strlen(section) + 1);
-            memcpy(entry->key, key, strlen(key) + 1);
-        }
+    while (index < text->length && text->bytes[index] != '\n') {
+        index++;
     }
-
-    if (entry == NULL) {
-        return false;
+    line->start = at;
+    if (index < text->length) {
+        line->end = index + 1;
+        line->content_end = index > at && text->bytes[index - 1] == '\r' ? index - 1 : index;
+    } else {
+        line->end = text->length;
+        line->content_end = text->length;
     }
-
-    memcpy(entry->value, value, length);
-    entry->value[length] = '\0';
 
     return true;
 }
 
-void profile_delete_key(Profile *profile, const char *section, const char *key)
+static ProfileLineParts parts_of(const ProfileText *text, const ProfileLine *line)
 {
-    ProfileEntry *entry = find(profile, section, key);
+    ProfileLineParts parts = {.kind = ProfileLineOther};
+    uint32_t index = line->start;
 
-    if (entry != NULL) {
-        memset(entry, 0, sizeof(*entry));
+    while (index < line->content_end && is_blank(text->bytes[index])) {
+        index++;
     }
-}
-
-void profile_delete_section(Profile *profile, const char *section)
-{
-    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
-        ProfileEntry *entry = &profile->entries[index];
-
-        if (entry->used && same_name(entry->section, section)) {
-            memset(entry, 0, sizeof(*entry));
+    parts.first = index;
+    if (index == line->content_end) {
+        parts.kind = ProfileLineBlank;
+        return parts;
+    }
+    if (text->bytes[index] == '[') {
+        parts.kind = ProfileLineHeader;
+        for (uint32_t close = index + 1; close < line->content_end; close++) {
+            if (text->bytes[close] == ']') {
+                parts.named = true;
+                parts.name.start = index + 1;
+                parts.name.length = close - (index + 1);
+                break;
+            }
         }
+        return parts;
     }
-}
+    for (uint32_t equals = index; equals < line->content_end; equals++) {
+        if (text->bytes[equals] == '=') {
+            uint32_t end = equals;
 
-/* A list of names as the profile calls write it, before it is cut to the caller's buffer. */
-static char list[PROFILE_ENTRIES * PROFILE_NAME_SIZE];
-
-/*
- * A list that fits is written whole with one more NUL. One that does not is
- * cut three bytes short of the buffer, mid-name if need be, and closed with
- * two NULs, the answer then being the buffer less two: Q18RES's WIN.INI key
- * list in a 4-byte buffer and Q53GAME's private ones in 12 and 8 bytes all
- * end that way.
- */
-static uint32_t finish_list(uint32_t length, char *out, uint32_t size)
-{
-    if (size == 0) {
-        return 0;
-    }
-    if (length + 1 <= size) {
-        memcpy(out, list, length);
-        out[length] = '\0';
-        return length;
-    }
-    if (size < 3) {
-        out[0] = '\0';
-        if (size == 2) {
-            out[1] = '\0';
-        }
-        return 0;
-    }
-    memcpy(out, list, size - 3);
-    out[size - 3] = '\0';
-    out[size - 2] = '\0';
-
-    return size - 2;
-}
-
-static uint32_t add_name(uint32_t length, const char *name)
-{
-    uint32_t name_length = (uint32_t) strlen(name);
-
-    memcpy(list + length, name, name_length + 1);
-
-    return length + name_length + 1;
-}
-
-uint32_t profile_keys(const Profile *profile, const char *section, char *out, uint32_t size)
-{
-    uint32_t length = 0;
-
-    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
-        const ProfileEntry *entry = &profile->entries[index];
-
-        if (entry->used && same_name(entry->section, section)) {
-            length = add_name(length, entry->key);
+            while (end > index && is_blank(text->bytes[end - 1])) {
+                end--;
+            }
+            parts.kind = ProfileLineKey;
+            parts.named = true;
+            parts.name.start = index;
+            parts.name.length = end - index;
+            parts.equals = equals;
+            parts.comment = text->bytes[index] == ';';
+            break;
         }
     }
 
-    return finish_list(length, out, size);
+    return parts;
 }
 
-bool profile_has_section(const Profile *profile, const char *section)
+static uint32_t leading_blanks(const char *name)
 {
-    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
-        const ProfileEntry *entry = &profile->entries[index];
+    uint32_t count = 0;
 
-        if (entry->used && same_name(entry->section, section)) {
+    while (is_blank((uint8_t) name[count])) {
+        count++;
+    }
+
+    return count;
+}
+
+/* The caller's name without its outer blanks. */
+static ProfileSpan trimmed_name(const char *name, uint32_t *start_out)
+{
+    uint32_t start = 0;
+    uint32_t end = (uint32_t) strlen(name);
+
+    while (start < end && is_blank((uint8_t) name[start])) {
+        start++;
+    }
+    while (end > start && is_blank((uint8_t) name[end - 1])) {
+        end--;
+    }
+    *start_out = start;
+
+    return (ProfileSpan) {.start = start, .length = end - start};
+}
+
+static bool same_name(const ProfileText *text, ProfileSpan span, const char *name)
+{
+    uint32_t start;
+    ProfileSpan wanted = trimmed_name(name, &start);
+
+    if (wanted.length != span.length) {
+        return false;
+    }
+    for (uint32_t index = 0; index < span.length; index++) {
+        if (fold(text->bytes[span.start + index]) != fold((uint8_t) name[start + index])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* The first section of that name: its header line. */
+static bool find_section(const ProfileText *text, const char *section, ProfileLine *header_out)
+{
+    ProfileLine line;
+
+    for (uint32_t at = 0; line_at(text, at, &line); at = line.end) {
+        ProfileLineParts parts = parts_of(text, &line);
+
+        if (parts.kind == ProfileLineHeader && parts.named &&
+            same_name(text, parts.name, section)) {
+            *header_out = line;
             return true;
         }
     }
@@ -180,63 +176,540 @@ bool profile_has_section(const Profile *profile, const char *section)
     return false;
 }
 
-uint32_t profile_sections(const Profile *profile, char *out, uint32_t size)
+/*
+ * Whether a line ends the section above it: a header does, and so does a
+ * line whose '[' comes after CRs, though it names no section (Q71INI R9:
+ * "\r[t]" ends s, and no t is listed; PROVISIONAL).
+ */
+static bool ends_section(const ProfileText *text, const ProfileLine *line)
+{
+    uint32_t index = line->start;
+
+    while (index < line->content_end &&
+           (is_blank(text->bytes[index]) || text->bytes[index] == '\r')) {
+        index++;
+    }
+
+    return index < line->content_end && text->bytes[index] == '[';
+}
+
+/* The line after @p line in its section, if there is one before the next header. */
+static bool next_in_section(const ProfileText *text, const ProfileLine *line, ProfileLine *out)
+{
+    return line_at(text, line->end, out) && !ends_section(text, out);
+}
+
+/* A key's first line in the section, comments included. */
+static bool find_key(const ProfileText *text, const ProfileLine *header, const char *key,
+                     ProfileLine *line_out, ProfileLineParts *parts_out)
+{
+    ProfileLine line = *header;
+
+    while (next_in_section(text, &line, &line)) {
+        ProfileLineParts parts = parts_of(text, &line);
+
+        if (parts.kind == ProfileLineKey && same_name(text, parts.name, key)) {
+            *line_out = line;
+            *parts_out = parts;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool written(const ProfileText *text, uint32_t start)
+{
+    for (uint32_t index = 0; index < text->written_count; index++) {
+        if (text->written[index] == start) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* The oldest mark makes way when the list is full (PROVISIONAL). */
+static void mark(ProfileText *text, uint32_t start)
+{
+    if (written(text, start)) {
+        return;
+    }
+    if (text->written_count == PROFILE_WRITTEN_LINES) {
+        memmove(&text->written[0], &text->written[1],
+                (PROFILE_WRITTEN_LINES - 1) * sizeof(text->written[0]));
+        text->written_count--;
+    }
+    text->written[text->written_count++] = start;
+}
+
+static void unmark(ProfileText *text, uint32_t start)
+{
+    for (uint32_t index = 0; index < text->written_count; index++) {
+        if (text->written[index] == start) {
+            text->written[index] = text->written[--text->written_count];
+            return;
+        }
+    }
+}
+
+/*
+ * Replace @p remove bytes at @p at by @p count others, @p insert's or left
+ * for the caller to fill when it is NULL, moving the marks of the lines
+ * after it. A mark at @p at stays: that line is the one being rewritten.
+ */
+static bool splice(ProfileText *text, uint32_t at, uint32_t remove, const uint8_t *insert,
+                   uint32_t count)
+{
+    if (text->length - remove + count > text->capacity) {
+        return false;
+    }
+    memmove(text->bytes + at + count, text->bytes + at + remove, text->length - at - remove);
+    if (insert != NULL) {
+        memcpy(text->bytes + at, insert, count);
+    }
+    text->length = text->length - remove + count;
+    for (uint32_t index = 0; index < text->written_count;) {
+        uint32_t *start = &text->written[index];
+
+        if (remove == 0 ? *start >= at : *start >= at + remove) {
+            *start = *start - remove + count;
+        } else if (remove != 0 && *start > at) {
+            *start = text->written[--text->written_count];
+            continue;
+        }
+        index++;
+    }
+
+    return true;
+}
+
+static void remove_line(ProfileText *text, const ProfileLine *line)
+{
+    unmark(text, line->start);
+    (void) splice(text, line->start, line->end - line->start, NULL, 0);
+}
+
+/* A name or value as the writer keeps it: up to its first control character, without trailing
+ * spaces. */
+static uint32_t written_length(const char *text)
 {
     uint32_t length = 0;
 
-    for (uint32_t index = 0; index < PROFILE_ENTRIES; index++) {
-        const ProfileEntry *entry = &profile->entries[index];
-        bool earlier = false;
-
-        if (!entry->used) {
-            continue;
-        }
-        for (uint32_t before = 0; before < index && !earlier; before++) {
-            earlier = profile->entries[before].used &&
-                      same_name(profile->entries[before].section, entry->section);
-        }
-        if (!earlier) {
-            length = add_name(length, entry->section);
-        }
+    while ((uint8_t) text[length] >= 0x20) {
+        length++;
     }
-
-    return finish_list(length, out, size);
-}
-
-uint32_t profile_copy(const char *text, char *out, uint32_t size)
-{
-    if (size == 0) {
-        return 0;
+    while (length > 0 && text[length - 1] == ' ') {
+        length--;
     }
-
-    uint32_t length = (uint32_t) strlen(text);
-
-    if (length > size - 1) {
-        length = size - 1;
-    }
-
-    memcpy(out, text, length);
-    out[length] = '\0';
 
     return length;
 }
 
-int32_t profile_int(const char *text)
+/* Where a value read from @p parts' line starts and ends. */
+static ProfileSpan value_of(const ProfileText *text, const ProfileLine *line,
+                            const ProfileLineParts *parts)
 {
-    size_t index = 0;
+    uint32_t start = parts->equals + 1;
+    uint32_t end = start;
+
+    while (end < line->content_end && text->bytes[end] != '\0') {
+        end++;
+    }
+    if (!written(text, line->start)) {
+        while (start < end && is_blank(text->bytes[start])) {
+            start++;
+        }
+    }
+    while (end > start && is_blank(text->bytes[end - 1])) {
+        end--;
+    }
+
+    return (ProfileSpan) {.start = start, .length = end - start};
+}
+
+void profile_text_init(ProfileText *text, uint8_t *bytes, uint32_t capacity, uint32_t length)
+{
+    text->bytes = bytes;
+    text->capacity = capacity;
+    text->length = length;
+    text->written_count = 0;
+}
+
+bool profile_text_value(const ProfileText *text, const char *section, const char *key,
+                        ProfileSpan *value_out)
+{
+    ProfileLine header;
+    ProfileLine line;
+    ProfileLineParts parts;
+
+    if (!find_section(text, section, &header) || !find_key(text, &header, key, &line, &parts)) {
+        return false;
+    }
+    *value_out = value_of(text, &line, &parts);
+
+    return true;
+}
+
+bool profile_text_has_section(const ProfileText *text, const char *section)
+{
+    ProfileLine header;
+
+    return find_section(text, section, &header);
+}
+
+/* A list being written: where the next byte goes, and how far any byte went. */
+typedef struct ProfileList
+{
+    uint8_t *out;
+    uint32_t size;
+    uint32_t limit;
+    uint32_t at;
+    uint32_t extent;
+} ProfileList;
+
+static void put(ProfileList *list, const uint8_t *bytes, uint32_t count)
+{
+    for (uint32_t index = 0; index < count; index++, list->at++) {
+        if (list->at < list->limit) {
+            list->out[list->at] = bytes != NULL ? bytes[index] : 0;
+            list->extent = list->at + 1;
+        }
+    }
+}
+
+static void put_nul(ProfileList *list, uint32_t index)
+{
+    if (index < list->size) {
+        list->out[index] = 0;
+        if (index + 1 > list->extent) {
+            list->extent = index + 1;
+        }
+    }
+}
+
+/* The listed keys' lines of a section: neither comments nor lines without a '='. */
+static bool next_listed(const ProfileText *text, ProfileLine *line, ProfileLineParts *parts)
+{
+    while (next_in_section(text, line, line)) {
+        *parts = parts_of(text, line);
+        if (parts->kind == ProfileLineKey && !parts->comment) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* How much of a list too long for @p size is kept, short of it by @p short_by. */
+static uint32_t cut_limit(uint32_t size, uint32_t short_by)
+{
+    return size > short_by ? size - short_by : 0;
+}
+
+uint32_t profile_text_keys(const ProfileText *text, const char *section, uint8_t *out,
+                           uint32_t size, uint32_t *extent_out)
+{
+    ProfileLine header;
+    ProfileLine line;
+    ProfileLineParts parts;
+    uint32_t need = 0;
+    bool found = find_section(text, section, &header);
+
+    *extent_out = 0;
+    if (size == 0) {
+        return 0;
+    }
+    for (line = header; found && next_listed(text, &line, &parts);) {
+        need += parts.name.length + 1;
+    }
+
+    bool fits = need + 1 <= size;
+    ProfileList list = {.out = out, .size = size, .limit = fits ? need : cut_limit(size, 3)};
+
+    for (line = header; found && next_listed(text, &line, &parts);) {
+        put(&list, text->bytes + parts.name.start, parts.name.length);
+        put(&list, NULL, 1);
+    }
+    put_nul(&list, list.limit);
+    if (!fits) {
+        put_nul(&list, list.limit + 1);
+    }
+    *extent_out = list.extent;
+
+    return fits ? need : cut_limit(size, 2);
+}
+
+uint32_t profile_text_sections(const ProfileText *text, uint8_t *out, uint32_t size,
+                               uint32_t *extent_out)
+{
+    ProfileLine line;
+    uint32_t need = 0;
+
+    *extent_out = 0;
+    for (uint32_t at = 0; line_at(text, at, &line); at = line.end) {
+        ProfileLineParts parts = parts_of(text, &line);
+
+        if (parts.kind == ProfileLineHeader && parts.named) {
+            if (parts.name.length == 0) {
+                return 0;
+            }
+            need += parts.name.length + 1;
+        }
+    }
+    if (size == 0) {
+        return 0;
+    }
+
+    bool fits = need + 2 <= size;
+    ProfileList list = {.out = out, .size = size, .limit = fits ? need : cut_limit(size, 3)};
+
+    for (uint32_t at = 0; line_at(text, at, &line); at = line.end) {
+        ProfileLineParts parts = parts_of(text, &line);
+
+        if (parts.kind == ProfileLineHeader && parts.named) {
+            put(&list, text->bytes + parts.name.start, parts.name.length);
+            put(&list, NULL, 1);
+        }
+    }
+    put_nul(&list, list.limit);
+    put_nul(&list, list.limit + 1);
+    *extent_out = list.extent;
+
+    return fits ? need + 1 : cut_limit(size, 2);
+}
+
+uint32_t profile_text_section(const ProfileText *text, const char *section, uint8_t *out,
+                              uint32_t size, uint32_t *extent_out)
+{
+    ProfileLine header;
+    ProfileLine line;
+    ProfileLineParts parts;
+    uint32_t need = 0;
+    bool found = find_section(text, section, &header);
+
+    *extent_out = 0;
+    if (size == 0) {
+        return 0;
+    }
+    for (line = header; found && next_listed(text, &line, &parts);) {
+        need += parts.name.length + 1 + value_of(text, &line, &parts).length + 1;
+    }
+
+    bool fits = need + 1 <= size;
+    ProfileList list = {.out = out, .size = size, .limit = fits ? need : cut_limit(size, 2)};
+
+    for (line = header; found && next_listed(text, &line, &parts);) {
+        ProfileSpan value = value_of(text, &line, &parts);
+
+        put(&list, text->bytes + parts.name.start, parts.name.length);
+        put(&list, (const uint8_t *) "=", 1);
+        put(&list, text->bytes + value.start, value.length);
+        put(&list, NULL, 1);
+    }
+    put_nul(&list, list.limit);
+    if (!fits || need == 0) {
+        put_nul(&list, list.limit + 1);
+    }
+    *extent_out = list.extent;
+
+    return list.limit;
+}
+
+/* Where a new key goes in a section: past the words of its last line that is not blank. */
+static uint32_t section_end(const ProfileText *text, const ProfileLine *header)
+{
+    ProfileLine line = *header;
+    uint32_t end = header->content_end;
+
+    while (next_in_section(text, &line, &line)) {
+        if (parts_of(text, &line).kind != ProfileLineBlank) {
+            end = line.content_end;
+        }
+    }
+
+    return end;
+}
+
+/* Fill a gap splice left with @p count bytes of @p bytes. */
+static uint32_t fill(ProfileText *text, uint32_t at, const void *bytes, uint32_t count)
+{
+    memcpy(text->bytes + at, bytes, count);
+
+    return at + count;
+}
+
+bool profile_text_set(ProfileText *text, const char *section, const char *key, const char *value)
+{
+    uint32_t key_length = written_length(key);
+    uint32_t value_length = written_length(value);
+    ProfileLine header;
+    ProfileLine line;
+    ProfileLineParts parts;
+
+    if (find_section(text, section, &header)) {
+        if (find_key(text, &header, key, &line, &parts)) {
+            if (!splice(text, parts.equals + 1, line.content_end - (parts.equals + 1),
+                        (const uint8_t *) value, value_length)) {
+                return false;
+            }
+            mark(text, line.start);
+            return true;
+        }
+
+        uint32_t at = section_end(text, &header);
+        uint32_t count = 2 + key_length + 1 + value_length;
+
+        if (!splice(text, at, 0, NULL, count)) {
+            return false;
+        }
+        fill(text, fill(text, fill(text, fill(text, at, "\r\n", 2), key, key_length), "=", 1),
+             value, value_length);
+        mark(text, at + 2);
+        return true;
+    }
+
+    uint32_t section_start = leading_blanks(section);
+    uint32_t name_length = written_length(section + section_start);
+    uint32_t lead = text->length != 0 ? 2U : 0U;
+    uint32_t count = lead + 1 + name_length + 3 + key_length + 1 + value_length + 2;
+    uint32_t at = text->length;
+
+    if (!splice(text, at, 0, NULL, count)) {
+        return false;
+    }
+
+    uint32_t key_start = fill(text,
+                              fill(text, fill(text, fill(text, at, "\r\n", lead), "[", 1),
+                                   section + section_start, name_length),
+                              "]\r\n", 3);
+
+    fill(
+        text,
+        fill(text, fill(text, fill(text, key_start, key, key_length), "=", 1), value, value_length),
+        "\r\n", 2);
+    mark(text, key_start);
+
+    return true;
+}
+
+void profile_text_delete_key(ProfileText *text, const char *section, const char *key)
+{
+    ProfileLine header;
+    ProfileLine line;
+    ProfileLineParts parts;
+
+    if (find_section(text, section, &header) && find_key(text, &header, key, &line, &parts)) {
+        remove_line(text, &line);
+    }
+}
+
+/* A section's lines after its header, but its comments, gone. */
+static void empty_section(ProfileText *text, const ProfileLine *header)
+{
+    ProfileLine line;
+    uint32_t at = header->end;
+
+    while (line_at(text, at, &line) && !ends_section(text, &line)) {
+        ProfileLineParts parts = parts_of(text, &line);
+
+        if (parts.kind == ProfileLineKey && parts.comment) {
+            at = line.end;
+            continue;
+        }
+        if (parts.kind == ProfileLineOther && text->bytes[parts.first] == ';') {
+            at = line.end;
+            continue;
+        }
+        remove_line(text, &line);
+    }
+}
+
+void profile_text_delete_section(ProfileText *text, const char *section)
+{
+    ProfileLine header;
+
+    if (find_section(text, section, &header)) {
+        empty_section(text, &header);
+        remove_line(text, &header);
+    }
+}
+
+bool profile_text_set_section(ProfileText *text, const char *section, const uint8_t *lines,
+                              uint32_t length)
+{
+    ProfileLine header;
+    uint32_t at;
+
+    if (find_section(text, section, &header)) {
+        empty_section(text, &header);
+        at = header.content_end;
+    } else {
+        uint32_t section_start = leading_blanks(section);
+        uint32_t name_length = written_length(section + section_start);
+        uint32_t lead = text->length != 0 ? 2U : 0U;
+
+        at = text->length;
+        if (!splice(text, at, 0, NULL, lead + 1 + name_length + 3)) {
+            return false;
+        }
+        at = fill(text,
+                  fill(text, fill(text, fill(text, at, "\r\n", lead), "[", 1),
+                       section + section_start, name_length),
+                  "]\r\n", 3);
+        /* The entries go before the header's own line end, as a key added to a section does. */
+        at -= 2;
+    }
+    for (uint32_t start = 0; start < length && lines[start] != 0;) {
+        uint32_t end = start;
+        uint32_t kept;
+
+        while (end < length && lines[end] != 0) {
+            end++;
+        }
+        for (kept = 0; start + kept < end && lines[start + kept] >= 0x20; kept++) {
+        }
+        if (!splice(text, at, 0, NULL, 2 + kept)) {
+            return false;
+        }
+        at = fill(text, fill(text, at, "\r\n", 2), lines + start, kept);
+        mark(text, at - kept);
+        start = end + 1;
+    }
+
+    return true;
+}
+
+uint32_t profile_copy(const uint8_t *bytes, uint32_t length, uint8_t *out, uint32_t size)
+{
+    if (size == 0) {
+        return 0;
+    }
+    if (length > size - 1) {
+        length = size - 1;
+    }
+    memcpy(out, bytes, length);
+    out[length] = 0;
+
+    return length;
+}
+
+int32_t profile_int(const uint8_t *bytes, uint32_t length)
+{
+    uint32_t index = 0;
     bool negative = false;
     uint32_t value = 0;
 
-    while (text[index] == ' ' || text[index] == '\t') {
+    while (index < length && is_blank(bytes[index])) {
         index++;
     }
-    if (text[index] == '-') {
+    if (index < length && bytes[index] == '-') {
         negative = true;
         index++;
     }
-    if (text[index] == '0' && (text[index + 1] == 'x' || text[index + 1] == 'X')) {
-        for (index += 2;; index++) {
-            char c = text[index];
+    if (index + 1 < length && bytes[index] == '0' && (bytes[index + 1] | 0x20) == 'x') {
+        for (index += 2; index < length; index++) {
+            uint8_t c = bytes[index];
 
             if (c >= '0' && c <= '9') {
                 value = value * 16U + (uint32_t) (c - '0');
@@ -247,95 +720,23 @@ int32_t profile_int(const char *text)
             }
         }
     } else {
-        while (text[index] >= '0' && text[index] <= '9') {
-            value = value * 10U + (uint32_t) (text[index] - '0');
-            index++;
+        for (; index < length && bytes[index] >= '0' && bytes[index] <= '9'; index++) {
+            value = value * 10U + (uint32_t) (bytes[index] - '0');
         }
     }
 
     return (int32_t) (negative ? 0U - value : value);
 }
 
-uint32_t profile_unquote(char *text, uint32_t length)
+ProfileSpan profile_unquote(const ProfileText *text, ProfileSpan value)
 {
-    if (length >= 2 && (text[0] == '"' || text[0] == '\'') && text[length - 1] == text[0]) {
-        memmove(text, text + 1, length - 2);
-        length -= 2;
-        text[length] = '\0';
+    const uint8_t *bytes = text->bytes + value.start;
+
+    if (value.length >= 2 && (bytes[0] == '"' || bytes[0] == '\'') &&
+        bytes[value.length - 1] == bytes[0]) {
+        value.start++;
+        value.length -= 2;
     }
 
-    return length;
-}
-
-static bool is_blank(uint8_t byte)
-{
-    return byte == ' ' || byte == '\t';
-}
-
-/* Copies bytes [first, end) without their outer blanks, if they fit. */
-/* From Wine's profile_trim_spaces (kernel32/profile.c), changed November 2026. */
-static bool copy_trimmed(const uint8_t *bytes, uint32_t first, uint32_t end, char *out,
-                         uint32_t size)
-{
-    while (first < end && is_blank(bytes[first])) {
-        first++;
-    }
-    while (end > first && is_blank(bytes[end - 1])) {
-        end--;
-    }
-    if (end - first >= size) {
-        return false;
-    }
-    memcpy(out, bytes + first, end - first);
-    out[end - first] = '\0';
-
-    return true;
-}
-
-/* From Wine's PROFILE_Load (kernel32/profile.c), changed November 2026. */
-uint32_t profile_parse(Profile *profile, const uint8_t *bytes, uint32_t length)
-{
-    char section[PROFILE_NAME_SIZE];
-    char key[PROFILE_NAME_SIZE];
-    char value[PROFILE_VALUE_SIZE];
-    bool in_section = false;
-    uint32_t added = 0;
-    uint32_t start = 0;
-
-    while (start < length) {
-        uint32_t end = start;
-
-        while (end < length && bytes[end] != '\r' && bytes[end] != '\n') {
-            end++;
-        }
-
-        uint32_t first = start;
-
-        while (first < end && is_blank(bytes[first])) {
-            first++;
-        }
-        if (first < end && bytes[first] == '[') {
-            uint32_t close = first + 1;
-
-            while (close < end && bytes[close] != ']') {
-                close++;
-            }
-            in_section = copy_trimmed(bytes, first + 1, close, section, sizeof(section));
-        } else if (first < end && bytes[first] != ';' && in_section) {
-            uint32_t equals = first;
-
-            while (equals < end && bytes[equals] != '=') {
-                equals++;
-            }
-            if (equals < end && copy_trimmed(bytes, first, equals, key, sizeof(key)) &&
-                key[0] != '\0' && copy_trimmed(bytes, equals + 1, end, value, sizeof(value)) &&
-                profile_get(profile, section, key) == NULL &&
-                profile_set(profile, section, key, value)) {
-                added++;
-            }
-        }
-        start = end + 1;
-    }
-
-    return added;
+    return value;
 }
