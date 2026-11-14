@@ -131,6 +131,8 @@ typedef struct
     uint16_t classes;
     uint16_t current_user;
     uint16_t current_config;
+    /* Moved by every change under HKEY_LOCAL_MACHINE or HKEY_USERS (ADR-192); never 0. */
+    uint32_t generation;
 } Registry;
 
 /* What one of a key's values is, as a lookup or a listing gives it. */
@@ -153,6 +155,12 @@ typedef struct
     uint32_t longest_value_name;
     uint32_t longest_data;
 } RegistryInfo;
+
+/*
+ * Where a snapshot's records go: @p count bytes at @p offset from the start;
+ * false stops the snapshot.
+ */
+typedef bool (*registry_emit_t)(void *context, uint32_t offset, const void *bytes, uint32_t count);
 
 /**
  * @brief Make a registry with its roots, over storage the caller provides
@@ -291,6 +299,43 @@ bool registry_boot(PhysAllocator *allocator);
  */
 Registry *registry_machine(void);
 
+/*
+ * The machine's registry as INIT.EXE keeps it on C: (ADR-192): what its
+ * private calls 0xF016 and 0xF017 do, and what tells the second.
+ */
+
+/**
+ * @brief The machine's keys and values copied as records to init's @p buffer
+ *        of @p size bytes when they fit, without waiting (0xF016)
+ *
+ * @return The bytes they take, or 0 when the buffer could not be written
+ */
+uint32_t registry_keep_snapshot(uint32_t buffer, uint32_t size, uint32_t *generation_out);
+
+/**
+ * @brief Wait until the registry's generation is not @p saved, or a flush was
+ *        asked, or the machine shuts down (0xF017)
+ *
+ * @return The generation, bit 31 set when a flush was asked since the last
+ *         answer; 0 once the machine shuts down
+ */
+uint32_t registry_keep_wait(uint32_t saved);
+
+/**
+ * @brief Let a waiter go if a call changed the registry since it last heard
+ */
+void registry_keep_changed(void);
+
+/**
+ * @brief RegFlushKey's ask for the registry to be written now
+ */
+void registry_keep_flush(void);
+
+/**
+ * @brief The machine shuts down: every wait answers 0 from now on
+ */
+void registry_keep_end(void);
+
 /**
  * @brief How many keys are made, live or kept open after a delete
  */
@@ -300,6 +345,26 @@ uint32_t registry_keys_live(const Registry *registry);
  * @brief How many opens are counted, over every key
  */
 uint32_t registry_opens_live(const Registry *registry);
+
+/**
+ * @brief The generation the registry is at: moved by every key made or
+ *        deleted and every value set or deleted under HKEY_LOCAL_MACHINE or
+ *        HKEY_USERS, wrapping in 31 bits past 0 (ADR-192)
+ */
+uint32_t registry_generation(const Registry *registry);
+
+/**
+ * @brief The keys and values under HKEY_LOCAL_MACHINE and HKEY_USERS as
+ *        records (forever95/registry_records.h), emitted only when they fit
+ *        @p capacity
+ *
+ * The walk keeps no stack: it follows the keys' links, @p path (of
+ * REGISTRY_RECORD_PATH_MAX + 1 bytes) holding the path it is at.
+ *
+ * @return The bytes the records take, or 0 when @p emit stopped it
+ */
+uint32_t registry_snapshot(const Registry *registry, char *path, uint32_t capacity,
+                           registry_emit_t emit, void *context);
 
 #ifdef __cplusplus
 }

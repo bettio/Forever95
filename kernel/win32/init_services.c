@@ -12,6 +12,7 @@
 #include "kernel_log.h"
 #include "libk.h"
 #include "process.h"
+#include "registry.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
@@ -97,6 +98,7 @@ bool init_services_write_log(uint32_t text, uint32_t length)
 void init_services_end_others(void)
 {
     component_ends_silence();
+    registry_keep_end();
     process_terminate_others(process_current());
 }
 

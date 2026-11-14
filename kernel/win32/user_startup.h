@@ -216,6 +216,24 @@ extern "C" {
  */
 #define SYSCALL_INIT_RESTART 0xF015
 
+/*
+ * INIT.EXE takes the registry to keep it on C: (ADR-192): ECX is init's
+ * buffer and EDX its size. EAX comes back as the bytes its records take
+ * (forever95/registry_records.h), copied there when they fit, or 0 when the
+ * buffer could not be written; EDX as the registry's generation then. It
+ * never waits. Only init may make it.
+ */
+#define SYSCALL_INIT_REGISTRY_SNAPSHOT 0xF016
+
+/*
+ * INIT.EXE waits for the registry to change (ADR-192): ECX is the generation
+ * it last saved. EAX comes back at once as the registry's generation when it
+ * is another, or when RegFlushKey asked for a write since the last answer,
+ * which sets bit 31; else when either happens, and as 0 once the machine
+ * shuts down (0xF011). Only init may make it.
+ */
+#define SYSCALL_INIT_REGISTRY_WAIT 0xF017
+
 #ifdef __cplusplus
 }
 #endif

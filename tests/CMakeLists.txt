@@ -3054,6 +3054,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_init_calls
         SOURCE app_init_calls.c
         DEF kernel32_init_calls.def
+        LIBRARIES advapi32_init_calls.def
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_INIT_CALLS_FIXTURE)
 
@@ -3082,6 +3083,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault syscall 0000F013"
             "APP: fault syscall 0000F014"
             "APP: fault syscall 0000F015"
+            "APP: fault syscall 0000F016"
+            "APP: fault syscall 0000F017"
             "APP_STDOUT: calls: a child's output"
             "INIT: calls: after the child"
             "RUN: exited"

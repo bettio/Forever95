@@ -17,6 +17,7 @@
 #include "libk.h"
 #include "panic.h"
 #include "process.h"
+#include "registry.h"
 #include "scheduler.h"
 #include "syscall_limits.h"
 #include "thread.h"
@@ -301,6 +302,24 @@ static void serve_private(TrapFrame *frame, uint32_t id)
             refuse(id);
         }
         frame->eax = init_services_restart(frame->ecx, frame->edx);
+        return;
+
+    case SYSCALL_INIT_REGISTRY_SNAPSHOT: {
+        uint32_t generation;
+
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = registry_keep_snapshot(frame->ecx, frame->edx, &generation);
+        frame->edx = generation;
+        return;
+    }
+
+    case SYSCALL_INIT_REGISTRY_WAIT:
+        if (!init_services_is_init()) {
+            refuse(id);
+        }
+        frame->eax = registry_keep_wait(frame->ecx);
         return;
 
 #ifdef CONFIG_GUI

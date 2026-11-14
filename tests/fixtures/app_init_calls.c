@@ -10,16 +10,20 @@
  * Init's private calls (ADR-174), made by a program the runtime kernel boots
  * as INIT.EXE. It logs more lines than the boot's early ring holds, and still
  * reads the kernel log from the boot's first line; it adds a line of its own,
- * and has a second thread wait in a read until a line comes. It starts itself
- * again seven times, as a child that makes one of the seven calls (the log's
- * read and write, ending the others, a mount and an unmount, ADR-183, the
- * wait for a component's end and a restart, ADR-184) and is to be refused for
- * it, since only init may make them; once as a child that prints a line,
- * which is the program's output and not the kernel's, so never in the log;
- * and once as a child that waits for good, which ending every other process
- * ends, as it lets go a thread of its own that waits to hear of a component's
- * end (ADR-184). It reports what it found in its exit status (ADR-029): 0
- * when all held.
+ * and has a second thread wait in a read until a line comes. It takes the
+ * registry as records, which hold a default's key, and is told the size a
+ * short buffer needs; it waits for the registry to change, which a value set
+ * on another thread does, and a RegFlushKey makes the next wait answer at once
+ * with bit 31 (ADR-192). It starts itself again nine times, as a child that
+ * makes one of the nine calls (the log's read and write, ending the others, a
+ * mount and an unmount, ADR-183, the wait for a component's end and a
+ * restart, ADR-184, the registry's records and its wait, ADR-192) and is to be
+ * refused for it, since only init may make them; once as a child that prints
+ * a line, which is the program's output and not the kernel's, so never in the
+ * log; and once as a child that waits for good, which ending every other
+ * process ends, as it lets go threads of its own that wait to hear of a
+ * component's end (ADR-184) and of the registry's change (ADR-192). It
+ * reports what it found in its exit status (ADR-029): 0 when all held.
  */
 
 #include "app_support.h"
@@ -31,6 +35,11 @@
 #define SYSCALL_INIT_UNMOUNT 0xF013UL
 #define SYSCALL_INIT_WAIT_END 0xF014UL
 #define SYSCALL_INIT_RESTART 0xF015UL
+#define SYSCALL_INIT_REGISTRY_SNAPSHOT 0xF016UL
+#define SYSCALL_INIT_REGISTRY_WAIT 0xF017UL
+#define REGISTRY_FLUSH_ASKED 0x80000000UL
+#define HKEY_CURRENT_USER ((void *) 0x80000001UL)
+#define REG_SZ 1UL
 
 #define INFINITE 0xFFFFFFFFUL
 #define WAIT_OBJECT_0 0UL
@@ -52,6 +61,11 @@
 #define FAIL_REFUSED_WAIT_END 0x800UL
 #define FAIL_REFUSED_RESTART 0x1000UL
 #define FAIL_END_WAIT_KEPT 0x2000UL
+#define FAIL_REFUSED_SNAPSHOT 0x4000UL
+#define FAIL_REFUSED_REGISTRY_WAIT 0x8000UL
+#define FAIL_SNAPSHOT 0x10000UL
+#define FAIL_REGISTRY_WAIT 0x20000UL
+#define FAIL_REGISTRY_WAIT_KEPT 0x40000UL
 
 /* Lines enough to fill the 1 KiB ring a boot starts with, several times over. */
 #define FILLER_LINES 48
@@ -108,10 +122,25 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int);
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long);
 __declspec(dllimport) int __stdcall WriteFile(void *, const void *, unsigned long, unsigned long *,
                                               void *);
+__declspec(dllimport) long __stdcall RegCreateKeyA(void *, const char *, void **);
+__declspec(dllimport) long __stdcall RegSetValueExA(void *, const char *, unsigned long,
+                                                    unsigned long, const void *, unsigned long);
+__declspec(dllimport) long __stdcall RegFlushKey(void *);
+__declspec(dllimport) long __stdcall RegCloseKey(void *);
 
 static unsigned long call(unsigned long id, unsigned long first, unsigned long second)
 {
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+
+    return id;
+}
+
+/* A call whose answer comes in EDX as well as EAX. */
+static unsigned long call_both(unsigned long id, unsigned long first, unsigned long second,
+                               unsigned long *second_out)
+{
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(first), "+d"(second) : : "memory");
+    *second_out = second;
 
     return id;
 }
@@ -187,6 +216,71 @@ static unsigned long __stdcall reader(void *unused)
             }
         }
     }
+}
+
+/* The generation the registry was at when the last snapshot was taken. */
+static unsigned long seen_generation;
+
+/* A thread waiting for the registry to change from what it was; its answer is its exit code. */
+static unsigned long __stdcall registry_waiter(void *unused)
+{
+    (void) unused;
+
+    return call(SYSCALL_INIT_REGISTRY_WAIT, seen_generation, 0) + 1;
+}
+
+/*
+ * The registry's records hold the defaults' txtfile class, and a buffer too
+ * short is told the size it needs, its generation the same.
+ */
+static unsigned long snapshot_held(void)
+{
+    static char records[16384];
+    unsigned long short_generation = 0;
+    unsigned long size = call_both(SYSCALL_INIT_REGISTRY_SNAPSHOT, (unsigned long) records,
+                                   sizeof(records), &seen_generation);
+
+    return size != 0 && size <= sizeof(records) &&
+           contains(records, size, "SOFTWARE\\Classes\\txtfile") &&
+           call_both(SYSCALL_INIT_REGISTRY_SNAPSHOT, (unsigned long) records, 8,
+                     &short_generation) == size &&
+           short_generation == seen_generation && seen_generation != 0;
+}
+
+/*
+ * A wait answers at once for a generation not the registry's; another waits
+ * until a value set changes it; a RegFlushKey makes the next answer at once
+ * with bit 31, the generation the same.
+ */
+static unsigned long registry_wait_held(void)
+{
+    unsigned long id;
+    unsigned long told = 0;
+    void *key = 0;
+    void *waiter;
+    unsigned long answer;
+
+    if (call(SYSCALL_INIT_REGISTRY_WAIT, seen_generation + 1, 0) != seen_generation) {
+        return 0;
+    }
+    waiter = CreateThread(0, 0, registry_waiter, 0, 0, &id);
+    Sleep(100);
+    if (waiter == 0 || RegCreateKeyA(HKEY_CURRENT_USER, "Software\\Calls", &key) != 0 ||
+        RegSetValueExA(key, "v", 0, REG_SZ, "1", 2) != 0 ||
+        WaitForSingleObject(waiter, WAIT_MS) != WAIT_OBJECT_0 ||
+        !GetExitCodeThread(waiter, &told)) {
+        return 0;
+    }
+    CloseHandle(waiter);
+    told -= 1;
+    if (told == seen_generation || (told & REGISTRY_FLUSH_ASKED) != 0 || RegFlushKey(key) != 0) {
+        return 0;
+    }
+    answer = call(SYSCALL_INIT_REGISTRY_WAIT, told, 0);
+    RegCloseKey(key);
+    seen_generation = told;
+
+    return answer == (told | REGISTRY_FLUSH_ASKED);
 }
 
 static unsigned long start(const char *command_line, PROCESS_INFORMATION *started)
@@ -307,6 +401,18 @@ static unsigned long check_init(void)
     if (!refused("INIT.EXE /a")) {
         failures |= FAIL_REFUSED_RESTART;
     }
+    if (!refused("INIT.EXE /k")) {
+        failures |= FAIL_REFUSED_SNAPSHOT;
+    }
+    if (!refused("INIT.EXE /g")) {
+        failures |= FAIL_REFUSED_REGISTRY_WAIT;
+    }
+    if (!snapshot_held()) {
+        failures |= FAIL_SNAPSHOT;
+    }
+    if (!registry_wait_held()) {
+        failures |= FAIL_REGISTRY_WAIT;
+    }
     if (!output_kept_out()) {
         failures |= FAIL_OUTPUT_LOGGED;
     }
@@ -317,6 +423,7 @@ static unsigned long check_init(void)
     }
 
     void *ends = CreateThread(0, 0, end_waiter, 0, 0, &id);
+    void *changes = CreateThread(0, 0, registry_waiter, 0, 0, &id);
     unsigned long told = 0;
 
     Sleep(100);
@@ -329,6 +436,12 @@ static unsigned long check_init(void)
         !GetExitCodeThread(ends, &told) || told != 1 ||
         call(SYSCALL_INIT_WAIT_END, (unsigned long) &told, sizeof(told)) != 0) {
         failures |= FAIL_END_WAIT_KEPT;
+    }
+    told = 0;
+    if (changes == 0 || WaitForSingleObject(changes, WAIT_MS) != WAIT_OBJECT_0 ||
+        !GetExitCodeThread(changes, &told) || told != 1 ||
+        call(SYSCALL_INIT_REGISTRY_WAIT, seen_generation + 1, 0) != 0) {
+        failures |= FAIL_REGISTRY_WAIT_KEPT;
     }
 
     return failures;
@@ -359,6 +472,12 @@ void mainCRTStartup(void)
         ExitProcess(REFUSED_CHILD_EXIT);
     case 'a':
         call(SYSCALL_INIT_RESTART, (unsigned long) "fat", 3);
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'k':
+        call(SYSCALL_INIT_REGISTRY_SNAPSHOT, (unsigned long) chunk, sizeof(chunk));
+        ExitProcess(REFUSED_CHILD_EXIT);
+    case 'g':
+        call(SYSCALL_INIT_REGISTRY_WAIT, 0, 0);
         ExitProcess(REFUSED_CHILD_EXIT);
     case 's':
         Sleep(INFINITE);

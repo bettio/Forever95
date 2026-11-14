@@ -25,11 +25,13 @@
 #define ERROR_MORE_DATA 234
 #define ERROR_DLL_NOT_FOUND 1157
 
+/* Every call's answer: one that changed the registry lets init's keeper know (ADR-192). */
 static LONG answer(registry_result_t result)
 {
     if (result == RegistryBadHandle) {
         thread_set_last_error(ERROR_DLL_NOT_FOUND);
     }
+    registry_keep_changed();
 
     return (LONG) result;
 }
@@ -538,12 +540,20 @@ LONG WINAPI adv32_RegQueryInfoKeyA(DWORD hKey, char *lpClass, DWORD *lpcClass, D
     return ERROR_SUCCESS;
 }
 
-/* Nothing is written anywhere until the registry is kept on disk (T9b): a live key flushes. */
+/*
+ * A live key flushes: init's keeper is asked to write the registry now, and
+ * the call does not wait for it (ADR-192, PROVISIONAL: B4).
+ */
 LONG WINAPI adv32_RegFlushKey(DWORD hKey)
 {
     uint16_t key;
+    registry_result_t result = registry_key_of(registry_machine(), hKey, &key);
 
-    return answer(registry_key_of(registry_machine(), hKey, &key));
+    if (result == RegistryOk) {
+        registry_keep_flush();
+    }
+
+    return answer(result);
 }
 
 /* Windows 95's own ADVAPI32 has this as a failing stub: 120, and 120 as the last error. */

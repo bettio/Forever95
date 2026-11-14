@@ -8,6 +8,7 @@
 
 #include "codepage.h"
 #include "libk.h"
+#include "registry_records.h"
 
 /* An opened key's handle: high, as Windows 95's are, and clear of the predefined ones. */
 #define HANDLE_BASE 0xC1000000U
@@ -392,8 +393,29 @@ bool registry_init(Registry *registry, RegistryKey *keys, uint32_t key_capacity,
     for (uint32_t i = 0; i < sizeof(pinned) / sizeof(pinned[0]); i++) {
         registry->keys[pinned[i]].pinned = true;
     }
+    registry->generation = 1;
 
     return true;
+}
+
+/* A change under a kept root moves the generation; HKEY_DYN_DATA's never does. */
+static void changed(Registry *registry, uint16_t key)
+{
+    while (registry->keys[key].parent != REGISTRY_NONE) {
+        key = registry->keys[key].parent;
+    }
+    if (key == registry->dyn_data) {
+        return;
+    }
+    registry->generation = (registry->generation + 1U) & 0x7FFFFFFFU;
+    if (registry->generation == 0) {
+        registry->generation = 1;
+    }
+}
+
+uint32_t registry_generation(const Registry *registry)
+{
+    return registry->generation;
 }
 
 /* One part of a path: its length up to the next backslash or the end. */
@@ -446,6 +468,7 @@ static registry_result_t walk(Registry *registry, uint16_t from, const char *pat
                 return RegistryNoMemory;
             }
             *created_out = true;
+            changed(registry, next);
         }
 
         at = next;
@@ -543,6 +566,7 @@ registry_result_t registry_delete_key(Registry *registry, uint32_t handle, const
         return RegistryBadKey;
     }
 
+    changed(registry, key);
     delete_tree(registry, key);
 
     return RegistryOk;
@@ -631,6 +655,7 @@ registry_result_t registry_set(Registry *registry, uint32_t handle, const char *
         value->type = type;
         value->data = stored_data;
         value->data_length = length;
+        changed(registry, key);
 
         return RegistryOk;
     }
@@ -663,6 +688,7 @@ registry_result_t registry_set(Registry *registry, uint32_t handle, const char *
             link = &registry->values[*link].next;
         }
         *link = (uint16_t) index;
+        changed(registry, key);
 
         return RegistryOk;
     }
@@ -726,6 +752,7 @@ registry_result_t registry_delete_value(Registry *registry, uint32_t handle, con
     }
     *link = registry->values[value].next;
     free_value(registry, value);
+    changed(registry, key);
 
     return RegistryOk;
 }
@@ -840,4 +867,124 @@ uint32_t registry_opens_live(const Registry *registry)
     }
 
     return opens;
+}
+
+/* ---- snapshots (ADR-192) ------------------------------------------------------ */
+
+/* A snapshot being taken: where its next record goes, and whether it goes anywhere yet. */
+typedef struct
+{
+    registry_emit_t emit;
+    void *context;
+    uint32_t at;
+    bool failed;
+} RegistrySnapshot;
+
+static void put_record(RegistrySnapshot *snapshot, const RegistryRecord *record, const void *name,
+                       const void *data)
+{
+    static const uint8_t padding[4] = {0, 0, 0, 0};
+    uint32_t bytes = REGISTRY_RECORD_BYTES(record->name_length, record->data_length);
+    uint32_t used = (uint32_t) sizeof(*record) + record->name_length + record->data_length;
+
+    if (snapshot->emit != NULL && !snapshot->failed) {
+        uint32_t at = snapshot->at;
+
+        snapshot->failed =
+            !snapshot->emit(snapshot->context, at, record, sizeof(*record)) ||
+            !snapshot->emit(snapshot->context, at + sizeof(*record), name, record->name_length) ||
+            !snapshot->emit(snapshot->context, at + sizeof(*record) + record->name_length, data,
+                            record->data_length) ||
+            !snapshot->emit(snapshot->context, at + used, padding, bytes - used);
+    }
+    snapshot->at += bytes;
+}
+
+/* A key's record, its path @p length bytes of @p path, then its values'. */
+static void put_key(RegistrySnapshot *snapshot, const Registry *registry, uint16_t key,
+                    uint16_t root, const char *path, uint32_t length)
+{
+    RegistryRecord record = {.kind = REGISTRY_RECORD_KEY, .root = root, .name_length = length};
+
+    put_record(snapshot, &record, path, NULL);
+    for (uint16_t index = registry->keys[key].first_value; index != REGISTRY_NONE;
+         index = registry->values[index].next) {
+        const RegistryValue *value = &registry->values[index];
+        RegistryRecord entry = {.kind = REGISTRY_RECORD_VALUE,
+                                .root = root,
+                                .name_length = value->name_length,
+                                .type = value->type,
+                                .data_length = value->data_length};
+
+        put_record(snapshot, &entry, value_name(registry, value),
+                   value->data_length != 0 ? registry->arena + value->data : NULL);
+    }
+}
+
+/*
+ * One root's tree, parents first, with no stack: the path grows by a key's
+ * name going down and shrinks by it going up. A key whose path would pass
+ * REGISTRY_RECORD_PATH_MAX is left out, and its subkeys with it.
+ */
+static void put_tree(RegistrySnapshot *snapshot, const Registry *registry, uint16_t root,
+                     uint16_t root_kind, char *path)
+{
+    uint32_t length = 0;
+
+    put_key(snapshot, registry, root, root_kind, path, 0);
+    for (uint16_t at = registry->keys[root].first_child; at != REGISTRY_NONE;) {
+        const RegistryKey *key = &registry->keys[at];
+        uint32_t grown = length + (length != 0 ? 1U : 0U) + key->name_length;
+
+        if (grown <= REGISTRY_RECORD_PATH_MAX) {
+            if (length != 0) {
+                path[length] = '\\';
+            }
+            memcpy(path + grown - key->name_length, key_name(registry, key), key->name_length);
+            length = grown;
+            put_key(snapshot, registry, at, root_kind, path, length);
+            if (key->first_child != REGISTRY_NONE) {
+                at = key->first_child;
+                continue;
+            }
+        } else {
+            /* Left out with its subkeys: as if its name had been added and taken off at once. */
+            grown = length;
+            length = grown + (grown != 0 ? 1U : 0U) + key->name_length;
+        }
+        for (;;) {
+            const RegistryKey *here = &registry->keys[at];
+
+            length -= here->name_length;
+            length -= length != 0 ? 1U : 0U;
+            if (here->next_sibling != REGISTRY_NONE) {
+                at = here->next_sibling;
+                break;
+            }
+            at = here->parent;
+            if (at == root) {
+                at = REGISTRY_NONE;
+                break;
+            }
+        }
+    }
+}
+
+uint32_t registry_snapshot(const Registry *registry, char *path, uint32_t capacity,
+                           registry_emit_t emit, void *context)
+{
+    RegistrySnapshot measure = {.emit = NULL};
+
+    put_tree(&measure, registry, registry->local_machine, REGISTRY_RECORD_ROOT_MACHINE, path);
+    put_tree(&measure, registry, registry->users, REGISTRY_RECORD_ROOT_USERS, path);
+    if (measure.at > capacity || emit == NULL) {
+        return measure.at;
+    }
+
+    RegistrySnapshot snapshot = {.emit = emit, .context = context};
+
+    put_tree(&snapshot, registry, registry->local_machine, REGISTRY_RECORD_ROOT_MACHINE, path);
+    put_tree(&snapshot, registry, registry->users, REGISTRY_RECORD_ROOT_USERS, path);
+
+    return snapshot.failed ? 0 : snapshot.at;
 }

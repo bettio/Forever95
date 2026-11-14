@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "registry.h"
+#include "registry_records.h"
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -349,6 +350,167 @@ static void registry_limits_from_trace(void)
     host_expect_u32("every limit Q58REG tried", replayed, 16);
 }
 
+/* ADR-192: every change under the kept roots moves the generation, nothing else does. */
+static void registry_generation_rules(void)
+{
+    uint32_t start;
+    uint32_t key;
+    RegistryValueView view;
+
+    fresh();
+    start = registry_generation(&registry);
+    host_expect("a generation is never 0", start != 0);
+    key = open_key(HKLM, "SOFTWARE\\Kept\\Deep", true);
+    host_expect_u32("two keys made", registry_generation(&registry), start + 2);
+    host_expect("opened", open_key(HKLM, "SOFTWARE\\Kept", false) != 0);
+    host_expect_u32("an open moves nothing", registry_generation(&registry), start + 2);
+    host_expect("set", registry_set(&registry, key, "v", REG_BINARY, (const uint8_t *) "ab", 2) ==
+                           RegistryOk);
+    host_expect("set again", registry_set(&registry, key, "v", REG_BINARY, (const uint8_t *) "ab",
+                                          2) == RegistryOk);
+    host_expect_u32("each set moves it", registry_generation(&registry), start + 4);
+    host_expect("read", registry_query(&registry, key, "v", &view) == RegistryOk);
+    host_expect_u32("a read moves nothing", registry_generation(&registry), start + 4);
+    host_expect("deleted value", registry_delete_value(&registry, key, "v") == RegistryOk);
+    host_expect_u32("a value deleted", registry_generation(&registry), start + 5);
+    host_expect("not there", registry_delete_value(&registry, key, "v") == RegistryNotFound);
+    host_expect_u32("nothing deleted moves nothing", registry_generation(&registry), start + 5);
+    host_expect("dyn data", open_key(REGISTRY_DYN_DATA, "PerfStats", true) != 0);
+    host_expect_u32("HKEY_DYN_DATA is never kept", registry_generation(&registry), start + 5);
+    host_expect("users", open_key(REGISTRY_USERS, "Other", true) != 0);
+    host_expect_u32("HKEY_USERS is", registry_generation(&registry), start + 6);
+    host_expect("deleted key",
+                registry_delete_key(&registry, HKLM, "SOFTWARE\\Kept") == RegistryOk);
+    host_expect_u32("a key and its subkey deleted", registry_generation(&registry), start + 7);
+}
+
+/* A snapshot copied into memory. */
+static uint8_t records[64 * 1024];
+static char snapshot_path[REGISTRY_RECORD_PATH_MAX + 1U];
+static uint32_t refuse_from;
+
+static bool emit_record(void *context, uint32_t offset, const void *bytes, uint32_t count)
+{
+    (void) context;
+    if (offset + count > refuse_from) {
+        return false;
+    }
+    memcpy(records + offset, bytes, count);
+
+    return true;
+}
+
+/* The next record from @p at, its name or path NUL-ended in @p name. */
+static const RegistryRecord *next_record(uint32_t *at, uint32_t end, char *name,
+                                         const uint8_t **data)
+{
+    const RegistryRecord *record = (const RegistryRecord *) (records + *at);
+
+    if (*at >= end) {
+        return NULL;
+    }
+    memcpy(name, records + *at + sizeof(*record), record->name_length);
+    name[record->name_length] = '\0';
+    *data = records + *at + sizeof(*record) + record->name_length;
+    *at += REGISTRY_RECORD_BYTES(record->name_length, record->data_length);
+
+    return record;
+}
+
+static void expect_key(uint32_t *at, uint32_t end, uint16_t root, const char *path)
+{
+    char name[REGISTRY_RECORD_PATH_MAX + 1U];
+    const uint8_t *data;
+    const RegistryRecord *record = next_record(at, end, name, &data);
+
+    host_expect(path, record != NULL && record->kind == REGISTRY_RECORD_KEY &&
+                          record->root == root && strcmp(name, path) == 0);
+}
+
+static void expect_value(uint32_t *at, uint32_t end, const char *value_name, uint32_t type,
+                         const char *bytes, uint32_t length)
+{
+    char name[REGISTRY_NAME_MAX + 1U];
+    const uint8_t *data;
+    const RegistryRecord *record = next_record(at, end, name, &data);
+
+    host_expect(value_name, record != NULL && record->kind == REGISTRY_RECORD_VALUE &&
+                                strcmp(name, value_name) == 0 && record->type == type &&
+                                record->data_length == length && memcmp(data, bytes, length) == 0);
+}
+
+/* ADR-192: the kept roots' trees as records, parents first, values after their key. */
+static void registry_snapshot_rules(void)
+{
+    uint32_t key;
+    uint32_t size;
+    uint32_t at = 0;
+    char long_name[200];
+
+    fresh();
+    key = open_key(HKLM, "SOFTWARE\\Classes\\txtfile", true);
+    host_expect("set", registry_set(&registry, key, "", REGISTRY_TYPE_SZ, (const uint8_t *) "Text",
+                                    0) == RegistryOk);
+    host_expect("set", registry_set(&registry, key, "n", REG_BINARY, (const uint8_t *) "\1\2", 2) ==
+                           RegistryOk);
+    host_expect("user", open_key(HKCU, "Control Panel", true) != 0);
+    host_expect("dyn", open_key(REGISTRY_DYN_DATA, "Gone", true) != 0);
+    key = open_key(HKLM, "", false);
+    host_expect("a root's value", registry_set(&registry, key, "top", REG_BINARY,
+                                               (const uint8_t *) "t", 1) == RegistryOk);
+
+    refuse_from = 0xFFFFFFFFU;
+    size = registry_snapshot(&registry, snapshot_path, 8, emit_record, NULL);
+    host_expect("too small: its size, nothing written", size > 8 && records[0] == 0);
+    host_expect_u32("the size it said",
+                    registry_snapshot(&registry, snapshot_path, size, emit_record, NULL), size);
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "");
+    expect_value(&at, size, "top", REG_BINARY, "t", 1);
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "SOFTWARE");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "SOFTWARE\\Classes");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "SOFTWARE\\Classes\\txtfile");
+    expect_value(&at, size, "", REGISTRY_TYPE_SZ, "Text", 5);
+    expect_value(&at, size, "n", REG_BINARY, "\1\2", 2);
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "Config");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "Config\\0001");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_USERS, "");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_USERS, ".Default");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_USERS, ".Default\\Control Panel");
+    host_expect_u32("nothing of HKEY_DYN_DATA", at, size);
+
+    refuse_from = 40;
+    host_expect_u32("a copy that fails answers 0",
+                    registry_snapshot(&registry, snapshot_path, size, emit_record, NULL), 0);
+
+    /* Six names of 199 make a path past 1023: that key and its subkey are left out. */
+    fresh();
+    memset(long_name, 'x', sizeof(long_name) - 1);
+    long_name[sizeof(long_name) - 1] = '\0';
+    key = HKLM;
+    for (int depth = 0; depth < 7; depth++) {
+        key = open_key(key, long_name, true);
+        host_expect("deep", key != 0);
+    }
+    host_expect("a sibling after", open_key(HKLM, "After", true) != 0);
+    refuse_from = 0xFFFFFFFFU;
+    size = registry_snapshot(&registry, snapshot_path, sizeof(records), emit_record, NULL);
+    at = 0;
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "SOFTWARE");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "SOFTWARE\\Classes");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "Config");
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "Config\\0001");
+    for (int depth = 0; depth < 5; depth++) {
+        char name[REGISTRY_RECORD_PATH_MAX + 1U];
+        const uint8_t *data;
+        const RegistryRecord *record = next_record(&at, size, name, &data);
+
+        host_expect_u32("deep paths", record != NULL ? record->name_length : 0,
+                        (uint32_t) (199 * (depth + 1) + depth));
+    }
+    expect_key(&at, size, REGISTRY_RECORD_ROOT_MACHINE, "After");
+}
+
 void test_registry(void)
 {
     registry_handles_rules();
@@ -356,4 +518,6 @@ void test_registry(void)
     registry_value_rules();
     registry_delete_rules();
     registry_limits_from_trace();
+    registry_generation_rules();
+    registry_snapshot_rules();
 }
