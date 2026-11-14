@@ -6254,7 +6254,8 @@ if(FOREVER95_GUI)
             forever95_add_hand_image(
                 NAME shots_image.${game_name}
                 APP "${FOREVER95_NT4_DIR}/${game}.EXE"
-                LIBRARIES ${games_libraries})
+                LIBRARIES ${games_libraries}
+                SYSTEM c_drive)
 
             # Each game played by keys through the runtime kernel, as a person
             # would, and ended: FreeCell deals game #1 and resigns it.
@@ -6294,7 +6295,8 @@ if(FOREVER95_GUI)
             INIT)
         forever95_add_hand_image(
             NAME shots_image.calc
-            APP "${FOREVER95_CALC_EXE}")
+            APP "${FOREVER95_CALC_EXE}"
+            SYSTEM c_drive)
         if(shots_runs)
             forever95_add_shots_test(NAME calc IMAGE shots_image.calc ${shots_runs})
             forever95_add_shots_test(NAME calc2 IMAGE shots_image.calc ${shots_runs})
@@ -6454,6 +6456,7 @@ if(FOREVER95_GUI)
     forever95_add_hand_image(
         NAME hand.console_k
         APP "${console_shots_fixture}"
+        SYSTEM c_drive
         CONSOLE_VIEW)
     if(shots_runs)
         forever95_add_shots_test(NAME console_k IMAGE hand.console_k ${shots_runs})
@@ -6481,7 +6484,8 @@ if(FOREVER95_GUI)
                     NAME hand.gallery_g0${checkpoint}
                     APP "${gallery_exe}"
                     ARGS "/auto /hold ${checkpoint}"
-                    LIBRARIES "${gallery_comctl32}")
+                    LIBRARIES "${gallery_comctl32}"
+                    SYSTEM c_drive)
                 forever95_add_shots_test(NAME gallery_g0${checkpoint}
                     IMAGE hand.gallery_g0${checkpoint} ${shots_runs})
             endforeach()
@@ -6500,12 +6504,11 @@ if(FOREVER95_GUI)
             NAME hand.notepad
             APP "${FOREVER95_NOTEPAD_EXE}"
             ARGS "C:\\README.TXT"
-            SYSTEM c_drive
-            DISK hand
             INIT)
         forever95_add_hand_image(
             NAME shots_image.notepad
-            APP "${FOREVER95_NOTEPAD_EXE}")
+            APP "${FOREVER95_NOTEPAD_EXE}"
+            SYSTEM c_drive)
         if(shots_runs)
             forever95_add_shots_test(NAME notepad IMAGE shots_image.notepad ${shots_runs})
         endif()
@@ -6900,14 +6903,16 @@ if(FOREVER95_GUI)
         string(APPEND shell_disk_programs "file ${library_name} ${library}\n")
     endforeach()
     file(WRITE "${shell_dir}/disk.txt"
-        "# hand.shell's C:: the hand images' README.TXT, the Start menu's list,\n"
-        "# and the image's programs.\n"
+        "# hand.shell's C:: the hand images' README.TXT and C:\\WINDOWS, the Start\n"
+        "# menu's list, and the image's programs.\n"
         "file README.TXT hand_readme.txt\n"
+        "dir WINDOWS\n"
         "dir SHELL\n"
         "file SHELL\\START.TXT START.TXT\n"
         "${shell_disk_programs}")
     forever95_build_disk(
         NAME hand_shell
+        IDE
         MANIFEST "${shell_dir}/disk.txt"
         FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt" ${shell_libraries}
               "${FOREVER95_SHELL_PROGRAM}"
@@ -11802,6 +11807,36 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "kept for this boot only"
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # With no IDE disk, the same list's C: is the RAM disk's, from the boot's
+    # own C.DSK (ADR-194), as it is for a hand image booted without its disk.
+    forever95_add_qemu_test(
+        NAME fs.ide_fallback
+        APP "${FOREVER95_APP_FS_MOUNT_FIXTURE}"
+        SYSTEM c_drive_ide
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: ata: no IDE disk"
+            "COMPONENT_OUT: fat: C: is the RAM disk's, kept for this boot only"
+            "COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_mount_present PASS"
+            "CHECK: fs_mount_missing PASS"
+            "CHECK: fs_mount_free_space PASS"
+            "CHECK: fs_mount_drive_types PASS"
+            "CHECK: fs_mount_volume PASS"
+            "CHECK: fs_mount_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "cannot be mounted"
             "refused"
             "APP: fault"
@@ -11809,12 +11844,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:")
 
     # The same files on C: (ADR-179), on the IDE disk the ATA component serves
-    # (ADR-194): what the RAM disk keeps in memory goes to a drive.
+    # (ADR-194), which the FAT server takes over the RAM disk the list gives
+    # it beside: what the RAM disk keeps in memory goes to a drive.
     forever95_add_qemu_test(
         NAME fs.ide
-        SUITE fs.files
         APP "${FOREVER95_APP_FS_FILES_FIXTURE}"
-        SYSTEM c_ide
+        SYSTEM c_drive_ide
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
         DRIVE mount
         LABELS "component;win32"
         EXPECT

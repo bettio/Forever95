@@ -199,6 +199,8 @@
 #define FS_PROFILE_SUITE "fs.profile"
 #define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
 #define FS_FILES_SUITE "fs.files"
+#define FS_IDE_SUITE "fs.ide"
+#define FS_IDE_FALLBACK_SUITE "fs.ide_fallback"
 #define FS_DIRS_SUITE "fs.dirs"
 #define FS_FIND_SUITE "fs.find"
 #define FS_TIMES_SUITE "fs.times"
@@ -3687,8 +3689,12 @@ static void run_component_restart_suite(const SuiteContext *context)
                          sizeof(restart_checks) / sizeof(restart_checks[0]), 2, false, true);
 }
 
-/* C: from the FAT server over the RAM disk (components/system/c_drive.system). */
-static void run_fs_mount_suite(const SuiteContext *context)
+/*
+ * C: from the FAT server over the RAM disk (components/system/c_drive.system),
+ * or, with three components, over the RAM disk the IDE disk's list falls back
+ * to (c_drive_ide.system, ADR-194).
+ */
+static void run_fs_mount_suite(const SuiteContext *context, uint32_t components)
 {
     static const AppCheck mount_checks[] = {
         {"fs_mount_present", APP_FS_MOUNT_PRESENT},
@@ -3699,8 +3705,8 @@ static void run_fs_mount_suite(const SuiteContext *context)
         {"fs_mount_stack_balance", APP_FS_MOUNT_STACK_BALANCE},
     };
 
-    run_volume_checks(context, mount_checks, sizeof(mount_checks) / sizeof(mount_checks[0]), 2,
-                      false);
+    run_volume_checks(context, mount_checks, sizeof(mount_checks) / sizeof(mount_checks[0]),
+                      components, false);
 }
 
 /*
@@ -3778,8 +3784,11 @@ static void run_fs_profile_killed_suite(const SuiteContext *context)
                       false);
 }
 
-/* Files on C: (ADR-179), over the same list and disk as fs.mount. */
-static void run_fs_files_suite(const SuiteContext *context)
+/*
+ * Files on C: (ADR-179), over the same list and disk as fs.mount, or, with
+ * three components, over the IDE disk's list (ADR-194).
+ */
+static void run_fs_files_suite(const SuiteContext *context, uint32_t components)
 {
     static const AppCheck files_checks[] = {
         {"fs_files_create", APP_FS_FILES_CREATE},
@@ -3798,8 +3807,8 @@ static void run_fs_files_suite(const SuiteContext *context)
         {"fs_files_stack_balance", APP_FS_FILES_STACK_BALANCE},
     };
 
-    run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,
-                      false);
+    run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]),
+                      components, false);
 }
 
 /* Directories and names on C: (ADR-179), over the same list and disk as fs.mount. */
@@ -9155,7 +9164,10 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, COMPONENT_RESTART_SUITE) == 0) {
         run_component_restart_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
-        run_fs_mount_suite(context);
+        run_fs_mount_suite(context, 2);
+    } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {
+        /* The IDE disk's list: the ATA component, the RAM disk and the FAT server. */
+        run_fs_mount_suite(context, 3);
     } else if (strcmp(name, FS_UNMOUNTED_SUITE) == 0) {
         run_fs_unmounted_suite(context);
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
@@ -9165,7 +9177,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, FS_PROFILE_KILLED_SUITE) == 0) {
         run_fs_profile_killed_suite(context);
     } else if (strcmp(name, FS_FILES_SUITE) == 0) {
-        run_fs_files_suite(context);
+        run_fs_files_suite(context, 2);
+    } else if (strcmp(name, FS_IDE_SUITE) == 0) {
+        run_fs_files_suite(context, 3);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {
         run_fs_dirs_suite(context);
     } else if (strcmp(name, FS_FIND_SUITE) == 0) {

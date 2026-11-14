@@ -161,9 +161,11 @@ forever95_build_disk(
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/shell.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/shell_start.txt"
     OUT_VARIABLE shell_disk)
-# The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK).
+# The disk the hand images that carry C: boot with (forever95_add_hand_image's DISK),
+# as the RAM disk's C.DSK and as the IDE disk each image comes with.
 forever95_build_disk(
     NAME hand
+    IDE
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/hand.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/hand_readme.txt"
     OUT_VARIABLE hand_disk)
@@ -226,6 +228,12 @@ forever95_build_system(
     NAME c_ide
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
     COMPONENTS "${ata}" "${fat}")
+# Drive C: on the IDE disk, or on the RAM disk when the machine has none
+# (ADR-194): the hand images'.
+forever95_build_system(
+    NAME c_drive_ide
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"
+    COMPONENTS "${ata}" "${ramdisk}" "${fat}")
 # The ATA component asked by a client of its block calls alone.
 forever95_build_system(
     NAME ata_blocks

@@ -91,20 +91,24 @@ others configuring warns and leaves them out.
 ```sh
 . ./tools/env.sh
 cmake --preset dev-gui
-cmake --build build-dev-gui --target \
-    tests/hand.calc.iso tests/hand.notepad.iso \
-    tests/hand.winmine.iso tests/hand.freecell.iso tests/hand.solitaire.iso \
-    tests/hand.gallery.iso tests/hand.console.iso tests/hand.shell.iso
+for name in calc notepad winmine freecell solitaire gallery console shell; do
+    cmake --build build-dev-gui --target tests/hand.$name.iso tests/hand.$name.img
+done
 ```
 
 Each ISO holds GRUB, the Forever95 kernel, `INIT.EXE`, and one program
 together with the DLLs it needs. Init is the first program to run: it shows
 the kernel's log in a console window titled Forever95, and starts the program
-that `SYSTEM.INI`'s `[boot] shell=` names. Every image carries a C: drive, a FAT32 disk served
-from memory, which init mounts before it starts the program and unmounts when you shut down; if
-it cannot mount it, it asks in a dialog box whether to try again, to go on without it, or to shut
-down. `hand.notepad` opens `C:\README.TXT` on it: change it and save it with File, Save, and the
-change lasts until the machine is switched off. `hand.gallery` is a gallery of the
+that `SYSTEM.INI`'s `[boot] shell=` names. Every image carries a C: drive, a FAT32 disk, which
+init mounts before it starts the program and unmounts when you shut down; if it cannot mount it,
+it asks in a dialog box whether to try again, to go on without it, or to shut down. Beside each
+ISO the build writes the same disk as a file of its own, `hand.<name>.img`, of 64 MiB: attached as
+the machine's first IDE disk, it is C:, and what the programs write to it is there at the next
+boot: their files, their INI files, and the registry, which init keeps in `C:\WINDOWS` as
+`SYSTEM.REG` and `USER.REG`. Without it, C: is the image's own copy of the disk, served from
+memory, and every boot starts from that copy again. The build writes the `.img` again whenever its
+disk changes: keep the copy you use elsewhere, as you would the ISO. `hand.notepad` opens
+`C:\README.TXT` on it: change it and save it with File, Save. `hand.gallery` is a gallery of the
 common controls, one of this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
 `hand.shell` carries all of those programs that were found at once, with `SHELL.EXE`, Forever95's
 own shell (`programs/`), in place of a program: a taskbar that stays above every window, with a
@@ -125,8 +129,12 @@ Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again
 
 ```sh
 qemu-system-i386 -cdrom build-dev-gui/tests/hand.winmine.iso \
+    -drive file=build-dev-gui/tests/hand.winmine.img,format=raw,if=ide,index=0 -boot d \
     -m 64 -vga std -serial stdio -no-reboot
 ```
+
+Without the `-drive` and `-boot d`, the image boots with its own copy of C:, and nothing written
+to it outlives the boot.
 
 Click in the window to give the mouse to the guest, and press Ctrl+Alt+G to
 take it back. When the program is closed, init says so in its window and

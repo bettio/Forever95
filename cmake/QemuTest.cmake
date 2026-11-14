@@ -436,14 +436,18 @@ endfunction()
 # DLLs LIBRARIES names, each a module named after its file. With INIT the
 # image boots INIT.EXE in its console window, and the program is the shell
 # its SYSTEM.INI starts, with ARGS (ADR-174). Every image carries C:: SYSTEM
-# names the start list the runtime kernel starts first, c_drive unless named,
-# and DISK the disk forever95_build_disk made that the list's RAM disk serves
-# as C:, hand unless named (ADR-180, ADR-183).
+# names the start list the runtime kernel starts first, and DISK the disk
+# forever95_build_disk made that the list's RAM disk serves as C:, hand
+# unless named (ADR-180, ADR-183). Unless SYSTEM names another list, it is
+# c_drive_ide, and the image comes with DISK's IDE disk too, as NAME.img
+# beside NAME.iso: attached as the primary master, C: is that disk, and what
+# is written to it is kept; without it, C: is the RAM disk's (ADR-194). The
+# screenshot twins name c_drive, whose C: is always the RAM disk's.
 function(forever95_add_hand_image)
     cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK" "LIBRARIES" ${ARGN})
 
     if(NOT HAND_SYSTEM)
-        set(HAND_SYSTEM c_drive)
+        set(HAND_SYSTEM c_drive_ide)
     endif()
     if(NOT HAND_DISK)
         set(HAND_DISK hand)
@@ -495,6 +499,23 @@ function(forever95_add_hand_image)
         APP_ARGUMENTS "${app_arguments}"
         LIBRARIES ${HAND_LIBRARIES}
         OUT_VARIABLE iso_file)
+
+    if(HAND_SYSTEM STREQUAL "c_drive_ide")
+        get_property(ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})
+        if(NOT ide_disk)
+            message(FATAL_ERROR "${HAND_NAME}: the disk ${HAND_DISK} has no IDE disk")
+        endif()
+        # A copy the image's user keeps, holes and all: most of the disk is free.
+        string(REGEX REPLACE "\\.iso$" ".img" disk_file "${iso_file}")
+        add_custom_command(
+            OUTPUT "${disk_file}"
+            COMMAND cp --sparse=always "${ide_disk}" "${disk_file}"
+            DEPENDS "${ide_disk}"
+            COMMENT "Copying the IDE disk for ${HAND_NAME}"
+            VERBATIM)
+        add_custom_target(${HAND_NAME}_disk DEPENDS "${disk_file}")
+        add_dependencies(images ${HAND_NAME}_disk)
+    endif()
 endfunction()
 
 # forever95_add_shots_test(NAME <name> IMAGE <hand image> [SHOTS <dir>...])

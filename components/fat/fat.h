@@ -14,11 +14,14 @@
 /*
  * The FAT server's channels: its block driver's, the RAM disk's or the IDE
  * disk's, which its start list gives it (components/system/c_drive.system,
- * c_ide.system), and the one it offers the kernel C: on, which the list
- * leaves unused.
+ * c_ide.system); the one it offers the kernel C: on, which the list leaves
+ * unused; and the RAM disk's, which a list may give it beside a driver that
+ * may have no disk, for C: to be served from that boot's own disk instead
+ * (c_drive_ide.system, ADR-194).
  */
 #define FAT_BLOCK_CHANNEL 0
 #define FAT_KERNEL_CHANNEL 1
+#define FAT_FALLBACK_CHANNEL 2
 
 /**
  * @brief The Win32 error a request for a name meets when FatFs fails it

@@ -10,7 +10,9 @@
  *
  * FatFs's one drive is its block driver's, the RAM disk's (ADR-180) or the
  * IDE disk's (ADR-194): every read and write is one protected call a window
- * of sectors, the sectors passing through the window both map. When FatFs
+ * of sectors, the sectors passing through the window both map. When the
+ * start list gives the RAM disk as a fallback, and the first driver has no
+ * disk, the drive is the RAM disk's from then on. When FatFs
  * syncs, as at every file's close, it asks the driver to put what was written
  * on the disk itself, which only a drive with a cache of its own has anything
  * to do for.
@@ -32,6 +34,7 @@ uintptr_t block_window;
 
 static uint32_t disk_sectors;
 static bool disk_ready;
+static microkit_channel disk_channel = FAT_BLOCK_CHANNEL;
 
 static uint32_t block_call(uint32_t label, uint32_t first, uint32_t count)
 {
@@ -39,7 +42,22 @@ static uint32_t block_call(uint32_t label, uint32_t first, uint32_t count)
     microkit_mr_set(1, count);
 
     return (uint32_t) microkit_msginfo_get_label(
-        microkit_ppcall(FAT_BLOCK_CHANNEL, microkit_msginfo_new(label, 2)));
+        microkit_ppcall(disk_channel, microkit_msginfo_new(label, 2)));
+}
+
+/* The answer to BLOCK_INFO on @p channel, the disk's size kept when there is one. */
+static uint32_t ask_size(microkit_channel channel)
+{
+    microkit_mr_set(0, 0);
+
+    microkit_msginfo info = microkit_ppcall(channel, microkit_msginfo_new(BLOCK_INFO, 0));
+    uint32_t label = (uint32_t) microkit_msginfo_get_label(info);
+
+    if (label == BLOCK_OK) {
+        disk_sectors = (uint32_t) microkit_mr_get(0);
+    }
+
+    return label;
 }
 
 static DRESULT result_of(uint32_t label)
@@ -63,15 +81,16 @@ DSTATUS disk_initialize(BYTE pdrv)
         return STA_NOINIT;
     }
     if (!disk_ready) {
-        microkit_mr_set(0, 0);
+        uint32_t label = ask_size(FAT_BLOCK_CHANNEL);
 
-        microkit_msginfo info =
-            microkit_ppcall(FAT_BLOCK_CHANNEL, microkit_msginfo_new(BLOCK_INFO, 0));
-
-        if (microkit_msginfo_get_label(info) == BLOCK_OK) {
-            disk_sectors = (uint32_t) microkit_mr_get(0);
-            disk_ready = true;
+        if (label == BLOCK_ERROR_NO_DISK && (microkit_pps & (1ULL << FAT_FALLBACK_CHANNEL)) != 0) {
+            label = ask_size(FAT_FALLBACK_CHANNEL);
+            if (label == BLOCK_OK) {
+                disk_channel = FAT_FALLBACK_CHANNEL;
+                microkit_dbg_puts("C: is the RAM disk's, kept for this boot only\n");
+            }
         }
+        disk_ready = label == BLOCK_OK;
     }
 
     return disk_ready ? 0 : STA_NOINIT;

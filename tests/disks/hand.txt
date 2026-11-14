@@ -1,3 +1,4 @@
 # The disk the hand images that carry C: boot with: a file to open, change
-# and save.
+# and save, and a C:\WINDOWS, where the registry and the INI files are kept.
 file README.TXT hand_readme.txt
+dir WINDOWS
