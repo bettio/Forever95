@@ -261,13 +261,21 @@ static BOOL write_file(int index, const char *text, DWORD length)
     return MoveFileA(keep_new[index], keep_files[index]);
 }
 
-/* Each file written with what differs from the defaults now, unless it says that already. */
+/*
+ * Each file written with what differs from the defaults now, unless it says
+ * that already; nothing at all when the registry has not changed since the
+ * files last said all of it, as after the load.
+ */
 static BOOL save(void)
 {
     DWORD generation = 0;
     DWORD length = 0;
     HiveRecords defaults = {keep_defaults, keep_defaults_length};
 
+    (void) init_registry_snapshot(0, 0, &generation);
+    if (generation == keep_saved) {
+        return TRUE;
+    }
     if (!snapshot(&keep_live, &keep_live_size, &length, &generation)) {
         return FALSE;
     }

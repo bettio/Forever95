@@ -13,7 +13,9 @@
  *       and waits until C:\WINDOWS\SYSTEM.REG and USER.REG say exactly that
  *       (5 s at most);
  *   /l  finds what the disk's SYSTEM.REG and USER.REG said made: a key and
- *       its value under each root, and txtfile gone;
+ *       its value under each root, and txtfile gone; and both files as the
+ *       disk was made, written in 1996, as nothing has changed the registry
+ *       since they were read, in this boot or one before it;
  *   /b  finds the defaults standing beside a SYSTEM.REG that was not
  *       REGEDIT4, kept aside as SYSTEM.BAD.
  * Its exit code is 0 when all held, else the number of the check that did not.
@@ -43,6 +45,9 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *, unsigned long, u
 __declspec(dllimport) int __stdcall ReadFile(void *, void *, unsigned long, unsigned long *, void *);
 __declspec(dllimport) int __stdcall CloseHandle(void *);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *);
+__declspec(dllimport) int __stdcall GetFileTime(void *, void *, void *, void *);
+__declspec(dllimport) int __stdcall FileTimeToDosDateTime(const void *, unsigned short *,
+                                                          unsigned short *);
 __declspec(dllimport) long __stdcall RegCreateKeyA(void *, const char *, void **);
 __declspec(dllimport) long __stdcall RegOpenKeyA(void *, const char *, void **);
 __declspec(dllimport) long __stdcall RegSetValueExA(void *, const char *, unsigned long,
@@ -97,6 +102,25 @@ static int file_is(const char *path, const char *text)
 static int exists(const char *path)
 {
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+/* A file was last written when the disk was made, in 1996: nothing has written it since. */
+static int as_made(const char *path)
+{
+    unsigned long written[2] = {0, 0};
+    unsigned short date = 0;
+    unsigned short time = 0;
+    void *file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
+                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    int got;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    got = GetFileTime(file, 0, 0, written);
+    CloseHandle(file);
+
+    return got && FileTimeToDosDateTime(written, &date, &time) && (date >> 9) == 1996 - 1980;
 }
 
 static unsigned long saves(void)
@@ -168,8 +192,11 @@ static unsigned long loads(void)
     if (!value_is(HKEY_CURRENT_USER, "Loaded", "n", answer, 4)) {
         return 2;
     }
+    if (!gone(HKEY_CLASSES_ROOT, "txtfile")) {
+        return 3;
+    }
 
-    return gone(HKEY_CLASSES_ROOT, "txtfile") ? 0 : 3;
+    return as_made("C:\\WINDOWS\\SYSTEM.REG") && as_made("C:\\WINDOWS\\USER.REG") ? 0 : 4;
 }
 
 static unsigned long refuses(void)

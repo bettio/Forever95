@@ -3192,6 +3192,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE keep_disk)
     forever95_build_disk(
         NAME keep_loaded
+        IDE
         MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_loaded.txt"
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_system.reg"
               "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_user.reg"
@@ -3272,6 +3273,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "ended, exit code 0"
             "APP_EXIT: 0"
             "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
+    # Nothing is written while nothing changes: booted twice on an IDE disk
+    # with SYSTEM.REG and USER.REG, the registry they made unchanged, the
+    # second boot finds both files as the disk was made.
+    forever95_add_runtime_test(
+        NAME runtime.registry_unchanged
+        INIT
+        SHELL "${FOREVER95_APP_REGISTRY_KEPT_FIXTURE}"
+        SHELL_ARGS "/l"
+        SYSTEM c_ide
+        DRIVE keep_loaded
+        BOOTS 2
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        BOOT_EXPECT
+            "1:INIT: the registry is kept in C:\\WINDOWS"
+            "1:ended, exit code 0"
+            "1:INIT: C: unmounted"
+            "2:INIT: the registry is kept in C:\\WINDOWS"
+            "2:ended, exit code 0"
+            "2:INIT: C: unmounted"
         REJECT
             "kept for this boot only"
             "could not"
