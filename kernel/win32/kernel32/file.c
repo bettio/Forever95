@@ -317,6 +317,144 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     return true;
 }
 
+/* A kernel open's request: NULL when the drive is not served, as ask's ERROR_NOT_READY. */
+static FsSlot *begin_kernel(const KernelFile *file, uint32_t op)
+{
+    FsSlot *slot = begin(file->letter, op);
+
+    if (slot != NULL) {
+        slot->arguments[0] = file->open;
+    }
+
+    return slot;
+}
+
+/* The open of a full path, read and write shared, as the profile calls make it (PROVISIONAL). */
+static DWORD open_kernel(const char *full, uint32_t access, DWORD disposition, KernelFile *file,
+                         bool *existed_out, uint32_t *size_out)
+{
+    FsSlot *slot;
+
+    file->letter = (uint8_t) full[0];
+    file->live = false;
+    slot = begin(file->letter, FS_OP_OPEN);
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+    slot->arguments[0] = access;
+    slot->arguments[1] = FS_SHARE_READ | FS_SHARE_WRITE;
+    slot->arguments[2] = disposition;
+    slot->arguments[3] = 0;
+    slot->arguments[4] = 0;
+
+    DWORD error = ask(slot);
+
+    file->open = slot->results[0];
+    *existed_out = slot->results[1] != 0;
+    *size_out = slot->results[2];
+    volume_end(slot);
+    if (error == ERROR_SUCCESS) {
+        file->live = true;
+    }
+
+    return error;
+}
+
+void kernel32_file_forget(KernelFile *file)
+{
+    if (file->live) {
+        file->live = false;
+        volume_tell(file->letter, FS_OP_CLOSE, file->open);
+    }
+}
+
+DWORD kernel32_file_load(const char *full, uint8_t *bytes, uint32_t capacity, uint32_t *length_out,
+                         uint32_t *size_out, KernelFile *file)
+{
+    bool existed;
+    DWORD error = open_kernel(full, FS_ACCESS_READ, OPEN_EXISTING, file, &existed, size_out);
+    uint32_t done = 0;
+    uint32_t want = *size_out < capacity ? *size_out : capacity;
+
+    *length_out = 0;
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+    while (error == ERROR_SUCCESS && done < want) {
+        uint32_t asked = want - done < FS_DATA_SIZE ? want - done : FS_DATA_SIZE;
+        FsSlot *slot = begin_kernel(file, FS_OP_READ);
+
+        if (slot == NULL) {
+            error = ERROR_NOT_READY;
+            break;
+        }
+        slot->arguments[1] = done;
+        slot->arguments[2] = asked;
+        error = ask(slot);
+
+        uint32_t got = slot->data_length;
+
+        if (error == ERROR_SUCCESS && got <= asked) {
+            memcpy(bytes + done, slot->data, got);
+            done += got;
+        }
+        volume_end(slot);
+        if (got < asked) {
+            break;
+        }
+    }
+    kernel32_file_forget(file);
+    *length_out = done;
+
+    return error;
+}
+
+DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t length,
+                          bool *existed_out, KernelFile *file)
+{
+    uint32_t size;
+    DWORD error = open_kernel(full, FS_ACCESS_READ | FS_ACCESS_WRITE, CREATE_ALWAYS, file,
+                              existed_out, &size);
+    uint32_t done = 0;
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+    while (error == ERROR_SUCCESS && done < length) {
+        uint32_t count = length - done < FS_DATA_SIZE ? length - done : FS_DATA_SIZE;
+        FsSlot *slot = begin_kernel(file, FS_OP_WRITE);
+
+        if (slot == NULL) {
+            error = ERROR_NOT_READY;
+            break;
+        }
+        memcpy(slot->data, bytes + done, count);
+        slot->arguments[1] = done;
+        slot->data_length = count;
+        error = ask(slot);
+        if (error == ERROR_SUCCESS && slot->results[0] != count) {
+            error = ERROR_GEN_FAILURE;
+        }
+        volume_end(slot);
+        done += count;
+    }
+    if (error == ERROR_SUCCESS) {
+        FsSlot *slot = begin_kernel(file, FS_OP_SET_END);
+
+        if (slot == NULL) {
+            error = ERROR_NOT_READY;
+        } else {
+            slot->arguments[1] = length;
+            error = ask(slot);
+            volume_end(slot);
+        }
+    }
+    kernel32_file_forget(file);
+
+    return error;
+}
+
 /* Up to FS_DATA_SIZE bytes a request, until the file ends. */
 bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read_out)
 {

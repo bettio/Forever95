@@ -12,7 +12,9 @@
  * \ALIVE.TXT a file, any other name not found. A request for \DIE ends it
  * with the request unanswered, as a server that crashes would. Requests for
  * names under \HELD wait until every slot of the ring has been asked at
- * once, so whoever asks while they wait has to wait for a slot.
+ * once, so whoever asks while they wait has to wait for a slot. \HOLD.INI
+ * opens, and a read of it is never answered: \HOLDING is a file while one
+ * waits, and the close of that open is said.
  */
 
 #include <string.h>
@@ -33,6 +35,9 @@
 #define ERROR_FILE_NOT_FOUND 2U
 #define ERROR_INVALID_FUNCTION 1U
 
+/* The server's name for its one open, \HOLD.INI's. */
+#define HOLD_OPEN 7U
+
 #define KERNEL32_FIRST_SYSCALL 0x0000U
 
 /* Where the start list maps the regions, and their sizes. */
@@ -46,6 +51,7 @@ static uint32_t last_sequence;
 static uint32_t out_of_order;
 static bool stamp_said;
 static bool ring_was_full;
+static bool holding;
 
 static FsRegion *requests(void)
 {
@@ -80,9 +86,15 @@ static bool held(const FsSlot *slot)
     return strncmp(slot->name, "\\HELD", 5) == 0;
 }
 
+/* A read of \HOLD.INI's open, which waits for good. */
+static bool holds(const FsSlot *slot)
+{
+    return slot->op == FS_OP_READ && slot->arguments[0] == HOLD_OPEN;
+}
+
 static bool waits(const FsSlot *slot)
 {
-    return held(slot) && !ring_was_full;
+    return (held(slot) && !ring_was_full) || holds(slot);
 }
 
 /* A refused call ends a component without a word from it, as a crash would. */
@@ -111,8 +123,17 @@ static void answer(FsSlot *slot)
 {
     say_stamp(slot);
     slot->error = 0;
-    if (slot->op != FS_OP_ATTRIBUTES) {
+    if (slot->op == FS_OP_OPEN && strcmp(slot->name, "\\HOLD.INI") == 0) {
+        slot->results[0] = HOLD_OPEN;
+        slot->results[1] = 1;
+        slot->results[2] = 10;
+    } else if (slot->op == FS_OP_CLOSE && slot->arguments[0] == HOLD_OPEN) {
+        say("closed ", HOLD_OPEN);
+    } else if (slot->op != FS_OP_ATTRIBUTES) {
         slot->error = ERROR_INVALID_FUNCTION;
+    } else if (strcmp(slot->name, "\\HOLDING") == 0) {
+        slot->results[0] = ATTRIBUTE_ARCHIVE;
+        slot->error = holding ? 0 : ERROR_FILE_NOT_FOUND;
     } else if (strcmp(slot->name, "\\") == 0) {
         slot->results[0] = ATTRIBUTE_DIRECTORY;
     } else if (strcmp(slot->name, "\\ALIVE.TXT") == 0 || held(slot)) {
@@ -158,6 +179,10 @@ static void serve(void)
 
     for (uint32_t i = 0; i < FS_SLOTS; i++) {
         asked += requests()->slot[i].state == FS_SLOT_ASKED ? 1U : 0U;
+        if (requests()->slot[i].state == FS_SLOT_ASKED && holds(&requests()->slot[i]) && !holding) {
+            holding = true;
+            microkit_dbg_puts("holding a read\n");
+        }
     }
 
     if (asked == FS_SLOTS && !ring_was_full) {

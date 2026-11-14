@@ -101,6 +101,12 @@ typedef struct
      * one gives it up then.
      */
     void *volume_slot;
+    /*
+     * Whether it holds the profile calls' lock (kernel32/profile.c), which it
+     * keeps across the waits its calls make: a thread destroyed holding it
+     * gives it up then.
+     */
+    bool profile_lock;
 } ThreadWait;
 
 /*

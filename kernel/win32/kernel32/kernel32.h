@@ -757,6 +757,17 @@ void kernel32_mapping_teardown(struct SharedObject *object);
  */
 bool k32_profiles_boot(PhysAllocator *allocator, const uint8_t *system_ini, uint32_t size);
 
+/**
+ * @brief Write back the profile cache's text if its file is on @p letter's
+ *        drive, before that drive is unmounted (ADR-191); it may wait
+ */
+void k32_profile_drive_closing(uint32_t letter);
+
+/**
+ * @brief Give back the profile calls' lock for a thread destroyed holding it
+ */
+void k32_profile_abandon(void);
+
 /*
  * The program a name stands for, found as CreateProcessA finds one: in the
  * root of C: or bare, among the boot's modules (ADR-168); NULL for none.

@@ -8,6 +8,7 @@
 
 #include "component.h"
 #include "component_boot.h"
+#include "kernel32.h"
 #include "kernel_log.h"
 #include "libk.h"
 #include "process.h"
@@ -127,8 +128,11 @@ uint32_t init_services_mount(uint32_t letter)
     return volume_mount(letter);
 }
 
+/* What the profile calls hold of a file on the drive goes to its disk first (ADR-191). */
 uint32_t init_services_unmount(uint32_t letter)
 {
+    k32_profile_drive_closing(letter);
+
     return volume_unmount(letter);
 }
 

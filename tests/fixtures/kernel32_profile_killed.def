@@ -1,0 +1,13 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CreateProcessA@40
+TerminateProcess@8
+WaitForSingleObject@8
+CloseHandle@4
+GetCommandLineA@0
+Sleep@4
+GetFileAttributesA@4
+GetLastError@0
+SetLastError@4
+GetPrivateProfileStringA@24
+ExitProcess@4

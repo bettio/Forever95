@@ -11,6 +11,7 @@
 #include "cpu.h"
 #include "gdt.h"
 #include "k32_image.h"
+#include "kernel32.h"
 #include "libk.h"
 #include "object_pool.h"
 #include "paging.h"
@@ -194,6 +195,10 @@ static void release_resources(AddressSpace *space, Thread *thread)
     if (thread->wait.volume_slot != NULL) {
         volume_slot_abandon(thread->wait.volume_slot);
         thread->wait.volume_slot = NULL;
+    }
+    if (thread->wait.profile_lock) {
+        thread->wait.profile_lock = false;
+        k32_profile_abandon();
     }
 
     if (thread == current_thread) {

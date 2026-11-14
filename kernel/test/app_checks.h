@@ -1295,6 +1295,20 @@
 #define APP_FS_REMOUNT_STALE 0x0008
 #define APP_FS_REMOUNT_STACK_BALANCE 0x0010
 
+/* fs.profile, one bit per check the profile files program makes (ADR-191). */
+#define APP_FS_PROFILE_CACHE 0x0001
+#define APP_FS_PROFILE_EVICT 0x0002
+#define APP_FS_PROFILE_MISSING 0x0004
+#define APP_FS_PROFILE_DELETED 0x0008
+#define APP_FS_PROFILE_STAND_IN 0x0010
+#define APP_FS_PROFILE_UNMOUNT 0x0020
+#define APP_FS_PROFILE_STACK_BALANCE 0x0040
+
+/* fs.profile_killed, one bit per check the killed holder's program makes (ADR-191). */
+#define APP_PROFILE_KILLED_HELD 0x0001
+#define APP_PROFILE_KILLED_AFTER 0x0002
+#define APP_PROFILE_KILLED_STACK_BALANCE 0x0004
+
 /* fs.files, one bit per check the files program makes (ADR-179). */
 #define APP_FS_FILES_CREATE 0x0001
 #define APP_FS_FILES_READ 0x0002

@@ -38,6 +38,47 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
                           void *lpSecurityAttributes, DWORD dwCreationDisposition,
                           DWORD dwFlagsAndAttributes, DWORD hTemplateFile, DWORD *handle_out);
 
+/*
+ * A file the kernel opens itself on a drive a server offers, for the profile
+ * calls (ADR-191): the server's name for the open while it is open, so that a
+ * caller ended midway can have it closed (kernel32_file_forget).
+ */
+typedef struct KernelFile
+{
+    uint32_t letter;
+    uint32_t open;
+    bool live;
+} KernelFile;
+
+/**
+ * @brief Read a whole file at a full path into kernel memory, up to
+ *        @p capacity bytes of it
+ *
+ * It waits for the server, so it runs on a thread inside its call.
+ *
+ * @param size_out The file's whole size, which may pass @p capacity
+ * @return The server's error (2 for no such file, 3 for no such directory),
+ *         or ERROR_NOT_READY when nothing serves the drive or it is not
+ *         mounted
+ */
+DWORD kernel32_file_load(const char *full, uint8_t *bytes, uint32_t capacity, uint32_t *length_out,
+                         uint32_t *size_out, KernelFile *file);
+
+/**
+ * @brief Make a file at a full path hold @p length bytes, whether it was
+ *        there or not
+ *
+ * @param existed_out Whether the file was there before
+ * @return As kernel32_file_load
+ */
+DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t length,
+                          bool *existed_out, KernelFile *file);
+
+/**
+ * @brief Tell the server to close a kernel open left open, without waiting
+ */
+void kernel32_file_forget(KernelFile *file);
+
 /**
  * @brief The open file a handle names, or NULL for any other handle
  */

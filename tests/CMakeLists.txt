@@ -11503,6 +11503,77 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # INI files on C: (ADR-191), by a program named init: Q71INI's cache, a
+    # file another read writes back, files and directories that are not
+    # there, a file deleted behind a write, SYSTEM.INI (from a module of the
+    # boot) and WIN.INI standing in for the files C: lacks and made once
+    # C:\WINDOWS is there, an unmount writing back first, and a file written
+    # while C: is not mounted standing in once it is.
+    forever95_build_pe_fixture(
+        NAME app_fs_profile
+        SOURCE app_fs_profile.c
+        DEF kernel32_fs_profile.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_PROFILE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.profile
+        APP "${FOREVER95_APP_FS_PROFILE_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}" "${CMAKE_SOURCE_DIR}/tests/init/profile/SYSTEM.INI"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: fat: C: unmounted"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_profile_cache PASS"
+            "CHECK: fs_profile_evict PASS"
+            "CHECK: fs_profile_missing PASS"
+            "CHECK: fs_profile_deleted PASS"
+            "CHECK: fs_profile_stand_in PASS"
+            "CHECK: fs_profile_unmount PASS"
+            "CHECK: fs_profile_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PROFILE:"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # A profile call's thread ended while the toy server holds its read: the
+    # calls' lock goes with it, and the server is told the close (ADR-191).
+    forever95_build_pe_fixture(
+        NAME app_profile_killed
+        SOURCE app_profile_killed.c
+        DEF kernel32_profile_killed.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_PROFILE_KILLED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.profile_killed
+        APP "${FOREVER95_APP_PROFILE_KILLED_FIXTURE}"
+        SYSTEM toyfs
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: toyfs: holding a read"
+            "COMPONENT_OUT: toyfs: closed 7"
+            "CHECK: volume_offered PASS"
+            "CHECK: profile_killed_held PASS"
+            "CHECK: profile_killed_after PASS"
+            "CHECK: profile_killed_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "out of order"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Files on C: (ADR-179): made, written and read back through seeks; every
     # disposition, and second opens beside a first, as Q55FILE answered;
     # ends cut and grown; a duplicate sharing the position; the file the

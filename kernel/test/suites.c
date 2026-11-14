@@ -196,6 +196,8 @@
 #define FS_MOUNT_SUITE "fs.mount"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
+#define FS_PROFILE_SUITE "fs.profile"
+#define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
 #define FS_FILES_SUITE "fs.files"
 #define FS_DIRS_SUITE "fs.dirs"
 #define FS_FIND_SUITE "fs.find"
@@ -3736,6 +3738,44 @@ static void run_fs_remount_suite(const SuiteContext *context)
 
     run_volume_checks_as(context, remount_checks,
                          sizeof(remount_checks) / sizeof(remount_checks[0]), 2, false, true);
+}
+
+/*
+ * INI files on C: (ADR-191), over the same list and disk as fs.mount, by a
+ * program named init so it can unmount C: and mount it again.
+ */
+static void run_fs_profile_suite(const SuiteContext *context)
+{
+    static const AppCheck profile_checks[] = {
+        {"fs_profile_cache", APP_FS_PROFILE_CACHE},
+        {"fs_profile_evict", APP_FS_PROFILE_EVICT},
+        {"fs_profile_missing", APP_FS_PROFILE_MISSING},
+        {"fs_profile_deleted", APP_FS_PROFILE_DELETED},
+        {"fs_profile_stand_in", APP_FS_PROFILE_STAND_IN},
+        {"fs_profile_unmount", APP_FS_PROFILE_UNMOUNT},
+        {"fs_profile_stack_balance", APP_FS_PROFILE_STACK_BALANCE},
+    };
+
+    run_volume_checks_as(context, profile_checks,
+                         sizeof(profile_checks) / sizeof(profile_checks[0]), 2, false, true);
+}
+
+/*
+ * A profile call's thread ended while it waits for the toy server, which
+ * holds its read: the lock it held is given back, and the server is told
+ * the close of what it had open (ADR-191).
+ */
+static void run_fs_profile_killed_suite(const SuiteContext *context)
+{
+    static const AppCheck killed_checks[] = {
+        {"profile_killed_held", APP_PROFILE_KILLED_HELD},
+        {"profile_killed_after", APP_PROFILE_KILLED_AFTER},
+        {"profile_killed_stack_balance", APP_PROFILE_KILLED_STACK_BALANCE},
+    };
+
+    volume_set_automount(false);
+    run_volume_checks(context, killed_checks, sizeof(killed_checks) / sizeof(killed_checks[0]), 1,
+                      false);
 }
 
 /* Files on C: (ADR-179), over the same list and disk as fs.mount. */
@@ -9120,6 +9160,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_unmounted_suite(context);
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
         run_fs_remount_suite(context);
+    } else if (strcmp(name, FS_PROFILE_SUITE) == 0) {
+        run_fs_profile_suite(context);
+    } else if (strcmp(name, FS_PROFILE_KILLED_SUITE) == 0) {
+        run_fs_profile_killed_suite(context);
     } else if (strcmp(name, FS_FILES_SUITE) == 0) {
         run_fs_files_suite(context);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {

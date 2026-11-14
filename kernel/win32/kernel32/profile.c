@@ -6,11 +6,17 @@
 
 #include "kernel32.h"
 
+#include "file.h"
 #include "file_path.h"
 #include "libk.h"
 #include "physmap.h"
 #include "process.h"
 #include "profile.h"
+#include "scheduler.h"
+#include "serial.h"
+#include "thread.h"
+#include "volume.h"
+#include "wait_queue.h"
 
 /*
  * The profile calls, WIN.INI's and the private files', as Windows 95 answers
@@ -22,9 +28,22 @@
  * is no such section), a NULL section lists the sections, a value loses its
  * outer quotes, and a NULL value or key deletes.
  *
- * Files live in memory, one text a name, kept for the boot as they are
- * written: WIN.INI from the start, empty, and SYSTEM.INI from the boot's
- * module. None of their calls touches the last error.
+ * Where a file lives:
+ *   - on a drive a server offers and has mounted, the file there. A write
+ *     stays in the cache until the file is flushed (WritePrivateProfileStringA
+ *     with three NULLs), another file is read or written, or its drive is
+ *     unmounted; loading a file that is not there says 2, or 3 when its
+ *     directory is not either (Q71INI names);
+ *   - anywhere else, in memory, one text a name, kept for the boot as each
+ *     write leaves it, and no call touches the last error: WIN.INI's text is
+ *     there from the start, empty, and SYSTEM.INI's from the boot's module;
+ *   - a file in memory stands in for one its mounted drive lacks: it is read,
+ *     and the file is made from its text at the first write-back, or the text
+ *     stays in memory when the drive cannot take it. So a boot without a
+ *     file system, or with one holding no C:\WINDOWS, still has both.
+ *
+ * The cache's calls can wait for the server, so one lock keeps them apart;
+ * a thread that ends holding it gives it back (k32_profile_abandon).
  */
 
 /* What a file's text may grow to in the cache, past the cut it is read with (PROVISIONAL). */
@@ -36,6 +55,13 @@
 #define PROFILE_ARENA_SIZE 0x20000U
 #define PROFILE_MEMORY_FILES 16U
 #define WIN_INI_PATH "C:\\WINDOWS\\WIN.INI"
+
+typedef enum
+{
+    ProfileBackingMemory,
+    ProfileBackingDisk,
+    ProfileBackingStandIn
+} profile_backing_t;
 
 typedef struct ProfileMemoryFile
 {
@@ -63,9 +89,59 @@ static struct
     bool cached;
     char path[FILE_PATH_MAX];
     ProfileText text;
+    profile_backing_t backing;
+    /* The drive's epoch the text was read in, for a file on one (volume_epoch). */
+    uint32_t epoch;
+    /* No file was there (2), or no directory either (3): the error its load said. */
+    DWORD missing;
+    /* Read from a file that was there, and cut at PROFILE_CUT. */
+    bool from_file;
+    bool cut;
+    bool dirty;
+    /* The open the cache's load or write-back holds while it waits. */
+    KernelFile open;
+    /* Who holds the calls' lock, and who waits for it. */
+    bool busy;
+    WaitQueue waiters;
 } profiles;
 
 static char file_name[FILE_PATH_MAX];
+
+static void lock(void)
+{
+    while (profiles.busy) {
+        thread_wait_for_reply(&profiles.waiters);
+    }
+    profiles.busy = true;
+    thread_current()->wait.profile_lock = true;
+}
+
+static void unlock(void)
+{
+    Thread *next = wait_queue_pop(&profiles.waiters);
+
+    thread_current()->wait.profile_lock = false;
+    profiles.busy = false;
+    if (next != NULL) {
+        scheduler_wake(next, 0);
+    }
+}
+
+/*
+ * A thread ending with the lock gives it back: whatever its load or
+ * write-back had open is closed, and the cache, never left holding a text
+ * half read, is still what it was or gone.
+ */
+void k32_profile_abandon(void)
+{
+    Thread *next = wait_queue_pop(&profiles.waiters);
+
+    kernel32_file_forget(&profiles.open);
+    profiles.busy = false;
+    if (next != NULL) {
+        scheduler_wake(next, 0);
+    }
+}
 
 static ProfileMemoryFile *memory_file(const char *path)
 {
@@ -162,32 +238,175 @@ static bool path_of(const char *name, char *path)
     return true;
 }
 
-/* The cache made to hold the file at @p path, unless it does already. */
-static void load(const char *path)
+static void log_line(const char *first, const char *second)
 {
-    if (profiles.cached && strcmp(profiles.path, path) == 0) {
-        return;
-    }
+    serial_write("PROFILE: ");
+    serial_write(first);
+    serial_write(second);
+    serial_putc('\n');
+}
 
-    const ProfileMemoryFile *file = memory_file(path);
+/* The memory file at the cache's path, or none, as the cache's text. */
+static void load_memory(profile_backing_t backing)
+{
+    const ProfileMemoryFile *file = memory_file(profiles.path);
     uint32_t length = file != NULL ? file->length : 0;
 
     if (file != NULL) {
         memcpy(profiles.text.bytes, profiles.arena + file->start, length);
     }
     profile_text_init(&profiles.text, profiles.text.bytes, PROFILE_TEXT_CAPACITY, length);
-    memcpy(profiles.path, path, strlen(path) + 1);
-    profiles.cached = true;
+    profiles.backing = backing;
+    profiles.missing = file != NULL ? ERROR_SUCCESS : ERROR_FILE_NOT_FOUND;
+    profiles.from_file = false;
+    profiles.cut = false;
+    profiles.dirty = false;
 }
 
-/* What a write changed kept; when it cannot be, the file as it was. */
-static bool keep(bool changed)
+/*
+ * The cache's text written to its file: made from it, or written over it.
+ * One read from a file that has gone since is made again, and that says 2
+ * (Q71INI rewritten); one that never had a file makes it, saying nothing
+ * (Q71INI names: the flush of a file a write made). A stand-in the drive
+ * cannot take stays in memory, where its text is already.
+ *
+ * @return The error a flush is to leave, or ERROR_SUCCESS for none
+ */
+static DWORD write_back(void)
 {
-    if (changed && memory_store(profiles.path, profiles.text.bytes, profiles.text.length)) {
+    bool existed;
+    DWORD error;
+
+    if (!profiles.cached || !profiles.dirty || profiles.backing == ProfileBackingMemory) {
+        return ERROR_SUCCESS;
+    }
+    if (volume_epoch((uint8_t) profiles.path[0]) != profiles.epoch) {
+        log_line(profiles.path, ": its changes are lost, its drive went away");
+        profiles.cached = false;
+        return ERROR_SUCCESS;
+    }
+    /* Nothing half written may be read as the file: the cache is let go while it waits. */
+    profiles.cached = false;
+    error = kernel32_file_store(profiles.path, profiles.text.bytes, profiles.text.length, &existed,
+                                &profiles.open);
+    profiles.cached = true;
+    if (error != ERROR_SUCCESS) {
+        if (profiles.backing == ProfileBackingStandIn) {
+            profiles.dirty = false;
+            return ERROR_SUCCESS;
+        }
+        return error;
+    }
+    profiles.dirty = false;
+    profiles.backing = ProfileBackingDisk;
+    profiles.missing = ERROR_SUCCESS;
+    if (profiles.from_file && !existed) {
+        return ERROR_FILE_NOT_FOUND;
+    }
+    profiles.from_file = true;
+
+    return ERROR_SUCCESS;
+}
+
+/*
+ * The cache made to hold the file at @p path, unless it does already: the
+ * file it held written back first if it changed (PROVISIONAL: B4), and the
+ * text read from the drive when one serves it, else from memory.
+ *
+ * @return The error the call is to leave: 2 or 3 for a file that is not
+ *         there, ERROR_SUCCESS for none
+ */
+static DWORD load(const char *path)
+{
+    uint32_t length;
+    uint32_t size;
+    DWORD error;
+
+    if (profiles.cached && profiles.backing != ProfileBackingMemory &&
+        volume_epoch((uint8_t) profiles.path[0]) != profiles.epoch) {
+        if (profiles.dirty) {
+            log_line(profiles.path, ": its changes are lost, its drive went away");
+        }
+        profiles.cached = false;
+    }
+    if (profiles.cached && strcmp(profiles.path, path) == 0) {
+        return ERROR_SUCCESS;
+    }
+    (void) write_back();
+    profiles.cached = false;
+    memcpy(profiles.path, path, strlen(path) + 1);
+    profiles.epoch = volume_epoch((uint8_t) path[0]);
+    error =
+        kernel32_file_load(path, profiles.text.bytes, PROFILE_CUT, &length, &size, &profiles.open);
+    if (error == ERROR_SUCCESS) {
+        profile_text_init(&profiles.text, profiles.text.bytes, PROFILE_TEXT_CAPACITY, length);
+        profiles.backing = ProfileBackingDisk;
+        profiles.missing = ERROR_SUCCESS;
+        profiles.from_file = true;
+        profiles.cut = size > PROFILE_CUT;
+        profiles.dirty = false;
+        profiles.cached = true;
+        return ERROR_SUCCESS;
+    }
+    if ((error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) &&
+        memory_file(path) == NULL) {
+        profile_text_init(&profiles.text, profiles.text.bytes, PROFILE_TEXT_CAPACITY, 0);
+        profiles.backing = ProfileBackingDisk;
+        profiles.missing = error;
+        profiles.from_file = false;
+        profiles.cut = false;
+        profiles.dirty = false;
+        profiles.cached = true;
+        return error;
+    }
+    load_memory(error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND
+                    ? ProfileBackingStandIn
+                    : ProfileBackingMemory);
+    profiles.cached = true;
+
+    return ERROR_SUCCESS;
+}
+
+/* A call's error, left only when it says something. */
+static void say(DWORD error)
+{
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+    }
+}
+
+/*
+ * Whether a write may change the cache's text: not on a drive whose
+ * directory is not there (Q71INI nodir), nor in a file read cut, which would
+ * lose its end (PROVISIONAL: B4).
+ */
+static bool writable(void)
+{
+    return !(profiles.backing == ProfileBackingDisk &&
+             (profiles.missing == ERROR_PATH_NOT_FOUND || profiles.cut));
+}
+
+/*
+ * What a write changed kept: in memory at once, or in the cache until it is
+ * written back. Any write leaves the cache to be written back, even one
+ * that changed nothing (Q71INI delete_new: the file is there after the
+ * flush). When it cannot be kept, the file is as it was.
+ */
+static bool keep(bool done)
+{
+    if (done && profiles.backing == ProfileBackingDisk) {
+        profiles.dirty = true;
         return true;
     }
-    profiles.cached = false;
-    load(profiles.path);
+    if (done && memory_store(profiles.path, profiles.text.bytes, profiles.text.length)) {
+        profiles.dirty = profiles.backing == ProfileBackingStandIn;
+        return true;
+    }
+    if (profiles.backing == ProfileBackingMemory || profiles.backing == ProfileBackingStandIn) {
+        load_memory(profiles.backing);
+    } else {
+        profiles.cached = false;
+    }
 
     return false;
 }
@@ -234,7 +453,7 @@ static UINT get_int(const char *lpAppName, const char *lpKeyName, LONG nDefault,
         !copy_name(profiles.scratch->key, lpKeyName) || !path_of(lpFileName, path)) {
         return (UINT) nDefault;
     }
-    load(path);
+    say(load(path));
     /* Q53GAME blank, Q71INI e: a value with nothing in it is no number, and gives the default. */
     if (!profile_text_value(&profiles.text, profiles.scratch->section, profiles.scratch->key,
                             &value) ||
@@ -262,7 +481,7 @@ static DWORD get_string(const char *lpAppName, const char *lpKeyName, const char
     if (!path_of(lpFileName, path)) {
         return copy_default(lpDefault, lpReturnedString, size);
     }
-    load(path);
+    say(load(path));
     if (lpAppName == NULL) {
         length = profile_text_sections(&profiles.text, answer, size, &extent);
         return copy_out(lpReturnedString, answer, extent, length);
@@ -289,27 +508,40 @@ static DWORD get_string(const char *lpAppName, const char *lpKeyName, const char
     return copy_out(lpReturnedString, answer, length + 1, length);
 }
 
+/*
+ * The flush: the cache's text written back if it is this file's, and let go,
+ * so the next call reads the file again (Q71INI after_flush). It answers
+ * FALSE, saying only what the write-back found (Q71INI rewritten: 2).
+ */
+static BOOL flush(const char *lpFileName)
+{
+    char path[FILE_PATH_MAX];
+
+    if (path_of(lpFileName, path) && profiles.cached && strcmp(profiles.path, path) == 0) {
+        say(write_back());
+        profiles.cached = false;
+    }
+
+    return FALSE;
+}
+
 static BOOL write_string(const char *lpAppName, const char *lpKeyName, const char *lpString,
                          const char *lpFileName)
 {
     char path[FILE_PATH_MAX];
     char *value = (char *) profiles.scratch->rest;
 
-    /* The flush: WritePrivateProfileStringA(NULL, NULL, NULL, file) answers FALSE (Q71INI). */
     if (lpAppName == NULL && lpKeyName == NULL && lpString == NULL) {
-        if (path_of(lpFileName, path) && profiles.cached && strcmp(profiles.path, path) == 0) {
-            profiles.cached = false;
-        }
-        return FALSE;
+        return flush(lpFileName);
     }
     if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, path)) {
         return FALSE;
     }
-    load(path);
+    say(load(path));
+    if (!writable()) {
+        return FALSE;
+    }
     if (lpKeyName == NULL) {
-        if (!profile_text_has_section(&profiles.text, profiles.scratch->section)) {
-            return TRUE;
-        }
         profile_text_delete_section(&profiles.text, profiles.scratch->section);
         return keep(true) ? TRUE : FALSE;
     }
@@ -317,11 +549,8 @@ static BOOL write_string(const char *lpAppName, const char *lpKeyName, const cha
         return FALSE;
     }
     if (lpString == NULL) {
-        uint32_t before = profiles.text.length;
-
         profile_text_delete_key(&profiles.text, profiles.scratch->section, profiles.scratch->key);
-        /* Deleting what is not there changes nothing and is TRUE (Q53GAME del_none). */
-        return profiles.text.length == before || keep(true) ? TRUE : FALSE;
+        return keep(true) ? TRUE : FALSE;
     }
     if (process_user_string(value, sizeof(profiles.scratch->rest), lpString) != UserAccessOk) {
         return FALSE;
@@ -335,38 +564,89 @@ static BOOL write_string(const char *lpAppName, const char *lpKeyName, const cha
 
 UINT WINAPI k32_GetProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault)
 {
-    return get_int(lpAppName, lpKeyName, nDefault, NULL);
+    lock();
+
+    UINT answer = get_int(lpAppName, lpKeyName, nDefault, NULL);
+
+    unlock();
+
+    return answer;
 }
 
 DWORD WINAPI k32_GetProfileStringA(const char *lpAppName, const char *lpKeyName,
                                    const char *lpDefault, char *lpReturnedString, DWORD nSize)
 {
-    return get_string(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, NULL);
+    lock();
+
+    DWORD answer = get_string(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, NULL);
+
+    unlock();
+
+    return answer;
 }
 
 BOOL WINAPI k32_WriteProfileStringA(const char *lpAppName, const char *lpKeyName,
                                     const char *lpString)
 {
-    return write_string(lpAppName, lpKeyName, lpString, NULL);
+    lock();
+
+    BOOL answer = write_string(lpAppName, lpKeyName, lpString, NULL);
+
+    unlock();
+
+    return answer;
 }
 
 UINT WINAPI k32_GetPrivateProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault,
                                       const char *lpFileName)
 {
-    return get_int(lpAppName, lpKeyName, nDefault, lpFileName);
+    lock();
+
+    UINT answer = get_int(lpAppName, lpKeyName, nDefault, lpFileName);
+
+    unlock();
+
+    return answer;
 }
 
 DWORD WINAPI k32_GetPrivateProfileStringA(const char *lpAppName, const char *lpKeyName,
                                           const char *lpDefault, char *lpReturnedString,
                                           DWORD nSize, const char *lpFileName)
 {
-    return get_string(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, lpFileName);
+    lock();
+
+    DWORD answer = get_string(lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, lpFileName);
+
+    unlock();
+
+    return answer;
 }
 
 BOOL WINAPI k32_WritePrivateProfileStringA(const char *lpAppName, const char *lpKeyName,
                                            const char *lpString, const char *lpFileName)
 {
-    return write_string(lpAppName, lpKeyName, lpString, lpFileName);
+    lock();
+
+    BOOL answer = write_string(lpAppName, lpKeyName, lpString, lpFileName);
+
+    unlock();
+
+    return answer;
+}
+
+/*
+ * Before a drive is unmounted, the cache's text written back if its file is
+ * there, and let go: on init's thread, which the unmount waits on anyway.
+ */
+void k32_profile_drive_closing(uint32_t letter)
+{
+    lock();
+    if (profiles.cached && profiles.backing != ProfileBackingMemory &&
+        (profiles.path[0] == (char) letter || profiles.path[0] == (char) (letter - 'a' + 'A'))) {
+        (void) write_back();
+        profiles.cached = false;
+    }
+    unlock();
 }
 
 static bool take(PhysAllocator *allocator, uint32_t size, void **out)
@@ -395,6 +675,7 @@ bool k32_profiles_boot(PhysAllocator *allocator, const uint8_t *system_ini, uint
         !take(allocator, PROFILE_ARENA_SIZE, (void **) &profiles.arena)) {
         return false;
     }
+    wait_queue_init(&profiles.waiters);
     profile_text_init(&profiles.text, cache, PROFILE_TEXT_CAPACITY, 0);
     if (!memory_store(WIN_INI_PATH, NULL, 0)) {
         return false;
