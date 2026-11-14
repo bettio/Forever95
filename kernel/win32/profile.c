@@ -564,6 +564,7 @@ bool profile_text_set(ProfileText *text, const char *section, const char *key, c
                         (const uint8_t *) value, value_length)) {
                 return false;
             }
+            /* Read back as written, as an added line is (PROVISIONAL: B4). */
             mark(text, line.start);
             return true;
         }
@@ -646,6 +647,7 @@ static void empty_section(ProfileText *text, const ProfileLine *header)
     while (line_at(text, at, &line) && !ends_section(text, &line)) {
         ProfileLineParts parts = parts_of(text, &line);
 
+        /* A ';' line with an '=' stays as well (PROVISIONAL: Q71INI's comment had none; B4). */
         if (parts.kind == ProfileLineKey && parts.comment) {
             at = line.end;
             continue;

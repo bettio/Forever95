@@ -11,13 +11,16 @@
  *   /s  sets values under HKEY_LOCAL_MACHINE and HKEY_CURRENT_USER and
  *       deletes the defaults' txtfile class, asks RegFlushKey for a write,
  *       and waits until C:\WINDOWS\SYSTEM.REG and USER.REG say exactly that
- *       (5 s at most);
+ *       (5 s at most); then deletes SYSTEM.REG and sets a value again as it
+ *       was, which changes no text: init writes nothing, so it stays gone;
  *   /l  finds what the disk's SYSTEM.REG and USER.REG said made: a key and
  *       its value under each root, and txtfile gone; and both files as the
  *       disk was made, written in 1996, as nothing has changed the registry
  *       since they were read, in this boot or one before it;
  *   /b  finds the defaults standing beside a SYSTEM.REG that was not
- *       REGEDIT4, kept aside as SYSTEM.BAD.
+ *       REGEDIT4, kept aside as SYSTEM.BAD;
+ *   /n  finds what a SYSTEM.NEW left without its SYSTEM.REG said made, and
+ *       the .NEW put in the .REG's place.
  * Its exit code is 0 when all held, else the number of the check that did not.
  */
 
@@ -45,6 +48,7 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *, unsigned long, u
 __declspec(dllimport) int __stdcall ReadFile(void *, void *, unsigned long, unsigned long *, void *);
 __declspec(dllimport) int __stdcall CloseHandle(void *);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *);
+__declspec(dllimport) int __stdcall DeleteFileA(const char *);
 __declspec(dllimport) int __stdcall GetFileTime(void *, void *, void *, void *);
 __declspec(dllimport) int __stdcall FileTimeToDosDateTime(const void *, unsigned short *,
                                                           unsigned short *);
@@ -145,16 +149,28 @@ static unsigned long saves(void)
         return 3;
     }
     RegCloseKey(mine);
-    RegCloseKey(kept);
-    for (int tries = 0; tries < 50; tries++) {
+    for (int tries = 0;; tries++) {
         if (file_is("C:\\WINDOWS\\SYSTEM.REG", SYSTEM_TEXT) &&
             file_is("C:\\WINDOWS\\USER.REG", USER_TEXT)) {
-            return exists("C:\\WINDOWS\\SYSTEM.NEW") ? 5 : 0;
+            break;
+        }
+        if (tries == 50) {
+            return 4;
         }
         Sleep(100);
     }
+    if (exists("C:\\WINDOWS\\SYSTEM.NEW")) {
+        return 5;
+    }
+    if (!DeleteFileA("C:\\WINDOWS\\SYSTEM.REG") ||
+        RegSetValueExA(kept, "n", 0, REG_DWORD, &seven, 4) != 0 || RegFlushKey(kept) != 0) {
+        return 6;
+    }
+    RegCloseKey(kept);
+    /* Longer than the keeper's quiet time, should it wake before the flush. */
+    Sleep(3000);
 
-    return 4;
+    return exists("C:\\WINDOWS\\SYSTEM.REG") ? 7 : 0;
 }
 
 /* A value read back is @p expected, @p length bytes. */
@@ -199,6 +215,18 @@ static unsigned long loads(void)
     return as_made("C:\\WINDOWS\\SYSTEM.REG") && as_made("C:\\WINDOWS\\USER.REG") ? 0 : 4;
 }
 
+static unsigned long recovers(void)
+{
+    if (!value_is(HKEY_LOCAL_MACHINE, "SOFTWARE\\Loaded", "v", "from the disk", 14)) {
+        return 1;
+    }
+    if (!gone(HKEY_CLASSES_ROOT, "txtfile")) {
+        return 2;
+    }
+
+    return exists("C:\\WINDOWS\\SYSTEM.REG") && !exists("C:\\WINDOWS\\SYSTEM.NEW") ? 0 : 3;
+}
+
 static unsigned long refuses(void)
 {
     if (!value_is(HKEY_CLASSES_ROOT, "txtfile", "", "Text Document", 14)) {
@@ -220,6 +248,8 @@ void mainCRTStartup(void)
         ExitProcess(loads());
     case 'b':
         ExitProcess(refuses());
+    case 'n':
+        ExitProcess(recovers());
     default:
         ExitProcess(9);
     }

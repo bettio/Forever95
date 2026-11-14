@@ -3202,6 +3202,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_bad.txt"
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_bad.reg"
         OUT_VARIABLE keep_bad_disk)
+    forever95_build_disk(
+        NAME keep_new
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_new.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_system.reg"
+        OUT_VARIABLE keep_new_disk)
 
     forever95_build_pe_fixture(
         NAME app_registry_kept
@@ -3275,6 +3280,30 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done"
         REJECT
             "kept for this boot only"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
+    # A boot that ended between writing SYSTEM.NEW and putting it in place
+    # of SYSTEM.REG left only the .NEW: init reads that and renames it.
+    forever95_add_runtime_test(
+        NAME runtime.registry_new
+        INIT
+        SHELL "${FOREVER95_APP_REGISTRY_KEPT_FIXTURE}"
+        SHELL_ARGS "/n"
+        SYSTEM c_drive
+        LIBRARIES "${keep_new_disk}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "ended, exit code 0"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "not REGEDIT4"
             "could not"
             "APP: fault"
             "PANIC:")
@@ -3411,6 +3440,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "INIT: restarting fat"
             "COMPONENT: fat ready"
             "INIT: C: mounted again"
+            "PROFILE: C:\\STALE.INI: its changes are lost, its drive went away"
             "app_init_remount.exe ended, exit code 0"
             "INIT: shutting down"
             "INIT: C: unmounted"
@@ -4162,6 +4192,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: privprofile_numbers PASS"
             "CHECK: privprofile_files PASS"
             "CHECK: privprofile_stack_balance PASS"
+            "CHECK: privprofile_windows PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -11725,6 +11756,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_profile_stand_in PASS"
             "CHECK: fs_profile_unmount PASS"
             "CHECK: fs_profile_stack_balance PASS"
+            "CHECK: fs_profile_cut PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -12192,8 +12224,9 @@ forever95_add_qemu_test(
 
 # Ports for components (ADR-193): one given the primary ATA channel's reads
 # its status through Microkit's call, with the id and port its setvars say,
-# and is refused an id it was not given; one given none, started after it,
-# reads the same port and the CPU refuses it.
+# and is refused an id it was not given; the same program given the other
+# channel reads its own, through its own map; one given none, started last,
+# reads the first port and the CPU refuses it.
 forever95_add_qemu_test(
     NAME component.ioport
     APP "${FOREVER95_COMPONENT_TEST_APP}"
@@ -12204,6 +12237,8 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: ports: read the status, id 3 at 496"
         "COMPONENT_OUT: ports: microkit_x86_ioport_read_8: invalid I/O Port ID given"
         "COMPONENT: ports ready"
+        "COMPONENT_OUT: ports2: read the status, id 3 at 368"
+        "COMPONENT: ports2 ready"
         "COMPONENT: noports failed ended before it was ready"
         "CHECK: component_ioport PASS"
         "CHECK: components_released PASS"

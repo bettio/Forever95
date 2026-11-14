@@ -3760,6 +3760,7 @@ static void run_fs_profile_suite(const SuiteContext *context)
         {"fs_profile_stand_in", APP_FS_PROFILE_STAND_IN},
         {"fs_profile_unmount", APP_FS_PROFILE_UNMOUNT},
         {"fs_profile_stack_balance", APP_FS_PROFILE_STACK_BALANCE},
+        {"fs_profile_cut", APP_FS_PROFILE_CUT},
     };
 
     run_volume_checks_as(context, profile_checks,
@@ -4364,6 +4365,7 @@ static void run_privprofile_checks(const SuiteContext *context)
         {"privprofile_numbers", APP_PRIVPROFILE_NUMBERS},
         {"privprofile_files", APP_PRIVPROFILE_FILES},
         {"privprofile_stack_balance", APP_PRIVPROFILE_STACK_BALANCE},
+        {"privprofile_windows", APP_PRIVPROFILE_WINDOWS},
     };
 
     run_self_checking_application(context, privprofile_checks,

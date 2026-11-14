@@ -600,6 +600,7 @@
 #define APP_PRIVPROFILE_NUMBERS 0x0008
 #define APP_PRIVPROFILE_FILES 0x0010
 #define APP_PRIVPROFILE_STACK_BALANCE 0x0020
+#define APP_PRIVPROFILE_WINDOWS 0x0040
 
 /* k32.resdata, one bit per check the resource data program makes (G1). */
 #define APP_RESDATA_FOUND 0x0001
@@ -1303,6 +1304,7 @@
 #define APP_FS_PROFILE_STAND_IN 0x0010
 #define APP_FS_PROFILE_UNMOUNT 0x0020
 #define APP_FS_PROFILE_STACK_BALANCE 0x0040
+#define APP_FS_PROFILE_CUT 0x0080
 
 /* fs.profile_killed, one bit per check the killed holder's program makes (ADR-191). */
 #define APP_PROFILE_KILLED_HELD 0x0001

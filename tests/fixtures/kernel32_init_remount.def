@@ -11,4 +11,6 @@ GetLastError@0
 SetLastError@4
 Sleep@4
 GetCommandLineA@0
+GetPrivateProfileStringA@24
+WritePrivateProfileStringA@16
 ExitProcess@4

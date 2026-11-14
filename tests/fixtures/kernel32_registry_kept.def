@@ -6,6 +6,7 @@ CreateFileA@28
 ReadFile@20
 CloseHandle@4
 GetFileAttributesA@4
+DeleteFileA@4
 GetFileTime@16
 FileTimeToDosDateTime@12
 ExitProcess@4

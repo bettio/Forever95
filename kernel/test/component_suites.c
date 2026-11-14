@@ -348,8 +348,10 @@ static void run_stuck(const SuiteContext *context)
 
 /*
  * Ioport (components/tests/ioport.system): ports, given the primary ATA
- * channel's ports, reads one and is ready; noports, given none and started
- * after it, reads the same one and ends before it is ready (ADR-193).
+ * channel's ports, reads one and is ready; ports2, given the secondary
+ * channel's, reads one of those after it and is ready; noports, given none
+ * and started last, reads the primary channel's one and ends before it is
+ * ready (ADR-193).
  */
 static void run_ioport(const SuiteContext *context)
 {
@@ -358,7 +360,7 @@ static void run_ioport(const SuiteContext *context)
     component_boot_result_t result =
         component_boot_start(context->catalog, context->allocator, &report);
 
-    qemu_test_check("component_ioport", result == ComponentBootStopped && report.ready_len == 1);
+    qemu_test_check("component_ioport", result == ComponentBootStopped && report.ready_len == 2);
 
     end_components(context, before);
 }

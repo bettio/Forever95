@@ -1,0 +1,4 @@
+# The disk of a boot that ended between writing SYSTEM.NEW and putting it in
+# place of SYSTEM.REG: only the .NEW is there, for init to read and rename.
+dir WINDOWS
+file WINDOWS\SYSTEM.NEW keep_system.reg

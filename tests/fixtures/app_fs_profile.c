@@ -17,7 +17,8 @@
  * stand in for the files C: lacks, and keep in memory what C: cannot take;
  * once C:\WINDOWS is there, SYSTEM.INI is made from its text. An unmount
  * writes back what the cache holds first, and a file written while C: is not
- * mounted lives in memory, and stands in once it is. It reports what it
+ * mounted lives in memory, and stands in once it is. A file too long to be
+ * read whole is read up to the cut and never written. It reports what it
  * found in its exit status (ADR-029).
  */
 
@@ -87,6 +88,7 @@ static unsigned long before_call;
 static int stack_balanced = 1;
 static char text[256];
 static char raw[256];
+static char big[0x10100];
 
 #define CALL(expression)                                                                           \
     (before_call = app_stack_pointer(), (expression));                                             \
@@ -289,6 +291,35 @@ static int check_unmount(void)
            reads("C:\\P5.INI", "s", "k", "5", SENTINEL) && absent("C:\\P5.INI");
 }
 
+/*
+ * A file read cut, past 0xFFF0 bytes, is read up to the cut, and a write to
+ * it answers FALSE: written back, it would lose what follows the cut
+ * (PROVISIONAL: B4).
+ */
+static int check_cut(void)
+{
+    static const char head[] = "[s]\r\nk=v\r\n";
+    unsigned long at = 0;
+    unsigned long index;
+
+    for (index = 0; head[index] != '\0'; index++) {
+        big[at++] = head[index];
+    }
+    while (at < 0x10000UL) {
+        big[at++] = ';';
+        for (index = 0; index < 60; index++) {
+            big[at++] = 'x';
+        }
+        big[at++] = '\r';
+        big[at++] = '\n';
+    }
+    big[at] = '\0';
+
+    return raw_write("C:\\CUT.INI", big) && reads("C:\\CUT.INI", "s", "k", "v", SENTINEL) &&
+           writes("C:\\CUT.INI", "s", "k", "w", 0, SENTINEL) && flushes("C:\\CUT.INI", SENTINEL) &&
+           reads("C:\\CUT.INI", "s", "k", "v", SENTINEL);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -310,6 +341,9 @@ void mainCRTStartup(void)
     }
     if (check_unmount()) {
         checks |= APP_FS_PROFILE_UNMOUNT;
+    }
+    if (check_cut()) {
+        checks |= APP_FS_PROFILE_CUT;
     }
     if (stack_balanced) {
         checks |= APP_FS_PROFILE_STACK_BALANCE;

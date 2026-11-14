@@ -13,7 +13,9 @@
  * open is named as. It ends the server, waits until init has it running and
  * C: mounted again, then finds the file there with its bytes, its old handle
  * answering not ready, and a new open of it untouched by that handle's
- * close, which tells the new server nothing. With /limit it ends the server
+ * close, which tells the new server nothing. An INI file written before the
+ * end and never flushed is not there, the profile cache that held it let go
+ * with the server it was read from (ADR-191). With /limit it ends the server
  * four times instead, and after the fourth nothing serves C: again. It ends
  * with exit code 0 when all held, or the checks that did not.
  */
@@ -37,6 +39,12 @@ __declspec(dllimport) int __stdcall FlushFileBuffers(void *hFile);
 __declspec(dllimport) unsigned long __stdcall SetFilePointer(void *hFile, long lDistanceToMove,
                                                              long *lpDistanceToMoveHigh,
                                                              unsigned long dwMoveMethod);
+__declspec(dllimport) unsigned long __stdcall GetPrivateProfileStringA(const char *, const char *,
+                                                                       const char *, char *,
+                                                                       unsigned long,
+                                                                       const char *);
+__declspec(dllimport) int __stdcall WritePrivateProfileStringA(const char *, const char *,
+                                                               const char *, const char *);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -65,6 +73,9 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define FAIL_OLD_HANDLE 0x10UL
 #define FAIL_OLD_CLOSE 0x20UL
 #define FAIL_LIMIT 0x40UL
+#define FAIL_STALE 0x80UL
+
+#define STALE_NAME "C:\\STALE.INI"
 
 #define KEPT_NAME "C:\\KEEP.TXT"
 #define KEPT_TEXT "kept"
@@ -128,7 +139,8 @@ static unsigned long restart_once(void)
                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
 
     if (old == INVALID_HANDLE_VALUE || !WriteFile(old, KEPT_TEXT, KEPT_LENGTH, &done, 0) ||
-        done != KEPT_LENGTH || !FlushFileBuffers(old)) {
+        done != KEPT_LENGTH || !FlushFileBuffers(old) ||
+        !WritePrivateProfileStringA("s", "k", "lost", STALE_NAME)) {
         return FAIL_WRITTEN;
     }
     if (!end_server()) {
@@ -139,6 +151,14 @@ static unsigned long restart_once(void)
     }
     if (GetFileAttributesA(KEPT_NAME) != FILE_ATTRIBUTE_ARCHIVE) {
         failures |= FAIL_KEPT;
+    }
+    {
+        char value[8];
+
+        if (GetPrivateProfileStringA("s", "k", "gone", value, sizeof(value), STALE_NAME) != 4 ||
+            value[0] != 'g') {
+            failures |= FAIL_STALE;
+        }
     }
     SetLastError(0);
     if (ReadFile(old, &byte, 1, &done, 0) || GetLastError() != ERROR_NOT_READY) {

@@ -435,6 +435,8 @@ static void test_marks(void)
     expect_get("and after a line before it went", "a", "k", "  v", 3);
     reload();
     expect_get("but not once read again", "a", "k", "v", 1);
+    host_expect("written over", profile_text_set(&text, "a", "k", "  w"));
+    expect_get("a value written over another keeps its blanks too", "a", "k", "  w", 3);
 }
 
 void test_profile(void)
