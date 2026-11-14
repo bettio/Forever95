@@ -101,6 +101,24 @@ def main():
                and "TMP          <DIR>     1996-01-01  12:00" in listing.stdout,
                "mtools reads the entries back: %r" % listing.stdout)
 
+        # The IDE disk (ADR-194): 64 MiB, a sector a cluster, an MBR that hands the boot on.
+        ide = os.path.join(work, "C.IMG")
+        expect(tool.main([manifest, os.path.join(work, "IDE.DSK"), "--ide", ide]) == 0,
+               "a manifest makes an IDE disk too")
+        expect(os.path.getsize(ide) == 64 * 1024 * 1024, "the IDE disk is 64 MiB")
+        with open(ide, "rb") as handle:
+            drive = handle.read(64 * 512)
+        expect(drive[:4] == bytes([0xCD, 0x18, 0xEB, 0xFE]), "its MBR's code asks for int 18h")
+        expect(drive[446:462] == bytes.fromhex("800101000c2820083f000000c1ff0100"),
+               "its partition entry: %s" % drive[446:462].hex())
+        expect(drive[510:512] == b"\x55\xaa", "its MBR's signature")
+        boot = drive[63 * 512:64 * 512]
+        expect(struct.unpack("<HBHB", boot[11:17]) == (512, 1, 32, 2), "a sector a cluster")
+        expect(struct.unpack("<I", boot[32:36])[0] == 131009, "the IDE partition's sectors")
+        listing = mtools(["mdir", "-/", "-i", ide + "@@32256", "::"])
+        expect(listing.returncode == 0 and "REV      TXT         9 1996-01-01  12:00" in listing.stdout,
+               "mtools reads the IDE disk's entries back: %r" % listing.stdout)
+
         again = os.path.join(work, "AGAIN.DSK")
         expect(tool.main([manifest, again]) == 0, "the same manifest again")
         with open(again, "rb") as handle:

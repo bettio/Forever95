@@ -83,21 +83,31 @@ endfunction()
 # tools/disk_image.py with the bundled mtools. Its file is always C.DSK, the
 # module the RAM disk reads, in a directory of its own named after NAME; the
 # global property FOREVER95_DISK_<NAME> names it for tests made elsewhere
-# (forever95_add_w95t_test's DISK).
+# (forever95_add_w95t_test's DISK). With IDE, the same files also go on the
+# 64 MiB raw disk an IDE drive serves (ADR-194), C.IMG beside it, which
+# FOREVER95_IDE_DISK_<NAME> names.
 function(forever95_build_disk)
-    cmake_parse_arguments(DISK "" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
+    cmake_parse_arguments(DISK "IDE" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
 
     set(directory "${CMAKE_BINARY_DIR}/disks/${DISK_NAME}")
     set(file "${directory}/C.DSK")
+    set(outputs "${file}")
+    set(ide_arguments "")
+    if(DISK_IDE)
+        list(APPEND outputs "${directory}/C.IMG")
+        set(ide_arguments --ide "${directory}/C.IMG")
+        set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${DISK_NAME} "${directory}/C.IMG")
+    endif()
     add_custom_command(
-        OUTPUT "${file}"
+        OUTPUT ${outputs}
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE}
                 "${CMAKE_SOURCE_DIR}/tools/disk_image.py" "${DISK_MANIFEST}" "${file}"
+                ${ide_arguments}
         DEPENDS "${DISK_MANIFEST}" ${DISK_FILES} "${CMAKE_SOURCE_DIR}/tools/disk_image.py"
         COMMENT "Making the disk ${DISK_NAME}"
         VERBATIM)
-    add_custom_target(disk_${DISK_NAME} ALL DEPENDS "${file}")
+    add_custom_target(disk_${DISK_NAME} ALL DEPENDS ${outputs})
 
     set_property(GLOBAL PROPERTY FOREVER95_DISK_${DISK_NAME} "${file}")
     set(${DISK_OUT_VARIABLE} "${file}" PARENT_SCOPE)

@@ -28,7 +28,12 @@ mtools writes the volume (it is on the PATH through tools/env.sh), with
 every time it writes fixed by SOURCE_DATE_EPOCH, and the volume's serial
 fixed, so the same manifest always makes the same disk.
 
-  disk_image.py MANIFEST OUT [--raw RAW]
+With --ide, the same files also go on a disk for an IDE drive (ADR-194): a
+raw file of 64 MiB, small enough to copy, one FAT32 partition at sector 63
+with a sector a cluster, and an MBR whose code asks the BIOS for its next
+device (int 18h), so a boot from a CD-ROM beside it needs no boot order.
+
+  disk_image.py MANIFEST OUT [--raw RAW] [--ide IDE]
 """
 
 import argparse
@@ -52,6 +57,12 @@ TRACK_SECTORS = 63
 # What the guest's partition entry says of the partition's ends, in the CHS form a BIOS reads.
 PARTITION_CHS_START = bytes([0x01, 0x01, 0x00])
 PARTITION_CHS_END = bytes([0xFE, 0xBF, 0x08])
+# The IDE disk's shape (ADR-194): 64 MiB, the partition at sector 63, a sector a cluster.
+IDE_SECTORS = 131072
+IDE_PARTITION_SECTORS = IDE_SECTORS - PARTITION_START
+IDE_CLUSTER_SECTORS = 1
+# int 18h, then a loop: a BIOS whose int 18h returns is given nothing to run.
+IDE_BOOT_CODE = bytes([0xCD, 0x18, 0xEB, 0xFE])
 SERIAL = "19951108"
 # 1996-01-01 12:00:00 UTC: one fixed time for every entry mtools writes.
 EPOCH = 820497600
@@ -105,20 +116,43 @@ def master_boot_record():
     return bytes(record)
 
 
+def chs(sector):
+    """A sector's place as a partition entry gives it to a BIOS: head, sector, cylinder."""
+    cylinder = sector // (HEADS * TRACK_SECTORS)
+    head = sector // TRACK_SECTORS % HEADS
+    in_track = sector % TRACK_SECTORS + 1
+    return bytes([head, in_track | (cylinder >> 2 & 0xC0), cylinder & 0xFF])
+
+
+def ide_boot_record():
+    """The IDE disk's MBR: code that hands the boot on, one active FAT32 (LBA) partition."""
+    record = bytearray(SECTOR)
+    record[0:len(IDE_BOOT_CODE)] = IDE_BOOT_CODE
+    last = PARTITION_START + IDE_PARTITION_SECTORS - 1
+    entry = (bytes([0x80]) + chs(PARTITION_START) + bytes([0x0C]) + chs(last) +
+             struct.pack("<II", PARTITION_START, IDE_PARTITION_SECTORS))
+    record[446:462] = entry
+    record[510:512] = b"\x55\xaa"
+    return bytes(record)
+
+
 def run(arguments, environment):
     result = subprocess.run(arguments, env=environment, capture_output=True, text=True)
     if result.returncode != 0:
         raise DiskError("%s failed: %s" % (" ".join(arguments), result.stderr.strip()))
 
 
-def write_volume(raw, entries, work):
+def write_volume(raw, entries, work, ide=False):
     environment = dict(os.environ)
     environment.update({"MTOOLS_SKIP_CHECK": "1", "MTOOLSRC": os.devnull,
                         "SOURCE_DATE_EPOCH": str(EPOCH), "TZ": "UTC"})
     volume = "%s@@%d" % (raw, PARTITION_START * SECTOR)
-    run(["mformat", "-i", volume, "-F", "-T", str(PARTITION_SECTORS), "-h", str(HEADS), "-s",
-         str(TRACK_SECTORS), "-H", str(PARTITION_START), "-c", str(CLUSTER_SECTORS), "-L",
-         str(FAT_SECTORS), "-N", SERIAL, "::"], environment)
+    if ide:
+        shape = ["-T", str(IDE_PARTITION_SECTORS), "-c", str(IDE_CLUSTER_SECTORS)]
+    else:
+        shape = ["-T", str(PARTITION_SECTORS), "-c", str(CLUSTER_SECTORS), "-L", str(FAT_SECTORS)]
+    run(["mformat", "-i", volume, "-F"] + shape + ["-h", str(HEADS), "-s", str(TRACK_SECTORS),
+         "-H", str(PARTITION_START), "-N", SERIAL, "::"], environment)
     for index, (kind, name, source) in enumerate(entries):
         target = "::/" + name.replace("\\", "/")
         if kind == "dir":
@@ -168,7 +202,7 @@ def write_sparse(raw, out):
     return len(pages)
 
 
-def make(manifest, out, raw_out=None):
+def make(manifest, out, raw_out=None, ide_out=None):
     entries = read_manifest(manifest)
     with tempfile.TemporaryDirectory() as work:
         raw = raw_out or os.path.join(work, "disk.img")
@@ -176,7 +210,19 @@ def make(manifest, out, raw_out=None):
             handle.write(master_boot_record())
             handle.truncate(DISK_SECTORS * SECTOR)
         write_volume(raw, entries, work)
+        if ide_out is not None:
+            make_ide(entries, ide_out, work)
         return write_sparse(raw, out)
+
+
+def make_ide(entries, out, work):
+    """The same files on the IDE disk, written whole: a raw image a drive serves as it is."""
+    partial = out + ".part"
+    with open(partial, "wb") as handle:
+        handle.write(ide_boot_record())
+        handle.truncate(IDE_SECTORS * SECTOR)
+    write_volume(partial, entries, work, ide=True)
+    os.replace(partial, out)
 
 
 def main(argv):
@@ -184,9 +230,10 @@ def main(argv):
     parser.add_argument("manifest")
     parser.add_argument("out")
     parser.add_argument("--raw", help="also keep the whole disk, sparse, at this path")
+    parser.add_argument("--ide", help="also make the 64 MiB disk an IDE drive serves, here")
     args = parser.parse_args(argv)
     try:
-        make(args.manifest, args.out, args.raw)
+        make(args.manifest, args.out, args.raw, args.ide)
     except DiskError as error:
         print("disk_image: %s" % error, file=sys.stderr)
         return 1

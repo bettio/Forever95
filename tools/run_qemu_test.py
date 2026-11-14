@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -70,6 +71,13 @@ def build_command(args):
 
     if args.qmp_socket:
         command += ["-qmp", f"unix:{args.qmp_socket},server=on,wait=off"]
+
+    # The IDE disk (ADR-194): the primary channel's master, a copy each run, so
+    # a run starts from the disk the build made and keeps what it wrote.
+    if getattr(args, "drive_copy", None):
+        command += ["-drive", f"file={args.drive_copy},format=raw,if=ide,index=0"]
+        if args.iso:
+            command += ["-boot", "d"]
 
     if args.iso:
         command += ["-cdrom", args.iso]
@@ -502,6 +510,9 @@ def main():
     parser.add_argument("--append", help="kernel command line, when booting without GRUB")
     parser.add_argument("--memory", type=int, default=64)
     parser.add_argument("--cpu", help="QEMU CPU model; QEMU's default when absent")
+    parser.add_argument("--drive", metavar="RAW",
+                        help="an IDE disk the guest's primary master serves: a raw image, "
+                             "copied beside the log first")
     parser.add_argument("--rtc", metavar="DATETIME",
                         help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)
@@ -559,6 +570,12 @@ def main():
 
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
+
+    args.drive_copy = None
+    if args.drive:
+        args.drive_copy = str(Path(args.log).with_suffix(".img"))
+        Path(args.drive_copy).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.drive, args.drive_copy)
 
     input_batches = None
     if args.input_script:

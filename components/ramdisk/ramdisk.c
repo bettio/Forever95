@@ -196,6 +196,10 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
         microkit_mr_set(0, have_disk ? image.sectors : 0);
         return microkit_msginfo_new(have_disk ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 1);
     }
+    /* What is written is in the store at once: nothing is left to put anywhere. */
+    if (label == BLOCK_SYNC) {
+        return microkit_msginfo_new(have_disk ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 0);
+    }
     if ((label != BLOCK_READ && label != BLOCK_WRITE) || microkit_msginfo_get_count(msginfo) != 2 ||
         block_window_size < BLOCK_WINDOW_SIZE) {
         return microkit_msginfo_new(BLOCK_ERROR_REQUEST, 0);

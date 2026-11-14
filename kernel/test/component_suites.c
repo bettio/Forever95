@@ -26,6 +26,8 @@
 #define COMPONENT_QUEUE_SUITE "component.queue"
 #define COMPONENT_STUCK_SUITE "component.stuck"
 #define COMPONENT_IOPORT_SUITE "component.ioport"
+#define COMPONENT_ATA_SUITE "component.ata"
+#define COMPONENT_ATA_NONE_SUITE "component.ata_none"
 #define COMPONENT_PROTECT_SUITE "component.protect"
 #define COMPONENT_MODULE_READ_SUITE "component.module_read"
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
@@ -361,6 +363,23 @@ static void run_ioport(const SuiteContext *context)
     end_components(context, before);
 }
 
+/*
+ * Ata_blocks (components/tests/ata_blocks.system): the ATA component and a
+ * client of its block calls, both ready, with an IDE disk or without one
+ * (ADR-194); what the client was answered it says itself.
+ */
+static void run_ata(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_ata", result == ComponentBootStarted && report.ready_len == 2);
+
+    end_components(context, before);
+}
+
 /* A component that writes to its own constants faults: its image keeps its protections. */
 static void run_protect(const SuiteContext *context)
 {
@@ -399,6 +418,9 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_stuck(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);
+    } else if (strcmp(name, COMPONENT_ATA_SUITE) == 0 ||
+               strcmp(name, COMPONENT_ATA_NONE_SUITE) == 0) {
+        run_ata(context);
     } else if (strcmp(name, COMPONENT_MODULE_READ_SUITE) == 0) {
         run_module_read(context);
     } else if (strcmp(name, COMPONENT_RAMDISK_SUITE) == 0) {

@@ -12,11 +12,12 @@
 #include "ff.h"
 
 /*
- * The FAT server's channels: the RAM disk's, which its start list gives it
- * (components/system/c_drive.system), and the one it offers the kernel C:
- * on, which the list leaves unused.
+ * The FAT server's channels: its block driver's, the RAM disk's or the IDE
+ * disk's, which its start list gives it (components/system/c_drive.system,
+ * c_ide.system), and the one it offers the kernel C: on, which the list
+ * leaves unused.
  */
-#define FAT_RAMDISK_CHANNEL 0
+#define FAT_BLOCK_CHANNEL 0
 #define FAT_KERNEL_CHANNEL 1
 
 /**

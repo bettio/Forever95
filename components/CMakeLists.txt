@@ -61,6 +61,17 @@ forever95_build_component(
     SOURCES ramdisk.c disk_image.c
     OUT_VARIABLE ramdisk)
 set(FOREVER95_COMPONENT_RAMDISK "${ramdisk}" PARENT_SCOPE)
+# The IDE disk (ADR-194): the primary channel's master, by polled ATA PIO.
+forever95_build_component(
+    NAME ata.elf
+    DIRECTORY ata
+    SOURCES ata.c
+    OUT_VARIABLE ata)
+forever95_build_component(
+    NAME ataclient.elf
+    DIRECTORY tests
+    SOURCES ataclient.c test_print.c
+    OUT_VARIABLE ataclient)
 forever95_build_component(
     NAME blkclient.elf
     DIRECTORY tests
@@ -120,6 +131,7 @@ forever95_build_component(
     OUT_VARIABLE fat_dies)
 forever95_build_disk(
     NAME mount
+    IDE
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/mount.txt"
     FILES "${CMAKE_SOURCE_DIR}/tests/disks/mount_rev.txt"
     OUT_VARIABLE mount_disk)
@@ -209,6 +221,16 @@ forever95_build_system(
     NAME c_drive
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
     COMPONENTS "${ramdisk}" "${fat}")
+# Drive C: on the IDE disk (ADR-194), the ATA component and the FAT server.
+forever95_build_system(
+    NAME c_ide
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
+    COMPONENTS "${ata}" "${fat}")
+# The ATA component asked by a client of its block calls alone.
+forever95_build_system(
+    NAME ata_blocks
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_blocks.system"
+    COMPONENTS "${ata}" "${ataclient}")
 # Drive C: with a FAT server a request for \DIE ends, for init's restarts.
 forever95_build_system(
     NAME c_drive_dies

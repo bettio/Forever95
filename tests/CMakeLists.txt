@@ -11738,6 +11738,46 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The same files on C: (ADR-179), on the IDE disk the ATA component serves
+    # (ADR-194): what the RAM disk keeps in memory goes to a drive.
+    forever95_add_qemu_test(
+        NAME fs.ide
+        SUITE fs.files
+        APP "${FOREVER95_APP_FS_FILES_FIXTURE}"
+        SYSTEM c_ide
+        DRIVE mount
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: ata ready"
+            "COMPONENT: fat ready"
+            "COMPONENT_OUT: ata: the IDE disk: 131072 sectors"
+            "COMPONENT_OUT: fat: C: mounted, 1 sectors a cluster"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_files_create PASS"
+            "CHECK: fs_files_read PASS"
+            "CHECK: fs_files_dispositions PASS"
+            "CHECK: fs_files_sharing PASS"
+            "CHECK: fs_files_end PASS"
+            "CHECK: fs_files_duplicate PASS"
+            "CHECK: fs_files_disk_file PASS"
+            "CHECK: fs_files_child_end PASS"
+            "CHECK: fs_files_locks PASS"
+            "CHECK: fs_files_copy PASS"
+            "CHECK: fs_files_nul PASS"
+            "CHECK: fs_files_lfile PASS"
+            "CHECK: fs_files_devices PASS"
+            "CHECK: fs_files_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Directories and names on C: (ADR-179): made, made current under several
     # spellings, removed, and files deleted, moved and given attributes, as
     # Q56DIR's and Q55FILE's lines answered; children started in a directory
@@ -12065,6 +12105,54 @@ forever95_add_qemu_test(
     REJECT
         "read a port it was not given"
         "APP: fault")
+
+# The IDE disk (ADR-194): the ATA component serves a client its size, the
+# MBR's signature, sectors written and read back and a sync, and refuses
+# what the RAM disk refuses; with no drive, each request says there is none.
+forever95_add_qemu_test(
+    NAME component.ata
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM ata_blocks
+    DRIVE mount
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: ata: the IDE disk: 131072 sectors"
+        "COMPONENT_OUT: ataclient: info 0"
+        "COMPONENT_OUT: ataclient: sectors 131072"
+        "COMPONENT_OUT: ataclient: read sector 0 0"
+        "COMPONENT_OUT: ataclient: signature 43605"
+        "COMPONENT_OUT: ataclient: write 0"
+        "COMPONENT_OUT: ataclient: read back 0"
+        "COMPONENT_OUT: ataclient: same 1"
+        "COMPONENT_OUT: ataclient: sync 0"
+        "COMPONENT_OUT: ataclient: none 2"
+        "COMPONENT_OUT: ataclient: too many 2"
+        "COMPONENT_OUT: ataclient: past the end 1"
+        "COMPONENT_OUT: ataclient: unknown 2"
+        "CHECK: component_ata PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "no IDE disk"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+forever95_add_qemu_test(
+    NAME component.ata_none
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM ata_blocks
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: ata: no IDE disk"
+        "COMPONENT_OUT: ataclient: info 4"
+        "COMPONENT_OUT: ataclient: sectors 0"
+        "COMPONENT_OUT: ataclient: read with no disk 4"
+        "COMPONENT_OUT: ataclient: sync with no disk 4"
+        "CHECK: component_ata PASS"
+        "CHECK: components_released PASS"
+    REJECT
+        "APP: fault"
+        "USER_EXCEPTION:")
 
 # A component's image keeps its protections: a write to its own constants
 # faults, and ends it.

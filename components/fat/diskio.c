@@ -8,10 +8,12 @@
  * STYLE EXCEPTION: FatFs's disk interface (diskio.h), with its names and
  * types.
  *
- * FatFs's one drive is the RAM disk's (ADR-180): every read and write is one
- * protected call a window of sectors, the sectors passing through the window
- * both map. The RAM disk keeps every write at once, so there is nothing to
- * flush.
+ * FatFs's one drive is its block driver's, the RAM disk's (ADR-180) or the
+ * IDE disk's (ADR-194): every read and write is one protected call a window
+ * of sectors, the sectors passing through the window both map. When FatFs
+ * syncs, as at every file's close, it asks the driver to put what was written
+ * on the disk itself, which only a drive with a cache of its own has anything
+ * to do for.
  */
 
 #include <string.h>
@@ -37,7 +39,7 @@ static uint32_t block_call(uint32_t label, uint32_t first, uint32_t count)
     microkit_mr_set(1, count);
 
     return (uint32_t) microkit_msginfo_get_label(
-        microkit_ppcall(FAT_RAMDISK_CHANNEL, microkit_msginfo_new(label, 2)));
+        microkit_ppcall(FAT_BLOCK_CHANNEL, microkit_msginfo_new(label, 2)));
 }
 
 static DRESULT result_of(uint32_t label)
@@ -64,7 +66,7 @@ DSTATUS disk_initialize(BYTE pdrv)
         microkit_mr_set(0, 0);
 
         microkit_msginfo info =
-            microkit_ppcall(FAT_RAMDISK_CHANNEL, microkit_msginfo_new(BLOCK_INFO, 0));
+            microkit_ppcall(FAT_BLOCK_CHANNEL, microkit_msginfo_new(BLOCK_INFO, 0));
 
         if (microkit_msginfo_get_label(info) == BLOCK_OK) {
             disk_sectors = (uint32_t) microkit_mr_get(0);
@@ -131,7 +133,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
     }
     switch (cmd) {
     case CTRL_SYNC:
-        return RES_OK;
+        return result_of(block_call(BLOCK_SYNC, 0, 0));
     case GET_SECTOR_COUNT:
         *(LBA_t *) buff = disk_sectors;
         return RES_OK;
