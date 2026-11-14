@@ -109,6 +109,8 @@ typedef struct Component
     uint32_t mapped_len;
     /* The catalog it was started from, which the modules it reads come from. */
     const BootObjectCatalog *catalog;
+    /* The ports its list gave it, a bit clear for each, as the TSS's map holds them (ADR-193). */
+    uint8_t io_map[START_LIST_IO_MAP_BYTES];
 } Component;
 
 typedef enum

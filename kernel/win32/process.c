@@ -126,6 +126,8 @@ struct Win32Process
 
     /* The native component it is, for one that is no Win32 program (ADR-176). */
     struct Component *component;
+    /* The ports a component was given, as the TSS's map holds them, or NULL (ADR-193). */
+    const uint8_t *io_map;
 };
 
 /*
@@ -471,6 +473,16 @@ struct Component *process_component(const Win32Process *process)
 void process_set_component(Win32Process *process, struct Component *component)
 {
     process->component = component;
+}
+
+const uint8_t *process_io_map(const Win32Process *process)
+{
+    return process->io_map;
+}
+
+void process_set_io_map(Win32Process *process, const uint8_t *map)
+{
+    process->io_map = map;
 }
 
 /* Whether any thread slot, a zombie's included, still belongs to the process. */

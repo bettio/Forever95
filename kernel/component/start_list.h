@@ -31,7 +31,7 @@ extern "C" {
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
-#define START_LIST_VERSION 1U
+#define START_LIST_VERSION 2U
 #define START_LIST_COMPONENTS_MAX 16U
 #define START_LIST_PRIORITY_MAX 254U
 #define START_LIST_STACK_MIN 0x1000U
@@ -45,6 +45,14 @@ extern "C" {
 #define START_LIST_MAPS_MAX 64U
 /* Where a map may start: a reservation's boundary. */
 #define START_LIST_MAP_GRANULARITY 0x10000U
+
+/*
+ * The ports a component may be given (ADR-193): those of the two ATA
+ * channels, the first 0x400 being all the TSS's map covers. T3b widens it.
+ */
+#define START_LIST_IOPORTS_MAX 16U
+#define START_LIST_IO_PORTS 0x400U
+#define START_LIST_IO_MAP_BYTES (START_LIST_IO_PORTS / 8U)
 
 /* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
@@ -65,6 +73,7 @@ typedef enum
     StartListBadChannel,
     StartListBadRegion,
     StartListBadMap,
+    StartListBadIoport,
     StartListBadPatch
 } start_list_error_t;
 
@@ -103,6 +112,15 @@ typedef struct
     bool writable;
 } StartListMap;
 
+/* Ports a component is given: its place in the list, its id for them, the first and how many. */
+typedef struct
+{
+    uint32_t component;
+    uint32_t id;
+    uint32_t base;
+    uint32_t size;
+} StartListIoport;
+
 typedef struct
 {
     uint32_t address;
@@ -117,12 +135,14 @@ typedef struct
     uint32_t channels;
     uint32_t regions;
     uint32_t maps;
+    uint32_t ioports;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
     size_t channels_at;
     size_t regions_at;
     size_t maps_at;
+    size_t ioports_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -156,6 +176,17 @@ void start_list_region(const StartList *list, uint32_t index, StartListRegion *o
  * @brief The index-th map, as start_list_read checked it
  */
 void start_list_map(const StartList *list, uint32_t index, StartListMap *out);
+
+/**
+ * @brief The index-th grant of ports, as start_list_read checked it
+ */
+void start_list_ioport(const StartList *list, uint32_t index, StartListIoport *out);
+
+/**
+ * @brief Whether ports may be given at all: each of them one of the two ATA
+ *        channels' (ADR-193)
+ */
+bool start_list_ports_allowed(uint32_t base, uint32_t size);
 
 /**
  * @brief The index-th patch, as start_list_read checked it

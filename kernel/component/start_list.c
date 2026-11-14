@@ -8,11 +8,12 @@
 
 #include "libk.h"
 
-#define HEADER_SIZE 32U
+#define HEADER_SIZE 36U
 #define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
+#define IOPORT_SIZE 8U
 #define PATCH_SIZE 12U
 #define PAGE_SIZE 0x1000U
 
@@ -22,8 +23,9 @@
 #define HEADER_CHANNELS 12U
 #define HEADER_REGIONS 16U
 #define HEADER_MAPS 20U
-#define HEADER_PATCHES 24U
-#define HEADER_DATA 28U
+#define HEADER_IOPORTS 24U
+#define HEADER_PATCHES 28U
+#define HEADER_DATA 32U
 
 #define COMPONENT_IMAGE COMPONENT_NAME_SIZE
 #define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
@@ -42,6 +44,11 @@
 #define MAP_REGION 2U
 #define MAP_ADDRESS 4U
 #define MAP_WRITABLE 0x1U
+
+#define IOPORT_COMPONENT 0U
+#define IOPORT_ID 1U
+#define IOPORT_BASE 2U
+#define IOPORT_SIZE_AT 4U
 
 #define PATCH_ADDRESS 0U
 #define PATCH_DATA_OFFSET 4U
@@ -239,6 +246,49 @@ static start_list_error_t check_patch(const StartList *list, uint32_t index)
     return StartListOk;
 }
 
+/* The ports a component may be given: those of the two ATA channels (ADR-193). */
+static const struct
+{
+    uint16_t base;
+    uint16_t size;
+} allowed_ports[] = {{0x1F0U, 8U}, {0x3F6U, 1U}, {0x170U, 8U}, {0x376U, 1U}};
+
+bool start_list_ports_allowed(uint32_t base, uint32_t size)
+{
+    for (uint32_t i = 0; i < sizeof(allowed_ports) / sizeof(allowed_ports[0]); i++) {
+        if (size != 0 && base >= allowed_ports[i].base &&
+            base + size <= (uint32_t) allowed_ports[i].base + allowed_ports[i].size) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Within the allowed ports, an id each component uses once, and no port given twice. */
+static start_list_error_t check_ioport(const StartList *list, uint32_t index)
+{
+    const uint8_t *entry = list->bytes + list->ioports_at + index * IOPORT_SIZE;
+    StartListIoport grant;
+
+    start_list_ioport(list, index, &grant);
+    if (grant.component >= list->components || grant.id >= COMPONENT_CHANNELS ||
+        read_u16(entry, 6) != 0 || !start_list_ports_allowed(grant.base, grant.size)) {
+        return StartListBadIoport;
+    }
+    for (uint32_t other = 0; other < index; other++) {
+        StartListIoport earlier;
+
+        start_list_ioport(list, other, &earlier);
+        if ((earlier.component == grant.component && earlier.id == grant.id) ||
+            (earlier.base < grant.base + grant.size && grant.base < earlier.base + earlier.size)) {
+            return StartListBadIoport;
+        }
+    }
+
+    return StartListOk;
+}
+
 start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList *out)
 {
     StartList list;
@@ -258,12 +308,13 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.channels = read_u32(bytes, HEADER_CHANNELS);
     list.regions = read_u32(bytes, HEADER_REGIONS);
     list.maps = read_u32(bytes, HEADER_MAPS);
+    list.ioports = read_u32(bytes, HEADER_IOPORTS);
     list.patches = read_u32(bytes, HEADER_PATCHES);
     list.data_size = read_u32(bytes, HEADER_DATA);
     if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
         list.channels > START_LIST_CHANNELS_MAX || list.regions > START_LIST_REGIONS_MAX ||
-        list.maps > START_LIST_MAPS_MAX || list.patches > START_LIST_PATCHES_MAX ||
-        list.data_size > size) {
+        list.maps > START_LIST_MAPS_MAX || list.ioports > START_LIST_IOPORTS_MAX ||
+        list.patches > START_LIST_PATCHES_MAX || list.data_size > size) {
         return StartListBadCounts;
     }
 
@@ -271,7 +322,8 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.channels_at = list.components_at + (size_t) list.components * COMPONENT_SIZE;
     list.regions_at = list.channels_at + (size_t) list.channels * CHANNEL_SIZE;
     list.maps_at = list.regions_at + (size_t) list.regions * REGION_SIZE;
-    list.patches_at = list.maps_at + (size_t) list.maps * MAP_SIZE;
+    list.ioports_at = list.maps_at + (size_t) list.maps * MAP_SIZE;
+    list.patches_at = list.ioports_at + (size_t) list.ioports * IOPORT_SIZE;
     list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
     if (list.data_at > size || list.data_size != size - list.data_at) {
         return StartListTruncated;
@@ -304,6 +356,13 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     }
     for (uint32_t i = 0; i < list.maps; i++) {
         start_list_error_t error = check_map(&list, i);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.ioports; i++) {
+        start_list_error_t error = check_ioport(&list, i);
 
         if (error != StartListOk) {
             return error;
@@ -360,6 +419,16 @@ void start_list_map(const StartList *list, uint32_t index, StartListMap *out)
     out->region = read_u16(entry, MAP_REGION);
     out->address = read_u32(entry, MAP_ADDRESS);
     out->writable = (entry[MAP_FLAGS] & MAP_WRITABLE) != 0;
+}
+
+void start_list_ioport(const StartList *list, uint32_t index, StartListIoport *out)
+{
+    const uint8_t *entry = list->bytes + list->ioports_at + index * IOPORT_SIZE;
+
+    out->component = entry[IOPORT_COMPONENT];
+    out->id = entry[IOPORT_ID];
+    out->base = read_u16(entry, IOPORT_BASE);
+    out->size = read_u16(entry, IOPORT_SIZE_AT);
 }
 
 void start_list_patch(const StartList *list, uint32_t index, StartListPatch *out)
@@ -434,6 +503,8 @@ const char *start_list_error_text(start_list_error_t error)
         return "a bad memory region";
     case StartListBadMap:
         return "a bad map";
+    case StartListBadIoport:
+        return "ports it may not be given";
     case StartListBadPatch:
         return "a bad patch";
     }

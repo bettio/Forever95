@@ -30,6 +30,7 @@ char microkit_name[MICROKIT_PD_NAME_LENGTH];
 uint64_t microkit_irqs;
 uint64_t microkit_notifications;
 uint64_t microkit_pps;
+uint64_t microkit_ioports;
 
 seL4_Bool microkit_have_signal;
 seL4_CPtr microkit_signal_cap;

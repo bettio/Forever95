@@ -11,11 +11,12 @@
 #include "start_list.h"
 
 #define LIST_SIZE 1024U
-#define HEADER_SIZE 32U
+#define HEADER_SIZE 36U
 #define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 16U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
 #define MAP_SIZE 8U
+#define IOPORT_SIZE 8U
 #define PATCH_SIZE 12U
 
 static uint8_t bytes[LIST_SIZE];
@@ -54,6 +55,14 @@ typedef struct
     uint32_t address;
 } TestMap;
 
+typedef struct
+{
+    uint8_t component;
+    uint8_t id;
+    uint16_t base;
+    uint16_t size;
+} TestIoport;
+
 /* The channels, regions and maps the next build writes, which the tests set before building. */
 static const TestChannel *build_channels;
 static uint32_t build_channel_count;
@@ -61,6 +70,8 @@ static const uint32_t *build_regions;
 static uint32_t build_region_count;
 static const TestMap *build_maps;
 static uint32_t build_map_count;
+static const TestIoport *build_ioports;
+static uint32_t build_ioport_count;
 
 static void put_u32(size_t offset, uint32_t value)
 {
@@ -78,8 +89,9 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     put_u32(12, build_channel_count);
     put_u32(16, build_region_count);
     put_u32(20, build_map_count);
-    put_u32(24, patch_count);
-    put_u32(28, data_size);
+    put_u32(24, build_ioport_count);
+    put_u32(28, patch_count);
+    put_u32(32, data_size);
     for (uint32_t i = 0; i < count; i++) {
         size_t entry = HEADER_SIZE + i * ENTRY_SIZE;
 
@@ -114,7 +126,16 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         memcpy(entry + 2, &build_maps[i].region, sizeof(build_maps[i].region));
         put_u32(maps_at + i * MAP_SIZE + 4, build_maps[i].address);
     }
-    size_t patches_at = maps_at + build_map_count * MAP_SIZE;
+    size_t ioports_at = maps_at + build_map_count * MAP_SIZE;
+    for (uint32_t i = 0; i < build_ioport_count; i++) {
+        uint8_t *entry = bytes + ioports_at + i * IOPORT_SIZE;
+
+        entry[0] = build_ioports[i].component;
+        entry[1] = build_ioports[i].id;
+        memcpy(entry + 2, &build_ioports[i].base, sizeof(build_ioports[i].base));
+        memcpy(entry + 4, &build_ioports[i].size, sizeof(build_ioports[i].size));
+    }
+    size_t patches_at = ioports_at + build_ioport_count * IOPORT_SIZE;
     for (uint32_t i = 0; i < patch_count; i++) {
         put_u32(patches_at + i * PATCH_SIZE, patches[i].address);
         put_u32(patches_at + i * PATCH_SIZE + 4, patches[i].data_offset);
@@ -193,8 +214,9 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("no magic", start_list_read(bytes, size, &list), StartListBadMagic);
 
     size = build(components, 2, patches, 2, 6);
-    put_u32(4, 2);
-    host_expect_u32("another version", start_list_read(bytes, size, &list), StartListBadVersion);
+    put_u32(4, 1);
+    host_expect_u32("the version before ports", start_list_read(bytes, size, &list),
+                    StartListBadVersion);
 
     size = build(components, 0, patches, 0, 0);
     host_expect_u32("no components", start_list_read(bytes, size, &list), StartListBadCounts);
@@ -476,6 +498,59 @@ static void test_start_list_refuses_patches(void)
                     StartListBadPatch);
 }
 
+/* ADR-193: ports given to components, only the ATA channels', each once, an id once a component. */
+static void test_start_list_reads_ioports(void)
+{
+    static const TestIoport ata[3] = {{0, 3, 0x1F0, 8}, {0, 4, 0x3F6, 1}, {1, 0, 0x170, 8}};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+    StartListIoport grant;
+    TestIoport bad[2];
+    size_t size;
+
+    build_ioports = ata;
+    build_ioport_count = 3;
+    size = build(components, 2, patches, 2, 6);
+    host_expect_u32("ports given", start_list_read(bytes, size, &list), StartListOk);
+    host_expect_u32("three grants", list.ioports, 3);
+    start_list_ioport(&list, 1, &grant);
+    host_expect("the second",
+                grant.component == 0 && grant.id == 4 && grant.base == 0x3F6 && grant.size == 1);
+    start_list_ioport(&list, 2, &grant);
+    host_expect("the third", grant.component == 1 && grant.id == 0 && grant.base == 0x170);
+
+    static const TestIoport refused[][2] = {
+        {{0, 0, 0x3F8, 8}, {0, 1, 0x1F0, 1}},  /* COM1's */
+        {{0, 0, 0x1F0, 9}, {0, 1, 0x3F6, 1}},  /* past the channel */
+        {{0, 0, 0x1F0, 0}, {0, 1, 0x3F6, 1}},  /* no port */
+        {{0, 0, 0x1F0, 8}, {0, 0, 0x3F6, 1}},  /* an id twice */
+        {{0, 0, 0x1F0, 8}, {1, 0, 0x1F7, 1}},  /* a port twice */
+        {{2, 0, 0x1F0, 8}, {0, 1, 0x3F6, 1}},  /* no such component */
+        {{0, 62, 0x1F0, 8}, {0, 1, 0x3F6, 1}}, /* an id past 61 */
+    };
+
+    for (uint32_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        memcpy(bad, refused[i], sizeof(bad));
+        build_ioports = bad;
+        build_ioport_count = 2;
+        size = build(components, 2, patches, 2, 6);
+        host_expect_u32("ports refused", start_list_read(bytes, size, &list), StartListBadIoport);
+    }
+
+    build_ioports = ata;
+    build_ioport_count = 1;
+    size = build(components, 2, patches, 2, 6);
+    bytes[HEADER_SIZE + 2 * ENTRY_SIZE + 6] = 1;
+    host_expect_u32("padding that is not 0", start_list_read(bytes, size, &list),
+                    StartListBadIoport);
+    host_expect("the ATA channels' and no others",
+                start_list_ports_allowed(0x1F0, 8) && start_list_ports_allowed(0x376, 1) &&
+                    !start_list_ports_allowed(0x376, 2) && !start_list_ports_allowed(0x60, 1));
+    build_ioports = NULL;
+    build_ioport_count = 0;
+}
+
 static void test_start_list_names_errors(void)
 {
     for (int error = StartListTruncated; error <= StartListBadPatch; error++) {
@@ -542,6 +617,7 @@ static void test_start_list_callers(void)
 void test_start_list(void)
 {
     test_start_list_opens_a_list();
+    test_start_list_reads_ioports();
     test_start_list_refuses_structure();
     test_start_list_reads_channels();
     test_start_list_callers();

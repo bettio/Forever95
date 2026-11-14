@@ -46,13 +46,14 @@ def channel(*ends):
     return "<channel>" + "".join(f"<end {end} />" for end in ends) + "</channel>"
 
 
-HEADER = struct.Struct("<4sIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIII")
 ENTRY = struct.Struct("<64s64sIIII")
 
 
-def read_list(data, with_maps=False):
+def read_list(data, with_maps=False, with_ioports=False):
     """The list's parts: header fields, components, channels, patches with their bytes."""
-    magic, version, count, channels, regions, maps, patches, data_size = HEADER.unpack_from(data)
+    (magic, version, count, channels, regions, maps, ioports, patches,
+     data_size) = HEADER.unpack_from(data)
     components = []
     for index in range(count):
         name, image, priority, stack, first, many = ENTRY.unpack_from(
@@ -66,12 +67,16 @@ def read_list(data, with_maps=False):
     areas = [struct.unpack_from("<I", data, regions_at + index * 4)[0] for index in range(regions)]
     maps_at = regions_at + regions * 4
     placed = [struct.unpack_from("<BBHI", data, maps_at + index * 8) for index in range(maps)]
-    patches_at = maps_at + maps * 8
+    ioports_at = maps_at + maps * 8
+    given = [struct.unpack_from("<BBHH", data, ioports_at + index * 8) for index in range(ioports)]
+    patches_at = ioports_at + ioports * 8
     data_at = patches_at + patches * 12
     written = []
     for index in range(patches):
         address, offset, length = struct.unpack_from("<III", data, patches_at + index * 12)
         written.append((address, data[data_at + offset:data_at + offset + length]))
+    if with_ioports:
+        return given, written
     if with_maps:
         return areas, placed, written
     return (magic, version, data_size == len(data) - data_at), components, links, written
@@ -105,7 +110,7 @@ def main():
         channel('pd="gamma" id="0" setvar_id="microkit_pps"', 'pd="alpha" id="4"'),
     ), [hello])
     header, components, links, written = read_list(data)
-    if header != (b"F95S", 1, True):
+    if header != (b"F95S", 2, True):
         failures.append(f"the header reads {header}")
     expected = [("beta", "hello.elf", 50, 0x4000, 0, 3), ("alpha", "hello.elf", 10, 0x2000, 3, 3),
                 ("gamma", "hello.elf", 10, 0x2000, 6, 4)]
@@ -287,6 +292,47 @@ def main():
             stream.write(b"\x3e\x00")
         refused("an image the kernel would refuse", system(domain("a", image="other.elf")),
                 "not for the 80386", images=(other,))
+    # Ports (ADR-193): Microkit's ioport element, its setvars, the ids written, the allowlist.
+    def ported(name, priority, *ports):
+        return (f'<protection_domain name="{name}" priority="{priority}">'
+                '<program_image path="hello.elf" />' + "".join(ports) + "</protection_domain>")
+
+    irqs_at = image.symbol("microkit_irqs").value
+    ioports_at = image.symbol("microkit_ioports").value
+    data, report = start_list.make(system(
+        ported("disk", 20, '<ioport id="3" addr="0x1F0" size="8" setvar_id="microkit_irqs" />',
+               '<ioport id="1" addr="0x3F6" size="1" />'),
+        domain("other", priority="10"),
+    ), [hello])
+    given, written = read_list(data, with_ioports=True)
+    if given != [(0, 3, 0x1F0, 8), (0, 1, 0x3F6, 1)]:
+        failures.append(f"the ioports read {given}")
+    if (irqs_at, (3).to_bytes(8, "little")) not in written:
+        failures.append("an ioport's setvar_id was not written")
+    if written.count((ioports_at, ((1 << 3) | (1 << 1)).to_bytes(8, "little"))) != 1:
+        failures.append("the ids given were not written once")
+    if sum(1 for address, _ in written if address == ioports_at) != 1:
+        failures.append("a component given no ports had its ids written")
+    if "ioport 3 0x1F0 8 ports" not in report:
+        failures.append("the report does not say the ports")
+    refused("COM1's ports", system(ported("a", 1, '<ioport id="0" addr="0x3F8" size="8" />')),
+            "which no component may be given")
+    refused("no ports", system(ported("a", 1, '<ioport id="0" addr="0x1F0" size="0" />')),
+            "which no component may be given")
+    refused("past the channel", system(ported("a", 1, '<ioport id="0" addr="0x1F0" size="9" />')),
+            "which no component may be given")
+    refused("an id twice", system(ported("a", 1, '<ioport id="0" addr="0x1F0" size="1" />',
+                                         '<ioport id="0" addr="0x1F1" size="1" />')),
+            "two ioports with id 0")
+    refused("an id past 61", system(ported("a", 1, '<ioport id="62" addr="0x1F0" size="1" />')),
+            "is not between 0 and 61")
+    refused("a port given twice", system(
+        ported("a", 2, '<ioport id="0" addr="0x1F0" size="8" />'),
+        ported("b", 1, '<ioport id="0" addr="0x1F7" size="1" />')),
+            "are both given port 0x1F7")
+    refused("an ioport's unknown attribute",
+            system(ported("a", 1, '<ioport id="0" addr="0x1F0" size="1" cached="true" />')),
+            "attribute cached of ioport is not supported")
     refused("seventeen domains", system(*[domain(f"d{index}") for index in range(17)]),
             "more than 16")
 

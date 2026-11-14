@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ Ports is given the primary ATA channel's ports and reads one; noports, given
+ none and started after it, reads the same one and is refused.
+-->
+<system>
+    <protection_domain name="ports" priority="20">
+        <program_image path="ports.elf" />
+        <ioport id="3" addr="0x1F0" size="8" setvar_id="ports_id" setvar_addr="ports_base" />
+        <ioport id="4" addr="0x3F6" size="1" />
+    </protection_domain>
+    <protection_domain name="noports" priority="10">
+        <program_image path="noports.elf" />
+    </protection_domain>
+</system>

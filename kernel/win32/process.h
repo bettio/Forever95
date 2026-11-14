@@ -97,6 +97,14 @@ struct Component *process_component(const Win32Process *process);
 void process_set_component(Win32Process *process, struct Component *component);
 
 /**
+ * @brief The ports a component may reach, as tss_set_io_ports takes them, or
+ *        NULL for none (ADR-193)
+ */
+const uint8_t *process_io_map(const Win32Process *process);
+
+void process_set_io_map(Win32Process *process, const uint8_t *map);
+
+/**
  * @brief Give back everything a process holds, and its slot
  *
  * What its handles named first, then its threads, with everything they own,

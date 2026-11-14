@@ -25,6 +25,7 @@
 #define COMPONENT_REGIONS_SUITE "component.regions"
 #define COMPONENT_QUEUE_SUITE "component.queue"
 #define COMPONENT_STUCK_SUITE "component.stuck"
+#define COMPONENT_IOPORT_SUITE "component.ioport"
 #define COMPONENT_PROTECT_SUITE "component.protect"
 #define COMPONENT_MODULE_READ_SUITE "component.module_read"
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
@@ -343,6 +344,23 @@ static void run_stuck(const SuiteContext *context)
     end_components(context, before);
 }
 
+/*
+ * Ioport (components/tests/ioport.system): ports, given the primary ATA
+ * channel's ports, reads one and is ready; noports, given none and started
+ * after it, reads the same one and ends before it is ready (ADR-193).
+ */
+static void run_ioport(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_ioport", result == ComponentBootStopped && report.ready_len == 1);
+
+    end_components(context, before);
+}
+
 /* A component that writes to its own constants faults: its image keeps its protections. */
 static void run_protect(const SuiteContext *context)
 {
@@ -379,6 +397,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_queue(context);
     } else if (strcmp(name, COMPONENT_STUCK_SUITE) == 0) {
         run_stuck(context);
+    } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
+        run_ioport(context);
     } else if (strcmp(name, COMPONENT_MODULE_READ_SUITE) == 0) {
         run_module_read(context);
     } else if (strcmp(name, COMPONENT_RAMDISK_SUITE) == 0) {

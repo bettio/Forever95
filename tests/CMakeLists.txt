@@ -12044,6 +12044,28 @@ forever95_add_qemu_test(
         "the call came back"
         "APP: fault")
 
+# Ports for components (ADR-193): one given the primary ATA channel's reads
+# its status through Microkit's call, with the id and port its setvars say,
+# and is refused an id it was not given; one given none, started after it,
+# reads the same port and the CPU refuses it.
+forever95_add_qemu_test(
+    NAME component.ioport
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM ioport
+    LABELS "component"
+    ALLOW_FAULTS "vector=0D"
+    EXPECT
+        "COMPONENT_OUT: ports: read the status, id 3 at 496"
+        "COMPONENT_OUT: ports: microkit_x86_ioport_read_8: invalid I/O Port ID given"
+        "COMPONENT: ports ready"
+        "COMPONENT: noports failed ended before it was ready"
+        "CHECK: component_ioport PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "read a port it was not given"
+        "APP: fault")
+
 # A component's image keeps its protections: a write to its own constants
 # faults, and ends it.
 forever95_add_qemu_test(

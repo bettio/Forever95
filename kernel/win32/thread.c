@@ -897,6 +897,12 @@ void thread_make_current(Thread *thread)
 
     /* PRABI-1 section 5: never back to ring 3 on another thread's kernel stack. */
     tss_set_kernel_stack(thread_entry_stack());
+    /* Ring 3 reaches only the ports its own process was given (ADR-193). */
+    if (thread->process != NULL) {
+        tss_set_io_ports(process_id(thread->process), process_io_map(thread->process));
+    } else {
+        tss_set_io_ports(0, NULL);
+    }
 
     gdt_set_thread_data(thread->tib, sizeof(Win32ThreadBlock));
     gdt_load_thread_selector();

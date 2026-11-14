@@ -6,6 +6,8 @@
 
 #include "component.h"
 
+#include "tss.h"
+
 #include "abi.h"
 #include "address_space.h"
 #include "execution_context.h"
@@ -323,6 +325,32 @@ static bool map_regions(AddressSpace *space, Component *component, const Compone
     return true;
 }
 
+/*
+ * The ports its list gives it (ADR-193), which its process reaches from
+ * ring 3 while it runs; a component given none keeps every port refused.
+ */
+_Static_assert(START_LIST_IO_MAP_BYTES == TSS_IO_MAP_BYTES, "the list's ports are the TSS's");
+
+static void grant_ports(Win32Process *process, Component *component, const ComponentSetup *setup)
+{
+    bool any = false;
+
+    memset(component->io_map, 0xFF, sizeof(component->io_map));
+    for (uint32_t i = 0; setup != NULL && setup->list != NULL && i < setup->list->ioports; i++) {
+        StartListIoport grant;
+
+        start_list_ioport(setup->list, i, &grant);
+        if (grant.component != setup->index) {
+            continue;
+        }
+        for (uint32_t port = grant.base; port < grant.base + grant.size; port++) {
+            component->io_map[port / 8U] &= (uint8_t) ~(1U << (port % 8U));
+        }
+        any = true;
+    }
+    process_set_io_map(process, any ? component->io_map : NULL);
+}
+
 /* What a component that never started counted, and what a released one did. */
 static void drop_regions(Component *component)
 {
@@ -383,6 +411,7 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
         error = ComponentStartBadMap;
         goto cleanup;
     }
+    grant_ports(process, component, setup);
     if (!place_page(space) || !protect_image(space, &elf) ||
         process_create_component_thread(process, round_up(stack_size, REGIONS_GRANULARITY)) !=
             ThreadOk) {

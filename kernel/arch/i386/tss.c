@@ -48,25 +48,59 @@ _Static_assert(offsetof(TaskState, esp0) == 4 && offsetof(TaskState, ss0) == 8,
                "the CPU reads SS0:ESP0 at offsets 4 and 8");
 _Static_assert(offsetof(TaskState, io_map_base) == 102, "the I/O map base is the last word");
 
-static TaskState task_state;
+/*
+ * The task state, and the I/O map the CPU reads past it for a port asked of
+ * ring 3 (ADR-193): a port past the map, or the map's base past the limit,
+ * is refused, and the byte after the map must refuse every port, as the CPU
+ * reads two bytes for one port.
+ */
+typedef struct
+{
+    TaskState state;
+    uint8_t io_map[TSS_IO_MAP_BYTES];
+    uint8_t io_map_end;
+} TaskSegment;
+
+_Static_assert(offsetof(TaskSegment, io_map) == sizeof(TaskState),
+               "the I/O map follows the task state");
+
+static TaskSegment task_segment;
+/* The process whose map is in io_map; 0 is no process's. */
+static uint32_t io_map_owner;
+
+/* A base at the limit has no bits after it, so every port is refused. */
+#define IO_MAP_NONE ((uint16_t) sizeof(TaskSegment))
 
 void tss_init(void)
 {
-    memset(&task_state, 0, sizeof(task_state));
-    task_state.ss0 = GDT_SELECTOR_KERNEL_DATA;
+    memset(&task_segment, 0, sizeof(task_segment));
+    task_segment.state.ss0 = GDT_SELECTOR_KERNEL_DATA;
+    task_segment.state.io_map_base = IO_MAP_NONE;
+    memset(task_segment.io_map, 0xFF, sizeof(task_segment.io_map));
+    task_segment.io_map_end = 0xFF;
 
-    /* A map that starts at the limit has no bits in it, so every port is refused. */
-    task_state.io_map_base = (uint16_t) sizeof(task_state);
+    gdt_install_task_state((uint32_t) (uintptr_t) &task_segment, sizeof(task_segment));
+}
 
-    gdt_install_task_state((uint32_t) (uintptr_t) &task_state, sizeof(task_state));
+void tss_set_io_ports(uint32_t owner, const uint8_t *map)
+{
+    if (map == NULL) {
+        task_segment.state.io_map_base = IO_MAP_NONE;
+        return;
+    }
+    if (owner != io_map_owner) {
+        memcpy(task_segment.io_map, map, sizeof(task_segment.io_map));
+        io_map_owner = owner;
+    }
+    task_segment.state.io_map_base = (uint16_t) offsetof(TaskSegment, io_map);
 }
 
 void tss_set_kernel_stack(uint32_t top)
 {
-    task_state.esp0 = top;
+    task_segment.state.esp0 = top;
 }
 
 uint32_t tss_kernel_stack(void)
 {
-    return task_state.esp0;
+    return task_segment.state.esp0;
 }

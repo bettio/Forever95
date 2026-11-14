@@ -35,7 +35,7 @@ import component_image  # noqa: E402
 import elf32  # noqa: E402
 
 MAGIC = b"F95S"
-VERSION = 1
+VERSION = 2
 NAME_SIZE = 64
 COMPONENTS_MAX = 16
 PRIORITY_MAX = 254
@@ -51,12 +51,16 @@ GRANULARITY = 0x10000
 REGION_MAX = 0x1000000
 REGIONS_MAX = 32
 MAPS_MAX = 64
+IOPORTS_MAX = 16
+# The ports a component may be given (ADR-193): the two ATA channels'.
+ALLOWED_PORTS = ((0x1F0, 8), (0x3F6, 1), (0x170, 8), (0x376, 1))
 
-HEADER = struct.Struct("<4sIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 REGION = struct.Struct("<I")
 MAP = struct.Struct("<BBHI")
+IOPORT = struct.Struct("<BBHH2x")
 PATCH = struct.Struct("<III")
 
 # A channel's flags: which end may notify the other, and which may call it.
@@ -73,6 +77,7 @@ ALLOWED_ATTRIBUTES = {
     "end": {"pd", "id", "pp", "notify", "setvar_id"},
     "memory_region": {"name", "size", "page_size"},
     "map": {"mr", "vaddr", "perms", "cached", "setvar_vaddr", "setvar_size"},
+    "ioport": {"id", "addr", "size", "setvar_id", "setvar_addr"},
 }
 
 
@@ -122,6 +127,8 @@ class Component:
         self.calls = 0
         self.setvars = []
         self.maps = []
+        self.ioports = []
+        self.ioport_ids = 0
 
 
 class Region:
@@ -177,6 +184,28 @@ def read_map(element, component, regions):
         if element.get(setvar) is not None:
             component.setvars.append((element.get(setvar), value))
     component.maps.append(Map(region, vaddr, perms == "rw"))
+
+def read_ioport(element, component):
+    """Microkit's x86 I/O ports: an id the component names them by, the first port and how many."""
+    check_attributes(element)
+    ioport_id = number(element.get("id", ""), f"{component.name}'s ioport id")
+    if not 0 <= ioport_id < CHANNEL_IDS:
+        raise DescriptionError(f"{component.name}'s ioport id {ioport_id} is not between 0 and "
+                               f"{CHANNEL_IDS - 1}")
+    if component.ioport_ids & (1 << ioport_id):
+        raise DescriptionError(f"{component.name} has two ioports with id {ioport_id}")
+    base = number(element.get("addr", ""), f"{component.name}'s ioport addr")
+    size = number(element.get("size", ""), f"{component.name}'s ioport size")
+    if not any(size > 0 and start <= base and base + size <= start + count
+               for start, count in ALLOWED_PORTS):
+        raise DescriptionError(f"{component.name} asks for ports 0x{base:X}+{size}, which no "
+                               "component may be given")
+    component.ioport_ids |= 1 << ioport_id
+    component.ioports.append((ioport_id, base, size))
+    for setvar, value in (("setvar_id", ioport_id), ("setvar_addr", base)):
+        if element.get(setvar) is not None:
+            component.setvars.append((element.get(setvar), value))
+
 
 class End:
     def __init__(self, component, channel_id, notify, calls, setvar):
@@ -255,9 +284,13 @@ def read_component(index, element, regions):
 
     images = []
     maps = []
+    ioports = []
     for child in element:
         if child.tag == "map":
             maps.append(child)
+            continue
+        if child.tag == "ioport":
+            ioports.append(child)
             continue
         if child.tag != "program_image":
             raise DescriptionError(f"element {child.tag} in {name} is not supported")
@@ -273,6 +306,8 @@ def read_component(index, element, regions):
     component = Component(index, name, priority, stack_size, image)
     for element_map in maps:
         read_map(element_map, component, regions)
+    for element_ioport in ioports:
+        read_ioport(element_ioport, component)
     ordered = sorted(component.maps, key=lambda mapping: mapping.vaddr)
     for before, after in zip(ordered, ordered[1:]):
         if before.vaddr + before.region.size > after.vaddr:
@@ -312,6 +347,15 @@ def read_system(text):
             raise DescriptionError(f"element {element.tag} is not supported")
     if sum(len(component.maps) for component in components) > MAPS_MAX:
         raise DescriptionError(f"more than {MAPS_MAX} maps")
+    grants = [(component, base, size) for component in components
+              for _, base, size in component.ioports]
+    if len(grants) > IOPORTS_MAX:
+        raise DescriptionError(f"more than {IOPORTS_MAX} ioports")
+    for position, (component, base, size) in enumerate(grants):
+        for other, other_base, other_size in grants[:position]:
+            if other_base < base + size and base < other_base + other_size:
+                raise DescriptionError(f"{other.name} and {component.name} are both given "
+                                       f"port 0x{max(base, other_base):X}")
 
     if not components:
         raise DescriptionError("no protection domains")
@@ -389,6 +433,13 @@ def add_patches(component, image, sections):
         patch = symbol_patch(image, name, data)
         if patch is not None:
             component.patches.append(patch)
+    # Only a component given ports has their ids written; the others' stay 0 (ADR-193).
+    if component.ioport_ids:
+        patch = symbol_patch(image, "microkit_ioports", component.ioport_ids.to_bytes(8, "little"))
+        if patch is None:
+            raise DescriptionError(f"{component.name} is given ioports, and its image has no "
+                                   "microkit_ioports")
+        component.patches.append(patch)
     for name, value in component.setvars:
         component.patches.append(setvar_patch(image, name, value))
     for name, data in sections:
@@ -434,10 +485,13 @@ def encode(components, channels, regions):
             maps.append(MAP.pack(position, 1 if mapping.writable else 0, mapping.region.index,
                                  mapping.vaddr))
     areas = [REGION.pack(region.size // PAGE_SIZE) for region in regions]
+    ports = [IOPORT.pack(position, ioport_id, base, size)
+             for position, component in enumerate(components)
+             for ioport_id, base, size in component.ioports]
     header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(areas), len(maps),
-                         len(patches), len(data))
+                         len(ports), len(patches), len(data))
     return (header + b"".join(entries) + b"".join(links) + b"".join(areas) + b"".join(maps) +
-            b"".join(patches) + bytes(data))
+            b"".join(ports) + b"".join(patches) + bytes(data))
 
 
 def make(system_text, image_paths, sections=()):
@@ -474,6 +528,8 @@ def make(system_text, image_paths, sections=()):
         for mapping in component.maps:
             report.append(f"   map {mapping.region.name} at 0x{mapping.vaddr:08X} "
                           f"{'rw' if mapping.writable else 'r'}")
+        for ioport_id, base, size in component.ioports:
+            report.append(f"   ioport {ioport_id} 0x{base:X} {size} ports")
     for first, second in channels:
         report.append(f"channel {first.component.name}:{first.channel_id}"
                       f"{' notifies' if first.notify else ''}{' calls' if first.calls else ''} - "
