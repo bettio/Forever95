@@ -356,6 +356,7 @@
 #define GUI_NOTEPAD_SCROLL_SCENE "notepad_scroll"
 /* Notepad's text box, the one child of its window. */
 #define NOTEPAD_EDIT_ID 0x000FU
+#ifdef CONFIG_GUI
 /* Asked whether to save what was typed: Tab to No, then Space (HID usages). */
 static const uint16_t notepad_dont_save[] = {0x2B, 0x2C};
 #define NOTEPAD_DONT_SAVE_LEN (sizeof(notepad_dont_save) / sizeof(notepad_dont_save[0]))
@@ -365,6 +366,7 @@ static const uint16_t edit_context_escape[] = {0x29};
 static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 #define KEYBOARD_MENU_ESCAPE_LEN (sizeof(keyboard_menu_escape) / sizeof(keyboard_menu_escape[0]))
 #define EDIT_CONTEXT_ESCAPE_LEN (sizeof(edit_context_escape) / sizeof(edit_context_escape[0]))
+#endif
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
