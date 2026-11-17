@@ -111,6 +111,22 @@ bool win32_handle_set_inheritable(Win32HandleTable *table, uint32_t handle, bool
     return true;
 }
 
+bool win32_handle_set_access(Win32HandleTable *table, uint32_t handle, bool narrowed,
+                             uint32_t access)
+{
+    ObjectPoolRef ref;
+    Win32HandleEntry *entry;
+
+    if (!ref_for_handle(handle, &ref) ||
+        (entry = object_pool_find(&table->pool, ref, OBJECT_POOL_ANY, OBJECT_POOL_ANY)) == NULL) {
+        return false;
+    }
+    entry->narrowed = narrowed;
+    entry->access = access;
+
+    return true;
+}
+
 void win32_handle_table_each(const Win32HandleTable *table,
                              void (*visit)(const Win32HandleEntry *entry, uint32_t value,
                                            void *context),

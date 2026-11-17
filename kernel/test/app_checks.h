@@ -1333,6 +1333,9 @@
 /* fs.opens: files found and opened as Q70FIO had Windows 95 do it. */
 #define APP_FS_OPENS_SEARCH 0x0001
 #define APP_FS_OPENS_OPENFILE 0x0002
+#define APP_FS_OPENS_NOBUFFER 0x0004
+#define APP_FS_OPENS_NARROWED 0x0008
+#define APP_FS_OPENS_OVERLAPPED 0x0010
 #define APP_FS_OPENS_STACK_BALANCE 0x0080
 
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */
@@ -1360,6 +1363,7 @@
 #define APP_FS_TIMES_INFORMATION 0x0010
 #define APP_FS_TIMES_REFUSALS 0x0020
 #define APP_FS_TIMES_STACK_BALANCE 0x0040
+#define APP_FS_TIMES_ALWAYS 0x0080
 
 /* gui.notepad_file, one bit per check the note program makes after Notepad (T10). */
 #define APP_NOTE_CHECK_SAVED 0x0001

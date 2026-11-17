@@ -3823,6 +3823,9 @@ static void run_fs_opens_suite(const SuiteContext *context)
     static const AppCheck opens_checks[] = {
         {"fs_opens_search", APP_FS_OPENS_SEARCH},
         {"fs_opens_openfile", APP_FS_OPENS_OPENFILE},
+        {"fs_opens_nobuffer", APP_FS_OPENS_NOBUFFER},
+        {"fs_opens_narrowed", APP_FS_OPENS_NARROWED},
+        {"fs_opens_overlapped", APP_FS_OPENS_OVERLAPPED},
         {"fs_opens_stack_balance", APP_FS_OPENS_STACK_BALANCE},
     };
 
@@ -3871,6 +3874,7 @@ static void run_fs_times_suite(const SuiteContext *context)
         {"fs_times_find", APP_FS_TIMES_FIND},
         {"fs_times_information", APP_FS_TIMES_INFORMATION},
         {"fs_times_refusals", APP_FS_TIMES_REFUSALS},
+        {"fs_times_always", APP_FS_TIMES_ALWAYS},
         {"fs_times_stack_balance", APP_FS_TIMES_STACK_BALANCE},
     };
 

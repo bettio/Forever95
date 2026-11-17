@@ -67,6 +67,12 @@ typedef struct
     void *object;
     /* Whether a child started with bInheritHandles gets it, at the same value. */
     bool inheritable;
+    /*
+     * Whether DuplicateHandle gave this handle an access of its own, which a
+     * file's calls then hold it to rather than its open's (ADR-197).
+     */
+    bool narrowed;
+    uint32_t access;
 } Win32HandleEntry;
 
 /*
@@ -116,6 +122,14 @@ bool win32_handle_insert_at(Win32HandleTable *table, uint32_t handle,
  * @return false when the value names no live entry
  */
 bool win32_handle_set_inheritable(Win32HandleTable *table, uint32_t handle, bool inheritable);
+
+/**
+ * @brief Give an entry the access DuplicateHandle asked for, or take its own back
+ *
+ * @return false when the value names nothing
+ */
+bool win32_handle_set_access(Win32HandleTable *table, uint32_t handle, bool narrowed,
+                             uint32_t access);
 
 /**
  * @brief Visit every live entry of a table with the value that names it

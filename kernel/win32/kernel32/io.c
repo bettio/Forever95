@@ -165,6 +165,31 @@ static bool write_device(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytes
 static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
                         uint32_t *read_out);
 
+/*
+ * Q70FIO ovread and ovwrite: a call refused for its OVERLAPPED says it moved
+ * nothing, through a count the program can be told it in.
+ */
+static void refuse_overlapped(DWORD *count)
+{
+    uint32_t none = 0;
+
+    if (count != NULL) {
+        (void) process_copy_out(count, &none, sizeof(none));
+    }
+    thread_set_last_error(ERROR_INVALID_PARAMETER);
+}
+
+/* A handle DuplicateHandle gave less access refuses as its open would (ADR-197). */
+static bool refused_by_handle(DWORD hFile, bool write)
+{
+    if (kernel32_file_handle_allows(hFile, write)) {
+        return false;
+    }
+    thread_set_last_error(ERROR_ACCESS_DENIED);
+
+    return true;
+}
+
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped)
 {
@@ -174,7 +199,7 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
      * and must not be given a synchronous write instead.
      */
     if (lpOverlapped != NULL) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        refuse_overlapped(lpNumberOfBytesWritten);
 
         return FALSE;
     }
@@ -214,6 +239,9 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
     }
     FileObject *file = kernel32_file_of(hFile);
 
+    if (file != NULL && refused_by_handle(hFile, true)) {
+        return FALSE;
+    }
     if (file != NULL ? !kernel32_file_write(file, lpBuffer, nNumberOfBytesToWrite, &written)
                      : !write_device(hFile, lpBuffer, nNumberOfBytesToWrite, &written)) {
         return FALSE;
@@ -296,7 +324,7 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
 {
     /* The same order as WriteFile, for the same reasons (ADR-015, ADR-034). */
     if (lpOverlapped != NULL) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        refuse_overlapped(lpNumberOfBytesRead);
 
         return FALSE;
     }
@@ -334,6 +362,9 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
 
     FileObject *file = kernel32_file_of(hFile);
 
+    if (file != NULL && refused_by_handle(hFile, false)) {
+        return FALSE;
+    }
     if (file != NULL ? !kernel32_file_read(file, lpBuffer, nNumberOfBytesToRead, &read)
                      : !read_device(hFile, lpBuffer, nNumberOfBytesToRead, &read)) {
         return FALSE;
@@ -421,7 +452,7 @@ BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
     FileObject *file = kernel32_file_of(hFile);
 
     if (file != NULL) {
-        return kernel32_file_flush(file);
+        return !refused_by_handle(hFile, true) && kernel32_file_flush(file);
     }
 
     const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
@@ -674,6 +705,9 @@ DWORD WINAPI k32__lread(DWORD hFile, void *lpBuffer, DWORD uBytes)
 
         return HFILE_ERROR;
     }
+    if (file != NULL && refused_by_handle(hFile, false)) {
+        return HFILE_ERROR;
+    }
     if (file != NULL) {
         return kernel32_file_read(file, lpBuffer, uBytes, &read) ? read : HFILE_ERROR;
     }
@@ -690,6 +724,9 @@ DWORD WINAPI k32__lwrite(DWORD hFile, const char *lpBuffer, DWORD uBytes)
     if (lpBuffer == NULL && uBytes != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
 
+        return HFILE_ERROR;
+    }
+    if (file != NULL && refused_by_handle(hFile, true)) {
         return HFILE_ERROR;
     }
     if (file != NULL && uBytes == 0) {
@@ -754,6 +791,10 @@ BOOL WINAPI k32_SetEndOfFile(DWORD hFile)
 {
     FileObject *file = kernel32_file_of(hFile);
 
+    if (file != NULL && refused_by_handle(hFile, true)) {
+        return FALSE;
+    }
+
     return file != NULL ? kernel32_file_set_end(file) : not_for_devices(hFile);
 }
 
@@ -791,6 +832,10 @@ BOOL WINAPI k32_SetFileTime(DWORD hFile, const void *lpCreationTime, const void 
                             const void *lpLastWriteTime)
 {
     FileObject *file = kernel32_file_of(hFile);
+
+    if (file != NULL && refused_by_handle(hFile, true)) {
+        return FALSE;
+    }
 
     return file != NULL
                ? kernel32_file_set_times(file, lpCreationTime, lpLastAccessTime, lpLastWriteTime)

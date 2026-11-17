@@ -236,7 +236,7 @@ static void test_insert_at(void)
     }
 
     uint32_t value = win32_handle_insert(&parent, Win32HandleEvent, &input_object);
-    Win32HandleEntry entry = {Win32HandleEvent, &input_object, true};
+    Win32HandleEntry entry = {Win32HandleEvent, &input_object, true, false, 0};
 
     host_expect("a reused slot's value", (value & 0xFFF) == (closed & 0xFFF) && value != closed);
     host_expect("taken in the other table", win32_handle_insert_at(&child, value, &entry));

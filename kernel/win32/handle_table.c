@@ -308,6 +308,7 @@ uint32_t handle_table_copy(ProcessHandles *from, uint32_t handle, ProcessHandles
     if (copy != WIN32_HANDLE_NONE) {
         hold_entry(entry);
         win32_handle_set_inheritable(&to->table, copy, inheritable);
+        win32_handle_set_access(&to->table, copy, entry->narrowed, entry->access);
     }
 
     return copy;
@@ -316,6 +317,11 @@ uint32_t handle_table_copy(ProcessHandles *from, uint32_t handle, ProcessHandles
 bool handle_table_set_inheritable(ProcessHandles *handles, uint32_t handle, bool inheritable)
 {
     return win32_handle_set_inheritable(&handles->table, handle, inheritable);
+}
+
+bool handle_table_narrow(ProcessHandles *handles, uint32_t handle, uint32_t access)
+{
+    return win32_handle_set_access(&handles->table, handle, true, access);
 }
 
 /*

@@ -458,6 +458,16 @@ void files_open(FsSlot *slot, const char *path)
         f_truncate(&file->file);
         f_sync(&file->file);
         f_chmod(path, info.fattrib & KEPT_ATTRIBUTES, KEPT_ATTRIBUTES);
+        /*
+         * Q70FIO stamp always: CREATE_ALWAYS left the write time older than
+         * before, the creation time having been set back; it is that
+         * creation time (PROVISIONAL: the one reading the probe allows).
+         * Set once, after the sync, so a write before the close still
+         * stamps the close, as INI and registry files are written.
+         */
+        if (disposition == CREATE_ALWAYS && info.crdate != 0) {
+            put_times(path, FU_WRITE, (DWORD) info.crdate << 16 | info.crtime, 0, 0, 0);
+        }
     }
 
     open->in_use = true;

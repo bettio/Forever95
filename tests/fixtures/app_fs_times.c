@@ -112,6 +112,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define TIMES_FILE "C:\\W95T\\TIMES.DAT"
 #define OTHER_FILE "C:\\W95T\\OTHER.DAT"
+#define ALWAYS_FILE "C:\\W95T\\ALWAYS.DAT"
 
 /*
  * Q55FILE's fixed moments (Q55FILE.C, q55_fixed) and what Windows 95 read back
@@ -128,6 +129,8 @@ static const FILETIME write_read = {0xE0AB5F00UL, 0x01BB7253UL};
 /* 1979-12-31 23:59:59, before FAT's first day, and 2107-12-31 23:59:58, its last. */
 static const FILETIME before_fat = {0xE13CE980UL, 0x01A8E79FUL};
 static const FILETIME fat_last = {0x66D29300UL, 0x023868B8UL};
+/* 1995-08-24 09:30:00.000, a creation time on an even second, which FAT keeps whole. */
+static const FILETIME always_set = {0x2EFEDC00UL, 0x01BA7204UL};
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -403,6 +406,35 @@ static int information(void)
     return right;
 }
 
+/*
+ * Q70FIO stamp always: CREATE_ALWAYS over a file whose creation time was
+ * set back leaves its write time at that creation time when the open writes
+ * nothing; an open that writes has its close stamp the time, as a write's
+ * close does.
+ */
+static int always_dated(void)
+{
+    FILETIME times[3];
+    void *file;
+    int right = make_file(ALWAYS_FILE, 10);
+
+    file = open_for(ALWAYS_FILE, GENERIC_WRITE, OPEN_EXISTING);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = SetFileTime(file, &always_set, 0, 0) && right);
+    right = close_file(file) && right;
+    file = open_for(ALWAYS_FILE, GENERIC_WRITE, CREATE_ALWAYS);
+    right = file != INVALID_HANDLE_VALUE && close_file(file) && right;
+    right = right && found_times(ALWAYS_FILE, times) && same_time(&times[0], &always_set) &&
+            same_time(&times[2], &always_set);
+    right = right && make_file(ALWAYS_FILE, 10) && found_times(ALWAYS_FILE, times) &&
+            same_time(&times[0], &always_set) && !same_time(&times[2], &always_set);
+    CALL(right = DeleteFileA(ALWAYS_FILE) && right);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -426,6 +458,9 @@ void mainCRTStartup(void)
         }
         if (refusals()) {
             checks |= APP_FS_TIMES_REFUSALS;
+        }
+        if (always_dated()) {
+            checks |= APP_FS_TIMES_ALWAYS;
         }
     }
     CALL(deleted = DeleteFileA(TIMES_FILE));

@@ -174,6 +174,7 @@ DWORD k32_load_error(pe_error_t error);
 #define K32_HANDLE_COUNT_MAX 256U
 
 #define DUPLICATE_CLOSE_SOURCE 0x00000001U
+#define DUPLICATE_SAME_ACCESS 0x00000002U
 
 DWORD WINAPI k32_GetCurrentProcess(void);
 

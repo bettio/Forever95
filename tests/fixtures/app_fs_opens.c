@@ -11,7 +11,9 @@
  * disk tests/disks/mount.txt makes, as Q70FIO had Windows 95 answer. It finds
  * files with SearchPathA, in the current directory, in a path given, and in
  * the system and Windows directories it makes for the purpose, and opens,
- * tests, makes, deletes and names them with OpenFile. It reports what it
+ * tests, makes, deletes and names them with OpenFile. It writes through
+ * FILE_FLAG_NO_BUFFERING, through a duplicate given less access than its
+ * open, and with an OVERLAPPED no handle here takes. It reports what it
  * found in its exit status (ADR-029).
  */
 
@@ -29,6 +31,20 @@ __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               unsigned long nNumberOfBytesToWrite,
                                               unsigned long *lpNumberOfBytesWritten,
                                               void *lpOverlapped);
+__declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
+                                             unsigned long nNumberOfBytesToRead,
+                                             unsigned long *lpNumberOfBytesRead,
+                                             void *lpOverlapped);
+__declspec(dllimport) unsigned long __stdcall SetFilePointer(void *hFile, long lDistanceToMove,
+                                                             long *lpDistanceToMoveHigh,
+                                                             unsigned long dwMoveMethod);
+__declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle,
+                                                    void *hSourceHandle,
+                                                    void *hTargetProcessHandle,
+                                                    void **lpTargetHandle,
+                                                    unsigned long dwDesiredAccess,
+                                                    int bInheritHandle, unsigned long dwOptions);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
 __declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile,
                                                           unsigned long *lpFileSizeHigh);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
@@ -55,7 +71,13 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define INVALID_HANDLE_VALUE ((void *) 0xFFFFFFFFUL)
 #define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
+#define FILE_SHARE_READ 1UL
+#define FILE_SHARE_WRITE 2UL
 #define CREATE_ALWAYS 2UL
+#define OPEN_EXISTING 3UL
+#define FILE_FLAG_NO_BUFFERING 0x20000000UL
+#define DUPLICATE_CLOSE_SOURCE 1UL
+#define DUPLICATE_SAME_ACCESS 2UL
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
 #define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFUL
 #define HFILE_ERROR (-1L)
@@ -63,6 +85,7 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define ERROR_FILE_NOT_FOUND 2UL
 #define ERROR_PATH_NOT_FOUND 3UL
 #define ERROR_ACCESS_DENIED 5UL
+#define ERROR_INVALID_HANDLE 6UL
 #define ERROR_INVALID_PARAMETER 87UL
 #define ERROR_BUFFER_OVERFLOW 111UL
 
@@ -81,6 +104,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define SEARCHED "C:\\W95T\\SP.TXT"
 #define OF_FILE "C:\\W95T\\OF.DAT"
 #define OF_NEW "C:\\W95T\\OFNEW.DAT"
+#define NOBUF_FILE "C:\\W95T\\NOBUF.DAT"
+#define DUP_FILE "C:\\W95T\\DUP.DAT"
 
 /* OpenFile's OFSTRUCT, as Windows lays it out. */
 typedef struct
@@ -282,6 +307,114 @@ static int check_openfile(void)
     return right;
 }
 
+/*
+ * Q70FIO nobuf3, nobuf512 and nobuf_read2: a file opened with
+ * FILE_FLAG_NO_BUFFERING refuses a write that is not whole sectors, 5,
+ * writing nothing, and takes one that is; a read of two bytes at 3 is not
+ * refused.
+ */
+static int check_nobuffer(void)
+{
+    static char sector[512];
+    char buffer[4];
+    unsigned long done = 0xFFFFUL;
+    void *file;
+    int right;
+
+    CALL(file = CreateFileA(NOBUF_FILE, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS,
+                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_NO_BUFFERING, 0));
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(file, "abc", 3, &done, 0) && done == 0 &&
+                 GetLastError() == ERROR_ACCESS_DENIED);
+    right = right && size_of((long) file) == 0;
+    CALL(right = WriteFile(file, sector, sizeof(sector), &done, 0) && done == sizeof(sector) &&
+                 right);
+    CALL(right = SetFilePointer(file, 3, 0, 0) == 3 && right);
+    CALL(right = ReadFile(file, buffer, 2, &done, 0) && done == 2 && right);
+    CALL(CloseHandle(file));
+    CALL(right = DeleteFileA(NOBUF_FILE) && right);
+    SetLastError(0);
+    return right;
+}
+
+/*
+ * Q70FIO dup_read, dup_read_w and dup_close_src: a duplicate asking only to
+ * read is refused a write, 5, though its open may write, and the file keeps
+ * its size; one with the same access that closes its source answers TRUE
+ * with error 0, and the source is gone.
+ */
+static int check_narrowed(void)
+{
+    char buffer[4];
+    unsigned long done = 0xFFFFUL;
+    void *reader = 0;
+    void *copy = 0;
+    void *file;
+    int right = made_with(DUP_FILE, "0123456789", 10);
+
+    CALL(file = CreateFileA(DUP_FILE, GENERIC_READ | GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL, 0));
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = DuplicateHandle(GetCurrentProcess(), file, GetCurrentProcess(), &reader,
+                                 GENERIC_READ, 0, 0) &&
+                 right);
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(reader, "zz", 2, &done, 0) && done == 0 &&
+                 GetLastError() == ERROR_ACCESS_DENIED && right);
+    right = right && size_of((long) reader) == 10;
+    CALL(right = ReadFile(reader, buffer, 4, &done, 0) && done == 4 && right);
+    CALL(CloseHandle(reader));
+    SetLastError(KEPT);
+    CALL(right = DuplicateHandle(GetCurrentProcess(), file, GetCurrentProcess(), &copy, 0, 0,
+                                 DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE) &&
+                 GetLastError() == 0 && right);
+    SetLastError(KEPT);
+    CALL(right = !CloseHandle(file) && GetLastError() == ERROR_INVALID_HANDLE && right);
+    CALL(right = WriteFile(copy, "zz", 2, &done, 0) && done == 2 && right);
+    CALL(CloseHandle(copy));
+    CALL(right = DeleteFileA(DUP_FILE) && right);
+    SetLastError(0);
+    return right;
+}
+
+/*
+ * Q70FIO ovread and ovwrite (plain_handle): an OVERLAPPED given to a handle
+ * is refused, 87, with a count of 0 and nothing moved.
+ */
+static int check_overlapped(void)
+{
+    /* Internal, InternalHigh, Offset, OffsetHigh and hEvent. */
+    unsigned long overlapped[5] = {0, 0, 5, 0, 0};
+    unsigned long done = 0xFFFFUL;
+    char buffer[4];
+    void *file;
+    int right = made_with(DUP_FILE, "0123456789", 10);
+
+    CALL(file = CreateFileA(DUP_FILE, GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL, 0));
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(right = !ReadFile(file, buffer, 3, &done, overlapped) && done == 0 &&
+                 GetLastError() == ERROR_INVALID_PARAMETER && right);
+    done = 0xFFFFUL;
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(file, "xy", 2, &done, overlapped) && done == 0 &&
+                 GetLastError() == ERROR_INVALID_PARAMETER && right);
+    right = right && size_of((long) file) == 10;
+    CALL(CloseHandle(file));
+    CALL(right = DeleteFileA(DUP_FILE) && right);
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -292,6 +425,15 @@ void mainCRTStartup(void)
     }
     if (check_openfile()) {
         checks |= APP_FS_OPENS_OPENFILE;
+    }
+    if (check_nobuffer()) {
+        checks |= APP_FS_OPENS_NOBUFFER;
+    }
+    if (check_narrowed()) {
+        checks |= APP_FS_OPENS_NARROWED;
+    }
+    if (check_overlapped()) {
+        checks |= APP_FS_OPENS_OVERLAPPED;
     }
     if (stack_balanced) {
         checks |= APP_FS_OPENS_STACK_BALANCE;

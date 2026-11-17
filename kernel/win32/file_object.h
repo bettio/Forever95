@@ -37,6 +37,8 @@ typedef struct
     uint32_t position;
     bool readable;
     bool writable;
+    /* Opened with FILE_FLAG_NO_BUFFERING: writes go whole sectors at a time. */
+    bool unbuffered;
     /* A search FindFirstFileA started: open is the server's search, closed as one. */
     bool search;
     /*

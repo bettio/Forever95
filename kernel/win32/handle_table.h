@@ -155,6 +155,11 @@ uint32_t handle_table_copy(ProcessHandles *from, uint32_t handle, ProcessHandles
 bool handle_table_set_inheritable(ProcessHandles *handles, uint32_t handle, bool inheritable);
 
 /**
+ * @brief Give a handle the access DuplicateHandle asked for, narrower than its object's
+ */
+bool handle_table_narrow(ProcessHandles *handles, uint32_t handle, uint32_t access);
+
+/**
  * @brief Give a child its parent's inheritable handles, at the same values
  */
 void handle_table_inherit(ProcessHandles *child, const ProcessHandles *parent);

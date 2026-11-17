@@ -266,6 +266,9 @@ static int check_current(void)
 
     CALL(length = GetFullPathNameA("x.txt", sizeof(full), full, &part));
     right = right && length == 13 && text_is(full, WORK "\\x.txt") && part == full + 8;
+    /* Q70FIO c_bare: the drive alone is its directory with a '\' after it, no file part. */
+    CALL(length = GetFullPathNameA("C:", sizeof(full), full, &part));
+    right = right && length == 8 && text_is(full, WORK "\\") && part == 0;
     file = open_file("REV.TXT", GENERIC_READ, OPEN_EXISTING);
     if (file == INVALID_HANDLE_VALUE) {
         return 0;

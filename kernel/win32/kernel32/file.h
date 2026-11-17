@@ -28,6 +28,13 @@
 DWORD kernel32_served_attributes(const char *full, uint32_t *attributes_out);
 
 /**
+ * @brief Whether a file's handle may read, or write, as its own access says
+ *
+ * Only a handle DuplicateHandle gave an access of its own can refuse.
+ */
+bool kernel32_file_handle_allows(DWORD handle, bool write);
+
+/**
  * @brief CreateFileA, for a name on a drive a server offers
  *
  * @return false when the name is on no such drive, which leaves the call

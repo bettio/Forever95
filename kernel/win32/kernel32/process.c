@@ -104,8 +104,12 @@ static ProcessHandles *live_table(DWORD process_handle)
  * or thread (Q53GAME dup), and only when the caller is the source
  * (PROVISIONAL: another process's pseudo-handles were not measured). A value
  * that names nothing, or a process that has ended, is error 6. The copy is
- * inheritable when bInheritHandle says so, and DUPLICATE_CLOSE_SOURCE closes
- * the source in its own table.
+ * inheritable when bInheritHandle says so. Its access is dwDesiredAccess
+ * unless DUPLICATE_SAME_ACCESS keeps the source's, and a file's calls hold
+ * it to that (Q70FIO dup_read: a read-only copy of a file open to write is
+ * refused a write, 5). DUPLICATE_CLOSE_SOURCE closes the source in its own
+ * table as CloseHandle would, a file's close setting error 0
+ * (dup_close_src).
  */
 BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
                                 DWORD hTargetProcessHandle, DWORD *lpTargetHandle,
@@ -114,8 +118,6 @@ BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
     ProcessHandles *source = live_table(hSourceProcessHandle);
     ProcessHandles *target = live_table(hTargetProcessHandle);
     uint32_t copy = WIN32_HANDLE_NONE;
-
-    (void) dwDesiredAccess;
 
     if (source == NULL || target == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
@@ -143,13 +145,23 @@ BOOL WINAPI k32_DuplicateHandle(DWORD hSourceProcessHandle, DWORD hSourceHandle,
         return FALSE;
     }
     handle_table_set_inheritable(target, copy, bInheritHandle != FALSE);
+    if ((dwOptions & DUPLICATE_SAME_ACCESS) == 0) {
+        handle_table_narrow(target, copy, dwDesiredAccess);
+    }
     if (lpTargetHandle != NULL && !process_copy_out(lpTargetHandle, &copy, sizeof(copy))) {
         handle_table_close(target, copy);
         thread_set_last_error(ERROR_NOACCESS);
         return FALSE;
     }
     if ((dwOptions & DUPLICATE_CLOSE_SOURCE) != 0) {
-        handle_table_close(source, hSourceHandle);
+        const Win32HandleEntry *closed = handle_table_find(source, hSourceHandle);
+        bool sets_error = closed != NULL &&
+                          (closed->type == Win32HandleFile || closed->type == Win32HandleMapping);
+
+        /* Q70FIO dup_close_src: closed as CloseHandle closes it, error 0 for a file. */
+        if (handle_table_close(source, hSourceHandle) && sets_error) {
+            thread_set_last_error(ERROR_SUCCESS);
+        }
     }
 
     return TRUE;

@@ -31,6 +31,14 @@
 #define FILE_SHARE_READ 0x00000001U
 #define FILE_SHARE_WRITE 0x00000002U
 #define FILE_FLAG_DELETE_ON_CLOSE 0x04000000U
+#define FILE_FLAG_NO_BUFFERING 0x20000000U
+/* An unbuffered file is written in whole sectors (Q70FIO nobuf3, nobuf512). */
+#define UNBUFFERED_SECTOR 512U
+/* The access rights a handle's own access is read for (ADR-197). */
+#define GENERIC_ALL 0x10000000U
+#define FILE_READ_DATA 0x0001U
+#define FILE_WRITE_DATA 0x0002U
+#define FILE_APPEND_DATA 0x0004U
 
 #define CREATE_NEW 1U
 #define CREATE_ALWAYS 2U
@@ -97,6 +105,21 @@ FileObject *kernel32_file_of(DWORD handle)
     const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
 
     return entry != NULL && entry->type == Win32HandleFile ? entry->object : NULL;
+}
+
+/*
+ * Q70FIO dup_read: a handle DuplicateHandle gave less access than its open
+ * reads and writes only as its own access says (PROVISIONAL past GENERIC_READ
+ * and GENERIC_WRITE: the specific rights and GENERIC_ALL are read as Win32
+ * defines them).
+ */
+bool kernel32_file_handle_allows(DWORD handle, bool write)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
+    uint32_t rights = write ? (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA)
+                            : (GENERIC_READ | GENERIC_ALL | FILE_READ_DATA);
+
+    return entry == NULL || !entry->narrowed || (entry->access & rights) != 0;
 }
 
 /* Whether a name holds nothing but dots and blanks (Q69NAME edge "....", "   "). */
@@ -297,6 +320,10 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
 
     FileObject *file = file_object_create(letter, open, epoch, (access & FS_ACCESS_READ) != 0,
                                           (access & FS_ACCESS_WRITE) != 0);
+
+    if (file != NULL) {
+        file->unbuffered = (dwFlagsAndAttributes & FILE_FLAG_NO_BUFFERING) != 0;
+    }
 
     if (file == NULL) {
         volume_tell(letter, FS_OP_CLOSE, open);
@@ -510,7 +537,8 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
 {
     DWORD done = 0;
 
-    if (!file->writable) {
+    /* PROVISIONAL: only lengths written at 0 were measured, not the offset's own rule. */
+    if (!file->writable || (file->unbuffered && count % UNBUFFERED_SECTOR != 0)) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return false;
     }

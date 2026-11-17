@@ -854,6 +854,18 @@ DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, c
     }
 
     length = (DWORD) strlen(full);
+    /*
+     * Q70FIO c_bare and Q72FLOP's "D:": a drive named alone is its
+     * directory with the '\' after it, and no file part. Only this call is
+     * known to say so; the others read "X:" as that directory itself
+     * (PROVISIONAL: FindFirstFileA of a drive alone is unmeasured).
+     */
+    if (name_copy[0] != '\0' && name_copy[1] == ':' && name_copy[2] == '\0' &&
+        full[length - 1] != '\\') {
+        full[length++] = '\\';
+        full[length] = '\0';
+        part = -1;
+    }
     if (nBufferLength < length + 1) {
         thread_set_last_error(ERROR_BUFFER_OVERFLOW);
         return length + 1;
