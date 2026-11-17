@@ -2716,6 +2716,41 @@ forever95_add_w95t_test(Q69NAME
     MASK "(\\|dvn\\|.*\\|a=0x00000040)\\|sz=[0-9]+$" "\\1|sz=*"
     LABELS win32)
 
+# The file calls Q70FIO measured (T10b): _lopen's sharing and _lcreat,
+# OpenFile and its OFSTRUCT, _hread and _hwrite, NUL, the times, the open
+# flags, duplicates and inherited handles, the temporary files' calls,
+# SearchPathA, the Windows and system directories and the times a close
+# stamps, on the W95T disk with a C:\WINDOWS. Skipped: the mappings of files,
+# and the files of a running program and a loaded DLL, which wait for
+# programs run from C: (T10c). Replaced: where the probe itself was, which a
+# program started from the boot cannot say (T10c), and what Windows 95 left
+# in five OFSTRUCTs after a success, which nothing here models. Masked: the
+# number a temporary file takes when given none.
+forever95_add_w95t_test(Q70FIO
+    "07f53d373da3b04fb48079d11aa1cd3f1a4b1233b2b6af5a5793df976787bef8"
+    DISK w95t_windows
+    SKIP "\\|(mp|mpsize|mapsize|vq|vbytes|vb|copy|run|up|use|ended)\\|"
+         "\\|ans\\|f=(view|flush_view|del_mapped|always_mapped|shrink_mapped|close_file|unmap)\\|"
+         "\\|ans\\|f=(close_map|view_write_on_ro|view_read_on_ro|view_off4k|view_off64k)\\|"
+         "\\|ans\\|f=(exe_after|load|free|dll_after)\\|"
+         "\\|read\\|f=(view_to_read|view_to_other|flushed_other)\\|"
+         "\\|exists\\|f=(map_after|exe|dll)\\|"
+         "\\|path\\|c=dll_name\\|"
+    REPLACE "|path|c=search_both|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
+            "|path|c=search_both|len=12|p1=@${FOREVER95_BACKSLASH}Q70FIO.EXE|p2=-"
+            "|path|c=app_or_cwd|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
+            "|path|c=app_or_cwd|len=12|p1=@${FOREVER95_BACKSLASH}Q70FIO.EXE|p2=-"
+            "|of|c=read|hf=set|err=keep|cb=136|fixed=1|ec=2" "|of|c=read|hf=set|err=keep|cb=136|fixed=1|ec=0"
+            "|of|c=excl|hf=set|err=keep|cb=136|fixed=1|ec=2" "|of|c=excl|hf=set|err=keep|cb=136|fixed=1|ec=0"
+            "|of|c=create|hf=set|err=keep|cb=136|fixed=1|ec=32"
+            "|of|c=create|hf=set|err=keep|cb=136|fixed=1|ec=0"
+            "|of|c=create_rw|hf=set|err=keep|cb=136|fixed=1|ec=30655"
+            "|of|c=create_rw|hf=set|err=keep|cb=136|fixed=1|ec=0"
+            "|of|c=delete|hf=set|err=keep|cb=136|fixed=247|ec=0"
+            "|of|c=delete|hf=set|err=keep|cb=136|fixed=1|ec=0"
+    MASK "(\\|tfm\\|c=[a-z_]+\\|r=)0x[0-9A-F]+(\\|t=Q70)[0-9A-F]+[.]TMP" "\\1*\\2*.TMP"
+    LABELS win32)
+
 # INI files (Q71INI, ADR-191): Windows 95's reading and writing of them byte
 # for byte, its one-file cache, names against the Windows and the current
 # directory, and files past 64 KB, on the W95T disk with a C:\WINDOWS. One

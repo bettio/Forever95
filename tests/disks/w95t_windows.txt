@@ -1,6 +1,12 @@
-# The disk Q71INI runs on: the W95T disk and a C:\WINDOWS, where the profile
-# calls put an INI file named without a path, as the guest's has one.
+# The disk Q70FIO and Q71INI run on: the W95T disk and a C:\WINDOWS, where
+# the profile calls put an INI file named without a path, as the guest's has
+# one, with its SYSTEM and TEMP, and a file of each name Q70FIO looks for in
+# them, standing in for Windows 95's own.
 dir W95T
 dir W95T\OUT
 file W95T\REV.TXT w95t_rev.txt
 dir WINDOWS
+dir WINDOWS\SYSTEM
+dir WINDOWS\TEMP
+file WINDOWS\NOTEPAD.EXE w95t_standin.txt
+file WINDOWS\SYSTEM\KERNEL32.DLL w95t_standin.txt

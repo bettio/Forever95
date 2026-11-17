@@ -1,0 +1,2 @@
+A stand-in for a file Windows keeps here, so that a search finds one by
+this name. Nothing reads it.
