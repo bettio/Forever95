@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The ATA component serving both drives of the primary channel (ADR-195):
+ the master on its channel 0 through one window, the slave on its channel 1
+ through another, each to a client of the block calls of its own.
+-->
+<system>
+    <memory_region name="master_window" size="0x10000" />
+    <memory_region name="slave_window" size="0x10000" />
+    <protection_domain name="ata" priority="200">
+        <program_image path="ata.elf" />
+        <map mr="master_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
+             setvar_size="block_window_size" />
+        <map mr="slave_window" vaddr="0x10010000" perms="rw" setvar_vaddr="slave_window"
+             setvar_size="slave_window_size" />
+        <ioport id="0" addr="0x1F0" size="8" setvar_id="ata_command_id"
+                setvar_addr="ata_command" />
+        <ioport id="1" addr="0x3F6" size="1" setvar_id="ata_control_id"
+                setvar_addr="ata_control" />
+    </protection_domain>
+    <protection_domain name="master" priority="100">
+        <program_image path="ataclient.elf" />
+        <map mr="master_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+    </protection_domain>
+    <protection_domain name="slave" priority="100">
+        <program_image path="ataclient.elf" />
+        <map mr="slave_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+    </protection_domain>
+    <channel>
+        <end pd="master" id="0" pp="true" />
+        <end pd="ata" id="0" />
+    </channel>
+    <channel>
+        <end pd="slave" id="0" pp="true" />
+        <end pd="ata" id="1" />
+    </channel>
+</system>

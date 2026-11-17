@@ -4,7 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """tools/run_qemu_test.py's prefix mode (--stdout-until), its interleaved
 streams (--stdout-interleaved), its allowed faults (--allow-fault) and its
-boots (--boots, --expect-boot), held without QEMU.
+boots (--boots, --expect-boot) and its two IDE disks (--drive,
+--slave-drive), held without QEMU.
 
 A guest of my own, a Python process, prints program lines and then hangs: the
 run ends at the first whole line that holds the text, long before its
@@ -207,6 +208,26 @@ def main():
     expect("a boot out of time ends the series",
            timed_out and "HOST: boot 3\n" in output and "HOST: boot 4" not in output and
            "boot 3: HOST_RESULT: TIMEOUT" in found)
+
+    # The IDE disks (ADR-194, ADR-195): each drive the copy made for the run, and an
+    # ISO booted first whenever a disk is there.
+    def command(drive, slave, iso):
+        args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                                  drive_copy=drive, slave_copy=slave, iso=iso, kernel="k",
+                                  append=None, initrd=None)
+        return harness.build_command(args)
+
+    both = command("c.img", "d.img", "x.iso")
+    expect("the master and the slave, an ISO booted first",
+           both[both.index("-drive") + 1] == "file=c.img,format=raw,if=ide,index=0" and
+           "file=d.img,format=raw,if=ide,index=1" in both and both.count("-boot") == 1 and
+           both[both.index("-boot") + 1] == "d")
+    slave_only = command(None, "d.img", "x.iso")
+    expect("the slave alone still boots the ISO first",
+           "file=d.img,format=raw,if=ide,index=1" in slave_only and
+           "index=0" not in " ".join(slave_only) and "-boot" in slave_only)
+    expect("a disk with -kernel needs no boot order",
+           "-boot" not in command("c.img", "d.img", None))
 
     for failure in failures:
         print(f"FAIL {failure}")

@@ -72,12 +72,18 @@ def build_command(args):
     if args.qmp_socket:
         command += ["-qmp", f"unix:{args.qmp_socket},server=on,wait=off"]
 
-    # The IDE disk (ADR-194): the primary channel's master, a copy each run, so
-    # a run starts from the disk the build made and keeps what it wrote.
-    if getattr(args, "drive_copy", None):
-        command += ["-drive", f"file={args.drive_copy},format=raw,if=ide,index=0"]
-        if args.iso:
-            command += ["-boot", "d"]
+    # The IDE disks (ADR-194, ADR-195): the primary channel's master and its
+    # slave, each a copy made for the run, so a run starts from the disk the
+    # build made and keeps what it wrote. An ISO boots first whichever is
+    # there: a disk whose MBR has no code would otherwise be tried before it.
+    drive_copy = getattr(args, "drive_copy", None)
+    slave_copy = getattr(args, "slave_copy", None)
+    if drive_copy:
+        command += ["-drive", f"file={drive_copy},format=raw,if=ide,index=0"]
+    if slave_copy:
+        command += ["-drive", f"file={slave_copy},format=raw,if=ide,index=1"]
+    if (drive_copy or slave_copy) and args.iso:
+        command += ["-boot", "d"]
 
     if args.iso:
         command += ["-cdrom", args.iso]
@@ -540,6 +546,9 @@ def main():
     parser.add_argument("--drive", metavar="RAW",
                         help="an IDE disk the guest's primary master serves: a raw image, "
                              "copied beside the log first")
+    parser.add_argument("--slave-drive", metavar="RAW",
+                        help="an IDE disk the guest's primary slave serves (ADR-195): a raw "
+                             "image, copied beside the log first, as <log>.slave.img")
     parser.add_argument("--boots", type=int, default=1,
                         help="boot the guest this many times on the same --drive, one after "
                              "the other (ADR-194); each boot has to finish well")
@@ -620,6 +629,11 @@ def main():
         args.drive_copy = str(Path(args.log).with_suffix(".img"))
         Path(args.drive_copy).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.drive, args.drive_copy)
+    args.slave_copy = None
+    if args.slave_drive:
+        args.slave_copy = str(Path(args.log).with_suffix(".slave.img"))
+        Path(args.slave_copy).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.slave_drive, args.slave_copy)
 
     input_batches = None
     if args.input_script:

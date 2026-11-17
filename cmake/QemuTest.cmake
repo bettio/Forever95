@@ -176,7 +176,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;BOOTS"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -267,6 +267,14 @@ function(forever95_add_qemu_test)
             message(FATAL_ERROR "${TEST_NAME}: no IDE disk called ${TEST_DRIVE}")
         endif()
         list(APPEND harness_args --drive "${drive}")
+    endif()
+    # SLAVE_DRIVE puts another such disk in the primary slave (ADR-195).
+    if(TEST_SLAVE_DRIVE)
+        get_property(slave GLOBAL PROPERTY FOREVER95_IDE_DISK_${TEST_SLAVE_DRIVE})
+        if(NOT slave)
+            message(FATAL_ERROR "${TEST_NAME}: no IDE disk called ${TEST_SLAVE_DRIVE}")
+        endif()
+        list(APPEND harness_args --slave-drive "${slave}")
     endif()
     # BOOTS boots the guest that many times on that disk, one after the
     # other; each BOOT_EXPECT entry is "N:TEXT", TEXT looked for in boot N.

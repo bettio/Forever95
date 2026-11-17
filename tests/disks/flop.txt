@@ -1,0 +1,2 @@
+# The second IDE disk Q72FLOP measured D: on (w95tests/HOST/DISK2.SH): empty,
+# as it was made, but for its label.

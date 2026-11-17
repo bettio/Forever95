@@ -85,11 +85,28 @@ endfunction()
 # global property FOREVER95_DISK_<NAME> names it for tests made elsewhere
 # (forever95_add_w95t_test's DISK). With IDE, the same files also go on the
 # 64 MiB raw disk an IDE drive serves (ADR-194), C.IMG beside it, which
-# FOREVER95_IDE_DISK_<NAME> names.
+# FOREVER95_IDE_DISK_<NAME> names. With FAT12, the disk is instead the second
+# IDE disk Q72FLOP measured D: on (ADR-195), D.IMG, which only
+# FOREVER95_IDE_DISK_<NAME> names: it has no C.DSK.
 function(forever95_build_disk)
-    cmake_parse_arguments(DISK "IDE" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
+    cmake_parse_arguments(DISK "IDE;FAT12" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
 
     set(directory "${CMAKE_BINARY_DIR}/disks/${DISK_NAME}")
+    if(DISK_FAT12)
+        set(file "${directory}/D.IMG")
+        add_custom_command(
+            OUTPUT "${file}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
+            COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE}
+                    "${CMAKE_SOURCE_DIR}/tools/disk_image.py" --fat12 "${DISK_MANIFEST}" "${file}"
+            DEPENDS "${DISK_MANIFEST}" ${DISK_FILES} "${CMAKE_SOURCE_DIR}/tools/disk_image.py"
+            COMMENT "Making the disk ${DISK_NAME}"
+            VERBATIM)
+        add_custom_target(disk_${DISK_NAME} ALL DEPENDS "${file}")
+        set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${DISK_NAME} "${file}")
+        set(${DISK_OUT_VARIABLE} "${file}" PARENT_SCOPE)
+        return()
+    endif()
     set(file "${directory}/C.DSK")
     set(outputs "${file}")
     set(ide_arguments "")

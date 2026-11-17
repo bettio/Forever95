@@ -12352,6 +12352,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: ataclient: sectors 131072"
         "COMPONENT_OUT: ataclient: read sector 0 0"
         "COMPONENT_OUT: ataclient: signature 43605"
+        "COMPONENT_OUT: ataclient: type 12"
         "COMPONENT_OUT: ataclient: write 0"
         "COMPONENT_OUT: ataclient: read back 0"
         "COMPONENT_OUT: ataclient: same 1"
@@ -12365,6 +12366,54 @@ forever95_add_qemu_test(
         "CHECK: component_space_destroyed PASS"
     REJECT
         "no IDE disk"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Both drives of the primary channel (ADR-195): the master is the 64 MiB
+# disk, FAT32 (type 12), and the slave D:'s, FAT12 (type 1), each to its own
+# client. Their sizes and their partitions' types tell the drives apart.
+forever95_add_qemu_test(
+    NAME component.ata_slave
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM ata_two
+    DRIVE mount
+    SLAVE_DRIVE flop
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: ata: the IDE disk: 131072 sectors"
+        "COMPONENT_OUT: ata: the second IDE disk: 8064 sectors"
+        "COMPONENT_OUT: master: info 0"
+        "COMPONENT_OUT: master: sectors 131072"
+        "COMPONENT_OUT: master: read sector 0 0"
+        "COMPONENT_OUT: master: signature 43605"
+        "COMPONENT_OUT: master: type 12"
+        "COMPONENT_OUT: master: write 0"
+        "COMPONENT_OUT: master: read back 0"
+        "COMPONENT_OUT: master: same 1"
+        "COMPONENT_OUT: master: sync 0"
+        "COMPONENT_OUT: master: none 2"
+        "COMPONENT_OUT: master: too many 2"
+        "COMPONENT_OUT: master: past the end 1"
+        "COMPONENT_OUT: master: unknown 2"
+        "COMPONENT_OUT: slave: info 0"
+        "COMPONENT_OUT: slave: sectors 8064"
+        "COMPONENT_OUT: slave: read sector 0 0"
+        "COMPONENT_OUT: slave: signature 43605"
+        "COMPONENT_OUT: slave: type 1"
+        "COMPONENT_OUT: slave: write 0"
+        "COMPONENT_OUT: slave: read back 0"
+        "COMPONENT_OUT: slave: same 1"
+        "COMPONENT_OUT: slave: sync 0"
+        "COMPONENT_OUT: slave: none 2"
+        "COMPONENT_OUT: slave: too many 2"
+        "COMPONENT_OUT: slave: past the end 1"
+        "COMPONENT_OUT: slave: unknown 2"
+        "CHECK: component_ata PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "no IDE disk"
+        "no second IDE disk"
         "APP: fault"
         "USER_EXCEPTION:")
 

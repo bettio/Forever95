@@ -5,19 +5,21 @@
  */
 
 /*
- * The IDE disk (ADR-194): the primary channel's master drive, served
- * through the block calls (forever95/block.h) as the RAM disk serves its
- * image, so what is written stays on the disk after the boot. Each request
- * is ATA programmed I/O, polled: the drive's interrupt is masked (nIEN), and
- * IRQ 14 stays shut in the PIC. The ports are the start list's grants
- * (ADR-193), reached through Microkit's x86 port calls. A component has no
- * timer (ADR-177), so every wait is a bounded count of status reads.
+ * The IDE disks of one channel (ADR-194, ADR-195): its master drive on
+ * channel 0 and its slave drive on channel 1, each served through the block
+ * calls (forever95/block.h) as the RAM disk serves its image, so what is
+ * written stays on the disk after the boot. The two drives share the
+ * channel's registers, which only one component may be given, so one
+ * component serves both, a request at a time. Each request is ATA
+ * programmed I/O, polled: the drive's interrupt is masked (nIEN), and the
+ * channel's IRQ stays shut in the PIC. The ports are the start list's
+ * grants (ADR-193), reached through Microkit's x86 port calls. A component
+ * has no timer (ADR-177), so every wait is a bounded count of status reads.
  *
- * The drive is looked for at the first request: a status that reads 0x00 or
- * 0xFF has nothing on the channel, and a drive that aborts IDENTIFY, or says
- * it is a packet device (a CD-ROM), is no disk; each answers
- * BLOCK_ERROR_NO_DISK. Sectors are addressed LBA28, so a disk of up to
- * 128 GiB is served whole.
+ * A drive is looked for at its first request: a status that reads 0x00 or
+ * 0xFF has nothing there, and a drive that aborts IDENTIFY, or says it is a
+ * packet device (a CD-ROM), is no disk; each answers BLOCK_ERROR_NO_DISK.
+ * Sectors are addressed LBA28, so a disk of up to 128 GiB is served whole.
  */
 
 #include <stdbool.h>
@@ -26,9 +28,15 @@
 #include "forever95/block.h"
 #include "microkit.h"
 
-/* Where the start list maps the window, and the ports it gives: their ids and first ports. */
+/*
+ * Where the start list maps the master's window and the slave's, and the
+ * ports it gives: their ids and first ports. A list that serves one drive
+ * maps only its window.
+ */
 uintptr_t block_window;
 uintptr_t block_window_size;
+uintptr_t slave_window;
+uintptr_t slave_window_size;
 uintptr_t ata_command_id;
 uintptr_t ata_command;
 uintptr_t ata_control_id;
@@ -53,18 +61,29 @@ uintptr_t ata_control;
 #define COMMAND_FLUSH 0xE7U
 #define COMMAND_IDENTIFY 0xECU
 
-/* The master drive, its sectors addressed as LBA. */
+/* The drive register's value for the master, its bit for the slave, and LBA addressing. */
 #define DRIVE_MASTER 0xA0U
+#define DRIVE_SLAVE_BIT 0x10U
 #define DRIVE_LBA 0xE0U
+
+/* Which drive a channel serves: the master on 0, the slave on 1. */
+#define MASTER_CHANNEL 0U
+#define SLAVE_CHANNEL 1U
+#define DRIVES 2U
 /* The device control register's bit that keeps the drive from interrupting. */
 #define CONTROL_NO_INTERRUPT 0x02U
 
 /* How many status reads a wait takes at most (PROVISIONAL: ample under QEMU's TCG). */
 #define WAIT_READS 4000000U
 
-static bool looked;
-static bool present;
-static uint32_t sectors;
+typedef struct
+{
+    bool looked;
+    bool present;
+    uint32_t sectors;
+} Drive;
+
+static Drive drives[DRIVES];
 
 static uint8_t read_register(uint32_t which)
 {
@@ -127,15 +146,21 @@ static void say_number(const char *before, uint32_t value)
     microkit_dbg_puts(&digits[at]);
 }
 
-/* IDENTIFY DEVICE: whether the master is a disk, and its size in LBA28 sectors. */
-static bool identify(void)
+/* The drive register's value for a drive, with an LBA's top bits for a transfer. */
+static uint8_t drive_select(uint32_t drive, uint8_t base)
+{
+    return (uint8_t) (base | (drive == SLAVE_CHANNEL ? DRIVE_SLAVE_BIT : 0U));
+}
+
+/* IDENTIFY DEVICE: whether a drive is a disk, and its size in LBA28 sectors. */
+static bool identify(uint32_t drive, uint32_t *sectors_out)
 {
     uint16_t words[256];
     uint8_t status;
 
     microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control,
                                 CONTROL_NO_INTERRUPT);
-    write_register(REGISTER_DRIVE, DRIVE_MASTER);
+    write_register(REGISTER_DRIVE, drive_select(drive, DRIVE_MASTER));
     status = settle();
     if (status == 0x00U || status == 0xFFU) {
         return false;
@@ -156,20 +181,25 @@ static bool identify(void)
         words[i] = (uint16_t) microkit_x86_ioport_read_16((microkit_ioport) ata_command_id,
                                                           ata_command + REGISTER_DATA);
     }
-    sectors = (uint32_t) words[60] | ((uint32_t) words[61] << 16);
+    *sectors_out = (uint32_t) words[60] | ((uint32_t) words[61] << 16);
 
-    return sectors != 0;
+    return *sectors_out != 0;
 }
 
-/* Sectors moved between the window and the disk, one at a time as PIO moves them. */
-static bool transfer(uint32_t label, uint32_t first, uint32_t count)
+/*
+ * Sectors moved between a drive's window and the drive, one at a time as PIO
+ * moves them. The drive is selected first, then waited for: the status read
+ * before the select would be the other drive's.
+ */
+static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t first,
+                     uint32_t count)
 {
-    uint16_t *window = (uint16_t *) block_window;
-
+    write_register(REGISTER_DRIVE,
+                   drive_select(drive, (uint8_t) (DRIVE_LBA | ((first >> 24) & 0x0FU))));
+    (void) settle();
     if (!wait_for(false)) {
         return false;
     }
-    write_register(REGISTER_DRIVE, (uint8_t) (DRIVE_LBA | ((first >> 24) & 0x0FU)));
     write_register(REGISTER_COUNT, (uint8_t) count);
     write_register(REGISTER_LBA_LOW, (uint8_t) first);
     write_register(REGISTER_LBA_MIDDLE, (uint8_t) (first >> 8));
@@ -201,8 +231,13 @@ static bool transfer(uint32_t label, uint32_t first, uint32_t count)
     return true;
 }
 
-static bool flush(void)
+static bool flush(uint32_t drive)
 {
+    write_register(REGISTER_DRIVE, drive_select(drive, DRIVE_LBA));
+    (void) settle();
+    if (!wait_for(false)) {
+        return false;
+    }
     write_register(REGISTER_COMMAND, COMMAND_FLUSH);
     (void) settle();
 
@@ -218,36 +253,54 @@ void notified(microkit_channel ch)
     (void) ch;
 }
 
+/* A drive looked for once, at its first request, and said so. */
+static void look_for(uint32_t drive)
+{
+    Drive *found = &drives[drive];
+
+    if (found->looked) {
+        return;
+    }
+    found->looked = true;
+    found->present = identify(drive, &found->sectors);
+    if (found->present) {
+        say_number(drive == SLAVE_CHANNEL ? "the second IDE disk: " : "the IDE disk: ",
+                   found->sectors);
+        microkit_dbg_puts(" sectors\n");
+    } else {
+        microkit_dbg_puts(drive == SLAVE_CHANNEL ? "no second IDE disk\n" : "no IDE disk\n");
+    }
+}
+
 microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
 {
     uint32_t label = (uint32_t) microkit_msginfo_get_label(msginfo);
+    uint32_t drive = (uint32_t) ch;
 
-    (void) ch;
-    if (!looked) {
-        looked = true;
-        present = identify();
-        if (present) {
-            say_number("the IDE disk: ", sectors);
-            microkit_dbg_puts(" sectors\n");
-        } else {
-            microkit_dbg_puts("no IDE disk\n");
-        }
-    }
-    if (label == BLOCK_INFO) {
-        microkit_mr_set(0, present ? sectors : 0);
-        return microkit_msginfo_new(present ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 1);
-    }
-    if (label == BLOCK_SYNC) {
-        if (!present) {
-            return microkit_msginfo_new(BLOCK_ERROR_NO_DISK, 0);
-        }
-        return microkit_msginfo_new(flush() ? BLOCK_OK : BLOCK_ERROR_IO, 0);
-    }
-    if ((label != BLOCK_READ && label != BLOCK_WRITE) || microkit_msginfo_get_count(msginfo) != 2 ||
-        block_window_size < BLOCK_WINDOW_SIZE) {
+    if (drive != MASTER_CHANNEL && drive != SLAVE_CHANNEL) {
         return microkit_msginfo_new(BLOCK_ERROR_REQUEST, 0);
     }
-    if (!present) {
+
+    uintptr_t window = drive == SLAVE_CHANNEL ? slave_window : block_window;
+    uintptr_t window_size = drive == SLAVE_CHANNEL ? slave_window_size : block_window_size;
+    const Drive *served = &drives[drive];
+
+    look_for(drive);
+    if (label == BLOCK_INFO) {
+        microkit_mr_set(0, served->present ? served->sectors : 0);
+        return microkit_msginfo_new(served->present ? BLOCK_OK : BLOCK_ERROR_NO_DISK, 1);
+    }
+    if (label == BLOCK_SYNC) {
+        if (!served->present) {
+            return microkit_msginfo_new(BLOCK_ERROR_NO_DISK, 0);
+        }
+        return microkit_msginfo_new(flush(drive) ? BLOCK_OK : BLOCK_ERROR_IO, 0);
+    }
+    if ((label != BLOCK_READ && label != BLOCK_WRITE) || microkit_msginfo_get_count(msginfo) != 2 ||
+        window_size < BLOCK_WINDOW_SIZE) {
+        return microkit_msginfo_new(BLOCK_ERROR_REQUEST, 0);
+    }
+    if (!served->present) {
         return microkit_msginfo_new(BLOCK_ERROR_NO_DISK, 0);
     }
 
@@ -257,9 +310,10 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
     if (count == 0 || count > BLOCK_WINDOW_SECTORS) {
         return microkit_msginfo_new(BLOCK_ERROR_REQUEST, 0);
     }
-    if (first >= sectors || count > sectors - first) {
+    if (first >= served->sectors || count > served->sectors - first) {
         return microkit_msginfo_new(BLOCK_ERROR_RANGE, 0);
     }
 
-    return microkit_msginfo_new(transfer(label, first, count) ? BLOCK_OK : BLOCK_ERROR_IO, 0);
+    return microkit_msginfo_new(
+        transfer(drive, (uint16_t *) window, label, first, count) ? BLOCK_OK : BLOCK_ERROR_IO, 0);
 }

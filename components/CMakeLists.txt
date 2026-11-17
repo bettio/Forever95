@@ -240,6 +240,17 @@ forever95_build_system(
     NAME ata_blocks
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_blocks.system"
     COMPONENTS "${ata}" "${ataclient}")
+# The disk the primary slave serves as D: (ADR-195), DISK2.SH's FAT12 disk.
+forever95_build_disk(
+    NAME flop
+    FAT12
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/flop.txt"
+    OUT_VARIABLE flop_disk)
+# Both drives of the primary channel, each to a client of its own (ADR-195).
+forever95_build_system(
+    NAME ata_two
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_two.system"
+    COMPONENTS "${ata}" "${ataclient}")
 # Drive C: with a FAT server a request for \DIE ends, for init's restarts.
 forever95_build_system(
     NAME c_drive_dies

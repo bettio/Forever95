@@ -6,9 +6,11 @@
 
 /*
  * A client of the ATA component's block calls (ADR-194): the disk's size, its
- * first sector (the MBR's signature), a run of sectors written and read
- * back, a sync, and the requests refused: none, too many, past the end, and
- * an unknown label. With no disk, each says so.
+ * first sector (the MBR's signature and its partition's type), a run of
+ * sectors written and read back, a sync, and the requests refused: none, too
+ * many, past the end, and an unknown label. With no disk, each says so. The
+ * bytes written depend on the disk's size, so two clients of one component,
+ * each on a drive of its own (ADR-195), write differently.
  */
 
 #include <stdint.h>
@@ -20,6 +22,8 @@
 #define ATA 0
 #define WRITTEN_SECTOR 1000U
 #define WRITTEN_SECTORS 9U
+/* The first partition entry's type, in the MBR. */
+#define PARTITION_TYPE 450U
 
 uintptr_t block_window;
 
@@ -59,8 +63,9 @@ void init(void)
     }
     say("read sector 0 ", call(BLOCK_READ, 0, 1));
     say("signature ", (uint32_t) window()[510] | ((uint32_t) window()[511] << 8));
+    say("type ", window()[PARTITION_TYPE]);
     for (uint32_t i = 0; i < WRITTEN_SECTORS * BLOCK_SECTOR_SIZE; i++) {
-        window()[i] = (uint8_t) (i * 7U + i / BLOCK_SECTOR_SIZE);
+        window()[i] = (uint8_t) (i * 7U + i / BLOCK_SECTOR_SIZE + sectors);
     }
     say("write ", call(BLOCK_WRITE, WRITTEN_SECTOR, WRITTEN_SECTORS));
     for (uint32_t i = 0; i < WRITTEN_SECTORS * BLOCK_SECTOR_SIZE; i++) {
@@ -68,7 +73,7 @@ void init(void)
     }
     say("read back ", call(BLOCK_READ, WRITTEN_SECTOR, WRITTEN_SECTORS));
     for (uint32_t i = 0; i < WRITTEN_SECTORS * BLOCK_SECTOR_SIZE; i++) {
-        if (window()[i] != (uint8_t) (i * 7U + i / BLOCK_SECTOR_SIZE)) {
+        if (window()[i] != (uint8_t) (i * 7U + i / BLOCK_SECTOR_SIZE + sectors)) {
             same = 0;
         }
     }
