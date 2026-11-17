@@ -274,8 +274,7 @@ static DWORD take_directory(const char *name, SpawnArguments *arguments)
     int32_t part;
     uint32_t attributes = 0;
 
-    if (file_path_full(process_current_directory(), name, arguments->directory, &part) !=
-        FilePathOk) {
+    if (process_path_full(name, arguments->directory, &part) != FilePathOk) {
         return ERROR_DIRECTORY;
     }
 
@@ -369,7 +368,7 @@ static const BootObject *find_program(const char *name)
     char full[FILE_PATH_MAX];
     int32_t part;
 
-    if (file_path_full(process_current_directory(), name, full, &part) != FilePathOk) {
+    if (process_path_full(name, full, &part) != FilePathOk) {
         return NULL;
     }
 

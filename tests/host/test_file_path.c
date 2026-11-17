@@ -144,10 +144,43 @@ static void test_lengths(void)
                     FilePathOk);
 }
 
+/* What one name gives, from a current and a start directory. */
+static void expect_from(const char *label, const char *current, const char *started,
+                        const char *name, const char *expected)
+{
+    char out[FILE_PATH_MAX];
+    int32_t part;
+
+    host_expect(label, file_path_full_from(current, started, name, out, sizeof(out), &part) ==
+                               FilePathOk &&
+                           strcmp(out, expected) == 0);
+}
+
+/*
+ * Q72FLOP cwd: a name relative to another drive takes the directory the
+ * program started in when that is on the drive, and the drive's root
+ * otherwise; the current drive keeps its own directory.
+ */
+static void test_other_drives(void)
+{
+    expect_from("full_cx", "D:\\SUB", "C:\\W95T", "C:X", "C:\\W95T\\X");
+    expect_from("C: alone from D:", "D:\\SUB", "C:\\W95T", "C:", "C:\\W95T");
+    expect_from("in either case", "d:\\SUB", "c:\\W95T", "c:x", "c:\\W95T\\x");
+    expect_from("back_on_c D:X", "C:\\W95T", "C:\\W95T", "D:X", "D:\\X");
+    expect_from("back_on_c D:", "C:\\W95T", "C:\\W95T", "D:", "D:\\");
+    expect_from("on_a D:X", "D:\\SUB", "C:\\W95T", "D:X", "D:\\SUB\\X");
+    expect_from("the current drive first", "C:\\W95T\\SUB", "C:\\W95T", "C:X", "C:\\W95T\\SUB\\X");
+    expect_from("started in a root", "D:\\SUB", "C:\\", "C:X", "C:\\X");
+    expect_from("no start", "D:\\SUB", NULL, "C:X", "C:\\X");
+    expect_from("a rooted name", "D:\\SUB", "C:\\W95T", "C:\\X", "C:\\X");
+    expect_from("up from the start", "D:\\SUB", "C:\\W95T", "C:..\\X", "C:\\X");
+}
+
 void test_file_path(void)
 {
     test_program_names();
     test_lengths();
+    test_other_drives();
 
     FILE *file = fopen(TRACE_PATH, "rb");
     char line[512];

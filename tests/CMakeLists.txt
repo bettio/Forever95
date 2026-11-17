@@ -11885,7 +11885,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # by the ATA component to a FAT server of its own beside C: on the RAM disk:
     # the drives, its type, volume and free space, files and a directory on it,
     # the current directory there, the longest name and one past it, a write the
-    # disk cannot hold, and a root with no room left.
+    # disk cannot hold, a root with no room left, and names relative to each
+    # drive in a child started in C:\W95T, which the mount disk holds.
     forever95_build_pe_fixture(
         NAME app_fs_d
         SOURCE app_fs_d.c
@@ -11913,6 +11914,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_d_long PASS"
             "CHECK: fs_d_full PASS"
             "CHECK: fs_d_root PASS"
+            "CHECK: fs_d_relative PASS"
             "CHECK: fs_d_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

@@ -18,6 +18,7 @@ extern "C" {
 #include "address_space.h"
 #include "app_load.h"
 #include "execution_context.h"
+#include "file_path.h"
 #include "format.h"
 #include "global_memory.h"
 #include "heap.h"
@@ -385,6 +386,27 @@ const char *process_current_directory_of(const Win32Process *process);
  * @brief Make a full path a process's current directory
  */
 void process_set_current_directory_of(Win32Process *process, const char *path);
+
+/**
+ * @brief Start a process in a directory, a full path: its current one, and
+ *        the one it keeps for names relative to that drive
+ */
+void process_start_in_directory(Win32Process *process, const char *path);
+
+/**
+ * @brief The full path of a name, as the running process resolves it
+ *        (file_path_full_from, from its current directory and the one it
+ *        started in)
+ *
+ * @param out FILE_PATH_MAX bytes
+ */
+file_path_error_t process_path_full(const char *name, char *out, int32_t *part_out);
+
+/**
+ * @brief The same, into a buffer of size bytes
+ */
+file_path_error_t process_path_full_sized(const char *name, char *out, uint32_t size,
+                                          int32_t *part_out);
 
 /**
  * @brief Whether a running program's current directory is this full path, in any case

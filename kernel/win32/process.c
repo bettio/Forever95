@@ -85,6 +85,9 @@ struct Win32Process
     /* Its current directory, a full path; empty for PROCESS_FIRST_DIRECTORY (ADR-179). */
     char current_directory[FILE_PATH_MAX];
 
+    /* The directory it started in, likewise (file_path_full_from). */
+    char start_directory[FILE_PATH_MAX];
+
     /* The console it is attached to, if any (ADR-170), and whether as its viewer (ADR-171). */
     Console *console;
     bool console_viewer;
@@ -820,6 +823,28 @@ void process_set_current_directory_of(Win32Process *process, const char *path)
         panic("a current directory longer than a path");
     }
     memcpy(process->current_directory, path, length + 1);
+}
+
+void process_start_in_directory(Win32Process *process, const char *path)
+{
+    process_set_current_directory_of(process, path);
+    memcpy(process->start_directory, process->current_directory, sizeof(process->start_directory));
+}
+
+file_path_error_t process_path_full_sized(const char *name, char *out, uint32_t size,
+                                          int32_t *part_out)
+{
+    const Win32Process *process = current();
+    const char *started =
+        process->start_directory[0] != '\0' ? process->start_directory : PROCESS_FIRST_DIRECTORY;
+
+    return file_path_full_from(process_current_directory_of(process), started, name, out, size,
+                               part_out);
+}
+
+file_path_error_t process_path_full(const char *name, char *out, int32_t *part_out)
+{
+    return process_path_full_sized(name, out, FILE_PATH_MAX, part_out);
 }
 
 bool process_any_current_directory(const char *path)

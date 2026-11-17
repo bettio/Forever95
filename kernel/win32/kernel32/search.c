@@ -86,7 +86,7 @@ static bool found_in(const char *directory, size_t directory_length, const char 
     }
     memcpy(joined + directory_length, name, name_length + 1);
 
-    return file_path_full(process_current_directory(), joined, full, &part) == FilePathOk &&
+    return process_path_full(joined, full, &part) == FilePathOk &&
            volume_exists((uint8_t) full[0]) &&
            kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS;
 }
@@ -187,7 +187,7 @@ DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const c
     if (has_directory(name)) {
         uint32_t attributes = 0;
 
-        found = file_path_full(process_current_directory(), name, full, &part) == FilePathOk &&
+        found = process_path_full(name, full, &part) == FilePathOk &&
                 volume_exists((uint8_t) full[0]) &&
                 kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS;
     } else if (lpPath != NULL) {
@@ -267,7 +267,7 @@ DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyl
         if (!searched(name, full)) {
             return open_failed(info, ERROR_FILE_NOT_FOUND);
         }
-    } else if (file_path_full(process_current_directory(), name, full, &part) != FilePathOk) {
+    } else if (process_path_full(name, full, &part) != FilePathOk) {
         return open_failed(info, ERROR_FILENAME_EXCED_RANGE);
     }
 

@@ -12,8 +12,9 @@
  * the machine has, D:'s type, volume and free space as Q72FLOP had Windows 95
  * answer them, a file made, found, read and deleted there, a directory made
  * the current one and left again, the longest name there is and one past it,
- * the disk filled until a write cannot fit, and the root filled until a name
- * cannot. It reports what it found in its exit status (ADR-029).
+ * the disk filled until a write cannot fit, the root filled until a name
+ * cannot, and names relative to each drive in a child started in C:\W95T.
+ * It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,6 +39,27 @@ typedef struct
     char cFileName[260];
     char cAlternateFileName[14];
 } WIN32_FIND_DATAA;
+
+typedef struct
+{
+    unsigned long cb;
+    char *lpReserved;
+    char *lpDesktop;
+    char *lpTitle;
+    unsigned long dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute;
+    unsigned long dwFlags;
+    unsigned short wShowWindow, cbReserved2;
+    unsigned char *lpReserved2;
+    void *hStdInput, *hStdOutput, *hStdError;
+} STARTUPINFOA;
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
 
 __declspec(dllimport) unsigned long __stdcall GetLogicalDrives(void);
 __declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *lpRootPathName);
@@ -86,6 +108,21 @@ __declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile,
                                                           unsigned long *lpFileSizeHigh);
 __declspec(dllimport) unsigned int __stdcall _lwrite(long hFile, const char *lpBuffer,
                                                      unsigned int uBytes);
+__declspec(dllimport) unsigned long __stdcall GetFullPathNameA(const char *lpFileName,
+                                                               unsigned long nBufferLength,
+                                                               char *lpBuffer, char **lpFilePart);
+__declspec(dllimport) unsigned long __stdcall GetShortPathNameA(const char *lpszLongPath,
+                                                                char *lpszShortPath,
+                                                                unsigned long cchBuffer);
+__declspec(dllimport) int __stdcall CreateProcessA(
+    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
+    void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
+    void *lpEnvironment, const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
+    PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
@@ -105,6 +142,7 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define ERROR_ACCESS_DENIED 5UL
 #define ERROR_CANNOT_MAKE 82UL
 #define ERROR_DISK_FULL 112UL
+#define INFINITE 0xFFFFFFFFUL
 
 /* A last error no call here sets, to see it kept. */
 #define KEPT 0x1234UL
@@ -346,10 +384,84 @@ static int check_root(void)
     return right;
 }
 
+/*
+ * The child, started in C:\W95T (Q72FLOP cwd): from D:\SUB, C:X is in
+ * C:\W95T, where it started, and GetShortPathNameA finds C:REV.TXT there;
+ * back on C:, D:X is in D:'s root, though D:\SUB was current and holds X.
+ */
+static void child_relative(void)
+{
+    char full[64];
+    char short_path[64];
+    char *part = 0;
+    unsigned long length;
+    void *file;
+    int right;
+
+    right = CreateDirectoryA("D:\\SUB", 0) && SetCurrentDirectoryA("D:\\SUB");
+    length = GetFullPathNameA("C:X", sizeof(full), full, &part);
+    right = right && length == 9 && app_text_equal(full, "C:\\W95T\\X") && part == full + 8;
+    length = GetShortPathNameA("C:REV.TXT", short_path, sizeof(short_path));
+    right = right && length == 9 && app_text_equal(short_path, "C:REV.TXT");
+    file = CreateFileA("D:X", GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
+    right = right && file != INVALID_HANDLE_VALUE;
+    if (file != INVALID_HANDLE_VALUE) {
+        CloseHandle(file);
+    }
+    right = SetCurrentDirectoryA("C:\\W95T") && right;
+    length = GetFullPathNameA("D:X", sizeof(full), full, &part);
+    right = right && length == 4 && app_text_equal(full, "D:\\X");
+    right = right && GetFileAttributesA("D:X") == INVALID_FILE_ATTRIBUTES &&
+            GetFileAttributesA("D:\\SUB\\X") != INVALID_FILE_ATTRIBUTES;
+    right = DeleteFileA("D:\\SUB\\X") && RemoveDirectoryA("D:\\SUB") && right;
+    ExitProcess(right ? 7 : 8);
+}
+
+/* Whether this is the child, its command line asking for /relative. */
+static int is_child(void)
+{
+    const char *line = GetCommandLineA();
+
+    for (; *line != '\0'; line++) {
+        if (line[0] == '/' && line[1] == 'r') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The child's exit code, 7 when it found every name where Q72FLOP did. */
+static int check_relative(void)
+{
+    char command[] = "APP.EXE /relative";
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION started;
+    unsigned long code = 0;
+    unsigned int i;
+    int right;
+
+    for (i = 0; i < sizeof(startup); i++) {
+        ((char *) &startup)[i] = 0;
+    }
+    startup.cb = sizeof(startup);
+    CALL(right = CreateProcessA(0, command, 0, 0, 0, 0, 0, "C:\\W95T", &startup, &started));
+    if (!right) {
+        return 0;
+    }
+    CALL(WaitForSingleObject(started.hProcess, INFINITE));
+    CALL(GetExitCodeProcess(started.hProcess, &code));
+    CALL(CloseHandle(started.hThread));
+    CALL(CloseHandle(started.hProcess));
+    return code == 7;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
 
+    if (is_child()) {
+        child_relative();
+    }
     if (check_drives()) {
         checks |= APP_FS_D_DRIVES;
     }
@@ -370,6 +482,9 @@ void mainCRTStartup(void)
     }
     if (check_root()) {
         checks |= APP_FS_D_ROOT;
+    }
+    if (check_relative()) {
+        checks |= APP_FS_D_RELATIVE;
     }
     if (stack_balanced) {
         checks |= APP_FS_D_STACK_BALANCE;

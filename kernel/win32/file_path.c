@@ -79,6 +79,17 @@ file_path_error_t file_path_full(const char *current, const char *name, char *ou
 file_path_error_t file_path_full_sized(const char *current, const char *name, char *out,
                                        uint32_t size, int32_t *part_out)
 {
+    return file_path_full_from(current, NULL, name, out, size, part_out);
+}
+
+static bool on_drive(const char *path, char letter)
+{
+    return path != NULL && (path[0] | 0x20) == (letter | 0x20);
+}
+
+file_path_error_t file_path_full_from(const char *current, const char *started, const char *name,
+                                      char *out, uint32_t size, int32_t *part_out)
+{
     uint32_t length = 0;
     const uint32_t root = 3;
     size_t name_length = strlen(name);
@@ -96,9 +107,12 @@ file_path_error_t file_path_full_sized(const char *current, const char *name, ch
         if (is_separator(name[2])) {
             name += 3;
         } else {
-            /* Relative to the drive: the current directory if it is this drive's. */
-            if ((current[0] | 0x20) == (name[0] | 0x20) &&
-                !append_all(out, size, &length, root, current + root)) {
+            /* Relative to the drive: its directory, the current one's or the start's. */
+            const char *directory = on_drive(current, name[0])   ? current
+                                    : on_drive(started, name[0]) ? started
+                                                                 : NULL;
+
+            if (directory != NULL && !append_all(out, size, &length, root, directory + root)) {
                 return FilePathTooLong;
             }
             name += 2;

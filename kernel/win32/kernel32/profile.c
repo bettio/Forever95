@@ -229,8 +229,8 @@ static bool path_of(const char *name, char *path)
             bare = false;
         }
     }
-    if (file_path_full(bare ? "C:\\WINDOWS" : process_current_directory(), file_name, path,
-                       &part) != FilePathOk) {
+    if ((bare ? file_path_full("C:\\WINDOWS", file_name, path, &part)
+              : process_path_full(file_name, path, &part)) != FilePathOk) {
         return false;
     }
     upper(path);

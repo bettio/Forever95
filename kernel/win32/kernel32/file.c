@@ -240,7 +240,7 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
         return false;
     }
     if (copied == UserAccessOk) {
-        resolved = file_path_full(process_current_directory(), name, full, &part);
+        resolved = process_path_full(name, full, &part);
         if (resolved == FilePathOk) {
             letter = (uint8_t) full[0];
         } else if (name[0] != '\0' && name[1] == ':') {

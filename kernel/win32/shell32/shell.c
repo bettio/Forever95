@@ -202,8 +202,7 @@ DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char 
         return answer_of(k32_start_command(command, directory, (UINT) nShowCmd));
     }
 
-    if (extension == NULL ||
-        file_path_full(process_current_directory(), file, full, &part) != FilePathOk) {
+    if (extension == NULL || process_path_full(file, full, &part) != FilePathOk) {
         return SE_ERR_NOASSOC;
     }
 

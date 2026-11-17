@@ -74,7 +74,7 @@ static path_kind_t resolve(const char *name)
         return PathRefused;
     }
 
-    switch (file_path_full(process_current_directory(), name_copy, full_copy, &part)) {
+    switch (process_path_full(name_copy, full_copy, &part)) {
     case FilePathEmpty:
         return PathEmpty;
     case FilePathTooLong:
@@ -149,7 +149,7 @@ static served_name_t served_name(const char *name, char full[FILE_PATH_MAX], DWO
         return NameUnserved;
     }
     if (copied == UserAccessOk) {
-        resolved = file_path_full(process_current_directory(), copy, full, &part);
+        resolved = process_path_full(copy, full, &part);
         if (resolved == FilePathOk) {
             letter = (uint8_t) full[0];
         } else if (copy[0] != '\0' && copy[1] == ':') {
@@ -691,7 +691,7 @@ UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixStr
 
     if (lpPathName == NULL ||
         process_user_string(given, sizeof(given), lpPathName) != UserAccessOk ||
-        file_path_full(process_current_directory(), given, directory, &part) != FilePathOk) {
+        process_path_full(given, directory, &part) != FilePathOk) {
         thread_set_last_error(ERROR_PATH_NOT_FOUND);
         return 0;
     }
@@ -840,8 +840,7 @@ DWORD WINAPI k32_GetFullPathNameA(const char *lpFileName, DWORD nBufferLength, c
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
-    switch (
-        file_path_full_sized(process_current_directory(), name_copy, full, sizeof(full), &part)) {
+    switch (process_path_full_sized(name_copy, full, sizeof(full), &part)) {
     case FilePathEmpty:
         thread_set_last_error(ERROR_BAD_PATHNAME);
         return 0;
@@ -1445,14 +1444,14 @@ DWORD WINAPI k32_GetShortPathNameA(const char *lpszLongPath, char *lpszShortPath
 
     if (given[1] == ':') {
         at = given[2] == '\\' || given[2] == '/' ? 3U : 2U;
-        if (file_path_full(current, at == 3 ? "\\" : ".", look, &part) != FilePathOk) {
+
+        const char drive[4] = {given[0], ':', at == 3 ? '\\' : '.', '\0'};
+
+        if (process_path_full(drive, look, &part) != FilePathOk) {
             thread_set_last_error(ERROR_PATH_NOT_FOUND);
             return 0;
         }
         look[0] = (char) (given[0] & ~0x20);
-        if (at == 2 && (current[0] | 0x20) != (given[0] | 0x20)) {
-            look[3] = '\0';
-        }
     } else if (given[0] == '\\' || given[0] == '/') {
         at = 1;
         look[0] = current[0];

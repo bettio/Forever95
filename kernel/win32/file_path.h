@@ -53,6 +53,24 @@ file_path_error_t file_path_full_sized(const char *current, const char *name, ch
                                        uint32_t size, int32_t *part_out);
 
 /**
+ * @brief The full path of a name, into a buffer of size bytes, a name
+ *        relative to another drive than the current directory's taken from
+ *        the directory the process started in when that is on the drive,
+ *        and from its root otherwise
+ *
+ * Q72FLOP cwd: from D:\SUB, C:X was C:\W95T\X, the probe having started in
+ * C:\W95T; back on C:, D:X was D:\X, though D:\SUB had been current
+ * (PROVISIONAL: one sample, which a directory kept for each drive
+ * machine-wide would also fit). file_path_full and file_path_full_sized take
+ * another drive's root.
+ *
+ * @param started The directory the process started in, as current is
+ *        written, or NULL
+ */
+file_path_error_t file_path_full_from(const char *current, const char *started, const char *name,
+                                      char *out, uint32_t size, int32_t *part_out);
+
+/**
  * @brief The program a command line names, as CreateProcessA and WinExec read it
  *
  * Blanks before the name are skipped. A name in quotes runs to the closing
