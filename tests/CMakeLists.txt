@@ -11835,6 +11835,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_opens_nobuffer PASS"
             "CHECK: fs_opens_narrowed PASS"
             "CHECK: fs_opens_overlapped PASS"
+            "CHECK: fs_opens_delete PASS"
             "CHECK: fs_opens_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

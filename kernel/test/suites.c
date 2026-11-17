@@ -3826,6 +3826,7 @@ static void run_fs_opens_suite(const SuiteContext *context)
         {"fs_opens_nobuffer", APP_FS_OPENS_NOBUFFER},
         {"fs_opens_narrowed", APP_FS_OPENS_NARROWED},
         {"fs_opens_overlapped", APP_FS_OPENS_OVERLAPPED},
+        {"fs_opens_delete", APP_FS_OPENS_DELETE},
         {"fs_opens_stack_balance", APP_FS_OPENS_STACK_BALANCE},
     };
 

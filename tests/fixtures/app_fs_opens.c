@@ -106,6 +106,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define OF_NEW "C:\\W95T\\OFNEW.DAT"
 #define NOBUF_FILE "C:\\W95T\\NOBUF.DAT"
 #define DUP_FILE "C:\\W95T\\DUP.DAT"
+#define DOC_FILE "C:\\W95T\\DOC.DAT"
+#define FILE_FLAG_DELETE_ON_CLOSE 0x04000000UL
 
 /* OpenFile's OFSTRUCT, as Windows lays it out. */
 typedef struct
@@ -415,6 +417,57 @@ static int check_overlapped(void)
     return right;
 }
 
+/* The file opened to read, with every other open allowed. */
+static void *reader_of(const char *name)
+{
+    void *file;
+
+    CALL(file = CreateFileA(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0));
+    return file;
+}
+
+/*
+ * Q70FIO doc and doc2: a file asked to be deleted on close goes when the
+ * open that asked closes last, though another open came and went meanwhile
+ * (Q70FIO's size read opened it); the asking open closing while another is
+ * still open loses the delete, and the file stays after both.
+ */
+static int check_delete_on_close(void)
+{
+    unsigned long done = 0;
+    void *asking;
+    void *other;
+    int right;
+
+    CALL(asking = CreateFileA(DOC_FILE, GENERIC_READ | GENERIC_WRITE,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE, 0, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, 0));
+    if (asking == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CALL(right = WriteFile(asking, "abc", 3, &done, 0) && done == 3);
+    other = reader_of(DOC_FILE);
+    right = right && other != INVALID_HANDLE_VALUE;
+    CALL(CloseHandle(other));
+    right = right && attributes_of(DOC_FILE) != INVALID_FILE_ATTRIBUTES;
+    CALL(CloseHandle(asking));
+    right = right && attributes_of(DOC_FILE) == INVALID_FILE_ATTRIBUTES;
+
+    CALL(asking = CreateFileA(DOC_FILE, GENERIC_READ | GENERIC_WRITE,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE, 0, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, 0));
+    other = reader_of(DOC_FILE);
+    right = right && asking != INVALID_HANDLE_VALUE && other != INVALID_HANDLE_VALUE;
+    CALL(CloseHandle(asking));
+    right = right && attributes_of(DOC_FILE) != INVALID_FILE_ATTRIBUTES;
+    CALL(CloseHandle(other));
+    right = right && attributes_of(DOC_FILE) != INVALID_FILE_ATTRIBUTES;
+    CALL(right = DeleteFileA(DOC_FILE) && right);
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -434,6 +487,9 @@ void mainCRTStartup(void)
     }
     if (check_overlapped()) {
         checks |= APP_FS_OPENS_OVERLAPPED;
+    }
+    if (check_delete_on_close()) {
+        checks |= APP_FS_OPENS_DELETE;
     }
     if (stack_balanced) {
         checks |= APP_FS_OPENS_STACK_BALANCE;

@@ -1336,6 +1336,7 @@
 #define APP_FS_OPENS_NOBUFFER 0x0004
 #define APP_FS_OPENS_NARROWED 0x0008
 #define APP_FS_OPENS_OVERLAPPED 0x0010
+#define APP_FS_OPENS_DELETE 0x0020
 #define APP_FS_OPENS_STACK_BALANCE 0x0080
 
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */

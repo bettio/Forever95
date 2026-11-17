@@ -69,6 +69,8 @@ typedef struct
     FatFile *file;
     uint32_t access;
     uint32_t share;
+    /* This open asked for its file's delete on close. */
+    bool delete_on_close;
 } FatOpen;
 
 /*
@@ -475,8 +477,9 @@ void files_open(FsSlot *slot, const char *path)
     open->file = file;
     open->access = access;
     open->share = share;
+    open->delete_on_close = (slot->arguments[4] & FS_OPEN_DELETE_ON_CLOSE) != 0;
     file->opens++;
-    if ((slot->arguments[4] & FS_OPEN_DELETE_ON_CLOSE) != 0) {
+    if (open->delete_on_close) {
         file->delete_on_close = true;
     }
 
@@ -508,8 +511,9 @@ void files_close_all(void)
 }
 
 /*
- * Q70FIO: a delete on close asked by an open is lost when the open closes
- * while another is still open (PROVISIONAL past that case).
+ * Q70FIO doc2: a delete on close an open asked for is lost when that open
+ * closes while another is still open; doc: another open closing first
+ * leaves it asked (PROVISIONAL past those cases).
  */
 void files_close(FsSlot *slot)
 {
@@ -524,7 +528,7 @@ void files_close(FsSlot *slot)
     unlock_all(open);
     open->in_use = false;
     file->opens--;
-    if (file->opens != 0) {
+    if (open->delete_on_close && file->opens != 0) {
         file->delete_on_close = false;
     }
     /*
