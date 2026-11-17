@@ -33,7 +33,15 @@ raw file of 64 MiB, small enough to copy, one FAT32 partition at sector 63
 with a sector a cluster, and an MBR whose code asks the BIOS for its next
 device (int 18h), so a boot from a CD-ROM beside it needs no boot order.
 
+With --fat12, OUT is instead the second IDE disk Q72FLOP measured D: on
+(ADR-195), as w95tests/HOST/DISK2.SH made it for the reference machine: 4 MB
+as 8 cylinders of 16 heads and 63 sectors, one FAT12 partition (type 1, not
+active, an MBR with no code) from sector 63 to the end of cylinder 2,
+formatted as a 1.44 MB floppy is: a sector a cluster, 224 root entries, the
+label W95TFLOP and the serial 1995-0824.
+
   disk_image.py MANIFEST OUT [--raw RAW] [--ide IDE]
+  disk_image.py --fat12 MANIFEST OUT
 """
 
 import argparse
@@ -64,6 +72,14 @@ IDE_CLUSTER_SECTORS = 1
 # int 18h, then a loop: a BIOS whose int 18h returns is given nothing to run.
 IDE_BOOT_CODE = bytes([0xCD, 0x18, 0xEB, 0xFE])
 SERIAL = "19951108"
+# DISK2.SH's disk (ADR-195).
+FAT12_HEADS = 16
+FAT12_CYLINDERS = 8
+FAT12_SECTORS = FAT12_CYLINDERS * FAT12_HEADS * TRACK_SECTORS
+FAT12_PARTITION_SECTORS = 3 * FAT12_HEADS * TRACK_SECTORS - PARTITION_START
+FAT12_ROOT_SECTORS = 14
+FAT12_LABEL = "W95TFLOP"
+FAT12_SERIAL = "19950824"
 # 1996-01-01 12:00:00 UTC: one fixed time for every entry mtools writes.
 EPOCH = 820497600
 MAGIC = b"F95D"
@@ -116,10 +132,10 @@ def master_boot_record():
     return bytes(record)
 
 
-def chs(sector):
+def chs(sector, heads=HEADS):
     """A sector's place as a partition entry gives it to a BIOS: head, sector, cylinder."""
-    cylinder = sector // (HEADS * TRACK_SECTORS)
-    head = sector // TRACK_SECTORS % HEADS
+    cylinder = sector // (heads * TRACK_SECTORS)
+    head = sector // TRACK_SECTORS % heads
     in_track = sector % TRACK_SECTORS + 1
     return bytes([head, in_track | (cylinder >> 2 & 0xC0), cylinder & 0xFF])
 
@@ -136,23 +152,44 @@ def ide_boot_record():
     return bytes(record)
 
 
+def fat12_boot_record():
+    """DISK2.SH's MBR: no code, one FAT12 partition, not active."""
+    record = bytearray(SECTOR)
+    last = PARTITION_START + FAT12_PARTITION_SECTORS - 1
+    entry = (bytes([0x00]) + chs(PARTITION_START, FAT12_HEADS) + bytes([0x01]) +
+             chs(last, FAT12_HEADS) + struct.pack("<II", PARTITION_START, FAT12_PARTITION_SECTORS))
+    record[446:462] = entry
+    record[510:512] = b"\x55\xaa"
+    return bytes(record)
+
+
 def run(arguments, environment):
     result = subprocess.run(arguments, env=environment, capture_output=True, text=True)
     if result.returncode != 0:
         raise DiskError("%s failed: %s" % (" ".join(arguments), result.stderr.strip()))
 
 
-def write_volume(raw, entries, work, ide=False):
+def write_volume(raw, entries, work, ide=False, fat12=False):
     environment = dict(os.environ)
     environment.update({"MTOOLS_SKIP_CHECK": "1", "MTOOLSRC": os.devnull,
                         "SOURCE_DATE_EPOCH": str(EPOCH), "TZ": "UTC"})
     volume = "%s@@%d" % (raw, PARTITION_START * SECTOR)
-    if ide:
-        shape = ["-T", str(IDE_PARTITION_SECTORS), "-c", str(IDE_CLUSTER_SECTORS)]
+    if fat12:
+        # DISK2.SH's mformat line, as the reference machine's D: was made.
+        command = ["mformat", "-i", volume, "-T", str(FAT12_PARTITION_SECTORS),
+                   "-h", str(FAT12_HEADS), "-n", str(TRACK_SECTORS), "-H", str(PARTITION_START),
+                   "-c", "1", "-r", str(FAT12_ROOT_SECTORS), "-v", FAT12_LABEL,
+                   "-N", FAT12_SERIAL, "::"]
     else:
-        shape = ["-T", str(PARTITION_SECTORS), "-c", str(CLUSTER_SECTORS), "-L", str(FAT_SECTORS)]
-    run(["mformat", "-i", volume, "-F"] + shape + ["-h", str(HEADS), "-s", str(TRACK_SECTORS),
-         "-H", str(PARTITION_START), "-N", SERIAL, "::"], environment)
+        if ide:
+            shape = ["-T", str(IDE_PARTITION_SECTORS), "-c", str(IDE_CLUSTER_SECTORS)]
+        else:
+            shape = ["-T", str(PARTITION_SECTORS), "-c", str(CLUSTER_SECTORS), "-L",
+                     str(FAT_SECTORS)]
+        command = (["mformat", "-i", volume, "-F"] + shape +
+                   ["-h", str(HEADS), "-s", str(TRACK_SECTORS), "-H", str(PARTITION_START),
+                    "-N", SERIAL, "::"])
+    run(command, environment)
     for index, (kind, name, source) in enumerate(entries):
         target = "::/" + name.replace("\\", "/")
         if kind == "dir":
@@ -225,15 +262,34 @@ def make_ide(entries, out, work):
     os.replace(partial, out)
 
 
+def make_fat12(manifest, out):
+    """DISK2.SH's disk with the manifest's files on it, written whole."""
+    entries = read_manifest(manifest)
+    with tempfile.TemporaryDirectory() as work:
+        partial = out + ".part"
+        with open(partial, "wb") as handle:
+            handle.write(fat12_boot_record())
+            handle.truncate(FAT12_SECTORS * SECTOR)
+        write_volume(partial, entries, work, fat12=True)
+        os.replace(partial, out)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("manifest")
     parser.add_argument("out")
     parser.add_argument("--raw", help="also keep the whole disk, sparse, at this path")
     parser.add_argument("--ide", help="also make the 64 MiB disk an IDE drive serves, here")
+    parser.add_argument("--fat12", action="store_true",
+                        help="make OUT the FAT12 second disk Q72FLOP measured D: on")
     args = parser.parse_args(argv)
+    if args.fat12 and (args.raw or args.ide):
+        parser.error("--fat12 makes one raw disk, and takes neither --raw nor --ide")
     try:
-        make(args.manifest, args.out, args.raw, args.ide)
+        if args.fat12:
+            make_fat12(args.manifest, args.out)
+        else:
+            make(args.manifest, args.out, args.raw, args.ide)
     except DiskError as error:
         print("disk_image: %s" % error, file=sys.stderr)
         return 1

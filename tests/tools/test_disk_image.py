@@ -119,6 +119,32 @@ def main():
         expect(listing.returncode == 0 and "REV      TXT         9 1996-01-01  12:00" in listing.stdout,
                "mtools reads the IDE disk's entries back: %r" % listing.stdout)
 
+        # The second IDE disk Q72FLOP measured D: on (ADR-195), as DISK2.SH made it.
+        second = os.path.join(work, "D.IMG")
+        expect(tool.main(["--fat12", manifest, second]) == 0, "a manifest makes the FAT12 disk")
+        expect(os.path.getsize(second) == 8 * 16 * 63 * 512,
+               "the FAT12 disk is 8 cylinders of 16 heads and 63 sectors")
+        with open(second, "rb") as handle:
+            disk = handle.read(64 * 512)
+        expect(disk[:446] == bytes(446), "its MBR has no code")
+        expect(disk[446:462] == bytes.fromhex("00010100010f3f023f000000910b0000"),
+               "its partition entry, FAT12 and not active: %s" % disk[446:462].hex())
+        expect(disk[510:512] == b"\x55\xaa", "its MBR's signature")
+        boot = disk[63 * 512:64 * 512]
+        expect(boot[3:11] == b"MTOO4049", "the OEM name the reference machine's D: had")
+        expect(struct.unpack("<HBHBHHBH", boot[11:24]) == (512, 1, 1, 2, 224, 2961, 0xF8, 9),
+               "a sector a cluster, one reserved, two FATs of 9, 224 root entries, 2961 sectors")
+        expect(boot[39:43] == struct.pack("<I", 0x19950824), "the serial 1995-0824")
+        expect(boot[43:62] == b"W95TFLOP   FAT12   ", "the label and FAT12")
+        listing = mtools(["mdir", "-/", "-i", second + "@@32256", "::"])
+        expect(listing.returncode == 0 and "REV      TXT         9 1996-01-01  12:00" in listing.stdout
+               and "W95TFLOP" in listing.stdout,
+               "mtools reads the FAT12 disk's label and entries back: %r" % listing.stdout)
+        twice = os.path.join(work, "D2.IMG")
+        expect(tool.main(["--fat12", manifest, twice]) == 0, "the FAT12 disk again")
+        with open(second, "rb") as first, open(twice, "rb") as other:
+            expect(first.read() == other.read(), "the same manifest makes the same FAT12 disk")
+
         again = os.path.join(work, "AGAIN.DSK")
         expect(tool.main([manifest, again]) == 0, "the same manifest again")
         with open(again, "rb") as handle:
