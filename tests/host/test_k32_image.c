@@ -87,9 +87,10 @@ static void test_valid_image(void)
  * stubs, the console's screen, buffer and input calls and its life, the
  * control events' thread, the FAT time conversions, GetFileTime,
  * GetVolumeInformationA, GetShortPathNameA and CopyFileA, the profile
- * calls' sections and GetWindowsDirectoryA.
+ * calls' sections and GetWindowsDirectoryA, and _hread, _hwrite and
+ * GetSystemDirectoryA.
  */
-#define K32_IMAGE_SHA256 "515aec6a73efd2c0a3719d102db14ad2f00c96bfe7547f6a4ea33434c23dec47"
+#define K32_IMAGE_SHA256 "ed8ed028507a9cac7ca3afa5cf895a70bb12ab49f811b2917e4b090358cf4e34"
 
 static void test_bytes_pinned(void)
 {

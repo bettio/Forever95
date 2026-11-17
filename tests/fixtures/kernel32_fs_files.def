@@ -14,6 +14,9 @@ _lopen@8
 _lcreat@8
 _lread@12
 _lclose@4
+_hread@12
+_hwrite@12
+_llseek@12
 LockFile@20
 UnlockFile@20
 CopyFileA@12

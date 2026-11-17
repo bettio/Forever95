@@ -6,4 +6,5 @@ WritePrivateProfileStringA@16
 GetProfileStringA@20
 SetLastError@4
 GetWindowsDirectoryA@8
+GetSystemDirectoryA@8
 ExitProcess@4

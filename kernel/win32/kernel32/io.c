@@ -487,6 +487,8 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
 #define OPEN_EXISTING 3U
 #define OPEN_ALWAYS 4U
 #define HFILE_ERROR ((DWORD) 0xFFFFFFFF)
+/* _llseek's last origin, the end of the file (FILE_END). */
+#define LSEEK_ORIGIN_END 2U
 
 #define GENERIC_READ 0x80000000U
 #define GENERIC_WRITE 0x40000000U
@@ -700,14 +702,37 @@ DWORD WINAPI k32__lwrite(DWORD hFile, const char *lpBuffer, DWORD uBytes)
     return write_device(hFile, lpBuffer, uBytes, &written) ? written : HFILE_ERROR;
 }
 
+/*
+ * Q70FIO seek_origin3: an origin past the end's is refused with the last
+ * error left alone, where SetFilePointer says 87 (only 3 was measured).
+ */
 DWORD WINAPI k32__llseek(DWORD hFile, LONG lOffset, LONG iOrigin)
 {
+    if ((DWORD) iOrigin > LSEEK_ORIGIN_END) {
+        return HFILE_ERROR;
+    }
+
     return k32_SetFilePointer(hFile, lOffset, NULL, (DWORD) iOrigin);
 }
 
 DWORD WINAPI k32__lclose(DWORD hFile)
 {
     return k32_CloseHandle(hFile) ? 0 : HFILE_ERROR;
+}
+
+/*
+ * The 16-bit calls for blocks past 64 KiB. In Win32 a count is 32 bits
+ * anyway, and Windows 95 exports these at the addresses of _lread and
+ * _lwrite (Q70FIO hwrite_at4, hread100: the same answers).
+ */
+DWORD WINAPI k32__hread(DWORD hFile, void *lpBuffer, LONG lBytes)
+{
+    return k32__lread(hFile, lpBuffer, (DWORD) lBytes);
+}
+
+DWORD WINAPI k32__hwrite(DWORD hFile, const char *lpBuffer, LONG lBytes)
+{
+    return k32__lwrite(hFile, lpBuffer, (DWORD) lBytes);
 }
 
 /*

@@ -12,7 +12,8 @@
  * written and read back with their spaces and quotes, buffers too short,
  * key and section lists whole and cut, numbers, and deletions; then a second
  * file kept apart from the first, and WIN.INI named as a private file; and
- * GetWindowsDirectoryA, where those files are, as Q70FIO had it answer. It
+ * GetWindowsDirectoryA, where those files are, and GetSystemDirectoryA, as
+ * Q70FIO had them answer. It
  * reports what it found in its exit status (ADR-029).
  */
 
@@ -36,6 +37,8 @@ __declspec(dllimport) unsigned long __stdcall GetProfileStringA(const char *lpAp
                                                                 char *lpReturnedString,
                                                                 unsigned long nSize);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) unsigned int __stdcall GetSystemDirectoryA(char *lpBuffer,
+                                                                unsigned int uSize);
 __declspec(dllimport) unsigned int __stdcall GetWindowsDirectoryA(char *lpBuffer,
                                                                   unsigned int uSize);
 
@@ -182,6 +185,20 @@ void mainCRTStartup(void)
     }
     if (right) {
         checks |= APP_PRIVPROFILE_WINDOWS;
+    }
+
+    /* Q70FIO: C:\WINDOWS\SYSTEM; a buffer of seventeen bytes or fewer gets the 18 it needs. */
+    {
+        unsigned int got;
+
+        app_fill(text, 'x', sizeof(text));
+        CALL(got = GetSystemDirectoryA(text, 17));
+        right = got == 18 && app_all_bytes_are(text, 'x', sizeof(text));
+        CALL(got = GetSystemDirectoryA(text, 18));
+        right = right && got == 17 && same(text, "C:\\WINDOWS\\SYSTEM", 18);
+    }
+    if (right) {
+        checks |= APP_PRIVPROFILE_SYSTEM;
     }
 
     if (stack_balanced) {

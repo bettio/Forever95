@@ -102,6 +102,9 @@ __declspec(dllimport) long __stdcall _lopen(const char *lpPathName, int iReadWri
 __declspec(dllimport) long __stdcall _lcreat(const char *lpPathName, int iAttribute);
 __declspec(dllimport) unsigned int __stdcall _lread(long hFile, void *lpBuffer, unsigned int uBytes);
 __declspec(dllimport) long __stdcall _lclose(long hFile);
+__declspec(dllimport) long __stdcall _hread(long hFile, void *lpBuffer, long lBytes);
+__declspec(dllimport) long __stdcall _hwrite(long hFile, const char *lpBuffer, long lBytes);
+__declspec(dllimport) long __stdcall _llseek(long hFile, long lOffset, int iOrigin);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -129,6 +132,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_FILE_NOT_FOUND 2UL
 #define ERROR_PATH_NOT_FOUND 3UL
 #define ERROR_ACCESS_DENIED 5UL
+#define ERROR_INVALID_HANDLE 6UL
 #define ERROR_SHARING_VIOLATION 32UL
 #define ERROR_LOCK_VIOLATION 33UL
 #define ERROR_NOT_SUPPORTED 50UL
@@ -693,6 +697,7 @@ static int check_copy(void)
 #define OF_SHARE_EXCLUSIVE 0x10
 #define OF_SHARE_DENY_WRITE 0x20
 #define LFILE "C:\\W95T\\LFILE.TXT"
+#define HFILE "C:\\W95T\\HFILE.TXT"
 
 /*
  * Q55FILE nul, Q70FIO nul and Q69NAME dv: NUL opens under any name that ends
@@ -832,6 +837,45 @@ static int check_lfile(void)
     return right;
 }
 
+/*
+ * Q70FIO hwrite_at4, hread100, hread_eof and hread_bad: _hwrite and _hread
+ * answer as _lwrite and _lread do, and writing nothing cuts the file at the
+ * position. Q70FIO seek_origin3: _llseek refuses an origin of 3 and leaves
+ * the last error alone.
+ */
+static int check_hfile(void)
+{
+    char buffer[16];
+    long file;
+    long got;
+    int right;
+
+    CALL(file = _lcreat(HFILE, 0));
+    right = file != HFILE_ERROR;
+    CALL(got = _hwrite(file, "abcdefgh", 8));
+    right = right && got == 8;
+    CALL(got = _llseek(file, 4, 0));
+    right = right && got == 4;
+    CALL(got = _hwrite(file, "", 0));
+    right = right && got == 0 && size_of((void *) file) == 4;
+    SetLastError(KEPT);
+    CALL(got = _llseek(file, 0, 3));
+    right = right && got == HFILE_ERROR && GetLastError() == KEPT;
+    CALL(got = _llseek(file, 0, 0));
+    app_fill(buffer, 'x', sizeof(buffer));
+    CALL(got = _hread(file, buffer, sizeof(buffer)));
+    right = right && got == 4 && app_bytes_equal(buffer, "abcd", 4);
+    CALL(got = _hread(file, buffer, sizeof(buffer)));
+    right = right && got == 0;
+    CALL(right = _lclose(file) == 0 && right);
+    SetLastError(KEPT);
+    CALL(got = _hread(file, buffer, 4));
+    right = right && got == HFILE_ERROR && GetLastError() == ERROR_INVALID_HANDLE;
+    CALL(right = right && DeleteFileA(HFILE));
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -875,6 +919,9 @@ void mainCRTStartup(void)
     }
     if (check_lfile()) {
         checks |= APP_FS_FILES_LFILE;
+    }
+    if (check_hfile()) {
+        checks |= APP_FS_FILES_HFILE;
     }
     if (check_devices()) {
         checks |= APP_FS_FILES_DEVICES;

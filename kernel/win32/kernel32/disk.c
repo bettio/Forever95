@@ -602,6 +602,21 @@ UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize)
 }
 
 /*
+ * Q70FIO dir: C:\WINDOWS\SYSTEM, 17 characters; a buffer of 17 or fewer gets
+ * nothing and the answer is 18, the last error left alone either way.
+ */
+UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize)
+{
+    static const char directory[] = "C:\\WINDOWS\\SYSTEM";
+
+    if (uSize < sizeof(directory)) {
+        return sizeof(directory);
+    }
+
+    return process_copy_out(lpBuffer, directory, sizeof(directory)) ? sizeof(directory) - 1 : 0;
+}
+
+/*
  * Q56DIR cwd_null and cwd_small: a buffer too small for the directory gets
  * nothing, and the answer is the size it needs, its NUL counted, with error
  * 111.

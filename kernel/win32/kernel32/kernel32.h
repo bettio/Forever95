@@ -604,6 +604,8 @@ BOOL WINAPI k32_WriteProfileSectionA(const char *lpAppName, const char *lpString
 
 UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize);
 
+UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize);
+
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
 DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);
@@ -673,6 +675,10 @@ DWORD WINAPI k32__lwrite(DWORD hFile, const char *lpBuffer, DWORD uBytes);
 DWORD WINAPI k32__llseek(DWORD hFile, LONG lOffset, LONG iOrigin);
 
 DWORD WINAPI k32__lclose(DWORD hFile);
+
+DWORD WINAPI k32__hread(DWORD hFile, void *lpBuffer, LONG lBytes);
+
+DWORD WINAPI k32__hwrite(DWORD hFile, const char *lpBuffer, LONG lBytes);
 
 LONG WINAPI k32_InterlockedIncrement(LONG *lpAddend);
 

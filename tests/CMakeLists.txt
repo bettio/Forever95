@@ -4193,6 +4193,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: privprofile_files PASS"
             "CHECK: privprofile_stack_balance PASS"
             "CHECK: privprofile_windows PASS"
+            "CHECK: privprofile_system PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -11841,6 +11842,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_files_copy PASS"
             "CHECK: fs_files_nul PASS"
             "CHECK: fs_files_lfile PASS"
+            "CHECK: fs_files_hfile PASS"
             "CHECK: fs_files_devices PASS"
             "CHECK: fs_files_stack_balance PASS"
             "CHECK: volume_after_run PASS"
@@ -11912,6 +11914,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_files_copy PASS"
             "CHECK: fs_files_nul PASS"
             "CHECK: fs_files_lfile PASS"
+            "CHECK: fs_files_hfile PASS"
             "CHECK: fs_files_devices PASS"
             "CHECK: fs_files_stack_balance PASS"
             "CHECK: volume_after_run PASS"

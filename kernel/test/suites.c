@@ -3806,6 +3806,7 @@ static void run_fs_files_suite(const SuiteContext *context, uint32_t components)
         {"fs_files_copy", APP_FS_FILES_COPY},
         {"fs_files_nul", APP_FS_FILES_NUL},
         {"fs_files_lfile", APP_FS_FILES_LFILE},
+        {"fs_files_hfile", APP_FS_FILES_HFILE},
         {"fs_files_devices", APP_FS_FILES_DEVICES},
         {"fs_files_stack_balance", APP_FS_FILES_STACK_BALANCE},
     };
@@ -4368,6 +4369,7 @@ static void run_privprofile_checks(const SuiteContext *context)
         {"privprofile_files", APP_PRIVPROFILE_FILES},
         {"privprofile_stack_balance", APP_PRIVPROFILE_STACK_BALANCE},
         {"privprofile_windows", APP_PRIVPROFILE_WINDOWS},
+        {"privprofile_system", APP_PRIVPROFILE_SYSTEM},
     };
 
     run_self_checking_application(context, privprofile_checks,

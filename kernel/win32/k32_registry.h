@@ -333,7 +333,10 @@ extern "C" {
     X(WritePrivateProfileSectionA, 12, 742)                                                        \
     X(GetProfileSectionA, 12, 386)                                                                 \
     X(WriteProfileSectionA, 8, 749)                                                                \
-    X(GetWindowsDirectoryA, 8, 434)
+    X(GetWindowsDirectoryA, 8, 434)                                                                \
+    X(_hread, 12, 756)                                                                             \
+    X(_hwrite, 12, 757)                                                                            \
+    X(GetSystemDirectoryA, 8, 404)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since
