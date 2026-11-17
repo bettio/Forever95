@@ -87,8 +87,29 @@ static uint32_t thread_timer_id(GuiQueue *queue)
     }
 }
 
+uint32_t gui_timer_steps(uint32_t elapse)
+{
+    uint32_t steps = elapse / GUI_TIMER_STEP_MS + (elapse % GUI_TIMER_STEP_MS != 0 ? 1 : 0);
+
+    return steps != 0 ? steps : 1;
+}
+
+/*
+ * Two steps are eleven ticks, so boundary k is at tick ceil(k * 11 / 2),
+ * worked in pairs to stay in 32 bits; a wrap of the clock moves the grid
+ * once, as GetTickCount's wrap does.
+ */
+uint32_t gui_timer_due(uint32_t now, uint32_t steps)
+{
+    uint32_t ticks_per_pair = 2 * GUI_TIMER_STEP_MS / GUI_TIMER_TICK_MS;
+    uint32_t passed = (now / ticks_per_pair) * 2 + (now % ticks_per_pair) * 2 / ticks_per_pair;
+    uint32_t boundary = passed + steps;
+
+    return (boundary / 2) * ticks_per_pair + (boundary % 2) * (ticks_per_pair + 1) / 2;
+}
+
 bool gui_queue_set_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id, uint32_t procedure,
-                         uint32_t period, uint32_t now, uint32_t *id_out)
+                         uint32_t elapse, uint32_t now, uint32_t *id_out)
 {
     GuiTimer *timer = hwnd != 0 ? find_timer(queue, hwnd, id) : NULL;
 
@@ -105,16 +126,12 @@ bool gui_queue_set_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id, uint32_t p
     if (hwnd == 0) {
         id = thread_timer_id(queue);
     }
-    if (period == 0) {
-        period = 1;
-    }
-
     timer->used = true;
     timer->hwnd = hwnd;
     timer->id = id;
     timer->procedure = procedure;
-    timer->period = period;
-    timer->due = now + period;
+    timer->steps = gui_timer_steps(elapse);
+    timer->due = gui_timer_due(now, timer->steps);
     *id_out = id;
 
     return true;
@@ -391,8 +408,8 @@ static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, 
 
     if (timer != NULL) {
         if (remove) {
-            /* Whatever it missed is not owed: the next one is a period from now. */
-            timer->due = now + timer->period;
+            /* Whatever it missed is not owed: the next one is its steps from now. */
+            timer->due = gui_timer_due(now, timer->steps);
         }
         out->hwnd = timer->hwnd;
         out->message = WM_TIMER;

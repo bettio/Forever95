@@ -637,7 +637,8 @@ void WINAPI u32_PostQuitMessage(LONG nExitCode)
 /*
  * A window's timer is the caller's own window's, and SetTimer answers with
  * its id, or 1 for an id of 0, as Windows 95 does; a timer with no window
- * gets an id chosen here (Q05TIMER). Periods are rounded up to the tick.
+ * gets an id chosen here (Q05TIMER). The queue rounds the elapse up to
+ * Windows 95's 55 ms steps (Q60PROV).
  */
 DWORD WINAPI u32_SetTimer(DWORD hWnd, DWORD nIDEvent, DWORD uElapse, DWORD lpTimerFunc)
 {
@@ -654,10 +655,8 @@ DWORD WINAPI u32_SetTimer(DWORD hWnd, DWORD nIDEvent, DWORD uElapse, DWORD lpTim
         queue = caller_queue(&call, true);
     }
 
-    uint32_t period = (uElapse + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
-
     if (queue != NULL &&
-        gui_queue_set_timer(queue, hWnd, nIDEvent, lpTimerFunc, period, scheduler_ticks(), &id)) {
+        gui_queue_set_timer(queue, hWnd, nIDEvent, lpTimerFunc, uElapse, scheduler_ticks(), &id)) {
         result = hWnd != 0 && id == 0 ? 1 : id;
     }
 

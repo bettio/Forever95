@@ -73,7 +73,7 @@ static void test_order(void)
 
     GuiWindow *window = visible_window(TID);
 
-    gui_queue_set_timer(&queue, window->hwnd, 1, 0, 5, 0, &id);
+    gui_queue_set_timer(&queue, window->hwnd, 1, 0, 50, 0, &id);
     invalidate(window);
     post(window->hwnd, MARK, 1);
     gui_queue_quit(&queue, 7);
@@ -126,17 +126,48 @@ static void test_timer_coalescing(void)
 
     GuiWindow *window = visible_window(TID);
 
-    gui_queue_set_timer(&queue, window->hwnd, 5, 0, 5, 0, &id);
+    gui_queue_set_timer(&queue, window->hwnd, 5, 0, 50, 0, &id);
 
-    host_expect("not due early", take(&anything, 4, &message) == 0);
-    host_expect("due on time", take(&anything, 60, &message) == WM_TIMER);
-    host_expect("ten periods missed make one message", take(&anything, 60, &message) == 0);
-    host_expect("the next is a period from when it fired",
-                take(&anything, 64, &message) == 0 && take(&anything, 65, &message) == WM_TIMER);
+    host_expect("not due early", take(&anything, 5, &message) == 0);
+    host_expect("due late", take(&anything, 60, &message) == WM_TIMER);
+    host_expect("ten steps missed make one message", take(&anything, 60, &message) == 0);
+    host_expect("the next is a step from when it fired, on the step's boundary",
+                take(&anything, 60, &message) == 0 && take(&anything, 61, &message) == WM_TIMER);
 
     uint32_t due = 0;
 
-    host_expect("the next due time is known", gui_queue_next_due(&queue, &due) && due == 70);
+    host_expect("the next due time is known", gui_queue_next_due(&queue, &due) && due == 66);
+}
+
+/*
+ * Windows 95 fires timers on its 55 ms tick: 1, 10, 50 and 55 ms take one
+ * step, 56 to 110 two, 300 six (Q60PROV), 0 one and 200 four (Q05TIMER).
+ */
+static void test_timer_steps(void)
+{
+    host_expect("0 ms is one step", gui_timer_steps(0) == 1);
+    host_expect("1 ms is one step", gui_timer_steps(1) == 1);
+    host_expect("55 ms is one step", gui_timer_steps(55) == 1);
+    host_expect("56 ms is two", gui_timer_steps(56) == 2);
+    host_expect("110 ms is two", gui_timer_steps(110) == 2);
+    host_expect("200 ms is four", gui_timer_steps(200) == 4);
+    host_expect("300 ms is six", gui_timer_steps(300) == 6);
+    host_expect("the largest elapse does not wrap", gui_timer_steps(0xFFFFFFFFU) == 78090315U);
+
+    /* The boundaries fall at 0, 6, 11, 17, 22, ... ticks: 5.5 ticks apart. */
+    host_expect("from 0, the first boundary is at 6", gui_timer_due(0, 1) == 6);
+    host_expect("from 5, still at 6", gui_timer_due(5, 1) == 6);
+    host_expect("from 6, the next, at 11", gui_timer_due(6, 1) == 11);
+    host_expect("from 10, at 11", gui_timer_due(10, 1) == 11);
+    host_expect("from 11, at 17", gui_timer_due(11, 1) == 17);
+    host_expect("two steps from 0 are 11 ticks", gui_timer_due(0, 2) == 11);
+    host_expect("six steps from 0 are 33 ticks", gui_timer_due(0, 6) == 33);
+    host_expect("six steps from 7 end at 39", gui_timer_due(7, 6) == 39);
+    host_expect("one step from 109 is 110", gui_timer_due(109, 1) == 110);
+    host_expect("one step from 110 is 116", gui_timer_due(110, 1) == 116);
+    host_expect("near the wrap, still ahead",
+                (int32_t) (gui_timer_due(0xFFFFFFF0U, 1) - 0xFFFFFFF0U) > 0 &&
+                    (int32_t) (gui_timer_due(0xFFFFFFF0U, 1) - 0xFFFFFFF0U) <= 6);
 }
 
 static void test_timers(void)
@@ -153,9 +184,9 @@ static void test_timers(void)
     host_expect("a window's timer keeps its id",
                 gui_queue_set_timer(&queue, window->hwnd, 5, 0, 10, 0, &id) && id == 5);
     host_expect("setting it again replaces it",
-                gui_queue_set_timer(&queue, window->hwnd, 5, 0, 20, 0, &id) &&
+                gui_queue_set_timer(&queue, window->hwnd, 5, 0, 100, 0, &id) &&
                     take(&anything, 10, &message) == 0 &&
-                    take(&anything, 20, &message) == WM_TIMER);
+                    take(&anything, 11, &message) == WM_TIMER);
     host_expect("a window's timer may be 0",
                 gui_queue_set_timer(&queue, window->hwnd, 0, 0, 10, 0, &id) && id == 0);
     host_expect("a thread's timers get ids of their own",
@@ -173,7 +204,7 @@ static void test_timers(void)
 
     host_expect("a TIMERPROC travels in lParam",
                 gui_queue_set_timer(&queue, window->hwnd, 9, 0x401234, 1, 0, &id) &&
-                    take(&anything, 1, &message) == WM_TIMER && message.lParam == 0x401234);
+                    take(&anything, 6, &message) == WM_TIMER && message.lParam == 0x401234);
 
     reset();
     for (uint32_t index = 0; index < GUI_QUEUE_TIMER_CAPACITY; index++) {
@@ -383,7 +414,7 @@ static void test_look(void)
 
     GuiWindow *window = visible_window(TID);
 
-    gui_queue_set_timer(&queue, window->hwnd, 1, 0, 5, 0, &id);
+    gui_queue_set_timer(&queue, window->hwnd, 1, 0, 50, 0, &id);
     post(window->hwnd, MARK, 1);
     gui_queue_quit(&queue, 7);
 
@@ -394,9 +425,9 @@ static void test_look(void)
     host_expect("and still taken once", take(&anything, 10, &message) == WM_QUIT &&
                                             take(&anything, 10, &message) == WM_TIMER);
 
-    host_expect("a timer seen early is not due", look(14, &message) == 0);
-    host_expect("a timer seen when due", look(15, &message) == WM_TIMER);
-    host_expect("keeps its due time", take(&anything, 15, &message) == WM_TIMER);
+    host_expect("a timer seen early is not due", look(10, &message) == 0);
+    host_expect("a timer seen when due", look(11, &message) == WM_TIMER);
+    host_expect("keeps its due time", take(&anything, 11, &message) == WM_TIMER);
 
     input(window->hwnd, WM_MOUSEMOVE, 1, 1);
     host_expect("input is not looked at", look(16, &message) == 0);
@@ -463,6 +494,7 @@ void test_gui_queue(void)
     test_order();
     test_quit();
     test_timer_coalescing();
+    test_timer_steps();
     test_timers();
     test_forget();
     test_filters();

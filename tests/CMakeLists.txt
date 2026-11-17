@@ -7134,15 +7134,36 @@ if(FOREVER95_GUI)
         "ab3e7da42cfb3daae8cb2f64b9297142504dcca57b62f2eba481979e11e76db9"
         ${probe_environment})
     # Timers, held line for line but for what the clock decides. Windows 95
-    # counts time in 55 ms ticks, so the intervals it measured with
-    # GetTickCount are longer than asked for; here they come out exact, and
-    # neither is left in. Its window-less timers had other ids.
+    # fires them on its 55 ms tick, and so do we, but each phase's first
+    # interval is measured from SetTimer and holds where in a tick the timer
+    # was set, which neither machine decides: the intervals are left out, and
+    # Q60PROV holds the tick. Its window-less timers had other ids.
     forever95_add_w95t_test(Q05TIMER
         "9ae7f2ecf104075e3970a60510a092e2784194e490201d322fdcf0ba3030e562"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
                 "first=0x00000068|second=0x00000082" "first=0x00000080|second=0x00000081"
         SKIP "\\|mouse\\|" "\\|interval\\|"
         TIMEOUT 30)
+    # When WM_TIMER comes for intervals from 1 to 300 ms: Windows 95 fires a
+    # timer on its 55 ms tick, so each interval is a whole number of those
+    # ticks. Each is read as the ticks it spans, wide enough for a late
+    # delivery on either machine (Windows 95's own reached 66 and 122); the
+    # first holds the tick's phase when the timer was set, and the steps
+    # GetTickCount takes are its own resolution, not the timers'. The probe's
+    # later phases are not held yet.
+    set(q60prov_steps)
+    foreach(field d2 d3 d4)
+        list(APPEND q60prov_steps
+             "\\|${field}=([3-8][0-9])(\\||$)" "|${field}=~1\\2"
+             "\\|${field}=(8[5-9]|9[0-9]|1[0-4][0-9])(\\||$)" "|${field}=~2\\2"
+             "\\|${field}=(3[1-6][0-9])(\\||$)" "|${field}=~6\\2")
+    endforeach()
+    forever95_add_w95t_test(Q60PROV
+        "f1b99b6373bd6e73f3daedc81d33424817cfacce559e49799f0e0a24a9ce39d2"
+        UNTIL_LINE "Q60PROV|phase|p=grip"
+        SKIP "\\|env2?\\|" "\\|ticksteps\\|"
+        MASK "\\|d1=[0-9]+" "|d1=*" ${q60prov_steps}
+        TIMEOUT 60)
     # Clicks made by the probe itself with mouse_event, in absolute
     # coordinates: every hit test, activation, cursor, notification and
     # button command a click caused on Windows 95, held line for line.

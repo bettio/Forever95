@@ -55,13 +55,23 @@ extern "C" {
 /* Where the ids Windows gives timers without a window start (Q05TIMER). */
 #define GUI_QUEUE_THREAD_TIMER_BASE 0x80U
 
+/*
+ * Windows 95 fires a timer on its 55 ms system tick, never between two
+ * (Q60PROV, Q05TIMER): its interval is a whole number of them, and the first
+ * is shorter by where in a tick the timer was set. Here the scheduler ticks
+ * every 10 ms, and a timer is due at the first of those at or after its
+ * 55 ms boundary.
+ */
+#define GUI_TIMER_STEP_MS 55U
+#define GUI_TIMER_TICK_MS 10U
+
 typedef struct GuiTimer
 {
     bool used;
     uint32_t hwnd;
     uint32_t id;
     uint32_t procedure;
-    uint32_t period;
+    uint32_t steps;
     uint32_t due;
 } GuiTimer;
 
@@ -164,13 +174,24 @@ void gui_queue_quit(GuiQueue *queue, uint32_t code);
  * A timer of the same window and id is replaced. With no window the id is
  * the queue's to choose, and the chosen one is returned.
  *
- * @param period How many ticks apart it fires, at least 1
+ * @param elapse The milliseconds asked for, rounded up to whole 55 ms steps,
+ * at least one
  * @param now The tick it starts at
  * @param[out] id_out Receives the timer's id, which a window's timer may have as 0
  * @return false when the queue has no room
  */
 bool gui_queue_set_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id, uint32_t procedure,
-                         uint32_t period, uint32_t now, uint32_t *id_out);
+                         uint32_t elapse, uint32_t now, uint32_t *id_out);
+
+/**
+ * @brief How many 55 ms steps a timer of @p elapse milliseconds waits
+ */
+uint32_t gui_timer_steps(uint32_t elapse);
+
+/**
+ * @brief The tick of the @p steps -th 55 ms boundary after the tick @p now
+ */
+uint32_t gui_timer_due(uint32_t now, uint32_t steps);
 
 /**
  * @brief Stop a timer
