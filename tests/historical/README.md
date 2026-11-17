@@ -291,7 +291,10 @@ Two cases that are policy rather than the machine:
 The suite's other programs wait for something Forever95 does not have yet,
 or are captures rather than tests:
 
-- C03MD needs MSVCRT20.DLL.
+- C03MD needs MSVCRT20.DLL, which is Microsoft's and is not published here. It
+  runs as a test where a build has Windows 95's own copy in `local/sys/` and
+  the program in `local/apps/w95t/`, and only in the GUI tree, since the DLL
+  imports MessageBoxA.
 - Q40MDI and Q41MDIB need MDI. The COMCTL32 probes Q49CCB to Q51CCD need
   the complex common controls, and so does the application NPAD2. GALLERY
   is held as far as its List page.

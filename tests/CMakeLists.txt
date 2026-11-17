@@ -7766,6 +7766,15 @@ if(FOREVER95_GUI)
         SKIP ${q48cca_skip}
         TIMEOUT 60)
 
+    # C03MD, the C runtime's start-up checked from its DLL, with Windows 95's
+    # own MSVCRT20.DLL, which nobody may publish. The DLL imports
+    # USER32's MessageBoxA, so the program runs only where USER32 exists.
+    forever95_add_w95t_test(C03MD
+        "bc4585467711a58036ccab8bed9c37501b8b7269ebaf67b023c5402c9ea53386"
+        LOCAL_LIBRARIES "sys/MSVCRT20.DLL"
+                        "4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee"
+        LABELS crt)
+
     # GALLERY, the common controls' gallery, with Windows 95's own COMCTL32 as
     # for Q48CCA: its start, the progress page and the sliders page, held line
     # for line up to its List page, whose list view and later pages are

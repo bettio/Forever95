@@ -38,14 +38,16 @@ yourself.
 | `NOTEPAD.EXE` | Windows 95, `C:\WINDOWS` | `local/NOTEPAD.EXE` |
 | `MSVCRT40.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSVCRT40.DLL` |
 | `COMCTL32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/COMCTL32.DLL` |
+| `MSVCRT20.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSVCRT20.DLL` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
 | `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
 
 The three games also need Windows 95's `MSVCRT40.DLL`. It is given to them
 under the name they import, `MSVCRT.DLL`. Windows 95's own `COMCTL32.DLL`
-(4.70) is loaded unchanged by the tests of the common controls. Names are
-upper case. Take only the files you need: an image is built for each program
-whose files are present.
+(4.70) is loaded unchanged by the tests of the common controls, and its
+`MSVCRT20.DLL` by the test of C03MD, the one W95T program built against that
+C runtime. Names are upper case. Take only the files you need: an image is
+built for each program whose files are present.
 
 **From the files**, copy them to the places above.
 
@@ -61,6 +63,7 @@ mkdir -p local/sys local/apps/nt4
 W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT40.DLL ::/WINDOWS/SYSTEM/COMCTL32.DLL local/sys/
+mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL local/sys/
 
 NT4=winnt4.img@@32256
 for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
@@ -77,14 +80,15 @@ b064b0ac430264eff7b79b91e743bcd36d7b3707857f5bcdc4db146911dd0e28  CALC.EXE
 6bcd5e9cbe1605fa2f36ad0f5a6d65bff016c52806afa44adde7d0932839b324  NOTEPAD.EXE
 cab2e499b7ca8b3afc1901b6647dc39f5f98d33a100d10e14db72363e8c37997  MSVCRT40.DLL
 414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca  COMCTL32.DLL
+4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee  MSVCRT20.DLL
 cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 1ce59d35ba547c1f42b941edb5ddb6d7a4370e6ab0dd98ae23a1d983f87eb8b0  FREECELL.EXE
 86d0c761f18af4f537d8af9b782c6114c62053251fef8cf01ef48d023646e428  SOL.EXE
 7b11db2e994b4a548d8e2e9420d2a9e62bab3838dff413f5c1675d422128d372  CARDS.DLL
 ```
 
-COMCTL32.DLL is the exception: its tests are held to those bytes, and with any
-others configuring warns and leaves them out.
+COMCTL32.DLL and MSVCRT20.DLL are the exceptions: their tests are held to
+those bytes, and with any others configuring warns and leaves them out.
 
 ### 3. Build the bootable images
 
