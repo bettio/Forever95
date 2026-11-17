@@ -53,8 +53,10 @@
  *   tells it without waiting (volume_tell).
  * FS_OP_READ: arguments[0] an open, [1] where, [2] how many bytes, at most
  *   FS_DATA_SIZE. Out: the bytes in data, data_length how many.
- * FS_OP_WRITE: arguments[0] an open, [1] where; the bytes in data,
- *   data_length how many. Out: results[0] how many were written.
+ * FS_OP_WRITE: arguments[0] an open, [1] where, [2] how many bytes the
+ *   whole write has left from there, the larger of it and data_length
+ *   counting; the bytes in data, data_length how many. Out: results[0] how
+ *   many were written.
  * FS_OP_SIZE: arguments[0] an open. Out: results[0] its file's size.
  * FS_OP_SET_END: arguments[0] an open, [1] the size its file gets.
  * FS_OP_FLUSH: arguments[0] an open.

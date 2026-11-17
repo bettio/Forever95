@@ -41,6 +41,10 @@ void entries_make_directory(FsSlot *slot, const char *path)
     case FR_INVALID_NAME:
         slot->error = ERROR_PATH_NOT_FOUND;
         return;
+    case FR_DENIED:
+        /* Q72FLOP mk_dir: a directory with no room for another entry is 5. */
+        slot->error = ERROR_ACCESS_DENIED;
+        return;
     default:
         slot->error = ERROR_GEN_FAILURE;
         return;

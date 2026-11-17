@@ -1344,6 +1344,9 @@
 #define APP_FS_D_VOLUME 0x0002
 #define APP_FS_D_FILES 0x0004
 #define APP_FS_D_CURRENT 0x0008
+#define APP_FS_D_FULL 0x0010
+#define APP_FS_D_ROOT 0x0020
+#define APP_FS_D_LONG 0x0040
 #define APP_FS_D_STACK_BALANCE 0x0080
 
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */

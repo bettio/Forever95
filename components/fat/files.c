@@ -304,8 +304,9 @@ static FatFile *file_made(const char *path, uint32_t attributes, uint32_t *error
 
     FRESULT result = f_open(&file->file, path, FA_CREATE_NEW | FA_READ | FA_WRITE);
 
+    /* Q72FLOP fill and mk_one: a directory with no room for the name's entries is 82. */
     if (result != FR_OK) {
-        *error_out = result == FR_DENIED ? ERROR_ACCESS_DENIED : fat_name_error(result);
+        *error_out = result == FR_DENIED ? ERROR_CANNOT_MAKE : fat_name_error(result);
         return NULL;
     }
     if ((attributes & CREATED_ATTRIBUTES) != 0) {
@@ -366,6 +367,27 @@ static FRESULT sync_kept(FatFile *file)
     return result;
 }
 
+/*
+ * Whether the last name in @p path is longer than a long name may be, each
+ * character counted by its UTF-8 lead byte, as names_to_utf8 wrote it.
+ */
+static bool name_too_long(const char *path)
+{
+    uint32_t characters = 0;
+
+    for (; *path != '\0'; path++) {
+        uint8_t byte = (uint8_t) *path;
+
+        if (byte == '\\' || byte == '/') {
+            characters = 0;
+        } else if ((byte & 0xC0) != 0x80) {
+            characters++;
+        }
+    }
+
+    return characters > FF_MAX_LFN;
+}
+
 /* A file no open names any more is closed, and deleted if an open asked for that. */
 static void settle(FatFile *file)
 {
@@ -398,8 +420,15 @@ void files_open(FsSlot *slot, const char *path)
     bool exists = found == FR_OK;
     uint32_t error = 0;
 
+    /*
+     * Q72FLOP lname: a name of 256 characters, one past the longest a long
+     * name may be, is 5, where FatFs finds it invalid as it finds a character
+     * no name may hold (PROVISIONAL: only a file made in the root was
+     * measured).
+     */
     if (!exists && found != FR_NO_FILE) {
-        slot->error = fat_name_error(found);
+        slot->error = found == FR_INVALID_NAME && name_too_long(path) ? ERROR_ACCESS_DENIED
+                                                                      : fat_name_error(found);
         return;
     }
     if (exists && (info.fattrib & AM_DIR) != 0) {
@@ -574,12 +603,44 @@ void files_read(FsSlot *slot)
     slot->data_length = got;
 }
 
-/* Past the end, the file grows to the offset first (PROVISIONAL: what the gap holds). */
+/*
+ * Whether the free clusters hold what @p length bytes written at @p offset add
+ * to the file; when FatFs cannot count them, its own write decides.
+ */
+static bool room_for(FatFile *file, uint32_t offset, uint32_t length)
+{
+    uint32_t size = (uint32_t) f_size(&file->file);
+    uint32_t end = offset + length;
+    DWORD free_clusters;
+    FATFS *fs;
+
+    if (end < offset) {
+        return false;
+    }
+    if (end <= size || f_getfree("", &free_clusters, &fs) != FR_OK) {
+        return true;
+    }
+
+    uint32_t cluster = (uint32_t) fs->csize * FF_MAX_SS;
+    uint32_t had = size / cluster + (size % cluster != 0 ? 1U : 0U);
+    uint32_t needed = end / cluster + (end % cluster != 0 ? 1U : 0U);
+
+    return needed - had <= free_clusters;
+}
+
+/*
+ * Past the end, the file grows to the offset first (PROVISIONAL: what the gap
+ * holds). Q72FLOP wf and lw: a write the free space cannot hold is refused
+ * whole, 112, and writes nothing; the whole write counts, not this request's
+ * part of it, so a write the kernel sends in parts is refused before its
+ * first.
+ */
 void files_write(FsSlot *slot)
 {
     FatOpen *open = open_of(slot);
     uint32_t offset = slot->arguments[1];
     uint32_t count = slot->data_length < FS_DATA_SIZE ? slot->data_length : FS_DATA_SIZE;
+    uint32_t whole = slot->arguments[2] > count ? slot->arguments[2] : count;
     UINT put = 0;
 
     if (open == NULL) {
@@ -592,6 +653,10 @@ void files_write(FsSlot *slot)
 
     if (locked_by_other(open, offset, count)) {
         slot->error = ERROR_LOCK_VIOLATION;
+        return;
+    }
+    if (!room_for(open->file, offset, whole)) {
+        slot->error = ERROR_DISK_FULL;
         return;
     }
 

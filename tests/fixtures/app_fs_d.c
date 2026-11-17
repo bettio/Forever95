@@ -10,9 +10,10 @@
  * The second drive program (ADR-195): D:, the FAT12 disk in the primary
  * channel's slave, served beside C: by a FAT server of its own. The drives
  * the machine has, D:'s type, volume and free space as Q72FLOP had Windows 95
- * answer them, a file made, found, read and deleted there, and a directory
- * made the current one and left again. It reports what it found in its exit
- * status (ADR-029).
+ * answer them, a file made, found, read and deleted there, a directory made
+ * the current one and left again, the longest name there is and one past it,
+ * the disk filled until a write cannot fit, and the root filled until a name
+ * cannot. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -77,6 +78,15 @@ __declspec(dllimport) int __stdcall RemoveDirectoryA(const char *lpPathName);
 __declspec(dllimport) int __stdcall SetCurrentDirectoryA(const char *lpPathName);
 __declspec(dllimport) unsigned long __stdcall GetCurrentDirectoryA(unsigned long nBufferLength,
                                                                   char *lpBuffer);
+__declspec(dllimport) unsigned long __stdcall SetFilePointer(void *hFile, long lDistanceToMove,
+                                                             long *lpDistanceToMoveHigh,
+                                                             unsigned long dwMoveMethod);
+__declspec(dllimport) int __stdcall SetEndOfFile(void *hFile);
+__declspec(dllimport) unsigned long __stdcall GetFileSize(void *hFile,
+                                                          unsigned long *lpFileSizeHigh);
+__declspec(dllimport) unsigned int __stdcall _lwrite(long hFile, const char *lpBuffer,
+                                                     unsigned int uBytes);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 
@@ -89,6 +99,19 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
 #define DRIVE_NO_ROOT_DIR 1U
 #define DRIVE_FIXED 3U
+#define FILE_BEGIN 0UL
+#define FILE_END 2UL
+#define HFILE_ERROR 0xFFFFFFFFU
+#define ERROR_ACCESS_DENIED 5UL
+#define ERROR_CANNOT_MAKE 82UL
+#define ERROR_DISK_FULL 112UL
+
+/* A last error no call here sets, to see it kept. */
+#define KEPT 0x1234UL
+
+/* What the full disk keeps free: less than a write of 32 KB, more than one of 512. */
+#define LEFT_CLUSTERS 40UL
+#define ROOT_NAMES 260
 
 /* C: and D:. */
 #define DRIVES_C_D 0x0000000CUL
@@ -196,6 +219,133 @@ static int check_current(void)
     return right;
 }
 
+/* "D:\\" and @p count of one letter: a name in the root of that length. */
+static void long_name(char *out, unsigned long count)
+{
+    unsigned long index;
+
+    out[0] = 'D';
+    out[1] = ':';
+    out[2] = '\\';
+    for (index = 0; index < count; index++) {
+        out[3 + index] = 'n';
+    }
+    out[3 + count] = '\0';
+}
+
+/* Q72FLOP lname: a name of 255 characters is made, one of 256 is not, 5. */
+static int check_long(void)
+{
+    static char name[260];
+    void *file;
+    int right;
+
+    long_name(name, 255);
+    CALL(file = CreateFileA(name, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0));
+    right = file != INVALID_HANDLE_VALUE;
+    if (file != INVALID_HANDLE_VALUE) {
+        CALL(CloseHandle(file));
+        CALL(right = DeleteFileA(name) && right);
+    }
+    long_name(name, 256);
+    SetLastError(KEPT);
+    CALL(file = CreateFileA(name, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0));
+    return right && file == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED;
+}
+
+/*
+ * Q72FLOP extend, wf, wfafter, lw and lwafter: a file grown by SetEndOfFile
+ * until the disk has 40 clusters left; a 32 KB write they cannot hold is
+ * refused whole, 112, writing nothing, through WriteFile and through
+ * _lwrite, and a 512-byte write still fits.
+ */
+static int check_full(void)
+{
+    static char chunk[32768];
+    unsigned long per_cluster = 0;
+    unsigned long per_sector = 0;
+    unsigned long free_clusters = 0;
+    unsigned long total = 0;
+    unsigned long done = 0xFFFFUL;
+    unsigned long size;
+    unsigned int put;
+    void *file;
+    int right;
+
+    CALL(right = GetDiskFreeSpaceA("D:\\", &per_cluster, &per_sector, &free_clusters, &total));
+    CALL(file = CreateFileA("D:\\FILL.DAT", GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_NEW,
+                            FILE_ATTRIBUTE_NORMAL, 0));
+    if (!right || file == INVALID_HANDLE_VALUE || free_clusters <= LEFT_CLUSTERS) {
+        return 0;
+    }
+    size = (free_clusters - LEFT_CLUSTERS) * per_cluster * per_sector;
+    CALL(right = SetFilePointer(file, (long) size, 0, FILE_BEGIN) == size && SetEndOfFile(file));
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(file, chunk, sizeof(chunk), &done, 0) && done == 0 &&
+                 GetLastError() == ERROR_DISK_FULL && right);
+    CALL(right = GetFileSize(file, 0) == size && right);
+    SetLastError(KEPT);
+    CALL(put = _lwrite((long) file, chunk, sizeof(chunk)));
+    right = right && put == HFILE_ERROR && GetLastError() == ERROR_DISK_FULL;
+    CALL(right = GetFileSize(file, 0) == size && right);
+    CALL(right = WriteFile(file, chunk, 512, &done, 0) && done == 512 && right);
+    CALL(right = GetFileSize(file, 0) == size + 512 && right);
+    CALL(CloseHandle(file));
+    CALL(right = DeleteFileA("D:\\FILL.DAT") && right);
+    return right;
+}
+
+/* "D:\\R" and three digits: an 8.3 name, one entry of the root. */
+static void root_name(char *out, int number)
+{
+    out[0] = 'D';
+    out[1] = ':';
+    out[2] = '\\';
+    out[3] = 'R';
+    out[4] = (char) ('0' + number / 100);
+    out[5] = (char) ('0' + number / 10 % 10);
+    out[6] = (char) ('0' + number % 10);
+    out[7] = '\0';
+}
+
+/*
+ * Q72FLOP fill, mk_one and mk_dir: the root's 224 entries filled with names
+ * of one entry until one cannot be made, 82; a directory then cannot be
+ * made either, 5; a name deleted makes room for one again.
+ */
+static int check_root(void)
+{
+    char name[8];
+    void *file = 0;
+    unsigned long error = 0;
+    int made = 0;
+    int right;
+
+    for (made = 0; made < ROOT_NAMES; made++) {
+        root_name(name, made);
+        SetLastError(KEPT);
+        CALL(file = CreateFileA(name, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL,
+                                0));
+        if (file == INVALID_HANDLE_VALUE) {
+            error = GetLastError();
+            break;
+        }
+        CALL(CloseHandle(file));
+    }
+    right = made > 200 && made < ROOT_NAMES && error == ERROR_CANNOT_MAKE;
+    SetLastError(KEPT);
+    CALL(right = !CreateDirectoryA("D:\\FULL", 0) && GetLastError() == ERROR_ACCESS_DENIED &&
+                 right);
+    root_name(name, 0);
+    CALL(right = DeleteFileA(name) && right);
+    CALL(right = CreateDirectoryA("D:\\FULL", 0) && RemoveDirectoryA("D:\\FULL") && right);
+    while (--made > 0) {
+        root_name(name, made);
+        CALL(right = DeleteFileA(name) && right);
+    }
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -211,6 +361,15 @@ void mainCRTStartup(void)
     }
     if (check_current()) {
         checks |= APP_FS_D_CURRENT;
+    }
+    if (check_long()) {
+        checks |= APP_FS_D_LONG;
+    }
+    if (check_full()) {
+        checks |= APP_FS_D_FULL;
+    }
+    if (check_root()) {
+        checks |= APP_FS_D_ROOT;
     }
     if (stack_balanced) {
         checks |= APP_FS_D_STACK_BALANCE;

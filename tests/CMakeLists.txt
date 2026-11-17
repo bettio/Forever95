@@ -11884,7 +11884,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # D: (ADR-195): the FAT12 disk Q72FLOP measured, in the primary slave, served
     # by the ATA component to a FAT server of its own beside C: on the RAM disk:
     # the drives, its type, volume and free space, files and a directory on it,
-    # and the current directory there.
+    # the current directory there, the longest name and one past it, a write the
+    # disk cannot hold, and a root with no room left.
     forever95_build_pe_fixture(
         NAME app_fs_d
         SOURCE app_fs_d.c
@@ -11909,6 +11910,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: fs_d_volume PASS"
             "CHECK: fs_d_files PASS"
             "CHECK: fs_d_current PASS"
+            "CHECK: fs_d_long PASS"
+            "CHECK: fs_d_full PASS"
+            "CHECK: fs_d_root PASS"
             "CHECK: fs_d_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

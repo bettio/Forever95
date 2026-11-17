@@ -458,6 +458,7 @@ DWORD kernel32_file_store(const char *full, const uint8_t *bytes, uint32_t lengt
         }
         memcpy(slot->data, bytes + done, count);
         slot->arguments[1] = done;
+        slot->arguments[2] = length - done;
         slot->data_length = count;
         error = ask(slot);
         if (error == ERROR_SUCCESS && slot->results[0] != count) {
@@ -561,7 +562,9 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
             thread_set_last_error(ERROR_NOACCESS);
             return false;
         }
+        /* Q72FLOP wf: the server refuses a write the disk cannot hold whole. */
         slot->arguments[1] = file->position;
+        slot->arguments[2] = count - done;
         slot->data_length = asked;
 
         DWORD error = ask(slot);

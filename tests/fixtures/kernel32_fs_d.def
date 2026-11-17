@@ -16,5 +16,10 @@ CreateDirectoryA@8
 RemoveDirectoryA@4
 SetCurrentDirectoryA@4
 GetCurrentDirectoryA@8
+SetFilePointer@16
+SetEndOfFile@4
+GetFileSize@8
+_lwrite@12
+GetLastError@0
 SetLastError@4
 ExitProcess@4
