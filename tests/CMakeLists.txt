@@ -2765,6 +2765,37 @@ forever95_add_w95t_test(Q71INI
             "|behind|f=same_size_new_time|n=10|timed=0|w=moved"
     LABELS win32)
 
+# A second drive (Q72FLOP, ADR-195): a FAT12 D: in the primary slave, as
+# HOST/DISK2.SH made the reference machine's, beside the W95T C:. Its type,
+# volume and free space, names relative to each drive, aliases and long names
+# in KEEP and the times set on them, names too long, a disk and a root filled
+# until they refuse. Only the machine differs: its drives counted the CD-ROM
+# at E:, and the run took the time it took.
+forever95_add_w95t_test(Q72FLOP
+    "29c33d65df0772b754075d3d1cd2c796f2564713368cd8225a33eadfcc972b83"
+    DISK w95t
+    SLAVE_DRIVE flop
+    TIMEOUT 60
+    REPLACE "|drivesm|mask=0x0000001C" "|drivesm|mask=0x0000000C"
+    MASK "(\\|timem\\|ms=)[0-9]+$" "\\1*"
+    LABELS win32)
+
+# What Q72FLOP left on D:, read from the disk after the run and held to what
+# Windows 95 left (w95tests/REF/OSR2/RESULTS/DISK): the root's label and KEEP,
+# and every slot of KEEP, its aliases and long names, their checksums,
+# attributes, sizes and the times the probe set, and "." and ".." stamped as
+# KEEP itself was. Masked: which cluster each file took, and the run's own
+# moments, only said to be there.
+add_test(NAME w95t.q72flop_keep
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/fat_entries.py" compare
+            "${CMAKE_CURRENT_BINARY_DIR}/logs/w95t.q72flop.slave.img@@32256"
+            "${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/DISK/Q72FLOP.TXT")
+set_tests_properties(w95t.q72flop PROPERTIES FIXTURES_SETUP w95t_q72flop_disk)
+set_tests_properties(w95t.q72flop_keep PROPERTIES
+    FIXTURES_REQUIRED w95t_q72flop_disk
+    LABELS "w95t;historical"
+    PASS_REGULAR_EXPRESSION "fat_entries: the disk matches")
+
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
 forever95_add_w95t_test(C07HEAP
@@ -12634,6 +12665,18 @@ set_tests_properties(tools.disk_image PROPERTIES
     LABELS "host"
     ENVIRONMENT "${FOREVER95_TOOL_ENV}"
     PASS_REGULAR_EXPRESSION "disk_image: PASS")
+
+# How w95t.q72flop_keep reads D: (tools/fat_entries.py): a FAT12 disk of my
+# own read slot by slot, its directory found in any case, a reference of its
+# own reading agreed with and a changed one refused, and the masks for what
+# no call can see. mtools comes from the bundled tools.
+add_test(NAME tools.fat_entries
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_fat_entries.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.fat_entries PROPERTIES
+    LABELS "host"
+    ENVIRONMENT "${FOREVER95_TOOL_ENV}"
+    PASS_REGULAR_EXPRESSION "fat_entries: PASS")
 
 # The W95T tests' DROP_SPANS (cmake/W95tSpans.cmake), held by cmake -P: spans
 # dropped up to their stops, a child's lines that read like the parent's, and

@@ -1,0 +1,62 @@
+oem=b'MTOO4049' sector=512 cluster=1 reserved=1 fats=2 root=224 sectors=2961 media=0xF8 fat=9 FAT12
+directory \
+  0 live short "W95TFLOP   " chk=0xD8 attr=0x08 case=0x00 c=2026-11-11 11:22:20+00ms a=2026-11-11 w=2026-11-11 11:22:20 hi=0 cluster=0 size=0
+  1 live short "KEEP       " chk=0xFA attr=0x10 case=0x00 c=2026-11-11 11:31:12+1100ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=2 size=0
+directory \KEEP
+  0 live short ".          " chk=0x77 attr=0x10 case=0x00 c=2026-11-11 11:31:12+1100ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=2 size=0
+  1 live short "..         " chk=0xC2 attr=0x10 case=0x00 c=2026-11-11 11:31:12+1100ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=0 size=0
+  2 live lfn  seq=0x42 last chk=0x11 type=0 cluster=0 me 01.txt<0>...
+  3 live lfn  seq=0x01 chk=0x11 type=0 cluster=0 Keep Alias Na
+  4 live short "KEEPAL~1TXT" chk=0x11 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1100ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=3 size=1
+  5 live lfn  seq=0x42 last chk=0xF1 type=0 cluster=0 me 02.txt<0>...
+  6 live lfn  seq=0x01 chk=0xF1 type=0 cluster=0 Keep Alias Na
+  7 live short "KEEPAL~2TXT" chk=0xF1 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1100ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=4 size=1
+  8 live lfn  seq=0x42 last chk=0x51 type=0 cluster=0 me 03.txt<0>...
+  9 live lfn  seq=0x01 chk=0x51 type=0 cluster=0 Keep Alias Na
+ 10 live short "KEEPAL~3TXT" chk=0x51 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=5 size=1
+ 11 live lfn  seq=0x42 last chk=0xB2 type=0 cluster=0 me 04.txt<0>...
+ 12 live lfn  seq=0x01 chk=0xB2 type=0 cluster=0 Keep Alias Na
+ 13 live short "KEEPAL~4TXT" chk=0xB2 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=6 size=1
+ 14 live lfn  seq=0x42 last chk=0x92 type=0 cluster=0 me 12.txt<0>...
+ 15 live lfn  seq=0x01 chk=0x92 type=0 cluster=0 Keep Alias Na
+ 16 live short "KEEPAL~5TXT" chk=0x92 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=16 size=1
+ 17 live lfn  seq=0x42 last chk=0x72 type=0 cluster=0 me 06.txt<0>...
+ 18 live lfn  seq=0x01 chk=0x72 type=0 cluster=0 Keep Alias Na
+ 19 live short "KEEPAL~6TXT" chk=0x72 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=9 size=1
+ 20 live lfn  seq=0x42 last chk=0xD2 type=0 cluster=0 me 07.txt<0>...
+ 21 live lfn  seq=0x01 chk=0xD2 type=0 cluster=0 Keep Alias Na
+ 22 live short "KEEPAL~7TXT" chk=0xD2 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=10 size=1
+ 23 live lfn  seq=0x42 last chk=0x32 type=0 cluster=0 me 08.txt<0>...
+ 24 live lfn  seq=0x01 chk=0x32 type=0 cluster=0 Keep Alias Na
+ 25 live short "KEEPAL~8TXT" chk=0x32 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=11 size=1
+ 26 live lfn  seq=0x42 last chk=0x12 type=0 cluster=0 me 09.txt<0>...
+ 27 live lfn  seq=0x01 chk=0x12 type=0 cluster=0 Keep Alias Na
+ 28 live short "KEEPAL~9TXT" chk=0x12 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=12 size=1
+ 29 live lfn  seq=0x42 last chk=0x56 type=0 cluster=0 me 10.txt<0>...
+ 30 live lfn  seq=0x01 chk=0x56 type=0 cluster=0 Keep Alias Na
+ 31 live short "KEEPA~10TXT" chk=0x56 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=13 size=1
+ 32 live lfn  seq=0x42 last chk=0x76 type=0 cluster=0 me 11.txt<0>...
+ 33 live lfn  seq=0x01 chk=0x76 type=0 cluster=0 Keep Alias Na
+ 34 live short "KEEPA~11TXT" chk=0x76 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=15 size=1
+ 35 live lfn  seq=0x41 last chk=0xB5 type=0 cluster=0 SHORT.TXT<0>...
+ 36 live short "SHORT   TXT" chk=0xB5 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=17 size=2
+ 37 live lfn  seq=0x41 last chk=0x46 type=0 cluster=0 MIXED.TXT<0>...
+ 38 live short "MIXED   TXT" chk=0x46 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=18 size=3
+ 39 live lfn  seq=0x41 last chk=0xFC type=0 cluster=0 lower.txt<0>...
+ 40 live short "LOWER   TXT" chk=0xFC attr=0x20 case=0x00 c=1995-08-24 09:30:00+1000ms a=2000-02-29 w=1996-07-15 13:45:26 hi=0 cluster=19 size=4
+ 41 live short "UPPER   TXT" chk=0x33 attr=0x20 case=0x00 c=1996-07-15 13:45:26+1120ms a=1996-07-15 w=1995-08-24 09:30:00 hi=0 cluster=20 size=5
+ 42 live lfn  seq=0x42 last chk=0xBE type=0 cluster=0 t<0>...........
+ 43 live lfn  seq=0x01 chk=0xBE type=0 cluster=0 with space.tx
+ 44 live short "WITHSP~1TXT" chk=0xBE attr=0x20 case=0x00 c=1999-12-31 23:59:58+00ms a=1999-12-31 w=1999-12-31 23:59:58 hi=0 cluster=21 size=6
+ 45 live lfn  seq=0x43 last chk=0xAA type=0 cluster=0 tries.txt<0>...
+ 46 live lfn  seq=0x02 chk=0xAA type=0 cluster=0 eeds Three En
+ 47 live lfn  seq=0x01 chk=0xAA type=0 cluster=0 A Name That N
+ 48 live short "ANAMET~1TXT" chk=0xAA attr=0x20 case=0x00 c=2026-11-11 11:31:12+1110ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=23 size=7
+ 49 live lfn  seq=0x41 last chk=0x6B type=0 cluster=0 Caf<00E9>.txt<0>....
+ 50 live short "CAF<90>    TXT" chk=0x6B attr=0x20 case=0x00 c=2026-11-11 11:31:12+1120ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=24 size=8
+ 51 live lfn  seq=0x42 last chk=0xA7 type=0 cluster=0 .txt<0>........
+ 52 live lfn  seq=0x01 chk=0xA7 type=0 cluster=0 a+b,c;d=e[f]g
+ 53 live short "A_B_C_~1TXT" chk=0xA7 attr=0x20 case=0x00 c=2026-11-11 11:31:12+1120ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=25 size=9
+ 54 live lfn  seq=0x41 last chk=0xF5 type=0 cluster=0 Sub Dir Long<0>
+ 55 live short "SUBDIR~1   " chk=0xF5 attr=0x10 case=0x00 c=2026-11-11 11:31:12+1120ms a=2026-11-11 w=2026-11-11 11:31:14 hi=0 cluster=26 size=0
+ 56 unused (and every slot after it)

@@ -1,0 +1,20 @@
+Windows 95 gives a directory's "." and ".." entries the stamps of the
+directory itself: its creation time, with the hundredths past its even
+second, and today as their access date, beside the write time (Q72FLOP's
+KEEP, read from the disk after the run). FatFs wrote only the write time
+there.
+
+--- a/ff.c
++++ b/ff.c
+@@ -5198,6 +5198,11 @@
+ 						fs->win[DIR_Name] = '.';
+ 						fs->win[DIR_Attr] = AM_DIR;
+ 						st_32(fs->win + DIR_ModTime, tm);
++						st_32(fs->win + DIR_CrtTime, tm);	/* Created as the directory is */
++#if FF_FS_CRTIME
++						fs->win[DIR_CrtTime10] = get_fattime10();
++#endif
++						st_16(fs->win + DIR_LstAccDate, (WORD)(tm >> 16));	/* Accessed today */
+ 						st_clust(fs, fs->win, dcl);
+ 						memcpy(fs->win + SZDIRE, fs->win, SZDIRE);	/* Create ".." entry */
+ 						fs->win[SZDIRE + 1] = '.'; pcl = dj.obj.sclust;

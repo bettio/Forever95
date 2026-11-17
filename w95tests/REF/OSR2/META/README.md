@@ -17,6 +17,8 @@ toolchain by hand.
   - `DIRECT.TXT` + `DIRECT/*.TXT` — the COMMAND.COM pass: every console fixture,
     all PASS.
   - `VIS.TXT` — the visual pass: 17/17 `seen=YES` (human-confirmed on screen).
+  - `DISK/*.TXT` — what a probe left on a disk, read on the host after the run
+    (`tools/fat_entries.py`'s form).
 - `META/SHA256SUMS` — hashes of the binaries.
 
 ## The Q probes (second capture)
@@ -347,7 +349,8 @@ alone. This machine's floppy controller gives Windows 95 no A:, so the volume
 Q72FLOP measures was the one partition of a small second IDE disk made by
 `HOST/DISK2.SH`, which Windows 95 named D:. It passed, and its Q72FLOP replaces the
 fifth run's, which found no volume. The raw directory entries it left in KEEP were
-read from that disk on the host after the run.
+read from that disk on the host after the run. `RESULTS/DISK/Q72FLOP.TXT` holds
+them, with the root's first two slots, the volume label and KEEP's own entry.
 
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
