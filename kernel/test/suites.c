@@ -4226,9 +4226,9 @@ static void run_gui_keybd_wake_checks(const SuiteContext *context)
 static void run_gui_files_checks(const SuiteContext *context)
 {
     static const AppCheck files_checks[] = {
-        {"files_browse", APP_FILES_BROWSE}, {"files_make", APP_FILES_MAKE},
-        {"files_delete", APP_FILES_DELETE}, {"files_open", APP_FILES_OPEN},
-        {"files_ended", APP_FILES_CLOSED},
+        {"gui_files_browse", APP_GUI_FILES_BROWSE}, {"gui_files_make", APP_GUI_FILES_MAKE},
+        {"gui_files_delete", APP_GUI_FILES_DELETE}, {"gui_files_open", APP_GUI_FILES_OPEN},
+        {"gui_files_ended", APP_GUI_FILES_CLOSED},
     };
 
     run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]), 2,

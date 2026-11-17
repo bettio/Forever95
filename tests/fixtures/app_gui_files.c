@@ -255,7 +255,7 @@ static unsigned long use_files(void *files)
             if (titled("My Computer")) {
                 tap(VK_RETURN);
                 if (titled("C:\\")) {
-                    checks |= APP_FILES_BROWSE;
+                    checks |= APP_GUI_FILES_BROWSE;
                 }
             }
         }
@@ -271,13 +271,13 @@ static unsigned long use_files(void *files)
         type("OLD");
         tap(VK_RETURN);
         if (folder_is("C:\\OLD", 1) && folder_is("C:\\NEW", 0)) {
-            checks |= APP_FILES_MAKE;
+            checks |= APP_GUI_FILES_MAKE;
             Sleep(SETTLE_MS);
             tap(VK_DELETE);
             Sleep(SETTLE_MS);
             tap('Y');
             if (folder_is("C:\\OLD", 0)) {
-                checks |= APP_FILES_DELETE;
+                checks |= APP_GUI_FILES_DELETE;
             }
         }
     }
@@ -294,7 +294,7 @@ static unsigned long use_files(void *files)
         for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
             opened = FindWindowA("FilesUser", OPENED_TITLE);
             if (opened != 0 && IsWindowVisible(opened)) {
-                checks |= APP_FILES_OPEN;
+                checks |= APP_GUI_FILES_OPEN;
                 PostMessageA(opened, WM_CLOSE, 0, 0);
                 break;
             }
@@ -305,7 +305,7 @@ static unsigned long use_files(void *files)
     Sleep(SETTLE_MS);
     menu('F', 'C');
     if (WaitForSingleObject(files, FOUND_MS) == WAIT_OBJECT_0) {
-        checks |= APP_FILES_CLOSED;
+        checks |= APP_GUI_FILES_CLOSED;
     }
 
     return checks;
