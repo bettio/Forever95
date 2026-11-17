@@ -5,11 +5,12 @@
  */
 
 /*
- * The FAT server (ADR-178, ADR-181): FatFs over the RAM disk's blocks,
- * answering the kernel's requests for C:. It offers C: in init() and mounts
+ * The FAT server (ADR-178, ADR-181): FatFs over a block driver's disk,
+ * answering the kernel's requests for its drive, C: unless its start list
+ * gives it another letter (ADR-195). It offers the drive in init() and mounts
  * the volume when it is asked to (ADR-183): by init, or by the kernel itself
- * in a boot without one. Until a mount works, C: is a drive that is not
- * ready, and a disk it cannot mount it says so on its debug line.
+ * in a boot without one. Until a mount works, the drive is not ready, and a
+ * disk it cannot mount it says so on its debug line.
  *
  * Every Win32 error is produced here, by the request that meets it, from
  * what FatFs said and what the request was: FatFs's results are not Win32's,
@@ -35,9 +36,15 @@
 /* What a file with no attribute set reads as. */
 #define ATTRIBUTE_NORMAL 0x80U
 
-/* Where the start list maps the region C: is offered with, and its size. */
+/* Where the start list maps the region the drive is offered with, and its size. */
 uintptr_t requests_at;
 uintptr_t requests_size;
+
+/*
+ * The drive's letter: C, unless the start list patches this section for one
+ * server of several (ADR-195). Not const, so that the compiler reads it.
+ */
+char fat_config[1] __attribute__((section(".fat_config"))) = {'C'};
 
 static FATFS volume;
 static bool mounted;
@@ -83,20 +90,27 @@ static void say(const char *before, uint32_t value, const char *after)
     microkit_dbg_puts(after);
 }
 
+void fat_say_drive(const char *after)
+{
+    microkit_dbg_putc(fat_config[0]);
+    microkit_dbg_putc(':');
+    microkit_dbg_puts(after);
+}
+
 void init(void)
 {
     FsRegion *region = requests();
 
     if (requests_size < sizeof(FsRegion)) {
-        microkit_dbg_puts("C: has no room for its requests\n");
+        fat_say_drive(" has no room for its requests\n");
         return;
     }
     region->magic = FS_REGION_MAGIC;
     region->version = FS_REGION_VERSION;
     region->slots = FS_SLOTS;
 
-    if (forever95_offer_drive('C', region, FAT_KERNEL_CHANNEL) != 1) {
-        microkit_dbg_puts("C: has a server already\n");
+    if (forever95_offer_drive(fat_config[0], region, FAT_KERNEL_CHANNEL) != 1) {
+        fat_say_drive(" has a server already\n");
     }
 }
 
@@ -125,12 +139,14 @@ static void answer_mount(FsSlot *slot)
     FRESULT result = f_mount(&volume, "", 1);
 
     if (result != FR_OK) {
-        say("C: cannot be mounted: FatFs says ", result, "\n");
+        fat_say_drive(" cannot be mounted: ");
+        say("FatFs says ", result, "\n");
         slot->error = mount_error(result);
         return;
     }
     mounted = true;
-    say("C: mounted, ", volume.csize, " sectors a cluster\n");
+    fat_say_drive(" mounted, ");
+    say("", volume.csize, " sectors a cluster\n");
 }
 
 /* Init's unmount at shut down: nothing FatFs holds is lost with the machine. */
@@ -143,7 +159,7 @@ static void answer_unmount(void)
     files_close_all();
     f_mount(NULL, "", 0);
     mounted = false;
-    microkit_dbg_puts("C: unmounted\n");
+    fat_say_drive(" unmounted\n");
 }
 
 /* PROVISIONAL past 2 and 3. */

@@ -3448,6 +3448,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # D: beside C:, both on IDE disks (ADR-195): init mounts every drive the
+    # boot's servers offer, D: too, and unmounts both as it shuts down.
+    forever95_add_runtime_test(
+        NAME runtime.init_mount_d
+        INIT
+        SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+        SYSTEM c_ide_d_ide
+        DRIVE hand
+        SLAVE_DRIVE flop
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        EXPECT
+            "COMPONENT: fat ready"
+            "COMPONENT: fat_d ready"
+            "COMPONENT_OUT: fat: C: mounted, 1 sectors a cluster"
+            "COMPONENT_OUT: fat_d: D: mounted, 1 sectors a cluster"
+            "INIT: C: mounted"
+            "INIT: D: mounted"
+            "ended, exit code 0"
+            "INIT: shutting down"
+            "COMPONENT_OUT: fat: C: unmounted"
+            "COMPONENT_OUT: fat_d: D: unmounted"
+            "INIT: C: unmounted"
+            "INIT: D: unmounted"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "VOLUME: mounting"
+            "could not be mounted"
+            "cannot be mounted"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # T8b (ADR-184): init starts again a server of the boot's list that ends,
     # here a FAT server that a request naming C:\DIE ends, and mounts C: again:
     # the shell finds what it wrote and flushed there, its old handle not
@@ -11842,6 +11877,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "out of order"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # D: (ADR-195): the FAT12 disk Q72FLOP measured, in the primary slave, served
+    # by the ATA component to a FAT server of its own beside C: on the RAM disk:
+    # the drives, its type, volume and free space, files and a directory on it,
+    # and the current directory there.
+    forever95_build_pe_fixture(
+        NAME app_fs_d
+        SOURCE app_fs_d.c
+        DEF kernel32_fs_d.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_D_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.d
+        APP "${FOREVER95_APP_FS_D_FIXTURE}"
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        SLAVE_DRIVE flop
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "COMPONENT: fat_d ready"
+            "COMPONENT_OUT: ata: the second IDE disk: 8064 sectors"
+            "COMPONENT_OUT: fat_d: D: mounted, 1 sectors a cluster"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_d_drives PASS"
+            "CHECK: fs_d_volume PASS"
+            "CHECK: fs_d_files PASS"
+            "CHECK: fs_d_current PASS"
+            "CHECK: fs_d_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "no second IDE disk"
+            "cannot be mounted"
+            "has a server already"
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

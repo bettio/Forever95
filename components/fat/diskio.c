@@ -87,7 +87,7 @@ DSTATUS disk_initialize(BYTE pdrv)
             label = ask_size(FAT_FALLBACK_CHANNEL);
             if (label == BLOCK_OK) {
                 disk_channel = FAT_FALLBACK_CHANNEL;
-                microkit_dbg_puts("C: is the RAM disk's, kept for this boot only\n");
+                fat_say_drive(" is the RAM disk's, kept for this boot only\n");
             }
         }
         disk_ready = label == BLOCK_OK;

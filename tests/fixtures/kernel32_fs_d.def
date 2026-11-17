@@ -1,0 +1,20 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetLogicalDrives@0
+GetDriveTypeA@4
+GetVolumeInformationA@32
+GetDiskFreeSpaceA@20
+CreateFileA@28
+ReadFile@20
+WriteFile@20
+CloseHandle@4
+DeleteFileA@4
+GetFileAttributesA@4
+FindFirstFileA@8
+FindClose@4
+CreateDirectoryA@8
+RemoveDirectoryA@4
+SetCurrentDirectoryA@4
+GetCurrentDirectoryA@8
+SetLastError@4
+ExitProcess@4

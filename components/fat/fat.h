@@ -28,4 +28,9 @@
  */
 uint32_t fat_name_error(FRESULT result);
 
+/**
+ * @brief Begin a line of the debug output with the drive's name, "C:" or the one its list gave
+ */
+void fat_say_drive(const char *after);
+
 #endif /* _FAT_H_ */

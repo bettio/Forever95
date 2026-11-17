@@ -200,6 +200,7 @@
 #define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
 #define FS_FILES_SUITE "fs.files"
 #define FS_OPENS_SUITE "fs.opens"
+#define FS_D_SUITE "fs.d"
 #define FS_IDE_SUITE "fs.ide"
 #define FS_IDE_FALLBACK_SUITE "fs.ide_fallback"
 #define FS_DIRS_SUITE "fs.dirs"
@@ -3591,9 +3592,9 @@ static void run_files_checks(const SuiteContext *context)
  * program, so space_destroyed holds the run to the memory there was before
  * either.
  */
-static void run_volume_checks_as(const SuiteContext *context, const AppCheck *checks,
-                                 size_t checks_len, uint32_t components, bool server_ends,
-                                 bool program_is_init)
+static void run_drive_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len,
+                             uint32_t components, uint32_t drives, bool server_ends,
+                             bool program_is_init)
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
@@ -3602,7 +3603,8 @@ static void run_volume_checks_as(const SuiteContext *context, const AppCheck *ch
 
     qemu_test_check("volume_offered", started == ComponentBootStarted &&
                                           report.ready_len == components && volume_ready('C') &&
-                                          !volume_ready('D') && volumes_live() == 1);
+                                          volume_ready('D') == (drives == 2) &&
+                                          volumes_live() == drives);
 
     if (program_is_init) {
         run_init_checking_application(context, checks, checks_len);
@@ -3610,8 +3612,9 @@ static void run_volume_checks_as(const SuiteContext *context, const AppCheck *ch
         run_self_checking_application(context, checks, checks_len);
     }
 
-    qemu_test_check("volume_after_run",
-                    server_ends ? volumes_live() == 0 : volumes_live() == 1 && volume_ready('c'));
+    qemu_test_check("volume_after_run", server_ends
+                                            ? volumes_live() == 0
+                                            : volumes_live() == drives && volume_ready('c'));
     qemu_test_check("files_closed", file_objects_live() == 0);
 
     space_baseline = before;
@@ -3619,6 +3622,13 @@ static void run_volume_checks_as(const SuiteContext *context, const AppCheck *ch
 
     qemu_test_check("volumes_released",
                     volumes_live() == 0 && components_live() == 0 && component_regions_live() == 0);
+}
+
+static void run_volume_checks_as(const SuiteContext *context, const AppCheck *checks,
+                                 size_t checks_len, uint32_t components, bool server_ends,
+                                 bool program_is_init)
+{
+    run_drive_checks(context, checks, checks_len, components, 1, server_ends, program_is_init);
 }
 
 static void run_volume_checks(const SuiteContext *context, const AppCheck *checks,
@@ -3832,6 +3842,23 @@ static void run_fs_opens_suite(const SuiteContext *context)
 
     run_volume_checks(context, opens_checks, sizeof(opens_checks) / sizeof(opens_checks[0]), 2,
                       false);
+}
+
+/*
+ * D: beside C: (ADR-195): c_drive_d_ide's four components, C: on the RAM disk
+ * and D: on the primary slave, both served and ready.
+ */
+static void run_fs_d_suite(const SuiteContext *context)
+{
+    static const AppCheck d_checks[] = {
+        {"fs_d_drives", APP_FS_D_DRIVES},
+        {"fs_d_volume", APP_FS_D_VOLUME},
+        {"fs_d_files", APP_FS_D_FILES},
+        {"fs_d_current", APP_FS_D_CURRENT},
+        {"fs_d_stack_balance", APP_FS_D_STACK_BALANCE},
+    };
+
+    run_drive_checks(context, d_checks, sizeof(d_checks) / sizeof(d_checks[0]), 4, 2, false, false);
 }
 
 /* Directories and names on C: (ADR-179), over the same list and disk as fs.mount. */
@@ -9206,6 +9233,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_files_suite(context, 2);
     } else if (strcmp(name, FS_OPENS_SUITE) == 0) {
         run_fs_opens_suite(context);
+    } else if (strcmp(name, FS_D_SUITE) == 0) {
+        run_fs_d_suite(context);
     } else if (strcmp(name, FS_IDE_SUITE) == 0) {
         run_fs_files_suite(context, 3);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {

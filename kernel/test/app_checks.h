@@ -1339,6 +1339,13 @@
 #define APP_FS_OPENS_DELETE 0x0020
 #define APP_FS_OPENS_STACK_BALANCE 0x0080
 
+/* fs.d: D:, the primary slave's FAT12 disk, beside C: (ADR-195). */
+#define APP_FS_D_DRIVES 0x0001
+#define APP_FS_D_VOLUME 0x0002
+#define APP_FS_D_FILES 0x0004
+#define APP_FS_D_CURRENT 0x0008
+#define APP_FS_D_STACK_BALANCE 0x0080
+
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */
 #define APP_FS_DIRS_MAKE 0x0001
 #define APP_FS_DIRS_CURRENT 0x0002

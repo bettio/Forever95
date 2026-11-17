@@ -235,6 +235,21 @@ forever95_build_system(
     NAME c_drive_ide
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"
     COMPONENTS "${ata}" "${ramdisk}" "${fat}")
+# Drives C: and D: (ADR-195): a second FAT server, the same image told the
+# letter D by its one-byte .fat_config section, serves the primary channel's
+# slave beside C: on the RAM disk, or beside C: on the master.
+set(fat_d_config "${CMAKE_CURRENT_BINARY_DIR}/fat_d_config")
+file(WRITE "${fat_d_config}" "D")
+forever95_build_system(
+    NAME c_drive_d_ide
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_d_ide.system"
+    COMPONENTS "${ramdisk}" "${ata}" "${fat}"
+    SECTIONS "fat_d:.fat_config=${fat_d_config}")
+forever95_build_system(
+    NAME c_ide_d_ide
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
+    COMPONENTS "${ata}" "${fat}"
+    SECTIONS "fat_d:.fat_config=${fat_d_config}")
 # The ATA component asked by a client of its block calls alone.
 forever95_build_system(
     NAME ata_blocks
