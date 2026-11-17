@@ -1330,6 +1330,11 @@
 #define APP_FS_FILES_HFILE 0x4000
 #define APP_FS_FILES_TEMP 0x8000
 
+/* fs.opens: files found and opened as Q70FIO had Windows 95 do it. */
+#define APP_FS_OPENS_SEARCH 0x0001
+#define APP_FS_OPENS_OPENFILE 0x0002
+#define APP_FS_OPENS_STACK_BALANCE 0x0080
+
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */
 #define APP_FS_DIRS_MAKE 0x0001
 #define APP_FS_DIRS_CURRENT 0x0002

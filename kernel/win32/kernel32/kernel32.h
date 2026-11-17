@@ -611,6 +611,18 @@ DWORD WINAPI k32_GetTempPathA(DWORD nBufferLength, char *lpBuffer);
 UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixString, UINT uUnique,
                                  char *lpTempFileName);
 
+DWORD WINAPI k32_SearchPathA(const char *lpPath, const char *lpFileName, const char *lpExtension,
+                             DWORD nBufferLength, char *lpBuffer, DWORD *lpFilePart);
+
+DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyle);
+
+/**
+ * @brief An environment variable's value, read from the running process's block
+ *
+ * @return false when the block has no such variable, or its value and terminator do not fit
+ */
+bool kernel32_environment_value(const char *name, char *out, size_t size);
+
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
 DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);
@@ -772,6 +784,10 @@ void kernel32_mapping_teardown(struct SharedObject *object);
 /* The module the boot carries SYSTEM.INI as, and the file it stands for. */
 #define K32_SYSTEM_INI_MODULE_NAME "SYSTEM.INI"
 #define K32_SYSTEM_INI_PATH "C:\\WINDOWS\\SYSTEM.INI"
+
+/* Where Windows 95 keeps itself and its system files (Q70FIO dir). */
+#define K32_WINDOWS_DIRECTORY "C:\\WINDOWS"
+#define K32_SYSTEM_DIRECTORY "C:\\WINDOWS\\SYSTEM"
 
 /**
  * @brief Take the profile calls' memory from boot frames, and make WIN.INI's

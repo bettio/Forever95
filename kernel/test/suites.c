@@ -199,6 +199,7 @@
 #define FS_PROFILE_SUITE "fs.profile"
 #define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
 #define FS_FILES_SUITE "fs.files"
+#define FS_OPENS_SUITE "fs.opens"
 #define FS_IDE_SUITE "fs.ide"
 #define FS_IDE_FALLBACK_SUITE "fs.ide_fallback"
 #define FS_DIRS_SUITE "fs.dirs"
@@ -3814,6 +3815,19 @@ static void run_fs_files_suite(const SuiteContext *context, uint32_t components)
 
     run_volume_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]),
                       components, false);
+}
+
+/* Files found and opened on C: (Q70FIO sp and of), over the same list and disk as fs.mount. */
+static void run_fs_opens_suite(const SuiteContext *context)
+{
+    static const AppCheck opens_checks[] = {
+        {"fs_opens_search", APP_FS_OPENS_SEARCH},
+        {"fs_opens_openfile", APP_FS_OPENS_OPENFILE},
+        {"fs_opens_stack_balance", APP_FS_OPENS_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, opens_checks, sizeof(opens_checks) / sizeof(opens_checks[0]), 2,
+                      false);
 }
 
 /* Directories and names on C: (ADR-179), over the same list and disk as fs.mount. */
@@ -9185,6 +9199,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_profile_killed_suite(context);
     } else if (strcmp(name, FS_FILES_SUITE) == 0) {
         run_fs_files_suite(context, 2);
+    } else if (strcmp(name, FS_OPENS_SUITE) == 0) {
+        run_fs_opens_suite(context);
     } else if (strcmp(name, FS_IDE_SUITE) == 0) {
         run_fs_files_suite(context, 3);
     } else if (strcmp(name, FS_DIRS_SUITE) == 0) {

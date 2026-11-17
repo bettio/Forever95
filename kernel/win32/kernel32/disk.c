@@ -592,7 +592,7 @@ BOOL WINAPI k32_GetVolumeInformationA(const char *lpRootPathName, char *lpVolume
  */
 UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize)
 {
-    static const char windows[] = "C:\\WINDOWS";
+    static const char windows[] = K32_WINDOWS_DIRECTORY;
 
     if (uSize < sizeof(windows)) {
         return sizeof(windows);
@@ -607,7 +607,7 @@ UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize)
  */
 UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize)
 {
-    static const char directory[] = "C:\\WINDOWS\\SYSTEM";
+    static const char directory[] = K32_SYSTEM_DIRECTORY;
 
     if (uSize < sizeof(directory)) {
         return sizeof(directory);

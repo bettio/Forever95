@@ -11811,6 +11811,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # Files found and opened on C:, as Q70FIO had Windows 95 do it: SearchPathA
+    # in the current directory, a path given and the system and Windows
+    # directories, and OpenFile's styles and the OFSTRUCT it fills.
+    forever95_build_pe_fixture(
+        NAME app_fs_opens
+        SOURCE app_fs_opens.c
+        DEF kernel32_fs_opens.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FS_OPENS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME fs.opens
+        APP "${FOREVER95_APP_FS_OPENS_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: fs_opens_search PASS"
+            "CHECK: fs_opens_openfile PASS"
+            "CHECK: fs_opens_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "kept for this boot only"
+            "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Files on C: (ADR-179): made, written and read back through seeks; every
     # disposition, and second opens beside a first, as Q55FILE answered;
     # ends cut and grown; a duplicate sharing the position; the file the

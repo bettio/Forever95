@@ -102,6 +102,19 @@ static const char *copied_value(const char *name)
     return NULL;
 }
 
+bool kernel32_environment_value(const char *name, char *out, size_t size)
+{
+    const char *value = copy_environment() ? copied_value(name) : NULL;
+    size_t length = value != NULL ? strlen(value) : 0;
+
+    if (value == NULL || length >= size) {
+        return false;
+    }
+    memcpy(out, value, length + 1);
+
+    return true;
+}
+
 /*
  * Q70FIO tp, tpm, tp0 and tp3: TMP, else TEMP, else the current directory,
  * with a '\' after a directory that ends in none. A buffer too small for that

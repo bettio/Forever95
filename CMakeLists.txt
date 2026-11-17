@@ -278,6 +278,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/thread.c
     kernel/win32/kernel32/time.c
     kernel/win32/kernel32/disk.c
+    kernel/win32/kernel32/search.c
     kernel/win32/kernel32/file.c
     kernel/win32/kernel32/resource.c
     kernel/win32/kernel32/console.c
