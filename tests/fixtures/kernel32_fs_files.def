@@ -32,5 +32,6 @@ CreateProcessA@40
 WaitForSingleObject@8
 GetCommandLineA@0
 GetLastError@0
+SetEnvironmentVariableA@8
 SetLastError@4
 ExitProcess@4

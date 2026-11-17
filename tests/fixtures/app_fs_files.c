@@ -112,6 +112,8 @@ __declspec(dllimport) unsigned int __stdcall GetTempFileNameA(const char *lpPath
                                                               unsigned int uUnique,
                                                               char *lpTempFileName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
+                                                            const char *lpValue);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define INVALID_HANDLE_VALUE ((void *) 0xFFFFFFFFUL)
@@ -845,9 +847,9 @@ static int check_lfile(void)
 
 /*
  * Q70FIO hwrite_at4, hread100, hread_eof and hread_bad: _hwrite and _hread
- * answer as _lwrite and _lread do, and writing nothing cuts the file at the
- * position. Q70FIO seek_origin3: _llseek refuses an origin of 3 and leaves
- * the last error alone.
+ * answer as _lwrite and _lread do, each moving all it is asked for, and
+ * writing nothing cuts the file at the position. Q70FIO seek_origin3:
+ * _llseek refuses an origin of 3 and leaves the last error alone.
  */
 static int check_hfile(void)
 {
@@ -860,6 +862,9 @@ static int check_hfile(void)
     right = file != HFILE_ERROR;
     CALL(got = _hwrite(file, "abcdefgh", 8));
     right = right && got == 8;
+    CALL(got = _llseek(file, 0, 0));
+    CALL(got = _hread(file, buffer, 8));
+    right = right && got == 8 && app_bytes_equal(buffer, "abcdefgh", 8);
     CALL(got = _llseek(file, 4, 0));
     right = right && got == 4;
     CALL(got = _hwrite(file, "", 0));
@@ -908,25 +913,32 @@ static int temp_named(const char *name, unsigned int number)
 }
 
 /*
- * Q70FIO tp, tp0 and tp3: GetTempPathA answers TEMP's directory with a '\'
- * after it, and the size it needs, the buffer left alone, when the buffer
- * is short. Q70FIO tf: GetTempFileNameA names a number given without making
+ * Q70FIO tp, tp0 and tp3: GetTempPathA answers TMP's directory, or else
+ * TEMP's, with a '\' after it, and the size it needs, the buffer left alone,
+ * when the buffer is short. Q70FIO tf: GetTempFileNameA names a number given without making
  * a file or touching the last error, cuts the prefix to three characters and
  * writes the number's low sixteen bits without padding, leaves a missing
  * directory's path in the buffer, and with no number makes the file and
- * sets error 0.
+ * sets error 0, taking another number while the first one's file is there.
  */
 static int check_temp(void)
 {
     char buffer[300];
+    char second[300];
     unsigned long got;
     unsigned int number;
+    unsigned int next;
     int right;
 
+    CALL(right = SetEnvironmentVariableA("TMP", "C:\\W95T"));
+    CALL(got = GetTempPathA(sizeof(buffer), buffer));
+    right = right && got == 8 && app_text_equal(buffer, "C:\\W95T\\");
+    CALL(right = SetEnvironmentVariableA("TMP", 0) && right);
     app_fill(buffer, 'x', sizeof(buffer));
     SetLastError(KEPT);
     CALL(got = GetTempPathA(sizeof(buffer), buffer));
-    right = got == 16 && app_text_equal(buffer, "C:\\WINDOWS\\TEMP\\") && GetLastError() == KEPT;
+    right = right && got == 16 && app_text_equal(buffer, "C:\\WINDOWS\\TEMP\\") &&
+            GetLastError() == KEPT;
     CALL(got = GetTempPathA(0, 0));
     right = right && got == 17;
     app_fill(buffer, 'x', sizeof(buffer));
@@ -949,7 +961,11 @@ static int check_temp(void)
     CALL(number = GetTempFileNameA("C:\\W95T", "", 0, buffer));
     right = right && number != 0 && GetLastError() == 0 && temp_named(buffer, number) &&
             attributes_of(buffer) != 0xFFFFFFFFUL;
+    CALL(next = GetTempFileNameA("C:\\W95T", "", 0, second));
+    right = right && next != 0 && next != number && temp_named(second, next) &&
+            attributes_of(second) != 0xFFFFFFFFUL;
     CALL(right = right && DeleteFileA(buffer));
+    CALL(right = DeleteFileA(second) && right);
     SetLastError(0);
     return right;
 }

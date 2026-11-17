@@ -166,7 +166,8 @@ static unsigned long size_of(long file)
  * '\', an extension added only to a name without one and refused without its
  * dot, a short buffer answered with the size it needs and 111 and left alone,
  * a path given searched alone, and a name with a directory resolved where it
- * says. Q70FIO system and windows: the system directory before the Windows
+ * says, the program's directory (C:\, where APP.EXE is) before the current
+ * one. Q70FIO system and windows: the system directory before the Windows
  * one, each made here and taken away again.
  */
 static int check_search(void)
@@ -199,6 +200,11 @@ static int check_search(void)
     right = right && got == 0 && GetLastError() == ERROR_FILE_NOT_FOUND;
     CALL(got = SearchPathA(0, ".\\SP.TXT", 0, sizeof(buffer), buffer, &part));
     right = right && got == 14 && app_text_equal(buffer, SEARCHED);
+    right = right && made_with("C:\\ORDER.DAT", "p", 1) &&
+            made_with("C:\\W95T\\ORDER.DAT", "c", 1);
+    CALL(got = SearchPathA(0, "ORDER.DAT", 0, sizeof(buffer), buffer, &part));
+    right = right && got == 12 && app_text_equal(buffer, "C:\\ORDER.DAT") && part == buffer + 3;
+    CALL(right = DeleteFileA("C:\\ORDER.DAT") && DeleteFileA("C:\\W95T\\ORDER.DAT") && right);
     CALL(right = SetCurrentDirectoryA("C:\\") && DeleteFileA(SEARCHED) && right);
 
     CALL(right = CreateDirectoryA("C:\\WINDOWS", 0) && CreateDirectoryA("C:\\WINDOWS\\SYSTEM", 0) &&
@@ -345,14 +351,16 @@ static int check_nobuffer(void)
 /*
  * Q70FIO dup_read, dup_read_w and dup_close_src: a duplicate asking only to
  * read is refused a write, 5, though its open may write, and the file keeps
- * its size; one with the same access that closes its source answers TRUE
- * with error 0, and the source is gone.
+ * its size, and so is a duplicate of it with the same access; one with the
+ * same access that closes its source answers TRUE with error 0, and the
+ * source is gone.
  */
 static int check_narrowed(void)
 {
     char buffer[4];
     unsigned long done = 0xFFFFUL;
     void *reader = 0;
+    void *again = 0;
     void *copy = 0;
     void *file;
     int right = made_with(DUP_FILE, "0123456789", 10);
@@ -371,6 +379,13 @@ static int check_narrowed(void)
                  GetLastError() == ERROR_ACCESS_DENIED && right);
     right = right && size_of((long) reader) == 10;
     CALL(right = ReadFile(reader, buffer, 4, &done, 0) && done == 4 && right);
+    CALL(right = DuplicateHandle(GetCurrentProcess(), reader, GetCurrentProcess(), &again, 0, 0,
+                                 DUPLICATE_SAME_ACCESS) &&
+                 right);
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(again, "zz", 2, &done, 0) && GetLastError() == ERROR_ACCESS_DENIED &&
+                 right);
+    CALL(CloseHandle(again));
     CALL(CloseHandle(reader));
     SetLastError(KEPT);
     CALL(right = DuplicateHandle(GetCurrentProcess(), file, GetCurrentProcess(), &copy, 0, 0,

@@ -149,6 +149,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 
 /* What the full disk keeps free: less than a write of 32 KB, more than one of 512. */
 #define LEFT_CLUSTERS 40UL
+/* What it gives back then: room for 32 KB, not for 40. */
+#define BACK_CLUSTERS 30UL
 #define ROOT_NAMES 260
 
 /* C: and D:. */
@@ -295,17 +297,21 @@ static int check_long(void)
  * Q72FLOP extend, wf, wfafter, lw and lwafter: a file grown by SetEndOfFile
  * until the disk has 40 clusters left; a 32 KB write they cannot hold is
  * refused whole, 112, writing nothing, through WriteFile and through
- * _lwrite, and a 512-byte write still fits.
+ * _lwrite, and a 512-byte write still fits. Then the file gives 30 clusters
+ * back, 70 free, and a write of 40 KB is refused before its first 32 KB,
+ * which alone would fit (PROVISIONAL: Q72FLOP wrote 32 KB at most).
  */
 static int check_full(void)
 {
     static char chunk[32768];
+    static char wide[40960];
     unsigned long per_cluster = 0;
     unsigned long per_sector = 0;
     unsigned long free_clusters = 0;
     unsigned long total = 0;
     unsigned long done = 0xFFFFUL;
     unsigned long size;
+    unsigned long shrunk;
     unsigned int put;
     void *file;
     int right;
@@ -328,6 +334,13 @@ static int check_full(void)
     CALL(right = GetFileSize(file, 0) == size && right);
     CALL(right = WriteFile(file, chunk, 512, &done, 0) && done == 512 && right);
     CALL(right = GetFileSize(file, 0) == size + 512 && right);
+    shrunk = size - BACK_CLUSTERS * per_cluster * per_sector;
+    CALL(right = SetFilePointer(file, (long) shrunk, 0, FILE_BEGIN) == shrunk &&
+                 SetEndOfFile(file) && right);
+    SetLastError(KEPT);
+    CALL(right = !WriteFile(file, wide, sizeof(wide), &done, 0) && done == 0 &&
+                 GetLastError() == ERROR_DISK_FULL && right);
+    CALL(right = GetFileSize(file, 0) == shrunk && right);
     CALL(CloseHandle(file));
     CALL(right = DeleteFileA("D:\\FILL.DAT") && right);
     return right;
