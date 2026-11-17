@@ -606,6 +606,11 @@ UINT WINAPI k32_GetWindowsDirectoryA(char *lpBuffer, UINT uSize);
 
 UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize);
 
+DWORD WINAPI k32_GetTempPathA(DWORD nBufferLength, char *lpBuffer);
+
+UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixString, UINT uUnique,
+                                 char *lpTempFileName);
+
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
 DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);

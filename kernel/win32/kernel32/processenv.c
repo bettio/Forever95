@@ -88,6 +88,57 @@ static const char *entry_value(const char *entry, const char *name)
     return i > 0 && entry[i] == '=' ? &entry[i + 1] : NULL;
 }
 
+/* The value of the copy's entry for a name, or NULL when it has none. */
+static const char *copied_value(const char *name)
+{
+    for (const char *entry = environment_copy; *entry != '\0'; entry += strlen(entry) + 1) {
+        const char *value = entry_value(entry, name);
+
+        if (value != NULL) {
+            return value;
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * Q70FIO tp, tpm, tp0 and tp3: TMP, else TEMP, else the current directory,
+ * with a '\' after a directory that ends in none. A buffer too small for that
+ * and its terminator gets the size that would do and is left as it was; the
+ * last error is left alone.
+ */
+DWORD WINAPI k32_GetTempPathA(DWORD nBufferLength, char *lpBuffer)
+{
+    const char *value = NULL;
+
+    if (copy_environment()) {
+        value = copied_value("TMP");
+        if (value == NULL) {
+            value = copied_value("TEMP");
+        }
+    }
+    if (value == NULL) {
+        value = process_current_directory();
+    }
+
+    size_t length = strlen(value);
+    bool slash = length == 0 || value[length - 1] != '\\';
+    DWORD needed = (DWORD) length + (slash ? 2U : 1U);
+
+    if (needed > nBufferLength) {
+        return needed;
+    }
+    if (!process_copy_out(lpBuffer, value, (uint32_t) length) ||
+        !process_copy_out(lpBuffer + length, slash ? "\\" : "", slash ? 2U : 1U)) {
+        thread_set_last_error(ERROR_NOACCESS);
+
+        return 0;
+    }
+
+    return needed - 1;
+}
+
 DWORD WINAPI k32_GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWORD nSize)
 {
     char name[PROCESS_ENVIRONMENT_SIZE];

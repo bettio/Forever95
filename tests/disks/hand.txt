@@ -2,3 +2,5 @@
 # and save, and a C:\WINDOWS, where the registry and the INI files are kept.
 file README.TXT hand_readme.txt
 dir WINDOWS
+dir WINDOWS\SYSTEM
+dir WINDOWS\TEMP

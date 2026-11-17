@@ -105,6 +105,12 @@ __declspec(dllimport) long __stdcall _lclose(long hFile);
 __declspec(dllimport) long __stdcall _hread(long hFile, void *lpBuffer, long lBytes);
 __declspec(dllimport) long __stdcall _hwrite(long hFile, const char *lpBuffer, long lBytes);
 __declspec(dllimport) long __stdcall _llseek(long hFile, long lOffset, int iOrigin);
+__declspec(dllimport) unsigned long __stdcall GetTempPathA(unsigned long nBufferLength,
+                                                           char *lpBuffer);
+__declspec(dllimport) unsigned int __stdcall GetTempFileNameA(const char *lpPathName,
+                                                              const char *lpPrefixString,
+                                                              unsigned int uUnique,
+                                                              char *lpTempFileName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -876,6 +882,78 @@ static int check_hfile(void)
     return right;
 }
 
+/* "C:\\W95T\\", the number's low sixteen bits in capital hexadecimal, ".TMP". */
+static int temp_named(const char *name, unsigned int number)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    char expected[32] = "C:\\W95T\\";
+    unsigned long length = app_strlen(expected);
+    int shift;
+    int started = 0;
+
+    for (shift = 12; shift >= 0; shift -= 4) {
+        unsigned int digit = (number >> shift) & 0xFU;
+
+        if (digit != 0 || started || shift == 0) {
+            expected[length++] = digits[digit];
+            started = 1;
+        }
+    }
+    expected[length++] = '.';
+    expected[length++] = 'T';
+    expected[length++] = 'M';
+    expected[length++] = 'P';
+    expected[length] = '\0';
+    return app_text_equal(name, expected);
+}
+
+/*
+ * Q70FIO tp, tp0 and tp3: GetTempPathA answers TEMP's directory with a '\'
+ * after it, and the size it needs, the buffer left alone, when the buffer
+ * is short. Q70FIO tf: GetTempFileNameA names a number given without making
+ * a file or touching the last error, cuts the prefix to three characters and
+ * writes the number's low sixteen bits without padding, leaves a missing
+ * directory's path in the buffer, and with no number makes the file and
+ * sets error 0.
+ */
+static int check_temp(void)
+{
+    char buffer[300];
+    unsigned long got;
+    unsigned int number;
+    int right;
+
+    app_fill(buffer, 'x', sizeof(buffer));
+    SetLastError(KEPT);
+    CALL(got = GetTempPathA(sizeof(buffer), buffer));
+    right = got == 16 && app_text_equal(buffer, "C:\\WINDOWS\\TEMP\\") && GetLastError() == KEPT;
+    CALL(got = GetTempPathA(0, 0));
+    right = right && got == 17;
+    app_fill(buffer, 'x', sizeof(buffer));
+    CALL(got = GetTempPathA(3, buffer));
+    right = right && got == 17 && app_all_bytes_are(buffer, 'x', sizeof(buffer));
+
+    SetLastError(KEPT);
+    CALL(number = GetTempFileNameA("C:\\W95T", "Q70LONG", 0x12345, buffer));
+    right = right && number == 0x12345 && app_text_equal(buffer, "C:\\W95T\\Q702345.TMP") &&
+            GetLastError() == KEPT && attributes_of(buffer) == 0xFFFFFFFFUL;
+    CALL(number = GetTempFileNameA("C:\\W95T\\", "ab", 0xA, buffer));
+    right = right && number == 0xA && app_text_equal(buffer, "C:\\W95T\\abA.TMP");
+    CALL(number = GetTempFileNameA(".", "", 0x10, buffer));
+    right = right && number == 0x10 && app_text_equal(buffer, "C:\\10.TMP");
+    SetLastError(KEPT);
+    CALL(number = GetTempFileNameA("C:\\W95T\\NODIR", "Q70", 0x12, buffer));
+    right = right && number == 0 && GetLastError() == ERROR_PATH_NOT_FOUND &&
+            app_text_equal(buffer, "C:\\W95T\\NODIR");
+    SetLastError(KEPT);
+    CALL(number = GetTempFileNameA("C:\\W95T", "", 0, buffer));
+    right = right && number != 0 && GetLastError() == 0 && temp_named(buffer, number) &&
+            attributes_of(buffer) != 0xFFFFFFFFUL;
+    CALL(right = right && DeleteFileA(buffer));
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -922,6 +1000,9 @@ void mainCRTStartup(void)
     }
     if (check_hfile()) {
         checks |= APP_FS_FILES_HFILE;
+    }
+    if (check_temp()) {
+        checks |= APP_FS_FILES_TEMP;
     }
     if (check_devices()) {
         checks |= APP_FS_FILES_DEVICES;

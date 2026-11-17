@@ -40,7 +40,7 @@ __declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName, 
 
 /* Every process starts with this block, the empty entry that ends it included. */
 static const char initial_block[] = "PATH=C:\\\0"
-                                    "TEMP=C:\\TEMP\0"
+                                    "TEMP=C:\\WINDOWS\\TEMP\0"
                                     "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
 
 static unsigned long before_call;
@@ -190,15 +190,15 @@ void mainCRTStartup(void)
         checks |= APP_ENV_ANY_CASE;
     }
 
-    /* "C:\TEMP" is seven characters; four bytes hold none of it. */
+    /* "C:\WINDOWS\TEMP" is fifteen characters; four bytes hold none of it. */
     app_fill(buffer, 'X', sizeof(buffer));
     CALL(result = GetEnvironmentVariableA("TEMP", buffer, 4));
-    if (result == 8 && app_all_bytes_are(buffer, 'X', sizeof(buffer))) {
+    if (result == 16 && app_all_bytes_are(buffer, 'X', sizeof(buffer))) {
         checks |= APP_ENV_TOO_SMALL;
     }
 
     CALL(result = GetEnvironmentVariableA("TEMP", 0, 0));
-    if (result == 8) {
+    if (result == 16) {
         checks |= APP_ENV_SIZE_QUERY;
     }
 

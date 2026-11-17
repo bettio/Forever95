@@ -21,7 +21,7 @@
  * ends in two zero bytes without one being written here twice.
  */
 static const char environment_block[] = "PATH=C:\\\0"
-                                        "TEMP=C:\\TEMP\0"
+                                        "TEMP=C:\\WINDOWS\\TEMP\0"
                                         "COMSPEC=C:\\WINDOWS\\COMMAND.COM\0";
 
 /*

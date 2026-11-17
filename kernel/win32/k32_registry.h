@@ -336,7 +336,9 @@ extern "C" {
     X(GetWindowsDirectoryA, 8, 434)                                                                \
     X(_hread, 12, 756)                                                                             \
     X(_hwrite, 12, 757)                                                                            \
-    X(GetSystemDirectoryA, 8, 404)
+    X(GetSystemDirectoryA, 8, 404)                                                                 \
+    X(GetTempPathA, 8, 416)                                                                        \
+    X(GetTempFileNameA, 16, 414)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

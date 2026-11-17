@@ -616,6 +616,140 @@ UINT WINAPI k32_GetSystemDirectoryA(char *lpBuffer, UINT uSize)
     return process_copy_out(lpBuffer, directory, sizeof(directory)) ? sizeof(directory) - 1 : 0;
 }
 
+/* What GetTempFileNameA makes its file with. */
+#define TEMP_ACCESS 0x40000000U /* GENERIC_WRITE */
+#define TEMP_DISPOSITION 1U     /* CREATE_NEW */
+#define TEMP_ATTRIBUTES 0x80U   /* FILE_ATTRIBUTE_NORMAL */
+#define ERROR_FILE_EXISTS 80U
+/* "\", three characters of prefix, four hexadecimal digits and ".TMP". */
+#define TEMP_NAME_MAX 12U
+#define TEMP_PREFIX_MAX 3U
+
+/*
+ * The first number GetTempFileNameA tries when given none. PROVISIONAL: in
+ * runs 5 and 6 both calls of a run answered one number, a different one
+ * each run (Q70FIO tfm own and dot_own), which is a number taken once, not
+ * the time of each call; here it is the tick count at the boot's first call.
+ */
+static uint32_t temp_number;
+
+/* @p value's low sixteen bits in capital hexadecimal, without padding. */
+static uint32_t temp_digits(char *out, uint32_t value)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    char reversed[4];
+    uint32_t count = 0;
+
+    value &= 0xFFFFU;
+    do {
+        reversed[count++] = digits[value & 0xFU];
+        value >>= 4;
+    } while (value != 0);
+    for (uint32_t i = 0; i < count; i++) {
+        out[i] = reversed[count - 1 - i];
+    }
+
+    return count;
+}
+
+/* The directory, the prefix and the number's digits, and ".TMP". */
+static void temp_name(char *out, const char *directory, const char *prefix, uint32_t number)
+{
+    size_t length = strlen(directory);
+
+    memcpy(out, directory, length);
+    if (out[length - 1] != '\\') {
+        out[length++] = '\\';
+    }
+    for (const char *c = prefix; *c != '\0'; c++) {
+        out[length++] = *c;
+    }
+    length += temp_digits(out + length, number);
+    memcpy(out + length, ".TMP", sizeof(".TMP"));
+}
+
+/*
+ * Q70FIO tf: the path resolved against the current directory, up to three
+ * characters of the prefix as given, the number's low sixteen bits in capital
+ * hexadecimal without padding, and ".TMP". The resolved path is in the buffer
+ * before its directory is looked for, so a missing one leaves it there with
+ * 0 and error 3 (nodir), whether a number was given or not. A number given
+ * makes no file, leaves the last error alone and is the answer; with none,
+ * the file is made, the next number tried while a name is taken, and the
+ * answer is the number used, with error 0 from the file's close.
+ */
+UINT WINAPI k32_GetTempFileNameA(const char *lpPathName, const char *lpPrefixString, UINT uUnique,
+                                 char *lpTempFileName)
+{
+    char given[FILE_PATH_MAX];
+    char directory[FILE_PATH_MAX];
+    char name[FILE_PATH_MAX + TEMP_NAME_MAX];
+    char prefix[TEMP_PREFIX_MAX + 1];
+    uint32_t length = 0;
+    uint32_t attributes = 0;
+    int32_t part;
+
+    if (lpPathName == NULL ||
+        process_user_string(given, sizeof(given), lpPathName) != UserAccessOk ||
+        file_path_full(process_current_directory(), given, directory, &part) != FilePathOk) {
+        thread_set_last_error(ERROR_PATH_NOT_FOUND);
+        return 0;
+    }
+    while (lpPrefixString != NULL && length < TEMP_PREFIX_MAX &&
+           process_copy_in(&prefix[length], lpPrefixString + length, 1) && prefix[length] != '\0') {
+        length++;
+    }
+    prefix[length] = '\0';
+
+    if (!process_copy_out(lpTempFileName, directory, (uint32_t) strlen(directory) + 1)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0;
+    }
+    if (!volume_exists((uint8_t) directory[0]) ||
+        kernel32_served_attributes(directory, &attributes) != ERROR_SUCCESS ||
+        (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        thread_set_last_error(ERROR_PATH_NOT_FOUND);
+        return 0;
+    }
+
+    if (uUnique != 0) {
+        temp_name(name, directory, prefix, uUnique);
+        if (!process_copy_out(lpTempFileName, name, (uint32_t) strlen(name) + 1)) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return 0;
+        }
+        return uUnique;
+    }
+
+    if (temp_number == 0) {
+        temp_number = k32_GetTickCount();
+    }
+    for (uint32_t tried = 0, number = temp_number; tried <= 0xFFFFU; tried++, number++) {
+        /* A low word of 0 would be a number never given (PROVISIONAL). */
+        if ((number & 0xFFFFU) == 0) {
+            continue;
+        }
+        temp_name(name, directory, prefix, number);
+        if (!process_copy_out(lpTempFileName, name, (uint32_t) strlen(name) + 1)) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return 0;
+        }
+
+        DWORD file = k32_CreateFileA(lpTempFileName, TEMP_ACCESS, 0, NULL, TEMP_DISPOSITION,
+                                     TEMP_ATTRIBUTES, 0);
+
+        if (file != INVALID_HANDLE_VALUE) {
+            k32_CloseHandle(file);
+            return number;
+        }
+        if (thread_last_error() != ERROR_FILE_EXISTS) {
+            return 0;
+        }
+    }
+
+    return 0;
+}
+
 /*
  * Q56DIR cwd_null and cwd_small: a buffer too small for the directory gets
  * nothing, and the answer is the size it needs, its NUL counted, with error

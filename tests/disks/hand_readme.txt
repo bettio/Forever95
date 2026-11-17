@@ -16,4 +16,5 @@ Save writes it back.
 C:\WINDOWS holds what Windows programs keep there: the INI files they
 write, and the registry, which init keeps as SYSTEM.REG and USER.REG,
 in REGEDIT4's text, a little after it changes and when you shut down.
-Both hold only what differs from what the system starts with.
+Both hold only what differs from what the system starts with. Its TEMP
+directory is where programs make their temporary files.

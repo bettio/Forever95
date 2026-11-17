@@ -17,6 +17,8 @@ _lclose@4
 _hread@12
 _hwrite@12
 _llseek@12
+GetTempPathA@8
+GetTempFileNameA@16
 LockFile@20
 UnlockFile@20
 CopyFileA@12
