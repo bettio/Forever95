@@ -127,6 +127,19 @@ DWORD kernel32_file_length(FileObject *file, uint32_t *size_out);
  * @return ERROR_SUCCESS, or the server's error
  */
 DWORD kernel32_file_hold(const char *full, FileObject **file_out, uint32_t *size_out);
+
+/**
+ * @brief A full path with every name long, and the same with every name short, in capitals
+ *
+ * What a program or DLL from a drive is named by, and the other path
+ * GetModuleHandleA answers to (Q73NAME, 73N:4-24), each name found by one
+ * search for it in its directory.
+ *
+ * @param long_out MAX_PATH bytes
+ * @param short_out MAX_PATH bytes
+ * @return ERROR_SUCCESS, or the error that stopped a name being found
+ */
+DWORD kernel32_path_forms(const char *full, char *long_out, char *short_out);
 DWORD kernel32_file_resize(FileObject *file, uint32_t size);
 
 DWORD kernel32_file_seek(FileObject *file, LONG distance, LONG *distance_high, DWORD method);

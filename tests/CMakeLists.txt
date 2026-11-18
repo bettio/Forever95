@@ -2782,20 +2782,12 @@ forever95_add_w95t_test(Q73LOAD
     LABELS "win32;process")
 
 # What a program and a DLL started from C: are called and which files they
-# hold (Q73NAME, Q73LOAD.EXE /names, ADR-200), on the same disk. Replaced
-# until it is modelled: a program or DLL named by the 8.3 alias of a long
-# directory keeps that alias in its name here, where Windows 95 gave the long
-# name.
+# hold (Q73NAME, Q73LOAD.EXE /names, ADR-200), on the same disk.
 forever95_add_w95t_test(Q73NAME
     "25034114a095f65303b094ccca7c864fea7d218f2ccc698fe82de1ba1b7e1152"
     DISK w95t_windows
     LIBRARIES Q73DLL.DLL "c4bb6084956e14eb0bdf5a3b7b3cf132e511fc244399263e191ae9a0dc34326d"
               Q73IMP.EXE "1d75f356d4babc5252abd95bb09de6c0e9ba22f59f81ce07aa674f6663b02014"
-    REPLACE "|path|c=p_alias|len=29|pc=up|p1=@${FOREVER95_BACKSLASH}LONG DIRECTORY NAME${FOREVER95_BACKSLASH}KI|p2=D.EXE"
-            "|path|c=p_alias|len=18|pc=up|p1=@${FOREVER95_BACKSLASH}LONGDI~1${FOREVER95_BACKSLASH}KID.EXE|p2=-"
-            "|dllname|c=d_alias|r=1|err=keep|len=46|" "|dllname|c=d_alias|r=1|err=keep|len=35|"
-            "|path|c=d_alias|len=32|pc=up|p1=@${FOREVER95_BACKSLASH}LONG DIRECTORY NAME${FOREVER95_BACKSLASH}Q7|p2=3DLL.DLL"
-            "|path|c=d_alias|len=21|pc=up|p1=@${FOREVER95_BACKSLASH}LONGDI~1${FOREVER95_BACKSLASH}Q73DLL.DLL|p2=-"
     TIMEOUT 60
     LABELS "win32;process")
 

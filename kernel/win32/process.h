@@ -158,13 +158,22 @@ bool process_paths_boot(PhysAllocator *allocator);
  * @brief Where the module in a slot came from: its full path, or NULL for none
  *
  * Set as each slot takes a module, so a slot taken again never keeps another's.
+ *
+ * @param path Every name long, in capitals: what the module is called (Q73NAME)
+ * @param short_path Every name short, which GetModuleHandleA answers to as well
  */
-void process_set_module_path(Win32Process *process, size_t slot, const char *path);
+void process_set_module_path(Win32Process *process, size_t slot, const char *path,
+                             const char *short_path);
 
 /**
  * @brief The full path of the module in a slot, "" for a module of the boot's catalog
  */
 const char *process_module_path(const Win32Process *process, size_t slot);
+
+/**
+ * @brief The same path with every name short, "" for a module of the boot's catalog
+ */
+const char *process_module_short_path(const Win32Process *process, size_t slot);
 
 /**
  * @brief Keep a module's file open while the module is loaded (Q73NAME use)

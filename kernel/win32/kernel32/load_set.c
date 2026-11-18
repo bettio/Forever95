@@ -88,9 +88,12 @@ static DWORD add_file(LoadSet *set, const char *full, const char *canonical, pe_
         return error;
     }
     set->count++;
-    copy_name(file->path, sizeof(file->path), full);
-    for (char *c = file->path; *c != '\0'; c++) {
-        *c = *c >= 'a' && *c <= 'z' ? (char) (*c - 'a' + 'A') : *c;
+    if (kernel32_path_forms(full, file->path, file->short_path) != ERROR_SUCCESS) {
+        copy_name(file->path, sizeof(file->path), full);
+        for (char *c = file->path; *c != '\0'; c++) {
+            *c = *c >= 'a' && *c <= 'z' ? (char) (*c - 'a' + 'A') : *c;
+        }
+        memcpy(file->short_path, file->path, sizeof(file->path));
     }
     copy_name(file->canonical, sizeof(file->canonical), canonical);
     if (file->bytes.size == 0) {
@@ -222,6 +225,13 @@ const char *load_set_path_of(const LoadSet *set, const char *canonical)
     const LoadFile *file = named(set, canonical);
 
     return file != NULL ? file->path : NULL;
+}
+
+const char *load_set_short_path_of(const LoadSet *set, const char *canonical)
+{
+    const LoadFile *file = named(set, canonical);
+
+    return file != NULL ? file->short_path : NULL;
 }
 
 FileObject *load_set_take_hold(LoadSet *set, const char *canonical)

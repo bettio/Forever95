@@ -87,7 +87,7 @@ static void unmap_library(void *context, PhysRange image)
     for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
         if (registry->modules[slot].in_use && registry->modules[slot].image.base == image.base) {
             process_drop_module_file(context, slot);
-            process_set_module_path(context, slot, NULL);
+            process_set_module_path(context, slot, NULL, NULL);
         }
     }
     app_unmap_library(process_address_space_of(context), image);
@@ -105,7 +105,8 @@ static void module_made(void *context, size_t slot, const char *canonical)
     const char *path = drive != NULL ? drive->path_of(drive->context, canonical) : NULL;
     Module *module = &process_modules_of(context)->modules[slot];
 
-    process_set_module_path(context, slot, path);
+    process_set_module_path(context, slot, path,
+                            path != NULL ? drive->short_of(drive->context, canonical) : NULL);
     if (path != NULL) {
         process_keep_module_file(context, slot, drive->take_hold(drive->context, canonical));
         module->file.base = 0;

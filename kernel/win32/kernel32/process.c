@@ -464,15 +464,6 @@ static bool locate(const char *name, bool application, Located *out)
     return out->program != NULL;
 }
 
-/* Q73NAME: a program is named by its full path in capitals (PROVISIONAL: its 8.3 parts kept). */
-static void copy_upper(char *out, const char *path)
-{
-    for (; *path != '\0'; path++, out++) {
-        *out = *path >= 'a' && *path <= 'z' ? (char) (*path - 'a' + 'A') : *path;
-    }
-    *out = '\0';
-}
-
 /* A variable of the child's environment block, its name matched whatever its case. */
 static bool child_variable(const SpawnArguments *arguments, const char *name, char *out,
                            size_t out_size)
@@ -510,6 +501,11 @@ static const char *set_path_of(const void *context, const char *canonical)
     return load_set_path_of(context, canonical);
 }
 
+static const char *set_short_of(const void *context, const char *canonical)
+{
+    return load_set_short_path_of(context, canonical);
+}
+
 static struct FileObject *set_take_hold(const void *context, const char *canonical)
 {
     return load_set_take_hold((LoadSet *) context, canonical);
@@ -522,6 +518,7 @@ void k32_drive_files_of(LoadSet *set, PhysRange program, const char *path,
     drive_out->path = path;
     drive_out->library = set_library;
     drive_out->path_of = set_path_of;
+    drive_out->short_of = set_short_of;
     drive_out->take_hold = set_take_hold;
     drive_out->context = set;
 }
@@ -538,7 +535,6 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
                          bool inherit, DWORD flags, PROCESS_INFORMATION *information)
 {
     ProcessDriveFiles drive;
-    char canonical[FILE_PATH_MAX];
 
     if (located->program == NULL) {
         char path_list[FILE_PATH_MAX];
@@ -557,8 +553,8 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
         if (error != ERROR_SUCCESS) {
             return error;
         }
-        copy_upper(canonical, located->path);
-        k32_drive_files_of(set, set->files[0].bytes, canonical, &drive);
+        /* Q73NAME: the program is named by its full path, every name long, in capitals. */
+        k32_drive_files_of(set, set->files[0].bytes, set->files[0].path, &drive);
     }
 
     ProcessChildRequest request = {located->program,

@@ -116,8 +116,10 @@ typedef struct
     PhysRange program;
     const char *path;
     bool (*library)(const void *context, const char *canonical, PhysRange *file_out);
-    /* The full path, in capitals, of the DLL the set read by that name, or NULL. */
+    /* The full path, every name long, in capitals, of the DLL read by that name, or NULL. */
     const char *(*path_of)(const void *context, const char *canonical);
+    /* The same with every name short, which GetModuleHandleA answers to as well. */
+    const char *(*short_of)(const void *context, const char *canonical);
     /* Its hold, which the module takes and keeps until it is unloaded. */
     struct FileObject *(*take_hold)(const void *context, const char *canonical);
     const void *context;

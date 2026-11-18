@@ -1087,12 +1087,12 @@ static void give_files_back(Win32Process *process)
     }
 }
 
-/* MAX_PATH for each module slot of each process, in frames taken at boot. */
+/* Two MAX_PATH rows, long and short, for each module slot of each process, taken at boot. */
 static char *module_paths;
 
 bool process_paths_boot(PhysAllocator *allocator)
 {
-    uint32_t size = PROCESS_POOL_SIZE * MODULES_CAPACITY * FILE_PATH_MAX;
+    uint32_t size = PROCESS_POOL_SIZE * MODULES_CAPACITY * 2U * FILE_PATH_MAX;
     PhysRange range;
 
     if (phys_allocate_aligned_range(allocator,
@@ -1106,16 +1106,17 @@ bool process_paths_boot(PhysAllocator *allocator)
     return true;
 }
 
-static char *path_row(const Win32Process *process, size_t slot)
+/* The slot's long path's row, or with @p short_form its short path's. */
+static char *path_row(const Win32Process *process, size_t slot, bool short_form)
 {
     size_t index = (size_t) (process - processes);
 
-    return &module_paths[(index * MODULES_CAPACITY + slot) * FILE_PATH_MAX];
+    return &module_paths[((index * MODULES_CAPACITY + slot) * 2U + (short_form ? 1U : 0U)) *
+                         FILE_PATH_MAX];
 }
 
-void process_set_module_path(Win32Process *process, size_t slot, const char *path)
+static void put_path(char *row, const char *path)
 {
-    char *row = path_row(process, slot);
     size_t length = path != NULL ? strlen(path) : 0;
 
     if (length >= FILE_PATH_MAX) {
@@ -1125,9 +1126,21 @@ void process_set_module_path(Win32Process *process, size_t slot, const char *pat
     row[length] = '\0';
 }
 
+void process_set_module_path(Win32Process *process, size_t slot, const char *path,
+                             const char *short_path)
+{
+    put_path(path_row(process, slot, false), path);
+    put_path(path_row(process, slot, true), path != NULL ? short_path : NULL);
+}
+
 const char *process_module_path(const Win32Process *process, size_t slot)
 {
-    return path_row(process, slot);
+    return path_row(process, slot, false);
+}
+
+const char *process_module_short_path(const Win32Process *process, size_t slot)
+{
+    return path_row(process, slot, true);
 }
 
 void process_keep_module_file(Win32Process *process, size_t slot, struct FileObject *file)

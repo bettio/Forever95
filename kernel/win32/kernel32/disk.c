@@ -1352,11 +1352,25 @@ BOOL WINAPI k32_CopyFileA(const char *lpExistingFileName, const char *lpNewFileN
     return TRUE;
 }
 
+/* At most size - 1 bytes of an entry's name, and its end. */
+static void copy_entry_name(char *out, uint32_t size, const char *name)
+{
+    size_t length = 0;
+
+    while (length + 1 < size && name[length] != '\0') {
+        length++;
+    }
+    memcpy(out, name, length);
+    out[length] = '\0';
+}
+
 /*
- * The short name of the entry a full path names, from one search for that
- * name alone: its alias, or its name when that is its only one.
+ * The names of the entry a full path names, from one search for that name
+ * alone: its long name, which @p long_out may leave out with NULL, and its
+ * short one, its alias or its name when that is its only one.
  */
-static DWORD short_name_of(const char *full, char *out, uint32_t size)
+static DWORD entry_names_of(const char *full, char *long_out, uint32_t long_size, char *short_out,
+                            uint32_t short_size)
 {
     volume_result_t result;
     FsSlot *slot = volume_begin((uint8_t) full[0], &result);
@@ -1374,20 +1388,22 @@ static DWORD short_name_of(const char *full, char *out, uint32_t size)
     }
     if (error == ERROR_SUCCESS) {
         const FsFindEntry *entry = (const FsFindEntry *) slot->data;
-        const char *name = entry->alias[0] != '\0' ? entry->alias : entry->name;
-        size_t length = 0;
 
-        while (length + 1 < size && name[length] != '\0') {
-            length++;
+        if (long_out != NULL) {
+            copy_entry_name(long_out, long_size, entry->name);
         }
-
-        memcpy(out, name, length);
-        out[length] = '\0';
+        copy_entry_name(short_out, short_size,
+                        entry->alias[0] != '\0' ? entry->alias : entry->name);
         volume_tell((uint8_t) full[0], FS_OP_FIND_CLOSE, slot->results[0]);
     }
     volume_end(slot);
 
     return error;
+}
+
+static DWORD short_name_of(const char *full, char *out, uint32_t size)
+{
+    return entry_names_of(full, NULL, 0, out, size);
 }
 
 /* A name appended to a path being built, false when it would not fit. */
@@ -1401,6 +1417,60 @@ static bool put_name(char *out, uint32_t *length, const char *name, size_t name_
     out[*length] = '\0';
 
     return true;
+}
+
+static void to_upper(char *text)
+{
+    for (; *text != '\0'; text++) {
+        *text = *text >= 'a' && *text <= 'z' ? (char) (*text - 'a' + 'A') : *text;
+    }
+}
+
+DWORD kernel32_path_forms(const char *full, char *long_out, char *short_out)
+{
+    char prefix[FILE_PATH_MAX];
+    char long_name[FS_NAME_SIZE];
+    char short_name[FS_ALIAS_SIZE];
+    uint32_t long_length = 0;
+    uint32_t short_length = 0;
+    uint32_t at = 3;
+
+    if (strlen(full) < 3 || full[1] != ':' || full[2] != '\\') {
+        return ERROR_PATH_NOT_FOUND;
+    }
+    put_name(long_out, &long_length, full, 3);
+    put_name(short_out, &short_length, full, 3);
+    while (full[at] != '\0') {
+        uint32_t start = at;
+
+        while (full[at] != '\0' && full[at] != '\\') {
+            at++;
+        }
+        memcpy(prefix, full, at);
+        prefix[at] = '\0';
+
+        DWORD error =
+            entry_names_of(prefix, long_name, sizeof(long_name), short_name, sizeof(short_name));
+
+        if (error != ERROR_SUCCESS) {
+            return error;
+        }
+        if (start > 3 && (!put_name(long_out, &long_length, "\\", 1) ||
+                          !put_name(short_out, &short_length, "\\", 1))) {
+            return ERROR_FILENAME_EXCED_RANGE;
+        }
+        if (!put_name(long_out, &long_length, long_name, strlen(long_name)) ||
+            !put_name(short_out, &short_length, short_name, strlen(short_name))) {
+            return ERROR_FILENAME_EXCED_RANGE;
+        }
+        if (full[at] == '\\') {
+            at++;
+        }
+    }
+    to_upper(long_out);
+    to_upper(short_out);
+
+    return ERROR_SUCCESS;
 }
 
 /*

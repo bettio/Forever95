@@ -31,8 +31,10 @@ extern "C" {
 
 typedef struct
 {
-    /* Where it was found, in capitals, as Windows 95 names a module (Q73NAME). */
+    /* Where it was found, every name long, in capitals: a module's name (Q73NAME). */
     char path[FILE_PATH_MAX];
+    /* The same with every name short, which GetModuleHandleA answers to as well. */
+    char short_path[FILE_PATH_MAX];
     /* The module name the loader asks for it by; empty for the program. */
     char canonical[MODULES_NAME_SIZE];
     /* The whole file. */
@@ -127,6 +129,11 @@ DWORD load_set_library(LoadSet *set, const char *full, const char *canonical);
  * @brief The full path of the DLL the set read by a canonical name, or NULL
  */
 const char *load_set_path_of(const LoadSet *set, const char *canonical);
+
+/**
+ * @brief The same path with every name short, or NULL
+ */
+const char *load_set_short_path_of(const LoadSet *set, const char *canonical);
 
 /**
  * @brief Take the hold of the DLL the set read by a canonical name, for its module to keep

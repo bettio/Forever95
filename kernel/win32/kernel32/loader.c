@@ -66,19 +66,20 @@ static bool is_bare(const char *name)
     return true;
 }
 
+static size_t slot_of(const Module *module)
+{
+    return (size_t) (module - process_modules()->modules);
+}
+
 /* The module's own full path, in capitals, or "" for a module of the boot's catalog. */
 static const char *own_path(const Module *module)
 {
-    const ModuleRegistry *registry = process_modules();
-
-    return process_module_path(process_current(), (size_t) (module - registry->modules));
+    return process_module_path(process_current(), slot_of(module));
 }
 
-/* @p path, as it is, in any case, is the module's own full path. */
-static bool is_own_path(const Module *module, const char *path)
+/* @p path, as it is, in any case, is @p own, a path in capitals. */
+static bool same_path(const char *path, const char *own)
 {
-    const char *own = own_path(module);
-
     if (own[0] == '\0') {
         return false;
     }
@@ -91,6 +92,13 @@ static bool is_own_path(const Module *module, const char *path)
     }
 
     return *own == '\0';
+}
+
+/* @p path, as it is, in any case, is the module's full path, its names long or short. */
+static bool is_own_path(const Module *module, const char *path)
+{
+    return same_path(path, own_path(module)) ||
+           same_path(path, process_module_short_path(process_current(), slot_of(module)));
 }
 
 /*
