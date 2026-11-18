@@ -49,7 +49,12 @@
  *     FreeConsole, "CON" with no console, AllocConsole again, then "CON" in
  *     five spellings opened three ways, each with GetFileType,
  *     GetConsoleMode, a ReadFile with its input queued first and on a thread
- *     of its own, and a WriteFile; the dispositions; FreeConsole.
+ *     of its own, and a WriteFile; the dispositions; FreeConsole. Only a
+ *     handle GetConsoleMode takes is read: one it refuses, such as "CON.TXT"
+ *     opened for reading, is the character device's, and a read there waits
+ *     for the keyboard, which queued records never reach. While it waits,
+ *     the process's next console call waits too, and TerminateProcess
+ *     returns neither for it nor for a parent caught ending it.
  *
  * Paths inside the work directory are printed with it written "@".
  * Machine-dependent values (the temporary numbers and the tick count) are
@@ -1651,7 +1656,13 @@ static void q75_con_case(DWORD form, DWORD access)
     if (file == INVALID_HANDLE_VALUE) {
         return;
     }
-    if (q75_con_read(q75_forms[form], q75_accesses[access], file)) {
+    if (!mode_ok) {
+        probe_start("conrd");
+        probe_str("f", q75_forms[form]);
+        probe_str("a", q75_accesses[access]);
+        probe_str("skip", "nomode");
+        probe_end();
+    } else if (q75_con_read(q75_forms[form], q75_accesses[access], file)) {
         return;
     }
     q75_arm();
