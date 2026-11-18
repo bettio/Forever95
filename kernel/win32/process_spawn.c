@@ -6,6 +6,8 @@
 
 #include "process_spawn.h"
 
+#include "serial.h"
+
 #include "app_load.h"
 #include "boot_info.h"
 #include "console.h"
@@ -94,6 +96,16 @@ static void unmap_library(void *context, PhysRange image)
 }
 
 /*
+ * The kernel log, which init's console shows, names each program and DLL
+ * placed from a drive's file (ADR-200), as MODULE_NAME names the boot's.
+ */
+static void loaded(const char *path)
+{
+    serial_write("LOADED: ");
+    serial_write_line(path);
+}
+
+/*
  * A new module takes the path and the hold of the file a drive gave for it, if
  * one did. The drive's bytes are given back after the load, a start's or a
  * LoadLibraryA's, so the module keeps no range of them: its mapped copy is all
@@ -108,6 +120,7 @@ static void module_made(void *context, size_t slot, const char *canonical)
     process_set_module_path(context, slot, path,
                             path != NULL ? drive->short_of(drive->context, canonical) : NULL);
     if (path != NULL) {
+        loaded(path);
         process_keep_module_file(context, slot, drive->take_hold(drive->context, canonical));
         module->file.base = 0;
         module->file.size = 0;
@@ -520,6 +533,7 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
         return ProcessSpawnLoadFailed;
     }
     if (drive != NULL) {
+        loaded(drive->path);
         forget_drive_source(child);
         process_env_set_image_path(process_env_of(child), drive->path);
     }

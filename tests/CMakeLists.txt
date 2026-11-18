@@ -7018,71 +7018,81 @@ if(FOREVER95_GUI)
 
     # SHELL.EXE as the shell of an image that carries every program the
     # others carry one at a time (ADR-186), so that they can be tried
-    # together: its Start menu lists those this tree has, from a list the
-    # build writes onto its C: beside the hand images' README.TXT. FILES.EXE
-    # comes first (ADR-190), and every program and DLL the image carries is
-    # copied into C:'s root as well, so the browser shows them there: opening
-    # one starts the boot's module of that name, until programs are run from
-    # the disk (T10c). The other images keep their one program and no shell.
+    # together, each in a folder of its C: as Windows 95 keeps them, and
+    # started from there (ADR-200): CALC and Notepad in C:\WINDOWS,
+    # COMCTL32.DLL in its SYSTEM, the games with their DLLs in C:\GAMES, and
+    # GALLERY in C:\GALLERY. Its Start menu lists those this tree has by their
+    # paths, from a list the build writes onto C: beside the hand images'
+    # README.TXT, FILES.EXE first (ADR-190), which is a boot module as init and
+    # the shell are. The other images keep their one program as a module, and
+    # no shell.
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
     file(MAKE_DIRECTORY "${shell_dir}")
     set(shell_menu "Files=FILES.EXE\r\n")
-    set(shell_libraries "${FOREVER95_FILES_PROGRAM}")
+    set(shell_disk_entries "")
+    set(shell_disk_files "")
     if(EXISTS "${FOREVER95_CALC_EXE}")
-        string(APPEND shell_menu "Calculator=CALC.EXE\r\n")
-        list(APPEND shell_libraries "${FOREVER95_CALC_EXE}")
+        string(APPEND shell_menu "Calculator=C:\\WINDOWS\\CALC.EXE\r\n")
+        string(APPEND shell_disk_entries "file WINDOWS\\CALC.EXE ${FOREVER95_CALC_EXE}\n")
+        list(APPEND shell_disk_files "${FOREVER95_CALC_EXE}")
     endif()
     if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
-        string(APPEND shell_menu "Notepad=NOTEPAD.EXE C:\\README.TXT\r\n")
-        list(APPEND shell_libraries "${FOREVER95_NOTEPAD_EXE}")
+        string(APPEND shell_menu "Notepad=C:\\WINDOWS\\NOTEPAD.EXE C:\\README.TXT\r\n")
+        string(APPEND shell_disk_entries "file WINDOWS\\NOTEPAD.EXE ${FOREVER95_NOTEPAD_EXE}\n")
+        list(APPEND shell_disk_files "${FOREVER95_NOTEPAD_EXE}")
     endif()
     if(games_libraries)
+        string(APPEND shell_disk_entries "dir GAMES\n")
         foreach(game_entry IN ITEMS "FreeCell=FREECELL" "Minesweeper=WINMINE" "Solitaire=SOL")
             string(REPLACE "=" ";" game_parts "${game_entry}")
             list(GET game_parts 0 game_title)
             list(GET game_parts 1 game)
             if(EXISTS "${FOREVER95_NT4_DIR}/${game}.EXE")
-                string(APPEND shell_menu "${game_title}=${game}.EXE\r\n")
-                list(APPEND shell_libraries "${FOREVER95_NT4_DIR}/${game}.EXE")
+                string(APPEND shell_menu "${game_title}=C:\\GAMES\\${game}.EXE\r\n")
+                string(APPEND shell_disk_entries
+                    "file GAMES\\${game}.EXE ${FOREVER95_NT4_DIR}/${game}.EXE\n")
+                list(APPEND shell_disk_files "${FOREVER95_NT4_DIR}/${game}.EXE")
             endif()
         endforeach()
-        list(APPEND shell_libraries ${games_libraries})
+        foreach(library IN LISTS games_libraries)
+            get_filename_component(library_name "${library}" NAME)
+            string(TOUPPER "${library_name}" library_name)
+            string(APPEND shell_disk_entries "file GAMES\\${library_name} ${library}\n")
+            list(APPEND shell_disk_files "${library}")
+        endforeach()
     endif()
     if(gallery_comctl32)
-        string(APPEND shell_menu "Common Controls=GALLERY.EXE\r\n")
-        list(APPEND shell_libraries "${gallery_exe}" "${gallery_comctl32}")
+        string(APPEND shell_menu "Common Controls=C:\\GALLERY\\GALLERY.EXE\r\n")
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${gallery_comctl32}\n"
+            "dir GALLERY\n"
+            "file GALLERY\\GALLERY.EXE ${gallery_exe}\n")
+        list(APPEND shell_disk_files "${gallery_comctl32}" "${gallery_exe}")
     endif()
     file(WRITE "${shell_dir}/START.TXT"
         "; The Start menu: Title=COMMAND LINE, written by the build.\r\n${shell_menu}")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
-    set(shell_disk_programs "")
-    foreach(library IN LISTS shell_libraries ITEMS "${FOREVER95_SHELL_PROGRAM}")
-        get_filename_component(library_name "${library}" NAME)
-        string(TOUPPER "${library_name}" library_name)
-        string(APPEND shell_disk_programs "file ${library_name} ${library}\n")
-    endforeach()
     file(WRITE "${shell_dir}/disk.txt"
         "# hand.shell's C:: the hand images' README.TXT and C:\\WINDOWS, the Start\n"
-        "# menu's list, and the image's programs.\n"
+        "# menu's list, and the image's programs in their folders.\n"
         "file README.TXT hand_readme.txt\n"
         "dir WINDOWS\n"
         "dir WINDOWS\\SYSTEM\n"
         "dir WINDOWS\\TEMP\n"
         "dir SHELL\n"
         "file SHELL\\START.TXT START.TXT\n"
-        "${shell_disk_programs}")
+        "${shell_disk_entries}")
     forever95_build_disk(
         NAME hand_shell
         IDE
         MANIFEST "${shell_dir}/disk.txt"
-        FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt" ${shell_libraries}
-              "${FOREVER95_SHELL_PROGRAM}"
+        FILES "${shell_dir}/START.TXT" "${shell_dir}/hand_readme.txt" ${shell_disk_files}
         OUT_VARIABLE hand_shell_disk)
     forever95_add_hand_image(
         NAME hand.shell
         APP "${FOREVER95_SHELL_PROGRAM}"
-        LIBRARIES ${shell_libraries}
+        LIBRARIES "${FOREVER95_FILES_PROGRAM}"
         DISK hand_shell
         INIT)
 
@@ -11102,11 +11112,24 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE gui_shell_fixture)
 
     get_property(shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
+    # gui.files' C:: the shell disk, and C:\TOOLS holding a copy of the
+    # fixture as FILESKID.EXE, a program only the disk has, which the browser
+    # starts from there (ADR-200).
+    get_property(shell_manifest GLOBAL PROPERTY FOREVER95_DISK_MANIFEST_shell)
+    get_property(shell_disk_sources GLOBAL PROPERTY FOREVER95_DISK_FILES_shell)
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/files.txt"
+        CONTENT "include ${shell_manifest}\ndir TOOLS\nfile TOOLS\\FILESKID.EXE ${gui_files_fixture}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME files
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/files.txt"
+        FILES "${shell_manifest}" ${shell_disk_sources} "${gui_files_fixture}"
+        OUT_VARIABLE files_disk)
     forever95_add_qemu_test(
         NAME gui.files
         APP "${gui_files_fixture}"
         SYSTEM c_drive
-        LIBRARIES "${FOREVER95_FILES_PROGRAM}" "${shell_disk}"
+        LIBRARIES "${FOREVER95_FILES_PROGRAM}" "${files_disk}"
         TIMEOUT 60
         LABELS "gui;input;component"
         EXPECT
@@ -11117,6 +11140,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_files_make PASS"
             "CHECK: gui_files_delete PASS"
             "CHECK: gui_files_open PASS"
+            "CHECK: gui_files_program PASS"
+            "LOADED: C:\\TOOLS\\FILESKID.EXE"
             "CHECK: gui_files_ended PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
@@ -11910,6 +11935,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: diskprog_load_library PASS"
             "CHECK: diskprog_load_imports PASS"
             "CHECK: diskprog_handle_path PASS"
+            "LOADED: C:\\PROG\\KID.EXE"
+            "LOADED: C:\\PROG\\DISKLIB.DLL"
+            "LOADED: C:\\USE\\DISKUSE.DLL"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

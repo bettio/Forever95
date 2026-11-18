@@ -13,9 +13,11 @@
  * C:\ again; File, New Folder makes a folder, which is then the row
  * selected, File, Rename renames it, and Delete, answered Yes, deletes it; Enter on a text document opens it with
  * the command the registry names, which this program makes its own copy;
- * File, Close ends the browser. Started with /child, it is that copy: a
- * window titled with what it was started with. It reports in its exit
- * status (ADR-029).
+ * up again, into C:\TOOLS, Enter on FILESKID.EXE starts that program, a copy
+ * of this one only the disk holds (ADR-200); File, Close ends the browser.
+ * Started with /child, it is the registry's copy: a window titled with what
+ * it was started with. Started from a drive, it is FILESKID.EXE: a window
+ * titled with its own path. It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -77,6 +79,8 @@ typedef struct
 } PROCESS_INFORMATION;
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(void *hModule, char *lpFilename,
+                                                                 unsigned long nSize);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
@@ -144,6 +148,7 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 #define TEXT_COMMAND "txtfile\\shell\\open\\command"
 #define CHILD_COMMAND "APP.EXE /child %1"
 #define OPENED_TITLE "/child C:\\SHELL\\START.TXT"
+#define PROGRAM_TITLE "C:\\TOOLS\\FILESKID.EXE"
 
 #define STEP_MS 20UL
 #define FOUND_MS 5000UL
@@ -176,12 +181,12 @@ static const char *arguments(void)
     return line;
 }
 
-static void run_child(void)
+static void run_child(const char *title)
 {
     MSG message;
 
-    CreateWindowExA(0, "FilesUser", arguments(), WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60, 60, 300,
-                    100, 0, 0, GetModuleHandleA(0), 0);
+    CreateWindowExA(0, "FilesUser", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60, 60, 300, 100, 0,
+                    0, GetModuleHandleA(0), 0);
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         DispatchMessageA(&message);
     }
@@ -302,6 +307,28 @@ static unsigned long use_files(void *files)
         }
     }
 
+    /* Up to C:\, into TOOLS, the folder after SHELL, and its program, its first row. */
+    Sleep(SETTLE_MS);
+    tap(VK_BACK);
+    if (titled("C:\\")) {
+        tap(VK_DOWN);
+        tap(VK_DOWN);
+        tap(VK_RETURN);
+        if (titled("C:\\TOOLS")) {
+            tap(VK_DOWN);
+            tap(VK_RETURN);
+            for (unsigned long waited = 0; waited < FOUND_MS; waited += STEP_MS) {
+                opened = FindWindowA("FilesUser", PROGRAM_TITLE);
+                if (opened != 0 && IsWindowVisible(opened)) {
+                    checks |= APP_GUI_FILES_PROGRAM;
+                    PostMessageA(opened, WM_CLOSE, 0, 0);
+                    break;
+                }
+                Sleep(STEP_MS);
+            }
+        }
+    }
+
     Sleep(SETTLE_MS);
     menu('F', 'C');
     if (WaitForSingleObject(files, FOUND_MS) == WAIT_OBJECT_0) {
@@ -322,7 +349,14 @@ void mainCRTStartup(void)
     class_info.hInstance = GetModuleHandleA(0);
     RegisterClassA(&class_info);
     if (arguments()[0] == '/') {
-        run_child();
+        run_child(arguments());
+    }
+
+    static char self[260];
+
+    GetModuleFileNameA(0, self, sizeof(self));
+    if (!app_text_equal(self, "C:\\APP.EXE")) {
+        run_child(self);
     }
 
     /* A file in C:'s root, named to come before its folders but for folders coming first. */

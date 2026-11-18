@@ -120,9 +120,13 @@ Start menu that starts them, each shown with its own icon, a button for each win
 it to the front, minimizes it when it is in front and restores it when it is minimized, and a
 clock. The first item, Files, is `FILES.EXE`, Forever95's own file browser: it lists the drives,
 then a folder at a time, opens a folder in its window and anything else as Windows does, a text
-file with Notepad, and makes, renames and deletes folders and files. The image's programs are on
-C: too, where Files shows them. Shut Down, at the bottom of the Start menu, ends the shell, and
-init then asks as it does when a program ends.
+file with Notepad, and makes, renames and deletes folders and files. The image's programs are not
+boot modules: they are files on C:, each in a folder as Windows 95 keeps them, Calculator and
+Notepad in `C:\WINDOWS`, the games with their DLLs in `C:\GAMES`, the gallery in `C:\GALLERY`
+with `COMCTL32.DLL` in `C:\WINDOWS\SYSTEM`, and they start from there, from the Start menu or from
+Files. Each program or DLL started from a drive is named in the kernel's log, which init's console
+window shows, as a `LOADED:` line with its path. Shut Down, at the bottom of the Start menu, ends
+the shell, and init then asks as it does when a program ends.
 `hand.console` needs nothing from `local/` and has no init: it runs one of
 the project's console test programs, which echoes what is typed into its
 console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,
