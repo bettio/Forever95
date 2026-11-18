@@ -4,3 +4,4 @@
 ; build, into RESULTS\DISK.TXT. It holds AUTO.LST's own lines; CHECK.PY
 ; refuses any other.
 Q72FLOP 0 LINE - OUT\BIN\Q72FLOP.EXE
+Q77DRV 0 LINE - OUT\BIN\Q77DRV.EXE
