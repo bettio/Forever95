@@ -918,7 +918,7 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName)
 
     /* Q69NAME dv: a device has no attributes, on any drive. */
     if (device != DeviceNameNone) {
-        thread_set_last_error(device_name_answers(device, form).attributes_error);
+        thread_set_last_error(device_name_answers(device, form, false).attributes_error);
         return INVALID_FILE_ATTRIBUTES;
     }
 
@@ -1197,7 +1197,7 @@ static bool found_entry(const FsSlot *slot)
 static DWORD find_device(device_name_t device, device_form_t form, const char *text,
                          void *lpFindFileData)
 {
-    DeviceAnswers answers = device_name_answers(device, form);
+    DeviceAnswers answers = device_name_answers(device, form, false);
     WIN32_FIND_DATAA data;
 
     if (!answers.found) {

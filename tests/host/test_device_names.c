@@ -7,7 +7,8 @@
  * Q69NAME, read from its trace at run time: each device's name written five
  * ways, as the probe wrote them (Q69NAME.C, q69_device_name), and what
  * GetFileAttributesA, FindFirstFileA and CreateFileA asking for no access
- * answered.
+ * answered; then Q75FIO2's opens asking for access and the calls an open
+ * device answers.
  */
 
 #include "host_test.h"
@@ -92,7 +93,7 @@ static void test_q69(void)
         devices_name(name, sizeof(name), device, form);
 
         device_name_t kind = device_name_of(name, &shape, found);
-        DeviceAnswers answers = device_name_answers(kind, shape);
+        DeviceAnswers answers = device_name_answers(kind, shape, false);
         bool found_expected =
             devices_field(line, "|fo=", value, sizeof(value)) != NULL && strcmp(value, "1") == 0;
         bool opens_expected =
@@ -118,12 +119,133 @@ static void test_q69(void)
     host_expect_u32("Q69NAME's dv lines", checked, 45);
 }
 
+/* One access of a dvo line ("r", "w" or "rw"): opened or refused as Windows 95 did, or not asked.
+ */
+static void test_q75_access(const char *line, device_name_t kind, device_form_t shape,
+                            const char *access)
+{
+    char key[8];
+    char value[16];
+    DeviceAnswers answers = device_name_answers(kind, shape, true);
+
+    snprintf(key, sizeof(key), "|%s=", access);
+    if (devices_field(line, key, value, sizeof(value)) == NULL || strcmp(value, "x") == 0) {
+        return;
+    }
+
+    bool opens = strcmp(value, "1") == 0;
+
+    snprintf(key, sizeof(key), "|%se=", access);
+    host_expect(line,
+                answers.opens == opens && (opens ? answers.opened_error : answers.open_error) ==
+                                              devices_error(line, key));
+}
+
+/* A dop line: the call answered on an open NUL or COM1, done or refused with an error. */
+static void test_q75_call(const char *line)
+{
+    static const struct
+    {
+        const char *op;
+        device_call_t call;
+    } calls[] = {
+        {"flush", DeviceCallFlush},      {"end", DeviceCallSetEnd},
+        {"size", DeviceCallSize},        {"lock", DeviceCallLock},
+        {"unlock", DeviceCallLock},      {"gettime", DeviceCallTimes},
+        {"settime", DeviceCallSetTimes}, {"info", DeviceCallInformation},
+    };
+    char device[16];
+    char op[16];
+
+    devices_field(line, "|d=", device, sizeof(device));
+    devices_field(line, "|op=", op, sizeof(op));
+    if (strcmp(op, "type") == 0) {
+        return;
+    }
+    for (size_t i = 0; i < sizeof(calls) / sizeof(calls[0]); i++) {
+        if (strcmp(calls[i].op, op) == 0) {
+            device_name_t kind = strcmp(device, "nul") == 0 ? DeviceNameNul : DeviceNameCom;
+
+            host_expect(line,
+                        device_name_call(kind, calls[i].call) == devices_error(line, "|err="));
+            return;
+        }
+    }
+    host_expect("a dop line's call is known", false);
+}
+
+/*
+ * Q75FIO2: NUL, COM1, AUX, LPT1 and PRN opened for reading, writing or both
+ * (dvo), the ports the machine lacks opened with no access and with both
+ * (port), and the calls an open NUL and COM1 answer (dop).
+ */
+static void test_q75(void)
+{
+    FILE *file = fopen(DEVICES_RESULTS "/Q75FIO2.TXT", "rb");
+    char line[256];
+    uint32_t opens = 0;
+    uint32_t ports = 0;
+    uint32_t calls = 0;
+
+    host_expect("the Q75FIO2 trace can be read", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        char device[16];
+        char form[16];
+        char value[16];
+        char name[64];
+        char found[DEVICE_NAME_SIZE];
+        device_form_t shape;
+
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, "Q75FIO2|dvo|", 12) == 0) {
+            devices_field(line, "|d=", device, sizeof(device));
+            devices_field(line, "|f=", form, sizeof(form));
+            snprintf(name, sizeof(name), "%s%s%s",
+                     strcmp(form, "dir") == 0 ? "C:\\W95T\\TMP\\Q75\\" : "", device,
+                     strcmp(form, "colon") == 0 ? ":" : "");
+
+            device_name_t kind = device_name_of(name, &shape, found);
+
+            test_q75_access(line, kind, shape, "r");
+            test_q75_access(line, kind, shape, "w");
+            test_q75_access(line, kind, shape, "rw");
+            opens++;
+        } else if (strncmp(line, "Q75FIO2|port|", 13) == 0) {
+            devices_field(line, "|d=", device, sizeof(device));
+
+            device_name_t kind = device_name_of(device, &shape, found);
+            DeviceAnswers asked_none = device_name_answers(kind, shape, false);
+            DeviceAnswers asked_both = device_name_answers(kind, shape, true);
+
+            host_expect(line, asked_none.attributes_error == devices_error(line, "|ae=") &&
+                                  asked_none.found &&
+                                  devices_field(line, "|fo=", value, sizeof(value)) != NULL &&
+                                  strcmp(value, "1") == 0 && !asked_none.opens &&
+                                  asked_none.open_error == devices_error(line, "|ce=") &&
+                                  !asked_both.opens &&
+                                  asked_both.open_error == devices_error(line, "|rwe="));
+            ports++;
+        } else if (strncmp(line, "Q75FIO2|dop|", 12) == 0) {
+            test_q75_call(line);
+            calls++;
+        }
+    }
+    fclose(file);
+    host_expect_u32("Q75FIO2's dvo lines", opens, 15);
+    host_expect_u32("Q75FIO2's port lines", ports, 5);
+    host_expect_u32("Q75FIO2's dop lines", calls, 18);
+}
+
 void test_device_names(void)
 {
     char found[DEVICE_NAME_SIZE];
     device_form_t form;
 
     test_q69();
+    test_q75();
     host_expect("COM5 is a name", device_name_of("COM5", &form, found) == DeviceNameNone);
     host_expect("a longer name is a name",
                 device_name_of("CONSOLE.TXT", &form, found) == DeviceNameNone);

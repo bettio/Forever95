@@ -137,6 +137,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define DUPLICATE_SAME_ACCESS 2UL
 #define INFINITE 0xFFFFFFFFUL
 
+#define ERROR_INVALID_FUNCTION 1UL
 #define ERROR_FILE_NOT_FOUND 2UL
 #define ERROR_PATH_NOT_FOUND 3UL
 #define ERROR_ACCESS_DENIED 5UL
@@ -149,6 +150,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_NEGATIVE_SEEK 131UL
 #define ERROR_BAD_PATHNAME 161UL
 #define ERROR_ALREADY_EXISTS 183UL
+#define ERROR_NOT_CONNECTED 2250UL
 
 /* A last error no call here sets, to see it kept. */
 #define KEPT 0x1234UL
@@ -707,10 +709,21 @@ static int check_copy(void)
 #define LFILE "C:\\W95T\\LFILE.TXT"
 #define HFILE "C:\\W95T\\HFILE.TXT"
 
+/* A call on an open device: done keeping the last error, or refused with its own. */
+static int device_call_is(int done, int expected, unsigned long error)
+{
+    unsigned long got = GetLastError();
+
+    SetLastError(KEPT);
+    return done == expected && got == (expected ? KEPT : error);
+}
+
 /*
  * Q55FILE nul, Q70FIO nul and Q69NAME dv: NUL opens under any name that ends
  * in it, on any drive, as a character device that is always empty, reads
  * nothing and takes every byte; it is found there by CREATE_ALWAYS (183).
+ * Q75FIO2 nul and dop: its position moves past what is written, and it
+ * flushes and ends doing nothing, with no locks (1) and no information (50).
  */
 static int check_nul(void)
 {
@@ -718,6 +731,7 @@ static int check_nul(void)
     unsigned long count = 0xFFFF;
     unsigned long type;
     unsigned long position;
+    int done;
     void *writer = open_file("NUL", GENERIC_WRITE, SHARE_ALL, OPEN_EXISTING);
     void *reader = open_file("C:\\W95T\\NUL.TXT", GENERIC_READ, SHARE_ALL, OPEN_EXISTING);
     int right = writer != INVALID_HANDLE_VALUE && reader != INVALID_HANDLE_VALUE;
@@ -725,6 +739,15 @@ static int check_nul(void)
     CALL(right = right && WriteFile(writer, "abcde", 5, &count, 0) && count == 5);
     CALL(type = GetFileType(writer));
     right = right && type == FILE_TYPE_CHAR && size_of(writer) == 0;
+    CALL(position = SetFilePointer(writer, 0, 0, FILE_CURRENT));
+    right = right && position == 5;
+    SetLastError(KEPT);
+    CALL(done = FlushFileBuffers(writer));
+    right = right && device_call_is(done, 1, 0);
+    CALL(done = SetEndOfFile(writer));
+    right = right && device_call_is(done, 1, 0);
+    CALL(done = LockFile(writer, 0, 0, 1, 0));
+    right = right && device_call_is(done, 0, ERROR_INVALID_FUNCTION);
     count = 0xFFFF;
     CALL(right = right && ReadFile(reader, buffer, sizeof(buffer), &count, 0) && count == 0);
     CALL(position = SetFilePointer(reader, 5, 0, FILE_BEGIN));
@@ -748,10 +771,15 @@ static int check_nul(void)
  * Q64CON open and Q69NAME dv: CON opened to read or to write is the console's
  * input or its output, which takes what is written; asked for no access, the
  * bare name opens nothing (2) and "CON.txt" a character device. CLOCK$ opens
- * in a directory as a device of no known type.
+ * in a directory as a device of no known type. Q75FIO2 dvo, port and dop:
+ * asked for access, COM1 opens bare and in a directory, flushes and has no
+ * end or size (6), LPT1 opens leaving 2250, and COM2, which the machine
+ * lacks, does not open (2).
  */
 static int check_devices(void)
 {
+    void *port;
+    int done;
     unsigned long count = 0;
     unsigned long input_type;
     unsigned long named_type;
@@ -781,7 +809,21 @@ static int check_devices(void)
     if (clock != INVALID_HANDLE_VALUE) {
         CloseHandle(clock);
     }
-    right = right && refused("CON", 0, SHARE_ALL, OPEN_EXISTING, ERROR_FILE_NOT_FOUND);
+    right = right && refused("CON", 0, SHARE_ALL, OPEN_EXISTING, ERROR_FILE_NOT_FOUND) &&
+            opened("C:\\W95T\\COM1", READ_WRITE, SHARE_ALL, OPEN_EXISTING, KEPT, 0xFFFFFFFFUL) &&
+            opened("LPT1", GENERIC_READ, SHARE_ALL, OPEN_EXISTING, ERROR_NOT_CONNECTED,
+                   0xFFFFFFFFUL) &&
+            refused("COM2", READ_WRITE, SHARE_ALL, OPEN_EXISTING, ERROR_FILE_NOT_FOUND);
+    port = open_file("COM1", READ_WRITE, SHARE_ALL, OPEN_EXISTING);
+    right = right && port != INVALID_HANDLE_VALUE;
+    SetLastError(KEPT);
+    CALL(done = FlushFileBuffers(port));
+    right = right && device_call_is(done, 1, 0);
+    CALL(done = SetEndOfFile(port));
+    right = right && device_call_is(done, 0, ERROR_INVALID_HANDLE);
+    if (port != INVALID_HANDLE_VALUE) {
+        CloseHandle(port);
+    }
     SetLastError(0);
     return right;
 }

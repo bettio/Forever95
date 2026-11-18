@@ -266,17 +266,21 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
         return refused(ERROR_NOT_SUPPORTED, handle_out);
     }
     if (device != DeviceNameNone) {
-        /*
-         * Q69NAME dv asked for no access; the answers stand for any access
-         * (PROVISIONAL), but NUL opens whatever it is asked (Q55FILE nul).
-         */
-        DeviceAnswers answers = device_name_answers(device, form);
+        /* NUL opens whatever it is asked (Q55FILE nul); the others as their names say. */
+        DeviceAnswers answers = device_name_answers(
+            device, form, (dwDesiredAccess & (GENERIC_READ | GENERIC_WRITE)) != 0);
 
         if (device != DeviceNameNul && !answers.opens) {
             return refused(answers.open_error, handle_out);
         }
-        return open_device(device, dwDesiredAccess, lpSecurityAttributes, dwCreationDisposition,
-                           handle_out);
+        if (!open_device(device, dwDesiredAccess, lpSecurityAttributes, dwCreationDisposition,
+                         handle_out)) {
+            return false;
+        }
+        if (answers.opened_error != 0 && *handle_out != INVALID_HANDLE_VALUE) {
+            thread_set_last_error(answers.opened_error);
+        }
+        return true;
     }
     if (copied == UserAccessOk && name[0] == '\0') {
         return refused(ERROR_BAD_PATHNAME, handle_out);
@@ -492,7 +496,7 @@ bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return false;
     }
-    /* Q70FIO nul10, nul0: NUL has nothing to read. */
+    /* Q70FIO nul10, nul0; Q75FIO2 nul_r4: NUL has nothing to read, at the position it is at. */
     if (file->device != FILE_DEVICE_NONE) {
         *read_out = 0;
         return true;
@@ -543,9 +547,14 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
         thread_set_last_error(ERROR_ACCESS_DENIED);
         return false;
     }
-    /* Q55FILE nul: NUL takes every byte, and keeps none (PROVISIONAL: the position stays). */
+    /*
+     * Q55FILE nul; Q75FIO2 nul_w5, nul_w3: NUL takes every byte and keeps none,
+     * its position moving past them. A port is never written: COM1 is the
+     * kernel's log (PROVISIONAL: as NUL).
+     */
     if (file->device != FILE_DEVICE_NONE) {
         (void) buffer;
+        file->position += count;
         *written_out = count;
         return true;
     }
@@ -741,8 +750,14 @@ DWORD kernel32_file_resize(FileObject *file, uint32_t size)
 /* The file's size from its server; false with the last error set. */
 static bool size_of(FileObject *file, uint32_t *size_out)
 {
-    /* Q55FILE nul, Q70FIO nultype: a device is always empty. */
+    /* Q55FILE nul, Q70FIO nultype: NUL is always empty; Q75FIO2 dop: COM1 has no size. */
     if (file->device != FILE_DEVICE_NONE) {
+        uint32_t error = device_name_call((device_name_t) file->device, DeviceCallSize);
+
+        if (error != 0) {
+            thread_set_last_error(error);
+            return false;
+        }
         *size_out = 0;
         return true;
     }
@@ -859,15 +874,21 @@ DWORD kernel32_file_size(FileObject *file, DWORD *size_high)
 }
 
 /*
- * A device has no end, flush, times, information or locks: answered as on
- * any other device, an invalid function (io.c, PROVISIONAL).
+ * Whether a device answers the call without a file behind it, *answer_out
+ * then saying how (Q75FIO2 dop). A call it does leaves the last error alone.
  */
-static bool device_refuses(const FileObject *file)
+static bool device_answers(const FileObject *file, device_call_t call, BOOL *answer_out)
 {
     if (file->device == FILE_DEVICE_NONE) {
         return false;
     }
-    thread_set_last_error(ERROR_INVALID_FUNCTION);
+
+    uint32_t error = device_name_call((device_name_t) file->device, call);
+
+    if (error != 0) {
+        thread_set_last_error(error);
+    }
+    *answer_out = error == 0;
 
     return true;
 }
@@ -875,8 +896,10 @@ static bool device_refuses(const FileObject *file)
 /* The file ends where the position is: cut there, or grown to it. */
 BOOL kernel32_file_set_end(FileObject *file)
 {
-    if (device_refuses(file)) {
-        return FALSE;
+    BOOL device_answer;
+
+    if (device_answers(file, DeviceCallSetEnd, &device_answer)) {
+        return device_answer;
     }
     if (!file->writable) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
@@ -905,8 +928,10 @@ BOOL kernel32_file_set_end(FileObject *file)
 /* Q55FILE: a file open for reading only has nothing to flush, and says so with 5. */
 BOOL kernel32_file_flush(FileObject *file)
 {
-    if (device_refuses(file)) {
-        return FALSE;
+    BOOL device_answer;
+
+    if (device_answers(file, DeviceCallFlush, &device_answer)) {
+        return device_answer;
     }
     if (!file->writable) {
         thread_set_last_error(ERROR_ACCESS_DENIED);
@@ -1000,8 +1025,10 @@ BOOL kernel32_file_times(FileObject *file, FILETIME *lpCreationTime, FILETIME *l
     FILETIME accessed;
     FILETIME written;
 
-    if (device_refuses(file)) {
-        return FALSE;
+    BOOL device_answer;
+
+    if (device_answers(file, DeviceCallTimes, &device_answer)) {
+        return device_answer;
     }
 
     if (!information_of(file, results)) {
@@ -1045,8 +1072,10 @@ BOOL kernel32_file_set_times(FileObject *file, const FILETIME *lpCreationTime,
     bool bad_block = false;
     uint32_t which = 0;
 
-    if (device_refuses(file)) {
-        return FALSE;
+    BOOL device_answer;
+
+    if (device_answers(file, DeviceCallSetTimes, &device_answer)) {
+        return device_answer;
     }
 
     if (!file->writable) {
@@ -1099,8 +1128,10 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
     uint32_t results[FS_ARGUMENTS];
     BY_HANDLE_FILE_INFORMATION information;
 
-    if (device_refuses(file)) {
-        return FALSE;
+    BOOL device_answer;
+
+    if (device_answers(file, DeviceCallInformation, &device_answer)) {
+        return device_answer;
     }
 
     if (!information_of(file, results)) {
@@ -1131,8 +1162,10 @@ BOOL kernel32_file_information(FileObject *file, BY_HANDLE_FILE_INFORMATION *lpF
 BOOL kernel32_file_lock(FileObject *file, DWORD offset_low, DWORD offset_high, DWORD length_low,
                         DWORD length_high, bool lock)
 {
-    if (device_refuses(file)) {
-        return FALSE;
+    BOOL device_answer;
+
+    if (device_answers(file, DeviceCallLock, &device_answer)) {
+        return device_answer;
     }
     if (offset_high != 0 || length_high != 0) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
