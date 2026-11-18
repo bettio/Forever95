@@ -1,0 +1,52 @@
+Q73NAME|self|len=27|bin=1
+Q73NAME|work|made=1|err=keep
+Q73NAME|alias|r=1
+Q73NAME|name|c=p_lower|r=1|err=6|done=1
+Q73NAME|path|c=p_lower|len=9|pc=up|p1=@\KID.EXE|p2=-
+Q73NAME|name|c=p_alias|r=1|err=6|done=1
+Q73NAME|path|c=p_alias|len=29|pc=up|p1=@\LONG DIRECTORY NAME\KI|p2=D.EXE
+Q73NAME|name|c=p_relative|r=1|err=6|done=1
+Q73NAME|path|c=p_relative|len=9|pc=up|p1=@\KID.EXE|p2=-
+Q73NAME|name|c=p_dots|r=1|err=6|done=1
+Q73NAME|path|c=p_dots|len=9|pc=up|p1=@\KID.EXE|p2=-
+Q73NAME|name|c=p_quoted|r=1|err=6|done=1
+Q73NAME|path|c=p_quoted|len=29|pc=up|p1=@\LONG DIRECTORY NAME\KI|p2=D.EXE
+Q73NAME|name|c=p_app_lower|r=1|err=6|done=1
+Q73NAME|path|c=p_app_lower|len=9|pc=up|p1=@\KID.EXE|p2=-
+Q73NAME|dllname|c=d_lower|r=1|err=keep|len=26|h_given=same|h_bare=same|h_dll=same|h_low=same
+Q73NAME|path|c=d_lower|len=12|pc=up|p1=@\Q73DLL.DLL|p2=-
+Q73NAME|dllname|c=d_alias|r=1|err=keep|len=46|h_given=same|h_bare=same|h_dll=same|h_low=same
+Q73NAME|path|c=d_alias|len=32|pc=up|p1=@\LONG DIRECTORY NAME\Q7|p2=3DLL.DLL
+Q73NAME|dllname|c=d_relative|r=1|err=keep|len=26|h_given=null|h_bare=same|h_dll=same|h_low=same
+Q73NAME|path|c=d_relative|len=12|pc=up|p1=@\Q73DLL.DLL|p2=-
+Q73NAME|dllname|c=d_dots|r=1|err=keep|len=26|h_given=null|h_bare=same|h_dll=same|h_low=same
+Q73NAME|path|c=d_dots|len=12|pc=up|p1=@\Q73DLL.DLL|p2=-
+Q73NAME|dllname|c=d_long|r=1|err=keep|len=46|h_given=same|h_bare=same|h_dll=same|h_low=same
+Q73NAME|path|c=d_long|len=32|pc=up|p1=@\LONG DIRECTORY NAME\Q7|p2=3DLL.DLL
+Q73NAME|again|s=load_a|r=1|same=first|err=keep|from=a|held=same
+Q73NAME|again|s=load_b|r=1|same=new|err=keep|from=b|held=other
+Q73NAME|again|s=load_bare|r=1|same=new|err=keep|from=b|held=other
+Q73NAME|again|s=free_bare|r=1|same=first|err=keep|from=a|held=other
+Q73NAME|again|s=free_b|r=1|same=first|err=keep|from=a|held=same
+Q73NAME|again|s=free_a|err=keep|held=null
+Q73NAME|susp|r=1|err=6
+Q73NAME|use|c=suspended|op=delete|r=0|err=5
+Q73NAME|use|c=suspended|op=open_w|r=0|err=32
+Q73NAME|ans|f=resume|r=1|err=keep
+Q73NAME|use|c=ended_open|op=delete|r=1|err=keep
+Q73NAME|use|c=ended_closed|op=delete|r=0|err=2
+Q73NAME|use|c=ended_closed|op=open_w|r=0|err=2
+Q73NAME|twice|r1=1|r2=1|same=1
+Q73NAME|use|c=dll_once_freed|op=delete|r=0|err=5
+Q73NAME|use|c=dll_once_freed|op=open_w|r=0|err=32
+Q73NAME|use|c=dll_freed|op=delete|r=1|err=keep
+Q73NAME|hold|mine=1|r=1|child=1
+Q73NAME|use|c=dll_child_holds|op=delete|r=0|err=5
+Q73NAME|use|c=dll_child_holds|op=open_w|r=0|err=32
+Q73NAME|use|c=dll_child_ended|op=delete|r=1|err=keep
+Q73NAME|ro|r=1|err=6
+Q73NAME|ans|f=ro_set|r=1|err=keep
+Q73NAME|ans|f=ro_open_w|r=0|err=5
+Q73NAME|cleanup|gone=1
+Q73NAME|mouse|n=0
+W95T|Q73NAME|PASS

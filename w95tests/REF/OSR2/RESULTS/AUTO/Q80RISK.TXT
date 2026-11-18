@@ -1,0 +1,123 @@
+Q80RISK|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q80RISK|env2|when=start|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q80RISK|bind|shell=set|comdlg=set|found=17|miss=0|first=-
+Q80RISK|phase|p=risky
+Q80RISK|owner|w=set
+Q80RISK|time|p=risky|ms=123
+Q80RISK|phase|p=run
+Q80RISK|rkey|k=before|r=0
+Q80RISK|rend|k=before|i=0|r=259
+Q80RISK|dlg|f=tm|t=Run Application|rc=204,173,551,336|st=0x94C821C4|ex=0x00010501
+Q80RISK|dlgo|f=tm|own=ow|oc=W95T_Q80W|foc=1001|def=0x534B0001|fg=dlg
+Q80RISK|ctl|f=tm|i=0|c=Static|id=12297|st=0x50000003|v=1|en=1|rc=11,18,43,50
+Q80RISK|ctlt|f=tm|i=0|n=2|t0=??
+Q80RISK|ctl|f=tm|i=1|c=Static|id=12289|st=0x50020000|v=1|en=1|rc=54,18,327,47
+Q80RISK|ctlt|f=tm|i=1|n=82|t0=Type the name of a progr|t1=am, folder, or document,|t2= and Windows will open i
+Q80RISK|ctl|f=tm|i=2|c=Static|id=12305|st=0x50020000|v=1|en=1|rc=11,63,47,79
+Q80RISK|ctlt|f=tm|i=2|n=6|t0=&Open:
+Q80RISK|ctl|f=tm|i=3|c=ComboBox|id=12298|st=0x50010A42|v=1|en=1|rc=54,60,329,81
+Q80RISK|ctlt|f=tm|i=3|n=0|t0=-
+Q80RISK|ctl|f=tm|i=4|c=Button|id=1|st=0x58010001|v=1|en=0|chk=0|rc=93,102,168,125
+Q80RISK|ctlt|f=tm|i=4|n=2|t0=OK
+Q80RISK|ctl|f=tm|i=5|c=Button|id=2|st=0x50010000|v=1|en=1|chk=0|rc=174,102,249,125
+Q80RISK|ctlt|f=tm|i=5|n=6|t0=Cancel
+Q80RISK|ctl|f=tm|i=6|c=Button|id=12288|st=0x50010000|v=1|en=1|chk=0|rc=255,102,330,125
+Q80RISK|ctlt|f=tm|i=6|n=10|t0=&Browse...
+Q80RISK|cbn|f=tm|n=0|sel=-1
+Q80RISK|cbe|f=tm|n=0|t0=-
+Q80RISK|shot|f=Q80RTM|file=1|crc=0xF9FD3A5E
+Q80RISK|shotw|f=Q80RTM|c=#32770|r=204,173,551,336|crc=0xB1812244
+Q80RISK|shotw|f=Q80RTM|c=W95T_Q80W|r=200,150,440,270|crc=0xF7914405
+Q80RISK|ret|f=tm|r=0x00000000|err=0|seen=1|ticks=1|guard=0|left=0
+Q80RISK|dlg|f=nt|t=Run|rc=204,173,551,336|st=0x94C821C4|ex=0x00010501
+Q80RISK|dlgo|f=nt|own=ow|oc=W95T_Q80W|foc=1001|def=0x534B0001|fg=dlg
+Q80RISK|ctl|f=nt|i=0|c=Static|id=12297|st=0x50000003|v=1|en=1|rc=11,18,43,50
+Q80RISK|ctlt|f=nt|i=0|n=2|t0=??
+Q80RISK|ctl|f=nt|i=1|c=Static|id=12289|st=0x50020000|v=1|en=1|rc=54,18,327,47
+Q80RISK|ctlt|f=nt|i=1|n=82|t0=Type the name of a progr|t1=am, folder, or document,|t2= and Windows will open i
+Q80RISK|ctl|f=nt|i=2|c=Static|id=12305|st=0x50020000|v=1|en=1|rc=11,63,47,79
+Q80RISK|ctlt|f=nt|i=2|n=6|t0=&Open:
+Q80RISK|ctl|f=nt|i=3|c=ComboBox|id=12298|st=0x50010A42|v=1|en=1|rc=54,60,329,81
+Q80RISK|ctlt|f=nt|i=3|n=0|t0=-
+Q80RISK|ctl|f=nt|i=4|c=Button|id=1|st=0x58010001|v=1|en=0|chk=0|rc=93,102,168,125
+Q80RISK|ctlt|f=nt|i=4|n=2|t0=OK
+Q80RISK|ctl|f=nt|i=5|c=Button|id=2|st=0x50010000|v=1|en=1|chk=0|rc=174,102,249,125
+Q80RISK|ctlt|f=nt|i=5|n=6|t0=Cancel
+Q80RISK|ctl|f=nt|i=6|c=Button|id=12288|st=0x50010000|v=1|en=1|chk=0|rc=255,102,330,125
+Q80RISK|ctlt|f=nt|i=6|n=10|t0=&Browse...
+Q80RISK|cbn|f=nt|n=0|sel=-1
+Q80RISK|cbe|f=nt|n=0|t0=-
+Q80RISK|shot|f=Q80RNT|file=1|crc=0xC5C75241
+Q80RISK|shotw|f=Q80RNT|c=#32770|r=204,173,551,336|crc=0x0578FC2D
+Q80RISK|shotw|f=Q80RNT|c=W95T_Q80W|r=200,150,440,270|crc=0x207485BF
+Q80RISK|ret|f=nt|r=0x00000000|err=0|seen=1|ticks=1|guard=0|left=0
+Q80RISK|dlg|f=no|t=Run Application|rc=0,0,347,163|st=0x94C821C4|ex=0x00010501
+Q80RISK|dlgo|f=no|own=null|oc=-|foc=1001|def=0x534B0001|fg=dlg
+Q80RISK|ctl|f=no|i=0|c=Static|id=12297|st=0x50000003|v=1|en=1|rc=11,18,43,50
+Q80RISK|ctlt|f=no|i=0|n=2|t0=??
+Q80RISK|ctl|f=no|i=1|c=Static|id=12289|st=0x50020000|v=1|en=1|rc=54,18,327,47
+Q80RISK|ctlt|f=no|i=1|n=82|t0=Type the name of a progr|t1=am, folder, or document,|t2= and Windows will open i
+Q80RISK|ctl|f=no|i=2|c=Static|id=12305|st=0x50020000|v=1|en=1|rc=11,63,47,79
+Q80RISK|ctlt|f=no|i=2|n=6|t0=&Open:
+Q80RISK|ctl|f=no|i=3|c=ComboBox|id=12298|st=0x50010A42|v=1|en=1|rc=54,60,329,81
+Q80RISK|ctlt|f=no|i=3|n=0|t0=-
+Q80RISK|ctl|f=no|i=4|c=Button|id=1|st=0x58010001|v=1|en=0|chk=0|rc=93,102,168,125
+Q80RISK|ctlt|f=no|i=4|n=2|t0=OK
+Q80RISK|ctl|f=no|i=5|c=Button|id=2|st=0x50010000|v=1|en=1|chk=0|rc=174,102,249,125
+Q80RISK|ctlt|f=no|i=5|n=6|t0=Cancel
+Q80RISK|ctl|f=no|i=6|c=Button|id=12288|st=0x50010000|v=1|en=1|chk=0|rc=255,102,330,125
+Q80RISK|ctlt|f=no|i=6|n=10|t0=&Browse...
+Q80RISK|cbn|f=no|n=0|sel=-1
+Q80RISK|cbe|f=no|n=0|t0=-
+Q80RISK|shot|f=Q80RNO|file=1|crc=0x3B64237E
+Q80RISK|shotw|f=Q80RNO|c=#32770|r=0,0,347,163|crc=0xB1812244
+Q80RISK|shotw|f=Q80RNO|c=W95T_Q80W|r=200,150,440,270|crc=0x1BE7AD92
+Q80RISK|ret|f=no|r=0x00000000|err=0|seen=1|ticks=1|guard=0|left=0
+Q80RISK|rkey|k=after|r=0
+Q80RISK|rend|k=after|i=0|r=259
+Q80RISK|time|p=run|ms=2283
+Q80RISK|phase|p=aic
+Q80RISK|aicskip|n=1|c0=Progman|c1=-|c2=-
+Q80RISK|time|p=aic|ms=0
+Q80RISK|phase|p=pdef
+Q80RISK|ret|f=pd|r=0x00000001|err=kept|seen=0|ticks=0|guard=0|left=0
+Q80RISK|pdr|ext=0x00000000|dm=set|dn=set
+Q80RISK|time|p=pdef|ms=177
+Q80RISK|phase|p=exit
+Q80RISK|xfd|f=before|r=null
+Q80RISK|xfd|f=up|r=set|vis=1|own=1|rc=0,0,640,480|st=0x9C000000|ex=0x00000088
+Q80RISK|dlg|f=x|t=Shut Down Windows|rc=146,129,493,351|st=0x94C800C4|ex=0x00010109
+Q80RISK|dlgo|f=x|own=other|oc=FakeDesktopWClass|foc=14336|def=0x534B0001|fg=dlg
+Q80RISK|ctl|f=x|i=0|c=Static|id=65535|st=0x50020000|v=1|en=1|rc=57,18,284,34
+Q80RISK|ctlt|f=x|i=0|n=25|t0=Are you sure you want to|t1=:
+Q80RISK|ctl|f=x|i=1|c=Button|id=14336|st=0x50010009|v=1|en=1|chk=1|rc=57,44,290,60
+Q80RISK|ctlt|f=x|i=1|n=24|t0=&Shut down the computer?
+Q80RISK|ctl|f=x|i=2|c=Button|id=14337|st=0x50000009|v=1|en=1|chk=0|rc=57,65,290,81
+Q80RISK|ctlt|f=x|i=2|n=22|t0=&Restart the computer?
+Q80RISK|ctl|f=x|i=3|c=Button|id=14339|st=0x50000009|v=1|en=1|chk=0|rc=57,86,320,102
+Q80RISK|ctlt|f=x|i=3|n=37|t0=Restart the computer in |t1=&MS-DOS mode?
+Q80RISK|ctl|f=x|i=4|c=Button|id=14338|st=0x50000009|v=1|en=1|chk=0|rc=57,107,320,123
+Q80RISK|ctlt|f=x|i=4|n=51|t0=&Close all programs and |t1=log on as a different us|t2=er?
+Q80RISK|ctl|f=x|i=5|c=Static|id=65535|st=0x50000003|v=1|en=1|rc=11,18,43,50
+Q80RISK|ctlt|f=x|i=5|n=2|t0=??
+Q80RISK|ctl|f=x|i=6|c=Button|id=1|st=0x50010001|v=1|en=1|chk=0|rc=84,161,162,184
+Q80RISK|ctlt|f=x|i=6|n=4|t0=&Yes
+Q80RISK|ctl|f=x|i=7|c=Button|id=2|st=0x50010000|v=1|en=1|chk=0|rc=168,161,246,184
+Q80RISK|ctlt|f=x|i=7|n=3|t0=&No
+Q80RISK|ctl|f=x|i=8|c=Button|id=9|st=0x50010000|v=1|en=1|chk=0|rc=252,161,330,184
+Q80RISK|ctlt|f=x|i=8|n=5|t0=&Help
+Q80RISK|shot|f=Q80X1|file=1|crc=0x926CAD7D
+Q80RISK|shotw|f=Q80X1|c=#32770|r=146,129,493,351|crc=0x901A7395
+Q80RISK|shotw|f=Q80X1|c=FakeDesktopWClass|r=0,0,640,480|crc=0x926CAD7D
+Q80RISK|shotw|f=Q80X1|c=W95T_Q80W|r=200,150,440,270|crc=0x68822BA7
+Q80RISK|xnest|r=0x00000000|el=0|box=0|still=1
+Q80RISK|ret|f=x|r=0x00000010|err=0|seen=1|ticks=1|guard=0|left=0
+Q80RISK|xret|el=1
+Q80RISK|xfd|f=after|r=null
+Q80RISK|shot|f=Q80X2|file=1|crc=0xD9966E8A
+Q80RISK|shotw|f=Q80X2|c=W95T_Q80W|r=200,150,440,270|crc=0x51DA9701
+Q80RISK|time|p=exit|ms=1274
+Q80RISK|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,480
+Q80RISK|env2|when=end|tray=0|pm=1|pmicon=1|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q80RISK|mouse|n=0
+W95T|Q80RISK|PASS

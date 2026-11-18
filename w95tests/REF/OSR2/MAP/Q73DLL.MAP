@@ -1,0 +1,22 @@
+ Q73DLL
+
+ Timestamp is 6afd0fe4 (Wed Nov 18 02:39:32 2026)
+
+ Preferred load address is 10000000
+
+ Start         Length     Name                   Class
+ 0001:00000000 0000003eH .text                   CODE
+ 0002:00000000 00000004H .bss                    DATA
+ 0003:00000000 00000048H .edata                  DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _DllMain@12                10001000 f Q73DLL.OBJ
+ 0001:00000029       _Q73DllSelf@0              10001029 f Q73DLL.OBJ
+ 0003:00000000       Q73DLL_EXPORTS             10003000   Q73DLL.exp
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+

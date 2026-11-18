@@ -1,0 +1,36 @@
+ Q73IMP
+
+ Timestamp is 6afd0fe5 (Wed Nov 18 02:39:33 2026)
+
+ Preferred load address is 00400000
+
+ Start         Length     Name                   Class
+ 0001:00000000 000000aaH .text                   CODE
+ 0002:00000000 00000009H .data                   DATA
+ 0003:00000000 00000028H .idata$2                DATA
+ 0003:00000028 00000014H .idata$3                DATA
+ 0003:0000003c 00000024H .idata$4                DATA
+ 0003:00000060 00000024H .idata$5                DATA
+ 0003:00000084 00000090H .idata$6                DATA
+
+  Address         Publics by Value              Rva+Base   Lib:Object
+
+ 0001:00000000       _w95t_entry                00401000 f Q73IMP.OBJ
+ 0003:00000000       Q73DLL_IMPORT_DESCRIPTOR   00403000   Q73DLL:Q73DLL.DLL
+ 0003:00000014       KERNEL32_IMPORT_DESCRIPTOR 00403014   kernel32:KERNEL32.dll
+ 0003:00000028       NULL_IMPORT_DESCRIPTOR     00403028   Q73DLL:Q73DLL.DLL
+ 0003:00000060       __imp__UnmapViewOfFile@4   00403060   kernel32:KERNEL32.dll
+ 0003:00000064       __imp__ExitProcess@4       00403064   kernel32:KERNEL32.dll
+ 0003:00000068       __imp__CloseHandle@4       00403068   kernel32:KERNEL32.dll
+ 0003:0000006c       __imp__OpenFileMappingA@12 0040306c   kernel32:KERNEL32.dll
+ 0003:00000070       __imp__GetModuleFileNameA@12 00403070   kernel32:KERNEL32.dll
+ 0003:00000074       __imp__MapViewOfFile@20    00403074   kernel32:KERNEL32.dll
+ 0003:00000078       \177KERNEL32_NULL_THUNK_DATA 00403078   kernel32:KERNEL32.dll
+ 0003:0000007c       __imp__Q73DllSelf@0        0040307c   Q73DLL:Q73DLL.DLL
+ 0003:00000080       \177Q73DLL_NULL_THUNK_DATA 00403080   Q73DLL:Q73DLL.DLL
+
+ entry point at        0001:00000000
+
+ Static symbols
+
+

@@ -1,0 +1,67 @@
+Q79SHEX|setup|path=1|shell=set|call=set|share=set|twin=1
+Q79SHEX|reg|ext=0|cmd=0|v=$ /q79twin %1
+Q79SHEX|sx|c=exe|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=exe|v=42
+Q79SHEX|tw|c=exe|len=45|flags=0x00000001|show=1
+Q79SHEX|twc|c=exe|p1="$" /q79twin exe a b|p2=-|tail=-
+Q79SHEX|twd|c=exe|r=7|d=C:\W95T
+Q79SHEX|sx|c=exe_noverb|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=exe_noverb|v=42
+Q79SHEX|tw|c=exe_noverb|len=44|flags=0x00000001|show=1
+Q79SHEX|twc|c=exe_noverb|p1="$" /q79twin noverb|p2=-|tail=-
+Q79SHEX|twd|c=exe_noverb|r=7|d=C:\W95T
+Q79SHEX|sx|c=long|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=long|v=42
+Q79SHEX|tw|c=long|len=179|flags=0x00000001|show=1
+Q79SHEX|twc|c=long|p1="$" /q79twin long opqrst|p2=uvwxyzabcdefghijklmnopqr|tail=abcdefghijklmnopqrst
+Q79SHEX|twd|c=long|r=7|d=C:\W95T
+Q79SHEX|sx|c=dir|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=dir|v=42
+Q79SHEX|tw|c=dir|len=41|flags=0x00000001|show=1
+Q79SHEX|twc|c=dir|p1="$" /q79twin dir|p2=-|tail=-
+Q79SHEX|twd|c=dir|r=15|d=@
+Q79SHEX|sx|c=nodir|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=nodir|v=42
+Q79SHEX|tw|c=nodir|len=43|flags=0x00000001|show=1
+Q79SHEX|twc|c=nodir|p1="$" /q79twin nodir|p2=-|tail=-
+Q79SHEX|twd|c=nodir|r=3|d=C:\
+Q79SHEX|sx|c=bare_dir|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=bare_dir|v=42
+Q79SHEX|tw|c=bare_dir|len=46|flags=0x00000001|show=1
+Q79SHEX|twc|c=bare_dir|p1="$" /q79twin bare_dir|p2=-|tail=-
+Q79SHEX|twd|c=bare_dir|r=15|d=C:\W95T\OUT\BIN
+Q79SHEX|sx|c=bare|above31=0|v=2|err=2|twin=0
+Q79SHEX|sx|c=missing_file|above31=0|v=2|err=2|twin=0
+Q79SHEX|sx|c=missing_dir|above31=0|v=2|err=2|twin=0
+Q79SHEX|sx|c=missing_doc|above31=0|v=2|err=2|twin=0
+Q79SHEX|sx|c=noclass|above31=0|v=31|err=1155|twin=0
+Q79SHEX|sx|c=noverb|above31=0|v=31|err=1155|twin=0
+Q79SHEX|sx|c=doc|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=doc|v=42
+Q79SHEX|tw|c=doc|len=62|flags=0x00000001|show=1
+Q79SHEX|twc|c=doc|p1=$ /q79twin @\Q79DOC.Q79|p2=-|tail=-
+Q79SHEX|twd|c=doc|r=7|d=C:\W95T
+Q79SHEX|sx|c=doc_noverb|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=doc_noverb|v=42
+Q79SHEX|tw|c=doc_noverb|len=62|flags=0x00000001|show=1
+Q79SHEX|twc|c=doc_noverb|p1=$ /q79twin @\Q79DOC.Q79|p2=-|tail=-
+Q79SHEX|twd|c=doc_noverb|r=7|d=C:\W95T
+Q79SHEX|sx|c=doc_long|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=doc_long|v=42
+Q79SHEX|tw|c=doc_long|len=68|flags=0x00000001|show=1
+Q79SHEX|twc|c=doc_long|p1=$ /q79twin @\Q79 long do|p2=c.q79|tail=-
+Q79SHEX|twd|c=doc_long|r=7|d=C:\W95T
+Q79SHEX|sx|c=doc_params|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=doc_params|v=42
+Q79SHEX|tw|c=doc_params|len=62|flags=0x00000001|show=1
+Q79SHEX|twc|c=doc_params|p1=$ /q79twin @\Q79DOC.Q79|p2=-|tail=-
+Q79SHEX|twd|c=doc_params|r=7|d=C:\W95T
+Q79SHEX|sx|c=doc_dir|above31=1|v=inst|err=0|twin=1
+Q79SHEX|sxm|c=doc_dir|v=42
+Q79SHEX|tw|c=doc_dir|len=62|flags=0x00000001|show=1
+Q79SHEX|twc|c=doc_dir|p1=$ /q79twin @\Q79DOC.Q79|p2=-|tail=-
+Q79SHEX|twd|c=doc_dir|r=15|d=@
+Q79SHEX|boxes|n=0
+Q79SHEX|cleanup|class_gone=1|work_gone=1
+Q79SHEX|mouse|n=0
+W95T|Q79SHEX|PASS

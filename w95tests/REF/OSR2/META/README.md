@@ -349,8 +349,29 @@ alone. This machine's floppy controller gives Windows 95 no A:, so the volume
 Q72FLOP measures was the one partition of a small second IDE disk made by
 `HOST/DISK2.SH`, which Windows 95 named D:. It passed, and its Q72FLOP replaces the
 fifth run's, which found no volume. The raw directory entries it left in KEEP were
-read from that disk on the host after the run. `RESULTS/DISK/Q72FLOP.TXT` holds
-them, with the root's first two slots, the volume label and KEEP's own entry.
+read from that disk on the host after the run.
+
+An eighth run, on the seventh run's machine with a fresh second disk and the CD-ROM
+drive empty as E:, ran a list of its own, RUN8.LST, and passed 15 of 15, with
+Program Manager an icon and Caps Lock off. Its Q73LOAD with Q73DLL and Q73IMP (run
+as Q73LOAD and Q73NAME), Q74MAP, Q75FIO2, Q76STAMP, Q77DRV (run as Q77DRV and
+Q77MED), Q78PROF, Q79SHEX with Q79GUI, Q80SHL (run as Q80SHL and Q80RISK) and Q81CCE
+are new, and SHOTS.EXE, rebuilt with the modes that photograph the Registry Editor
+and the Task Manager (SHOTSR, SHOTSR2 and SHOTST), replaces the fifth run's. For
+Q77MED the two discs `HOST/CDMEDIA.SH` makes were put in, swapped and taken out as
+its window asked. Windows 95 then asked once, on a text-mode screen, for the first
+disc back for a handle kept across the swap, and was answered with Esc. From that
+screen on, the console window no longer scrolled its text on the screen, and stray
+pixels stayed at the top of the screen until the shutdown; the windows Q80RISK reads
+afterwards hold the same pixels as in the first try below, and only its CRCs of the
+whole screen differ.
+
+A first try of the same list is not used here. Q73LOAD named its `/names` trace
+Q73LOAD, and Q75FIO2's console child read a handle no queued key reaches, which
+neither its parent nor TSTRUN could then end until its task was ended by hand. Both
+are fixed, and the run above is the second try, from a fresh copy of the seventh
+run's machine. `RESULTS/DISK/Q72FLOP.TXT` holds them, with the root's first two
+slots, the volume label and KEEP's own entry.
 
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
