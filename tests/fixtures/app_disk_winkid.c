@@ -6,12 +6,15 @@
 
 /*
  * A program linked for the Windows subsystem, as CALC and Notepad are, which
- * the programs disk holds (ADR-200): it ends with 0x64 at once.
+ * the programs disk holds (ADR-200). It imports DISKLIB.DLL, which the disk
+ * holds beside it, so that its start reads that DLL too, and ends with the
+ * DLL's value and 2, 0x64.
  */
 
+__declspec(dllimport) unsigned long __stdcall DiskLibValue(void);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 
 void mainCRTStartup(void)
 {
-    ExitProcess(0x64);
+    ExitProcess(DiskLibValue() + 2);
 }

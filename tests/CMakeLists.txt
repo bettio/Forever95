@@ -11843,9 +11843,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # Programs started from their files on C: (ADR-200): KID.EXE in each
     # place a name is looked for, DKID.EXE with DISKLIB.DLL beside it alone,
-    # DISKUSE.DLL in a directory of its own importing DISKLIB.DLL, and a text
-    # file named as a program, on a disk of their own whose manifest names the
-    # built fixtures by their full paths.
+    # DISKUSE.DLL in a directory of its own importing DISKLIB.DLL, a second
+    # DISKLIB.DLL in C:\TWO, WINKID.EXE, a windowed program importing it too,
+    # and a text file named as a program, on a disk of their own whose
+    # manifest names the built fixtures by their full paths.
     forever95_build_pe_library(
         NAME DISKLIB.DLL
         SOURCE lib_disk.c
@@ -11875,6 +11876,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_disk_winkid
         SOURCE app_disk_winkid.c
         DEF kernel32_disk_winkid.def
+        LIBRARIES lib_disk_winkid.def
         PROFILE minimal
         GUI
         OUT_VARIABLE FOREVER95_APP_DISK_WINKID_FIXTURE)
@@ -11894,6 +11896,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
          "file PROG\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
          "file PROG\\TEXT.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
          "file PROG\\WINKID.EXE ${FOREVER95_APP_DISK_WINKID_FIXTURE}\n"
+         "dir TWO\n"
+         "file TWO\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
          "dir USE\n"
          "file USE\\DISKUSE.DLL ${FOREVER95_DISKUSE_FIXTURE}\n"
          "file ROOTKID.EXE ${kid}\n"
@@ -11935,6 +11939,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: diskprog_load_library PASS"
             "CHECK: diskprog_load_imports PASS"
             "CHECK: diskprog_handle_path PASS"
+            "CHECK: diskprog_same_path PASS"
             "LOADED: C:\\PROG\\KID.EXE"
             "LOADED: C:\\PROG\\DISKLIB.DLL"
             "LOADED: C:\\USE\\DISKUSE.DLL"

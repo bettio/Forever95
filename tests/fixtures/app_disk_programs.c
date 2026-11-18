@@ -274,6 +274,34 @@ static int check_load_imports(void)
 }
 
 /*
+ * Q73NAME again, with this disk's DLL: a copy of DISKLIB.DLL from another
+ * directory is a module of its own, the bare name answers the copy loaded
+ * last and then, once it is freed, the first; the first copy's path loaded
+ * again answers the first copy's module (73N:26-31, 39).
+ */
+static int check_same_path(void)
+{
+    void *first;
+    void *second;
+    void *again;
+    void *bare;
+    void *after;
+    int right;
+
+    CALL(first = LoadLibraryA("C:\\PROG\\DISKLIB.DLL"));
+    CALL(second = LoadLibraryA("C:\\TWO\\DISKLIB.DLL"));
+    CALL(again = LoadLibraryA("C:\\PROG\\DISKLIB.DLL"));
+    CALL(bare = GetModuleHandleA("DISKLIB.DLL"));
+    right = first != 0 && second != 0 && second != first && again == first && bare == second;
+    CALL(FreeLibrary(second));
+    CALL(after = GetModuleHandleA("DISKLIB.DLL"));
+    CALL(FreeLibrary(again));
+    CALL(FreeLibrary(first));
+
+    return right && after == first;
+}
+
+/*
  * Q73NAME h_*: a path names a module as the module's own full path does, in
  * any case, and is never resolved: a relative path, or another directory's,
  * names nothing (73N:16-24).
@@ -422,6 +450,9 @@ void mainCRTStartup(void)
     }
     if (check_handle_path()) {
         checks |= APP_DISKPROG_HANDLE_PATH;
+    }
+    if (check_same_path()) {
+        checks |= APP_DISKPROG_SAME_PATH;
     }
     if (check_load_library()) {
         checks |= APP_DISKPROG_LOAD_LIBRARY;
