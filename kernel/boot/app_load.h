@@ -16,6 +16,16 @@ extern "C" {
 #include "phys.h"
 
 /*
+ * What a program has to be to run: only a kernel that can open a window runs
+ * a program that expects to, from the boot or from a drive (ADR-200).
+ */
+#ifdef CONFIG_GUI
+#define APP_PROGRAM_KIND PeImageWindowsExecutable
+#else
+#define APP_PROGRAM_KIND PeImageExecutable
+#endif
+
+/*
  * What the loader leaves behind: the parsed headers, the file it was mapped
  * from, the image's range of the program's address space, and where execution
  * will start. The image is a region of that space from the moment it is

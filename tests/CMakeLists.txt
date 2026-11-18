@@ -11847,6 +11847,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_DISK_DKID_FIXTURE)
     forever95_build_pe_fixture(
+        NAME app_disk_winkid
+        SOURCE app_disk_winkid.c
+        DEF kernel32_disk_winkid.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE FOREVER95_APP_DISK_WINKID_FIXTURE)
+    forever95_build_pe_fixture(
         NAME app_disk_programs
         SOURCE app_disk_programs.c
         DEF kernel32_disk_programs.def
@@ -11861,6 +11868,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
          "file PROG\\DKID.EXE ${FOREVER95_APP_DISK_DKID_FIXTURE}\n"
          "file PROG\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
          "file PROG\\TEXT.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+         "file PROG\\WINKID.EXE ${FOREVER95_APP_DISK_WINKID_FIXTURE}\n"
          "dir USE\n"
          "file USE\\DISKUSE.DLL ${FOREVER95_DISKUSE_FIXTURE}\n"
          "file ROOTKID.EXE ${kid}\n"
@@ -11876,7 +11884,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME programs
         MANIFEST "${programs_manifest}"
         FILES "${kid}" "${FOREVER95_APP_DISK_DKID_FIXTURE}" "${FOREVER95_DISKLIB_FIXTURE}"
-              "${FOREVER95_DISKUSE_FIXTURE}" "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+              "${FOREVER95_DISKUSE_FIXTURE}" "${FOREVER95_APP_DISK_WINKID_FIXTURE}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
         OUT_VARIABLE FOREVER95_DISK_PROGRAMS)
 
     forever95_add_qemu_test(
@@ -11895,6 +11904,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: diskprog_application_name PASS"
             "CHECK: diskprog_library PASS"
             "CHECK: diskprog_refused PASS"
+            "CHECK: diskprog_windows PASS"
             "CHECK: diskprog_busy PASS"
             "CHECK: diskprog_stack_balance PASS"
             "CHECK: diskprog_load_library PASS"

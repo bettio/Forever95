@@ -10,13 +10,6 @@
 #include "libk.h"
 #include "physmap.h"
 
-/* Only a kernel that can open a window runs a program that expects to. */
-#ifdef CONFIG_GUI
-#define APP_PROGRAM_KIND PeImageWindowsExecutable
-#else
-#define APP_PROGRAM_KIND PeImageExecutable
-#endif
-
 /*
  * The preferred base is always tried first, and an image that cannot be moved
  * is refused exactly as it was before relocation existed (ADR-036). One that

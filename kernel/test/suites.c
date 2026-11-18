@@ -3770,6 +3770,7 @@ static void run_disk_programs_suite(const SuiteContext *context)
         {"diskprog_load_library", APP_DISKPROG_LOAD_LIBRARY},
         {"diskprog_load_imports", APP_DISKPROG_LOAD_IMPORTS},
         {"diskprog_handle_path", APP_DISKPROG_HANDLE_PATH},
+        {"diskprog_windows", APP_DISKPROG_WINDOWS},
     };
 
     run_volume_checks(context, disk_checks, sizeof(disk_checks) / sizeof(disk_checks[0]), 2, false);

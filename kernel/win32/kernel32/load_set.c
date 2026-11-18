@@ -6,6 +6,7 @@
 
 #include "load_set.h"
 
+#include "app_load.h"
 #include "file.h"
 #include "libk.h"
 #include "physmap.h"
@@ -122,15 +123,16 @@ static DWORD add_file(LoadSet *set, const char *full, const char *canonical, pe_
     pe_error_t valid = check ? pe_validate(bytes, file->bytes.size, kind, &set->checked) : PeOk;
 
     if (valid != PeOk) {
-        return kind == PeImageExecutable ? ERROR_BAD_EXE_FORMAT : k32_load_error(valid);
+        return kind != PeImageLibrary ? ERROR_BAD_EXE_FORMAT : k32_load_error(valid);
     }
 
     return ERROR_SUCCESS;
 }
 
+/* A program as the boot would run it: a windowed one only in a kernel with windows. */
 DWORD load_set_program(LoadSet *set, const char *full)
 {
-    return add_file(set, full, "", PeImageExecutable, true);
+    return add_file(set, full, "", APP_PROGRAM_KIND, true);
 }
 
 DWORD load_set_library(LoadSet *set, const char *full, const char *canonical)
@@ -189,7 +191,7 @@ DWORD load_set_imports(LoadSet *set, const LoadPlaces *places)
         ImportWalk walk = {set, places, ERROR_SUCCESS};
 
         if (pe_validate(bytes, file->bytes.size,
-                        file->canonical[0] == '\0' ? PeImageExecutable : PeImageLibrary,
+                        file->canonical[0] == '\0' ? APP_PROGRAM_KIND : PeImageLibrary,
                         &set->walked) != PeOk) {
             continue;
         }

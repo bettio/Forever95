@@ -109,6 +109,8 @@ static int stack_balanced = 1;
 
 static char line[200];
 
+#define WINDOWS_RAN 0x64UL
+
 /* A child started and waited for: its exit code, or NOT_STARTED with the last error kept. */
 static unsigned long run(const char *application, const char *command)
 {
@@ -199,6 +201,26 @@ static int check_library(void)
 }
 
 /* Q54PROC rev: a file that is no program is 193; one not there 2. */
+/*
+ * A program linked for the Windows subsystem starts from a drive where the
+ * boot would run it, in a kernel with windows, which USER32 tells; one
+ * without refuses it as no program it can run, 193, as the boot does.
+ */
+static int check_windows(void)
+{
+    void *user32;
+    unsigned long code;
+
+    CALL(user32 = GetModuleHandleA("USER32.DLL"));
+    SetLastError(0);
+    code = run("C:\\PROG\\WINKID.EXE", "WINKID.EXE");
+    if (user32 != 0) {
+        return code == WINDOWS_RAN;
+    }
+
+    return code == NOT_STARTED && GetLastError() == ERROR_BAD_EXE_FORMAT;
+}
+
 static int check_refused(void)
 {
     unsigned long code;
@@ -391,6 +413,9 @@ void mainCRTStartup(void)
     }
     if (check_refused()) {
         checks |= APP_DISKPROG_REFUSED;
+    }
+    if (check_windows()) {
+        checks |= APP_DISKPROG_WINDOWS;
     }
     if (check_load_imports()) {
         checks |= APP_DISKPROG_LOAD_IMPORTS;
