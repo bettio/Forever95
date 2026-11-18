@@ -25,8 +25,13 @@
  */
 static const BootObjectCatalog *library_catalog;
 
-/* The files a start from a drive read (ADR-200), while its child is built. */
-static const ProcessDriveFiles *spawn_drive;
+/* The files a drive gave for the load the current thread makes (ADR-200), or NULL. */
+static const ProcessDriveFiles *drive_files(void)
+{
+    Thread *thread = thread_current();
+
+    return thread != NULL ? thread->wait.drive_files : NULL;
+}
 
 /*
  * Every boot object other than the program and its input is a DLL file,
@@ -39,7 +44,9 @@ static bool find_library(void *context, const char *canonical, PhysRange *file_o
     (void) context;
 
     /* A DLL a drive holds wins over the catalog's (ADR-200). */
-    if (spawn_drive != NULL && spawn_drive->library(spawn_drive->context, canonical, file_out)) {
+    const ProcessDriveFiles *drive = drive_files();
+
+    if (drive != NULL && drive->library(drive->context, canonical, file_out)) {
         return true;
     }
 
@@ -72,9 +79,40 @@ static pe_error_t map_library(void *context, PhysRange file, PeHeaders *headers,
     return app_map_library(process_address_space_of(context), file, headers, image);
 }
 
+/* The slot's file goes with it: FreeLibrary's last release closes a DLL's file (Q73NAME use). */
 static void unmap_library(void *context, PhysRange image)
 {
+    ModuleRegistry *registry = process_modules_of(context);
+
+    for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
+        if (registry->modules[slot].in_use && registry->modules[slot].image.base == image.base) {
+            process_drop_module_file(context, slot);
+            process_set_module_path(context, slot, NULL);
+        }
+    }
     app_unmap_library(process_address_space_of(context), image);
+}
+
+/*
+ * A new module takes the path and the hold of the file a drive gave for it, if
+ * one did. The drive's bytes are given back after the load, a start's or a
+ * LoadLibraryA's, so the module keeps no range of them: its mapped copy is all
+ * it runs from (ADR-200).
+ */
+static void module_made(void *context, size_t slot, const char *canonical)
+{
+    const ProcessDriveFiles *drive = drive_files();
+    const char *path = drive != NULL ? drive->path_of(drive->context, canonical) : NULL;
+    Module *module = &process_modules_of(context)->modules[slot];
+
+    process_set_module_path(context, slot, path);
+    if (path != NULL) {
+        process_keep_module_file(context, slot, drive->take_hold(drive->context, canonical));
+        module->file.base = 0;
+        module->file.size = 0;
+    } else {
+        process_drop_module_file(context, slot);
+    }
 }
 
 /*
@@ -170,8 +208,8 @@ static process_spawn_error_t spawn_empty(const BootObjectCatalog *catalog, PhysA
 
     library_catalog = catalog;
 
-    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_system,
-                                 *process_out};
+    const ModuleLoader loader = {find_library,   map_library, unmap_library,
+                                 resolve_system, module_made, *process_out};
 
     modules_init(process_modules_of(*process_out), &loader);
 
@@ -205,26 +243,14 @@ pe_error_t process_load_executable(Win32Process *process, const BootObject *prog
 }
 
 /*
- * A drive's bytes are given back once the child is made: neither its image
- * nor its modules keep a range of them, the copies in its space being all
- * it runs from (ADR-200).
+ * A drive's bytes are given back once the child is made: its image keeps no
+ * range of them, the copy in its space being all it runs from, and its
+ * modules forgot theirs as they were made (ADR-200).
  */
-static void forget_drive_sources(Win32Process *child, const ProcessDriveFiles *drive)
+static void forget_drive_source(Win32Process *child)
 {
-    ModuleRegistry *registry = process_modules_of(child);
-
     process_loaded_image_of(child)->file.base = 0;
     process_loaded_image_of(child)->file.size = 0;
-    for (size_t i = 0; i < MODULES_CAPACITY; i++) {
-        Module *module = &registry->modules[i];
-        PhysRange bytes;
-
-        if (module->in_use && drive->library(drive->context, module->name, &bytes) &&
-            bytes.base == module->file.base) {
-            module->file.base = 0;
-            module->file.size = 0;
-        }
-    }
 }
 
 /*
@@ -482,15 +508,18 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
     }
     give_std_handles(process_handles_of(child), request->startup);
 
-    spawn_drive = drive;
+    Thread *thread = thread_current();
+    const void *outer = thread->wait.drive_files;
+
+    thread->wait.drive_files = drive;
     *load_error_out = load_bytes(child, drive != NULL ? drive->program : request->program->bytes);
-    spawn_drive = NULL;
+    thread->wait.drive_files = outer;
     if (*load_error_out != PeOk) {
         process_reap(child);
         return ProcessSpawnLoadFailed;
     }
     if (drive != NULL) {
-        forget_drive_sources(child, drive);
+        forget_drive_source(child);
         process_env_set_image_path(process_env_of(child), drive->path);
     }
 

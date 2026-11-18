@@ -10,7 +10,9 @@
 
 #include "k32_image.h"
 #include "kernel32.h"
+
 #include "libk.h"
+#include "load_set.h"
 #include "modules.h"
 #include "process.h"
 #include "process_env.h"
@@ -52,6 +54,44 @@ static bool names_program(const char *canonical)
            strcmp(canonical, program) == 0;
 }
 
+/* A name with no directory and no drive in it. */
+static bool is_bare(const char *name)
+{
+    for (; *name != '\0'; name++) {
+        if (*name == '\\' || *name == '/' || *name == ':') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/*
+ * Q73NAME: a path names a module from a drive only as its own full path does,
+ * in any case, and is never resolved: a relative path, or one through "." or
+ * "..", names nothing even while that very file is loaded (73N:16-24). A bare
+ * name names any module of that name. A module of the boot's catalog has no
+ * path of its own, and answers to any (PROVISIONAL).
+ */
+static bool path_names(const char *name, const Module *module)
+{
+    const ModuleRegistry *registry = process_modules();
+    const char *own = process_module_path(process_current(), (size_t) (module - registry->modules));
+
+    if (is_bare(name) || own[0] == '\0') {
+        return true;
+    }
+    for (; *name != '\0'; name++, own++) {
+        char c = *name >= 'a' && *name <= 'z' ? (char) (*name - 'a' + 'A') : *name;
+
+        if (c != *own) {
+            return false;
+        }
+    }
+
+    return *own == '\0';
+}
+
 DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
 {
     char canonical[MODULES_NAME_SIZE];
@@ -78,7 +118,7 @@ DWORD WINAPI k32_GetModuleHandleA(const char *lpModuleName)
 
         const Module *module = modules_find(process_modules(), canonical);
 
-        if (module != NULL) {
+        if (module != NULL && path_names(name, module)) {
             return module->image.base;
         }
     }
@@ -147,7 +187,8 @@ DWORD k32_load_error(pe_error_t error)
 {
     switch (error) {
     case PeDllNotFound:
-        return ERROR_MOD_NOT_FOUND;
+        /* Q73LOAD ll, and Q63RISK's start with a DLL missing: not NT's 126. */
+        return ERROR_DLL_NOT_FOUND;
     case PeUnknownImport:
     case PeForwardedExport:
     case PeOrdinalImportUnsupported:
@@ -161,6 +202,62 @@ DWORD k32_load_error(pe_error_t error)
     default:
         return ERROR_BAD_EXE_FORMAT;
     }
+}
+
+/*
+ * A DLL a drive holds is read whole, with every DLL its imports reach that a
+ * drive holds, before the load, which never waits (ADR-200): by the path
+ * given, made full, or a bare name looked for where an import is, in the
+ * caller's places (Q73LOAD ll). A name loaded already is the registry's to
+ * answer, whatever path came with it (PROVISIONAL: Windows 95 loads another
+ * module from another directory, Q73NAME again), and one no drive holds the
+ * catalog's. *set_out stays NULL then. Kept out of line, or its two paths
+ * would stay on the stack through every DllMain, which nest loads 8 deep.
+ */
+__attribute__((noinline)) static DWORD library_from_drive(const char *name, const char *canonical,
+                                                          LoadSet **set_out,
+                                                          ProcessDriveFiles *drive)
+{
+    char full[FILE_PATH_MAX];
+    char path[FILE_PATH_MAX];
+    bool has_path = kernel32_environment_value("PATH", path, sizeof(path));
+    int32_t part;
+    void *room;
+
+    *set_out = NULL;
+    if (modules_find(process_modules(), canonical) != NULL) {
+        return ERROR_SUCCESS;
+    }
+    if (is_bare(name)) {
+        if (!kernel32_search(process_env_module_path(process_env()), process_current_directory(),
+                             has_path ? path : NULL, canonical, full)) {
+            return ERROR_SUCCESS;
+        }
+    } else if (process_path_full(name, full, &part) != FilePathOk || !k32_file_on_drive(full)) {
+        return ERROR_SUCCESS;
+    }
+
+    DWORD error = load_set_begin(set_out, 0, &room);
+
+    if (error != ERROR_SUCCESS) {
+        *set_out = NULL;
+        return error;
+    }
+    error = load_set_library(*set_out, full, canonical);
+    if (error == ERROR_SUCCESS) {
+        LoadPlaces places = {process_env_module_path(process_env()), process_current_directory(),
+                             has_path ? path : NULL, process_modules()};
+
+        error = load_set_imports(*set_out, &places);
+    }
+    if (error != ERROR_SUCCESS) {
+        load_set_end(*set_out);
+        *set_out = NULL;
+        return error;
+    }
+    k32_drive_files_of(*set_out, (*set_out)->files[0].bytes, (*set_out)->files[0].path, drive);
+
+    return ERROR_SUCCESS;
 }
 
 DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
@@ -179,8 +276,10 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         return 0;
     }
 
+    bool named = modules_canonical_name(name, canonical);
+
     /* Neither a system DLL nor the program can be loaded, or unloaded; both simply are. */
-    if (modules_canonical_name(name, canonical)) {
+    if (named) {
         const SysDllImage *system = system_dll_named(canonical);
 
         if (system != NULL) {
@@ -192,7 +291,30 @@ DWORD WINAPI k32_LoadLibraryA(const char *lpLibFileName)
         }
     }
 
+    LoadSet *set = NULL;
+    ProcessDriveFiles drive;
+    DWORD read = named ? library_from_drive(name, canonical, &set, &drive) : ERROR_SUCCESS;
+
+    if (read != ERROR_SUCCESS) {
+        thread_set_last_error(read);
+
+        return 0;
+    }
+
+    /*
+     * The registry asks the thread's drive files first: this load's, or none,
+     * so that a DllMain's own load never reads its caller's.
+     */
+    Thread *thread = thread_current();
+    const void *outer = thread->wait.drive_files;
+
+    thread->wait.drive_files = set != NULL ? &drive : NULL;
     pe_error_t error = process_load_library(name, &handle);
+
+    thread->wait.drive_files = outer;
+    if (set != NULL) {
+        load_set_end(set);
+    }
 
     if (error != PeOk) {
         thread_set_last_error(k32_load_error(error));

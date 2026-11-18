@@ -18,6 +18,7 @@ extern "C" {
 #include "modules.h"
 #include "phys.h"
 #include "process.h"
+#include "process_spawn.h"
 
 /*
  * The files a start from a drive needs, read whole before the child's space
@@ -30,7 +31,7 @@ extern "C" {
 
 typedef struct
 {
-    /* Where it was found. */
+    /* Where it was found, in capitals, as Windows 95 names a module (Q73NAME). */
     char path[FILE_PATH_MAX];
     /* The module name the loader asks for it by; empty for the program. */
     char canonical[MODULES_NAME_SIZE];
@@ -55,6 +56,8 @@ typedef struct LoadSet
     /* The frames the set itself lives in, and whose they are. */
     PhysRange storage;
     PhysAllocator *allocator;
+    /* The set the thread was reading when this one began: a DllMain's load nests in another. */
+    struct LoadSet *outer;
 } LoadSet;
 
 /* Where a child's imports are searched for: its own places, not its parent's (Q73LOAD). */
@@ -66,6 +69,8 @@ typedef struct
     const char *current;
     /* Its PATH, entries separated by ';', or NULL. */
     const char *path_list;
+    /* The modules a load finds without reading: LoadLibraryA's caller's, or NULL for a start. */
+    const ModuleRegistry *loaded;
 } LoadPlaces;
 
 /**
@@ -112,6 +117,23 @@ DWORD load_set_imports(LoadSet *set, const LoadPlaces *places);
 bool load_set_find(const LoadSet *set, const char *canonical, PhysRange *bytes_out);
 
 /**
+ * @brief Read a DLL a full path names, held, as the set's first file, called @p canonical
+ *
+ * LoadLibraryA's file; its imports follow with load_set_imports.
+ */
+DWORD load_set_library(LoadSet *set, const char *full, const char *canonical);
+
+/**
+ * @brief The full path of the DLL the set read by a canonical name, or NULL
+ */
+const char *load_set_path_of(const LoadSet *set, const char *canonical);
+
+/**
+ * @brief Take the hold of the DLL the set read by a canonical name, for its module to keep
+ */
+FileObject *load_set_take_hold(LoadSet *set, const char *canonical);
+
+/**
  * @brief Hand the files' holds to the child they were read for, which keeps them while it runs
  *
  * Called the moment the child is made, before anything can run.
@@ -131,6 +153,17 @@ void load_set_end(LoadSet *set);
  * @p set_out back. NULL, with no set, when no drive holds it.
  */
 const uint8_t *k32_program_file(const char *name, LoadSet **set_out, uint32_t *size_out);
+
+/**
+ * @brief A file, not a directory, on a drive a server offers
+ */
+bool k32_file_on_drive(const char *full);
+
+/**
+ * @brief What a load from @p set tells the spawn and the module registry
+ */
+void k32_drive_files_of(LoadSet *set, PhysRange program, const char *path,
+                        ProcessDriveFiles *drive_out);
 
 #ifdef __cplusplus
 }

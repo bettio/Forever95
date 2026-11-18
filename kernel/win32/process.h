@@ -147,6 +147,38 @@ struct FileObject;
 bool process_keep_file(Win32Process *process, struct FileObject *file);
 
 /**
+ * @brief Take the frames the paths of the processes' modules from drives live in, at boot
+ *
+ * MAX_PATH for each module slot of each process (ADR-200): too much for the
+ * kernel image's own memory.
+ */
+bool process_paths_boot(PhysAllocator *allocator);
+
+/**
+ * @brief Where the module in a slot came from: its full path, or NULL for none
+ *
+ * Set as each slot takes a module, so a slot taken again never keeps another's.
+ */
+void process_set_module_path(Win32Process *process, size_t slot, const char *path);
+
+/**
+ * @brief The full path of the module in a slot, "" for a module of the boot's catalog
+ */
+const char *process_module_path(const Win32Process *process, size_t slot);
+
+/**
+ * @brief Keep a module's file open while the module is loaded (Q73NAME use)
+ *
+ * The slot's earlier one, if any, is given back first.
+ */
+void process_keep_module_file(Win32Process *process, size_t slot, struct FileObject *file);
+
+/**
+ * @brief Give back the file a module's slot kept, as the module is unloaded
+ */
+void process_drop_module_file(Win32Process *process, size_t slot);
+
+/**
  * @brief Release every process a program started that has ended and has none
  *        of its threads on the CPU, and free each slot nothing names
  *

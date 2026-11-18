@@ -1257,6 +1257,9 @@
 #define APP_DISKPROG_REFUSED 0x0020
 #define APP_DISKPROG_BUSY 0x0040
 #define APP_DISKPROG_STACK_BALANCE 0x0080
+#define APP_DISKPROG_LOAD_LIBRARY 0x0100
+#define APP_DISKPROG_LOAD_IMPORTS 0x0200
+#define APP_DISKPROG_HANDLE_PATH 0x0400
 
 /* k32.mapping_shared, one bit per check each of the two sharing processes makes. */
 #define APP_MAPSHARE_MAPPED 0x0001

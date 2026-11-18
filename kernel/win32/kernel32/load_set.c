@@ -39,6 +39,7 @@ DWORD load_set_begin(LoadSet **set_out, uint32_t room, void **room_out)
     memset(bytes, 0, room_offset() + room);
     set->storage = storage;
     set->allocator = allocator;
+    set->outer = thread_current()->wait.load_set;
     thread_current()->wait.load_set = set;
     *set_out = set;
     *room_out = bytes + room_offset();
@@ -88,6 +89,9 @@ static DWORD add_file(LoadSet *set, const char *full, const char *canonical, pe_
     }
     set->count++;
     copy_name(file->path, sizeof(file->path), full);
+    for (char *c = file->path; *c != '\0'; c++) {
+        *c = *c >= 'a' && *c <= 'z' ? (char) (*c - 'a' + 'A') : *c;
+    }
     copy_name(file->canonical, sizeof(file->canonical), canonical);
     if (file->bytes.size == 0) {
         return ERROR_BAD_EXE_FORMAT;
@@ -126,6 +130,11 @@ DWORD load_set_program(LoadSet *set, const char *full)
     return add_file(set, full, "", PeImageExecutable, true);
 }
 
+DWORD load_set_library(LoadSet *set, const char *full, const char *canonical)
+{
+    return add_file(set, full, canonical, PeImageLibrary, true);
+}
+
 DWORD load_set_file(LoadSet *set, const char *full)
 {
     return add_file(set, full, "", PeImageExecutable, false);
@@ -133,7 +142,7 @@ DWORD load_set_file(LoadSet *set, const char *full)
 
 static bool has(const LoadSet *set, const char *canonical)
 {
-    for (uint32_t i = 1; i < set->count; i++) {
+    for (uint32_t i = 0; i < set->count; i++) {
         if (strcmp(set->files[i].canonical, canonical) == 0) {
             return true;
         }
@@ -157,6 +166,7 @@ static bool take_import(void *context, const char *dll_name)
 
     if (!modules_canonical_name(dll_name, canonical) || system_dll_named(canonical) != NULL ||
         has(walk->set, canonical) ||
+        (walk->places->loaded != NULL && modules_find(walk->places->loaded, canonical) != NULL) ||
         !kernel32_search(walk->places->program, walk->places->current, walk->places->path_list,
                          canonical, full)) {
         return true;
@@ -175,7 +185,8 @@ DWORD load_set_imports(LoadSet *set, const LoadPlaces *places)
         const uint8_t *bytes = phys_to_virt(file->bytes.base);
         ImportWalk walk = {set, places, ERROR_SUCCESS};
 
-        if (pe_validate(bytes, file->bytes.size, i == 0 ? PeImageExecutable : PeImageLibrary,
+        if (pe_validate(bytes, file->bytes.size,
+                        file->canonical[0] == '\0' ? PeImageExecutable : PeImageLibrary,
                         &set->walked) != PeOk) {
             continue;
         }
@@ -194,10 +205,41 @@ DWORD load_set_imports(LoadSet *set, const LoadPlaces *places)
     return ERROR_SUCCESS;
 }
 
+/* The set's file a module name names: a program's set starts at its DLLs, a DLL's at itself. */
+static LoadFile *named(const LoadSet *set, const char *canonical)
+{
+    for (uint32_t i = 0; i < set->count; i++) {
+        if (set->files[i].canonical[0] != '\0' && strcmp(set->files[i].canonical, canonical) == 0) {
+            return (LoadFile *) &set->files[i];
+        }
+    }
+
+    return NULL;
+}
+
+const char *load_set_path_of(const LoadSet *set, const char *canonical)
+{
+    const LoadFile *file = named(set, canonical);
+
+    return file != NULL ? file->path : NULL;
+}
+
+FileObject *load_set_take_hold(LoadSet *set, const char *canonical)
+{
+    LoadFile *file = named(set, canonical);
+    FileObject *hold = file != NULL ? file->hold : NULL;
+
+    if (file != NULL) {
+        file->hold = NULL;
+    }
+
+    return hold;
+}
+
 bool load_set_find(const LoadSet *set, const char *canonical, PhysRange *bytes_out)
 {
-    for (uint32_t i = 1; i < set->count; i++) {
-        if (strcmp(set->files[i].canonical, canonical) == 0) {
+    for (uint32_t i = 0; i < set->count; i++) {
+        if (set->files[i].canonical[0] != '\0' && strcmp(set->files[i].canonical, canonical) == 0) {
             *bytes_out = set->files[i].bytes;
             return true;
         }
@@ -236,11 +278,19 @@ static void give_back(LoadSet *set)
 
 void load_set_end(LoadSet *set)
 {
-    thread_current()->wait.load_set = NULL;
+    thread_current()->wait.load_set = set->outer;
     give_back(set);
 }
 
+/* A thread destroyed in a DllMain's load gives back every set it nested. */
 void kernel32_load_set_abandon(void *set)
 {
-    give_back(set);
+    LoadSet *inner = set;
+
+    while (inner != NULL) {
+        LoadSet *outer = inner->outer;
+
+        give_back(inner);
+        inner = outer;
+    }
 }

@@ -134,6 +134,8 @@ struct Win32Process
     const uint8_t *io_map;
     /* The files it was loaded from, held while it runs (ADR-200). */
     struct FileObject *files[PROCESS_FILES_KEPT];
+    /* Each module slot's file, held while the module is loaded (ADR-200). */
+    struct FileObject *module_files[MODULES_CAPACITY];
 };
 
 /*
@@ -1078,6 +1080,66 @@ static void give_files_back(Win32Process *process)
             file_object_release(process->files[i]);
             process->files[i] = NULL;
         }
+    }
+    for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
+        process_drop_module_file(process, slot);
+    }
+}
+
+/* MAX_PATH for each module slot of each process, in frames taken at boot. */
+static char *module_paths;
+
+bool process_paths_boot(PhysAllocator *allocator)
+{
+    uint32_t size = PROCESS_POOL_SIZE * MODULES_CAPACITY * FILE_PATH_MAX;
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator,
+                                    (size + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U),
+                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+    module_paths = phys_to_virt(range.base);
+    memset(module_paths, 0, size);
+
+    return true;
+}
+
+static char *path_row(const Win32Process *process, size_t slot)
+{
+    size_t index = (size_t) (process - processes);
+
+    return &module_paths[(index * MODULES_CAPACITY + slot) * FILE_PATH_MAX];
+}
+
+void process_set_module_path(Win32Process *process, size_t slot, const char *path)
+{
+    char *row = path_row(process, slot);
+    size_t length = path != NULL ? strlen(path) : 0;
+
+    if (length >= FILE_PATH_MAX) {
+        length = 0;
+    }
+    memcpy(row, path != NULL ? path : "", length);
+    row[length] = '\0';
+}
+
+const char *process_module_path(const Win32Process *process, size_t slot)
+{
+    return path_row(process, slot);
+}
+
+void process_keep_module_file(Win32Process *process, size_t slot, struct FileObject *file)
+{
+    process_drop_module_file(process, slot);
+    process->module_files[slot] = file;
+}
+
+void process_drop_module_file(Win32Process *process, size_t slot)
+{
+    if (process->module_files[slot] != NULL) {
+        file_object_release(process->module_files[slot]);
+        process->module_files[slot] = NULL;
     }
 }
 

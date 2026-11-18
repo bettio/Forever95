@@ -72,6 +72,12 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
                                                  unsigned long dwCreationDisposition,
                                                  unsigned long dwFlagsAndAttributes,
                                                  void *hTemplateFile);
+__declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
+__declspec(dllimport) int __stdcall FreeLibrary(void *hLibModule);
+__declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
+__declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(void *hModule, char *lpFilename,
+                                                                 unsigned long nSize);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -86,6 +92,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_ACCESS_DENIED 5UL
 #define ERROR_SHARING_VIOLATION 32UL
 #define ERROR_BAD_EXE_FORMAT 193UL
+#define ERROR_DLL_NOT_FOUND 1157UL
 
 /* What KID.EXE and DKID.EXE end with. */
 #define NAMED_RIGHT 0x61UL
@@ -209,6 +216,107 @@ static int check_refused(void)
     return code == NOT_STARTED && GetLastError() == ERROR_FILE_NOT_FOUND;
 }
 
+typedef unsigned long(__stdcall *DiskValue)(void);
+
+/*
+ * Q73LOAD ll: a DLL loaded by its path from a drive brings the DLLs it
+ * imports, looked for where the caller's own would be (DISKLIB.DLL in the
+ * current directory), and both go at its last FreeLibrary.
+ */
+static int check_load_imports(void)
+{
+    void *use;
+    void *imported;
+    void *gone;
+    DiskValue value;
+    char name[64];
+    unsigned long length = 0;
+    int right;
+
+    CALL(SetCurrentDirectoryA("C:\\PROG"));
+    CALL(use = LoadLibraryA("C:\\USE\\DISKUSE.DLL"));
+    if (use == 0) {
+        return 0;
+    }
+    CALL(value = (DiskValue) GetProcAddress(use, "DiskUseValue"));
+    CALL(imported = GetModuleHandleA("DISKLIB.DLL"));
+    if (imported != 0) {
+        CALL(length = GetModuleFileNameA(imported, name, sizeof(name)));
+    }
+    right = value != 0 && value() == 0x63 && length == 19 &&
+            app_text_equal(name, "C:\\PROG\\DISKLIB.DLL");
+    CALL(FreeLibrary(use));
+    CALL(gone = GetModuleHandleA("DISKLIB.DLL"));
+
+    return right && gone == 0;
+}
+
+/*
+ * Q73NAME h_*: a path names a module as the module's own full path does, in
+ * any case, and is never resolved: a relative path, or another directory's,
+ * names nothing (73N:16-24).
+ */
+static int check_handle_path(void)
+{
+    void *library;
+    void *full;
+    void *lower;
+    void *relative;
+    void *other;
+
+    CALL(SetCurrentDirectoryA("C:\\PROG"));
+    CALL(library = LoadLibraryA("DISKLIB.DLL"));
+    CALL(full = GetModuleHandleA("C:\\PROG\\DISKLIB.DLL"));
+    CALL(lower = GetModuleHandleA("c:\\prog\\disklib.dll"));
+    CALL(relative = GetModuleHandleA("..\\PROG\\DISKLIB.DLL"));
+    CALL(other = GetModuleHandleA("C:\\USE\\DISKLIB.DLL"));
+    CALL(FreeLibrary(library));
+
+    return library != 0 && full == library && lower == library && relative == 0 && other == 0;
+}
+
+/*
+ * Q73LOAD ll and Q73NAME dllname, use: a DLL a drive holds is found by its
+ * bare name from the current directory and is the same module by its path,
+ * named by its full path in capitals, held while loaded and closed at its
+ * last FreeLibrary; the load leaves the last error alone (73:29-40), and a
+ * name found nowhere is 1157.
+ */
+static int check_load_library(void)
+{
+    void *library;
+    void *again;
+    void *missing;
+    DiskValue value;
+    char name[64];
+    unsigned long length;
+    unsigned long kept;
+    int right;
+
+    CALL(SetCurrentDirectoryA("C:\\PROG"));
+    SetLastError(0x5EC);
+    CALL(library = LoadLibraryA("DISKLIB.DLL"));
+    kept = GetLastError();
+    CALL(again = LoadLibraryA("C:\\PROG\\DISKLIB.DLL"));
+    if (library == 0) {
+        return 0;
+    }
+    CALL(value = (DiskValue) GetProcAddress(library, "DiskLibValue"));
+    CALL(length = GetModuleFileNameA(library, name, sizeof(name)));
+    right = kept == 0x5EC && again == library && value != 0 && value() == 0x62 && length == 19 &&
+            app_text_equal(name, "C:\\PROG\\DISKLIB.DLL");
+    SetLastError(0);
+    CALL(right = right && !DeleteFileA("C:\\PROG\\DISKLIB.DLL") &&
+                 GetLastError() == ERROR_ACCESS_DENIED);
+    CALL(FreeLibrary(again));
+    CALL(FreeLibrary(library));
+    CALL(right = right && DeleteFileA("C:\\PROG\\DISKLIB.DLL"));
+    SetLastError(0);
+    CALL(missing = LoadLibraryA("NONE.DLL"));
+
+    return right && missing == 0 && GetLastError() == ERROR_DLL_NOT_FOUND;
+}
+
 /*
  * Q70FIO busy: while a program runs its file is held open for reading,
  * shared for reading: deleted 5, opened to write 32, read by another; once
@@ -283,6 +391,15 @@ void mainCRTStartup(void)
     }
     if (check_refused()) {
         checks |= APP_DISKPROG_REFUSED;
+    }
+    if (check_load_imports()) {
+        checks |= APP_DISKPROG_LOAD_IMPORTS;
+    }
+    if (check_handle_path()) {
+        checks |= APP_DISKPROG_HANDLE_PATH;
+    }
+    if (check_load_library()) {
+        checks |= APP_DISKPROG_LOAD_LIBRARY;
     }
     if (check_busy()) {
         checks |= APP_DISKPROG_BUSY;

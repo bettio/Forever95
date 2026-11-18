@@ -118,6 +118,12 @@ typedef struct
      * (ADR-200): a thread destroyed then gives their holds and frames back.
      */
     void *load_set;
+    /*
+     * The files a drive gave for the load the thread makes, a spawn's or a
+     * LoadLibraryA's (process_spawn.h's ProcessDriveFiles), asked for before
+     * the catalog; a DllMain's own load sets its own and puts this back.
+     */
+    const void *drive_files;
 } ThreadWait;
 
 /*

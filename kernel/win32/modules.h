@@ -51,6 +51,11 @@ typedef struct
      */
     bool (*system)(const char *canonical, const char *symbol_name, uint32_t ordinal,
                    uint32_t *address_out, pe_error_t *error_out);
+    /*
+     * A slot has taken a new module, before its imports are resolved: whoever
+     * owns memory learns where it came from (ADR-200). May be NULL.
+     */
+    void (*made)(void *context, size_t slot, const char *canonical);
     void *context;
 } ModuleLoader;
 

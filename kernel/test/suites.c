@@ -3767,6 +3767,9 @@ static void run_disk_programs_suite(const SuiteContext *context)
         {"diskprog_refused", APP_DISKPROG_REFUSED},
         {"diskprog_busy", APP_DISKPROG_BUSY},
         {"diskprog_stack_balance", APP_DISKPROG_STACK_BALANCE},
+        {"diskprog_load_library", APP_DISKPROG_LOAD_LIBRARY},
+        {"diskprog_load_imports", APP_DISKPROG_LOAD_IMPORTS},
+        {"diskprog_handle_path", APP_DISKPROG_HANDLE_PATH},
     };
 
     run_volume_checks(context, disk_checks, sizeof(disk_checks) / sizeof(disk_checks[0]), 2, false);

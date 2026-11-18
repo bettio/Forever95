@@ -26,7 +26,7 @@ __declspec(dllimport) unsigned long __stdcall LibBTwice(unsigned long value);
 
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_INVALID_PARAMETER 87
-#define ERROR_MOD_NOT_FOUND 126
+#define ERROR_DLL_NOT_FOUND 1157
 #define ERROR_BAD_EXE_FORMAT 193
 #define ERROR_DLL_INIT_FAILED 1114
 
@@ -76,7 +76,7 @@ void mainCRTStartup(void)
     void *missing = CALL(LoadLibraryA("NOPE.DLL"));
     unsigned long missing_error = CALL(GetLastError());
 
-    if (missing == 0 && missing_error == ERROR_MOD_NOT_FOUND) {
+    if (missing == 0 && missing_error == ERROR_DLL_NOT_FOUND) {
         checks |= APP_LOADLIB_LOAD_MISSING;
     }
 

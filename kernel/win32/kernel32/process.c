@@ -411,8 +411,7 @@ typedef struct
     const BootObject *program;
 } Located;
 
-/* A file, not a directory, on a drive a server offers. */
-static bool on_drive(const char *full)
+bool k32_file_on_drive(const char *full)
 {
     uint32_t attributes = 0;
 
@@ -445,7 +444,7 @@ static bool locate(const char *name, bool application, Located *out)
     out->program = NULL;
 
     if (!is_bare_name(name) || application) {
-        if (process_path_full(name, full, &part) == FilePathOk && on_drive(full)) {
+        if (process_path_full(name, full, &part) == FilePathOk && k32_file_on_drive(full)) {
             copy_path(out->path, full);
             return true;
         }
@@ -506,6 +505,27 @@ static bool set_library(const void *context, const char *canonical, PhysRange *f
     return load_set_find(context, canonical, file_out);
 }
 
+static const char *set_path_of(const void *context, const char *canonical)
+{
+    return load_set_path_of(context, canonical);
+}
+
+static struct FileObject *set_take_hold(const void *context, const char *canonical)
+{
+    return load_set_take_hold((LoadSet *) context, canonical);
+}
+
+void k32_drive_files_of(LoadSet *set, PhysRange program, const char *path,
+                        ProcessDriveFiles *drive_out)
+{
+    drive_out->program = program;
+    drive_out->path = path;
+    drive_out->library = set_library;
+    drive_out->path_of = set_path_of;
+    drive_out->take_hold = set_take_hold;
+    drive_out->context = set;
+}
+
 /*
  * The child of what has been read, and the caller's two handles to it. A
  * program a drive holds is read first, with every DLL its imports reach that
@@ -529,7 +549,8 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
                 located->path,
                 arguments->directory[0] != '\0' ? arguments->directory
                                                 : process_current_directory(),
-                child_variable(arguments, "PATH", path_list, sizeof(path_list)) ? path_list : NULL};
+                child_variable(arguments, "PATH", path_list, sizeof(path_list)) ? path_list : NULL,
+                NULL};
 
             error = load_set_imports(set, &places);
         }
@@ -537,10 +558,7 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
             return error;
         }
         copy_upper(canonical, located->path);
-        drive.program = set->files[0].bytes;
-        drive.path = canonical;
-        drive.library = set_library;
-        drive.context = set;
+        k32_drive_files_of(set, set->files[0].bytes, canonical, &drive);
     }
 
     ProcessChildRequest request = {located->program,

@@ -216,6 +216,9 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
     module->in_use = true;
     module->pinned = pinned;
     module->references = 1;
+    if (registry->loader.made != NULL) {
+        registry->loader.made(registry->loader.context, (size_t) slot, module->name);
+    }
 
     int importer = registry->importer;
     registry->importer = slot;

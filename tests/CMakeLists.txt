@@ -11800,13 +11800,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # Programs started from their files on C: (ADR-200): KID.EXE in each
     # place a name is looked for, DKID.EXE with DISKLIB.DLL beside it alone,
-    # and a text file named as a program, on a disk of their own whose
-    # manifest names the built fixtures by their full paths.
+    # DISKUSE.DLL in a directory of its own importing DISKLIB.DLL, and a text
+    # file named as a program, on a disk of their own whose manifest names the
+    # built fixtures by their full paths.
     forever95_build_pe_library(
         NAME DISKLIB.DLL
         SOURCE lib_disk.c
         EXPORTS lib_disk.def
         OUT_VARIABLE FOREVER95_DISKLIB_FIXTURE)
+    forever95_build_pe_library(
+        NAME DISKUSE.DLL
+        SOURCE lib_disk_use.c
+        EXPORTS lib_disk_use.def
+        LIBRARIES lib_disk_diskuse.def
+        IMAGE_BASE 0x11000000
+        OUT_VARIABLE FOREVER95_DISKUSE_FIXTURE)
     forever95_build_pe_fixture(
         NAME app_disk_kid
         SOURCE app_disk_kid.c
@@ -11835,6 +11843,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
          "file PROG\\DKID.EXE ${FOREVER95_APP_DISK_DKID_FIXTURE}\n"
          "file PROG\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
          "file PROG\\TEXT.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+         "dir USE\n"
+         "file USE\\DISKUSE.DLL ${FOREVER95_DISKUSE_FIXTURE}\n"
          "file ROOTKID.EXE ${kid}\n"
          "dir CWD\n"
          "file CWD\\CWDKID.EXE ${kid}\n"
@@ -11848,7 +11858,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME programs
         MANIFEST "${programs_manifest}"
         FILES "${kid}" "${FOREVER95_APP_DISK_DKID_FIXTURE}" "${FOREVER95_DISKLIB_FIXTURE}"
-              "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+              "${FOREVER95_DISKUSE_FIXTURE}" "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
         OUT_VARIABLE FOREVER95_DISK_PROGRAMS)
 
     forever95_add_qemu_test(
@@ -11869,6 +11879,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: diskprog_refused PASS"
             "CHECK: diskprog_busy PASS"
             "CHECK: diskprog_stack_balance PASS"
+            "CHECK: diskprog_load_library PASS"
+            "CHECK: diskprog_load_imports PASS"
+            "CHECK: diskprog_handle_path PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
