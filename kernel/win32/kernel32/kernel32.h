@@ -771,6 +771,9 @@ BOOL WINAPI k32_ThunkConnect32(DWORD pThunkData, const char *pszThunkFun16, cons
                                const char *pszDll32, DWORD hInst32, DWORD dwReason);
 
 DWORD WINAPI k32_MapSLFix(DWORD sptr);
+DWORD WINAPI k32_FormatMessageA(DWORD dwFlags, DWORD lpSource, DWORD dwMessageId,
+                                DWORD dwLanguageId, DWORD lpBuffer, DWORD nSize, DWORD Arguments);
+BOOL WINAPI k32_GetComputerNameA(char *lpBuffer, DWORD *nSize);
 
 struct SharedObject;
 

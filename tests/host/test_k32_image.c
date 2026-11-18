@@ -96,7 +96,7 @@ static void test_valid_image(void)
  * calls' sections and GetWindowsDirectoryA, _hread, _hwrite and
  * GetSystemDirectoryA, the temporary files' calls, SearchPathA and OpenFile.
  */
-#define K32_IMAGE_SHA256 "634c0712d73522cb671ddcec35240163fe1279dc93ed3b3da8e9c16cf71ef6f0"
+#define K32_IMAGE_SHA256 "2ece58d85590b792efdb33e50f5ff370c889b3ebfeffc2fc8a49892b99786b3f"
 
 static void test_bytes_pinned(void)
 {

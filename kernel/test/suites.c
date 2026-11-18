@@ -180,6 +180,7 @@
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
 #define SHELL_EXIT_BOX_SUITE "shell.exit_box"
+#define GUI_ANIMATED_RECTS_SUITE "gui.animated_rects"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
@@ -194,6 +195,7 @@
 #define CONSOLE_MENU_SCREENDUMP_SUITE "console.menu_screendump"
 #define K32_PRIVPROFILE_SUITE "k32.privprofile"
 #define K32_RESDATA_SUITE "k32.resdata"
+#define K32_FORMAT_MESSAGE_SUITE "k32.format_message"
 #define K32_LOCALTIME_SUITE "k32.localtime"
 #define K32_LOCALE_SUITE "k32.locale"
 #define K32_FILES_SUITE "k32.files"
@@ -4470,6 +4472,19 @@ static void run_run_box_checks(const SuiteContext *context)
                                   sizeof(run_box_checks) / sizeof(run_box_checks[0]));
 }
 
+static void run_animated_rects_checks(const SuiteContext *context)
+{
+    static const AppCheck animated_checks[] = {
+        {"animated_at_once", APP_ANIMATED_AT_ONCE},
+        {"animated_caption", APP_ANIMATED_CAPTION},
+        {"animated_refused", APP_ANIMATED_REFUSED},
+        {"animated_stack_balance", APP_ANIMATED_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, animated_checks,
+                                  sizeof(animated_checks) / sizeof(animated_checks[0]));
+}
+
 static void run_exit_box_checks(const SuiteContext *context)
 {
     static const AppCheck exit_box_checks[] = {
@@ -4636,6 +4651,21 @@ static void run_resdata_checks(const SuiteContext *context)
 
     run_self_checking_application(context, resdata_checks,
                                   sizeof(resdata_checks) / sizeof(resdata_checks[0]));
+}
+
+static void run_format_message_checks(const SuiteContext *context)
+{
+    static const AppCheck format_checks[] = {
+        {"format_string", APP_FORMAT_STRING},
+        {"format_system", APP_FORMAT_SYSTEM},
+        {"format_module", APP_FORMAT_MODULE},
+        {"format_buffer", APP_FORMAT_BUFFER},
+        {"format_computer", APP_FORMAT_COMPUTER},
+        {"format_stack_balance", APP_FORMAT_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, format_checks,
+                                  sizeof(format_checks) / sizeof(format_checks[0]));
 }
 
 static void run_muldiv_checks(const SuiteContext *context)
@@ -9403,6 +9433,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_privprofile_checks(context);
     } else if (strcmp(name, K32_RESDATA_SUITE) == 0) {
         run_resdata_checks(context);
+    } else if (strcmp(name, K32_FORMAT_MESSAGE_SUITE) == 0) {
+        run_format_message_checks(context);
     } else if (strcmp(name, K32_LOCALTIME_SUITE) == 0) {
         run_localtime_checks(context);
     } else if (strcmp(name, K32_LOCALE_SUITE) == 0) {
@@ -9504,6 +9536,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_run_box_checks(context);
     } else if (strcmp(name, SHELL_EXIT_BOX_SUITE) == 0) {
         run_exit_box_checks(context);
+    } else if (strcmp(name, GUI_ANIMATED_RECTS_SUITE) == 0) {
+        run_animated_rects_checks(context);
     } else if (strcmp(name, USER_END_SESSION_SUITE) == 0) {
         run_end_session_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {

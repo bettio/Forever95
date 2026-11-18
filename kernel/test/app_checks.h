@@ -603,6 +603,14 @@
 #define APP_PRIVPROFILE_WINDOWS 0x0040
 #define APP_PRIVPROFILE_SYSTEM 0x0080
 
+/* k32.format_message, one bit per check the program formatting REGEDIT's messages makes. */
+#define APP_FORMAT_STRING 0x0001
+#define APP_FORMAT_SYSTEM 0x0002
+#define APP_FORMAT_MODULE 0x0004
+#define APP_FORMAT_BUFFER 0x0008
+#define APP_FORMAT_COMPUTER 0x0010
+#define APP_FORMAT_STACK_BALANCE 0x0020
+
 /* k32.resdata, one bit per check the resource data program makes (G1). */
 #define APP_RESDATA_FOUND 0x0001
 #define APP_RESDATA_MISSING 0x0002
@@ -1224,6 +1232,12 @@
 #define APP_RUN_BOX_OFFERED 0x0010
 #define APP_RUN_BOX_FLAGS 0x0020
 #define APP_RUN_BOX_STACK_BALANCE 0x0040
+
+/* gui.animated_rects, one bit per check the program animating Q80SHL's rectangles makes. */
+#define APP_ANIMATED_AT_ONCE 0x0001
+#define APP_ANIMATED_CAPTION 0x0002
+#define APP_ANIMATED_REFUSED 0x0004
+#define APP_ANIMATED_STACK_BALANCE 0x0008
 
 /* shell.exit_box, one bit per check the program opening SHELL32's Shut Down box makes. */
 #define APP_EXIT_BOX_FAKE_DESKTOP 0x0001

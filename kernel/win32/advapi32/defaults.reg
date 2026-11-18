@@ -9,6 +9,9 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\txtfile\shell\open\command]
 @="notepad.exe %1"
 
+[HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\ComputerName\ComputerName]
+"ComputerName"="FOREVER95"
+
 [HKEY_LOCAL_MACHINE\Config\0001\Display]
 
 [HKEY_LOCAL_MACHINE\Config\0001\Enum]

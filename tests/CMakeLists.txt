@@ -185,6 +185,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/path_compact.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_path_compact.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/kernel32/format_message.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_format_message.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/console_screen.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/console_input.c"
         "${CMAKE_SOURCE_DIR}/tests/host/console_trace.c"
@@ -301,7 +303,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -4355,6 +4357,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: resdata_stack_balance PASS"
             "CHECK: resdata_languages PASS"
             "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
+    # FormatMessageA in REGEDIT's form and Q80SHL's: a string's escapes and
+    # inserts, the system's texts, the program's own message table and its
+    # buffer; and GetComputerNameA with room and without (80:476-491).
+    forever95_build_pe_fixture(
+        NAME app_k32_format_message
+        SOURCE app_k32_format_message.c
+        DEF kernel32_k32_format_message.def
+        RESOURCES app_k32_format_message.rc
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FORMAT_MESSAGE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.format_message
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_FORMAT_MESSAGE_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.format_message"
+            "CHECK: format_string PASS"
+            "CHECK: format_system PASS"
+            "CHECK: format_module PASS"
+            "CHECK: format_buffer PASS"
+            "CHECK: format_computer PASS"
+            "CHECK: format_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
@@ -11372,6 +11405,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: exit_box_nested PASS"
             "CHECK: exit_box_cancel PASS"
             "CHECK: exit_box_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # DrawAnimatedRects as Q80SHL called it: at once, animated for
+    # IDANI_CAPTION, and refused (80:492-496).
+    forever95_build_pe_fixture(
+        NAME app_gui_animated_rects
+        SOURCE app_gui_animated_rects.c
+        DEF kernel32_gui_animated_rects.def
+        LIBRARIES user32_gui_animated_rects.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_animated_rects_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.animated_rects
+        ALSO_CPU 486
+        APP "${gui_animated_rects_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.animated_rects"
+            "CHECK: animated_at_once PASS"
+            "CHECK: animated_caption PASS"
+            "CHECK: animated_refused PASS"
+            "CHECK: animated_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

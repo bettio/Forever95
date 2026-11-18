@@ -271,6 +271,10 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/memory.c
     kernel/win32/kernel32/nls.c
     kernel/win32/kernel32/process.c
+    kernel/win32/kernel32/computer.c
+    kernel/win32/kernel32/format_message.c
+    kernel/win32/kernel32/message.c
+    kernel/win32/wsprintf.c
     kernel/win32/kernel32/processenv.c
     kernel/win32/kernel32/profile.c
     kernel/win32/kernel32/stubs.c
@@ -442,7 +446,6 @@ if(FOREVER95_GUI)
         kernel/win32/user32/icon.c
         kernel/win32/user32/system.c
         kernel/win32/user32/memo.c
-        kernel/win32/wsprintf.c
         kernel/win32/user32/user32_code.S
         kernel/win32/user32/user32_registry.c
         kernel/win32/user32/metrics.c
@@ -455,7 +458,8 @@ if(FOREVER95_GUI)
         kernel/win32/user32/window_info.c
         kernel/win32/user32/window.c
         kernel/win32/user32/arrange.c
-        kernel/win32/user32/session.c)
+        kernel/win32/user32/session.c
+        kernel/win32/user32/animate.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx

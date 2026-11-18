@@ -340,7 +340,9 @@ extern "C" {
     X(GetTempPathA, 8, 416)                                                                        \
     X(GetTempFileNameA, 16, 414)                                                                   \
     X(SearchPathA, 24, 616)                                                                        \
-    X(OpenFile, 12, 540)
+    X(OpenFile, 12, 540)                                                                           \
+    X(FormatMessageA, 28, 265)                                                                     \
+    X(GetComputerNameA, 8, 293)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

@@ -1,0 +1,12 @@
+// A message table, laid out as MESSAGE_RESOURCE_DATA: two blocks, 100 to 101
+// and 200 alone, their entries after them. 101's text is Unicode; each
+// entry's length counts its four-byte header and its padding.
+1 11
+{
+    2L,
+    100L, 101L, 28L,
+    200L, 200L, 60L,
+    12, 0, "Hi %1.", 0,
+    20, 1, L"Wide %1", 0,
+    20, 0, "Two hundreds", 0L
+}

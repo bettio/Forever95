@@ -262,7 +262,8 @@ extern "C" {
     X(CascadeWindows)                                                                              \
     X(TileWindows)                                                                                 \
     X(ArrangeIconicWindows)                                                                        \
-    X(ExitWindowsEx)
+    X(ExitWindowsEx)                                                                               \
+    X(DrawAnimatedRects)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -549,6 +550,7 @@ WORD WINAPI u32_CascadeWindows(DWORD hwndParent, UINT wHow, DWORD lpRect, UINT c
 WORD WINAPI u32_TileWindows(DWORD hwndParent, UINT wHow, DWORD lpRect, UINT cKids, DWORD lpKids);
 UINT WINAPI u32_ArrangeIconicWindows(DWORD hWnd);
 BOOL WINAPI u32_ExitWindowsEx(UINT uFlags, DWORD dwReserved);
+BOOL WINAPI u32_DrawAnimatedRects(DWORD hwnd, LONG idAni, const RECT *lprcFrom, const RECT *lprcTo);
 
 /**
  * @brief IsDialogMessageA's part in the kernel (SYSCALL_DIALOG_MESSAGE): 0 when
