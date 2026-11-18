@@ -371,6 +371,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_icon.c
         kernel/gui/gui_scrollbar.c
         kernel/gui/gui_window.c
+        kernel/gui/gui_arrange.c
         kernel/gui/gui_atom.c
         kernel/gui/gui_prop.c
         kernel/gui/gui_hook.c
@@ -401,6 +402,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c
         kernel/win32/shell32/extract.c
+        kernel/win32/shell32/arrange.c
         kernel/win32/comdlg32/comdlg32_registry.c
         kernel/win32/comdlg32/dialogs.c
         kernel/win32/comdlg32/file_title.c
@@ -447,7 +449,8 @@ if(FOREVER95_GUI)
         kernel/win32/user32/rect.c
         kernel/win32/user32/menu_edit.c
         kernel/win32/user32/window_info.c
-        kernel/win32/user32/window.c)
+        kernel/win32/user32/window.c
+        kernel/win32/user32/arrange.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx

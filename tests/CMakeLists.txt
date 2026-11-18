@@ -142,6 +142,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_lfb.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_ops.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_arrange.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_paint.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_frame.c"
@@ -270,6 +271,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_region.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_rgn.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_window.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_arrange.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_paint.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_edge.c"
@@ -297,7 +299,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ps2_mouse.c"
         "${CMAKE_SOURCE_DIR}/kernel/input/ps2_mouse.c")
 
-    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
+    set(host_test_suites libk boot_info boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path console_screen console_input char_device kernel_log component_elf start_list disk_image fat_match device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_dialog input_ring ps2_keyboard ps2_mouse)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -11226,6 +11228,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: close_maximized PASS"
             "CHECK: close_dead PASS"
             "CHECK: close_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # CascadeWindows, TileWindows and SHELL32's ArrangeWindows (#184, by
+    # ordinal only) on Q80SHL's windows and a parent's children, each held to
+    # where Windows 95 put them; ArrangeIconicWindows closing a gap.
+    forever95_build_pe_fixture(
+        NAME app_gui_arrange
+        SOURCE app_gui_arrange.c
+        DEF kernel32_gui_arrange.def
+        LIBRARIES user32_gui_arrange.def shell32_arrange.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_arrange_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.arrange
+        ALSO_CPU 486
+        APP "${gui_arrange_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.arrange"
+            "CHECK: arrange_cascade PASS"
+            "CHECK: arrange_cascade_rect PASS"
+            "CHECK: arrange_tile PASS"
+            "CHECK: arrange_tile_skip PASS"
+            "CHECK: arrange_windows PASS"
+            "CHECK: arrange_kids PASS"
+            "CHECK: arrange_kids_cascade PASS"
+            "CHECK: arrange_windows_kids PASS"
+            "CHECK: arrange_iconic PASS"
+            "CHECK: arrange_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

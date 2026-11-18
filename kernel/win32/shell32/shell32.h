@@ -22,9 +22,14 @@ extern "C" {
     X(DragQueryFileA)                                                                              \
     X(DragFinish)                                                                                  \
     X(ExtractIconA)                                                                                \
-    X(ExtractIconExA)
+    X(ExtractIconExA)                                                                              \
+    X(ArrangeWindows)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
+
+/* Exported by ordinal only, #184, as Windows 95 exports it. */
+WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DWORD cKids,
+                                DWORD lpKids);
 
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd);

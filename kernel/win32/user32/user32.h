@@ -258,7 +258,10 @@ extern "C" {
     X(SetParent)                                                                                   \
     X(SendMessageTimeoutA)                                                                         \
     X(InSendMessage)                                                                               \
-    X(CloseWindow)
+    X(CloseWindow)                                                                                 \
+    X(CascadeWindows)                                                                              \
+    X(TileWindows)                                                                                 \
+    X(ArrangeIconicWindows)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -541,6 +544,9 @@ DWORD WINAPI u32_SendMessageTimeoutA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD 
                                      DWORD fuFlags, DWORD uTimeout, DWORD lpdwResult);
 BOOL WINAPI u32_InSendMessage(void);
 BOOL WINAPI u32_CloseWindow(DWORD hWnd);
+WORD WINAPI u32_CascadeWindows(DWORD hwndParent, UINT wHow, DWORD lpRect, UINT cKids, DWORD lpKids);
+WORD WINAPI u32_TileWindows(DWORD hwndParent, UINT wHow, DWORD lpRect, UINT cKids, DWORD lpKids);
+UINT WINAPI u32_ArrangeIconicWindows(DWORD hWnd);
 
 /**
  * @brief IsDialogMessageA's part in the kernel (SYSCALL_DIALOG_MESSAGE): 0 when

@@ -30,7 +30,8 @@ extern "C" {
     X(DragQueryFileA, 16, 50)                                                                      \
     X(DragFinish, 4, 42)                                                                           \
     X(ExtractIconA, 12, 133)                                                                       \
-    X(ExtractIconExA, 20, 138)
+    X(ExtractIconExA, 20, 138)                                                                     \
+    X(ArrangeWindows, 20, 184 | SHELL32_ORDINAL_NO_NAME)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows
@@ -45,6 +46,9 @@ extern "C" {
  */
 #define SHELL32_REGISTRY_ORDINAL_BASE 2U
 #define SHELL32_REGISTRY_ORDINALS 1216U
+
+/* Set in an entry's ordinal when Windows 95 exports the function by ordinal only. */
+#define SHELL32_ORDINAL_NO_NAME 0x10000U
 
 #define SHELL32_INDEX(name, arg_bytes, ordinal) Shell32Index##name,
 
@@ -63,6 +67,11 @@ uint32_t shell32_registry_arg_bytes(uint32_t index);
  * @brief Windows 95's ordinal for the export at an index, or 0
  */
 uint32_t shell32_registry_ordinal(uint32_t index);
+
+/**
+ * @brief Whether Windows 95 exports the function at an index by its name too
+ */
+bool shell32_registry_named(uint32_t index);
 
 /**
  * @brief The second ordinals Windows 95 gives some of the exports' functions

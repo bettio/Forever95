@@ -1208,6 +1208,18 @@
 #define APP_K32ORD_CALLED 0x0002
 #define APP_K32ORD_STACK_BALANCE 0x0004
 
+/* gui.arrange, one bit per check the program arranging Q80SHL's windows makes. */
+#define APP_ARRANGE_CASCADE 0x0001
+#define APP_ARRANGE_CASCADE_RECT 0x0002
+#define APP_ARRANGE_TILE 0x0004
+#define APP_ARRANGE_TILE_SKIP 0x0008
+#define APP_ARRANGE_WINDOWS 0x0010
+#define APP_ARRANGE_KIDS 0x0020
+#define APP_ARRANGE_KIDS_CASCADE 0x0040
+#define APP_ARRANGE_WINDOWS_KIDS 0x0080
+#define APP_ARRANGE_ICONIC 0x0100
+#define APP_ARRANGE_STACK_BALANCE 0x0200
+
 /* gui.close_window, one bit per check the CloseWindow program makes (Q80SHL close). */
 #define APP_CLOSE_SHOWN_ELSEWHERE 0x0001
 #define APP_CLOSE_ACTIVE 0x0002

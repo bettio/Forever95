@@ -176,6 +176,7 @@
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
 #define USER_SEND_THREADS_SUITE "user.send_threads"
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
+#define GUI_ARRANGE_SUITE "gui.arrange"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
@@ -4413,6 +4414,25 @@ static void run_close_window_checks(const SuiteContext *context)
 
     run_self_checking_application(context, close_checks,
                                   sizeof(close_checks) / sizeof(close_checks[0]));
+}
+
+static void run_arrange_checks(const SuiteContext *context)
+{
+    static const AppCheck arrange_checks[] = {
+        {"arrange_cascade", APP_ARRANGE_CASCADE},
+        {"arrange_cascade_rect", APP_ARRANGE_CASCADE_RECT},
+        {"arrange_tile", APP_ARRANGE_TILE},
+        {"arrange_tile_skip", APP_ARRANGE_TILE_SKIP},
+        {"arrange_windows", APP_ARRANGE_WINDOWS},
+        {"arrange_kids", APP_ARRANGE_KIDS},
+        {"arrange_kids_cascade", APP_ARRANGE_KIDS_CASCADE},
+        {"arrange_windows_kids", APP_ARRANGE_WINDOWS_KIDS},
+        {"arrange_iconic", APP_ARRANGE_ICONIC},
+        {"arrange_stack_balance", APP_ARRANGE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, arrange_checks,
+                                  sizeof(arrange_checks) / sizeof(arrange_checks[0]));
 }
 
 static void run_gui_extract_icon_checks(const SuiteContext *context)
@@ -9412,6 +9432,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_send_threads_checks(context);
     } else if (strcmp(name, GUI_CLOSE_WINDOW_SUITE) == 0) {
         run_close_window_checks(context);
+    } else if (strcmp(name, GUI_ARRANGE_SUITE) == 0) {
+        run_arrange_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FILES_SUITE) == 0) {

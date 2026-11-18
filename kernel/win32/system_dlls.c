@@ -93,6 +93,7 @@ static void describe(void)
         .name = shell32_registry_name,
         .arg_bytes = shell32_registry_arg_bytes,
         .ordinal = shell32_registry_ordinal,
+        .named = shell32_registry_named,
         .ordinals = SHELL32_REGISTRY_ORDINALS,
         .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
     };

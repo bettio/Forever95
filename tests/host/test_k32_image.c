@@ -144,7 +144,17 @@ static void check_gui_dll(const char *what, const SysDllImage *dll)
         uint32_t at_ordinal = 0;
         uint32_t entry = dll->user_entry != NULL ? dll->user_entry(index) : SYSDLL_IMAGE_THUNKED;
         const char *name = dll->name(index);
+        bool named = dll->named == NULL || dll->named(index);
         bool found = pe_exports_find_name(&exports, image, name, &rva) == PeExportFound;
+
+        if (!named) {
+            snprintf(message, sizeof(message), "%s's #%u, %s, has no name", what,
+                     dll->ordinal(index), name);
+            host_expect(message,
+                        !found && pe_exports_find_ordinal(&exports, image, dll->ordinal(index),
+                                                          &rva) == PeExportFound);
+            found = true;
+        }
 
         snprintf(message, sizeof(message), "%s!%s is #%u as well", what, name, dll->ordinal(index));
         host_expect(message, found &&
@@ -230,6 +240,7 @@ static void test_gui_dlls(void)
         .name = shell32_registry_name,
         .arg_bytes = shell32_registry_arg_bytes,
         .ordinal = shell32_registry_ordinal,
+        .named = shell32_registry_named,
         .ordinals = SHELL32_REGISTRY_ORDINALS,
         .ordinal_base = SHELL32_REGISTRY_ORDINAL_BASE,
     };
@@ -271,6 +282,10 @@ static void test_gui_dlls(void)
             GDI32_REGISTRY_ORDINALS == 335 && SHELL32_REGISTRY_ORDINAL_BASE == 2 &&
             SHELL32_REGISTRY_ORDINALS == 1216 && COMDLG32_REGISTRY_ORDINALS == 20 &&
             ADVAPI32_REGISTRY_ORDINALS == 224);
+    host_expect("SHELL32's ArrangeWindows is #184 and has no name",
+                shell32_registry_ordinal(Shell32IndexArrangeWindows) == 184 &&
+                    !shell32_registry_named(Shell32IndexArrangeWindows) &&
+                    shell32_registry_named(Shell32IndexShellAboutA));
     host_expect("GetSystemMetrics is USER32 #289, GetStockObject GDI32 #294, ShellAboutA "
                 "SHELL32 #243, GetFileTitleA COMDLG32 #8, RegCloseKey ADVAPI32 #151",
                 user32_registry_ordinal(User32IndexGetSystemMetrics) == 289 &&
