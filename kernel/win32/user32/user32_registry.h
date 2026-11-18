@@ -274,7 +274,8 @@ extern "C" {
     X(CloseWindow, 4, 58)                                                                          \
     X(CascadeWindows, 20, 21)                                                                      \
     X(TileWindows, 20, 537)                                                                        \
-    X(ArrangeIconicWindows, 4, 7)
+    X(ArrangeIconicWindows, 4, 7)                                                                  \
+    X(ExitWindowsEx, 8, 195)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

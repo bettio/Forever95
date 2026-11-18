@@ -234,6 +234,20 @@ extern "C" {
  */
 #define SYSCALL_INIT_REGISTRY_WAIT 0xF017
 
+/*
+ * INIT.EXE asks how its shell's session ended (ADR-203). EAX comes back as
+ * INIT_SESSION_NOT_ENDED when the shell ended by itself, else as how
+ * ExitWindowsEx ended the session, which is then forgotten. It never waits.
+ * Only init may make it.
+ */
+#define SYSCALL_INIT_SESSION_END 0xF018
+
+/* Its answers: to start the shell again, to shut down, or to restart the machine. */
+#define INIT_SESSION_NOT_ENDED 0U
+#define INIT_SESSION_LOG_OFF 1U
+#define INIT_SESSION_SHUT_DOWN 2U
+#define INIT_SESSION_RESTART 3U
+
 #ifdef __cplusplus
 }
 #endif

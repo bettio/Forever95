@@ -179,6 +179,8 @@
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
+#define SHELL_EXIT_BOX_SUITE "shell.exit_box"
+#define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
@@ -4466,6 +4468,35 @@ static void run_run_box_checks(const SuiteContext *context)
 
     run_self_checking_application(context, run_box_checks,
                                   sizeof(run_box_checks) / sizeof(run_box_checks[0]));
+}
+
+static void run_exit_box_checks(const SuiteContext *context)
+{
+    static const AppCheck exit_box_checks[] = {
+        {"exit_box_fake_desktop", APP_EXIT_BOX_FAKE_DESKTOP},
+        {"exit_box_shape", APP_EXIT_BOX_SHAPE},
+        {"exit_box_dimmed", APP_EXIT_BOX_DIMMED},
+        {"exit_box_nested", APP_EXIT_BOX_NESTED},
+        {"exit_box_cancel", APP_EXIT_BOX_CANCEL},
+        {"exit_box_stack_balance", APP_EXIT_BOX_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, exit_box_checks,
+                                  sizeof(exit_box_checks) / sizeof(exit_box_checks[0]));
+}
+
+static void run_end_session_checks(const SuiteContext *context)
+{
+    static const AppCheck end_session_checks[] = {
+        {"end_session_refused", APP_END_SESSION_REFUSED},
+        {"end_session_told", APP_END_SESSION_TOLD},
+        {"end_session_shut_down", APP_END_SESSION_SHUT_DOWN},
+        {"end_session_goes_on", APP_END_SESSION_GOES_ON},
+        {"end_session_stack_balance", APP_END_SESSION_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, end_session_checks,
+                                  sizeof(end_session_checks) / sizeof(end_session_checks[0]));
 }
 
 static void run_gui_extract_icon_checks(const SuiteContext *context)
@@ -9471,6 +9502,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_unnamed_checks(context);
     } else if (strcmp(name, SHELL_RUN_BOX_SUITE) == 0) {
         run_run_box_checks(context);
+    } else if (strcmp(name, SHELL_EXIT_BOX_SUITE) == 0) {
+        run_exit_box_checks(context);
+    } else if (strcmp(name, USER_END_SESSION_SUITE) == 0) {
+        run_end_session_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FILES_SUITE) == 0) {

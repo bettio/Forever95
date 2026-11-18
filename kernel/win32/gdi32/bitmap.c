@@ -485,12 +485,19 @@ static uint8_t rop_index(DWORD rop)
  * wrote.
  */
 static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x, int32_t source_y,
-                 DWORD rop)
+                 DWORD rop, const GfxBrush *pattern)
 {
     Target target;
     GfxBrush brush;
     uint8_t index = rop_index(rop);
-    bool has_brush = gfx_rop3_uses_pattern(index) && gdi32_brush(dc, dc->brush, &brush);
+    bool has_brush = false;
+
+    if (gfx_rop3_uses_pattern(index) && pattern != NULL) {
+        brush = *pattern;
+        has_brush = true;
+    } else if (gfx_rop3_uses_pattern(index)) {
+        has_brush = gdi32_brush(dc, dc->brush, &brush);
+    }
     bool reads = gfx_rop3_uses_source(index) && source != NULL;
     PhysRange scratch_range;
     bool scratch = false;
@@ -662,7 +669,7 @@ BOOL WINAPI g32_BitBlt(DWORD hdcDest, LONG nXDest, LONG nYDest, LONG nWidth, LON
         /* A negative extent moves the source corner with the destination's (PROVISIONAL). */
         source_x += nWidth < 0 ? nWidth : 0;
         source_y += nHeight < 0 ? nHeight : 0;
-        blit(dc, rect, reads ? &source : NULL, source_x, source_y, dwRop);
+        blit(dc, rect, reads ? &source : NULL, source_x, source_y, dwRop, NULL);
         done = TRUE;
     }
 
@@ -712,7 +719,7 @@ BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nH
     if (dc != NULL && !gfx_rop3_uses_source(rop_index(dwRop))) {
         blit(dc,
              normalized(gui_dc_screen_x(dc, nXLeft), gui_dc_screen_y(dc, nYLeft), nWidth, nHeight),
-             NULL, 0, 0, dwRop);
+             NULL, 0, 0, dwRop, NULL);
         done = TRUE;
     }
 
@@ -721,12 +728,27 @@ BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nH
     return done;
 }
 
+/*
+ * As a pattern brush made from a monochrome 8x8 bitmap is laid in a DC whose
+ * colours are the defaults: its 0 bits black, its 1 bits white, from the
+ * DC's origin (Q34BMP mpat).
+ */
+void gdi32_pattern_blit(GuiDc *dc, RECT area, const uint8_t rows[GFX_PATTERN_SIZE], uint32_t rop)
+{
+    GfxBrush brush;
+
+    gfx_brush_bits(&brush, rows, GFX_RGB(0xFF, 0xFF, 0xFF), GFX_RGB(0, 0, 0));
+    brush.origin_x = dc->origin_x;
+    brush.origin_y = dc->origin_y;
+    blit(dc, gfx_of(area), NULL, 0, 0, rop, &brush);
+}
+
 void gdi32_fill_with_brush(GuiDc *dc, RECT area, uint32_t brush)
 {
     uint32_t selected = dc->brush;
 
     dc->brush = brush;
-    blit(dc, gfx_of(area), NULL, 0, 0, 0x00F00021U);
+    blit(dc, gfx_of(area), NULL, 0, 0, 0x00F00021U, NULL);
     dc->brush = selected;
 }
 
@@ -1338,7 +1360,7 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
         source.mono = false;
         source.key = 0;
         if (cScanLines != 0 && !gfx_rect_is_empty(rect)) {
-            blit(dc, rect, &source, XSrc, top, 0x00CC0020U);
+            blit(dc, rect, &source, XSrc, top, 0x00CC0020U, NULL);
         }
         user32_scratch_release(range);
         lines = (LONG) cScanLines;

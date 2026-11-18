@@ -25,6 +25,7 @@
 #define SYSCALL_INIT_RESTART 0xF015UL
 #define SYSCALL_INIT_REGISTRY_SNAPSHOT 0xF016UL
 #define SYSCALL_INIT_REGISTRY_WAIT 0xF017UL
+#define SYSCALL_INIT_SESSION_END 0xF018UL
 
 static unsigned long call(unsigned long id, unsigned long first, unsigned long second)
 {
@@ -76,6 +77,11 @@ void init_log_write_text(const char *text)
 void init_end_others(void)
 {
     call(SYSCALL_INIT_END_OTHERS, 0, 0);
+}
+
+DWORD init_session_end(void)
+{
+    return call(SYSCALL_INIT_SESSION_END, 0, 0);
 }
 
 DWORD init_mount(char letter)

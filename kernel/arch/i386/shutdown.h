@@ -48,6 +48,12 @@ __attribute__((noreturn)) void shutdown_exit(uint32_t value);
  */
 __attribute__((noreturn)) void shutdown_fail(void);
 
+/**
+ * @brief Restart the machine: through the 8042's reset line, or, with the
+ *        debug exit, by ending QEMU as shutdown_exit does on success
+ */
+__attribute__((noreturn)) void shutdown_restart(void);
+
 #ifdef __cplusplus
 }
 #endif

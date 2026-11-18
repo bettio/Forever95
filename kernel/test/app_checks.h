@@ -1225,6 +1225,21 @@
 #define APP_RUN_BOX_FLAGS 0x0020
 #define APP_RUN_BOX_STACK_BALANCE 0x0040
 
+/* shell.exit_box, one bit per check the program opening SHELL32's Shut Down box makes. */
+#define APP_EXIT_BOX_FAKE_DESKTOP 0x0001
+#define APP_EXIT_BOX_SHAPE 0x0002
+#define APP_EXIT_BOX_DIMMED 0x0004
+#define APP_EXIT_BOX_NESTED 0x0008
+#define APP_EXIT_BOX_CANCEL 0x0010
+#define APP_EXIT_BOX_STACK_BALANCE 0x0020
+
+/* user.end_session, one bit per check the program whose window refuses ExitWindowsEx makes. */
+#define APP_END_SESSION_REFUSED 0x0001
+#define APP_END_SESSION_TOLD 0x0002
+#define APP_END_SESSION_SHUT_DOWN 0x0004
+#define APP_END_SESSION_GOES_ON 0x0008
+#define APP_END_SESSION_STACK_BALANCE 0x0010
+
 /* gui.arrange, one bit per check the program arranging Q80SHL's windows makes. */
 #define APP_ARRANGE_CASCADE 0x0001
 #define APP_ARRANGE_CASCADE_RECT 0x0002

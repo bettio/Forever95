@@ -586,8 +586,9 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
 /*
  * A template's box as the dialog manager makes one (dialog_box.c): its
  * client and its controls in the units of its font, MS Sans Serif 8, its
- * corner from its owner's client, a modal frame with no icon in its caption,
- * and each control told the font.
+ * corner from its owner's client, owned by it (Q80RISK dlgo: the Run box's
+ * owner is the caller's window, the Shut Down box's the fake desktop), a
+ * modal frame with no icon in its caption, and each control told the font.
  *
  * From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026.
  */
@@ -604,7 +605,10 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     int32_t x = gui_dialog_x(layout->x, base_x);
     int32_t y = gui_dialog_y(layout->y, base_y);
 
-    if (owner_window != NULL) {
+    if (layout->centred) {
+        x = (GUI_SCREEN_WIDTH - (outer.right - outer.left)) / 2;
+        y = (GUI_SCREEN_HEIGHT - (outer.bottom - outer.top)) / 2;
+    } else if (owner_window != NULL) {
         x += owner_window->client.left;
         y += owner_window->client.top;
     }
@@ -618,6 +622,7 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
         .y = y,
         .width = outer.right - outer.left,
         .height = outer.bottom - outer.top,
+        .parent = owner,
         .instance = USER32_IMAGE_BASE,
         .name = layout->caption,
         .class_name = USER32_DIALOG_CLASS,
@@ -631,21 +636,23 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     window->dialog_base_x = base_x;
     window->dialog_base_y = base_y;
 
+    uint32_t picture = 0;
+
     for (uint32_t index = 0; index < layout->count; index++) {
         const User32BoxItem *item = &layout->items[index];
         int32_t left = gui_dialog_x(item->x, base_x);
         int32_t top = gui_dialog_y(item->y, base_y);
         RECT rect = {left, top, left + gui_dialog_x(item->cx, base_x),
                      top + gui_dialog_y(item->cy, base_y)};
+        uint32_t control =
+            create_child(call, box, item->class_name, item->style, rect, item->id, item->text);
 
-        (void) create_child(call, box, item->class_name, item->style, rect, item->id, item->text);
-    }
-    if (layout->icon != 0) {
-        uint32_t picture = user32_dialog_item(box, layout->icon_id);
-
-        if (picture != 0) {
-            user32_send(call, picture, STM_SETICON, layout->icon, 0, NULL);
+        if (index == layout->icon_item) {
+            picture = control;
         }
+    }
+    if (layout->icon != 0 && picture != 0) {
+        user32_send(call, picture, STM_SETICON, layout->icon, 0, NULL);
     }
 
     return box;

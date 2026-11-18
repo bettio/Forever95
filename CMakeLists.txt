@@ -406,6 +406,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/path_compact.c
         kernel/win32/shell32/unnamed.c
         kernel/win32/shell32/run.c
+        kernel/win32/shell32/exit.c
         kernel/win32/comdlg32/comdlg32_registry.c
         kernel/win32/comdlg32/dialogs.c
         kernel/win32/comdlg32/file_title.c
@@ -453,7 +454,8 @@ if(FOREVER95_GUI)
         kernel/win32/user32/menu_edit.c
         kernel/win32/user32/window_info.c
         kernel/win32/user32/window.c
-        kernel/win32/user32/arrange.c)
+        kernel/win32/user32/arrange.c
+        kernel/win32/user32/session.c)
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx

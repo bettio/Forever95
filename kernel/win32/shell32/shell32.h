@@ -27,7 +27,8 @@ extern "C" {
     X(PathSetDlgItemPath)                                                                          \
     X(RegisterShellHook)                                                                           \
     X(SHFree)                                                                                      \
-    X(RunFileDlg)
+    X(RunFileDlg)                                                                                  \
+    X(ExitWindowsDialog)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
@@ -50,6 +51,7 @@ DWORD WINAPI sh32_RegisterShellHook(DWORD hwnd, DWORD fn);
 void WINAPI sh32_SHFree(DWORD pv);
 DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
                              const char *lpszTitle, const char *lpszDesc, DWORD uFlags);
+DWORD WINAPI sh32_ExitWindowsDialog(DWORD hwndOwner);
 
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd);

@@ -227,7 +227,7 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
         .style = ABOUT_STYLE,
         .items = items,
         .count = count,
-        .icon_id = ID_ICON,
+        .icon_item = 0,
         .icon = hIcon != 0 ? hIcon : user32_static_icon(&call, 0, ABOUT_DEFAULT_ICON),
     };
 

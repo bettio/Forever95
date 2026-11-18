@@ -14,7 +14,8 @@
  * starts again any of the boot's components that ends (ADR-184), starts the
  * shell SYSTEM.INI names, as Windows 95 started the one in its [boot]
  * section, says when the shell ends and how, and asks whether to start it
- * again or shut down.
+ * again or shut down, unless the shell's session was ended by ExitWindowsEx,
+ * which has said which (ADR-203).
  *
  * Everything it says goes into the kernel log, which is also what its console
  * shows: one record, in one order, on the screen and on the serial line.
@@ -150,6 +151,8 @@ void mainCRTStartup(void)
     program_name(shell, name, sizeof(name));
 
     for (;;) {
+        DWORD session = INIT_SESSION_NOT_ENDED;
+
         if (shell[0] == '\0') {
             init_log_write_text("no shell in SYSTEM.INI's [boot] section");
             init_log_write_text("press S to shut down");
@@ -157,6 +160,24 @@ void mainCRTStartup(void)
             /* CreateProcessA may write into the command line it is given. */
             text_copy(command_line, shell, sizeof(command_line));
             run_shell(command_line);
+            session = init_session_end();
+        }
+
+        /*
+         * A session ExitWindowsEx ended says what comes next: a log off
+         * starts the shell again, a shut down or a restart shuts down, the
+         * kernel restarting the machine after (ADR-203).
+         */
+        if (session == INIT_SESSION_LOG_OFF) {
+            say("the session ended; starting ", name, " again");
+            continue;
+        }
+        if (session == INIT_SESSION_SHUT_DOWN || session == INIT_SESSION_RESTART) {
+            init_log_write_text(session == INIT_SESSION_RESTART ? "the session ended to restart"
+                                                                : "the session ended to shut down");
+            break;
+        }
+        if (shell[0] != '\0') {
             say("press R to start ", name, " again, S to shut down");
         }
         if (ask(input, shell[0] != '\0') != ANSWER_RESTART) {

@@ -36,6 +36,28 @@ void init_services_set(uint32_t pid);
 bool init_services_is_init(void);
 
 /**
+ * @brief End the session as ExitWindowsEx ends it (ADR-203)
+ *
+ * How it ended is kept for init to ask, a restart for the machine to make
+ * once init has shut down, and every process ends but init, the one showing
+ * init's console, the native components and the caller, which ends itself.
+ *
+ * @param how INIT_SESSION_LOG_OFF, INIT_SESSION_SHUT_DOWN or INIT_SESSION_RESTART
+ */
+void init_services_end_session(uint32_t how);
+
+/**
+ * @brief How the session last ended, INIT_SESSION_NOT_ENDED when it has not
+ *        since init last asked; asking forgets it
+ */
+uint32_t init_services_session_end(void);
+
+/**
+ * @brief Whether a session ended to restart the machine
+ */
+bool init_services_restart_due(void);
+
+/**
  * @brief Copy what the kernel logged since init's last read into init's
  *        buffer, waiting until there is something
  *

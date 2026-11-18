@@ -1,0 +1,3 @@
+LIBRARY SHELL32.dll
+EXPORTS
+ExitWindowsDialog@4 @60 NONAME

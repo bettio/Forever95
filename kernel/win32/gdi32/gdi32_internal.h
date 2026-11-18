@@ -45,6 +45,13 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out);
 /* @p area of a DC, in its device coordinates, filled with a brush's pattern. */
 void gdi32_fill_with_brush(GuiDc *dc, RECT area, uint32_t brush);
 
+/*
+ * Lay a monochrome 8x8 pattern over @p area, in the screen's coordinates,
+ * with a raster operation, as PatBlt with a pattern brush made from those
+ * bits would in a DC of the default colours.
+ */
+void gdi32_pattern_blit(GuiDc *dc, RECT area, const uint8_t rows[GFX_PATTERN_SIZE], uint32_t rop);
+
 /* DeleteDC for a memory DC; any other DC is kept, and FALSE answered. */
 BOOL gdi32_delete_memory_dc(const GuiCall *call, DWORD hdc);
 

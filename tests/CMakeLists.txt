@@ -11346,6 +11346,135 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHELL32 #60 ExitWindowsDialog, imported by its ordinal as TASKMAN imports
+    # it: the fake desktop, Windows 95's Shut Down box over it, a nested call
+    # and a cancel (Q80RISK exit). Yes would end the session: the runtime
+    # tests below end it through ExitWindowsEx instead.
+    forever95_build_pe_fixture(
+        NAME app_shell_exit_box
+        SOURCE app_shell_exit_box.c
+        DEF kernel32_shell_exit_box.def
+        LIBRARIES user32_shell_exit_box.def gdi32_shell_exit_box.def shell32_exit_box.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_exit_box_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.exit_box
+        ALSO_CPU 486
+        APP "${shell_exit_box_fixture}"
+        LABELS "gui;dll"
+        EXPECT
+            "TEST_BEGIN: shell.exit_box"
+            "CHECK: exit_box_fake_desktop PASS"
+            "CHECK: exit_box_shape PASS"
+            "CHECK: exit_box_dimmed PASS"
+            "CHECK: exit_box_nested PASS"
+            "CHECK: exit_box_cancel PASS"
+            "CHECK: exit_box_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # ExitWindowsEx refused by a window: those asked are told the session goes
+    # on, and nothing ends (ADR-203).
+    forever95_build_pe_fixture(
+        NAME app_user_end_session
+        SOURCE app_user_end_session.c
+        DEF kernel32_user_end_session.def
+        LIBRARIES user32_user_end_session.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_end_session_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.end_session
+        ALSO_CPU 486
+        APP "${user_end_session_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: user.end_session"
+            "CHECK: end_session_refused PASS"
+            "CHECK: end_session_told PASS"
+            "CHECK: end_session_shut_down PASS"
+            "CHECK: end_session_goes_on PASS"
+            "CHECK: end_session_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A shell that ends its session with ExitWindowsEx (ADR-203): a log off
+    # has init start it again without asking, and its second start shuts
+    # down; a restart shuts down and has the kernel restart the machine,
+    # which the debug exit makes an end of QEMU. Init's console window stays
+    # through the log off.
+    forever95_build_pe_fixture(
+        NAME app_session_shell
+        SOURCE app_session_shell.c
+        DEF kernel32_session_shell.def
+        LIBRARIES user32_session_shell.def advapi32_session_shell.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE session_shell_fixture)
+
+    forever95_add_runtime_test(
+        NAME runtime.session_log_off
+        INIT
+        SHELL "${session_shell_fixture}"
+        SHELL_ARGS "/logoff"
+        CONSOLE_VIEW
+        LABELS "runtime;gui"
+        TIMEOUT 30
+        EXPECT
+            "INIT: starting app_session_shell.exe"
+            "INIT: app_session_shell.exe ended, exit code 0"
+            "INIT: the session ended; starting app_session_shell.exe again"
+            "INIT: the session ended to shut down"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: press R"
+            "exit code 1"
+            "RUN: restart"
+            "APP: fault"
+            "PANIC:")
+
+    forever95_add_runtime_test(
+        NAME runtime.session_restart
+        INIT
+        SHELL "${session_shell_fixture}"
+        SHELL_ARGS "/restart"
+        CONSOLE_VIEW
+        LABELS "runtime;gui"
+        TIMEOUT 30
+        EXPECT
+            "INIT: starting app_session_shell.exe"
+            "INIT: app_session_shell.exe ended, exit code 0"
+            "INIT: the session ended to restart"
+            "INIT: shutting down"
+            "RUN: exited"
+            "APP_EXIT: 0"
+            "RUN: restart"
+            "RUN: done"
+        REJECT
+            "INIT: press R"
+            "starting app_session_shell.exe again"
+            "exit code 1"
+            "APP: fault"
+            "PANIC:")
+
     # ShellExecuteA: a program started with parameters in a directory, a
     # document opened with the command the registry names, and the refusals
     # (ADR-190). On the shell's disk, whose list is a text document.

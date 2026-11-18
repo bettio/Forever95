@@ -232,6 +232,17 @@ void process_terminate_others(const Win32Process *keep);
 void process_end_others(const Win32Process *keep);
 
 /**
+ * @brief End the session's processes, as ExitWindowsEx ends them (ADR-203)
+ *
+ * Every running process ends with code 0 but @p init, the process showing
+ * init's console, the native components and @p caller, which ends itself.
+ * Nothing is collected: the caller is still running.
+ *
+ * @param init Init's process, or NULL in a kernel with none
+ */
+void process_end_session(const Win32Process *init, const Win32Process *caller);
+
+/**
  * @brief A process's page directory, for loading it; NULL once it is reaped
  */
 VmSpace *process_vm_space(Win32Process *process);

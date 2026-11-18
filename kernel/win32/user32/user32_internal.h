@@ -1146,18 +1146,19 @@ typedef struct User32BoxHandler
 typedef struct User32Box
 {
     const char *caption;
-    /* From the owner's client, as a template's dialog is placed. */
+    /* From the owner's client, as a template's dialog is placed, unless centred on the screen. */
     int16_t x;
     int16_t y;
     int16_t cx;
     int16_t cy;
+    bool centred;
     uint32_t style;
     /* WS_EX_DLGMODALFRAME and WS_EX_CONTROLPARENT when 0. */
     uint32_t ex_style;
     const User32BoxItem *items;
     uint32_t count;
-    /* The control told STM_SETICON, and the icon; 0 for none. */
-    uint32_t icon_id;
+    /* The item told STM_SETICON, by its place among the items, and the icon; 0 for none. */
+    uint32_t icon_item;
     uint32_t icon;
     /* The button Enter presses and the control first focused; OK when 0. */
     uint32_t default_id;
@@ -1170,6 +1171,14 @@ typedef struct User32Box
  * @brief End a system box with @p answer, as its OK or Cancel would
  */
 void user32_box_end(uint32_t box, uint32_t answer);
+
+/**
+ * @brief End the session as ExitWindowsEx does (ADR-203)
+ *
+ * @return false when a window would not let it end; otherwise the caller's
+ *         process ends with the others once its call returns
+ */
+bool user32_exit_windows(uint32_t flags);
 
 /**
  * @brief A modal box from a template the system holds, as DialogBoxIndirect

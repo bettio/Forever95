@@ -1446,6 +1446,24 @@ void process_terminate_others(const Win32Process *keep)
     }
 }
 
+/* What a process ended with its session leaves as its exit code (PROVISIONAL: never seen). */
+#define SESSION_END_EXIT_CODE 0U
+
+void process_end_session(const Win32Process *init, const Win32Process *caller)
+{
+    for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
+        Win32Process *process = &processes[i];
+        bool init_viewer = init != NULL && init->console != NULL && process->console_viewer &&
+                           process->console == init->console;
+
+        if (process_pool.slots[i].state == ProcessSlotFree || !process->running ||
+            process == init || process == caller || process->component != NULL || init_viewer) {
+            continue;
+        }
+        process_terminate(process, SESSION_END_EXIT_CODE);
+    }
+}
+
 void process_end_others(const Win32Process *keep)
 {
     process_terminate_others(keep);

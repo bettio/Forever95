@@ -40,6 +40,18 @@ void init_log_write_text(const char *text);
  */
 void init_end_others(void);
 
+/* How the shell's session ended, as the kernel answers (ADR-203). */
+#define INIT_SESSION_NOT_ENDED 0UL
+#define INIT_SESSION_LOG_OFF 1UL
+#define INIT_SESSION_SHUT_DOWN 2UL
+#define INIT_SESSION_RESTART 3UL
+
+/**
+ * @brief How ExitWindowsEx ended the session since init last asked, or
+ *        INIT_SESSION_NOT_ENDED when the shell ended by itself
+ */
+DWORD init_session_end(void);
+
 /**
  * @brief Mount the drive a server offers as @p letter, and wait for the answer (ADR-183)
  *

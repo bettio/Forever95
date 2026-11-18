@@ -178,6 +178,15 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     component_boot_start(&boot.catalog, &boot.allocator, NULL);
     run_application();
 
+    /* A session ended to restart the machine restarts it once all has stopped (ADR-203). */
+    bool restart = init_services_restart_due();
+
+    if (restart) {
+        serial_write_line("RUN: restart");
+    }
     serial_write_line("RUN: done");
+    if (restart) {
+        shutdown_restart();
+    }
     shutdown_exit(SHUTDOWN_EXIT_SUCCESS);
 }
