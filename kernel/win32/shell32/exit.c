@@ -33,11 +33,11 @@
 #define FAKE_DESKTOP_EX_STYLE 0x00000088U
 
 #define EXIT_CAPTION "Shut Down"
-#define EXIT_QUESTION "What do you want to do?"
-#define EXIT_SHUT_DOWN "&Shut down the computer"
-#define EXIT_RESTART "&Restart the computer"
-#define EXIT_DOS "Restart in &MS-DOS mode"
-#define EXIT_LOG_OFF "&Close all programs and log on again"
+#define EXIT_QUESTION "Choose what happens next:"
+#define EXIT_SHUT_DOWN "&Shut down this computer"
+#define EXIT_RESTART "&Restart this computer"
+#define EXIT_DOS "Restart this computer in &MS-DOS mode"
+#define EXIT_LOG_OFF "&Close all programs and start a fresh session again"
 
 #define ID_LABEL 0xFFFFU
 #define ID_SHUT_DOWN 14336U

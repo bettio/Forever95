@@ -2246,6 +2246,13 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
 
         if (minimizing && window->parent == 0) {
             show_minimized(&call, hWnd, nCmdShow == SW_SHOWMINIMIZED);
+        } else if (minimizing) {
+            /* A child becomes a bar in its parent, shown if it was not (Q80SHL kids: k3). */
+            user32_minimize_window(&call, hWnd);
+            window = user32_window(hWnd);
+            if (window != NULL && !window->visible) {
+                show(&call, hWnd);
+            }
         } else if (inactive && !window->visible) {
             show_inactive(&call, hWnd);
         } else if (nCmdShow != SW_HIDE && !window->visible) {
@@ -3473,15 +3480,23 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
          * Its children's pixels go along with the client: they are not
          * painted again (Q29BASE menu_make and place).
          */
-        bool keeps_client = whole && !later && !class_redraws(window, old_client);
+        bool keeps_client =
+            whole && !later && !class_redraws(window, old_client) && !placement->to_bottom;
 
         if (sized && !later && (window->style & WS_CLIPCHILDREN) != 0) {
             retell_children_owed(call, window, repairs);
         }
+        /*
+         * A window minimized keeps no client and is not erased: its bar owes
+         * a WM_PAINT, which comes once the minimize is done (Q41MDIB mintop,
+         * Q80SHL close_n).
+         */
+        bool erases = !placement->to_bottom;
+
         if (keeps_client) {
             carry_client(window, old_client, &shown_before);
         } else if (whole) {
-            user32_invalidate(window, window->window, true, false);
+            user32_invalidate(window, window->window, erases, false);
         } else {
             invalidate_gained(window, old_client);
         }
@@ -3490,7 +3505,7 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
             draw_after_parent(call, window, gui_rect_union(old, placed), whole_frame || owed_whole,
                               repairs);
         } else if (!told_nothing) {
-            draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, true,
+            draw_placed(call, hwnd, whole_frame && !later ? 1 : USER32_NCPAINT_PART_REGION, erases,
                         later, repairs);
         }
     }

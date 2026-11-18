@@ -88,10 +88,15 @@ static uint32_t on_gettext(const GuiWindow *window, uint32_t size, uint32_t buff
  * when that changes it: a window the foreground was handed to had its frame
  * redrawn active already, and asks for no title again (Q09EXPOS, destroy_b 13).
  */
+/*
+ * Only wParam's low word says active or not: Windows 95 sets 0x0020 in its
+ * high word when a window of the same thread takes over (80:157), and the
+ * minimized bar it tells so is drawn inactive, asking its title (80:154-156).
+ */
 static uint32_t on_ncactivate(const GuiCall *call, GuiWindow *window, uint32_t hwnd,
                               uint32_t wparam)
 {
-    bool active = wparam != 0;
+    bool active = (wparam & 0xFFFFU) != 0;
 
     if (window->active == active) {
         return TRUE;
@@ -405,6 +410,12 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
         user32_set_focus(call, 0);
     }
 
+    /* Another thread's window draws its own caption, told by notices (ADR-202). */
+    window = user32_window(hwnd);
+    if (window != NULL && window->owner_tid == call->context.tid) {
+        user32_paint_nonclient(call, hwnd, true);
+    }
+
     window = user32_window(hwnd);
     if (window == NULL || (window->style & WS_MINIMIZE) != 0) {
         return;
@@ -588,13 +599,18 @@ static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t
 /*
  * A top-level window whose size may change asks what its limits are
  * (Q15NCWIN: WM_GETMINMAXINFO comes from inside WM_WINDOWPOSCHANGING); a
- * WS_CHILD one, as a combo box's list is, does not (Q33COMBO, cb_drop).
- * What the program answers is not enforced (PROVISIONAL).
+ * WS_CHILD one, as a combo box's list is, does not (Q33COMBO, cb_drop). A
+ * sizable window that is not minimized is then kept within the tracking
+ * sizes the program answers: ArrangeWindows placed Q80SHL's a1 20 high, and
+ * it came out 27, the least a window can be tracked to (80:264); a minimized
+ * one keeps its bar (80:141). Other windows are not held to them
+ * (PROVISIONAL).
  */
 static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, uint32_t hwnd,
                                  uint32_t lparam)
 {
     WINDOWPOS position;
+    uint32_t address = 0;
 
     if (window->parent != 0 || (window->style & WS_CHILD) != 0 ||
         !process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position)) ||
@@ -604,7 +620,29 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
 
     MINMAXINFO limits = gui_frame_minmax(window->style, user32_desktop()->work_area);
 
-    user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
+    if (!user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), &address,
+                          NULL) ||
+        !process_copy_in(&limits, (const void *) (uintptr_t) address, sizeof(limits))) {
+        return;
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL || (window->style & (WS_THICKFRAME | WS_MINIMIZE)) != WS_THICKFRAME) {
+        return;
+    }
+
+    LONG cx = position.cx < limits.ptMinTrackSize.x   ? limits.ptMinTrackSize.x
+              : position.cx > limits.ptMaxTrackSize.x ? limits.ptMaxTrackSize.x
+                                                      : position.cx;
+    LONG cy = position.cy < limits.ptMinTrackSize.y   ? limits.ptMinTrackSize.y
+              : position.cy > limits.ptMaxTrackSize.y ? limits.ptMaxTrackSize.y
+                                                      : position.cy;
+
+    if (cx != position.cx || cy != position.cy) {
+        position.cx = cx;
+        position.cy = cy;
+        (void) process_copy_out((void *) (uintptr_t) lparam, &position, sizeof(position));
+    }
 }
 
 /*

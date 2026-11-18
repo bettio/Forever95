@@ -8039,6 +8039,104 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|"
         TIMEOUT 60)
 
+    # Q80SHL, SHELL32's unnamed functions and the calls TASKMAN and REGEDIT
+    # make (run 8), with Windows 95's own COMCTL32, held line for line.
+    # Replaced, as the reference machine's own: the exports C3 brings (SHELL32
+    # #2, #209 SHBrowseForFolderA, #252, #1217 and SHGetMalloc's block;
+    # COMDLG32 #1 ChooseColorA and #16 PrintDlgA, with the printer it found),
+    # its SYSTEM.INI naming Program Manager, whose icon takes the first
+    # minimized place, so every bar here is one place earlier, TSTRUN's console
+    # and Program Manager among the top-level windows, TASKMAN's and REGEDIT's
+    # keys from its history, its six-character computer name (ours is
+    # FOREVER95), and what #181 answered for a NULL window. Masked: where each
+    # export is in Windows 95's own DLLs, and the times.
+    set(q80shl_replace
+        "found=17|miss=0|first=-" "found=15|miss=2|first=PrintDlgA"
+        "|o=2|r=0x0000CBEA|err=kept" "|o=2|r=null|err=127"
+        "|o=209|r=0x0005786C|err=kept" "|o=209|r=null|err=127"
+        "|o=252|r=0x0006802C|err=kept" "|o=252|r=null|err=127"
+        "|o=1217|r=0x0000B407|err=kept" "|o=1217|r=null|err=127"
+        "|n=SHBrowseForFolderA|r=0x0005786C|err=kept" "|n=SHBrowseForFolderA|r=null|err=127"
+        "|d=cd|o=1|r=0x00005F59|err=kept" "|d=cd|o=1|r=null|err=127"
+        "|d=cd|o=16|r=0x00001298|err=kept" "|d=cd|o=16|r=null|err=127"
+        "|n=ChooseColorA|r=0x00005F59|err=kept" "|n=ChooseColorA|r=null|err=127"
+        "|n=PrintDlgA|r=0x00001298|err=kept" "|n=PrintDlgA|r=null|err=127"
+        "|boot|r=11|v=progman.exe" "|boot|r=1|v=-"
+        "|rkey|k=tm|r=0" "|rkey|k=tm|r=2"
+        "|rkey|k=rg|r=0" "|rkey|k=rg|r=2"
+        "|fw|c=Progman|r=set|vis=1|ic=1|own=0|rc=0,456,160,480" "|fw|c=Progman|r=null"
+        "|tops|n=2" "|tops|n=0"
+        "|cn|after=cm|pos=320,456|" "|cn|after=cm|pos=160,456|"
+        "|NCCALCSIZE|cn|w=1|rc=320,456,480,480" "|NCCALCSIZE|cn|w=1|rc=160,456,320,480"
+        "|MOVE|cn|pos=320,456" "|MOVE|cn|pos=160,456"
+        "|f=cn|show=2|min=320,456|rc=320,456,480,480" "|f=cn|show=2|min=160,456|rc=160,456,320,480"
+        "|f=cm|show=2|min=160,456|rc=160,456,320,480" "|f=cm|show=2|min=0,456|rc=0,456,160,480"
+        "|f=ch|show=2|min=480,456|rc=480,456,640,480" "|f=ch|show=2|min=320,456|rc=320,456,480,480"
+        "|f=cd|show=2|min=0,432|rc=0,432,160,456" "|f=cd|show=2|min=480,456|rc=480,456,640,480"
+        "|f=co|show=2|min=160,432|rc=160,432,320,456" "|f=co|show=2|min=0,432|rc=0,432,160,456"
+        "|f=cx|show=2|min=320,432|rc=320,432,480,456" "|f=cx|show=2|min=160,432|rc=160,432,320,456"
+        "|w=an|rc=160,456,320,480|" "|w=an|rc=0,456,160,480|"
+        "|aroi|f=list|n=1|" "|aroi|f=list|n=0|"
+        "|aroi|f=kids|n=1|" "|aroi|f=kids|n=0|"
+        "|hkreg|f=null|t=1|r=31720|" "|hkreg|f=null|t=1|r=-4|"
+        "|shm|r=0x00000000|m=set" "|shm|missing=SHGetMalloc"
+        "|out=6|chg=7|" "|out=9|chg=10|"
+        "|pdl|f=quiet|sz=66|fl=0x00000480|r=1|ext=0x00000000|dm=set|dn=set|dc=null"
+        "|pdl|missing=PrintDlgA")
+    forever95_add_w95t_test(Q80SHL
+        "1bcf68543a429f44c63a84c8d77e43b3f06e42f3db525327e39b7e811a2b1b6e"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        REPLACE ${q80shl_replace}
+        SKIP "\\|env2?\\|"
+             "\\|top\\|"
+             "\\|(rv|rvc|rvb|rend)\\|k=(tm|rg)\\|"
+             "\\|(sha|shr)\\|"
+             "\\|shf\\|f=block\\|"
+             "\\|pdn\\|"
+        MASK "(\\|ordn?\\|d=[a-z]+\\|[on]=[^|]+\\|r=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60)
+
+    # Q80RISK, the same program's risky cases: the Run box, the Shut Down box,
+    # ArrangeIconicWindows on the desktop and PrintDlgA's default printer.
+    # Replaced: our words in both boxes, at Windows 95's lengths; RunMRU,
+    # which the reference machine had from an earlier run of TASKMAN's Run
+    # box (SHOTST) and a fresh registry here lacks; the exports C3 brings; and
+    # the screenshots' files, which need a file system. Left out: the
+    # desktop's ArrangeIconicWindows, which the probe skipped where Program
+    # Manager was minimized and runs here (B5), and PrintDlgA's lines.
+    # Masked: the screenshots' checksums and the times.
+    set(q80risk_replace
+        "found=17|miss=0|first=-" "found=15|miss=2|first=PrintDlgA"
+        "|rkey|k=before|r=0" "|rkey|k=before|r=2"
+        "|t1=am, folder, or document,|t2= and Windows will open i"
+        "|t1=am, a folder or a docume|t2=nt, and it will be opene"
+        "|t=Shut Down Windows|" "|t=Shut Down|"
+        "|t0=Are you sure you want to|t1=:" "|t0=Choose what happens next|t1=:"
+        "|t0=&Shut down the computer?" "|t0=&Shut down this computer"
+        "|t0=&Restart the computer?" "|t0=&Restart this computer"
+        "|t0=Restart the computer in |t1=&MS-DOS mode?"
+        "|t0=Restart this computer in|t1= &MS-DOS mode"
+        "|t1=log on as a different us|t2=er?" "|t1=start a fresh session ag|t2=ain"
+        "|file=1|" "|file=0|")
+    forever95_add_w95t_test(Q80RISK
+        "1bcf68543a429f44c63a84c8d77e43b3f06e42f3db525327e39b7e811a2b1b6e"
+        LOCAL_LIBRARIES "sys/COMCTL32.DLL"
+                        "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca"
+        LABELS comctl32
+        REPLACE ${q80risk_replace}
+        SKIP "\\|env2?\\|"
+             "\\|rend\\|k=before\\|"
+             "\\|aic(w|skip)?\\|"
+             "\\|ret\\|f=pd\\|"
+             "\\|pdr\\|"
+             "\\|pdef\\|missing="
+        MASK "(\\|shotw?\\|f=Q80[A-Z0-9]+\\|.*crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|time\\|p=[a-z0-9]+\\|ms=)[0-9]+" "\\1*"
+        TIMEOUT 60)
+
     # A list box's other modes (Q38LBOX): several selected items, columns, a
     # horizontal extent, and a sorted box that asks its parent about keys
     # (ADR-151). Replaced, as the reference machine's: its console (after=)
