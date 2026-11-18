@@ -1,0 +1,5 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetStockObject@4
+SelectObject@8
+GetTextExtentPointA@16

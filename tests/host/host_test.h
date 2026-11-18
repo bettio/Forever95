@@ -80,6 +80,7 @@ void test_sort(void);
 void test_wsprintf(void);
 void test_gui_atom(void);
 void test_gui_arrange(void);
+void test_path_compact(void);
 void test_gui_prop(void);
 void test_gui_hook(void);
 void test_gui_clipboard(void);

@@ -23,13 +23,21 @@ extern "C" {
     X(DragFinish)                                                                                  \
     X(ExtractIconA)                                                                                \
     X(ExtractIconExA)                                                                              \
-    X(ArrangeWindows)
+    X(ArrangeWindows)                                                                              \
+    X(PathSetDlgItemPath)                                                                          \
+    X(RegisterShellHook)                                                                           \
+    X(SHFree)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
 /* Exported by ordinal only, #184, as Windows 95 exports it. */
 WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DWORD cKids,
                                 DWORD lpKids);
+
+/* Exported by ordinal only: #48, #181 and #195, as Windows 95 exports them. */
+void WINAPI sh32_PathSetDlgItemPath(DWORD hDlg, DWORD id, const char *pszPath);
+DWORD WINAPI sh32_RegisterShellHook(DWORD hwnd, DWORD fn);
+void WINAPI sh32_SHFree(DWORD pv);
 
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd);

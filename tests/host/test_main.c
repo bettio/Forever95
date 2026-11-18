@@ -55,6 +55,7 @@ static const Suite suites[] = {
     {"wsprintf", test_wsprintf},
     {"gui_atom", test_gui_atom},
     {"gui_arrange", test_gui_arrange},
+    {"path_compact", test_path_compact},
     {"gui_prop", test_gui_prop},
     {"gui_hook", test_gui_hook},
     {"gui_clipboard", test_gui_clipboard},
