@@ -405,6 +405,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/arrange.c
         kernel/win32/shell32/path_compact.c
         kernel/win32/shell32/unnamed.c
+        kernel/win32/shell32/run.c
         kernel/win32/comdlg32/comdlg32_registry.c
         kernel/win32/comdlg32/dialogs.c
         kernel/win32/comdlg32/file_title.c

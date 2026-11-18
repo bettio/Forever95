@@ -127,8 +127,13 @@ typedef struct MessageBoxState
     uint32_t answer;
     /* A box made from a template, whose controls each say their own text. */
     bool from_template;
+    /* What such a box does beyond OK and Cancel, and for whom. */
+    const User32BoxHandler *handler;
+    void *context;
     /* The text, which its control breaks into lines as DrawTextA does. */
     char text[MESSAGE_BOX_TEXT_SIZE];
+    /* The control first focused, when it is not the default button. */
+    uint32_t focus_id;
 } MessageBoxState;
 
 static MessageBoxState boxes[MESSAGE_BOX_DEPTH];
@@ -449,6 +454,10 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
 
     switch (message) {
     case WM_COMMAND:
+        if (state != NULL && state->handler != NULL && state->handler->command != NULL &&
+            state->handler->command(call, hwnd, wparam & 0xFFFFU, wparam >> 16, state->context)) {
+            return 0;
+        }
         if (state != NULL && has_button(state, wparam & 0xFFFFU)) {
             state->answer = state->lone_ok ? IDOK : (wparam & 0xFFFFU);
             state->done = true;
@@ -516,7 +525,8 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
 
         user32_send_with(call, owner, WM_WINDOWPOSCHANGING, 0, &behind, sizeof(behind), NULL, NULL);
     }
-    user32_set_focus(call, user32_dialog_item(box, state->default_id));
+    user32_set_focus(
+        call, user32_dialog_item(box, state->focus_id != 0 ? state->focus_id : state->default_id));
 
     while (!state->done && user32_window(box) != NULL) {
         MSG message;
@@ -586,7 +596,8 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     GfxFace face = user32_font_face(gui_gdi_stock(GUI_STOCK_DEFAULT_GUI_FONT));
     int32_t base_x = gui_font_base_width(&face);
     int32_t base_y = gfx_face_height(&face);
-    uint32_t ex_style = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
+    uint32_t ex_style =
+        layout->ex_style != 0 ? layout->ex_style : WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
     RECT client = {0, 0, gui_dialog_x(layout->cx, base_x), gui_dialog_y(layout->cy, base_y)};
     RECT outer = gui_metrics_adjust(layout->style, ex_style, client);
     const GuiWindow *owner_window = user32_window(owner);
@@ -656,12 +667,29 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     state->ids[0] = IDOK;
     state->ids[1] = IDCANCEL;
     state->count = 2;
-    state->default_id = IDOK;
+    state->default_id = layout->default_id != 0 ? layout->default_id : IDOK;
+    state->focus_id = layout->focus_id;
+    state->handler = layout->handler;
+    state->context = layout->context;
     owner = owner_of(call, owner);
 
     uint32_t box = create_from_template(call, owner, layout);
 
-    return box != 0 ? run_box(call, state, box, owner) : 0;
+    if (box != 0 && layout->handler != NULL && layout->handler->made != NULL) {
+        layout->handler->made(call, box, layout->context);
+    }
+
+    return box != 0 && user32_window(box) != NULL ? run_box(call, state, box, owner) : 0;
+}
+
+void user32_box_end(uint32_t box, uint32_t answer)
+{
+    MessageBoxState *state = state_of(box);
+
+    if (state != NULL) {
+        state->answer = answer;
+        state->done = true;
+    }
 }
 
 /*

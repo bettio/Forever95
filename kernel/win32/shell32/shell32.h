@@ -26,7 +26,8 @@ extern "C" {
     X(ArrangeWindows)                                                                              \
     X(PathSetDlgItemPath)                                                                          \
     X(RegisterShellHook)                                                                           \
-    X(SHFree)
+    X(SHFree)                                                                                      \
+    X(RunFileDlg)
 
 LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherStuff, DWORD hIcon);
 
@@ -34,10 +35,21 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
 WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DWORD cKids,
                                 DWORD lpKids);
 
+/**
+ * @brief ShellExecuteA's work on texts of the kernel's: a program started, or
+ *        a document opened with its class's command (ADR-190)
+ *
+ * @return Above 32 when started, else SE_ERR_FNF, SE_ERR_PNF, SE_ERR_NOASSOC or SE_ERR_OOM
+ */
+uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
+                         const char *directory, uint32_t show);
+
 /* Exported by ordinal only: #48, #181 and #195, as Windows 95 exports them. */
 void WINAPI sh32_PathSetDlgItemPath(DWORD hDlg, DWORD id, const char *pszPath);
 DWORD WINAPI sh32_RegisterShellHook(DWORD hwnd, DWORD fn);
 void WINAPI sh32_SHFree(DWORD pv);
+DWORD WINAPI sh32_RunFileDlg(DWORD hwndOwner, DWORD hIcon, const char *lpszDir,
+                             const char *lpszTitle, const char *lpszDesc, DWORD uFlags);
 
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd);

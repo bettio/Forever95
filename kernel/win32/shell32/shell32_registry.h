@@ -34,7 +34,8 @@ extern "C" {
     X(ArrangeWindows, 20, 184 | SHELL32_ORDINAL_NO_NAME)                                           \
     X(PathSetDlgItemPath, 12, 48 | SHELL32_ORDINAL_NO_NAME)                                        \
     X(RegisterShellHook, 8, 181 | SHELL32_ORDINAL_NO_NAME)                                         \
-    X(SHFree, 4, 195 | SHELL32_ORDINAL_NO_NAME)
+    X(SHFree, 4, 195 | SHELL32_ORDINAL_NO_NAME)                                                    \
+    X(RunFileDlg, 24, 61 | SHELL32_ORDINAL_NO_NAME)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows

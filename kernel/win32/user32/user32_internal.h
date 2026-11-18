@@ -1130,6 +1130,18 @@ typedef struct User32BoxItem
     const char *text;
 } User32BoxItem;
 
+/*
+ * What a system box does beyond OK and Cancel ending it: SHELL32's Run and
+ * Shut Down boxes, whose controls answer as Windows 95's do.
+ */
+typedef struct User32BoxHandler
+{
+    /* Once its controls are made, before it is shown: the states they start in. */
+    void (*made)(const GuiCall *call, uint32_t box, void *context);
+    /* A WM_COMMAND; true when the handler took it (user32_box_end ends the box). */
+    bool (*command)(const GuiCall *call, uint32_t box, uint32_t id, uint32_t code, void *context);
+} User32BoxHandler;
+
 /* Such a box: its frame, its controls, and a picture for one of them. */
 typedef struct User32Box
 {
@@ -1140,12 +1152,24 @@ typedef struct User32Box
     int16_t cx;
     int16_t cy;
     uint32_t style;
+    /* WS_EX_DLGMODALFRAME and WS_EX_CONTROLPARENT when 0. */
+    uint32_t ex_style;
     const User32BoxItem *items;
     uint32_t count;
     /* The control told STM_SETICON, and the icon; 0 for none. */
     uint32_t icon_id;
     uint32_t icon;
+    /* The button Enter presses and the control first focused; OK when 0. */
+    uint32_t default_id;
+    uint32_t focus_id;
+    const User32BoxHandler *handler;
+    void *context;
 } User32Box;
+
+/**
+ * @brief End a system box with @p answer, as its OK or Cancel would
+ */
+void user32_box_end(uint32_t box, uint32_t answer);
 
 /**
  * @brief A modal box from a template the system holds, as DialogBoxIndirect

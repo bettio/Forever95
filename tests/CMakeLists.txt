@@ -11311,6 +11311,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SHELL32 #61 RunFileDlg, imported by its ordinal as TASKMAN imports it:
+    # Windows 95's Run box (Q80RISK run), a command run from it and kept, the
+    # kept one offered, and the flags.
+    forever95_build_pe_fixture(
+        NAME app_shell_run_box
+        SOURCE app_shell_run_box.c
+        DEF kernel32_shell_run_box.def
+        LIBRARIES user32_shell_run_box.def advapi32_shell_run_box.def shell32_run_box.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_run_box_fixture)
+
+    forever95_add_qemu_test(
+        NAME shell.run_box
+        ALSO_CPU 486
+        APP "${shell_run_box_fixture}"
+        LABELS "gui;dll"
+        EXPECT
+            "TEST_BEGIN: shell.run_box"
+            "CHECK: run_box_shape PASS"
+            "CHECK: run_box_enable PASS"
+            "CHECK: run_box_cancel PASS"
+            "CHECK: run_box_run PASS"
+            "CHECK: run_box_offered PASS"
+            "CHECK: run_box_flags PASS"
+            "CHECK: run_box_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ShellExecuteA: a program started with parameters in a directory, a
     # document opened with the command the registry names, and the refusals
     # (ADR-190). On the shell's disk, whose list is a text document.

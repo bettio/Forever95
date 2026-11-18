@@ -178,6 +178,7 @@
 #define GUI_CLOSE_WINDOW_SUITE "gui.close_window"
 #define GUI_ARRANGE_SUITE "gui.arrange"
 #define SHELL_UNNAMED_SUITE "shell.unnamed"
+#define SHELL_RUN_BOX_SUITE "shell.run_box"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
@@ -4449,6 +4450,22 @@ static void run_unnamed_checks(const SuiteContext *context)
 
     run_self_checking_application(context, unnamed_checks,
                                   sizeof(unnamed_checks) / sizeof(unnamed_checks[0]));
+}
+
+static void run_run_box_checks(const SuiteContext *context)
+{
+    static const AppCheck run_box_checks[] = {
+        {"run_box_shape", APP_RUN_BOX_SHAPE},
+        {"run_box_enable", APP_RUN_BOX_ENABLE},
+        {"run_box_cancel", APP_RUN_BOX_CANCEL},
+        {"run_box_run", APP_RUN_BOX_RUN},
+        {"run_box_offered", APP_RUN_BOX_OFFERED},
+        {"run_box_flags", APP_RUN_BOX_FLAGS},
+        {"run_box_stack_balance", APP_RUN_BOX_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, run_box_checks,
+                                  sizeof(run_box_checks) / sizeof(run_box_checks[0]));
 }
 
 static void run_gui_extract_icon_checks(const SuiteContext *context)
@@ -9452,6 +9469,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_arrange_checks(context);
     } else if (strcmp(name, SHELL_UNNAMED_SUITE) == 0) {
         run_unnamed_checks(context);
+    } else if (strcmp(name, SHELL_RUN_BOX_SUITE) == 0) {
+        run_run_box_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FILES_SUITE) == 0) {

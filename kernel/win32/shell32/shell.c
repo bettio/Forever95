@@ -152,32 +152,15 @@ static uint32_t answer_of(DWORD error)
  * for a start, SE_ERR_FNF, SE_ERR_PNF, or SE_ERR_NOASSOC for a file no
  * class takes (PROVISIONAL: never measured, B4).
  */
-DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
-                                const char *lpParameters, const char *lpDirectory, LONG nShowCmd)
+uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
+                         const char *directory, uint32_t show)
 {
-    static char file[FILE_PATH_MAX];
     static char full[FILE_PATH_MAX];
-    static char parameters[COMMAND_MAX];
-    static char directory[FILE_PATH_MAX];
     static char command[COMMAND_MAX];
-    char verb[VERB_MAX];
     const char *extension = NULL;
     int32_t part;
 
-    (void) hwnd;
-
-    if (!copy_in(file, sizeof(file), lpFile) || file[0] == '\0') {
-        return SE_ERR_FNF;
-    }
-    if (lpOperation == NULL) {
-        memcpy(verb, "open", sizeof("open"));
-    } else if (!copy_in(verb, sizeof(verb), lpOperation)) {
-        return SE_ERR_NOASSOC;
-    }
-    parameters[0] = '\0';
-    directory[0] = '\0';
-    if ((lpParameters != NULL && !copy_in(parameters, sizeof(parameters), lpParameters)) ||
-        (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
+    if (file[0] == '\0') {
         return SE_ERR_FNF;
     }
 
@@ -199,7 +182,7 @@ DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char 
                                        !append(command, sizeof(command), parameters)))) {
             return SE_ERR_OOM;
         }
-        return answer_of(k32_start_command(command, directory, (UINT) nShowCmd));
+        return answer_of(k32_start_command(command, directory, (UINT) show));
     }
 
     if (extension == NULL || process_path_full(file, full, &part) != FilePathOk) {
@@ -219,7 +202,35 @@ DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char 
         return refused;
     }
 
-    return answer_of(k32_start_command(command, directory, (UINT) nShowCmd));
+    return answer_of(k32_start_command(command, directory, (UINT) show));
+}
+
+DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
+                                const char *lpParameters, const char *lpDirectory, LONG nShowCmd)
+{
+    static char file[FILE_PATH_MAX];
+    static char parameters[COMMAND_MAX];
+    static char directory[FILE_PATH_MAX];
+    char verb[VERB_MAX];
+
+    (void) hwnd;
+
+    if (!copy_in(file, sizeof(file), lpFile) || file[0] == '\0') {
+        return SE_ERR_FNF;
+    }
+    if (lpOperation == NULL) {
+        memcpy(verb, "open", sizeof("open"));
+    } else if (!copy_in(verb, sizeof(verb), lpOperation)) {
+        return SE_ERR_NOASSOC;
+    }
+    parameters[0] = '\0';
+    directory[0] = '\0';
+    if ((lpParameters != NULL && !copy_in(parameters, sizeof(parameters), lpParameters)) ||
+        (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
+        return SE_ERR_FNF;
+    }
+
+    return shell32_execute(verb, file, parameters, directory, (uint32_t) nShowCmd);
 }
 
 /*
