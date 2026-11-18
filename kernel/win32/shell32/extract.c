@@ -20,6 +20,7 @@
 #include "gui_gateway.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "load_set.h"
 #include "process.h"
 #include "resource.h"
 #include "user32_internal.h"
@@ -49,30 +50,64 @@ typedef enum
     ExtractNotImage
 } extract_open_t;
 
-static extract_open_t open_image(const char *name_pointer)
+/*
+ * What a call reads before it enters the gateway, where nothing may wait: a
+ * file a drive holds is read whole first (ADR-200).
+ */
+typedef struct
 {
     char name[PATH_MAX_BYTES];
+    bool named;
+    LoadSet *set;
+    const uint8_t *bytes;
+    uint32_t size;
+} ExtractRead;
 
-    if (name_pointer == NULL ||
-        process_user_string(name, sizeof(name), name_pointer) != UserAccessOk) {
+static void read_first(const char *name_pointer, ExtractRead *read)
+{
+    read->set = NULL;
+    read->bytes = NULL;
+    read->size = 0;
+    read->named = name_pointer != NULL &&
+                  process_user_string(read->name, sizeof(read->name), name_pointer) == UserAccessOk;
+    if (read->named) {
+        read->bytes = k32_program_file(read->name, &read->set, &read->size);
+    }
+}
+
+static void read_done(ExtractRead *read)
+{
+    if (read->set != NULL) {
+        load_set_end(read->set);
+    }
+}
+
+/* The file a drive held, read before the gateway, or else a boot module of that name. */
+static extract_open_t open_image(const ExtractRead *read)
+{
+    const uint8_t *bytes = read->bytes;
+    uint32_t size = read->size;
+
+    if (!read->named) {
         return ExtractNoFile;
     }
+    if (bytes == NULL) {
+        const BootObject *program = k32_program_named(read->name);
 
-    const BootObject *program = k32_program_named(name);
-
-    if (program == NULL) {
-        return ExtractNoFile;
+        if (program == NULL) {
+            return ExtractNoFile;
+        }
+        bytes = boot_object_data(program);
+        size = program->bytes.size;
     }
 
-    const uint8_t *bytes = boot_object_data(program);
-
-    if (pe_validate(bytes, program->bytes.size, PeImageWindowsExecutable, &image.headers) != PeOk &&
-        pe_validate(bytes, program->bytes.size, PeImageExecutable, &image.headers) != PeOk &&
-        pe_validate(bytes, program->bytes.size, PeImageLibrary, &image.headers) != PeOk) {
+    if (pe_validate(bytes, size, PeImageWindowsExecutable, &image.headers) != PeOk &&
+        pe_validate(bytes, size, PeImageExecutable, &image.headers) != PeOk &&
+        pe_validate(bytes, size, PeImageLibrary, &image.headers) != PeOk) {
         return ExtractNotImage;
     }
 
-    image.file = (PeResourceFile) {bytes, program->bytes.size, &image.headers};
+    image.file = (PeResourceFile) {bytes, size, &image.headers};
     image.source = pe_resource_file_source(&image.file);
 
     return ExtractFound;
@@ -112,12 +147,14 @@ DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nI
     GuiCall call;
     DWORD answer = 0;
     PeResourceName group;
+    ExtractRead read;
 
     (void) hInst;
 
+    read_first(lpszExeFileName, &read);
     gui_gateway_enter(&call, GuiOpLoadResource);
 
-    extract_open_t opened = open_image(lpszExeFileName);
+    extract_open_t opened = open_image(&read);
 
     if (opened == ExtractNotImage) {
         answer = NOT_AN_IMAGE;
@@ -128,6 +165,7 @@ DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nI
     }
 
     gui_gateway_leave(&call);
+    read_done(&read);
 
     return answer;
 }
@@ -165,10 +203,12 @@ UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *ph
 {
     GuiCall call;
     UINT made = 0;
+    ExtractRead read;
 
+    read_first(lpszFile, &read);
     gui_gateway_enter(&call, GuiOpLoadResource);
 
-    if (open_image(lpszFile) == ExtractFound) {
+    if (open_image(&read) == ExtractFound) {
         if (nIconIndex == -1 && phiconLarge == NULL && phiconSmall == NULL) {
             made = group_count();
         } else {
@@ -189,6 +229,7 @@ UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *ph
     }
 
     gui_gateway_leave(&call);
+    read_done(&read);
 
     return made;
 }

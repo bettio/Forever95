@@ -2641,12 +2641,10 @@ forever95_add_w95t_test(Q17BAD
 # ids, waits, OpenProcess, TerminateProcess, CREATE_SUSPENDED and
 # ResumeThread, and what a child is started with, held line for line, on the
 # W95T disk (T10): it starts in C:\W95T as TSTRUN starts it, writes its
-# inherited file into OUT, and finds REV.TXT there. A program is still a boot
-# module, not a file on C: (ADR-168), so:
-# - REV.TXT, a file that is no program, is not found (2) where Windows 95
-#   read it and refused it (193);
-# - the relative start finds no OUT\BIN\Q54PROC.EXE, so it is refused and its
-#   child never prints.
+# inherited file into OUT, and finds REV.TXT there, read and refused as no
+# program (193, ADR-200). The probe itself is still a boot module, so the
+# relative start finds no OUT\BIN\Q54PROC.EXE on the disk: it is refused and
+# its child never prints.
 # The command line names C:\APP.EXE, so it is 28 long, not 45; the
 # environment has 3 variables, not the guest session's 9. A child's lines and
 # its parent's meet in one output in the order the scheduler ran them, on
@@ -2656,9 +2654,7 @@ forever95_add_w95t_test(Q54PROC
     "08137b6d26d992d3ad920689eccde1add14597604233022c7fb2210a495202c4"
     DISK w95t
     DROP_AFTER "\\|refused\\|case=relative\\|" 1
-    REPLACE "|winexec|case=text|r=0|err=193" "|winexec|case=text|r=2|err=2"
-            "|refused|case=text|r=0|err=193|" "|refused|case=text|r=0|err=2|"
-            "|refused|case=relative|r=1|err=6|hp_null=0" "|refused|case=relative|r=0|err=2|hp_null=1"
+    REPLACE "|refused|case=relative|r=1|err=6|hp_null=0" "|refused|case=relative|r=0|err=2|hp_null=1"
             "|c_cmd|len=45|" "|c_cmd|len=28|"
             "|c_env|count=9|" "|c_env|count=3|"
             "|c_env|count=10|" "|c_env|count=4|"
@@ -11798,6 +11794,86 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "cannot be mounted"
             "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # Programs started from their files on C: (ADR-200): KID.EXE in each
+    # place a name is looked for, DKID.EXE with DISKLIB.DLL beside it alone,
+    # and a text file named as a program, on a disk of their own whose
+    # manifest names the built fixtures by their full paths.
+    forever95_build_pe_library(
+        NAME DISKLIB.DLL
+        SOURCE lib_disk.c
+        EXPORTS lib_disk.def
+        OUT_VARIABLE FOREVER95_DISKLIB_FIXTURE)
+    forever95_build_pe_fixture(
+        NAME app_disk_kid
+        SOURCE app_disk_kid.c
+        DEF kernel32_disk_kid.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DISK_KID_FIXTURE)
+    forever95_build_pe_fixture(
+        NAME app_disk_dkid
+        SOURCE app_disk_dkid.c
+        DEF kernel32_disk_dkid.def
+        LIBRARIES lib_disk_dkid.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DISK_DKID_FIXTURE)
+    forever95_build_pe_fixture(
+        NAME app_disk_programs
+        SOURCE app_disk_programs.c
+        DEF kernel32_disk_programs.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_DISK_PROGRAMS_FIXTURE)
+
+    set(kid "${FOREVER95_APP_DISK_KID_FIXTURE}")
+    set(programs_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/programs.txt")
+    file(WRITE "${programs_manifest}"
+         "dir PROG\n"
+         "file PROG\\KID.EXE ${kid}\n"
+         "file PROG\\DKID.EXE ${FOREVER95_APP_DISK_DKID_FIXTURE}\n"
+         "file PROG\\DISKLIB.DLL ${FOREVER95_DISKLIB_FIXTURE}\n"
+         "file PROG\\TEXT.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+         "file ROOTKID.EXE ${kid}\n"
+         "dir CWD\n"
+         "file CWD\\CWDKID.EXE ${kid}\n"
+         "dir WINDOWS\n"
+         "dir WINDOWS\\SYSTEM\n"
+         "file WINDOWS\\SYSTEM\\SYSKID.EXE ${kid}\n"
+         "file WINDOWS\\WINKID.EXE ${kid}\n"
+         "dir PATHDIR\n"
+         "file PATHDIR\\PATHKID.EXE ${kid}\n")
+    forever95_build_disk(
+        NAME programs
+        MANIFEST "${programs_manifest}"
+        FILES "${kid}" "${FOREVER95_APP_DISK_DKID_FIXTURE}" "${FOREVER95_DISKLIB_FIXTURE}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+        OUT_VARIABLE FOREVER95_DISK_PROGRAMS)
+
+    forever95_add_qemu_test(
+        NAME k32.disk_programs
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_DISK_PROGRAMS_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_PROGRAMS}"
+        LABELS "component;win32;process"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: diskprog_full PASS"
+            "CHECK: diskprog_relative PASS"
+            "CHECK: diskprog_search PASS"
+            "CHECK: diskprog_application_name PASS"
+            "CHECK: diskprog_library PASS"
+            "CHECK: diskprog_refused PASS"
+            "CHECK: diskprog_busy PASS"
+            "CHECK: diskprog_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

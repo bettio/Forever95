@@ -25,6 +25,9 @@
  */
 static const BootObjectCatalog *library_catalog;
 
+/* The files a start from a drive read (ADR-200), while its child is built. */
+static const ProcessDriveFiles *spawn_drive;
+
 /*
  * Every boot object other than the program and its input is a DLL file,
  * called by its module's file name (ADR-042, ADR-048).
@@ -34,6 +37,11 @@ static bool find_library(void *context, const char *canonical, PhysRange *file_o
     const BootObjectCatalog *catalog = library_catalog;
 
     (void) context;
+
+    /* A DLL a drive holds wins over the catalog's (ADR-200). */
+    if (spawn_drive != NULL && spawn_drive->library(spawn_drive->context, canonical, file_out)) {
+        return true;
+    }
 
     for (size_t i = 0; i < catalog->objects_len; i++) {
         const BootObject *object = &catalog->objects[i];
@@ -108,15 +116,41 @@ static bool image_name(const BootObject *program, char *name, size_t name_size)
     return boot_object_file_name(program, name, name_size);
 }
 
+/* A program from a drive goes by its file's name, with no module arguments. */
+static bool drive_name(const char *path, char *name, size_t name_size)
+{
+    const char *file = path;
+
+    for (const char *c = path; *c != '\0'; c++) {
+        if (*c == '\\') {
+            file = c + 1;
+        }
+    }
+
+    size_t length = strlen(file);
+
+    if (length == 0 || length >= name_size) {
+        return false;
+    }
+    memcpy(name, file, length + 1);
+
+    return true;
+}
+
 static process_spawn_error_t spawn_empty(const BootObjectCatalog *catalog, PhysAllocator *allocator,
-                                         const BootObject *program, const char *command_line,
-                                         Win32Process **process_out)
+                                         const BootObject *program, const char *drive_path,
+                                         const char *command_line, Win32Process **process_out)
 {
     char name[BOOT_MODULE_NAME_SIZE];
     char arguments[BOOT_MODULE_NAME_SIZE];
 
-    if (!image_name(program, name, sizeof(name)) ||
-        !boot_object_arguments(program, arguments, sizeof(arguments))) {
+    if (program == NULL) {
+        arguments[0] = '\0';
+        if (drive_path == NULL || !drive_name(drive_path, name, sizeof(name))) {
+            return ProcessSpawnBadName;
+        }
+    } else if (!image_name(program, name, sizeof(name)) ||
+               !boot_object_arguments(program, arguments, sizeof(arguments))) {
         return ProcessSpawnBadName;
     }
 
@@ -148,13 +182,13 @@ process_spawn_error_t process_spawn_empty(const BootObjectCatalog *catalog,
                                           PhysAllocator *allocator, const BootObject *program,
                                           Win32Process **process_out)
 {
-    return spawn_empty(catalog, allocator, program, NULL, process_out);
+    return spawn_empty(catalog, allocator, program, NULL, NULL, process_out);
 }
 
-pe_error_t process_load_executable(Win32Process *process, const BootObject *program)
+static pe_error_t load_bytes(Win32Process *process, PhysRange bytes)
 {
     pe_error_t error =
-        app_load_image(process_address_space_of(process), program->bytes, modules_resolve_import,
+        app_load_image(process_address_space_of(process), bytes, modules_resolve_import,
                        process_modules_of(process), process_loaded_image_of(process),
                        process_import_summary_of(process));
 
@@ -163,6 +197,34 @@ pe_error_t process_load_executable(Win32Process *process, const BootObject *prog
     }
 
     return error;
+}
+
+pe_error_t process_load_executable(Win32Process *process, const BootObject *program)
+{
+    return load_bytes(process, program->bytes);
+}
+
+/*
+ * A drive's bytes are given back once the child is made: neither its image
+ * nor its modules keep a range of them, the copies in its space being all
+ * it runs from (ADR-200).
+ */
+static void forget_drive_sources(Win32Process *child, const ProcessDriveFiles *drive)
+{
+    ModuleRegistry *registry = process_modules_of(child);
+
+    process_loaded_image_of(child)->file.base = 0;
+    process_loaded_image_of(child)->file.size = 0;
+    for (size_t i = 0; i < MODULES_CAPACITY; i++) {
+        Module *module = &registry->modules[i];
+        PhysRange bytes;
+
+        if (module->in_use && drive->library(drive->context, module->name, &bytes) &&
+            bytes.base == module->file.base) {
+            module->file.base = 0;
+            module->file.size = 0;
+        }
+    }
 }
 
 /*
@@ -404,8 +466,10 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
                                          Win32Process **child_out, pe_error_t *load_error_out)
 {
     Win32Process *child;
+    const ProcessDriveFiles *drive = request->drive;
     process_spawn_error_t error =
-        spawn_empty(library_catalog, allocator, request->program, request->command_line, &child);
+        spawn_empty(library_catalog, allocator, request->program,
+                    drive != NULL ? drive->path : NULL, request->command_line, &child);
 
     if (error != ProcessSpawnOk) {
         return error;
@@ -418,10 +482,16 @@ static process_spawn_error_t build_child(const ProcessChildRequest *request,
     }
     give_std_handles(process_handles_of(child), request->startup);
 
-    *load_error_out = process_load_executable(child, request->program);
+    spawn_drive = drive;
+    *load_error_out = load_bytes(child, drive != NULL ? drive->program : request->program->bytes);
+    spawn_drive = NULL;
     if (*load_error_out != PeOk) {
         process_reap(child);
         return ProcessSpawnLoadFailed;
+    }
+    if (drive != NULL) {
+        forget_drive_sources(child, drive);
+        process_env_set_image_path(process_env_of(child), drive->path);
     }
 
     if (!give_console(child, parent, request->console_flags) || !process_heap_create(child) ||

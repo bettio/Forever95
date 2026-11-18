@@ -106,11 +106,26 @@ process_spawn_error_t process_spawn_shown(const BootObjectCatalog *catalog,
  */
 void process_spawn_view(struct Console *console);
 
+/*
+ * A program a drive holds, read whole before its start (ADR-200): its bytes
+ * and full path, and where the bytes of the DLLs it needs from drives are,
+ * asked for before the catalog.
+ */
+typedef struct
+{
+    PhysRange program;
+    const char *path;
+    bool (*library)(const void *context, const char *canonical, PhysRange *file_out);
+    const void *context;
+} ProcessDriveFiles;
+
 /* What a program asks for when it starts another (CreateProcessA, WinExec). */
 typedef struct
 {
-    /* The executable, found in the boot's catalog. */
+    /* The executable, found in the boot's catalog, or NULL for one a drive holds. */
     const BootObject *program;
+    /* The program a drive holds, or NULL for one of the catalog. */
+    const ProcessDriveFiles *drive;
     /* The whole command line as the program gave it, which the child reads back. */
     const char *command_line;
     /* SetErrorMode's mode, which the child starts with (PROVISIONAL). */

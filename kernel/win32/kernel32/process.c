@@ -10,6 +10,8 @@
 #include "file_path.h"
 #include "handle_table.h"
 #include "libk.h"
+#include "load_set.h"
+#include "physmap.h"
 #include "process.h"
 #include "process_env.h"
 #include "process_spawn.h"
@@ -402,15 +404,147 @@ static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
     }
 }
 
-/*
- * The child of what has been read, and the caller's two handles to it. The
- * child runs from here on: one with no handle to it could never be ended, so
- * a table too full for them ends it there.
- */
-static DWORD start_child(const SpawnArguments *arguments, const BootObject *program, bool inherit,
-                         DWORD flags, PROCESS_INFORMATION *information)
+/* Where a program is: a file a drive holds, by its full path, or one of the boot's modules. */
+typedef struct
 {
-    ProcessChildRequest request = {program,
+    char path[FILE_PATH_MAX];
+    const BootObject *program;
+} Located;
+
+/* A file, not a directory, on a drive a server offers. */
+static bool on_drive(const char *full)
+{
+    uint32_t attributes = 0;
+
+    return volume_exists((uint8_t) full[0]) &&
+           kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
+           (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+static void copy_path(char *out, const char *full)
+{
+    size_t length = strlen(full);
+
+    memcpy(out, full, length + 1);
+}
+
+/*
+ * A file a drive holds wins over the boot's modules, which answer only where
+ * no drive does (ADR-200, ADR-168). A name with a path names the file there,
+ * made full against the current directory (Q54PROC relative). A bare
+ * application name is looked for in the current directory alone (Q73LOAD
+ * app); any other bare name where SearchPathA looks, the caller's program's
+ * directory first (Q73LOAD cmd, winexec).
+ */
+static bool locate(const char *name, bool application, Located *out)
+{
+    char full[FILE_PATH_MAX];
+    int32_t part;
+
+    out->path[0] = '\0';
+    out->program = NULL;
+
+    if (!is_bare_name(name) || application) {
+        if (process_path_full(name, full, &part) == FilePathOk && on_drive(full)) {
+            copy_path(out->path, full);
+            return true;
+        }
+    } else {
+        char path[FILE_PATH_MAX];
+        bool has_path = kernel32_environment_value("PATH", path, sizeof(path));
+
+        if (kernel32_search(process_env_module_path(process_env()), process_current_directory(),
+                            has_path ? path : NULL, name, full)) {
+            copy_path(out->path, full);
+            return true;
+        }
+    }
+
+    out->program = find_program(name);
+
+    return out->program != NULL;
+}
+
+/* Q73NAME: a program is named by its full path in capitals (PROVISIONAL: its 8.3 parts kept). */
+static void copy_upper(char *out, const char *path)
+{
+    for (; *path != '\0'; path++, out++) {
+        *out = *path >= 'a' && *path <= 'z' ? (char) (*path - 'a' + 'A') : *path;
+    }
+    *out = '\0';
+}
+
+/* A variable of the child's environment block, its name matched whatever its case. */
+static bool child_variable(const SpawnArguments *arguments, const char *name, char *out,
+                           size_t out_size)
+{
+    size_t name_length = strlen(name);
+    const char *entry = arguments->environment;
+    const char *end = arguments->environment + arguments->environment_size;
+
+    while (entry < end && *entry != '\0') {
+        size_t length = strlen(entry);
+        bool same = length > name_length && entry[name_length] == '=';
+
+        for (size_t i = 0; same && i < name_length; i++) {
+            char c = entry[i] >= 'a' && entry[i] <= 'z' ? (char) (entry[i] - 'a' + 'A') : entry[i];
+
+            same = c == name[i];
+        }
+        if (same && length - name_length - 1U < out_size) {
+            memcpy(out, entry + name_length + 1U, length - name_length);
+            return true;
+        }
+        entry += length + 1U;
+    }
+
+    return false;
+}
+
+static bool set_library(const void *context, const char *canonical, PhysRange *file_out)
+{
+    return load_set_find(context, canonical, file_out);
+}
+
+/*
+ * The child of what has been read, and the caller's two handles to it. A
+ * program a drive holds is read first, with every DLL its imports reach that
+ * a drive holds, searched for in the child's own places (ADR-200); the child
+ * takes the files' holds the moment it is made. The child runs from here on:
+ * one with no handle to it could never be ended, so a table too full for
+ * them ends it there.
+ */
+static DWORD start_child(const SpawnArguments *arguments, const Located *located, LoadSet *set,
+                         bool inherit, DWORD flags, PROCESS_INFORMATION *information)
+{
+    ProcessDriveFiles drive;
+    char canonical[FILE_PATH_MAX];
+
+    if (located->program == NULL) {
+        char path_list[FILE_PATH_MAX];
+        DWORD error = load_set_program(set, located->path);
+
+        if (error == ERROR_SUCCESS) {
+            LoadPlaces places = {
+                located->path,
+                arguments->directory[0] != '\0' ? arguments->directory
+                                                : process_current_directory(),
+                child_variable(arguments, "PATH", path_list, sizeof(path_list)) ? path_list : NULL};
+
+            error = load_set_imports(set, &places);
+        }
+        if (error != ERROR_SUCCESS) {
+            return error;
+        }
+        copy_upper(canonical, located->path);
+        drive.program = set->files[0].bytes;
+        drive.path = canonical;
+        drive.library = set_library;
+        drive.context = set;
+    }
+
+    ProcessChildRequest request = {located->program,
+                                   located->program == NULL ? &drive : NULL,
                                    arguments->command_line,
                                    process_error_mode(),
                                    &arguments->startup,
@@ -428,6 +562,7 @@ static DWORD start_child(const SpawnArguments *arguments, const BootObject *prog
     if (spawned != ProcessSpawnOk) {
         return spawn_error(spawned, load_error);
     }
+    load_set_give(set, child);
 
     Thread *primary = process_primary_thread(child);
     ProcessHandles *handles = process_handles();
@@ -454,57 +589,74 @@ static DWORD start_child(const SpawnArguments *arguments, const BootObject *prog
     return ERROR_SUCCESS;
 }
 
-/*
- * Q54PROC's answers: a program that is not there is 2, a file that is no
- * program 193, and no names at all 87. A child that starts leaves the last
- * error alone when its parent hands it standard handles and lets it inherit,
- * and sets 6 when neither (cmdonly, relative; PROVISIONAL: which of the two
- * decides was not measured). The ids go to whoever asked, with a handle to
- * the child and one to its thread.
- */
-BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
-                               void *lpProcessAttributes, void *lpThreadAttributes,
-                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
-                               const char *lpCurrentDirectory, void *lpStartupInfo,
-                               void *lpProcessInformation)
+const uint8_t *k32_program_file(const char *name, LoadSet **set_out, uint32_t *size_out)
 {
-    static SpawnArguments arguments;
-    PROCESS_INFORMATION information;
+    Located located;
+    void *room;
 
-    if (lpApplicationName == NULL && lpCommandLine == NULL) {
-        return refuse(ERROR_INVALID_PARAMETER);
+    *set_out = NULL;
+    *size_out = 0;
+    if (!locate(name, false, &located) || located.program != NULL ||
+        load_set_begin(set_out, 0, &room) != ERROR_SUCCESS) {
+        return NULL;
     }
+    if (load_set_file(*set_out, located.path) != ERROR_SUCCESS) {
+        load_set_end(*set_out);
+        *set_out = NULL;
+        return NULL;
+    }
+    *size_out = (*set_out)->files[0].bytes.size;
 
-    DWORD error = read_names(lpApplicationName, lpCommandLine, &arguments);
+    return phys_to_virt((*set_out)->files[0].bytes.base);
+}
+
+/* A start's own room, in its load set's frames: given back by load_set_end on every way out. */
+static DWORD begin_start(LoadSet **set_out, SpawnArguments **arguments_out)
+{
+    void *room = NULL;
+    DWORD error = load_set_begin(set_out, sizeof(SpawnArguments), &room);
+
+    *arguments_out = room;
+
+    return error;
+}
+
+static BOOL create_process(SpawnArguments *arguments, LoadSet *set, const char *lpApplicationName,
+                           char *lpCommandLine, void *lpProcessAttributes, void *lpThreadAttributes,
+                           BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+                           const char *lpCurrentDirectory, void *lpStartupInfo,
+                           void *lpProcessInformation)
+{
+    PROCESS_INFORMATION information;
+    Located located;
+    DWORD error = read_names(lpApplicationName, lpCommandLine, arguments);
 
     if (error != ERROR_SUCCESS) {
         return refuse(error);
     }
 
     /* A program that is not there is 2 whatever else came with it. */
-    const BootObject *program = find_program(arguments.name);
-
-    if (program == NULL) {
+    if (!locate(arguments->name, lpApplicationName != NULL, &located)) {
         return refuse(ERROR_FILE_NOT_FOUND);
     }
 
-    memset(&arguments.startup, 0, sizeof(arguments.startup));
+    memset(&arguments->startup, 0, sizeof(arguments->startup));
     if (lpStartupInfo != NULL &&
-        !process_copy_in(&arguments.startup, lpStartupInfo, sizeof(arguments.startup))) {
+        !process_copy_in(&arguments->startup, lpStartupInfo, sizeof(arguments->startup))) {
         return refuse(ERROR_NOACCESS);
     }
-    if (arguments.startup.lpTitle != NULL &&
-        process_user_string(arguments.title, sizeof(arguments.title), arguments.startup.lpTitle) !=
-            UserAccessOk) {
+    if (arguments->startup.lpTitle != NULL &&
+        process_user_string(arguments->title, sizeof(arguments->title),
+                            arguments->startup.lpTitle) != UserAccessOk) {
         return refuse(ERROR_INVALID_PARAMETER);
     }
     if (!process_user_writable(lpProcessInformation, sizeof(information))) {
         return refuse(ERROR_NOACCESS);
     }
 
-    error = read_directory(lpCurrentDirectory, &arguments);
+    error = read_directory(lpCurrentDirectory, arguments);
     if (error == ERROR_SUCCESS) {
-        error = read_environment(lpEnvironment, &arguments);
+        error = read_environment(lpEnvironment, arguments);
     }
     if (error != ERROR_SUCCESS) {
         return refuse(error);
@@ -516,8 +668,8 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
         return refuse(ERROR_INVALID_PARAMETER);
     }
 
-    error =
-        start_child(&arguments, program, bInheritHandles != FALSE, dwCreationFlags, &information);
+    error = start_child(arguments, &located, set, bInheritHandles != FALSE, dwCreationFlags,
+                        &information);
     if (error != ERROR_SUCCESS) {
         return refuse(error);
     }
@@ -532,11 +684,45 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
     /* Checked writable before the child existed, and nothing has run since. */
     process_copy_out(lpProcessInformation, &information, sizeof(information));
 
-    if (!bInheritHandles || (arguments.startup.dwFlags & STARTF_USESTDHANDLES) == 0) {
+    if (!bInheritHandles || (arguments->startup.dwFlags & STARTF_USESTDHANDLES) == 0) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
     }
 
     return TRUE;
+}
+
+/*
+ * Q54PROC's answers: a program that is not there is 2, a file that is no
+ * program 193, and no names at all 87. A child that starts leaves the last
+ * error alone when its parent hands it standard handles and lets it inherit,
+ * and sets 6 when neither (cmdonly, relative; PROVISIONAL: which of the two
+ * decides was not measured). The ids go to whoever asked, with a handle to
+ * the child and one to its thread.
+ */
+BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
+                               void *lpProcessAttributes, void *lpThreadAttributes,
+                               BOOL bInheritHandles, DWORD dwCreationFlags, void *lpEnvironment,
+                               const char *lpCurrentDirectory, void *lpStartupInfo,
+                               void *lpProcessInformation)
+{
+    SpawnArguments *arguments;
+    LoadSet *set;
+
+    if (lpApplicationName == NULL && lpCommandLine == NULL) {
+        return refuse(ERROR_INVALID_PARAMETER);
+    }
+    if (begin_start(&set, &arguments) != ERROR_SUCCESS) {
+        return refuse(ERROR_NOT_ENOUGH_MEMORY);
+    }
+
+    BOOL answer =
+        create_process(arguments, set, lpApplicationName, lpCommandLine, lpProcessAttributes,
+                       lpThreadAttributes, bInheritHandles, dwCreationFlags, lpEnvironment,
+                       lpCurrentDirectory, lpStartupInfo, lpProcessInformation);
+
+    load_set_end(set);
+
+    return answer;
 }
 
 /*
@@ -549,30 +735,36 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
  */
 UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
 {
-    static SpawnArguments arguments;
     PROCESS_INFORMATION information;
+    SpawnArguments *arguments;
+    LoadSet *set;
+    Located located;
 
     if (lpCmdLine == NULL) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
+    if (begin_start(&set, &arguments) != ERROR_SUCCESS) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
 
-    DWORD error = read_names(NULL, lpCmdLine, &arguments);
-    const BootObject *program = error == ERROR_SUCCESS ? find_program(arguments.name) : NULL;
+    DWORD error = read_names(NULL, lpCmdLine, arguments);
 
-    if (error == ERROR_SUCCESS && program == NULL) {
+    if (error == ERROR_SUCCESS && !locate(arguments->name, false, &located)) {
         error = ERROR_FILE_NOT_FOUND;
     }
     if (error == ERROR_SUCCESS) {
-        memset(&arguments.startup, 0, sizeof(arguments.startup));
-        arguments.startup.cb = sizeof(arguments.startup);
-        arguments.startup.dwFlags = STARTF_USESHOWWINDOW;
-        arguments.startup.wShowWindow = (WORD) uCmdShow;
-        error = read_environment(NULL, &arguments);
+        memset(&arguments->startup, 0, sizeof(arguments->startup));
+        arguments->startup.cb = sizeof(arguments->startup);
+        arguments->startup.dwFlags = STARTF_USESHOWWINDOW;
+        arguments->startup.wShowWindow = (WORD) uCmdShow;
+        error = read_environment(NULL, arguments);
     }
     if (error == ERROR_SUCCESS) {
-        error = start_child(&arguments, program, false, 0, &information);
+        error = start_child(arguments, &located, set, false, 0, &information);
     }
+    load_set_end(set);
     if (error != ERROR_SUCCESS) {
         thread_set_last_error(error);
         return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? (UINT) error : 0;
@@ -592,39 +784,41 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
  */
 DWORD k32_start_command(const char *command_line, const char *directory, UINT show)
 {
-    static SpawnArguments arguments;
     PROCESS_INFORMATION information;
+    SpawnArguments *arguments;
+    LoadSet *set;
+    Located located;
     size_t length = strlen(command_line);
 
-    if (length >= sizeof(arguments.command_line)) {
+    if (length >= PROCESS_COMMAND_LINE_SIZE) {
         return ERROR_INVALID_PARAMETER;
     }
-    memcpy(arguments.command_line, command_line, length + 1);
-    if (file_path_program(arguments.command_line, arguments.name) != FilePathOk) {
-        return ERROR_FILE_NOT_FOUND;
+    if (begin_start(&set, &arguments) != ERROR_SUCCESS) {
+        return ERROR_NOT_ENOUGH_MEMORY;
     }
 
-    const BootObject *program = find_program(arguments.name);
+    DWORD error = ERROR_SUCCESS;
 
-    if (program == NULL) {
-        return ERROR_FILE_NOT_FOUND;
-    }
-
-    memset(&arguments.startup, 0, sizeof(arguments.startup));
-    arguments.startup.cb = sizeof(arguments.startup);
-    arguments.startup.dwFlags = STARTF_USESHOWWINDOW;
-    arguments.startup.wShowWindow = (WORD) show;
-    arguments.directory[0] = '\0';
-
-    DWORD error = directory != NULL && directory[0] != '\0' ? take_directory(directory, &arguments)
-                                                            : ERROR_SUCCESS;
-
-    if (error == ERROR_SUCCESS) {
-        error = read_environment(NULL, &arguments);
+    memcpy(arguments->command_line, command_line, length + 1);
+    if (file_path_program(arguments->command_line, arguments->name) != FilePathOk ||
+        !locate(arguments->name, false, &located)) {
+        error = ERROR_FILE_NOT_FOUND;
     }
     if (error == ERROR_SUCCESS) {
-        error = start_child(&arguments, program, false, 0, &information);
+        arguments->startup.cb = sizeof(arguments->startup);
+        arguments->startup.dwFlags = STARTF_USESHOWWINDOW;
+        arguments->startup.wShowWindow = (WORD) show;
+        if (directory != NULL && directory[0] != '\0') {
+            error = take_directory(directory, arguments);
+        }
     }
+    if (error == ERROR_SUCCESS) {
+        error = read_environment(NULL, arguments);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = start_child(arguments, &located, set, false, 0, &information);
+    }
+    load_set_end(set);
     if (error != ERROR_SUCCESS) {
         return error;
     }

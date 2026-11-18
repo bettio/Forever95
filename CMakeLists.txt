@@ -266,6 +266,7 @@ add_library(forever95_core OBJECT
     kernel/win32/kernel32/io.c
     kernel/win32/kernel32/math.c
     kernel/win32/kernel32/atom.c
+    kernel/win32/kernel32/load_set.c
     kernel/win32/kernel32/mapping.c
     kernel/win32/kernel32/memory.c
     kernel/win32/kernel32/nls.c

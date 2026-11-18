@@ -663,6 +663,48 @@ DWORD kernel32_file_write_at(FileObject *file, uint32_t where, const void *bytes
     return ERROR_SUCCESS;
 }
 
+DWORD kernel32_file_hold(const char *full, FileObject **file_out, uint32_t *size_out)
+{
+    uint32_t letter = (uint8_t) full[0];
+    uint32_t epoch = volume_epoch(letter);
+    FsSlot *slot = begin(letter, FS_OP_OPEN);
+
+    *file_out = NULL;
+    *size_out = 0;
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+    slot->arguments[0] = FS_ACCESS_READ;
+    slot->arguments[1] = FS_SHARE_READ;
+    slot->arguments[2] = OPEN_EXISTING;
+    slot->arguments[3] = 0;
+    slot->arguments[4] = 0;
+
+    DWORD error = ask(slot);
+    uint32_t open = slot->results[0];
+
+    volume_end(slot);
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+
+    FileObject *file = file_object_create(letter, open, epoch, true, false);
+
+    if (file == NULL) {
+        volume_tell(letter, FS_OP_CLOSE, open);
+        return ERROR_TOO_MANY_OPEN_FILES;
+    }
+    error = kernel32_file_length(file, size_out);
+    if (error != ERROR_SUCCESS) {
+        file_object_release(file);
+        return error;
+    }
+    *file_out = file;
+
+    return ERROR_SUCCESS;
+}
+
 DWORD kernel32_file_length(FileObject *file, uint32_t *size_out)
 {
     FsSlot *slot = begin_file(file, FS_OP_SIZE);

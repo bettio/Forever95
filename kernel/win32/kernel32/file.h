@@ -115,6 +115,18 @@ DWORD kernel32_file_read_at(FileObject *file, uint32_t where, void *bytes, uint3
                             uint32_t *got_out);
 DWORD kernel32_file_write_at(FileObject *file, uint32_t where, const void *bytes, uint32_t count);
 DWORD kernel32_file_length(FileObject *file, uint32_t *size_out);
+
+/**
+ * @brief Open a program's or DLL's file as Windows 95 holds one while it runs
+ *
+ * Open for reading, others let read it as well, so that deleting or moving it
+ * is 5 and opening it to write 32 (Q70FIO busy). No handle names the open.
+ *
+ * @param full A full path on a drive a server offers
+ * @param[out] size_out The file's size
+ * @return ERROR_SUCCESS, or the server's error
+ */
+DWORD kernel32_file_hold(const char *full, FileObject **file_out, uint32_t *size_out);
 DWORD kernel32_file_resize(FileObject *file, uint32_t size);
 
 DWORD kernel32_file_seek(FileObject *file, LONG distance, LONG *distance_high, DWORD method);

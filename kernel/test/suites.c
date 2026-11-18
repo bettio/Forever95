@@ -195,6 +195,7 @@
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
 #define K32_MAPPING_FILE_SUITE "k32.mapping_file"
+#define K32_DISK_PROGRAMS_SUITE "k32.disk_programs"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
 #define FS_PROFILE_SUITE "fs.profile"
@@ -3748,6 +3749,27 @@ static void run_mapping_file_suite(const SuiteContext *context)
                       2, false);
     qemu_test_check("mappings_released", shared_objects_live(shared_objects_machine()) == objects &&
                                              shared_views_live(shared_views_machine()) == 0);
+}
+
+/*
+ * Programs started from their files on C: (ADR-200), over fs.mount's list
+ * and the programs disk: once every child has ended, nothing they held is
+ * left open.
+ */
+static void run_disk_programs_suite(const SuiteContext *context)
+{
+    static const AppCheck disk_checks[] = {
+        {"diskprog_full", APP_DISKPROG_FULL},
+        {"diskprog_relative", APP_DISKPROG_RELATIVE},
+        {"diskprog_search", APP_DISKPROG_SEARCH},
+        {"diskprog_application_name", APP_DISKPROG_APPNAME},
+        {"diskprog_library", APP_DISKPROG_LIBRARY},
+        {"diskprog_refused", APP_DISKPROG_REFUSED},
+        {"diskprog_busy", APP_DISKPROG_BUSY},
+        {"diskprog_stack_balance", APP_DISKPROG_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, disk_checks, sizeof(disk_checks) / sizeof(disk_checks[0]), 2, false);
 }
 
 /*
@@ -9253,6 +9275,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_mount_suite(context, 2);
     } else if (strcmp(name, K32_MAPPING_FILE_SUITE) == 0) {
         run_mapping_file_suite(context);
+    } else if (strcmp(name, K32_DISK_PROGRAMS_SUITE) == 0) {
+        run_disk_programs_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {
         /* The IDE disk's list: the ATA component, the RAM disk and the FAT server. */
         run_fs_mount_suite(context, 3);

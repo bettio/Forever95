@@ -11,6 +11,7 @@
 #include "char_device.h"
 #include "component.h"
 #include "console.h"
+#include "file_object.h"
 #include "file_path.h"
 #include "handle_table.h"
 #include "idt.h"
@@ -131,6 +132,8 @@ struct Win32Process
     struct Component *component;
     /* The ports a component was given, as the TSS's map holds them, or NULL (ADR-193). */
     const uint8_t *io_map;
+    /* The files it was loaded from, held while it runs (ADR-200). */
+    struct FileObject *files[PROCESS_FILES_KEPT];
 };
 
 /*
@@ -1067,6 +1070,29 @@ thread_error_t process_create_thread(Win32Process *process, uint32_t stack_size,
  * None of the process's other threads runs again, whether it was waiting for
  * the CPU or not (protected-runtime spec section 9.4).
  */
+/* Its files go back before its waiters wake, which may delete them at once. */
+static void give_files_back(Win32Process *process)
+{
+    for (uint32_t i = 0; i < PROCESS_FILES_KEPT; i++) {
+        if (process->files[i] != NULL) {
+            file_object_release(process->files[i]);
+            process->files[i] = NULL;
+        }
+    }
+}
+
+bool process_keep_file(Win32Process *process, struct FileObject *file)
+{
+    for (uint32_t i = 0; i < PROCESS_FILES_KEPT; i++) {
+        if (process->files[i] == NULL) {
+            process->files[i] = file;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static void end(Win32Process *process)
 {
     Thread *ending = thread_current();
@@ -1091,6 +1117,7 @@ static void end(Win32Process *process)
 #endif
     process->running = false;
     set_state(process, ProcessSlotExited);
+    give_files_back(process);
     component_process_ended(process);
     process_leave_console(process);
     console_owner_gone(process_id(process), end_view);

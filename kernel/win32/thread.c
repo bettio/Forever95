@@ -204,6 +204,10 @@ static void release_resources(AddressSpace *space, Thread *thread)
         shared_objects_release(shared_objects_machine(), thread->wait.mapping);
         thread->wait.mapping = NULL;
     }
+    if (thread->wait.load_set != NULL) {
+        kernel32_load_set_abandon(thread->wait.load_set);
+        thread->wait.load_set = NULL;
+    }
 
     if (thread == current_thread) {
         current_thread = NULL;

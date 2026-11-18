@@ -1248,6 +1248,16 @@
 #define APP_MAPFILE_TWO_MAPS 0x0100
 #define APP_MAPFILE_STACK_BALANCE 0x0200
 
+/* k32.disk_programs, one bit per check the program starting programs from C: makes (ADR-200). */
+#define APP_DISKPROG_FULL 0x0001
+#define APP_DISKPROG_RELATIVE 0x0002
+#define APP_DISKPROG_SEARCH 0x0004
+#define APP_DISKPROG_APPNAME 0x0008
+#define APP_DISKPROG_LIBRARY 0x0010
+#define APP_DISKPROG_REFUSED 0x0020
+#define APP_DISKPROG_BUSY 0x0040
+#define APP_DISKPROG_STACK_BALANCE 0x0080
+
 /* k32.mapping_shared, one bit per check each of the two sharing processes makes. */
 #define APP_MAPSHARE_MAPPED 0x0001
 #define APP_MAPSHARE_SEEN 0x0002

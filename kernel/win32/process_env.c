@@ -53,7 +53,8 @@ bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *
     size_t path_len = directory_len + name_len;
     size_t arguments_len = strlen(arguments);
 
-    if (name_len == 0 || path_len >= sizeof(env->image_path)) {
+    if (name_len == 0 || path_len >= sizeof(env->image_path) ||
+        path_len >= sizeof(env->command_line)) {
         return false;
     }
     if (arguments_len != 0 && path_len + 1 + arguments_len >= sizeof(env->command_line)) {
@@ -68,6 +69,18 @@ bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *
         env->command_line[path_len] = ' ';
         memcpy(&env->command_line[path_len + 1], arguments, arguments_len + 1);
     }
+
+    return true;
+}
+
+bool process_env_set_image_path(ProcessEnv *env, const char *full)
+{
+    size_t length = strlen(full);
+
+    if (length == 0 || length >= sizeof(env->image_path)) {
+        return false;
+    }
+    memcpy(env->image_path, full, length + 1);
 
     return true;
 }

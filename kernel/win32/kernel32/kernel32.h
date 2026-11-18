@@ -782,6 +782,24 @@ struct SharedObject;
  */
 void kernel32_mapping_teardown(struct SharedObject *object);
 
+/**
+ * @brief Where Windows 95 looks for a bare name, the first place that has it
+ *
+ * Q70FIO sp and Q73LOAD: the directory of @p program, then @p current, the
+ * system directory, the Windows directory and each of @p path_list's,
+ * separated by ';'; NULL for none. SearchPathA asks with the caller's own
+ * places, a child's imports with the child's.
+ *
+ * @param[out] full FILE_PATH_MAX bytes: where it was found
+ */
+bool kernel32_search(const char *program, const char *current, const char *path_list,
+                     const char *name, char *full);
+
+/**
+ * @brief Give back a start's load set, its holds closed, for a thread destroyed while it read
+ */
+void kernel32_load_set_abandon(void *set);
+
 struct FileObject;
 
 /**

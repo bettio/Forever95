@@ -335,6 +335,90 @@ static bool all_zero(const uint8_t *bytes, uint32_t size)
     return true;
 }
 
+/* What pe_import_names hands its callback, up to a limit it stops at. */
+typedef struct
+{
+    char names[2][16];
+    uint32_t count;
+    uint32_t stop_after;
+} ImportList;
+
+static bool collect_import(void *context, const char *dll_name)
+{
+    ImportList *list = context;
+
+    if (list->count < 2) {
+        strncpy(list->names[list->count], dll_name, sizeof(list->names[0]) - 1);
+    }
+    list->count++;
+
+    return list->count < list->stop_after;
+}
+
+/*
+ * The load set's walk of a file not yet mapped (files3): the import
+ * directory and the names it points to, in .data's raw bytes at 0x600.
+ */
+static void put_imports(PeBuilder *builder, uint32_t second_name_rva)
+{
+    uint32_t directory = optional_header_offset() + PE_OPT_DATA_DIRECTORY_OFFSET +
+                         (IMAGE_DIRECTORY_ENTRY_IMPORT * 8);
+
+    put_section(builder, 1, ".data", 0x200, 0x2000, 0x200, 0x600,
+                IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE);
+    memset(builder->bytes + 0x600, 0, 0x200);
+    put_u32(builder, directory, 0x2000);
+    put_u32(builder, directory + 4, 3 * PE_IMPORT_DESCRIPTOR_SIZE);
+    put_u32(builder, 0x600 + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET, 0x2100);
+    put_u32(builder, 0x600 + PE_IMPORT_NAME_OFFSET, 0x2080);
+    put_u32(builder, 0x600 + PE_IMPORT_FIRST_THUNK_OFFSET, 0x2100);
+    put_u32(builder, 0x614 + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET, 0x2110);
+    put_u32(builder, 0x614 + PE_IMPORT_NAME_OFFSET, second_name_rva);
+    put_u32(builder, 0x614 + PE_IMPORT_FIRST_THUNK_OFFSET, 0x2110);
+    memcpy(builder->bytes + 0x680, "ONE.DLL", sizeof("ONE.DLL"));
+    memcpy(builder->bytes + 0x690, "two.dll", sizeof("two.dll"));
+}
+
+static void test_import_names(void)
+{
+    PeBuilder builder;
+    PeHeaders headers;
+    ImportList list;
+
+    build_valid(&builder);
+    memset(&list, 0, sizeof(list));
+    list.stop_after = 99;
+    pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers);
+    host_expect("no import directory names nothing",
+                pe_import_names(&headers, builder.bytes, builder.size, collect_import, &list) ==
+                        PeOk &&
+                    list.count == 0);
+
+    put_imports(&builder, 0x2090);
+    host_expect("the file with imports is valid",
+                pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers) == PeOk);
+    host_expect("both names, in order, from the file's own bytes",
+                pe_import_names(&headers, builder.bytes, builder.size, collect_import, &list) ==
+                        PeOk &&
+                    list.count == 2 && strcmp(list.names[0], "ONE.DLL") == 0 &&
+                    strcmp(list.names[1], "two.dll") == 0);
+
+    memset(&list, 0, sizeof(list));
+    list.stop_after = 1;
+    host_expect("the callback stops the walk",
+                pe_import_names(&headers, builder.bytes, builder.size, collect_import, &list) ==
+                        PeOk &&
+                    list.count == 1);
+
+    put_imports(&builder, 0x3000);
+    pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers);
+    memset(&list, 0, sizeof(list));
+    list.stop_after = 99;
+    host_expect("a name no raw bytes hold is a bad RVA",
+                pe_import_names(&headers, builder.bytes, builder.size, collect_import, &list) ==
+                    PeBadRva);
+}
+
 static void test_mapping(void)
 {
     PeBuilder builder;
@@ -486,6 +570,7 @@ void test_pe(void)
     test_section_rejections();
     test_entry_point_rejections();
     test_data_directory_bounds();
+    test_import_names();
     test_mapping();
     test_mapping_rejections();
 }

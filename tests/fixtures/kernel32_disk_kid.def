@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetCommandLineA@0
+GetModuleFileNameA@12
+CreateEventA@16
+WaitForSingleObject@8
+ExitProcess@4

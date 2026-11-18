@@ -130,6 +130,22 @@ Win32Process *process_find_running(uint32_t pid);
  */
 void process_set_program_made(Win32Process *process);
 
+struct FileObject;
+
+/* The program's file and each static DLL's: the program and PE_MAX_IMPORT_DLLS more. */
+#define PROCESS_FILES_KEPT 17U
+
+/**
+ * @brief Keep a file open for as long as the process runs: its program's or a static DLL's
+ *
+ * The process's end gives each back before anything waiting for it wakes,
+ * so that a parent can delete the program's file as soon as its wait
+ * returns (Q70FIO busy, ADR-200).
+ *
+ * @return false when the process keeps as many as it can already
+ */
+bool process_keep_file(Win32Process *process, struct FileObject *file);
+
 /**
  * @brief Release every process a program started that has ended and has none
  *        of its threads on the CPU, and free each slot nothing names

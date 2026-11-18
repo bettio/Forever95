@@ -505,6 +505,27 @@ pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t im
  * table was stripped. An image with neither is only ever correct at ImageBase,
  * and so is one that has a table but disowns it (ADR-036).
  */
+/**
+ * @brief Called with each DLL a file's import directory names, in its order
+ *
+ * @return false to stop the walk there
+ */
+typedef bool (*pe_import_name_t)(void *context, const char *dll_name);
+
+/**
+ * @brief The DLLs a file imports from, read from the file's own bytes
+ *
+ * For a file not yet mapped: each RVA is found in the section whose raw
+ * bytes hold it, or in the headers below the first section. The walk ends at
+ * the all-zero descriptor, as pe_resolve_imports's does.
+ *
+ * @param headers What pe_validate read of the same file
+ * @return PeOk, PeBadRva for a descriptor or name no raw bytes hold,
+ *         PeUnterminatedDllName or PeTooManyImportDlls
+ */
+pe_error_t pe_import_names(const PeHeaders *headers, const uint8_t *file, uint32_t file_size,
+                           pe_import_name_t each, void *context);
+
 bool pe_is_relocatable(const PeHeaders *headers);
 
 /**

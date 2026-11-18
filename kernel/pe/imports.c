@@ -139,6 +139,75 @@ static pe_error_t resolve_one_dll(uint8_t *image, uint32_t image_size, uint32_t 
     }
 }
 
+/* Where an RVA's byte is in the file: in the headers, or in a section's raw bytes. */
+static bool file_offset_of(const PeHeaders *headers, uint32_t rva, uint32_t *offset_out)
+{
+    if (rva < headers->size_of_headers) {
+        *offset_out = rva;
+        return true;
+    }
+
+    for (size_t i = 0; i < headers->sections_len; i++) {
+        const PeSection *section = &headers->sections[i];
+
+        if (rva >= section->virtual_address &&
+            rva - section->virtual_address < section->size_of_raw_data) {
+            *offset_out = section->pointer_to_raw_data + (rva - section->virtual_address);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+pe_error_t pe_import_names(const PeHeaders *headers, const uint8_t *file, uint32_t file_size,
+                           pe_import_name_t each, void *context)
+{
+    IMAGE_DATA_DIRECTORY directory = headers->data_directory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+
+    if (directory.VirtualAddress == 0 || directory.Size == 0) {
+        return PeOk;
+    }
+
+    for (uint32_t dll_index = 0;; dll_index++) {
+        if (dll_index >= PE_MAX_IMPORT_DLLS) {
+            return PeTooManyImportDlls;
+        }
+
+        uint64_t descriptor_rva =
+            (uint64_t) directory.VirtualAddress + (uint64_t) dll_index * PE_IMPORT_DESCRIPTOR_SIZE;
+        uint32_t base;
+        uint32_t original_first_thunk;
+        uint32_t name_rva;
+        uint32_t first_thunk;
+        uint32_t name_at;
+        char name[PE_MAX_IMPORT_NAME_LENGTH + 1];
+
+        if (descriptor_rva > 0xFFFFFFFFU ||
+            !file_offset_of(headers, (uint32_t) descriptor_rva, &base) ||
+            !read_u32_at_rva(file, file_size, base + PE_IMPORT_ORIGINAL_FIRST_THUNK_OFFSET,
+                             &original_first_thunk) ||
+            !read_u32_at_rva(file, file_size, base + PE_IMPORT_NAME_OFFSET, &name_rva) ||
+            !read_u32_at_rva(file, file_size, base + PE_IMPORT_FIRST_THUNK_OFFSET, &first_thunk)) {
+            return PeBadRva;
+        }
+
+        if (original_first_thunk == 0 && name_rva == 0 && first_thunk == 0) {
+            return PeOk;
+        }
+
+        if (!file_offset_of(headers, name_rva, &name_at)) {
+            return PeBadRva;
+        }
+        if (!copy_name_at_rva(file, file_size, name_at, name, sizeof(name))) {
+            return PeUnterminatedDllName;
+        }
+        if (!each(context, name)) {
+            return PeOk;
+        }
+    }
+}
+
 pe_error_t pe_resolve_imports(const PeHeaders *headers, void *image, uint32_t image_size,
                               pe_resolver_t resolver, void *context, PeImportSummary *out)
 {

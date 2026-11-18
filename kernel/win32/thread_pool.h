@@ -113,6 +113,11 @@ typedef struct
      * its reference back.
      */
     void *mapping;
+    /*
+     * The files a start from a drive is reading before the child is made
+     * (ADR-200): a thread destroyed then gives their holds and frames back.
+     */
+    void *load_set;
 } ThreadWait;
 
 /*

@@ -33,6 +33,9 @@ extern "C" {
 #define PROCESS_COMMAND_LINE_SIZE 128U
 #define PROCESS_ENVIRONMENT_SIZE (VM_PAGE_SIZE - PROCESS_COMMAND_LINE_SIZE)
 
+/* MAX_PATH: a program started from a drive is named by its full path (ADR-200). */
+#define PROCESS_IMAGE_PATH_SIZE 260U
+
 /*
  * Its third page, after the startup block: the command line again in UTF-16,
  * which GetCommandLineW answers on Windows 95 as well.
@@ -54,7 +57,7 @@ extern "C" {
  */
 typedef struct ProcessEnv
 {
-    char image_path[PROCESS_COMMAND_LINE_SIZE];
+    char image_path[PROCESS_IMAGE_PATH_SIZE];
     char command_line[PROCESS_COMMAND_LINE_SIZE];
     /*
      * What a parent asked its child to start with, which GetStartupInfoA
@@ -85,6 +88,13 @@ bool process_env_set_image(ProcessEnv *env, const char *image_name, const char *
  * @return false when it does not fit the 128 bytes the page keeps for it
  */
 bool process_env_set_command_line(ProcessEnv *env, const char *command_line);
+
+/**
+ * @brief Name the executable by the full path it was loaded from, the command line left alone
+ *
+ * @return false for an empty path or one longer than MAX_PATH
+ */
+bool process_env_set_image_path(ProcessEnv *env, const char *full);
 
 /**
  * @brief Reserve the parameters and startup block pages, and fill the first

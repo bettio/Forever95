@@ -117,12 +117,10 @@ static bool found_in_list(const char *list, const char *name, char full[FILE_PAT
  * system directory and the Windows directory (system found KERNEL32.DLL in
  * the first, windows NOTEPAD.EXE in the second), and PATH's directories.
  */
-static bool searched(const char *name, char full[FILE_PATH_MAX])
+bool kernel32_search(const char *program, const char *current, const char *path_list,
+                     const char *name, char *full)
 {
-    char path[FILE_PATH_MAX];
-    const char *program = process_env_module_path(process_env());
     size_t program_directory = strlen(program);
-    const char *current = process_current_directory();
 
     while (program_directory > 0 && program[program_directory - 1] != '\\') {
         program_directory--;
@@ -132,8 +130,16 @@ static bool searched(const char *name, char full[FILE_PATH_MAX])
            found_in(current, strlen(current), name, full) ||
            found_in(K32_SYSTEM_DIRECTORY, sizeof(K32_SYSTEM_DIRECTORY) - 1, name, full) ||
            found_in(K32_WINDOWS_DIRECTORY, sizeof(K32_WINDOWS_DIRECTORY) - 1, name, full) ||
-           (kernel32_environment_value("PATH", path, sizeof(path)) &&
-            found_in_list(path, name, full));
+           (path_list != NULL && found_in_list(path_list, name, full));
+}
+
+static bool searched(const char *name, char full[FILE_PATH_MAX])
+{
+    char path[FILE_PATH_MAX];
+    bool has_path = kernel32_environment_value("PATH", path, sizeof(path));
+
+    return kernel32_search(process_env_module_path(process_env()), process_current_directory(),
+                           has_path ? path : NULL, name, full);
 }
 
 /*
