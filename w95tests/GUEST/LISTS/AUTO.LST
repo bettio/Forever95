@@ -159,6 +159,9 @@ SHOTSN2 0 LINE - OUT\BIN\SHOTS.EXE /notepad2
 SHOTSF 0 LINE - OUT\BIN\SHOTS.EXE /freecell
 SHOTSM 0 LINE - OUT\BIN\SHOTS.EXE /winmine
 SHOTSL 0 LINE - OUT\BIN\SHOTS.EXE /sol
+SHOTSR 0 LINE - OUT\BIN\SHOTS.EXE /regedit
+SHOTSR2 0 LINE - OUT\BIN\SHOTS.EXE /regedit2
+SHOTST 0 LINE - OUT\BIN\SHOTS.EXE /taskman
 ; --- programs that may leave a box or a window behind, after every other ---
 Q72FLOP 0 LINE - OUT\BIN\Q72FLOP.EXE
 Q63RISK 0 LINE - OUT\BIN\Q63PROC.EXE /risky

@@ -33,7 +33,22 @@
  *             (its menu, dialogs, a click, the intermediate board) and
  *             Solitaire (a card drawn, a card dragged, its dialogs), run from
  *             C:\W95T\NT4 when the files were copied there (SYNCIN.SH's second
- *             argument); without them the mode says "absent" and passes.
+ *             argument); without them the mode says "absent" and passes;
+ *   /regedit  (SHOTSR): the Registry Editor at 40,40 560x380: fresh, My
+ *             Computer and HKEY_CURRENT_USER expanded, a key of its own
+ *             (HKCU\W95TREG, made before and removed after) selected by
+ *             typing with its values listed, the list in focus, both context
+ *             menus, the String, DWORD and Binary editors, a key's name being
+ *             edited; every editor and menu is left with Esc;
+ *   /regedit2 (SHOTSR2): its Find box, its four menus, Edit's New submenu and
+ *             its About box;
+ *   /taskman  (SHOTST): the Task Manager at 40,40: fresh, its three menus,
+ *             its system menu, its Run Application box (closed by its title),
+ *             its small icons and back. Nothing of the Windows menu or of
+ *             Shutdown is ever chosen.
+ * The Registry Editor and the Task Manager write their settings when they
+ * end (Applets\Regedit, Taskman): those keys are read first and put back as
+ * they were found, the Task Manager's printed before and after.
  * The second modes are their own entries because the first ones already use
  * most of the 42 s, and their shots C01-C11 and N01-N14 keep their meaning.
  * A script runs one entry a tick of 500 ms. Keys go out only while the
@@ -74,6 +89,10 @@ typedef enum ShotsAct
     ShotsPark,
     ShotsClose,
     ShotsWaitExit,
+    ShotsKeySave,
+    ShotsKeyRestore,
+    ShotsFixture,
+    ShotsFixtureDrop,
     ShotsEnd
 } ShotsAct;
 
@@ -421,6 +440,143 @@ static const ShotsEntry shots_sol[] = {
     {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
     {ShotsClose, NULL, NULL, 0, 0},
     {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_regedit[] = {
+    {ShotsKeySave, "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit", NULL, 0, 0},
+    {ShotsFixture, NULL, NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\REGEDIT.EXE", "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R01", "fresh", 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R02", "my_computer", 0, 0},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R03", "hkcu", 0, 0},
+    {ShotsType, "W95TREG", NULL, 0, 0},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R04", "fixture", 0, 0},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R05", "list_focus", 0, 0},
+    {ShotsChord, NULL, NULL, VK_SHIFT, VK_F10},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R06", "list_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsChord, NULL, NULL, VK_SHIFT, VK_F10},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R07", "tree_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsType, "S", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R08", "edit_string", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsType, "D", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R09", "edit_dword", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsType, "B", NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RETURN, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R10", "edit_binary", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsKey, NULL, NULL, VK_TAB, 1},
+    {ShotsKey, NULL, NULL, VK_F2, 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R11", "label_edit", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsFixtureDrop, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_regedit2[] = {
+    {ShotsKeySave, "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit", NULL, 0, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\REGEDIT.EXE", "RegEdit_RegEdit", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsSize, NULL, NULL, 560, 380},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsKey, NULL, NULL, VK_RIGHT, 1},
+    {ShotsKey, NULL, NULL, VK_DOWN, 2},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_CONTROL, 'F'},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R12", "find", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'R'},
+    {ShotsShot, "R13", "registry_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'E'},
+    {ShotsShot, "R14", "edit_menu", 0, 0},
+    {ShotsKey, NULL, NULL, 'N', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R15", "edit_new", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 3},
+    {ShotsChord, NULL, NULL, VK_MENU, 'V'},
+    {ShotsShot, "R16", "view_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'H'},
+    {ShotsShot, "R17", "help_menu", 0, 0},
+    {ShotsKey, NULL, NULL, 'A', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "R18", "about", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, "Software\\Microsoft\\Windows\\CurrentVersion\\Applets\\Regedit", NULL, 0, 0},
+    {ShotsEnd, NULL, NULL, 0, 0},
+};
+
+static const ShotsEntry shots_taskman[] = {
+    {ShotsKeySave, "Software\\Microsoft\\Windows\\CurrentVersion\\Taskman", NULL, 1, 0},
+    {ShotsLaunch, "C:\\WINDOWS\\TASKMAN.EXE", "MSTaskSwWClass", 0, 0},
+    {ShotsPlace, NULL, NULL, 40, 40},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "T01", "fresh", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsShot, "T02", "file_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'W'},
+    {ShotsShot, "T03", "windows_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsShot, "T04", "options_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, VK_SPACE},
+    {ShotsShot, "T05", "system_menu", 0, 0},
+    {ShotsKey, NULL, NULL, VK_ESCAPE, 2},
+    {ShotsChord, NULL, NULL, VK_MENU, 'F'},
+    {ShotsKey, NULL, NULL, 'R', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "T06", "run", 0, 0},
+    {ShotsCloseTitle, "Run Application", NULL, 0, 0},
+    {ShotsFront, NULL, NULL, 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "T07", "small_icons", 0, 0},
+    {ShotsChord, NULL, NULL, VK_MENU, 'O'},
+    {ShotsKey, NULL, NULL, 'S', 1},
+    {ShotsWait, NULL, NULL, 0, 0},
+    {ShotsShot, "T08", "large_icons", 0, 0},
+    {ShotsClose, NULL, NULL, 0, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
+    {ShotsKeyRestore, "Software\\Microsoft\\Windows\\CurrentVersion\\Taskman", NULL, 1, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -809,6 +965,197 @@ static void shots_finish(void)
     DestroyWindow(shots_timer_window);
 }
 
+/* ---- settings a program writes when it ends ---------------------------------------- */
+
+#define SHOTS_SAVED_MAX 24
+
+/* One value of a key as it was found; data past 64 bytes is not kept, and such a value is
+ * left as the program leaves it. */
+typedef struct ShotsSaved
+{
+    char name[32];
+    DWORD type;
+    DWORD size;
+    int kept;
+    BYTE data[64];
+} ShotsSaved;
+
+static ShotsSaved shots_saved[SHOTS_SAVED_MAX];
+static DWORD shots_saved_count;
+static int shots_saved_existed;
+static char shots_names[SHOTS_SAVED_MAX][32];
+
+/* A value as a short field: a DWORD's number, a string's length, other data's CRC. */
+static void shots_value_line(const char *when, const char *name, DWORD type, const BYTE *data,
+                             DWORD size)
+{
+    probe_start("keyval");
+    probe_str("when", when);
+    probe_str("n", name);
+    probe_u32("t", type);
+    probe_u32("len", size);
+    if (type == REG_DWORD && size == 4) {
+        probe_hex("v", *(const DWORD *) data);
+    } else {
+        probe_hex("crc", probe_crc32(0, data, size));
+    }
+    probe_end();
+}
+
+/* The names of a key's values, up to SHOTS_SAVED_MAX of them. */
+static DWORD shots_value_names(HKEY key)
+{
+    DWORD count = 0;
+    DWORD index;
+
+    for (index = 0; count < SHOTS_SAVED_MAX; index++) {
+        DWORD name_size = sizeof(shots_names[0]);
+        DWORD type = 0;
+
+        if (RegEnumValueA(key, index, shots_names[count], &name_size, NULL, &type, NULL, NULL) !=
+            ERROR_SUCCESS) {
+            break;
+        }
+        count++;
+    }
+    return count;
+}
+
+static void shots_key_save(const ShotsEntry *entry)
+{
+    HKEY key;
+    DWORD count;
+    DWORD index;
+
+    shots_saved_count = 0;
+    shots_saved_existed = RegOpenKeyExA(HKEY_CURRENT_USER, entry->text, 0, KEY_ALL_ACCESS,
+                                        &key) == ERROR_SUCCESS;
+    if (shots_saved_existed) {
+        count = shots_value_names(key);
+        for (index = 0; index < count; index++) {
+            ShotsSaved *one = &shots_saved[shots_saved_count++];
+
+            lstrcpyA(one->name, shots_names[index]);
+            one->size = sizeof(one->data);
+            one->kept = RegQueryValueExA(key, one->name, NULL, &one->type, one->data,
+                                         &one->size) == ERROR_SUCCESS;
+            if (entry->a != 0 && one->kept) {
+                shots_value_line("before", one->name, one->type, one->data, one->size);
+            }
+        }
+        RegCloseKey(key);
+    }
+    probe_start("keysave");
+    probe_u32("existed", (DWORD) shots_saved_existed);
+    probe_u32("n", shots_saved_count);
+    probe_end();
+}
+
+/* The key back as shots_key_save found it: values it lacked go, the kept ones come back. */
+static void shots_key_restore(const ShotsEntry *entry)
+{
+    HKEY key;
+    DWORD count;
+    DWORD index;
+    DWORD saved;
+    DWORD dropped = 0;
+    DWORD written = 0;
+    BYTE data[64];
+    DWORD size;
+    DWORD type;
+
+    if (!shots_saved_existed) {
+        probe_start("keyrestore");
+        probe_u32("existed", 0);
+        probe_u32("deleted", RegDeleteKeyA(HKEY_CURRENT_USER, entry->text) == ERROR_SUCCESS);
+        probe_end();
+        return;
+    }
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, entry->text, 0, KEY_ALL_ACCESS, &key) != ERROR_SUCCESS) {
+        probe_start("keyrestore");
+        probe_str("open", "fail");
+        probe_end();
+        return;
+    }
+    count = shots_value_names(key);
+    for (index = 0; index < count; index++) {
+        int found = 0;
+
+        if (entry->a != 0) {
+            size = sizeof(data);
+            type = 0;
+            if (RegQueryValueExA(key, shots_names[index], NULL, &type, data, &size) ==
+                ERROR_SUCCESS) {
+                shots_value_line("after", shots_names[index], type, data, size);
+            }
+        }
+        for (saved = 0; saved < shots_saved_count; saved++) {
+            if (lstrcmpiA(shots_saved[saved].name, shots_names[index]) == 0) {
+                found = 1;
+            }
+        }
+        if (!found && RegDeleteValueA(key, shots_names[index]) == ERROR_SUCCESS) {
+            dropped++;
+        }
+    }
+    for (saved = 0; saved < shots_saved_count; saved++) {
+        ShotsSaved *one = &shots_saved[saved];
+
+        if (one->kept && RegSetValueExA(key, one->name, 0, one->type, one->data, one->size) ==
+                             ERROR_SUCCESS) {
+            written++;
+        }
+    }
+    RegCloseKey(key);
+    probe_start("keyrestore");
+    probe_u32("existed", 1);
+    probe_u32("dropped", dropped);
+    probe_u32("written", written);
+    probe_end();
+}
+
+/* HKCU\W95TREG, the key /regedit selects: two subkeys and one value of each kind. */
+static void shots_fixture(void)
+{
+    static const BYTE bytes[4] = {0x01, 0x02, 0x03, 0xFE};
+    HKEY key;
+    HKEY sub;
+    DWORD disposition = 0;
+    DWORD word = 42;
+    BOOL made;
+
+    made = RegCreateKeyExA(HKEY_CURRENT_USER, "W95TREG", 0, "", 0, KEY_ALL_ACCESS, NULL, &key,
+                           &disposition) == ERROR_SUCCESS;
+    if (made) {
+        RegSetValueExA(key, "Str", 0, REG_SZ, (const BYTE *) "Hello W95T", 11);
+        RegSetValueExA(key, "Bin", 0, REG_BINARY, bytes, sizeof(bytes));
+        RegSetValueExA(key, "Dw", 0, REG_DWORD, (const BYTE *) &word, sizeof(word));
+        RegSetValueExA(key, "Empty", 0, REG_BINARY, bytes, 0);
+        if (RegCreateKeyExA(key, "Sub One", 0, "", 0, KEY_ALL_ACCESS, NULL, &sub,
+                            &disposition) == ERROR_SUCCESS) {
+            RegSetValueExA(sub, "Inner", 0, REG_SZ, (const BYTE *) "x", 2);
+            RegCloseKey(sub);
+        }
+        if (RegCreateKeyExA(key, "Sub Two", 0, "", 0, KEY_ALL_ACCESS, NULL, &sub,
+                            &disposition) == ERROR_SUCCESS) {
+            RegCloseKey(sub);
+        }
+        RegCloseKey(key);
+    }
+    probe_start("fixture");
+    probe_u32("made", (DWORD) made);
+    probe_end();
+}
+
+static void shots_fixture_drop(void)
+{
+    RegDeleteKeyA(HKEY_CURRENT_USER, "W95TREG\\Sub One");
+    RegDeleteKeyA(HKEY_CURRENT_USER, "W95TREG\\Sub Two");
+    probe_start("fixture");
+    probe_u32("dropped", RegDeleteKeyA(HKEY_CURRENT_USER, "W95TREG") == ERROR_SUCCESS);
+    probe_end();
+}
+
 /* One entry; answers 1 when the script may go on to the next. */
 static int shots_run(const ShotsEntry *entry)
 {
@@ -899,6 +1246,18 @@ static int shots_run(const ShotsEntry *entry)
             return 1;
         case ShotsWaitExit:
             return shots_wait_exit();
+        case ShotsKeySave:
+            shots_key_save(entry);
+            return 1;
+        case ShotsKeyRestore:
+            shots_key_restore(entry);
+            return 1;
+        case ShotsFixture:
+            shots_fixture();
+            return 1;
+        case ShotsFixtureDrop:
+            shots_fixture_drop();
+            return 1;
         case ShotsEnd:
         default:
             shots_finish();
@@ -979,6 +1338,15 @@ void w95t_entry(void)
     } else if (probe_has_argument("/sol")) {
         id = "SHOTSL";
         shots_script = shots_sol;
+    } else if (probe_has_argument("/regedit2")) {
+        id = "SHOTSR2";
+        shots_script = shots_regedit2;
+    } else if (probe_has_argument("/regedit")) {
+        id = "SHOTSR";
+        shots_script = shots_regedit;
+    } else if (probe_has_argument("/taskman")) {
+        id = "SHOTST";
+        shots_script = shots_taskman;
     }
     probe_begin(id);
     probe_env("start");
