@@ -7860,6 +7860,52 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # A program's windows read and written from another process (Q63WIN, run 6c),
+    # held for its serve phase line for line: a message of its own sent to the
+    # other's window, answered there with InSendMessage TRUE, and WM_GETTEXT,
+    # WM_GETTEXTLENGTH and WM_SETTEXT carried across (ADR-202). The rest differs
+    # by rules other groups settle:
+    # - a GUI child's first window takes STARTUPINFO's show and place and Windows
+    #   95's default cascade there (T11), ours 0,0 and shown normal;
+    # - CreateProcessA left the last error 0 for these children on Windows 95,
+    #   where ours keeps it (ADR-168's open point);
+    # - GetWindowRect and GetClientRect answer a value of no meaning there,
+    #   ours TRUE and the bottom (Q08SCOPE);
+    # - our single-line edit keeps its text as the window's own (ADR-097), so
+    #   another process reads the text set after it was made, where on Windows
+    #   95 it reads the one the box was made with.
+    forever95_add_w95t_test(Q63WIN
+        "24a163b8638d50770fff8632dfb36435dfef6ae4e8d99b5a69734c42b034d5e5"
+        LIBRARIES
+            Q63GUI.EXE "15502fee47f4e48bfabc5b4539a94c3a5e82628dc44e148ad9fac4464d4c510a"
+            Q63INIT.EXE "83fd4c6a12f8633863ade3d8a0ac746cf5502b0b5c56a590c32c3a72932e77d2"
+            Q63DLL.DLL "6df4ef678fda2ca2f6f4e5bcc4cd9137dee354cbd0098610218a72956e746325"
+        REPLACE "|c_made|r=44,44,524,386|" "|c_made|r=0,0,480,342|"
+                "|c_show1|r=-4,-4,644,484|vis=1|icon=0|zoom=1" "|c_show1|r=0,0,480,342|vis=1|icon=0|zoom=0"
+                "|c_show2|r=44,44,524,386|" "|c_show2|r=0,0,480,342|"
+                "|c_made|r=100,120,400,320|" "|c_made|r=0,0,480,342|"
+                "|c_show1|r=160,456,320,480|vis=1|icon=1|" "|c_show1|r=0,0,480,342|vis=1|icon=0|"
+                "|c_show2|r=100,120,400,320|" "|c_show2|r=0,0,480,342|"
+                "|c_made|r=88,88,568,430|" "|c_made|r=0,0,480,342|"
+                "|c_show1|r=88,88,568,430|" "|c_show1|r=0,0,480,342|"
+                "|c_show2|r=88,88,568,430|" "|c_show2|r=0,0,480,342|"
+                "|ended|case=maximized|err=0|" "|ended|case=maximized|err=kept|"
+                "|ended|case=minimized|err=0|" "|ended|case=minimized|err=kept|"
+                "|ended|case=plain|err=0|" "|ended|case=plain|err=kept|"
+                "|ended|case=explicit|err=0|" "|ended|case=explicit|err=kept|"
+                "|ended|case=serve|err=0|" "|ended|case=serve|err=kept|"
+                "|rect|r=0x000000C9|rc=0,0,100,200|client_r=0x000000C9"
+                "|rect|r=0x00000001|rc=0,0,100,200|client_r=0x000000C8"
+                "|rect|r=0x0000003D|rc=10,20,30,60|client_r=0x00000029"
+                "|rect|r=0x00000001|rc=10,20,30,60|client_r=0x00000028"
+                "|rect|r=0x000001E1|rc=0,0,640,480|client_r=0x000001E1"
+                "|rect|r=0x00000001|rc=0,0,640,480|client_r=0x000001E0"
+                "|rect|r=0x000003E3|rc=-5,-5,50,995|client_r=0x000003E9"
+                "|rect|r=0x00000001|rc=-5,-5,50,995|client_r=0x000003E8"
+                "|wtext|w=edit_set|r=9|t=Edit made|len=9|" "|wtext|w=edit_set|r=10|t=Edit later|len=10|"
+        LABELS gui process
+        TIMEOUT 60)
+
     # The USER32 calls Windows 95's COMCTL32 imports (Q43USER): key names and
     # states, notices, SetParent three ways, TrackPopupMenu, DrawTextExA,
     # GrayStringA, a message filter and AdjustWindowRectEx. The reference
@@ -11101,6 +11147,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: system_ordinals_misses PASS"
             "CHECK: system_ordinals_aliases PASS"
             "CHECK: system_ordinals_stack_balance PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Messages sent between a program's threads (ADR-202): answered on the
+    # receiver's thread while the sender waits, within a time or not at all,
+    # crossed sends both answered, SMTO_BLOCK, a receiver that ends, a
+    # destroyed window.
+    forever95_build_pe_fixture(
+        NAME app_gui_send_threads
+        SOURCE app_gui_send_threads.c
+        DEF kernel32_gui_send_threads.def
+        LIBRARIES user32_gui_send_threads.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_send_threads_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.send_threads
+        ALSO_CPU 486
+        APP "${gui_send_threads_fixture}"
+        LABELS "gui;thread"
+        EXPECT
+            "TEST_BEGIN: user.send_threads"
+            "CHECK: send_idle PASS"
+            "CHECK: send_timeout_idle PASS"
+            "CHECK: send_null_result PASS"
+            "CHECK: send_busy PASS"
+            "CHECK: send_crossed PASS"
+            "CHECK: send_block PASS"
+            "CHECK: send_ended PASS"
+            "CHECK: send_dead PASS"
+            "CHECK: send_stack_balance PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

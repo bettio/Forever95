@@ -255,7 +255,9 @@ extern "C" {
     X(CallNextHookEx)                                                                              \
     X(CallMsgFilterA)                                                                              \
     X(GrayStringA)                                                                                 \
-    X(SetParent)
+    X(SetParent)                                                                                   \
+    X(SendMessageTimeoutA)                                                                         \
+    X(InSendMessage)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -534,6 +536,9 @@ LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC);
 DWORD WINAPI u32_GetWindowDC(DWORD hWnd);
 BOOL WINAPI u32_GetCaretPos(POINT *lpPoint);
 DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
+DWORD WINAPI u32_SendMessageTimeoutA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam,
+                                     DWORD fuFlags, DWORD uTimeout, DWORD lpdwResult);
+BOOL WINAPI u32_InSendMessage(void);
 
 /**
  * @brief IsDialogMessageA's part in the kernel (SYSCALL_DIALOG_MESSAGE): 0 when
@@ -612,6 +617,15 @@ uint32_t user32_console_key(uint32_t input, uint32_t msg_address);
  * nothing of it may run again (documents/02 §9).
  */
 void user32_release_process(uint32_t pid);
+
+/**
+ * @brief A thread ended: what was sent to it is answered 0, and what it sent
+ *        leaves every queue (ADR-202)
+ *
+ * Called while its kernel stack, which holds its own sends' records, is still
+ * there; calling it again for the same thread does nothing more.
+ */
+void user32_thread_ended(uint32_t tid);
 
 /**
  * @brief The clipboard's owner, 0 for none, for the suites

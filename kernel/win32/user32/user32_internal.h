@@ -321,6 +321,30 @@ bool user32_send(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t 
                  uint32_t lparam, uint32_t *result_out);
 
 /**
+ * @brief Send a message to a window of another thread and wait for its answer
+ *        (ADR-202)
+ *
+ * The message waits in the window's thread's queue until that thread next
+ * looks for a message, and its procedure answers it there. Meanwhile the
+ * caller answers what other threads send it, unless @p flags holds
+ * SMTO_BLOCK. A text WM_SETTEXT gives or WM_GETTEXT asks for goes with it to
+ * another process.
+ *
+ * @param timed Whether to give up at @p deadline, a tick; a send given up
+ * while still waiting is never delivered
+ * @return true with its answer when it was answered; false when the window's
+ * thread has ended, gave up, or the time ran out
+ */
+bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t message, uint32_t wparam,
+                         uint32_t lparam, uint32_t flags, bool timed, uint32_t deadline,
+                         uint32_t *result_out);
+
+/**
+ * @brief Whether the caller's thread is answering a message another thread sent
+ */
+bool user32_in_send(const GuiCall *call);
+
+/**
  * @brief Send a message whose lParam points at a structure
  *
  * The structure is placed on the program's stack for the call, and lParam is

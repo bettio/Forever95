@@ -28,6 +28,47 @@
 static GuiQueue queues[QUEUE_CAPACITY];
 static WaitQueue waiting[QUEUE_CAPACITY];
 
+/*
+ * Sends between threads (ADR-202). A sender keeps its record on its own
+ * kernel stack while it waits, linked here into the receiving thread's queue
+ * until that thread answers it; the receiver's answers in progress are kept
+ * innermost last, so that a sender gone meanwhile is never written to.
+ */
+typedef enum
+{
+    SendQueued,
+    SendAnswering,
+    SendAnswered,
+    SendFailed
+} send_state_t;
+
+/* What a send between processes carries in its record, its lParam being the other's address. */
+typedef enum
+{
+    CarryNothing,
+    CarryTextIn,
+    CarryTextOut
+} send_carry_t;
+
+typedef struct User32Send
+{
+    struct User32Send *next;
+    uint32_t sender_tid;
+    MSG message;
+    send_state_t state;
+    uint32_t result;
+    send_carry_t carry;
+    uint32_t carry_size;
+    char text[PROCESS_CALL_USER_PAYLOAD];
+} User32Send;
+
+#define ANSWER_DEPTH THREAD_USER_CALL_DEPTH
+
+static User32Send *sends_head[QUEUE_CAPACITY];
+static User32Send *sends_tail[QUEUE_CAPACITY];
+static User32Send *answering[QUEUE_CAPACITY][ANSWER_DEPTH];
+static uint32_t answering_depth[QUEUE_CAPACITY];
+
 static bool (*settled_hook)(void);
 
 void user32_on_settled(bool (*hook)(void))
@@ -58,7 +99,7 @@ static bool work_pending_anywhere(void)
     }
 
     for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
-        if (queues[index].used && queues[index].notice_count != 0) {
+        if (queues[index].used && (queues[index].notice_count != 0 || sends_head[index] != NULL)) {
             return true;
         }
     }
@@ -225,6 +266,266 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
     return true;
 }
 
+/* The sender reads its answer when it runs again: it waits on its own queue. */
+static void answer_back(User32Send *send, send_state_t state, uint32_t result)
+{
+    GuiQueue *queue = queue_of(0, send->sender_tid, false);
+
+    send->state = state;
+    send->result = result;
+    if (queue != NULL) {
+        wake(queue);
+    }
+}
+
+static void unlink_send(uint32_t slot, const User32Send *send)
+{
+    User32Send *previous = NULL;
+
+    for (User32Send *at = sends_head[slot]; at != NULL; previous = at, at = at->next) {
+        if (at != send) {
+            continue;
+        }
+        if (previous != NULL) {
+            previous->next = at->next;
+        } else {
+            sends_head[slot] = at->next;
+        }
+        if (sends_tail[slot] == at) {
+            sends_tail[slot] = previous;
+        }
+        at->next = NULL;
+        return;
+    }
+}
+
+/*
+ * The oldest message another thread sent to this one goes to its window's
+ * procedure on this thread, whatever the caller asked for, before notices
+ * and anything posted (ADR-202). A window destroyed since, or no longer this
+ * thread's, answers 0. The record is the sender's: what the call needs is read
+ * before it, and the answer is written only if the sender still waits for it.
+ */
+static bool deliver_send(const GuiCall *call, GuiQueue *queue)
+{
+    static const char room[PROCESS_CALL_USER_PAYLOAD];
+    uint32_t slot = (uint32_t) (queue - queues);
+    User32Send *send = sends_head[slot];
+
+    if (send == NULL || answering_depth[slot] >= ANSWER_DEPTH) {
+        return false;
+    }
+
+    unlink_send(slot, send);
+    send->state = SendAnswering;
+
+    uint32_t depth = answering_depth[slot]++;
+    MSG message = send->message;
+    send_carry_t carry = send->carry;
+    uint32_t carry_size = send->carry_size;
+    const GuiWindow *window = user32_window(message.hwnd);
+    uint32_t payload_address = 0;
+    uint32_t result = 0;
+    bool answered = false;
+
+    answering[slot][depth] = send;
+
+    if (window != NULL && window->owner_tid == call->context.tid) {
+        if (carry == CarryNothing) {
+            answered = user32_send(call, message.hwnd, message.message, message.wParam,
+                                   message.lParam, &result);
+        } else {
+            answered = user32_send_with(call, message.hwnd, message.message, message.wParam,
+                                        carry == CarryTextIn ? send->text : room, carry_size,
+                                        &payload_address, &result);
+        }
+    }
+
+    if (answering[slot][depth] == send) {
+        if (answered && carry == CarryTextOut &&
+            !process_copy_in(send->text, (const void *) (uintptr_t) payload_address, carry_size)) {
+            send->text[0] = '\0';
+        }
+        answer_back(send, answered ? SendAnswered : SendFailed, answered ? result : 0);
+    }
+    answering[slot][depth] = NULL;
+    answering_depth[slot] = depth;
+
+    return true;
+}
+
+/*
+ * A send to another process carries a text its window procedure reads or
+ * writes, the other address being no use there: WM_SETTEXT's and WM_GETTEXT's,
+ * as Q63WIN's serve phase measured, up to the payload a call into the program
+ * places (PROVISIONAL: a longer text is cut there, and any other message's
+ * lParam is passed as it is).
+ */
+static bool carry_in(User32Send *send)
+{
+    uint32_t text = send->message.lParam;
+
+    if (send->message.message == WM_SETTEXT && text != 0) {
+        switch (
+            process_user_string(send->text, sizeof(send->text), (const char *) (uintptr_t) text)) {
+        case UserAccessOk:
+            break;
+        case UserAccessTooLong:
+            send->text[sizeof(send->text) - 1] = '\0';
+            break;
+        default:
+            return false;
+        }
+        send->carry = CarryTextIn;
+        send->carry_size = (uint32_t) strlen(send->text) + 1;
+    } else if (send->message.message == WM_GETTEXT && text != 0) {
+        send->carry = CarryTextOut;
+        send->carry_size =
+            send->message.wParam < sizeof(send->text) ? send->message.wParam : sizeof(send->text);
+        send->message.wParam = send->carry_size;
+    }
+
+    return true;
+}
+
+/* The text and its terminator back into the sender's buffer, as much as fits. */
+static void carry_out(const User32Send *send, uint32_t buffer)
+{
+    uint32_t size = send->result < send->carry_size ? send->result + 1 : send->carry_size;
+
+    if (size != 0) {
+        (void) process_copy_out((void *) (uintptr_t) buffer, send->text, size);
+    }
+}
+
+/* A send that waited long enough: still queued it is dropped, being answered its answer is lost. */
+static void give_up(User32Send *send, uint32_t slot)
+{
+    if (send->state == SendQueued) {
+        unlink_send(slot, send);
+    } else if (send->state == SendAnswering) {
+        for (uint32_t depth = 0; depth < ANSWER_DEPTH; depth++) {
+            if (answering[slot][depth] == send) {
+                answering[slot][depth] = NULL;
+            }
+        }
+    }
+    send->state = SendFailed;
+}
+
+bool user32_send_between(GuiCall *call, const GuiWindow *window, uint32_t message, uint32_t wparam,
+                         uint32_t lparam, uint32_t flags, bool timed, uint32_t deadline,
+                         uint32_t *result_out)
+{
+    GuiQueue *own = caller_queue(call, true);
+    GuiQueue *target = queue_of(window->owner_pid, window->owner_tid, true);
+    const Thread *owner = thread_find(window->owner_tid);
+    User32Send send;
+
+    if (own == NULL || target == NULL || owner == NULL || owner->state == ThreadTerminated) {
+        return false;
+    }
+
+    memset(&send, 0, sizeof(send));
+    send.sender_tid = call->context.tid;
+    send.message = (MSG) {window->hwnd, message, wparam, lparam, 0, {0, 0}};
+    send.state = SendQueued;
+    if (window->owner_pid != call->context.pid && !carry_in(&send)) {
+        return false;
+    }
+
+    uint32_t slot = (uint32_t) (target - queues);
+
+    if (sends_tail[slot] != NULL) {
+        sends_tail[slot]->next = &send;
+    } else {
+        sends_head[slot] = &send;
+    }
+    sends_tail[slot] = &send;
+    wake(target);
+
+    while (send.state == SendQueued || send.state == SendAnswering) {
+        if ((flags & SMTO_BLOCK) == 0 && deliver_send(call, own)) {
+            continue;
+        }
+        if (timed && (int32_t) (deadline - scheduler_ticks()) <= 0) {
+            give_up(&send, slot);
+            break;
+        }
+
+        notice_settled();
+
+        ThreadWait *wait = &call->context.thread->wait;
+
+        wait_queue_push(&waiting[own - queues], call->context.thread);
+        wait->kind = ThreadWaitMessage;
+        wait->target = 0;
+        wait->timed_out = false;
+        wait->has_deadline = timed;
+        wait->deadline = deadline;
+        gui_gateway_block(call);
+    }
+
+    if (send.state != SendAnswered) {
+        return false;
+    }
+    if (send.carry == CarryTextOut) {
+        carry_out(&send, lparam);
+    }
+    *result_out = send.result;
+
+    return true;
+}
+
+bool user32_in_send(const GuiCall *call)
+{
+    GuiQueue *queue = caller_queue(call, false);
+
+    return queue != NULL && answering_depth[queue - queues] != 0;
+}
+
+void user32_thread_ended(uint32_t tid)
+{
+    GuiQueue *queue = queue_of(0, tid, false);
+
+    /* What was sent to it is answered 0, and its senders wait no longer. */
+    if (queue != NULL) {
+        uint32_t slot = (uint32_t) (queue - queues);
+        User32Send *send;
+
+        while ((send = sends_head[slot]) != NULL) {
+            unlink_send(slot, send);
+            answer_back(send, SendFailed, 0);
+        }
+        for (uint32_t depth = 0; depth < ANSWER_DEPTH; depth++) {
+            if (answering[slot][depth] != NULL) {
+                answer_back(answering[slot][depth], SendFailed, 0);
+                answering[slot][depth] = NULL;
+            }
+        }
+        answering_depth[slot] = 0;
+    }
+
+    /* What it sent goes from every queue: its record is on a stack that goes with it. */
+    for (uint32_t slot = 0; slot < QUEUE_CAPACITY; slot++) {
+        User32Send *at = sends_head[slot];
+
+        while (at != NULL) {
+            User32Send *next = at->next;
+
+            if (at->sender_tid == tid) {
+                unlink_send(slot, at);
+            }
+            at = next;
+        }
+        for (uint32_t depth = 0; depth < ANSWER_DEPTH; depth++) {
+            if (answering[slot][depth] != NULL && answering[slot][depth]->sender_tid == tid) {
+                answering[slot][depth] = NULL;
+            }
+        }
+    }
+}
+
 void user32_forget_window_queue(const GuiWindow *window)
 {
     GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, false);
@@ -250,6 +551,7 @@ void user32_release_queues(uint32_t pid)
     user32_carets_release(pid);
     for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
         if (queues[index].used && queues[index].pid == pid) {
+            user32_thread_ended(queues[index].tid);
             memset(&queues[index], 0, sizeof(queues[index]));
         }
     }
@@ -376,7 +678,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
 
         user32_route_input();
 
-        if (deliver_notice(call, queue)) {
+        if (deliver_send(call, queue) || deliver_notice(call, queue)) {
             continue;
         }
 

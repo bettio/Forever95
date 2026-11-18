@@ -18,6 +18,7 @@
 #include "gui_metrics.h"
 #include "libk.h"
 #include "process.h"
+#include "scheduler.h"
 #include "user32_code.h"
 #include "user32_internal.h"
 
@@ -637,9 +638,10 @@ uint32_t user32_dialog_message(uint32_t dialog, uint32_t message_address)
 }
 
 /*
- * A message sent to one of the caller's own windows, answered by its
- * procedure; another thread's would need the send between threads, and is
- * answered 0 (PROVISIONAL).
+ * A message sent to one of the caller's own windows is answered by its
+ * procedure at once; another thread's waits for that thread to answer it,
+ * however long that takes (ADR-202, Q63WIN serve). A window that is no
+ * window, or whose thread has ended, answers 0.
  */
 DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 {
@@ -648,13 +650,92 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 
     gui_gateway_enter(&call, GuiOpSendMessage);
 
-    if (!user32_send(&call, hWnd, Msg, wParam, lParam, &result)) {
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL && window->owner_tid != call.context.tid) {
+        if (!user32_send_between(&call, window, Msg, wParam, lParam, SMTO_NORMAL, false, 0,
+                                 &result)) {
+            result = 0;
+        }
+    } else if (!user32_send(&call, hWnd, Msg, wParam, lParam, &result)) {
         result = 0;
     }
 
     gui_gateway_leave(&call);
 
     return result;
+}
+
+/* SendMessageTimeoutA's wait is counted in the PIT's ticks, rounded up. */
+#define MILLISECONDS_PER_TICK 10U
+
+/*
+ * What a destroyed window leaves in the result: Windows 95 writes a value
+ * Q80SHL could only tell was neither 0 nor an icon (80:128), so any other
+ * value does (PROVISIONAL).
+ */
+#define DEAD_WINDOW_RESULT 0xFFFFFFFFU
+
+/*
+ * As TASKMAN asks a task for its icon (Q80SHL smto): a window of the caller's
+ * thread answers at once, another thread's within the time given or not at
+ * all. A thread busy inside a message makes the caller wait the whole time,
+ * whatever the flags, and answers 0 with 0 in the result; a message that
+ * timed out is never delivered later; SMTO_BLOCK only stops the caller from
+ * answering what others send it while it waits. A NULL result is not written
+ * to, and the last error is never touched.
+ */
+DWORD WINAPI u32_SendMessageTimeoutA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam,
+                                     DWORD fuFlags, DWORD uTimeout, DWORD lpdwResult)
+{
+    GuiCall call;
+    uint32_t result = 0;
+    DWORD answer = 0;
+
+    gui_gateway_enter(&call, GuiOpSendMessage);
+
+    const GuiWindow *window = user32_window(hWnd);
+
+    if (window == NULL) {
+        result = DEAD_WINDOW_RESULT;
+    } else if (window->owner_tid == call.context.tid) {
+        answer = user32_send(&call, hWnd, Msg, wParam, lParam, &result) ? 1 : 0;
+    } else {
+        uint32_t deadline =
+            scheduler_ticks() + (uTimeout + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
+
+        answer = user32_send_between(&call, window, Msg, wParam, lParam, fuFlags, true, deadline,
+                                     &result)
+                     ? 1
+                     : 0;
+        if (answer == 0) {
+            result = 0;
+        }
+    }
+
+    if (lpdwResult != 0) {
+        (void) process_copy_out((void *) (uintptr_t) lpdwResult, &result, sizeof(result));
+    }
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
+/*
+ * Whether the caller is answering a message another thread sent it (Q63WIN
+ * serve: insend=1 in the procedure answering another process's send).
+ */
+BOOL WINAPI u32_InSendMessage(void)
+{
+    GuiCall call;
+    BOOL answer;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+    answer = user32_in_send(&call) ? TRUE : FALSE;
+    gui_gateway_leave(&call);
+
+    return answer;
 }
 
 /*

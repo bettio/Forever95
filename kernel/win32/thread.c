@@ -26,6 +26,10 @@
 #include "volume.h"
 #include "wait_queue.h"
 
+#ifdef CONFIG_GUI
+#include "user32.h"
+#endif
+
 /*
  * Every thread of the boot, and the one running. The Win32 entry points that
  * set the last error are reached through the IAT with no context of their own
@@ -192,6 +196,9 @@ static void release_resources(AddressSpace *space, Thread *thread)
 {
     wait_queue_leave(thread);
     release_waited_object(thread);
+#ifdef CONFIG_GUI
+    user32_thread_ended(thread->tid);
+#endif
     if (thread->wait.volume_slot != NULL) {
         volume_slot_abandon(thread->wait.volume_slot);
         thread->wait.volume_slot = NULL;
@@ -309,6 +316,9 @@ void thread_stop_others(const Win32Process *process, const Thread *keep)
 
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
         if (stopped[i]) {
+#ifdef CONFIG_GUI
+            user32_thread_ended(thread_pool.threads[i].tid);
+#endif
             thread_end_with(&thread_pool.threads[i], PROCESS_ABNORMAL_EXIT_CODE);
         }
     }
@@ -458,6 +468,9 @@ __attribute__((noreturn)) void thread_exit(void)
         panic("thread_exit called with no thread running");
     }
 
+#ifdef CONFIG_GUI
+    user32_thread_ended(current_thread->tid);
+#endif
     current_thread->state = ThreadTerminated;
     scheduler_leave();
 

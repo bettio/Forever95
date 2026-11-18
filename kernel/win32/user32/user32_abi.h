@@ -295,6 +295,11 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_SETFOCUS 0x0007U
 #define WM_KILLFOCUS 0x0008U
 #define WM_GETTEXT 0x000DU
+
+/* SendMessageTimeoutA's flags. */
+#define SMTO_NORMAL 0x0000U
+#define SMTO_BLOCK 0x0001U
+#define SMTO_ABORTIFHUNG 0x0002U
 #define WM_GETTEXTLENGTH 0x000EU
 #define WM_PAINT 0x000FU
 #define WM_CLOSE 0x0010U

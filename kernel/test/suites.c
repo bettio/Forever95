@@ -174,6 +174,7 @@
 #define GUI_MINIMIZE_SUITE "gui.minimize"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
+#define USER_SEND_THREADS_SUITE "user.send_threads"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
 #define CONSOLE_WINDOW_SUITE "console.window"
@@ -4372,6 +4373,24 @@ static void run_system_ordinals_checks(const SuiteContext *context)
 
     run_self_checking_application(context, ordinals_checks,
                                   sizeof(ordinals_checks) / sizeof(ordinals_checks[0]));
+}
+
+static void run_send_threads_checks(const SuiteContext *context)
+{
+    static const AppCheck send_checks[] = {
+        {"send_idle", APP_SEND_IDLE},
+        {"send_timeout_idle", APP_SEND_TIMEOUT_IDLE},
+        {"send_null_result", APP_SEND_NULL_RESULT},
+        {"send_busy", APP_SEND_BUSY},
+        {"send_crossed", APP_SEND_CROSSED},
+        {"send_block", APP_SEND_BLOCK},
+        {"send_ended", APP_SEND_ENDED},
+        {"send_dead", APP_SEND_DEAD},
+        {"send_stack_balance", APP_SEND_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, send_checks,
+                                  sizeof(send_checks) / sizeof(send_checks[0]));
 }
 
 static void run_gui_extract_icon_checks(const SuiteContext *context)
@@ -9367,6 +9386,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_extract_icon_checks(context);
     } else if (strcmp(name, DLL_SYSTEM_ORDINALS_SUITE) == 0) {
         run_system_ordinals_checks(context);
+    } else if (strcmp(name, USER_SEND_THREADS_SUITE) == 0) {
+        run_send_threads_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {
         run_gui_shell_execute_checks(context);
     } else if (strcmp(name, GUI_FILES_SUITE) == 0) {

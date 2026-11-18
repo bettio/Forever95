@@ -74,7 +74,7 @@ typedef enum
     X(GuiOpReleaseDC, GuiClassSyncMutation)                                                        \
     X(GuiOpGetWindowText, GuiClassSyncQuery | GuiClassClientCallback)                              \
     X(GuiOpGetCaretPos, GuiClassSyncQuery)                                                         \
-    X(GuiOpSendMessage, GuiClassSyncMutation | GuiClassClientCallback)                             \
+    X(GuiOpSendMessage, GuiClassSyncMutation | GuiClassBlockingWait | GuiClassClientCallback)      \
     X(GuiOpDialogMessage, GuiClassSyncMutation | GuiClassAsyncPost | GuiClassClientCallback)       \
     X(GuiOpPeekMessage, GuiClassSyncMutation | GuiClassClientCallback)                             \
     X(GuiOpQuery, GuiClassSyncQuery)                                                               \

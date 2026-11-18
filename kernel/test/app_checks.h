@@ -1208,6 +1208,17 @@
 #define APP_K32ORD_CALLED 0x0002
 #define APP_K32ORD_STACK_BALANCE 0x0004
 
+/* user.send_threads, one bit per check the program sending between its threads makes (ADR-202). */
+#define APP_SEND_IDLE 0x0001
+#define APP_SEND_TIMEOUT_IDLE 0x0002
+#define APP_SEND_NULL_RESULT 0x0004
+#define APP_SEND_BUSY 0x0008
+#define APP_SEND_CROSSED 0x0010
+#define APP_SEND_BLOCK 0x0020
+#define APP_SEND_ENDED 0x0040
+#define APP_SEND_DEAD 0x0080
+#define APP_SEND_STACK_BALANCE 0x0100
+
 /*
  * dll.system_ordinals, one bit per check the program importing the other system DLLs by
  * Windows 95's ordinals makes (ADR-164).
