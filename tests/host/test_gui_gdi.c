@@ -17,6 +17,7 @@
 #define PID 7U
 #define OTHER_PID 8U
 #define RED GFX_RGB(0xFF, 0x00, 0x00)
+#define GREEN GFX_RGB(0x0A, 0xC8, 0x1E)
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -148,6 +149,60 @@ static void test_owner_and_reuse(void)
     }
     host_expect("a freed handle never names the slot's next object",
                 !gui_gdi_find(&objects, mine, &object));
+}
+
+/* Every slot made and freed once, so the next object in each is at generation 1. */
+static void cycle(void)
+{
+    for (uint32_t round = 0; round < GUI_GDI_CAPACITY; round++) {
+        uint32_t handle = gui_gdi_create_brush(&objects, PID, RED);
+
+        gui_gdi_delete(&objects, handle, false, NULL, NULL);
+    }
+}
+
+/*
+ * A handle cut to its low word, as TASKMAN hands its brush back, names its
+ * slot's live object; a stale full handle names nothing, though its cut
+ * names whatever lives in the slot now (ADR-091).
+ */
+static void test_cut_handles(void)
+{
+    GuiGdiObject object;
+    uint32_t slot;
+
+    gui_gdi_init(&objects);
+    cycle();
+
+    uint32_t brush = gui_gdi_create_brush(&objects, PID, GREEN);
+    uint32_t cut = brush & 0xFFFFU;
+
+    host_expect("a handle past generation 0 has a high word", (brush >> 16) != 0);
+    host_expect("its cut names it", gui_gdi_find(&objects, cut, &object) &&
+                                        object.handle == brush && object.color == GREEN);
+    host_expect("  as the same slot", gui_gdi_slot(&objects, cut, &slot));
+    host_expect("  and deletes it", gui_gdi_delete(&objects, cut, false, NULL, NULL) &&
+                                        !gui_gdi_find(&objects, brush, &object) &&
+                                        !gui_gdi_find(&objects, cut, &object));
+
+    uint32_t stale = gui_gdi_create_brush(&objects, PID, RED);
+
+    gui_gdi_delete(&objects, stale, false, NULL, NULL);
+    cycle();
+
+    uint32_t now = 0;
+
+    for (uint32_t round = 0; round < GUI_GDI_CAPACITY && now == 0; round++) {
+        uint32_t made = gui_gdi_create_brush(&objects, PID, GREEN);
+
+        if ((made & 0xFFFFU) == (stale & 0xFFFFU)) {
+            now = made;
+        }
+    }
+    host_expect("the slot holds another object", now != 0 && now != stale);
+    host_expect("  which the stale handle does not name", !gui_gdi_find(&objects, stale, &object));
+    host_expect("  but its cut does",
+                gui_gdi_find(&objects, stale & 0xFFFFU, &object) && object.handle == now);
 }
 
 /* A DC starts with Q14GDI's defaults, and knows what it has selected. */
@@ -615,6 +670,7 @@ void test_gui_gdi(void)
     test_create();
     test_delete();
     test_owner_and_reuse();
+    test_cut_handles();
     test_dc_defaults();
     test_region_objects();
     test_dc_saved();

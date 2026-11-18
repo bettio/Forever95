@@ -234,11 +234,30 @@ static bool fixed_of(uint32_t handle, GuiGdiObject *object_out)
     return false;
 }
 
+/*
+ * Every Windows 95 GDI handle is 16 bits, and programs keep them so:
+ * TASKMAN answers WM_CTLCOLORLISTBOX with its brush cut to a word. A handle
+ * whose high word is 0 therefore names its slot's live object, whatever the
+ * slot's generation (PROVISIONAL); a full handle names its object only at
+ * its own generation, so a stale one names nothing (ADR-091).
+ */
+static bool live_ref(const GuiGdiObjects *objects, uint32_t handle, ObjectPoolRef *ref)
+{
+    if (!ref_of(handle, ref)) {
+        return false;
+    }
+    if ((handle >> GDI_GENERATION_SHIFT) == 0 && objects->pool.slots[ref->index].used) {
+        ref->generation = objects->pool.slots[ref->index].generation;
+    }
+
+    return true;
+}
+
 static GuiGdiObject *created_of(const GuiGdiObjects *objects, uint32_t handle)
 {
     ObjectPoolRef ref;
 
-    if (!ref_of(handle, &ref)) {
+    if (!live_ref(objects, handle, &ref)) {
         return NULL;
     }
 
@@ -497,7 +516,7 @@ bool gui_gdi_slot(const GuiGdiObjects *objects, uint32_t handle, uint32_t *slot_
 {
     ObjectPoolRef ref;
 
-    if (created_of(objects, handle) == NULL || !ref_of(handle, &ref)) {
+    if (created_of(objects, handle) == NULL || !live_ref(objects, handle, &ref)) {
         return false;
     }
 
@@ -537,7 +556,7 @@ static void free_created(GuiGdiObjects *objects, uint32_t handle, GuiGdiFreed fr
     ObjectPoolRef ref;
     GuiGdiObject *object = created_of(objects, handle);
 
-    if (object == NULL || !ref_of(handle, &ref)) {
+    if (object == NULL || !live_ref(objects, handle, &ref)) {
         return;
     }
 

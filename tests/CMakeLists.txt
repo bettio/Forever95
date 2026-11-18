@@ -11512,6 +11512,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A brush handed back cut to 16 bits, as TASKMAN's WM_CTLCOLORLISTBOX
+    # answers, names its brush once the pool has been round (ADR-091).
+    forever95_build_pe_fixture(
+        NAME app_gui_cut_brush
+        SOURCE app_gui_cut_brush.c
+        DEF kernel32_gui_cut_brush.def
+        LIBRARIES user32_gui_cut_brush.def gdi32_gui_cut_brush.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_cut_brush_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.cut_brush
+        ALSO_CPU 486
+        APP "${gui_cut_brush_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.cut_brush"
+            "CHECK: cut_brush_named PASS"
+            "CHECK: cut_brush_drawn PASS"
+            "CHECK: cut_brush_gone PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DrawAnimatedRects as Q80SHL called it: at once, animated for
     # IDANI_CAPTION, and refused (80:492-496).
     forever95_build_pe_fixture(

@@ -181,6 +181,7 @@
 #define SHELL_RUN_BOX_SUITE "shell.run_box"
 #define SHELL_EXIT_BOX_SUITE "shell.exit_box"
 #define GUI_ANIMATED_RECTS_SUITE "gui.animated_rects"
+#define GUI_CUT_BRUSH_SUITE "gui.cut_brush"
 #define USER_END_SESSION_SUITE "user.end_session"
 #define GUI_SHELL_EXECUTE_SUITE "gui.shell_execute"
 #define GUI_FILES_SUITE "gui.files"
@@ -4470,6 +4471,18 @@ static void run_run_box_checks(const SuiteContext *context)
 
     run_self_checking_application(context, run_box_checks,
                                   sizeof(run_box_checks) / sizeof(run_box_checks[0]));
+}
+
+static void run_cut_brush_checks(const SuiteContext *context)
+{
+    static const AppCheck cut_brush_checks[] = {
+        {"cut_brush_named", APP_CUT_BRUSH_NAMED},
+        {"cut_brush_drawn", APP_CUT_BRUSH_DRAWN},
+        {"cut_brush_gone", APP_CUT_BRUSH_GONE},
+    };
+
+    run_self_checking_application(context, cut_brush_checks,
+                                  sizeof(cut_brush_checks) / sizeof(cut_brush_checks[0]));
 }
 
 static void run_animated_rects_checks(const SuiteContext *context)
@@ -9538,6 +9551,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exit_box_checks(context);
     } else if (strcmp(name, GUI_ANIMATED_RECTS_SUITE) == 0) {
         run_animated_rects_checks(context);
+    } else if (strcmp(name, GUI_CUT_BRUSH_SUITE) == 0) {
+        run_cut_brush_checks(context);
     } else if (strcmp(name, USER_END_SESSION_SUITE) == 0) {
         run_end_session_checks(context);
     } else if (strcmp(name, GUI_SHELL_EXECUTE_SUITE) == 0) {

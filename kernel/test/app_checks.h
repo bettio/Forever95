@@ -1233,6 +1233,11 @@
 #define APP_RUN_BOX_FLAGS 0x0020
 #define APP_RUN_BOX_STACK_BALANCE 0x0040
 
+/* gui.cut_brush, one bit per check the program handing back its brush cut to a word makes. */
+#define APP_CUT_BRUSH_NAMED 0x0001
+#define APP_CUT_BRUSH_DRAWN 0x0002
+#define APP_CUT_BRUSH_GONE 0x0004
+
 /* gui.animated_rects, one bit per check the program animating Q80SHL's rectangles makes. */
 #define APP_ANIMATED_AT_ONCE 0x0001
 #define APP_ANIMATED_CAPTION 0x0002
