@@ -28,14 +28,14 @@
  *     without ".DLL". Then Q73IMP.EXE, which imports Q73DLL, copied to @\IMP
  *     and started there, with copies of Q73DLL in the same five places,
  *     removed one by one until one is left (none at all is Q63RISK's case);
- *   - /names: what GetModuleFileNameA says of a program started, and of a DLL
- *     loaded, by a lower-case path, a short alias of a long directory, a
- *     relative path, a path through "." and "..", and a long path with a
- *     space; GetModuleHandleA by each form; Q73DLL loaded from two
- *     directories, then by its bare name while one is loaded; and the files
- *     of a suspended program, an ended one whose handle is still open, a DLL
- *     loaded twice and freed once, a DLL a child holds too, and a running
- *     program made read-only, each deleted, moved or opened.
+ *   - /names (Q73NAME): what GetModuleFileNameA says of a program started,
+ *     and of a DLL loaded, by a lower-case path, a short alias of a long
+ *     directory, a relative path, a path through "." and "..", and a long
+ *     path with a space; GetModuleHandleA by each form; Q73DLL loaded from
+ *     two directories, then by its bare name while one is loaded; and the
+ *     files of a suspended program, an ended one whose handle is still open,
+ *     a DLL loaded twice and freed once, a DLL a child holds too, and a
+ *     running program made read-only, each deleted, moved or opened.
  *
  * A child prints nothing: a copy of this program started with /q73kid writes
  * its GetModuleFileNameA into the shared block Q73SHARE and exits with 0x73;
@@ -56,6 +56,7 @@
 #define Q73_HOLD "/q73hold"
 #define Q73_LINGER "/q73linger"
 #define Q73_NAMES "/names"
+#define Q73_NAMES_ID "Q73NAME"
 #define Q73_GO "Q73GO"
 #define Q73_WAIT_MS 8000
 #define Q73_PATH_CAP 300
@@ -989,7 +990,7 @@ void w95t_entry(void)
     if (probe_has_argument(Q73_LINGER)) {
         q73_child_linger();
     }
-    probe_begin(Q73_ID);
+    probe_begin(probe_has_argument(Q73_NAMES) ? Q73_NAMES_ID : Q73_ID);
     q73_share_open();
     probe_check(q73_share != NULL, "shared block");
     q73_self[0] = '\0';
