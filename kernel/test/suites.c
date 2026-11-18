@@ -194,6 +194,7 @@
 #define COMPONENT_VOLUME_DIES_SUITE "component.volume_dies"
 #define COMPONENT_VOLUME_FULL_SUITE "component.volume_full"
 #define FS_MOUNT_SUITE "fs.mount"
+#define K32_MAPPING_FILE_SUITE "k32.mapping_file"
 #define FS_UNMOUNTED_SUITE "fs.unmounted"
 #define FS_REMOUNT_SUITE "fs.remount"
 #define FS_PROFILE_SUITE "fs.profile"
@@ -3723,6 +3724,33 @@ static void run_fs_mount_suite(const SuiteContext *context, uint32_t components)
 }
 
 /*
+ * Mappings of files on C: (ADR-201), over the same list and disk as
+ * fs.mount: once the program and its child have ended, every mapping, view
+ * and file they held is given back.
+ */
+static void run_mapping_file_suite(const SuiteContext *context)
+{
+    static const AppCheck mapfile_checks[] = {
+        {"mapfile_fill", APP_MAPFILE_FILL},
+        {"mapfile_sizes", APP_MAPFILE_SIZES},
+        {"mapfile_write_back", APP_MAPFILE_WRITE_BACK},
+        {"mapfile_held", APP_MAPFILE_HELD},
+        {"mapfile_views", APP_MAPFILE_VIEWS},
+        {"mapfile_exit", APP_MAPFILE_EXIT},
+        {"mapfile_copy", APP_MAPFILE_COPY},
+        {"mapfile_read_into", APP_MAPFILE_READ_INTO},
+        {"mapfile_two_maps", APP_MAPFILE_TWO_MAPS},
+        {"mapfile_stack_balance", APP_MAPFILE_STACK_BALANCE},
+    };
+    uint32_t objects = shared_objects_live(shared_objects_machine());
+
+    run_volume_checks(context, mapfile_checks, sizeof(mapfile_checks) / sizeof(mapfile_checks[0]),
+                      2, false);
+    qemu_test_check("mappings_released", shared_objects_live(shared_objects_machine()) == objects &&
+                                             shared_views_live(shared_views_machine()) == 0);
+}
+
+/*
  * C: offered and never mounted (ADR-183), over the same list and disk as
  * fs.mount: the kernel is told not to mount what is offered, as in a boot
  * whose init mounts it, and the program asks before anyone has.
@@ -4094,6 +4122,7 @@ static void run_mapping_checks(const SuiteContext *context)
         {"mapping_named", APP_MAPPING_NAMED},
         {"mapping_close", APP_MAPPING_CLOSE},
         {"mapping_stack_balance", APP_MAPPING_STACK_BALANCE},
+        {"mapping_offsets", APP_MAPPING_OFFSETS},
     };
 
     run_self_checking_application(context, mapping_checks,
@@ -9222,6 +9251,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_restart_suite(context);
     } else if (strcmp(name, FS_MOUNT_SUITE) == 0) {
         run_fs_mount_suite(context, 2);
+    } else if (strcmp(name, K32_MAPPING_FILE_SUITE) == 0) {
+        run_mapping_file_suite(context);
     } else if (strcmp(name, FS_IDE_FALLBACK_SUITE) == 0) {
         /* The IDE disk's list: the ATA component, the RAM disk and the FAT server. */
         run_fs_mount_suite(context, 3);

@@ -41,6 +41,36 @@ static void test_unnamed(void)
     host_expect_u32("none alive", shared_objects_live(&table), 0);
 }
 
+/* What a file's mappings are found by (ADR-201): the live ones of a type, none freed. */
+static void test_next(void)
+{
+    SharedObject *first = NULL;
+    SharedObject *event = NULL;
+    SharedObject *second = NULL;
+    bool existed = true;
+
+    shared_objects_init(&table, slots, objects, SMALL_CAPACITY, NULL);
+    shared_objects_open(&table, SharedObjectMapping, "", &first, &existed);
+    shared_objects_open(&table, SharedObjectEvent, "", &event, &existed);
+    shared_objects_open(&table, SharedObjectMapping, "", &second, &existed);
+
+    host_expect("the first mapping comes first",
+                shared_objects_next(&table, SharedObjectMapping, NULL) == first);
+    host_expect("then the second, the event passed over",
+                shared_objects_next(&table, SharedObjectMapping, first) == second);
+    host_expect("and nothing after the last",
+                shared_objects_next(&table, SharedObjectMapping, second) == NULL);
+
+    shared_objects_release(&table, first);
+    host_expect("a freed one is not found",
+                shared_objects_next(&table, SharedObjectMapping, NULL) == second);
+
+    shared_objects_release(&table, event);
+    shared_objects_release(&table, second);
+    host_expect("none in an empty table",
+                shared_objects_next(&table, SharedObjectMapping, NULL) == NULL);
+}
+
 static void test_named(void)
 {
     SharedObject *made = NULL;
@@ -124,6 +154,7 @@ static void test_limits(void)
 void test_shared_objects(void)
 {
     test_unnamed();
+    test_next();
     test_named();
     test_limits();
 }

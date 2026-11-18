@@ -570,6 +570,10 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
         DWORD error = ask(slot);
         uint32_t put = slot->results[0];
 
+        /* A mapping of the file takes the bytes into the pages nothing has touched (ADR-201). */
+        if (put <= asked) {
+            kernel32_mappings_patch(file, file->position, slot->data, put, NULL);
+        }
         volume_end(slot);
         if (put > asked) {
             thread_set_last_error(ERROR_GEN_FAILURE);
@@ -588,6 +592,108 @@ bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWOR
     *written_out = done;
 
     return true;
+}
+
+DWORD kernel32_file_read_at(FileObject *file, uint32_t where, void *bytes, uint32_t count,
+                            uint32_t *got_out)
+{
+    DWORD error = ERROR_SUCCESS;
+    uint32_t done = 0;
+
+    while (error == ERROR_SUCCESS && done < count) {
+        uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
+        FsSlot *slot = begin_file(file, FS_OP_READ);
+
+        if (slot == NULL) {
+            error = ERROR_NOT_READY;
+            break;
+        }
+        slot->arguments[1] = where + done;
+        slot->arguments[2] = asked;
+        error = ask(slot);
+
+        uint32_t got = slot->data_length;
+
+        if (error == ERROR_SUCCESS && got > asked) {
+            error = ERROR_GEN_FAILURE;
+        }
+        if (error == ERROR_SUCCESS) {
+            memcpy((uint8_t *) bytes + done, slot->data, got);
+            done += got;
+        }
+        volume_end(slot);
+        if (error == ERROR_SUCCESS && got < asked) {
+            break;
+        }
+    }
+    *got_out = done;
+
+    return error;
+}
+
+DWORD kernel32_file_write_at(FileObject *file, uint32_t where, const void *bytes, uint32_t count)
+{
+    uint32_t done = 0;
+
+    while (done < count) {
+        uint32_t asked = count - done < FS_DATA_SIZE ? count - done : FS_DATA_SIZE;
+        FsSlot *slot = begin_file(file, FS_OP_WRITE);
+
+        if (slot == NULL) {
+            return ERROR_NOT_READY;
+        }
+        memcpy(slot->data, (const uint8_t *) bytes + done, asked);
+        slot->arguments[1] = where + done;
+        slot->arguments[2] = count - done;
+        slot->data_length = asked;
+
+        DWORD error = ask(slot);
+        uint32_t put = slot->results[0];
+
+        volume_end(slot);
+        if (error != ERROR_SUCCESS) {
+            return error;
+        }
+        if (put != asked) {
+            return ERROR_GEN_FAILURE;
+        }
+        done += put;
+    }
+
+    return ERROR_SUCCESS;
+}
+
+DWORD kernel32_file_length(FileObject *file, uint32_t *size_out)
+{
+    FsSlot *slot = begin_file(file, FS_OP_SIZE);
+
+    *size_out = 0;
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+
+    DWORD error = ask(slot);
+
+    *size_out = slot->results[0];
+    volume_end(slot);
+
+    return error;
+}
+
+DWORD kernel32_file_resize(FileObject *file, uint32_t size)
+{
+    FsSlot *slot = begin_file(file, FS_OP_SET_END);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->arguments[1] = size;
+
+    DWORD error = ask(slot);
+
+    volume_end(slot);
+
+    return error;
 }
 
 /* The file's size from its server; false with the last error set. */

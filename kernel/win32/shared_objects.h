@@ -49,13 +49,23 @@ typedef struct
     WaitQueue waiters;
 } SharedEvent;
 
-/* An anonymous file mapping: its pages, made once, at one place in the shared window. */
+struct FileObject;
+
+/*
+ * A file mapping: its pages, made once, at one place in the shared window,
+ * and for a mapping of a file the open it holds (ADR-201).
+ */
 typedef struct
 {
     uint32_t base;
     uint32_t size;
     uint32_t pages;
-    bool writable;
+    /* Its PAGE_ protection, as CreateFileMappingA was asked. */
+    uint32_t protection;
+    /* A PAGE_WRITECOPY mapping a FILE_MAP_COPY view has written through. */
+    bool copied;
+    /* The file whose bytes it has, or NULL for memory alone. */
+    struct FileObject *file;
 } SharedMapping;
 
 typedef struct SharedObject
@@ -162,6 +172,15 @@ bool shared_objects_release(SharedObjects *table, SharedObject *object);
  * @brief How many objects are alive
  */
 uint32_t shared_objects_live(const SharedObjects *table);
+
+/**
+ * @brief The next live object of a type, in the table's own order
+ *
+ * @param after The object to go on from, or NULL for the first
+ * @return That object, or NULL when there is none further
+ */
+SharedObject *shared_objects_next(SharedObjects *table, shared_object_type_t type,
+                                  const SharedObject *after);
 
 #ifdef __cplusplus
 }

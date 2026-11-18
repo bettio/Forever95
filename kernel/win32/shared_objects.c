@@ -147,6 +147,20 @@ bool shared_objects_release(SharedObjects *table, SharedObject *object)
     return true;
 }
 
+SharedObject *shared_objects_next(SharedObjects *table, shared_object_type_t type,
+                                  const SharedObject *after)
+{
+    uint32_t index = after != NULL ? (uint32_t) (after - table->objects) + 1U : 0U;
+
+    for (; index < table->pool.capacity; index++) {
+        if (table->pool.slots[index].used && table->objects[index].type == type) {
+            return &table->objects[index];
+        }
+    }
+
+    return NULL;
+}
+
 uint32_t shared_objects_live(const SharedObjects *table)
 {
     return object_pool_live(&table->pool);

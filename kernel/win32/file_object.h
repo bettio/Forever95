@@ -24,7 +24,7 @@ extern "C" {
 /* The files open at once, machine-wide: as many as the FAT server keeps opens. */
 #define FILE_OBJECTS_MAX 128U
 
-typedef struct
+typedef struct FileObject
 {
     bool in_use;
     uint32_t references;

@@ -9,6 +9,7 @@ GetFileSize@8
 CreateEventA@16
 IsBadReadPtr@8
 IsBadWritePtr@8
+VirtualQuery@12
 CloseHandle@4
 GetLastError@0
 SetLastError@4

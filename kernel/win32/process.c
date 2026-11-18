@@ -1439,6 +1439,13 @@ __attribute__((noreturn)) void process_detached(void)
     flush_output();
 
     /*
+     * Its views of files are written back in its own last call, before
+     * anything waiting for it wakes (ADR-201); a process the system ends
+     * writes nothing back (PROVISIONAL).
+     */
+    kernel32_mappings_process_ended(process_id(current()));
+
+    /*
      * The process controller decides what termination means; the test layer
      * observes it afterwards. Reaching QEMU's debug exit port from here would
      * make the Win32 layer part of the test harness.

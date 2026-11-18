@@ -1234,6 +1234,19 @@
 #define APP_MAPPING_NAMED 0x0008
 #define APP_MAPPING_CLOSE 0x0010
 #define APP_MAPPING_STACK_BALANCE 0x0020
+#define APP_MAPPING_OFFSETS 0x0040
+
+/* k32.mapping_file, one bit per check the program mapping files on C: makes (ADR-201). */
+#define APP_MAPFILE_FILL 0x0001
+#define APP_MAPFILE_SIZES 0x0002
+#define APP_MAPFILE_WRITE_BACK 0x0004
+#define APP_MAPFILE_HELD 0x0008
+#define APP_MAPFILE_VIEWS 0x0010
+#define APP_MAPFILE_EXIT 0x0020
+#define APP_MAPFILE_COPY 0x0040
+#define APP_MAPFILE_READ_INTO 0x0080
+#define APP_MAPFILE_TWO_MAPS 0x0100
+#define APP_MAPFILE_STACK_BALANCE 0x0200
 
 /* k32.mapping_shared, one bit per check each of the two sharing processes makes. */
 #define APP_MAPSHARE_MAPPED 0x0001

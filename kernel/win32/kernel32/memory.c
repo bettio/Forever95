@@ -224,14 +224,28 @@ SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *
         return 0;
     }
 
-    if (lpBuffer == NULL ||
-        !regions_query(process_memory(), (uint32_t) (uintptr_t) lpAddress, &query)) {
+    if (lpBuffer == NULL) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
 
-    const Region *region = query.region;
     MEMORY_BASIC_INFORMATION info;
+
+    if (!regions_query(process_memory(), (uint32_t) (uintptr_t) lpAddress, &query)) {
+        /* A view's pages are the shared window's, which no region of the process holds. */
+        if (!kernel32_mapping_query((uint32_t) (uintptr_t) lpAddress, &info)) {
+            thread_set_last_error(ERROR_INVALID_PARAMETER);
+            return 0;
+        }
+        if (!process_copy_out(lpBuffer, &info, sizeof(info))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return 0;
+        }
+
+        return sizeof(MEMORY_BASIC_INFORMATION);
+    }
+
+    const Region *region = query.region;
 
     /* Zeroed first, so no field this body leaves alone carries kernel stack out. */
     memset(&info, 0, sizeof(info));

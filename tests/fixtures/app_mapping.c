@@ -42,8 +42,29 @@ __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
+typedef struct
+{
+    void *BaseAddress;
+    void *AllocationBase;
+    unsigned long AllocationProtect;
+    unsigned long RegionSize;
+    unsigned long State;
+    unsigned long Protect;
+    unsigned long Type;
+} MEMORY_BASIC_INFORMATION;
+
+__declspec(dllimport) unsigned long __stdcall VirtualQuery(const void *lpAddress,
+                                                           MEMORY_BASIC_INFORMATION *lpBuffer,
+                                                           unsigned long dwLength);
+
 #define INVALID_HANDLE_VALUE ((void *) 0xFFFFFFFFUL)
+#define PAGE_NOACCESS 0x01UL
+#define PAGE_READONLY 0x02UL
 #define PAGE_READWRITE 0x04UL
+#define FILE_MAP_WRITE 0x0002UL
+#define MEM_COMMIT 0x1000UL
+#define MEM_PRIVATE 0x20000UL
+#define ERROR_NOT_ENOUGH_MEMORY 8UL
 #define FILE_MAP_ALL_ACCESS 0x000F001FUL
 #define ERROR_INVALID_HANDLE 6UL
 #define ERROR_INVALID_PARAMETER 87UL
@@ -131,6 +152,62 @@ static int refusals_right(void *mapping)
            GetLastError() == ERROR_INVALID_HANDLE;
 }
 
+/* A refusal and its error, the error set to KEPT before the call. */
+static int refused_with(void *answer, unsigned long error)
+{
+    return answer == 0 && GetLastError() == error;
+}
+
+/*
+ * Q74MAP offsets and query, memory alone too: an offset off the 64 KiB
+ * granules is 87, one at the end or a view reaching past it 8, FILE_MAP_WRITE
+ * on a PAGE_READONLY mapping 87; a view answers VirtualQuery as a committed,
+ * private allocation of its own, PAGE_NOACCESS as its allocation's
+ * protection, to its end.
+ */
+static int offsets_right(void)
+{
+    MEMORY_BASIC_INFORMATION info;
+    void *mapping;
+    void *reading;
+    unsigned char *view;
+    unsigned long answer;
+    int right;
+
+    CALL(mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, 0x20000UL, 0));
+    CALL(reading = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READONLY, 0, 4096, 0));
+    if (mapping == 0 || reading == 0) {
+        return 0;
+    }
+    SetLastError(KEPT);
+    CALL(view = MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0x1000UL, 0));
+    right = refused_with(view, ERROR_INVALID_PARAMETER);
+    SetLastError(KEPT);
+    CALL(view = MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0x20000UL, 0));
+    right = right && refused_with(view, ERROR_NOT_ENOUGH_MEMORY);
+    SetLastError(KEPT);
+    CALL(view = MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0x10000UL, 0x10001UL));
+    right = right && refused_with(view, ERROR_NOT_ENOUGH_MEMORY);
+    SetLastError(KEPT);
+    CALL(view = MapViewOfFile(reading, FILE_MAP_WRITE, 0, 0, 0));
+    right = right && refused_with(view, ERROR_INVALID_PARAMETER);
+
+    CALL(view = MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0x10000UL, 0));
+    right = right && view != 0;
+    if (view != 0) {
+        CALL(answer = VirtualQuery(view + 0x10, &info, sizeof(info)));
+        right = right && answer == sizeof(info) && info.BaseAddress == view &&
+                info.AllocationBase == view && info.AllocationProtect == PAGE_NOACCESS &&
+                info.RegionSize == 0x10000UL && info.State == MEM_COMMIT &&
+                info.Protect == PAGE_READWRITE && info.Type == MEM_PRIVATE;
+        CALL(UnmapViewOfFile(view));
+    }
+    CALL(CloseHandle(reading));
+    CALL(CloseHandle(mapping));
+
+    return right;
+}
+
 /* Q42SYS named, named2, open and open_missing; an event cannot take the name. */
 static int named_right(void)
 {
@@ -216,6 +293,9 @@ void mainCRTStartup(void)
     }
     if (mapping != 0 && close_right(mapping, view)) {
         checks |= APP_MAPPING_CLOSE;
+    }
+    if (offsets_right()) {
+        checks |= APP_MAPPING_OFFSETS;
     }
     if (stack_balanced) {
         checks |= APP_MAPPING_STACK_BALANCE;

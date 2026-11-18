@@ -195,6 +195,41 @@ vm_error_t vm_protect_page(VmSpace *space, uint32_t va, uint32_t flags);
  */
 bool vm_lookup(const VmSpace *space, uint32_t va, uint32_t *pa, uint32_t *flags);
 
+/*
+ * The processor's own marks on a page: set when the page is read or written
+ * through its entry. vm_lookup never reports them, and every change of an
+ * entry's flags drops them; only a page whose flags never change after it is
+ * made, a file mapping's, can be asked what was done with it.
+ */
+typedef enum
+{
+    VmMarkAccessed = 0x020,
+    VmMarkDirty = 0x040
+} vm_mark_t;
+
+/**
+ * @brief A mapped page's vm_mark_t bits, zero when nothing is mapped there
+ */
+uint32_t vm_marks(const VmSpace *space, uint32_t va);
+
+/**
+ * @brief Mark a mapped page as the processor would have, had it made an access itself
+ *
+ * Setting a mark needs no TLB flush: an entry the processor holds without the
+ * mark only gets it set again.
+ *
+ * @param written Whether the access wrote: dirty as well as accessed
+ */
+void vm_mark_used(const VmSpace *space, uint32_t va, bool written);
+
+/**
+ * @brief Clear a mapped page's dirty mark, so that its next write sets it again
+ *
+ * The TLB is flushed, or the processor would go on writing through an entry
+ * it holds already dirty.
+ */
+void vm_clear_dirty(VmSpace *space, uint32_t va);
+
 /**
  * @brief The flags of the directory entry covering an address
  *

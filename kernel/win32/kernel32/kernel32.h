@@ -782,6 +782,37 @@ struct SharedObject;
  */
 void kernel32_mapping_teardown(struct SharedObject *object);
 
+struct FileObject;
+
+/**
+ * @brief Copy bytes just written to a file into its mappings' pages nothing has touched
+ *
+ * Windows 95 fills a mapping's page from its file at the page's first use
+ * (Q74MAP fill); a page any process has read or written keeps what it has
+ * (ADR-201).
+ *
+ * @param file The open the bytes went through
+ * @param where Where in the file they went
+ * @param except A mapping whose pages are left alone, or NULL
+ */
+void kernel32_mappings_patch(struct FileObject *file, uint32_t where, const void *bytes,
+                             uint32_t count, const struct SharedObject *except);
+
+/**
+ * @brief Write back what a process's views of files hold that the files do not
+ *
+ * The process's own last call makes it, before anything waiting for the
+ * process wakes (Q74MAP unflushed child_exited).
+ */
+void kernel32_mappings_process_ended(uint32_t pid);
+
+/**
+ * @brief VirtualQuery's answer for an address in one of the current process's views
+ *
+ * @return false when the address is in none of them
+ */
+bool kernel32_mapping_query(uint32_t address, MEMORY_BASIC_INFORMATION *info);
+
 /* The module the boot carries SYSTEM.INI as, and the file it stands for. */
 #define K32_SYSTEM_INI_MODULE_NAME "SYSTEM.INI"
 #define K32_SYSTEM_INI_PATH "C:\\WINDOWS\\SYSTEM.INI"

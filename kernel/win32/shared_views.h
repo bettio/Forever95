@@ -39,6 +39,8 @@ typedef struct
 {
     uint32_t pid;
     uint32_t address;
+    /* The longest of the views counted at the address: each runs from there. */
+    uint32_t length;
     uint32_t count;
     SharedObject *mapping;
 } SharedView;
@@ -83,9 +85,11 @@ void shared_views_unreserve(SharedViews *views, uint32_t base, uint32_t size);
  *
  * The caller holds the reference the view is to keep.
  *
+ * @param length How far the view runs from the address
  * @return false when the table has no room for a new address
  */
-bool shared_views_add(SharedViews *views, uint32_t pid, uint32_t address, SharedObject *mapping);
+bool shared_views_add(SharedViews *views, uint32_t pid, uint32_t address, uint32_t length,
+                      SharedObject *mapping);
 
 /**
  * @brief Count one view fewer at an address in a process
@@ -97,6 +101,8 @@ SharedObject *shared_views_remove(SharedViews *views, uint32_t pid, uint32_t add
 
 /**
  * @brief The view a process has that holds an address, if any
+ *
+ * An address inside a view is held by it, not only the view's own address.
  */
 const SharedView *shared_views_holding(const SharedViews *views, uint32_t pid, uint32_t address);
 

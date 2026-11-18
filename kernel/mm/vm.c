@@ -297,6 +297,36 @@ bool vm_lookup(const VmSpace *space, uint32_t va, uint32_t *pa, uint32_t *flags)
     return true;
 }
 
+uint32_t vm_marks(const VmSpace *space, uint32_t va)
+{
+    const uint32_t *entry = find_entry(space, va);
+
+    if (entry == NULL || (*entry & HOLDS_FRAME) == 0) {
+        return 0;
+    }
+
+    return *entry & (VmMarkAccessed | VmMarkDirty);
+}
+
+void vm_mark_used(const VmSpace *space, uint32_t va, bool written)
+{
+    uint32_t *entry = find_entry(space, va);
+
+    if (entry != NULL && (*entry & HOLDS_FRAME) != 0) {
+        *entry |= written ? (uint32_t) (VmMarkAccessed | VmMarkDirty) : (uint32_t) VmMarkAccessed;
+    }
+}
+
+void vm_clear_dirty(VmSpace *space, uint32_t va)
+{
+    uint32_t *entry = find_entry(space, va);
+
+    if (entry != NULL && (*entry & VmMarkDirty) != 0) {
+        *entry &= ~(uint32_t) VmMarkDirty;
+        invalidate(space);
+    }
+}
+
 uint32_t vm_directory_flags(const VmSpace *space, uint32_t va)
 {
     return entries(space->directory)[directory_index(va)] & PAGE_FLAGS_MASK;

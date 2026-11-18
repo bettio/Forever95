@@ -1,0 +1,24 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CreateFileA@28
+CloseHandle@4
+ReadFile@20
+WriteFile@20
+SetFilePointer@16
+GetFileSize@8
+DeleteFileA@4
+MoveFileA@8
+CreateDirectoryA@8
+RemoveDirectoryA@4
+CreateFileMappingA@24
+MapViewOfFile@20
+FlushViewOfFile@8
+UnmapViewOfFile@4
+VirtualQuery@12
+CreateProcessA@40
+WaitForSingleObject@8
+GetExitCodeProcess@8
+GetCommandLineA@0
+GetLastError@0
+SetLastError@4
+ExitProcess@4

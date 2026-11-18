@@ -200,6 +200,10 @@ static void release_resources(AddressSpace *space, Thread *thread)
         thread->wait.profile_lock = false;
         k32_profile_abandon();
     }
+    if (thread->wait.mapping != NULL) {
+        shared_objects_release(shared_objects_machine(), thread->wait.mapping);
+        thread->wait.mapping = NULL;
+    }
 
     if (thread == current_thread) {
         current_thread = NULL;

@@ -46,12 +46,17 @@ bool user_range_writable(const VmSpace *space, uint32_t address, uint32_t size)
     return range_accessible(space, address, size, VmPagePresent | VmPageUser | VmPageWritable);
 }
 
-/* Only called on a range already checked, so every page it reaches is mapped. */
-static void *frame_byte(const VmSpace *space, uint32_t address)
+/*
+ * Only called on a range already checked, so every page it reaches is mapped.
+ * The page is marked as the processor marks one the program reads or writes,
+ * so a ReadFile into a file mapping's view leaves that page written (ADR-201).
+ */
+static void *frame_byte(const VmSpace *space, uint32_t address, bool written)
 {
     uint32_t pa = 0;
 
     vm_lookup(space, address, &pa, NULL);
+    vm_mark_used(space, address, written);
 
     return phys_to_virt(pa);
 }
@@ -73,7 +78,7 @@ bool user_copy_from(const VmSpace *space, void *dest, uint32_t address, uint32_t
     while (size != 0) {
         uint32_t chunk = chunk_size(address, size);
 
-        memcpy(out, frame_byte(space, address), chunk);
+        memcpy(out, frame_byte(space, address, false), chunk);
         out += chunk;
         address += chunk;
         size -= chunk;
@@ -92,7 +97,7 @@ bool user_copy_to(const VmSpace *space, uint32_t address, const void *src, uint3
     while (size != 0) {
         uint32_t chunk = chunk_size(address, size);
 
-        memcpy(frame_byte(space, address), in, chunk);
+        memcpy(frame_byte(space, address, true), in, chunk);
         in += chunk;
         address += chunk;
         size -= chunk;
@@ -112,7 +117,7 @@ user_access_result_t user_copy_string(const VmSpace *space, char *dest, size_t d
             return UserAccessFault;
         }
 
-        dest[index] = *(const char *) frame_byte(space, byte_address);
+        dest[index] = *(const char *) frame_byte(space, byte_address, false);
         if (dest[index] == '\0') {
             return UserAccessOk;
         }
@@ -135,7 +140,7 @@ bool user_string_readable(const VmSpace *space, uint32_t address, uint32_t max)
             return false;
         }
 
-        if (*(const char *) frame_byte(space, byte_address) == '\0') {
+        if (*(const char *) frame_byte(space, byte_address, false) == '\0') {
             return true;
         }
     }

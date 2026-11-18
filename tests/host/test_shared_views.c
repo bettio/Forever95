@@ -64,13 +64,20 @@ static void test_views(void)
     mapping->as.mapping.base = WINDOW_BASE;
     mapping->as.mapping.size = 0x3000U;
 
-    host_expect("a view is counted", shared_views_add(&views, 1, WINDOW_BASE, mapping) &&
+    host_expect("a view is counted", shared_views_add(&views, 1, WINDOW_BASE, 0x1000U, mapping) &&
                                          shared_views_live(&views) == 1);
+    host_expect("a view holds no more than its own length",
+                shared_views_holding(&views, 1, WINDOW_BASE + 0xFFFU) != NULL &&
+                    shared_views_holding(&views, 1, WINDOW_BASE + 0x1000U) == NULL);
     host_expect("a second at the same place is counted on it",
-                shared_views_add(&views, 1, WINDOW_BASE, mapping) &&
+                shared_views_add(&views, 1, WINDOW_BASE, 0x3000U, mapping) &&
                     shared_views_live(&views) == 2);
+    host_expect("and the longer of the two lengths stands",
+                shared_views_add(&views, 1, WINDOW_BASE, 0x2000U, mapping) &&
+                    shared_views_holding(&views, 1, WINDOW_BASE + 0x2FFFU) != NULL &&
+                    shared_views_remove(&views, 1, WINDOW_BASE) == mapping);
     host_expect("one in another process is its own",
-                shared_views_add(&views, 2, WINDOW_BASE, mapping) &&
+                shared_views_add(&views, 2, WINDOW_BASE, 0x3000U, mapping) &&
                     shared_views_live(&views) == 3);
 
     host_expect("a view holds the mapping's bytes",
@@ -92,12 +99,12 @@ static void test_views(void)
 
     shared_objects_open(&table, SharedObjectMapping, "", &other, &existed);
     for (uint32_t i = 0; i < SHARED_VIEWS_RECORDS; i++) {
-        shared_views_add(&views, i + 1, WINDOW_BASE, other);
+        shared_views_add(&views, i + 1, WINDOW_BASE, 0x1000U, other);
     }
     host_expect("the table refuses a view at a new place once full",
-                !shared_views_add(&views, SHARED_VIEWS_RECORDS + 1, WINDOW_BASE, other));
+                !shared_views_add(&views, SHARED_VIEWS_RECORDS + 1, WINDOW_BASE, 0x1000U, other));
     host_expect("but still counts one where it has one",
-                shared_views_add(&views, 1, WINDOW_BASE, other));
+                shared_views_add(&views, 1, WINDOW_BASE, 0x1000U, other));
 }
 
 void test_shared_views(void)

@@ -107,6 +107,12 @@ typedef struct
      * gives it up then.
      */
     bool profile_lock;
+    /*
+     * The file mapping a CreateFileMappingA is filling from its file, which
+     * no handle names yet (ADR-201): a thread destroyed in that wait gives
+     * its reference back.
+     */
+    void *mapping;
 } ThreadWait;
 
 /*

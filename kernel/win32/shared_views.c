@@ -86,12 +86,16 @@ static SharedView *find(SharedViews *views, uint32_t pid, uint32_t address)
     return NULL;
 }
 
-bool shared_views_add(SharedViews *views, uint32_t pid, uint32_t address, SharedObject *mapping)
+bool shared_views_add(SharedViews *views, uint32_t pid, uint32_t address, uint32_t length,
+                      SharedObject *mapping)
 {
     SharedView *view = find(views, pid, address);
 
     if (view != NULL) {
         view->count++;
+        if (length > view->length) {
+            view->length = length;
+        }
         return true;
     }
 
@@ -101,6 +105,7 @@ bool shared_views_add(SharedViews *views, uint32_t pid, uint32_t address, Shared
         if (view->count == 0) {
             view->pid = pid;
             view->address = address;
+            view->length = length;
             view->count = 1;
             view->mapping = mapping;
 
@@ -124,19 +129,13 @@ SharedObject *shared_views_remove(SharedViews *views, uint32_t pid, uint32_t add
     return view->mapping;
 }
 
-/* A view runs from its address to its mapping's end. */
 const SharedView *shared_views_holding(const SharedViews *views, uint32_t pid, uint32_t address)
 {
     for (uint32_t i = 0; i < SHARED_VIEWS_RECORDS; i++) {
         const SharedView *view = &views->views[i];
 
-        if (view->count == 0 || view->pid != pid || address < view->address) {
-            continue;
-        }
-
-        const SharedMapping *mapping = &view->mapping->as.mapping;
-
-        if (address - mapping->base < mapping->size) {
+        if (view->count != 0 && view->pid == pid && address >= view->address &&
+            address - view->address < view->length) {
             return view;
         }
     }

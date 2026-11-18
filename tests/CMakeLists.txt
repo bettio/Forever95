@@ -2720,23 +2720,23 @@ forever95_add_w95t_test(Q69NAME
 # OpenFile and its OFSTRUCT, _hread and _hwrite, NUL, the times, the open
 # flags, duplicates and inherited handles, the temporary files' calls,
 # SearchPathA, the Windows and system directories and the times a close
-# stamps, on the W95T disk with a C:\WINDOWS. Skipped: the mappings of files,
-# and the files of a running program and a loaded DLL, which wait for
-# programs run from C: (T10c). Replaced: where the probe itself was, which a
+# stamps, on the W95T disk with a C:\WINDOWS. Skipped: the files of a running
+# program and a loaded DLL, which wait for programs run from C: (T10c).
+# Replaced: UnmapViewOfFile's answer, a pointer of Windows 95's own where
+# TRUE is answered here, as in Q42SYS; where the probe itself was, which a
 # program started from the boot cannot say (T10c), and what Windows 95 left
 # in five OFSTRUCTs after a success, which nothing here models. Masked: the
 # number a temporary file takes when given none.
 forever95_add_w95t_test(Q70FIO
     "07f53d373da3b04fb48079d11aa1cd3f1a4b1233b2b6af5a5793df976787bef8"
     DISK w95t_windows
-    SKIP "\\|(mp|mpsize|mapsize|vq|vbytes|vb|copy|run|up|use|ended)\\|"
-         "\\|ans\\|f=(view|flush_view|del_mapped|always_mapped|shrink_mapped|close_file|unmap)\\|"
-         "\\|ans\\|f=(close_map|view_write_on_ro|view_read_on_ro|view_off4k|view_off64k)\\|"
+    SKIP "\\|(run|up|use|ended)\\|"
+         "\\|copy\\|f=(exe|dll)\\|"
          "\\|ans\\|f=(exe_after|load|free|dll_after)\\|"
-         "\\|read\\|f=(view_to_read|view_to_other|flushed_other)\\|"
-         "\\|exists\\|f=(map_after|exe|dll)\\|"
+         "\\|exists\\|f=(exe|dll)\\|"
          "\\|path\\|c=dll_name\\|"
-    REPLACE "|path|c=search_both|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
+    REPLACE "|ans|f=unmap|r=-2124385956|" "|ans|f=unmap|r=1|"
+            "|path|c=search_both|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
             "|path|c=search_both|len=12|p1=@${FOREVER95_BACKSLASH}Q70FIO.EXE|p2=-"
             "|path|c=app_or_cwd|len=26|p1=C:${FOREVER95_BACKSLASH}W95T${FOREVER95_BACKSLASH}OUT${FOREVER95_BACKSLASH}BIN${FOREVER95_BACKSLASH}Q70FIO.E|p2=XE"
             "|path|c=app_or_cwd|len=12|p1=@${FOREVER95_BACKSLASH}Q70FIO.EXE|p2=-"
@@ -2763,6 +2763,18 @@ forever95_add_w95t_test(Q71INI
     TIMEOUT 60
     REPLACE "|behind|f=same_size_new_time|n=10|timed=0|w=same"
             "|behind|f=same_size_new_time|n=10|timed=0|w=moved"
+    LABELS win32)
+
+# Mappings of files (Q74MAP, ADR-201): a page filled at its first use, a
+# view's writes kept until its flush, its unmap or its process's end and
+# never at the mapping's close, the file a mapping holds after its handle's
+# close, and the offsets, protections and VirtualQuery of views, on the W95T
+# disk. Replaced: Windows 95 kept the file a mapping wrote open until its
+# shutdown, so the probe's cleanup could not delete it.
+forever95_add_w95t_test(Q74MAP
+    "5717b3b3a4f9caeb7680c9d772723bbb7d7d9da17381fcaa3c0713d74c115e94"
+    DISK w95t
+    REPLACE "|cleanup|gone=0" "|cleanup|gone=1"
     LABELS win32)
 
 # A second drive (Q72FLOP, ADR-195): a FAT12 D: in the primary slave, as
@@ -3914,6 +3926,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: mapping_named PASS"
             "CHECK: mapping_close PASS"
             "CHECK: mapping_stack_balance PASS"
+            "CHECK: mapping_offsets PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
@@ -11785,6 +11798,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "cannot be mounted"
             "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # Mappings of files on C: (ADR-201), as Q70FIO's map phase and Q74MAP
+    # measured them, over fs.mount's list and disk: a page takes the file's
+    # bytes until it is first used, a view's writes reach the file at its
+    # flush, its unmap and its process's end, the mapping holds its file, and
+    # once the program and its child have ended every mapping and file is
+    # given back.
+    forever95_build_pe_fixture(
+        NAME app_mapping_file
+        SOURCE app_mapping_file.c
+        DEF kernel32_mapping_file.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_MAPPING_FILE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.mapping_file
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_MAPPING_FILE_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32;mm"
+        EXPECT
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: mapfile_fill PASS"
+            "CHECK: mapfile_sizes PASS"
+            "CHECK: mapfile_write_back PASS"
+            "CHECK: mapfile_held PASS"
+            "CHECK: mapfile_views PASS"
+            "CHECK: mapfile_exit PASS"
+            "CHECK: mapfile_copy PASS"
+            "CHECK: mapfile_read_into PASS"
+            "CHECK: mapfile_two_maps PASS"
+            "CHECK: mapfile_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: mappings_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

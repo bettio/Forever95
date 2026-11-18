@@ -403,6 +403,41 @@ static void test_no_access(void)
     physmap_set_offset(0);
 }
 
+/* What a file mapping's write-back and fill go by (ADR-201): the processor's marks. */
+static void test_marks(void)
+{
+    VmSpace space;
+    uint32_t flags;
+
+    with_space(&space);
+    host_expect_u32("nothing mapped has no marks", vm_marks(&space, USER_PAGE), 0);
+
+    vm_map_page(&space, USER_PAGE, 0x00123000U, VmPageWritable | VmPageUser);
+    host_expect_u32("a new page is unmarked", vm_marks(&space, USER_PAGE), 0);
+
+    vm_mark_used(&space, USER_PAGE + 0x10U, false);
+    host_expect_u32("a read marks it accessed", vm_marks(&space, USER_PAGE), VmMarkAccessed);
+    host_expect("and lookup still reports only its flags",
+                vm_lookup(&space, USER_PAGE, NULL, &flags) && flags == ALL_USER);
+
+    vm_mark_used(&space, USER_PAGE, true);
+    host_expect_u32("a write marks it dirty too", vm_marks(&space, USER_PAGE),
+                    VmMarkAccessed | VmMarkDirty);
+    host_expect_u32("marking invalidates nothing", invalidations, 0);
+
+    vm_clear_dirty(&space, USER_PAGE);
+    host_expect_u32("clearing leaves it accessed", vm_marks(&space, USER_PAGE), VmMarkAccessed);
+    host_expect_u32("and flushes, so the next write marks it", invalidations, 1);
+    vm_clear_dirty(&space, USER_PAGE);
+    host_expect_u32("a clean page needs no flush", invalidations, 1);
+
+    vm_mark_used(&space, USER_PAGE + VM_PAGE_SIZE, true);
+    host_expect_u32("marking nothing mapped makes nothing",
+                    vm_marks(&space, USER_PAGE + VM_PAGE_SIZE), 0);
+
+    physmap_set_offset(0);
+}
+
 static void test_arena_names(void)
 {
     host_expect_string("page 0", vm_arena_name(0x00000010U), "null");
@@ -435,4 +470,5 @@ void test_vm(void)
     test_shared_kernel_entries();
     test_destroy_clean_space();
     test_no_access();
+    test_marks();
 }

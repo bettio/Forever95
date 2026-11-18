@@ -106,6 +106,17 @@ DWORD kernel32_name_error(const char *name);
 bool kernel32_file_read(FileObject *file, void *buffer, DWORD count, DWORD *read_out);
 bool kernel32_file_write(FileObject *file, const void *buffer, DWORD count, DWORD *written_out);
 
+/*
+ * A file mapping's own work on the open it holds (ADR-201): at a place of
+ * its own, to and from the kernel's memory, never moving the open's
+ * position nor touching the last error. Each answers the server's error.
+ */
+DWORD kernel32_file_read_at(FileObject *file, uint32_t where, void *bytes, uint32_t count,
+                            uint32_t *got_out);
+DWORD kernel32_file_write_at(FileObject *file, uint32_t where, const void *bytes, uint32_t count);
+DWORD kernel32_file_length(FileObject *file, uint32_t *size_out);
+DWORD kernel32_file_resize(FileObject *file, uint32_t size);
+
 DWORD kernel32_file_seek(FileObject *file, LONG distance, LONG *distance_high, DWORD method);
 DWORD kernel32_file_size(FileObject *file, DWORD *size_high);
 BOOL kernel32_file_set_end(FileObject *file);
